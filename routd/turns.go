@@ -78,7 +78,7 @@ func discordThreadJID(jid, topic string) string {
 }
 
 func (s *Server) callbackClosed(tc TurnContext) bool {
-	return tc.State == store.TurnWaitingCapacity || tc.RunReturned || (tc.AttemptID != "" && tc.ProviderFailureAttempt == tc.AttemptID)
+	return tc.State == store.TurnPendingRetry || tc.RunReturned || (tc.AttemptID != "" && tc.ProviderFailureAttempt == tc.AttemptID)
 }
 
 // returnTarget redirects a turn's delivery to the delegation return address

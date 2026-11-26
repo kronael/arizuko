@@ -817,7 +817,6 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	// A runner that refuses admission drives the `busy` arm.
 	loop := NewLoop(db, runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Busy: true}, nil
 	}), LoopConfig{})
@@ -851,7 +850,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 	}
 
 	queued, ok := db.GetTurnContext("q1")
-	if !ok || queued.State != "pending_retry" || queued.RetryCount != 0 {
+	if !ok || queued.State != "pending_retry" || queued.RetryCount != 1 {
 		t.Fatalf("command did not preserve unlaunched input: %+v", queued)
 	}
 	if cursor := db.GetAgentCursor("tg:1"); !strings.HasSuffix(cursor, "\x1fs1") {

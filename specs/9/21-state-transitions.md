@@ -179,28 +179,17 @@ from the state-transition implementation may be removed.
 
 ## Capacity retry transitions
 
-A Busy result proves that the runtime did not start a guest. The existing turn
-stores `waiting_capacity`, `capacity_failures` and `capacity_wake_cursor` with
-its existing `next_attempt_at` and retry due pointer. The turn binds the exact
-chat and input keys. Its observed index revision is internal and never enters
-the wire representation. Capacity failures do not change execution retry count.
+A Busy result is a transient execution failure. `DeferTurn` saves the exact
+input keys and deadline as `pending_retry`, advances the chat cursor and spends
+the common retry budget. The tenth failure stops. Admission, breaker probes,
+replay and owed status use the same path as other transient execution failures.
+New messages form the next turn; they neither join the saved batch nor change
+its deadline. Local admission refusals leave input unread and spend no retry.
 
-`RecordCapacityFailure` guards the observed revision, running state, attempt,
-chat, input, count and absence of a runtime result. It leaves input unread while
-waiting. The tenth failure finishes the turn and advances only its observed input
-under the prior cursor guard. The common owed-status renderer delivers the notice.
-A non-Busy runtime return clears capacity metadata.
-
-`WakeCapacityTurn` moves the deadline forward once for each strictly newer human
-cursor, without changing the count. `SupersedeCapacityTurn` retires an unread
-waiting binding only when its exact input keys belong to the replacement batch.
-A same-ID batch keeps the count. Saved input wakes the deferred turn; unread input
-wakes the chat. Existing controlled claims fence the observed state, attempt,
-count, deadline, group and control generation. An unread same-ID capacity claim
-may replace its binding through the common renderer and checks the destination
-group. Saved replay retains its binding. Expiry and runtime recovery do
-not treat a capacity wait as a guest. A matching breaker probe is rearmed without
-runtime teardown. Legacy empty run IDs do not prove a Busy result.
+The store reads a persisted `waiting_capacity` state as `pending_retry`.
+Its saved input and deadline remain authoritative. Guarded lifecycle writes
+accept that stored spelling without changing the runtime or objstore ports.
+Expiry and runtime recovery act on running turns, not deferred turns.
 
 Processing errors retain the common decision for the process lifetime. Routine
 checks honor its deadline and Stop, including checks received during processing.
@@ -627,19 +616,17 @@ Its first failed fetch commits the deadline and due pointer atomically.
       RunningTurns,
       SweepExpiredRunning,
       TurnsSince,
-      TurnWaitingCapacity,
+      TurnPendingRetry,
       ProviderFailureKind,
       turnFrom,
     ]
   never: invents missing provider facts, creates an inputless chat or expires a restarted turn
 - path: store/turn_control.go (changed)
-  job: guard capacity transitions, due claims, provider facts and status intents
+  job: guard retry deferral, due claims, provider facts and status intents
   names:
     [
       DeferredTurns,
-      RecordCapacityFailure,
-      WakeCapacityTurn,
-      SupersedeCapacityTurn,
+      DeferTurn,
       RequeueDeferredTurn,
       ClaimControlledTurn,
       claimDeferredTurn,
@@ -651,18 +638,12 @@ Its first failed fetch commits the deadline and due pointer atomically.
   names: [archivedTurnsSince, MigrateTurnArchive, turnAttrs]
   never: drops an existing migration
 - path: store/model_pauses.go (changed)
-  job: propagate invalid capacity metadata during folder retirement
+  job: fence folder retirement against the stored turn state
   names: [retireFolderTurns]
-  never: retires a malformed capacity turn silently
+  never: retires input owned by another folder
 - path: store/capacity_retry_test.go (new)
-  job: prove guarded capacity transitions and malformed metadata rejection
-  names:
-    [
-      TestCapacityRetryTransitions,
-      TestCapacitySaveAndSupersede,
-      TestCapacityMetadataRejectsMalformed,
-      TestCapacityClaimReplacement,
-    ]
+  job: prove stored waiting_capacity rows follow the pending_retry lifecycle
+  names: [TestLegacyCapacityTurn, TestLegacyCapacityFinishAndRetire]
   never: uses a live instance
 - path: store/turn_control_test.go (changed)
   job: prove controlled claims and provider writes retain their observed state
@@ -684,10 +665,10 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: document the stored attempt classification
   names: [provider_failure_kind]
   never: advertises a second provider retry policy
-- path: routd/model_pauses_retirement_test.go (changed)
-  job: prove a capacity binding survives a destination route change
-  names: [TestDeletionPreservesSurvivingReboundInput]
-  never: discards the unread input
+- path: routd/model_pauses_retirement_test.go (removed)
+  job: capacity binding replacement is outside the deferred-turn model
+  names: []
+  never: replaces a saved retry binding
 - path: routd/turn_control_replay_test.go (changed)
   job: prove saved input retains its binding during replay
   names: [TestTurnControlSavedReplay]
@@ -695,13 +676,19 @@ Its first failed fetch commits the deadline and due pointer atomically.
 - path: routd/capacity_recovery_test.go (new)
   job: fence stale Busy results and recover waiting probes without runtime teardown
   names:
-    [
-      TestCapacityBusyRejectsNewerAttempt,
-      TestCapacityProbeRestartRearmsWithoutKill,
-    ]
+    [TestBusyRejectsNewerAttempt, TestDeferredProbeRestartRearmsWithoutKill]
   never: changes a newer execution attempt
+- path: routd/busy_retry_test.go (new)
+  job: prove Busy shares execution retries and stored waiting_capacity input replays separately
+  names:
+    [
+      TestBusyDefersAndReplaysSavedTurn,
+      TestBusySharesExecutionRetryBudget,
+      TestLegacyCapacityReplaysSavedInput,
+    ]
+  never: wakes a saved batch early or merges newer input into it
 - path: routd/turn_control.go (changed)
-  job: claim capacity waits and admit processing through the retained retry decision
+  job: replay pending_retry turns and admit processing through the retained retry decision
   names:
     [
       savePending,
@@ -737,9 +724,9 @@ Its first failed fetch commits the deadline and due pointer atomically.
   names: [ingest, putAgentMessage]
   never: treats a duplicate or bot message as new input
 - path: routd/steer.go and routd/dispatch.go (changed)
-  job: identify explicit command, delegation and newer-input capacity wakes
-  names: [cmdRoot, cmdNew, handlePrefixLayer, delegate, WakeCapacityTurn]
-  never: wakes after a failed message write or unchanged capacity cursor
+  job: identify explicit command and delegation wakes
+  names: [cmdRoot, cmdNew, handlePrefixLayer, delegate]
+  never: changes a saved turn's input or deadline on new input
 - path: routd/turn_control_provider_test.go (changed)
   job: verify provider facts across callback, restart and completion
   names:
@@ -1352,9 +1339,6 @@ its current contract ends on quiet time rather than a turn completion event.
   Retry-After header contract? No new JSON failure schema is introduced.
 - Can external `/v1/outbound` callers accept HTTP 400 for terminal delivery
   failures? The unkeyed create cannot promise safe automatic replay.
-
-- Should clients accept `waiting_capacity` as an additive turn-state value in
-  the existing REST and MCP surfaces? The existing pending-retry count includes it.
 
 - Should a separate user-facing API deliver terminal notices across daemons?
   Dead letters expose the notice; no cross-daemon notification contract exists.

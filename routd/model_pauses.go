@@ -22,7 +22,7 @@ func (l *Loop) oldestModelInput(folder string, first core.Message) (core.Message
 	}
 	var oldest core.Message
 	for _, tc := range turns {
-		if tc.Folder != folder || (tc.State != store.TurnPendingRetry && tc.State != store.TurnWaitingCapacity) ||
+		if tc.Folder != folder || tc.State != store.TurnPendingRetry ||
 			l.q.isTopicActive(folder, tc.Topic) {
 			continue
 		}

@@ -125,7 +125,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 			}
 		})
 	}
-	for _, exclusion := range []string{"terminal", "reply", "error", "success", "stop", "deadline", "silent", "busy"} {
+	for _, exclusion := range []string{"terminal", "reply", "error", "success", "stop", "deadline", "silent"} {
 		t.Run(exclusion, func(t *testing.T) {
 			db, loop, _ := recLoop(t)
 			if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
@@ -152,8 +152,6 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 					return out, context.DeadlineExceeded
 				case "silent":
 					out.Outcome = runedv1.OutcomeSilent
-				case "busy":
-					out.Busy = true
 				}
 				return out, nil
 			})}

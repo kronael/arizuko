@@ -67,16 +67,6 @@ func (d *typingDeliverer) snapshot() []typingEvent {
 	return out
 }
 
-func (d *typingDeliverer) ons() int {
-	n := 0
-	for _, e := range d.snapshot() {
-		if e.on {
-			n++
-		}
-	}
-	return n
-}
-
 func (d *typingDeliverer) offs() int {
 	n := 0
 	for _, e := range d.snapshot() {

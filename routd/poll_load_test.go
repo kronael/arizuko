@@ -73,7 +73,7 @@ func TestWakeDrainsObservationBatches(t *testing.T) {
 	}
 }
 
-func TestPartialBatchDoesNotContinue(t *testing.T) {
+func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 	for _, mode := range []string{"busy", "steer"} {
 		t.Run(mode, func(t *testing.T) {
 			db := memDBOrSkip(t)
@@ -82,7 +82,7 @@ func TestPartialBatchDoesNotContinue(t *testing.T) {
 			}
 			jid := "web:demo"
 			now := time.Now().UTC()
-			var first core.Message
+			var first, last core.Message
 			for i := range pollBatch {
 				msg := core.Message{ID: fmt.Sprintf("m%03d", i), ChatJID: jid, Sender: "u", Content: "question", Timestamp: now.Add(time.Duration(i) * time.Millisecond)}
 				if i == 0 {
@@ -96,6 +96,7 @@ func TestPartialBatchDoesNotContinue(t *testing.T) {
 				if err := db.PutMessage(msg); err != nil {
 					t.Fatal(err)
 				}
+				last = msg
 			}
 			calls := 0
 			loop := NewLoop(db, runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
@@ -115,7 +116,11 @@ func TestPartialBatchDoesNotContinue(t *testing.T) {
 			loop.q.mu.Lock()
 			again := loop.q.getGroup(jid).again
 			loop.q.mu.Unlock()
-			if again != (mode == "steer") || db.GetAgentCursor(jid) != store.MessageCursor(first) {
+			wantCursor := store.MessageCursor(first)
+			if mode == "busy" {
+				wantCursor = store.MessageCursor(last)
+			}
+			if !again || db.GetAgentCursor(jid) != wantCursor {
 				t.Fatalf("continuation=%t cursor=%q", again, db.GetAgentCursor(jid))
 			}
 			want := 2
@@ -312,9 +317,7 @@ func (r *chanRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 	return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
 }
 
-// A Busy refusal leaves the batch unconsumed; the chat wakes again after the
-// backoff and the batch runs.
-func TestBusyRefusalWakesTheChatAgain(t *testing.T) {
+func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 	db, err := OpenMem()
 	if err != nil {
 		t.Fatal(err)
@@ -337,12 +340,12 @@ func TestBusyRefusalWakesTheChatAgain(t *testing.T) {
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		tc, ok := db.GetTurnContext("a")
-		if ok && tc.State == store.TurnWaitingCapacity {
+		if ok && tc.State == store.TurnPendingRetry {
 			l.q.now = func() time.Time { return tc.NextAttemptAt }
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("capacity wait not recorded")
+			t.Fatal("pending retry not recorded")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -350,7 +353,7 @@ func TestBusyRefusalWakesTheChatAgain(t *testing.T) {
 	select {
 	case <-runner.runs:
 	case <-time.After(5 * time.Second):
-		t.Fatal("due capacity wait did not wake")
+		t.Fatal("due pending retry did not wake")
 	}
 }
 

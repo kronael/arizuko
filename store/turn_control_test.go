@@ -65,7 +65,7 @@ func TestControlledEightConcurrentProbeClaims(t *testing.T) {
 			<-start
 			after := before
 			after.Phase, after.ProbeTurnID, after.ProbeAttemptID = "probe", id, "probe"
-			ok, err := s.ClaimControlledTurn(t.Context(), tc, nil, &TurnAdmission{AttemptID: "probe", ControlBefore: &before, ControlAfter: &after}, now)
+			ok, err := s.ClaimControlledTurn(t.Context(), tc, &TurnAdmission{AttemptID: "probe", ControlBefore: &before, ControlAfter: &after}, now)
 			if err != nil {
 				t.Errorf("claim %s: %v", id, err)
 			}
@@ -413,13 +413,13 @@ func TestControlledAdmissionGuards(t *testing.T) {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
 	saved, _ := s.TurnContextOf(tc.TurnID)
-	if ok, err := s.ClaimControlledTurn(ctx, saved, nil, &TurnAdmission{AttemptID: "next", ControlBefore: &stale}, tc.NextAttemptAt); err != nil || ok {
+	if ok, err := s.ClaimControlledTurn(ctx, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &stale}, tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("stale control claim: %v %v", ok, err)
 	}
-	if ok, err := s.ClaimControlledTurn(ctx, saved, nil, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, now); err != nil || ok {
+	if ok, err := s.ClaimControlledTurn(ctx, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, now); err != nil || ok {
 		t.Fatalf("early claim: %v %v", ok, err)
 	}
-	if ok, err := s.ClaimControlledTurn(ctx, saved, nil, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := s.ClaimControlledTurn(ctx, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
 }

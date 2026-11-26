@@ -25,7 +25,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -55,19 +54,26 @@ const (
 
 var ErrGroupMissing = errors.New("group is missing")
 
+func normalizeTurnState(state string) string {
+	if state == "waiting_capacity" {
+		return TurnPendingRetry
+	}
+	return state
+}
+
 func IsActiveTurnState(state string) bool {
-	return state == TurnRunning || state == TurnPendingRetry || state == TurnWaitingCapacity
+	state = normalizeTurnState(state)
+	return state == TurnRunning || state == TurnPendingRetry
 }
 
 // The lifecycle states a turn passes through. `done` and `expired` are the two
 // terminal ones, and they are DISTINCT: expiring a stale turn must not trip the
 // done-guard against a legitimate re-dispatch.
 const (
-	TurnRunning         = "running"
-	TurnPendingRetry    = "pending_retry"
-	TurnWaitingCapacity = "waiting_capacity"
-	TurnDone            = "done"
-	TurnExpired         = "expired"
+	TurnRunning      = "running"
+	TurnPendingRetry = "pending_retry"
+	TurnDone         = "done"
+	TurnExpired      = "expired"
 )
 
 // The ordered declaration is what makes the expiry sweep a time comparison
@@ -80,8 +86,6 @@ func init() {
 // TurnContext is a turn's bound run-start context.
 type TurnContext struct {
 	Revision               string `json:"-"`
-	CapacityFailures       int
-	CapacityWakeCursor     string
 	AttemptID              string
 	InputLast              string
 	ProviderFailureKind    string `json:"-"`
@@ -125,7 +129,6 @@ func turnKey(turnID string) (objstore.Key, error) {
 func turnFrom(it objstore.Item) (TurnContext, error) {
 	tc := TurnContext{
 		Revision:               it.Attrs[objstore.IndexRevision],
-		CapacityWakeCursor:     it.Attrs["capacity_wake_cursor"],
 		AttemptID:              it.Attrs["attempt_id"],
 		InputLast:              it.Attrs["input_last"],
 		ProviderFailureAttempt: it.Attrs["provider_failure_attempt"],
@@ -136,7 +139,7 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 		Trigger:                it.Attrs[attrTurnTrigger],
 		TriggerMsgID:           it.Attrs[attrTurnTriggerMsg],
 		ReturnTo:               it.Attrs[attrTurnReturnTo],
-		State:                  it.Attrs[attrTurnState],
+		State:                  normalizeTurnState(it.Attrs[attrTurnState]),
 		RunID:                  it.Attrs[attrTurnRunID],
 		SessionID:              it.Attrs["session_id"],
 		RunReturned:            it.Attrs[attrTurnRunReturned] == flagSet,
@@ -157,37 +160,6 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 	tc.FailureCause = it.Attrs["failure_cause"]
 	tc.StatusOwed = it.Attrs["status_owed"]
 	_ = json.Unmarshal([]byte(it.Attrs["status_chats"]), &tc.StatusChats)
-	if value, ok := it.Attrs["capacity_failures"]; ok {
-		var err error
-		tc.CapacityFailures, err = strconv.Atoi(value)
-		if err != nil || tc.CapacityFailures <= 0 {
-			return TurnContext{}, fmt.Errorf("turn %s: invalid capacity failures", tc.TurnID)
-		}
-	}
-	if value, ok := it.Attrs["capacity_wake_cursor"]; ok {
-		_, valid := CursorInstant(value)
-		if requireMessageCursor(value) != nil || !valid {
-			return TurnContext{}, fmt.Errorf("turn %s: invalid capacity wake cursor", tc.TurnID)
-		}
-	}
-	if tc.State == TurnWaitingCapacity {
-		_, hasRun := it.Attrs[attrTurnRunID]
-		_, hasReturned := it.Attrs[attrTurnRunReturned]
-		_, valid := CursorInstant(tc.InputLast)
-		if hasRun || hasReturned || requireMessageCursor(tc.InputLast) != nil || !valid || tc.NextAttemptAt.IsZero() || len(tc.InputKeys) == 0 || tc.CapacityFailures == 0 {
-			return TurnContext{}, fmt.Errorf("turn %s: invalid capacity wait", tc.TurnID)
-		}
-		for _, key := range tc.InputKeys {
-			_, valid := CursorInstant(key.Sort)
-			if key.Partition != tc.ChatJID || requireMessageCursor(key.Sort) != nil || !valid {
-				return TurnContext{}, fmt.Errorf("turn %s: invalid capacity input", tc.TurnID)
-			}
-		}
-		checkpoint := strings.HasPrefix(tc.TurnID, core.CheckpointPrefix) && tc.InputLast < tc.InputKeys[0].Sort
-		if tc.InputKeys[len(tc.InputKeys)-1].Sort != tc.InputLast && !checkpoint {
-			return TurnContext{}, fmt.Errorf("turn %s: invalid capacity input last", tc.TurnID)
-		}
-	}
 	return tc, nil
 }
 
@@ -487,7 +459,7 @@ func (s *Store) SetTurnAddressed(turnID string, addressed bool) error {
 // a late callback is answered turn_done; before it, trailing frames from a
 // still-live run stay valid even past an early submit_turn.
 func (s *Store) SetRunReturned(turnID string) error {
-	return s.setTurnAttrs(turnID, map[string]string{attrTurnRunReturned: flagSet}, "capacity_failures", "capacity_wake_cursor")
+	return s.setTurnAttrs(turnID, map[string]string{attrTurnRunReturned: flagSet})
 }
 
 // SetTurnGatewayKey records the sha256 of the key the gateway minted for this

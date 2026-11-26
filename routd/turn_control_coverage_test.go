@@ -17,7 +17,7 @@ import (
 	"github.com/kronael/arizuko/store"
 )
 
-func TestTurnControlBusyProbePreservesBudget(t *testing.T) {
+func TestTurnControlBusyProbeSpendsRetry(t *testing.T) {
 	db, l, p, _ := pauseFixture(t, "outage")
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	processPauseChat(t, l, "web:a")
@@ -28,9 +28,9 @@ func TestTurnControlBusyProbePreservesBudget(t *testing.T) {
 	after, _ := db.GetTurnContext("refused")
 	control, _, err := db.store().ReadTurnControl(t.Context())
 	pause, _ := db.store().ReadModelPause(t.Context(), "a")
-	if err != nil || after.State != store.TurnWaitingCapacity || after.CapacityFailures != 1 || after.RetryCount != before.RetryCount ||
+	if err != nil || after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount+1 ||
 		control.Phase != "open" || control.ProbeAttemptID != "" || after.NextAttemptAt.IsZero() ||
-		control.Episode != prior.Episode || control.ProbeTurnID != before.TurnID || pause == nil ||
+		control.Episode == prior.Episode || control.ProbeTurnID != before.TurnID || pause == nil ||
 		len(p.kills) != 0 || p.stops != 0 {
 		t.Fatalf("busy probe changed retry ownership: turn=%+v control=%+v err=%v", after, control, err)
 	}

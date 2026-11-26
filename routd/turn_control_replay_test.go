@@ -176,7 +176,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 	}
 	probe := before
 	probe.Phase, probe.ProbeAttemptID = "probe", "interrupted"
-	if ok, err := db.store().ClaimControlledTurn(ctx, tc, nil, &store.TurnAdmission{AttemptID: probe.ProbeAttemptID, ControlBefore: &before, ControlAfter: &probe}, now); err != nil || !ok {
+	if ok, err := db.store().ClaimControlledTurn(ctx, tc, &store.TurnAdmission{AttemptID: probe.ProbeAttemptID, ControlBefore: &before, ControlAfter: &probe}, now); err != nil || !ok {
 		t.Fatalf("claim probe: %v %v", ok, err)
 	}
 	early := strings.HasSuffix(t.Name(), "early_submission")
@@ -203,8 +203,8 @@ func testTurnControlProbeRestart(t *testing.T) {
 	if err := db.PutMessage(fresh); err != nil {
 		t.Fatal(err)
 	}
-	if _, busy, _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); err != nil || !busy || len(runner.runs) != 0 {
-		t.Fatalf("unresolved probe admitted replacement: busy=%v launches=%d err=%v", busy, len(runner.runs), err)
+	if _, _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, errTurnBlocked) || len(runner.runs) != 0 {
+		t.Fatalf("unresolved probe admitted replacement: launches=%d err=%v", len(runner.runs), err)
 	}
 	runner.stopErr = nil
 	if err := loop.q.recover(loop, true); err != nil {

@@ -128,7 +128,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				wantRuns := 2
 				if mode == "busy" {
 					pending, _ := db.GetTurnContext(id)
-					if pending.State != store.TurnWaitingCapacity || pending.CapacityFailures != 1 {
+					if pending.State != store.TurnPendingRetry || pending.RetryCount != 1 {
 						t.Fatalf("busy continuation=%+v", pending)
 					}
 					loop.q.now = func() time.Time { return pending.NextAttemptAt }

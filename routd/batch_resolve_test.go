@@ -141,36 +141,29 @@ func TestBatchResolve_ABusyRefusalThenANewerCIRowStillRunsTheMention(t *testing.
 		batches = append(batches, req.MessageBatch)
 		return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
 	}))
-	enqueued := make(chan string, 4)
-	loop.q.SetProcessMessagesFn(func(jid string) (bool, error) { enqueued <- jid; return false, nil })
 	now := time.Now().UTC()
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now)
 
 	if _, err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("busy attempt: %v", err)
 	}
-	if cur := db.GetAgentCursor(prJID); cur != "" {
-		t.Fatalf("busy refusal moved the cursor to %q", cur)
+	if tc, ok := db.GetTurnContext("gh-rc1"); !ok || tc.State != store.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
+		t.Fatalf("busy refusal did not save the input: %+v", tc)
 	}
 
 	putPRRow(t, db, "gh-ci1", "github:user/ci", "check_run", "tests failed", now.Add(time.Second))
-	loop.sweepChats(t.Context())
-	select {
-	case <-enqueued:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the CI row made the poll backstop drop the pending mention")
-	}
 	if got := msgByID(t, db, prJID, "gh-rc1").RoutedTo; got != "" {
 		t.Fatalf("the pending mention was stored as observed under %q", got)
 	}
 
 	busy = false
 	if _, err := loop.processGroupMessages(prJID); err != nil {
-		t.Fatalf("retry: %v", err)
+		t.Fatalf("observe: %v", err)
 	}
+	providerDue(t, loop, "gh-rc1")
 	if len(batches) != 1 || !strings.Contains(batches[0], `<message id="gh-rc1"`) ||
-		!strings.Contains(batches[0], `<observed id="gh-ci1"`) {
-		t.Fatalf("retry turns=%d, want one for the mention with the CI row observed: %q", len(batches), batches)
+		strings.Contains(batches[0], "gh-ci1") {
+		t.Fatalf("saved retry changed its input: turns=%d batches=%q", len(batches), batches)
 	}
 }
 
@@ -263,11 +256,7 @@ func TestBatchResolve_ARowAtTheObservedWatermarkReachesTheTurn(t *testing.T) {
 }
 
 // A finished turn opens engagement, and engagement changes which rows dispatch.
-// Alice's mention runs and opens the window, Bob's mention is refused Busy, and
-// the batch re-feeds: Alice's plain message now dispatches and joins her group.
-// A turn id taken from the grown group missed the done check and ran Alice's
-// mention a second time.
-func TestBatchResolve_ABusyReFeedDoesNotRerunAFinishedTurn(t *testing.T) {
+func TestBatchResolve_ABusyReplayDoesNotRerunAFinishedTurn(t *testing.T) {
 	var batches []string
 	var db *DB
 	refused := false
@@ -290,10 +279,7 @@ func TestBatchResolve_ABusyReFeedDoesNotRerunAFinishedTurn(t *testing.T) {
 	if _, err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("first pass: %v", err)
 	}
-	expireBusyWait(t, loop, prJID)
-	if _, err := loop.processGroupMessages(prJID); err != nil {
-		t.Fatalf("re-feed: %v", err)
-	}
+	providerDue(t, loop, "gh-rc3")
 	ran := 0
 	for _, b := range batches {
 		if strings.Contains(b, `<message id="gh-rc1"`) {

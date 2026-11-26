@@ -122,7 +122,7 @@ func (s *Store) retireFolderTurns(ctx context.Context, folder string) (int, erro
 				break
 			}
 			where := []objstore.Cmp{
-				{Attr: attrTurnState, Op: objstore.Eq, Value: tc.State},
+				{Attr: attrTurnState, Op: objstore.Eq, Value: item.Attrs[attrTurnState]},
 				{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			}
 			for attr, value := range map[string]string{"attempt_id": tc.AttemptID, "input_last": tc.InputLast} {

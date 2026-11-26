@@ -327,7 +327,7 @@ func TestTurnControlProviderSavedReplay(t *testing.T) {
 	p.busy = true
 	providerDue(t, l, "refused")
 	waiting, ok := db.GetTurnContext("refused")
-	if !ok || waiting.State != store.TurnWaitingCapacity || waiting.Folder != "a" || waiting.CapacityFailures != 1 {
+	if !ok || waiting.State != store.TurnPendingRetry || waiting.Folder != "a" || waiting.RetryCount != 2 {
 		t.Fatalf("saved capacity binding changed: %+v", waiting)
 	}
 	p.busy = false

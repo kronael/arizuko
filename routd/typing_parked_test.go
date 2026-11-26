@@ -109,22 +109,6 @@ func TestTyping_ParkedChatDroppedClears(t *testing.T) {
 	}
 }
 
-// A Busy refusal keeps typing on; the re-dispatch ends it.
-func TestTyping_BusyKeepsTypingOn(t *testing.T) {
-	dl := &typingDeliverer{}
-	sr := &stubRunner{t: t, busy: true}
-	db, srv := newTypingRoutd(t, sr, dl)
-	sr.srv = srv
-	const jid = "slack:T/C/U1"
-	seedTypingMsg(t, db, srv, jid)
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
-		t.Fatal(err)
-	}
-	if dl.ons() == 0 || dl.offs() != 0 {
-		t.Fatalf("Busy: ons=%d offs=%d, want typing on and never off", dl.ons(), dl.offs())
-	}
-}
-
 // seedThreadMsg ingests an addressed message posted in thread topic of jid.
 func seedThreadMsg(t *testing.T, db *DB, srv *Server, jid, topic string) {
 	t.Helper()
