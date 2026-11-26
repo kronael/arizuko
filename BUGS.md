@@ -609,6 +609,13 @@ container has a logging driver that cannot supply `docker logs`.
 server error. No live instance was inspected or changed. The full router gate
 was interrupted once and was not repeated. Evidence: `tmp/state-final-routd.log`.
 
+**Reproduced 2026-11-26:** in `cut2`, based on
+`955e5ccc5156b79b22b29f9d68f3fc97f18ef867`, the serial `Test[A-H]` slice
+returned fixture `CreateTable` HTTP 500 failures from
+`TestApprovalRegistrationPrecedesRead`. SIGQUIT stopped only test PID 3251790
+at 321.319s. A fresh `TestApproval` slice passed in 16.678s. Evidence:
+`/tmp/cut2-routd-A-H.log` and `/tmp/cut2-routd-approval.log`.
+
 
 ## L862 — retry policy differs by feature (2026-11-14)
 
