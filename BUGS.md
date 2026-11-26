@@ -14,6 +14,18 @@
 > so counting one as open overstates the queue.
 
 
+## L956 — a Busy answer posts a failure notice and opens the breaker (2026-11-26)
+
+The one-state cut (`6f56958aa`) maps runed `Busy` to `OutcomeError`, so
+`classifyTurn` trips. A full runed is a normal wait, not a failed run.
+**Measured:** a typing-deliverer probe (Busy stub, `slack:T/C/U1`) at
+`59a18a53f13868900925d11c552e8378605a1601` sends "Agent could not complete the
+request. Retry scheduled. Retry 1 at …", turns typing on then off, and leaves
+turn control `phase=open folder=demo`. At `955e5ccc5` the same probe sends
+nothing, keeps typing on, and leaves turn control empty (L897 behaviour).
+**Fix target:** Busy stays an ordinary `pending_retry` deferral with the shared
+retry budget, but it sends no notice, keeps typing on and does not trip.
+
 ## L955 — the spec checker rejects the repository's lifecycle and index forms (2026-11-26, open — needs sign-off)
 
 The installed `speclint` accepts only `draft`, `experiment`, `planned`,
