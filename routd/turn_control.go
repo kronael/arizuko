@@ -261,6 +261,9 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 		tc.NextAttemptAt = maxTime(tc.NextAttemptAt, q.now().Add(time.Hour))
 	}
 	tc.FailureCause = decision.cause
+	if out.Busy && runErr == nil && retryDecision.Stop {
+		tc.FailureCause = "Execution capacity unavailable"
+	}
 	for {
 		before, exists, err := l.db.store().ReadTurnControl(context.Background())
 		if err != nil {
@@ -318,7 +321,7 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 		if shouldRetry {
 			ok, err = l.db.store().DeferTurn(context.Background(), store.DeferredTurn{Turn: tc,
 				PriorCursor: l.db.GetAgentCursor(tc.ChatJID), ControlBefore: prior, ControlAfter: after})
-		} else if after != nil && (tc.State == store.TurnRunning || tc.State == store.TurnPendingRetry) {
+		} else if (after != nil || tc.FailureCause != "") && (tc.State == store.TurnRunning || tc.State == store.TurnPendingRetry) {
 			ok, err = l.db.store().FinishControlledTurn(context.Background(), tc, prior, after)
 		} else if after != nil && decision.trip {
 			ok, err = l.db.store().RecordControlledStatus(context.Background(), tc, prior, *after)

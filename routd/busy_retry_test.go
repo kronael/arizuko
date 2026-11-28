@@ -248,12 +248,20 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 		if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != count {
 			t.Fatalf("deferral %d: %+v", count, tc)
 		}
+		if sent := dl.messages(); len(sent) != 0 {
+			t.Fatalf("deferral %d sent notices: %q", count, sent)
+		}
+		if dl.offs() != 0 {
+			t.Fatalf("deferral %d stopped typing: %+v", count, dl.snapshot())
+		}
 		providerDue(t, srv.loop, tc.TurnID)
 	}
 	tc, _ := db.GetTurnContext("tm1")
 	control, exists, err := db.store().ReadTurnControl(t.Context())
 	sent := dl.messages()
-	if tc.State != store.TurnDone || tc.RetryCount != 9 || len(sent) != 0 || exists || err != nil {
+	if tc.State != store.TurnDone || tc.RetryCount != 9 || len(sent) != 1 ||
+		sent[0] != "Execution capacity unavailable. Automatic retries stopped." || exists || err != nil {
 		t.Errorf("exhaustion: turn=%+v sent=%q control=%+v exists=%v err=%v", tc, sent, control, exists, err)
 	}
+	assertTypingCleared(t, &dl.typingDeliverer)
 }
