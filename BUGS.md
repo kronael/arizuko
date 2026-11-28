@@ -14,6 +14,17 @@
 > so counting one as open overstates the queue.
 
 
+## L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
+
+After L956 (`c1200414f`), a Busy turn that spends the last retry finishes as
+`endFailed` and the chat gets nothing. `TestBusyExhaustionDoesNotTripControl`
+asserts `len(sent) == 0` at exhaustion. At `955e5ccc5`, `RecordCapacityFailure`
+on `decision.Stop` set `failure_cause` "Execution capacity unavailable" and
+`status_owed` "final", and `runBoundTurn` published it.
+**Measured:** code read of both SHAs, plus the new test's own assertion.
+**Fix target:** exhaustion posts the final "Execution capacity unavailable"
+notice; earlier Busy deferrals stay silent; turn control stays untouched.
+
 ## ✅ FIXED 2026-11-28 c1200414f3aeda9854089391b3444dd56a9a07dc L956 — a Busy answer posts a failure notice and opens the breaker (2026-11-26)
 
 The one-state cut (`6f56958aa`) maps runed `Busy` to `OutcomeError`, so
