@@ -14,7 +14,7 @@
 > so counting one as open overstates the queue.
 
 
-## L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
+## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
 After L956 (`c1200414f`), a Busy turn that spends the last retry finishes as
 `endFailed` and the chat gets nothing. `TestBusyExhaustionDoesNotTripControl`
@@ -24,6 +24,9 @@ on `decision.Stop` set `failure_cause` "Execution capacity unavailable" and
 **Measured:** code read of both SHAs, plus the new test's own assertion.
 **Fix target:** exhaustion posts the final "Execution capacity unavailable"
 notice; earlier Busy deferrals stay silent; turn control stays untouched.
+**Regression:** `routd/busy_retry_test.go::TestBusyExhaustionDoesNotTripControl`
+requires exactly one final capacity notice and typing off after silent deferrals.
+It fails without the fix and with a generic failure cause, and passes with the fix.
 
 ## ✅ FIXED 2026-11-28 c1200414f3aeda9854089391b3444dd56a9a07dc L956 — a Busy answer posts a failure notice and opens the breaker (2026-11-26)
 
