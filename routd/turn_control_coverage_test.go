@@ -30,7 +30,8 @@ func TestTurnControlBusyProbeSpendsRetry(t *testing.T) {
 	pause, _ := db.store().ReadModelPause(t.Context(), "a")
 	if err != nil || after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount+1 ||
 		control.Phase != "open" || control.ProbeAttemptID != "" || after.NextAttemptAt.IsZero() ||
-		control.Episode == prior.Episode || control.ProbeTurnID != before.TurnID || pause == nil ||
+		control.Episode != prior.Episode || control.ProbeTurnID != before.TurnID || pause == nil ||
+		!control.NextProbeAt.Equal(after.NextAttemptAt) ||
 		len(p.kills) != 0 || p.stops != 0 {
 		t.Fatalf("busy probe changed retry ownership: turn=%+v control=%+v err=%v", after, control, err)
 	}

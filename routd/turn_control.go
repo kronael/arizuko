@@ -179,6 +179,9 @@ func (q *turnControl) admit(l *Loop, tc TurnContext, admission *store.TurnAdmiss
 }
 
 func classifyTurn(out runedv1.RunOutcome, err error, result store.TurnInfo, replied bool) turnDecision {
+	if out.Busy && err == nil {
+		return turnDecision{retry: !replied && (result.Status == "pending" || result.Status == "")}
+	}
 	if errors.Is(err, context.Canceled) {
 		return turnDecision{}
 	}
@@ -294,6 +297,14 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 		} else if owned && work.probe != nil {
 			next := before
 			next.Phase, next.ProbeAttemptID = "open", ""
+			if out.Busy {
+				if shouldRetry {
+					next.NextProbeAt = tc.NextAttemptAt
+				} else {
+					next.ProbeTurnID = ""
+					next.NextProbeAt = q.now().Add(time.Hour)
+				}
+			}
 			if before.Episode != work.probe.Episode {
 				next = before
 			}

@@ -3,6 +3,7 @@ package routd
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -139,5 +140,120 @@ func TestLegacyCapacityReplaysSavedInput(t *testing.T) {
 	}
 	if _, err := loop.processGroupMessages(input.ChatJID); err != nil || runner.gotTurn != "later" || strings.Contains(runner.gotBatch, `<message id="legacy"`) {
 		t.Fatalf("next turn includes saved input: turn=%q batch=%s err=%v", runner.gotTurn, runner.gotBatch, err)
+	}
+}
+
+type busyDeliverer struct {
+	typingDeliverer
+	mu   sync.Mutex
+	sent []string
+}
+
+func (d *busyDeliverer) Send(_, text, _, _, _, _ string, _ string) (string, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.sent = append(d.sent, text)
+	return "pid-1", nil
+}
+
+func (d *busyDeliverer) messages() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]string(nil), d.sent...)
+}
+
+func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
+	dl := &busyDeliverer{}
+	runner := &stubRunner{t: t, busy: true}
+	db, srv := newTypingRoutd(t, runner, dl)
+	runner.srv = srv
+	const jid = "slack:T/C/U1"
+	seedTypingMsg(t, db, srv, jid)
+	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+		t.Fatal(err)
+	}
+	tc, ok := db.GetTurnContext("tm1")
+	if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || tc.StatusOwed != "" {
+		t.Fatalf("deferred turn: %+v, found=%v", tc, ok)
+	}
+	if sent := dl.messages(); len(sent) != 0 {
+		t.Errorf("busy sent notices: %q", sent)
+	}
+	events := dl.snapshot()
+	if len(events) == 0 || !events[0].on || dl.offs() != 0 {
+		t.Errorf("typing while deferred: %+v", events)
+	}
+	control, exists, err := db.store().ReadTurnControl(t.Context())
+	if err != nil || exists {
+		t.Errorf("busy changed turn control: %+v exists=%v err=%v", control, exists, err)
+	}
+	runner.busy = false
+	providerDue(t, srv.loop, tc.TurnID)
+	tc, _ = db.GetTurnContext(tc.TurnID)
+	if tc.State != store.TurnDone || tc.RetryCount != 1 {
+		t.Errorf("replayed turn: %+v", tc)
+	}
+	assertTypingCleared(t, &dl.typingDeliverer)
+	if sent := dl.messages(); len(sent) != 1 || sent[0] != "hello back" {
+		t.Errorf("busy replay sent unexpected messages: %q", sent)
+	}
+}
+
+func TestBusyProbeDoesNotTripControl(t *testing.T) {
+	db, loop, _, tc, _ := deferredFixture(t)
+	loop.q.now = func() time.Time { return tc.NextAttemptAt }
+	loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
+	})
+	if _, err := loop.replay(tc.TurnID); err != nil {
+		t.Fatal(err)
+	}
+	before, _, err := db.store().ReadTurnControl(t.Context())
+	if err != nil || before.Phase != "open" {
+		t.Fatalf("initial failure: %+v err=%v", before, err)
+	}
+	loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{
+			Op: objstore.Update, Entity: store.TurnContexts,
+			Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: tc.TurnID},
+			Attrs: map[string]string{"status_owed": "running"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return runedv1.RunOutcome{Busy: true}, nil
+	})
+	providerDue(t, loop, tc.TurnID)
+	after, _, err := db.store().ReadTurnControl(t.Context())
+	tc, _ = db.GetTurnContext(tc.TurnID)
+	if err != nil || after.Phase != "open" || after.Episode != before.Episode || after.ProbeTurnID != before.ProbeTurnID || after.ProbeAttemptID != "" {
+		t.Errorf("busy probe changed control: before=%+v after=%+v err=%v", before, after, err)
+	}
+	if tc.State != store.TurnPendingRetry || tc.RetryCount != 2 || tc.StatusOwed != "" {
+		t.Errorf("busy probe turn: %+v", tc)
+	}
+}
+
+func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
+	dl := &busyDeliverer{}
+	runner := &stubRunner{t: t, busy: true}
+	db, srv := newTypingRoutd(t, runner, dl)
+	runner.srv = srv
+	const jid = "slack:T/C/U1"
+	seedTypingMsg(t, db, srv, jid)
+	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+		t.Fatal(err)
+	}
+	for count := 1; count < 10; count++ {
+		tc, ok := db.GetTurnContext("tm1")
+		if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != count {
+			t.Fatalf("deferral %d: %+v", count, tc)
+		}
+		providerDue(t, srv.loop, tc.TurnID)
+	}
+	tc, _ := db.GetTurnContext("tm1")
+	control, exists, err := db.store().ReadTurnControl(t.Context())
+	sent := dl.messages()
+	if tc.State != store.TurnDone || tc.RetryCount != 9 || len(sent) != 0 || exists || err != nil {
+		t.Errorf("exhaustion: turn=%+v sent=%q control=%+v exists=%v err=%v", tc, sent, control, exists, err)
 	}
 }

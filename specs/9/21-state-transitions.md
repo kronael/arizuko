@@ -179,10 +179,11 @@ from the state-transition implementation may be removed.
 
 ## Capacity retry transitions
 
-A Busy result is a transient execution failure. `DeferTurn` saves the exact
+A Busy result defers execution. `DeferTurn` saves the exact
 input keys and deadline as `pending_retry`, advances the chat cursor and spends
-the common retry budget. The tenth failure stops. Admission, breaker probes,
-replay and owed status use the same path as other transient execution failures.
+the common retry budget. The tenth failure stops. Busy sends no failure or retry
+notice and does not trip turn control. A deferred Busy turn keeps typing on
+until replay. Admission, breaker probes and replay use the common retry path.
 New messages form the next turn; they neither join the saved batch nor change
 its deadline. Local admission refusals leave input unread and spend no retry.
 
@@ -983,8 +984,9 @@ The consumer processes returned runs, then parks open state at `next_probe_at`.
 Only the consumer can postpone work; concurrent producers always make it due.
 Turn lifecycle, unread-span and route/group changes also schedule reconciliation.
 Runtime recovery reads returned turns only when this work is due. Startup
-still reconciles live turns. A busy probe schedules another attempt in 30 s;
-a failed transition leaves its work pending. The work survives archival until
+still reconciles live turns. A deferred Busy probe uses the common retry deadline
+without a new breaker episode.
+A failed transition leaves its work pending. The work survives archival until
 the breaker leaves probe state. Probe interruption compares the observed control
 state and atomically guards the hydrated turn lifecycle, so a concurrent
 successful completion cannot be reopened. Acknowledgment and rescheduling bind the

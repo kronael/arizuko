@@ -102,7 +102,7 @@ in `schedule_test.go` cover firing and retry behavior.
   | `error`, no reply, not `terminal`                  | saves the input, opens the instance breaker for this folder, retries on the schedule                                                                    |
   | `error` with a reply, retries spent, or `terminal` | edits the turn status to the final cause, advances                                                                                                      |
   | timeout or a `checkpoint` result                   | queues a continuation turn, never a retry; the eighth continuation with no new message in the topic ends the work with a final status (`checkpoint.go`) |
-  | `busy`                                             | saves input as `pending_retry`, advances the chat cursor and spends the common retry budget                                                             |
+  | `busy`                                             | saves input as `pending_retry`, advances the cursor and spends common retries; keeps typing on, sends no notice and does not trip turn control          |
   | a transport failure                                | does not advance; the next poll feeds the batch again                                                                                                   |
 
 - **Terminal.** runed decides whether a failure is terminal; a run timeout is terminal. routd never parses runed's text to decide. The status names a short cause from a fixed list (`turnFailureCause` in `turn_status.go`); no error prose reaches the chat.

@@ -304,7 +304,7 @@ func (s *Store) DeferTurn(ctx context.Context, d DeferredTurn) (bool, error) {
 		{Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: map[string]string{
 			attrTurnState: TurnPendingRetry, attrTurnRetryCount: strconv.Itoa(tc.RetryCount + 1),
 			"input_keys": string(input), "ambient_keys": string(ambient), "input_last": tc.InputLast,
-			"next_attempt_at": core.TS(tc.NextAttemptAt), "failure_cause": tc.FailureCause, "status_owed": "waiting",
+			"next_attempt_at": core.TS(tc.NextAttemptAt), "failure_cause": tc.FailureCause,
 		}, Cond: objstore.Cond{Where: []objstore.Cmp{
 			{Attr: attrTurnState, Op: objstore.Eq, Value: TurnRunning},
 			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID},
@@ -313,6 +313,11 @@ func (s *Store) DeferTurn(ctx context.Context, d DeferredTurn) (bool, error) {
 			count,
 		}}},
 		{Op: objstore.Update, Entity: Chats, Key: chat, Attrs: map[string]string{AttrChatAgentCursor: max(d.PriorCursor, tc.InputLast)}, Cond: objstore.Cond{Where: []objstore.Cmp{cursor}}},
+	}
+	if tc.FailureCause != "" {
+		writes[0].Attrs["status_owed"] = "waiting"
+	} else {
+		writes[0].Remove = []string{"status_owed"}
 	}
 	if d.ControlAfter != nil {
 		writes = append(writes, controlWrite(d.ControlBefore, *d.ControlAfter))
@@ -403,7 +408,7 @@ func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
 			attrIs("next_attempt_at", core.TS(tc.NextAttemptAt)),
 			{Attr: "next_attempt_at", Op: objstore.Le, Value: core.TS(now)},
 		}}}
-	if tc.RetryCount > 0 {
+	if tc.RetryCount > 0 && tc.FailureCause != "" {
 		update.Attrs["status_owed"] = "running"
 	}
 	return s.TryWriteEntities(ctx, checks, append(writes, update)...)

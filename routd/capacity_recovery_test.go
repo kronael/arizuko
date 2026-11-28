@@ -54,11 +54,11 @@ func TestDeferredProbeRestartRearmsWithoutKill(t *testing.T) {
 		t.Fatalf("wait: %+v, %v", tc, err)
 	}
 	probe := store.TurnControlState{Phase: "probe", Episode: "episode", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID, NextProbeAt: tc.NextAttemptAt}
-	before, _, err := db.store().ReadTurnControl(t.Context())
-	if err != nil {
-		t.Fatal(err)
+	before, exists, err := db.store().ReadTurnControl(t.Context())
+	if err != nil || exists {
+		t.Fatalf("busy opened turn control: %+v exists=%v err=%v", before, exists, err)
 	}
-	if ok, err := db.store().WriteTurnControl(t.Context(), &before, probe); err != nil || !ok {
+	if ok, err := db.store().WriteTurnControl(t.Context(), nil, probe); err != nil || !ok {
 		t.Fatalf("probe: %v %v", ok, err)
 	}
 	if err := loop.q.recover(loop, true); err != nil {

@@ -693,7 +693,9 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return false, "", err
 	}
 	if deferred {
-		l.pauseProgress(replyJID, topic, out.RunID)
+		if !out.Busy {
+			l.pauseProgress(replyJID, topic, out.RunID)
+		}
 		return false, "", nil
 	}
 	if out.Outcome == runedv1.OutcomeError {
