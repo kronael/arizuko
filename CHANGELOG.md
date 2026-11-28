@@ -13,6 +13,33 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.32] — 2026-11-28
+
+> arizuko v0.75.32 — one deferred turn state
+>
+> A turn that cannot start yet now waits like any other retry, so the core is smaller and the chat stays quiet.
+>
+> • Turns — when the run host is full, typing stays on and no failure notice appears; after ten refusals the chat reads "Execution capacity unavailable".
+> • Core — `pending_retry` is the only deferred turn state; turns saved by older releases still replay.
+> • Docs — eight shipped phase 5–6 specs now live in the docs of the code they describe.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Changed
+
+- routd folds `waiting_capacity` into `pending_retry` (spec 9/21): a runed
+  `busy` answer saves the input, advances the chat cursor and spends the
+  common retry budget. About 240 production lines go. Stored
+  `waiting_capacity` rows still decode and replay.
+- Specs 5/9, 6/34, 6/45, 6/47, 6/48, 6/49, 6/50 and 6/53 are retired into
+  the docs of their owning packages.
+
+### Fixed
+
+- A `busy` answer keeps typing on, sends no notice and leaves turn control
+  closed (L956); the tenth one sends the final "Execution capacity
+  unavailable" notice (L957).
+
 ## [v0.75.31] — 2026-11-26
 
 > arizuko v0.75.31 — phase 6 closed
