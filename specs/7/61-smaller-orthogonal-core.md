@@ -308,7 +308,7 @@ condition, verbatim: "yes go oc! if they dont cut important features". Sections
 | --- | ----------------------------------------------------------------- | ------------------------------------------------ |
 | 1   | Delete the mid-turn steer chain that no production code reached   | done, `3bd8e6a79e2dcec9f44b22d1d0f98de40c564048` |
 | 2   | One deferred turn state: `waiting_capacity` joins `pending_retry` | done, `6f56958aa8308383bdc29d541ca91042a8303fd8` |
-| 3   | Delete the `model_pauses` entity; the operator retries a row now  | done                                             |
+| 3   | Delete the `model_pauses` entity; the operator retries a row now  | done, `294fd024d31cbfa983a6f9ecdfa97c57f553f692` |
 
 Cut 3 leaves two facts, and each has one owner:
 
@@ -389,6 +389,17 @@ refusal ends its turn and leaves no deferred turn to carry it.
 - The audit row of a retry is not in one batch with the write. The retry writes
   the breaker and the turn in one guarded batch, and resreg records the call
   after it.
+
+### Measured size of cut 3
+
+`git diff --numstat aa4c7b371492a91602391cc821198adebf5efbaa 294fd024d31cbfa983a6f9ecdfa97c57f553f692`,
+Go files only: production code 359 lines added and 574 removed; test code 414
+added and 617 removed. The plan estimated 520 production lines removed. The
+difference is the operator resource, its dashboard page and the retry, which
+the plan did not count, and `refuse`, which stays.
+
+The hold scope of a provider refusal changed after this cut:
+[9/21-state-transitions](../9/21-state-transitions.md) states it.
 
 ## Open questions
 
