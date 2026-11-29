@@ -24,6 +24,7 @@ type pauseProvider struct {
 	srv          *Server
 	runs         []runedv1.RunRequest
 	reasons      []string
+	resetAt      string
 	blockAt      int
 	started      chan struct{}
 	release      chan struct{}
@@ -70,7 +71,7 @@ func (p *pauseProvider) Run(_ context.Context, req runedv1.RunRequest) (runedv1.
 	}
 	if reason != "" {
 		result.Status, result.Error = "error", "provider error envelope"
-		result.ProviderFailure = &apiv1.ProviderFailure{Reason: reason}
+		result.ProviderFailure = &apiv1.ProviderFailure{Reason: reason, ResetAt: p.resetAt}
 	}
 	if _, err := p.srv.mcpSubmitTurn(string(req.Folder), result); err != nil {
 		return runedv1.RunOutcome{}, err

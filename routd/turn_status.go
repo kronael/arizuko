@@ -618,13 +618,10 @@ func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
 		status.cause = "Agent could not complete the request"
 	}
 	if current.State == store.TurnRunning && current.AttemptID != "" && current.ProviderFailureAttempt == current.AttemptID {
-		control, _, err := l.db.store().ReadTurnControl(context.Background())
-		if err != nil {
-			return err
-		}
-		status.at = control.NextProbeAt
+		decision := retry.Next(current.RetryCount, retry.Failure{Kind: current.ProviderFailureKind, RetryAt: current.NextAttemptAt}, l.q.now(), time.Time{})
+		status.at = decision.NextAt
 		status.retry++
-		if retry.Next(current.RetryCount, retry.Failure{Kind: current.ProviderFailureKind, RetryAt: current.NextAttemptAt}, l.q.now(), time.Time{}).Stop {
+		if decision.Stop {
 			status.phase = "final"
 			status.retry = current.RetryCount
 		}

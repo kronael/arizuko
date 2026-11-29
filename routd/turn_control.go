@@ -361,20 +361,27 @@ func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.
 		if exists {
 			prior = &before
 		}
-		after := before
-		after.Episode, after.Folder, after.Reason = randHex(16), "", reason
 		current.FailureCause = "Model unavailable"
 		current.NextAttemptAt = failure.RetryAt
 		current.ProviderFailureKind = failure.Kind
-		if !exists || before.Phase == "closed" ||
-			(before.ProbeTurnID == tc.TurnID && before.ProbeAttemptID == tc.AttemptID) {
+		held := ""
+		if !failure.RetryAt.IsZero() {
+			held = tc.Folder
+		}
+		owned := before.ProbeTurnID == tc.TurnID && before.ProbeAttemptID == tc.AttemptID
+		after := before
+		switch {
+		case !exists || before.Phase == "closed" || owned || (held == "" && before.Folder != ""):
 			decision := retry.Next(current.RetryCount, failure, now, time.Time{})
 			nextProbe := decision.NextAt
 			if decision.Stop {
 				nextProbe = maxTime(failure.RetryAt, now.Add(time.Hour))
 			}
-			after.Phase, after.NextProbeAt = "open", nextProbe
-			after.ProbeTurnID, after.ProbeAttemptID = tc.TurnID, tc.AttemptID
+			after = store.TurnControlState{Phase: "open", Episode: randHex(16), Folder: held, Reason: reason,
+				NextProbeAt: nextProbe, ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID,
+				Successor: owned && before.Successor}
+		case held == "":
+			after.Episode, after.Reason = randHex(16), reason
 		}
 		ok, err = l.db.store().RecordControlledProviderFailure(ctx, current, prior, &after)
 		if err != nil || ok {

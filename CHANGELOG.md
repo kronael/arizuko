@@ -24,6 +24,13 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   deferred turn together with the breaker that holds its folder, or the breaker
   alone. A `model_pauses` table that a live instance already holds stays unread.
 
+### Fixed
+
+- A provider refusal that names a future reset holds only the folder of the
+  refused turn until the reset; every other folder runs (L958). A refusal with
+  no reset still holds every folder. On krons one folder's monthly spend cap had
+  held every folder for 11 hours.
+
 ### Removed
 
 - `arizuko model-pauses`, `/v1/model_pauses`, `list_model_pauses`,

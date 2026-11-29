@@ -98,7 +98,7 @@ in `schedule_test.go` cover firing and retry behavior.
   | `ok`                                               | advances the cursor and the observed cursor, ends the turn                                                                                              |
   | `silent`                                           | does the same and counts no output                                                                                                                      |
   | `ok` with no result and no bot row                 | tells the chat and never retries, because a clean run that delivered nothing is a fault                                                                 |
-  | `submit_turn.provider_failure`                     | records the failure and opens the instance breaker for every folder                                                                                     |
+  | `submit_turn.provider_failure`                     | records the failure and opens the instance breaker: for the turn's folder when the refusal names a reset, else for every folder                         |
   | `error`, no reply, not `terminal`                  | saves the input, opens the instance breaker for this folder, retries on the schedule                                                                    |
   | `error` with a reply, retries spent, or `terminal` | edits the turn status to the final cause, advances                                                                                                      |
   | timeout or a `checkpoint` result                   | queues a continuation turn, never a retry; the eighth continuation with no new message in the topic ends the work with a final status (`checkpoint.go`) |
@@ -108,7 +108,7 @@ in `schedule_test.go` cover firing and retry behavior.
 - **Terminal.** runed decides whether a failure is terminal; a run timeout is terminal. routd never parses runed's text to decide. The status names a short cause from a fixed list (`turnFailureCause` in `turn_status.go`); no error prose reaches the chat.
 - **Attachment retries.** Failed attachment fetches retain their message and retry deadline across restarts. A transient failure postpones the turn; a terminal failure adds an unavailable marker.
 - **Retry schedule.** A failed turn gets up to nine retries. The delay starts at 30 seconds, doubles, and caps at one hour. The tenth failure stops. A waiting retry saves its input keys and due time on `turn_context` and releases the chat cursor. The poll replays the saved binding. A retry never re-elevates a `/root` turn: only the first attempt reads the pending elevation of its input rows (`dispatch.go`).
-- **Instance breaker.** A failed execution opens the `turn_control` singleton for the folder that failed (`folder`): that folder launches no new agent until the failed turn's due retry, the one probe, runs without failure, and other folders run; a second folder that fails waits on its own turn's retry. A provider refusal holds every folder (`folder` empty). The first failure that is never retried holds for 30 s and the folder's next turn probes. After the probe turn exhausts its retries the breaker stays open one hour. No admission waits for one named turn: once the breaker is due, the next turn its folder admits probes (under a breaker that holds every folder, the due probe owner's folder goes first); the 30 s recovery tick consumes due control work and wakes refused candidates. Active probe recovery remains pending until it rearms or closes the breaker. An intentional stop never opens it.
+- **Instance breaker.** A failed execution opens the `turn_control` singleton for the folder that failed (`folder`): that folder launches no new agent until the failed turn's due retry, the one probe, runs without failure, and other folders run; a second folder that fails waits on its own turn's retry. A provider refusal that names a future reset holds its folder until the reset. A provider refusal with no reset holds every folder (`folder` empty) and takes the breaker from a folder hold. The first failure that is never retried holds for 30 s and the folder's next turn probes. After the probe turn exhausts its retries the breaker stays open one hour. No admission waits for one named turn: once the breaker is due, the next turn its folder admits probes (under a breaker that holds every folder, the due probe owner's folder goes first); the 30 s recovery tick consumes due control work and wakes refused candidates. Active probe recovery remains pending until it rearms or closes the breaker. An intentional stop never opens it.
 - **Turn lifecycle.** `submit_turn` is hidden from `tools/list`. A provider refusal records the
   attempt and holds input without a `turn_results` row or final delivery. A `refused` result (the
   model declined the request) and a `budget` result (the gateway refused a model call over a spent
@@ -202,7 +202,7 @@ owns default policy and local overrides.
 notice/verdict agreement and tools without keys.
 `dashd/approvals_page_test.go` checks that the page shows routd's strings.
 
-## Provider refusals pause the instance
+## A provider refusal holds one folder or every folder
 
 `ProviderFailure` comes from an attempt-ending provider error. Authentication
 and unknown reasons are permanent. Outage and rate limit are transient. Spend
@@ -210,8 +210,14 @@ limit is transient only when the report includes a future reset. A transient
 failure retains its future reset as the earliest retry time.
 
 One guarded batch records the classification for the exact attempt and opens the
-instance breaker for every folder, with the provider's `reason` on the breaker.
-Later callbacks from that attempt are closed. Completion applies the stored
+instance breaker, with the provider's `reason` on the breaker. A refusal that
+retains a future reset is about the folder's model, so the breaker holds only
+the folder of the refused turn until the reset, and every other folder runs. A
+refusal with no reset holds every folder and keeps its probe; it takes the
+breaker from a folder hold, with its own due time. A refusal for one folder
+leaves a breaker that another turn owns: its turn waits on its own due time and
+on the input order of its folder. A hold for one model or one credential inside
+a folder is not built. Later callbacks from that attempt are closed. Completion applies the stored
 classification and the normal turn eligibility gates: a transient refusal leaves
 the turn `pending_retry` with the cause "Model unavailable", due at the
 provider's reset or the next step of the retry schedule. A successful probe

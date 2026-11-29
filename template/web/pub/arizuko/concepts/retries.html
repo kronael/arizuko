@@ -85,7 +85,7 @@ Retry 1 is running.</code></pre>
     <p>The breaker is the singleton <code>turn_control</code> row, so it survives a restart. Startup reads it before <code>routd</code> admits work. An operator stop never opens it. Only a probe closes it. The operator's retry makes it due now and changes nothing else.</p>
 
     <h2 id="provider-pause">A provider refusal uses the same breaker</h2>
-    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. Every folder of an instance shares the provider credential, so the refusal opens the instance breaker. The refused turn keeps its input and retries on the normal schedule. The first retry is never earlier than the reset time that the provider reports. The status message names the cause <code>Model unavailable</code>.</p>
+    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. A refusal that names a reset time is about the model of one folder, so the breaker holds that folder until the reset and the other folders run. A refusal with no reset time holds every folder. The refused turn keeps its input and retries on the normal schedule. The first retry is never earlier than the reset time that the provider reports. The status message names the cause <code>Model unavailable</code>.</p>
     <pre><code>provider refusal ──► breaker open, input saved, due no earlier than reset
                                    │
                                    ▼
@@ -130,7 +130,7 @@ did not complete.&lt;/system-note&gt;</code></pre>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/retries.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-25">2026-11-25</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

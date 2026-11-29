@@ -153,6 +153,16 @@ is permanent; outage and rate limiting are transient. A spend limit is permanent
 unless a valid future reset proves it temporary. Unknown reasons stop. Only a
 transient class retains its future reset as a retry lower bound.
 
+A refusal that retains a future reset is about the model of one folder, because
+the model is set for each folder. It holds the folder of the refused turn until
+the reset: `turn_control.folder` names that folder, and every other folder runs.
+A refusal with no reset holds every folder and keeps its probe. That refusal
+takes the breaker from a folder hold, with its own probe and due time. A refusal
+for one folder leaves a breaker that another turn owns; its turn waits on its
+own due time and on the input order of its folder. The operator's retry
+(`RetryNow`) makes a hold due now, alone or in one batch with a deferred turn.
+A hold for one model or one credential inside a folder is not built.
+
 The refusal callback atomically stores `provider_failure_kind` with the attempt
 marker and reset. Completion and notices consume that stored fact; another
 folder's pause or an elapsed reset cannot change it. The callback does not charge

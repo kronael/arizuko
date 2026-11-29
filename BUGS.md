@@ -195,7 +195,7 @@ already runs on that path alone
 (`routd/turn_control_folder_test.go::TestBreakerStaysOnItsFolderWhenASecondFolderFails`).
 The breaker is still the mechanism of three things: the provider refusal that
 holds folders, with the operator's `turn_control` list and retry
-(`routd/README.md` § "Provider refusals pause the instance"), the restart recovery of a running
+(`routd/README.md` § "A provider refusal holds one folder or every folder"), the restart recovery of a running
 turn (`interrupt`, `recover`), and the write that records a failed turn's final
 status (`FinishControlledTurn`, `RecordControlledStatus`).
 **Measured:** `TurnControlState`, `ControlBefore`/`ControlAfter`, `turnWork` and
