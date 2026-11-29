@@ -202,7 +202,7 @@ assertions in the acceptance section.
   job: connect OpenRouter and describe model billing separately from tool accounts
   names: ['/dash/me/connections']
   never: let the request choose another user's scope_id
-- path: dashd/me_env.go (changed)
+- path: dashd/me_secrets.go (changed)
   job: import native OAuth results and show missing credentials as refusal
   names: ['/dash/me/env']
   never: label an absent personal key as an active operator fallback
