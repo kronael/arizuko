@@ -53,14 +53,16 @@ the stub serves the envelope routd serves.
 bare array of `resources.RouteTokensRow`. `routd/route_tokens_resource.go`
 answers `{"tokens":[…]}` of `ipc.RouteTokenInfo`. `/dash/tokens/<folder>/` then
 shows "could not reach routd for token data" and the operator cannot see or
-revoke a token there. dashd's test stub serves a bare array, so the suite stays
-green.
+revoke a token there. The reader also sends `?folder=`, and routd's
+`routeTokensOwner` reads `?owner_folder=`, so a service caller would list the
+tokens of the empty owner, which are none. dashd's test stub serves a bare array
+keyed on `folder`, so the suite stays green.
 **Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
 `dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/route_tokens` fails
 with "json: cannot unmarshal object into Go value of type
 []resources.RouteTokensRow".
-**Fix target:** `listRouteTokens` decodes routd's envelope into
-`ipc.RouteTokenInfo`, and the stub serves the envelope routd serves.
+**Fix target:** `listRouteTokens` sends `owner_folder`, decodes routd's envelope
+into `ipc.RouteTokenInfo`, and the stub hands the route to routd's own handler.
 
 ## L961 — `dashd/README.md` states two `/v1` writes and omits three files (2026-11-29)
 

@@ -37,7 +37,8 @@ import (
 func stubRoutd(t *testing.T, db objstore.Store) string {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle("PATCH /v1/groups/{folder}", routd.NewServer(routd.OpenOver(db), nil, nil, nil, 0, "").Handler())
+	owner := routd.NewServer(routd.OpenOver(db), nil, nil, nil, 0, "").Handler()
+	mux.Handle("PATCH /v1/groups/{folder}", owner)
 
 	// routd serves the group list as [{"folder":…}] — the shape the live
 	// /v1/groups answers, which is what dashd's pages now read instead of the
@@ -229,32 +230,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 		writeStubJSON(w, out)
 	})
 
-	mux.HandleFunc("GET /v1/route_tokens", func(w http.ResponseWriter, r *http.Request) {
-		folder := r.URL.Query().Get("folder")
-		items, err := stubItems(r, db, store.RouteTokens)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		out := []resources.RouteTokensRow{}
-		for _, it := range items {
-			if it.Attrs["owner_folder"] != folder {
-				continue
-			}
-			out = append(out, resources.RouteTokensRow{
-				TokenHash:    it.Key.Sort,
-				JID:          it.Attrs["jid"],
-				OwnerFolder:  it.Attrs["owner_folder"],
-				TargetFolder: it.Attrs["target_folder"],
-				CreatedAt:    it.Attrs["created_at"],
-				Context:      it.Attrs["context"],
-			})
-		}
-		slices.SortFunc(out, func(a, b resources.RouteTokensRow) int {
-			return strings.Compare(b.CreatedAt, a.CreatedAt)
-		})
-		writeStubJSON(w, out)
-	})
+	mux.Handle("GET /v1/route_tokens", owner)
 
 	// The acl list answers an ENVELOPE, {"folder":…,"acl":[…]}, and filters on an
 	// exact scope match — both mirrored here, because a stub that returned a bare

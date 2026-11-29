@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"time"
 
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
@@ -36,11 +38,10 @@ func (d *dash) handleTokensFolder(w http.ResponseWriter, r *http.Request) {
 			`<form method="post" action="/dash/tokens/%s/%s/revoke">`+
 				`<button class="btn btn-danger btn-sm" type="submit">revoke</button></form>`,
 			folderPath(folder), esc(url.PathEscape(t.JID)))
-		iso := t.CreatedAt
 		tableRows = append(tableRows, []string{
 			fmt.Sprintf(`<code>%s</code>`, esc(t.JID)),
 			esc(kind),
-			abbrTS(iso),
+			abbrTS(t.CreatedAt.UTC().Format(time.RFC3339)),
 			esc(t.Context),
 			revoke,
 		})
@@ -79,20 +80,22 @@ func (d *dash) handleTokensRevoke(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/dash/tokens/"+folderPath(folder)+"/", http.StatusSeeOther)
 }
 
-func (d *dash) listRouteTokens(ctx context.Context, folder string) ([]resources.RouteTokensRow, error) {
+func (d *dash) listRouteTokens(ctx context.Context, folder string) ([]ipc.RouteTokenInfo, error) {
 	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/route_tokens?folder="+url.QueryEscape(folder), nil)
+		"/v1/route_tokens?owner_folder="+url.QueryEscape(folder), nil)
 	if err != nil {
 		return nil, err
 	}
 	if status < 200 || status >= 300 {
 		return nil, fmt.Errorf("routd /v1/route_tokens: status %d", status)
 	}
-	var rows []resources.RouteTokensRow
-	if err := json.Unmarshal(body, &rows); err != nil {
+	var out struct {
+		Tokens []ipc.RouteTokenInfo `json:"tokens"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, err
 	}
-	return rows, nil
+	return out.Tokens, nil
 }
 
 func (d *dash) foldersViaRoutd(ctx context.Context) ([]string, error) {
