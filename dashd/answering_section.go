@@ -31,7 +31,7 @@ const waitingPreview = 15
 func verdictLabel(verdict string) (text, class string) {
 	switch verdict {
 	case apiv1.VerdictRoute:
-		return "no reply", "bad"
+		return "no reply", "status-err"
 	case apiv1.VerdictObserve:
 		return "observed", "dim"
 	case apiv1.VerdictHeld:
