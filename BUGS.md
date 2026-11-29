@@ -39,23 +39,22 @@ the same instance boots in 4-15 s and every turn exits 0.
 a regression check boots the built kernel and initrd at the default size.
 **Workaround:** set `RUNED_GUEST_MEM` to any other size, such as `2100M`.
 
-## L961 — the pi image smoke still allows three model calls after the retry raise (2026-11-29, open)
+## ✅ FIXED 2026-11-29 7bb6475179e3308daa4c6e50f758ea24a0e12ace L961 — the pi image smoke still allows three model calls after the retry raise (2026-11-29)
 
 `b2ae6a9ad` (2026-11-23) set `PI_SETTINGS.retry.maxRetries` to 3
 (`ant/src/pi.ts`), so a model call that keeps failing is made four times. The
-image smoke `ant/smoke/pi-bridge.ts` was not changed: `boundedFailure` checks
-`requests.length <= 3` for the 502 provider. No CI job runs the smoke, so it
-went stale. `specs/7/60-pi-bridge.md` § Implementation status still says the
-502 provider "gets three calls".
-**Measured:** `make -C ant pi-smoke`'s command (`bun /app/smoke/pi-bridge.ts`,
-fixture `pi-models.json` read-only, loopback only, user node) run in the
-v0.75.32 release rootfs `rootfs-d754d42218d1` through a private overlay on
-2026-11-29: 37 checks ok, 1 failed, `bounded provider failure: the retry
-budget is finite` with 4 requests; exit 1 in 83 s. The 403 case passed with
-its own `<= 3` bound.
+image smoke `ant/smoke/pi-bridge.ts` still checked `requests.length <= 3` for
+the 502 provider, and `specs/7/60-pi-bridge.md` said the 502 provider "gets
+three calls".
+**Measured:** `make -C ant pi-smoke`'s command run in the v0.75.32 release
+rootfs `rootfs-d754d42218d1` through a private overlay: 37 checks ok, 1 failed,
+`bounded provider failure: the retry budget is finite` with 4 requests.
 **Fix target:** the smoke bounds the 502 case at four calls, a literal and not
-a value read from `PI_SETTINGS`, and the spec states four; the smoke passes in
-the release image.
+a value read from `PI_SETTINGS`, and the spec states four.
+**Regression:** `ant/smoke/pi-bridge.ts` `boundedFailure` requires exactly 4
+calls. In the same rootfs with the new smoke placed in the overlay: all 38
+checks ok, exit 0. The old smoke fails with 4 calls, and the new smoke with
+`maxRetries: 2` in `ant/src/pi.ts` fails with 3 calls (both exit 1).
 
 ## L960 — an MCP tool audit row carries no turn id (2026-11-29, open)
 
