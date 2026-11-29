@@ -1,6 +1,5 @@
 ---
 status: partial
-defects: [L960, L961]
 ---
 
 # specs/7/60 — pi is a full ant harness
@@ -36,7 +35,7 @@ It checks ten cases:
   nudged run resumes the session, and usage sums both model calls.
 - Native provider configuration: every call reaches `/v1/chat/completions`
   with model `model:1b` and the key from `$OPENAI_API_KEY`.
-- Bounded provider failure: a provider that answers 502 gets three calls, then
+- Bounded provider failure: a provider that answers 502 gets four calls, then
   `submit_turn` reports the error, nothing is delivered and `ant` exits non-zero.
 - A 403 answer: the retries are finite, `submit_turn` reports the provider error
   with its 403, and nothing is delivered.
@@ -77,8 +76,9 @@ On 2026-11-29 the smoke's command ran in the v0.75.32 release rootfs
 release does not keep) through a private overlay with only loopback, the
 fixture read-only and user node: 37 checks ok, 1 failed. The 502 provider got
 four calls against the smoke's bound of three, because `b2ae6a9ad` raised pi's
-retries to three after the smoke was written (BUGS `L961`); the 502 line above
-predates that raise.
+retries to three after the smoke was written (BUGS `L961`). With the bound at
+exactly four calls, the same run passed all 38 checks, and `maxRetries: 2` in
+`ant/src/pi.ts` failed that check with three calls.
 
 The same day a real pi turn ran on the throwaway instance `p7test` (KVM guest,
 `ARIZUKO_BACKEND=pi`, model `openai-codex/gpt-6.1-sol` on the borrowed Codex
@@ -94,9 +94,10 @@ egress connect of the turn was `chatgpt.com`.
 
 Acceptance remains partial. Remaining:
 
-- The image smoke passes: open on BUGS `L961`.
-- Audit evidence bound to the turn: the denied row carries `turn_id: ""`, and
-  `reply` and a granted `send` write no audit row (BUGS `L960`).
+- Audit evidence bound to the turn on a live instance. In this run the denied row
+  carried `turn_id: ""` and `reply` wrote no audit row (BUGS `L960`); the fix
+  gives every `mcp.tool.invoke` row its socket's turn id and gives `reply` a row,
+  and a live turn has not shown it yet.
 - The local-model reachability and privacy measurement: no local model server
   runs on the test host, so the live turn used a remote provider (LIVE).
 - Full acceptance gates in step 6 (LIVE).

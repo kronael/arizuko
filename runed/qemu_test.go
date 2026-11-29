@@ -184,10 +184,10 @@ func TestMemoryFitsIsTheGuestSizeTimesTheCap(t *testing.T) {
 			}
 		}
 	}
-	if err := memoryFits("2G", 5, total); err != nil {
-		t.Errorf("2G x 5 = 10 GiB must fit 15.6 GiB: %v", err)
+	if err := memoryFits(guestMemDefault, 5, total); err != nil {
+		t.Errorf("the default x 5 = 10 GiB must fit 15.6 GiB: %v", err)
 	}
-	if err := memoryFits("2G", 0, total); err != nil {
+	if err := memoryFits(guestMemDefault, 0, total); err != nil {
 		t.Errorf("a cap of 0 is one guest, not none: %v", err)
 	}
 	if err := memoryFits("plenty", 5, total); err == nil {
@@ -214,10 +214,11 @@ MemAvailable:    3396432 kB
 
 func TestParseGuestMemTakesQemusSpelling(t *testing.T) {
 	for in, want := range map[string]int64{
-		"2G":   2 << 30,
-		"2g":   2 << 30,
-		"2048": 2048 << 20, // QEMU's bare -m is a count of MiB
-		"512M": 512 << 20,
+		"1G":    1 << 30,
+		"3g":    3 << 30,
+		"2047":  2047 << 20, // QEMU's bare -m is a count of MiB
+		"2049M": 2049 << 20,
+		"512M":  512 << 20,
 	} {
 		got, err := parseGuestMem(in)
 		if err != nil {
@@ -232,6 +233,26 @@ func TestParseGuestMemTakesQemusSpelling(t *testing.T) {
 		if _, err := parseGuestMem(in); err == nil {
 			t.Errorf("parseGuestMem(%q) must refuse", in)
 		}
+	}
+}
+
+// A guest of exactly 2 GiB loads the initrd over its own ACPI tables, and the
+// v0.75.32 release artifact then never printed a line (BUGS L959). Every
+// spelling of that size is refused at start, naming the setting; the default
+// is not that size.
+func TestParseGuestMemRefusesExactly2GiB(t *testing.T) {
+	for _, in := range []string{"2G", "2g", "2048", "2048M", "2048m"} {
+		_, err := parseGuestMem(in)
+		if err == nil {
+			t.Errorf("parseGuestMem(%q) must refuse", in)
+			continue
+		}
+		if !strings.Contains(err.Error(), envGuestMem) {
+			t.Errorf("parseGuestMem(%q) refusal must name %s: %v", in, envGuestMem, err)
+		}
+	}
+	if _, err := parseGuestMem(guestMemDefault); err != nil {
+		t.Errorf("the default %s must parse: %v", guestMemDefault, err)
 	}
 }
 

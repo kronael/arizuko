@@ -7,12 +7,12 @@ import (
 	"github.com/kronael/arizuko/audit"
 )
 
-// LogIPCAudit records a mutating MCP tool call as one audit_log row (audit/README.md).
-// params is JSON, redacted by the caller; outcome is ok | error: <msg> |
-// authz_denied. The row is a separate write, not part of the mutation's batch
-// (store/README.md): an MCP tool's mutation is whatever the tool did, so a lost row
-// is a silent gap.
-func (s *Store) LogIPCAudit(folder, sub, tool, params, outcome string) error {
+// LogIPCAudit records a mutating MCP tool call as one audit_log row (audit/README.md),
+// bound to turnID, the turn the calling socket serves. params is JSON, redacted
+// by the caller; outcome is ok | error: <msg> | authz_denied. The row is a
+// separate write, not part of the mutation's batch (store/README.md): an MCP
+// tool's mutation is whatever the tool did, so a lost row is a silent gap.
+func (s *Store) LogIPCAudit(turnID, folder, sub, tool, params, outcome string) error {
 	out, errMsg := mapIPCAuditOutcome(outcome)
 	var paramsMap map[string]any
 	if params != "" && params != "{}" {
@@ -26,6 +26,7 @@ func (s *Store) LogIPCAudit(folder, sub, tool, params, outcome string) error {
 		Surface:       audit.SurfaceMCP,
 		Resource:      "mcp/" + tool,
 		Folder:        folder,
+		TurnID:        turnID,
 		Outcome:       out,
 		ErrorMsg:      errMsg,
 		ParamsSummary: paramsMap,

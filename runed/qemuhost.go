@@ -47,6 +47,10 @@ const (
 // without saying so.
 const substrateName = "kvm"
 
+// guestMemDefault is the guest size when RUNED_GUEST_MEM is unset: the largest
+// size under the 2 GiB that parseGuestMem refuses.
+const guestMemDefault = "2047M"
+
 const (
 	// bzImage and initrd.gz are what `make kernel` writes into the kernel
 	// artifact directory; the substrate reads both from there and copies
@@ -112,7 +116,7 @@ func qemuPreconditions(cfg *core.Config) (qemuPaths, error) {
 		IP:        core.EnvOr(envIPBin, "ip"),
 		Rootfs:    os.Getenv(envRootfsDir),
 		VMRoot:    core.EnvOr(envVMDir, filepath.Join(cfg.ProjectRoot, "vms")),
-		Mem:       core.EnvOr(envGuestMem, "2G"),
+		Mem:       core.EnvOr(envGuestMem, guestMemDefault),
 		SMP:       core.EnvInt(envGuestSMP, 2),
 		VsockBase: uint32(core.EnvInt(envVsockBase, 5555)),
 		// The CID space is the HOST's, so a second instance needs its own window or
@@ -333,7 +337,17 @@ func parseGuestMem(mem string) (int64, error) {
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("%s=%q is not a QEMU -m size (e.g. 2G or 2048)", envGuestMem, mem)
+		return 0, fmt.Errorf("%s=%q is not a QEMU -m size (e.g. 1G or 2047M)", envGuestMem, mem)
+	}
+	// A microvm whose RAM ends at exactly 2 GiB gets its initrd on the top page,
+	// over the ACPI tables SeaBIOS put there. QEMU caps the initrd at the RAM end
+	// (microvm reserves nothing for ACPI), and linuxboot_dma.bin moves it below
+	// the firmware's tables only when its last page differs from the kernel's
+	// initrd_addr_max page, 0x7ffff000, which is that top page. Whether the guest
+	// boots then depends on the initrd's size: v0.75.32's never did (BUGS L959).
+	if n*mult == 2<<30 {
+		return 0, fmt.Errorf("%s=%q is exactly 2 GiB, where QEMU loads the initrd over "+
+			"the guest's ACPI tables: use any other size, such as %s", envGuestMem, mem, guestMemDefault)
 	}
 	return n * mult, nil
 }

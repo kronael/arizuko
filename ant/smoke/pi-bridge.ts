@@ -171,7 +171,7 @@ async function boundedFailure() {
   const run = await runAnt('smoke-502');
   const turns = submits();
   check('bounded provider failure: ant exits non-zero', run.code !== 0 && run.code !== null, run);
-  check('bounded provider failure: the retry budget is finite', requests.length >= 1 && requests.length <= 3, requests.length);
+  check('bounded provider failure: pi calls the model once and retries three times', requests.length === 4, requests.length);
   check('bounded provider failure: submit_turn reports the error', turns.length === 1 && turns[0].status === 'error', turns);
   check('bounded provider failure: nothing is delivered', toolCalls().length === 0, toolCalls());
   check('bounded provider failure: the turn ends within a minute', run.seconds < 60, run.seconds);
