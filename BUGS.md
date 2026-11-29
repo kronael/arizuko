@@ -44,27 +44,27 @@ fails against `d79bf523b9f92824ab94f0b0e421c7f3970cfc4a` on the sent notice,
 typing-off and open-control assertions, and passes with the fix. Four isolated
 mutations make it fail: typing-off, waiting notice, breaker trip and replay notice.
 
-## L958 — gitd answers a GitHub webhook after GitHub's 10 s timeout, so GitHub records it as 502 (2026-11-29, open)
+## ✅ FIXED 2026-11-29 2154025071e825267633dfcbdfe44b3893ab248e L958 — gitd answers a GitHub webhook after GitHub's 10 s timeout, so GitHub records it as 502 (2026-11-29)
 
-`gitd/server.go` `handleWebhook` calls `s.rc.SendMessage` before it writes the
-response. `chanlib/chanlib.go:110` sets `routerTimeout = 60 * time.Second`.
-GitHub cancels a webhook delivery after 10 s, and proxyd then logs 502. gitd does
-not pass the request context to the routd call, so the send continues after the
-cancel.
+`gitd/server.go` `handleWebhook` called `s.rc.SendMessage` before it wrote the
+response, with chanlib's 60 s router timeout. GitHub cancels a delivery after
+10 s, and proxyd then logs 502.
 **Measured (sloth, 24 h to 2026-11-29 13:01):** 2628 of 7019
 `POST /github/app/sloth` returned 502, each after about 9.6 s with
-`http: proxy error: context canceled`. Bursts: 2026-11-28 20 h 467, 21 h 1282,
-22 h 95; 2026-11-29 12 h 739, 13 h 33 by 13:01. In the same 24 h gitd logged
+`http: proxy error: context canceled`. In the same 24 h gitd logged
 `router /v1/messages … Client.Timeout exceeded` 26 times, and all 26 were later
-`retained inbound delivered`. In the hour to 13:24 it logged 65.
-**Not measured:** whether routd stored all 2628 events. The 26 timeouts suggest it
-did (the send continued), but this pass did not compare delivery ids.
-**Fix target:** gitd answers inside GitHub's budget. It bounds the webhook's
-routd call below 10 s. When that bound expires, gitd keeps the event on the
-retention path it already wires (`RetainInbound`) and answers 202 `retained`.
-**Regression:** a gitd test with a routd stub that blocks 15 s. The webhook must
-get 202 in less than 10 s, and the event must reach the stub once.
-**Type:** bug, one daemon. routd's slow ingest is a separate entry (L959).
+`retained inbound delivered`.
+**Fix:** the store is the only webhook path. gitd writes every accepted message
+to `gitd.inbound_pending` (`chanlib.HoldInbound`, the `RetainInbound` write, due
+now) and answers 202 after that write; a failed write answers 503. The write
+wakes the retention sweep, which posts the message to routd. routd's
+`PutMessage` is a no-op for an id it already stores (`store/messages.go`), so a
+post repeated after a lost answer is not a duplicate. A routd refusal now
+reaches GitHub as 202 and stays held as a stopped row.
+**Regression:** `gitd/server_test.go::TestWebhook_SlowRoutdAnswersAfterHold`
+(a routd that holds its answer 15 s; 202 in under 2 s, one post) fails at
+`0962d3b44` after 15.08 s. `TestWebhook_FastRoutdDeliversOnWake` (post within
+2 s) and the slow test both fail with the sweep's wake removed.
 
 ## L959 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29, open — unmeasured cause)
 
@@ -820,7 +820,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L958` — gitd answers GitHub webhooks after GitHub's 10 s timeout: 37% of sloth's deliveries show 502; fix in progress.
 - `L959` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
 - `L960` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
 - `L961` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
