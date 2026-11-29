@@ -1,5 +1,5 @@
 ---
-status: partial
+status: shipped
 ---
 
 # specs/7/57 — the group names its handler
@@ -25,9 +25,17 @@ part of it.
 
 Acceptance 2 and 3 have tests: `TestFakeHandlerRepliesAndSubmitsTheTurn`
 (`routd/handler_fake_test.go`) and `TestMissingHandlerFailsTheTurnOnce`
-(`runed/handler_start_test.go`). Acceptance 1 is not proven. The real-guest turn
-needs KVM, a 2 GiB guest and the release rootfs. On 2026-11-12 the build host had
-178 MB free disk and less than 2.5 GiB available memory, so no guest ran.
+(`runed/handler_start_test.go`). Acceptance 1 passed live on 2026-11-29 on the
+throwaway instance `p7test` (release `v0.75.32`, rootfs `rootfs-d754d42218d1`,
+a 2100 MiB KVM guest; `2G` itself does not boot that artifact, BUGS `L959`).
+In the rootfs `/usr/local/bin/ant` is a link to `/app/src/index.ts`, whose first
+line is `#!/usr/local/bin/bun`, and `/app` holds no build output (the source
+tree's Docker launcher `ant/ant` is copied to `/app/ant`; no turn runs it). A group with no
+`agent` value ran a pi turn, and `ps` in that guest showed
+`257 1 /usr/local/bin/bun /usr/local/bin/ant`: guest init (PID 1) started Bun on
+the TypeScript entry directly. The turn replied through `mcp__arizuko__reply`
+and the guest exited 0. The same instance ran the static `fake` handler from an
+installed package in a guest (acceptance 2 live) and exited 0.
 
 ## The change
 
@@ -85,8 +93,3 @@ notice "Budget reached for today. Automatic retries stopped."
 3. An invalid name or a missing executable fails the turn visibly, with no
    retry and no fallback (`TestMissingHandlerFailsTheTurnOnce`: guest init's
    exit 78, runed's terminal mapping, routd's one notice).
-
-## Remaining
-
-- Acceptance 1 in a real guest: `ant` under Bun with no shell script and no
-  compile step; needs KVM, a 2 GiB guest and the release rootfs (LIVE).

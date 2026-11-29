@@ -28,14 +28,40 @@ deployment, and `Dockerfile`, `Makefile` and `.gitignore` name neither. Check 2:
 `proxyd/static_test.go`, with `TestStaticFilesContentTypeAndRange` for MIME types
 and ranges. Check 3: `TestStaticFilesChangeOnDiskWithoutReload`.
 
-Remaining, all LIVE:
+Checks 1 and 5 passed live on 2026-11-29, on the throwaway instance `p7test`
+(release `v0.75.32`, `aa4c7b371492a91602391cc821198adebf5efbaa`, rootfs
+`rootfs-d754d42218d1`, KVM guests, pi on `openai-codex/gpt-6.1-sol`):
 
-- The per-fold memory record in § Contract. No before and after sample with
-  identical packages, data and build exists, so no saving is claimed.
-- Check 5. No test runs an outside package, the isolated guest and the
-  8/60 minimum behavior on the folded deployment.
-- Check 1's same-run proof: one fresh instance, with vited and timed absent,
-  serves a file and fires a scheduled task in the same run.
+- Check 1, same run. The generated compose holds authd, routd, runed, webd,
+  proxyd, dashd, onbod and davd, and no vite or timed name. proxyd answered
+  `GET /pub/p7check/` 200 `text/html` with the file written on disk, and
+  `/pub/p7check` 301 to the slash form. The one-shot tasks `p7-oneshot` and
+  `p7-oneshot-2` fired at their `next_run` (the second after a router
+  restart) as `sched-p7-oneshot@2026-11-29T13:36:18Z` and
+  `sched-p7-oneshot-2@2026-11-29T14:05:16Z`, status `completed`, and the
+  fired turn ran in a guest that exited 0.
+- Check 5. `arizuko package add /srv/data/p7test-pkgs/fake` installed an
+  outside package whose `bin/fake` is the static handler of
+  [57-group-handler](57-group-handler.md); a group with `agent: fake` ran it in
+  a KVM guest and replied. The four items of
+  [8/60-minimum-arizuko](../8/60-minimum-arizuko.md) passed: a pi turn in
+  `main` wrote `~/p7-file.txt` and the operator read it with
+  `GET /dav/main/p7-file.txt` (200, the same bytes); `send` to the granted
+  `fake` returned `ok` and fake's handler ran (trigger `delegate`; the
+  fixture then replies to its input chat, `main`, which has no route, so that
+  turn exited 1 and retried), while
+  `send` to `other` returned "forbidden: send on other is outside main's
+  granted scope"; a skill the turn wrote was read by name in the next turn's
+  fresh session, which replied its word `P7W-f5a95a0d`, a word the writing
+  turn never saw.
+
+Remaining, LIVE: the per-fold memory record in § Contract. No build with
+vited and timed (v0.75.4 or older) exists on the host, so no before sample
+with identical packages, data and build exists and no saving is claimed. The
+after sample on `p7test`, `docker stats` every 10 s over two pi turns and
+three fake turns (51 samples): proxyd 6.6-8.5 MiB, routd 18.8-21.6 MiB,
+runed 18.5 MiB idle and 436 MiB with a guest, the other five daemons
+0.7-13.7 MiB each.
 
 The owner keeps onbod and dashd as separate processes (2026-11-15, BUGS `L688`, `L689` ruled
 won't-do). Their folds need no measured saving, and nothing here builds them.
