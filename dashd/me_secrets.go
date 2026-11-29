@@ -16,38 +16,6 @@ import (
 
 const maxSecretValueBytes = 8 << 10 // 8 KiB ceiling per secret value.
 
-// requireUser returns the verified caller sub from X-User-Sub (set by
-// proxyd's signed-identity middleware). Empty → 401, write a banner body.
-func requireUser(w http.ResponseWriter, r *http.Request) (string, bool) {
-	sub := strings.TrimSpace(r.Header.Get("X-User-Sub"))
-	if sub == "" {
-		http.Error(w, "unauthenticated", http.StatusUnauthorized)
-		return "", false
-	}
-	return sub, true
-}
-
-// requireSameOrigin is the CSRF guard for state-changing requests. The dash
-// is fronted by proxyd; the user's browser submits forms/JS from the same
-// origin. A missing Origin (curl, server-to-server) is allowed because the
-// signed X-User-Sub already proves identity; a wrong Origin is rejected.
-func requireSameOrigin(w http.ResponseWriter, r *http.Request) bool {
-	origin := r.Header.Get("Origin")
-	if origin == "" {
-		return true
-	}
-	host := r.Host
-	// Strip scheme from Origin to compare with Host header (host:port).
-	if i := strings.Index(origin, "://"); i >= 0 {
-		origin = origin[i+3:]
-	}
-	if origin != host {
-		http.Error(w, "csrf: cross-origin write rejected", http.StatusForbidden)
-		return false
-	}
-	return true
-}
-
 // userSecretWrite is the entry every /dash/me/env and /dash/me/secrets
 // mutation shares: the verified caller, the same-origin guard, the sealed
 // store. ok=false means the response is already written.

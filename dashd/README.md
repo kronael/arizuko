@@ -139,8 +139,8 @@ their owners. `davd` serves none, `davd/README.md`.
 
 Every non-public route runs through `d.guard` — verifies proxyd's ES256 service:proxyd bearer (proves transit through proxyd, which stamps X-User-Sub/-Groups) before trusting the end-user identity. No verifier (AUTHD_URL unset) → open (local dev). Then:
 
-- `requireUser` (`me_secrets.go`) — reads `X-User-Sub`; 401 if absent.
-- `requireSameOrigin` (`me_secrets.go`) — CSRF guard on mutations; rejects cross-origin `Origin`/`Referer`.
+- `requireUser` (`authz.go`) — reads `X-User-Sub`; 401 if absent.
+- `requireSameOrigin` (`authz.go`) — CSRF guard on mutations; rejects cross-origin `Origin`/`Referer`.
 - `requireWriter` checks the signed-in user and same origin.
 - `requireAdmin` calls `requireWriter`, then checks admin on the target with the verified sub alone. `X-User-Groups` supplies no authority.
 - `requireVisible` requires interact on the folder, including for operators. Settings, tokens and tools use this check for their read pages.
@@ -216,10 +216,12 @@ Typical deploy reaches dashd through `proxyd` at `/dash/`.
 
 ## Files
 
-- `main.go` — bootstrap, route table, portal, status, tasks, activity, groups (list + routes), memory read/write.
-- `authz.go` — `requireAdmin`, `requireVisible`, `requireOperator`, `callerScope`, `visible`, scope-filtered count helpers.
-- `me_secrets.go` — per-user secrets CRUD + `requireUser` / `requireSameOrigin`.
+- `main.go` — bootstrap, route table, portal, status, tasks, activity, groups (list + routes).
+- `memory.go` — the memory browser: the allow-listed group files, their read page, write and delete.
+- `authz.go` — `requireUser`, `requireSameOrigin`, `requireAdmin`, `requireVisible`, `requireOperator`, `callerScope`, `visible`, scope-filtered count helpers.
+- `me_secrets.go` — per-user secrets CRUD.
 - `routes_admin.go` — routes CRUD (admin-gated).
+- `github_sources.go` — GitHub source list, add and delete over routd's `/v1/github_sources`.
 - `groups_admin.go` — group create / settings (handler, harness backend, model and effort, skills,
   workspace links) / delete (admin-gated; answers with the host command and removes nothing).
 - `grants_admin.go` — ACL viewer + add/revoke per folder (admin-gated).
