@@ -55,3 +55,19 @@ block → no file yet.
 No args → list all user files. Update when you learn durable facts
 (role, expertise, preferences) or log a notable interaction —
 not every message.
+
+## Sweep
+
+`/users sweep` runs in the weekly `/compact-memories episodes week` task. It
+is silent: no chat output, no `<status>` block.
+
+1. Collect each `<user id="…" />` id from `~/.claude/projects/*/*.jsonl`
+   changed in the last 7 days. Skip `timed` and ids that start with `ti-`:
+   those are the scheduler, not a person.
+2. An id with no `~/users/<id>.md` gets one, in the format above, from what
+   the transcripts show of that person.
+3. A file without the frontmatter gets it. A profile under another name
+   (`kron.md`) never reaches the turn: the hook reads only `<id>.md`. When
+   the transcripts tie it to one id, move its text into `<id>.md`.
+
+ALWAYS write only what a transcript shows. NEVER guess a role or a name.

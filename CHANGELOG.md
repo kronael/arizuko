@@ -13,6 +13,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Added
+
+- Every group keeps its memory on the schedule it already runs (BUGS `L963`),
+  with no new task. The daily `/compact-memories episodes day` run also writes
+  the `summary:` a diary day file lacks. The weekly `episodes week` run also
+  runs `/users sweep`, a profile for each person in the week's transcripts, and
+  `/find stale`, which re-verifies at most 10 facts older than 14 days.
+
 ### Changed
 
 - routd deletes the `model_pauses` entity (`specs/7/61-smaller-orthogonal-core.md`

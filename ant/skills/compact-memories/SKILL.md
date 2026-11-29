@@ -43,7 +43,8 @@ also overwrites an existing file.
 
 - `episodes day`: `~/.claude/projects/*/*.jsonl` with mtime on or after the
   target date, or lines from it (a session spans days); slice to the date.
-- `diary day`: no compaction, `/diary` writes it.
+- `diary day`: no compaction, `/diary` writes it. A missing `summary:` is
+  added by `episodes day` (§ Upkeep).
 - `week`: the lens's `YYYYMMDD.md` of the ISO week, Monday to Sunday.
 - `month`: the lens's `YYYY-W*.md` whose Monday falls in the month.
 
@@ -92,6 +93,18 @@ aggregated_at: '2026-05-25T03:00:42Z'
 Checks before writing: `period` in the level's format; `sources` bare file
 names without duplicates; `summary` not empty; nothing but the frontmatter
 above the closing `---`.
+
+## Upkeep
+
+The two scheduled `episodes` runs also keep the memory that no task of its
+own keeps. ALWAYS run the step after the compaction, whatever its outcome.
+
+- `episodes day`: the newest `~/diary/YYYYMMDD.md` before today without
+  `summary:` gets one: the diary skill's frontmatter, `summary:` only, above
+  its first line. ALWAYS keep its entries unchanged. Log the result in
+  `~/diary/.compact-log.jl` with `"level":"day","store":"diary"`.
+- `episodes week`: run `/users sweep` (users skill § Sweep), then
+  `/find stale` (find skill § Stale).
 
 ## Cron
 

@@ -3,12 +3,61 @@ package store
 import (
 	"context"
 	"errors"
+	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
 )
+
+// The memory upkeep BUGS L963 measured as missing (a diary day with no
+// summary, no fact verified in 14 days, a sender with no profile) rides on the
+// episodes day and week tasks every group already holds, so the release image
+// delivers it with no task edit. The test reads the seeded prompts and the
+// skills those prompts run.
+func TestDefaultTasksCarryMemoryUpkeep(t *testing.T) {
+	read := func(path string) string {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	compact := read("../ant/skills/compact-memories/SKILL.md")
+	_, upkeep, found := strings.Cut(compact, "\n## Upkeep\n")
+	if !found {
+		t.Fatal("compact-memories has no ## Upkeep section")
+	}
+	upkeep, _, _ = strings.Cut(upkeep, "\n## ")
+
+	for _, c := range []struct{ prompt, cron, step string }{
+		{"/compact-memories episodes day", "0 2 * * *", "`~/diary/YYYYMMDD.md`"},
+		{"/compact-memories episodes week", "0 3 * * 1", "`/users sweep`"},
+		{"/compact-memories episodes week", "0 3 * * 1", "`/find stale`"},
+	} {
+		seeded := false
+		for _, dt := range defaultTasks {
+			seeded = seeded || (dt.prompt == c.prompt && dt.cron == c.cron)
+		}
+		if !seeded {
+			t.Errorf("no default task %q at %q", c.prompt, c.cron)
+		}
+		level := "- `" + strings.TrimPrefix(c.prompt, "/compact-memories ") + "`:"
+		_, item, ok := strings.Cut(upkeep, level)
+		item, _, _ = strings.Cut(item, "\n- `")
+		if !ok || !strings.Contains(item, c.step) {
+			t.Errorf("compact-memories § Upkeep gives %s no %s step", level, c.step)
+		}
+	}
+	if !strings.Contains(read("../ant/skills/users/SKILL.md"), "\n## Sweep\n") {
+		t.Error("users has no ## Sweep section for /users sweep")
+	}
+	if !strings.Contains(read("../ant/skills/find/SKILL.md"), "\n## Stale\n") {
+		t.Error("find has no ## Stale section for /find stale")
+	}
+}
 
 func TestSeedDefaultTasks(t *testing.T) {
 	s, err := OpenMem()

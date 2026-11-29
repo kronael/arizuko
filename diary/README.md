@@ -25,7 +25,9 @@ index        ~/.claude/projects/-home-node/   read by Claude Code itself
 
 /diary ──────────────────────────────────────────────► ~/diary/YYYYMMDD.md
 session transcripts ─► /compact-memories episodes day ─► ~/episodes/YYYYMMDD.md
+                        └► a day file without summary: ─► its summary:
 day files ─► /compact-memories <lens> week ─► YYYY-WNN.md ─► month ─► YYYY-MM.md
+                        └► episodes week ─► /users sweep, /find stale
     one flat directory per lens; the five tasks run isolated
 ```
 
@@ -73,16 +75,25 @@ works with and at most 5 critical open items, then `## HH:MM` entries of at
 most 250 characters each.
 
 One mechanism nudges the agent to write: the PreCompact hook
-(`ant/src/claude.ts:236`). Before Claude Code compacts the context, the hook
+(`ant/src/claude.ts`). Before Claude Code compacts the context, the hook
 archives the transcript to `~/conversations/` and tells the agent to invoke
-`/diary` and to keep its memory files in the summary.
+`/diary` and to keep its memory files in the summary. A day file the agent
+left without `summary:` gets one from the next night's `/compact-memories
+episodes day` run, so the day level reaches `<memory>`.
 
 ## Compaction
 
 Five tasks per group compact the memory, seeded at group creation
-(`store.SeedDefaultTasks`, `store/tasks.go:402`): `/compact-memories
+(`store.SeedDefaultTasks`, `store/tasks.go`): `/compact-memories
 episodes day`, `episodes week`, `episodes month`, `diary week` and `diary
-month`. One skill carries the technique for both lenses
+month`. Two of them also keep the layers no task of their own keeps
+(compact-memories § Upkeep): `episodes day` (02:00) adds a missing diary day
+`summary:`, and `episodes week` (Monday 03:00) runs `/users sweep`, a profile
+for each person in the week's transcripts, and `/find stale`, Step 2 of
+`/find` on at most 10 facts older than 14 days. The steps live in the skills,
+so the release image delivers them to every existing group with no task edit.
+
+One skill carries the compaction technique for both lenses
 (`ant/skills/compact-memories/SKILL.md`): the last fully elapsed period, the
 level below as the source, one outcome line in `<lens>/.compact-log.jl`,
 corrections kept verbatim and the agent's own conclusions dropped. Each task

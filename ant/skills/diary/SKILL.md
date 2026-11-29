@@ -42,3 +42,5 @@ Update on every diary write.
 - Preferences and recurring patterns → MEMORY.md, report verbatim to user
 - Write at the end of significant work (commit, bug fix, key decision). The
   PreCompact hook nudges once, before a compaction; nothing else does
+- A day file left without `summary:` gets one the next night from
+  `/compact-memories episodes day`
