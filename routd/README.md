@@ -210,7 +210,9 @@ limit is transient only when the report includes a future reset. A transient
 failure retains its future reset as the earliest retry time.
 
 One guarded batch records the classification for the exact attempt and opens the
-instance breaker, with the provider's `reason` on the breaker. A refusal that
+instance breaker, with the provider's `reason` on the breaker. The guest writes
+that string, so routd stores it only when the retry policy names it, and
+`unknown` in every other case. A refusal that
 retains a future reset is about the folder's model, so the breaker holds only
 the folder of the refused turn until the reset, and every other folder runs. A
 refusal with no reset holds every folder and keeps its probe; it takes the

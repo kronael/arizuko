@@ -48,6 +48,12 @@ type Failure struct {
 	RetryAt time.Time
 }
 
+// IsProviderReason reports whether the policy names reason.
+func IsProviderReason(reason string) bool {
+	_, ok := policy.ProviderReasons[reason]
+	return ok
+}
+
 func ProviderFailure(reason string, resetAt, now time.Time) Failure {
 	rule, ok := policy.ProviderReasons[reason]
 	if !ok {

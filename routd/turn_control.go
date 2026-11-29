@@ -345,6 +345,9 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.Time) error {
 	ctx := context.Background()
 	now := q.now()
+	if !retry.IsProviderReason(reason) {
+		reason = "unknown"
+	}
 	failure := retry.ProviderFailure(reason, reset, now)
 	for {
 		current, ok, err := l.db.store().ReadTurnContext(ctx, tc.TurnID)
