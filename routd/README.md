@@ -225,12 +225,15 @@ Operators read and act on both through one audited REST/MCP resource.
 `GET /v1/turn_control` lists each deferred turn with its cause, retry count and
 next attempt, and one more row for the breaker while it holds folders: that row
 has no `turn_id`, an empty `folder` means every folder, and `cause` is the
-provider's reason. `POST /v1/turn_control/retry` makes the breaker and every
-deferred turn due now. The next recovery tick, at most 30 s later, runs them
-under the normal admission rules: one probe at a time while the breaker holds,
-the agent limit, and the oldest input of a folder first. The MCP tools are
-`list_turn_control` and `retry_turns`. Members and folder-scoped grants cannot
-use these controls. The dashboard page `/dash/turn-control/` uses the same API.
+provider's reason. `POST /v1/turn_control/retry` makes one row due now. With a
+`turn_id`, one guarded batch makes the deferred turn and the breaker that holds
+its folder due. Without it, the breaker becomes due and the next turn that it
+held probes. The next recovery tick, at most 30 s later, runs the work under the
+normal admission rules: one probe at a time while the breaker holds, the agent
+limit, and the oldest input of a folder first. The MCP tools are
+`list_turn_control` and `retry_turn_control`. Members and folder-scoped grants
+cannot use these controls. The dashboard page `/dash/turn-control/` uses the
+same API.
 
 ## Prompt assembly
 
@@ -356,7 +359,7 @@ proxyd serves runtime proxyd_routes CRUD; compose generation and package install
 `/openapi.json` comes from the mux that routd mounts (`resreg.OpenAPIHandler` in `cmd/routd/main.go`), so the document lists what routd serves and nothing else. `resreg/README.md` explains the emission.
 
 - `secrets` has write-only endpoints, create and key-delete, and no read. So `enc_value` cannot leak through a `GET`.
-- `turn_control` is an operator-only runtime resource. Its list and its `retry` action share one handler. `retry` writes the breaker and each turn in its own guarded write, so the audit row follows the writes and is not in one batch with them.
+- `turn_control` is an operator-only runtime resource. Its list and its `retry` action share one handler. `retry` writes the breaker and the turn in one guarded batch; resreg records the audit row after it, in a second write.
 - `turn_usage` is an operator-only read of each turn's self-reported usage, one row per model, held on the turn's `turn_results` item. `arizuko usage` sums it per folder or day.
 - `installed_packages` serves only its two `GET` endpoints. `arizuko package add`, `rm` and `sync` write the rows.
 - `scheduled_tasks` is the one resource whose REST path is not `/v1/<name>`. It serves `/v1/tasks`.
@@ -601,7 +604,7 @@ Sources: [boot](cmd/routd/main.go), [poll and recovery](loop.go), [scheduler](sc
 | `installed_packages` | `GET /v1/installed_packages`, `GET /v1/installed_packages/{name}`                                                      | `list_packages`, `get_package`.                                                                            |
 | `audit`              | `GET /v1/audit`                                                                                                        | `query_audit`.                                                                                             |
 | `dead_letters`       | `GET /v1/dead_letters`, `POST /v1/dead_letters/{id}/replay`                                                            | `list_dead_letters`, `replay_dead_letter`.                                                                 |
-| `turn_control`       | `GET /v1/turn_control`, `POST /v1/turn_control/retry`                                                                  | `list_turn_control`, `retry_turns`; operator-only.                                                         |
+| `turn_control`       | `GET /v1/turn_control`, `POST /v1/turn_control/retry`                                                                  | `list_turn_control`, `retry_turn_control`; operator-only.                                                  |
 | `pending_actions`    | `GET /v1/pending_actions`, `POST /v1/pending_actions/{id}/approve`, `POST /v1/pending_actions/{id}/reject`             | Not mounted on the held agent's socket.                                                                    |
 
 The table follows [resreg resource declarations](../resreg/resources/names.go) and the mounts in [server.go](server.go).
