@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -42,6 +43,40 @@ func (r *RouterClient) pendingStore() *chanstore.Store {
 	return r.pending
 }
 
+// HoldInbound makes msg durable in the store RetainInbound wired, due now, and
+// wakes the sweep, which delivers it to routd. It is the whole inbound path of
+// an adapter that must answer its platform before routd answers: GitHub cancels
+// a webhook delivery after 10 s and does not resend it. A message already held
+// keeps its row and its retry count. A nil error means the message is held.
+func (r *RouterClient) HoldInbound(msg InboundMsg) error {
+	st := r.pendingStore()
+	if st == nil {
+		return fmt.Errorf("%w: no retention store is wired", ErrInboundUnavailable)
+	}
+	now := time.Now().UTC()
+	if err := retain(st, msg, now, retry.Decision{NextAt: now}, heldNotice); err != nil {
+		return err
+	}
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
+	return nil
+}
+
+const heldNotice = "Waiting for delivery to routd"
+
+func retain(st *chanstore.Store, msg InboundMsg, now time.Time, decision retry.Decision, notice string) error {
+	if msg.ID == "" {
+		return fmt.Errorf("%w: inbound has no id", ErrInboundLost)
+	}
+	payload, err := json.Marshal(msg)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrInboundLost, err)
+	}
+	return st.Retain(context.Background(), msg.ID, string(payload), core.TS(now), decision, notice)
+}
+
 // ErrInboundLost marks failed delivery without confirmed retention.
 var ErrInboundLost = errors.New("inbound neither delivered nor retained")
 
@@ -57,9 +92,10 @@ func (r *RouterClient) sweepInbound(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if err := r.SweepInboundOnce(ctx); err != nil {
-				slog.Error("retained inbound sweep failed", "err", err)
-			}
+		case <-r.wake:
+		}
+		if err := r.SweepInboundOnce(ctx); err != nil {
+			slog.Error("retained inbound sweep failed", "err", err)
 		}
 	}
 }

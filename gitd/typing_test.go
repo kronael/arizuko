@@ -324,7 +324,7 @@ func TestWebhook_RecordsTheTriggerComment(t *testing.T) {
 		{"pull_request_review_comment", "pull_request_review_comment_created", "/repos/kronael/arizuko/pulls/comments/5678901234/reactions"},
 	} {
 		w := e.deliver(t, "/github/repo/kronael/arizuko", "s3cret", c.event, "d-"+c.fixture, fixture(t, c.fixture))
-		if w.Code != 200 {
+		if w.Code != http.StatusAccepted {
 			t.Fatalf("%s: status=%d body=%s", c.event, w.Code, w.Body.String())
 		}
 		msgs := e.routd.messages()

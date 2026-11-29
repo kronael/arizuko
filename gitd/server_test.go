@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore/dynstore"
 )
 
@@ -28,6 +29,7 @@ type fakeRoutd struct {
 	got       []chanlib.InboundMsg
 	status    int
 	statusFor func(chanlib.InboundMsg) int
+	holdFirst time.Duration
 }
 
 func (f *fakeRoutd) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -39,7 +41,14 @@ func (f *fakeRoutd) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&m)
 	f.mu.Lock()
 	f.got = append(f.got, m)
+	first := len(f.got) == 1
 	f.mu.Unlock()
+	if first && f.holdFirst > 0 {
+		select {
+		case <-time.After(f.holdFirst):
+		case <-r.Context().Done():
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	status := f.status
 	if f.statusFor != nil {
@@ -96,6 +105,37 @@ func newTestEnv(t *testing.T, secrets secretMap) *testEnv {
 
 func (e *testEnv) deliver(t *testing.T, path, secret, event, delivery string, body []byte) *httptest.ResponseRecorder {
 	t.Helper()
+	w := e.post(t, path, secret, event, delivery, body)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		due, err := e.srv.chanStore.DueForRedelivery(t.Context(), core.TS(time.Now()), 0)
+		if err != nil || len(due) == 0 {
+			return w
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("held events still due after 10 s: %+v", due)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func (e *testEnv) waitPending(t *testing.T, want int, within time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(within)
+	for {
+		n, err := chanlib.PendingInboundCount(t.Context(), e.srv.chanStore)
+		if err == nil && n == want {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("pending inbound = %d (err %v) after %s, want %d", n, err, within, want)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func (e *testEnv) post(t *testing.T, path, secret, event, delivery string, body []byte) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequest("POST", path, bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if secret != "" {
@@ -111,7 +151,7 @@ func (e *testEnv) deliver(t *testing.T, path, secret, event, delivery string, bo
 func TestWebhook_PushDelivered(t *testing.T) {
 	e := newTestEnv(t, secretMap{"repo/kronael/arizuko": "s3cret"})
 	w := e.deliver(t, "/github/repo/kronael/arizuko", "s3cret", "push", "11111111-aaaa", fixture(t, "push"))
-	if w.Code != 200 {
+	if w.Code != http.StatusAccepted {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 	got := e.routd.messages()
@@ -200,7 +240,7 @@ func TestWebhook_SourceMismatchAndBots(t *testing.T) {
 func TestWebhook_TwoReposOneSecret(t *testing.T) {
 	e := newTestEnv(t, secretMap{"app/arizuko-krons": "app-secret"})
 	for _, f := range []string{"issue_comment_created", "issue_comment_created_crackbox"} {
-		if w := e.deliver(t, "/github/app/arizuko-krons", "app-secret", "issue_comment", "d-"+f, fixture(t, f)); w.Code != 200 {
+		if w := e.deliver(t, "/github/app/arizuko-krons", "app-secret", "issue_comment", "d-"+f, fixture(t, f)); w.Code != http.StatusAccepted {
 			t.Fatalf("%s: status=%d body=%s", f, w.Code, w.Body.String())
 		}
 	}
@@ -215,7 +255,7 @@ func TestWebhook_RetainedWhenRoutdDown(t *testing.T) {
 	e := newTestEnv(t, secretMap{"org/kronael": "s3cret"})
 	e.up.Close()
 	w := e.deliver(t, "/github/org/kronael", "s3cret", "push", "d-down", fixture(t, "push"))
-	if w.Code != 202 || !strings.Contains(w.Body.String(), `"retained":true`) {
+	if w.Code != http.StatusAccepted {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 	if n, _ := chanlib.PendingInboundCount(t.Context(), e.srv.chanStore); n != 1 {
@@ -223,11 +263,45 @@ func TestWebhook_RetainedWhenRoutdDown(t *testing.T) {
 	}
 }
 
+// GitHub cancels a delivery after 10 s; a routd slower than that must not turn
+// the answer into a 502. gitd answers once the event is held, and the sweep
+// delivers it once.
+func TestWebhook_SlowRoutdAnswersAfterHold(t *testing.T) {
+	e := newTestEnv(t, secretMap{"org/kronael": "s3cret"})
+	e.routd.holdFirst = 15 * time.Second
+	start := time.Now()
+	w := e.post(t, "/github/org/kronael", "s3cret", "push", "d-slow", fixture(t, "push"))
+	if took := time.Since(start); took >= 2*time.Second {
+		t.Fatalf("answered after %s; GitHub cancels a delivery at 10 s", took)
+	}
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+	e.waitPending(t, 0, 20*time.Second)
+	got := e.routd.messages()
+	if len(got) != 1 || got[0].ID != "gh-dd-slow" {
+		t.Fatalf("posts = %+v; want the event once", got)
+	}
+}
+
+// The held event goes out on the hold's wake, not on the 15 s sweep tick.
+func TestWebhook_FastRoutdDeliversOnWake(t *testing.T) {
+	e := newTestEnv(t, secretMap{"org/kronael": "s3cret"})
+	e.post(t, "/github/org/kronael", "s3cret", "push", "d-fast", fixture(t, "push"))
+	deadline := time.Now().Add(2 * time.Second)
+	for len(e.routd.messages()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := e.routd.messages(); len(got) != 1 || got[0].ID != "gh-dd-fast" {
+		t.Fatalf("posts after 2 s = %+v; want the event", got)
+	}
+}
+
 func TestWebhook_PermanentRefusalRetainsStoppedInput(t *testing.T) {
 	e := newTestEnv(t, secretMap{"org/kronael": "s3cret"})
 	e.routd.status = 400
 	w := e.deliver(t, "/github/org/kronael", "s3cret", "push", "d-refused", fixture(t, "push"))
-	if w.Code != 400 || !strings.Contains(w.Body.String(), "routd refused") {
+	if w.Code != http.StatusAccepted || len(e.routd.messages()) != 1 {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 	if n, _ := chanlib.PendingInboundCount(t.Context(), e.srv.chanStore); n != 1 {
@@ -253,21 +327,8 @@ func dropGitdEntities() {
 }
 
 // GitHub never redelivers on its own, so the webhook response is the only
-// acknowledgement: when routd refuses the message AND the retention store is
-// gone — one outage, both ride extenddb — the answer must be a 5xx, not a
-// 202 that claims retention (BUGS L415).
-func TestWebhook_LostWhenRoutdAndRetentionBothFail(t *testing.T) {
-	e := newTestEnv(t, secretMap{"org/kronael": "s3cret"})
-	e.routd.statusFor = func(chanlib.InboundMsg) int { dropGitdEntities(); return 503 }
-	w := e.deliver(t, "/github/org/kronael", "s3cret", "push", "d-lost", fixture(t, "push"))
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status=%d body=%s, want 503", w.Code, w.Body.String())
-	}
-	if strings.Contains(w.Body.String(), `"retained":true`) {
-		t.Fatalf("body claims retention for a message nothing holds: %s", w.Body.String())
-	}
-}
-
+// acknowledgement: when the store cannot hold the event the answer must be a
+// 5xx, not a 202 that claims it is held.
 func TestWebhook_RetentionUnavailableBeforeDelivery(t *testing.T) {
 	e := newTestEnv(t, secretMap{"org/kronael": "s3cret"})
 	dropGitdEntities()
@@ -277,22 +338,13 @@ func TestWebhook_RetentionUnavailableBeforeDelivery(t *testing.T) {
 	}
 }
 
-func TestWebhook_PermanentRefusalAndRetentionFailureIsLost(t *testing.T) {
-	e := newTestEnv(t, secretMap{"org/kronael": "s3cret"})
-	e.routd.statusFor = func(chanlib.InboundMsg) int { dropGitdEntities(); return 400 }
-	w := e.deliver(t, "/github/org/kronael", "s3cret", "push", "d-lost-400", fixture(t, "push"))
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
-	}
-}
-
 // The login the server hands mapEvent is the one GET /user taught the bot.
 func TestWebhook_ReviewRequestFromBotIsMention(t *testing.T) {
 	e := newTestEnv(t, secretMap{"app/x": "s3cret"})
 	e.srv.bot.login.Store("arizuko-bot")
 	payload := body(`"action":"review_requested","requested_reviewer":{"login":"arizuko-bot"},` + strings.Replace(prFields, "%s", "", 1))
 	w := e.deliver(t, "/github/app/x", "s3cret", "pull_request", "r1", payload)
-	if w.Code != 200 {
+	if w.Code != http.StatusAccepted {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
 	}
 	got := e.routd.messages()

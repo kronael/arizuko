@@ -41,12 +41,11 @@ func TestCIFanoutAcknowledgesMixedDeliveryOutcomes(t *testing.T) {
 		{"retained then permanent", 500, 400, 202, 2, false},
 		{"permanent then lost", 400, 500, 503, 0, true},
 		{"lost then permanent", 500, 400, 503, 0, true},
-		{"only permanent failure", 400, 200, 400, 1, false},
-		{"all permanent", 400, 400, 400, 2, false},
+		{"only permanent failure", 400, 200, 202, 1, false},
+		{"all permanent", 400, 400, 202, 2, false},
 	} {
-		// A permanent refusal is retained as failed and stays in the held
-		// count; a failed retention lookup blocks the post, so a lost
-		// store delivers nothing.
+		// Every row is held before the answer. A permanent refusal stays held as
+		// failed; a lost store holds nothing, so nothing is posted.
 		t.Run(scenario.name, func(t *testing.T) {
 			e := newTestEnv(t, secretMap{"repo/kronael/arizuko": "fixture-secret"})
 			e.srv.bot.login.Store(botLogin)
@@ -121,14 +120,14 @@ func TestCIWebhookFansOutObservationsWithoutLookup(t *testing.T) {
 		numbers                     []int
 		code, messages              int
 	}{
-		{"completed check", "check_run", "completed", "completed", []int{5}, 200, 2},
-		{"completed suite", "check_suite", "completed", "completed", []int{5}, 200, 2},
-		{"completed workflow", "workflow_run", "completed", "completed", []int{5}, 200, 2},
-		{"unrelated PR", "check_run", "completed", "completed", []int{6}, 200, 2},
-		{"unassociated", "check_run", "completed", "completed", nil, 200, 1},
-		{"queued", "check_run", "created", "queued", []int{5}, 200, 1},
-		{"in progress", "workflow_run", "in_progress", "in_progress", []int{5}, 200, 1},
-		{"deduplicated associations", "check_run", "completed", "completed", []int{5, 6, 5}, 200, 3},
+		{"completed check", "check_run", "completed", "completed", []int{5}, 202, 2},
+		{"completed suite", "check_suite", "completed", "completed", []int{5}, 202, 2},
+		{"completed workflow", "workflow_run", "completed", "completed", []int{5}, 202, 2},
+		{"unrelated PR", "check_run", "completed", "completed", []int{6}, 202, 2},
+		{"unassociated", "check_run", "completed", "completed", nil, 202, 1},
+		{"queued", "check_run", "created", "queued", []int{5}, 202, 1},
+		{"in progress", "workflow_run", "in_progress", "in_progress", []int{5}, 202, 1},
+		{"deduplicated associations", "check_run", "completed", "completed", []int{5, 6, 5}, 202, 3},
 		{"fanout bound", "check_run", "completed", "completed", []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, 400, 0},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -202,7 +201,7 @@ func TestOnlyExplicitAsksAreMentions(t *testing.T) {
 			e.resetDeliveries()
 			got := e.deliver(t, "/github/repo/kronael/arizuko", "fixture-secret", scenario.event, "ask", body(scenario.fields))
 			messages := e.routd.messages()
-			if got.Code != 200 || len(messages) != 1 || messages[0].Verb != scenario.verb {
+			if got.Code != http.StatusAccepted || len(messages) != 1 || messages[0].Verb != scenario.verb {
 				t.Fatalf("status=%d messages=%+v, want verb %q", got.Code, messages, scenario.verb)
 			}
 		})
@@ -212,7 +211,7 @@ func TestOnlyExplicitAsksAreMentions(t *testing.T) {
 			e.resetDeliveries()
 			got := e.deliver(t, "/github/repo/kronael/arizuko", "fixture-secret", event, "ci", ciBody(t, event, "completed", "completed", []int{5}))
 			messages := e.routd.messages()
-			if got.Code != 200 || len(messages) != 2 || messages[0].Verb != event || messages[1].Verb != event {
+			if got.Code != http.StatusAccepted || len(messages) != 2 || messages[0].Verb != event || messages[1].Verb != event {
 				t.Fatalf("status=%d messages=%+v, want verb %q on both rows", got.Code, messages, event)
 			}
 		})

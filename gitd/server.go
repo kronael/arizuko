@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
-	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -126,32 +124,16 @@ func (s *server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		chanlib.WriteErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	lost, retained := false, false
 	for _, message := range messages {
-		sendErr := s.rc.SendMessage(message)
-		if sendErr != nil {
-			if errors.Is(sendErr, chanlib.ErrInboundLost) || errors.Is(sendErr, chanlib.ErrInboundUnavailable) {
-				lost = true
-			} else if !retry.Next(0, retry.FromError(sendErr, s.now()), s.now(), time.Time{}).Stop {
-				retained = true
-			}
+		if err := s.rc.HoldInbound(message); err != nil {
+			slog.Error("github webhook inbound custody unconfirmed",
+				"source", key, "id", message.ID, "chat_jid", message.ChatJID, "err", err)
+			chanlib.WriteErr(w, http.StatusServiceUnavailable, "inbound retention unavailable: "+err.Error())
+			return
 		}
-		err = errors.Join(err, sendErr)
 	}
-	switch {
-	case lost:
-		slog.Error("github webhook inbound custody unconfirmed",
-			"source", key, "id", msg.ID, "chat_jid", msg.ChatJID, "err", err)
-		chanlib.WriteErr(w, http.StatusServiceUnavailable, "inbound delivery unavailable: "+err.Error())
-	case retained:
-		s.bot.markDelivery(key, s.now())
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusAccepted)
-		chanlib.WriteJSON(w, map[string]any{"ok": true, "retained": true, "id": msg.ID, "jid": msg.ChatJID})
-	case err != nil:
-		chanlib.WriteErr(w, 400, "routd refused: "+err.Error())
-	default:
-		s.bot.markDelivery(key, s.now())
-		chanlib.WriteJSON(w, map[string]any{"ok": true, "id": msg.ID, "jid": msg.ChatJID, "verb": msg.Verb})
-	}
+	s.bot.markDelivery(key, s.now())
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	chanlib.WriteJSON(w, map[string]any{"ok": true, "id": msg.ID, "jid": msg.ChatJID, "verb": msg.Verb})
 }
