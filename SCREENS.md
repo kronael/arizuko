@@ -1386,7 +1386,6 @@ Every figure arrives over routd's `/v1`; dashd reads no table of its own here.
 
 #### Edge cases / empty states
 
-- Store unavailable: banner-err; page ends
 - routd unreachable for the volume table: banner-err in that section only
 - No model gateway on the instance: a banner says so, and every token and cost
   cell reads "no meter" — unknown, not zero

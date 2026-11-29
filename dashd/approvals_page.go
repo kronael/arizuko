@@ -251,11 +251,7 @@ func approvalsRedirect(w http.ResponseWriter, r *http.Request, msg, errMsg strin
 // a deploy whose routd has not migrated the table yet must not break the
 // portal.
 func (d *dash) countHeldApprovals(r *http.Request) int {
-	st := d.ds()
-	if st == nil {
-		return 0
-	}
-	folders, err := st.HeldApprovalFolders(time.Now().UTC().Format(time.RFC3339))
+	folders, err := d.ds().HeldApprovalFolders(time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		slog.Warn("scope: held-approvals count", "err", err)
 		return 0

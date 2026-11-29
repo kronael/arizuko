@@ -38,10 +38,6 @@ func (d *dash) handleMeEnv(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.ds() == nil {
-		http.Error(w, "secrets store unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	items, err := d.ds().UserEnvKeys(sub, envProfileKeyList)
 	if err != nil {
 		slog.Warn("me_env list", "sub", sub, "err", err)

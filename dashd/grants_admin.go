@@ -39,12 +39,6 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 
 	_, _ = fmt.Fprint(w, `<p><a href="/dash/groups/`+folderPath(folder)+`/settings">← Back to settings</a></p>`)
 
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "store unavailable"))
-		pageClose(w, r)
-		return
-	}
-
 	// READ through routd's /v1 (dashd/README.md).
 	// routd owns the acl table and its list filters `scope = folder`, which is
 	// exactly what ListACLByScope queried — the same rows, one reader.
@@ -180,10 +174,6 @@ func (d *dash) handleGroupGrantAdd(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "store unavailable"))
-		return
-	}
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
@@ -277,10 +267,6 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	sub, ok := d.requireWriter(w, r)
 	if !ok {
-		return
-	}
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "store unavailable"))
 		return
 	}
 	if err := r.ParseForm(); err != nil {

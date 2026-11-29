@@ -37,17 +37,6 @@ func usageGet(t *testing.T, d *dash) (int, string) {
 	return w.Code, w.Body.String()
 }
 
-// TestUsageNilRoutd: a nil routd handle renders the store-unavailable banner.
-func TestUsageNilRoutd(t *testing.T) {
-	code, body := usageGet(t, &dash{routd: nil, routdURL: stubRoutd(t, nil)})
-	if code != http.StatusForbidden {
-		t.Fatalf("status = %d", code)
-	}
-	if !strings.Contains(body, "Operator access required") {
-		t.Errorf("a nil routd handle must refuse operator access: %s", body)
-	}
-}
-
 // TestUsageEmptyGroups: no groups → zero totals across the summary cards.
 func TestUsageEmptyGroups(t *testing.T) {
 	routd := usageRoutdDB(t)

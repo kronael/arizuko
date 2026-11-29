@@ -236,10 +236,6 @@ func (d *dash) handleRouteCreate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.routdStore() == nil {
-		http.Error(w, "routes store unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	// AddRoute, the audited writer: routd.db HAS had audit_log since routd
 	// migration 0016, so the route and its audit row commit together — matching
 	// the update and delete handlers below, which already audit. AddRoute's
@@ -276,10 +272,6 @@ func (d *dash) handleRouteUpdate(w http.ResponseWriter, r *http.Request) {
 	body, err := parseRouteBody(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "routes store unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	// Authz on the CURRENT row's folder, not just the submitted target — an
@@ -342,10 +334,6 @@ func (d *dash) handleRouteDelete(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
 		http.Error(w, "bad id", http.StatusBadRequest)
-		return
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "routes store unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	// Resolve folder via the existing route row so we can gate admin to scope.

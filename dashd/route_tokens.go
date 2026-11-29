@@ -67,11 +67,6 @@ func (d *dash) handleTokensRevoke(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.routdStore() == nil {
-		http.Error(w, "read-only", http.StatusServiceUnavailable)
-		return
-	}
-
 	hit, err := d.routdStore().AsUser(sub).RevokeRouteToken(jid, folder)
 	if err != nil || !hit {
 		http.Error(w, "revoke failed", http.StatusInternalServerError)
@@ -124,9 +119,6 @@ func (d *dash) foldersViaRoutd(ctx context.Context) ([]string, error) {
 }
 
 func (d *dash) tasksViaRoutd(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
-	if d.routd == nil {
-		return nil, fmt.Errorf("routd store unavailable")
-	}
 	var tasks []resources.ScheduledTasksRow
 	_, err := objstore.ReadConsistent(ctx, d.routd, store.OwnerScope(store.OwnerRoutd),
 		func(ctx context.Context) error {

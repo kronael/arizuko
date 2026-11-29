@@ -19,12 +19,6 @@ func (d *dash) handleUsage(w http.ResponseWriter, r *http.Request) {
 	}
 	pageTopFor(w, r, "usage")
 
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "store unavailable"))
-		pageClose(w, r)
-		return
-	}
-
 	folders, err := d.foldersViaRoutd(r.Context())
 	if err != nil {
 		slog.Warn("usage page: folders", "err", err)

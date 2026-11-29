@@ -18,7 +18,7 @@ func (d *dash) callerScope(r *http.Request) (auth.Policy, bool) {
 	if p, ok := r.Context().Value(policyCtxKey{}).(auth.Policy); ok {
 		return p, p.Allows("admin", "**", nil)
 	}
-	if d.routdStore() == nil || reviewerSub(r) == "" {
+	if reviewerSub(r) == "" {
 		return auth.Policy{}, false
 	}
 	p, _, err := auth.ReadPolicy(d.routdStore(), auth.Caller{Principal: reviewerSub(r)})
@@ -35,10 +35,6 @@ func visible(p auth.Policy, folder string) bool {
 
 func (d *dash) requireVisible(w http.ResponseWriter, r *http.Request, folder string) bool {
 	if _, ok := requireUser(w, r); !ok {
-		return false
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "backend unavailable", http.StatusServiceUnavailable)
 		return false
 	}
 	p, _ := d.callerScope(r)
@@ -67,10 +63,6 @@ func (d *dash) requireOperator(w http.ResponseWriter, r *http.Request) bool {
 // before the column. Empty when no folder can be determined — such a message is
 // invisible to every non-operator.
 func (d *dash) jidFolder(jid string) string {
-
-	if d.routdStore() == nil {
-		return ""
-	}
 	if strings.HasPrefix(jid, "web:") || strings.HasPrefix(jid, "hook:") {
 		target, err := store.RouteTokenTargetByJID(
 			context.Background(), d.routd, jid)
@@ -101,9 +93,6 @@ func (d *dash) jidFolder(jid string) string {
 
 func (d *dash) countVisible(name string, p auth.Policy,
 	each func() ([]string, error), toFolder func(string) string) int {
-	if d.ds() == nil {
-		return 0
-	}
 	vals, err := each()
 	if err != nil {
 		slog.Warn("scope: list", "count", name, "err", err)
@@ -139,9 +128,6 @@ func reviewerSub(r *http.Request) string {
 }
 
 func (d *dash) adminOn(r *http.Request, scope string) bool {
-	if d.routdStore() == nil {
-		return false
-	}
 	caller := auth.Caller{Principal: reviewerSub(r)}
 	return auth.Authorize(d.routdStore(), caller, "admin", scope, nil)
 }
@@ -152,10 +138,6 @@ func (d *dash) requireWriter(w http.ResponseWriter, r *http.Request) (string, bo
 		return "", false
 	}
 	if !requireSameOrigin(w, r) {
-		return "", false
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "backend unavailable", http.StatusServiceUnavailable)
 		return "", false
 	}
 	return strings.TrimPrefix(sub, "user:"), true

@@ -15,13 +15,7 @@ func (d *dash) handlePackages(w http.ResponseWriter, r *http.Request) {
 	}
 	pageTopFor(w, r, "packages")
 
-	st := d.ds()
-	if st == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "package store unavailable"))
-		pageClose(w, r)
-		return
-	}
-	pkgs, err := st.InstalledPackages()
+	pkgs, err := d.ds().InstalledPackages()
 	if err != nil {
 		_, _ = fmt.Fprint(w, htmlBanner("err", "read installed_packages: "+esc(err.Error())))
 		pageClose(w, r)

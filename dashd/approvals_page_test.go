@@ -14,11 +14,11 @@ import (
 	"github.com/kronael/arizuko/store"
 )
 
-// approvalsDash wires a dash pointed at the fake routd. The handle stays NIL: the
-// page must resolve everything over HTTP, so a direct read panics the test.
+// approvalsDash wires a dash pointed at the fake routd. The store holds no held
+// call, so every row a page shows came over HTTP.
 func approvalsDash(t *testing.T, u *routdUpstream) *http.ServeMux {
 	t.Helper()
-	d := &dash{}
+	d := &dash{routd: routdDB(t)}
 	if u != nil {
 		d.routdURL = u.srv.URL
 	}

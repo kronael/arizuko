@@ -42,9 +42,10 @@ groups/<folder>/ files: memory pages, skill toggles, group bootstrap
 
 dashd owns no table. It holds a store key for routd's and onbod's tables and
 for nobody else's (`StoreReach`, `store/owner_reach.go`), and it opens
-both through `store.OpenOwner` (`openSiblingOwner`, `main.go`). An owner
-store that does not open means that profile is off, and the page banners
-"store unavailable". runed's, authd's, proxyd's and whapd's state reach
+both through `store.OpenOwner`. dashd exits at boot when routd's store does
+not open. onbod's store is optional (`openSiblingOwner`, `main.go`): when it
+does not open, the onboarding profile is off and the invite writes answer
+"invites store unavailable". runed's, authd's, proxyd's and whapd's state reach
 dashd only over their `/v1` with the `service:dashd` bearer. runed owns its
 durable run records and exposes them through its API.
 
@@ -140,7 +141,7 @@ Every non-public route runs through `d.guard` — verifies proxyd's ES256 servic
 
 - `requireUser` (`me_secrets.go`) — reads `X-User-Sub`; 401 if absent.
 - `requireSameOrigin` (`me_secrets.go`) — CSRF guard on mutations; rejects cross-origin `Origin`/`Referer`.
-- `requireWriter` checks the signed-in user, same origin and store availability.
+- `requireWriter` checks the signed-in user and same origin.
 - `requireAdmin` calls `requireWriter`, then checks admin on the target with the verified sub alone. `X-User-Groups` supplies no authority.
 - `requireVisible` requires interact on the folder, including for operators. Settings, tokens and tools use this check for their read pages.
 - `requireOperator` requires admin on `**` for instance-wide pages. The gate confines calls that use dashd's service bearer with an empty folder claim.

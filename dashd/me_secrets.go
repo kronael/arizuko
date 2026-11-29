@@ -59,12 +59,7 @@ func (d *dash) userSecretWrite(w http.ResponseWriter, r *http.Request) (sub stri
 	if !requireSameOrigin(w, r) {
 		return "", nil, false
 	}
-	ss = d.secretStore()
-	if ss == nil {
-		http.Error(w, "secrets store unavailable", http.StatusServiceUnavailable)
-		return "", nil, false
-	}
-	return sub, ss, true
+	return sub, d.secretStore(), true
 }
 
 // secretItem is a stored secret's name and date, the whole of what the /dash/me
@@ -77,10 +72,6 @@ type secretItem = dashstore.SecretKey
 func (d *dash) handleMeSecrets(w http.ResponseWriter, r *http.Request) {
 	sub, ok := requireUser(w, r)
 	if !ok {
-		return
-	}
-	if d.ds() == nil {
-		http.Error(w, "secrets store unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	items, err := d.ds().UserSecretKeys(sub)

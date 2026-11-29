@@ -83,10 +83,6 @@ func (d *dash) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.routdStore() == nil {
-		http.Error(w, "store unavailable", http.StatusServiceUnavailable)
-		return
-	}
 
 	exists, err := d.ds().GroupExists(folder)
 	if err != nil {
@@ -251,11 +247,6 @@ func (d *dash) handleGroupSettings(w http.ResponseWriter, r *http.Request) {
 		crumb{"", "Settings"},
 	)
 
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "store unavailable"))
-		pageClose(w, r)
-		return
-	}
 	g, err := d.getGroup(r.Context(), folder)
 	if err != nil {
 		_, _ = fmt.Fprint(w, htmlBanner("err", "could not read group: "+esc(err.Error())))

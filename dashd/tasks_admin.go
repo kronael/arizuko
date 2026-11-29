@@ -122,10 +122,6 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.routdStore() == nil {
-		http.Error(w, "db unavailable", http.StatusServiceUnavailable)
-		return
-	}
 
 	st := d.ds()
 	var newStatus string
@@ -175,10 +171,6 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 func (d *dash) handleTaskCreate(w http.ResponseWriter, r *http.Request) {
 	sub, ok := d.requireAdmin(w, r, "**")
 	if !ok {
-		return
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "db unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	if err := r.ParseForm(); err != nil {

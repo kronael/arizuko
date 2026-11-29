@@ -315,9 +315,6 @@ type dash struct {
 }
 
 func (d *dash) routdStore() *store.Store {
-	if d.routd == nil {
-		return nil
-	}
 	return store.NewOver(d.routd)
 }
 
@@ -342,9 +339,6 @@ func openSiblingOwner(owner string) *store.Store {
 
 func (d *dash) secretStore() *store.Store {
 	s := d.routdStore()
-	if s == nil {
-		return nil
-	}
 	if len(d.secretKeyring) > 0 {
 		s.SetSecretKeys(d.secretKeyring...)
 	}
@@ -812,11 +806,6 @@ func (d *dash) handleActivityPartial(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, allowed auth.Policy, operator bool, before string) string {
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, `<tr><td colspan=6 class="empty">backend unavailable</td></tr>`)
-		return ""
-	}
-
 	limit := activityPageSize + 1
 	if !operator {
 		limit = 1000
@@ -917,11 +906,6 @@ func (d *dash) handleGroups(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprint(w, `<p class="dim">Group hierarchy. Expand a row to see routing rules and links.</p>`+
 		`<p><a href="/dash/groups/new">+ New group</a></p>`)
 
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "backend unavailable"))
-		pageClose(w, r)
-		return
-	}
 	all, err := d.foldersViaRoutd(r.Context())
 	if err != nil {
 		slog.Warn("groups: read via routd", "err", err)
@@ -942,7 +926,7 @@ func (d *dash) handleGroups(w http.ResponseWriter, r *http.Request) {
 		lastActive                  string
 	}
 	usageMap := map[string]usageKey{}
-	if len(folders) > 0 && d.routdStore() != nil {
+	if len(folders) > 0 {
 
 		if summaries, _, err := d.groupUsageBulk(r.Context(), folders); err != nil {
 			slog.Warn("groups: usage query", "err", err)
@@ -1204,11 +1188,6 @@ func (d *dash) handleMemory(w http.ResponseWriter, r *http.Request) {
 	pageTopFor(w, r, "Memory")
 	_, _ = fmt.Fprint(w, `<p class="dim">Browse per-group MEMORY.md, CLAUDE.md, diary, episodes, users, facts.</p>`)
 
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "backend unavailable"))
-		pageClose(w, r)
-		return
-	}
 	folders, err := d.foldersViaRoutd(r.Context())
 	if err != nil {
 		slog.Warn("memory: read groups via routd", "err", err)

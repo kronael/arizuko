@@ -576,7 +576,7 @@ func TestBrandNameAccentPropagation(t *testing.T) {
 // navigation already prevented — a dead nav (the tiles masked it).
 func TestPortalHasBoostTarget(t *testing.T) {
 	w := httptest.NewRecorder()
-	newMux(&dash{}).ServeHTTP(w, asOperator(httptest.NewRequest("GET", "/dash/", nil)))
+	newMux(&dash{routd: routdDB(t)}).ServeHTTP(w, asOperator(httptest.NewRequest("GET", "/dash/", nil)))
 	if w.Code != 200 {
 		t.Fatalf("status = %d", w.Code)
 	}
@@ -592,7 +592,7 @@ func TestPortalHtmxFragmentHasNoShell(t *testing.T) {
 	req := asOperator(httptest.NewRequest("GET", "/dash/", nil))
 	req.Header.Set("HX-Request", "true")
 	w := httptest.NewRecorder()
-	newMux(&dash{}).ServeHTTP(w, req)
+	newMux(&dash{routd: routdDB(t)}).ServeHTTP(w, req)
 	body := w.Body.String()
 	if strings.Contains(body, "<!DOCTYPE") || strings.Contains(body, "<nav") {
 		t.Fatalf("htmx portal fragment carries the full shell: %.120s", body)
