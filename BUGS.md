@@ -44,6 +44,148 @@ fails against `d79bf523b9f92824ab94f0b0e421c7f3970cfc4a` on the sent notice,
 typing-off and open-control assertions, and passes with the fix. Four isolated
 mutations make it fail: typing-off, waiting notice, breaker trip and replay notice.
 
+## L958 — gitd answers a GitHub webhook after GitHub's 10 s timeout, so GitHub records it as 502 (2026-11-29, open)
+
+`gitd/server.go` `handleWebhook` calls `s.rc.SendMessage` before it writes the
+response. `chanlib/chanlib.go:110` sets `routerTimeout = 60 * time.Second`.
+GitHub cancels a webhook delivery after 10 s, and proxyd then logs 502. gitd does
+not pass the request context to the routd call, so the send continues after the
+cancel.
+**Measured (sloth, 24 h to 2026-11-29 13:01):** 2628 of 7019
+`POST /github/app/sloth` returned 502, each after about 9.6 s with
+`http: proxy error: context canceled`. Bursts: 2026-11-28 20 h 467, 21 h 1282,
+22 h 95; 2026-11-29 12 h 739, 13 h 33 by 13:01. In the same 24 h gitd logged
+`router /v1/messages … Client.Timeout exceeded` 26 times, and all 26 were later
+`retained inbound delivered`. In the hour to 13:24 it logged 65.
+**Not measured:** whether routd stored all 2628 events. The 26 timeouts suggest it
+did (the send continued), but this pass did not compare delivery ids.
+**Fix target:** gitd answers inside GitHub's budget. It bounds the webhook's
+routd call below 10 s. When that bound expires, gitd keeps the event on the
+retention path it already wires (`RetainInbound`) and answers 202 `retained`.
+**Regression:** a gitd test with a routd stub that blocks 15 s. The webhook must
+get 202 in less than 10 s, and the event must reach the stub once.
+**Type:** bug, one daemon. routd's slow ingest is a separate entry (L959).
+
+## L959 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29, open — unmeasured cause)
+
+During the L958 bursts, gitd's `POST http://routd:8080/v1/messages` took more
+than 9.6 s for 2628 requests and more than 60 s for 26 of them.
+**Measured:** ExtendDB `dynamo_catalog.metrics`, `SuccessfulRequestLatency` for
+`routd.messages`. The metric does not separate krons from sloth. The samples per
+hour for GetItem and Query:
+- 2026-11-28 18 h: 9 and 6.
+- 20 h: 11289 and 4106.
+- 21 h: 22952 and 7274.
+- 2026-11-29 12 h: 12191 and 4622.
+The hourly maximum is 120308–174743 in the burst hours and 1218–2790 at 18 h.
+The unit is not confirmed. 2026-11-28 23 h also peaked (Query max 128931) but
+had no 502 burst. routd logged
+`mark observed … increment message_folder_counts.n on routd/sloth/morha lost 8 races in a row`
+8 times at 20:39:03–08 and once at 21:50:35, inside the first burst.
+**Cause candidates (inference, not measured):** contention on the one
+`message_folder_counts` item per folder (every inbound event for sloth/morha
+writes the same item), ExtendDB read volume, or host CPU (load 20–24 on 2 vCPUs
+during this pass).
+**First step:** routd logs no request line for `POST /v1/messages`. Add its
+duration to the existing request log, so the next burst shows where the time goes.
+Then choose a fix.
+**Type:** measurement first. Do not fix this entry's guess.
+
+## L960 — a krons turn reached the 8-connection MCP limit and 40 tool connections were refused (2026-11-29, open — unmeasured cause)
+
+`ipc/ipc.go:391`: when a turn socket already holds `maxMCPConns` (8)
+connections, the accept loop closes the next one and logs only a WARN. The
+agent gets a failed tool call.
+**Measured (krons):** `mcp conn limit reached; rejecting folder=krons limit=8`
+40 times at 13:17–13:20 on 2026-11-29. This was the first user turn after the
+outage, `telegram:8160631080/user/1112184352/6766`, dispatched at 13:13:34. The
+krons journal (it starts 2026-11-13) has no earlier occurrence. sloth has none in
+30 days.
+**Not measured:** what opened more than 8 concurrent connections: parallel
+subagents, a client that does not close its connections, or socat bridges.
+**First step:** read the turn's log and transcript for its tool-call
+concurrency. Then decide whether the limit or the client is wrong.
+**Type:** finding. Its premise is not measured.
+
+## L961 — a turn killed by an unclean restart leaves its ipc dir, which holds the model credential copies (2026-11-29, open)
+
+`ipc/sloth/morha/t-8000cd0afc73/` has been on disk since 2026-11-26 20:05:16. It
+holds `gated.sock`, `codex-cred-auth.json` and `codex-cred-config.toml`. Its
+turn (`gh-c7202228702`, guest `arizuko-sloth-sloth-morha-1795723516416-385f1af8`)
+booted at 20:05:16 and never logged `guest exited`. runed and routd logged
+`started` at 20:20:56 with no `stopping` line before it. There is also a
+folder-level `ipc/sloth/morha/gated.sock` from 2026-11-24.
+**Measured:** across both instances this is 1 leaked `t-*` dir. Normal turns
+remove their own dir.
+**Fix target:** runed's existing aged-spawn sweep (`runed: swept aged spawns`)
+also removes `t-*` dirs that have no live spawn. Do not add a second sweeper.
+**Regression:** a sweep test with one orphan `t-*` dir and one live `t-*` dir.
+The sweep removes only the orphan.
+**Severity:** low. The files are on the host, and no other turn mounts them.
+
+## L962 — the eval checks drifted from the release in ten places, and three of the drifts hide a real failure (2026-11-29, open)
+
+All ten are in `.claude/skills/eval/{SKILL.md,checks.md}` at `aa4c7b371`. Each
+drift was found with a control in this pass.
+
+1. `sq` names container `arizuko_extenddb_db_<inst>`, which does not exist. The
+   store is one ExtendDB server: catalog `dynamo_catalog`, data `dynamo` on
+   `10.0.5.1`. `tables` is keyed by account, so the helper must filter
+   `account_id` (krons `518418912175`, sloth `174627386724`).
+2. The census grep `"level":"(ERROR|WARN)"` is case-sensitive, so it misses
+   whapd's `"level":"error"` lines. **Hides a failure.**
+3. The journal holds no agent stderr. Check 9a's login grep and the census
+   cannot see a login failure or a spend-limit failure: the 02:05 krons sample
+   has 3 hits in its turn log and 0 in the journal. Grep the turn logs.
+   **Hides a failure.**
+4. Check 1 accepts "Up (unhealthy)", and check 23 greps only `starting`. So
+   whapd (`unhealthy`, `FailingStreak=29`, `RestartCount=0`) passes both checks.
+   **Hides a failure.**
+5. Checks 17 and 19 read `groups/<g>/.claude/skills/`. Skills are mounted for
+   each turn from `packages/*/skills/`, and `.disabled` excludes a skill. Read
+   the mounts in the turn log.
+6. Check 20 greps the group `.claude/CLAUDE.md` and
+   `packages/core/.claude/settings.json`. The guest reads
+   `ipc/<folder>/t-*/package-CLAUDE.md`, and the hook is wired in the group's
+   `settings.json`. 20 of 22 groups fail the check, but every guest gets solve.
+7. Check 21 counts `delegate` senders and `is_observed` messages as people who
+   wait for a reply. On sloth it lists 80 chats, and the refined filter lists 0.
+8. Check 22 reports a glob route that an observe row shadows, also when the
+   room's own answering route sorts before the observe row. Sloth example:
+   `seq 1 sloth/trading?observe` and `seq 0 sloth/trading verb=mention`.
+9. Check 10's counts are old (routd 33, onbod 6). The release declares routd
+   40, onbod 8, authd 7, runed 4, adapter 5, counting `audit_log` and
+   `resreg_scopes`.
+10. Check 6 expects `"status":"success"`. The log carries an `Exit Code: N`
+    header and has stderr only when the turn fails.
+
+**Fix target:** edit the checks to match the release, and give each check a
+query that the incident samples above make fail. Follow the `wisdom` skill when
+you change the skill files.
+**Type:** docs and tooling, one concern: the eval check file.
+
+## L963 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29, open — owner decides each criterion)
+
+These are three criteria from checks 11–13, measured on the active groups.
+- **Facts:** on 8 groups, 0 of 158 fact files are within the 14-day
+  `verified_at` window. The newest fact in the fleet is from 2026-11-08. 5 files
+  have no frontmatter (krons 3, rhias/nemo 1, sloth/trading 1).
+- **Diary summary:** the latest day file has no `summary:` in krons, rhias/nemo,
+  sloth/morha and sloth/trading. sloth/trading writes bullets, not `## HH:MM`.
+- **Profiles:** rhias/nemo has two senders since 11-01 (365 and 20 messages).
+  It has one profile, `kron.md`, without frontmatter.
+**Open question:** is the 14-day freshness rule still wanted? Should a
+scheduled task refresh facts? Is a profile for each person required? The cause
+in the skills is not measured.
+**Type:** record. The owner decides before any skill change.
+
+## Append to L472 (count trend, not a new entry)
+
+2026-11-29 krons: 11 `task_run_logs` rows say `success` at 02:00:32–33. One of
+those turns, rhias/trip, failed on the org spend limit at 02:05:35 (exit 1). Four
+turns, fiu, krons/content, rhias/nemo and happy, did not dispatch until
+13:07–13:11. Check 7 passed on all 11.
+
 ## L955 — the spec checker rejects the repository's lifecycle and index forms (2026-11-26, open — needs sign-off)
 
 The installed `speclint` accepts only `draft`, `experiment`, `planned`,
