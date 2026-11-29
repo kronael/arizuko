@@ -7,9 +7,12 @@ package routd
 // parity cases (empty JWT folder = root, owns everything); the *Containment tests
 // are the security tightening — a folder-scoped caller is now bound to its own
 // authority, closing the pre-fold hole where the REST face gated on the acl:write
-// bearer scope ALONE and never bound the body scope. list_acl has no REST twin.
+// bearer scope ALONE and never bound the body scope. GET /v1/acl is list_acl's
+// REST twin and is operator-only.
 
 import (
+	"encoding/json"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
@@ -272,5 +275,51 @@ func TestACLRootTokenNeedsGrant(t *testing.T) {
 	}
 	if rec := doJSON(t, h, "POST", "/v1/acl", "", request); rec.Code != 200 {
 		t.Fatalf("granted root: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// TestACLListEndpointIsOperatorOnly: GET /v1/acl?folder= is list_acl's REST
+// twin and the read of dashd's grants page. A root service:dashd token holding
+// acl:read and a root operator read the folder's rows; a folder-scoped caller
+// and a dashd token without acl:read are refused (BUGS L964).
+func TestACLListEndpointIsOperatorOnly(t *testing.T) {
+	db, err := OpenMem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err := db.store().PutACLRow(core.ACLRow{Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := addMembership(db, "op@x", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
+	list := func(v Verifier) *httptest.ResponseRecorder {
+		h := NewServer(db, nil, &recDeliverer{}, v, 0, "").Handler()
+		return doJSON(t, h, "GET", "/v1/acl?folder=team", "", nil)
+	}
+	for _, v := range []fakeVerifier{
+		{sub: "service:dashd", scope: []string{"acl:read"}},
+		{sub: "op@x"},
+	} {
+		rec := list(v)
+		if rec.Code != 200 {
+			t.Fatalf("GET /v1/acl as %s = %d want 200 body=%s", v.sub, rec.Code, rec.Body.String())
+		}
+		var out struct {
+			ACL []core.ACLRow `json:"acl"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.ACL) != 1 || out.ACL[0].Principal != "bob@x" {
+			t.Fatalf("GET /v1/acl as %s = %+v, %v; want bob@x's row", v.sub, out.ACL, err)
+		}
+	}
+	for _, v := range []fakeVerifier{
+		{sub: "service:dashd", scope: []string{"routes:read"}},
+		{sub: "service:dashd", scope: []string{"acl:read"}, folder: "team"},
+		{sub: "user:bob", scope: []string{"acl:read", "acl:write"}, folder: "team"},
+	} {
+		if rec := list(v); rec.Code != 403 {
+			t.Fatalf("GET /v1/acl as %+v = %d want 403", v, rec.Code)
+		}
 	}
 }

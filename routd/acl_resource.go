@@ -45,12 +45,22 @@ func (s *Server) mountACL(mux *http.ServeMux) {
 	resreg.RegisterREST(mux, res, s.restCaller(nil))
 }
 
-// aclRESTGate is the REST twin of aclPostBuild's Gate: the acl:write bearer
-// scope, then ownsFolder on the body `scope` against the caller's JWT folder
-// (scope "**" needs the empty-folder root token). A nil Verifier is open.
+// aclRESTGate is the REST twin of aclPostBuild's Gate. The list is
+// operator-only, with the same test as turn control: a root token whose sub
+// is an operator, or service:dashd holding acl:read. A write needs the
+// acl:write bearer scope, then ownsFolder on the body `scope` against the
+// caller's JWT folder (scope "**" needs the empty-folder root token). A nil
+// Verifier is open.
 func (s *Server) aclRESTGate(x resreg.Execution, _ string, _ map[string]string) error {
 	if s.verify == nil {
 		return nil
+	}
+	if x.Action == resreg.ActionList {
+		if x.Caller.Folder == "" && (s.db.IsOperator(x.Caller.Sub) ||
+			(x.Caller.Sub == "service:dashd" && auth.HasScope(x.Caller.Scopes(), resources.ACLName, "read"))) {
+			return nil
+		}
+		return resreg.Errorf(http.StatusForbidden, "listing acl requires an operator")
 	}
 	if !hasAnyScope(x.Caller.Scopes(), []string{"acl:write"}) {
 		return resreg.Errorf(http.StatusForbidden, "missing scope acl:write")

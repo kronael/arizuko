@@ -210,6 +210,7 @@ func TestOpenAPI_EveryAdvertisedPathIsMounted(t *testing.T) {
 		"DELETE /v1/secrets/{key}",
 		"DELETE /v1/tasks/{taskId}",
 		"DELETE /v1/web_routes",
+		"GET /v1/acl",
 		"GET /v1/audit",
 		"GET /v1/chats/{jid}",
 		"GET /v1/dead_letters",

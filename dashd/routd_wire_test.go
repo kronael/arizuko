@@ -93,7 +93,6 @@ func TestReadersDecodeRoutdsOwnAnswer(t *testing.T) {
 		}
 	})
 	t.Run("acl", func(t *testing.T) {
-		t.Skip("L964: routd mounts no GET /v1/acl, so the grants page reads a 405")
 		rows, err := d.listACL(ctx, "team")
 		if err != nil {
 			t.Fatalf("listACL: %v", err)

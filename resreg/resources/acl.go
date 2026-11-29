@@ -25,13 +25,13 @@ type ACLRow struct {
 }
 
 // ACLEndpoints is the single owner of the acl endpoint set. remove is a
-// body-addressed DELETE (principal/scope in the body). list is MCPOnly:
-// nothing mounts a REST twin, and declaring a Verb+Path for it advertised a
-// GET /v1/acl that 404s (BUGS F27).
+// body-addressed DELETE (principal/scope in the body). list is
+// GET /v1/acl?folder=<folder>, the read of dashd's grants page; routd mounts
+// it from this slice, so the document and the mux cannot disagree (BUGS F27).
 var ACLEndpoints = []resreg.Endpoint{
 	{Verb: "POST", Path: "/v1/acl", Action: resreg.Action("add")},
 	{Verb: "DELETE", Path: "/v1/acl", Action: resreg.Action("remove")},
-	{Action: resreg.ActionList, MCPOnly: true},
+	{Verb: "GET", Path: "/v1/acl", Action: resreg.ActionList},
 }
 
 // ACLMCPNames maps each action to the flat tool name the live agent calls

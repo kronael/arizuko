@@ -63,6 +63,9 @@ func TestServiceDashdIsScopedToWhatItProxiesAndReads(t *testing.T) {
 		// still bites: a third addition fails this test until someone justifies
 		// it the same way.
 		"tasks:read", "messages:read",
+		// acl:read is the grants page's read of GET /v1/acl, read-only and
+		// accepted only on the root token (routd aclRESTGate).
+		"acl:read",
 	}
 	for _, needed := range want {
 		if !slices.Contains(g, needed) {
