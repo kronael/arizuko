@@ -14,6 +14,49 @@
 > so counting one as open overstates the queue.
 
 
+## L959 — the v0.75.32 guest artifact never boots at runed's default 2G (2026-11-29, open — cause not measured)
+
+`RUNED_GUEST_MEM` defaults to `2G` (`runed/qemuhost.go:115`). With the release
+kernel artifact `kernel-6.1.112-3e54615a210d`, a guest of exactly 2048 MiB
+prints nothing on its console and never opens ctl, so every turn of an
+instance that keeps the default ends "guest did not open ctl within 30s" and
+spends its ten retries. krons and sloth set `1G` and are not affected.
+**Measured** on hel1v5 (nested KVM), throwaway instance p7test, runed of
+`arizuko:v0.75.32`: each turn at `2G` failed at 30 s with an empty
+`groups/fake/logs/container-*.console.log` (4 of 4). The same qemu command
+(`microvm`, `memory-backend-memfd`, `-serial stdio`, no devices) run inside the
+runed container: `2G`/`2048M` print nothing for 15, 20, 25 and 60 s (6 of 6,
+memfd or not); `1G`, `1536M`, `2047M`, `2049M`, `2050M`, `2064M`, `2080M`,
+`2100M`, `2560M`, `3000M`, `3G`, `4G` print `guest-init: alive` within 2-11 s.
+The previous artifact `6.1.112-dc537d8f01ef` (image
+`arizuko-kernel:6.1.112-dc537d8f01ef`) boots at `2G`. Mixing the two: new
+`bzImage` with the old `initrd.gz` (1118803 bytes) boots at `2G`; old `bzImage`
+with the new `initrd.gz` (1113860 bytes) does not. The fault moves with the
+initrd, at exactly 2 GiB of guest memory; why is not measured (initrd
+placement near the 2 GiB boundary is the lead). With `RUNED_GUEST_MEM=2100M`
+the same instance boots in 4-15 s and every turn exits 0.
+**Fix target:** a guest of the default size boots with the release artifact;
+a regression check boots the built kernel and initrd at the default size.
+**Workaround:** set `RUNED_GUEST_MEM` to any other size, such as `2100M`.
+
+## L960 — an MCP tool audit row carries no turn id (2026-11-29, open)
+
+`store.LogIPCAudit` (`store/ipc_audit.go`) takes folder, actor, tool, params
+and outcome, and never sets `audit.Event.TurnID`. So no `mcp.tool.invoke` row
+names the turn that made the call, although the socket serves one turn and
+`audit_log` has the `turn_id` column (`routd/social_audit.go` fills it).
+**Measured** on p7test: pi turn `cli-1795961534464556360` (folder `main`) made
+a refused `send` to `other`. `GET /v1/audit?folder=main` returned the row
+`mcp/send`, outcome `denied`, actor `folder:main`, `turn_id: ""`. The same
+turn's successful `send` and `reply` wrote no audit row: only denials and
+mutating tools reach `emitSys`/`emitAuthzDenied` in `ipc/ipc.go`.
+`specs/7/60-pi-bridge.md` §"Documentation and live evidence close the change"
+asks for the routd audit/span of the turn's `reply`, bound to the turn and the
+folder; neither exists.
+**Fix target:** every `mcp.tool.invoke` row carries the turn id of its socket.
+Whether `reply` gets an audit row, or the 7/60 gate cites the message row and
+the usage row instead, is the owner's choice.
+
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
 After L956 (`c1200414f`), a Busy turn that spends the last retry finishes as
