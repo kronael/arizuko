@@ -1368,6 +1368,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			msgID := core.MsgID("mcp")
 			title := req.GetString("title", "")
 			platformID, threadRoot, err := routd.SendReply(jid, text, replyToID, msgID, title)
+			emitSys("reply", folder, callerSub, auditParams(map[string]string{"chatJid": jid, "replyToId": replyToID}), err)
 			if err != nil {
 				err = recordOutboundFailure(routd, db, jid, text, folder, replyToID, threadRoot, msgID, "reply", title, true, err)
 				return toolErr(err.Error())

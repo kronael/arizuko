@@ -82,7 +82,9 @@ func TestGateJIDDenialIsAudited(t *testing.T) {
 }
 
 // TestGateJIDAllowsContainedChat guards the other side: the helper must not turn
-// a permitted call into a denial, and an allowed call writes no denial row.
+// a permitted call into a denial. The delivered reply writes its own row, outcome
+// ok, as every other recorded tool does (BUGS "an MCP tool audit row carries no
+// turn id": the turn's reply left no audit row).
 func TestGateJIDAllowsContainedChat(t *testing.T) {
 	dir := t.TempDir()
 	sock := dir + "/gated.sock"
@@ -113,7 +115,8 @@ func TestGateJIDAllowsContainedChat(t *testing.T) {
 	if sent != 1 {
 		t.Fatalf("reply delivered %d times, want 1", sent)
 	}
-	if len(rows) != 0 {
-		t.Fatalf("allowed call wrote denial rows: %+v", rows)
+	want := ipcAuditRow{folder: "world/a", sub: "folder:world/a", tool: "reply", outcome: "ok"}
+	if len(rows) != 1 || rows[0] != want {
+		t.Fatalf("audit rows = %+v, want one %+v", rows, want)
 	}
 }

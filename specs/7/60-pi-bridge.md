@@ -1,6 +1,5 @@
 ---
 status: partial
-defects: [L960]
 ---
 
 # specs/7/60 — pi is a full ant harness
@@ -95,8 +94,10 @@ egress connect of the turn was `chatgpt.com`.
 
 Acceptance remains partial. Remaining:
 
-- Audit evidence bound to the turn: the denied row carries `turn_id: ""`, and
-  `reply` and a granted `send` write no audit row (BUGS `L960`).
+- Audit evidence bound to the turn on a live instance. In this run the denied row
+  carried `turn_id: ""` and `reply` wrote no audit row (BUGS `L960`); the fix
+  gives every `mcp.tool.invoke` row its socket's turn id and gives `reply` a row,
+  and a live turn has not shown it yet.
 - The local-model reachability and privacy measurement: no local model server
   runs on the test host, so the live turn used a remote provider (LIVE).
 - Full acceptance gates in step 6 (LIVE).

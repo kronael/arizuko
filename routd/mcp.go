@@ -694,9 +694,12 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		// (turnVisible).
 		Visible: s.turnVisible(t),
 		// audit/README.md: every hand-authored mutation and authz denial lands
-		// one audit_log row in routd.db; left nil, the agent MCP surface was the
-		// one path /dash/audit/ could not see (BUGS F70).
-		LogIPCAudit: s.db.store().LogIPCAudit,
+		// one audit_log row in routd.db, carrying the turn this socket serves;
+		// left nil, the agent MCP surface was the one path /dash/audit/ could
+		// not see (BUGS F70).
+		LogIPCAudit: func(folder, sub, tool, params, outcome string) error {
+			return s.db.store().LogIPCAudit(t.turnID, folder, sub, tool, params, outcome)
+		},
 	}
 }
 
