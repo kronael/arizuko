@@ -12,7 +12,7 @@ package main
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -198,18 +198,13 @@ func (d *dash) auditFetch(ctx context.Context, src auditSource, f auditFilters, 
 		v.Set("before_id", before)
 	}
 
-	buf, status, err := d.bearerCall(ctx, src.url, http.MethodGet, "/v1/audit?"+v.Encode(), nil)
-	if err != nil {
-		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("%s %d: %s", src.name, status, upstreamMessage(buf))
-	}
 	var rows []audit.Row
-	if err := json.Unmarshal(buf, &rows); err != nil {
-		return nil, err
+	err := d.readUpstream(ctx, src.name, src.url, "/v1/audit?"+v.Encode(), &rows)
+	var refused *upstreamStatus
+	if errors.As(err, &refused) {
+		return nil, fmt.Errorf("%s %d: %s", src.name, refused.status, upstreamMessage(refused.body))
 	}
-	return rows, nil
+	return rows, err
 }
 
 // parseAuditCursor decodes `routd:<id>,runed:<id>` into per-source row ids. The cursor

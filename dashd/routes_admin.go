@@ -165,18 +165,9 @@ func shortDate(ts string) string {
 
 // listUnrouted reads the held set from routd's /v1/routing/unrouted.
 func (d *dash) listUnrouted(ctx context.Context) ([]apiv1.UnroutedChat, error) {
-	body, status, err := d.routdGet(ctx, "/v1/routing/unrouted")
-	if err != nil {
-		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("routd /v1/routing/unrouted: status %d", status)
-	}
 	var out apiv1.UnroutedChatsResponse
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, err
-	}
-	return out.Chats, nil
+	err := d.readRoutd(ctx, "/v1/routing/unrouted", &out)
+	return out.Chats, err
 }
 
 // routeFromForm parses seq/match/target from form-encoded body. JSON body
@@ -384,16 +375,7 @@ func (d *dash) handleRouteDelete(w http.ResponseWriter, r *http.Request) {
 // direct read did. The per-folder narrowing this page applies is its own
 // (`visible`, below), unchanged.
 func (d *dash) listRoutes(ctx context.Context) ([]core.Route, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet, "/v1/routes", nil)
-	if err != nil {
-		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("routd /v1/routes: status %d", status)
-	}
 	var routes []core.Route
-	if err := json.Unmarshal(body, &routes); err != nil {
-		return nil, err
-	}
-	return routes, nil
+	err := d.readRoutd(ctx, "/v1/routes", &routes)
+	return routes, err
 }

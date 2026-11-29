@@ -231,7 +231,8 @@ Typical deploy reaches dashd through `proxyd` at `/dash/`.
 - `channels.go` — WhatsApp re-pair form + live status (operator-only).
 - `audit_page.go` — the audit trail, federated over routd's, runed's, authd's and onbod's `GET /v1/audit` (operator-only).
 - `approvals_page.go` — the held-call review queue + approve/reject over routd's `/v1/pending_actions`, scoped to the folders the caller holds `admin` on.
-- `engagement_page.go` — live engagement windows + force-disengage over routd's `/v1/engagement`; also `bearerCall`, the shared service:dashd transport (operator-only).
+- `engagement_page.go` — live engagement windows + force-disengage over routd's `/v1/engagement` (operator-only).
+- `upstream.go` — `bearerCall`, the shared service:dashd transport, and `readUpstream`, the one reader of a sibling daemon's `/v1`: every page's read goes through it.
 - `services.go` — the daemon hub: health probes, the static tile list and the route-table read that decides each link.
 - `usage_page.go` — the usage analytics view; every figure over routd's `/v1`.
 - `me_connections.go`, `me_env.go` — the surrogate-OAuth "Connect &lt;provider&gt;" dance and the per-user env view.

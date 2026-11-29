@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
 	"fmt"
 	"html/template"
 	"log/slog"
@@ -227,26 +226,6 @@ func main() {
 
 func backendURL(envKey, service string) string {
 	return strings.TrimRight(core.EnvOr(envKey, "http://"+service+":8080"), "/")
-}
-
-func upstreamMessage(body []byte) string {
-	var e struct {
-		Error   string `json:"error"`
-		Message string `json:"message"`
-	}
-	if json.Unmarshal(body, &e) == nil {
-		if e.Message != "" {
-			return e.Message
-		}
-		if e.Error != "" {
-			return e.Error
-		}
-	}
-	return strings.TrimSpace(string(body))
-}
-
-func upstreamErr(daemon string, status int, body []byte) string {
-	return fmt.Sprintf("%s said %d: %s", daemon, status, upstreamMessage(body))
 }
 
 type dash struct {
@@ -652,6 +631,19 @@ func (d *dash) handleStatus(w http.ResponseWriter, r *http.Request) {
 	pageClose(w, r)
 }
 
+// SessionCount is one folder's live session tally, as routd's
+// GET /v1/sessions/counts serves it.
+type SessionCount struct {
+	Folder string `json:"folder"`
+	Count  int    `json:"count"`
+}
+
+func (d *dash) sessionCountsViaRoutd(ctx context.Context) ([]SessionCount, error) {
+	var rows []SessionCount
+	err := d.readRoutd(ctx, "/v1/sessions/counts", &rows)
+	return rows, err
+}
+
 func pluralS(n int) string {
 	if n == 1 {
 		return ""
@@ -819,6 +811,27 @@ func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, all
 		return ""
 	}
 	return lastTS
+}
+
+// ActivityRow is one line of the cross-folder activity feed, as routd's
+// GET /v1/messages/activity serves it. Preview is truncated by the owner.
+type ActivityRow struct {
+	Timestamp string `json:"timestamp"`
+	Source    string `json:"source"`
+	ChatJID   string `json:"chat_jid"`
+	Sender    string `json:"sender"`
+	Verb      string `json:"verb"`
+	Preview   string `json:"preview"`
+}
+
+func (d *dash) activityViaRoutd(ctx context.Context, before string, limit int) ([]ActivityRow, error) {
+	path := fmt.Sprintf("/v1/messages/activity?limit=%d", limit)
+	if before != "" {
+		path += "&before=" + url.QueryEscape(before)
+	}
+	var rows []ActivityRow
+	err := d.readRoutd(ctx, path, &rows)
+	return rows, err
 }
 
 func (d *dash) dispatchGroupsGet(w http.ResponseWriter, r *http.Request) {

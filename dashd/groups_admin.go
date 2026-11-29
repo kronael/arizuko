@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -420,17 +421,22 @@ func (d *dash) handleGroupDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *dash) getGroup(ctx context.Context, folder string) (core.Group, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/groups/"+url.PathEscape(folder), nil)
-	if err != nil {
-		return core.Group{}, err
-	}
-	if status < 200 || status >= 300 {
-		return core.Group{}, fmt.Errorf("routd /v1/groups/%s: status %d", folder, status)
-	}
 	var g core.Group
-	if err := json.Unmarshal(body, &g); err != nil {
-		return core.Group{}, err
+	err := d.readRoutd(ctx, "/v1/groups/"+url.PathEscape(folder), &g)
+	return g, err
+}
+
+func (d *dash) foldersViaRoutd(ctx context.Context) ([]string, error) {
+	var rows []resources.GroupsFolderRef
+	if err := d.readRoutd(ctx, "/v1/groups", &rows); err != nil {
+		return nil, err
 	}
-	return g, nil
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		if r.Folder != "" {
+			out = append(out, r.Folder)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/compose"
+	"github.com/kronael/arizuko/resreg/resources"
 )
 
 // service describes one daemon tile on the cockpit services hub. host is the
@@ -156,17 +156,9 @@ func (d *dash) routedDashPaths(ctx context.Context) []string {
 	if d.proxydURL == "" {
 		return compose.ReservedRoutePaths()
 	}
-	body, status, err := d.bearerCall(ctx, d.proxydURL, http.MethodGet, "/v1/proxyd_routes", nil)
-	if err != nil || status < 200 || status >= 300 {
-		slog.Warn("hub: proxyd routes unreadable; linking core daemons only",
-			"status", status, "err", err)
-		return compose.ReservedRoutePaths()
-	}
-	var routes []struct {
-		Path string `json:"path"`
-	}
-	if err := json.Unmarshal(body, &routes); err != nil {
-		slog.Warn("hub: proxyd routes did not decode; linking core daemons only", "err", err)
+	var routes []resources.ProxydRoutesRow
+	if err := d.readUpstream(ctx, "proxyd", d.proxydURL, "/v1/proxyd_routes", &routes); err != nil {
+		slog.Warn("hub: proxyd routes unreadable; linking core daemons only", "err", err)
 		return compose.ReservedRoutePaths()
 	}
 	out := make([]string, 0, len(routes))

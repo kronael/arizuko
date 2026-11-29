@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +14,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/dashd/dashstore"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/store"
 )
 
 func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
@@ -236,39 +238,40 @@ func truncate64(s string) string {
 	return string(runes[:limit]) + "…"
 }
 
-func (d *dash) getTask(ctx context.Context, id string) (core.Task, bool, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/tasks/"+url.PathEscape(id), nil)
+func (d *dash) tasksViaRoutd(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
+	var tasks []resources.ScheduledTasksRow
+	_, err := objstore.ReadConsistent(ctx, d.routd, store.OwnerScope(store.OwnerRoutd),
+		func(ctx context.Context) error {
+			var err error
+			tasks, err = d.loadTasks(ctx)
+			return err
+		})
 	if err != nil {
-		return core.Task{}, false, err
+		return nil, err
 	}
-	if status == http.StatusNotFound {
+	return tasks, nil
+}
+
+func (d *dash) loadTasks(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
+	var rows []resources.ScheduledTasksRow
+	err := d.readRoutd(ctx, "/v1/tasks", &rows)
+	return rows, err
+}
+
+func (d *dash) getTask(ctx context.Context, id string) (core.Task, bool, error) {
+	var t core.Task
+	err := d.readRoutd(ctx, "/v1/tasks/"+url.PathEscape(id), &t)
+	var refused *upstreamStatus
+	if errors.As(err, &refused) && refused.status == http.StatusNotFound {
 		return core.Task{}, false, nil
 	}
-	if status < 200 || status >= 300 {
-		return core.Task{}, false, fmt.Errorf("routd /v1/tasks/%s: status %d", id, status)
-	}
-	var t core.Task
-	if err := json.Unmarshal(body, &t); err != nil {
-		return core.Task{}, false, err
-	}
-	return t, true, nil
+	return t, err == nil, err
 }
 
 func (d *dash) taskRuns(ctx context.Context, id string) ([]ipc.TaskRunLog, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/tasks/"+url.PathEscape(id)+"/runs", nil)
-	if err != nil {
-		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("routd /v1/tasks/%s/runs: status %d", id, status)
-	}
 	var out struct {
 		Runs []ipc.TaskRunLog `json:"runs"`
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, err
-	}
-	return out.Runs, nil
+	err := d.readRoutd(ctx, "/v1/tasks/"+url.PathEscape(id)+"/runs", &out)
+	return out.Runs, err
 }

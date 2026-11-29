@@ -22,7 +22,7 @@ func TestInviteRowMatchesOnbodsWireShape(t *testing.T) {
 	if len(theirs) == 0 {
 		t.Fatal("onbod/admin.go declares no inviteJSON; this guard is reading the wrong file")
 	}
-	ours := jsonTagsOf(t, "invites.go", "inviteRow")
+	ours := jsonTagsOf(t, "../resreg/resources/invites.go", "InvitesRow")
 	if !reflect.DeepEqual(ours, theirs) {
 		t.Errorf("dashd decodes %v; onbod serves %v — the page would render the "+
 			"missing fields as blanks and report nothing", ours, theirs)

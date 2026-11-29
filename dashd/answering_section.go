@@ -59,6 +59,12 @@ func (d *dash) answeringSection(ctx context.Context) string {
 	return b.String()
 }
 
+func (d *dash) answeringViaRoutd(ctx context.Context) (apiv1.AnsweringResponse, error) {
+	var out apiv1.AnsweringResponse
+	err := d.readRoutd(ctx, "/v1/routing/answering", &out)
+	return out, err
+}
+
 // turnOutcomeBanner is the dispatcher's half: what the turns in the window did.
 // Expired is called out because a climbing expired count is turns stopping
 // before they answer, which no surface reported before this one.

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -323,19 +322,20 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 // the sibling route_tokens face returns a bare array and guessing wrong here
 // yields an empty grants table, the A4 confusion this page exists to avoid.
 func (d *dash) listACL(ctx context.Context, folder string) ([]core.ACLRow, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/acl?folder="+url.QueryEscape(folder), nil)
-	if err != nil {
-		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("routd /v1/acl: status %d", status)
-	}
 	var env struct {
 		ACL []core.ACLRow `json:"acl"`
 	}
-	if err := json.Unmarshal(body, &env); err != nil {
-		return nil, err
-	}
-	return env.ACL, nil
+	err := d.readRoutd(ctx, "/v1/acl?folder="+url.QueryEscape(folder), &env)
+	return env.ACL, err
+}
+
+type Principal struct {
+	Sub  string `json:"sub"`
+	Name string `json:"name"`
+}
+
+func (d *dash) principalsViaRoutd(ctx context.Context) ([]Principal, error) {
+	var rows []Principal
+	err := d.readRoutd(ctx, "/v1/principals", &rows)
+	return rows, err
 }

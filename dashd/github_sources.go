@@ -14,14 +14,9 @@ func (d *dash) handleGitHubSources(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
 	}
-	body, status, err := d.routdGet(r.Context(), "/v1/github_sources")
-	if err != nil || status != http.StatusOK {
-		http.Error(w, "Could not load GitHub sources from routd.", http.StatusBadGateway)
-		return
-	}
 	var sources []resources.GitHubSourcesRow
-	if err := json.Unmarshal(body, &sources); err != nil {
-		http.Error(w, "Could not read GitHub sources from routd.", http.StatusBadGateway)
+	if err := d.readRoutd(r.Context(), "/v1/github_sources", &sources); err != nil {
+		http.Error(w, "Could not load GitHub sources from routd.", http.StatusBadGateway)
 		return
 	}
 	allowed, _ := d.callerScope(r)

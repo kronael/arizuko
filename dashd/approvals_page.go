@@ -1,13 +1,14 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/kronael/arizuko/routd"
 )
 
 func (d *dash) handleApprovals(w http.ResponseWriter, r *http.Request) {
@@ -30,46 +31,21 @@ func (d *dash) handleApprovals(w http.ResponseWriter, r *http.Request) {
 	pageClose(w, r)
 }
 
-type pendingRow struct {
-	ID           string `json:"id"`
-	GroupFolder  string `json:"group_folder"`
-	Tool         string `json:"tool"`
-	Status       string `json:"status"`
-	ChatJID      string `json:"chat_jid"`
-	CreatedAt    string `json:"created_at"`
-	ReviewedBy   string `json:"reviewed_by"`
-	ReviewedAt   string `json:"reviewed_at"`
-	ReviewerNote string `json:"reviewer_note"`
-	Ask          string `json:"ask"`
-	RuleText     string `json:"rule_text"`
-	MatcherError string `json:"matcher_error"`
-}
-
 // renderApprovals writes the held-call queue and the recent verdicts off one
 // GET /v1/pending_actions.
 func (d *dash) renderApprovals(w http.ResponseWriter, r *http.Request) {
-	body, status, err := d.routdGet(r.Context(),
-		"/v1/pending_actions?reviewer="+url.QueryEscape(reviewerSub(r)))
-	if err != nil {
-		slog.Warn("approvals page: routd call", "err", err)
-		_, _ = fmt.Fprint(w, htmlBanner("err", "could not reach routd: "+err.Error()))
-		return
-	}
-	if status != http.StatusOK {
-		slog.Warn("approvals page: routd status", "status", status)
-		_, _ = fmt.Fprint(w, htmlBanner("err", upstreamErr("routd", status, body)))
-		return
-	}
 	var out struct {
-		Pending []pendingRow `json:"pending"`
+		Pending []routd.PendingAction `json:"pending"`
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		slog.Warn("approvals page: decode", "err", err)
-		_, _ = fmt.Fprint(w, htmlBanner("err", "could not read routd's answer: "+err.Error()))
+	err := d.readRoutd(r.Context(),
+		"/v1/pending_actions?reviewer="+url.QueryEscape(reviewerSub(r)), &out)
+	if err != nil {
+		slog.Warn("approvals page: routd read", "err", err)
+		_, _ = fmt.Fprint(w, htmlBanner("err", routdFailure(err)))
 		return
 	}
 
-	var held, resolved []pendingRow
+	var held, resolved []routd.PendingAction
 	for _, p := range out.Pending {
 		if p.Status == "held" {
 			held = append(held, p)
@@ -148,7 +124,7 @@ func (d *dash) renderApprovals(w http.ResponseWriter, r *http.Request) {
 // guess. routd refuses a rule it cannot state exactly; when it says so, the
 // button is replaced by the reason. There is no "never": undoing one needs a
 // provenance acl rows do not carry (template/web/pub/arizuko/reference/grants.html).
-func approvalVerdictCell(p pendingRow) string {
+func approvalVerdictCell(p routd.PendingAction) string {
 	id := esc(url.PathEscape(p.ID))
 	out := fmt.Sprintf(
 		`<form method="post" action="/dash/approvals/%s/resolve" class="form-inline">`+
@@ -267,10 +243,10 @@ func (d *dash) countHeldApprovals(r *http.Request) int {
 
 // focusFirst moves the row the deep link names to the top of the queue, so the
 // operator sees it without reading a table. Order is otherwise untouched.
-func focusFirst(rows []pendingRow, id string) []pendingRow {
+func focusFirst(rows []routd.PendingAction, id string) []routd.PendingAction {
 	for i, p := range rows {
 		if p.ID == id {
-			out := append([]pendingRow{p}, rows[:i]...)
+			out := append([]routd.PendingAction{p}, rows[:i]...)
 			return append(out, rows[i+1:]...)
 		}
 	}
@@ -278,7 +254,7 @@ func focusFirst(rows []pendingRow, id string) []pendingRow {
 }
 
 // hasPending reports whether id is in rows.
-func hasPending(rows []pendingRow, id string) bool {
+func hasPending(rows []routd.PendingAction, id string) bool {
 	for _, p := range rows {
 		if p.ID == id {
 			return true
