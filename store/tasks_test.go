@@ -64,6 +64,65 @@ func TestSeedDefaultTasks(t *testing.T) {
 	}
 }
 
+// memoryUpkeep is the upkeep BUGS L963 measured as missing: a diary day with no
+// summary, no fact verified in 14 days, a sender with no profile.
+var memoryUpkeep = map[string]string{
+	"bob-mem-5": "/compact-memories diary day",
+	"bob-mem-6": "/users sweep",
+	"bob-mem-7": "/find stale",
+}
+
+// A group that holds the five defaults from before the marker, one of them
+// deleted by its operator, gets the upkeep tasks at the next routd start and
+// not the deleted one. Once the marker is written, a start seeds nothing.
+func TestMigrateDefaultTasks_ExistingGroupGetsUpkeep(t *testing.T) {
+	s, err := OpenMem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ctx := context.Background()
+
+	if err := s.PutGroupRow(core.Group{Folder: "bob", AddedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range []int{0, 2, 3, 4} {
+		if err := s.CreateTask(core.Task{
+			ID: "bob-mem-" + strconv.Itoa(i), Owner: "bob", ChatJID: "bob",
+			Prompt: "p", Cron: "0 2 * * *", Status: core.TaskActive, Created: time.Now(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := s.MigrateDefaultTasks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for id, prompt := range memoryUpkeep {
+		task, ok := s.GetTask(id)
+		if !ok {
+			t.Fatalf("%s (%s) not delivered to an existing group", id, prompt)
+		}
+		if task.Prompt != prompt || task.Owner != "bob" || task.ChatJID != "bob" ||
+			task.ContextMode != "isolated" || task.Status != core.TaskActive {
+			t.Errorf("%s = %+v, want %s for bob, isolated and active", id, task, prompt)
+		}
+	}
+	if _, ok := s.GetTask("bob-mem-1"); ok {
+		t.Error("the deleted default bob-mem-1 came back")
+	}
+
+	if err := s.PutGroupRow(core.Group{Folder: "carol", AddedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MigrateDefaultTasks(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.ListTasks("carol", false); len(got) != 0 {
+		t.Errorf("a start after the marker seeded %d tasks", len(got))
+	}
+}
+
 // A seeded task carries no next_run; the first poll fills it with the first
 // instant its OWN cron names, so a new group is not already due the moment it
 // is created. Seeding `now` made the next scheduler sweep fire all five compaction
@@ -80,6 +139,13 @@ func TestSeedDefaultTasks_FirstRunFollowsItsCron(t *testing.T) {
 			return r.Hour() == 3 && r.Minute() == 0 && r.Weekday() == time.Monday
 		},
 		"0 4 1 * *": func(r time.Time) bool { return r.Hour() == 4 && r.Minute() == 0 && r.Day() == 1 },
+		"0 1 * * *": func(r time.Time) bool { return r.Hour() == 1 && r.Minute() == 0 },
+		"0 5 * * 1": func(r time.Time) bool {
+			return r.Hour() == 5 && r.Minute() == 0 && r.Weekday() == time.Monday
+		},
+		"0 5 * * 4": func(r time.Time) bool {
+			return r.Hour() == 5 && r.Minute() == 0 && r.Weekday() == time.Thursday
+		},
 	}
 
 	s, err := OpenMem()

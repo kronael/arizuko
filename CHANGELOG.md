@@ -13,6 +13,16 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Added
+
+- Every group keeps its memory on a schedule (BUGS `L963`): three default tasks
+  join the five compactions. `/compact-memories diary day` (daily 01:00) writes
+  the `summary:` a day file lacks, `/users sweep` (Monday 05:00) writes a profile
+  for each person in the week's transcripts, and `/find stale` (Thursday 05:00)
+  re-verifies at most 10 facts older than 14 days. routd's start gives each
+  existing group the tasks appended to the default list once
+  (`store.MigrateDefaultTasks`); a default an operator deleted stays deleted.
+
 ## [v0.75.32] — 2026-11-28
 
 > arizuko v0.75.32 — one deferred turn state

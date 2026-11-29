@@ -95,7 +95,7 @@
     </dl>
     <p>No <code>arizuko task</code> CLI subcommand exists. An operator can use the REST resource, and the agent can use <code>arizuko chat</code>.</p>
 
-    <p>Every group starts with five tasks: <code>/compact-memories</code> for episodes by day, week and month, and for the diary by week and month. They run isolated, so a compaction never summarises its own work. <a href="../concepts/ant.html">the ant</a> shows what they compact.</p>
+    <p>Every group starts with eight tasks: <code>/compact-memories</code> for episodes by day, week and month, and for the diary by day, week and month, then <code>/users sweep</code> every Monday and <code>/find stale</code> every Thursday. They run isolated, so a compaction never summarises its own work. A task added to this list reaches every existing group when <code>routd</code> starts next; a default task that an operator deleted stays deleted. <a href="../concepts/ant.html">the ant</a> shows what they compact.</p>
 
     <h2>A failed turn does not stop the schedule</h2>
     <p>If the insert of the synthetic message fails, <code>routd</code> writes an error row to <code>task_run_logs</code>. It restores a one-time task to <code>active</code> with the same <code>next_run</code>. Recurring tasks advance to their next scheduled time.</p>
@@ -111,7 +111,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/tasks.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-07">2026-11-07</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-13">2026-11-13</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

@@ -98,10 +98,11 @@ index        ~/.claude/projects/-home-node/   read by Claude Code itself
              memory/MEMORY.md
 
 /diary ──────────────────────────────────────────────► ~/diary/YYYYMMDD.md
+day file without summary: ─► /compact-memories diary day ─► its summary:
 session transcripts ─► /compact-memories episodes day ─► ~/episodes/YYYYMMDD.md
 day files ─► /compact-memories &lt;lens&gt; week ─► YYYY-WNN.md ─► month ─► YYYY-MM.md
-    one flat directory per lens; the five tasks run isolated</code></pre>
-    <p>The diary is the folder seen from inside: what the agent did and decided. The episodes are the folder seen from outside: the exchanges, read off the session transcripts. One skill, <code>compact-memories</code>, writes every level above the first with one method: keep what a person said or corrected, drop what the agent concluded, end with the one thing to do next. Five scheduled tasks run it. Every group gets these tasks at creation, and each task runs isolated, so a compaction turn does not summarise its own work.</p>
+    one flat directory per lens; the compaction tasks run isolated</code></pre>
+    <p>The diary is the folder seen from inside: what the agent did and decided. The episodes are the folder seen from outside: the exchanges, read off the session transcripts. One skill, <code>compact-memories</code>, writes every level above the first with one method: keep what a person said or corrected, drop what the agent concluded, end with the one thing to do next. Six scheduled tasks run it. One of them, <code>diary day</code>, writes the <code>summary:</code> of a day file that the agent left without one. Two more tasks keep the other layers: <code>/users sweep</code> writes a profile for each person who talked in the week, and <code>/find stale</code> checks the facts that are older than 14 days. Every group gets these tasks at creation, and <code>routd</code> gives a task added to the list to every existing group at its next start. Each task runs isolated, so a compaction turn does not summarise its own work.</p>
 
     <h2>Three processes build what the ant reads</h2>
     <p>Three processes build what the agent sees, and each process builds the part that only it holds:</p>
@@ -169,7 +170,7 @@ ant    hooks/prompt_context.py, UserPromptSubmit ► additionalContext
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/ant.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-13">2026-11-13</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-22">2026-11-22</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

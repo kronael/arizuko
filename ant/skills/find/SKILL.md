@@ -67,6 +67,18 @@ Delete facts that fail any check. Update `verified_at` on passing.
 If a fact can't be verified at all, **do not write it** — an unverified
 fact is worse than no fact.
 
+## Stale
+
+`/find stale` is a weekly scheduled task. It is silent: no chat output, no
+`<status>` block, no Step 1 and no Step 3.
+
+1. List `~/facts/*.md` whose `verified_at` is older than 14 days or absent,
+   oldest first, at most 10.
+2. Run Step 2 on them. A file without frontmatter gets the shape from its
+   body and its sources, or fails check 1.
+3. A pass sets `verified_at` to today. A fail is corrected from the source
+   and checked again, or deleted.
+
 ## Step 3: Answer
 
 Read surviving fact files, answer the user's original question. Cite

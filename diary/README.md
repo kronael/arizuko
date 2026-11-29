@@ -24,9 +24,10 @@ index        ~/.claude/projects/-home-node/   read by Claude Code itself
              memory/MEMORY.md
 
 /diary ──────────────────────────────────────────────► ~/diary/YYYYMMDD.md
+day file without summary: ─► /compact-memories diary day ─► its summary:
 session transcripts ─► /compact-memories episodes day ─► ~/episodes/YYYYMMDD.md
 day files ─► /compact-memories <lens> week ─► YYYY-WNN.md ─► month ─► YYYY-MM.md
-    one flat directory per lens; the five tasks run isolated
+    one flat directory per lens; the compaction tasks run isolated
 ```
 
 <!-- /twin -->
@@ -73,16 +74,24 @@ works with and at most 5 critical open items, then `## HH:MM` entries of at
 most 250 characters each.
 
 One mechanism nudges the agent to write: the PreCompact hook
-(`ant/src/claude.ts:236`). Before Claude Code compacts the context, the hook
+(`ant/src/claude.ts`). Before Claude Code compacts the context, the hook
 archives the transcript to `~/conversations/` and tells the agent to invoke
-`/diary` and to keep its memory files in the summary.
+`/diary` and to keep its memory files in the summary. A day file the agent
+left without `summary:` gets one at 01:00 the next night from
+`/compact-memories diary day`, so the day level reaches `<memory>`.
 
-## Compaction
+## Upkeep tasks
 
-Five tasks per group compact the memory, seeded at group creation
-(`store.SeedDefaultTasks`, `store/tasks.go:402`): `/compact-memories
-episodes day`, `episodes week`, `episodes month`, `diary week` and `diary
-month`. One skill carries the technique for both lenses
+Eight tasks per group keep the memory, seeded at group creation
+(`store.SeedDefaultTasks`, `store/tasks.go`): `/compact-memories diary day`,
+`episodes day`, `episodes week`, `episodes month`, `diary week` and `diary
+month`, then `/users sweep` (Monday 05:00: a profile for each person in the
+week's transcripts) and `/find stale` (Thursday 05:00: Step 2 of `/find` on
+at most 10 facts older than 14 days). A task appended to that list reaches
+every existing group at routd's next start (`store.MigrateDefaultTasks`); a
+default an operator deleted is not seeded again.
+
+One skill carries the compaction technique for both lenses
 (`ant/skills/compact-memories/SKILL.md`): the last fully elapsed period, the
 level below as the source, one outcome line in `<lens>/.compact-log.jl`,
 corrections kept verbatim and the agent's own conclusions dropped. Each task
