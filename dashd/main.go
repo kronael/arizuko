@@ -582,6 +582,13 @@ func pageClose(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprint(w, `</div></div></body></html>`)
 }
 
+func pageError(w http.ResponseWriter, r *http.Request, status int, msg, title string, crumbs ...crumb) {
+	w.WriteHeader(status)
+	pageTopFor(w, r, title, crumbs...)
+	_, _ = fmt.Fprint(w, htmlBanner("err", msg))
+	pageClose(w, r)
+}
+
 func (d *dash) handleStatus(w http.ResponseWriter, r *http.Request) {
 	allowed, operator := d.callerScope(r)
 	pageTopFor(w, r, "Status")
@@ -616,9 +623,7 @@ func (d *dash) handleStatus(w http.ResponseWriter, r *http.Request) {
 			var sessionRows [][]string
 			var total int
 			for _, c := range counts {
-				fp := folderPath(c.Folder)
-				link := fmt.Sprintf(`<a href="/dash/groups/%s">%s</a>`, esc(fp), esc(c.Folder))
-				sessionRows = append(sessionRows, []string{link, fmt.Sprintf("%d", c.Count)})
+				sessionRows = append(sessionRows, []string{groupLink(c.Folder), fmt.Sprintf("%d", c.Count)})
 				total += c.Count
 			}
 			if len(sessionRows) > 0 {
@@ -790,7 +795,7 @@ func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, all
 		}
 		chatCell := `<code>` + esc(chatJID) + `</code>`
 		if folder != "" {
-			chatCell = `<a href="/dash/groups/` + esc(folderPath(folder)) + `">` + chatCell + `</a>`
+			chatCell = `<a href="/dash/groups/` + esc(folderPath(folder)) + `/settings">` + chatCell + `</a>`
 		}
 		_, _ = fmt.Fprintf(w, `<tr><td><abbr title="%s">%s</abbr></td><td>%s</td><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>`,
 			esc(ts), esc(relativeTS(ts)),

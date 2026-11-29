@@ -21,7 +21,7 @@ func (d *dash) handleEngagement(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "engagement")
+	pageTopFor(w, r, "Engagement")
 
 	_, _ = fmt.Fprint(w, `<p class="dim">Normally the agent only answers when you say its name. `+
 		`Once it has replied in a conversation it keeps listening there for a while, `+

@@ -104,6 +104,43 @@ func TestDash_WhatsappPairStart_AdminProxiesAndAudits(t *testing.T) {
 	}
 }
 
+// The page's poll gets the block the server renders, so the page holds no
+// second copy of the state labels; every other caller gets whapd's JSON.
+func TestDash_WhatsappPairStatus_FragmentForThePagePoll(t *testing.T) {
+	mockWhapd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"state":"pair_code","since":"<b>now</b>"}`))
+	}))
+	t.Cleanup(mockWhapd.Close)
+	t.Setenv("WHAPD_URL", mockWhapd.URL)
+
+	d := &dash{routd: routdDB(t)}
+	get := func(htmx bool) string {
+		r := asOperator(httptest.NewRequest("GET", "/dash/channels/whatsapp/pair/status", nil))
+		if htmx {
+			r.Header.Set("HX-Request", "true")
+		}
+		w := httptest.NewRecorder()
+		newMux(d).ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			t.Fatalf("status (htmx=%v) = %d: %s", htmx, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if got, want := get(true), `<p>session: <strong>awaiting pairing code</strong> since &lt;b&gt;now&lt;/b&gt;</p>`; got != want {
+		t.Errorf("poll fragment = %q, want %q", got, want)
+	}
+	if got := get(false); !strings.Contains(got, `"state":"pair_code"`) {
+		t.Errorf("plain request = %q, want whapd's JSON", got)
+	}
+
+	page := httptest.NewRecorder()
+	newMux(d).ServeHTTP(page, asOperator(httptest.NewRequest("GET", "/dash/channels/whatsapp/pair", nil)))
+	if body := page.Body.String(); !strings.Contains(body, `hx-get="/dash/channels/whatsapp/pair/status"`) ||
+		strings.Contains(body, "stateLabel") {
+		t.Errorf("pair page does not poll the server-rendered block: %s", body)
+	}
+}
+
 func readBody(t *testing.T, resp *http.Response) string {
 	t.Helper()
 	buf := make([]byte, 4096)

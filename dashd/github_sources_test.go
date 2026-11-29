@@ -230,7 +230,16 @@ func TestGitHubSourcesUpstreamFailure(t *testing.T) {
 			w := httptest.NewRecorder()
 			mux.ServeHTTP(w, asOperator(adminReq(method, path,
 				"kind=app&name=reviewer&owner_folder=team&source=app%2Freviewer", "")))
-			if w.Code != http.StatusBadGateway || strings.Contains(w.Body.String(), "error-secret") {
+			if strings.Contains(w.Body.String(), "error-secret") {
+				t.Fatalf("%s %s leaked routd's body: %s", method, path, w.Body.String())
+			}
+			if method == "GET" {
+				if !strings.Contains(w.Body.String(), `<div class="banner-err">Could not load GitHub sources from routd.</div>`) {
+					t.Fatalf("GET %s shows no error banner: %d %s", path, w.Code, w.Body.String())
+				}
+				continue
+			}
+			if w.Code != http.StatusBadGateway {
 				t.Fatalf("%s %s = %d: %s", method, path, w.Code, w.Body.String())
 			}
 		}

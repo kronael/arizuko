@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/diary"
 )
 
@@ -227,7 +228,7 @@ func (d *dash) handleMemory(w http.ResponseWriter, r *http.Request) {
 	selectedGroup := r.URL.Query().Get("group")
 
 	if selectedGroup != "" && !visible(allowed, selectedGroup) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		auth.Forbidden(w, "dashd", "You do not have access to "+selectedGroup+".")
 		return
 	}
 

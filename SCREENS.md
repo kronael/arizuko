@@ -460,7 +460,7 @@ Per row:
 
 - Time: `<abbr title="{ISO ts}">{relative}</abbr>`
 - Source: platform (telegram, web, slack, etc.)
-- Chat: chat_jid as `<code>` linked to `/dash/groups/{folder}` when folder
+- Chat: chat_jid as `<code>` linked to `/dash/groups/{folder}/settings` when folder
   is resolvable
 - Sender: `<code>{sender}</code>`
 - Verb: message verb from messages table
@@ -1202,7 +1202,7 @@ page is the queue an operator comes back to.
 #### Layout
 
 ```
-h1: approvals
+h1: Approvals
 p.dim: A hold rule pauses a risky tool call until a human says go. …
 
 [banner-ok: "approved — the waiting agent runs the call now"]                (?msg=approved)
@@ -1271,7 +1271,7 @@ page, with category/actor/folder filters and cursor-based pagination.
 #### Layout
 
 ```
-h1: audit
+h1: Audit
 
 [inline filter form — GET /dash/audit/]
   <select name="cat">  all categories | {distinct categories from DB}  </select>
@@ -1346,7 +1346,7 @@ totals and a 7-day daily message-volume table.
 #### Layout
 
 ```
-h1: usage
+h1: Usage
 
 [summary cards — .cols 3-column]
   .card  h3: {N}          p.dim: total messages
@@ -1382,7 +1382,7 @@ Every figure arrives over routd's `/v1`; dashd reads no table of its own here.
 
 #### Actions
 
-- Click group link → `/dash/groups/{folder}/`
+- Click group link → `/dash/groups/{folder}/settings`
 
 #### Edge cases / empty states
 

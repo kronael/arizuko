@@ -36,7 +36,7 @@ test.describe('approvals queue', () => {
     page,
   }) => {
     await page.goto('/dash/approvals/');
-    await expect(page.locator('h1')).toHaveText('approvals');
+    await expect(page.locator('h1')).toHaveText('Approvals');
     const body = page.locator('body');
     await expect(body).toContainText('Waiting for a verdict');
     await expect(body).toContainText('like');

@@ -15,7 +15,7 @@ func (d *dash) handleApprovals(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
 	}
-	pageTopFor(w, r, "approvals")
+	pageTopFor(w, r, "Approvals")
 
 	_, _ = fmt.Fprint(w, `<p class="dim">A hold rule pauses a tool call for human approval. `+
 		`Approve to let the gate execute the original call, or reject to refuse it.</p>`)

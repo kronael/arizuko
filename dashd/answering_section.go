@@ -119,8 +119,7 @@ func waitingTable(chats []apiv1.WaitingChat) string {
 		if folder == "" {
 			folder = "&mdash;"
 		} else {
-			folder = fmt.Sprintf(`<a href="/dash/groups/%s">%s</a>`,
-				esc(folderPath(c.Folder)), esc(c.Folder))
+			folder = groupLink(c.Folder)
 		}
 		rows = append(rows, []string{
 			esc(name),

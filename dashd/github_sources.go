@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,9 +15,12 @@ func (d *dash) handleGitHubSources(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
 	}
+	pageTopFor(w, r, "GitHub sources")
 	var sources []resources.GitHubSourcesRow
 	if err := d.readRoutd(r.Context(), "/v1/github_sources", &sources); err != nil {
-		http.Error(w, "Could not load GitHub sources from routd.", http.StatusBadGateway)
+		slog.Warn("github sources: list", "err", err)
+		_, _ = fmt.Fprint(w, htmlBanner("err", "Could not load GitHub sources from routd."))
+		pageClose(w, r)
 		return
 	}
 	allowed, _ := d.callerScope(r)
@@ -33,7 +37,6 @@ func (d *dash) handleGitHubSources(w http.ResponseWriter, r *http.Request) {
 			`<button type="submit">delete</button></form>`
 		rows = append(rows, []string{esc(kind), esc(name), esc(source.OwnerFolder), del})
 	}
-	pageTopFor(w, r, "GitHub sources")
 	_, _ = fmt.Fprint(w, `<p>A source connects a repository, organization or GitHub App to a group. `+
 		`Only operators can add sources. `+
 		`Webhook secrets never appear here.</p>`)

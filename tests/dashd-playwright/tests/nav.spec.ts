@@ -100,7 +100,7 @@ test.describe('top nav', () => {
     });
     await expect(banner).toHaveCount(1);
     await banner.click();
-    await expect(page.locator('h1')).toHaveText('approvals');
+    await expect(page.locator('h1')).toHaveText('Approvals');
   });
 
   test('the portal tiles all resolve', async ({ page, context }) => {

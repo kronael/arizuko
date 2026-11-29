@@ -13,7 +13,7 @@ func (d *dash) handlePackages(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "packages")
+	pageTopFor(w, r, "Packages")
 
 	pkgs, err := d.ds().InstalledPackages()
 	if err != nil {

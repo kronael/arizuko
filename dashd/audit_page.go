@@ -76,7 +76,7 @@ func (d *dash) handleAudit(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "audit")
+	pageTopFor(w, r, "Audit")
 
 	q := r.URL.Query()
 	f := auditFilters{

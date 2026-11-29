@@ -17,7 +17,7 @@ func (d *dash) handleUsage(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "usage")
+	pageTopFor(w, r, "Usage")
 
 	folders, err := d.foldersViaRoutd(r.Context())
 	if err != nil {
@@ -63,7 +63,7 @@ func (d *dash) handleUsage(w http.ResponseWriter, r *http.Request) {
 	var groupRows [][]string
 	for _, s := range summaries {
 		groupRows = append(groupRows, []string{
-			fmt.Sprintf(`<a href="/dash/groups/%s">%s</a>`, folderPath(s.Folder), esc(s.Folder)),
+			groupLink(s.Folder),
 			usageCount(s.MsgCount),
 			meteredCell(metered, usageTokens(s.Tokens7d)),
 			meteredCell(metered, usageCents(s.Cents7d)),

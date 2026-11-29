@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/dashd/dashstore"
 	"github.com/kronael/arizuko/ipc"
@@ -28,14 +29,15 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
 	}
+	crumbs := []crumb{{"/dash/tasks/", "tasks"}, {"", id}}
 	task, found, err := d.getTask(r.Context(), id)
 	if err != nil {
 		slog.Warn("task detail: read", "id", id, "err", err)
-		http.Error(w, "backend unavailable", http.StatusServiceUnavailable)
+		pageError(w, r, http.StatusServiceUnavailable, "could not reach routd for the task", "Task "+id, crumbs...)
 		return
 	}
 	if !found {
-		http.NotFound(w, r)
+		pageError(w, r, http.StatusNotFound, "No task has the id "+id+".", "Task "+id, crumbs...)
 		return
 	}
 	var nextRun string
@@ -44,14 +46,11 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, _ := d.callerScope(r)
 	if !visible(allowed, task.Owner) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		auth.Forbidden(w, "dashd", "You do not have access to this task.")
 		return
 	}
 
-	pageTopFor(w, r, "Task "+id,
-		crumb{"/dash/tasks/", "tasks"},
-		crumb{"", id},
-	)
+	pageTopFor(w, r, "Task "+id, crumbs...)
 
 	dot := "dot-ok"
 	if task.Status != "active" {

@@ -14,7 +14,7 @@ test.describe('operator read surfaces', () => {
   test('/dash/audit/ renders the log with its columns', async ({ page }) => {
     const resp = await page.goto('/dash/audit/');
     expect(resp?.status()).toBe(200);
-    await expect(page.locator('h1')).toHaveText('audit');
+    await expect(page.locator('h1')).toHaveText('Audit');
     const body = page.locator('body');
     for (const col of ['Time', 'Category', 'Action', 'Actor', 'Outcome']) {
       await expect(body, `audit column ${col}`).toContainText(col);
@@ -26,7 +26,7 @@ test.describe('operator read surfaces', () => {
   }) => {
     const resp = await page.goto('/dash/usage/');
     expect(resp?.status()).toBe(200);
-    await expect(page.locator('h1')).toHaveText('usage');
+    await expect(page.locator('h1')).toHaveText('Usage');
     await expect(page.locator('body')).toContainText('Per-group');
     await expect(page.locator('body')).toContainText('7-day volume');
   });
@@ -36,7 +36,7 @@ test.describe('operator read surfaces', () => {
   }) => {
     const resp = await page.goto('/dash/packages/');
     expect(resp?.status()).toBe(200);
-    await expect(page.locator('h1')).toHaveText('packages');
+    await expect(page.locator('h1')).toHaveText('Packages');
     const body = page.locator('body');
     // The folder column is load-bearing: instance-wide and blended-into-a-group
     // are different facts and must not read as the same one.

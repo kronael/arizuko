@@ -97,6 +97,10 @@ func folderLink(folder string) string {
 	return fmt.Sprintf(`<a href="/me/chats?folder=%s">%s</a>`, url.QueryEscape(folder), esc(folder))
 }
 
+func groupLink(folder string) string {
+	return fmt.Sprintf(`<a href="/dash/groups/%s/settings">%s</a>`, esc(folderPath(folder)), esc(folder))
+}
+
 // parseTS accepts the timestamp layouts arizuko rows carry. Tolerant on
 // purpose: adapters store platform timestamps truncated to the second while
 // routd writes RFC3339Nano, so one layout cannot read both.
