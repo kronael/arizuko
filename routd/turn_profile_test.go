@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -20,9 +21,33 @@ type profileStore struct {
 	objstore.Store
 	reads   map[string]int
 	batches []string
+	callers map[string]int
+}
+
+func callerChain() string {
+	pcs := make([]uintptr, 40)
+	n := runtime.Callers(3, pcs)
+	frames := runtime.CallersFrames(pcs[:n])
+	var chain []string
+	for {
+		f, more := frames.Next()
+		name := f.Function
+		if strings.Contains(name, "arizuko/") && !strings.Contains(name, "objstore") &&
+			!strings.Contains(name, "_test") && !strings.Contains(name, "profile") {
+			name = name[strings.LastIndex(name, "/")+1:]
+			chain = append(chain, name)
+		}
+		if !more || len(chain) >= 5 {
+			break
+		}
+	}
+	return strings.Join(chain, " < ")
 }
 
 func (p *profileStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
+	if p.callers != nil {
+		p.callers[q.Entity+" ← "+callerChain()]++
+	}
 	p.reads[q.Entity]++
 	return p.Store.Query(ctx, q)
 }
@@ -53,6 +78,10 @@ func (p *profileStore) phase(t *testing.T, name string) {
 	for _, b := range p.batches {
 		t.Logf("%-8s   batch: %s", name, b)
 	}
+	for _, c := range slices.Sorted(maps.Keys(p.callers)) {
+		t.Logf("%-8s   read ×%d %s", name, p.callers[c], c)
+	}
+	clear(p.callers)
 	clear(p.reads)
 	p.batches = nil
 }
@@ -78,7 +107,7 @@ func (r *profileRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.
 // TestTurnStoreProfile reports the store calls of one addressed turn, by phase.
 func TestTurnStoreProfile(t *testing.T) {
 	base := memDBOrSkip(t)
-	p := &profileStore{Store: base.obj, reads: map[string]int{}}
+	p := &profileStore{Store: base.obj, reads: map[string]int{}, callers: map[string]int{}}
 	db := OpenOver(p)
 	runner := &profileRunner{t: t, p: p}
 	loop := NewLoop(db, runner, LoopConfig{})
