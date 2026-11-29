@@ -14,6 +14,51 @@
 > so counting one as open overstates the queue.
 
 
+## L960 — the retry notice names a time and no date (2026-11-29, open)
+
+`renderTurnStatus` (`routd/turn_status.go`) formats the next attempt as
+`15:04:05` only. On krons at 2026-11-29 02:05 UTC a spend cap with the reset
+2026-12-02 13:00 UTC produced "Retry 1 at 13:00:00 UTC", which reads as the same
+day.
+**Measured:** code read of `renderTurnStatus`; the krons notice text.
+**Fix target:** the notice carries the date when the attempt is on another UTC
+day than the day the notice is written.
+**Type:** correctness.
+
+## L959 — admission holds a turn and writes no log line (2026-11-29, open)
+
+When `admit` (`routd/turn_control.go`) answers `errTurnBlocked`, `runBoundTurn`
+(`routd/dispatch.go`) stops the typing indicator and returns the error, and
+`processGroupMessages` returns nil. No line names the folder or the time the
+breaker lets a probe through. On krons from 2026-11-29 02:05 UTC the instance
+answered nothing for 11 hours and its logs showed no cause.
+**Measured:** code read of the `errTurnBlocked` branch of `runBoundTurn`; the
+krons log for those 11 hours.
+**Fix target:** one line for each chat and breaker episode, with the folder, the
+held folder and `next_probe_at`.
+**Type:** traceability.
+
+## L958 — a provider refusal with a known reset holds every folder until the reset (2026-11-29, open — owner signed off)
+
+`refuse` (`routd/turn_control.go`) opens the instance breaker with an empty
+`folder` for every provider failure, and sets `next_probe_at` to the provider's
+reset. A model is set for each folder, so one folder's spend cap stops every
+folder. On krons at 2026-11-29 02:05 UTC a monthly spend cap in `rhias/trip`
+(reset 2026-12-02 13:00 UTC) held every folder; the operator moved
+`next_probe_at` by hand after 11 hours. `arizuko model-pauses clear` deletes
+only the `model_pauses` row, which admission never reads.
+**Measured:** code read of `refuse`; the krons `turn_control` row
+(`folder` empty, `next_probe_at` 2026-12-02T13:00Z).
+**Owner, verbatim:** "the breaker can't be there for all the chats if it's just
+one model's spend ... it's ok if the breaker has a known unblock date in the
+future but it should be per chat or like in this case. you should be able to
+have even a global blocker but not really for trivial stuff".
+**Fix target:** a refusal that carries a future reset holds the folder of the
+refused turn until the reset. A refusal with no reset holds every folder and
+keeps its probe. The operator's retry makes a hold due now. A hold for one model
+or one credential inside a folder is a different design and is not built.
+**Type:** correctness — control flow change, signed off.
+
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
 After L956 (`c1200414f`), a Busy turn that spends the last retry finishes as
