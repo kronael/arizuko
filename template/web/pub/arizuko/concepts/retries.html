@@ -85,7 +85,7 @@ Retry 1 is running.</code></pre>
     <p>The breaker is the singleton <code>turn_control</code> row, so it survives a restart. Startup reads it before <code>routd</code> admits work. An operator stop never opens it. Only a probe closes it. The operator's retry makes it due now and changes nothing else.</p>
 
     <h2 id="provider-pause">A provider refusal uses the same breaker</h2>
-    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. A refusal that names a reset time is about the model of one folder, so the breaker holds that folder until the reset and the other folders run. A refusal with no reset time holds every folder. The refused turn keeps its input and retries on the normal schedule. The first retry is never earlier than the reset time that the provider reports. The status message names the cause <code>Model unavailable</code>.</p>
+    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. A refusal that names a reset time is about the model of one folder, so the breaker holds that folder until the reset and the other folders run. A refusal with no reset time holds every folder. The refused turn keeps its input and retries on the normal schedule. The first retry is never earlier than the reset time that the provider reports. The status message names the cause <code>Model unavailable</code>, and it carries the date when the retry is on another day.</p>
     <pre><code>provider refusal ──► breaker open, input saved, due no earlier than reset
                                    │
                                    ▼

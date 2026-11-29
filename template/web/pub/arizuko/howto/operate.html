@@ -216,7 +216,7 @@ routd ──► adapter ──► platform reply</code></pre>
     <h3 id="model-pause">A provider refusal saves messages until access returns</h3>
     <dl>
       <dt>Read</dt>
-      <dd>The chat says <code>Model unavailable. Retry scheduled. Retry 1 at &lt;time&gt; UTC.</code> Open <code>/dash/turn-control/</code> for the waiting turn, its folder, cause, retry count and next attempt, and for the breaker row with the provider's reason. <code>routd</code> logs <code>admission holds the turn</code> with the folder and <code>next_probe_at</code>, once for each chat and breaker episode.</dd>
+      <dd>The chat says <code>Model unavailable. Retry scheduled. Retry 1 at &lt;time&gt; UTC.</code> The message carries the date when the retry is on another day. Open <code>/dash/turn-control/</code> for the waiting turn, its folder, cause, retry count and next attempt, and for the breaker row with the provider's reason. <code>routd</code> logs <code>admission holds the turn</code> with the folder and <code>next_probe_at</code>, once for each chat and breaker episode.</dd>
       <dt>Cause</dt>
       <dd>The provider reports a spend limit, rate limit, refused authentication or outage. A refusal with a reset time holds the folder that reported it until the reset. A refusal with no reset time holds every folder. No new agent starts in a held folder. Already-admitted turns may finish. The first retry is never earlier than the provider's reset time.</dd>
       <dt>Fix</dt>

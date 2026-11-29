@@ -33,6 +33,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - routd logs `admission holds the turn` with the folder, the held folder, the
   reason and `next_probe_at`, once for each chat and breaker episode (L959). A
   held instance wrote no line before.
+- The retry notice carries the date when the retry is on another UTC day:
+  "Retry 1 at 2026-12-02 13:00:00 UTC" (L960). A time alone read as today.
 
 ### Removed
 

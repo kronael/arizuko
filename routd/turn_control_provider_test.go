@@ -165,6 +165,10 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 				control.Phase != "open" || control.Folder != "a" || control.Reason != "spend_limit" || !control.NextProbeAt.Equal(reset) {
 				t.Fatalf("hold after the refusal: turn=%+v control=%+v", tc, control)
 			}
+			notice := "Model unavailable. Retry scheduled. Retry 1 at " + reset.Format(time.DateTime) + " UTC."
+			if row, ok := db.LastStatusRow("web:a", "capped"); !ok || row.Content != notice {
+				t.Fatalf("notice = %q, want %q", row.Content, notice)
+			}
 			pauseInput(t, db, "web:b", "other", "v", "other folder", now)
 			processPauseChat(t, l, "web:b")
 			if after, _, _ := db.store().ReadTurnControl(t.Context()); len(p.runs) != 2 || p.runs[1].TurnID != "other" || after != control {

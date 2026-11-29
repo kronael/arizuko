@@ -442,6 +442,24 @@ func TestTurnStatusDuplicateResultKeepsSuccess(t *testing.T) {
 	}
 }
 
+// A notice written at 02:05 names a retry 30 seconds later by its time. A retry
+// three days later carries its date, because a time alone reads as today.
+func TestWaitingNoticeCarriesTheDateOnAnotherDay(t *testing.T) {
+	now := time.Date(2026, 11, 29, 2, 5, 0, 0, time.UTC)
+	for _, sample := range []struct {
+		at   time.Time
+		want string
+	}{
+		{now.Add(30 * time.Second), "Model unavailable. Retry scheduled. Retry 1 at 02:05:30 UTC."},
+		{time.Date(2026, 12, 2, 13, 0, 0, 0, time.UTC), "Model unavailable. Retry scheduled. Retry 1 at 2026-12-02 13:00:00 UTC."},
+	} {
+		got := renderTurnStatus(turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: sample.at, now: now})
+		if got != sample.want {
+			t.Fatalf("notice = %q, want %q", got, sample.want)
+		}
+	}
+}
+
 func TestTurnStatusProviderMetadata(t *testing.T) {
 	for _, sample := range []struct {
 		name, kind string
@@ -462,6 +480,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 			}
 			tc.StatusOwed = "waiting"
 			due := time.Date(2026, 11, 14, 12, 30, 0, 0, time.UTC)
+			loop.q.now = func() time.Time { return due.Add(-time.Hour) }
 			attrs := map[string]string{"status_owed": "waiting", "failure_cause": "Agent unavailable", "next_attempt_at": core.TS(due), "retry_count": "2"}
 			var remove []string
 			if sample.legacy {

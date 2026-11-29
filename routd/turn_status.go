@@ -399,6 +399,7 @@ type turnStatus struct {
 	cause string
 	retry int
 	at    time.Time
+	now   time.Time
 	text  string
 }
 
@@ -409,7 +410,11 @@ func renderTurnStatus(status turnStatus) string {
 	case "progress":
 		return progressMark + status.text
 	case "waiting":
-		return fmt.Sprintf("%s Retry %d at %s UTC.", retry.Notice(status.cause, retry.Decision{}), status.retry, status.at.UTC().Format("15:04:05"))
+		layout := time.TimeOnly
+		if !status.now.IsZero() && status.at.UTC().Format(time.DateOnly) != status.now.UTC().Format(time.DateOnly) {
+			layout = time.DateTime
+		}
+		return fmt.Sprintf("%s Retry %d at %s UTC.", retry.Notice(status.cause, retry.Decision{}), status.retry, status.at.UTC().Format(layout))
 	case "running":
 		return fmt.Sprintf("Retry %d is running.", status.retry)
 	case "final":
@@ -610,7 +615,7 @@ func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
 	if !ok || current.AttemptID != tc.AttemptID || current.StatusOwed == "" {
 		return nil
 	}
-	status := turnStatus{phase: current.StatusOwed, cause: current.FailureCause, retry: current.RetryCount, at: current.NextAttemptAt}
+	status := turnStatus{phase: current.StatusOwed, cause: current.FailureCause, retry: current.RetryCount, at: current.NextAttemptAt, now: l.q.now()}
 	if current.State == store.TurnDone && (status.phase == "waiting" || status.phase == "running") {
 		status.phase = "cleared"
 	}
