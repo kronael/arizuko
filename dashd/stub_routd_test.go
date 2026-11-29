@@ -298,26 +298,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 		writeStubJSON(w, t)
 	})
 
-	// The per-task run history, read the way routd's own handler reads it: the
-	// entity, newest first, through the one method that renders a run log.
-	mux.HandleFunc("GET /v1/tasks/{id}/runs", func(w http.ResponseWriter, r *http.Request) {
-		type run struct {
-			RunAt      string `json:"run_at"`
-			Status     string `json:"status"`
-			DurationMS int64  `json:"duration_ms"`
-			Error      string `json:"error"`
-		}
-		out := []run{}
-		for _, l := range store.NewOver(db).TaskRunLogs(r.PathValue("id"), 20) {
-			out = append(out, run{
-				RunAt:      l.RunAt.Format(time.RFC3339),
-				Status:     l.Status,
-				DurationMS: l.DurationMS,
-				Error:      l.Error,
-			})
-		}
-		writeStubJSON(w, out)
-	})
+	mux.Handle("GET /v1/tasks/{id}/runs", owner)
 
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)

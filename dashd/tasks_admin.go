@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/dashd/dashstore"
+	"github.com/kronael/arizuko/ipc"
 )
 
 func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
@@ -99,7 +100,7 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 	var logRows [][]string
 	for _, run := range runs {
 		logRows = append(logRows, []string{
-			abbrTS(run.RunAt),
+			abbrTS(run.RunAt.UTC().Format(time.RFC3339)),
 			esc(run.Status),
 			fmt.Sprintf(`%d ms`, run.DurationMS),
 			esc(run.Error),
@@ -243,13 +244,6 @@ func truncate64(s string) string {
 	return string(runes[:limit]) + "…"
 }
 
-type taskRunLog struct {
-	RunAt      string `json:"run_at"`
-	Status     string `json:"status"`
-	DurationMS int    `json:"duration_ms"`
-	Error      string `json:"error"`
-}
-
 func (d *dash) getTask(ctx context.Context, id string) (core.Task, bool, error) {
 	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
 		"/v1/tasks/"+url.PathEscape(id), nil)
@@ -269,7 +263,7 @@ func (d *dash) getTask(ctx context.Context, id string) (core.Task, bool, error) 
 	return t, true, nil
 }
 
-func (d *dash) taskRuns(ctx context.Context, id string) ([]taskRunLog, error) {
+func (d *dash) taskRuns(ctx context.Context, id string) ([]ipc.TaskRunLog, error) {
 	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
 		"/v1/tasks/"+url.PathEscape(id)+"/runs", nil)
 	if err != nil {
@@ -278,9 +272,11 @@ func (d *dash) taskRuns(ctx context.Context, id string) ([]taskRunLog, error) {
 	if status < 200 || status >= 300 {
 		return nil, fmt.Errorf("routd /v1/tasks/%s/runs: status %d", id, status)
 	}
-	var runs []taskRunLog
-	if err := json.Unmarshal(body, &runs); err != nil {
+	var out struct {
+		Runs []ipc.TaskRunLog `json:"runs"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, err
 	}
-	return runs, nil
+	return out.Runs, nil
 }

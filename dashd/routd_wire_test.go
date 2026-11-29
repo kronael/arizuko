@@ -36,6 +36,11 @@ func TestReadersDecodeRoutdsOwnAnswer(t *testing.T) {
 	seedRouteToken(t, db, store.RouteToken{JID: "web:other", OwnerFolder: "other", TargetFolder: "other"})
 	seedScheduledTask(t, db, core.Task{ID: "t-1", Owner: "team", ChatJID: "web:team",
 		Prompt: "p", Cron: "0 9 * * *", Status: core.TaskActive})
+	if err := store.NewOver(db).RecordTaskRun(store.TaskRunLog{
+		TaskID: "t-1", RunAt: time.Now().UTC(), DurationMS: 12, Status: "ok",
+	}); err != nil {
+		t.Fatalf("seed run log: %v", err)
+	}
 	seedRoute(t, db, core.Route{Seq: 1, Match: "room=1", Target: "team"})
 	seedGrant(t, db, core.ACLRow{Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow"})
 
@@ -49,6 +54,15 @@ func TestReadersDecodeRoutdsOwnAnswer(t *testing.T) {
 		}
 		if len(rows) != 1 || rows[0].JID != "web:team" {
 			t.Fatalf("route tokens = %+v, want the one seeded for web:team", rows)
+		}
+	})
+	t.Run("task runs", func(t *testing.T) {
+		runs, err := d.taskRuns(ctx, "t-1")
+		if err != nil {
+			t.Fatalf("taskRuns: %v", err)
+		}
+		if len(runs) != 1 || runs[0].Status != "ok" || runs[0].DurationMS != 12 {
+			t.Fatalf("task runs = %+v, want the one seeded run", runs)
 		}
 	})
 	t.Run("folders", func(t *testing.T) {
