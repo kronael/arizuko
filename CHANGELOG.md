@@ -35,6 +35,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   held instance wrote no line before.
 - The retry notice carries the date when the retry is on another UTC day:
   "Retry 1 at 2026-12-02 13:00:00 UTC" (L960). A time alone read as today.
+- routd stores a provider reason only when the retry policy names it, and
+  `unknown` for any other string that a guest reports (L961).
 
 ### Removed
 

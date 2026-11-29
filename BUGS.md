@@ -14,7 +14,7 @@
 > so counting one as open overstates the queue.
 
 
-## L961 — the provider reason from the guest is stored and shown unchecked (2026-11-29, open)
+## ✅ FIXED 2026-11-29 d5a354e879ff74820c135630c93d08353a7d1a64 L961 — the provider reason from the guest is stored and shown unchecked (2026-11-29)
 
 `submit_turn.provider_failure.reason` comes from the guest over the turn's MCP
 socket. `refuse` (`routd/turn_control.go`) passes it to `retry.ProviderFailure`,
@@ -29,6 +29,8 @@ same string went to `model_pauses.reason` and `evidence`, which
 **Measured:** code read of `recordTurnResultAttempt` (`routd/turns.go`),
 `refuse` and `turnControlHandler`; no test — hardening.
 **Fix:** store the reason only when `provider_reasons` holds it, else `unknown`.
+**Regression:** `routd/turn_control_resource_test.go::TestTurnControlRefusalStoresTheProviderReason`
+stores `unknown` for a reason outside the policy. It fails without the check.
 **Type:** hardening.
 
 ## ✅ FIXED 2026-11-29 d7c508b0d9fedd9eb29771dd83406e589c074875 L960 — the retry notice names a time and no date (2026-11-29)
@@ -753,7 +755,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L961` — the guest's provider reason reaches `turn_control.reason` and the operator list unchecked; keep only the reasons the retry policy names.
 - `L955` — approve one lifecycle/index contract for the spec checker and corpus; the baseline full-corpus checker reports 66 errors.
 - `L937` — an operator with a narrower local row cannot delegate inside it; change `checkAuthority` (a) or document the rule (b); needs sign-off.
 - `L910` — the Google connector has no resolve or reopen tool; the `rest` schema cannot fix a body field; needs sign-off.
