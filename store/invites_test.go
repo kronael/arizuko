@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
 )
 
@@ -68,6 +69,43 @@ func TestInviteCRUD(t *testing.T) {
 	}
 	if _, err := s.GetInvite(token); err == nil {
 		t.Error("expected GetInvite to fail after revoke")
+	}
+}
+
+// A revoke names whoever the store acts for; a store that acts for nobody
+// records "system".
+func TestRevokeInviteAuditNamesTheCaller(t *testing.T) {
+	s := openMem(t)
+	byUser, _, err := s.CreateInvite("alice", "github:alice", 1, nil)
+	if err != nil {
+		t.Fatalf("CreateInvite: %v", err)
+	}
+	bySystem, _, err := s.CreateInvite("bob", "github:alice", 1, nil)
+	if err != nil {
+		t.Fatalf("CreateInvite: %v", err)
+	}
+	if err := s.AsUser("github:op").RevokeInviteByRef(byUser.Ref); err != nil {
+		t.Fatalf("revoke as user: %v", err)
+	}
+	if err := s.RevokeInviteByRef(bySystem.Ref); err != nil {
+		t.Fatalf("revoke as system: %v", err)
+	}
+	rows, err := audit.Query(context.Background(), s.Obj(), audit.Filter{Limit: audit.MaxLimit})
+	if err != nil {
+		t.Fatalf("audit.Query: %v", err)
+	}
+	actors := map[string]audit.Row{}
+	for _, r := range rows {
+		if r.Action == "invite.revoke" {
+			actors[r.Resource] = r
+		}
+	}
+	user, system := actors["invites/"+byUser.Ref[:8]], actors["invites/"+bySystem.Ref[:8]]
+	if user.Actor != "user:github:op" || user.ActorSub != "github:op" || user.Surface != audit.SurfaceREST {
+		t.Errorf("revoke as user audited %+v, want user:github:op over rest", user)
+	}
+	if system.Actor != "system" || system.ActorSub != "" || system.Surface != audit.SurfaceGateway {
+		t.Errorf("revoke as system audited %+v, want system over gateway", system)
 	}
 }
 

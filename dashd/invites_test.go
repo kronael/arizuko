@@ -211,6 +211,30 @@ func TestHandleInviteRevokeAndGone(t *testing.T) {
 	}
 }
 
+func TestInviteRevoke_Audited(t *testing.T) {
+	db := testDBWithInvites(t)
+	const token = "tok-abcdef0123456789abcdef0123456789"
+	if _, err := store.NewOver(db).ImportInvites(t.Context(), []store.ArchiveInviteRow{{
+		Ref: store.TokenRef(token), TargetGlob: "carol", IssuedBySub: "github:operator",
+		IssuedAt: time.Now().UTC().Format(time.RFC3339), MaxUses: 1,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	d := &dash{routd: db, onbod: db, routdURL: stubRoutd(t, db), onbodURL: stubOnbod(t, db)}
+
+	req := httptest.NewRequest("POST", "/dash/invites/"+store.TokenRef(token)+"/revoke", nil)
+	req.Header.Set("X-User-Sub", "github:operator")
+	w := httptest.NewRecorder()
+	newMux(d).ServeHTTP(w, req)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("revoke status = %d, body = %q", w.Code, w.Body.String())
+	}
+	rows := auditRowsFor(t, db, "invite.revoke")
+	if len(rows) != 1 || rows[0].Actor != "user:github:operator" || rows[0].ActorSub != "github:operator" {
+		t.Fatalf("invite.revoke audit = %+v, want one row by user:github:operator", rows)
+	}
+}
+
 // Both invite WRITERS answer 503 when onbod's store is absent. The list page
 // banners, and these two took the same handle and called a method on it — so an
 // instance running without onboarding met a nil deref on a POST rather than the

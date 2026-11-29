@@ -196,7 +196,8 @@ func (d *dash) handleInviteCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *dash) handleInviteRevoke(w http.ResponseWriter, r *http.Request) {
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
+	sub, ok := d.requireAdmin(w, r, "**")
+	if !ok {
 		return
 	}
 	ref := r.PathValue("ref")
@@ -209,7 +210,7 @@ func (d *dash) handleInviteRevoke(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invites store unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	if err := s.RevokeInviteByRef(ref); err != nil {
+	if err := s.AsUser(sub).RevokeInviteByRef(ref); err != nil {
 		if errors.Is(err, store.ErrInviteRefUnknown) {
 			http.Error(w, "not found", http.StatusNotFound)
 			return
