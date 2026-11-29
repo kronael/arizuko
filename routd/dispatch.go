@@ -472,8 +472,15 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if errors.Is(err, errTurnBlocked) {
 		l.pauseProgress(replyChat(chatJID, last), topic, "")
 		l.q.mu.Lock()
-		l.q.getGroup(workKey).refused = true
+		group := l.q.getGroup(workKey)
+		logged := group.heldEpisode == work.held.Episode
+		group.refused, group.heldEpisode = true, work.held.Episode
 		l.q.mu.Unlock()
+		if !logged {
+			slog.Warn("admission holds the turn", "folder", folder, "jid", chatJID, "turn_id", turnID,
+				"held_folder", work.held.Folder, "reason", work.held.Reason,
+				"next_probe_at", core.TS(work.held.NextProbeAt))
+		}
 		return false, "", errTurnBlocked
 	}
 	if err != nil || !live {

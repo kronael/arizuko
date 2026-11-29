@@ -512,6 +512,8 @@ Compose does not forward every process variable ([BUGS L526 and L490](../BUGS.md
 
 routd logs JSON with slog to stderr and journald. It exports OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`obs/README.md`). Context-aware slog events carry the deterministic turn TraceID; a plain turn_id log attribute alone does not propagate trace context.
 
+When the breaker refuses a turn, routd logs `admission holds the turn` with `folder`, `jid`, `held_folder`, `reason` and `next_probe_at`. The line appears once for each chat and breaker episode, so a held instance names its cause without a line for each poll.
+
 The audit source of truth is the `audit_log` entity in the tables of routd. Every state-changing MCP tool and REST handler adds one row (`audit.WriteFor`) to the batch of its own mutation. The row therefore is the mutation: a refused batch records nothing, and a recorded row happened. `audit-system.jl`, gated by `AUDIT_ENABLED`, is a separate optional observability webhook and is not the source of truth.
 
 ## Files

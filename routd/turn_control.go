@@ -29,6 +29,7 @@ type turnDecision struct {
 type turnWork struct {
 	probe     *store.TurnControlState
 	successor bool
+	held      store.TurnControlState
 }
 
 func (q *turnControl) savePending(l *Loop, tc TurnContext, input, ambient []core.Message) error {
@@ -140,6 +141,7 @@ func (q *turnControl) admit(l *Loop, tc TurnContext, admission *store.TurnAdmiss
 	}
 	work := turnWork{}
 	if before.Holds(tc.Folder) {
+		work.held = before
 		if before.Phase != "open" || q.now().Before(before.NextProbeAt) {
 			return work, false, errTurnBlocked
 		}
@@ -615,6 +617,7 @@ type groupState struct {
 	again           bool
 	refused         bool
 	candidate       bool
+	heldEpisode     string
 }
 
 type turnReservation struct {

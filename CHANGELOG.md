@@ -30,6 +30,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   refused turn until the reset; every other folder runs (L958). A refusal with
   no reset still holds every folder. On krons one folder's monthly spend cap had
   held every folder for 11 hours.
+- routd logs `admission holds the turn` with the folder, the held folder, the
+  reason and `next_probe_at`, once for each chat and breaker episode (L959). A
+  held instance wrote no line before.
 
 ### Removed
 
