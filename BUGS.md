@@ -820,6 +820,12 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L958` — gitd answers GitHub webhooks after GitHub's 10 s timeout: 37% of sloth's deliveries show 502; fix in progress.
+- `L959` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
+- `L960` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
+- `L961` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
+- `L962` — the eval checks drifted in ten places; three hide real failures; update checks.md.
+- `L963` — agent memory upkeep criteria (facts, diary summaries, profiles); owner decides each.
 - `L955` — approve one lifecycle/index contract for the spec checker and corpus; the baseline full-corpus checker reports 66 errors.
 - `L937` — an operator with a narrower local row cannot delegate inside it; change `checkAuthority` (a) or document the rule (b); needs sign-off.
 - `L910` — the Google connector has no resolve or reopen tool; the `rest` schema cannot fix a body field; needs sign-off.
