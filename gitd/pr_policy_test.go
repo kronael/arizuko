@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -113,7 +114,11 @@ func TestAutomatedPRStateIsObservedWithoutCommentLoops(t *testing.T) {
 				if login == botLogin && want != "" {
 					want = scenario.event
 				}
-				if got.Code != 200 || (want == "" && len(messages) != 0) ||
+				wantCode := http.StatusAccepted
+				if want == "" {
+					wantCode = http.StatusOK
+				}
+				if got.Code != wantCode || (want == "" && len(messages) != 0) ||
 					(want != "" && (len(messages) != 1 || messages[0].Verb != want)) {
 					t.Fatalf("login=%s status=%d messages=%+v", login, got.Code, messages)
 				}

@@ -7,9 +7,9 @@ package chanstore
 // slakd answers Slack 200 before routd is called (Slack demands the ack inside
 // 3s and redelivers on non-2xx, so deferring the ack turns one slow routd into
 // several copies of the message); discd's gateway hands each event over once;
-// gitd's webhook is delivered once. Neither platform will offer the message
-// again, so a failed routd call would lose it with one ERROR line as the trace
-// (BUGS L25).
+// gitd's webhook is delivered once, so gitd holds every message here before it
+// answers GitHub. No platform will offer the message again, so a failed routd
+// call would lose it with one ERROR line as the trace (BUGS L25).
 //
 // The id is the adapter's stable message id — the same value routd stores as the
 // messages primary key, so a re-delivery of a row routd already has is a no-op

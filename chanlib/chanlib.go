@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/chanlib/chanstore"
-	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/obs"
 	"github.com/kronael/arizuko/retry"
 )
@@ -95,6 +94,7 @@ type RouterClient struct {
 
 	// pending holds the retained inbound; nil until RetainInbound wires it.
 	pending *chanstore.Store
+	wake    chan struct{}
 
 	// mark is told of every inbound on its way to routd; nil until NewAckMark
 	// attaches it.
@@ -110,7 +110,7 @@ type RouterClient struct {
 const routerTimeout = 60 * time.Second
 
 func NewRouterClient(url string) *RouterClient {
-	return &RouterClient{url: url, client: &http.Client{Timeout: routerTimeout}}
+	return &RouterClient{url: url, client: &http.Client{Timeout: routerTimeout}, wake: make(chan struct{}, 1)}
 }
 
 // SetServiceToken installs the adapter's service-token source (authd/README.md);
@@ -278,17 +278,10 @@ func (r *RouterClient) SendMessage(msg InboundMsg) error {
 	if err == nil || st == nil {
 		return err
 	}
-	if msg.ID == "" {
-		return fmt.Errorf("%w: inbound has no id: %w", ErrInboundLost, err)
-	}
-	payload, encodeErr := json.Marshal(msg)
-	if encodeErr != nil {
-		return fmt.Errorf("%w: %w", ErrInboundLost, encodeErr)
-	}
 	now := time.Now().UTC()
 	decision := retry.Next(0, retry.FromError(err, now), now, time.Time{})
 	notice := retry.Notice(err.Error(), decision)
-	if retainErr := st.Retain(context.Background(), msg.ID, string(payload), core.TS(now), decision, notice); retainErr != nil {
+	if retainErr := retain(st, msg, now, decision, notice); retainErr != nil {
 		return fmt.Errorf("%w: %w: %w", ErrInboundLost, err, retainErr)
 	}
 	slog.Warn(notice, "id", msg.ID, "chat_jid", msg.ChatJID)

@@ -67,7 +67,17 @@ func TestAppOnlyStartupWebhookTriggersSeededRoute(t *testing.T) {
 	routd := &fakeRoutd{}
 	upstream := httptest.NewServer(routd)
 	defer upstream.Close()
-	s := newServer(cfg, b, secretMap{"app/test-app": "secret"}, nil, chanlib.NewRouterClient(upstream.URL))
+	rc := chanlib.NewRouterClient(upstream.URL)
+	as, err := chanlib.OpenAdapterStore("gitd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		dropGitdEntities()
+		as.Close() //nolint:errcheck // the test is ending
+	})
+	rc.RetainInbound(t.Context(), as.Chan)
+	s := newServer(cfg, b, secretMap{"app/test-app": "secret"}, as.Chan, rc)
 	payload := bytes.ReplaceAll(fixture(t, "issue_comment_created"), []byte("@arizuko"), []byte("@test-app[bot]"))
 	req := httptest.NewRequest("POST", "/github/app/test-app", bytes.NewReader(payload))
 	req.SetPathValue("source", "app/test-app")
@@ -76,8 +86,12 @@ func TestAppOnlyStartupWebhookTriggersSeededRoute(t *testing.T) {
 	req.Header.Set("X-GitHub-Delivery", "test")
 	w := httptest.NewRecorder()
 	s.handleWebhook(w, req)
-	if w.Code != 200 {
+	if w.Code != http.StatusAccepted {
 		t.Fatalf("webhook = %d: %s", w.Code, w.Body.String())
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for len(routd.messages()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
 	}
 	msgs := routd.messages()
 	if len(msgs) != 1 {

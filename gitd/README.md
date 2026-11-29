@@ -2,7 +2,7 @@
 
 A GitHub repository's events reach the agent as ordinary messages. gitd is a
 channel adapter like `slakd`: it receives signed webhook deliveries, maps each
-to `chanlib.InboundMsg` rows and POSTs them to routd. Everything the agent does
+to `chanlib.InboundMsg` rows, holds them in its store and delivers them to routd. Everything the agent does
 to manage the repo, including merge, label, review, and close, goes through the GitHub MCP
 connector (`template/connectors/github.toml`), not through channel verbs.
 The channel posts, edits and reacts only to its own comments. A change to
@@ -324,7 +324,7 @@ The GitHub source REST and MCP management surface belongs to routd.
 `StoreReach["gitd"]` opens `routd` and `gitd`.
 `routd.github_sources` holds sealed webhook secrets and source metadata.
 `gitd.outbound_dedup` holds delivery claims and platform IDs.
-`gitd.inbound_pending` holds retained webhook messages and retry schedules.
+`gitd.inbound_pending` holds every accepted webhook message until routd takes it, with its retry schedule.
 `gitd.ack_marks` records acknowledgement reactions; `gitd.file_urls` is also prepared by the common opener.
 gitd owns no persistent local queue or workspace files.
 
@@ -344,10 +344,19 @@ The following shared variables also reach gitd:
 
 ## Retention and recovery
 
+GitHub cancels a delivery after 10 s and does not resend it, so gitd answers
+before routd does. Every accepted message is written to `gitd.inbound_pending`
+first (`chanlib.HoldInbound`), and gitd answers after that write. The write
+wakes the retention sweep, which posts the message to routd. routd stores a
+message id once, so a message posted again after a lost answer is not a
+duplicate. A routd slower than 10 s delays delivery and does not fail the
+webhook.
+
 Initial router registration or store setup failure exits. Heartbeat registration runs every 3 minutes.
 Each router call has a 60 s timeout and makes one transport attempt.
 Changed legacy credentials permit one authentication repair.
-The retention sweep runs every 15 s with a 50-row batch.
+The retention sweep runs on each write and every 15 s, with a 50-row batch, one
+message at a time.
 The shared retry policy
 sets classification, count, deadline and notice. Stopped payloads remain held
 without a due pointer and stay in the health backlog count.
@@ -366,13 +375,14 @@ Sources: [boot and credential retry](main.go), [webhook handler](server.go),
 
 ## Delivery response
 
-GitHub's "Recent deliveries" tab shows gitd's answer: `200 {"ok":true,"id",
-"jid","verb"}` delivered, `202 {"retained":true}` routd was down and the row
-waits in gitd's own tables for re-delivery, `200 {"dropped":"bot"|"self"}` ignored,
-`401` bad signature, `404` unknown source, `400` payload outside the source or
-refused by routd, `503` delivery or retention is unconfirmed —
-GitHub's redeliver button is then the recovery path. A routd refusal retains the
-stopped payload; duplicate webhook delivery does not reset its retry count.
+GitHub's "Recent deliveries" tab shows gitd's answer: `202 {"ok":true,"id",
+"jid","verb"}` held in gitd's store for delivery to routd,
+`200 {"dropped":"bot"|"self"}` ignored, `200 {"ok":true}` an installation event,
+`401` bad signature, `404` unknown source, `400` payload outside the source,
+`503` the store did not hold the message — GitHub's redeliver button is then the
+recovery path. routd's answer comes after GitHub's: a routd refusal keeps the
+stopped payload held and logs `Automatic retries stopped`. A duplicate webhook
+delivery of a held message does not reset its retry count.
 `GET /dash/gitd/` — mounted by `chanlib.NewAdapterMux` from
 the one renderer in `chanlib/dash.go` — lists the last accepted
 delivery per source.
@@ -384,7 +394,8 @@ delivery per source.
 issue_comment on a PR and on an issue of a second repo, review comment reply,
 ping, bot; two repos on one secret; observe-vs-trigger through
 `router.ResolveRouteTarget`; the location header of every fixture), `server_test.go` (end to end against a fake
-routd: signature, unknown source, containment, bot/self drops, retention when
-routd is down, 503 when the retention write fails too, no retention on a
-permanent refusal), `bot_test.go` (comment POST against a fake GitHub API), `caps_test.go` (the
+routd: signature, unknown source, containment, bot/self drops, hold before
+delivery, a 15 s routd answered inside GitHub's timeout and delivered once,
+delivery on the write's wake, held when routd is down or refuses, 503 when the
+hold write fails), `bot_test.go` (comment POST against a fake GitHub API), `caps_test.go` (the
 advertised verbs match the implemented ones).

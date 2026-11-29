@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -40,7 +41,7 @@ func TestCIOutputMentionStartsOneTurn(t *testing.T) {
 			for _, m := range e.routd.messages() {
 				verbs = append(verbs, m.Verb)
 			}
-			if got.Code != 200 || !slices.Equal(verbs, scenario.want) {
+			if got.Code != http.StatusAccepted || !slices.Equal(verbs, scenario.want) {
 				t.Fatalf("status=%d verbs=%v, want %v", got.Code, verbs, scenario.want)
 			}
 		})
