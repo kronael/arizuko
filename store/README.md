@@ -169,6 +169,30 @@ forward, a guarded transition rather than an update. A cursor that moves
 ahead of the rows it is compared against re-feeds consumed messages (BUGS
 `L97`).
 
+## Hot paths
+
+A hot operation is an accept, an append, an admission, a run return, a reply and
+a finish. Four rules decide the layout of the entities they touch.
+
+1. **One write for one transition.** Every attribute that a transition sets
+   goes in one guarded batch. A second write to the same item in one operation
+   is a defect.
+2. **One read of a fact for one operation.** The caller reads an item once and
+   passes the value down. A function that needs the chat takes the chat.
+3. **The partition is the index for small state.** `chats`, `turn_context`,
+   `turn_control`, `routes` and `groups` are small, so a reader reads the
+   partition and filters. A pointer in `state_index` is for a partition that
+   grows with traffic: `messages`, `message_delivery`, `scheduled_tasks`,
+   `turn_archive` and the onboarding entities.
+4. **No shared item on a per-message path.** An item that every chat of a
+   folder writes makes those chats race.
+
+`chats` and `turn_context` still write pointers (`chats/input`, `turns/*`), and
+`message_folder_counts` is still a shared item; both break a rule above.
+
+`routd/turn_profile_test.go` reports the store calls of one turn for each
+phase, and `routd/ingest_cost_test.go` reports the calls of an accept.
+
 ## Public API
 
 The doors are in `served.go`, and they are the only place the endpoint-opening

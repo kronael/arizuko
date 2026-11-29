@@ -1336,6 +1336,179 @@ The SSE client has no total body deadline; the POST keeps its thirty-second
 timeout. The operator-direct path still reads the indexed reply range because
 its current contract ends on quiet time rather than a turn completion event.
 
+## Hot paths: one write and the fewest reads
+
+The owner set the aim on 2026-11-29, verbatim: "routd should just receive the
+messages quickly and then handle them itself; definitely not a sync delivery",
+"it should be typically 20 ms or so, or even 10", and "the state is handled badly
+or wrongly structured". Schema and entity changes are approved. The storage port
+keeps `Query` and `GuardedBatch`, authorization keeps its model, and no process
+holds a copy of a read.
+
+### Measured cost before the change
+
+`routd/turn_profile_test.go` `TestTurnStoreProfile` counts every call of one
+addressed turn on the store port, at `ccd7f3e92` (the second turn of the test).
+`routd/ingest_cost_test.go` `TestStoreCallLatency` measures one call on the test
+endpoint: a batch of one write takes 2.0 ms (p50) and a point read 0.56 ms (p50).
+
+| Phase          | Reads | Batches | Largest sources                                                          |
+| -------------- | ----- | ------- | ------------------------------------------------------------------------ |
+| accept         | 7     | 1       | chat 2, message 2, routes 1, work 1, id pointer 1                        |
+| admit          | 115   | 4       | policy 64 (7 reads of one policy), chat 11, turn 7, routes 5, session 5  |
+| reply          | 33    | 4       | policy 16, turn 3, chat 3                                                |
+| result         | 13    | 4       | turn 7                                                                   |
+| finish         | 26    | 6       | turn 11, work 3, result 2                                                |
+| one whole turn | 194   | 19      | 213 calls; an accept into a chat with a worker adds a command pass of 28 |
+
+The accept also waits for the chat lock while the worker holds it (BUGS `L970`).
+
+### Why the calls happen
+
+1. **The accept does the worker's job.** `ingestMessage` resolves the parent, the
+   thread, the verdict and the route, appends the row and runs a command pass.
+2. **A pass reads one fact many times.** The chat item is read 11 times in one
+   admission, the turn 7 times, the policy 7 times. Each function reads what it
+   needs and passes nothing down.
+3. **A transition is several writes.** Admission writes the turn three times
+   (`OpenTurnContext`, `SetTurnAddressed`, `SetTurnTriggerMsg`). The end of a run
+   writes it four times (`SetTurnRunID`, `SetRunReturned`, `FinishTurnStatus`,
+   `AcknowledgeTurnStatus`).
+4. **Small state is read through pointers.** A write to an indexed entity first
+   reads the item (`indexPoint`) and then puts every pointer again. A read through
+   a pointer partition costs one query plus one point read for each pointer. The
+   partitions behind these pointers are small: `turn_context` holds only live
+   turns, and `chats` holds 136 items on krons.
+5. **One turn is five entities.** `turn_context`, `turn_archive`, `turn_results`
+   and `run_turns` hold one turn, and a read by turn id tries two of them.
+6. **A routed append moves a counter.** `message_folder_counts` is one item per
+   folder, written by compare-and-swap on every routed row. Every chat of a folder
+   writes the same item. The only reader is one dashboard page.
+
+### Entities on the hot paths
+
+| Entity                  | Writer                            | Hot readers                               | Target                                                                       |
+| ----------------------- | --------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------- |
+| `inbound` (new)         | accept                            | the chat's worker                         | partition `routd`, sort `chat ␟ id`; `body`, `received_at`; no pointer       |
+| `messages`              | the worker and the agent tools    | the pass, by cursor                       | unchanged key; the append reads the id pointer and the chat's newest key     |
+| `chats`                 | append, cursor advance, pins      | every pass                                | read once in a pass and passed down; `is_group` rides the append; no pointer |
+| `turn_context`          | admit, run return, result, finish | admit, replay, recovery, status           | one write for each transition; the live partition is the index; no pointer   |
+| `turn_archive`          | finish                            | history, a read by id after the turn ends | unchanged; keeps `turn_archive/started`                                      |
+| `turn_results`          | `submit_turn`                     | finish, usage pages                       | unchanged in this change                                                     |
+| `run_turns`             | run return                        | typing and error flags of one run         | removed; the turn item holds `run_id` and `status_chats`                     |
+| `turn_control`          | refusal, probe, retry             | admit, recovery                           | unchanged item; not indexed                                                  |
+| `routd_work`            | approvals; control companions     | the 30 s consumer                         | `approvals` unchanged; `control` kept, see below                             |
+| `message_folder_counts` | every routed append               | `dashd` groups page                       | removed; the page counts the folder feed                                     |
+| `state_index`           | every write of an indexed entity  | pointer reads                             | holds pointers only for large partitions                                     |
+| `acl`, `acl_membership` | operator and agent grants         | every policy read                         | unchanged; one policy read for each operation                                |
+
+### Target layout
+
+```text
+adapter ── POST /v1/messages ──► accept (changed): checks in memory, 1 write
+                                    │ inbound row (new)
+                                    ▼ wake in process
+                              chat worker (changed), under the chat lock
+                                    │ 1 read: the chat's inbound rows
+                                    │ each row: lookups, append; the batch
+                                    │ deletes the inbound row
+                                    ▼
+                              pass (changed): chat, routes, group, session,
+                              policy read once and passed down
+                                    │
+                                    ▼
+                              admit (changed): 1 write of the whole turn
+                                    │
+                                    ▼
+                              run ── return (changed): 1 write
+                                    │
+                                    ▼
+                              finish (changed): 1 batch, turn to archive
+synchronous command pass inside the accept (removed)
+```
+
+- **Accept.** No read and one batch of one item. The checks that need no store
+  stay in the request: required fields, channel ownership, sender scheme and the
+  idempotency key. A repeated id finds its inbound row and writes nothing. An id
+  that the worker already appended gets a new inbound row, and the append drops
+  it against the `message/id` pointer. So the stable id still decides.
+- **Worker.** `processChat` drains the chat's inbound rows first, in the order
+  routd received them. All lookups run there: the reply parent, the thread
+  engagement, the verdict of a reaction and the verdict command. A store failure
+  leaves the row, and the queue retries the chat. A restart reads the `inbound`
+  partition once and wakes each chat in it.
+- **Command pass.** A chat with a running turn still gets its command pass, on
+  its own goroutine. One pass is queued for a chat at most.
+- **A pass reads a fact once.** The pass holds the chat item, the route table,
+  the group, the session and the policy as values. A callee takes the value.
+  A value lives for one pass and no longer, so this is not a cache.
+- **A transition is one write.** Admission writes `addressed` and
+  `trigger_msg_id` with the turn. The run return writes `run_id` and
+  `run_returned` together. Finish moves the turn to the archive in the batch
+  that settles its status.
+- **The partition is the index for small state.** A reader of live turns reads
+  the `turn_context` partition and filters. A reader of chats with input reads
+  the `chats` partition. `messages`, `message_delivery`, `scheduled_tasks`,
+  `turn_archive` and the onboarding entities keep their pointers, because their
+  partitions grow with traffic.
+
+### What the target removes
+
+| Removed                                                                                                                                      | Replaced by                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| the append, the lookups and the command pass inside `POST /v1/messages`                                                                      | the `inbound` row and the worker                                  |
+| `SetChatIsGroup` as its own read and write                                                                                                   | `is_group` in the append batch, written when it differs           |
+| `run_turns` entity, `SetTurnRunID` batch, `TypingJIDsForRun`                                                                                 | `run_id` and `status_chats` on the turn                           |
+| `message_folder_counts` entity, `addFolderCount`, `tryCountFolderMessageBy`                                                                  | a key-only count of the folder feed on the one page that shows it |
+| pointers `turns/live`, `turns/folder`, `turns/chat`, `turns/recovery`, `turns/retry`, `turns/status`, `turns/expiry`, `turn_context/started` | one read of the live `turn_context` partition                     |
+| pointer `chats/input`                                                                                                                        | one read of the `chats` partition                                 |
+| `Indexed` for `chats`, `turn_context`, `turn_control`, `routes`, `groups`                                                                    | plain writes; a turn write guards its own `revision` attribute    |
+| `SetTurnAddressed`, `SetTurnTriggerMsg` as writes                                                                                            | attributes of the admission write                                 |
+| repeated `ReadPolicy` in one dispatch                                                                                                        | one `ReadPolicy`, evaluated for each decision                     |
+| the pointer put for a key the item already had                                                                                               | `IndexChanges` puts only a new key                                |
+| the item read before a `Put` that requires absence                                                                                           | the absence condition of the batch                                |
+
+`routd_work/control` stays. The CLI writes a group row and onbod appends a
+message from their own processes (`cmd/arizuko/main.go` `PutGroupRow`,
+`onbod/main.go` `PutOutboundOnce`), so a wake held in routd's memory would miss
+their writes. The companion write stays on `routes`, `groups` and
+`turn_control`. It leaves `chats` and `turn_context` only when a test shows that
+every writer of those two is routd's process.
+
+### Migration
+
+The change moves forward only, and a live row needs no rewrite.
+
+- `inbound` is a new table. `PrepareOwner` makes it at start.
+- A message that an old binary accepted is already in `messages`. The startup
+  sweep of the chats feeds it as before.
+- An entity that stops being indexed keeps its `_index_revision` attribute and
+  its pointer items. No code reads them. A turn write guards `revision`, and an
+  absent `revision` is the guard for a row that an old binary wrote.
+- `run_turns` and `message_folder_counts` keep their tables and rows. No code
+  reads them, and no code deletes a table.
+- The reindex markers of the removed pointers (`turns-v1`, `turn-access-v2`,
+  `chat-input-v1`, `control-work-v1`) are not read after the pointers leave.
+
+### Order of work and state
+
+| Step | Change                                                                | State   |
+| ---- | --------------------------------------------------------------------- | ------- |
+| 1    | measure: request duration, call counts for each phase                 | done    |
+| 2    | accept writes one `inbound` row; the worker appends                   | planned |
+| 3    | `is_group` in the append batch; route table read once for each append | planned |
+| 4    | one policy read for each dispatch and each tool socket                | planned |
+| 5    | the pass holds chat, routes, group and session                        | planned |
+| 6    | admission and run return are one write each                           | planned |
+| 7    | `run_turns` removed                                                   | planned |
+| 8    | index writes: only new pointer keys; no read before an absence `Put`  | planned |
+| 9    | `turn_context` and `chats` leave the pointer index                    | planned |
+| 10   | `message_folder_counts` removed                                       | planned |
+
+Each step keeps the tree green. `TestAcceptIsOneStoreWrite` bounds the accept and
+`TestAdmitStoreCalls` bounds the admission; a step that lowers a count lowers the
+bound in the same commit.
+
 ## Open questions
 
 - Can external Go callers accept the confirmed-insertion result added to
