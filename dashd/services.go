@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -14,19 +13,18 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/compose"
+	"github.com/kronael/arizuko/resreg/resources"
 )
 
 // service describes one daemon tile on the cockpit services hub. host is the
 // Docker-network name probed at <host>:8080<probe>. Probe overrides the default
 // /health path (davd has no /health — it answers GET /).
 //
-// There is deliberately no `Built` field. Whether a tile LINKS is read from the
-// live route table (see shouldLink), because dashd/README.md makes the route entry the
-// registration: "the daemon list comes from the proxyd /dash/<daemon>/ route
-// entries — no registry, no autodiscovery". The bool that used to sit here was
-// a second record of that fact and it drifted from the tree in five of eight
-// rows, in both directions at once — linking at pages that did not exist while
-// hiding two that did.
+// Whether a tile LINKS is read from the live route table (see shouldLink),
+// because dashd/README.md makes the route entry the registration: "the daemon
+// list comes from the proxyd /dash/<daemon>/ route entries — no registry, no
+// autodiscovery". A field here that said the same would be a second record of
+// that fact.
 type service struct {
 	Name  string
 	Host  string
@@ -156,17 +154,9 @@ func (d *dash) routedDashPaths(ctx context.Context) []string {
 	if d.proxydURL == "" {
 		return compose.ReservedRoutePaths()
 	}
-	body, status, err := d.bearerCall(ctx, d.proxydURL, http.MethodGet, "/v1/proxyd_routes", nil)
-	if err != nil || status < 200 || status >= 300 {
-		slog.Warn("hub: proxyd routes unreadable; linking core daemons only",
-			"status", status, "err", err)
-		return compose.ReservedRoutePaths()
-	}
-	var routes []struct {
-		Path string `json:"path"`
-	}
-	if err := json.Unmarshal(body, &routes); err != nil {
-		slog.Warn("hub: proxyd routes did not decode; linking core daemons only", "err", err)
+	var routes []resources.ProxydRoutesRow
+	if err := d.readUpstream(ctx, "proxyd", d.proxydURL, "/v1/proxyd_routes", &routes); err != nil {
+		slog.Warn("hub: proxyd routes unreadable; linking core daemons only", "err", err)
 		return compose.ReservedRoutePaths()
 	}
 	out := make([]string, 0, len(routes))
@@ -177,9 +167,9 @@ func (d *dash) routedDashPaths(ctx context.Context) []string {
 }
 
 // handleServices renders the cockpit services hub: one tile per known daemon
-// with a live /health status dot. Tiles with Built=true link into their /dash/
-// surface regardless of probe status; others show the name as plain text
-// until that surface ships.
+// with a live /health status dot. A tile whose /dash/<daemon>/ path proxyd
+// routes links there regardless of probe status; the others show the name as
+// plain text.
 func (d *dash) handleServices(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return

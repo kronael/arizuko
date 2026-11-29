@@ -185,3 +185,37 @@ func TestRouteUpdate_Audited(t *testing.T) {
 		t.Errorf("route.update actor_sub = %q, want alice@x", got)
 	}
 }
+
+func TestTaskMutations_Audited(t *testing.T) {
+	d, routd := splitAdminDash(t, "alice@x")
+	mux := newMux(d)
+	form := url.Values{
+		"owner": {"team"}, "chat_jid": {"web:team"}, "prompt": {"p"}, "cron": {"0 9 * * *"},
+	}.Encode()
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, adminReq("POST", "/dash/tasks/", form, "alice@x"))
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("POST tasks = %d body=%q", w.Code, w.Body.String())
+	}
+	created := auditRowsFor(t, routd, "task.create")
+	if len(created) != 1 || created[0].Actor != "user:alice@x" || created[0].ActorSub != "alice@x" {
+		t.Fatalf("task.create audit = %+v, want one row by user:alice@x", created)
+	}
+	task := w.Header().Get("Location")
+	for _, action := range []string{"pause", "resume", "cancel"} {
+		w = httptest.NewRecorder()
+		mux.ServeHTTP(w, adminReq("POST", task+"/"+action, "", "alice@x"))
+		if w.Code != http.StatusSeeOther {
+			t.Fatalf("POST %s = %d body=%q", action, w.Code, w.Body.String())
+		}
+	}
+	updated := auditRowsFor(t, routd, "task.update")
+	if len(updated) != 3 {
+		t.Fatalf("task.update audit rows = %d, want 3", len(updated))
+	}
+	for _, row := range updated {
+		if row.Actor != "user:alice@x" || row.ActorSub != "alice@x" {
+			t.Errorf("task.update audit = %+v, want actor user:alice@x", row)
+		}
+	}
+}

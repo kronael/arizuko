@@ -11,7 +11,7 @@ test.describe('engagement', () => {
   test('lists the engaged conversation routd reported', async ({ page }) => {
     const resp = await page.goto('/dash/engagement/');
     expect(resp?.status()).toBe(200);
-    await expect(page.locator('h1')).toHaveText('engagement');
+    await expect(page.locator('h1')).toHaveText('Engagement');
     const body = page.locator('body');
     await expect(body).toContainText('Engaged conversations');
     await expect(body).toContainText('telegram:user/seed');

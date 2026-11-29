@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -12,8 +11,13 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/dashd/dashstore"
+	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/store"
 )
 
 func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
@@ -25,14 +29,15 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
 	}
+	crumbs := []crumb{{"/dash/tasks/", "tasks"}, {"", id}}
 	task, found, err := d.getTask(r.Context(), id)
 	if err != nil {
 		slog.Warn("task detail: read", "id", id, "err", err)
-		http.Error(w, "backend unavailable", http.StatusServiceUnavailable)
+		pageError(w, r, http.StatusServiceUnavailable, "could not reach routd for the task", "Task "+id, crumbs...)
 		return
 	}
 	if !found {
-		http.NotFound(w, r)
+		pageError(w, r, http.StatusNotFound, "No task has the id "+id+".", "Task "+id, crumbs...)
 		return
 	}
 	var nextRun string
@@ -41,14 +46,11 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	allowed, _ := d.callerScope(r)
 	if !visible(allowed, task.Owner) {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		auth.Forbidden(w, "dashd", "You do not have access to this task.")
 		return
 	}
 
-	pageTopFor(w, r, "Task "+id,
-		crumb{"/dash/tasks/", "tasks"},
-		crumb{"", id},
-	)
+	pageTopFor(w, r, "Task "+id, crumbs...)
 
 	dot := "dot-ok"
 	if task.Status != "active" {
@@ -99,7 +101,7 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 	var logRows [][]string
 	for _, run := range runs {
 		logRows = append(logRows, []string{
-			abbrTS(run.RunAt),
+			abbrTS(run.RunAt.UTC().Format(time.RFC3339)),
 			esc(run.Status),
 			fmt.Sprintf(`%d ms`, run.DurationMS),
 			esc(run.Error),
@@ -117,11 +119,8 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
-		return
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "db unavailable", http.StatusServiceUnavailable)
+	sub, ok := d.requireAdmin(w, r, "**")
+	if !ok {
 		return
 	}
 
@@ -145,7 +144,8 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 	err := move(audit.Event{
 		Category: audit.CategoryMutation,
 		Action:   "task.update",
-		Actor:    "rest:dashd",
+		Actor:    "user:" + sub,
+		ActorSub: sub,
 		Surface:  audit.SurfaceREST,
 		Resource: "scheduled_tasks/" + id,
 		Outcome:  audit.OutcomeOK,
@@ -170,11 +170,8 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *dash) handleTaskCreate(w http.ResponseWriter, r *http.Request) {
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
-		return
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "db unavailable", http.StatusServiceUnavailable)
+	sub, ok := d.requireAdmin(w, r, "**")
+	if !ok {
 		return
 	}
 	if err := r.ParseForm(); err != nil {
@@ -213,7 +210,8 @@ func (d *dash) handleTaskCreate(w http.ResponseWriter, r *http.Request) {
 	}, audit.Event{
 		Category: audit.CategoryMutation,
 		Action:   "task.create",
-		Actor:    "rest:dashd",
+		Actor:    "user:" + sub,
+		ActorSub: sub,
 		Surface:  audit.SurfaceREST,
 		Resource: "scheduled_tasks/" + id,
 		Folder:   owner,
@@ -239,44 +237,40 @@ func truncate64(s string) string {
 	return string(runes[:limit]) + "…"
 }
 
-type taskRunLog struct {
-	RunAt      string `json:"run_at"`
-	Status     string `json:"status"`
-	DurationMS int    `json:"duration_ms"`
-	Error      string `json:"error"`
+func (d *dash) tasksViaRoutd(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
+	var tasks []resources.ScheduledTasksRow
+	_, err := objstore.ReadConsistent(ctx, d.routd, store.OwnerScope(store.OwnerRoutd),
+		func(ctx context.Context) error {
+			var err error
+			tasks, err = d.loadTasks(ctx)
+			return err
+		})
+	if err != nil {
+		return nil, err
+	}
+	return tasks, nil
+}
+
+func (d *dash) loadTasks(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
+	var rows []resources.ScheduledTasksRow
+	err := d.readRoutd(ctx, "/v1/tasks", &rows)
+	return rows, err
 }
 
 func (d *dash) getTask(ctx context.Context, id string) (core.Task, bool, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/tasks/"+url.PathEscape(id), nil)
-	if err != nil {
-		return core.Task{}, false, err
-	}
-	if status == http.StatusNotFound {
+	var t core.Task
+	err := d.readRoutd(ctx, "/v1/tasks/"+url.PathEscape(id), &t)
+	var refused *upstreamStatus
+	if errors.As(err, &refused) && refused.status == http.StatusNotFound {
 		return core.Task{}, false, nil
 	}
-	if status < 200 || status >= 300 {
-		return core.Task{}, false, fmt.Errorf("routd /v1/tasks/%s: status %d", id, status)
-	}
-	var t core.Task
-	if err := json.Unmarshal(body, &t); err != nil {
-		return core.Task{}, false, err
-	}
-	return t, true, nil
+	return t, err == nil, err
 }
 
-func (d *dash) taskRuns(ctx context.Context, id string) ([]taskRunLog, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/tasks/"+url.PathEscape(id)+"/runs", nil)
-	if err != nil {
-		return nil, err
+func (d *dash) taskRuns(ctx context.Context, id string) ([]ipc.TaskRunLog, error) {
+	var out struct {
+		Runs []ipc.TaskRunLog `json:"runs"`
 	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("routd /v1/tasks/%s/runs: status %d", id, status)
-	}
-	var runs []taskRunLog
-	if err := json.Unmarshal(body, &runs); err != nil {
-		return nil, err
-	}
-	return runs, nil
+	err := d.readRoutd(ctx, "/v1/tasks/"+url.PathEscape(id)+"/runs", &out)
+	return out.Runs, err
 }

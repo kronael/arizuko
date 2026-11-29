@@ -65,8 +65,8 @@ func TestUsagePageNumbersViaRealRoutd(t *testing.T) {
 	if strings.Contains(body, "$0.00") {
 		t.Errorf("unmetered instance drew $0.00, which claims a measurement:\n%s", body)
 	}
-	alpha := strings.Index(body, `href="/dash/groups/alpha"`)
-	beta := strings.Index(body, `href="/dash/groups/beta"`)
+	alpha := strings.Index(body, `href="/dash/groups/alpha/settings"`)
+	beta := strings.Index(body, `href="/dash/groups/beta/settings"`)
 	if alpha < 0 || beta < 0 {
 		t.Fatalf("per-group rows missing:\n%s", body)
 	}

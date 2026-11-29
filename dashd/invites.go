@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -12,41 +11,19 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 )
 
-// inviteRow is onbod's read shape for an invite (GET /v1/invites). It carries
-// no token field, because the bearer is shown once at creation and never again.
-type inviteRow struct {
-	Ref         string `json:"ref"`
-	TargetGlob  string `json:"target_glob"`
-	IssuedBySub string `json:"issued_by_sub"`
-	IssuedAt    string `json:"issued_at"`
-	ExpiresAt   string `json:"expires_at,omitempty"`
-	MaxUses     int    `json:"max_uses"`
-	UsedCount   int    `json:"used_count"`
-}
-
-// listInvites reads onbod's own /v1, not onbod's tables. The rows belong to
-// onbod and onbod serves them on resreg, so the direct read was the one dashd/README.md
-// forbids without qualifying for its `secrets` exception — the owner WOULD
-// serve this if asked, and does. The page's WRITES stay on the FS-mounted
-// discipline CLAUDE.md governs; only the LIST moves.
-func (d *dash) listInvites(ctx context.Context) ([]inviteRow, error) {
-	buf, status, err := d.bearerCall(ctx, d.onbodURL, http.MethodGet, "/v1/invites", nil)
-	if err != nil {
-		return nil, err
-	}
-	if status != http.StatusOK {
-		return nil, fmt.Errorf("onbod /v1/invites: %d", status)
-	}
+// listInvites reads onbod's own /v1, not onbod's tables: the rows belong to
+// onbod and onbod serves them on resreg (dashd/README.md). The page's WRITES
+// go through onbod's store.
+func (d *dash) listInvites(ctx context.Context) ([]resources.InvitesRow, error) {
 	var out struct {
-		Invites []inviteRow `json:"invites"`
+		Invites []resources.InvitesRow `json:"invites"`
 	}
-	if err := json.Unmarshal(buf, &out); err != nil {
-		return nil, err
-	}
-	return out.Invites, nil
+	err := d.readUpstream(ctx, "onbod", d.onbodURL, "/v1/invites", &out)
+	return out.Invites, err
 }
 
 // handleInvites renders the full invites page.
@@ -196,7 +173,8 @@ func (d *dash) handleInviteCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *dash) handleInviteRevoke(w http.ResponseWriter, r *http.Request) {
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
+	sub, ok := d.requireAdmin(w, r, "**")
+	if !ok {
 		return
 	}
 	ref := r.PathValue("ref")
@@ -209,7 +187,7 @@ func (d *dash) handleInviteRevoke(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invites store unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	if err := s.RevokeInviteByRef(ref); err != nil {
+	if err := s.AsUser(sub).RevokeInviteByRef(ref); err != nil {
 		if errors.Is(err, store.ErrInviteRefUnknown) {
 			http.Error(w, "not found", http.StatusNotFound)
 			return

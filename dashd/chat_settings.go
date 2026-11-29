@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -17,13 +16,13 @@ func (d *dash) authorizeChatSettings(w http.ResponseWriter, r *http.Request, fol
 		http.Error(w, "jid required", http.StatusBadRequest)
 		return false
 	}
-	body, status, err := d.routdCall(r.Context(), http.MethodGet, "/v1/routing/resolve?jid="+url.QueryEscape(jid), nil)
-	if err != nil || status != http.StatusOK {
-		http.Error(w, fmt.Sprintf("routd route lookup: status %d: %s %v", status, body, err), http.StatusBadGateway)
+	var resolved apiv1.RoutingResolveResponse
+	err := d.readRoutd(r.Context(), "/v1/routing/resolve?jid="+url.QueryEscape(jid), &resolved)
+	if err != nil {
+		http.Error(w, "routd route lookup: "+routdFailure(err), http.StatusBadGateway)
 		return false
 	}
-	var resolved apiv1.RoutingResolveResponse
-	if err := json.Unmarshal(body, &resolved); err != nil || resolved.Folder == "" {
+	if resolved.Folder == "" {
 		http.Error(w, "chat has no resolved route", http.StatusBadRequest)
 		return false
 	}
@@ -39,13 +38,13 @@ func (d *dash) readChatSettings(w http.ResponseWriter, r *http.Request, folder, 
 	if !d.authorizeChatSettings(w, r, folder, jid) {
 		return nil, false
 	}
-	body, status, err := d.routdCall(r.Context(), http.MethodGet, "/v1/chats/"+url.PathEscape(jid), nil)
-	if err != nil || status != http.StatusOK {
-		http.Error(w, fmt.Sprintf("routd chat settings: status %d: %s %v", status, body, err), http.StatusBadGateway)
+	var settings resources.ChatSettingsResponse
+	err := d.readRoutd(r.Context(), "/v1/chats/"+url.PathEscape(jid), &settings)
+	if err != nil {
+		http.Error(w, "routd chat settings: "+routdFailure(err), http.StatusBadGateway)
 		return nil, false
 	}
-	var settings resources.ChatSettingsResponse
-	if err := json.Unmarshal(body, &settings); err != nil || settings.JID != jid {
+	if settings.JID != jid {
 		http.Error(w, "invalid chat settings response", http.StatusBadGateway)
 		return nil, false
 	}

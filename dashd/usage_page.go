@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,19 +10,14 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 )
 
 func (d *dash) handleUsage(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "usage")
-
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "store unavailable"))
-		pageClose(w, r)
-		return
-	}
+	pageTopFor(w, r, "Usage")
 
 	folders, err := d.foldersViaRoutd(r.Context())
 	if err != nil {
@@ -69,7 +63,7 @@ func (d *dash) handleUsage(w http.ResponseWriter, r *http.Request) {
 	var groupRows [][]string
 	for _, s := range summaries {
 		groupRows = append(groupRows, []string{
-			fmt.Sprintf(`<a href="/dash/groups/%s">%s</a>`, folderPath(s.Folder), esc(s.Folder)),
+			groupLink(s.Folder),
 			usageCount(s.MsgCount),
 			meteredCell(metered, usageTokens(s.Tokens7d)),
 			meteredCell(metered, usageCents(s.Cents7d)),
@@ -192,29 +186,22 @@ func lastActiveCell(ts string) string {
 	return abbrTS(ts)
 }
 
-type costSummaryRow struct {
-	Folder    string `json:"folder"`
-	Tokens    int    `json:"tokens"`
-	CostCents int    `json:"cost_cents"`
+func (d *dash) costSummary(ctx context.Context, cutoff string) (apiv1.CostSummaryResponse, error) {
+	var out apiv1.CostSummaryResponse
+	err := d.readRoutd(ctx, "/v1/cost/summary?since="+url.QueryEscape(cutoff), &out)
+	return out, err
 }
 
-type costSummaryReply struct {
-	Metered bool             `json:"metered"`
-	Folders []costSummaryRow `json:"folders"`
+// DailyVolume is one day's human-message count, as routd's
+// GET /v1/messages/volume serves it. The is_bot_message filter lives with the
+// owner, so this page cannot widen it to include the agent's own output.
+type DailyVolume struct {
+	Day   string `json:"day"`
+	Count int    `json:"count"`
 }
 
-func (d *dash) costSummary(ctx context.Context, cutoff string) (costSummaryReply, error) {
-	var out costSummaryReply
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet,
-		"/v1/cost/summary?since="+url.QueryEscape(cutoff), nil)
-	if err != nil {
-		return out, err
-	}
-	if status < 200 || status >= 300 {
-		return out, fmt.Errorf("routd /v1/cost/summary: status %d", status)
-	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return out, err
-	}
-	return out, nil
+func (d *dash) messageVolumeViaRoutd(ctx context.Context) ([]DailyVolume, error) {
+	var rows []DailyVolume
+	err := d.readRoutd(ctx, "/v1/messages/volume", &rows)
+	return rows, err
 }

@@ -65,8 +65,7 @@ func (s *Store) ResumeTask(ctx context.Context, id string, ev audit.Event) error
 
 // taskInState reads the task a transition starts from and refuses one that is
 // not in a state the transition leaves. A task that is not there is the same
-// answer as one in the wrong state, which is what a conditional UPDATE matching
-// no row said.
+// answer as one in the wrong state.
 func (s *Store) taskInState(id string, from ...string) (core.Task, error) {
 	t, ok, err := s.st().TaskByID(id)
 	if err != nil {

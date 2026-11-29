@@ -9,6 +9,8 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/theme"
 )
 
 // statusPage renders /dash/status/ as the operator and returns the HTML.
@@ -70,7 +72,7 @@ func TestStatus_AnsweringSectionSeparatesFaultFromConfiguration(t *testing.T) {
 	for _, want := range []string{
 		"Deaf Room", "Broken Room",
 		// The fault and the configuration read differently on the page.
-		`<span class="bad">no reply</span>`,
+		`<span class="status-err">no reply</span>`,
 		`<span class="dim">no route</span>`,
 		// The routed chat names the folder that owes the answer.
 		`>demo</a>`,
@@ -82,7 +84,18 @@ func TestStatus_AnsweringSectionSeparatesFaultFromConfiguration(t *testing.T) {
 	}
 }
 
-// TestStatus_AnsweringSectionCountsExpiredTurns — "turns are expiring" is the
+// A verdict class with no rule in the theme renders as plain text, so the one
+// fault on the page looks like the two configurations beside it.
+func TestVerdictClassesHaveAThemeRule(t *testing.T) {
+	for _, verdict := range []string{apiv1.VerdictRoute, apiv1.VerdictObserve, apiv1.VerdictHeld, "other"} {
+		label, class := verdictLabel(verdict)
+		if !strings.Contains(theme.CSS, "\n."+class+" {") {
+			t.Errorf("verdict %q (%s) uses class %q, which the theme does not style", verdict, label, class)
+		}
+	}
+}
+
+// TestStatus_AnsweringSectionCountsExpiredTurns —"turns are expiring" is the
 // other fact no surface reported, and an expired turn must colour the banner.
 func TestStatus_AnsweringSectionCountsExpiredTurns(t *testing.T) {
 	d, db := answeringDash(t)

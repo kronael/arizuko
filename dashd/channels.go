@@ -15,7 +15,7 @@ import (
 
 // Operator-only re-pair surface (whapd/README.md § Re-pairing without the log) — dashd renders the page, proxies
 // POST to whapd /v1/pair/start presenting its service:dashd ES256 token (whapd
-// verifies it; HMAC retire step 5), and emits an audit_log event.
+// verifies it), and emits an audit_log event.
 
 const whapdDefaultURL = "http://whapd:8080"
 
@@ -41,7 +41,7 @@ type pairStartResp struct {
 
 // GET /dash/channels/whatsapp/pair — render the form + live status.
 func (d *dash) handleWhatsappPair(w http.ResponseWriter, r *http.Request) {
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
+	if !d.requireOperator(w, r) {
 		return
 	}
 	pageTopFor(w, r, "WhatsApp re-pair",
@@ -54,7 +54,7 @@ func (d *dash) handleWhatsappPair(w http.ResponseWriter, r *http.Request) {
 	phone := os.Getenv("WHATSAPP_PHONE")
 
 	_, _ = fmt.Fprintf(w, `<p class="dim">Operator-only. Re-pair binds the instance's WhatsApp account to a new linked device. <a href="/pub/arizuko/components/channels.html">channels overview</a>.</p>`)
-	_, _ = fmt.Fprintf(w, `<div id="pair-status">%s</div>`, renderPairStatus(st))
+	_, _ = fmt.Fprintf(w, `<div id="pair-status" hx-get="/dash/channels/whatsapp/pair/status" hx-trigger="every 2s">%s</div>`, renderPairStatus(st))
 	if d.svc == nil {
 		_, _ = fmt.Fprint(w, `<p class="dim">Pair proxy unavailable (local dev)</p>`)
 	} else {
@@ -64,50 +64,24 @@ func (d *dash) handleWhatsappPair(w http.ResponseWriter, r *http.Request) {
 <p><button type="submit">Start pairing</button></p>
 </form>`, esc(phone))
 	}
-	_, _ = fmt.Fprint(w, `<div id="pair-result"></div>
-<script>
-(function(){
-  // Light polling without bringing in htmx for the read view: refresh
-  // the status block every 2s while the page is open.
-  function refresh() {
-    fetch('/dash/channels/whatsapp/pair/status').then(r => r.json())
-      .then(s => { renderStatus(document.getElementById('pair-status'), s); })
-      .catch(() => {});
-  }
-  function stateLabel(state) {
-    switch (state) {
-      case 'connected': return 'paired';
-      case 'qr': return 'awaiting QR';
-      case 'pair_code': return 'awaiting pairing code';
-      default: return 'unknown';
-    }
-  }
-  // Build the status block with DOM nodes + textContent so whapd-supplied
-  // expires_at / since values can never inject markup.
-  function renderStatus(host, s) {
-    host.textContent = '';
-    var p = document.createElement('p');
-    p.appendChild(document.createTextNode('session: '));
-    var strong = document.createElement('strong');
-    strong.textContent = stateLabel(s.state);
-    p.appendChild(strong);
-    if (s.expires_at) p.appendChild(document.createTextNode(' expires_at ' + s.expires_at));
-    if (s.since) p.appendChild(document.createTextNode(' since ' + s.since));
-    host.appendChild(p);
-  }
-  setInterval(refresh, 2000);
-})();
-</script>`)
+	_, _ = fmt.Fprint(w, `<div id="pair-result"></div>`)
 	pageClose(w, r)
 }
 
-// GET /dash/channels/whatsapp/pair/status — JSON pass-through.
+// GET /dash/channels/whatsapp/pair/status — the status block for the page's
+// poll, JSON for every other caller.
 func (d *dash) handleWhatsappPairStatus(w http.ResponseWriter, r *http.Request) {
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
+	if !d.requireOperator(w, r) {
+		return
+	}
+	st := d.fetchPairStatus()
+	if isHtmx(r) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = fmt.Fprint(w, renderPairStatus(st))
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(d.fetchPairStatus())
+	_ = json.NewEncoder(w).Encode(st)
 }
 
 // POST /dash/channels/whatsapp/pair/start — call whapd, render code once.
@@ -210,10 +184,8 @@ func renderPairStatus(st pairStatus) string {
 	return out
 }
 
-// auditPairStart records an operator-initiated WhatsApp re-pair. It used to
-// fake an audit row by INSERTing a synthetic `messages` row into the pre-split
-// monolith — a write no reader ever saw once messages moved to routd.db. dashd
-// has a real audit sink (audit.Init on routd.db), so the event goes there.
+// auditPairStart records an operator-initiated WhatsApp re-pair in dashd's
+// audit sink (audit.Init on routd's store).
 func (d *dash) auditPairStart(sub, phone string) {
 	audit.Emit(context.Background(), audit.Event{
 		Category:      audit.CategoryChannel,

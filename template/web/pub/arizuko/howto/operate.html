@@ -174,7 +174,7 @@ routd ──► adapter ──► platform reply</code></pre>
       <dt>Fix</dt>
       <dd>Open <code>/dash/channels/whatsapp/pair</code> and enter the phone number of the bot. On the phone, open Settings &rsaquo; Linked Devices &rsaquo; Link a Device &rsaquo; Link with phone number instead, and type the 8-character code. The code is valid for 60 seconds. whapd accepts 5 pairing starts in one hour.</dd>
       <dt>Source</dt>
-      <dd><code>whapd/src/main.ts:320</code>, <code>dashd/main.go:578</code>, <a href="https://github.com/kronael/arizuko/blob/main/whapd/README.md#re-pairing-without-the-log">[whapd README]</a></dd>
+      <dd><code>whapd/src/main.ts:320</code>, <code>dashd/channels.go:43</code>, <a href="https://github.com/kronael/arizuko/blob/main/whapd/README.md#re-pairing-without-the-log">[whapd README]</a></dd>
     </dl>
 
     <h3 id="second-account">A second bot without its own token reads the first account</h3>
@@ -234,7 +234,7 @@ routd ──► adapter ──► platform reply</code></pre>
       <dt>Fix</dt>
       <dd>Add the route, or give the answering route a lower seq than its <code>?observe</code> pair. A route row is operator data: change it with <code>arizuko route</code>.</dd>
       <dt>Source</dt>
-      <dd><code>routd/loop.go:565</code> <code>routeMiss</code>, <code>dashd/routes_admin.go:105</code></dd>
+      <dd><code>routd/loop.go:565</code> <code>routeMiss</code>, <code>dashd/routes_admin.go:96</code></dd>
     </dl>
 
     <h2 id="backup">A backup comes before a large change</h2>

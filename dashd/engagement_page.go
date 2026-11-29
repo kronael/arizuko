@@ -1,11 +1,7 @@
 package main
 
 import (
-	"bytes"
-	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -25,7 +21,7 @@ func (d *dash) handleEngagement(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "engagement")
+	pageTopFor(w, r, "Engagement")
 
 	_, _ = fmt.Fprint(w, `<p class="dim">Normally the agent only answers when you say its name. `+
 		`Once it has replied in a conversation it keeps listening there for a while, `+
@@ -111,21 +107,10 @@ func (d *dash) renderEngagementWindows(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, htmlBanner("err", "ROUTER_URL not configured"))
 		return
 	}
-	body, status, err := d.routdGet(r.Context(), "/v1/engagement")
-	if err != nil {
-		slog.Warn("engagement page: routd call", "err", err)
-		_, _ = fmt.Fprint(w, htmlBanner("err", "could not reach routd: "+err.Error()))
-		return
-	}
-	if status != http.StatusOK {
-		slog.Warn("engagement page: routd status", "status", status)
-		_, _ = fmt.Fprint(w, htmlBanner("err", upstreamErr("routd", status, body)))
-		return
-	}
 	var out apiv1.EngagementListResponse
-	if err := json.Unmarshal(body, &out); err != nil {
-		slog.Warn("engagement page: decode", "err", err)
-		_, _ = fmt.Fprint(w, htmlBanner("err", "could not read routd's answer: "+err.Error()))
+	if err := d.readRoutd(r.Context(), "/v1/engagement", &out); err != nil {
+		slog.Warn("engagement page: routd read", "err", err)
+		_, _ = fmt.Fprint(w, htmlBanner("err", routdFailure(err)))
 		return
 	}
 
@@ -167,54 +152,4 @@ func engagementTopicCell(topic string) string {
 		return `<span class="dim">main conversation</span>`
 	}
 	return `<code>` + esc(topic) + `</code>`
-}
-
-// routdCall performs an authenticated call against routd's /v1 face with the
-// service:dashd bearer. body nil → no request body.
-func (d *dash) routdCall(ctx context.Context, method, path string, body any) ([]byte, int, error) {
-	return d.bearerCall(ctx, d.routdURL, method, path, body)
-}
-
-// bearerCall performs an authenticated call against a sibling daemon's /v1 face with
-// the service:dashd bearer. base is the daemon's URL; body nil means no request body.
-//
-// It deliberately does NOT forward X-User-Sub/-Groups the way proxydCall does: proxyd
-// authorizes the FORWARDED operator identity, routd and authd authorize the BEARER.
-// Sending them would suggest the backend narrows the answer per viewer, and it does
-// not. One helper for both callers, because the credential and the header discipline
-// are the thing that must not drift.
-func (d *dash) bearerCall(ctx context.Context, base, method, path string, body any) ([]byte, int, error) {
-	var rdr io.Reader
-	if body != nil {
-		buf, err := json.Marshal(body)
-		if err != nil {
-			return nil, 0, err
-		}
-		rdr = bytes.NewReader(buf)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, base+path, rdr)
-	if err != nil {
-		return nil, 0, err
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if d.svc != nil {
-		tok, terr := d.svc(ctx)
-		if terr != nil {
-			return nil, 0, terr
-		}
-		req.Header.Set("Authorization", "Bearer "+tok)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	buf, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	return buf, resp.StatusCode, err
-}
-
-func (d *dash) routdGet(ctx context.Context, path string) ([]byte, int, error) {
-	return d.routdCall(ctx, http.MethodGet, path, nil)
 }

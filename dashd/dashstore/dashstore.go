@@ -1,12 +1,10 @@
-// Package dashstore is dashd's storage layer: the one package in dashd that
-// holds SQL. Handlers ask it for what a page needs and it answers with rows, so
-// a second driver reimplements this package and no handler changes (objstore/README.md).
+// Package dashstore is dashd's storage layer: the reads and writes its pages
+// make on routd's store. Handlers ask it for what a page needs and it answers
+// with rows. Every call goes through store and objstore (objstore/README.md).
 //
 // Every read here reaches routd's own tables. routd OWNS them; dashd writes
 // them directly, which is the split write-discipline root CLAUDE.md sets for a
-// daemon that reaches the owner's store. The handle is nil in read-only tests
-// and on an instance whose routd profile is off, so New returns nil for a nil
-// handle and every page keeps its "store unavailable" banner.
+// daemon that reaches the owner's store.
 package dashstore
 
 import (
@@ -17,13 +15,8 @@ import (
 // Store holds the handle every read and write in this package goes through.
 type Store struct{ obj objstore.Store }
 
-// New wraps routd's store handle. A nil handle yields a nil Store: dashd's
-// pages test the handle before they render, and a Store over no database could
-// only fail one query at a time.
+// New wraps routd's store handle.
 func New(obj objstore.Store) *Store {
-	if obj == nil {
-		return nil
-	}
 	return &Store{obj: obj}
 }
 

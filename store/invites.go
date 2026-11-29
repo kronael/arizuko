@@ -309,6 +309,7 @@ func inviteRevokeWrite(ref string) (objstore.Write, error) {
 // RevokeInviteByRef is RevokeInviteByRefInto with an audit row of its own, for
 // the CLI and the chat command.
 func (s *Store) RevokeInviteByRef(ref string) error {
+	actor, actorSub, surface := s.auditIdentity()
 	revoked, err := s.tryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w, err := inviteRevokeWrite(ref)
 		if err != nil {
@@ -317,8 +318,9 @@ func (s *Store) RevokeInviteByRef(ref string) error {
 		return []objstore.Write{w}, audit.Event{
 			Category: audit.CategoryAuthN,
 			Action:   "invite.revoke",
-			Actor:    "system",
-			Surface:  audit.SurfaceGateway,
+			Actor:    actor,
+			ActorSub: actorSub,
+			Surface:  surface,
 			Resource: "invites/" + ref[:min(len(ref), 8)],
 			Outcome:  audit.OutcomeOK,
 		}, nil

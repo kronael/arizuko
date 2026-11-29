@@ -26,12 +26,6 @@ func (d *dash) handleProfile(w http.ResponseWriter, r *http.Request) {
 		pageClose(w, r)
 		return
 	}
-	if d.routdStore() == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "backend unavailable"))
-		pageClose(w, r)
-		return
-	}
-
 	// routd owns user_profiles; the page asks for the caller's display name
 	// rather than reading the table (dashd/README.md, BUGS L142). A failure is silent by
 	// design here — the name is decoration, and the page renders without it.

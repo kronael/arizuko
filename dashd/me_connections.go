@@ -48,11 +48,10 @@ type connectionItem struct {
 // operator has since removed from the registry keeps a live token, so it stays
 // listed — otherwise the page hides a credential the user cannot revoke.
 func (d *dash) listConnections(sub string) ([]connectionItem, error) {
-	ss := d.secretStore()
-	if ss == nil || d.surrogate == nil {
+	if d.surrogate == nil {
 		return nil, errors.New("connections unavailable")
 	}
-	conns, err := ss.ListUserConnections(sub)
+	conns, err := d.secretStore().ListUserConnections(sub)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +95,7 @@ func (d *dash) handleMeConnections(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.surrogate == nil || d.secretStore() == nil {
+	if d.surrogate == nil {
 		http.Error(w, "connections unavailable", http.StatusServiceUnavailable)
 		return
 	}
@@ -227,12 +226,7 @@ func (d *dash) handleMeConnectionCallback(w http.ResponseWriter, r *http.Request
 		http.Error(w, "exchange failed", http.StatusBadGateway)
 		return
 	}
-	ss := d.secretStore()
-	if ss == nil {
-		http.Error(w, "secrets store unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	if err := ss.PutOAuthSecret(sub, p.SecretKey, tok.Access, provider, tok.Refresh, tok.ExpiresAt, tok.Scope); err != nil {
+	if err := d.secretStore().PutOAuthSecret(sub, p.SecretKey, tok.Access, provider, tok.Refresh, tok.ExpiresAt, tok.Scope); err != nil {
 		slog.Warn("me_connections persist", "sub", sub, "provider", provider, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -259,10 +253,6 @@ func (d *dash) handleMeConnectionDelete(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	ss := d.secretStore()
-	if ss == nil {
-		http.Error(w, "secrets store unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	provider := r.PathValue("provider")
 	conns, err := ss.ListUserConnections(sub)
 	if err != nil {

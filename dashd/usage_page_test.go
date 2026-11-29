@@ -37,17 +37,6 @@ func usageGet(t *testing.T, d *dash) (int, string) {
 	return w.Code, w.Body.String()
 }
 
-// TestUsageNilRoutd: a nil routd handle renders the store-unavailable banner.
-func TestUsageNilRoutd(t *testing.T) {
-	code, body := usageGet(t, &dash{routd: nil, routdURL: stubRoutd(t, nil)})
-	if code != http.StatusForbidden {
-		t.Fatalf("status = %d", code)
-	}
-	if !strings.Contains(body, "Operator access required") {
-		t.Errorf("a nil routd handle must refuse operator access: %s", body)
-	}
-}
-
 // TestUsageEmptyGroups: no groups → zero totals across the summary cards.
 func TestUsageEmptyGroups(t *testing.T) {
 	routd := usageRoutdDB(t)
@@ -93,8 +82,8 @@ func TestUsageWithCost(t *testing.T) {
 	if !strings.Contains(body, "$2.50") {
 		t.Errorf("expected cost total $2.50: %s", body)
 	}
-	if !strings.Contains(body, `href="/dash/groups/alice"`) {
-		t.Errorf("per-group row should link to the group page: %s", body)
+	if !strings.Contains(body, `href="/dash/groups/alice/settings"`) {
+		t.Errorf("per-group row should link to the group's own page, not the group list: %s", body)
 	}
 }
 

@@ -1,20 +1,21 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/kronael/arizuko/routd"
 )
 
 func (d *dash) handleApprovals(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
 	}
-	pageTopFor(w, r, "approvals")
+	pageTopFor(w, r, "Approvals")
 
 	_, _ = fmt.Fprint(w, `<p class="dim">A hold rule pauses a tool call for human approval. `+
 		`Approve to let the gate execute the original call, or reject to refuse it.</p>`)
@@ -30,46 +31,21 @@ func (d *dash) handleApprovals(w http.ResponseWriter, r *http.Request) {
 	pageClose(w, r)
 }
 
-type pendingRow struct {
-	ID           string `json:"id"`
-	GroupFolder  string `json:"group_folder"`
-	Tool         string `json:"tool"`
-	Status       string `json:"status"`
-	ChatJID      string `json:"chat_jid"`
-	CreatedAt    string `json:"created_at"`
-	ReviewedBy   string `json:"reviewed_by"`
-	ReviewedAt   string `json:"reviewed_at"`
-	ReviewerNote string `json:"reviewer_note"`
-	Ask          string `json:"ask"`
-	RuleText     string `json:"rule_text"`
-	MatcherError string `json:"matcher_error"`
-}
-
 // renderApprovals writes the held-call queue and the recent verdicts off one
 // GET /v1/pending_actions.
 func (d *dash) renderApprovals(w http.ResponseWriter, r *http.Request) {
-	body, status, err := d.routdGet(r.Context(),
-		"/v1/pending_actions?reviewer="+url.QueryEscape(reviewerSub(r)))
-	if err != nil {
-		slog.Warn("approvals page: routd call", "err", err)
-		_, _ = fmt.Fprint(w, htmlBanner("err", "could not reach routd: "+err.Error()))
-		return
-	}
-	if status != http.StatusOK {
-		slog.Warn("approvals page: routd status", "status", status)
-		_, _ = fmt.Fprint(w, htmlBanner("err", upstreamErr("routd", status, body)))
-		return
-	}
 	var out struct {
-		Pending []pendingRow `json:"pending"`
+		Pending []routd.PendingAction `json:"pending"`
 	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		slog.Warn("approvals page: decode", "err", err)
-		_, _ = fmt.Fprint(w, htmlBanner("err", "could not read routd's answer: "+err.Error()))
+	err := d.readRoutd(r.Context(),
+		"/v1/pending_actions?reviewer="+url.QueryEscape(reviewerSub(r)), &out)
+	if err != nil {
+		slog.Warn("approvals page: routd read", "err", err)
+		_, _ = fmt.Fprint(w, htmlBanner("err", routdFailure(err)))
 		return
 	}
 
-	var held, resolved []pendingRow
+	var held, resolved []routd.PendingAction
 	for _, p := range out.Pending {
 		if p.Status == "held" {
 			held = append(held, p)
@@ -148,7 +124,7 @@ func (d *dash) renderApprovals(w http.ResponseWriter, r *http.Request) {
 // guess. routd refuses a rule it cannot state exactly; when it says so, the
 // button is replaced by the reason. There is no "never": undoing one needs a
 // provenance acl rows do not carry (template/web/pub/arizuko/reference/grants.html).
-func approvalVerdictCell(p pendingRow) string {
+func approvalVerdictCell(p routd.PendingAction) string {
 	id := esc(url.PathEscape(p.ID))
 	out := fmt.Sprintf(
 		`<form method="post" action="/dash/approvals/%s/resolve" class="form-inline">`+
@@ -244,18 +220,13 @@ func approvalsRedirect(w http.ResponseWriter, r *http.Request, msg, errMsg strin
 
 // countHeldApprovals counts the calls this caller may answer — the portal
 // banner's number, so it must agree with the page the banner links to. A direct
-// routd.db read like the portal's other counts; the expiry predicate is
+// store read like the portal's other counts; the expiry predicate is
 // dashstore's (a held row past expires_at is expired, not waiting), and the
 // folder predicate is auth.Authorize with action `admin`, the same one routd
 // applies to the verdict itself. 0 on any failure — the banner is a nudge, and
-// a deploy whose routd has not migrated the table yet must not break the
-// portal.
+// a failed count must not break the portal.
 func (d *dash) countHeldApprovals(r *http.Request) int {
-	st := d.ds()
-	if st == nil {
-		return 0
-	}
-	folders, err := st.HeldApprovalFolders(time.Now().UTC().Format(time.RFC3339))
+	folders, err := d.ds().HeldApprovalFolders(time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		slog.Warn("scope: held-approvals count", "err", err)
 		return 0
@@ -271,10 +242,10 @@ func (d *dash) countHeldApprovals(r *http.Request) int {
 
 // focusFirst moves the row the deep link names to the top of the queue, so the
 // operator sees it without reading a table. Order is otherwise untouched.
-func focusFirst(rows []pendingRow, id string) []pendingRow {
+func focusFirst(rows []routd.PendingAction, id string) []routd.PendingAction {
 	for i, p := range rows {
 		if p.ID == id {
-			out := append([]pendingRow{p}, rows[:i]...)
+			out := append([]routd.PendingAction{p}, rows[:i]...)
 			return append(out, rows[i+1:]...)
 		}
 	}
@@ -282,7 +253,7 @@ func focusFirst(rows []pendingRow, id string) []pendingRow {
 }
 
 // hasPending reports whether id is in rows.
-func hasPending(rows []pendingRow, id string) bool {
+func hasPending(rows []routd.PendingAction, id string) bool {
 	for _, p := range rows {
 		if p.ID == id {
 			return true

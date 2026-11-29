@@ -25,11 +25,8 @@ func (s *Store) GroupFolders() ([]string, error) {
 // ErroredChatJIDs lists those chats' JIDs. The caller resolves each JID to the
 // folder it routes into, because a JID does not name its own folder.
 //
-// IT READS THE CHAT'S OWN FLAG rather than its messages. The two statements this
-// replaces asked `SELECT DISTINCT chat_jid FROM messages WHERE errored=1`, which
-// is a whole-table read for a question the chat already answers — and routd's own
-// twin has read the flag since the chats move, so the two surfaces disagreed
-// about which chats are errored until now.
+// IT READS THE CHAT'S OWN FLAG rather than its messages: the chat already
+// answers the question, and routd's own reader takes the same flag.
 func (s *Store) ErroredChatJIDs() ([]string, error) {
 	return s.st().ErroredChatJIDs()
 }
@@ -49,7 +46,7 @@ const failedRunCeiling = 1000
 // It is the one read here that crosses the boundary, and it CANNOT be one
 // statement: a run log and a task are two entities, and an entity has no join.
 // So the log names the task ids and the task partition answers who owns them. A
-// run whose task is gone is dropped, which is what the inner join did.
+// run whose task is gone is dropped.
 func (s *Store) FailedTaskOwners() ([]string, error) {
 	runs, err := s.failedRuns()
 	if err != nil {

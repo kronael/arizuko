@@ -7,13 +7,11 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
 )
@@ -35,16 +33,6 @@ func (d *dash) handleRoutes(w http.ResponseWriter, r *http.Request) {
 	pageTopFor(w, r, "Routes")
 	_, _ = fmt.Fprint(w, `<p class="dim">Routing rules. Each inbound message walks the table in <code>seq</code> order; the first <code>match</code> hit pins the <code>target</code> group.</p>`)
 
-	// READ through routd's /v1 (dashd/README.md).
-	// routd owns the routes table and already serves these rows to the agent, to
-	// the CLI and to its own REST face; this page is one more reader, not a
-	// second projection.
-	//
-	// This page has no per-folder authorize-before-read problem: it is
-	// instance-wide and the operator gate ran above, before anything was read.
-	// The WRITES below still go through the store — they carry the operator onto
-	// the audit row via AsUser and dashd's service bearer does not
-	// (dashd/README.md).
 	routes, err := d.listRoutes(r.Context())
 	if err != nil {
 		slog.Warn("routes: list", "err", err)
@@ -167,18 +155,9 @@ func shortDate(ts string) string {
 
 // listUnrouted reads the held set from routd's /v1/routing/unrouted.
 func (d *dash) listUnrouted(ctx context.Context) ([]apiv1.UnroutedChat, error) {
-	body, status, err := d.routdGet(ctx, "/v1/routing/unrouted")
-	if err != nil {
-		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("routd /v1/routing/unrouted: status %d", status)
-	}
 	var out apiv1.UnroutedChatsResponse
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, err
-	}
-	return out.Chats, nil
+	err := d.readRoutd(ctx, "/v1/routing/unrouted", &out)
+	return out.Chats, err
 }
 
 // routeFromForm parses seq/match/target from form-encoded body. JSON body
@@ -236,15 +215,8 @@ func (d *dash) handleRouteCreate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if d.routdStore() == nil {
-		http.Error(w, "routes store unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	// AddRoute, the audited writer: routd.db HAS had audit_log since routd
-	// migration 0016, so the route and its audit row commit together — matching
-	// the update and delete handlers below, which already audit. AddRoute's
-	// plain INSERT matches PutRouteRow's INSERT OR IGNORE here because routes
-	// has no unique constraint beyond the autoincrement id, so nothing to ignore.
+	// AddRoute is the audited writer: the route and its audit row commit
+	// together, as in the update and delete handlers below.
 	id, err := d.routdStore().AsUser(sub).AddRoute(core.Route{
 		Seq:                   body.Seq,
 		Match:                 body.Match,
@@ -276,10 +248,6 @@ func (d *dash) handleRouteUpdate(w http.ResponseWriter, r *http.Request) {
 	body, err := parseRouteBody(r)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "routes store unavailable", http.StatusServiceUnavailable)
 		return
 	}
 	// Authz on the CURRENT row's folder, not just the submitted target — an
@@ -344,10 +312,6 @@ func (d *dash) handleRouteDelete(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad id", http.StatusBadRequest)
 		return
 	}
-	if d.routdStore() == nil {
-		http.Error(w, "routes store unavailable", http.StatusServiceUnavailable)
-		return
-	}
 	// Resolve folder via the existing route row so we can gate admin to scope.
 	current, found, version, err := d.routdStore().RouteByIDVersion(id)
 	if err != nil {
@@ -394,117 +358,10 @@ func (d *dash) handleRouteDelete(w http.ResponseWriter, r *http.Request) {
 // The rows decode into core.Route — the SAME struct routd's REST handler
 // serves — so the page cannot render a field the API does not have. routd
 // scopes that list to the caller's folder claim; dashd presents a service
-// bearer, whose claim is empty, so it sees the whole table exactly as the
-// direct read did. The per-folder narrowing this page applies is its own
-// (`visible`, below), unchanged.
+// bearer, whose claim is empty, so it sees the whole table. The per-folder
+// narrowing this page applies is its own (`visible`).
 func (d *dash) listRoutes(ctx context.Context) ([]core.Route, error) {
-	body, status, err := d.bearerCall(ctx, d.routdURL, http.MethodGet, "/v1/routes", nil)
-	if err != nil {
-		return nil, err
-	}
-	if status < 200 || status >= 300 {
-		return nil, fmt.Errorf("routd /v1/routes: status %d", status)
-	}
 	var routes []core.Route
-	if err := json.Unmarshal(body, &routes); err != nil {
-		return nil, err
-	}
-	return routes, nil
-}
-
-func (d *dash) handleGitHubSources(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUser(w, r); !ok {
-		return
-	}
-	body, status, err := d.routdGet(r.Context(), "/v1/github_sources")
-	if err != nil || status != http.StatusOK {
-		http.Error(w, "Could not load GitHub sources from routd.", http.StatusBadGateway)
-		return
-	}
-	var sources []resources.GitHubSourcesRow
-	if err := json.Unmarshal(body, &sources); err != nil {
-		http.Error(w, "Could not read GitHub sources from routd.", http.StatusBadGateway)
-		return
-	}
-	allowed, _ := d.callerScope(r)
-	var rows [][]string
-	for _, source := range sources {
-		if !visible(allowed, source.OwnerFolder) {
-			continue
-		}
-		kind, name, _ := strings.Cut(source.Source, "/")
-		del := `<form method="post" action="/dash/github_sources/delete" class="form-inline"` +
-			` onsubmit="return confirm('Delete this source? GitHub deliveries will stop and its routes will be removed.')">` +
-			`<input type="hidden" name="source" value="` + esc(source.Source) + `">` +
-			`<input type="hidden" name="owner_folder" value="` + esc(source.OwnerFolder) + `">` +
-			`<button type="submit">delete</button></form>`
-		rows = append(rows, []string{esc(kind), esc(name), esc(source.OwnerFolder), del})
-	}
-	pageTopFor(w, r, "GitHub sources")
-	_, _ = fmt.Fprint(w, `<p>A source connects a repository, organization or GitHub App to a group. `+
-		`Only operators can add sources. `+
-		`Webhook secrets never appear here.</p>`)
-	_, _ = fmt.Fprint(w, htmlTable([]string{"Type", "Name", "Group folder", ""}, rows,
-		"No GitHub sources are registered for your groups."))
-	_, _ = fmt.Fprint(w, htmlSection("Add GitHub source",
-		`<p>After you add a source, the next page shows its webhook URL and secret once.</p>`+
-			`<form method="post" action="/dash/github_sources/">`+
-			htmlFormRow("Source type", `<select name="kind"><option value="repo">Repository</option>`+
-				`<option value="org">Organization</option><option value="app">GitHub App</option></select>`)+
-			htmlFormRow("Name", `<input name="name" required>`)+
-			`<p>For a repository, enter owner/repo. For an organization, enter its account name. `+
-			`For an App, enter the name after <code>github.com/apps/</code>.</p>`+
-			htmlFormRow("Group folder", `<input name="owner_folder" placeholder="team/reviewer" required>`)+
-			`<p><button type="submit">add source</button></p></form>`))
-	pageClose(w, r)
-}
-
-func (d *dash) handleGitHubSourceCreate(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad form", http.StatusBadRequest)
-		return
-	}
-	folder := strings.TrimSpace(r.FormValue("owner_folder"))
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
-		return
-	}
-	body, status, err := d.routdCall(r.Context(), http.MethodPost, "/v1/github_sources", map[string]string{
-		"owner_folder": folder,
-		"kind":         strings.TrimSpace(r.FormValue("kind")),
-		"name":         strings.TrimSpace(r.FormValue("name")),
-	})
-	var created struct{ Source, URL, Secret string }
-	if err != nil || status != http.StatusCreated || json.Unmarshal(body, &created) != nil {
-		http.Error(w, "Could not add the GitHub source.", http.StatusBadGateway)
-		return
-	}
-	// GitHub needs the URL and the secret, and routd returns the secret only
-	// here, so this page shows it once, as the CLI does.
-	pageTopFor(w, r, "GitHub source added")
-	_, _ = fmt.Fprint(w, htmlSection("Configure the webhook on GitHub",
-		`<p>Copy the secret now. This page is the only place it appears.</p>`+
-			htmlFormRow("Source", `<code>`+esc(created.Source)+`</code>`)+
-			htmlFormRow("Payload URL", `<code>`+esc(created.URL)+`</code>`)+
-			htmlFormRow("Secret", `<code>`+esc(created.Secret)+`</code>`)+
-			`<p><a href="/dash/github_sources/">back to GitHub sources</a></p>`))
-	pageClose(w, r)
-}
-
-func (d *dash) handleGitHubSourceDelete(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad form", http.StatusBadRequest)
-		return
-	}
-	folder := strings.TrimSpace(r.FormValue("owner_folder"))
-	if _, ok := d.requireAdmin(w, r, folder); !ok {
-		return
-	}
-	source := strings.TrimSpace(r.FormValue("source"))
-	_, status, err := d.routdCall(r.Context(), http.MethodDelete,
-		"/v1/github_sources/"+url.PathEscape(source)+"?owner_folder="+url.QueryEscape(folder), nil)
-	if err != nil || status < 200 || status >= 300 {
-		http.Error(w, "Could not delete the GitHub source.", http.StatusBadGateway)
-		return
-	}
-	http.Redirect(w, r, "/dash/github_sources/", http.StatusSeeOther)
+	err := d.readRoutd(ctx, "/v1/routes", &routes)
+	return routes, err
 }

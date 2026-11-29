@@ -6,22 +6,16 @@ import (
 )
 
 // handlePackages lists the instance's installed packages (see compose/README.md): the
-// installed_packages record, read from routd.db. Read-only, and so is the
+// installed_packages record, read from routd's store. Read-only, and so is the
 // resource behind it (`GET /v1/installed_packages`, routd/packages_resource.go)
 // — `arizuko package` owns installation and writes the receipts.
 func (d *dash) handlePackages(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	pageTopFor(w, r, "packages")
+	pageTopFor(w, r, "Packages")
 
-	st := d.ds()
-	if st == nil {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "package store unavailable"))
-		pageClose(w, r)
-		return
-	}
-	pkgs, err := st.InstalledPackages()
+	pkgs, err := d.ds().InstalledPackages()
 	if err != nil {
 		_, _ = fmt.Fprint(w, htmlBanner("err", "read installed_packages: "+esc(err.Error())))
 		pageClose(w, r)

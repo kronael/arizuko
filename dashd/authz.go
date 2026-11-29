@@ -18,7 +18,7 @@ func (d *dash) callerScope(r *http.Request) (auth.Policy, bool) {
 	if p, ok := r.Context().Value(policyCtxKey{}).(auth.Policy); ok {
 		return p, p.Allows("admin", "**", nil)
 	}
-	if d.routdStore() == nil || reviewerSub(r) == "" {
+	if reviewerSub(r) == "" {
 		return auth.Policy{}, false
 	}
 	p, _, err := auth.ReadPolicy(d.routdStore(), auth.Caller{Principal: reviewerSub(r)})
@@ -35,10 +35,6 @@ func visible(p auth.Policy, folder string) bool {
 
 func (d *dash) requireVisible(w http.ResponseWriter, r *http.Request, folder string) bool {
 	if _, ok := requireUser(w, r); !ok {
-		return false
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "backend unavailable", http.StatusServiceUnavailable)
 		return false
 	}
 	p, _ := d.callerScope(r)
@@ -67,10 +63,6 @@ func (d *dash) requireOperator(w http.ResponseWriter, r *http.Request) bool {
 // before the column. Empty when no folder can be determined — such a message is
 // invisible to every non-operator.
 func (d *dash) jidFolder(jid string) string {
-
-	if d.routdStore() == nil {
-		return ""
-	}
 	if strings.HasPrefix(jid, "web:") || strings.HasPrefix(jid, "hook:") {
 		target, err := store.RouteTokenTargetByJID(
 			context.Background(), d.routd, jid)
@@ -101,9 +93,6 @@ func (d *dash) jidFolder(jid string) string {
 
 func (d *dash) countVisible(name string, p auth.Policy,
 	each func() ([]string, error), toFolder func(string) string) int {
-	if d.ds() == nil {
-		return 0
-	}
 	vals, err := each()
 	if err != nil {
 		slog.Warn("scope: list", "count", name, "err", err)
@@ -139,9 +128,6 @@ func reviewerSub(r *http.Request) string {
 }
 
 func (d *dash) adminOn(r *http.Request, scope string) bool {
-	if d.routdStore() == nil {
-		return false
-	}
 	caller := auth.Caller{Principal: reviewerSub(r)}
 	return auth.Authorize(d.routdStore(), caller, "admin", scope, nil)
 }
@@ -152,10 +138,6 @@ func (d *dash) requireWriter(w http.ResponseWriter, r *http.Request) (string, bo
 		return "", false
 	}
 	if !requireSameOrigin(w, r) {
-		return "", false
-	}
-	if d.routdStore() == nil {
-		http.Error(w, "backend unavailable", http.StatusServiceUnavailable)
 		return "", false
 	}
 	return strings.TrimPrefix(sub, "user:"), true
@@ -171,4 +153,36 @@ func (d *dash) requireAdmin(w http.ResponseWriter, r *http.Request, scope string
 		return "", false
 	}
 	return strings.TrimPrefix(sub, "user:"), true
+}
+
+// requireUser returns the verified caller sub from X-User-Sub (set by
+// proxyd's signed-identity middleware). Empty → 401, write a banner body.
+func requireUser(w http.ResponseWriter, r *http.Request) (string, bool) {
+	sub := strings.TrimSpace(r.Header.Get("X-User-Sub"))
+	if sub == "" {
+		http.Error(w, "unauthenticated", http.StatusUnauthorized)
+		return "", false
+	}
+	return sub, true
+}
+
+// requireSameOrigin is the CSRF guard for state-changing requests. The dash
+// is fronted by proxyd; the user's browser submits forms/JS from the same
+// origin. A missing Origin (curl, server-to-server) is allowed because the
+// signed X-User-Sub already proves identity; a wrong Origin is rejected.
+func requireSameOrigin(w http.ResponseWriter, r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true
+	}
+	host := r.Host
+	// Strip scheme from Origin to compare with Host header (host:port).
+	if i := strings.Index(origin, "://"); i >= 0 {
+		origin = origin[i+3:]
+	}
+	if origin != host {
+		http.Error(w, "csrf: cross-origin write rejected", http.StatusForbidden)
+		return false
+	}
+	return true
 }

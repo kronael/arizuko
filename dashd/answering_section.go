@@ -31,7 +31,7 @@ const waitingPreview = 15
 func verdictLabel(verdict string) (text, class string) {
 	switch verdict {
 	case apiv1.VerdictRoute:
-		return "no reply", "bad"
+		return "no reply", "status-err"
 	case apiv1.VerdictObserve:
 		return "observed", "dim"
 	case apiv1.VerdictHeld:
@@ -57,6 +57,12 @@ func (d *dash) answeringSection(ctx context.Context) string {
 	b.WriteString(turnOutcomeBanner(out.Turns, out.Since))
 	b.WriteString(waitingTable(out.Waiting))
 	return b.String()
+}
+
+func (d *dash) answeringViaRoutd(ctx context.Context) (apiv1.AnsweringResponse, error) {
+	var out apiv1.AnsweringResponse
+	err := d.readRoutd(ctx, "/v1/routing/answering", &out)
+	return out, err
 }
 
 // turnOutcomeBanner is the dispatcher's half: what the turns in the window did.
@@ -113,8 +119,7 @@ func waitingTable(chats []apiv1.WaitingChat) string {
 		if folder == "" {
 			folder = "&mdash;"
 		} else {
-			folder = fmt.Sprintf(`<a href="/dash/groups/%s">%s</a>`,
-				esc(folderPath(c.Folder)), esc(c.Folder))
+			folder = groupLink(c.Folder)
 		}
 		rows = append(rows, []string{
 			esc(name),

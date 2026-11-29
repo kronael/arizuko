@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/http"
 
@@ -12,18 +11,14 @@ func (d *dash) handleTurnControl(w http.ResponseWriter, r *http.Request) {
 	if !d.requireOperator(w, r) {
 		return
 	}
-	body, status, err := d.routdGet(r.Context(), "/v1/turn_control")
-	if err != nil || status != http.StatusOK {
-		http.Error(w, upstreamErr("routd", status, body), http.StatusBadGateway)
-		return
-	}
-	var rows []resources.TurnControlRow
-	if err := json.Unmarshal(body, &rows); err != nil {
-		http.Error(w, "invalid turn control response", http.StatusBadGateway)
-		return
-	}
 	pageTopFor(w, r, "waiting turns")
 	_, _ = fmt.Fprint(w, `<p>A turn that cannot run now waits here with its cause and its next attempt. Its messages stay saved and it retries automatically. The breaker row holds a folder, or every folder, until its next attempt.</p>`)
+	var rows []resources.TurnControlRow
+	if err := d.readRoutd(r.Context(), "/v1/turn_control", &rows); err != nil {
+		_, _ = fmt.Fprint(w, htmlBanner("err", routdFailure(err)))
+		pageClose(w, r)
+		return
+	}
 	var cells [][]string
 	for _, row := range rows {
 		turn, folder := row.TurnID, row.Folder

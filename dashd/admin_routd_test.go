@@ -164,12 +164,12 @@ func TestRouteTokenList_ReadsRoutdV1(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		if got := r.URL.Query().Get("folder"); got != "team" {
-			t.Errorf("folder param = %q, want team", got)
+		if got := r.URL.Query().Get("owner_folder"); got != "team" {
+			t.Errorf("owner_folder param = %q, want team", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"jid":"hook:team/github","owner_folder":"team",` +
-			`"created_at":"2026-08-15T00:00:00Z","context":"push events; summarize"}]`))
+		_, _ = w.Write([]byte(`{"tokens":[{"jid":"hook:team/github","owner_folder":"team",` +
+			`"created_at":"2026-08-15T00:00:00Z","context":"push events; summarize"}]}`))
 	}))
 
 	d, _ := splitAdminDash(t, "alice@x")
@@ -445,12 +445,19 @@ func TestTaskDetailSeparatesNotFoundFromUnreachable(t *testing.T) {
 	if w.Code != http.StatusNotFound {
 		t.Errorf("absent task = %d, want 404", w.Code)
 	}
+	if body := w.Body.String(); !strings.Contains(body, `<div class="banner-err">No task has the id no-such-task.</div>`) ||
+		!strings.Contains(body, `<a href="/dash/tasks/">tasks</a>`) {
+		t.Errorf("absent task is not a page with a banner and the way back: %s", body)
+	}
 
 	d.routdURL = "http://127.0.0.1:1"
 	w2 := httptest.NewRecorder()
 	mux.ServeHTTP(w2, adminReq("GET", "/dash/tasks/no-such-task", "", "alice@x"))
 	if w2.Code != http.StatusServiceUnavailable {
 		t.Errorf("unreachable routd = %d, want 503", w2.Code)
+	}
+	if !strings.Contains(w2.Body.String(), `<div class="banner-err">could not reach routd for the task</div>`) {
+		t.Errorf("unreachable routd is not a page with a banner: %s", w2.Body.String())
 	}
 }
 

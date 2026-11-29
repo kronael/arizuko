@@ -42,9 +42,10 @@ groups/<folder>/ files: memory pages, skill toggles, group bootstrap
 
 dashd owns no table. It holds a store key for routd's and onbod's tables and
 for nobody else's (`StoreReach`, `store/owner_reach.go`), and it opens
-both through `store.OpenOwner` (`openSiblingOwner`, `main.go`). An owner
-store that does not open means that profile is off, and the page banners
-"store unavailable". runed's, authd's, proxyd's and whapd's state reach
+both through `store.OpenOwner`. dashd exits at boot when routd's store does
+not open. onbod's store is optional (`openSiblingOwner`, `main.go`): when it
+does not open, the onboarding profile is off and the invite writes answer
+"invites store unavailable". runed's, authd's, proxyd's and whapd's state reach
 dashd only over their `/v1` with the `service:dashd` bearer. runed owns its
 durable run records and exposes them through its API.
 
@@ -58,11 +59,19 @@ operator's sub on the `audit_log` row, inside the write's own batch. A call
 over `/v1` carries only `service:dashd`, and routd accepts a forwarded user
 only from `service:proxyd` (`auth.ProxydTransit`). Routing dashd's writes
 through `/v1` would either lose the human from the audit row or make dashd
-a second identity stamper. Two kinds of write go over `/v1` all the same,
-because the owner runs a lifecycle around them. An engagement disengage
-must be contained on the window's claiming folder, and its audit row names
-`service:dashd`. An approval verdict releases the original suspended call,
-and dashd forwards the reviewer's sub as a parameter.
+a second identity stamper. These writes go over routd's `/v1` all the same,
+because the owner does work around the row that a direct write would skip:
+
+- `POST /v1/engagement` — a disengage must be contained on the window's
+  claiming folder, and its audit row names `service:dashd`.
+- `POST /v1/pending_actions/{id}/approve|reject` — a verdict releases the
+  original suspended call, and dashd forwards the reviewer's sub as a parameter.
+- `POST /v1/github_sources` — routd mints the webhook secret and seeds the
+  source's routes; the answer is the one place the secret appears.
+- `DELETE /v1/github_sources/{source}` — routd removes the source and the
+  routes its registration seeded.
+- `PUT /v1/chats/{jid}` — the chat's thread-reply setting.
+- `POST /v1/turn_control/retry` — routd makes the turn, or the breaker, due now and writes the audit row.
 
 **A page adds no API.** A daemon's own page calls the same readers as
 its `/v1` handlers. When dashd needs a read that no owner route serves,
@@ -122,7 +131,7 @@ their owners. `davd` serves none, `davd/README.md`.
 - **Memory edits** (2): `PUT|DELETE /dash/memory/` — admin-gated writes to allow-listed group files (`MEMORY.md`, `.claude/CLAUDE.md`, flat `*.md` under `diary/`, `facts/`, `users/`, `episodes/`). Symlink-escape hardened. No locking — last write wins, and the agent re-reads its files at session start.
 - **Per-user secrets** (4): `GET|POST /dash/me/secrets`, `PATCH|DELETE /dash/me/secrets/{key}` — capability credentials (e.g. `GITHUB_TOKEN`); identity-bound to `X-User-Sub`; writes require same-origin and are sealed at rest under `SECRETS_KEY`. `GET` serves an HTML management page (Accept `text/html`) and JSON otherwise. `POST` and `PATCH` refuse an env-profile key name with 400 and point to `/dash/me/env`. (`me_secrets.go`)
 - **Connections** (4): `GET /dash/me/connections`, `POST /dash/me/connections/{provider}/start`, `GET /dash/me/connections/{provider}/callback`, `DELETE /dash/me/connections/{provider}` — the surrogate OAuth flow. `start` and `DELETE` need same origin. `start` sets a PKCE challenge and a signed state cookie; the state guards against cross-site forgery and carries no identity, because `X-User-Sub` already names the user. The callback writes the token with `PutOAuthSecret`. `DELETE` asks the provider to revoke the token, logs a failed revoke and deletes the row anyway, because the token stays live until the row is gone. (`me_connections.go`)
-- **Per-user env-profile keys** (4): `GET|POST /dash/me/env`, `PATCH|DELETE /dash/me/env/{key}` — the model credentials (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY`, `CODEX_API_KEY`); user-scoped only, a user's key overrides the operator default for their spawns. Same identity-bound + sealed-at-rest treatment as secrets. (`me_env.go`)
+- **Per-user env-profile keys** (4): `GET|POST /dash/me/env`, `PATCH|DELETE /dash/me/env/{key}` — the model credentials (`ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY`, `CODEX_API_KEY`); user-scoped only, a user's key overrides the operator default for their spawns. Same identity-bound + sealed-at-rest treatment as secrets, and the same handlers. (`me_secrets.go`)
 - **Tasks** (3): `GET /dash/tasks/{id}`, `POST /dash/tasks/`, `POST /dash/tasks/{id}/{action}` — detail, create, pause/resume/cancel. (`tasks_admin.go`) The create form and the agent's `schedule_task` read the schedule through one function, `core.ParseTaskSchedule`, so both faces accept the same values.
 - **Routes editor** (5): `GET|POST /dash/routes/`, `PATCH|DELETE /dash/routes/{id}`, `POST /dash/routes/{id}/delete` — admin-gated CRUD. The GET also renders the **Unrouted chats** section for the operator only (`**`): every chat routd holds because no rule claims it, read from routd's `GET /v1/routing/unrouted`, each with a claim form that posts the same `POST /dash/routes/` write. Operator-only is load-bearing — a held chat belongs to no folder, so no folder admin has a claim to see it. When routd does not answer, the section shows an error banner and not an empty table, because "no unrouted chats" is a statement the operator acts on. (`routes_admin.go`)
 - **Groups CRUD** (8; the delete route removes nothing: it answers 409 with the command `arizuko group -i <instance> rm <folder>`, because a purge also removes grants that bind outside the folder, and admin on one folder does not give that right): `GET|POST /dash/groups/new`, `GET|POST /dash/groups/{folder...}` (dispatchers to settings/delete/grants), `DELETE /dash/groups/{folder...}`, `GET /dash/groups/{folder}/tools|grants`, `POST /dash/groups/{folder}/grants|grants/revoke` — admin-gated. The settings page writes the handler in `groups.config.agent` and the group's harness document in `groups.config.harness`. The harness form has free-text backend, model and effort fields and a "Use instance defaults" control; saving builds one document from the non-blank fields, which needs a backend, and the control removes the setting. dashd saves through the store as the operator, so the audit row names the operator, and not through `PATCH /v1/groups/{folder}`. Skill toggles create/remove `.disabled` markers. (`groups_admin.go`, `grants_admin.go`, `tools_admin.go`)
@@ -138,9 +147,9 @@ their owners. `davd` serves none, `davd/README.md`.
 
 Every non-public route runs through `d.guard` — verifies proxyd's ES256 service:proxyd bearer (proves transit through proxyd, which stamps X-User-Sub/-Groups) before trusting the end-user identity. No verifier (AUTHD_URL unset) → open (local dev). Then:
 
-- `requireUser` (`me_secrets.go`) — reads `X-User-Sub`; 401 if absent.
-- `requireSameOrigin` (`me_secrets.go`) — CSRF guard on mutations; rejects cross-origin `Origin`/`Referer`.
-- `requireWriter` checks the signed-in user, same origin and store availability.
+- `requireUser` (`authz.go`) — reads `X-User-Sub`; 401 if absent.
+- `requireSameOrigin` (`authz.go`) — CSRF guard on mutations; rejects a cross-origin `Origin`.
+- `requireWriter` checks the signed-in user and same origin.
 - `requireAdmin` calls `requireWriter`, then checks admin on the target with the verified sub alone. `X-User-Groups` supplies no authority.
 - `requireVisible` requires interact on the folder, including for operators. Settings, tokens and tools use this check for their read pages.
 - `requireOperator` requires admin on `**` for instance-wide pages. The gate confines calls that use dashd's service bearer with an empty folder claim.
@@ -215,27 +224,32 @@ Typical deploy reaches dashd through `proxyd` at `/dash/`.
 
 ## Files
 
-- `main.go` — bootstrap, route table, portal, status, tasks, activity, groups (list + routes), memory read/write.
-- `authz.go` — `requireAdmin`, `requireVisible`, `requireOperator`, `callerScope`, `visible`, scope-filtered count helpers.
-- `me_secrets.go` — per-user secrets CRUD + `requireUser` / `requireSameOrigin`.
+- `main.go` — bootstrap, route table, page shell and nav, portal, status, tasks, activity, groups (list + routes).
+- `answering_section.go` — the Answering section of the status page, over routd's `/v1/routing/answering` (operator-only).
+- `memory.go` — the memory browser: the allow-listed group files, their read page, write and delete.
+- `authz.go` — `requireUser`, `requireSameOrigin`, `requireAdmin`, `requireVisible`, `requireOperator`, `callerScope`, `visible`, scope-filtered count helpers.
+- `me_secrets.go` — the two per-user key surfaces, `/dash/me/secrets` and `/dash/me/env`: one handler set, and `keyPage` decides which keys each takes.
 - `routes_admin.go` — routes CRUD (admin-gated).
+- `github_sources.go` — GitHub source list, add and delete over routd's `/v1/github_sources`.
 - `groups_admin.go` — group create / settings (handler, harness backend, model and effort, skills,
   workspace links) / delete (admin-gated; answers with the host command and removes nothing).
+- `chat_settings.go` — one chat's thread-reply setting on the group settings page, read and written over routd's `/v1/chats`.
 - `grants_admin.go` — ACL viewer + add/revoke per folder (admin-gated).
 - `tools_admin.go` — read-only MCP tool browser per folder.
-- `tasks_admin.go` — task detail + run logs + create + pause/resume.
+- `tasks_admin.go` — task detail + run logs + create + pause/resume/cancel.
 - `route_tokens.go` — route-token list + revoke. Mints nothing.
 - `channels.go` — WhatsApp re-pair form + live status (operator-only).
 - `audit_page.go` — the audit trail, federated over routd's, runed's, authd's and onbod's `GET /v1/audit` (operator-only).
 - `approvals_page.go` — the held-call review queue + approve/reject over routd's `/v1/pending_actions`, scoped to the folders the caller holds `admin` on.
-- `engagement_page.go` — live engagement windows + force-disengage over routd's `/v1/engagement`; also `bearerCall`, the shared service:dashd transport (operator-only).
+- `engagement_page.go` — live engagement windows + force-disengage over routd's `/v1/engagement` (operator-only).
+- `upstream.go` — `bearerCall`, the shared service:dashd transport, and `readUpstream`, the one reader of a sibling daemon's `/v1`.
 - `services.go` — the daemon hub: health probes, the static tile list and the route-table read that decides each link.
-- `usage_page.go` — the usage analytics view; every figure over routd's `/v1`.
-- `me_connections.go`, `me_env.go` — the surrogate-OAuth "Connect &lt;provider&gt;" dance and the per-user env view.
+- `usage_page.go` — the usage view: spend and daily volume over routd's `/v1`, message counts from the store.
+- `me_connections.go` — the surrogate-OAuth "Connect &lt;provider&gt;" dance.
 - `packages_page.go` — installed-packages read view (`/dash/packages/`).
 - `invites.go` — invite list + create + revoke (operator-only).
-- `profile.go` — linked subs view + provider link buttons.
-- `html_helpers.go` — page shell, nav, htmx boost, banner helpers.
+- `profile.go` — the caller's account id + provider link buttons.
+- `html_helpers.go` — table, banner, flash and link helpers.
 
 ## What it does not do
 

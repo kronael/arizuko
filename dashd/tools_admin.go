@@ -29,7 +29,7 @@ func (d *dash) handleGroupTools(w http.ResponseWriter, r *http.Request) {
 
 	// Tool visibility is auth.EffectiveActions over the folder's acl rows (5/33-paths-roles: the
 	// same view the agent socket uses — a tool shows iff the folder holds it, reads
-	// unconditional). No tier/DeriveRules.
+	// unconditional).
 	s := d.routdStore()
 	held := auth.EffectiveActions(s, auth.Caller{Principal: "folder:" + folder})
 	tools := ipc.ListTools(folder, func(name string) bool { return held("mcp:" + name) })
