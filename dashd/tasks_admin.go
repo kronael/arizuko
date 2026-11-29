@@ -117,7 +117,8 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
+	sub, ok := d.requireAdmin(w, r, "**")
+	if !ok {
 		return
 	}
 	if d.routdStore() == nil {
@@ -145,7 +146,8 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 	err := move(audit.Event{
 		Category: audit.CategoryMutation,
 		Action:   "task.update",
-		Actor:    "rest:dashd",
+		Actor:    "user:" + sub,
+		ActorSub: sub,
 		Surface:  audit.SurfaceREST,
 		Resource: "scheduled_tasks/" + id,
 		Outcome:  audit.OutcomeOK,
@@ -170,7 +172,8 @@ func (d *dash) handleTaskAction(w http.ResponseWriter, r *http.Request) {
 }
 
 func (d *dash) handleTaskCreate(w http.ResponseWriter, r *http.Request) {
-	if _, ok := d.requireAdmin(w, r, "**"); !ok {
+	sub, ok := d.requireAdmin(w, r, "**")
+	if !ok {
 		return
 	}
 	if d.routdStore() == nil {
@@ -213,7 +216,8 @@ func (d *dash) handleTaskCreate(w http.ResponseWriter, r *http.Request) {
 	}, audit.Event{
 		Category: audit.CategoryMutation,
 		Action:   "task.create",
-		Actor:    "rest:dashd",
+		Actor:    "user:" + sub,
+		ActorSub: sub,
 		Surface:  audit.SurfaceREST,
 		Resource: "scheduled_tasks/" + id,
 		Folder:   owner,
