@@ -14,6 +14,32 @@
 > so counting one as open overstates the queue.
 
 
+## ✅ FIXED 2026-11-29 4b31be0b1233e50693b0d10c38f98a2c84567275 L963 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29)
+
+These are three criteria from checks 11–13, measured on the active groups.
+- **Facts:** on 8 groups, 0 of 158 fact files are within the 14-day
+  `verified_at` window. The newest fact in the fleet is from 2026-11-08. 5 files
+  have no frontmatter (krons 3, rhias/nemo 1, sloth/trading 1).
+- **Diary summary:** the latest day file has no `summary:` in krons, rhias/nemo,
+  sloth/morha and sloth/trading. sloth/trading writes bullets, not `## HH:MM`.
+- **Profiles:** rhias/nemo has two senders since 11-01 (365 and 20 messages).
+  It has one profile, `kron.md`, without frontmatter.
+**Measured cause:** nothing runs the upkeep. The five default tasks
+(`store/tasks.go`) touch only compaction; facts refresh only when a turn
+recalls one (`ant/CLAUDE.md` § Memory stores). Core's hooks are the `/solve`
+nudge, `prompt_context.py`, `issues_notify.py` and PreCompact. kronael-tools'
+install keeps only `prompt_nudge` and `pretool_nudge`; krons does not install
+it. Day files with `summary:`: krons 145 of 207, sloth 149 of 203. rhias/nemo
+transcripts carry `tg-1112184352` and `tg-8177590051`; the hook reads only
+`users/<id>.md`, so `kron.md` never reaches a turn.
+**Fix:** three default tasks, `/compact-memories diary day` (01:00 daily),
+`/users sweep` (Monday 05:00) and `/find stale` (Thursday 05:00), with the skill
+sections they run. `store.MigrateDefaultTasks` at routd's start seeds the tasks
+appended since the `default-tasks` counter on every existing group, once.
+**Regression:** `store/tasks_test.go::TestMigrateDefaultTasks_ExistingGroupGetsUpkeep`.
+It fails without the three tasks, when the migration seeds from index 0 (a
+deleted default returns), and when the marker keeps the old count.
+
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
 After L956 (`c1200414f`), a Busy turn that spends the last retry finishes as
@@ -163,21 +189,6 @@ drift was found with a control in this pass.
 query that the incident samples above make fail. Follow the `wisdom` skill when
 you change the skill files.
 **Type:** docs and tooling, one concern: the eval check file.
-
-## L963 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29, open — owner decides each criterion)
-
-These are three criteria from checks 11–13, measured on the active groups.
-- **Facts:** on 8 groups, 0 of 158 fact files are within the 14-day
-  `verified_at` window. The newest fact in the fleet is from 2026-11-08. 5 files
-  have no frontmatter (krons 3, rhias/nemo 1, sloth/trading 1).
-- **Diary summary:** the latest day file has no `summary:` in krons, rhias/nemo,
-  sloth/morha and sloth/trading. sloth/trading writes bullets, not `## HH:MM`.
-- **Profiles:** rhias/nemo has two senders since 11-01 (365 and 20 messages).
-  It has one profile, `kron.md`, without frontmatter.
-**Open question:** is the 14-day freshness rule still wanted? Should a
-scheduled task refresh facts? Is a profile for each person required? The cause
-in the skills is not measured.
-**Type:** record. The owner decides before any skill change.
 
 ## Append to L472 (count trend, not a new entry)
 
@@ -825,7 +836,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L960` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
 - `L961` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
 - `L962` — the eval checks drifted in ten places; three hide real failures; update checks.md.
-- `L963` — agent memory upkeep criteria (facts, diary summaries, profiles); owner decides each.
 - `L955` — approve one lifecycle/index contract for the spec checker and corpus; the baseline full-corpus checker reports 66 errors.
 - `L937` — an operator with a narrower local row cannot delegate inside it; change `checkAuthority` (a) or document the rule (b); needs sign-off.
 - `L910` — the Google connector has no resolve or reopen tool; the `rest` schema cannot fix a body field; needs sign-off.
