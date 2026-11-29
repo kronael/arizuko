@@ -13,6 +13,39 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Changed
+
+- routd deletes the `model_pauses` entity (`specs/7/61-smaller-orthogonal-core.md`
+  §"4. Turn control has one owner for each fact"). A refused turn is a
+  `pending_retry` turn with its cause and due time, and `turn_control` holds the
+  folders and carries the provider's `reason`. Operators read both at
+  `GET /v1/turn_control` (`list_turn_control`, `/dash/turn-control/`) and make
+  one row due now with `POST /v1/turn_control/retry` (`retry_turn_control`): a
+  deferred turn together with the breaker that holds its folder, or the breaker
+  alone. A `model_pauses` table that a live instance already holds stays unread.
+
+### Fixed
+
+- A provider refusal that names a future reset holds only the folder of the
+  refused turn until the reset; every other folder runs (L958). A refusal with
+  no reset still holds every folder. On krons one folder's monthly spend cap had
+  held every folder for 11 hours.
+- routd logs `admission holds the turn` with the folder, the held folder, the
+  reason and `next_probe_at`, once for each chat and breaker episode (L959). A
+  held instance wrote no line before.
+- The retry notice carries the date when the retry is on another UTC day:
+  "Retry 1 at 2026-12-02 13:00:00 UTC" (L960). A time alone read as today.
+- routd stores a provider reason only when the retry policy names it, and
+  `unknown` for any other string that a guest reports (L961).
+
+### Removed
+
+- `arizuko model-pauses`, `/v1/model_pauses`, `list_model_pauses`,
+  `clear_model_pause` and `/dash/model-pauses/`. The `clear` action deleted a
+  row that admission never read, so it released no hold. The `service:dashd`
+  scopes are now `turn_control:read` and `turn_control:write`; authd, routd and
+  dashd deploy together.
+
 ## [v0.75.32] — 2026-11-28
 
 > arizuko v0.75.32 — one deferred turn state

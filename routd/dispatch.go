@@ -253,7 +253,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (hadOutput bool, r
 			}
 			return hadAny, l.holdModelInput(chatJID, topic, batch)
 		}
-		if errors.Is(derr, store.ErrModelPaused) {
+		if errors.Is(derr, store.ErrTurnDeferred) {
 			if gi > 0 {
 				l.advanceFinished(chatJID, folder, msgs, batch[0], marks)
 			}
@@ -472,8 +472,15 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if errors.Is(err, errTurnBlocked) {
 		l.pauseProgress(replyChat(chatJID, last), topic, "")
 		l.q.mu.Lock()
-		l.q.getGroup(workKey).refused = true
+		group := l.q.getGroup(workKey)
+		logged := group.heldEpisode == work.held.Episode
+		group.refused, group.heldEpisode = true, work.held.Episode
 		l.q.mu.Unlock()
+		if !logged {
+			slog.Warn("admission holds the turn", "folder", folder, "jid", chatJID, "turn_id", turnID,
+				"held_folder", work.held.Folder, "reason", work.held.Reason,
+				"next_probe_at", core.TS(work.held.NextProbeAt))
+		}
 		return false, "", errTurnBlocked
 	}
 	if err != nil || !live {
@@ -510,7 +517,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 				rerr = err
 			}
 		}
-		if work.probe != nil && (!started || rerr == nil || errors.Is(rerr, store.ErrModelPaused)) {
+		if work.probe != nil && (!started || rerr == nil || errors.Is(rerr, store.ErrTurnDeferred)) {
 			if err := l.q.rearm(l, *work.probe); err != nil {
 				rerr = err
 			}

@@ -64,9 +64,6 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	if !gate.fired || db.GroupExists("a") || ok {
 		t.Fatalf("late admission state: %+v exists=%v", tc, ok)
 	}
-	if pause, err := db.store().ReadModelPause(t.Context(), "a"); err != nil || pause != nil {
-		t.Fatalf("late pause: %+v err=%v", pause, err)
-	}
 	if routes, err := db.Routes(); err != nil || len(routes) != 0 {
 		t.Fatalf("routes after deletion: %+v err=%v", routes, err)
 	}

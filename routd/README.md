@@ -98,7 +98,7 @@ in `schedule_test.go` cover firing and retry behavior.
   | `ok`                                               | advances the cursor and the observed cursor, ends the turn                                                                                              |
   | `silent`                                           | does the same and counts no output                                                                                                                      |
   | `ok` with no result and no bot row                 | tells the chat and never retries, because a clean run that delivered nothing is a fault                                                                 |
-  | `submit_turn.provider_failure`                     | records the failure and opens the instance breaker for every folder                                                                                     |
+  | `submit_turn.provider_failure`                     | records the failure and opens the instance breaker: for the turn's folder when the refusal names a reset, else for every folder                         |
   | `error`, no reply, not `terminal`                  | saves the input, opens the instance breaker for this folder, retries on the schedule                                                                    |
   | `error` with a reply, retries spent, or `terminal` | edits the turn status to the final cause, advances                                                                                                      |
   | timeout or a `checkpoint` result                   | queues a continuation turn, never a retry; the eighth continuation with no new message in the topic ends the work with a final status (`checkpoint.go`) |
@@ -108,16 +108,16 @@ in `schedule_test.go` cover firing and retry behavior.
 - **Terminal.** runed decides whether a failure is terminal; a run timeout is terminal. routd never parses runed's text to decide. The status names a short cause from a fixed list (`turnFailureCause` in `turn_status.go`); no error prose reaches the chat.
 - **Attachment retries.** Failed attachment fetches retain their message and retry deadline across restarts. A transient failure postpones the turn; a terminal failure adds an unavailable marker.
 - **Retry schedule.** A failed turn gets up to nine retries. The delay starts at 30 seconds, doubles, and caps at one hour. The tenth failure stops. A waiting retry saves its input keys and due time on `turn_context` and releases the chat cursor. The poll replays the saved binding. A retry never re-elevates a `/root` turn: only the first attempt reads the pending elevation of its input rows (`dispatch.go`).
-- **Instance breaker.** A failed execution opens the `turn_control` singleton for the folder that failed (`folder`): that folder launches no new agent until the failed turn's due retry, the one probe, runs without failure, and other folders run; a second folder that fails waits on its own turn's retry. A provider refusal holds every folder (`folder` empty). The first failure that is never retried holds for 30 s and the folder's next turn probes. After the probe turn exhausts its retries the breaker stays open one hour. No admission waits for one named turn: once the breaker is due, the next turn its folder admits probes (under a breaker that holds every folder, the due probe owner's folder goes first); the 30 s recovery tick consumes due control work and wakes refused candidates. Active probe recovery remains pending until it rearms or closes the breaker. An intentional stop never opens it.
+- **Instance breaker.** A failed execution opens the `turn_control` singleton for the folder that failed (`folder`): that folder launches no new agent until the failed turn's due retry, the one probe, runs without failure, and other folders run; a second folder that fails waits on its own turn's retry. A provider refusal that names a future reset holds its folder until the reset. A provider refusal with no reset holds every folder (`folder` empty) and takes the breaker from a folder hold. The first failure that is never retried holds for 30 s and the folder's next turn probes. After the probe turn exhausts its retries the breaker stays open one hour. No admission waits for one named turn: once the breaker is due, the next turn its folder admits probes (under a breaker that holds every folder, the due probe owner's folder goes first); the 30 s recovery tick consumes due control work and wakes refused candidates. Active probe recovery remains pending until it rearms or closes the breaker. An intentional stop never opens it.
 - **Turn lifecycle.** `submit_turn` is hidden from `tools/list`. A provider refusal records the
   attempt and holds input without a `turn_results` row or final delivery. A `refused` result (the
   model declined the request) and a `budget` result (the gateway refused a model call over a spent
-  cap) each end the turn with one notice and a stored cause; neither opens the instance breaker or a
-  model pause, and neither replays the input. For other results, the `turn_results` key removes
+  cap) each end the turn with one notice and a stored cause; neither opens the instance breaker,
+  and neither replays the input. For other results, the `turn_results` key removes
   duplicates, so the first terminal result wins the cursor and delivery. A `running` turn older than
   the run timeout moves to `expired`, never `done`. Crash recovery looks for `running`, and the
   guard against a second live run looks for `done`.
-- **Oldest input first.** A turn waits while its folder holds older input: a pending retry, or a user row of another chat that resolves to the folder. Chat spans have timestamp keys for unread input. Dispatch selects only spans that can precede its first row, verifies complete cursors, and reads live turns by folder and chat (`oldestModelInput` in `model_pauses.go`). Appends guard the chat revision so concurrent writes preserve both unread bounds.
+- **Oldest input first.** A turn waits while its folder holds older input: a pending retry, or a user row of another chat that resolves to the folder. Chat spans have timestamp keys for unread input. Dispatch selects only spans that can precede its first row, verifies complete cursors, and reads live turns by folder and chat (`oldestModelInput` in `input_order.go`). Appends guard the chat revision so concurrent writes preserve both unread bounds.
 - **One turn per folder and topic.** A new inbound message for a busy topic waits, and two topics of one folder can run at the same time. A local admission refusal leaves input unread. A runed `busy` result saves the batch as `pending_retry`. New messages form the next turn and do not change the saved batch or its deadline. A hold takes the whole folder. The observed cursor is at-least-once and advances on success.
 - **Outbound.** The pending bot row is the outbox. `chanreg` holds no outbound queue; the adapter stores deduplication claims. A check every 30 s selects at most 200 due delivery keys. Each failed attempt writes its next deadline atomically. The gap starts at 30 s and doubles per failure up to a cap of 1 h. A flat 30 s gap would spend ten attempts in five minutes, and a routine adapter restart lasts longer. A permanent refusal dead-letters the row at once. A transient failure spends one attempt, up to ten. An age rule would discard rows that the sweep never tried, so routd uses no age bound.
 - **A failed send writes its row.** The MCP tools `send`, `reply` and `send_file` return the error to the agent and record the undelivered row. The row is `pending` after a transient failure and `failed` after a permanent one. A failed `send_file` always dead-letters (`recordOutboundFailure` in `ipc/ipc.go`).
@@ -202,28 +202,46 @@ owns default policy and local overrides.
 notice/verdict agreement and tools without keys.
 `dashd/approvals_page_test.go` checks that the page shows routd's strings.
 
-## Provider refusals pause the instance
+## A provider refusal holds one folder or every folder
 
 `ProviderFailure` comes from an attempt-ending provider error. Authentication
 and unknown reasons are permanent. Outage and rate limit are transient. Spend
 limit is transient only when the report includes a future reset. A transient
 failure retains its future reset as the earliest retry time.
 
-One guarded batch records the classification for the exact attempt, the folder's
-`model_pauses` row and the instance breaker. Later callbacks from that attempt
-are closed. Completion applies the stored classification and the normal turn
-eligibility gates. A successful probe closes the breaker and clears the episode's
-pause rows. The guest report is bound to the reporting turn's attempt.
+One guarded batch records the classification for the exact attempt and opens the
+instance breaker, with the provider's `reason` on the breaker. The guest writes
+that string, so routd stores it only when the retry policy names it, and
+`unknown` in every other case. A refusal that
+retains a future reset is about the folder's model, so the breaker holds only
+the folder of the refused turn until the reset, and every other folder runs. A
+refusal with no reset holds every folder and keeps its probe; it takes the
+breaker from a folder hold, with its own due time. A refusal for one folder
+leaves a breaker that another turn owns: its turn waits on its own due time and
+on the input order of its folder. A hold for one model or one credential inside
+a folder is not built. Later callbacks from that attempt are closed. Completion applies the stored
+classification and the normal turn eligibility gates: a transient refusal leaves
+the turn `pending_retry` with the cause "Model unavailable", due at the
+provider's reset or the next step of the retry schedule. A successful probe
+closes the breaker. The guest report is bound to the reporting turn's attempt.
 
-Operators list or clear the folder rows through one audited REST/MCP resource:
-`GET /v1/model_pauses` returns each folder's row with its queued input count
-and the breaker's probe and next attempt. `POST /v1/model_pauses/clear`
-requires the listed `folder`, `opened_at` and the current `probe_attempt_id`
-when a probe is bound; a changed episode or attempt returns a conflict. Clear
-removes the folder row and leaves the breaker to its probe. The MCP tools are
-`list_model_pauses` and `clear_model_pause`. Members and folder-scoped grants
-cannot use these controls. The dashboard at `/dash/model-pauses/` and remote
-`arizuko model-pauses list|clear` use the same API.
+Two facts hold all the state, and each has one owner. A turn that cannot run now
+is a `pending_retry` row of `turn_context` with its cause and due time. The
+`turn_control` singleton is the one place that holds folders.
+
+Operators read and act on both through one audited REST/MCP resource.
+`GET /v1/turn_control` lists each deferred turn with its cause, retry count and
+next attempt, and one more row for the breaker while it holds folders: that row
+has no `turn_id`, an empty `folder` means every folder, and `cause` is the
+provider's reason. `POST /v1/turn_control/retry` makes one row due now. With a
+`turn_id`, one guarded batch makes the deferred turn and the breaker that holds
+its folder due. Without it, the breaker becomes due and the next turn that it
+held probes. The next recovery tick, at most 30 s later, runs the work under the
+normal admission rules: one probe at a time while the breaker holds, the agent
+limit, and the oldest input of a folder first. The MCP tools are
+`list_turn_control` and `retry_turn_control`. Members and folder-scoped grants
+cannot use these controls. The dashboard page `/dash/turn-control/` uses the
+same API.
 
 ## Prompt assembly
 
@@ -311,8 +329,8 @@ When `MODEL_GATEWAY_URL` is set, the gateway holds the model credential and keep
 - **The gateway refuses the model call, not the spawn.** routd compares no spend before a spawn.
   LiteLLM answers a call over a team or user cap with `budget_exceeded`, HTTP 422 by default and 429
   when configured. `ant` ends that turn with `submit_turn` status `budget`, and routd publishes
-  "Budget reached for today. Automatic retries stopped." once. The turn is not replayed, opens no
-  instance breaker and no model pause, so other folders keep running. A spent folder still boots a
+  "Budget reached for today. Automatic retries stopped." once. The turn is not replayed and opens no
+  instance breaker, so other folders keep running. A spent folder still boots a
   guest for each message, because only the model call is refused. A static handler makes no model
   call, so no cap stops it. A call outside the gateway shows only in the turn's self-reported usage.
 - **A gateway failure is a dependency outage.** When the reconcile or the key mint fails, routd
@@ -349,7 +367,7 @@ proxyd serves runtime proxyd_routes CRUD; compose generation and package install
 `/openapi.json` comes from the mux that routd mounts (`resreg.OpenAPIHandler` in `cmd/routd/main.go`), so the document lists what routd serves and nothing else. `resreg/README.md` explains the emission.
 
 - `secrets` has write-only endpoints, create and key-delete, and no read. So `enc_value` cannot leak through a `GET`.
-- `model_pauses` is an operator-only runtime resource. Its list and guarded clear share one handler and atomic audit.
+- `turn_control` is an operator-only runtime resource. Its list and its `retry` action share one handler. `retry` writes the breaker and the turn in one guarded batch; resreg records the audit row after it, in a second write.
 - `turn_usage` is an operator-only read of each turn's self-reported usage, one row per model, held on the turn's `turn_results` item. `arizuko usage` sums it per folder or day.
 - `installed_packages` serves only its two `GET` endpoints. `arizuko package add`, `rm` and `sync` write the rows.
 - `scheduled_tasks` is the one resource whose REST path is not `/v1/<name>`. It serves `/v1/tasks`.
@@ -496,6 +514,8 @@ Compose does not forward every process variable ([BUGS L526 and L490](../BUGS.md
 
 routd logs JSON with slog to stderr and journald. It exports OTLP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set (`obs/README.md`). Context-aware slog events carry the deterministic turn TraceID; a plain turn_id log attribute alone does not propagate trace context.
 
+When the breaker refuses a turn, routd logs `admission holds the turn` with `folder`, `jid`, `held_folder`, `reason` and `next_probe_at`. The line appears once for each chat and breaker episode, so a held instance names its cause without a line for each poll.
+
 The audit source of truth is the `audit_log` entity in the tables of routd. Every state-changing MCP tool and REST handler adds one row (`audit.WriteFor`) to the batch of its own mutation. The row therefore is the mutation: a refused batch records nothing, and a recorded row happened. `audit-system.jl`, gated by `AUDIT_ENABLED`, is a separate optional observability webhook and is not the source of truth.
 
 ## Files
@@ -507,7 +527,7 @@ The audit source of truth is the `audit_log` entity in the tables of routd. Ever
 - `dispatch.go` dispatches the turn to runed, enriches it and reconciles the gateway's caps before
   the key mint.
 - `turns.go` handles the end of a turn: the check for an explicit delivery, the one shared nudge decision and `submit_turn` recording.
-- `turn_control.go` owns admission, agent limits, retry deferral, the instance breaker and provider refusals. `model_pauses.go` holds oldest-input selection and restart recovery. `model_pauses_resource.go` serves the operator REST/MCP resource.
+- `turn_control.go` owns admission, agent limits, retry deferral, the instance breaker and provider refusals. `input_order.go` holds oldest-input selection and restart recovery. `turn_control_resource.go` serves the operator REST/MCP resource.
 - `turn_status.go` owns the turn's summary, progress message and `finishTurn`. `placement.go` places each delivery of the turn.
 - `deliver.go` is the channel Deliverer, the egress fan-out through `chanreg`.
 - `mcp.go` is the in-process per-turn MCP socket (`ServeTurnMCP`, `buildRoutdFns`).
@@ -534,19 +554,19 @@ The audit source of truth is the `audit_log` entity in the tables of routd. Ever
 
 `StoreReach["routd"]` reaches only `routd`. routd prepares these entities at boot:
 
-| Entities                                                                                                       | What they hold                                                                                                 |
-| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `messages`, `message_folders`, `message_folder_counts`, `message_activity`, `message_delivery`                 | Message bodies, folder indexes/counts, activity, and outbound delivery state.                                  |
-| `chats`, `sessions`, `chat_reply_state`                                                                        | Dispatch and observed cursors, topic continuity, and engagement.                                               |
-| `groups`, `routes`, `route_tokens`                                                                             | Folder configuration, routing precedence, and hashed capability or pairing credentials.                        |
-| `acl`, `acl_membership`                                                                                        | Grants and membership edges.                                                                                   |
-| `scheduled_tasks`, `task_run_logs`                                                                             | Scheduled prompts, next runs, and execution records.                                                           |
-| `secrets`, `secret_use_log`, `network_rules`                                                                   | Sealed credentials, credential use, and egress rules.                                                          |
-| `pending_actions`, `turn_context`, `turn_archive`, `run_turns`, `turn_results`, `turn_control`, `model_pauses` | Held calls, live and finished attempts, run chats, completion claims, instance breaker, and provider refusals. |
-| `proxyd_routes`, `web_routes`                                                                                  | Proxy dispatch and public-tree access rules.                                                                   |
-| `installed_packages`, `github_sources`, `gdrive_files`                                                         | Package selection, webhook sources, and Drive bindings.                                                        |
-| `pane_sessions`, `system_messages`, `user_profiles`, `group_watchers`                                          | Slack pane context, queued system events, names/caps, and observation subscriptions.                           |
-| `counters`, `resreg_scopes`, `audit_log`                                                                       | ID allocation, optimistic version markers, and mutation audit.                                                 |
+| Entities                                                                                       | What they hold                                                                                  |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `messages`, `message_folders`, `message_folder_counts`, `message_activity`, `message_delivery` | Message bodies, folder indexes/counts, activity, and outbound delivery state.                   |
+| `chats`, `sessions`, `chat_reply_state`                                                        | Dispatch and observed cursors, topic continuity, and engagement.                                |
+| `groups`, `routes`, `route_tokens`                                                             | Folder configuration, routing precedence, and hashed capability or pairing credentials.         |
+| `acl`, `acl_membership`                                                                        | Grants and membership edges.                                                                    |
+| `scheduled_tasks`, `task_run_logs`                                                             | Scheduled prompts, next runs, and execution records.                                            |
+| `secrets`, `secret_use_log`, `network_rules`                                                   | Sealed credentials, credential use, and egress rules.                                           |
+| `pending_actions`, `turn_context`, `turn_archive`, `run_turns`, `turn_results`, `turn_control` | Held calls, live and finished attempts, run chats, completion claims, and the instance breaker. |
+| `proxyd_routes`, `web_routes`                                                                  | Proxy dispatch and public-tree access rules.                                                    |
+| `installed_packages`, `github_sources`, `gdrive_files`                                         | Package selection, webhook sources, and Drive bindings.                                         |
+| `pane_sessions`, `system_messages`, `user_profiles`, `group_watchers`                          | Slack pane context, queued system events, names/caps, and observation subscriptions.            |
+| `counters`, `resreg_scopes`, `audit_log`                                                       | ID allocation, optimistic version markers, and mutation audit.                                  |
 
 On disk routd reads `DATA_DIR/groups`, package assets, and connectors; it writes sockets under `DATA_DIR/ipc` and speech files under `DATA_DIR/tts`.
 Optional audit files use `audit-system.jl`. There is no routd SQLite database.
@@ -594,7 +614,7 @@ Sources: [boot](cmd/routd/main.go), [poll and recovery](loop.go), [scheduler](sc
 | `installed_packages` | `GET /v1/installed_packages`, `GET /v1/installed_packages/{name}`                                                      | `list_packages`, `get_package`.                                                                            |
 | `audit`              | `GET /v1/audit`                                                                                                        | `query_audit`.                                                                                             |
 | `dead_letters`       | `GET /v1/dead_letters`, `POST /v1/dead_letters/{id}/replay`                                                            | `list_dead_letters`, `replay_dead_letter`.                                                                 |
-| `model_pauses`       | `GET /v1/model_pauses`, `POST /v1/model_pauses/clear`                                                                  | `list_model_pauses`, `clear_model_pause`; operator-only.                                                   |
+| `turn_control`       | `GET /v1/turn_control`, `POST /v1/turn_control/retry`                                                                  | `list_turn_control`, `retry_turn_control`; operator-only.                                                  |
 | `pending_actions`    | `GET /v1/pending_actions`, `POST /v1/pending_actions/{id}/approve`, `POST /v1/pending_actions/{id}/reject`             | Not mounted on the held agent's socket.                                                                    |
 
 The table follows [resreg resource declarations](../resreg/resources/names.go) and the mounts in [server.go](server.go).

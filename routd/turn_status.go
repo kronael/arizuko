@@ -237,7 +237,8 @@ func (l *Loop) noteParked(chatJID string) {
 	if l.deliver == nil {
 		return
 	}
-	if p, err := l.db.store().ReadModelPause(context.Background(), l.folderForJid(chatJID)); err != nil || p != nil {
+	control, _, err := l.db.store().ReadTurnControl(context.Background())
+	if err != nil || control.Holds(l.folderForJid(chatJID)) {
 		return
 	}
 	msgs, err := l.db.NewMessagesForChat(chatJID, l.db.GetAgentCursor(chatJID), pollBatch)
@@ -398,6 +399,7 @@ type turnStatus struct {
 	cause string
 	retry int
 	at    time.Time
+	now   time.Time
 	text  string
 }
 
@@ -408,7 +410,11 @@ func renderTurnStatus(status turnStatus) string {
 	case "progress":
 		return progressMark + status.text
 	case "waiting":
-		return fmt.Sprintf("%s Retry %d at %s UTC.", retry.Notice(status.cause, retry.Decision{}), status.retry, status.at.UTC().Format("15:04:05"))
+		layout := time.TimeOnly
+		if !status.now.IsZero() && status.at.UTC().Format(time.DateOnly) != status.now.UTC().Format(time.DateOnly) {
+			layout = time.DateTime
+		}
+		return fmt.Sprintf("%s Retry %d at %s UTC.", retry.Notice(status.cause, retry.Decision{}), status.retry, status.at.UTC().Format(layout))
 	case "running":
 		return fmt.Sprintf("Retry %d is running.", status.retry)
 	case "final":
@@ -609,7 +615,7 @@ func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
 	if !ok || current.AttemptID != tc.AttemptID || current.StatusOwed == "" {
 		return nil
 	}
-	status := turnStatus{phase: current.StatusOwed, cause: current.FailureCause, retry: current.RetryCount, at: current.NextAttemptAt}
+	status := turnStatus{phase: current.StatusOwed, cause: current.FailureCause, retry: current.RetryCount, at: current.NextAttemptAt, now: l.q.now()}
 	if current.State == store.TurnDone && (status.phase == "waiting" || status.phase == "running") {
 		status.phase = "cleared"
 	}
@@ -617,13 +623,10 @@ func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
 		status.cause = "Agent could not complete the request"
 	}
 	if current.State == store.TurnRunning && current.AttemptID != "" && current.ProviderFailureAttempt == current.AttemptID {
-		control, _, err := l.db.store().ReadTurnControl(context.Background())
-		if err != nil {
-			return err
-		}
-		status.at = control.NextProbeAt
+		decision := retry.Next(current.RetryCount, retry.Failure{Kind: current.ProviderFailureKind, RetryAt: current.NextAttemptAt}, l.q.now(), time.Time{})
+		status.at = decision.NextAt
 		status.retry++
-		if retry.Next(current.RetryCount, retry.Failure{Kind: current.ProviderFailureKind, RetryAt: current.NextAttemptAt}, l.q.now(), time.Time{}).Stop {
+		if decision.Stop {
 			status.phase = "final"
 			status.retry = current.RetryCount
 		}

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/kronael/arizuko/core"
@@ -28,8 +29,6 @@ type entityScope struct {
 var entityScopePurge = []entityScope{
 	// The folder itself and its children.
 	{entity: Groups,
-		folderOf: func(it objstore.Item) (string, bool) { return it.Key.Sort, true }},
-	{entity: ModelPauses,
 		folderOf: func(it objstore.Item) (string, bool) { return it.Key.Sort, true }},
 
 	// Confers.
@@ -314,4 +313,82 @@ func (s *Store) subtreeFolders(ctx context.Context, folder string) ([]string, er
 		}
 	}
 	return out, nil
+}
+
+func (s *Store) retireFolderTurns(ctx context.Context, folder string) (int, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: TurnContexts, Partition: OwnerRoutd})
+	if err != nil {
+		return 0, err
+	}
+	retiredCount := 0
+	for _, item := range items {
+		for round := range retryRounds {
+			tc, err := turnFrom(item)
+			if err != nil {
+				return retiredCount, err
+			}
+			if tc.State == TurnDone || !groupfolder.ContainsSep(folder, tc.Folder, "/") {
+				break
+			}
+			where := []objstore.Cmp{
+				{Attr: attrTurnState, Op: objstore.Eq, Value: item.Attrs[attrTurnState]},
+				{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
+			}
+			for attr, value := range map[string]string{"attempt_id": tc.AttemptID, "input_last": tc.InputLast} {
+				cmp := objstore.Cmp{Attr: attr, Op: objstore.Eq, Value: value}
+				if value == "" {
+					cmp.Op = objstore.Absent
+				}
+				where = append(where, cmp)
+			}
+			writes := []objstore.Write{{
+				Op: objstore.Update, Entity: TurnContexts, Key: item.Key,
+				Attrs: map[string]string{attrTurnState: TurnDone, attrTurnRunReturned: flagSet},
+				Cond:  objstore.Cond{Where: where},
+			}}
+			if tc.InputLast != "" {
+				key, err := chatKey(tc.ChatJID)
+				if err != nil {
+					return 0, err
+				}
+				chat, exists, err := s.itemAt(ctx, Chats, key)
+				if err != nil {
+					return 0, err
+				}
+				if !exists {
+					writes = append(writes, objstore.Write{Op: objstore.Put, Entity: Chats, Key: key,
+						Attrs: map[string]string{AttrChatAgentCursor: tc.InputLast},
+						Cond:  objstore.Cond{Item: objstore.ItemAbsent}})
+				} else if cursor, present := chat.Attrs[AttrChatAgentCursor]; cursor < tc.InputLast {
+					cmp := objstore.Cmp{Attr: AttrChatAgentCursor, Op: objstore.Lt, Value: tc.InputLast}
+					if !present {
+						cmp.Op = objstore.Absent
+					}
+					writes = append(writes, objstore.Write{Op: objstore.Update, Entity: Chats, Key: key,
+						Attrs: map[string]string{AttrChatAgentCursor: tc.InputLast},
+						Cond:  objstore.Cond{Where: []objstore.Cmp{cmp}}})
+				}
+			}
+			retired, err := s.writeTurn(ctx, nil, writes[1:], writes[0])
+			if err != nil {
+				return 0, err
+			}
+			if retired {
+				retiredCount++
+				break
+			}
+			if round == retryRounds-1 {
+				return 0, fmt.Errorf("retire turn %s: binding changed during %d writes", tc.TurnID, retryRounds)
+			}
+			var exists bool
+			item, exists, err = s.itemAt(ctx, TurnContexts, item.Key)
+			if err != nil {
+				return 0, err
+			}
+			if !exists {
+				break
+			}
+		}
+	}
+	return retiredCount, nil
 }

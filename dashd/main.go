@@ -391,8 +391,8 @@ func (d *dash) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /dash/approvals/{id}/resolve", g(d.handleApprovalResolve))
 	mux.HandleFunc("GET /dash/usage/", g(d.handleUsage))
 	mux.HandleFunc("GET /dash/engagement/", g(d.handleEngagement))
-	mux.HandleFunc("GET /dash/model-pauses/", g(d.handleModelPauses))
-	mux.HandleFunc("POST /dash/model-pauses/clear", g(d.handleModelPauseClear))
+	mux.HandleFunc("GET /dash/turn-control/", g(d.handleTurnControl))
+	mux.HandleFunc("POST /dash/turn-control/retry", g(d.handleTurnControlRetry))
 	mux.HandleFunc("POST /dash/engagement/disengage", g(d.handleEngagementDisengage))
 
 	mux.HandleFunc("GET /dash/status/", g(d.handleStatus))
@@ -483,7 +483,7 @@ var navLinks = []struct {
 	{"/dash/audit/", "audit", true},
 	{"/dash/usage/", "usage", true},
 	{"/dash/engagement/", "engagement", true},
-	{"/dash/model-pauses/", "model pauses", true},
+	{"/dash/turn-control/", "waiting turns", true},
 	{"/dash/memory/", "memory", false},
 }
 

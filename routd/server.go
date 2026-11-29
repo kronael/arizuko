@@ -231,7 +231,7 @@ func (s *Server) Handler() http.Handler {
 	s.mountInstalledPackages(mux)
 	s.mountAudit(mux)
 	s.mountDeadLetters(mux)
-	s.mountModelPauses(mux)
+	s.mountTurnControl(mux)
 	s.mountTurnUsage(mux)
 	s.mountChats(mux)
 	// Verdicts funnel to the same core the chat /approve command runs (template/web/pub/arizuko/reference/grants.html).

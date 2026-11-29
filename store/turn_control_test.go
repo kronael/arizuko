@@ -214,27 +214,25 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 	if ok, err := s.WriteTurnControl(ctx, nil, before); err != nil || !ok {
 		t.Fatalf("control: %v %v", ok, err)
 	}
-	after := TurnControlState{Phase: "open", Episode: "two", NextProbeAt: now}
-	pause := ModelPause{Folder: tc.Folder, Reason: "outage", Evidence: "outage", OpenedAt: core.TS(now), Attempts: 1}
+	after := TurnControlState{Phase: "open", Episode: "two", Reason: "outage", NextProbeAt: now}
 	stale := before
 	stale.Episode = "stale"
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, nil, &pause, &stale, &after); err != nil || ok {
+	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &stale, &after); err != nil || ok {
 		t.Fatalf("singleton guard: %v %v", ok, err)
 	}
 	current, _ := s.TurnContextOf(tc.TurnID)
-	p, err := s.ReadModelPause(ctx, tc.Folder)
-	if err != nil || p != nil || current.ProviderFailureAttempt != "" {
-		t.Fatalf("partial refusal: %+v %+v %v", current, p, err)
+	if control, _, err := s.ReadTurnControl(ctx); err != nil || control != before || current.ProviderFailureAttempt != "" {
+		t.Fatalf("partial refusal: %+v %+v %v", current, control, err)
 	}
 	wrong := tc
 	wrong.AttemptID = "stale"
-	if ok, err := s.RecordControlledProviderFailure(ctx, wrong, nil, &pause, &before, &after); err != nil || ok {
+	if ok, err := s.RecordControlledProviderFailure(ctx, wrong, &before, &after); err != nil || ok {
 		t.Fatalf("attempt guard: %v %v", ok, err)
 	}
 	if err := s.SetTurnState(tc.TurnID, TurnPendingRetry); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, nil, &pause, &before, &after); err != nil || ok {
+	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || ok {
 		t.Fatalf("state guard: %v %v", ok, err)
 	}
 	if err := s.SetTurnState(tc.TurnID, TurnRunning); err != nil {
@@ -243,22 +241,21 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 	if err := s.DeleteGroupRow(tc.Folder); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, nil, &pause, &before, &after); err != nil || ok {
+	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
 	if err := s.PutGroup(core.Group{Folder: tc.Folder}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, nil, &pause, &before, &after); err != nil || !ok {
+	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || !ok {
 		t.Fatalf("record: %v %v", ok, err)
 	}
 	current, _ = s.TurnContextOf(tc.TurnID)
-	p, err = s.ReadModelPause(ctx, tc.Folder)
-	control, exists, controlErr := s.ReadTurnControl(ctx)
-	if err != nil || p == nil || p.Reason != "outage" || current.State != TurnRunning || current.ProviderFailureAttempt != tc.AttemptID || current.ProviderFailureKind != "transient" || !current.NextAttemptAt.Equal(tc.NextAttemptAt) || controlErr != nil || !exists || control.Episode != after.Episode {
-		t.Fatalf("refusal: %+v %+v %+v %v %v", current, p, control, err, controlErr)
+	control, exists, err := s.ReadTurnControl(ctx)
+	if err != nil || !exists || control != after || current.State != TurnRunning || current.ProviderFailureAttempt != tc.AttemptID || current.ProviderFailureKind != "transient" || !current.NextAttemptAt.Equal(tc.NextAttemptAt) {
+		t.Fatalf("refusal: %+v %+v %v", current, control, err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &pause, &pause, &after, &after); err != nil || ok {
+	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &after, &after); err != nil || ok {
 		t.Fatalf("duplicate guard: %v %v", ok, err)
 	}
 }
@@ -533,7 +530,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if _, err := s.SweepExpiredRunning(0); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.OpenTurnContext(tc.TurnID, "demo", "changed", input.ChatJID, "other", "web:other", nil); (err != nil && !errors.Is(err, ErrModelPaused)) || ok {
+	if ok, err := s.OpenTurnContext(tc.TurnID, "demo", "changed", input.ChatJID, "other", "web:other", nil); (err != nil && !errors.Is(err, ErrTurnDeferred)) || ok {
 		t.Fatalf("reopen deferred: %v %v", ok, err)
 	}
 	if _, err := s.UpdateRoute(routeID, core.Route{Match: "chat_jid=telegram:save", Target: "other"}, ""); err != nil {

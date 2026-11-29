@@ -188,7 +188,7 @@ sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
       <dt><code>staging tree: mount source</code></dt>
       <dd>The turn mounts a path that <code>runed</code> itself cannot open.</dd>
       <dt><code>Model unavailable. Retry scheduled. Retry 1 at &hellip;</code></dt>
-      <dd>The provider refused model access. Messages stay saved, no new agent starts on the instance, and the refused turn retries automatically. Operators can see the reporting folders at <code>/dash/model-pauses/</code>. See <a href="operate.html#model-pause">the pause procedure</a>.</dd>
+      <dd>The provider refused model access. Messages stay saved, no new agent starts in the held folders, and the refused turn retries automatically. Operators see the waiting turn at <code>/dash/turn-control/</code> and can retry it there. See <a href="operate.html#model-pause">the pause procedure</a>.</dd>
     </dl>
     <p><a href="operate.html">Operate</a> lists each incident with its log line, its cause and its fix.</p>
 
@@ -263,7 +263,7 @@ arizuko apply -i demo rows.yml          # write only the rows in the file</code>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/howto/index.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-14">2026-11-14</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

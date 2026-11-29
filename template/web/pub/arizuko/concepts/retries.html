@@ -82,10 +82,10 @@ Retry 1 is running.</code></pre>
     <h2 id="breaker">One failure stops new launches in its folder</h2>
     <p>A failed execution opens the breaker of the instance. A crash, a launch fault, a time limit, a network failure between <code>routd</code> and <code>runed</code> and a provider refusal all open it. A failed run holds the folder that it ran in: no new agent starts in that folder, and every other folder runs. A second folder that fails waits for the retry of its own turn. A provider refusal holds every folder, because the folders share the credential. Runs that already started can finish, but their success does not close the breaker.</p>
     <p>The next retry of the failed turn is the probe. A failure that never retries has no retry to probe with: the first one holds for 30 seconds, and the next turn of the folder is the probe. A probe that runs without a failure closes the breaker. A probe that fails applies the next gap of the schedule. When the probe turn has used all its retries, the breaker stays open for one hour. Then the next turn of the folder probes.</p>
-    <p>The breaker is the singleton <code>turn_control</code> row, so it survives a restart. Startup reads it before <code>routd</code> admits work. An operator stop never opens it. No operator command writes it: only a probe closes it.</p>
+    <p>The breaker is the singleton <code>turn_control</code> row, so it survives a restart. Startup reads it before <code>routd</code> admits work. An operator stop never opens it. Only a probe closes it. The operator's retry makes it due now and changes nothing else.</p>
 
     <h2 id="provider-pause">A provider refusal uses the same breaker</h2>
-    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. Every folder of an instance shares the provider credential, so the refusal opens the instance breaker. The refused turn keeps its input and retries on the normal schedule. The first retry is never earlier than the reset time that the provider reports. The status message names the cause <code>Model unavailable</code>.</p>
+    <p>A structured provider error can report a spend limit, a rate limit, refused authentication or an outage. A refusal that names a reset time is about the model of one folder, so the breaker holds that folder until the reset and the other folders run. A refusal with no reset time holds every folder. The refused turn keeps its input and retries on the normal schedule. The first retry is never earlier than the reset time that the provider reports. The status message names the cause <code>Model unavailable</code>, and it carries the date when the retry is on another day.</p>
     <pre><code>provider refusal ──► breaker open, input saved, due no earlier than reset
                                    │
                                    ▼
@@ -94,9 +94,9 @@ Retry 1 is running.</code></pre>
                      refusal              no refusal
                          │                    │
                          ▼                    ▼
-               next gap, or one hour     breaker closed,
-               after the last retry      pause rows cleared</code></pre>
-    <p>The refusal also writes a <code>model_pauses</code> row for the folder that reported it. Operators list these rows at <code>/dash/model-pauses/</code>, through <a href="../reference/cli.html#model-pauses"><code>arizuko model-pauses</code></a>, or with <a href="../reference/mcp.html#list_model_pauses">the operator MCP tools</a>. Clear removes the row of one folder. It does not close the breaker or start the saved input: only a probe without a refusal does that.</p>
+               next gap, or one hour     breaker closed
+               after the last retry</code></pre>
+    <p>Two rows hold all of this state. The refused turn is a <code>pending_retry</code> row of <code>turn_context</code> with its cause and its next attempt. The breaker row holds the folders and records the provider's reason. Operators read both at <code>/dash/turn-control/</code> or with <a href="../reference/mcp.html#list_turn_control">the operator MCP tools</a>. <strong>Retry now</strong> on a turn makes that turn and the breaker that holds its folder due in one write. <strong>Retry now</strong> on the breaker row makes the breaker due, and the next turn that it held probes. The recovery tick runs the work at most 30 seconds later.</p>
     <p>Exit code 78 alone does not identify a provider refusal. <code>runed</code> marks guest exit code 78 as terminal. Assistant quotations, tool failures and unknown errors do not identify provider refusals.</p>
 
     <h2>The agent knows that a run is a retry</h2>
@@ -130,7 +130,7 @@ did not complete.&lt;/system-note&gt;</code></pre>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/retries.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-23">2026-11-23</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

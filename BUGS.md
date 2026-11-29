@@ -14,6 +14,83 @@
 > so counting one as open overstates the queue.
 
 
+## ✅ FIXED 2026-11-29 d5a354e879ff74820c135630c93d08353a7d1a64 L961 — the provider reason from the guest is stored and shown unchecked (2026-11-29)
+
+`submit_turn.provider_failure.reason` comes from the guest over the turn's MCP
+socket. `refuse` (`routd/turn_control.go`) passes it to `retry.ProviderFailure`,
+which treats a reason outside `retry/policy.json` `provider_reasons` as
+permanent, and stores the string as `turn_control.reason`. `GET /v1/turn_control`,
+`list_turn_control` and `/dash/turn-control/` show it. Nothing bounds its length
+or its content, so code in a guest can write any text to the singleton row that
+every admission reads, and an operator agent reads that text in a tool result.
+The dashboard escapes it. Before `294fd024d31cbfa983a6f9ecdfa97c57f553f692` the
+same string went to `model_pauses.reason` and `evidence`, which
+`list_model_pauses` returned.
+**Measured:** code read of `recordTurnResultAttempt` (`routd/turns.go`),
+`refuse` and `turnControlHandler`; no test — hardening.
+**Fix:** store the reason only when `provider_reasons` holds it, else `unknown`.
+**Regression:** `routd/turn_control_resource_test.go::TestTurnControlRefusalStoresTheProviderReason`
+stores `unknown` for a reason outside the policy. It fails without the check.
+**Type:** hardening.
+
+## ✅ FIXED 2026-11-29 d7c508b0d9fedd9eb29771dd83406e589c074875 L960 — the retry notice names a time and no date (2026-11-29)
+
+`renderTurnStatus` (`routd/turn_status.go`) formats the next attempt as
+`15:04:05` only. On krons at 2026-11-29 02:05 UTC a spend cap with the reset
+2026-12-02 13:00 UTC produced "Retry 1 at 13:00:00 UTC", which reads as the same
+day.
+**Measured:** code read of `renderTurnStatus`; the krons notice text.
+**Fix target:** the notice carries the date when the attempt is on another UTC
+day than the day the notice is written.
+**Regression:** `routd/turn_status_test.go::TestWaitingNoticeCarriesTheDateOnAnotherDay`
+and the notice assertion of
+`routd/turn_control_provider_test.go::TestProviderResetHoldsItsFolder`. The
+first fails when the layout is the time alone.
+**Type:** correctness.
+
+## ✅ FIXED 2026-11-29 71c335b892c7cc684de07714a45819e3ed147f87 L959 — admission holds a turn and writes no log line (2026-11-29)
+
+When `admit` (`routd/turn_control.go`) answers `errTurnBlocked`, `runBoundTurn`
+(`routd/dispatch.go`) stops the typing indicator and returns the error, and
+`processGroupMessages` returns nil. No line names the folder or the time the
+breaker lets a probe through. On krons from 2026-11-29 02:05 UTC the instance
+answered nothing for 11 hours and its logs showed no cause.
+**Measured:** code read of the `errTurnBlocked` branch of `runBoundTurn`; the
+krons log for those 11 hours.
+**Fix target:** one line for each chat and breaker episode, with the folder, the
+held folder and `next_probe_at`.
+**Regression:** `routd/admission_hold_log_test.go::TestAdmissionHoldLogsOncePerEpisodeAndChat`.
+It fails with three lines when the episode check is off.
+**Type:** traceability.
+
+## ✅ FIXED 2026-11-29 9083c730d5f50e7354b47130b37b4637f615fe87 L958 — a provider refusal with a known reset holds every folder until the reset (2026-11-29, owner signed off)
+
+`refuse` (`routd/turn_control.go`) opens the instance breaker with an empty
+`folder` for every provider failure, and sets `next_probe_at` to the provider's
+reset. A model is set for each folder, so one folder's spend cap stops every
+folder. On krons at 2026-11-29 02:05 UTC a monthly spend cap in `rhias/trip`
+(reset 2026-12-02 13:00 UTC) held every folder; the operator moved
+`next_probe_at` by hand after 11 hours. `arizuko model-pauses clear` deletes
+only the `model_pauses` row, which admission never reads.
+**Measured:** code read of `refuse`; the krons `turn_control` row
+(`folder` empty, `next_probe_at` 2026-12-02T13:00Z).
+**Owner, verbatim:** "the breaker can't be there for all the chats if it's just
+one model's spend ... it's ok if the breaker has a known unblock date in the
+future but it should be per chat or like in this case. you should be able to
+have even a global blocker but not really for trivial stuff".
+**Fix target:** a refusal that carries a future reset holds the folder of the
+refused turn until the reset. A refusal with no reset holds every folder and
+keeps its probe. The operator's retry makes a hold due now. A hold for one model
+or one credential inside a folder is a different design and is not built.
+**Regression:** `routd/turn_control_provider_test.go::TestProviderResetHoldsItsFolder`
+(folder b runs beside a 72-hour hold on folder a; folder a waits for the reset
+or the operator's retry) and `TestInstanceRefusalTakesTheBreakerFromAFolderHold`.
+The first fails when the hold has no folder; the second fails when an outage
+leaves the folder hold's due time in place.
+`routd/turn_control_resource_test.go::TestTurnControlRetryProbesAfterAPermanentRefusal`
+fails when the retry omits the breaker write.
+**Type:** correctness — control flow change, signed off.
+
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
 After L956 (`c1200414f`), a Busy turn that spends the last retry finishes as
@@ -149,8 +226,8 @@ launches once per delay with or without the breaker; the second folder to fail
 already runs on that path alone
 (`routd/turn_control_folder_test.go::TestBreakerStaysOnItsFolderWhenASecondFolderFails`).
 The breaker is still the mechanism of three things: the provider refusal that
-holds every folder and its `model_pauses` list and `clear`
-(`specs/6/60-model-credential-pause.md`), the restart recovery of a running
+holds folders, with the operator's `turn_control` list and retry
+(`routd/README.md` § "A provider refusal holds one folder or every folder"), the restart recovery of a running
 turn (`interrupt`, `recover`), and the write that records a failed turn's final
 status (`FinishControlledTurn`, `RecordControlledStatus`).
 **Measured:** `TurnControlState`, `ControlBefore`/`ControlAfter`, `turnWork` and
@@ -159,8 +236,8 @@ status (`FinishControlledTurn`, `RecordControlledStatus`).
 **Options:** (a) delete the breaker for run failures: `complete` stops writing
 `turn_control` unless the failure is a provider refusal, and the status write
 and the restart recovery lose their control guard; `routd/README.md` § "The
-turn in routd" (the instance breaker and the model pause) changes; (b) also replace the provider
-hold with the reporting folder's `model_pauses` row as the gate, and delete the
+turn in routd" (the instance breaker) changes; (b) also replace the provider
+hold with the refused turn's own deferral as the gate, and delete the
 `turn_control` entity; (c) keep the folder hold.
 **Default if nothing is decided:** (c).
 **Type:** design, no test — design.
@@ -1158,7 +1235,7 @@ queue worker: the refused wake had returned. The ingest handler is not blocked,
 and no turn lock is held; the maintenance loop sat in owed-status recovery
 (`L825`), which does not gate ingest.
 
-Every dispatch runs `oldestModelInput` (`routd/model_pauses.go`), and an
+Every dispatch runs `oldestModelInput` (`routd/input_order.go`), and an
 admission after `next_probe_at` runs `oldest`; each lists every chat and reads
 its pending batch (`pendingBatch`, with `heldInput`'s whole `turn_context`
 read): on krons 155 chats, about 465 reads and 155 whole `turn_context` reads

@@ -42,7 +42,7 @@ and why. The table is the summary; the file is the authority.
 | `turn_archive`          | the turn id                                                      | a finished turn (`expired`, or `done` with its run returned; no status owed), whole; the write that finishes it moves it out of `turn_context`                                                                                                                                                      |
 | `run_turns`             | the run id, then the turn id                                     | `chat_jid`: the chat whose typing indicator the run owns                                                                                                                                                                                                                                            |
 | `turn_results`          | folder and turn id                                               | session, status, recorded instant, and the harness, `metered` and per-model `models` usage the turn reported. Create-if-absent makes one terminal result one delivery. Provider refusals hold input without a result row                                                                            |
-| `model_pauses`          | `{routd, folder}`                                                | one runtime row per folder: `reason`, `opened_at`, `next_attempt_at`, `attempts`, sanitized `evidence`. An absent due time means a bound probe owns the folder's pause                                                                                                                              |
+| `turn_control`          | `{routd, singleton}`                                             | the instance breaker: `phase`, `episode`, the held `folder` (empty holds every folder), the provider `reason` of a provider hold, `next_probe_at`, the probe turn and attempt, `successor`                                                                                                          |
 | `groups`                | the folder                                                       | product, config, `container_config`, `cost_cap_cents_per_day`, added and updated instants                                                                                                                                                                                                           |
 | `routes`                | `seq`, padded so text order is precedence, then target and match | `id` minted through `counters`, observe-window caps, `added_by` and `added_via`. `added_via` names the act, `picker` or `sole_world` for onbod, so a reader learns who wrote a rule without knowing which daemon did                                                                                |
 | `route_tokens`          | the sha256 of the token                                          | JID, owner folder, context, `kind`: `route` for a delivery bearer, `pair` for an identity link                                                                                                                                                                                                      |
@@ -198,7 +198,7 @@ Primary methods (by domain):
 - Membership: `AddMembership`, `RemoveMembership`, `Members`, `Ancestors` — roles + JID→sub claims (`acl_membership` table)
 - Tasks: `CreateTask`, `GetTask`, `ListTasks`
 - Task runs: `RecordTaskRun`, `TaskRunLogs`, `AllRunLogs`, `FailedRunsSince`
-- Model pause: `ReadModelPause`, `RecordProviderFailure`, `CompleteModelProbe`, `ClearModelPauseInto` — guarded batches control turn admission and episode changes.
+- Turn control: `ReadTurnControl`, `RecordControlledProviderFailure`, `RetryNow` — guarded batches control turn admission and episode changes.
 - Turns: `OpenTurnContext`, `TurnContextOf`, `DeferTurn`, `ClaimControlledTurn`, `SweepExpiredRunning`, `RunningTurns`, `TurnGatewayKey`, `RecordTurnResult`, `GetTurnResult`
   — `pending_retry` is the sole deferred state. Busy shares the execution retry
   budget. Reads interpret stored `waiting_capacity` rows as `pending_retry`,
@@ -244,7 +244,7 @@ Local documentation checks do not exercise the store suite or prove live server 
 - `served.go` — the doors onto an owner: `Handle`, `OpenOwner`, `OwnerDriver`, `PrepareOwner`, `TestNamespace`
 - `store.go` — the `*Store` itself, the secret keyring, `OpenMem`
 - `messages.go`, `groups.go`, `tasks.go`, `acl.go`, `membership.go`, `routes.go`, `onboarding.go`, `invites.go`, `secrets.go`
-- `chats.go`, `sessions.go`, `chat_reply_state.go`, `system_messages.go`, `user_profiles.go`, `turn_results.go`, `group_watchers.go`, `task_run_logs.go`, `turn_context.go`, `turn_archive.go`, `run_turns.go`, `model_pauses.go`, `invite_redemptions.go` — the hot tier, one file per entity
+- `chats.go`, `sessions.go`, `chat_reply_state.go`, `system_messages.go`, `user_profiles.go`, `turn_results.go`, `group_watchers.go`, `task_run_logs.go`, `turn_context.go`, `turn_archive.go`, `run_turns.go`, `turn_control.go`, `invite_redemptions.go` — the hot tier, one file per entity
 - `cursor.go` — the forward-only guarded transition the two cursors share
 - `inspect.go`, `turn_frames.go` — the two `messages` reads an operator page and a browser stream ask for
 

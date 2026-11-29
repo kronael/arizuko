@@ -1,7 +1,6 @@
 package routd
 
 import (
-	"errors"
 	"runtime"
 	"strings"
 	"testing"
@@ -43,14 +42,6 @@ func TestModelPauseOrderedCommandKeepsInput(t *testing.T) {
 	now := time.Now()
 	pauseInput(t, db, "web:a", "held", "u", "saved", now)
 	processPauseChat(t, l, "web:a")
-	pause, err := db.store().ReadModelPause(t.Context(), "a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	w := doJSON(t, p.srv.Handler(), "POST", "/v1/model_pauses/clear", "", map[string]string{"folder": "a", "opened_at": pause.OpenedAt})
-	if w.Code != 200 {
-		t.Fatalf("clear=%d %s", w.Code, w.Body.String())
-	}
 	processPauseChat(t, l, "web:a")
 	pauseInput(t, db, "web:b", "older", "v", "first", now.Add(time.Second))
 	pauseInput(t, db, "web:a", "question", "u", "second", now.Add(2*time.Second))
@@ -132,8 +123,8 @@ func TestModelPauseOrderedRootKeepsElevation(t *testing.T) {
 }
 
 func TestModelPausePollHeldOrder(t *testing.T) {
-	for _, clear := range []string{"manual", "probe"} {
-		t.Run(clear, func(t *testing.T) {
+	for _, due := range []string{"operator retry", "probe time"} {
+		t.Run(due, func(t *testing.T) {
 			db, setup, p, dl := pauseFixture(t, "rate_limit")
 			pauseChatInFolder(t, db, "web:b", "a")
 			pauseChatInFolder(t, db, "web:z", "a")
@@ -149,23 +140,17 @@ func TestModelPausePollHeldOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 			pauseInput(t, db, "web:b", "c", "u", "fourth", now.Add(4*time.Second))
-			if clear == "manual" {
-				pause, err := db.store().ReadModelPause(t.Context(), "a")
-				if err != nil {
-					t.Fatal(err)
-				}
-				ws := &store.WriteSet{}
-				if err := db.store().ClearModelPauseInto(ws, *pause, errors.New("changed")); err != nil {
-					t.Fatal(err)
-				}
-				if err := db.store().Apply(t.Context(), ws); err != nil {
-					t.Fatal(err)
-				}
-			}
 			l := NewLoop(db, p, LoopConfig{Deliver: dl, MaxAgents: 1})
-			modelPauseDue(t, l)
 			p.srv = NewServer(db, l, dl, nil, 0, "")
 			t.Cleanup(l.StopQueue)
+			if due == "operator retry" {
+				w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", map[string]string{"turn_id": "a0"})
+				if w.Code != 200 {
+					t.Fatalf("retry=%d %s", w.Code, w.Body.String())
+				}
+			} else {
+				modelPauseDue(t, l)
+			}
 			// Recovery and the sweep share the queue; drain each round before refeeding.
 			for i := range 5 {
 				l.maybeRecoverTurns(time.Now().Add(time.Duration(i) * turnsEvery))

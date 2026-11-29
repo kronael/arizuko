@@ -73,7 +73,7 @@ refusal, every backend ends the turn as a result refused as `budget`
 (`isBudgetRefusal`, `ant/src/backend.ts:65`; never a provider failure), and the
 chassis submits `submit_turn` status `budget`. routd ends the turn once with the
 notice "Budget reached for today. Automatic retries stopped."
-(`routd/turns.go:155`): no replay, no instance breaker, no model pause
+(`routd/turns.go:155`): no replay and no instance breaker
 (`routd/turn_budget_test.go`). Dispatch stays blind to what a handler does.
 
 ## Acceptance
