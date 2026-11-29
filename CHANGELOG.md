@@ -13,6 +13,19 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.33] — 2026-11-29
+
+> arizuko v0.75.33 — one folder's limit stays in its folder
+>
+> GitHub deliveries no longer time out, and a provider limit on one folder no longer stops the others.
+>
+> • Reliability — gitd answers GitHub at once and delivers from its store, so webhooks no longer fail with 502; one folder's spend cap holds only that folder.
+> • Operators — the waiting-turns page shows each held turn with a Retry now button, and the grants, tokens and task-run pages load again.
+> • Memory — each group's daily and weekly memory jobs also refresh diary summaries, profiles and stale facts.
+> • Guests — the default guest size is 2047M, because a guest of exactly 2 GiB never boots.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
 ### Added
 
 - Every group keeps its memory on the schedule it already runs (BUGS `L974`),
@@ -20,6 +33,10 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   the `summary:` a diary day file lacks. The weekly `episodes week` run also
   runs `/users sweep`, a profile for each person in the week's transcripts, and
   `/find stale`, which re-verifies at most 10 facts older than 14 days.
+- routd serves the acl list over REST, `GET /v1/acl?folder=<folder>`, on the
+  handler of `list_acl` (L964). It is operator-only: a root operator token, or
+  `service:dashd` with `acl:read`, which authd adds to dashd's scopes.
+- The agent's `reply` writes an audit row, as every other recorded tool does.
 
 ### Changed
 
@@ -31,6 +48,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   one row due now with `POST /v1/turn_control/retry` (`retry_turn_control`): a
   deferred turn together with the breaker that holds its folder, or the breaker
   alone. A `model_pauses` table that a live instance already holds stays unread.
+- `RUNED_GUEST_MEM` defaults to `2047M`, and runed refuses a guest of exactly
+  2048 MiB at start (L975).
+- dashd reads every sibling `/v1` through one reader, gives every page one
+  skeleton and serves `/dash/me/env` from the secrets handlers; a wire test runs
+  its routd readers against routd's own handler.
 
 ### Fixed
 
@@ -45,6 +67,15 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   "Retry 1 at 2026-12-02 13:00:00 UTC" (L960). A time alone read as today.
 - routd stores a provider reason only when the retry policy names it, and
   `unknown` for any other string that a guest reports (L961).
+- gitd holds each accepted webhook in the store, answers 202 and posts it to
+  routd from the store (L969). GitHub cancels a delivery after 10 s and does not
+  resend it; in 24 h on sloth GitHub recorded 2628 of 7019 deliveries as 502.
+- dashd's grants, tokens and task-run pages decode what routd serves; they
+  showed an error banner (L964, L962, L963).
+- A task change or an invite revoke from the dashboard names the operator in
+  the audit row, not `rest:dashd` or `system` (L965, L966). The "no reply"
+  verdict on the status page has its style (L967).
+- MCP tool audit rows carry the turn id (L976).
 
 ### Removed
 

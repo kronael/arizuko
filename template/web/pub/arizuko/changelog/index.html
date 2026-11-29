@@ -30,6 +30,16 @@
 
       <p>What shipped, dated, terse. Reverse chronological. The chat broadcast for each release lives at the top of every block; the bullets below expand it for operators.</p>
 
+      <h2>arizuko v0.75.33 <span class="dim">&mdash; 29 November 2026</span></h2>
+      <p>GitHub deliveries no longer time out, and a provider limit on one folder no longer stops the others.</p>
+      <ul>
+        <li><strong>Reliability</strong> &mdash; gitd answers GitHub at once and delivers from its store, so webhooks no longer fail with 502; one folder&rsquo;s spend cap holds only that folder.</li>
+        <li><strong>Operators</strong> &mdash; the waiting-turns page shows each held turn with a Retry now button, and the grants, tokens and task-run pages load again.</li>
+        <li><strong>Memory</strong> &mdash; each group&rsquo;s daily and weekly memory jobs also refresh diary summaries, profiles and stale facts.</li>
+        <li><strong>Guests</strong> &mdash; the default guest size is <code>2047M</code>, because a guest of exactly 2 GiB never boots.</li>
+      </ul>
+      <p class="note">Full notes: <a href="https://github.com/kronael/arizuko/blob/main/CHANGELOG.md#v07533--2026-11-29">CHANGELOG &sect; v0.75.33</a>.</p>
+
       <h2>arizuko v0.75.32 <span class="dim">&mdash; 28 November 2026</span></h2>
       <p>A turn that cannot start yet now waits like any other retry, so the core is smaller and the chat stays quiet.</p>
       <ul>
@@ -634,7 +644,7 @@
 
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/changelog/index.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-26">2026-11-26</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-28">2026-11-28</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>
