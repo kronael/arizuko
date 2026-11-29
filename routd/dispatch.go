@@ -253,7 +253,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (hadOutput bool, r
 			}
 			return hadAny, l.holdModelInput(chatJID, topic, batch)
 		}
-		if errors.Is(derr, store.ErrModelPaused) {
+		if errors.Is(derr, store.ErrTurnDeferred) {
 			if gi > 0 {
 				l.advanceFinished(chatJID, folder, msgs, batch[0], marks)
 			}
@@ -510,7 +510,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 				rerr = err
 			}
 		}
-		if work.probe != nil && (!started || rerr == nil || errors.Is(rerr, store.ErrModelPaused)) {
+		if work.probe != nil && (!started || rerr == nil || errors.Is(rerr, store.ErrTurnDeferred)) {
 			if err := l.q.rearm(l, *work.probe); err != nil {
 				rerr = err
 			}

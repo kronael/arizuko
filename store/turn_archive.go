@@ -19,6 +19,8 @@ import (
 
 func init() { objstore.OrderedAttr(TurnArchive, AttrTurnStartedAt, tsWidth) }
 
+const retryRounds = 8
+
 var turnAttrs = []string{
 	attrTurnFolder, attrTurnTopic, attrTurnChatJID, attrTurnTrigger, attrTurnTriggerMsg,
 	attrTurnReturnTo, attrTurnRunID, attrTurnState, attrTurnRunReturned, attrTurnRetryCount,

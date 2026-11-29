@@ -237,7 +237,8 @@ func (l *Loop) noteParked(chatJID string) {
 	if l.deliver == nil {
 		return
 	}
-	if p, err := l.db.store().ReadModelPause(context.Background(), l.folderForJid(chatJID)); err != nil || p != nil {
+	control, _, err := l.db.store().ReadTurnControl(context.Background())
+	if err != nil || control.Holds(l.folderForJid(chatJID)) {
 		return
 	}
 	msgs, err := l.db.NewMessagesForChat(chatJID, l.db.GetAgentCursor(chatJID), pollBatch)

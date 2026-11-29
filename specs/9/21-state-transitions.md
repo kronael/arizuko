@@ -240,7 +240,7 @@ persisted; `M` means memory. References name the implementation, not a second po
 | Approval read failure: `routd/pending_actions.go`, `approval_work.go`                                                             | Repeat after 2 s until hold/caller deadline                                                        | Caller error or verdict; M waiter, verdict work P                | Shared read policy; unchanged held rows still own no timer                   |
 | Auth refresh: `ipc/extcall.go`                                                                                                    | Once after 401, only with a changed credential                                                     | Agent sees final error; M                                        | Protocol repair exception; unchanged secret never retries                    |
 | CAS: `objstore/{protocol,consistent,reach,indexed}.go`                                                                            | 8 or 16 immediate conflicts; actual errors return                                                  | Refusal/error; M                                                 | Concurrency protocol exception: no failed external operation to reschedule   |
-| Domain CAS: `store/{messages,turn_archive,model_pauses,message_delivery}.go`, `onbod/main.go`, `emaid/emaistore/email_threads.go` | Bounded immediate version races, generally 3/8/16                                                  | Refusal/error; M                                                 | Same CAS exception; preserve atomic semantic guards                          |
+| Domain CAS: `store/{messages,turn_archive,folder_scope,message_delivery}.go`, `onbod/main.go`, `emaid/emaistore/email_threads.go` | Bounded immediate version races, generally 3/8/16                                                  | Refusal/error; M                                                 | Same CAS exception; preserve atomic semantic guards                          |
 | Ant fresh session: `ant/src/index.ts`                                                                                             | One fresh-session attempt after unusable continuity                                                | Turn failure; M                                                  | Protocol repair exception; never replay a completed side effect              |
 | Ant provider: `ant/src/{claude,codex,pi}.ts`                                                                                      | Claude SDK-owned; Codex stops after 3 WAITING events; pi max2, 2–10 s, provider retries0           | Provider failure to routd; M                                     | Provider protocol stays distinct; common classification/notice where exposed |
 | Browser SSE: `webd/route_token.go`, `assets/arizuko-client.js`                                                                    | Fixed 3 s / native EventSource reconnect; unbounded                                                | Connection UI/error callback; M                                  | Shared connection budget and notice; preserve event replay cursor            |
@@ -638,7 +638,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: keep retry facts and archived history keyed by start time
   names: [archivedTurnsSince, MigrateTurnArchive, turnAttrs]
   never: drops an existing migration
-- path: store/model_pauses.go (changed)
+- path: store/folder_scope.go (changed)
   job: fence folder retirement against the stored turn state
   names: [retireFolderTurns]
   never: retires input owned by another folder
@@ -658,9 +658,9 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: preserve attempt facts in the existing archive journey
   names: [TestFinishedTurnMovesToTheArchiveWhole]
   never: drops provider classification at completion
-- path: store/model_pauses_test.go (changed)
+- path: store/provider_failure_test.go (changed)
   job: verify provider facts share the existing atomic refusal write
-  names: [recordPause, TestModelPauseStoreErrorsHoldAndRefusalIsAtomic]
+  names: [recordRefusal, TestProviderRefusalWriteErrorChangesNothing]
   never: infers classification in the storage writer
 - path: store/README.md (changed)
   job: document the stored attempt classification
@@ -737,14 +737,10 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: model transient provider outcomes with nonterminal runtime verdicts
   names: [pauseProvider.Run, admissionProvider.Run]
   never: removes explicit terminal-outage coverage
-- path: dashd/model_pauses_test.go and cmd/arizuko/model_pauses_test.go (changed)
-  job: supply classification in direct refusal-writer fixtures
-  names:
-    [
-      TestModelPausesDashboardOperatorClearAndAudit,
-      TestModelPausesCLIUsesOperatorResourceAndAudit,
-    ]
-  never: changes operator production behavior
+- path: dashd/turn_control_test.go (changed)
+  job: drive the operator's retry of a deferred turn through routd's API
+  names: [TestTurnControlDashboardOperatorRetryAndAudit]
+  never: writes the turn or the breaker from dashd
 - path: routd/README.md (changed)
   job: document refusal classification and terminal notices
   names: [provider refusal]

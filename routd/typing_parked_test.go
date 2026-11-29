@@ -109,6 +109,33 @@ func TestTyping_ParkedChatDroppedClears(t *testing.T) {
 	}
 }
 
+// A chat that parks while the breaker holds its folder starts no typing, because
+// no run follows until a probe passes. A hold on another folder does not
+// silence it.
+func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
+	dl := &typingDeliverer{}
+	db, srv := newTypingRoutd(t, &stubRunner{t: t}, dl)
+	const jid = "slack:T/C/U1"
+	seedTypingMsg(t, db, srv, jid)
+	held := store.TurnControlState{Phase: "open", Episode: "e", NextProbeAt: time.Now().Add(time.Hour)}
+	if ok, err := db.store().WriteTurnControl(t.Context(), nil, held); err != nil || !ok {
+		t.Fatalf("hold every folder: %v %v", ok, err)
+	}
+	srv.loop.noteParked(jid)
+	if hasTyping(dl, jid, true) {
+		t.Fatalf("a chat in a held folder shows typing: %+v", dl.snapshot())
+	}
+	elsewhere := held
+	elsewhere.Folder = "other"
+	if ok, err := db.store().WriteTurnControl(t.Context(), &held, elsewhere); err != nil || !ok {
+		t.Fatalf("hold another folder: %v %v", ok, err)
+	}
+	srv.loop.noteParked(jid)
+	if !hasTyping(dl, jid, true) {
+		t.Fatalf("a hold on another folder silenced this chat: %+v", dl.snapshot())
+	}
+}
+
 // seedThreadMsg ingests an addressed message posted in thread topic of jid.
 func seedThreadMsg(t *testing.T, db *DB, srv *Server, jid, topic string) {
 	t.Helper()

@@ -2,7 +2,6 @@ package routd
 
 import (
 	"context"
-	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -54,17 +53,6 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			pause, err := db.store().ReadModelPause(t.Context(), "a")
-			if err != nil {
-				t.Fatal(err)
-			}
-			ws := &store.WriteSet{}
-			if err := db.store().ClearModelPauseInto(ws, *pause, errors.New("changed")); err != nil {
-				t.Fatal(err)
-			}
-			if err := db.store().Apply(t.Context(), ws); err != nil {
-				t.Fatal(err)
-			}
 			old, _ := db.GetTurnContext("held")
 			if _, err := l.q.complete(l, old, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
 				t.Fatal(err)
@@ -87,7 +75,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			close(gate.release)
 			callbackErr := <-done
 			tc, ok := db.GetTurnContext("held")
-			currentPause, err := db.store().ReadModelPause(t.Context(), "a")
+			control, _, err := db.store().ReadTurnControl(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -96,8 +84,9 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 				t.Fatal(err)
 			}
 			<-runDone
-			if callbackErr == nil || !ok || tc.AttemptID == "old" || tc.State != store.TurnRunning || recorded || currentPause != nil {
-				t.Fatalf("stale callback: err=%v context=%+v pause=%+v", callbackErr, tc, currentPause)
+			if callbackErr == nil || !ok || tc.AttemptID == "old" || tc.State != store.TurnRunning || recorded ||
+				control.Phase != "probe" || control.ProbeAttemptID != tc.AttemptID {
+				t.Fatalf("stale callback: err=%v context=%+v control=%+v", callbackErr, tc, control)
 			}
 		})
 	}

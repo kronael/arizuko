@@ -265,7 +265,4 @@ func TestMissingGroupAtAdmissionLeavesInputUnanswered(t *testing.T) {
 	if db.GetAgentCursor("web:a") != "" || len(provider.runs) != 0 || len(deliver.sentMsgs()) != 0 {
 		t.Fatalf("input consumed or answered: cursor=%q runs=%d notices=%v", db.GetAgentCursor("web:a"), len(provider.runs), deliver.sentMsgs())
 	}
-	if p, err := db.store().ReadModelPause(t.Context(), "a"); err != nil || p != nil {
-		t.Fatalf("pause: %+v err=%v", p, err)
-	}
 }

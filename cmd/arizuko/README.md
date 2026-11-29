@@ -4,7 +4,7 @@ cmd/arizuko builds the `arizuko` binary, the command line of the operator. It cr
 
 ## Where the CLI runs
 
-The CLI runs on the host of the instance. Every command except `talk`, `probe` and `model-pauses` takes `-i/--instance NAME` anywhere before `--`; without it the command uses the configured default. `-h/--help` after a command prints its usage to stdout and exits 0; `arizuko -h` prints the usage of all commands. `instanceDir` resolves the data directory `/srv/data/arizuko_<name>`, or `$ARIZUKO_DATA_DIR/arizuko_<name>`, or `$PREFIX/data/arizuko_<name>`. It then loads the `.env` of the instance into its own environment. A command that reads or writes rows opens the store of the owner directly through `DYNAMODB_URL`. So the store server must run, and the owner daemon must have booted once. Most commands call no daemon. These commands need more:
+The CLI runs on the host of the instance. Every command except `talk` and `probe` takes `-i/--instance NAME` anywhere before `--`; without it the command uses the configured default. `-h/--help` after a command prints its usage to stdout and exits 0; `arizuko -h` prints the usage of all commands. `instanceDir` resolves the data directory `/srv/data/arizuko_<name>`, or `$ARIZUKO_DATA_DIR/arizuko_<name>`, or `$PREFIX/data/arizuko_<name>`. It then loads the `.env` of the instance into its own environment. A command that reads or writes rows opens the store of the owner directly through `DYNAMODB_URL`. So the store server must run, and the owner daemon must have booted once. Most commands call no daemon. These commands need more:
 
 - `run`, `pair` and `status` call `docker compose`.
 - `chat` needs `claude` and `socat` on the path, and the IPC socket of the instance.
@@ -25,8 +25,6 @@ Instance:
 - `arizuko images [-i NAME] [--prune]` lists every `rootfs-*` and `kernel-*` tree in `<data_dir>/images/` with its size, and marks the in-use trees. `--prune` removes every other tree. The in-use trees are the ones that `RUNED_ROOTFS_DIR` and `RUNED_KERNEL_DIR` name in the `.env` of the instance. The command reads that file itself, so run it as root. It refuses if either key is unset, names a path outside `images/`, or names a tree that is not on disk. It removes nothing while a mount exists at or under a tree that it would remove. It checks the `mountinfo` of every process, because the guest mounts live in the namespace of runed. It removes only direct children of `images/`, and never a symlink.
 - `arizuko proxy-config [-i NAME] [--listen :8080] [--forward-auth <host:port>]` renders the live route table as a Caddyfile. Without `--forward-auth`, every authenticated route renders as a 503 and never as an open hop.
 - `arizuko probe <base-url> [--token|-t T] [--foreign-folder F]` checks a deployed component against the component environment. `ARCHITECTURE.md` section "Decided, and why" describes that environment. Go tests read the source, and this command reads the instance. A daemon can pass every test and still ship with `openapi.json` behind auth, or with a gate unwired. The command detects paths that the document advertises and the mux does not serve, and never the reverse. proxyd answers every path from a `/` catch-all, so "it responded" never proves that a resource is mounted there.
-
-- `arizuko model-pauses list|clear [--folder FOLDER] [--url|-u URL] [--token|-t BEARER]` lists folder pauses or clears one through routd's operator-only `model_pauses` API. `ROUTER_URL` and `ARIZUKO_TOKEN` supply the defaults. `clear` requires `--folder` and reads its current episode and probe attempt before submitting a guarded clear. A changed pause returns a conflict. The command runs remotely without `-i` or a store connection.
 
 Groups and access:
 
@@ -183,8 +181,6 @@ operator ──► arizuko ──► instance .env and env/operator.env
 | `ARIZUKO_CHAT_URL`                           | unset                             | talk fallback public instance URL.                                                  |
 | `ARIZUKO_CHAT_TOKEN`                         | unset                             | talk fallback bearer or send route token; these commands use different token types. |
 | `ARIZUKO_CHAT_GROUP`                         | unset                             | talk fallback folder selection.                                                     |
-| `ROUTER_URL`                                 | unset                             | Remote model-pauses base URL when no URL flag is supplied.                          |
-| `ARIZUKO_TOKEN`                              | unset                             | Remote model-pauses bearer.                                                         |
 | `EXTENDDB_PASSWORD`                          | required for enrollment           | Store management admin password; never written to generated daemon env.             |
 | `DYNAMODB_URL`                               | required for store commands       | Instance store endpoint.                                                            |
 | `AWS_REGION`                                 | driver default us-east-1          | Store signing region; generate requires an explicit region.                         |
@@ -206,7 +202,7 @@ It uses the owners' shared schema and handlers. It writes CLI audit events to th
 
 Direct `send --wait` reads replies every 1 s, waits up to 120 s for the first reply, and stops after 15 s of quiet.
 Route-token `send --wait` and `--stream` use the same replaying SSE stream with no total body deadline. The send POST uses 30 s; talk MCP calls use 60 s.
-`probe` uses a 10 s client timeout; `model-pauses` uses 15 s.
+`probe` uses a 10 s client timeout.
 A successful direct inject means queued input, not proof that runed started or that an answer reached a platform.
 Store failure returns a nonzero status; no local fallback database holds the write.
 Remote HTTP refusal or SSE failure reports the daemon error to the terminal.
@@ -215,5 +211,5 @@ Grep the terminal for `Failed: inject`, `Failed: poll`, `round failed`, and the 
 The CLI has no daemon poll loop or automatic restart policy.
 
 Sources: [dispatch and paths](main.go), [instance arguments](instance_args.go), [send timers](send.go),
-[talk config](talk_config.go), [model pauses](model_pauses.go), [store enrollment](extenddb.go),
+[talk config](talk_config.go), [store enrollment](extenddb.go),
 [owner reach](../../store/owner_reach.go).

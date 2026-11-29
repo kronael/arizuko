@@ -16,11 +16,17 @@ type TurnControlState struct {
 	Phase   string
 	Episode string
 	// Folder is the one folder an open breaker holds. Empty holds every folder.
-	Folder         string
+	Folder string
+	// Reason is the provider's reason when a provider refusal opened the breaker.
+	Reason         string
 	NextProbeAt    time.Time
 	ProbeTurnID    string
 	ProbeAttemptID string
 	Successor      bool
+}
+
+func (c TurnControlState) Holds(folder string) bool {
+	return c.Phase != "" && c.Phase != "closed" && (c.Folder == "" || c.Folder == folder)
 }
 
 type TurnAdmission struct {
@@ -53,7 +59,7 @@ func (s *Store) ReadTurnControl(ctx context.Context) (TurnControlState, bool, er
 		return TurnControlState{}, false, err
 	}
 	return TurnControlState{Phase: it.Attrs["phase"], Episode: it.Attrs["episode"],
-		Folder: it.Attrs["folder"], NextProbeAt: at,
+		Folder: it.Attrs["folder"], Reason: it.Attrs["reason"], NextProbeAt: at,
 		ProbeTurnID: it.Attrs["probe_turn_id"], ProbeAttemptID: it.Attrs["probe_attempt_id"],
 		Successor: it.Attrs["successor"] == flagSet}, true, nil
 }
@@ -64,6 +70,7 @@ func controlAttrs(state TurnControlState) map[string]string {
 		attrs["next_probe_at"] = core.TS(state.NextProbeAt)
 	}
 	setAttr(attrs, "folder", state.Folder)
+	setAttr(attrs, "reason", state.Reason)
 	setAttr(attrs, "probe_turn_id", state.ProbeTurnID)
 	setAttr(attrs, "probe_attempt_id", state.ProbeAttemptID)
 	if state.Successor {
@@ -79,14 +86,14 @@ func controlWrite(before *TurnControlState, after TurnControlState) objstore.Wri
 		write.Op = objstore.Update
 		write.Cond = objstore.Cond{}
 		old := controlAttrs(*before)
-		for _, name := range []string{"phase", "episode", "folder", "next_probe_at", "probe_turn_id", "probe_attempt_id", "successor"} {
+		for _, name := range []string{"phase", "episode", "folder", "reason", "next_probe_at", "probe_turn_id", "probe_attempt_id", "successor"} {
 			cmp := objstore.Cmp{Attr: name, Op: objstore.Eq, Value: old[name]}
 			if _, ok := old[name]; !ok {
 				cmp.Op = objstore.Absent
 			}
 			write.Cond.Where = append(write.Cond.Where, cmp)
 		}
-		write.Remove = missingAttrs(attrs, "folder", "next_probe_at", "probe_turn_id", "probe_attempt_id", "successor")
+		write.Remove = missingAttrs(attrs, "folder", "reason", "next_probe_at", "probe_turn_id", "probe_attempt_id", "successor")
 	}
 	return write
 }
@@ -171,7 +178,7 @@ func (s *Store) SavePendingTurn(ctx context.Context, tc TurnContext, priorCursor
 		objstore.Write{Op: objstore.Update, Entity: Chats, Key: chat, Attrs: map[string]string{AttrChatAgentCursor: max(priorCursor, tc.InputLast)}, Cond: objstore.Cond{Where: []objstore.Cmp{cursor}}})
 }
 
-func (s *Store) RecordControlledProviderFailure(ctx context.Context, tc TurnContext, before, after *ModelPause, controlBefore, controlAfter *TurnControlState) (bool, error) {
+func (s *Store) RecordControlledProviderFailure(ctx context.Context, tc TurnContext, controlBefore, controlAfter *TurnControlState) (bool, error) {
 	key, err := turnKey(tc.TurnID)
 	if err != nil {
 		return false, err
@@ -180,18 +187,12 @@ func (s *Store) RecordControlledProviderFailure(ctx context.Context, tc TurnCont
 	if err != nil {
 		return false, err
 	}
-	if (tc.ProviderFailureKind != "transient" && tc.ProviderFailureKind != "permanent") || tc.AttemptID == "" || tc.ProviderFailureAttempt == tc.AttemptID || after == nil || after.Folder != tc.Folder || controlAfter == nil {
+	if (tc.ProviderFailureKind != "transient" && tc.ProviderFailureKind != "permanent") || tc.AttemptID == "" || tc.ProviderFailureAttempt == tc.AttemptID || controlAfter == nil {
 		return false, fmt.Errorf("record provider failure %s: invalid binding", tc.TurnID)
 	}
 	marker := objstore.Cmp{Attr: "provider_failure_attempt", Op: objstore.Eq, Value: tc.ProviderFailureAttempt}
 	if tc.ProviderFailureAttempt == "" {
 		marker.Op = objstore.Absent
-	}
-	pause := modelPauseWrite(after)
-	pause.Cond = modelPauseCond(before)
-	if before != nil {
-		pause.Op = objstore.Update
-		pause.Remove = missingAttrs(pause.Attrs, "next_attempt_at")
 	}
 	attrs := map[string]string{"provider_failure_attempt": tc.AttemptID, "provider_failure_kind": tc.ProviderFailureKind, "status_owed": "waiting", "failure_cause": tc.FailureCause}
 	var remove []string
@@ -201,7 +202,7 @@ func (s *Store) RecordControlledProviderFailure(ctx context.Context, tc TurnCont
 		attrs["next_attempt_at"] = core.TS(tc.NextAttemptAt)
 	}
 	return s.TryWriteEntities(ctx, []objstore.Check{{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}}},
-		pause, controlWrite(controlBefore, *controlAfter), objstore.Write{
+		controlWrite(controlBefore, *controlAfter), objstore.Write{
 			Op: objstore.Update, Entity: TurnContexts, Key: key,
 			Attrs: attrs, Remove: remove,
 			Cond: objstore.Cond{Where: []objstore.Cmp{
@@ -330,6 +331,25 @@ func (s *Store) ClaimDeferredTurn(ctx context.Context, tc TurnContext, attemptID
 }
 
 func (s *Store) RequeueDeferredTurn(ctx context.Context, tc TurnContext, due time.Time) (bool, error) {
+	return s.requeueTurn(ctx, tc, due, nil)
+}
+
+// RetryNow makes the breaker, tc, or both due at now in one guarded batch. A
+// nil control leaves the breaker as it is; a nil tc requeues no turn.
+func (s *Store) RetryNow(ctx context.Context, control *TurnControlState, tc *TurnContext, now time.Time) (bool, error) {
+	var writes []objstore.Write
+	if control != nil {
+		due := *control
+		due.NextProbeAt = now
+		writes = append(writes, controlWrite(control, due))
+	}
+	if tc == nil {
+		return s.TryWriteEntities(ctx, nil, writes...)
+	}
+	return s.requeueTurn(ctx, *tc, now, writes)
+}
+
+func (s *Store) requeueTurn(ctx context.Context, tc TurnContext, due time.Time, others []objstore.Write) (bool, error) {
 	key, err := turnKey(tc.TurnID)
 	if err != nil {
 		return false, err
@@ -347,11 +367,11 @@ func (s *Store) RequeueDeferredTurn(ctx context.Context, tc TurnContext, due tim
 		where = append(where, attrIs("next_attempt_at", core.TS(tc.NextAttemptAt)))
 	}
 	return s.TryWriteEntities(ctx, []objstore.Check{{Entity: Groups, Key: group,
-		Cond: objstore.Cond{Item: objstore.ItemPresent}}}, objstore.Write{
+		Cond: objstore.Cond{Item: objstore.ItemPresent}}}, append(others, objstore.Write{
 		Op: objstore.Update, Entity: TurnContexts, Key: key,
 		Attrs: map[string]string{attrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(due)},
 		Cond:  objstore.Cond{Where: where},
-	})
+	})...)
 }
 
 func (s *Store) ClaimControlledTurn(ctx context.Context, tc TurnContext,

@@ -16,7 +16,6 @@ const (
 	GitHubSourcesName     = "github_sources"
 	GroupsName            = "groups"
 	InstalledPackagesName = "installed_packages"
-	ModelPausesName       = "model_pauses"
 	InvitesName           = "invites"
 	NetworkRulesName      = "network_rules"
 	PendingActionsName    = "pending_actions"
@@ -29,6 +28,7 @@ const (
 	SecretsName           = "secrets"
 	SessionsName          = "sessions"
 	SigningKeysName       = "signing_keys"
+	TurnControlName       = "turn_control"
 	TurnUsageName         = "turn_usage"
 	WebRoutesName         = "web_routes"
 )

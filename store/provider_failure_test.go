@@ -11,96 +11,45 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-func openPause(t *testing.T, s *Store, id string, now time.Time) *ModelPause {
-	t.Helper()
-	if _, exists := s.GroupByFolder("g"); !exists {
-		if err := s.PutGroup(core.Group{Folder: "g"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if live, err := s.OpenTurnContext(id, "g", "", "web:g", "u", "", nil); err != nil || !live {
-		t.Fatalf("open turn: %v %v", live, err)
-	}
-	tc, _ := s.TurnContextOf(id)
-	p, err := recordPause(s, tc, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return p
-}
-
-func recordPause(s *Store, tc TurnContext, now time.Time) (*ModelPause, error) {
-	p := &ModelPause{Folder: tc.Folder, Reason: "rate_limit", Evidence: "rate_limit", OpenedAt: core.TS(now), Attempts: 1}
+func recordRefusal(s *Store, tc TurnContext, now time.Time) (bool, error) {
 	before, exists, err := s.ReadTurnControl(context.Background())
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	var prior *TurnControlState
 	if exists {
 		prior = &before
 	}
 	tc.ProviderFailureKind = "transient"
-	_, err = s.RecordControlledProviderFailure(context.Background(), tc, nil, p, prior,
-		&TurnControlState{Phase: "open", Episode: tc.AttemptID, NextProbeAt: now.Add(time.Minute)})
-	return p, err
+	return s.RecordControlledProviderFailure(context.Background(), tc, prior,
+		&TurnControlState{Phase: "open", Episode: tc.AttemptID, Reason: "rate_limit", NextProbeAt: now.Add(time.Minute)})
 }
 
-func TestModelPauseDeletedWithFolder(t *testing.T) {
-	s := openEntities(t)
-	openPause(t, s, "oldest", time.Now())
-	if _, _, err := s.DeleteGroup("g"); err != nil {
-		t.Fatal(err)
-	}
-	if p, err := s.ReadModelPause(t.Context(), "g"); err != nil || p != nil {
-		t.Fatalf("pause after folder deletion: %+v %v", p, err)
-	}
+type failingWrites struct{ objstore.Store }
+
+func (s failingWrites) GuardedBatch(context.Context, []objstore.Check, []objstore.Write) (bool, error) {
+	return false, errors.New("claim unavailable")
 }
 
-type pauseFaultStore struct {
-	objstore.Store
-	failRead, failWrite bool
-}
-
-func (s pauseFaultStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if s.failRead && q.Entity == ModelPauses {
-		return nil, errors.New("pause read unavailable")
-	}
-	return s.Store.Query(ctx, q)
-}
-
-func (s pauseFaultStore) GuardedBatch(ctx context.Context, c []objstore.Check, w []objstore.Write) (bool, error) {
-	if s.failWrite {
-		return false, errors.New("claim unavailable")
-	}
-	return s.Store.GuardedBatch(ctx, c, w)
-}
-
-func TestModelPauseStoreErrorsHoldAndRefusalIsAtomic(t *testing.T) {
+func TestProviderRefusalWriteErrorChangesNothing(t *testing.T) {
 	s := openEntities(t)
 	if err := s.PutGroup(core.Group{Folder: "g"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, fault := range []pauseFaultStore{{Store: s.Obj(), failRead: true}, {Store: s.Obj(), failWrite: true}} {
-		broken := NewOver(fault)
-		if fault.failRead {
-			if _, err := broken.ReadModelPause(t.Context(), "g"); err == nil {
-				t.Fatal("read error swallowed")
-			}
-		} else if _, err := broken.OpenTurnContext("blocked", "g", "", "web:g", "u", "", nil); err == nil {
-			t.Fatal("write error admitted turn")
-		}
+	broken := NewOver(failingWrites{s.Obj()})
+	if _, err := broken.OpenTurnContext("blocked", "g", "", "web:g", "u", "", nil); err == nil {
+		t.Fatal("write error admitted turn")
 	}
 	_, _ = s.OpenTurnContext("t", "g", "", "web:g", "u", "", nil)
 	tc, _ := s.TurnContextOf("t")
-	broken := NewOver(pauseFaultStore{Store: s.Obj(), failWrite: true})
-	if _, err := recordPause(broken, tc, time.Now()); err == nil {
+	if _, err := recordRefusal(broken, tc, time.Now()); err == nil {
 		t.Fatal("refusal write error swallowed")
 	}
-	if p, _ := s.ReadModelPause(t.Context(), "g"); p != nil {
-		t.Fatal("pause landed without attempt")
+	if _, exists, _ := s.ReadTurnControl(t.Context()); exists {
+		t.Fatal("breaker opened without the attempt")
 	}
 	if tc, _ := s.TurnContextOf("t"); tc.State != TurnRunning || tc.ProviderFailureAttempt != "" {
-		t.Fatalf("attempt changed without pause: %+v", tc)
+		t.Fatalf("attempt changed without the breaker: %+v", tc)
 	}
 }
 
@@ -116,7 +65,7 @@ func (s *refusalBeforeRetire) GuardedBatch(ctx context.Context, checks []objstor
 			if retiring && write.Attrs[attrTurnState] == TurnDone {
 				s.fired = true
 				tc, _ := NewOver(s.Store).TurnContextOf("running")
-				if _, err := recordPause(NewOver(s.Store), tc, time.Now()); err != nil {
+				if _, err := recordRefusal(NewOver(s.Store), tc, time.Now()); err != nil {
 					return false, err
 				}
 				break
@@ -164,7 +113,7 @@ type deleteBeforeRefusal struct {
 
 func (s *deleteBeforeRefusal) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, write := range writes {
-		if !s.fired && write.Entity == ModelPauses && write.Op != objstore.Delete {
+		if !s.fired && write.Attrs["provider_failure_attempt"] != "" {
 			s.fired = true
 			if _, _, err := NewOver(s.Store).DeleteGroup("g"); err != nil {
 				return false, err
@@ -186,16 +135,16 @@ func TestDeleteFolderDefeatsInFlightRefusal(t *testing.T) {
 	}
 	gate := &deleteBeforeRefusal{Store: s.Obj()}
 	tc, _ := s.TurnContextOf("running")
-	if _, err := recordPause(NewOver(gate), tc, time.Now()); err != nil {
-		t.Fatal(err)
+	if ok, err := recordRefusal(NewOver(gate), tc, time.Now()); err != nil || ok {
+		t.Fatalf("refusal of a deleted folder: %v %v", ok, err)
 	}
 	turn, ok := s.TurnContextOf("running")
 	cursor, err := s.AgentCursor("web:g")
 	if !gate.fired || !ok || turn.State != TurnDone || !turn.RunReturned || err != nil || cursor != admission.InputLast {
 		t.Fatalf("stale refusal changed retired turn: fired=%v turn=%+v cursor=%q err=%v", gate.fired, turn, cursor, err)
 	}
-	if pause, err := s.ReadModelPause(t.Context(), "g"); err != nil || pause != nil {
-		t.Fatalf("stale refusal restored pause: %+v %v", pause, err)
+	if control, exists, err := s.ReadTurnControl(t.Context()); err != nil || exists {
+		t.Fatalf("stale refusal opened the breaker: %+v %v", control, err)
 	}
 }
 
@@ -266,8 +215,5 @@ func TestAdmissionMissingGroup(t *testing.T) {
 	}
 	if _, exists := s.TurnContextOf("target"); exists {
 		t.Fatal("turn created for missing group")
-	}
-	if p, err := s.ReadModelPause(t.Context(), "g"); err != nil || p != nil {
-		t.Fatalf("pause: %+v err=%v", p, err)
 	}
 }

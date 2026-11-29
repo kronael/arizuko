@@ -121,12 +121,11 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 		t.Fatal(err)
 	}
 	later, _ := db.GetTurnContext("later-refusal")
-	if _, err := l.q.refuse(l, later, "authentication", time.Time{}); err != nil {
+	if err := l.q.refuse(l, later, "authentication", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	pause, err := db.store().ReadModelPause(t.Context(), "a")
-	if err != nil || pause == nil || pause.Reason != "authentication" {
-		t.Fatalf("later pause: %+v %v", pause, err)
+	if control, _, err := db.store().ReadTurnControl(t.Context()); err != nil || control.Reason != "authentication" {
+		t.Fatalf("later refusal reason: %+v %v", control, err)
 	}
 	now = reset.Add(time.Minute)
 	processPauseChat(t, l, "web:b")
@@ -171,9 +170,8 @@ func TestTurnControlProviderExhaustion(t *testing.T) {
 			}
 			tc, _ := db.GetTurnContext("refused")
 			control, _, _ := db.store().ReadTurnControl(t.Context())
-			pause, _ := db.store().ReadModelPause(t.Context(), "a")
-			if len(p.runs) != 10 || tc.State != store.TurnDone || tc.RetryCount != 9 || pause == nil || control.Phase != "open" || control.ProbeTurnID != "" || !control.NextProbeAt.Equal(now.Add(time.Hour)) {
-				t.Fatalf("exhaustion: runs=%d turn=%+v control=%+v pause=%+v", len(p.runs), tc, control, pause)
+			if len(p.runs) != 10 || tc.State != store.TurnDone || tc.RetryCount != 9 || control.Reason != "outage" || control.Phase != "open" || control.ProbeTurnID != "" || !control.NextProbeAt.Equal(now.Add(time.Hour)) {
+				t.Fatalf("exhaustion: runs=%d turn=%+v control=%+v", len(p.runs), tc, control)
 			}
 			pauseInput(t, db, "web:b", "next", "v", "next", now)
 			processPauseChat(t, l, "web:b")
@@ -255,30 +253,6 @@ func TestTurnControlProviderTransportFailure(t *testing.T) {
 	tc, _ = db.GetTurnContext("refused")
 	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || len(p.kills) != 2 {
 		t.Fatalf("confirmed provider execution not deferred: %+v", tc)
-	}
-}
-
-func TestTurnControlManualClear(t *testing.T) {
-	db, l, p, _ := pauseFixture(t, "rate_limit")
-	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
-	processPauseChat(t, l, "web:a")
-	control, _, _ := db.store().ReadTurnControl(t.Context())
-	pause, _ := db.store().ReadModelPause(t.Context(), "a")
-	ws := &store.WriteSet{}
-	if err := db.store().ClearModelPauseInto(ws, *pause, errors.New("changed")); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.store().Apply(t.Context(), ws); err != nil {
-		t.Fatal(err)
-	}
-	processPauseChat(t, l, "web:a")
-	after, _, _ := db.store().ReadTurnControl(t.Context())
-	if control != after || len(p.runs) != 1 {
-		t.Fatal("metadata clear changed breaker")
-	}
-	providerDue(t, l, "refused")
-	if len(p.runs) != 2 {
-		t.Fatal("metadata clear lost deferred input")
 	}
 }
 
@@ -391,7 +365,7 @@ func TestTurnControlProviderEpisodeFence(t *testing.T) {
 		t.Fatalf("probe admission: %v %v", ok, err)
 	}
 	other, _ := db.GetTurnContext("older")
-	if _, err := l.q.refuse(l, other, "outage", time.Time{}); err != nil {
+	if err := l.q.refuse(l, other, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	before, _, _ := db.store().ReadTurnControl(t.Context())

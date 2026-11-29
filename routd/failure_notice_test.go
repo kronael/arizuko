@@ -74,8 +74,8 @@ func TestFailureNoticePerChat(t *testing.T) {
 		if _, err := loop.processGroupMessages(step.jid); err != nil {
 			t.Fatal(err)
 		}
-		if pause, err := db.store().ReadModelPause(t.Context(), "a"); err != nil || pause != nil {
-			t.Fatalf("raw failure prose paused the instance: %+v %v", pause, err)
+		if control, _, err := db.store().ReadTurnControl(t.Context()); err != nil || control.Holds("other") {
+			t.Fatalf("raw failure prose paused the instance: %+v %v", control, err)
 		}
 		var got []string
 		for _, send := range dl.sentMsgs() {

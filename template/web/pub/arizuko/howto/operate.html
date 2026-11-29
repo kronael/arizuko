@@ -216,13 +216,13 @@ routd ──► adapter ──► platform reply</code></pre>
     <h3 id="model-pause">A provider refusal saves messages until access returns</h3>
     <dl>
       <dt>Read</dt>
-      <dd>The chat says <code>Model unavailable. Retry scheduled. Retry 1 at &lt;time&gt; UTC.</code> Open <code>/dash/model-pauses/</code> for the reporting folder, reason, next attempt, attempt count and queued input count.</dd>
+      <dd>The chat says <code>Model unavailable. Retry scheduled. Retry 1 at &lt;time&gt; UTC.</code> Open <code>/dash/turn-control/</code> for the waiting turn, its folder, cause, retry count and next attempt, and for the breaker row with the provider's reason.</dd>
       <dt>Cause</dt>
       <dd>The provider reports a spend limit, rate limit, refused authentication or outage. The refusal opens the instance breaker, so no new agent starts in any folder. Already-admitted turns may finish. The first retry is never earlier than the provider's reset time.</dd>
       <dt>Fix</dt>
-      <dd>Restore provider access and wait for the next automatic attempt. A retry without a refusal closes the breaker and runs the saved input. <strong>Clear pause</strong> removes a folder's row only; it does not close the breaker. The remote CLI also supports <a href="../reference/cli.html#model-pauses"><code>arizuko model-pauses list|clear</code></a>. A new refusal opens another pause.</dd>
+      <dd>Restore provider access, then wait for the next automatic attempt or press <strong>Retry now</strong> on the waiting turn. The retry makes the turn and the breaker due, and the turn runs at most 30 seconds later. A retry without a refusal closes the breaker and runs the saved input. A new refusal opens the breaker again.</dd>
       <dt>Source</dt>
-      <dd><a href="../concepts/retries.html#provider-pause">Provider pauses</a> describes the saved input and probe rules. <a href="../reference/mcp.html#list_model_pauses">Operator MCP tools</a> share the same resource.</dd>
+      <dd><a href="../concepts/retries.html#provider-pause">Provider pauses</a> describes the saved input and probe rules. <a href="../reference/mcp.html#list_turn_control">Operator MCP tools</a> share the same resource.</dd>
     </dl>
 
     <h3 id="unanswered">A chat without a matching route gets no reply</h3>
@@ -246,7 +246,7 @@ routd ──► adapter ──► platform reply</code></pre>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/howto/operate.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-11">2026-11-11</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-14">2026-11-14</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

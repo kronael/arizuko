@@ -103,7 +103,6 @@ const (
 	// RunTurns holds one item per (run, turn) the run carried, addressed by the
 	// run id, then the turn id, with the chat whose typing indicator the run owns.
 	RunTurns    = "run_turns"
-	ModelPauses = "model_pauses"
 	TurnControl = "turn_control"
 
 	// Messages holds one item per message routd has appended, addressed by the
@@ -168,7 +167,7 @@ var EntitiesByOwner = map[string][]string{
 		GitHubSources, GDriveFiles,
 		Chats, Sessions, ChatReplyState, SystemMessages, UserProfiles,
 		TurnResults, GroupWatchers, TaskRunLogs, TurnContexts, TurnArchive, RunTurns,
-		ModelPauses, TurnControl,
+		TurnControl,
 		Messages, MessageFolders, MessageFolderCounts, MessageActivity, MessageDelivery,
 	},
 	OwnerOnbod: {Onboarding, OnboardingGates, Invites, InviteRedemptions, OnboardingWork, objstore.IndexEntity},

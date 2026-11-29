@@ -139,8 +139,7 @@ func (q *turnControl) admit(l *Loop, tc TurnContext, admission *store.TurnAdmiss
 		admission.ControlBefore = &before
 	}
 	work := turnWork{}
-	held := exists && before.Phase != "closed" && (before.Folder == "" || before.Folder == tc.Folder)
-	if held {
+	if before.Holds(tc.Folder) {
 		if before.Phase != "open" || q.now().Before(before.NextProbeAt) {
 			return work, false, errTurnBlocked
 		}
@@ -216,14 +215,9 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 		}
 		if work.probe != nil {
 			closed := store.TurnControlState{Phase: "closed", Episode: work.probe.Episode}
-			ok, err := l.db.store().WriteTurnControl(context.Background(), work.probe, closed)
-			if err != nil {
+			// A refused close leaves the newer control generation in place.
+			if _, err := l.db.store().WriteTurnControl(context.Background(), work.probe, closed); err != nil {
 				return false, err
-			}
-			if ok {
-				if err := l.db.store().ClearControlledModelPauses(context.Background(), closed); err != nil {
-					return false, err
-				}
 			}
 		}
 		return true, l.continueTurn(tc)
@@ -331,9 +325,6 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 			return false, nil
 		}
 		if err != nil || ok {
-			if ok && after != nil && after.Phase == "closed" {
-				err = l.db.store().ClearControlledModelPauses(context.Background(), *after)
-			}
 			if ok {
 				current, _ := l.db.GetTurnContext(tc.TurnID)
 				if statusErr := l.publishOwedStatus(current); err == nil {
@@ -349,39 +340,29 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 	}
 }
 
-func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.Time) (*store.ModelPause, error) {
+func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.Time) error {
 	ctx := context.Background()
 	now := q.now()
 	failure := retry.ProviderFailure(reason, reset, now)
 	for {
 		current, ok, err := l.db.store().ReadTurnContext(ctx, tc.TurnID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if !ok || !l.db.GroupExists(tc.Folder) || current.AttemptID != tc.AttemptID || current.RunReturned ||
 			current.State != store.TurnRunning || current.ProviderFailureAttempt == tc.AttemptID {
-			return nil, fmt.Errorf("turn attempt is closed")
+			return fmt.Errorf("turn attempt is closed")
 		}
-		p, err := l.db.store().ReadModelPause(ctx, tc.Folder)
-		if err != nil {
-			return nil, err
-		}
-		next := store.ModelPause{Folder: tc.Folder, OpenedAt: core.TS(q.now())}
-		if p != nil {
-			next = *p
-		}
-		next.Reason, next.Evidence, next.Attempts = reason, reason, next.Attempts+1
-		next.NextAttemptAt = ""
 		before, exists, err := l.db.store().ReadTurnControl(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		var prior *store.TurnControlState
 		if exists {
 			prior = &before
 		}
 		after := before
-		after.Episode, after.Folder = randHex(16), ""
+		after.Episode, after.Folder, after.Reason = randHex(16), "", reason
 		current.FailureCause = "Model unavailable"
 		current.NextAttemptAt = failure.RetryAt
 		current.ProviderFailureKind = failure.Kind
@@ -395,9 +376,9 @@ func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.
 			after.Phase, after.NextProbeAt = "open", nextProbe
 			after.ProbeTurnID, after.ProbeAttemptID = tc.TurnID, tc.AttemptID
 		}
-		ok, err = l.db.store().RecordControlledProviderFailure(ctx, current, p, &next, prior, &after)
+		ok, err = l.db.store().RecordControlledProviderFailure(ctx, current, prior, &after)
 		if err != nil || ok {
-			return &next, err
+			return err
 		}
 	}
 }

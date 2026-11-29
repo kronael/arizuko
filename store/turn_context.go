@@ -54,6 +54,8 @@ const (
 
 var ErrGroupMissing = errors.New("group is missing")
 
+var ErrTurnDeferred = errors.New("turn is deferred")
+
 func normalizeTurnState(state string) string {
 	if state == "waiting_capacity" {
 		return TurnPendingRetry
@@ -278,7 +280,7 @@ func (s *Store) OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnT
 		if err := s.checkAdmissionGroup(ctx, group); err != nil {
 			return false, err
 		}
-		return false, ErrModelPaused
+		return false, ErrTurnDeferred
 	}
 	return true, nil
 }

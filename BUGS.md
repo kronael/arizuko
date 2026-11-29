@@ -194,8 +194,8 @@ launches once per delay with or without the breaker; the second folder to fail
 already runs on that path alone
 (`routd/turn_control_folder_test.go::TestBreakerStaysOnItsFolderWhenASecondFolderFails`).
 The breaker is still the mechanism of three things: the provider refusal that
-holds every folder and its `model_pauses` list and `clear`
-(`specs/6/60-model-credential-pause.md`), the restart recovery of a running
+holds folders, with the operator's `turn_control` list and retry
+(`routd/README.md` § "Provider refusals pause the instance"), the restart recovery of a running
 turn (`interrupt`, `recover`), and the write that records a failed turn's final
 status (`FinishControlledTurn`, `RecordControlledStatus`).
 **Measured:** `TurnControlState`, `ControlBefore`/`ControlAfter`, `turnWork` and
@@ -204,8 +204,8 @@ status (`FinishControlledTurn`, `RecordControlledStatus`).
 **Options:** (a) delete the breaker for run failures: `complete` stops writing
 `turn_control` unless the failure is a provider refusal, and the status write
 and the restart recovery lose their control guard; `routd/README.md` § "The
-turn in routd" (the instance breaker and the model pause) changes; (b) also replace the provider
-hold with the reporting folder's `model_pauses` row as the gate, and delete the
+turn in routd" (the instance breaker) changes; (b) also replace the provider
+hold with the refused turn's own deferral as the gate, and delete the
 `turn_control` entity; (c) keep the folder hold.
 **Default if nothing is decided:** (c).
 **Type:** design, no test — design.
@@ -1203,7 +1203,7 @@ queue worker: the refused wake had returned. The ingest handler is not blocked,
 and no turn lock is held; the maintenance loop sat in owed-status recovery
 (`L825`), which does not gate ingest.
 
-Every dispatch runs `oldestModelInput` (`routd/model_pauses.go`), and an
+Every dispatch runs `oldestModelInput` (`routd/input_order.go`), and an
 admission after `next_probe_at` runs `oldest`; each lists every chat and reads
 its pending batch (`pendingBatch`, with `heldInput`'s whole `turn_context`
 read): on krons 155 chats, about 465 reads and 155 whole `turn_context` reads

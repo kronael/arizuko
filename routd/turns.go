@@ -121,8 +121,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		if s.loop == nil {
 			return ipc.TurnAck{}, fmt.Errorf("turn controller unavailable")
 		}
-		_, err := s.loop.q.refuse(s.loop, tc, req.ProviderFailure.Reason, reset)
-		if err != nil {
+		if err := s.loop.q.refuse(s.loop, tc, req.ProviderFailure.Reason, reset); err != nil {
 			return ipc.TurnAck{}, err
 		}
 		s.loop.pauseProgress(returnTarget(tc, tc.ChatJID), tc.Topic, tc.RunID)

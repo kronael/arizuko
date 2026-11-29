@@ -5,7 +5,7 @@ status: draft
 # specs/7/61 — smaller, orthogonal components
 
 A phase-7 task to remove integration code and give each remaining concern one owner.
-The task covers ant, upstream login, and the core component boundaries.
+The task covers ant, upstream login, the core component boundaries, and turn control.
 
 ## The owner asks for less machinery
 
@@ -24,7 +24,8 @@ whatever language ant is written in.
 All source measurements below use detached commit
 `9be919983c1f2c60772631cc2eab5b4f67b6039e`, measured 2026-11-08.
 Counts include blank lines and comments. Production counts exclude test filenames.
-The draft authorizes no implementation, deployment, or live data change.
+Sections 1 to 3 authorize no implementation, deployment, or live data change.
+Section 4 records the cuts the owner approved and their state.
 
 ## Each cut keeps the product contract
 
@@ -296,6 +297,98 @@ concerns. Keep one resource handler for REST and MCP.
 Do not widen `objstore` or `runed.Runtime` to make consolidation convenient.
 Keep `egress`, `substrate`, and `mcpfw` free of arizuko-internal imports.
 Process count alone does not measure orthogonality.
+
+## 4. Turn control has one owner for each fact
+
+The owner approved three cuts of the turn-control code on 2026-11-23, with one
+condition, verbatim: "yes go oc! if they dont cut important features". Sections
+1 to 3 stay candidates and authorize no implementation.
+
+| Cut | Change                                                            | State                                            |
+| --- | ----------------------------------------------------------------- | ------------------------------------------------ |
+| 1   | Delete the mid-turn steer chain that no production code reached   | done, `3bd8e6a79e2dcec9f44b22d1d0f98de40c564048` |
+| 2   | One deferred turn state: `waiting_capacity` joins `pending_retry` | done, `6f56958aa8308383bdc29d541ca91042a8303fd8` |
+| 3   | Delete the `model_pauses` entity; the operator retries a row now  | done                                             |
+
+Cut 3 leaves two facts, and each has one owner:
+
+```text
+guest ── submit_turn.provider_failure ──► routd refuse (changed)
+                                             │ one guarded batch
+                 ┌───────────────────────────┴───────────────┐
+                 ▼                                           ▼
+   turn_context: the attempt's facts             turn_control (changed)
+                 │ the run returns               holds folders, has the reason
+                 ▼                                           ▲
+   pending_retry, cause, due time                            │
+                 ▲                                           │
+                 └──── turn_control retry (new) ─────────────┘
+                       operator: REST, MCP, dashboard
+
+model_pauses row, list, clear, CLI verb (removed)
+```
+
+```yaml
+- path: store/turn_control.go (changed)
+  job: hold the breaker row and write a provider refusal and an operator retry
+  names:
+    - 'TurnControlState.Reason'
+    - 'TurnControlState.Holds(folder string) bool'
+    - 'RecordControlledProviderFailure(ctx, tc, controlBefore, controlAfter) (bool, error)'
+    - 'RetryNow(ctx, control *TurnControlState, tc *TurnContext, now) (bool, error)'
+  never: stores a second row for a refusal
+- path: store/model_pauses.go (removed)
+  job: the pause row; `retireFolderTurns` moved to `store/folder_scope.go`
+  names: []
+  never: read by admission
+- path: resreg/resources/turn_control.go (new)
+  job: declare the operator resource, list and retry
+  names: ['TurnControlRow', 'list_turn_control', 'retry_turn_control']
+  never: declares a table of its own
+- path: routd/turn_control_resource.go (new)
+  job: list the breaker and the deferred turns, and make one row due now
+  names: ['mountTurnControl', 'turnControlPostBuild', 'turnControlHandler']
+  never: launches a turn; the recovery tick does
+- path: routd/turn_control.go (changed)
+  job: record a refusal on the attempt and the breaker
+  names: ['refuse(l, tc, reason, reset) error']
+  never: reads or writes a pause row
+- path: dashd/turn_control.go (new)
+  job: show the waiting rows with one retry button for each row
+  names: ['handleTurnControl', 'handleTurnControlRetry']
+  never: writes routd's store
+- path: cmd/arizuko/model_pauses.go (removed)
+  job: the `model-pauses` verb
+  names: []
+  never: released a hold
+```
+
+### Measured premises of cut 3
+
+The plan for cut 3 was a claim. Each premise was measured at
+`aa4c7b371492a91602391cc821198adebf5efbaa` before the cut.
+
+| Premise                                               | Result                                                                                                                                                                                                                                               |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No admission path reads `model_pauses`                | True. `admit` reads `turn_context` and `turn_control` only.                                                                                                                                                                                          |
+| The `clear` action deletes the row and requeues none  | True. `TestModelPausesRESTMCPOperatorAndAuditParity` required an unchanged breaker after a clear.                                                                                                                                                    |
+| `noteParked` reads the row                            | It stopped the typing indicator of a parked chat in the reporting folder. `TurnControlState.Holds` now answers that for every held folder.                                                                                                           |
+| `refuse` reads the row                                | It carried `opened_at` and `attempts` into the next row. Nothing else used them.                                                                                                                                                                     |
+| `refuse` and `RecordControlledProviderFailure` can go | False. They also record the refusal on the running attempt and open the breaker before the run returns, and tests pin both. They stay, without the pause row. Deferring the turn in the callback would release a guest that routd has not confirmed. |
+| A stored `model_pauses` row breaks nothing            | True. `PrepareOwner` prepares the declared entities and reads no table list. The table stays in the store of a live instance and no code reads it.                                                                                                   |
+
+The provider's reason moved to `turn_control.reason`, because an authentication
+refusal ends its turn and leaves no deferred turn to carry it.
+
+### What cut 3 removes for the operator
+
+- `arizuko model-pauses list|clear`. REST, MCP and the dashboard keep the same
+  resource, as they do for `dead_letters` and `pending_actions`.
+- The fields `opened_at`, `attempts`, `evidence` and `queued_count` of the list.
+  A deferred turn shows its own `retry_count` and `next_attempt_at`.
+- The audit row of a retry is not in one batch with the write. The retry writes
+  the breaker and the turn in one guarded batch, and resreg records the call
+  after it.
 
 ## Open questions
 
