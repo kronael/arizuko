@@ -1,5 +1,6 @@
 ---
 status: partial
+defects: [L960, L961]
 ---
 
 # specs/7/60 — pi is a full ant harness
@@ -71,13 +72,34 @@ All 14 checks passed. Removing `builtin:mcp` failed the two reply checks,
 failed the two continuation checks. The ten-case smoke ran once outside the
 image, in a sandbox, with 38 checks ok.
 
+On 2026-11-29 the smoke's command ran in the v0.75.32 release rootfs
+`rootfs-d754d42218d1` (the export of the release `arizuko-ant` image, which the
+release does not keep) through a private overlay with only loopback, the
+fixture read-only and user node: 37 checks ok, 1 failed. The 502 provider got
+four calls against the smoke's bound of three, because `b2ae6a9ad` raised pi's
+retries to three after the smoke was written (BUGS `L961`); the 502 line above
+predates that raise.
+
+The same day a real pi turn ran on the throwaway instance `p7test` (KVM guest,
+`ARIZUKO_BACKEND=pi`, model `openai-codex/gpt-6.1-sol` on the borrowed Codex
+login, egress allowed to `chatgpt.com` and `auth.openai.com` only). Turn
+`cli-1795961534464556360` in folder `main`: the pi session records
+`mcp__arizuko__reply` to `web:main`, answered `{"id":"bot-1795961651532181253","ok":true}`, and
+routd stored that message as `mcp-1795961651465020208`, verb `reply`. The
+guest exited 0 and routd logged the submitted usage (harness `pi`, 21602 input
+and 463 output tokens). A `send` to the ungranted `other` returned "forbidden:
+send on other is outside main's granted scope" and wrote an `mcp/send` audit row
+with outcome `denied`; a `send` to the granted `fake` returned `ok`. The only
+egress connect of the turn was `chatgpt.com`.
+
 Acceptance remains partial. Remaining:
 
-- The `make agent && make -C ant pi-smoke` gate on a freshly built image (LIVE).
-- The real pi turn through routd's `gated.sock`, including delivery, submission,
-  authorization and audit evidence, with the local-model reachability and privacy
-  measurement (LIVE).
-- Full acceptance gates in step 6, including the image and live checks (LIVE).
+- The image smoke passes: open on BUGS `L961`.
+- Audit evidence bound to the turn: the denied row carries `turn_id: ""`, and
+  `reply` and a granted `send` write no audit row (BUGS `L960`).
+- The local-model reachability and privacy measurement: no local model server
+  runs on the test host, so the live turn used a remote provider (LIVE).
+- Full acceptance gates in step 6 (LIVE).
 
 Any pi provider works through its normal operator configuration and a
 `network_rules` row for the provider host. A local model uses that same setup.
@@ -85,7 +107,7 @@ Any pi provider works through its normal operator configuration and a
 The design excerpts below compare base `6d5095d685e8e4aae891df8464b005231fb3a12c`
 with the intended bridge. Their line numbers refer to that base; the status above
 states what the release line implements. The module map defines the full acceptance
-scope, including deferred work. No live acceptance is claimed.
+scope, including deferred work. Live acceptance is partial, as listed above.
 
 ## Where it fits
 
