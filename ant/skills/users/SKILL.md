@@ -58,8 +58,8 @@ not every message.
 
 ## Sweep
 
-`/users sweep` is a weekly scheduled task. It is silent: no chat output, no
-`<status>` block.
+`/users sweep` runs in the weekly `/compact-memories episodes week` task. It
+is silent: no chat output, no `<status>` block.
 
 1. Collect each `<user id="…" />` id from `~/.claude/projects/*/*.jsonl`
    changed in the last 7 days. Skip `timed` and ids that start with `ti-`:

@@ -111,9 +111,6 @@ func Open() (*DB, error) {
 	if err := d.store().MigrateStateIndexes(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.store().MigrateDefaultTasks(ctx); err != nil {
-		return nil, err
-	}
 	return d, nil
 }
 

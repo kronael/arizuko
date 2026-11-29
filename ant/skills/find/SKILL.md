@@ -69,8 +69,8 @@ fact is worse than no fact.
 
 ## Stale
 
-`/find stale` is a weekly scheduled task. It is silent: no chat output, no
-`<status>` block, no Step 1 and no Step 3.
+`/find stale` runs in the weekly `/compact-memories episodes week` task. It
+is silent: no chat output, no `<status>` block, no Step 1 and no Step 3.
 
 1. List `~/facts/*.md` whose `verified_at` is older than 14 days or absent,
    oldest first, at most 10.

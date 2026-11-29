@@ -43,9 +43,8 @@ also overwrites an existing file.
 
 - `episodes day`: `~/.claude/projects/*/*.jsonl` with mtime on or after the
   target date, or lines from it (a session spans days); slice to the date.
-- `diary day`: the day file itself, `~/diary/YYYYMMDD.md`. `/diary` writes
-  its entries; this run writes only the `summary:` that the agent left out.
-  A day file with a `summary:` is `SKIP_EXISTS`.
+- `diary day`: no compaction, `/diary` writes it. A missing `summary:` is
+  added by `episodes day` (§ Upkeep).
 - `week`: the lens's `YYYYMMDD.md` of the ISO week, Monday to Sunday.
 - `month`: the lens's `YYYY-W*.md` whose Monday falls in the month.
 
@@ -95,20 +94,26 @@ Checks before writing: `period` in the level's format; `sources` bare file
 names without duplicates; `summary` not empty; nothing but the frontmatter
 above the closing `---`.
 
-`diary day` writes the diary skill's frontmatter, `summary:` only, above the
-first line of the day file. ALWAYS keep the entries below it unchanged.
+## Upkeep
+
+The two scheduled `episodes` runs also keep the memory that no task of its
+own keeps. ALWAYS run the step after the compaction, whatever its outcome.
+
+- `episodes day`: the newest `~/diary/YYYYMMDD.md` before today without
+  `summary:` gets one: the diary skill's frontmatter, `summary:` only, above
+  its first line. ALWAYS keep its entries unchanged. Log the result in
+  `~/diary/.compact-log.jl` with `"level":"day","store":"diary"`.
+- `episodes week`: run `/users sweep` (users skill § Sweep), then
+  `/find stale` (find skill § Stale).
 
 ## Cron
 
-Every group holds these tasks and `/users sweep` and `/find stale`
-(`store.SeedDefaultTasks`): seeded at creation, and routd gives an existing
-group a task added to that list at its next start. Each task is
+Five tasks per group, seeded at creation (`store.SeedDefaultTasks`), each
 `context_mode: isolated` with `owner` and `chat_jid` the folder itself. Check
 the existing tasks before adding one.
 
 | Prompt                             | Cron        |
 | ---------------------------------- | ----------- |
-| `/compact-memories diary day`      | `0 1 * * *` |
 | `/compact-memories episodes day`   | `0 2 * * *` |
 | `/compact-memories episodes week`  | `0 3 * * 1` |
 | `/compact-memories episodes month` | `0 4 1 * *` |

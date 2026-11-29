@@ -24,10 +24,11 @@ index        ~/.claude/projects/-home-node/   read by Claude Code itself
              memory/MEMORY.md
 
 /diary ──────────────────────────────────────────────► ~/diary/YYYYMMDD.md
-day file without summary: ─► /compact-memories diary day ─► its summary:
 session transcripts ─► /compact-memories episodes day ─► ~/episodes/YYYYMMDD.md
+                        └► a day file without summary: ─► its summary:
 day files ─► /compact-memories <lens> week ─► YYYY-WNN.md ─► month ─► YYYY-MM.md
-    one flat directory per lens; the compaction tasks run isolated
+                        └► episodes week ─► /users sweep, /find stale
+    one flat directory per lens; the five tasks run isolated
 ```
 
 <!-- /twin -->
@@ -77,19 +78,20 @@ One mechanism nudges the agent to write: the PreCompact hook
 (`ant/src/claude.ts`). Before Claude Code compacts the context, the hook
 archives the transcript to `~/conversations/` and tells the agent to invoke
 `/diary` and to keep its memory files in the summary. A day file the agent
-left without `summary:` gets one at 01:00 the next night from
-`/compact-memories diary day`, so the day level reaches `<memory>`.
+left without `summary:` gets one from the next night's `/compact-memories
+episodes day` run, so the day level reaches `<memory>`.
 
-## Upkeep tasks
+## Compaction
 
-Eight tasks per group keep the memory, seeded at group creation
-(`store.SeedDefaultTasks`, `store/tasks.go`): `/compact-memories diary day`,
-`episodes day`, `episodes week`, `episodes month`, `diary week` and `diary
-month`, then `/users sweep` (Monday 05:00: a profile for each person in the
-week's transcripts) and `/find stale` (Thursday 05:00: Step 2 of `/find` on
-at most 10 facts older than 14 days). A task appended to that list reaches
-every existing group at routd's next start (`store.MigrateDefaultTasks`); a
-default an operator deleted is not seeded again.
+Five tasks per group compact the memory, seeded at group creation
+(`store.SeedDefaultTasks`, `store/tasks.go`): `/compact-memories
+episodes day`, `episodes week`, `episodes month`, `diary week` and `diary
+month`. Two of them also keep the layers no task of their own keeps
+(compact-memories § Upkeep): `episodes day` (02:00) adds a missing diary day
+`summary:`, and `episodes week` (Monday 03:00) runs `/users sweep`, a profile
+for each person in the week's transcripts, and `/find stale`, Step 2 of
+`/find` on at most 10 facts older than 14 days. The steps live in the skills,
+so the release image delivers them to every existing group with no task edit.
 
 One skill carries the compaction technique for both lenses
 (`ant/skills/compact-memories/SKILL.md`): the last fully elapsed period, the

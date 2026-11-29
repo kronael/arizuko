@@ -444,63 +444,17 @@ var defaultTasks = [...]struct{ prompt, cron string }{
 	{"/compact-memories episodes month", "0 4 1 * *"},
 	{"/compact-memories diary week", "0 3 * * 1"},
 	{"/compact-memories diary month", "0 4 1 * *"},
-	{"/compact-memories diary day", "0 1 * * *"},
-	{"/users sweep", "0 5 * * 1"},
-	{"/find stale", "0 5 * * 4"},
 }
 
-const defaultsSeededBeforeMarker = 5
-
-// SeedDefaultTasks inserts the memory-upkeep tasks for a new group.
+// SeedDefaultTasks inserts the 5 compact-memories tasks for a new group.
 // Idempotent: each write is create-if-absent, so a task an operator has since
 // edited survives a re-seed. One write per task rather than one batch: a batch
-// is all-or-nothing, so a single task already there would refuse the others.
+// is all-or-nothing, so a single task already there would refuse the four that
+// are not.
 func (s *Store) SeedDefaultTasks(folder, chatJID string) error {
-	return s.seedDefaultTasks(context.Background(), folder, chatJID, 0)
-}
-
-// MigrateDefaultTasks gives every group the default tasks past the count its
-// marker records, then records the full count. A task's index is its id
-// suffix, so a new default goes at the end of the list. A store with no marker
-// holds the first five on each group, the set group creation seeded before the
-// marker existed. A default an operator deleted is not seeded again.
-func (s *Store) MigrateDefaultTasks(ctx context.Context) error {
-	marker := objstore.Key{Partition: OwnerRoutd, Sort: "default-tasks"}
-	items, err := s.obj.Query(ctx, objstore.Query{
-		Entity: Counters, Partition: OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: marker.Sort},
-	})
-	if err != nil {
-		return err
-	}
-	seeded := defaultsSeededBeforeMarker
-	if len(items) != 0 {
-		if seeded, err = strconv.Atoi(items[0].Attrs["seeded"]); err != nil {
-			return fmt.Errorf("default-tasks marker: %w", err)
-		}
-	}
-	if seeded >= len(defaultTasks) {
-		return nil
-	}
-	folders, err := s.GroupFolders(0)
-	if err != nil {
-		return err
-	}
-	for _, folder := range folders {
-		if err := s.seedDefaultTasks(ctx, folder, folder, seeded); err != nil {
-			return err
-		}
-	}
-	return s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: Counters, Key: marker,
-		Attrs: map[string]string{"seeded": strconv.Itoa(len(defaultTasks))},
-	})
-}
-
-func (s *Store) seedDefaultTasks(ctx context.Context, folder, chatJID string, from int) error {
+	ctx := context.Background()
 	now := time.Now()
-	for i := from; i < len(defaultTasks); i++ {
-		t := defaultTasks[i]
+	for i, t := range defaultTasks {
 		id := folder + "-mem-" + strconv.Itoa(i)
 		task := core.Task{
 			ID:          id,
