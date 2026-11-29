@@ -34,7 +34,7 @@ and revoke still work, because they write through the store.
 **Type:** correctness. (a) adds a route to routd's contract and (b) moves a read
 between doors; both are the owner's decision.
 
-## L963 — the task page cannot read routd's run history (2026-11-29)
+## ✅ FIXED 2026-11-29 fdab06d1de4aebc8e3c330c92cb3a12a1fc25d32 L963 — the task page cannot read routd's run history (2026-11-29)
 
 `dashd/tasks_admin.go` `taskRuns` decodes `GET /v1/tasks/{id}/runs` as a bare
 array. `routd/tasks_http.go` `handleTaskRunLogs` answers `{"runs":[…]}`, and each
@@ -46,8 +46,11 @@ array, so the suite stays green.
 "json: cannot unmarshal object into Go value of type []main.taskRunLog".
 **Fix target:** `taskRuns` decodes routd's envelope into `ipc.TaskRunLog`, and
 the stub serves the envelope routd serves.
+**Regression:** `dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/task_runs`
+reads the seeded run through routd's own handler. It fails without the fix and
+with the envelope field renamed, and passes with the fix.
 
-## L962 — the tokens page cannot read routd's token list (2026-11-29)
+## ✅ FIXED 2026-11-29 76b0856c1c8f4ca2b3c5dffd87285f88f4f71fa3 c768d94938ba0282bd7f97309c97260979e9cc2b L962 — the tokens page cannot read routd's token list (2026-11-29)
 
 `dashd/route_tokens.go` `listRouteTokens` decodes `GET /v1/route_tokens` as a
 bare array of `resources.RouteTokensRow`. `routd/route_tokens_resource.go`
@@ -63,8 +66,12 @@ with "json: cannot unmarshal object into Go value of type
 []resources.RouteTokensRow".
 **Fix target:** `listRouteTokens` sends `owner_folder`, decodes routd's envelope
 into `ipc.RouteTokenInfo`, and the stub hands the route to routd's own handler.
+**Regression:** `dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/route_tokens`
+reads one folder's token through routd's own handler while a second folder holds
+another. It fails without the fix, with `?folder=` and with a bare-array decode,
+and passes with the fix.
 
-## L961 — `dashd/README.md` states two `/v1` writes and omits three files (2026-11-29)
+## ✅ FIXED 2026-11-29 43b1d0f9562297688871a3a04a54566d1f304f6b L961 — `dashd/README.md` states two `/v1` writes and omits three files (2026-11-29)
 
 The README says "Two kinds of write go over `/v1`": the engagement disengage and
 the approval verdict. Its `## Files` list has no entry for `answering_section.go`,
@@ -77,9 +84,10 @@ routd's `/v1` in production files: `POST /v1/engagement`,
 `DELETE /v1/github_sources/{source}`. `ls dashd/*.go` against the list finds the
 three files.
 **Fix target:** the README names each `/v1` write and each production file.
-**Type:** docs — no test — docs.
+**Type:** docs — no test — docs. The file list leaves `model_pauses.go` out: a
+parallel change deletes that file.
 
-## L960 — the "no reply" verdict on the status page has no style (2026-11-29)
+## ✅ FIXED 2026-11-29 ba1bf48ce8e2f88f38723dc6f3f2dfcb4323ec1e L960 — the "no reply" verdict on the status page has no style (2026-11-29)
 
 `dashd/answering_section.go` `verdictLabel` gives the "no reply" verdict the class
 `bad`. `theme/theme.go` has no `.bad` rule, so the one fault in the Answering
@@ -90,8 +98,11 @@ table renders as plain text beside the dimmed "observed" and "no route" rows.
 class `bad`.
 **Fix target:** the verdict uses `status-err`, the class the theme styles for a
 fault.
+**Regression:** `dashd/answering_section_test.go::TestVerdictClassesHaveAThemeRule`
+requires a rule in `theme.CSS` for the class of every verdict. It fails without
+the fix and passes with it.
 
-## L959 — an invite revoke from the dashboard audits actor `system` (2026-11-29)
+## ✅ FIXED 2026-11-29 a7d4295bfe6e41e7760da16d3dd923cc5290a924 L959 — an invite revoke from the dashboard audits actor `system` (2026-11-29)
 
 `store/invites.go` `RevokeInviteByRef` writes its audit row with the fixed actor
 `system`, and `dashd/invites.go` `handleInviteRevoke` drops the operator's sub.
@@ -104,8 +115,12 @@ issuer.
 **Fix target:** `RevokeInviteByRef` takes the actor from `auditIdentity`, as the
 other audited writers do, and dashd revokes through `AsUser(sub)`. A caller that
 sets no user keeps `system`.
+**Regression:** `dashd/invites_test.go::TestInviteRevoke_Audited` requires the
+row by `user:github:operator`, and
+`store/invites_test.go::TestRevokeInviteAuditNamesTheCaller` requires both the
+user row and the `system` row. Each fails without its half of the fix.
 
-## L958 — a task change from the dashboard audits actor `rest:dashd` (2026-11-29)
+## ✅ FIXED 2026-11-29 18200ac96085adca383fcedbf4bb1a9e05e899ec L958 — a task change from the dashboard audits actor `rest:dashd` (2026-11-29)
 
 `dashd/tasks_admin.go` `handleTaskCreate` and `handleTaskAction` write their
 audit event with `Actor: "rest:dashd"` and no `ActorSub`. Both handlers drop the
@@ -116,6 +131,9 @@ same pages name the operator.
 `dashd/audit_mutations_test.go::TestTaskMutations_Audited` reads the row
 `Action:task.create Actor:rest:dashd ActorSub:` after a create by `alice@x`.
 **Fix target:** both events carry `Actor: "user:<sub>"` and `ActorSub: <sub>`.
+**Regression:** `dashd/audit_mutations_test.go::TestTaskMutations_Audited`
+requires one `task.create` row and three `task.update` rows by `user:alice@x`.
+It fails without the fix on either event and passes with it.
 
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
