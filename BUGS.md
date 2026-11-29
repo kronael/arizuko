@@ -14,7 +14,7 @@
 > so counting one as open overstates the queue.
 
 
-## L960 — the retry notice names a time and no date (2026-11-29, open)
+## ✅ FIXED 2026-11-29 d7c508b0d9fedd9eb29771dd83406e589c074875 L960 — the retry notice names a time and no date (2026-11-29)
 
 `renderTurnStatus` (`routd/turn_status.go`) formats the next attempt as
 `15:04:05` only. On krons at 2026-11-29 02:05 UTC a spend cap with the reset
@@ -23,9 +23,13 @@ day.
 **Measured:** code read of `renderTurnStatus`; the krons notice text.
 **Fix target:** the notice carries the date when the attempt is on another UTC
 day than the day the notice is written.
+**Regression:** `routd/turn_status_test.go::TestWaitingNoticeCarriesTheDateOnAnotherDay`
+and the notice assertion of
+`routd/turn_control_provider_test.go::TestProviderResetHoldsItsFolder`. The
+first fails when the layout is the time alone.
 **Type:** correctness.
 
-## L959 — admission holds a turn and writes no log line (2026-11-29, open)
+## ✅ FIXED 2026-11-29 71c335b892c7cc684de07714a45819e3ed147f87 L959 — admission holds a turn and writes no log line (2026-11-29)
 
 When `admit` (`routd/turn_control.go`) answers `errTurnBlocked`, `runBoundTurn`
 (`routd/dispatch.go`) stops the typing indicator and returns the error, and
@@ -36,9 +40,11 @@ answered nothing for 11 hours and its logs showed no cause.
 krons log for those 11 hours.
 **Fix target:** one line for each chat and breaker episode, with the folder, the
 held folder and `next_probe_at`.
+**Regression:** `routd/admission_hold_log_test.go::TestAdmissionHoldLogsOncePerEpisodeAndChat`.
+It fails with three lines when the episode check is off.
 **Type:** traceability.
 
-## L958 — a provider refusal with a known reset holds every folder until the reset (2026-11-29, open — owner signed off)
+## ✅ FIXED 2026-11-29 9083c730d5f50e7354b47130b37b4637f615fe87 L958 — a provider refusal with a known reset holds every folder until the reset (2026-11-29, owner signed off)
 
 `refuse` (`routd/turn_control.go`) opens the instance breaker with an empty
 `folder` for every provider failure, and sets `next_probe_at` to the provider's
@@ -57,6 +63,13 @@ have even a global blocker but not really for trivial stuff".
 refused turn until the reset. A refusal with no reset holds every folder and
 keeps its probe. The operator's retry makes a hold due now. A hold for one model
 or one credential inside a folder is a different design and is not built.
+**Regression:** `routd/turn_control_provider_test.go::TestProviderResetHoldsItsFolder`
+(folder b runs beside a 72-hour hold on folder a; folder a waits for the reset
+or the operator's retry) and `TestInstanceRefusalTakesTheBreakerFromAFolderHold`.
+The first fails when the hold has no folder; the second fails when an outage
+leaves the folder hold's due time in place.
+`routd/turn_control_resource_test.go::TestTurnControlRetryProbesAfterAPermanentRefusal`
+fails when the retry omits the breaker write.
 **Type:** correctness — control flow change, signed off.
 
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
