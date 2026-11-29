@@ -14,7 +14,7 @@
 > so counting one as open overstates the queue.
 
 
-## ✅ FIXED 2026-11-29 4b31be0b1233e50693b0d10c38f98a2c84567275 L963 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29)
+## ✅ FIXED 2026-11-29 485f08d237cff1075e5c16b5302a88a46ce641ae L963 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29)
 
 These are three criteria from checks 11–13, measured on the active groups.
 - **Facts:** on 8 groups, 0 of 158 fact files are within the 14-day
@@ -32,13 +32,14 @@ install keeps only `prompt_nudge` and `pretool_nudge`; krons does not install
 it. Day files with `summary:`: krons 145 of 207, sloth 149 of 203. rhias/nemo
 transcripts carry `tg-1112184352` and `tg-8177590051`; the hook reads only
 `users/<id>.md`, so `kron.md` never reaches a turn.
-**Fix:** three default tasks, `/compact-memories diary day` (01:00 daily),
-`/users sweep` (Monday 05:00) and `/find stale` (Thursday 05:00), with the skill
-sections they run. `store.MigrateDefaultTasks` at routd's start seeds the tasks
-appended since the `default-tasks` counter on every existing group, once.
-**Regression:** `store/tasks_test.go::TestMigrateDefaultTasks_ExistingGroupGetsUpkeep`.
-It fails without the three tasks, when the migration seeds from index 0 (a
-deleted default returns), and when the marker keeps the old count.
+**Fix:** no new task. compact-memories § Upkeep adds steps to two tasks every
+group already runs: `episodes day` (02:00) adds a missing diary day `summary:`,
+and `episodes week` (Monday 03:00) runs `/users sweep` and `/find stale`. The
+skills reach existing groups through the release image.
+**Regression:** `store/tasks_test.go::TestDefaultTasksCarryMemoryUpkeep` reads
+the seeded prompts and the skills. It fails without the § Upkeep section,
+without the diary step, without the `/find stale` step, and when the weekly
+steps sit on another level.
 
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
