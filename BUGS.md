@@ -14,6 +14,26 @@
 > so counting one as open overstates the queue.
 
 
+## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
+
+`routd/turn_control.go` `savePending` returns
+`save pending turn <id> refused: <nil>` when `store.SavePendingTurn` answers
+`ok=false, err=nil`. That is a refused guarded write, and the line does not say
+which guard refused it. The batch has three: the group item is present, no
+`turn_contexts` item exists for the turn id, and the chat's agent cursor equals
+the value routd read before the write (`store/turn_control.go:176-178`).
+`routd/dispatch.go:225` returns the error, and `Loop.Enqueue` logs it as
+`process commands` (`routd/loop.go:200`).
+**Measured:** `journalctl -u arizuko_sloth --since 2026-11-20` has two lines,
+both `jid=github:vumilan/morha`: 2026-11-23 23:43:53 UTC
+(`gh-db73dd1ee-e797-11f1-8eea-14a27e6de00e`) and 2026-11-29 17:14:38 UTC
+(`gh-d5a2c776e-ec18-11f1-81aa-621fa5019662`). The second turn id logged
+`dispatch run` 0.8 s after the refusal and later reported model usage, so the
+message was not lost in that case. Which guard refused is not measured.
+**Fix:** first make the refusal name its guard, then decide from the next
+occurrence. No test — the cause is not measured.
+**Type:** traceability.
+
 ## ✅ FIXED 2026-11-29 d5a354e879ff74820c135630c93d08353a7d1a64 L961 — the provider reason from the guest is stored and shown unchecked (2026-11-29)
 
 `submit_turn.provider_failure.reason` comes from the guest over the turn's MCP
@@ -91,7 +111,7 @@ leaves the folder hold's due time in place.
 fails when the retry omits the breaker write.
 **Type:** correctness — control flow change, signed off.
 
-## L964 — the grants page reads `GET /v1/acl`, which routd does not mount (2026-11-29, open — needs sign-off)
+## ✅ FIXED 2026-11-29 68b1ce467cc995ca5da94db65af1c964ac09d5d8 L964 — the grants page reads `GET /v1/acl`, which routd does not mount (2026-11-29)
 
 `dashd/grants_admin.go` `listACL` calls `GET /v1/acl?folder=<folder>` on routd.
 `resreg/resources/acl.go` declares the acl list as `MCPOnly`, so routd mounts
@@ -110,6 +130,13 @@ store handle with `store.ListACLByScope`, which is the read this page had before
 and revoke still work, because they write through the store.
 **Type:** correctness. (a) adds a route to routd's contract and (b) moves a read
 between doors; both are the owner's decision.
+**Fixed:** option (a), owner direction 2026-11-29. `resources.ACLEndpoints`
+declares `GET /v1/acl` and routd mounts it on the shared `aclHandler`. The REST
+list is operator-only with turn control's test: a root token whose sub is an
+operator, or `service:dashd` holding `acl:read`, which authd adds to dashd's
+ceiling. `routd/acl_endpoint_test.go::TestACLListEndpointIsOperatorOnly` and the
+unskipped `TestReadersDecodeRoutdsOwnAnswer/acl` fail without the mount (405);
+removing the gate fails the 403 cases.
 
 ## ✅ FIXED 2026-11-29 fdab06d1de4aebc8e3c330c92cb3a12a1fc25d32 L963 — the task page cannot read routd's run history (2026-11-29)
 
@@ -1103,7 +1130,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L964` — the grants page reads `GET /v1/acl`, which routd does not mount; mount the list on routd (a) or read through dashd's store (b); needs sign-off.
+- `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L970` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
 - `L972` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
