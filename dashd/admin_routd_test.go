@@ -164,12 +164,12 @@ func TestRouteTokenList_ReadsRoutdV1(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		if got := r.URL.Query().Get("folder"); got != "team" {
-			t.Errorf("folder param = %q, want team", got)
+		if got := r.URL.Query().Get("owner_folder"); got != "team" {
+			t.Errorf("owner_folder param = %q, want team", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"jid":"hook:team/github","owner_folder":"team",` +
-			`"created_at":"2026-08-15T00:00:00Z","context":"push events; summarize"}]`))
+		_, _ = w.Write([]byte(`{"tokens":[{"jid":"hook:team/github","owner_folder":"team",` +
+			`"created_at":"2026-08-15T00:00:00Z","context":"push events; summarize"}]}`))
 	}))
 
 	d, _ := splitAdminDash(t, "alice@x")
