@@ -148,7 +148,7 @@ reads one folder's token through routd's own handler while a second folder holds
 another. It fails without the fix, with `?folder=` and with a bare-array decode,
 and passes with the fix.
 
-## ✅ FIXED 2026-11-29 43b1d0f9562297688871a3a04a54566d1f304f6b L961 — `dashd/README.md` states two `/v1` writes and omits three files (2026-11-29)
+## ✅ FIXED 2026-11-29 43b1d0f9562297688871a3a04a54566d1f304f6b L968 — `dashd/README.md` states two `/v1` writes and omits three files (2026-11-29)
 
 The README says "Two kinds of write go over `/v1`": the engagement disengage and
 the approval verdict. Its `## Files` list has no entry for `answering_section.go`,
@@ -164,7 +164,7 @@ three files.
 **Type:** docs — no test — docs. The file list leaves `model_pauses.go` out: a
 parallel change deletes that file.
 
-## ✅ FIXED 2026-11-29 ba1bf48ce8e2f88f38723dc6f3f2dfcb4323ec1e L960 — the "no reply" verdict on the status page has no style (2026-11-29)
+## ✅ FIXED 2026-11-29 ba1bf48ce8e2f88f38723dc6f3f2dfcb4323ec1e L967 — the "no reply" verdict on the status page has no style (2026-11-29)
 
 `dashd/answering_section.go` `verdictLabel` gives the "no reply" verdict the class
 `bad`. `theme/theme.go` has no `.bad` rule, so the one fault in the Answering
@@ -179,7 +179,7 @@ fault.
 requires a rule in `theme.CSS` for the class of every verdict. It fails without
 the fix and passes with it.
 
-## ✅ FIXED 2026-11-29 a7d4295bfe6e41e7760da16d3dd923cc5290a924 L959 — an invite revoke from the dashboard audits actor `system` (2026-11-29)
+## ✅ FIXED 2026-11-29 a7d4295bfe6e41e7760da16d3dd923cc5290a924 L966 — an invite revoke from the dashboard audits actor `system` (2026-11-29)
 
 `store/invites.go` `RevokeInviteByRef` writes its audit row with the fixed actor
 `system`, and `dashd/invites.go` `handleInviteRevoke` drops the operator's sub.
@@ -197,7 +197,7 @@ row by `user:github:operator`, and
 `store/invites_test.go::TestRevokeInviteAuditNamesTheCaller` requires both the
 user row and the `system` row. Each fails without its half of the fix.
 
-## ✅ FIXED 2026-11-29 18200ac96085adca383fcedbf4bb1a9e05e899ec L958 — a task change from the dashboard audits actor `rest:dashd` (2026-11-29)
+## ✅ FIXED 2026-11-29 18200ac96085adca383fcedbf4bb1a9e05e899ec L965 — a task change from the dashboard audits actor `rest:dashd` (2026-11-29)
 
 `dashd/tasks_admin.go` `handleTaskCreate` and `handleTaskAction` write their
 audit event with `Actor: "rest:dashd"` and no `ActorSub`. Both handlers drop the
@@ -212,7 +212,7 @@ same pages name the operator.
 requires one `task.create` row and three `task.update` rows by `user:alice@x`.
 It fails without the fix on either event and passes with it.
 
-## ✅ FIXED 2026-11-29 485f08d237cff1075e5c16b5302a88a46ce641ae L963 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29)
+## ✅ FIXED 2026-11-29 485f08d237cff1075e5c16b5302a88a46ce641ae L974 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29)
 
 These are three criteria from checks 11–13, measured on the active groups.
 - **Facts:** on 8 groups, 0 of 158 fact files are within the 14-day
@@ -239,7 +239,7 @@ the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
 
-## ✅ FIXED 2026-11-29 641c09a264b9f8a645589b38a55906b827018312 L959 — the v0.75.32 guest artifact never boots at runed's default 2G (2026-11-29)
+## ✅ FIXED 2026-11-29 641c09a264b9f8a645589b38a55906b827018312 L975 — the v0.75.32 guest artifact never boots at runed's default 2G (2026-11-29)
 
 `RUNED_GUEST_MEM` defaulted to `2G`. With the release kernel artifact
 `kernel-6.1.112-3e54615a210d`, a guest of exactly 2048 MiB printed nothing on
@@ -273,7 +273,7 @@ fails with the guard removed (all five spellings parse) and passes with it.
 No test boots the artifact at the default size; the measurement above is the
 boot evidence.
 
-## ✅ FIXED 2026-11-29 7bb6475179e3308daa4c6e50f758ea24a0e12ace L961 — the pi image smoke still allows three model calls after the retry raise (2026-11-29)
+## ✅ FIXED 2026-11-29 7bb6475179e3308daa4c6e50f758ea24a0e12ace L977 — the pi image smoke still allows three model calls after the retry raise (2026-11-29)
 
 `b2ae6a9ad` (2026-11-23) set `PI_SETTINGS.retry.maxRetries` to 3
 (`ant/src/pi.ts`), so a model call that keeps failing is made four times. The
@@ -290,7 +290,7 @@ calls. In the same rootfs with the new smoke placed in the overlay: all 38
 checks ok, exit 0. The old smoke fails with 4 calls, and the new smoke with
 `maxRetries: 2` in `ant/src/pi.ts` fails with 3 calls (both exit 1).
 
-## ✅ FIXED 2026-11-29 35dd23b852376904af6abab1b9de2a00199f10e5 L960 — an MCP tool audit row carries no turn id (2026-11-29)
+## ✅ FIXED 2026-11-29 35dd23b852376904af6abab1b9de2a00199f10e5 L976 — an MCP tool audit row carries no turn id (2026-11-29)
 
 `store.LogIPCAudit` (`store/ipc_audit.go`) took folder, actor, tool, params
 and outcome, and never set `audit.Event.TurnID`, so no `mcp.tool.invoke` row
@@ -342,7 +342,7 @@ fails against `d79bf523b9f92824ab94f0b0e421c7f3970cfc4a` on the sent notice,
 typing-off and open-control assertions, and passes with the fix. Four isolated
 mutations make it fail: typing-off, waiting notice, breaker trip and replay notice.
 
-## ✅ FIXED 2026-11-29 2154025071e825267633dfcbdfe44b3893ab248e L958 — gitd answers a GitHub webhook after GitHub's 10 s timeout, so GitHub records it as 502 (2026-11-29)
+## ✅ FIXED 2026-11-29 2154025071e825267633dfcbdfe44b3893ab248e L969 — gitd answers a GitHub webhook after GitHub's 10 s timeout, so GitHub records it as 502 (2026-11-29)
 
 `gitd/server.go` `handleWebhook` called `s.rc.SendMessage` before it wrote the
 response, with chanlib's 60 s router timeout. GitHub cancels a delivery after
@@ -364,9 +364,9 @@ reaches GitHub as 202 and stays held as a stopped row.
 `0962d3b44` after 15.08 s. `TestWebhook_FastRoutdDeliversOnWake` (post within
 2 s) and the slow test both fail with the sweep's wake removed.
 
-## L959 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29, open — unmeasured cause)
+## L970 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29, open — unmeasured cause)
 
-During the L958 bursts, gitd's `POST http://routd:8080/v1/messages` took more
+During the L969 bursts, gitd's `POST http://routd:8080/v1/messages` took more
 than 9.6 s for 2628 requests and more than 60 s for 26 of them.
 **Measured:** ExtendDB `dynamo_catalog.metrics`, `SuccessfulRequestLatency` for
 `routd.messages`. The metric does not separate krons from sloth. The samples per
@@ -389,7 +389,7 @@ duration to the existing request log, so the next burst shows where the time goe
 Then choose a fix.
 **Type:** measurement first. Do not fix this entry's guess.
 
-## L960 — a krons turn reached the 8-connection MCP limit and 40 tool connections were refused (2026-11-29, open — unmeasured cause)
+## L971 — a krons turn reached the 8-connection MCP limit and 40 tool connections were refused (2026-11-29, open — unmeasured cause)
 
 `ipc/ipc.go:391`: when a turn socket already holds `maxMCPConns` (8)
 connections, the accept loop closes the next one and logs only a WARN. The
@@ -405,7 +405,7 @@ subagents, a client that does not close its connections, or socat bridges.
 concurrency. Then decide whether the limit or the client is wrong.
 **Type:** finding. Its premise is not measured.
 
-## L961 — a turn killed by an unclean restart leaves its ipc dir, which holds the model credential copies (2026-11-29, open)
+## L972 — a turn killed by an unclean restart leaves its ipc dir, which holds the model credential copies (2026-11-29, open)
 
 `ipc/sloth/morha/t-8000cd0afc73/` has been on disk since 2026-11-26 20:05:16. It
 holds `gated.sock`, `codex-cred-auth.json` and `codex-cred-config.toml`. Its
@@ -421,7 +421,7 @@ also removes `t-*` dirs that have no live spawn. Do not add a second sweeper.
 The sweep removes only the orphan.
 **Severity:** low. The files are on the host, and no other turn mounts them.
 
-## L962 — the eval checks drifted from the release in ten places, and three of the drifts hide a real failure (2026-11-29, open)
+## L973 — the eval checks drifted from the release in ten places, and three of the drifts hide a real failure (2026-11-29, open)
 
 All ten are in `.claude/skills/eval/{SKILL.md,checks.md}` at `aa4c7b371`. Each
 drift was found with a control in this pass.
@@ -1104,10 +1104,10 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L964` — the grants page reads `GET /v1/acl`, which routd does not mount; mount the list on routd (a) or read through dashd's store (b); needs sign-off.
-- `L959` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
-- `L960` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
-- `L961` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
-- `L962` — the eval checks drifted in ten places; three hide real failures; update checks.md.
+- `L970` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
+- `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
+- `L972` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
+- `L973` — the eval checks drifted in ten places; three hide real failures; update checks.md.
 - `L955` — approve one lifecycle/index contract for the spec checker and corpus; the baseline full-corpus checker reports 66 errors.
 - `L937` — an operator with a narrower local row cannot delegate inside it; change `checkAuthority` (a) or document the rule (b); needs sign-off.
 - `L910` — the Google connector has no resolve or reopen tool; the `rest` schema cannot fix a body field; needs sign-off.

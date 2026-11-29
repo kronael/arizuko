@@ -27,7 +27,7 @@ Acceptance 2 and 3 have tests: `TestFakeHandlerRepliesAndSubmitsTheTurn`
 (`routd/handler_fake_test.go`) and `TestMissingHandlerFailsTheTurnOnce`
 (`runed/handler_start_test.go`). Acceptance 1 passed live on 2026-11-29 on the
 throwaway instance `p7test` (release `v0.75.32`, rootfs `rootfs-d754d42218d1`,
-a 2100 MiB KVM guest; `2G` itself does not boot that artifact, BUGS `L959`).
+a 2100 MiB KVM guest; `2G` itself does not boot that artifact, BUGS `L975`).
 In the rootfs `/usr/local/bin/ant` is a link to `/app/src/index.ts`, whose first
 line is `#!/usr/local/bin/bun`, and `/app` holds no build output (the source
 tree's Docker launcher `ant/ant` is copied to `/app/ant`; no turn runs it). A group with no

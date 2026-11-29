@@ -237,7 +237,7 @@ func TestParseGuestMemTakesQemusSpelling(t *testing.T) {
 }
 
 // A guest of exactly 2 GiB loads the initrd over its own ACPI tables, and the
-// v0.75.32 release artifact then never printed a line (BUGS L959). Every
+// v0.75.32 release artifact then never printed a line (BUGS L975). Every
 // spelling of that size is refused at start, naming the setting; the default
 // is not that size.
 func TestParseGuestMemRefusesExactly2GiB(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 )
 
-// The memory upkeep BUGS L963 measured as missing (a diary day with no
+// The memory upkeep BUGS L974 measured as missing (a diary day with no
 // summary, no fact verified in 14 days, a sender with no profile) rides on the
 // episodes day and week tasks every group already holds, so the release image
 // delivers it with no task edit. The test reads the seeded prompts and the

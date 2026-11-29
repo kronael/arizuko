@@ -76,7 +76,7 @@ On 2026-11-29 the smoke's command ran in the v0.75.32 release rootfs
 release does not keep) through a private overlay with only loopback, the
 fixture read-only and user node: 37 checks ok, 1 failed. The 502 provider got
 four calls against the smoke's bound of three, because `b2ae6a9ad` raised pi's
-retries to three after the smoke was written (BUGS `L961`). With the bound at
+retries to three after the smoke was written (BUGS `L977`). With the bound at
 exactly four calls, the same run passed all 38 checks, and `maxRetries: 2` in
 `ant/src/pi.ts` failed that check with three calls.
 
@@ -95,7 +95,7 @@ egress connect of the turn was `chatgpt.com`.
 Acceptance remains partial. Remaining:
 
 - Audit evidence bound to the turn on a live instance. In this run the denied row
-  carried `turn_id: ""` and `reply` wrote no audit row (BUGS `L960`); the fix
+  carried `turn_id: ""` and `reply` wrote no audit row (BUGS `L976`); the fix
   gives every `mcp.tool.invoke` row its socket's turn id and gives `reply` a row,
   and a live turn has not shown it yet.
 - The local-model reachability and privacy measurement: no local model server

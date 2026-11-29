@@ -344,7 +344,7 @@ func parseGuestMem(mem string) (int64, error) {
 	// (microvm reserves nothing for ACPI), and linuxboot_dma.bin moves it below
 	// the firmware's tables only when its last page differs from the kernel's
 	// initrd_addr_max page, 0x7ffff000, which is that top page. Whether the guest
-	// boots then depends on the initrd's size: v0.75.32's never did (BUGS L959).
+	// boots then depends on the initrd's size: v0.75.32's never did (BUGS L975).
 	if n*mult == 2<<30 {
 		return 0, fmt.Errorf("%s=%q is exactly 2 GiB, where QEMU loads the initrd over "+
 			"the guest's ACPI tables: use any other size, such as %s", envGuestMem, mem, guestMemDefault)
