@@ -38,17 +38,6 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 
 	_, _ = fmt.Fprint(w, `<p><a href="/dash/groups/`+folderPath(folder)+`/settings">← Back to settings</a></p>`)
 
-	// READ through routd's /v1 (dashd/README.md).
-	// routd owns the acl table and its list filters `scope = folder`, which is
-	// exactly what ListACLByScope queried — the same rows, one reader.
-	//
-	// The three datalist reads below (user_profiles, acl_membership, the group
-	// subtree) still go to the DB: they are form autocomplete and routd exposes
-	// no /v1 for them. Different data, different reader — not two paths to one
-	// datum. See dashd/README.md for what closing them needs.
-	//
-	// The WRITES also stay: they carry the operator onto the audit row through
-	// AsUser and dashd's service bearer does not (dashd/README.md).
 	rows, err := d.listACL(r.Context(), folder)
 	if err != nil {
 		// An empty grants table would read as "this folder has no permissions",
@@ -221,9 +210,8 @@ func (d *dash) handleGroupGrantAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
-	// AddACLRow, the audited writer: routd.db HAS had audit_log since routd
-	// migration 0016, so the grant lands with its audit row in one transaction.
-	// Same INSERT OR IGNORE as PutACLRow; the actor comes from row.GrantedBy.
+	// AddACLRow is the audited writer: the grant lands with its audit row in one
+	// batch, and the actor comes from row.GrantedBy.
 	if err := s.AddACLRow(row, v); err != nil {
 		slog.Warn("grants add: insert", "folder", folder, "err", err)
 		if errors.Is(err, objstore.ErrScopeMoved) {
@@ -298,9 +286,8 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
-	// RemoveACLRow, the audited writer (routd.db has audit_log since routd
-	// migration 0016). AsUser attributes the revoke to the operator — unlike a
-	// grant, the row carries no field naming who removed it.
+	// RemoveACLRow is the audited writer. AsUser attributes the revoke to the
+	// operator — unlike a grant, the row carries no field naming who removed it.
 	if err := s.AsUser(sub).RemoveACLRow(row, v); err != nil {
 		slog.Warn("grants revoke: delete", "folder", folder, "err", err)
 		if errors.Is(err, objstore.ErrScopeMoved) {
@@ -314,13 +301,6 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/dash/groups/"+folderPath(folder)+"/grants", http.StatusSeeOther)
 }
 
-// listACL reads one folder's grants from routd's /v1 face.
-//
-// routd's list answers {"folder":…,"acl":[…]} and filters on an EXACT scope
-// match, which is what store.ListACLByScope did (`WHERE scope = ?`). An
-// envelope, not a bare array — decoded as such rather than assumed, because
-// the sibling route_tokens face returns a bare array and guessing wrong here
-// yields an empty grants table, the A4 confusion this page exists to avoid.
 func (d *dash) listACL(ctx context.Context, folder string) ([]core.ACLRow, error) {
 	var env struct {
 		ACL []core.ACLRow `json:"acl"`

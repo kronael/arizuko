@@ -98,8 +98,8 @@ const routesPanelSize = 200
 //
 // The target is the second field of the routes coordinate, so containment is a
 // comparison and not a key predicate: the read takes the table and filters on
-// the SAME predicate the SQL half rendered — groupfolder's, with "/" as the
-// separator, so the panel shows a folder and its children and never a topic.
+// groupfolder's predicate, with "/" as the separator, so the panel shows a
+// folder and its children and never a topic.
 // AllRoutes arrives in (seq, id) order, which is the order the router resolves
 // in and therefore which 200 the panel keeps.
 func (s *Store) RoutesIntoFolder(folder string) ([]GroupRoute, error) {

@@ -53,8 +53,7 @@ type flash struct{ Class, Text string }
 
 // writeFlash renders the post-redirect notices a mutating page round-trips
 // through the URL: ?msg= mapped through msgs, then ?err= (the upstream's own
-// reason) as an err banner. One renderer for every page that used to hand-roll
-// the same switch.
+// reason) as an err banner.
 func writeFlash(w http.ResponseWriter, r *http.Request, msgs map[string]flash) {
 	if m, ok := msgs[strings.TrimSpace(r.URL.Query().Get("msg"))]; ok {
 		_, _ = fmt.Fprint(w, htmlBanner(m.Class, m.Text))
@@ -80,8 +79,7 @@ func htmlDetail(key, val string) string {
 
 // chatJIDCell renders a chat_jid as a group link when its folder is resolvable
 // (web:/hook: prefixes carry the folder; platform JIDs resolve via the routes
-// table), else as a plain <code> JID. It lived in routd_page.go until that page
-// moved to routd itself (dashd/README.md); approvals still render JIDs.
+// table), else as a plain <code> JID.
 func (d *dash) chatJIDCell(jid string) string {
 	if folder := d.jidFolder(jid); folder != "" {
 		return fmt.Sprintf(`<a href="/me/chats?folder=%s"><code>%s</code></a>`,
@@ -90,9 +88,7 @@ func (d *dash) chatJIDCell(jid string) string {
 	return `<code>` + esc(jid) + `</code>`
 }
 
-// folderLink renders a folder as a link into its chats. It lived in
-// runed_page.go until that page moved to runed itself (dashd/README.md); approvals
-// and engagement still render folders.
+// folderLink renders a folder as a link into its chats.
 func folderLink(folder string) string {
 	return fmt.Sprintf(`<a href="/me/chats?folder=%s">%s</a>`, url.QueryEscape(folder), esc(folder))
 }

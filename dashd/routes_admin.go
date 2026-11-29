@@ -33,16 +33,6 @@ func (d *dash) handleRoutes(w http.ResponseWriter, r *http.Request) {
 	pageTopFor(w, r, "Routes")
 	_, _ = fmt.Fprint(w, `<p class="dim">Routing rules. Each inbound message walks the table in <code>seq</code> order; the first <code>match</code> hit pins the <code>target</code> group.</p>`)
 
-	// READ through routd's /v1 (dashd/README.md).
-	// routd owns the routes table and already serves these rows to the agent, to
-	// the CLI and to its own REST face; this page is one more reader, not a
-	// second projection.
-	//
-	// This page has no per-folder authorize-before-read problem: it is
-	// instance-wide and the operator gate ran above, before anything was read.
-	// The WRITES below still go through the store — they carry the operator onto
-	// the audit row via AsUser and dashd's service bearer does not
-	// (dashd/README.md).
 	routes, err := d.listRoutes(r.Context())
 	if err != nil {
 		slog.Warn("routes: list", "err", err)
@@ -225,11 +215,8 @@ func (d *dash) handleRouteCreate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// AddRoute, the audited writer: routd.db HAS had audit_log since routd
-	// migration 0016, so the route and its audit row commit together — matching
-	// the update and delete handlers below, which already audit. AddRoute's
-	// plain INSERT matches PutRouteRow's INSERT OR IGNORE here because routes
-	// has no unique constraint beyond the autoincrement id, so nothing to ignore.
+	// AddRoute is the audited writer: the route and its audit row commit
+	// together, as in the update and delete handlers below.
 	id, err := d.routdStore().AsUser(sub).AddRoute(core.Route{
 		Seq:                   body.Seq,
 		Match:                 body.Match,
@@ -371,9 +358,8 @@ func (d *dash) handleRouteDelete(w http.ResponseWriter, r *http.Request) {
 // The rows decode into core.Route — the SAME struct routd's REST handler
 // serves — so the page cannot render a field the API does not have. routd
 // scopes that list to the caller's folder claim; dashd presents a service
-// bearer, whose claim is empty, so it sees the whole table exactly as the
-// direct read did. The per-folder narrowing this page applies is its own
-// (`visible`, below), unchanged.
+// bearer, whose claim is empty, so it sees the whole table. The per-folder
+// narrowing this page applies is its own (`visible`).
 func (d *dash) listRoutes(ctx context.Context) ([]core.Route, error) {
 	var routes []core.Route
 	err := d.readRoutd(ctx, "/v1/routes", &routes)

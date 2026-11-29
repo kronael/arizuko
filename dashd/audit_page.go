@@ -3,12 +3,10 @@ package main
 // GET /dash/audit/ — the operator audit log, FEDERATED across the daemons that own one
 // (dashd/README.md, BUGS F29).
 //
-// audit_log is per-daemon by design: each daemon owns and migrates its own DB and its
-// own audit table, and correlation across them is the turn_id. This page used to read
-// routd.db directly, so an operator who killed a run or whose login was recorded got
-// nothing. It now fans out to each owner's GET /v1/audit and merges. Reading runed.db
-// and auth.db directly would have been fewer lines and is the thing this page must not
-// do: dashd is FS-mounted on routd.db alone.
+// audit_log is per-daemon by design: each daemon owns its own store and its own
+// audit table, and correlation across them is the turn_id. This page fans out to
+// each owner's GET /v1/audit and merges. It opens no other daemon's audit table:
+// dashd reaches routd's and onbod's stores and nobody else's.
 
 import (
 	"context"
@@ -257,9 +255,9 @@ func nextAuditCursor(prev map[string]string, rendered []auditRow) string {
 }
 
 // auditFilterForm renders the inline GET filter form. The category dropdown is
-// audit.AllCategories — the closed enum — rather than a SELECT DISTINCT: the
-// vocabulary is fixed, and asking every daemon for its distinct values would be
-// a round-trip each to answer a question the constant already answers.
+// audit.AllCategories, the closed enum: the vocabulary is fixed, and asking
+// every daemon for its distinct values would be a round-trip each to answer a
+// question the constant already answers.
 func (d *dash) auditFilterForm(f auditFilters) string {
 	var opts strings.Builder
 	opts.WriteString(`<option value="">all categories</option>`)

@@ -220,12 +220,11 @@ func approvalsRedirect(w http.ResponseWriter, r *http.Request, msg, errMsg strin
 
 // countHeldApprovals counts the calls this caller may answer — the portal
 // banner's number, so it must agree with the page the banner links to. A direct
-// routd.db read like the portal's other counts; the expiry predicate is
+// store read like the portal's other counts; the expiry predicate is
 // dashstore's (a held row past expires_at is expired, not waiting), and the
 // folder predicate is auth.Authorize with action `admin`, the same one routd
 // applies to the verdict itself. 0 on any failure — the banner is a nudge, and
-// a deploy whose routd has not migrated the table yet must not break the
-// portal.
+// a failed count must not break the portal.
 func (d *dash) countHeldApprovals(r *http.Request) int {
 	folders, err := d.ds().HeldApprovalFolders(time.Now().UTC().Format(time.RFC3339))
 	if err != nil {

@@ -15,7 +15,7 @@ import (
 
 // Operator-only re-pair surface (whapd/README.md § Re-pairing without the log) — dashd renders the page, proxies
 // POST to whapd /v1/pair/start presenting its service:dashd ES256 token (whapd
-// verifies it; HMAC retire step 5), and emits an audit_log event.
+// verifies it), and emits an audit_log event.
 
 const whapdDefaultURL = "http://whapd:8080"
 
@@ -184,10 +184,8 @@ func renderPairStatus(st pairStatus) string {
 	return out
 }
 
-// auditPairStart records an operator-initiated WhatsApp re-pair. It used to
-// fake an audit row by INSERTing a synthetic `messages` row into the pre-split
-// monolith — a write no reader ever saw once messages moved to routd.db. dashd
-// has a real audit sink (audit.Init on routd.db), so the event goes there.
+// auditPairStart records an operator-initiated WhatsApp re-pair in dashd's
+// audit sink (audit.Init on routd's store).
 func (d *dash) auditPairStart(sub, phone string) {
 	audit.Emit(context.Background(), audit.Event{
 		Category:      audit.CategoryChannel,

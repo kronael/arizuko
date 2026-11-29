@@ -28,8 +28,7 @@ func (p keyPage) path() string  { return "/dash/me/" + string(p) }
 func (p keyPage) label() string { return "me_" + string(p) }
 
 // notEnvProfileKeySuffix is appended to every rejection across all three
-// verbs (create/update/delete) so a fourth cannot invent a fifth wording
-// (BUGS F22: POST already carried the pointer, PATCH/DELETE truncated it).
+// verbs (create/update/delete) so a fourth cannot invent a fifth wording.
 const notEnvProfileKeySuffix = ": not an env-profile key — use /dash/me/secrets for capability keys"
 
 var envProfileKeyList = sortedEnvProfileKeys()
@@ -157,8 +156,7 @@ func (d *dash) renderSecretsPage(w http.ResponseWriter, r *http.Request, items [
 		for _, it := range items {
 			rows = append(rows, []string{`<code>` + esc(it.Key) + `</code>`, esc(it.CreatedAt), deleteKeyButton(it.Key)})
 		}
-		// "Updated" not "Added": created_at is reset on every upsert (PutSecretRow
-		// ON CONFLICT), so it reflects the last write, not first-create.
+		// "Updated" not "Added": PutSecretRow resets created_at on every write.
 		_, _ = fmt.Fprint(w, htmlTable([]string{"Key", "Updated", ""}, rows))
 	}
 
@@ -363,9 +361,7 @@ func (d *dash) deleteUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 		http.Error(w, refusal, http.StatusBadRequest)
 		return
 	}
-	// One writer: DeleteSecretRow owns the WHERE clause + the 0-rows → 404 case
-	// (ErrSecretNotFound). No keyring needed to delete, but routing through the
-	// store keeps the delete SQL in one place with create/update.
+	// DeleteSecretRow answers ErrSecretNotFound for a key that was never set.
 	switch err := ss.DeleteSecretRow(store.ScopeUser, sub, key); {
 	case errors.Is(err, store.ErrSecretNotFound):
 		http.Error(w, "not found", http.StatusNotFound)

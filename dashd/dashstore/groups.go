@@ -44,9 +44,7 @@ func (s *Store) GroupExists(folder string) (bool, error) {
 //
 // The batch runs through store.SeedMemberRole, which is objstore.AddEdge: the
 // cycle walk decides the edge and compare-and-swaps routd's marker in the same
-// write, so the edge cannot land on a graph that moved under it. The
-// transaction this replaces rested on SQLite's single writer for that instead,
-// which Postgres at READ COMMITTED does not give (BUGS L256).
+// write, so the edge cannot land on a graph that moved under it.
 //
 // A folder that is already there is refused rather than taken over: the groups
 // write is the ONLY guarded one in the batch — the edge and the grant are
