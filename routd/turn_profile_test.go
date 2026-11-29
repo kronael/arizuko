@@ -1,0 +1,108 @@
+package routd
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+)
+
+// profileStore records every store call of a phase: reads per entity, and per
+// batch the entities it writes.
+type profileStore struct {
+	objstore.Store
+	reads   map[string]int
+	batches []string
+}
+
+func (p *profileStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
+	p.reads[q.Entity]++
+	return p.Store.Query(ctx, q)
+}
+
+func (p *profileStore) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	entities := map[string]int{}
+	for _, w := range writes {
+		entities[w.Entity]++
+	}
+	var parts []string
+	for _, name := range slices.Sorted(maps.Keys(entities)) {
+		parts = append(parts, fmt.Sprintf("%s×%d", name, entities[name]))
+	}
+	ok, err := p.Store.GuardedBatch(ctx, checks, writes)
+	p.batches = append(p.batches, fmt.Sprintf("%d writes ok=%v [%s]", len(writes), ok, strings.Join(parts, " ")))
+	return ok, err
+}
+
+func (p *profileStore) phase(t *testing.T, name string) {
+	t.Helper()
+	total := 0
+	var parts []string
+	for _, entity := range slices.Sorted(maps.Keys(p.reads)) {
+		total += p.reads[entity]
+		parts = append(parts, fmt.Sprintf("%s×%d", entity, p.reads[entity]))
+	}
+	t.Logf("%-8s %d reads [%s], %d batches", name, total, strings.Join(parts, " "), len(p.batches))
+	for _, b := range p.batches {
+		t.Logf("%-8s   batch: %s", name, b)
+	}
+	clear(p.reads)
+	p.batches = nil
+}
+
+type profileRunner struct {
+	t   *testing.T
+	srv *Server
+	p   *profileStore
+}
+
+func (r *profileRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
+	r.p.phase(r.t, "admit")
+	r.srv.replyForTest(r.t, req.TurnID, req.ChatJID, "hello back")
+	r.p.phase(r.t, "reply")
+	if _, err := r.srv.recordTurnResult(req.TurnID, apiv1.TurnResult{TurnID: req.TurnID,
+		SessionID: "sess", Status: "success"}); err != nil {
+		r.t.Fatal(err)
+	}
+	r.p.phase(r.t, "result")
+	return runedv1.RunOutcome{RunID: "run-1", Outcome: runedv1.OutcomeOK}, nil
+}
+
+// TestTurnStoreProfile reports the store calls of one addressed turn, by phase.
+func TestTurnStoreProfile(t *testing.T) {
+	base := memDBOrSkip(t)
+	p := &profileStore{Store: base.obj, reads: map[string]int{}}
+	db := OpenOver(p)
+	runner := &profileRunner{t: t, p: p}
+	loop := NewLoop(db, runner, LoopConfig{})
+	loop.StopQueue()
+	srv := NewServer(db, loop, &fakeDeliverer{platformID: "p1"}, nil, DefaultEngagementTTL, "https://example.test")
+	loop.BindServer(srv)
+	runner.srv = srv
+	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
+	const jid = "slack:T/C/U"
+	for i, id := range []string{"m1", "m2"} {
+		p.phase(t, "setup")
+		rec := doJSON(t, srv.Handler(), "POST", "/v1/messages", "", apiv1.Message{ID: id,
+			ChatJID: jid, Sender: "slack:user/u1", Content: "hi"})
+		if rec.Code != 200 {
+			t.Fatalf("ingest: %d %s", rec.Code, rec.Body.String())
+		}
+		t.Logf("—— turn %d ——", i+1)
+		p.phase(t, "ingest")
+		if _, err := loop.processGroupMessages(jid); err != nil {
+			t.Fatal(err)
+		}
+		p.phase(t, "finish")
+	}
+}

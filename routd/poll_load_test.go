@@ -23,8 +23,9 @@ import (
 
 type countingStore struct {
 	objstore.Store
-	mu    sync.Mutex
-	reads map[string]int
+	mu      sync.Mutex
+	reads   map[string]int
+	batches int
 }
 
 func TestWakeDrainsObservationBatches(t *testing.T) {
@@ -190,6 +191,10 @@ func (c *countingStore) count(key string) int {
 func (c *countingStore) total() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.totalLocked()
+}
+
+func (c *countingStore) totalLocked() int {
 	n := 0
 	for k, v := range c.reads {
 		if !strings.HasSuffix(k, " whole") {

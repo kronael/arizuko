@@ -407,14 +407,27 @@ The unit is not confirmed. 2026-11-28 23 h also peaked (Query max 128931) but
 had no 502 burst. routd logged
 `mark observed … increment message_folder_counts.n on routd/sloth/morha lost 8 races in a row`
 8 times at 20:39:03–08 and once at 21:50:35, inside the first burst.
-**Cause candidates (inference, not measured):** contention on the one
-`message_folder_counts` item per folder (every inbound event for sloth/morha
-writes the same item), ExtendDB read volume, or host CPU (load 20–24 on 2 vCPUs
-during this pass).
-**First step:** routd logs no request line for `POST /v1/messages`. Add its
-duration to the existing request log, so the next burst shows where the time goes.
-Then choose a fix.
-**Type:** measurement first. Do not fix this entry's guess.
+**Cause (measured 2026-11-29 on the test store, `routd/ingest_cost_test.go`
+`TestIngestCostMeasure` at `396f0be8c5167648726237f23334520caf019ebc`):**
+`ingestMessage` answers after the whole append and, for a chat that has a
+worker, after a command pass over the chat.
+- An accept makes 8 store calls for a plain message (7 reads, 1 batch), 10 with
+  `is_group`, 11 for a reply and 13 for a threaded message. 50 threaded messages
+  made 600 reads and 50 batches, p50 16 ms and p99 42 ms.
+- `Loop.Enqueue` runs `processChat(chatJID, true)` inside the request when the
+  chat has a worker. 50 messages into such a chat made 1423 reads and 207
+  batches, p50 37 ms and p99 594 ms.
+- That pass takes the chat lock. A request that arrived while the lock was held
+  got no answer in 2 s and answered 39 ms after the lock was released. The
+  worker holds the lock while it observes a batch of up to 200 rows
+  (`observeRows`), and each observed row is about 5 store calls.
+- An inbound row carries no `routed_to`, so the accept does not write
+  `message_folder_counts`. The lost races are in `MarkMessagesObserved`, which
+  the worker runs under the chat lock; they make the pass longer and the accept
+  waits for the pass.
+**Fix:** the accept writes one row and answers; the worker appends it and does
+every lookup. `handleMessages` logs `ingest … duration_ms=` for each request.
+**Type:** latency.
 
 ## L971 — a krons turn reached the 8-connection MCP limit and 40 tool connections were refused (2026-11-29, open — unmeasured cause)
 

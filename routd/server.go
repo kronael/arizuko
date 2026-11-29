@@ -396,6 +396,7 @@ func denyCrossFolder(w http.ResponseWriter, jid string) {
 }
 
 func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	sub, _, ok := s.authz(w, r, "messages:write")
 	if !ok {
 		return
@@ -406,15 +407,19 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := s.ingestMessage(m, sub, r.Header.Get("X-Idempotency-Key"))
+	status := 200
 	if err != nil {
 		e := err.(*ingressError)
+		status = e.status
 		if e.status >= 500 {
 			slog.Error("ingest failed", "chat_jid", m.ChatJID, "code", e.code, "err", e.message)
 		}
 		writeErr(w, e.status, e.code, e.message)
-		return
+	} else {
+		writeJSON(w, 200, apiv1.MessageAck{OK: true, ID: id})
 	}
-	writeJSON(w, 200, apiv1.MessageAck{OK: true, ID: id})
+	slog.Info("ingest", "chat_jid", m.ChatJID, "id", id, "status", status,
+		"duration_ms", time.Since(start).Milliseconds())
 }
 
 type ingressError struct {
