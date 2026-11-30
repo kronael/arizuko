@@ -94,15 +94,16 @@ func ReadPolicy(s *store.Store, caller Caller) (Policy, objstore.Version, error)
 
 func readPolicy(s *store.Store, caller Caller) (Policy, error) {
 	p := Policy{caller: caller}
-	expanded, err := expandPrincipals(s, caller)
+	var err error
+	p.route, err = routePrincipals(s, caller)
+	if err != nil {
+		return Policy{}, err
+	}
+	expanded, err := expandPrincipals(s, caller, p.route)
 	if err != nil {
 		return Policy{}, err
 	}
 	p.local, err = policyRows(s, expanded)
-	if err != nil {
-		return Policy{}, err
-	}
-	p.route, err = routePrincipals(s, caller)
 	if err != nil {
 		return Policy{}, err
 	}
@@ -310,18 +311,16 @@ func policyRows(s *store.Store, expanded []string) ([]core.ACLRow, error) {
 	return rows, nil
 }
 
-// expandPrincipals: caller.Principal + caller.Extra + caller.Route's folder
-// principal, plus the transitive ancestors of each via acl_membership.
-// Deduplicated. It deliberately loses which axis a principal came from — the row
-// read is one query over the union; routePrincipals re-derives the route half for
-// the confinement, so the two never disagree about who is in the set.
-func expandPrincipals(s *store.Store, caller Caller) ([]string, error) {
+// expandPrincipals: caller.Principal + caller.Extra, plus the transitive
+// ancestors of each via acl_membership, plus route, the route axis routePrincipals
+// already expanded. Deduplicated. It deliberately loses which axis a principal
+// came from — the row read is one query over the union, and the route half is
+// the same slice the confinement reads, so the two never disagree about who is
+// in the set.
+func expandPrincipals(s *store.Store, caller Caller, route []string) ([]string, error) {
 	// Start a frontier; expand each new principal's ancestors. Ancestors
 	// is itself transitive but is keyed off a single child — fold them.
 	frontier := append([]string{caller.Principal}, caller.Extra...)
-	if caller.Route != "" {
-		frontier = append(frontier, FolderPrincipal(caller.Route))
-	}
 	seen := map[string]bool{}
 	var out []string
 	add := func(p string) {
@@ -342,6 +341,9 @@ func expandPrincipals(s *store.Store, caller Caller) ([]string, error) {
 		for _, anc := range ancs {
 			add(anc)
 		}
+	}
+	for _, p := range route {
+		add(p)
 	}
 	return out, nil
 }

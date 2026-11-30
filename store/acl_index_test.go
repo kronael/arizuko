@@ -25,7 +25,7 @@ func TestACLWildcardIndexReadsOnlyWildcardRows(t *testing.T) {
 	c := &stateReadCounter{Store: s.Obj()}
 	reader := NewOver(c)
 	rows, err := reader.ACLWildcardRows()
-	if err != nil || len(rows) != 1 || rows[0].Principal != wild.Principal || rows[0].Effect != EffectDeny || c.rows != 3 {
+	if err != nil || len(rows) != 1 || rows[0].Principal != wild.Principal || rows[0].Effect != EffectDeny || c.rows != 2 {
 		t.Fatalf("wild rows=%v reads=%d err=%v", rows, c.rows, err)
 	}
 	if err := s.RemoveACLRow(wild, ""); err != nil {
@@ -33,7 +33,7 @@ func TestACLWildcardIndexReadsOnlyWildcardRows(t *testing.T) {
 	}
 	c.rows = 0
 	rows, err = reader.ACLWildcardRows()
-	if err != nil || len(rows) != 0 || c.rows != 1 {
+	if err != nil || len(rows) != 0 || c.rows != 0 {
 		t.Fatalf("revoked rows=%v reads=%d err=%v", rows, c.rows, err)
 	}
 }

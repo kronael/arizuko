@@ -373,13 +373,6 @@ func (s *Store) ListACL(principal string) ([]core.ACLRow, error) {
 // (`*`); Authorize evaluates them as a second pass against the expanded
 // principal set.
 func (s *Store) ACLWildcardRows() ([]core.ACLRow, error) {
-	_, ready, err := s.itemAt(context.Background(), objstore.IndexEntity, objstore.Key{Partition: "migrations", Sort: aclWildcardMigration})
-	if err != nil {
-		return nil, fmt.Errorf("acl: read index readiness: %w", err)
-	}
-	if !ready {
-		return nil, fmt.Errorf("acl wildcard index migration is incomplete")
-	}
 	items, err := objstore.IndexItems(context.Background(), s.Obj(), "acl/wildcard", objstore.KeyPredicate{}, 0)
 	if err != nil {
 		return nil, fmt.Errorf("acl: read wildcard rows: %w", err)

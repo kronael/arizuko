@@ -1,12 +1,10 @@
 package auth_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -223,32 +221,5 @@ func TestWildcardPolicyRevocationAndDeny(t *testing.T) {
 	addRowFull(t, s, deny)
 	if auth.Authorize(s, caller, "interact", "demo", nil) {
 		t.Fatal("new deny stayed invisible")
-	}
-}
-
-func TestWildcardPolicyWaitsForBackfill(t *testing.T) {
-	s := openMem(t)
-	raw := s.Obj().(*objstore.Indexed).Store
-	marker := objstore.Key{Partition: "migrations", Sort: "acl-wildcard-v1"}
-	writes := []objstore.Write{{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: marker}}
-	for _, r := range []core.ACLRow{{Principal: "google:alice", Action: "interact", Scope: "demo", Effect: store.EffectAllow}, {Principal: "google:*", Action: "interact", Scope: "demo", Effect: store.EffectDeny}} {
-		writes = append(writes, objstore.Write{Op: objstore.Put, Entity: store.ACL, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: strings.Join([]string{r.Principal, r.Action, r.Scope, "", "", r.Effect}, store.KeySep)}, Attrs: map[string]string{}})
-	}
-	if ok, err := raw.GuardedBatch(t.Context(), nil, writes); err != nil || !ok {
-		t.Fatalf("legacy seed %v %v", ok, err)
-	}
-	caller := auth.Caller{Principal: "google:alice"}
-	if auth.Authorize(s, caller, "interact", "demo", nil) {
-		t.Fatal("unmigrated wildcard deny disappeared")
-	}
-	if _, _, err := auth.ReadPolicy(s, caller); err == nil {
-		t.Fatal("unready policy did not report its failure")
-	}
-	if err := s.MigrateStateIndexes(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	policy, _, err := auth.ReadPolicy(s, caller)
-	if err != nil || policy.Allows("interact", "demo", nil) {
-		t.Fatalf("migrated deny missing: %v", err)
 	}
 }

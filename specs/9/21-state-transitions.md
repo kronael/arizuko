@@ -56,7 +56,7 @@ work discovery. The after column describes the implemented code.
 | googd file polling                  | all bindings; local deadline filter                | default 30 s, minimum 10 s      | N → 1 owner marker + D; N on owner-version changes                     |
 | proxyd route/web snapshots          | full route partitions per request                  | request-driven                  | N → 1 owner marker per snapshot; N on changes                          |
 | dashd tasks/routes/tokens           | full task/route/token partitions                   | browser refresh, generally 10 s | N → snapshot markers; tokens by JID; N on changes                      |
-| wildcard ACL policy                 | full ACL partition filtered in Go                  | auth on refresh/request         | N → readiness marker + wildcard pointers/primaries                     |
+| wildcard ACL policy                 | full ACL partition filtered in Go                  | auth on refresh/request         | N → wildcard pointers/primaries                                        |
 | webd SSE                            | hub notifications and heartbeat                    | ping 15 s                       | 0 → 0 timer store reads; replay by turn/chat keys                      |
 | CLI token `send --wait`             | exact turn snapshot and frames                     | 1 s                             | 3,600 requests/hour → one replaying SSE stream                         |
 | CLI operator-direct `send`          | replies by chat/time                               | 1 s                             | keyed reply range retained; stream contract open                       |
@@ -1294,9 +1294,9 @@ chat-specific admission index.
 
 ## Wildcard policy discovery
 
-Authorization verifies the `acl-wildcard-v1` completion marker before reading
-the `acl/wildcard` partition. Missing readiness fails closed during upgrades;
-other daemons do not backfill the owner's store. Exact-principal reads stay keyed.
+Authorization reads the `acl/wildcard` partition directly; `acl-wildcard-v1`
+ran on every instance, so the read no longer checks its marker. Other daemons
+do not backfill the owner's store. Exact-principal reads stay keyed.
 Only an asterisk in the principal coordinate enters that partition; wildcards
 in actions, scopes or predicates do not qualify. Primaries remain the policy
 authority. The common ACL decoder rejects unreadable rows, and owner-version
@@ -1307,9 +1307,8 @@ no policy decision is cached. Revocation deletes the pointer atomically.
 is written only after the index is complete. Manifest replacement and rename
 use the common indexed writer for forward and reverse transitions.
 
-`TestACLWildcardIndexReadsOnlyWildcardRows` reads three rows with forty
-unrelated grants: the readiness marker, one pointer and its primary. Revocation
-leaves one marker read. Policy, manifest replacement and forward/reverse rename
+`TestACLWildcardIndexReadsOnlyWildcardRows` reads two rows with forty
+unrelated grants: one pointer and its primary. Revocation leaves no read row. Policy, manifest replacement and forward/reverse rename
 tests preserve wildcard deny behavior. Nine mutations cover selection,
 principal parsing, pointer production, migration validation and its marker,
 read errors, rename maintenance, upgrade readiness and its error cause.
