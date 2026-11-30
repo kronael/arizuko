@@ -45,7 +45,7 @@ because there is nothing for an operator to manage.
 may be referenced anywhere; the AES-256-GCM ciphertext is not. A manifest
 declares `slack_token = { scope = "folder", name = "slack" }` — the lookup
 tuple, never the value. At spawn the resolver looks up `(scope, name)`,
-decrypts in-process, and injects. See [`../8/E-encryption-at-rest.md`](../8/E-encryption-at-rest.md).
+decrypts in-process, and injects. The "Secrets at rest" row of `SECURITY.md` names the key and its rotation.
 
 **`chats` is split across tiers and should not be.** The routing dimension
 (which group a JID belongs to) is cold and duplicates what `routes` owns;
