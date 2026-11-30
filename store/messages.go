@@ -827,12 +827,14 @@ func (s *Store) TurnFrames(chatJID, turnID, afterID string, limit int) ([]core.M
 // Failed attempts and interim status rows cannot satisfy the turn's reply.
 func (s *Store) TurnHasBotReply(chatJID, turnID string) bool {
 	ctx := context.Background()
-	items, err := objstore.IndexItems(ctx, s.Obj(), indexPartition("message/reply", chatJID, turnID), objstore.KeyPredicate{}, 0)
+	pointers, err := s.Obj().Query(ctx, objstore.Query{Entity: objstore.IndexEntity,
+		Partition: indexPartition("message/reply", chatJID, turnID)})
 	if err != nil {
 		return false
 	}
-	for _, item := range items {
-		_, failed, err := s.itemAt(ctx, MessageDelivery, deliveryKey(core.MessageStatusFailed, item.Key))
+	for _, pointer := range pointers {
+		key := objstore.Key{Partition: pointer.Attrs["source_partition"], Sort: pointer.Attrs["source_sort"]}
+		_, failed, err := s.itemAt(ctx, MessageDelivery, deliveryKey(core.MessageStatusFailed, key))
 		if err != nil {
 			return false
 		}

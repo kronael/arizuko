@@ -113,8 +113,8 @@ var turnCallBounds = map[string][2]int{
 	"ingest": {0, 1},
 	"admit":  {75, 3},
 	"reply":  {32, 4},
-	"result": {13, 4},
-	"finish": {26, 6},
+	"result": {12, 4},
+	"finish": {25, 6},
 }
 
 // TestTurnStoreProfile reports the store calls of one addressed turn by phase
