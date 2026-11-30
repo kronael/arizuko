@@ -14,6 +14,20 @@
 > so counting one as open overstates the queue.
 
 
+## L980 — a provider safety refusal is retried, and its failure holds the folder for an hour (2026-11-30, open)
+
+Codex answers a request its provider refuses on content with "This request was
+blocked by our safety systems". ant classes that as a retryable failure, so
+routd retries the turn and then posts "Agent could not complete the request.
+Automatic retries stopped." The failed run also trips turn control (`L930`).
+**Measured:** sloth, 2026-11-30, folder `sloth/morha`: 8 such Codex answers;
+turn control `phase=open folder=sloth/morha next_probe_at=21:51:53` after a
+failure at 20:51:53, so every later morha request waited an hour (the owner's
+report). The folder has since moved to the Claude backend.
+**Fix (owner, 2026-11-30):** a content or safety refusal is terminal for its
+turn: ant reports it once as `refused` and the turn is never retried. Claude's
+`stop_reason: refusal` already takes that path (`ant/src/claude.ts`).
+
 ## L979 — a message dump leaves out a message routd accepted and has not appended (2026-11-29, open)
 
 `store/messages_archive.go` `ExportMessagesJSONL` reads `messages` for each chat
@@ -658,6 +672,9 @@ turn in routd" (the instance breaker) changes; (b) also replace the provider
 hold with the refused turn's own deferral as the gate, and delete the
 `turn_control` entity; (c) keep the folder hold.
 **Default if nothing is decided:** (c).
+**Decided 2026-11-30, owner verbatim:** "the safety breaker is bullshit":
+option (a). Measured the same day on sloth: one failed run in `sloth/morha`
+(`L980`) opened turn control for that folder for an hour.
 **Type:** design, no test — design.
 
 ## L917 — deep refine rounds 1-2: 25 findings that change a contract wait for sign-off (2026-11-22, open)
@@ -1155,6 +1172,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L980` — a provider safety refusal is retried and its failure holds the folder for an hour; decided: terminal refusal.
 - `L979` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
