@@ -71,7 +71,7 @@ func TestAReopenedTurnCarriesNothingFromItsLastAttempt(t *testing.T) {
 	if _, err := s.OpenTurnContext("t1", "demo", "#old", "tg:1", "u1", "tg:origin", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRunReturned("t1"); err != nil {
+	if err := s.SetRunReturned("t1", ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u2", "", nil); err != nil {
@@ -261,7 +261,7 @@ func TestTheGatewayKeyPointerSurvivesTheTurnsWholeLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Every later write on this turn is a MERGE, so none of them may drop it.
-	if err := s.SetTurnRunID("t1", "run-1"); err != nil {
+	if err := s.SetRunReturned("t1", "run-1"); err != nil {
 		t.Fatal(err)
 	}
 	tc := deferTurnForTest(t, s, "t1")
@@ -303,10 +303,10 @@ func TestATurnReadsBackItsRunID(t *testing.T) {
 	if tc, _ := s.TurnContextOf("t1"); tc.RunID != "" {
 		t.Fatalf("a turn nobody ran reads run id %q, want empty", tc.RunID)
 	}
-	if err := s.SetTurnRunID("t1", "run-1"); err != nil {
+	if err := s.SetRunReturned("t1", "run-1"); err != nil {
 		t.Fatal(err)
 	}
-	if tc, _ := s.TurnContextOf("t1"); tc.RunID != "run-1" {
+	if tc, _ := s.TurnContextOf("t1"); tc.RunID != "run-1" || !tc.RunReturned {
 		t.Fatalf("run id = %q, want run-1", tc.RunID)
 	}
 	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {

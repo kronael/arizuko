@@ -13,6 +13,14 @@ import (
 	"github.com/kronael/arizuko/store"
 )
 
+// setRunID records a run on a turn whose run has not returned: the state a
+// routd that stopped during the run leaves behind.
+func setRunID(db *DB, turnID, runID string) error {
+	return db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Update,
+		Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: turnID},
+		Attrs: map[string]string{"run_id": runID}})
+}
+
 func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	t.Helper()
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
@@ -23,7 +31,7 @@ func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	if err := db.SetTurnRunID("refused", "captured"); err != nil {
+	if err := setRunID(db, "refused", "captured"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := p.srv.recordTurnResultAttempt("refused", "attempt", apiv1.TurnResult{
@@ -38,7 +46,7 @@ func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	db, _, p, dl := pauseFixture(t)
 	tc := providerRefusal(t, db, p)
-	if err := db.SetRunReturned(tc.TurnID); err != nil {
+	if err := db.SetRunReturned(tc.TurnID, ""); err != nil {
 		t.Fatal(err)
 	}
 	p.stopErr = context.DeadlineExceeded

@@ -407,35 +407,6 @@ func TestProgress_EndWithoutRowDeletesNothing(t *testing.T) {
 	}
 }
 
-func TestProgress_EndFansOutToOwnedChats(t *testing.T) {
-	dl := &recDeliverer{}
-	db, _ := progressWithRow(t, dl)
-	const other = "slack:T/OTHER/U"
-	if _, err := db.PutTurnContext("t2", "demo", "", other, "u2", ""); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"t1", "t2"} {
-		if err := db.SetTurnRunID(id, "run-1"); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	finishTurn(db, dl, "t1", endDone)
-	off := map[string]bool{}
-	for _, e := range dl.typings {
-		if e.on {
-			t.Fatalf("End turned presence on: %+v", dl.typings)
-		}
-		off[e.jid] = true
-	}
-	if !off[progressJID] || !off[other] {
-		t.Fatalf("presence cleared on %v, want both %s and %s", off, progressJID, other)
-	}
-	if len(dl.deletes) != 1 || dl.deletes[0].jid != progressJID {
-		t.Fatalf("deletes=%+v, want one delete, on the chat that has a row", dl.deletes)
-	}
-}
-
 func TestProgress_SecondEndDeletesOnce(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)

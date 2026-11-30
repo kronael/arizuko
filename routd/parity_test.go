@@ -71,12 +71,8 @@ func TestTurnContextRunIDPersisted(t *testing.T) {
 	if _, err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
-	// The run id is read back through the reader that joins on it: a run whose
-	// handle did not land owns no typing indicator.
-	owned := db.TypingJIDsForRun("r")
-	if len(owned) != 1 || owned[0] != "web:demo" {
-		t.Fatalf("TypingJIDsForRun(\"r\") = %v, want [web:demo]: the run handle recRunner "+
-			"returned did not land on the turn", owned)
+	if tc, ok := db.GetTurnContext("a"); !ok || tc.RunID != "r" || !tc.RunReturned {
+		t.Fatalf("turn = %+v, %v: the run handle recRunner returned did not land on the turn", tc, ok)
 	}
 }
 

@@ -554,7 +554,7 @@ func (q *turnControl) recover(l *Loop, startup bool) error {
 				if err := l.stopModelProbe(tc); err != nil {
 					return err
 				}
-				if err := l.db.SetRunReturned(tc.TurnID); err != nil {
+				if err := l.db.SetRunReturned(tc.TurnID, ""); err != nil {
 					return err
 				}
 				return l.continueTurn(tc)
@@ -567,7 +567,7 @@ func (q *turnControl) recover(l *Loop, startup bool) error {
 			if err != nil {
 				return err
 			}
-			if err := l.db.SetRunReturned(tc.TurnID); err != nil {
+			if err := l.db.SetRunReturned(tc.TurnID, ""); err != nil {
 				return err
 			}
 			if err := l.stopModelProbe(tc); err != nil {

@@ -481,7 +481,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		InputLast: admission.InputLast}, &admission, saved)
 	unlock()
 	if errors.Is(err, errTurnBlocked) {
-		l.pauseProgress(replyChat(chatJID, last), topic, "")
+		l.pauseProgress(replyChat(chatJID, last), topic)
 		l.q.mu.Lock()
 		group := l.q.getGroup(workKey)
 		logged := group.heldEpisode == work.held.Episode
@@ -631,12 +631,9 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return false, "", nil
 	}
 	tc.RunID = out.RunID
-	if out.RunID != "" {
-		_ = l.db.SetTurnRunID(turnID, out.RunID)
-	}
 	if derr != nil {
-		l.pauseProgress(replyJID, topic, out.RunID)
-		if err := l.db.SetRunReturned(turnID); err != nil {
+		l.pauseProgress(replyJID, topic)
+		if err := l.db.SetRunReturned(turnID, out.RunID); err != nil {
 			return false, "", err
 		}
 		current, _ := l.db.GetTurnContext(turnID)
@@ -688,7 +685,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if current.AttemptID != admission.AttemptID {
 		return false, "", store.ErrRefused
 	}
-	if err := l.db.SetRunReturned(turnID); err != nil {
+	if err := l.db.SetRunReturned(turnID, out.RunID); err != nil {
 		return false, "", err
 	}
 	current.RunReturned = true
@@ -698,7 +695,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	if deferred {
 		if !out.Busy {
-			l.pauseProgress(replyJID, topic, out.RunID)
+			l.pauseProgress(replyJID, topic)
 		}
 		return false, "", nil
 	}
@@ -708,10 +705,8 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		slog.Warn("run outcome error", "folder", folder, "turn_id", turnID, "err", out.Error,
 			"retry_count", tc.RetryCount)
 		_ = l.db.MarkMessagesErrored(trigger)
-		for _, jid := range l.db.chatsOwnedBy(returnTarget(tc, chatJID), out.RunID) {
-			if err := l.db.MarkChatErrored(jid); err != nil {
-				slog.Error("flag chat errored", "jid", jid, "err", err)
-			}
+		if err := l.db.MarkChatErrored(replyJID); err != nil {
+			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
 		finishTurn(l.db, l.deliver, turnID, endFailed)
 		return false, "", nil
@@ -725,7 +720,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	case "error":
 		end = endFailed
 	case "success":
-		for _, jid := range l.db.chatsOwnedBy(chatJID, out.RunID) {
+		for _, jid := range slices.Compact([]string{chatJID, replyJID}) {
 			_ = l.db.ClearChatErrored(jid)
 		}
 	}

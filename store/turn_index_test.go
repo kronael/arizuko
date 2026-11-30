@@ -28,7 +28,7 @@ func TestTurnWorkReadsOnlyEligibleRows(t *testing.T) {
 	write("0", map[string]string{attrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(-time.Second))})
 	write("1", map[string]string{attrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(time.Hour))})
 	write("2", map[string]string{"status_owed": "running"})
-	if err := s.SetRunReturned("3"); err != nil {
+	if err := s.SetRunReturned("3", ""); err != nil {
 		t.Fatal(err)
 	}
 	write("4", map[string]string{AttrTurnStartedAt: core.TS(now.Add(-2 * time.Hour))})

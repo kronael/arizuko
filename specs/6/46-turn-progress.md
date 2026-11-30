@@ -260,15 +260,15 @@ turn's return address for delegated replies.
 The agent does not write an opener.
 
 **Presence** is `Typing(on)` from the moment an addressed message waits for its
-turn until `End`, on the chat that receives the reply and, at `End`, on every chat
-the run owns (`chatsOwnedBy`). A message waits when the queue parks its chat behind
+turn until `End`, on the chat that receives the reply. One run carries one turn,
+so that chat is the only one the run owns. A message waits when the queue parks its chat behind
 another run (its folder is held, or the run cap is full) and its newest user row is
 addressed, by the same test the turn uses; `Typing(on)` then starts at once, and
 `Begin` repeats it. The wire is `POST /typing` unchanged. Presence ends with the
 turn, not with the first reply: a `reply` tool call mid-turn leaves it on. A run
 that is refused Busy keeps it on: the batch re-feeds and the next `End` clears it.
 A waiting chat whose cursor advances with no run (the batch is dropped) gets
-`Typing(off)` through `chatsOwnedBy`. A run that returns without ending its turn
+`Typing(off)` on that chat. A run that returns without ending its turn
 for another reason (a retry is scheduled, the batch is re-fed, runed is
 unreachable) sends `Typing(off)`, because nothing is working then; its progress
 message stays `⏳`. What the sink does with it is the sink's declaration

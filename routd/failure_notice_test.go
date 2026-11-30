@@ -28,12 +28,6 @@ func TestFailureNoticePerChat(t *testing.T) {
 			if _, err := db.RecordTurnResult(string(req.Folder), req.TurnID, "session", "success", "", store.TurnUsage{}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.PutTurnContext("steered-success", "demo", "", "slack:T/B/U", "u", ""); err != nil {
-				t.Fatal(err)
-			}
-			if err := db.SetTurnRunID("steered-success", "success-run"); err != nil {
-				t.Fatal(err)
-			}
 			return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK, RunID: "success-run"}, nil
 		}
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: cause, Terminal: true}, nil

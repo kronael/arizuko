@@ -760,7 +760,7 @@ func (l *Loop) advance(chatJID string, last core.Message) {
 	// Any cursor advance is progress past the batch a Busy refusal parked.
 	if reply, ok := l.waiting.LoadAndDelete(chatJID); ok {
 		p := reply.(presence)
-		l.pauseProgress(p.jid, p.topic, "")
+		l.pauseProgress(p.jid, p.topic)
 	}
 	if err := l.db.AdvanceAgentCursor(chatJID, store.MessageCursor(last)); err != nil {
 		slog.Error("advance chat cursor", "jid", chatJID, "err", err)

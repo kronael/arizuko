@@ -26,7 +26,7 @@ var turnAttrs = []string{
 	attrTurnReturnTo, attrTurnRunID, attrTurnState, attrTurnRunReturned, attrTurnRetryCount,
 	attrTurnGatewayKey, attrTurnAddressed, attrTurnNudged, AttrTurnStartedAt, "attempt_id",
 	"input_last", "provider_failure_attempt", "provider_failure_kind", "input_keys", "ambient_keys",
-	"next_attempt_at", "failure_cause", "status_owed", "status_chats",
+	"next_attempt_at", "failure_cause", "status_owed",
 	"session_id",
 }
 

@@ -1394,7 +1394,7 @@ The accept also waits for the chat lock while the worker holds it (BUGS `L970`).
 | `turn_context`          | admit, run return, result, finish | admit, replay, recovery, status           | one write for each transition; the live partition is the index; no pointer   |
 | `turn_archive`          | finish                            | history, a read by id after the turn ends | unchanged; keeps `turn_archive/started`                                      |
 | `turn_results`          | `submit_turn`                     | finish, usage pages                       | unchanged in this change                                                     |
-| `run_turns`             | run return                        | typing and error flags of one run         | removed; the turn item holds `run_id` and `status_chats`                     |
+| `run_turns`             | run return                        | typing and error flags of one run         | removed; the turn item holds `run_id`; one run carries one turn              |
 | `turn_control`          | refusal, probe, retry             | admit, recovery                           | unchanged item; not indexed                                                  |
 | `routd_work`            | approvals; control companions     | the 30 s consumer                         | `approvals` unchanged; `control` kept, see below                             |
 | `message_folder_counts` | every routed append               | `dashd` groups page                       | removed; the page counts the folder feed                                     |
@@ -1458,7 +1458,7 @@ synchronous command pass inside the accept (removed)
 | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | the append, the lookups and the command pass inside `POST /v1/messages`                                                                      | the `inbound` row and the worker                                  |
 | `SetChatIsGroup` as its own read and write                                                                                                   | `is_group` in the append batch, written when it differs           |
-| `run_turns` entity, `SetTurnRunID` batch, `TypingJIDsForRun`                                                                                 | `run_id` and `status_chats` on the turn                           |
+| `run_turns` entity, `SetTurnRunID` batch, `TypingJIDsForRun`, `status_chats`, `AddTurnStatusChat`                                            | `run_id` on the turn; the status goes to the turn's return chat   |
 | `message_folder_counts` entity, `addFolderCount`, `tryCountFolderMessageBy`                                                                  | a key-only count of the folder feed on the one page that shows it |
 | pointers `turns/live`, `turns/folder`, `turns/chat`, `turns/recovery`, `turns/retry`, `turns/status`, `turns/expiry`, `turn_context/started` | one read of the live `turn_context` partition                     |
 | pointer `chats/input`                                                                                                                        | one read of the `chats` partition                                 |
@@ -1499,8 +1499,8 @@ The change moves forward only, and a live row needs no rewrite.
 | 3    | `is_group` in the append batch; route table read once for each append | done                                  |
 | 4    | one policy read for each dispatch and each tool socket                | done; a tool call still reads its own |
 | 5    | the pass holds chat, routes, group and session                        | planned                               |
-| 6    | admission and run return are one write each                           | admission done; run return planned    |
-| 7    | `run_turns` removed                                                   | planned                               |
+| 6    | admission and run return are one write each                           | done                                  |
+| 7    | `run_turns` and `status_chats` removed                                | done                                  |
 | 8    | index writes: only new pointer keys; no read before an absence `Put`  | done                                  |
 | 9    | `turn_context` and `chats` leave the pointer index                    | planned                               |
 | 10   | `message_folder_counts` removed                                       | planned                               |

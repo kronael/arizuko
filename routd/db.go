@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -334,22 +333,6 @@ type TurnContext = store.TurnContext
 // GetTurnContext recovers a turn's context by turn_id.
 func (d *DB) GetTurnContext(turnID string) (TurnContext, bool) {
 	return d.TurnContextOf(turnID)
-}
-
-// chatsOwnedBy lists the chats a finished run owed something to: primary plus
-// every chat of a turn recorded against runID, deduplicated. The presence
-// clear and the failure notice both read it and must agree.
-func (d *DB) chatsOwnedBy(primary, runID string) []string {
-	jids := []string{primary}
-	if runID == "" {
-		return jids
-	}
-	for _, jid := range d.TypingJIDsForRun(runID) {
-		if jid != "" && !slices.Contains(jids, jid) {
-			jids = append(jids, jid)
-		}
-	}
-	return jids
 }
 
 // LastHumanMessage answers a chat's newest row a person wrote, and whether

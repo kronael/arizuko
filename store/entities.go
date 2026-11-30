@@ -100,9 +100,6 @@ const (
 	// TurnArchive holds one item per finished turn, addressed like
 	// TurnContexts: the write that finishes a turn moves it here.
 	TurnArchive = "turn_archive"
-	// RunTurns holds one item per (run, turn) the run carried, addressed by the
-	// run id, then the turn id, with the chat whose typing indicator the run owns.
-	RunTurns    = "run_turns"
 	TurnControl = "turn_control"
 
 	// Inbound holds one item per message routd has accepted and not yet
@@ -171,7 +168,7 @@ var EntitiesByOwner = map[string][]string{
 		PendingActions, NetworkRules, ProxydRoutes, WebRoutes, InstalledPackages,
 		GitHubSources, GDriveFiles,
 		Chats, Sessions, ChatReplyState, SystemMessages, UserProfiles,
-		TurnResults, GroupWatchers, TaskRunLogs, TurnContexts, TurnArchive, RunTurns,
+		TurnResults, GroupWatchers, TaskRunLogs, TurnContexts, TurnArchive,
 		TurnControl,
 		Inbound, Messages, MessageFolders, MessageFolderCounts, MessageActivity, MessageDelivery,
 	},

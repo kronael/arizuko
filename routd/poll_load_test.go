@@ -496,7 +496,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	if err := db.SetTurnState(probe.ProbeTurnID, store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetRunReturned(probe.ProbeTurnID); err != nil {
+	if err := db.SetRunReturned(probe.ProbeTurnID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := db.WriteTurnControl(t.Context(), &probe, open); err != nil || !ok {
@@ -644,7 +644,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 		if _, err := base.PutTurnContext(id, "demo", "", "web:demo", "u", ""); err != nil {
 			t.Fatal(err)
 		}
-		if err := base.SetRunReturned(id); err != nil {
+		if err := base.SetRunReturned(id, ""); err != nil {
 			t.Fatal(err)
 		}
 		if err := base.SetTurnState(id, store.TurnDone); err != nil {
@@ -663,7 +663,6 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	}
 	l.q.tick(l)
 	l.recoverStatuses()
-	_ = db.chatsOwnedBy("web:demo", "run-1")
 	t.Logf("rows examined: %v", counter.scanned)
 	if got := counter.scanned[store.TurnArchive]; got != 0 {
 		t.Errorf("turn_archive rows examined = %d, want 0", got)

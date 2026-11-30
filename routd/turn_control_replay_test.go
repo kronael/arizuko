@@ -139,7 +139,7 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	if ok, err := db.ClaimDeferredTurn(context.Background(), tc, "interrupted", now); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	if err := db.SetTurnRunID(tc.TurnID, "captured"); err != nil {
+	if err := setRunID(db, tc.TurnID, "captured"); err != nil {
 		t.Fatal(err)
 	}
 	runner := &recoveryRunner{stopErr: errors.New("cannot confirm stop")}
@@ -183,7 +183,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 	runID := "captured"
 	if strings.HasSuffix(t.Name(), "missing_run_id") {
 		runID = tc.Folder
-	} else if err := db.SetTurnRunID(tc.TurnID, runID); err != nil {
+	} else if err := setRunID(db, tc.TurnID, runID); err != nil {
 		t.Fatal(err)
 	}
 	if early {

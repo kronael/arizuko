@@ -114,8 +114,6 @@ type TurnContext struct {
 	NextAttemptAt time.Time
 	FailureCause  string
 	StatusOwed    string
-	// StatusChats are the chats this turn's status reached, in first-post order.
-	StatusChats []string
 }
 
 // turnKey is the coordinate of one turn.
@@ -161,32 +159,7 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 	tc.NextAttemptAt, _ = time.Parse(time.RFC3339Nano, it.Attrs["next_attempt_at"])
 	tc.FailureCause = it.Attrs["failure_cause"]
 	tc.StatusOwed = it.Attrs["status_owed"]
-	_ = json.Unmarshal([]byte(it.Attrs["status_chats"]), &tc.StatusChats)
 	return tc, nil
-}
-
-// AddTurnStatusChat records that turnID's status reached jid, so a later status
-// operation finds every chat it posted to without reading message partitions.
-// The caller holds the turn's lock.
-func (s *Store) AddTurnStatusChat(ctx context.Context, turnID, jid string) error {
-	tc, ok := s.TurnContextOf(turnID)
-	if !ok || slices.Contains(tc.StatusChats, jid) {
-		return nil
-	}
-	chats, err := json.Marshal(append(tc.StatusChats, jid))
-	if err != nil {
-		return err
-	}
-	key, err := turnKey(turnID)
-	if err != nil {
-		return err
-	}
-	written, err := s.writeTurn(ctx, nil, nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts,
-		Key: key, Attrs: map[string]string{"status_chats": string(chats)}})
-	if err == nil && !written {
-		return fmt.Errorf("record the status chats of turn %s: the turn is gone", turnID)
-	}
-	return err
 }
 
 // OpenTurnContext binds a turn to the (folder, topic, chat) it came from, so a
@@ -462,11 +435,16 @@ func (s *Store) SetTurnAddressed(turnID string, addressed bool) error {
 	return nil
 }
 
-// SetRunReturned marks that the run request has returned for a turn. After this
-// a late callback is answered turn_done; before it, trailing frames from a
-// still-live run stay valid even past an early submit_turn.
-func (s *Store) SetRunReturned(turnID string) error {
-	return s.setTurnAttrs(turnID, map[string]string{attrTurnRunReturned: flagSet})
+// SetRunReturned marks that the run request has returned for a turn, and
+// records the run runed assigned when runID is not empty, in one write. After
+// this a late callback is answered turn_done; before it, trailing frames from
+// a still-live run stay valid even past an early submit_turn.
+func (s *Store) SetRunReturned(turnID, runID string) error {
+	attrs := map[string]string{attrTurnRunReturned: flagSet}
+	if runID != "" {
+		attrs[attrTurnRunID] = runID
+	}
+	return s.setTurnAttrs(turnID, attrs)
 }
 
 // SetTurnGatewayKey records the sha256 of the key the gateway minted for this

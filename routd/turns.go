@@ -124,7 +124,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		if err := s.loop.q.refuse(s.loop, tc, req.ProviderFailure.Reason, reset); err != nil {
 			return ipc.TurnAck{}, err
 		}
-		s.loop.pauseProgress(returnTarget(tc, tc.ChatJID), tc.Topic, tc.RunID)
+		s.loop.pauseProgress(returnTarget(tc, tc.ChatJID), tc.Topic)
 		if err := s.loop.publishOwedStatusLocked(tc); err != nil {
 			return ipc.TurnAck{}, err
 		}

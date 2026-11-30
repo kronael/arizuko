@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -277,7 +276,7 @@ func finishTurn(db *DB, dl Deliverer, turnID string, end turnEnd) {
 func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 	db.progress.Delete(turnID)
 	if end == endClosed {
-		if err := db.SetRunReturned(turnID); err != nil {
+		if err := db.SetRunReturned(turnID, ""); err != nil {
 			slog.Error("finish turn without status", "turn_id", turnID, "err", err)
 		}
 		if err := db.SetTurnState(turnID, store.TurnDone); err != nil {
@@ -350,31 +349,23 @@ func endProgress(db *DB, dl Deliverer, turnID string, end turnEnd) error {
 	if !ok {
 		return fmt.Errorf("no turn context for %s", turnID)
 	}
-	jids, err := statusDestinations(db, tc)
-	if err != nil {
-		return err
-	}
+	jid := returnTarget(tc, tc.ChatJID)
 	if dl != nil {
-		clearPresence(dl, tc.Topic, jids)
+		clearPresence(dl, tc.Topic, []string{jid})
 	}
-	for _, jid := range jids {
-		row, ok := db.LastStatusRow(jid, turnID)
-		if !ok {
-			continue
-		}
-		body := strings.TrimPrefix(row.Content, progressMark)
-		if err := applyStatus(db, dl, tc, jid, turnStatus{phase: "cleared", text: body, end: end}); err != nil {
-			return err
-		}
+	row, ok := db.LastStatusRow(jid, turnID)
+	if !ok {
+		return nil
 	}
-	return nil
+	body := strings.TrimPrefix(row.Content, progressMark)
+	return applyStatus(db, dl, tc, jid, turnStatus{phase: "cleared", text: body, end: end})
 }
 
-func (l *Loop) pauseProgress(jid, topic, runID string) {
+func (l *Loop) pauseProgress(jid, topic string) {
 	if l.deliver == nil {
 		return
 	}
-	clearPresence(l.deliver, topic, l.db.chatsOwnedBy(jid, runID))
+	clearPresence(l.deliver, topic, []string{jid})
 }
 
 // presence names one typing indicator: a chat and the topic (thread) inside it.
@@ -491,11 +482,6 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 	if err := db.QueueStatus(context.Background(), row, content, phase); err != nil {
 		return err
 	}
-	if !exists {
-		if err := db.AddTurnStatusChat(context.Background(), tc.TurnID, place.jid); err != nil {
-			return err
-		}
-	}
 	if exists && row.PlatformID == "" && row.StatusRevision > 0 && row.StatusPhase != "cleared" && status.phase != "cleared" {
 		return nil
 	}
@@ -561,16 +547,7 @@ func (l *Loop) publishStatus(tc TurnContext, status turnStatus) error {
 
 func (l *Loop) publishStatusLocked(tc TurnContext, status turnStatus) error {
 	l.db.progress.Delete(tc.TurnID)
-	jids, err := statusDestinations(l.db, tc)
-	if err != nil {
-		return err
-	}
-	for _, jid := range jids {
-		if err := applyStatus(l.db, l.deliver, tc, jid, status); err != nil {
-			return err
-		}
-	}
-	return nil
+	return applyStatus(l.db, l.deliver, tc, returnTarget(tc, tc.ChatJID), status)
 }
 
 func turnFailureCause(out runedv1.RunOutcome, err error) string {
@@ -648,19 +625,6 @@ func (l *Loop) recoverStatuses() {
 			slog.Warn("publish owed turn status", "turn_id", tc.TurnID, "err", err)
 		}
 	}
-}
-
-func statusDestinations(db *DB, tc TurnContext) ([]string, error) {
-	jids := db.chatsOwnedBy(returnTarget(tc, tc.ChatJID), tc.RunID)
-	if tc.RetryCount > 0 {
-		fresh, _ := db.GetTurnContext(tc.TurnID)
-		for _, jid := range fresh.StatusChats {
-			if !slices.Contains(jids, jid) {
-				jids = append(jids, jid)
-			}
-		}
-	}
-	return jids, nil
 }
 
 func hasStoppedStatus(db *DB, jid string, turnIDs []string) bool {

@@ -39,8 +39,8 @@ func TestFinishedTurnMovesToTheArchiveWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, set := range []error{
-		s.SetTurnRunID("t1", "run-1"), s.SetTurnGatewayKey("t1", "sha256:k"),
-		s.SetTurnTriggerMsg("t1", "pm-1"), s.SetRunReturned("t1"),
+		s.SetTurnGatewayKey("t1", "sha256:k"),
+		s.SetTurnTriggerMsg("t1", "pm-1"), s.SetRunReturned("t1", "run-1"),
 	} {
 		if set != nil {
 			t.Fatal(set)
@@ -97,7 +97,7 @@ func TestDoneTurnStaysLiveUntilItsRunReturns(t *testing.T) {
 	if _, ok := liveTurn(t, s, "t1"); !ok {
 		t.Fatal("a done turn left turn_context before its run returned")
 	}
-	if err := s.SetRunReturned("t1"); err != nil {
+	if err := s.SetRunReturned("t1", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetTurnState("t1", TurnDone); err != nil {
@@ -115,7 +115,7 @@ func TestOwedStatusKeepsTheTurnLiveUntilAcknowledged(t *testing.T) {
 	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRunReturned("t1"); err != nil {
+	if err := s.SetRunReturned("t1", ""); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := s.TurnContextOf("t1")
@@ -188,7 +188,7 @@ func (r *turnWriteRace) GuardedBatch(ctx context.Context, checks []objstore.Chec
 	for _, w := range writes {
 		if w.Entity == TurnArchive {
 			r.once.Do(func() {
-				_ = r.s.AddTurnStatusChat(ctx, w.Key.Sort, "tg:late")
+				_ = r.s.SetTurnGatewayKey(w.Key.Sort, "sha256:late")
 			})
 		}
 	}
@@ -202,7 +202,7 @@ func TestArchiveMoveKeepsAConcurrentWrite(t *testing.T) {
 	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRunReturned("t1"); err != nil {
+	if err := s.SetRunReturned("t1", ""); err != nil {
 		t.Fatal(err)
 	}
 	racy := NewOver(&turnWriteRace{Store: s.Obj(), s: s})
@@ -210,7 +210,7 @@ func TestArchiveMoveKeepsAConcurrentWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	it, ok := archivedTurn(t, s, "t1")
-	if !ok || it.Attrs["status_chats"] != `["tg:late"]` {
+	if !ok || it.Attrs[attrTurnGatewayKey] != "sha256:late" {
 		t.Fatalf("archive: %v ok=%v", it.Attrs, ok)
 	}
 }

@@ -218,7 +218,7 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			if err != nil || !ok {
 				t.Fatalf("probe: %v %v", ok, err)
 			}
-			if err := db.SetTurnRunID("refused", "captured"); err != nil {
+			if err := setRunID(db, "refused", "captured"); err != nil {
 				t.Fatal(err)
 			}
 			if completed {
@@ -227,7 +227,7 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := db.SetRunReturned("refused"); err != nil {
+			if err := db.SetRunReturned("refused", ""); err != nil {
 				t.Fatal(err)
 			}
 			p.stopErr = fmt.Errorf("kill: %w", &runedv1.APIError{Status: http.StatusNotFound, Code: "unknown_run"})

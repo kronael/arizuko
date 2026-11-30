@@ -281,7 +281,7 @@ func TestTurnControlProviderCallbackRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = db.SetTurnRunID("refused", "captured")
+	_ = setRunID(db, "refused", "captured")
 	_, err = p.srv.recordTurnResultAttempt("refused", "attempt", apiv1.TurnResult{Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}})
 	if err != nil {
 		t.Fatal(err)

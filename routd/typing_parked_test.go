@@ -173,7 +173,7 @@ func TestTyping_WaitingThreadSurvivesRootTurnStop(t *testing.T) {
 	if !hasTypingIn(dl, jid, thread, true) {
 		t.Fatalf("the waiting thread message shows no typing in its thread: %+v", dl.snapshot())
 	}
-	srv.loop.pauseProgress(jid, "", "")
+	srv.loop.pauseProgress(jid, "")
 	if !hasTypingIn(dl, jid, "", false) {
 		t.Fatalf("the root turn's stop did not clear the root: %+v", dl.snapshot())
 	}

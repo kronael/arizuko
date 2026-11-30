@@ -283,36 +283,6 @@ func TestTurnStatusRecoversFinalIntent(t *testing.T) {
 	}
 }
 
-func TestTurnStatusFanout(t *testing.T) {
-	dl := &recDeliverer{}
-	db, _ := newProgressTurn(t, dl, "")
-	for _, sample := range []struct{ id, jid, topic string }{{"t1", progressJID, "primary-thread"}, {"t2", "telegram:2", ""}} {
-		if _, err := db.PutTurnContext(sample.id, "demo", sample.topic, sample.jid, "u", ""); err != nil {
-			t.Fatal(err)
-		}
-		if err := db.SetTurnRunID(sample.id, "shared-run"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
-	loop.StopQueue()
-	tc, _ := db.GetTurnContext("t1")
-	if err := loop.publishStatus(tc, turnStatus{phase: "final", cause: "Model unavailable"}); err != nil {
-		t.Fatal(err)
-	}
-	if len(dl.sends) != 2 || dl.sends[0].idem == dl.sends[1].idem {
-		t.Fatalf("fanout identity=%+v", dl.sends)
-	}
-	for _, send := range dl.sends {
-		if send.jid == progressJID && send.threadID != "primary-thread" {
-			t.Fatalf("lost primary thread: %+v", send)
-		}
-		if send.jid != progressJID && send.threadID != "" {
-			t.Fatalf("foreign thread: %+v", send)
-		}
-	}
-}
-
 type refuseStatusClear struct{ objstore.Store }
 
 func (s refuseStatusClear) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
@@ -336,36 +306,6 @@ func TestTurnStatusClearIntentSurvivesFailure(t *testing.T) {
 	loop.recoverStatuses()
 	if len(dl.deletes) != 1 {
 		t.Fatalf("cleanup intent lost after persistence failure: %+v", dl.deletes)
-	}
-}
-
-func TestTurnStatusRetryKeepsFanout(t *testing.T) {
-	dl := &recDeliverer{}
-	db, _ := newProgressTurn(t, dl, "")
-	for _, sample := range []struct{ id, jid string }{{"t1", progressJID}, {"t2", "telegram:2"}} {
-		if _, err := db.PutTurnContext(sample.id, "demo", "", sample.jid, "u", ""); err != nil {
-			t.Fatal(err)
-		}
-		if err := db.SetTurnRunID(sample.id, "old-run"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
-	loop.StopQueue()
-	tc, _ := db.GetTurnContext("t1")
-	if err := loop.publishStatus(tc, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"run_id": "new-run", "retry_count": "1"}}); err != nil {
-		t.Fatal(err)
-	}
-	tc, _ = db.GetTurnContext("t1")
-	if err := loop.publishStatus(tc, turnStatus{phase: "running", retry: 1}); err != nil {
-		t.Fatal(err)
-	}
-	finishTurn(db, dl, "t1", endDone)
-	if len(dl.sends) != 2 || len(dl.edits) != 2 || len(dl.deletes) != 2 {
-		t.Fatalf("retry lost fanout: sends=%+v edits=%+v deletes=%+v", dl.sends, dl.edits, dl.deletes)
 	}
 }
 

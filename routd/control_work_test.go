@@ -198,7 +198,7 @@ func TestControlWorkRechecksHydratedTurn(t *testing.T) {
 	if ok, err := db.OpenTurnContext("probe", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt"}); err != nil || !ok {
 		t.Fatalf("turn %v %v", ok, err)
 	}
-	if err := db.SetRunReturned("probe"); err != nil {
+	if err := db.SetRunReturned("probe", ""); err != nil {
 		t.Fatal(err)
 	}
 	probe := store.TurnControlState{Phase: "probe", Episode: "one", ProbeTurnID: "probe", ProbeAttemptID: "attempt"}
@@ -233,7 +233,7 @@ func TestControlWorkRearmsUnownedProbe(t *testing.T) {
 	if ok, err := db.WriteTurnControl(t.Context(), &before, unowned); err != nil || !ok {
 		t.Fatalf("unowned %v %v", ok, err)
 	}
-	if err := db.SetRunReturned(tc.TurnID); err != nil {
+	if err := db.SetRunReturned(tc.TurnID, ""); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
