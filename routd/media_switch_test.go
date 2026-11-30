@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,8 +20,7 @@ func TestEnrichMediaTranscriptionSwitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	whisper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"text":"transcribed"}`)) }))
-	defer whisper.Close()
+	whisper := inferenceStub(t, func(string) string { return "transcribed" })
 	for _, voice := range []bool{false, true} {
 		for _, video := range []bool{false, true} {
 			for _, mime := range []string{"audio/ogg", "video/mp4"} {

@@ -134,7 +134,7 @@ var daemonKeys = map[string][]string{
 		// attachment silently dropped (krons, 2026-06-10). Both daemons need
 		// them: duplicated, not moved.
 		"MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES",
-		"WHISPER_BASE_URL", "WHISPER_MODEL",
+		"WHISPER_BASE_URL",
 		"VOICE_TRANSCRIPTION_ENABLED", "VIDEO_TRANSCRIPTION_ENABLED",
 		"TTS_ENABLED", "TTS_BASE_URL", "TTS_VOICE", "TTS_MODEL", "TTS_TIMEOUT",
 		// Surrogate OAuth (SECURITY.md): routd's broker refreshes near-expiry tokens.
