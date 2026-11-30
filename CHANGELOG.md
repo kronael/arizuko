@@ -13,6 +13,17 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.34] — 2026-11-30
+
+> arizuko v0.75.34 — voice notes are transcribed again
+>
+> A voice note reaches the agent with its text again, and phase 9 has its first three specs.
+>
+> • Voice — routd sends voice notes to the whisper server's `/inference`, so the agent reads what was said.
+> • Specs — 9/60 shared world memory, 9/61 connectors as a resource and 9/62 the whisper package are drafted; 8/A, 8/E and 8/X are retired.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
 ### Fixed
 
 - Voice notes get a transcript again (BUGS `L979`). routd posts the audio to
