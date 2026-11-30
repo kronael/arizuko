@@ -363,6 +363,9 @@ provider refusal, a non-transient HTTP status, `HarnessConfigError` and a cancel
 terminal. A model call that the gateway refuses over a spent cap (`budget_exceeded`, HTTP 422 or
 429) is none of these: every backend ends the turn as a result refused as `budget`
 (`isBudgetRefusal` in `src/backend.ts`), and the chassis submits `submit_turn` status `budget`.
+A content refusal ends the turn refused as `safety`, and the chassis submits status `refused`, which
+routd never retries: Claude's `stop_reason: refusal`, and Codex's `This request was blocked by our
+safety systems` (`SAFETY` in `src/codex.ts`, BUGS `L980`).
 Only an attempt-ending SDK rejection, a structured provider error or an anchored CLI error
 envelope reports a provider failure. The texts `Monthly spend limit reached` and
 `You've hit your individual spend limit` count only as the whole message of such a rejection.

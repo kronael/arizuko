@@ -127,6 +127,10 @@ const RESUME_MISS = /no rollout found for thread id/;
 // to runed's timeout, so WAITING_LIMIT such events in a row end it here instead.
 const WAITING = /^Reconnecting\.\.\. waiting for network/;
 export const WAITING_LIMIT = 3;
+
+// SAFETY matches the provider's content refusal (BUGS L980, sloth 2026-11-30).
+// The same request is refused again, so the turn ends refused and never retries.
+const SAFETY = /blocked by our safety systems/i;
 const DEFAULT_MODEL_HOST = 'api.openai.com or chatgpt.com';
 
 export class CodexTurn {
@@ -135,6 +139,7 @@ export class CodexTurn {
   private terminal = false;
   private failure: ProviderFailure | undefined;
   private budget = false;
+  private safety = false;
   private waiting = 0;
 
   // prior is the thread's running total when the turn started: codex reports
@@ -186,6 +191,8 @@ export class CodexTurn {
       const error = obj.error as { code?: string; message?: string } | undefined;
       if (this.budget || isBudgetRefusal(error?.code ?? '', error?.message ?? ''))
         return [{ kind: 'result', ok: false, text: this.lastText ?? err, refused: 'budget' }];
+      if (this.safety || SAFETY.test(error?.message ?? ''))
+        return [{ kind: 'result', ok: false, text: this.lastText ?? err, refused: 'safety' }];
       return [{ kind: 'result', ok: false, text: this.lastText ?? err,
         providerFailure: failure, terminal: failure ? isProviderFailurePermanent(failure) : undefined }];
     }
@@ -193,6 +200,7 @@ export class CodexTurn {
       this.lastError = (obj.message as string | undefined) ?? 'codex error';
       this.failure = codexProviderFailure(obj);
       this.budget = isBudgetRefusal((obj.code as string | undefined) ?? '', this.lastError);
+      this.safety = SAFETY.test(this.lastError);
       if (WAITING.test(this.lastError) && ++this.waiting >= WAITING_LIMIT) {
         this.terminal = true;
         return [{
@@ -223,6 +231,7 @@ export class CodexTurn {
     const ok = exitCode === 0 && this.lastText !== undefined;
     const err = this.lastError ?? (stderrTail.trim() || `codex exited ${exitCode}`);
     if (!ok && this.budget) return { kind: 'result', ok, text: err, refused: 'budget' };
+    if (!ok && (this.safety || SAFETY.test(stderrTail))) return { kind: 'result', ok, text: err, refused: 'safety' };
     return { kind: 'result', ok, text: ok ? this.lastText : err,
       providerFailure: ok ? undefined : this.failure,
       terminal: !ok && this.failure ? isProviderFailurePermanent(this.failure) : undefined };

@@ -287,3 +287,18 @@ test('quoted budget refusals do not classify', () => {
   expect(pi.finish(1, quote)).toMatchObject({ ok: false });
   expect(pi.finish(1, quote)).not.toHaveProperty('refused', 'budget');
 });
+
+const safety = 'This request was blocked by our safety systems.';
+
+/** BUGS L980: a provider safety refusal ends the turn refused, never retried. */
+test('Codex safety refusal is a refused result', () => {
+  for (const finish of [false, true]) {
+    const turn = new CodexTurn();
+    turn.push({ type: 'error', message: safety });
+    const frame = finish ? turn.finish(1, '') : turn.push({ type: 'turn.failed', error: { message: 'request failed' } })[0];
+    expect(frame).toMatchObject({ kind: 'result', ok: false, refused: 'safety' });
+    expect(frame).not.toHaveProperty('providerFailure');
+  }
+  const failed = new CodexTurn().push({ type: 'turn.failed', error: { message: safety } })[0];
+  expect(failed).toMatchObject({ kind: 'result', ok: false, refused: 'safety' });
+});
