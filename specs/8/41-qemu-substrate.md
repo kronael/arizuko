@@ -519,9 +519,9 @@ through it. This spec builds exactly that.
   (`runed/vmnet.go` `tapRules`), and `L189` closes by construction: a name never
   reaches netfilter, and the proxy is the one matcher for names and addresses
   alike.
-- runed's substrate profile delivers `domain`, and `Effective` says so from
-  the same one named function shape `substrate/README.md` requires: the proxy binary
-  missing is an error at runed start, never a quiet open spawn.
+- runed's substrate profile delivers `domain`, as `substrate/README.md`
+  requires: the proxy binary missing is an error at runed start, never a quiet
+  open spawn.
 
 Cost accepted: a tool inside the guest that resolves a name itself before
 connecting fails. Which tools those are is measured, not guessed (§Open).
@@ -919,10 +919,10 @@ bench-boot` and the end-to-end turn run on a host with `/dev/kvm`.
      keyed by `Handle` (§"Egress by name, sealed below the kernel").
    - **`substrate.Docker` goes.** Its one reader is the Docker declaration
      `container/egress.go:96`, which this step deletes, so `substrate.Backend`
-     then names `KVM` only. `substrate.ResidentDisk` and
-     `substrate.EgressAddress` lose their one reader at step 1 and stay:
-     `substrate/` ships alone, so its enums name what any substrate can be,
-     not what arizuko calls.
+     then names `KVM` only. `substrate.ResidentDisk`, `substrate.EgressNone`,
+     `substrate.EgressAddress` and `substrate.Effective` had no reader after
+     step 1, and the owner's 2026-11-29 cut of unused code removed them: an
+     enum value nothing produces reads as a value this package supports.
    - **`RUNED_SUBSTRATE` goes.** One legal value is left, and a setting with
      one legal value is a setting that stops applying without saying so.
    - **`container.Runner`, `container.Input`, `container.Output` and

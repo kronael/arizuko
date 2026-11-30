@@ -7,24 +7,14 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/substrate"
 )
 
-// The dashboard states what the substrate delivers and why less when less: the
-// operator's surface for an egress downgrade (substrate/README.md). Under the one
-// substrate a downgrade cannot happen — NewQemuRuntime refuses to start instead
-// of delivering less — so what this pins is that the page renders the delivered
-// profile at all, and the Reason line when one is set.
+// The dashboard states what the substrate delivers (substrate/README.md).
 func TestDashboardShowsSubstrate(t *testing.T) {
 	s, _, h := dashSrv(t)
-	s.SetSubstrate(substrate.Effective{
-		Declared:  qemuProfile,
-		Delivered: qemuProfile,
-		Reason:    "the guest reaches the proxy and nothing else",
-	})
+	s.SetSubstrate(qemuProfile)
 	body := dashGet(h, "", `["**"]`).Body.String()
-	for _, want := range []string{"Substrate: kvm", "egress domain", "declared domain",
-		"the guest reaches the proxy and nothing else"} {
+	for _, want := range []string{"Substrate: kvm", "mounted_home", "egress domain"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the overview does not render %q", want)
 		}

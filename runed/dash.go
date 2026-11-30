@@ -49,7 +49,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	runedTile(&b, "Live agents", agents)
 	runedTile(&b, "Recent runs", len(runs))
 	fmt.Fprint(&b, `</div>`)
-	if s.sub.Declared.Backend != "" {
+	if s.sub.Backend != "" {
 		b.WriteString(substrateLine(s.sub))
 	}
 
@@ -79,17 +79,9 @@ func (s *Server) handleDashKill(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/dash/runed/", http.StatusSeeOther)
 }
 
-// substrateLine renders what the substrate delivers and, when that is less
-// than it declares, why.
-func substrateLine(sub substrate.Effective) string {
-	d := sub.Delivered
-	line := fmt.Sprintf(`<p class="sub">Substrate: %s · %s · egress %s`,
-		d.Backend, d.Persistence, d.Egress)
-	if sub.Reason != "" {
-		line += fmt.Sprintf(` (declared %s — %s)`,
-			sub.Declared.Egress, html.EscapeString(sub.Reason))
-	}
-	return line + `</p>`
+func substrateLine(sub substrate.Profile) string {
+	return fmt.Sprintf(`<p class="sub">Substrate: %s · %s · egress %s</p>`,
+		sub.Backend, sub.Persistence, sub.Egress)
 }
 
 func runedTile(b *strings.Builder, label string, n int) {

@@ -66,9 +66,7 @@ func main() {
 		slog.Error("substrate", "err", err)
 		os.Exit(1)
 	}
-	slog.Info("substrate",
-		"backend", sub.Delivered.Backend, "egress", sub.Delivered.Egress,
-		"declared_egress", sub.Declared.Egress, "reason", sub.Reason)
+	slog.Info("substrate", "backend", sub.Backend, "egress", sub.Egress)
 	// Without a model gateway, the operator's model credentials enter each
 	// guest. Guest processes can read those credentials from the shell and /proc.
 	if runed.SpawnHoldsModelCredential(cfg) {

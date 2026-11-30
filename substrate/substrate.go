@@ -1,8 +1,7 @@
 // Package substrate declares what an execution substrate can do — one value per
-// substrate, in the substrate's own package. The declaration is a CEILING;
-// Effective is what a configuration delivers against it, and computing an
-// Effective is the one place a capability may be found missing. A feature that
-// quietly does not happen is the failure this package ends (substrate/README.md).
+// substrate, in the substrate's own package. A substrate that cannot deliver its
+// declaration refuses to start; a feature that quietly does not happen is the
+// failure this package ends (substrate/README.md).
 //
 // Every Profile field is a bool or an enum and the package imports nothing: a
 // field holding a folder, a grant or an allowlist could carry policy, and
@@ -28,19 +27,12 @@ const (
 	// workload. Writes land on the host as they happen; the workload's own
 	// filesystem is discarded at exit.
 	MountedHome Persistence = "mounted_home"
-	// ResidentDisk: the workload owns a disk image that lives until it is
-	// destroyed. Mounts are additional.
-	ResidentDisk Persistence = "resident_disk"
 )
 
 // Enforcement is the granularity at which outbound traffic is filtered.
 type Enforcement string
 
 const (
-	EgressNone Enforcement = "none"
-	// EgressAddress: a rule names an IP address or a CIDR. A host name in
-	// the allowlist is not a rule.
-	EgressAddress Enforcement = "address"
 	// EgressDomain: host names are matched at CONNECT and the resolved
 	// address is checked before the dial.
 	EgressDomain Enforcement = "domain"
@@ -55,14 +47,4 @@ type Profile struct {
 	// exit.
 	Sessions bool        `json:"sessions"`
 	Egress   Enforcement `json:"egress"`
-}
-
-// Effective is what a substrate delivers at runtime against what it
-// declares.
-type Effective struct {
-	Declared  Profile `json:"declared"`
-	Delivered Profile `json:"delivered"`
-	// Reason names what is absent when Delivered is below Declared. Empty
-	// means the declaration holds.
-	Reason string `json:"reason,omitempty"`
 }

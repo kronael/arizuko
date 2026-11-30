@@ -56,16 +56,11 @@ type qemuRuntime struct {
 // a fleet that looks healthy and answers nothing. The uid clamp is
 // in the list because without it every folder gets a host-root write it keeps
 // after the guest is gone, so an instance that cannot clamp must not run turns.
-func NewQemuRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, substrate.Effective, error) {
+func NewQemuRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, substrate.Profile, error) {
 	paths, err := qemuPreconditions(cfg)
 	if err != nil {
-		return nil, substrate.Effective{}, err
+		return nil, substrate.Profile{}, err
 	}
-	// Delivered equals Declared or runed does not start: there is no half
-	// configuration to report here. A missing proxy binary or an unclampable
-	// virtiofsd is a refusal above, never a spawn that quietly gets less than
-	// the declaration says (substrate/README.md).
-	eff := substrate.Effective{Declared: qemuProfile, Delivered: qemuProfile}
 	q := &qemuRuntime{
 		cfg: cfg, folders: folders, paths: paths,
 		procs: hostProcs{}, reapPoll: 50 * time.Millisecond,
@@ -74,7 +69,7 @@ func NewQemuRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, s
 	// the Docker substrate does with `docker ps --filter=name=arizuko-`: here the
 	// record is the label, so the scan is over the record root.
 	q.sweep()
-	return q, eff, nil
+	return q, qemuProfile, nil
 }
 
 // layerImageEnv puts the turn's rendered environment over the agent image's own.

@@ -30,10 +30,7 @@ type Server struct {
 	// proxyd-verified end-user identity, not a bearer. nil: local dev, gate
 	// open.
 	dashKeys *auth.KeySet
-	// sub is what the substrate delivers on this configuration, shown on the
-	// dashboard so an operator reads a downgrade where they look
-	// (substrate/README.md). The zero value renders nothing.
-	sub substrate.Effective
+	sub substrate.Profile
 }
 
 // NewServer wires runed's HTTP server.
@@ -42,7 +39,7 @@ func NewServer(mgr *Manager, db *DB, verify Verifier) *Server {
 }
 
 // SetSubstrate hands the dashboard the value main computed with Substrate.
-func (s *Server) SetSubstrate(sub substrate.Effective) { s.sub = sub }
+func (s *Server) SetSubstrate(sub substrate.Profile) { s.sub = sub }
 
 // SetDashKeySet wires the operator gate for GET /dash/runed/; nil falls open.
 func (s *Server) SetDashKeySet(ks *auth.KeySet) { s.dashKeys = ks }
