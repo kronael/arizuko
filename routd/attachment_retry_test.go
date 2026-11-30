@@ -328,3 +328,43 @@ func TestAttachmentInlineLimit(t *testing.T) {
 		})
 	}
 }
+
+// A due attachment retry wakes its chat on the 30 s tick, and only when media
+// is on: with media off no pass enriches, so the read is skipped.
+func TestTickWakesAChatWithADueAttachment(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		db := memDBOrSkip(t)
+		l := NewLoop(db, nopRunner{}, LoopConfig{Media: mediaConfig{Enabled: enabled}})
+		woke := make(chan string, 4)
+		l.q.SetProcessMessagesFn(func(jid string) (bool, error) {
+			woke <- jid
+			return false, nil
+		})
+		now := time.Now().UTC()
+		msg := core.Message{ID: "a1", ChatJID: "tg:due", Sender: "user", Content: "file",
+			Timestamp: now, Attachments: "[]"}
+		if err := db.PutMessage(msg); err != nil {
+			t.Fatal(err)
+		}
+		observed, ok, err := db.ReadAttachmentRetry(t.Context(), msg)
+		if err != nil || !ok {
+			t.Fatalf("read: %v %v", ok, err)
+		}
+		decision := retry.Next(0, retry.Failure{Kind: "transient"}, now, time.Time{})
+		if ok, err := db.DeferAttachments(t.Context(), observed, decision, ""); err != nil || !ok {
+			t.Fatalf("defer: %v %v", ok, err)
+		}
+		l.maybeRecoverTurns(decision.NextAt.Add(time.Second))
+		select {
+		case jid := <-woke:
+			if !enabled || jid != msg.ChatJID {
+				t.Fatalf("media %v woke %q", enabled, jid)
+			}
+		case <-time.After(2 * time.Second):
+			if enabled {
+				t.Fatal("the tick did not wake the chat of a due attachment")
+			}
+		}
+		l.StopQueue()
+	}
+}

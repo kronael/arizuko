@@ -325,8 +325,8 @@ revision, raw input and content. An appended identity is immutable;
 archive import restores its raw input and retry metadata together.
 
 Enrichment runs before turn admission. A pending saved turn postpones its existing
-deadline without spending an execution retry. The due index wakes the original
-chat; it does not acknowledge work. A turn acquiring input keys touches the chat
+deadline without spending an execution retry. The 30 s tick reads the due index
+and wakes the original chat when media is on; it does not acknowledge work. A turn acquiring input keys touches the chat
 revision atomically, or guards its absence when the chat does not exist. Retirement
 uses that revision to refuse a concurrent owner. One attempt makes one request per attachment
 and removes all files it created when a transient failure postpones the message.

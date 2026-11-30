@@ -270,14 +270,6 @@ func (l *Loop) Run(ctx context.Context) {
 			l.q.Shutdown()
 			return
 		case <-t.C:
-			attachments, err := l.db.DueAttachments(ctx, time.Now())
-			if err != nil {
-				slog.Warn("read attachment retries", "err", err)
-			} else {
-				for _, attachment := range attachments {
-					l.q.EnqueueMessageCheck(attachment.Message.ChatJID)
-				}
-			}
 			l.srv.flushProgress(time.Now())
 			l.maybeRecoverTurns(time.Now())
 			l.maybeRetryOutbound(time.Now())
@@ -425,6 +417,21 @@ func (l *Loop) maybeRecoverTurns(now time.Time) {
 	l.nextTurnsAt = now.Add(turnsEvery)
 	l.q.tick(l)
 	l.wakeAccepted(context.Background())
+	l.wakeDueAttachments(context.Background(), now)
+}
+
+func (l *Loop) wakeDueAttachments(ctx context.Context, now time.Time) {
+	if !l.media.Enabled {
+		return
+	}
+	attachments, err := l.db.DueAttachments(ctx, now)
+	if err != nil {
+		slog.Warn("read attachment retries", "err", err)
+		return
+	}
+	for _, attachment := range attachments {
+		l.q.EnqueueMessageCheck(attachment.Message.ChatJID)
+	}
 }
 
 // wakeAccepted wakes each chat that holds an accepted message. The accept
