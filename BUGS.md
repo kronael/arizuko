@@ -14,6 +14,40 @@
 > so counting one as open overstates the queue.
 
 
+## L980 — tool credential files sit in world share directories (2026-11-30, open — cause unmeasured)
+
+Every folder of a world mounts `groups/<world>/share` at `/var/lib/share`,
+writable by default (`runed/mounts.go:130-140`); an elevated turn mounts the
+instance-wide `groups/share`. **Measured 2026-11-30** by file name only, no
+content read: `arizuko_krons/groups/share/.codex/auth.json`,
+`arizuko_krons/groups/share/.claude/skills/.codex/auth.json` and
+`arizuko_sloth/groups/eval/share/.mcpc/credentials.json`. Each credential is
+readable by every turn that mounts that share. Which turn wrote them, and
+whether a tool took `/var/lib/share` as its home, is not measured.
+**Fix:** measure the writer first; then remove the files and stop the writer.
+Deleting a file in a live share is the operator's step.
+**Type:** credential exposure.
+
+## L979 — routd posts voice notes to a path the host whisper server does not serve (2026-11-30, open — needs sign-off)
+
+`transcribeOnce` (`routd/enrich.go:340-377`) POSTs the raw audio to
+`<WHISPER_BASE_URL>/v1/audio/transcriptions?model=…&language=…`. krons and
+sloth set `WHISPER_BASE_URL=http://host.docker.internal:8178`, the host unit
+`whisper.service` (image `kanipi-whisper`). That server routes only
+`POST /inference`, a multipart form with `file` and `language`
+(`/app/main.py` in the image, the same code as `sidecar/whisper/main.py`).
+`transcribeOnce` treats any status but 200 as no transcript and logs nothing,
+so each voice note reaches the agent with no `transcript=` attribute.
+**Measured 2026-11-30:** `GET http://127.0.0.1:8178/openapi.json` lists the
+paths `['/inference']`; an empty `POST /v1/audio/transcriptions?model=turbo`
+answers 404. The request shape has been the same since `656767b23`
+(2026-03-29). routd's tests pass against a fake server that serves the path
+routd calls (`routd/voice_test.go:222-227`), so no test sees the mismatch.
+**Fix:** one wire shape for routd and the server it calls; spec
+`specs/9/62-whisper-package.md` picks `/inference` and ships the server as a
+package. Until then routd should log a non-200 answer.
+**Type:** silent failure.
+
 ## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
 
 `routd/turn_control.go` `savePending` returns
@@ -1130,6 +1164,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
+- `L979` — routd posts voice notes to `/v1/audio/transcriptions`; the host whisper serves only `/inference`, so krons and sloth get no transcripts; 9/62.
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L970` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
