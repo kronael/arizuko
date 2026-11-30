@@ -796,6 +796,14 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 					t.Fatal(err)
 				}
 				loop.Enqueue("web:demo")
+				for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+					if n, err := runDB.LiveSpawnCount(t.Context()); err == nil && n == 0 {
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatal("the /stop command pass did not kill the run")
+					}
+				}
 				unblock()
 			}
 			select {
