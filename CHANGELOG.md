@@ -19,6 +19,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   route topics, the member send grant, GitHub source routes, the chat input
   span, the turn archive). Every instance past v0.75.12 already ran them. An
   instance older than v0.75.12 upgrades through v0.75.33 first.
+- One turn costs 130 store reads and 17 batches of 37 items, down from 146
+  reads and 18 batches of 56 items: live turns and waiting input are read from
+  their own partitions, the run return is one write, a policy read walks the
+  route ancestors once, and the folder message count is gone. The usage page
+  counts each folder's feed instead, and a folder-scoped search lists the
+  folders from the groups.
+- The `run_turns` and `message_folder_counts` tables keep their rows, and no
+  code reads them.
 
 ## [v0.75.33] — 2026-11-29
 

@@ -411,16 +411,32 @@ state. [9/21-state-transitions](../9/21-state-transitions.md) §"Hot paths: one
 write and the fewest reads" holds the measured cost, the target layout, the
 removed parts, the migration and the state of each step.
 
-| Scan item                                             | State                                                                                                                   |
-| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| L970, the accept waits for the append and a pass      | done, `6c8a99c6265bd4f944f3c96918a44a4c3bd7bb84`                                                                        |
-| A3, `is_group` in the append batch                    | done, in the same commit                                                                                                |
-| A11, route table read outside the append retry        | done, in the same commit                                                                                                |
-| A8, only new pointer keys are put                     | done, `2dbaacb564191c98a854c0ed19ca55009fc14f26`                                                                        |
-| A9, no item read before a `Put` that requires absence | done, in the same commit                                                                                                |
-| A2, one policy read for each decision point           | done for the dispatch and the tool socket, `25a7a74d5cdf78127e0b50e755c9c9b8b88b7c4d`                                   |
-| A5, admission attributes in the admission write       | done for `addressed` and `trigger_msg_id`, `9a3c8fcacc17ebce9c809e56862d259842afd1e3`; the run return is still 2 writes |
-| A1, A4, A6, A7, A10, A12 to A16, B1 to B11            | not built                                                                                                               |
+| Scan item                                             | State                                                                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L970, the accept waits for the append and a pass      | done, `6c8a99c6265bd4f944f3c96918a44a4c3bd7bb84`                                                                                                  |
+| A3, `is_group` in the append batch                    | done, in the same commit                                                                                                                          |
+| A11, route table read outside the append retry        | done, in the same commit                                                                                                                          |
+| A8, only new pointer keys are put                     | done, `2dbaacb564191c98a854c0ed19ca55009fc14f26`                                                                                                  |
+| A9, no item read before a `Put` that requires absence | done, in the same commit                                                                                                                          |
+| A2, one policy read for each decision point           | done for the dispatch and the tool socket, `25a7a74d5cdf78127e0b50e755c9c9b8b88b7c4d`                                                             |
+| A5, admission attributes in the admission write       | done for `addressed` and `trigger_msg_id`, `9a3c8fcacc17ebce9c809e56862d259842afd1e3`; the run return, `3062703da3a4542f66bdbb879a6a34305127fb86` |
+| A1, snapshot files                                    | done, `d80c5f6841b58c6addf0571b5ce11cc4a6dc7a81`                                                                                                  |
+| A13, the routd.DB forwarding layer                    | done, `26438d2938dd5a0aa5ec9ba644950e2c41b5f400`                                                                                                  |
+| A12, functions only tests called                      | done, `4b2b20af042e26c326a5b6b5c600a4b12e82d0cf`                                                                                                  |
+| A15, the executor registry and the had-output result  | done, `31d5d9b03a762f0cae69887668bf86f481ce8e61` and `ad05a366b9ed3386d0d3fa6f98b14c2a8e5d98e5`                                                   |
+| A4, due attachments on the 30 s tick                  | done, `3769dc1f0f33b05e64910bfc3ae1ad9d5aa77035`                                                                                                  |
+| A7, reply pointers without their messages             | done, `d29f834e645535d551fe265a4d030de488c5c4e4`                                                                                                  |
+| B4, six one-off start migrations                      | done, `0f91c05378e50f4cdd7c3b90d15e64e28374f06e`                                                                                                  |
+| B1, `run_turns` and `status_chats`                    | done, `3062703da3a4542f66bdbb879a6a34305127fb86`                                                                                                  |
+| A16, drifted claims                                   | done, `3b83fea68d1a07bac6ecd64c58bb730ea3f810e4`                                                                                                  |
+| B3, one ancestor walk and no marker read              | done, `ad00566d5eb90b655c02cf5ccf585f21ffad09b0`                                                                                                  |
+| B11, unused substrate values                          | done, `2f71a63237a07701d20e889c3d0e75e4befab813`                                                                                                  |
+| B5, compat reads                                      | two done, `3ee20f492dcf87030b9dd7bd510586619a865f37`; two kept, live rows need them                                                               |
+| step 9, live turns and input from their partitions    | done, `ecb1e8b3d7f05147743e8e9b4470d7f4905a8587`                                                                                                  |
+| A10, one revision guard for a turn write              | done, `541890180caea6ea952c6168b4c9f1a116df8a90`                                                                                                  |
+| step 10, `message_folder_counts`                      | done, `6e8f5facbd870f039e2bc3d48b97489e0e3499b7`                                                                                                  |
+| A14, parked typing from facts in hand                 | done, `54160c908e86fbf5c929bcb7cdc61eca1b51024f`                                                                                                  |
+| A6 (step 5), B6, B7, B8, B9, B10                      | not built; [9/21-state-transitions](../9/21-state-transitions.md) and the list below say why                                                      |
 
 Two premises of the scan were false at
 `396f0be8c5167648726237f23334520caf019ebc`.
@@ -428,6 +444,14 @@ Two premises of the scan were false at
 - An inbound row carries no `routed_to`, so the accept never wrote
   `message_folder_counts`. The lost races are in `MarkMessagesObserved`, which
   the chat's worker runs.
+- B10 names `oldestModelInput` unused. Every dispatch calls it, and it keeps a
+  folder's input first in, first out across chats after a pause
+  (`TestModelPausePollHeldOrder`, `TestInputOrderSkipsARunningTopic`). It stays.
+- B8 narrows the policy marker to the acl entities. It saves no read in a quiet
+  instance and adds a second marker write to every acl write; not built.
+- B6, B7 and B9 each add a mechanism: a combined reply write through the `ipc`
+  seam, a `source` attribute on the chat with a backfill, and a per-topic status
+  pointer with a reindex. This pass removed code; they wait for one that adds it.
 - B2 replaces the `routd_work/control` companion with a wake in routd's memory.
   The CLI writes a group row and onbod appends a message from their own
   processes, and the companion is the only signal that reaches routd from them.

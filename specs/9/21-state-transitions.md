@@ -1483,7 +1483,7 @@ The change moves forward only, and a live row needs no rewrite.
 | 2    | accept writes one `inbound` row; the worker appends                   | done                                  |
 | 3    | `is_group` in the append batch; route table read once for each append | done                                  |
 | 4    | one policy read for each dispatch and each tool socket                | done; a tool call still reads its own |
-| 5    | the pass holds chat, routes, group and session                        | planned                               |
+| 5    | the pass holds chat, routes, group and session                        | not built, see below                  |
 | 6    | admission and run return are one write each                           | done                                  |
 | 7    | `run_turns` and `status_chats` removed                                | done                                  |
 | 8    | index writes: only new pointer keys; no read before an absence `Put`  | done                                  |
@@ -1517,7 +1517,31 @@ accepted row is in the admit phase now.
 A burst of 50 messages into a chat with a running turn took a median of 37 ms
 for one accept, and 594 ms at p99. The accept now takes 5 to 9 ms at the median
 and 25 ms at p99 on the same test endpoint, under a host load of 12. The command
-passes of that burst still make about 1,080 reads; steps 5 and 9 cut those.
+passes of that burst still make about 1,080 reads; step 9 cuts the pointer
+reads among them.
+
+### Measured cost after steps 6, 7, 9 and 10
+
+The same tests at `6e8f5facb`, with the policy read of `ad00566d5` (one
+ancestor walk, no marker read) and the reply-pointer read of `d29f834e6`.
+Items are the writes of all batches of the phase.
+
+| Phase          | Reads before | Batches before | Items before | Reads after | Batches after | Items after |
+| -------------- | ------------ | -------------- | ------------ | ----------- | ------------- | ----------- |
+| accept         | 0            | 1              | 1            | 0           | 1             | 1           |
+| admit          | 75           | 3              | 16           | 70          | 3             | 10          |
+| reply          | 32           | 4              | 12           | 27          | 4             | 11          |
+| result         | 13           | 4              | 11           | 12          | 4             | 5           |
+| finish         | 26           | 6              | 16           | 21          | 5             | 10          |
+| one whole turn | 146          | 18             | 56           | 130         | 17            | 37          |
+
+Step 5 is not built. The reads it targets are real (`chats` 13, `routes` 6,
+`sessions` 5 and `groups` 3 in the admit phase), but writes inside the pass
+change the facts a held value would carry: idle expiry deletes the session,
+`EnsureTopicLineage` writes the forked topic's session between the prompt and
+the run, and the append moves the chat item. A value threaded through the pass
+has to be read again after each of those writes, and that rule is a change of
+its own.
 
 ## Open questions
 
