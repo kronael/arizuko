@@ -48,6 +48,7 @@ func TestGitHubIngressPromotesOnlyAReplyToTheBot(t *testing.T) {
 			if rec.Code != 200 {
 				t.Fatalf("ingress status %d: %s", rec.Code, rec.Body.String())
 			}
+			appendAccepted(t, srv, jid)
 			seen, ok := db.MessageByID(jid, scenario.id)
 			if !ok || (seen.Verb == "mention") != scenario.mention {
 				t.Fatalf("%s/%s incorrectly classified: %+v", kind, scenario.id, seen)
@@ -85,6 +86,7 @@ func TestGitHubIngressResponsibilityMentionUsesRoute(t *testing.T) {
 		if rec.Code != 200 {
 			t.Fatalf("ingress %d: %s", rec.Code, rec.Body.String())
 		}
+		appendAccepted(t, srv, jid)
 		seen, ok := db.MessageByID(jid, id)
 		if !ok {
 			t.Fatal("missing message")

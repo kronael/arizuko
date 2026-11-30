@@ -23,6 +23,7 @@ func TestScheduleTasks(t *testing.T) {
 		}
 	}
 	srv.fireTasks()
+	appendAccepted(t, srv, "main")
 	id := "sched-once@" + past.Format(time.RFC3339)
 	msg, ok := db.MessageByID("main", id)
 	if !ok || msg.Sender != "timed-isolated:once" || msg.ForwardedFrom != "web:main" {
@@ -79,6 +80,7 @@ func TestScheduleRetryKeepsMessageIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.fireTasks()
+	appendAccepted(t, srv, "main")
 	msg, ok := db.MessageByID("main", id)
 	if !ok || msg.Content != "first" {
 		t.Fatalf("retry replaced original: %+v, found %v", msg, ok)

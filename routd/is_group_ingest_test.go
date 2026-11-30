@@ -31,6 +31,7 @@ func TestCronFireLeavesTheChatClassification(t *testing.T) {
 		if rec := doJSON(t, h, "POST", "/v1/messages", "", m); rec.Code != 200 {
 			t.Fatalf("%s: status %d: %s", what, rec.Code, rec.Body.String())
 		}
+		appendAccepted(t, srv, jid)
 	}
 
 	post("adapter inbound", apiv1.Message{ID: "m1", ChatJID: jid,
@@ -83,6 +84,7 @@ func TestCronFireOpensAnUnclassifiedChat(t *testing.T) {
 		Content: "brief me", Timestamp: 1758265200}); rec.Code != 200 {
 		t.Fatalf("cron fire: status %d: %s", rec.Code, rec.Body.String())
 	}
+	appendAccepted(t, srv, jid)
 	jids, err := db.ChatJIDs()
 	if err != nil {
 		t.Fatal(err)

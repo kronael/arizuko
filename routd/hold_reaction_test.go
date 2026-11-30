@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -161,12 +162,16 @@ func TestReactionVerdict_BystanderIsRefused(t *testing.T) {
 	}
 }
 
-// TestIngress_RewritesAReactionIntoItsVerdict is the ingest half: the rewrite
-// has to happen at /v1/messages and not in steer, because steer runs AFTER route
-// resolution and a reaction on a mention-only channel never gets that far. The
-// stored row must therefore already read as the command.
+// TestIngress_RewritesAReactionIntoItsVerdict is the append half: the rewrite
+// has to happen before the row is stored and not in steer, because steer runs
+// AFTER route resolution and a reaction on a mention-only channel never gets
+// that far. The reaction therefore decides the call with no route at all, and
+// no `like` row is left for a turn to read.
 func TestIngress_RewritesAReactionIntoItsVerdict(t *testing.T) {
 	db, h := authSrv(t, nil)
+	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
 	putHeldWithNotice(t, db, "ab12", "m7")
 
 	rec := doJSON(t, h, "POST", "/v1/messages", "", apiv1.Message{
@@ -176,13 +181,17 @@ func TestIngress_RewritesAReactionIntoItsVerdict(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("ingress = %d body=%s", rec.Code, rec.Body.String())
 	}
-	rewritten := msgByID(t, db, "tg:1", "react-1")
-	content, verb := rewritten.Content, rewritten.Verb
-	if content != "/approve ab12" {
-		t.Errorf("stored content = %q, want the command the reaction stands for", content)
+	appendAcceptedIn(t, db, "tg:1")
+	row, _ := pendingActionRow(db, "ab12")
+	if row.Status != PendingApproved || row.ReviewedBy != "u" {
+		t.Fatalf("the reaction did not decide the held call: %+v", row)
 	}
-	if verb == "like" {
-		t.Error("the rewritten row must not stay verb=like, or a mention-only route drops the verdict")
+	if _, stored := db.MessageByID("tg:1", "react-1"); stored {
+		t.Error("the verdict reaction was stored as a message")
+	}
+	rows, err := db.store().InboundRows(context.Background(), "tg:1")
+	if err != nil || len(rows) != 0 {
+		t.Errorf("the consumed reaction stayed accepted: %d rows, err %v", len(rows), err)
 	}
 }
 
@@ -202,6 +211,7 @@ func TestIngress_LeavesAnOrdinaryReactionAlone(t *testing.T) {
 		}); rec.Code != 200 {
 			t.Fatalf("%s ingress = %d", c.id, rec.Code)
 		}
+		appendAcceptedIn(t, db, "tg:1")
 		content := msgByID(t, db, "tg:1", c.id).Content
 		if content != c.emoji {
 			t.Errorf("%s stored %q, want the reaction untouched", c.id, content)

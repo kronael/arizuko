@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -478,77 +479,13 @@ func (s *Server) ingestMessage(m apiv1.Message, sub, idemKey string) (string, er
 	case m.ID == "":
 		m.ID = "in-" + randHex(8)
 	}
-	ts := time.Now().UTC()
-	if m.Timestamp > 0 {
-		ts = time.Unix(m.Timestamp, 0).UTC()
+	body, err := json.Marshal(m)
+	if err != nil {
+		return "", &ingressError{400, "bad_request", err.Error()}
 	}
-	verb := m.Verb
-	if verb == "" {
-		verb = "message"
-	}
-	// The parent settles three things: a reply with no topic inherits the
-	// parent's (BEFORE promotion, so the thread-participation check sees it); a
-	// reply with no excerpt gets the parent's sender and text; a reply to a bot
-	// row is a mention.
-	var parent core.Message
-	hasParent := false
-	if m.ReplyTo != "" {
-		parent, hasParent = s.db.MessageByID(m.ChatJID, m.ReplyTo)
-	}
-	if m.Topic == "" && hasParent {
-		m.Topic = parent.Topic
-	}
-	if m.ReplyToText == "" && hasParent {
-		m.ReplyToText, m.ReplyToSender = parent.Content, parent.Name
-		if parent.Name == "" {
-			m.ReplyToSender = parent.Sender
-		}
-	}
-	m.ReplyToText = truncate(m.ReplyToText, replyExcerptChars)
-	// A message addresses the bot when the bot wrote it or it mentions the bot.
-	// A reply to such a message, or any message in a thread rooted on one, is a
-	// mention; a reaction is one only on the bot's own message.
-	addressesBot := core.Message.AddressesBot
-	directReply := hasParent &&
-		(parent.BotMsg || verb == "message" && addressesBot(parent)) &&
-		(verb != "message" || m.ReplyTo != m.Topic ||
-			core.JidPlatform(m.ChatJID) != "slack")
-	threadMention := false
-	if verb != "untrusted" && verb != "mention" && !directReply && m.Topic != "" {
-		stopped, err := s.db.store().ThreadDisengaged(m.ChatJID, m.Topic)
-		if err != nil {
-			return "", &ingressError{500, "store_error", err.Error()}
-		}
-		root, exists := s.db.MessageByID(m.ChatJID, m.Topic)
-		threadMention = !stopped && exists && addressesBot(root)
-	}
-	if verb != "untrusted" && (directReply || threadMention) {
-		verb = "mention"
-	}
-	// A ✅/❌ reaction on a held notice IS the verdict: rewrite it into the
-	// command it stands for — one parser, one operator gate. HERE, not in steer,
-	// which runs after route resolution: a reaction on a mention-only channel
-	// never gets that far.
-	if cmd := s.db.VerdictForReaction(m.ChatJID, m.ReplyTo, m.Content); cmd != "" {
-		m.Content, verb = cmd, "mention"
-	}
-	row := buildMessageRow(m, ts, verb)
-	// A held tool blocks the agent worker. Its verdict must not queue behind it.
-	if s.loop != nil && s.loop.handleVerdictCommand(m.ChatJID, row) {
-		return m.ID, nil
-	}
-	// Engagement is NOT committed at ingress: the folder is unknown until route
-	// resolution. A pre-PutMessage claim with an empty folder would make
-	// Engaged return ("", true) and misroute.
-	if err := s.db.PutMessage(row); err != nil {
+	accepted := store.InboundRow{ChatJID: m.ChatJID, ID: m.ID, ReceivedAt: time.Now().UTC(), Body: string(body)}
+	if _, err := s.db.store().PutInbound(context.Background(), accepted); err != nil {
 		return "", &ingressError{500, "store_error", err.Error()}
-	}
-	// A classification is written only by a caller that gave one (api/v1
-	// § Message.IsGroup).
-	if m.IsGroup != nil {
-		// the chat is stored and routed either way; a flag write that fails is
-		// restated by the adapter's next inbound
-		_ = s.db.SetChatIsGroup(m.ChatJID, *m.IsGroup)
 	}
 	if s.loop != nil {
 		s.loop.Enqueue(m.ChatJID)

@@ -14,6 +14,24 @@
 > so counting one as open overstates the queue.
 
 
+## L979 — a message dump leaves out a message routd accepted and has not appended (2026-11-29, open)
+
+`store/messages_archive.go` `ExportMessagesJSONL` reads `messages` for each chat
+and no other entity. routd stores an accepted message in `inbound` first, and
+the chat's worker moves it to `messages` (`routd/inbound.go`). A dump that runs
+while a row is in `inbound` does not carry that message, and `apply` on another
+store never creates it. A row stays in `inbound` only while routd is down or
+for the milliseconds before the worker runs, so the window is a stopped routd.
+`arizuko group rename` has the same window and refuses with the cause
+(`cmd/arizuko/group_rename_rows.go`).
+**Measured:** by reading the export; it has no `Inbound` query. No test — design.
+**Options:** (a) the dump refuses while `inbound` holds a row and names the
+cause, as the rename does; (b) the dump carries `inbound` rows and `apply`
+writes them back.
+**Default if nothing is decided:** the dump runs as today; start routd before a
+dump so the worker empties `inbound`.
+**Type:** design.
+
 ## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
 
 `routd/turn_control.go` `savePending` returns
@@ -1143,6 +1161,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L979` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L970` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.

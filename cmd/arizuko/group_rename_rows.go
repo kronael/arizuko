@@ -401,7 +401,7 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 		if len(parts) == arity {
 			parts[0] = mapping.folder(parts[0])
 		}
-	case store.ChatReplyState:
+	case store.ChatReplyState, store.Inbound:
 		arity = 2
 		if len(parts) == arity {
 			parts[0] = mapping.identity(parts[0])
@@ -475,6 +475,10 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 		case store.ScopeEntity:
 			if field == "holder" {
 				return after, fmt.Errorf("%s replace is in flight; settle it before rename", owner)
+			}
+		case store.Inbound:
+			if field == "body" && mapping.hasReference(value) {
+				return after, fmt.Errorf("routd accepted message %s and has not appended it; start routd so its worker appends it, then rename", before.Key.Sort)
 			}
 		}
 		switch field {

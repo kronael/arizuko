@@ -38,6 +38,7 @@ func TestReplyToAMessageThatAddressedTheBot(t *testing.T) {
 		if rec.Code != 200 {
 			t.Fatalf("%s: ingress %d: %s", c.id, rec.Code, rec.Body.String())
 		}
+		appendAccepted(t, srv, jid)
 		if got, ok := db.MessageByID(jid, c.id); !ok || got.Verb != c.want {
 			t.Errorf("%s: verb=%q want %q", c.id, got.Verb, c.want)
 		}

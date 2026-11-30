@@ -64,6 +64,7 @@
 
     <table>
       <tr><th>entity</th><th>addressed by</th><th>carries</th></tr>
+      <tr><td><code>inbound</code></td><td>one constant partition, then the chat and the message id</td><td>the accepted request and the instant <code>routd</code> received it. <code>routd</code> writes one item when it accepts a message, and the batch that appends the message deletes the item.</td></tr>
       <tr><td><code>messages</code></td><td>the chat, then the instant plus the message id</td><td>sender, content, verb, source, attachments, topic, <code>routed_to</code>, <code>errored</code>, <code>is_observed</code>, turn id. The id is in the key because two messages can share an instant inside one chat.</td></tr>
       <tr><td><code>message_folders</code></td><td>the folder, then the message's own position</td><td>a pointer to the message. Routing is dynamic, so the folder a message reached is written when <code>routed_to</code> is stamped and never recomputed.</td></tr>
       <tr><td><code>message_folder_counts</code></td><td>the folder</td><td>that folder's message count, so the usage page reads items instead of partitions</td></tr>
@@ -165,7 +166,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/reference/schema.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-25">2026-11-25</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
       </div>
     </main>
 

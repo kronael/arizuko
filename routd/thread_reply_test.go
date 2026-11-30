@@ -274,6 +274,7 @@ func TestHumanThreadParticipationDoesNotPromote(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("inbound status %d", rec.Code)
 	}
+	appendAccepted(t, srv, jid)
 
 	seen, _ := db.MessageByID(jid, "user-msg-1")
 	verb := seen.Verb

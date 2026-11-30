@@ -763,6 +763,7 @@ func TestIngressIdempotencyKey(t *testing.T) {
 	if ack.ID != "adapter-kk" {
 		t.Fatalf("minted id=%q want adapter-kk", ack.ID)
 	}
+	appendAccepted(t, srv, "slack:T/C/U")
 	if !messageExists(db, "slack:T/C/U", "adapter-kk") {
 		t.Fatal("minted row not stored")
 	}
@@ -787,6 +788,7 @@ func TestReactionTopicInheritance(t *testing.T) {
 	doJSON(t, h, "POST", "/v1/messages", "",
 		apiv1.Message{ID: "react", ChatJID: "slack:T/C/U", Sender: "u2", Content: "👍",
 			Verb: "like", ReplyTo: "parent"})
+	appendAccepted(t, srv, "slack:T/C/U")
 
 	var topic string
 	react, _ := db.MessageByID("slack:T/C/U", "react")

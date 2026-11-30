@@ -144,6 +144,7 @@ func seedThreadMsg(t *testing.T, db *DB, srv *Server, jid, topic string) {
 	if rec.Code != 200 {
 		t.Fatalf("ingest status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	appendAccepted(t, srv, jid)
 }
 
 func hasTypingIn(dl *typingDeliverer, jid, topic string, on bool) bool {

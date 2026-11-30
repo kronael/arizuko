@@ -50,6 +50,7 @@ func TestThreadMentionRequiresBotOrMentionRoot(t *testing.T) {
 					if rec.Code != 200 {
 						t.Fatalf("ingress status %d: %s", rec.Code, rec.Body.String())
 					}
+					appendAccepted(t, srv, jid)
 					seen, ok := db.MessageByID(jid, test.id)
 					if !ok || seen.Verb != test.want {
 						t.Fatalf("%s verb=%q want %q", test.id, seen.Verb, test.want)
@@ -62,6 +63,7 @@ func TestThreadMentionRequiresBotOrMentionRoot(t *testing.T) {
 				if rec.Code != 200 {
 					t.Fatal(rec.Body.String())
 				}
+				appendAccepted(t, srv, jid)
 				if seen, ok := db.MessageByID(jid, "stopped"); !ok || seen.Verb != "message" {
 					t.Fatalf("stopped thread promoted ambient: %+v", seen)
 				}
@@ -70,6 +72,7 @@ func TestThreadMentionRequiresBotOrMentionRoot(t *testing.T) {
 					if rec.Code != 200 {
 						t.Fatal(rec.Body.String())
 					}
+					appendAccepted(t, srv, jid)
 					if seen, ok := db.MessageByID(jid, "direct-root"); !ok || seen.Verb != "mention" {
 						t.Fatalf("explicit Discord root reply lost: %+v", seen)
 					}

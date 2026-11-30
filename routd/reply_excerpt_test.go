@@ -64,6 +64,7 @@ func TestIngestFillsReplyExcerptFromStoredParent(t *testing.T) {
 		if rec := doJSON(t, h, "POST", "/v1/messages", "", in); rec.Code != 200 {
 			t.Fatalf("ingest %s=%d %s", id, rec.Code, rec.Body.String())
 		}
+		appendAccepted(t, srv, jid)
 	}
 
 	post("r1", "human", "")
@@ -116,6 +117,7 @@ func TestPrefixedReferenceResolvesABotRow(t *testing.T) {
 			if rec := doJSON(t, h, "POST", "/v1/messages", "", in); rec.Code != 200 {
 				t.Fatalf("ingest %q = %d %s", ref, rec.Code, rec.Body.String())
 			}
+			appendAccepted(t, srv, jid)
 			m := msgByID(t, db, jid, verb+"-"+ref)
 			if m.ReplyToText != "the bot said this" {
 				t.Errorf("reference %q: excerpt = %q, want the bot's own text", ref, m.ReplyToText)

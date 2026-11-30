@@ -242,9 +242,24 @@ type messageOptions struct {
 	exact    bool
 	delivery map[string]string
 	also     []objstore.Write
+	// inbound removes the accepted row this append consumes: with the batch,
+	// and alone when the id is already stored.
+	inbound *objstore.Write
+	// isGroup is the chat classification the sender stated.
+	isGroup *bool
+	// routes is the route table; the caller read it when hasRoutes is set.
+	routes    []core.Route
+	hasRoutes bool
 }
 
 func (s *Store) putMessage(ctx context.Context, m core.Message, status string, options messageOptions) (core.Message, error) {
+	if !m.BotMsg && !options.hasRoutes {
+		routes, err := s.RouteTable()
+		if err != nil {
+			return m, err
+		}
+		options.routes, options.hasRoutes = routes, true
+	}
 	for range 16 {
 		stored, retry, err := s.appendMessage(ctx, m, status, options)
 		if !retry {
@@ -263,7 +278,7 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 		if existing, ok, err := s.messageAt(ctx, m.ChatJID, m.ID); err != nil {
 			return m, false, err
 		} else if ok {
-			return messageFrom(existing), false, nil
+			return messageFrom(existing), false, s.settleInbound(ctx, options)
 		}
 	}
 	chat, chatExists, err := s.chatItemVia(ctx, m.ChatJID)
@@ -276,13 +291,9 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 		m.Topic = chat.Attrs[AttrChatStickyTopic]
 	}
 	if !m.BotMsg {
-		routes, err := s.RouteTable()
-		if err != nil {
-			return m, false, err
-		}
 		probe := m
 		probe.Topic = nativeTopic
-		if target := router.ResolveRouteTarget(probe, routes); target.HasTopic {
+		if target := router.ResolveRouteTarget(probe, options.routes); target.HasTopic {
 			m.Topic = target.Topic
 		}
 	}
@@ -307,8 +318,16 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 			chatFlags[attrChatInputFirst] = key.Sort
 		}
 	}
+	var chatDrops []string
+	if options.isGroup != nil && *options.isGroup != (chat.Attrs[attrChatIsGroup] == flagSet) {
+		if *options.isGroup {
+			chatFlags[attrChatIsGroup] = flagSet
+		} else {
+			chatDrops = []string{attrChatIsGroup}
+		}
+	}
 	writes := []objstore.Write{{
-		Op: objstore.Merge, Entity: Chats, Key: chatKey, Attrs: chatFlags,
+		Op: objstore.Merge, Entity: Chats, Key: chatKey, Attrs: chatFlags, Remove: chatDrops,
 	}, {
 		Op: objstore.Put, Entity: Messages, Key: key, Attrs: messageAttrs(m),
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
@@ -330,6 +349,9 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 		writes = append(writes, w)
 	}
 	writes = append(writes, options.also...)
+	if options.inbound != nil {
+		writes = append(writes, *options.inbound)
+	}
 	folderWrite, counted, err := folderFeedWrite(key, m)
 	if err != nil {
 		return m, false, err
@@ -347,7 +369,7 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 		if err != nil {
 			return m, false, err
 		}
-		return messageFrom(existing), false, nil
+		return messageFrom(existing), false, s.settleInbound(ctx, options)
 	}
 	current, exists, err := s.chatItemVia(ctx, m.ChatJID)
 	if err != nil {

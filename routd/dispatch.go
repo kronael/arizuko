@@ -43,6 +43,12 @@ func (l *Loop) processGroupMessages(chatJID string) (bool, error) {
 func (l *Loop) processChat(chatJID string, commandsOnly bool) (hadOutput bool, rerr error) {
 	unlock := sync.OnceFunc(lockTurn("\x00chat:" + chatJID))
 	defer unlock()
+	if commandsOnly {
+		l.commandPasses.Delete(chatJID)
+	}
+	if err := l.drainInbound(chatJID); err != nil {
+		return false, err
+	}
 	cursor, err := l.db.store().AgentCursor(chatJID)
 	if err != nil {
 		return false, err

@@ -142,6 +142,7 @@ var folderScopeKeep = map[string]keepReason{
 	"session_log":    keep("history"),
 	"task_run_logs":  keep("history; a run names a task id the next tenant never mints"),
 	"messages":       keep("the transcript of a chat that outlives the folder"),
+	Inbound:          keep("accepted messages of a chat, keyed by chat; the worker appends them"),
 	// Projections of `messages` with no folder coordinate.
 	"message_activity": keep("one partition over every chat; it follows messages"),
 	"message_delivery": keep("keyed by delivery status; it follows messages"),

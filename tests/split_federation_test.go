@@ -515,7 +515,7 @@ func TestSplitFederation_InboundToTurnRoundTrip(t *testing.T) {
 	if rec.StatusCode != 200 {
 		t.Fatalf("authorized ingest status=%d", rec.StatusCode)
 	}
-	if !messageExists(f.routdDB, "slack:T/C/U", "wamid.1") {
+	if !appendedWithin(f.routdDB, "slack:T/C/U", "wamid.1", 5*time.Second) {
 		t.Fatal("inbound not stored after authorized ingest")
 	}
 
@@ -552,7 +552,7 @@ func TestSplitFederation_InboundViaServiceToken(t *testing.T) {
 	if rec.StatusCode != 200 {
 		t.Fatalf("ingest with service:teled token = %d, want 200", rec.StatusCode)
 	}
-	if !messageExists(f.routdDB, "slack:T/C/U", "svc.1") {
+	if !appendedWithin(f.routdDB, "slack:T/C/U", "svc.1", 5*time.Second) {
 		t.Fatal("inbound not stored after authorized service-token ingest")
 	}
 }

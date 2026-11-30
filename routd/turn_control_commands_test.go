@@ -129,16 +129,17 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	put("fresh", "next question", time.Second)
 	put("ping", "/ping", 2*time.Second)
 	l.Enqueue("web:demo")
-	fresh, ok := db.GetTurnContext("fresh")
-	if !ok || fresh.State != store.TurnPendingRetry || fresh.RetryCount != 0 ||
-		len(dl.sends) != 1 || l.q.ActiveCount() != 1 {
-		t.Errorf("command waited for active execution: fresh=%+v sends=%v", fresh, dl.sends)
-	}
+	awaitCond(t, "command waited for active execution", func() bool {
+		fresh, ok := db.GetTurnContext("fresh")
+		return ok && fresh.State == store.TurnPendingRetry && fresh.RetryCount == 0 &&
+			len(dl.sentMsgs()) == 1 && l.q.ActiveCount() == 1
+	})
 	put("topic", "#next", 3*time.Second)
 	l.Enqueue("web:demo")
-	if _, topic := db.StickyState("web:demo"); topic != "next" || len(dl.sends) != 2 {
-		t.Error("navigation command waited for active execution")
-	}
+	awaitCond(t, "navigation command waited for active execution", func() bool {
+		_, topic := db.StickyState("web:demo")
+		return topic == "next" && len(dl.sentMsgs()) == 2
+	})
 	l.cmdStop("web:demo", "demo")
 	closed, _ := db.GetTurnContext("active")
 	if !closed.RunReturned || runner.killed != "demo" || l.q.ActiveCount() != 1 {

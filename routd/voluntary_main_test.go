@@ -209,6 +209,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 		if rec.Code != 200 {
 			t.Fatalf("ingest %s: %d %s", id, rec.Code, rec.Body.String())
 		}
+		appendAccepted(t, srv, "telegram:1")
 	}
 	ingest("first")
 	done := make(chan error, 1)

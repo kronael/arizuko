@@ -61,3 +61,16 @@ func messageExists(d *routd.DB, chatJID, id string) bool {
 	_, ok := liveStore(d).MessageByID(chatJID, id)
 	return ok
 }
+
+// appendedWithin reports whether routd's worker appended an accepted message
+// before the budget ran out: the accept answers before the append.
+func appendedWithin(d *routd.DB, chatJID, id string, budget time.Duration) bool {
+	deadline := time.Now().Add(budget)
+	for !messageExists(d, chatJID, id) {
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return true
+}

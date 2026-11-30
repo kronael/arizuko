@@ -99,6 +99,7 @@ func TestBuildAgentPrompt_LinkContext(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("ingest = %d body=%s", rec.Code, rec.Body.String())
 	}
+	appendAccepted(t, srv, "web:main")
 	trigger, err := db.MessagesSince("web:main", "")
 	if err != nil || len(trigger) != 1 {
 		t.Fatalf("trigger = %d err=%v", len(trigger), err)

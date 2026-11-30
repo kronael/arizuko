@@ -67,6 +67,10 @@ type Loop struct {
 	// A run's start hands it to the run; a cursor advance without a run clears it.
 	waiting sync.Map
 
+	// commandPasses holds the chats with a command pass queued behind the chat
+	// lock, so a burst into a chat with a running turn queues one pass.
+	commandPasses sync.Map
+
 	nextRetryAt time.Time
 	nextTurnsAt time.Time
 	nextGCAt    time.Time
@@ -196,8 +200,12 @@ func (l *Loop) Enqueue(chatJID string) {
 	active := l.q.getGroup(chatJID).active
 	l.q.mu.Unlock()
 	if active && !strings.HasPrefix(chatJID, deferredWorkPrefix) {
-		if _, err := l.processChat(chatJID, true); err != nil {
-			slog.Error("process commands", "jid", chatJID, "err", err)
+		if _, queued := l.commandPasses.LoadOrStore(chatJID, struct{}{}); !queued {
+			go func() {
+				if _, err := l.processChat(chatJID, true); err != nil {
+					slog.Error("process commands", "jid", chatJID, "err", err)
+				}
+			}()
 		}
 	}
 	l.q.EnqueueMessageCheck(chatJID)
@@ -416,6 +424,21 @@ func (l *Loop) maybeRecoverTurns(now time.Time) {
 	}
 	l.nextTurnsAt = now.Add(turnsEvery)
 	l.q.tick(l)
+	l.wakeAccepted(context.Background())
+}
+
+// wakeAccepted wakes each chat that holds an accepted message. The accept
+// wakes its chat itself; this is for a row whose append failed and whose chat
+// got no later message, and for the rows a stopped routd left.
+func (l *Loop) wakeAccepted(ctx context.Context) {
+	chats, err := l.db.store().InboundChats(ctx)
+	if err != nil {
+		slog.Error("read the chats with accepted messages; the next message of a chat wakes it", "err", err)
+		return
+	}
+	for _, chatJID := range chats {
+		l.Enqueue(chatJID)
+	}
 }
 
 func (l *Loop) sweepChats(ctx context.Context) {
@@ -429,6 +452,7 @@ func (l *Loop) sweepChats(ctx context.Context) {
 		}
 		jids, err = l.db.ChatJIDs()
 	}
+	l.wakeAccepted(ctx)
 	for _, chatJID := range jids {
 		msgs, err := l.db.NewMessagesForChat(chatJID, l.db.GetAgentCursor(chatJID), 1)
 		if err != nil {

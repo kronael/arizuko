@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -163,7 +164,14 @@ func TestPollActionDeliveryAndCursor(t *testing.T) {
 	for _, action := range []string{"resolve", "reopen"} {
 		found := false
 		for _, row := range ingressDB.rows {
-			if row["verb"] == action && row["preview"] == "Comment "+map[string]string{"resolve": "resolved", "reopen": "reopened"}[action] {
+			var accepted struct {
+				Verb    string `json:"verb"`
+				Content string `json:"content"`
+			}
+			if err := json.Unmarshal([]byte(row["body"]), &accepted); err != nil {
+				continue
+			}
+			if accepted.Verb == action && accepted.Content == "Comment "+map[string]string{"resolve": "resolved", "reopen": "reopened"}[action] {
 				found = true
 			}
 		}

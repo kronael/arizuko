@@ -105,6 +105,11 @@ const (
 	RunTurns    = "run_turns"
 	TurnControl = "turn_control"
 
+	// Inbound holds one item per message routd has accepted and not yet
+	// appended, addressed by the chat and the message id in one constant
+	// partition. The accept writes it and the chat's worker removes it in the
+	// batch that appends the message.
+	Inbound = "inbound"
 	// Messages holds one item per message routd has appended, addressed by the
 	// chat and by `core.TS(timestamp) + KeySep + id` inside it. The id is in the
 	// key because 245 pairs share one instant inside one chat on krons.
@@ -168,7 +173,7 @@ var EntitiesByOwner = map[string][]string{
 		Chats, Sessions, ChatReplyState, SystemMessages, UserProfiles,
 		TurnResults, GroupWatchers, TaskRunLogs, TurnContexts, TurnArchive, RunTurns,
 		TurnControl,
-		Messages, MessageFolders, MessageFolderCounts, MessageActivity, MessageDelivery,
+		Inbound, Messages, MessageFolders, MessageFolderCounts, MessageActivity, MessageDelivery,
 	},
 	OwnerOnbod: {Onboarding, OnboardingGates, Invites, InviteRedemptions, OnboardingWork, objstore.IndexEntity},
 }

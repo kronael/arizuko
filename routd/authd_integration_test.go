@@ -143,6 +143,7 @@ func TestInboundDispatchAuthorizedWithValidToken(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("authorized ingest status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	appendAccepted(t, srv, "slack:T/C/U")
 	if !messageExists(db, "slack:T/C/U", "m1") {
 		t.Fatal("inbound row not stored after authorized ingest")
 	}
@@ -238,6 +239,7 @@ func TestInboundDispatchIngressFolderNotBound(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("CURRENT: ingress ignores folder binding, want 200; got %d body=%s", rec.Code, rec.Body.String())
 	}
+	appendAccepted(t, srv, "slack:T/C/U")
 	if !messageExists(db, "slack:T/C/U", "m9") {
 		t.Fatal("CURRENT: message routing to a non-token folder is still stored at ingress")
 	}

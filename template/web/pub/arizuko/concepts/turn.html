@@ -65,9 +65,9 @@
     <h2>The whole path fits in one figure</h2>
     <p>Read the figure from top to bottom. Each box names the function that does the work, so you can open the file and check it.</p>
     <pre id="twin-turn"><code>┌─────────┐ POST /v1/messages ┌──────────────────────────────────────────┐
-│ adapter ├──────────────────►│ routd: PutMessage appends the row        │
-└─────────┘                   │ Enqueue; every writer wakes its chat,    │
-     ▲                        │ a startup sweep the rest                 │
+│ adapter ├──────────────────►│ routd: accept stores the inbound row     │
+└─────────┘                   │ Enqueue; the chat's worker appends it,   │
+     ▲                        │ a startup sweep wakes the rest           │
      │                        └────────────────────┬─────────────────────┘
      │                                             ▼
      │                        ┌──────────────────────────────────────────┐
@@ -114,7 +114,7 @@
 </code></pre>
 
     <h2>routd decides and runed runs</h2>
-    <p>The adapter posts the message to <code>routd</code>, and <code>routd</code> writes it with <code>PutMessage</code>. No other function appends a message. For this reason, one cursor per chat, <code>agent_cursor</code>, is enough to record what the agent has seen. A worker for each folder then picks the folder and builds the prompt. Before the worker calls <code>runed</code>, it binds the MCP socket of the folder and records the session id that the turn resumes. The order matters for two reasons. An agent whose first tool call finds no socket answers nothing. A turn that stops halfway must find its session on the next attempt.</p>
+    <p>The adapter posts the message to <code>routd</code>. <code>routd</code> stores it in the <code>inbound</code> table with one write and answers the adapter. The worker of the chat then appends the message to <code>messages</code> and removes the <code>inbound</code> row in the same batch. No other daemon appends a message. For this reason, one cursor per chat, <code>agent_cursor</code>, is enough to record what the agent has seen. A worker for each folder then picks the folder and builds the prompt. Before the worker calls <code>runed</code>, it binds the MCP socket of the folder and records the session id that the turn resumes. The order matters for two reasons. An agent whose first tool call finds no socket answers nothing. A turn that stops halfway must find its session on the next attempt.</p>
     <p><code>runed</code> answers <code>POST /v1/runs</code> in one of three ways:</p>
     <ul>
       <li>If the folder already has a live guest, <code>runed</code> answers <code>busy</code> and does not feed the guest. <code>routd</code> keeps the new messages and sends them again as a new turn after the run ends.</li>
@@ -160,7 +160,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/turn.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-15">2026-11-15</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-25">2026-11-25</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

@@ -173,16 +173,20 @@ Server setup and backups: [INSTALL.md](INSTALL.md#the-store-server-holds-every-t
 
 An adapter registers its delivery URL, JID prefixes and supported verbs with
 routd. The channel registry is in memory; adapters register again after a
-restart. Ingest verifies the channel, normalizes the event, appends through
-`PutMessage`, then calls `Enqueue`. The store survives a lost enqueue.
+restart. Ingest verifies the channel, writes the event to `inbound` in one
+store write, calls `Enqueue` and answers. The chat's worker reads the chat's
+`inbound` rows, resolves the reply parent, the thread and a verdict, and appends
+each row to `messages` in the batch that removes it from `inbound`. A message
+id that is already stored is dropped there. The store survives a lost enqueue:
+a start and the 30 s tick read the keys of `inbound` and wake each chat in it.
 
 <!-- twin:turn -->
 
 ```
 ┌─────────┐ POST /v1/messages ┌──────────────────────────────────────────┐
-│ adapter ├──────────────────►│ routd: PutMessage appends the row        │
-└─────────┘                   │ Enqueue; every writer wakes its chat,    │
-     ▲                        │ a startup sweep the rest                 │
+│ adapter ├──────────────────►│ routd: accept stores the inbound row     │
+└─────────┘                   │ Enqueue; the chat's worker appends it,   │
+     ▲                        │ a startup sweep wakes the rest           │
      │                        └────────────────────┬─────────────────────┘
      │                                             ▼
      │                        ┌──────────────────────────────────────────┐

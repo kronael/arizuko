@@ -391,6 +391,29 @@ func TestGroupRenameOwnerSchemaCoverage(t *testing.T) {
 	}
 }
 
+// An accepted message of a renamed folder's web chat names the old chat in its
+// body, and only routd's worker can append it. The rename refuses and says so;
+// a row of an unrelated chat passes untouched.
+func TestGroupRenameRefusesAnUnappendedAcceptedMessage(t *testing.T) {
+	mapping := renameTestMap(t)
+	pending := objstore.Item{
+		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: "web:main" + store.KeySep + "m1"},
+		Attrs: map[string]string{"body": `{"id":"m1","chat_jid":"web:main","content":"hi"}`},
+	}
+	_, err := mapping.row("routd", store.Inbound, pending, "")
+	if err == nil || !strings.Contains(err.Error(), "has not appended it") {
+		t.Fatalf("a pending accepted message of the renamed folder: err = %v, want a refusal that names the cause", err)
+	}
+	other := objstore.Item{
+		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: "slack:T/C" + store.KeySep + "m2"},
+		Attrs: map[string]string{"body": `{"id":"m2","chat_jid":"slack:T/C","content":"hi"}`},
+	}
+	after, err := mapping.row("routd", store.Inbound, other, "")
+	if err != nil || after.Key != other.Key {
+		t.Fatalf("an unrelated accepted message: key %v, err %v", after.Key, err)
+	}
+}
+
 func TestGroupRenameStructuredMountAndUserScope(t *testing.T) {
 	root := t.TempDir()
 	mapping := renameTestMap(t)

@@ -124,6 +124,7 @@ func seedTypingMsg(t *testing.T, db *DB, srv *Server, jid string) {
 	if rec.Code != 200 {
 		t.Fatalf("ingest status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	appendAccepted(t, srv, jid)
 }
 
 // TestTyping_Normal verifies that a non-steered run with content emits

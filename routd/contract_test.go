@@ -84,6 +84,7 @@ func TestContractRoundTrip(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("ingest status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	appendAccepted(t, srv, "slack:T/C/U")
 	if !messageExists(db, "slack:T/C/U", "m1") {
 		t.Fatal("inbound row not stored")
 	}
@@ -280,6 +281,29 @@ func countBots(t *testing.T, db *DB, jid string) int {
 		}
 	}
 	return n
+}
+
+// appendAccepted runs the chat worker's append of the accepted rows. A wake
+// does it on the chat's worker; these fixtures stop the queue.
+func appendAccepted(t *testing.T, srv *Server, jid string) {
+	t.Helper()
+	if srv.loop == nil {
+		appendAcceptedIn(t, srv.db, jid)
+		return
+	}
+	if err := srv.loop.drainInbound(jid); err != nil {
+		t.Fatalf("append the accepted rows of %s: %v", jid, err)
+	}
+}
+
+// appendAcceptedIn is appendAccepted for a fixture that holds no loop.
+func appendAcceptedIn(t *testing.T, db *DB, jid string) {
+	t.Helper()
+	l := NewLoop(db, nopRunner{}, LoopConfig{})
+	l.StopQueue()
+	if err := l.drainInbound(jid); err != nil {
+		t.Fatalf("append the accepted rows of %s: %v", jid, err)
+	}
 }
 
 func doJSON(t *testing.T, h http.Handler, method, path, idemKey string, body any) *httptest.ResponseRecorder {

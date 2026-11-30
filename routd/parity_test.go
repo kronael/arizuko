@@ -400,6 +400,7 @@ func TestThreadParticipationPromotion(t *testing.T) {
 		if rec := doJSON(t, h, "POST", "/v1/messages", "", in); rec.Code != 200 {
 			t.Fatalf("%s: ingest=%d", c.name, rec.Code)
 		}
+		appendAccepted(t, srv, c.chat)
 		if v := storedVerb(c.chat, c.id); v != c.want {
 			t.Errorf("%s: verb=%q want %q", c.name, v, c.want)
 		}
