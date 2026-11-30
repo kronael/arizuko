@@ -1435,8 +1435,9 @@ synchronous command pass inside the accept (removed)
 - **Worker.** `processChat` drains the chat's inbound rows first, in the order
   routd received them. All lookups run there: the reply parent, the thread
   engagement, the verdict of a reaction and the verdict command. A store failure
-  leaves the row, and the queue retries the chat. A restart reads the `inbound`
-  partition once and wakes each chat in it.
+  leaves the row, and the queue retries the chat. A start and the 30 s tick read
+  the keys of the `inbound` partition and wake each chat in it. The partition
+  holds only rows that are not appended, so this read is the size of the backlog.
 - **Command pass.** A chat with a running turn still gets its command pass, on
   its own goroutine. One pass is queued for a chat at most.
 - **A pass reads a fact once.** The pass holds the chat item, the route table,
@@ -1492,22 +1493,41 @@ The change moves forward only, and a live row needs no rewrite.
 
 ### Order of work and state
 
-| Step | Change                                                                | State   |
-| ---- | --------------------------------------------------------------------- | ------- |
-| 1    | measure: request duration, call counts for each phase                 | done    |
-| 2    | accept writes one `inbound` row; the worker appends                   | planned |
-| 3    | `is_group` in the append batch; route table read once for each append | planned |
-| 4    | one policy read for each dispatch and each tool socket                | planned |
-| 5    | the pass holds chat, routes, group and session                        | planned |
-| 6    | admission and run return are one write each                           | planned |
-| 7    | `run_turns` removed                                                   | planned |
-| 8    | index writes: only new pointer keys; no read before an absence `Put`  | planned |
-| 9    | `turn_context` and `chats` leave the pointer index                    | planned |
-| 10   | `message_folder_counts` removed                                       | planned |
+| Step | Change                                                                | State                                 |
+| ---- | --------------------------------------------------------------------- | ------------------------------------- |
+| 1    | measure: request duration, call counts for each phase                 | done                                  |
+| 2    | accept writes one `inbound` row; the worker appends                   | done                                  |
+| 3    | `is_group` in the append batch; route table read once for each append | done                                  |
+| 4    | one policy read for each dispatch and each tool socket                | done; a tool call still reads its own |
+| 5    | the pass holds chat, routes, group and session                        | planned                               |
+| 6    | admission and run return are one write each                           | admission done; run return planned    |
+| 7    | `run_turns` removed                                                   | planned                               |
+| 8    | index writes: only new pointer keys; no read before an absence `Put`  | done                                  |
+| 9    | `turn_context` and `chats` leave the pointer index                    | planned                               |
+| 10   | `message_folder_counts` removed                                       | planned                               |
 
-Each step keeps the tree green. `TestAcceptIsOneStoreWrite` bounds the accept and
-`TestAdmitStoreCalls` bounds the admission; a step that lowers a count lowers the
-bound in the same commit.
+Each step keeps the tree green. `TestAcceptIsOneStoreWrite` bounds the accept
+and `TestTurnStoreProfile` bounds each phase of a turn; a step that lowers a
+count lowers the bound in the same commit.
+
+### Measured cost after steps 1 to 4, 6 and 8
+
+The same tests, the second turn of the profile. The worker's append of the
+accepted row is in the admit phase now.
+
+| Phase          | Reads before | Batches before | Reads after | Batches after |
+| -------------- | ------------ | -------------- | ----------- | ------------- |
+| accept         | 7            | 1              | 0           | 1             |
+| admit          | 115          | 4              | 75          | 3             |
+| reply          | 33           | 4              | 32          | 4             |
+| result         | 13           | 4              | 13          | 4             |
+| finish         | 26           | 6              | 26          | 6             |
+| one whole turn | 194          | 19             | 146         | 18            |
+
+A burst of 50 messages into a chat with a running turn took a median of 37 ms
+for one accept, and 594 ms at p99. The accept now takes 5 to 9 ms at the median
+and 25 ms at p99 on the same test endpoint, under a host load of 12. The command
+passes of that burst still make about 1,080 reads; steps 5 and 9 cut those.
 
 ## Open questions
 

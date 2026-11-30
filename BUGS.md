@@ -409,7 +409,7 @@ reaches GitHub as 202 and stays held as a stopped row.
 `0962d3b44` after 15.08 s. `TestWebhook_FastRoutdDeliversOnWake` (post within
 2 s) and the slow test both fail with the sweep's wake removed.
 
-## L970 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29, open — unmeasured cause)
+## ✅ FIXED 2026-11-30 6c8a99c6265bd4f944f3c96918a44a4c3bd7bb84 L970 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29)
 
 During the L969 bursts, gitd's `POST http://routd:8080/v1/messages` took more
 than 9.6 s for 2628 requests and more than 60 s for 26 of them.
@@ -443,8 +443,20 @@ worker, after a command pass over the chat.
   `message_folder_counts`. The lost races are in `MarkMessagesObserved`, which
   the worker runs under the chat lock; they make the pass longer and the accept
   waits for the pass.
-**Fix:** the accept writes one row and answers; the worker appends it and does
-every lookup. `handleMessages` logs `ingest … duration_ms=` for each request.
+**Fix:** the accept writes one `inbound` row and answers; the chat's worker
+appends it and does every lookup (`routd/inbound.go`). `handleMessages` logs
+`ingest … duration_ms=` for each request.
+**Regression:** `routd/ingest_cost_test.go`. `TestAcceptIsOneStoreWrite` holds
+the accept to no read and one batch for a new chat, a plain message, a stated
+`is_group`, a thread, a reply and a repeated id. `TestAcceptDoesNotWaitForTheChat`
+and `TestAcceptLatencyInABurst` fail when the command pass runs inside the
+request again: no answer in 2 s, and a median of 46 ms against the bound of 20.
+`TestTickAppendsAnAcceptedRowNobodyWoke` fails without the 30 s wake.
+**Measured after, test endpoint:** a burst of 50 into a chat with a running
+turn has a median accept of 5 to 9 ms and a p99 of 25 ms. One batch of one
+write takes 1.5 to 2.1 ms at the median on that endpoint, so that is the floor.
+**Not measured:** the accept on krons or sloth. Read the `ingest` lines after
+the next release.
 **Type:** latency.
 
 ## L971 — a krons turn reached the 8-connection MCP limit and 40 tool connections were refused (2026-11-29, open — unmeasured cause)
@@ -1163,7 +1175,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 - `L979` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
-- `L970` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
 - `L972` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
 - `L973` — the eval checks drifted in ten places; three hide real failures; update checks.md.

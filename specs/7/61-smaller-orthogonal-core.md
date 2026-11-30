@@ -401,6 +401,37 @@ the plan did not count, and `refuse`, which stays.
 The hold scope of a provider refusal changed after this cut:
 [9/21-state-transitions](../9/21-state-transitions.md) states it.
 
+## 5. The hot paths get one write and the fewest reads
+
+The owner approved the cuts of the merged core and store scan on 2026-11-29,
+verbatim: "yes to all, cut all that is unused or serves no useful features". The
+same day the owner set the target for an accept, verbatim: "it should be
+typically 20 ms or so, or even 10", and widened the task to the layout of routd's
+state. [9/21-state-transitions](../9/21-state-transitions.md) §"Hot paths: one
+write and the fewest reads" holds the measured cost, the target layout, the
+removed parts, the migration and the state of each step.
+
+| Scan item                                             | State                                                                                                                   |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| L970, the accept waits for the append and a pass      | done, `6c8a99c6265bd4f944f3c96918a44a4c3bd7bb84`                                                                        |
+| A3, `is_group` in the append batch                    | done, in the same commit                                                                                                |
+| A11, route table read outside the append retry        | done, in the same commit                                                                                                |
+| A8, only new pointer keys are put                     | done, `2dbaacb564191c98a854c0ed19ca55009fc14f26`                                                                        |
+| A9, no item read before a `Put` that requires absence | done, in the same commit                                                                                                |
+| A2, one policy read for each decision point           | done for the dispatch and the tool socket, `25a7a74d5cdf78127e0b50e755c9c9b8b88b7c4d`                                   |
+| A5, admission attributes in the admission write       | done for `addressed` and `trigger_msg_id`, `9a3c8fcacc17ebce9c809e56862d259842afd1e3`; the run return is still 2 writes |
+| A1, A4, A6, A7, A10, A12 to A16, B1 to B11            | not built                                                                                                               |
+
+Two premises of the scan were false at
+`396f0be8c5167648726237f23334520caf019ebc`.
+
+- An inbound row carries no `routed_to`, so the accept never wrote
+  `message_folder_counts`. The lost races are in `MarkMessagesObserved`, which
+  the chat's worker runs.
+- B2 replaces the `routd_work/control` companion with a wake in routd's memory.
+  The CLI writes a group row and onbod appends a message from their own
+  processes, and the companion is the only signal that reaches routd from them.
+
 ## Open questions
 
 1. **Should environment integration require upstream support before ant changes?**
