@@ -525,29 +525,6 @@ func deliveryDueAt(it objstore.Item) (time.Time, error) {
 	return time.Parse(time.RFC3339Nano, it.Attrs["next_attempt_at"])
 }
 
-func legacyDeliveryDueAt(it objstore.Item) (time.Time, error) {
-	stamp, _, _ := MsgCoord(it.Key.Sort)
-	if queued := it.Attrs["queued_at"]; queued != "" {
-		stamp = queued
-	}
-	at, err := time.Parse(time.RFC3339Nano, stamp)
-	if err != nil {
-		return time.Time{}, err
-	}
-	n, err := parseCount(it.Attrs[attrDelAttempts])
-	if err != nil {
-		return time.Time{}, err
-	}
-	delay := 30 * time.Second
-	for range n {
-		delay = min(delay*2, time.Hour)
-		if delay == time.Hour {
-			break
-		}
-	}
-	return at.Add(delay), nil
-}
-
 func (s *Store) deliveryMessageKey(ctx context.Context, m core.Message) (objstore.Key, error) {
 	it, exists, err := s.messageAt(ctx, m.ChatJID, m.ID)
 	if err != nil {

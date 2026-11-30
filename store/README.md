@@ -225,8 +225,7 @@ Primary methods (by domain):
 - Turn control: `ReadTurnControl`, `RecordControlledProviderFailure`, `RetryNow` — guarded batches control turn admission and episode changes.
 - Turns: `OpenTurnContext`, `TurnContextOf`, `DeferTurn`, `ClaimControlledTurn`, `SweepExpiredRunning`, `RunningTurns`, `TurnGatewayKey`, `RecordTurnResult`, `GetTurnResult`
   — `pending_retry` is the sole deferred state. Busy shares the execution retry
-  budget. Reads interpret stored `waiting_capacity` rows as `pending_retry`,
-  preserving their input keys and deadline; guarded writes accept that spelling.
+  budget.
 - Secrets: `SetSecret`, `GetSecret`, `ListSecrets`, `SecretKeysIn`,
   `DeleteSecret`, `FolderSecretsResolved` (walk parents → root),
   `CountPlaintextSecrets` + `EncryptPlaintextSecrets`

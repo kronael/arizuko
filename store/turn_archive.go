@@ -98,13 +98,6 @@ func (s *Store) writeTurn(ctx context.Context, checks []objstore.Check, others [
 		guarded := w
 		guarded.Entity = from
 		guarded.Cond.Where = slices.Clone(w.Cond.Where)
-		for i := range guarded.Cond.Where {
-			cmp := &guarded.Cond.Where[i]
-			if cmp.Attr == attrTurnState && cmp.Op == objstore.Eq && cmp.Value == TurnPendingRetry &&
-				it.Attrs[attrTurnState] != TurnPendingRetry && normalizeTurnState(it.Attrs[attrTurnState]) == TurnPendingRetry {
-				cmp.Value = it.Attrs[attrTurnState]
-			}
-		}
 		guarded.Cond.Where = append(guarded.Cond.Where, unchanged(it.Attrs)...)
 		writes := append(slices.Clone(others), guarded)
 		if to != from {

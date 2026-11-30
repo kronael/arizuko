@@ -96,53 +96,6 @@ func TestBusySharesExecutionRetryBudget(t *testing.T) {
 	}
 }
 
-func TestLegacyCapacityReplaysSavedInput(t *testing.T) {
-	db, srv, runner := newTestRoutd(t)
-	loop := srv.loop
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	loop.q.now = func() time.Time { return now }
-	input := core.Message{ID: "legacy", ChatJID: "web:demo", Sender: "user", Content: "saved question", Timestamp: now}
-	if err := db.PutMessage(input); err != nil {
-		t.Fatal(err)
-	}
-	keys, err := turnMessageKeys([]core.Message{input})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ok, err := db.OpenTurnContext(input.ID, "demo", "", input.ChatJID, input.Sender, "", &store.TurnAdmission{
-		AttemptID: "old", InputLast: store.MessageCursor(input), InputKeys: keys,
-	}); err != nil || !ok {
-		t.Fatalf("open: %v %v", ok, err)
-	}
-	due := now.Add(time.Minute)
-	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts,
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: input.ID},
-		Attrs: map[string]string{"state": "waiting_capacity", "capacity_failures": "1", "next_attempt_at": core.TS(due)},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.PutMessage(core.Message{ID: "later", ChatJID: input.ChatJID, Sender: input.Sender,
-		Content: "next question", Timestamp: now.Add(time.Second)}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := loop.processGroupMessages(input.ChatJID); err != nil || runner.gotTurn != "" {
-		t.Fatalf("unread saved input dispatched early: turn=%q err=%v", runner.gotTurn, err)
-	}
-	loop.q.now = func() time.Time { return due }
-	if _, err := loop.replay(input.ID); err != nil || runner.gotTurn != input.ID || strings.Contains(runner.gotBatch, `<message id="later"`) {
-		t.Fatalf("legacy replay: turn=%q batch=%s err=%v", runner.gotTurn, runner.gotBatch, err)
-	}
-	if db.GetAgentCursor(input.ChatJID) != store.MessageCursor(input) {
-		t.Fatalf("legacy claim did not consume saved input: %q", db.GetAgentCursor(input.ChatJID))
-	}
-	if _, err := loop.processGroupMessages(input.ChatJID); err != nil || runner.gotTurn != "later" || strings.Contains(runner.gotBatch, `<message id="legacy"`) {
-		t.Fatalf("next turn includes saved input: turn=%q batch=%s err=%v", runner.gotTurn, runner.gotBatch, err)
-	}
-}
-
 type busyDeliverer struct {
 	typingDeliverer
 	mu   sync.Mutex

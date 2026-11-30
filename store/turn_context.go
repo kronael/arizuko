@@ -56,15 +56,7 @@ var ErrGroupMissing = errors.New("group is missing")
 
 var ErrTurnDeferred = errors.New("turn is deferred")
 
-func normalizeTurnState(state string) string {
-	if state == "waiting_capacity" {
-		return TurnPendingRetry
-	}
-	return state
-}
-
 func IsActiveTurnState(state string) bool {
-	state = normalizeTurnState(state)
 	return state == TurnRunning || state == TurnPendingRetry
 }
 
@@ -139,7 +131,7 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 		Trigger:                it.Attrs[attrTurnTrigger],
 		TriggerMsgID:           it.Attrs[attrTurnTriggerMsg],
 		ReturnTo:               it.Attrs[attrTurnReturnTo],
-		State:                  normalizeTurnState(it.Attrs[attrTurnState]),
+		State:                  it.Attrs[attrTurnState],
 		RunID:                  it.Attrs[attrTurnRunID],
 		SessionID:              it.Attrs["session_id"],
 		RunReturned:            it.Attrs[attrTurnRunReturned] == flagSet,

@@ -227,92 +227,6 @@ func TestStatusAcknowledgementClearsConcurrentFailure(t *testing.T) {
 	}
 }
 
-func TestOutboundRetryMigrationPreservesLegacyDeadline(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-	ctx := t.Context()
-	if err := s.MigrateStateIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	m := core.Message{ID: "legacy-retry", ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now.Add(-time.Hour)}
-	key, err := messageKeyOf(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.PutOutbound(ctx, m, core.MessageStatusPending); err != nil {
-		t.Fatal(err)
-	}
-	source := deliveryKey(core.MessageStatusPending, key)
-	due := m.Timestamp.Add(2 * time.Minute)
-	pointer := objstore.DueIndexKey("outbound/due", core.TS(due), MessageDelivery, source)
-	writes := []objstore.Write{
-		{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.DueIndexKey("outbound/due", core.TS(m.Timestamp.Add(30*time.Second)), MessageDelivery, source)},
-		{Op: objstore.Put, Entity: MessageDelivery, Key: source, Attrs: map[string]string{attrDelChatJID: m.ChatJID, attrDelAttempts: "2"}},
-		{Op: objstore.Put, Entity: objstore.IndexEntity, Key: pointer, Attrs: map[string]string{"entity": MessageDelivery, "source_partition": source.Partition, "source_sort": source.Sort}},
-		{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.Key{Partition: "migrations", Sort: "outbound-retry-v1"}},
-	}
-	if ok, err := s.obj.GuardedBatch(ctx, nil, writes); err != nil || !ok {
-		t.Fatalf("seed: %v %v", ok, err)
-	}
-	high := core.Message{ID: "legacy-high", ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now}
-	explicit := core.Message{ID: "explicit-retry", ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now.Add(time.Second)}
-	explicitDue := now.Add(2 * time.Hour)
-	for _, extra := range []core.Message{high, explicit} {
-		if err := s.PutOutbound(ctx, extra, core.MessageStatusPending); err != nil {
-			t.Fatal(err)
-		}
-		extraKey, err := messageKeyOf(extra)
-		if err != nil {
-			t.Fatal(err)
-		}
-		extraSource := deliveryKey(core.MessageStatusPending, extraKey)
-		attrs := map[string]string{attrDelChatJID: extra.ChatJID, attrDelAttempts: "12"}
-		expected := now.Add(time.Hour)
-		if extra.ID == explicit.ID {
-			attrs["next_attempt_at"] = core.TS(explicitDue)
-			expected = explicitDue
-		}
-		pointer := objstore.DueIndexKey("outbound/due", core.TS(expected), MessageDelivery, extraSource)
-		if ok, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{
-			{Op: objstore.Put, Entity: MessageDelivery, Key: extraSource, Attrs: attrs},
-			{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.DueIndexKey("outbound/due", core.TS(extra.Timestamp.Add(30*time.Second)), MessageDelivery, extraSource)},
-			{Op: objstore.Put, Entity: objstore.IndexEntity, Key: pointer, Attrs: map[string]string{"entity": MessageDelivery, "source_partition": extraSource.Partition, "source_sort": extraSource.Sort}},
-		}); err != nil || !ok {
-			t.Fatalf("seed extra: %v %v", ok, err)
-		}
-	}
-	if err := s.MigrateStateIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
-	for _, extra := range []core.Message{high, explicit} {
-		row, ok, err := s.PendingDelivery(ctx, extra)
-		expected := now.Add(time.Hour)
-		if extra.ID == explicit.ID {
-			expected = explicitDue
-		}
-		if err != nil || !ok || row.Attempts != 12 || !row.NextAttemptAt.Equal(expected) {
-			t.Fatalf("extra legacy row: %+v %v %v", row, ok, err)
-		}
-	}
-	counter := &stateReadCounter{Store: s.obj}
-	if err := NewOver(counter).MigrateStateIndexes(ctx); err != nil || counter.rows != 12 {
-		t.Fatalf("repeat migration: %v rows=%d", err, counter.rows)
-	}
-	row, ok, err := s.PendingDelivery(ctx, m)
-	if err != nil || !ok || row.Attempts != 2 || !row.NextAttemptAt.Equal(due) {
-		t.Fatalf("legacy row: %+v %v %v", row, ok, err)
-	}
-	rows, err := s.PendingOutbound(ctx, due.Add(-time.Nanosecond), 10)
-	if err != nil || len(rows) != 0 {
-		t.Fatalf("early due: %+v %v", rows, err)
-	}
-	rows, err = s.PendingOutbound(ctx, due, 10)
-	if err != nil || len(rows) != 1 || rows[0].ID != m.ID {
-		t.Fatalf("due: %+v %v", rows, err)
-	}
-}
-
 type outboundMigrationRace struct {
 	objstore.Store
 	other *Store
@@ -332,40 +246,6 @@ func (r *outboundMigrationRace) GuardedBatch(ctx context.Context, checks []objst
 		}
 	}
 	return r.Store.GuardedBatch(ctx, checks, writes)
-}
-
-func TestOutboundRetryMigrationPreservesConcurrentFailure(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-	ctx := t.Context()
-	if err := s.MigrateStateIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	m := core.Message{ID: "race-retry", ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now}
-	if err := s.PutOutbound(ctx, m, core.MessageStatusPending); err != nil {
-		t.Fatal(err)
-	}
-	key, err := messageKeyOf(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := deliveryKey(core.MessageStatusPending, key)
-	if ok, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{
-		{Op: objstore.Update, Entity: MessageDelivery, Key: source, Remove: []string{"next_attempt_at"}},
-		{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.Key{Partition: "migrations", Sort: "outbound-retry-v1"}},
-	}); err != nil || !ok {
-		t.Fatalf("seed: %v %v", ok, err)
-	}
-	future := now.Add(3 * time.Hour)
-	race := &outboundMigrationRace{Store: s.obj, other: s, key: source, due: future}
-	if err := NewOver(race).MigrateStateIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
-	row, ok, err := s.PendingDelivery(ctx, m)
-	if !race.fired || err != nil || !ok || row.Attempts != 4 || !row.NextAttemptAt.Equal(future) {
-		t.Fatalf("concurrent failure: %+v fired=%v ok=%v err=%v", row, race.fired, ok, err)
-	}
 }
 
 func TestFirstOutboundFailure(t *testing.T) {
@@ -418,51 +298,5 @@ func TestFirstOutboundFailure(t *testing.T) {
 	dead, err := s.DeadLetters(t.Context(), "", 10)
 	if err != nil || len(dead) != 1 || dead[0].Attempts != 1 || !dead[0].NextAttemptAt.IsZero() {
 		t.Fatalf("dead=%+v err=%v", dead, err)
-	}
-}
-
-// One legacy delivery row whose deadline cannot be derived is logged and left
-// in place; the migration still finishes and migrates the other rows (BUGS L889).
-func TestOutboundRetryMigrationSkipsMalformedRow(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-	ctx := t.Context()
-	if err := s.MigrateStateIndexes(ctx); err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	seed := func(id, attempts string) objstore.Key {
-		m := core.Message{ID: id, ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now.Add(-time.Hour)}
-		key, err := messageKeyOf(m)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := s.PutOutbound(ctx, m, core.MessageStatusPending); err != nil {
-			t.Fatal(err)
-		}
-		source := deliveryKey(core.MessageStatusPending, key)
-		if ok, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{
-			{Op: objstore.Put, Entity: MessageDelivery, Key: source, Attrs: map[string]string{attrDelChatJID: m.ChatJID, attrDelAttempts: attempts}},
-		}); err != nil || !ok {
-			t.Fatalf("seed %s: %v %v", id, ok, err)
-		}
-		return source
-	}
-	bad := seed("legacy-bad", "x")
-	good := seed("legacy-good", "1")
-	if ok, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.Key{Partition: "migrations", Sort: "outbound-retry-v1"}}}); err != nil || !ok {
-		t.Fatalf("reset marker: %v %v", ok, err)
-	}
-	if err := s.MigrateStateIndexes(ctx); err != nil {
-		t.Fatalf("startup failed on a malformed row: %v", err)
-	}
-	for key, want := range map[objstore.Key]bool{bad: false, good: true} {
-		it, ok, err := s.itemAt(ctx, MessageDelivery, key)
-		if err != nil || !ok {
-			t.Fatalf("row %v: %v %v", key, ok, err)
-		}
-		if got := it.Attrs["next_attempt_at"] != ""; got != want {
-			t.Fatalf("row %v next_attempt_at=%q, migrated want %v", key, it.Attrs["next_attempt_at"], want)
-		}
 	}
 }

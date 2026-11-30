@@ -197,10 +197,8 @@ until replay. Admission, breaker probes and replay use the common retry path.
 New messages form the next turn; they neither join the saved batch nor change
 its deadline. Local admission refusals leave input unread and spend no retry.
 
-The store reads a persisted `waiting_capacity` state as `pending_retry`.
-Its saved input and deadline remain authoritative. Guarded lifecycle writes
-accept that stored spelling without changing the runtime or objstore ports.
-Expiry and runtime recovery act on running turns, not deferred turns.
+No live or archived turn of krons or sloth holds the `waiting_capacity` state
+(measured 2026-11-30), so the store reads `pending_retry` only. Expiry and runtime recovery act on running turns, not deferred turns.
 
 Processing errors retain the common decision for the process lifetime. Routine
 checks honor its deadline and Stop, including checks received during processing.
@@ -651,10 +649,6 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: fence folder retirement against the stored turn state
   names: [retireFolderTurns]
   never: retires input owned by another folder
-- path: store/capacity_retry_test.go (new)
-  job: prove stored waiting_capacity rows follow the pending_retry lifecycle
-  names: [TestLegacyCapacityTurn, TestLegacyCapacityFinishAndRetire]
-  never: uses a live instance
 - path: store/turn_control_test.go (changed)
   job: prove controlled claims and provider writes retain their observed state
   names: [TestClaimControlledTurn, TestControlledProviderFailureGuards]
@@ -689,13 +683,8 @@ Its first failed fetch commits the deadline and due pointer atomically.
     [TestBusyRejectsNewerAttempt, TestDeferredProbeRestartRearmsWithoutKill]
   never: changes a newer execution attempt
 - path: routd/busy_retry_test.go (new)
-  job: prove Busy shares execution retries and stored waiting_capacity input replays separately
-  names:
-    [
-      TestBusyDefersAndReplaysSavedTurn,
-      TestBusySharesExecutionRetryBudget,
-      TestLegacyCapacityReplaysSavedInput,
-    ]
+  job: prove Busy shares execution retries
+  names: [TestBusyDefersAndReplaysSavedTurn, TestBusySharesExecutionRetryBudget]
   never: wakes a saved batch early or merges newer input into it
 - path: routd/turn_control.go (changed)
   job: replay pending_retry turns and admit processing through the retained retry decision
@@ -1099,13 +1088,10 @@ Two hundred delayed messages cannot hide one due delivery: that fixture reads
 three rows. `outbound-v1` backfills existing pending work once. Legacy rows
 have no recorded last-attempt instant, so their initial key preserves the
 creation/queued-time calculation; subsequent failures write explicit deadlines.
-`outbound-retry-v1` materializes a missing deadline from queued time or message
-creation time plus the legacy 30-second delay doubled once per stored failure,
-capped at one hour. It keeps explicit deadlines and counts unchanged. Guarded
-indexed updates remove the old due pointer and retain concurrent transitions;
-the marker commits only after every row is resolved. The index renderer retains
-the legacy decoder to remove old pointers. Runtime delivery reads explicit
-deadlines. The common policy applies on the next failure, including to rows
+Every pending delivery carries an explicit deadline: `outbound-retry-v1`
+materialized the missing ones once, and no live instance holds a pending
+delivery without one (measured 2026-11-30), so the legacy decoder and that
+migration are gone. Runtime delivery reads explicit deadlines. The common policy applies on the next failure, including to rows
 already at or above ten failures. `PendingMessage.NextAttemptAt` is internal
 data, not a REST/MCP field. Dead-letter REST and MCP responses expose the
 persisted common terminal notice; replay clears it. `delivery_attempts` counts
