@@ -315,6 +315,8 @@ func (s *Store) prepareTurnBinding(ctx context.Context, binding TurnContext,
 			}
 			bound["ambient_keys"] = string(ambient)
 		}
+		setFlag(bound, attrTurnAddressed, admission.Addressed)
+		setAttr(bound, attrTurnTriggerMsg, admission.TriggerMsgID)
 	}
 	setAttr(bound, attrTurnFolder, binding.Folder)
 	setAttr(bound, attrTurnTopic, binding.Topic)
@@ -340,10 +342,13 @@ func (s *Store) prepareTurnBinding(ctx context.Context, binding TurnContext,
 			checks = append(checks, objstore.Check{Entity: Chats, Key: chat, Cond: objstore.Cond{Item: objstore.ItemAbsent}})
 		}
 	}
+	stale := append(missingAttrs(bound, attrTurnFolder, attrTurnTopic, attrTurnChatJID,
+		attrTurnTrigger, attrTurnReturnTo), attrTurnRunReturned, attrTurnRunID)
+	if admission != nil && !admission.Addressed {
+		stale = append(stale, attrTurnAddressed)
+	}
 	return objstore.Write{
-		Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: bound,
-		Remove: append(missingAttrs(bound, attrTurnFolder, attrTurnTopic, attrTurnChatJID,
-			attrTurnTrigger, attrTurnReturnTo), attrTurnRunReturned, attrTurnRunID),
+		Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: bound, Remove: stale,
 	}, checks, claim, nil
 }
 

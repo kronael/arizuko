@@ -22,6 +22,8 @@ type profileStore struct {
 	reads   map[string]int
 	batches []string
 	callers map[string]int
+	// counts holds the reads and the batches of each phase's latest run.
+	counts map[string][2]int
 }
 
 func callerChain() string {
@@ -81,6 +83,7 @@ func (p *profileStore) phase(t *testing.T, name string) {
 	for _, c := range slices.Sorted(maps.Keys(p.callers)) {
 		t.Logf("%-8s   read ×%d %s", name, p.callers[c], c)
 	}
+	p.counts[name] = [2]int{total, len(p.batches)}
 	clear(p.callers)
 	clear(p.reads)
 	p.batches = nil
@@ -104,10 +107,23 @@ func (r *profileRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.
 	return runedv1.RunOutcome{RunID: "run-1", Outcome: runedv1.OutcomeOK}, nil
 }
 
-// TestTurnStoreProfile reports the store calls of one addressed turn, by phase.
+// turnCallBounds is the most reads and batches each phase of the second turn
+// of a chat may make. A change that lowers a count lowers its bound here.
+var turnCallBounds = map[string][2]int{
+	"ingest": {0, 1},
+	"admit":  {75, 3},
+	"reply":  {32, 4},
+	"result": {13, 4},
+	"finish": {26, 6},
+}
+
+// TestTurnStoreProfile reports the store calls of one addressed turn by phase
+// and holds each phase to its bound, so a read that comes back is a failure
+// and not a slower instance.
 func TestTurnStoreProfile(t *testing.T) {
 	base := memDBOrSkip(t)
-	p := &profileStore{Store: base.obj, reads: map[string]int{}, callers: map[string]int{}}
+	p := &profileStore{Store: base.obj, reads: map[string]int{}, callers: map[string]int{},
+		counts: map[string][2]int{}}
 	db := OpenOver(p)
 	runner := &profileRunner{t: t, p: p}
 	loop := NewLoop(db, runner, LoopConfig{})
@@ -133,5 +149,11 @@ func TestTurnStoreProfile(t *testing.T) {
 			t.Fatal(err)
 		}
 		p.phase(t, "finish")
+	}
+	for _, name := range slices.Sorted(maps.Keys(turnCallBounds)) {
+		got, bound := p.counts[name], turnCallBounds[name]
+		if got[0] > bound[0] || got[1] > bound[1] {
+			t.Errorf("%s made %d reads and %d batches, bound %d and %d", name, got[0], got[1], bound[0], bound[1])
+		}
 	}
 }

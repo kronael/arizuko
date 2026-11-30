@@ -448,8 +448,13 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if err != nil {
 		return false, "", err
 	}
+	triggerMsgID := last.ID
+	if saved != nil && strings.HasPrefix(turnID, core.CheckpointPrefix) {
+		triggerMsgID = saved.TriggerMsgID
+	}
 	admission := store.TurnAdmission{AttemptID: randHex(16),
-		InputLast: store.MessageCursor(last), InputKeys: inputKeys, AmbientKeys: ambientKeys}
+		InputLast: store.MessageCursor(last), InputKeys: inputKeys, AmbientKeys: ambientKeys,
+		Addressed: addressed, TriggerMsgID: triggerMsgID}
 	if l.media.Enabled {
 		for i := range trigger {
 			if err := l.enrichAttachments(ctx, &trigger[i], folder, true); err != nil {
@@ -538,15 +543,6 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		rendered = retryNoteBlock(tc.RetryCount) + rendered
 	}
 
-	if err := l.db.SetTurnAddressed(turnID, addressed); err != nil {
-		return false, "", err
-	}
-
-	triggerMsgID := last.ID
-	if saved != nil && strings.HasPrefix(turnID, core.CheckpointPrefix) {
-		triggerMsgID = saved.TriggerMsgID
-	}
-	_ = l.db.SetTurnTriggerMsg(turnID, triggerMsgID)
 	_ = l.db.SetLastReply(chatJID, topic, triggerMsgID, folder)
 
 	if l.srv != nil {

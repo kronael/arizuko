@@ -30,10 +30,14 @@ func (c TurnControlState) Holds(folder string) bool {
 }
 
 type TurnAdmission struct {
-	AttemptID     string
-	InputLast     string
-	InputKeys     []objstore.Key
-	AmbientKeys   []objstore.Key
+	AttemptID   string
+	InputLast   string
+	InputKeys   []objstore.Key
+	AmbientKeys []objstore.Key
+	// Addressed and TriggerMsgID are the turn's own facts, written with the
+	// admission. An empty TriggerMsgID keeps the stored one.
+	Addressed     bool
+	TriggerMsgID  string
 	Controlled    bool
 	ControlBefore *TurnControlState
 	ControlAfter  *TurnControlState
