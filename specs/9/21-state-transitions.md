@@ -1383,7 +1383,8 @@ The accept also waits for the chat lock while the worker holds it (BUGS `L970`).
    and `run_turns` hold one turn, and a read by turn id tries two of them.
 6. **A routed append moves a counter.** `message_folder_counts` is one item per
    folder, written by compare-and-swap on every routed row. Every chat of a folder
-   writes the same item. The only reader is one dashboard page.
+   writes the same item. The readers are one dashboard page and the folder scan of
+   a search, which reads the keys as the list of folders.
 
 ### Entities on the hot paths
 
