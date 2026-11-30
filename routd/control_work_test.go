@@ -152,7 +152,7 @@ func TestControlWakeRetainsInFlightCandidate(t *testing.T) {
 			t.Error("wake was lost before admission finished")
 		}
 	}})
-	if _, err := l.processGroupMessages("web:a"); err != nil {
+	if err := l.processGroupMessages("web:a"); err != nil {
 		t.Fatal(err)
 	}
 	l.q.mu.Lock()

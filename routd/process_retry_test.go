@@ -17,11 +17,11 @@ func TestProcessRetryPolicy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newTurnControl(1)
 		var calls atomic.Int32
-		q.SetProcessMessagesFn(func(string) (bool, error) {
+		q.SetProcessMessagesFn(func(string) error {
 			if calls.Add(1) == 3 {
-				return true, nil
+				return nil
 			}
-			return false, &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: errors.New("unavailable")}
+			return &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: errors.New("unavailable")}
 		})
 		q.EnqueueMessageCheck("chat")
 		synctest.Wait()
@@ -61,9 +61,9 @@ func TestProcessRetryMaintenanceCannotRearm(t *testing.T) {
 				if transient {
 					cause = &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: cause}
 				}
-				q.SetProcessMessagesFn(func(string) (bool, error) {
+				q.SetProcessMessagesFn(func(string) error {
 					calls++
-					return false, cause
+					return cause
 				})
 				q.EnqueueMessageCheck("chat")
 				synctest.Wait()
@@ -81,12 +81,12 @@ func TestProcessRetryAgainAndStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newTurnControl(1)
 		calls := 0
-		q.SetProcessMessagesFn(func(string) (bool, error) {
+		q.SetProcessMessagesFn(func(string) error {
 			calls++
 			if calls == 1 {
 				q.EnqueueMessageCheck("chat")
 			}
-			return false, errors.New("unknown")
+			return errors.New("unknown")
 		})
 		q.EnqueueMessageCheck("chat")
 		synctest.Wait()
@@ -113,9 +113,9 @@ func TestProcessRetryWrappedTransient(t *testing.T) {
 			q := newTurnControl(1)
 			defer q.Shutdown()
 			var calls atomic.Int32
-			q.SetProcessMessagesFn(func(string) (bool, error) {
+			q.SetProcessMessagesFn(func(string) error {
 				calls.Add(1)
-				return false, fmt.Errorf("%w: %w", ErrDependencyDown, cause)
+				return fmt.Errorf("%w: %w", ErrDependencyDown, cause)
 			})
 			q.EnqueueMessageCheck("chat")
 			synctest.Wait()
@@ -138,7 +138,7 @@ func TestProcessRetryWrappedPermanent(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			q := newTurnControl(1)
 			calls := 0
-			q.SetProcessMessagesFn(func(string) (bool, error) { calls++; return false, fmt.Errorf("%w: %w", ErrDependencyDown, cause) })
+			q.SetProcessMessagesFn(func(string) error { calls++; return fmt.Errorf("%w: %w", ErrDependencyDown, cause) })
 			q.EnqueueMessageCheck("chat")
 			synctest.Wait()
 			time.Sleep(time.Hour)
@@ -154,10 +154,10 @@ func TestProcessRetryShutdownDuringFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newTurnControl(1)
 		calls := 0
-		q.SetProcessMessagesFn(func(string) (bool, error) {
+		q.SetProcessMessagesFn(func(string) error {
 			calls++
 			q.Shutdown()
-			return false, context.DeadlineExceeded
+			return context.DeadlineExceeded
 		})
 		q.EnqueueMessageCheck("chat")
 		synctest.Wait()

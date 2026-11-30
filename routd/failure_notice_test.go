@@ -62,10 +62,10 @@ func TestFailureNoticePerChat(t *testing.T) {
 		if err := db.PutMessage(core.Message{ID: fmt.Sprintf("m%d", i), ChatJID: step.jid, Sender: "u", Content: "hi", Timestamp: time.Now().UTC().Add(time.Duration(i) * time.Second), Verb: "message"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := loop.processGroupMessages(step.jid); err != nil {
+		if err := loop.processGroupMessages(step.jid); err != nil {
 			t.Fatalf("step %d: %v", i, err)
 		}
-		if _, err := loop.processGroupMessages(step.jid); err != nil {
+		if err := loop.processGroupMessages(step.jid); err != nil {
 			t.Fatal(err)
 		}
 		if control, _, err := db.ReadTurnControl(t.Context()); err != nil || control.Holds("other") {
@@ -115,7 +115,7 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 		if err := db.PutMessage(core.Message{ID: fmt.Sprintf("failed%d", i), ChatJID: "slack:T/A/U", Sender: "u", Content: "hi", Timestamp: time.Now().UTC().Add(time.Duration(i) * time.Second), Verb: "message"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := loop.processGroupMessages("slack:T/A/U"); err != nil {
+		if err := loop.processGroupMessages("slack:T/A/U"); err != nil {
 			t.Fatal(err)
 		}
 	}

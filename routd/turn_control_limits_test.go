@@ -20,13 +20,13 @@ func TestTurnControlLimits(t *testing.T) {
 				started := make(chan string, 4)
 				release := make(chan struct{})
 				defer close(release)
-				q.SetProcessMessagesFn(func(jid string) (bool, error) {
+				q.SetProcessMessagesFn(func(jid string) error {
 					if !q.reserve(jid, jid, "", jid != "chat", jid) {
-						return false, nil
+						return nil
 					}
 					started <- jid
 					<-release
-					return true, nil
+					return nil
 				})
 				q.EnqueueMessageCheck("cron1")
 				if got := <-started; got != "cron1" {
@@ -76,7 +76,7 @@ func TestTurnControlOccurrenceIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := l.processGroupMessages("web:cron"); err != nil {
+	if err := l.processGroupMessages("web:cron"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(ids, []string{"0", "1"}) {

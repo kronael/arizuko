@@ -54,7 +54,7 @@ func TestModelPauseOrderedCommandKeepsInput(t *testing.T) {
 	}
 	providerDue(t, l, "held")
 	processPauseChat(t, l, "web:b")
-	if _, err := l.replay("question"); err != nil {
+	if err := l.replay("question"); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.runs) != 4 || p.runs[2].TurnID != "older" || p.runs[3].TurnID != "question" {
@@ -76,11 +76,11 @@ func TestModelPauseOrderedCommandRunsOnceAfterAllBatches(t *testing.T) {
 	if cursor := db.GetAgentCursor("web:a"); !strings.HasSuffix(cursor, "command") || len(p.runs) != 0 {
 		t.Fatalf("command waited for a launch: cursor=%q runs=%d", cursor, len(p.runs))
 	}
-	if _, err := l.replay("first"); err != nil {
+	if err := l.replay("first"); err != nil {
 		t.Fatal(err)
 	}
 	processPauseChat(t, l, "web:b")
-	if _, err := l.replay("third"); err != nil {
+	if err := l.replay("third"); err != nil {
 		t.Fatal(err)
 	}
 	processPauseChat(t, l, "web:a")

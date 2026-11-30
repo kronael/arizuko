@@ -201,7 +201,7 @@ func (l *Loop) Enqueue(chatJID string) {
 	if active && !strings.HasPrefix(chatJID, deferredWorkPrefix) {
 		if _, queued := l.commandPasses.LoadOrStore(chatJID, struct{}{}); !queued {
 			go func() {
-				if _, err := l.processChat(chatJID, true); err != nil {
+				if err := l.processChat(chatJID, true); err != nil {
 					slog.Error("process commands", "jid", chatJID, "err", err)
 				}
 			}()

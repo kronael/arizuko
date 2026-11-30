@@ -41,7 +41,7 @@ func TestAgentHopsBound(t *testing.T) {
 		Content: "ask b", Timestamp: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
+	if err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := sent["a>b"]; err != nil {
@@ -51,7 +51,7 @@ func TestAgentHopsBound(t *testing.T) {
 	if len(inB) != 1 || inB[0].Hops != 1 {
 		t.Fatalf("b input = %+v, want one row at hop 1", inB)
 	}
-	if _, err := srv.loop.processGroupMessages("b"); err != nil {
+	if err := srv.loop.processGroupMessages("b"); err != nil {
 		t.Fatal(err)
 	}
 	for _, edge := range []string{"b>a", "b>c"} {
@@ -85,7 +85,7 @@ func TestAgentHopsBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(sent, "a>b")
-	if _, err := srv.loop.processGroupMessages("a"); err != nil {
+	if err := srv.loop.processGroupMessages("a"); err != nil {
 		t.Fatal(err)
 	}
 	if err, ok := sent["a>b"]; !ok || err != nil {

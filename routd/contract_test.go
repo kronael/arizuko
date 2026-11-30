@@ -90,12 +90,8 @@ func TestContractRoundTrip(t *testing.T) {
 	}
 
 	// (2) the loop resolves the route and dispatches.
-	hadOutput, err := srv.loop.processGroupMessages("slack:T/C/U")
-	if err != nil {
+	if err := srv.loop.processGroupMessages("slack:T/C/U"); err != nil {
 		t.Fatalf("process: %v", err)
-	}
-	if !hadOutput {
-		t.Fatal("expected the run to report output")
 	}
 
 	// (3) runed was called with the rendered batch + turn_id.
@@ -339,7 +335,7 @@ func TestDispatch_ADelegationThatWokeNothingSaysSo(t *testing.T) {
 		Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages("web:eval/child"); err != nil {
+	if err := loop.processGroupMessages("web:eval/child"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 
@@ -366,7 +362,7 @@ func TestDispatch_AnAgentsOwnOutputIsDroppedQuietly(t *testing.T) {
 		Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages("web:eval/child"); err != nil {
+	if err := loop.processGroupMessages("web:eval/child"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if strings.Contains(logged(), "delegation woke nothing") {
@@ -395,7 +391,7 @@ func TestDispatch_ARouteTokenChatsOwnReplyIsNotADelegation(t *testing.T) {
 		Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if strings.Contains(logged(), "delegation woke nothing") {

@@ -30,7 +30,7 @@ func TestSteerReinjectionOutrunsAPlatformSecond(t *testing.T) {
 		t.Fatalf("put /root: %v", err)
 	}
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process /root: %v", err)
 	}
 	if len(rr.runs) != 0 {
@@ -50,7 +50,7 @@ func TestSteerReinjectionOutrunsAPlatformSecond(t *testing.T) {
 		t.Fatal("re-injected row is not registered for elevation")
 	}
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process the re-injection: %v", err)
 	}
 	if len(rr.runs) != 1 || !rr.runs[0].elevated {
@@ -89,7 +89,7 @@ func TestSameSecondArrivalDuringATurnIsNotSkipped(t *testing.T) {
 		}
 	}
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process the first batch: %v", err)
 	}
 	rr.during = nil
@@ -103,7 +103,7 @@ func TestSameSecondArrivalDuringATurnIsNotSkipped(t *testing.T) {
 			left)
 	}
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process the straggler: %v", err)
 	}
 	if len(rr.runs) != 2 || !strings.Contains(rr.runs[1].batch, "two.pdf") {
@@ -134,7 +134,7 @@ func TestSteerLeavesOlderMessagesTheirTurn(t *testing.T) {
 		t.Fatalf("put the command: %v", err)
 	}
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 
@@ -153,7 +153,7 @@ func TestSteerLeavesOlderMessagesTheirTurn(t *testing.T) {
 	if len(rr.runs) != 0 {
 		t.Fatal("preceding input launched before its command")
 	}
-	if _, err := loop.replay("q1"); err != nil {
+	if err := loop.replay("q1"); err != nil {
 		t.Fatal(err)
 	}
 	// And the question the user asked first reaches a turn.

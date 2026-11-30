@@ -43,7 +43,7 @@ func TestDispatch_ProgressFlagNeedsAnAddressedTurnAndAShowingSink(t *testing.T) 
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := srv.loop.processGroupMessages(progressJID); err != nil {
+			if err := srv.loop.processGroupMessages(progressJID); err != nil {
 				t.Fatal(err)
 			}
 			if got == nil || got.Progress != tc.on {

@@ -137,7 +137,7 @@ func TestTyping_Normal(t *testing.T) {
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
 
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 
@@ -179,7 +179,7 @@ func TestTyping_NonSteeredError_Clears(t *testing.T) {
 	const jid = "slack:T/C/E1"
 	seedTypingMsg(t, db, srv, jid)
 
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	assertTypingCleared(t, dl)
@@ -193,7 +193,7 @@ func TestTyping_NonSteeredSilent_Clears(t *testing.T) {
 	const jid = "slack:T/C/S1"
 	seedTypingMsg(t, db, srv, jid)
 
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	assertTypingCleared(t, dl)

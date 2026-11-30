@@ -50,18 +50,18 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 		Content: "question", Timestamp: now}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := db.GetTurnContext("crash")
 	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || launches != 1 {
 		t.Fatalf("crash did not defer: %+v launches=%d", tc, launches)
 	}
-	if _, err := loop.replay("crash"); err != nil || launches != 1 {
+	if err := loop.replay("crash"); err != nil || launches != 1 {
 		t.Fatalf("early retry: launches=%d err=%v", launches, err)
 	}
 	now = tc.NextAttemptAt
-	if _, err := loop.replay("crash"); err != nil || launches != 2 {
+	if err := loop.replay("crash"); err != nil || launches != 2 {
 		t.Fatalf("due retry: launches=%d err=%v", launches, err)
 	}
 }
@@ -86,7 +86,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				Timestamp: now, Content: "question"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := loop.processGroupMessages("web:demo"); err != nil {
+			if err := loop.processGroupMessages("web:demo"); err != nil {
 				t.Fatal(err)
 			}
 			delays := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour}
@@ -100,7 +100,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 						Timestamp: now.Add(time.Second), Content: "fresh input"}); err != nil {
 						t.Fatal(err)
 					}
-					if _, err := loop.processGroupMessages("web:demo"); err != nil {
+					if err := loop.processGroupMessages("web:demo"); err != nil {
 						t.Fatal(err)
 					}
 					bound, _ := db.GetTurnContext("retry")
@@ -111,11 +111,11 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 						t.Fatalf("global admission consumed fresh input: launches=%d cursor=%q", launches, db.GetAgentCursor(tc.ChatJID))
 					}
 				}
-				if _, err := loop.replay("retry"); err != nil || launches != i+1 {
+				if err := loop.replay("retry"); err != nil || launches != i+1 {
 					t.Fatalf("early replay: launches=%d err=%v", launches, err)
 				}
 				now = tc.NextAttemptAt
-				if _, err := loop.replay("retry"); err != nil || launches != i+2 {
+				if err := loop.replay("retry"); err != nil || launches != i+2 {
 					t.Fatalf("due replay: launches=%d err=%v", launches, err)
 				}
 			}
@@ -159,7 +159,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				Timestamp: now, Content: "question"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := loop.processGroupMessages("web:demo"); err != nil {
+			if err := loop.processGroupMessages("web:demo"); err != nil {
 				t.Fatal(err)
 			}
 			tc, _ := db.GetTurnContext("excluded")
@@ -205,7 +205,7 @@ func TestTurnControlExecutionFailureFacts(t *testing.T) {
 			if err := db.PutMessage(core.Message{ID: "facts", ChatJID: "web:demo", Sender: "user", Timestamp: now, Content: "question"}); err != nil {
 				t.Fatal(err)
 			}
-			_, _ = loop.processGroupMessages("web:demo")
+			_ = loop.processGroupMessages("web:demo")
 			turn, ok := db.GetTurnContext("facts")
 			if !ok {
 				t.Fatal("turn missing")

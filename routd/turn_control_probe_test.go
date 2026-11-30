@@ -20,7 +20,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 				return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
 			})
-			if _, err := loop.replay(tc.TurnID); err != nil {
+			if err := loop.replay(tc.TurnID); err != nil {
 				t.Fatal(err)
 			}
 			tc, _ = db.GetTurnContext(tc.TurnID)
@@ -59,7 +59,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			})
 			launchFresh := func() {
 				t.Helper()
-				if _, _, err := loop.runTurn("other", "", fresh.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); err != nil && !errors.Is(err, errTurnBlocked) {
+				if _, err := loop.runTurn("other", "", fresh.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); err != nil && !errors.Is(err, errTurnBlocked) {
 					t.Fatal(err)
 				}
 			}
@@ -90,7 +90,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 				}
 				return runedv1.RunOutcome{Outcome: runedv1.OutcomeSilent}, nil
 			})
-			if _, err := loop.replay(tc.TurnID); err != nil {
+			if err := loop.replay(tc.TurnID); err != nil {
 				t.Fatal(err)
 			}
 			current, _, _ := db.ReadTurnControl(context.Background())
@@ -116,7 +116,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			if i > 0 {
 				now = tc.NextAttemptAt
 			}
-			if _, err := loop.replay(tc.TurnID); err != nil {
+			if err := loop.replay(tc.TurnID); err != nil {
 				t.Fatal(err)
 			}
 			tc, _ = db.GetTurnContext(tc.TurnID)
@@ -130,11 +130,11 @@ func TestTurnControlProbeFence(t *testing.T) {
 		if err := db.PutMessage(fresh); err != nil {
 			t.Fatal(err)
 		}
-		if _, _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, errTurnBlocked) || launches != 10 {
+		if _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, errTurnBlocked) || launches != 10 {
 			t.Fatalf("early successor: launches=%d err=%v", launches, err)
 		}
 		now = control.NextProbeAt
-		if _, _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); err != nil || launches != 11 {
+		if _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); err != nil || launches != 11 {
 			t.Fatalf("due successor: launches=%d err=%v", launches, err)
 		}
 		control, _, _ = db.ReadTurnControl(context.Background())

@@ -63,7 +63,7 @@ func TestRowInTheCursorSecondReachesTheDispatchFeed(t *testing.T) {
 	}
 
 	// And the turn actually runs with it in its batch.
-	if _, err := srv.loop.processGroupMessages(chatJID); err != nil {
+	if err := srv.loop.processGroupMessages(chatJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if !strings.Contains(runner.gotBatch, "answer the question") {
@@ -104,7 +104,7 @@ func TestSweepDoesNotSkipAChatWithARowInTheCursorSecond(t *testing.T) {
 	// The sweep enqueues; the queue is stopped in this harness, so drive the
 	// dispatch the enqueue would have reached and assert the turn ran.
 	srv.loop.sweepChats(t.Context())
-	if _, err := srv.loop.processGroupMessages(chatJID); err != nil {
+	if err := srv.loop.processGroupMessages(chatJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.gotTurn != row.ID {

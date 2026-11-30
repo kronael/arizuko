@@ -67,7 +67,7 @@ func TestRouteMissChatID(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "c1", ChatJID: "telegram:group/999", Sender: "u",
 		Content: "/chatid", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("telegram:group/999"); err != nil {
+	if err := loop.processGroupMessages("telegram:group/999"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if got := lastAck(t, dl); got != "telegram:group/999" {
@@ -341,7 +341,7 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: "web:demo", Sender: "u",
 		Content: "/root mint the token", Timestamp: time.Now().UTC()})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process /root: %v", err)
 	}
 	if len(rr.runs) != 0 {
@@ -358,7 +358,7 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 		t.Fatal("re-injected message not registered for elevation")
 	}
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process injected: %v", err)
 	}
 	if len(rr.runs) != 1 || !rr.runs[0].elevated {
@@ -689,7 +689,7 @@ func TestSpentCapStillSpawns(t *testing.T) {
 	}
 	fake.setTeam("demo", 150, 50)
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -708,7 +708,7 @@ func TestSpawnsUnderCap(t *testing.T) {
 	}
 	fake.setTeam("demo", 150, 1000)
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -722,7 +722,7 @@ func TestSpawnsZeroCapUncapped(t *testing.T) {
 	_, loop, runner, fake := gatewayLoop(t, "demo") // cap defaults to 0
 	fake.setTeam("demo", 9999, 0)
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -740,7 +740,7 @@ func TestSpawnsWithCapsDisabled(t *testing.T) {
 	}
 	fake.setTeam("demo", 9999, 10)
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -783,14 +783,14 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := loop.processGroupMessages("tg:1"); err != nil {
+			if err := loop.processGroupMessages("tg:1"); err != nil {
 				t.Fatalf("process: %v", err)
 			}
 
 			if sr.folder != "demo" {
 				t.Errorf("/stop did not reach runed: folder=%q", sr.folder)
 			}
-			if _, err := loop.processGroupMessages("tg:1"); err != nil {
+			if err := loop.processGroupMessages("tg:1"); err != nil {
 				t.Fatal(err)
 			}
 			// The batch is the RENDERED prompt, so the question is which
@@ -834,7 +834,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 		{"s1", "telegram:user/7", "/ping"},
 	} {
 		if m.id == "s1" {
-			if _, err := loop.processGroupMessages("tg:1"); err != nil {
+			if err := loop.processGroupMessages("tg:1"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -845,7 +845,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := loop.processGroupMessages("tg:1"); err != nil {
+	if err := loop.processGroupMessages("tg:1"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 

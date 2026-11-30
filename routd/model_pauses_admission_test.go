@@ -57,7 +57,7 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	pauseInput(t, db, jid, "private", "sender", "private prior tenant input", time.Now())
 	gate := &admissionDeleteStore{Store: db.Obj()}
 	db.setRaw(gate)
-	if _, err := l.processGroupMessages(jid); !errors.Is(err, store.ErrGroupMissing) {
+	if err := l.processGroupMessages(jid); !errors.Is(err, store.ErrGroupMissing) {
 		t.Fatalf("admission: %v", err)
 	}
 	tc, ok := db.GetTurnContext("private")

@@ -182,7 +182,7 @@ func TestReconcileCaps_UserCapDispatchParity(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:demo", Sender: "google:dave",
 		Content: "expensive question", Timestamp: time.Now().UTC()})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -204,7 +204,7 @@ func TestDispatch_AttributesPlatformSenderToTheGateway(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:krons", Sender: sender,
 		Content: "hi", Timestamp: time.Now().UTC()})
 
-	if _, err := loop.processGroupMessages("web:krons"); err != nil {
+	if err := loop.processGroupMessages("web:krons"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	minted, _ := fake.snapshot()
@@ -223,7 +223,7 @@ func TestDispatch_AttributesScheduledTaskToRoutd(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:krons", Sender: "timed",
 		Content: "cron", Timestamp: time.Now().UTC()})
 
-	if _, err := loop.processGroupMessages("web:krons"); err != nil {
+	if err := loop.processGroupMessages("web:krons"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	minted, _ := fake.snapshot()

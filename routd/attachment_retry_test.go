@@ -93,7 +93,7 @@ func TestSavedTurnAttachmentPostponesWithoutSpendingRetry(t *testing.T) {
 		t.Fatalf("save: %v %v", ok, err)
 	}
 	before, _ := db.GetTurnContext(tc.TurnID)
-	if _, err := srv.loop.replay(tc.TurnID); err != nil {
+	if err := srv.loop.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := db.GetTurnContext(tc.TurnID)
@@ -232,10 +232,10 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 			srv.loop.q.mu.Lock()
 			srv.loop.q.shuttingDown = false
 			srv.loop.q.mu.Unlock()
-			srv.loop.q.SetProcessMessagesFn(func(key string) (bool, error) {
-				had, err := srv.loop.processGroupMessages(key)
+			srv.loop.q.SetProcessMessagesFn(func(key string) error {
+				err := srv.loop.processGroupMessages(key)
 				done <- err
-				return had, err
+				return err
 			})
 			t.Cleanup(srv.loop.StopQueue)
 			srv.loop.recoverPending()
@@ -336,9 +336,9 @@ func TestTickWakesAChatWithADueAttachment(t *testing.T) {
 		db := memDBOrSkip(t)
 		l := NewLoop(db, nopRunner{}, LoopConfig{Media: mediaConfig{Enabled: enabled}})
 		woke := make(chan string, 4)
-		l.q.SetProcessMessagesFn(func(jid string) (bool, error) {
+		l.q.SetProcessMessagesFn(func(jid string) error {
 			woke <- jid
-			return false, nil
+			return nil
 		})
 		now := time.Now().UTC()
 		msg := core.Message{ID: "a1", ChatJID: "tg:due", Sender: "user", Content: "file",

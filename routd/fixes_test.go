@@ -381,7 +381,7 @@ func TestDispatchTimedTriggerNoUserSecrets(t *testing.T) {
 		Content: "compact now", Timestamp: time.Now().UTC(), Verb: "message",
 	})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if got["ANTHROPIC_API_KEY"] == "alice-key" {
@@ -416,7 +416,7 @@ func TestDispatchShipsUserSecrets(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "m", ChatJID: "web:demo", Sender: "github:alice",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if got["ANTHROPIC_API_KEY"] != "alice-key" {
@@ -444,12 +444,8 @@ func TestRunErrorMarksAndNotifies(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "e", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	had, perr := loop.processGroupMessages("slack:T/C/U")
-	if perr != nil {
+	if perr := loop.processGroupMessages("slack:T/C/U"); perr != nil {
 		t.Fatalf("process: %v", perr)
-	}
-	if had {
-		t.Fatal("outcome:error reported output (want false)")
 	}
 	if db.GetAgentCursor("slack:T/C/U") == "" {
 		t.Fatal("outcome:error did not advance cursor (starvation hazard)")
@@ -492,7 +488,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
 	// First attempt: schedules retry, no notice yet.
-	_, _ = loop.processGroupMessages("slack:T/C/U")
+	_ = loop.processGroupMessages("slack:T/C/U")
 	if attempts != 1 {
 		t.Fatalf("expected 1 attempt, got %d", attempts)
 	}
@@ -510,13 +506,13 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 		t.Fatalf("deferred cursor=%q binding=%+v", cur, tc)
 	}
 
-	_, _ = loop.processGroupMessages("slack:T/C/U")
+	_ = loop.processGroupMessages("slack:T/C/U")
 	tc, _ = db.GetTurnContext("r1")
 	if tc.NextAttemptAt.IsZero() || db.GetAgentCursor(tc.ChatJID) != tc.InputLast || attempts != 1 {
 		t.Fatalf("deferred retry: attempts=%d turn=%+v", attempts, tc)
 	}
 	loop.q.now = func() time.Time { return tc.NextAttemptAt }
-	if _, err := loop.replay(tc.TurnID); err != nil {
+	if err := loop.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
 	if attempts != 2 {
@@ -553,7 +549,7 @@ func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "tm1", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	_, _ = loop.processGroupMessages("slack:T/C/U")
+	_ = loop.processGroupMessages("slack:T/C/U")
 	if attempts != 1 {
 		t.Fatalf("terminal failure spawned %d attempts, want 1 (retry burned on a misconfiguration)", attempts)
 	}
@@ -594,11 +590,11 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "r2", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	_, _ = loop.processGroupMessages("slack:T/C/U")
+	_ = loop.processGroupMessages("slack:T/C/U")
 	for range 9 {
 		pending, _ := db.GetTurnContext("r2")
 		loop.q.now = func() time.Time { return pending.NextAttemptAt }
-		if _, err := loop.replay("r2"); err != nil {
+		if err := loop.replay("r2"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -634,7 +630,7 @@ func TestGhostGroup_RefusesUnregistered(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "g1", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	_, _ = loop.processGroupMessages("slack:T/C/U")
+	_ = loop.processGroupMessages("slack:T/C/U")
 
 	if spawned {
 		t.Fatal("ghost group must not spawn a container")
@@ -1290,7 +1286,7 @@ func TestCleanRunClearsTheErroredFlag(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: jid, Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	errored, err := db.ErroredChats("", true)
@@ -1368,7 +1364,7 @@ func invalidGroupAgentFailsOnce(t *testing.T, agent string) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if _, err := loop.processGroupMessages("slack:T/C/U"); err != nil {
+		if err := loop.processGroupMessages("slack:T/C/U"); err != nil {
 			t.Fatal(err)
 		}
 	}

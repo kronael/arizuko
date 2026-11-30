@@ -55,7 +55,7 @@ func TestBatchResolve_AMentionBeatsANewerReviewRowInTheWorker(t *testing.T) {
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now)
 	review := putPRRow(t, db, "gh-r1", "github:user/alice", "pull_request_review", "review submitted", now.Add(time.Millisecond))
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 1 {
@@ -85,7 +85,7 @@ func TestBatchResolve_AMentionBeatsANewerReviewRowInTheWorker(t *testing.T) {
 func TestBatchResolve_ThePollBackstopEnqueuesTheMentionAndObservesNothing(t *testing.T) {
 	db, loop := githubBatchLoop(t, &recRunner{})
 	got := make(chan string, 4)
-	loop.q.SetProcessMessagesFn(func(jid string) (bool, error) { got <- jid; return false, nil })
+	loop.q.SetProcessMessagesFn(func(jid string) error { got <- jid; return nil })
 	now := time.Now().UTC()
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now)
 	putPRRow(t, db, "gh-r1", "github:user/alice", "pull_request_review", "review submitted", now.Add(time.Millisecond))
@@ -117,7 +117,7 @@ func TestBatchResolve_ACIRowFromAnotherSenderStartsNoTurnOfItsOwn(t *testing.T) 
 	putPRRow(t, db, "gh-ci1", "github:user/ci", "check_run", "tests failed", now)
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now.Add(time.Millisecond))
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 1 {
@@ -144,7 +144,7 @@ func TestBatchResolve_ABusyRefusalThenANewerCIRowStillRunsTheMention(t *testing.
 	now := time.Now().UTC()
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now)
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("busy attempt: %v", err)
 	}
 	if tc, ok := db.GetTurnContext("gh-rc1"); !ok || tc.State != store.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
@@ -157,7 +157,7 @@ func TestBatchResolve_ABusyRefusalThenANewerCIRowStillRunsTheMention(t *testing.
 	}
 
 	busy = false
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("observe: %v", err)
 	}
 	providerDue(t, loop, "gh-rc1")
@@ -176,13 +176,13 @@ func TestBatchResolve_ACommandThenAMentionThenAReviewRowStillRoutesTheMention(t 
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now.Add(time.Millisecond))
 	putPRRow(t, db, "gh-r1", "github:user/alice", "pull_request_review", "review submitted", now.Add(2*time.Millisecond))
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("first poll: %v", err)
 	}
 	if len(rr.runs) != 0 {
 		t.Fatalf("first poll ran %d turns, want 0: the command is steered: %+v", len(rr.runs), rr.runs)
 	}
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("second poll: %v", err)
 	}
 	if len(rr.runs) != 1 || !strings.Contains(rr.runs[0].batch, `<message id="gh-rc1"`) ||
@@ -198,7 +198,7 @@ func TestBatchResolve_NoRowDispatchesStaysARouteMiss(t *testing.T) {
 	putPRRow(t, db, "gh-ci1", "github:user/ci", "check_run", "tests failed", now)
 	review := putPRRow(t, db, "gh-r1", "github:user/alice", "pull_request_review", "review submitted", now.Add(time.Millisecond))
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 0 {
@@ -244,7 +244,7 @@ func TestBatchResolve_ARowAtTheObservedWatermarkReachesTheTurn(t *testing.T) {
 	putPRRow(t, db, "gh-r1", "github:user/alice", "pull_request_review", "review submitted", at)
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", at.Add(time.Second))
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 1 {
@@ -276,7 +276,7 @@ func TestBatchResolve_ABusyReplayDoesNotRerunAFinishedTurn(t *testing.T) {
 	putPRRow(t, db, "gh-c2", "github:user/alice", "message", "and one more thing", now.Add(time.Millisecond))
 	putPRRow(t, db, "gh-rc3", "github:user/bob", "mention", "bob asks", now.Add(2*time.Millisecond))
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("first pass: %v", err)
 	}
 	providerDue(t, loop, "gh-rc3")

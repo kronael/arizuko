@@ -214,7 +214,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	ingest("first")
 	done := make(chan error, 1)
 	go func() {
-		_, err := loop.processGroupMessages("telegram:1")
+		err := loop.processGroupMessages("telegram:1")
 		done <- err
 	}()
 	select {
@@ -243,7 +243,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	if err != nil || latest < 0 || pending[latest].ID != "second" {
 		t.Fatalf("follow-up not retained above the cursor: pending=%+v err=%v", pending, err)
 	}
-	if _, err := loop.processGroupMessages("telegram:1"); err != nil {
+	if err := loop.processGroupMessages("telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(ids, ",") != "first,second" {

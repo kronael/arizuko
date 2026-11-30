@@ -70,7 +70,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			go func() { _, err := fns.SubmitTurn("a", result); done <- err }()
 			<-gate.read
 			runDone := make(chan error, 1)
-			go func() { _, err := l.replay("held"); runDone <- err }()
+			go func() { err := l.replay("held"); runDone <- err }()
 			<-p.started
 			close(gate.release)
 			callbackErr := <-done

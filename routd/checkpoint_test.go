@@ -95,7 +95,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				}
 				loop.q.pending["waiting-chat"] = turnReservation{folder: "demo", turnID: "waiting"}
 				loop.q.waitingGroups = []string{"waiting-chat"}
-				if _, err := loop.processGroupMessages(jid); err != nil {
+				if err := loop.processGroupMessages(jid); err != nil {
 					t.Fatal(err)
 				}
 				id := checkpointTurnID("work")
@@ -122,7 +122,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				if err := db.PutMessage(core.Message{ID: "unread", ChatJID: jid, Topic: topic, Sender: "slack:user", Content: "new input", Timestamp: time.Now()}); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := loop.replay(id); err != nil {
+				if err := loop.replay(id); err != nil {
 					t.Fatal(err)
 				}
 				wantRuns := 2
@@ -132,7 +132,7 @@ func TestCheckpointContinuation(t *testing.T) {
 						t.Fatalf("busy continuation=%+v", pending)
 					}
 					loop.q.now = func() time.Time { return pending.NextAttemptAt }
-					if _, err := loop.replay(id); err != nil {
+					if err := loop.replay(id); err != nil {
 						t.Fatal(err)
 					}
 					wantRuns = 3
@@ -304,7 +304,7 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	if !ok || input.Topic != "" {
 		t.Fatalf("continuation inherited the sticky topic: %+v", input)
 	}
-	if _, err := loop.replay(checkpointTurnID(tc.TurnID)); err != nil {
+	if err := loop.replay(checkpointTurnID(tc.TurnID)); err != nil {
 		t.Fatal(err)
 	}
 	if runs != 1 {

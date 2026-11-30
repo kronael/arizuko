@@ -13,13 +13,13 @@ import (
 // setExecutionProcessor reserves each chat's folder as the worker does; a nil
 // folderOf, or an empty folder, reserves the chat itself.
 func setExecutionProcessor(q *turnControl, folderOf func(string) string, fn processMessagesFn) {
-	q.SetProcessMessagesFn(func(jid string) (bool, error) {
+	q.SetProcessMessagesFn(func(jid string) error {
 		folder := jid
 		if folderOf != nil && folderOf(jid) != "" {
 			folder = folderOf(jid)
 		}
 		if !q.reserve(jid, folder, "", false, jid) {
-			return false, nil
+			return nil
 		}
 		return fn(jid)
 	})
@@ -62,7 +62,7 @@ func TestWithIdleTopicExcludesAdmission(t *testing.T) {
 				defer unblock()
 				q := newTurnControl(1)
 				started := make(chan string, 4)
-				setExecutionProcessor(q, nil, func(jid string) (bool, error) { started <- jid; return true, nil })
+				setExecutionProcessor(q, nil, func(jid string) error { started <- jid; return nil })
 				entered, recovered := make(chan struct{}), make(chan error, 1)
 				want := errors.New("recovery failed")
 				go func() {
@@ -141,7 +141,7 @@ func TestWithIdleTopicShutdown(t *testing.T) {
 		defer unblock()
 		q := newTurnControl(1)
 		started := make(chan string, 1)
-		setExecutionProcessor(q, nil, func(jid string) (bool, error) { started <- jid; return true, nil })
+		setExecutionProcessor(q, nil, func(jid string) error { started <- jid; return nil })
 		entered, recovered := make(chan struct{}), make(chan struct{})
 		go func() {
 			_, _ = q.WithIdleTopic("a", "", func() error { close(entered); <-release; return nil })
@@ -188,9 +188,9 @@ func TestEnqueueMessageCheckStartsContainer(t *testing.T) {
 	q := newTurnControl(5)
 
 	var called atomic.Bool
-	setExecutionProcessor(q, nil, func(jid string) (bool, error) {
+	setExecutionProcessor(q, nil, func(jid string) error {
 		called.Store(true)
-		return true, nil
+		return nil
 	})
 
 	q.EnqueueMessageCheck("g1")
@@ -208,12 +208,12 @@ func TestEnqueueMessageCheckCollapsesWhileActive(t *testing.T) {
 	var calls atomic.Int32
 	started := make(chan struct{}, 1)
 	block := make(chan struct{})
-	setExecutionProcessor(q, nil, func(jid string) (bool, error) {
+	setExecutionProcessor(q, nil, func(jid string) error {
 		if calls.Add(1) == 1 {
 			started <- struct{}{}
 			<-block // only first call blocks
 		}
-		return true, nil
+		return nil
 	})
 
 	q.EnqueueMessageCheck("g1")
@@ -241,13 +241,13 @@ func TestConcurrencyLimit(t *testing.T) {
 
 	started := make(chan struct{})
 	block := make(chan struct{})
-	setExecutionProcessor(q, nil, func(jid string) (bool, error) {
+	setExecutionProcessor(q, nil, func(jid string) error {
 		select {
 		case started <- struct{}{}:
 		default:
 		}
 		<-block
-		return true, nil
+		return nil
 	})
 
 	q.EnqueueMessageCheck("g1")
@@ -274,16 +274,16 @@ func TestConcurrencyLimit(t *testing.T) {
 
 func TestShutdownBlocksEnqueue(t *testing.T) {
 	q := newTurnControl(5)
-	setExecutionProcessor(q, nil, func(jid string) (bool, error) {
-		return true, nil
+	setExecutionProcessor(q, nil, func(jid string) error {
+		return nil
 	})
 
 	q.Shutdown()
 
 	var called atomic.Bool
-	setExecutionProcessor(q, nil, func(jid string) (bool, error) {
+	setExecutionProcessor(q, nil, func(jid string) error {
 		called.Store(true)
-		return true, nil
+		return nil
 	})
 
 	q.EnqueueMessageCheck("g1")
@@ -313,7 +313,7 @@ func TestEnqueueSerializesByFolder(t *testing.T) {
 	seenJids := map[string]bool{}
 	var smu sync.Mutex
 	gate := make(chan struct{})
-	setExecutionProcessor(q, folder, func(jid string) (bool, error) {
+	setExecutionProcessor(q, folder, func(jid string) error {
 		n := concurrent.Add(1)
 		if n > maxSeen.Load() {
 			maxSeen.Store(n)
@@ -323,7 +323,7 @@ func TestEnqueueSerializesByFolder(t *testing.T) {
 		smu.Unlock()
 		<-gate
 		concurrent.Add(-1)
-		return true, nil
+		return nil
 	})
 
 	q.EnqueueMessageCheck("telegram:atlas")

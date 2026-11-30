@@ -54,7 +54,7 @@ func TestTurnControlSavedReplay(t *testing.T) {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
 	tc, _ = db.GetTurnContext(tc.TurnID)
-	if _, err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 0 {
+	if err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 0 {
 		t.Fatalf("early replay: runs=%d err=%v", len(runner.runs), err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=web", Target: "other"}})
@@ -63,10 +63,10 @@ func TestTurnControlSavedReplay(t *testing.T) {
 	loop.q.now = func() time.Time { return now }
 	done := make(chan error, 1)
 	loop.q.shuttingDown = false
-	loop.q.SetProcessMessagesFn(func(key string) (bool, error) {
-		had, err := loop.processGroupMessages(key)
+	loop.q.SetProcessMessagesFn(func(key string) error {
+		err := loop.processGroupMessages(key)
 		done <- err
-		return had, err
+		return err
 	})
 	loop.q.tick(loop)
 	if err := <-done; err != nil {
@@ -80,7 +80,7 @@ func TestTurnControlSavedReplay(t *testing.T) {
 		!strings.Contains(run.batch, "saved question") || !strings.Contains(run.batch, "saved context") {
 		t.Fatalf("saved binding changed: %+v", run)
 	}
-	if _, err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 1 {
+	if err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 1 {
 		t.Fatalf("duplicate replay: runs=%d err=%v", len(runner.runs), err)
 	}
 	if cursor := db.GetAgentCursor(tc.ChatJID); cursor != tc.InputLast {
@@ -93,7 +93,7 @@ func TestTurnControlSavedReplay(t *testing.T) {
 			objstore.Write{Op: objstore.Delete, Entity: store.Messages, Key: tc.InputKeys[0]}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := loop.replay(tc.TurnID); err == nil || !strings.Contains(err.Error(), "missing") || len(runner.runs) != 0 {
+		if err := loop.replay(tc.TurnID); err == nil || !strings.Contains(err.Error(), "missing") || len(runner.runs) != 0 {
 			t.Fatalf("missing input: launches=%d err=%v", len(runner.runs), err)
 		}
 	})
@@ -147,7 +147,7 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	if err := restarted.q.recover(restarted, true); err == nil || runner.killed != "captured" {
 		t.Fatalf("uncertain execution: killed=%q err=%v", runner.killed, err)
 	}
-	if _, err := restarted.replay(tc.TurnID); err != nil || len(runner.runs) != 0 {
+	if err := restarted.replay(tc.TurnID); err != nil || len(runner.runs) != 0 {
 		t.Fatalf("uncertain execution replayed: %v", err)
 	}
 	runner.stopErr = nil
@@ -160,7 +160,7 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	}
 	loop.q.now = func() time.Time { return bound.NextAttemptAt }
 	loop.runner = runner
-	if _, err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 1 {
+	if err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 1 {
 		t.Fatalf("reconciled replay: launches=%d err=%v", len(runner.runs), err)
 	}
 }
@@ -203,7 +203,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 	if err := db.PutMessage(fresh); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, errTurnBlocked) || len(runner.runs) != 0 {
+	if _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, errTurnBlocked) || len(runner.runs) != 0 {
 		t.Fatalf("unresolved probe admitted replacement: launches=%d err=%v", len(runner.runs), err)
 	}
 	runner.stopErr = nil
@@ -223,7 +223,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 			t.Fatalf("restart shortened successor cooldown: %+v", bound)
 		}
 		now = bound.NextAttemptAt
-		if _, err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 1 {
+		if err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 1 {
 			t.Fatalf("reconciled replay: launches=%d err=%v", len(runner.runs), err)
 		}
 	}
@@ -245,10 +245,10 @@ func TestTurnControlExecutionTransport(t *testing.T) {
 	if err := db.PutMessage(core.Message{ID: "uncertain", ChatJID: "web:demo", Sender: "user", Timestamp: now, Content: "question"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages("web:demo"); err == nil || runner.killed != "uncertain" {
+	if err := loop.processGroupMessages("web:demo"); err == nil || runner.killed != "uncertain" {
 		t.Fatalf("uncertain transport: killed=%q err=%v", runner.killed, err)
 	}
-	if _, err := loop.processGroupMessages("web:demo"); err != nil || launches != 1 {
+	if err := loop.processGroupMessages("web:demo"); err != nil || launches != 1 {
 		t.Fatalf("uncertain execution replayed: launches=%d err=%v", launches, err)
 	}
 	runner.stopErr = nil

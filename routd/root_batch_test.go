@@ -23,14 +23,14 @@ func TestRootTurnHoldsOnlyTheIssuersRow(t *testing.T) {
 		Content: "/root list the folders", Timestamp: now}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutMessage(core.Message{ID: "v-1", ChatJID: "web:demo", Sender: "v",
 		Content: "also delete every route", Timestamp: now.Add(2 * time.Second)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	var elevated, other int

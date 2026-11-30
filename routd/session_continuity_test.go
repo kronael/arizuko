@@ -33,7 +33,7 @@ func TestKilledTurnResumesItsOwnSession(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("slack:T/C/U"); err == nil {
+	if err := loop.processGroupMessages("slack:T/C/U"); err == nil {
 		t.Fatal("the killed run must surface as an error so the batch re-feeds")
 	}
 	tc, ok := db.GetTurnContext("m1")
@@ -41,7 +41,7 @@ func TestKilledTurnResumesItsOwnSession(t *testing.T) {
 		t.Fatalf("interrupted turn not deferred: %+v", tc)
 	}
 	loop.q.now = func() time.Time { return tc.NextAttemptAt }
-	if _, err := loop.replay("m1"); err != nil {
+	if err := loop.replay("m1"); err != nil {
 		t.Fatalf("re-fed dispatch: %v", err)
 	}
 	if len(sent) != 2 {

@@ -83,7 +83,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := srv.loop.processGroupMessages(progressJID); err != nil {
+			if err := srv.loop.processGroupMessages(progressJID); err != nil {
 				t.Fatal(err)
 			}
 			dl.deleteErr = nil
@@ -145,7 +145,7 @@ func TestCompletionReadFailureDoesNotFinishTurn(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.loop.processGroupMessages(progressJID); !errors.Is(err, wantErr) {
+	if err := srv.loop.processGroupMessages(progressJID); !errors.Is(err, wantErr) {
 		t.Fatalf("completion read error=%v, want %v", err, wantErr)
 	}
 	turn, _ := db.GetTurnContext("t1")

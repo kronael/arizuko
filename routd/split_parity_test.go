@@ -78,7 +78,7 @@ func TestSpawnResetsStaleSession(t *testing.T) {
 	// and the stale session is reset before the spawn reads it.
 	_ = db.SetAgentCursor(jid, store.MsgStamp(core.TS(now.Add(-3*24*time.Hour)), "m0"))
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if rr.gotSID == "" || rr.gotSID == "sid-week-old" {
@@ -107,7 +107,7 @@ func TestSpawnKeepsFreshSession(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "f1", ChatJID: jid, Sender: "u", Content: "hello", Timestamp: now, Verb: "message"})
 	_ = db.SetAgentCursor(jid, core.TS(now.Add(-2*time.Hour)))
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if rr.gotSID != "sid-active" {
@@ -122,7 +122,7 @@ func TestSpawnKeepsFreshSession(t *testing.T) {
 // documents/guards that a folder cannot re-enqueue an inbound to itself.
 
 func TestSelfRoutedDispatchCannotReEcho(t *testing.T) {
-	db, loop, _ := recLoop(t)
+	db, loop, rr := recLoop(t)
 	const folder = "main"
 	_ = db.PutGroup(core.Group{Folder: folder})
 
@@ -147,7 +147,7 @@ func TestSelfRoutedDispatchCannotReEcho(t *testing.T) {
 
 	// A bot reply on the folder's own JID is never fed back as a trigger:
 	// processGroupMessages strips bot rows. Process the bot-only chat → no run.
-	if had, err := loop.processGroupMessages(folder); err != nil || had {
-		t.Errorf("bot-only chat triggered a run (had=%v err=%v); self-echo must be impossible", had, err)
+	if err := loop.processGroupMessages(folder); err != nil || len(rr.runs) != 0 {
+		t.Errorf("bot-only chat triggered a run (runs=%d err=%v); self-echo must be impossible", len(rr.runs), err)
 	}
 }

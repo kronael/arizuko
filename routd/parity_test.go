@@ -68,7 +68,7 @@ func TestTurnContextRunIDPersisted(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if tc, ok := db.GetTurnContext("a"); !ok || tc.RunID != "r" || !tc.RunReturned {
@@ -88,7 +88,7 @@ func TestWebPerTopicDispatch(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:demo", Sender: "u", Content: "q3", Topic: "alpha", Timestamp: now.Add(time.Second)})
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: "web:demo", Sender: "u", Content: "q2", Topic: "beta", Timestamp: now.Add(2 * time.Second)})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 2 {
@@ -119,7 +119,7 @@ func TestGroupBySenderBatching(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "slack:T/C/X", Sender: "alice", Content: "m3", Timestamp: now.Add(time.Second), Verb: "message"})
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: "slack:T/C/X", Sender: "bob", Content: "m2", Timestamp: now.Add(2 * time.Second), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("slack:T/C/X"); err != nil {
+	if err := loop.processGroupMessages("slack:T/C/X"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 2 {
@@ -149,7 +149,7 @@ func TestStickyNavConsumed(t *testing.T) {
 
 	// steering runs in the queue worker (processGroupMessages) — the one path
 	// every wake converges to.
-	if _, err := loop.processGroupMessages("tg:1"); err != nil {
+	if err := loop.processGroupMessages("tg:1"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if g, _ := db.StickyState("tg:1"); g != "child" {
@@ -176,7 +176,7 @@ func TestSlashNewClearsSession(t *testing.T) {
 	_ = db.PutSession("demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u", Content: "/new", Timestamp: time.Now().UTC()})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if db.SessionID("demo", "") != "" {
@@ -198,7 +198,7 @@ func TestChildDelegation(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "u",
 		Content: "@eng please ship it", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("slack:T/C/X"); err != nil {
+	if err := loop.processGroupMessages("slack:T/C/X"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	// The turn runs in the child on the chat itself, without the prefix.
@@ -225,9 +225,9 @@ func TestTopicPrefix(t *testing.T) {
 	rr := &recRunner{}
 	loop := NewLoop(db, rr, LoopConfig{})
 	queued := make(chan string, 4)
-	loop.q.SetProcessMessagesFn(func(jid string) (bool, error) {
+	loop.q.SetProcessMessagesFn(func(jid string) error {
 		queued <- jid
-		return true, nil
+		return nil
 	})
 	t.Cleanup(loop.StopQueue)
 
@@ -237,7 +237,7 @@ func TestTopicPrefix(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: chat, Sender: "u", Name: "Una",
 		Content: "#deploy hello", Timestamp: time.Now().UTC().Add(-time.Minute), Verb: "message"})
 
-	if _, err := loop.processGroupMessages(chat); err != nil {
+	if err := loop.processGroupMessages(chat); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 0 {
@@ -285,12 +285,11 @@ func TestObserveMarksMessages(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "u",
 		Content: "ambient", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	had, err := loop.processGroupMessages("slack:T/C/X")
-	if err != nil {
+	if err := loop.processGroupMessages("slack:T/C/X"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
-	if had || len(rr.runs) != 0 {
-		t.Fatalf("observe-mode fired a turn (had=%v runs=%d)", had, len(rr.runs))
+	if len(rr.runs) != 0 {
+		t.Fatalf("observe-mode fired a turn (runs=%d)", len(rr.runs))
 	}
 	if routed := msgByID(t, db, "slack:T/C/X", "a").RoutedTo; routed != "demo" {
 		t.Fatalf("observe row not routed: routed_to=%q", routed)
@@ -417,7 +416,7 @@ func TestGroupBySenderConsecutiveRuns(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "slack:T/C/X", Sender: "bob", Content: "m2", Timestamp: now.Add(time.Second), Verb: "message"})
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: "slack:T/C/X", Sender: "alice", Content: "m3", Timestamp: now.Add(2 * time.Second), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("slack:T/C/X"); err != nil {
+	if err := loop.processGroupMessages("slack:T/C/X"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 3 {
@@ -443,7 +442,7 @@ func TestGroupByTopicConsecutiveRuns(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:demo", Sender: "u", Content: "q2", Topic: "beta", Timestamp: now.Add(time.Second)})
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: "web:demo", Sender: "u", Content: "q3", Topic: "alpha", Timestamp: now.Add(2 * time.Second)})
 
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 3 {
@@ -471,7 +470,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 		Content: "/new look into X", Timestamp: time.Now().UTC()})
 
 	// the worker pass consumes /new: clears session, reinjects followup, advances past /new
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process /new: %v", err)
 	}
 	if db.SessionID("demo", "") != "" {
@@ -490,7 +489,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 		t.Fatalf("ack=%+v want a 'Processing your message' notice", dl.sends)
 	}
 	// draining the queue runs the followup on the cleared session (no turn for /new itself).
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process followup: %v", err)
 	}
 	if len(rr.runs) != 1 || !contains(rr.runs[0].batch, "look into X") {
@@ -511,7 +510,7 @@ func TestStickyTopicRoutesSubsequent(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "u",
 		Content: "my question", Topic: "", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("slack:T/C/X"); err != nil {
+	if err := loop.processGroupMessages("slack:T/C/X"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 1 {

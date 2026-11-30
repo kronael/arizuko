@@ -148,12 +148,8 @@ func TestInboundDispatchAuthorizedWithValidToken(t *testing.T) {
 		t.Fatal("inbound row not stored after authorized ingest")
 	}
 
-	hadOutput, err := srv.loop.processGroupMessages("slack:T/C/U")
-	if err != nil {
+	if err := srv.loop.processGroupMessages("slack:T/C/U"); err != nil {
 		t.Fatalf("process: %v", err)
-	}
-	if !hadOutput {
-		t.Fatal("expected the run to report output")
 	}
 	if runner.gotTurn != "m1" {
 		t.Fatalf("runed turn_id=%q want m1", runner.gotTurn)

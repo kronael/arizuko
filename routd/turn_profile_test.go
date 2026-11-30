@@ -145,7 +145,7 @@ func TestTurnStoreProfile(t *testing.T) {
 		}
 		t.Logf("—— turn %d ——", i+1)
 		p.phase(t, "ingest")
-		if _, err := loop.processGroupMessages(jid); err != nil {
+		if err := loop.processGroupMessages(jid); err != nil {
 			t.Fatal(err)
 		}
 		p.phase(t, "finish")

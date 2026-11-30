@@ -49,10 +49,10 @@ func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
 	srv := NewServer(db, loop, dl, nil, 0, "https://example.test")
 	const a, b = "slack:T/C/A", "slack:T/C/B"
 	finished := make(chan struct{}, 3)
-	loop.q.SetProcessMessagesFn(func(jid string) (bool, error) {
-		had, err := loop.processGroupMessages(jid)
+	loop.q.SetProcessMessagesFn(func(jid string) error {
+		err := loop.processGroupMessages(jid)
 		finished <- struct{}{}
-		return had, err
+		return err
 	})
 	seedTypingMsg(t, db, srv, a)
 	select {
@@ -180,7 +180,7 @@ func TestTyping_ThreadTurnTypesInItsThread(t *testing.T) {
 	sr.srv = srv
 	const jid, thread = "slack:T/C/U1", "th-1"
 	seedThreadMsg(t, db, srv, jid, thread)
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
 	if !hasTypingIn(dl, jid, thread, true) || !hasTypingIn(dl, jid, thread, false) {

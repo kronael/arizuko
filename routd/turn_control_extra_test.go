@@ -12,9 +12,9 @@ func TestActiveCount_AfterConcurrentRuns(t *testing.T) {
 	q := newTurnControl(4)
 
 	gate := make(chan struct{})
-	setExecutionProcessor(q, nil, func(jid string) (bool, error) {
+	setExecutionProcessor(q, nil, func(jid string) error {
 		<-gate
-		return true, nil
+		return nil
 	})
 
 	for i := range 4 {

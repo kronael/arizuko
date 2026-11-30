@@ -61,14 +61,14 @@ func TestTurnStatusLifecycle(t *testing.T) {
 			if err := db.PutMessage(core.Message{ID: "turn", ChatJID: jid, Sender: "u", Content: "hi", Verb: "mention", Timestamp: now}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := loop.processGroupMessages(jid); err != nil {
+			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
 			row, ok := db.LastStatusRow(jid, "turn")
 			if !ok || len(dl.sends) != 1 || row.Content != "Server storage is full. Retry scheduled. Retry 1 at 03:00:30 UTC." {
 				t.Fatalf("first failure row=%+v sends=%+v", row, dl.sends)
 			}
-			if _, err := loop.processGroupMessages(jid); err != nil {
+			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
 			parked, _ := db.GetTurnContext("turn")
@@ -87,7 +87,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 			for range 2 {
 				tc, _ := db.GetTurnContext("turn")
 				now = tc.NextAttemptAt
-				if _, err := loop.replay("turn"); err != nil {
+				if err := loop.replay("turn"); err != nil {
 					t.Fatal(err)
 				}
 			}

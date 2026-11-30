@@ -13,9 +13,9 @@ func TestRepeatedOutcomesReleaseAdmission(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				q := newTurnControl(1)
 				calls := 0
-				setExecutionProcessor(q, func(string) string { return "same-folder" }, func(string) (bool, error) {
+				setExecutionProcessor(q, func(string) string { return "same-folder" }, func(string) error {
 					calls++
-					return false, failure
+					return failure
 				})
 				for i := range 6 {
 					jid := "first"

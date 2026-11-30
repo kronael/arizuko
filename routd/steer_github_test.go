@@ -24,7 +24,7 @@ func TestSteer_GitHubStickyTopicReadsPastTheHeader(t *testing.T) {
 	loop.deliver = &recDeliverer{}
 	putPRRow(t, db, "gh-c1", "github:user/alice", "mention", ghHeader+"#deploy", time.Now().UTC())
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if _, topic := db.StickyState(prJID); topic != "deploy" {
@@ -43,7 +43,7 @@ func TestSteer_GitHubChildDelegationReadsPastTheHeader(t *testing.T) {
 	}
 	putPRRow(t, db, "gh-c1", "github:user/alice", "mention", ghHeader+"@child do X", time.Now().UTC())
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 1 || rr.runs[0].folder != "eng/child" {
@@ -84,7 +84,7 @@ func TestSteer_ABracketTagOutsideGitHubIsTypedText(t *testing.T) {
 				Content: tc.content, Timestamp: time.Now().UTC()}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := loop.processGroupMessages("web:eng"); err != nil {
+			if err := loop.processGroupMessages("web:eng"); err != nil {
 				t.Fatalf("process: %v", err)
 			}
 			if _, topic := db.StickyState("web:eng"); topic != "" {

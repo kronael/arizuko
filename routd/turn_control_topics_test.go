@@ -18,13 +18,13 @@ func TestTurnControlAdmitsTopicsOfOneFolder(t *testing.T) {
 		}
 		started := make(chan string, 4)
 		release := make(chan struct{})
-		q.SetProcessMessagesFn(func(jid string) (bool, error) {
+		q.SetProcessMessagesFn(func(jid string) error {
 			if !q.reserve(jid, target[jid][0], target[jid][1], false, jid) {
-				return false, nil
+				return nil
 			}
 			started <- jid
 			<-release
-			return true, nil
+			return nil
 		})
 		q.EnqueueMessageCheck("pr1")
 		q.EnqueueMessageCheck("pr2")

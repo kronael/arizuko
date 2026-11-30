@@ -47,7 +47,7 @@ func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := loop.processGroupMessages("a/b"); err != nil {
+	if err := loop.processGroupMessages("a/b"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if rr.req.Folder != "a/b" {
@@ -71,7 +71,7 @@ func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 	if err := db.PutMessage(buildMessageRow(m, time.Now().UTC(), "message")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages(nemoChat); err != nil {
+	if err := loop.processGroupMessages(nemoChat); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID != "" {

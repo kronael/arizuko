@@ -37,7 +37,7 @@ func TestTurnControlOperatorRetry(t *testing.T) {
 	processPauseChat(t, l, "web:a")
 	pauseInput(t, db, "web:b", "other", "v", "other folder", now)
 	processPauseChat(t, l, "web:b")
-	if _, err := l.replay("refused"); err != nil {
+	if err := l.replay("refused"); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.runs) != 1 {
@@ -59,7 +59,7 @@ func TestTurnControlOperatorRetry(t *testing.T) {
 	if w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", map[string]string{"turn_id": "other"}); w.Code != http.StatusConflict {
 		t.Fatalf("retry of a turn that is not deferred=%d %s", w.Code, w.Body.String())
 	}
-	if _, err := l.replay("refused"); err != nil {
+	if err := l.replay("refused"); err != nil {
 		t.Fatal(err)
 	}
 	control, _, _ = db.ReadTurnControl(t.Context())

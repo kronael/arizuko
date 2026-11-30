@@ -121,7 +121,7 @@ func pauseInput(t *testing.T, db *DB, jid, id, sender, content string, at time.T
 
 func processPauseChat(t *testing.T, l *Loop, jid string) {
 	t.Helper()
-	if _, err := l.processGroupMessages(jid); err != nil {
+	if err := l.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -259,7 +259,7 @@ func TestMissingGroupAtAdmissionLeavesInputUnanswered(t *testing.T) {
 	pauseInput(t, db, "web:a", "input", "u", "question", time.Now())
 	gate := &deleteGroupAtAdmission{Store: db.raw()}
 	db.setRaw(gate)
-	_, err := loop.processGroupMessages("web:a")
+	err := loop.processGroupMessages("web:a")
 	if !gate.fired || !errors.Is(err, store.ErrGroupMissing) {
 		t.Fatalf("admission: fired=%v err=%v", gate.fired, err)
 	}

@@ -466,37 +466,37 @@ func (q *turnControl) wakeRefused() {
 	}
 }
 
-func (l *Loop) replay(turnID string) (bool, error) {
+func (l *Loop) replay(turnID string) error {
 	ctx := context.Background()
 	tc, ok, err := l.db.ReadTurnContext(ctx, turnID)
 	if err != nil || !ok || tc.State != store.TurnPendingRetry || l.q.now().Before(tc.NextAttemptAt) {
-		return false, err
+		return err
 	}
 	trigger, err := l.db.DeferredMessages(ctx, tc.InputKeys)
 	if err != nil {
-		return false, fmt.Errorf("replay turn %s: %w", turnID, err)
+		return fmt.Errorf("replay turn %s: %w", turnID, err)
 	}
 	if len(trigger) == 0 {
-		return false, fmt.Errorf("replay turn %s: no saved input", turnID)
+		return fmt.Errorf("replay turn %s: no saved input", turnID)
 	}
 	ambient, err := l.db.DeferredMessages(ctx, tc.AmbientKeys)
 	if err != nil {
-		return false, fmt.Errorf("replay turn %s: %w", turnID, err)
+		return fmt.Errorf("replay turn %s: %w", turnID, err)
 	}
 	last := &trigger[len(trigger)-1]
 	last.Sender, last.ForwardedFrom = tc.Trigger, tc.ReturnTo
 	if strings.HasPrefix(tc.TurnID, core.CheckpointPrefix) {
 		last.BotMsg = false
 	}
-	had, mark, err := l.runBoundTurn(tc.Folder, tc.Topic, tc.ChatJID,
+	mark, err := l.runBoundTurn(tc.Folder, tc.Topic, tc.ChatJID,
 		tc.TurnID, tc.Addressed, trigger, ambient, &tc)
 	if errors.Is(err, errModelInputOrder) || errors.Is(err, errTurnBlocked) {
-		return false, nil
+		return nil
 	}
 	if err == nil && mark != "" {
 		l.advanceObserved(tc.Folder, []observedAdvance{{topic: tc.Topic, ts: mark}})
 	}
-	return had, err
+	return err
 }
 
 func (q *turnControl) recover(l *Loop, startup bool) error {
@@ -634,7 +634,7 @@ type topicKey struct{ folder, topic string }
 
 func (r turnReservation) key() topicKey { return topicKey{folder: r.folder, topic: r.topic} }
 
-type processMessagesFn func(groupJid string) (bool, error)
+type processMessagesFn func(groupJid string) error
 
 type turnControl struct {
 	mu              sync.Mutex
@@ -807,7 +807,7 @@ func (q *turnControl) runForGroup(groupJid string) {
 
 	var err error
 	if fn != nil {
-		_, err = fn(groupJid)
+		err = fn(groupJid)
 	}
 
 	q.mu.Lock()

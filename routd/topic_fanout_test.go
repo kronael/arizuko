@@ -23,7 +23,7 @@ func TestDispatch_TwoThreadsOneSenderGetOneTurnEach(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "t2", ChatJID: jid, Sender: "u", Topic: "thread-b",
 		Content: "second thread", Timestamp: now.Add(time.Second), Verb: "mention"})
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 2 {
@@ -56,7 +56,7 @@ func TestDispatch_ARoutePinnedTopicStillTakesOneTurn(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "p2", ChatJID: jid, Sender: "u", Topic: "thread-b",
 		Content: "second thread", Timestamp: now.Add(time.Second), Verb: "mention"})
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 1 {
@@ -83,7 +83,7 @@ func TestDispatch_AStickyTopicStillTakesOneTurn(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "s2", ChatJID: jid, Sender: "u", Topic: "thread-b",
 		Content: "second thread", Timestamp: now.Add(time.Second), Verb: "mention"})
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 1 {
@@ -116,7 +116,7 @@ func TestDispatch_ACommandBeforeAMentionStillRoutes(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "c2", ChatJID: jid, Sender: "u",
 		Content: "@bot and also look at this", Timestamp: now.Add(time.Second), Verb: "mention"})
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("first poll: %v", err)
 	}
 	if len(rr.runs) != 0 {
@@ -125,7 +125,7 @@ func TestDispatch_ACommandBeforeAMentionStillRoutes(t *testing.T) {
 	}
 	// The mention was never consumed, so the next poll must dispatch it. Before
 	// the fix the route missed here and routeMiss walked the cursor past it.
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("second poll: %v", err)
 	}
 	if len(rr.runs) != 1 {
@@ -148,7 +148,7 @@ func TestDispatch_GitHubRepositoriesHaveDistinctSessions(t *testing.T) {
 		if err := db.PutMessage(core.Message{ID: jid, ChatJID: jid, Sender: "user", Verb: "mention", Content: "review", Timestamp: time.Now().Add(time.Duration(i) * time.Second)}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := loop.processGroupMessages(jid); err != nil {
+		if err := loop.processGroupMessages(jid); err != nil {
 			t.Fatal(err)
 		}
 	}

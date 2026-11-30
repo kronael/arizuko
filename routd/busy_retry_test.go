@@ -26,8 +26,8 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.busy = true
-	if had, err := srv.loop.processGroupMessages(jid); err != nil || had {
-		t.Fatalf("busy: output=%v err=%v", had, err)
+	if err := srv.loop.processGroupMessages(jid); err != nil {
+		t.Fatalf("busy: %v", err)
 	}
 	saved, ok := db.GetTurnContext(input.ID)
 	if !ok || saved.State != store.TurnPendingRetry || saved.RetryCount != 1 ||
@@ -39,10 +39,10 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.busy, runner.gotTurn = false, ""
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.loop.replay(input.ID); err != nil || runner.gotTurn != "" {
+	if err := srv.loop.replay(input.ID); err != nil || runner.gotTurn != "" {
 		t.Fatalf("early replay: turn=%q err=%v", runner.gotTurn, err)
 	}
 	current, _ := db.GetTurnContext(input.ID)
@@ -51,15 +51,15 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	}
 	srv.loop.q = newTurnControl(1)
 	srv.loop.q.now = func() time.Time { return saved.NextAttemptAt }
-	if had, err := srv.loop.replay(input.ID); err != nil || !had {
-		t.Fatalf("due replay: output=%v err=%v", had, err)
+	if err := srv.loop.replay(input.ID); err != nil {
+		t.Fatalf("due replay: %v", err)
 	}
 	completed, _ := db.GetTurnContext(input.ID)
 	if runner.gotTurn != input.ID || completed.State != store.TurnDone || completed.RetryCount != 1 ||
 		!strings.Contains(runner.gotBatch, "first question") || strings.Contains(runner.gotBatch, `<message id="later"`) {
 		t.Fatalf("saved replay: turn=%+v dispatched=%q batch=%s", completed, runner.gotTurn, runner.gotBatch)
 	}
-	if _, err := srv.loop.processGroupMessages(jid); err != nil || runner.gotTurn != "later" {
+	if err := srv.loop.processGroupMessages(jid); err != nil || runner.gotTurn != "later" {
 		t.Fatalf("next turn: dispatched=%q err=%v", runner.gotTurn, err)
 	}
 }
@@ -80,7 +80,7 @@ func TestBusySharesExecutionRetryBudget(t *testing.T) {
 	if err := db.PutMessage(core.Message{ID: "retry", ChatJID: "web:demo", Sender: "user", Content: "question", Timestamp: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	for count := 1; count < 10; count++ {
@@ -122,7 +122,7 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 	runner.srv = srv
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
 	tc, ok := db.GetTurnContext("tm1")
@@ -158,7 +158,7 @@ func TestBusyProbeDoesNotTripControl(t *testing.T) {
 	loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
 	})
-	if _, err := loop.replay(tc.TurnID); err != nil {
+	if err := loop.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
 	before, _, err := db.ReadTurnControl(t.Context())
@@ -193,7 +193,7 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 	runner.srv = srv
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
-	if _, err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
 	for count := 1; count < 10; count++ {

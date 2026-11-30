@@ -269,7 +269,7 @@ func TestRunTurnLeavesNoSnapshotFiles(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("slack:T/C/U"); err != nil {
+	if err := loop.processGroupMessages("slack:T/C/U"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if !ran {

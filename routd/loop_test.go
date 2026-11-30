@@ -32,7 +32,7 @@ func processChats(t *testing.T, l *Loop) {
 		t.Fatal(err)
 	}
 	for _, jid := range jids {
-		if _, err := l.processGroupMessages(jid); err != nil {
+		if err := l.processGroupMessages(jid); err != nil {
 			t.Fatalf("process %s: %v", jid, err)
 		}
 	}
@@ -57,7 +57,7 @@ func TestAtomicAppendRouteTurn(t *testing.T) {
 		t.Fatalf("cursor set before processing: %q", c)
 	}
 
-	if _, err := srv.loop.processGroupMessages("slack:T/C/U"); err != nil {
+	if err := srv.loop.processGroupMessages("slack:T/C/U"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 
@@ -88,12 +88,8 @@ func TestRouteMissDrops(t *testing.T) {
 	// no group, no route → miss.
 	_ = db.PutMessage(core.Message{ID: "x", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
-	had, err := srv.loop.processGroupMessages("slack:T/C/U")
-	if err != nil {
+	if err := srv.loop.processGroupMessages("slack:T/C/U"); err != nil {
 		t.Fatalf("process: %v", err)
-	}
-	if had {
-		t.Fatal("route miss reported output")
 	}
 	if runner.gotTurn != "" {
 		t.Fatal("route miss dispatched a run")
@@ -218,7 +214,7 @@ func TestQueuePathRouteMissInsertsOnboarding(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "q1", ChatJID: "telegram:user/7", Sender: "u",
 		Content: "hello?", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("telegram:user/7"); err != nil {
+	if err := loop.processGroupMessages("telegram:user/7"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(fo.onboarded) != 1 || fo.onboarded[0] != "telegram:user/7" {
@@ -247,7 +243,7 @@ func TestRouteMissBareFolderJIDNotOnboarded(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: jid, Sender: store.SystemSender,
 		Content: "/migrate", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(fo.onboarded) != 0 {
@@ -289,7 +285,7 @@ func TestHookJIDDispatchesToOwnerFolder(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "h1", ChatJID: jid, Sender: "linear",
 		Content: `{"event":"issue.created"}`, Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages(jid); err != nil {
+	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.gotTurn != "h1" {
@@ -354,7 +350,7 @@ func TestSuffixedRouteTokenDispatchesToMintedFolder(t *testing.T) {
 			_ = db.PutMessage(core.Message{ID: "m1", ChatJID: jid, Sender: "src",
 				Content: `{"event":"issue.created"}`, Timestamp: time.Now().UTC(), Verb: "message"})
 
-			if _, err := loop.processGroupMessages(jid); err != nil {
+			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatalf("process: %v", err)
 			}
 			if runner.gotTurn != "m1" {
@@ -404,7 +400,7 @@ func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "old1", ChatJID: "hook:acme/github", Sender: "github",
 		Content: "push", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("hook:acme/github"); err != nil {
+	if err := loop.processGroupMessages("hook:acme/github"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	tc, ok := db.GetTurnContext("old1")
@@ -433,7 +429,7 @@ func TestRouteMissOnboardingFailureSurfaces(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "q2", ChatJID: "telegram:user/8", Sender: "u",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if _, err := loop.processGroupMessages("telegram:user/8"); err != nil {
+	if err := loop.processGroupMessages("telegram:user/8"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(dl.sends) != 1 || dl.sends[0].text != onboardingFailedNotice {
@@ -461,7 +457,7 @@ func TestTransportFailurePreservesInput(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "y", ChatJID: "slack:T/C/U", Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	_, derr := loop.processGroupMessages("slack:T/C/U")
+	derr := loop.processGroupMessages("slack:T/C/U")
 	if !errors.Is(derr, syscall.ECONNREFUSED) {
 		t.Fatalf("transport error = %v, want connection refused", derr)
 	}
@@ -505,7 +501,7 @@ func TestSweepChatsGatesCurrentChat(t *testing.T) {
 	got := make(chan string, 8)
 	// Replace the queue's worker with a recorder so we observe exactly which
 	// chats the sweep enqueues (not what they dispatch).
-	loop.q.SetProcessMessagesFn(func(jid string) (bool, error) { got <- jid; return false, nil })
+	loop.q.SetProcessMessagesFn(func(jid string) error { got <- jid; return nil })
 
 	loop.sweepChats(t.Context())
 
@@ -609,7 +605,7 @@ func TestDispatchStoresAddressedOnTheTurn(t *testing.T) {
 		if err := db.PutMessage(m); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := srv.loop.processGroupMessages(m.ChatJID); err != nil {
+		if err := srv.loop.processGroupMessages(m.ChatJID); err != nil {
 			t.Fatalf("process %s: %v", m.ID, err)
 		}
 	}

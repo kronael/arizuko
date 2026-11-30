@@ -126,7 +126,7 @@ func TestEngagedRoute_TheWorkerFiresOnlyWhileEngaged(t *testing.T) {
 			}
 			putPRRow(t, db, "gh-ci1", "github:user/ci", "check_run", "tests failed", time.Now().UTC())
 
-			if _, err := loop.processGroupMessages(prJID); err != nil {
+			if err := loop.processGroupMessages(prJID); err != nil {
 				t.Fatalf("process: %v", err)
 			}
 			if len(rr.runs) != c.turns {
@@ -163,7 +163,7 @@ func TestEngagedRoute_TheCITurnOfAMixedBatchIsNotAddressed(t *testing.T) {
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now)
 	putPRRow(t, db, "gh-ci1", "github:user/ci", "check_run", "tests failed", now.Add(time.Millisecond))
 
-	if _, err := loop.processGroupMessages(prJID); err != nil {
+	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 2 {

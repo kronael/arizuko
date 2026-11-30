@@ -46,9 +46,9 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			loop.BindServer(NewServer(db, loop, nil, nil, 0, ""))
 			var err error
 			if saved {
-				_, err = loop.replay(tc.TurnID)
+				err = loop.replay(tc.TurnID)
 			} else {
-				_, err = loop.processGroupMessages(tc.ChatJID)
+				err = loop.processGroupMessages(tc.ChatJID)
 			}
 			if !errors.Is(err, ErrDependencyDown) {
 				t.Errorf("setup error = %v", err)
@@ -84,7 +84,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 	}
 }
 
-func (l *Loop) runTurn(folder, topic, chatJID, turnID string, addressed bool, trigger, ambient []core.Message) (hadOutput bool, observedMark string, rerr error) {
+func (l *Loop) runTurn(folder, topic, chatJID, turnID string, addressed bool, trigger, ambient []core.Message) (observedMark string, rerr error) {
 	return l.runBoundTurn(folder, topic, chatJID, turnID, addressed, trigger, ambient, nil)
 }
 
@@ -119,7 +119,7 @@ func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 	})
 	loop := NewLoop(db, runner, LoopConfig{})
 	loop.StopQueue()
-	if _, _, err := loop.runTurn("demo", "", input.ChatJID, input.ID, false, []core.Message{input}, []core.Message{ambient}); err != nil {
+	if _, err := loop.runTurn("demo", "", input.ChatJID, input.ID, false, []core.Message{input}, []core.Message{ambient}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -95,11 +95,11 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 
 	recovered := map[string]bool{}
 	var mu sync.Mutex
-	l.q.SetProcessMessagesFn(func(jid string) (bool, error) {
+	l.q.SetProcessMessagesFn(func(jid string) error {
 		mu.Lock()
 		recovered[jid] = true
 		mu.Unlock()
-		return true, nil
+		return nil
 	})
 
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {

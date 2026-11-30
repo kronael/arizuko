@@ -34,7 +34,7 @@ func TestTurnControlCommandsPreserveQueuedInput(t *testing.T) {
 		launches++
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
 	})
-	if _, err := l.replay(tc.TurnID); err != nil {
+	if err := l.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
 	control, _, _ := db.ReadTurnControl(t.Context())
@@ -49,14 +49,14 @@ func TestTurnControlCommandsPreserveQueuedInput(t *testing.T) {
 	l.deliver = dl
 	base := db.Obj()
 	db.setRaw(refusePending{base})
-	if _, err := l.processGroupMessages(tc.ChatJID); err == nil {
+	if err := l.processGroupMessages(tc.ChatJID); err == nil {
 		t.Fatal("command consumed after pending save failed")
 	}
 	if len(dl.sends) != 0 || db.GetAgentCursor(tc.ChatJID) != tc.InputLast {
 		t.Fatal("command response or cursor advance preceded pending save")
 	}
 	db.setRaw(base)
-	if _, err := l.processGroupMessages(tc.ChatJID); err != nil {
+	if err := l.processGroupMessages(tc.ChatJID); err != nil {
 		t.Fatal(err)
 	}
 	if len(dl.sends) != 1 || !strings.HasPrefix(dl.sends[0].text, "pong") || l.q.ActiveCount() != 0 {
@@ -68,7 +68,7 @@ func TestTurnControlCommandsPreserveQueuedInput(t *testing.T) {
 		if !ok || pending.State != store.TurnPendingRetry || pending.RetryCount != 0 || len(pending.InputKeys) != 1 {
 			t.Fatalf("fresh work not saved at count zero: %+v", pending)
 		}
-		if _, err := l.replay(id); err != nil && !errors.Is(err, errModelInputOrder) {
+		if err := l.replay(id); err != nil && !errors.Is(err, errModelInputOrder) {
 			t.Fatal(err)
 		}
 	}
@@ -77,7 +77,7 @@ func TestTurnControlCommandsPreserveQueuedInput(t *testing.T) {
 		t.Fatalf("command or fresh input changed cooldown: %+v launches=%d", after, launches)
 	}
 	now = control.NextProbeAt
-	if _, err := l.replay(tc.TurnID); err != nil {
+	if err := l.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
 	commands := 0
@@ -108,10 +108,10 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	})}
 	l.runner = runner
 	l.q.shuttingDown, l.q.maxConcurrent = false, 1
-	l.q.SetProcessMessagesFn(func(jid string) (bool, error) {
-		had, err := l.processGroupMessages(jid)
+	l.q.SetProcessMessagesFn(func(jid string) error {
+		err := l.processGroupMessages(jid)
 		close(done)
-		return had, err
+		return err
 	})
 	dl := &recDeliverer{}
 	l.deliver = dl
@@ -181,7 +181,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 	l.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
 	})
-	if _, err := l.replay(tc.TurnID); err != nil {
+	if err := l.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
 	before, _, _ := db.ReadTurnControl(t.Context())
@@ -200,7 +200,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 		t.Fatalf("cancel changed cooldown or retained ownership: %+v", after)
 	}
 	now = before.NextProbeAt
-	if _, err := l.replay(tc.TurnID); err != nil || len(r.runs) != 0 {
+	if err := l.replay(tc.TurnID); err != nil || len(r.runs) != 0 {
 		t.Fatalf("canceled turn replayed: %v", err)
 	}
 }

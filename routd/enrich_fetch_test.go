@@ -210,7 +210,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 	sendAttachments(t, srv, []apiv1.Attachment{cover, pdf(files.URL + "/files/abc")}, time.Now())
 	cursorBefore := db.GetAgentCursor("telegram:group/1")
 
-	if _, err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
+	if err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
 		t.Fatalf("a deferred fetch surfaced as an error: %v", err)
 	}
 	if runner.gotTurn != "" {
@@ -231,7 +231,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: snapshot.Observed.Key, Attrs: map[string]string{"attachment_retry_at": core.TS(time.Now().Add(-time.Second))}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
+	if err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
 	batch := html.UnescapeString(runner.gotBatch)
@@ -257,7 +257,7 @@ func TestTurn_APermanentlyRefusedAttachmentRunsTheTurnAtOnce(t *testing.T) {
 	_, srv, runner, _ := attachmentRoutd(t)
 	sendAttachments(t, srv, []apiv1.Attachment{pdf(files.URL + "/files/gone")}, time.Now())
 
-	if _, err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
+	if err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(html.UnescapeString(runner.gotBatch), `unavailable="Attachment unavailable`) {
@@ -274,7 +274,7 @@ func TestTurn_OldAttachmentRetainsRetryBudget(t *testing.T) {
 	_, srv, runner, _ := attachmentRoutd(t)
 	sendAttachments(t, srv, []apiv1.Attachment{pdf(files.URL + "/files/abc")}, time.Now().Add(-24*time.Hour))
 
-	if _, err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
+	if err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
 		t.Fatal(err)
 	}
 	if runner.gotTurn != "" {

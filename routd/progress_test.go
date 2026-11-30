@@ -508,7 +508,7 @@ func TestProgress_DispatchEndsTheLineByOutcome(t *testing.T) {
 			const jid = "slack:T/C/P1"
 			seedTypingMsg(t, db, srv, jid)
 
-			if _, err := srv.loop.processGroupMessages(jid); err != nil {
+			if err := srv.loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
 			rows := statusRows(t, db, jid)
@@ -556,11 +556,11 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: after})
 	var mu sync.Mutex
 	var recovered []string
-	loop.q.SetProcessMessagesFn(func(jid string) (bool, error) {
+	loop.q.SetProcessMessagesFn(func(jid string) error {
 		mu.Lock()
 		recovered = append(recovered, jid)
 		mu.Unlock()
-		return true, nil
+		return nil
 	})
 	if err := db.PutMessage(core.Message{ID: "t1", ChatJID: progressJID, Sender: "u1",
 		Content: "q", Timestamp: time.Now().UTC()}); err != nil {

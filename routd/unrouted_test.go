@@ -53,13 +53,13 @@ func TestUnroutedChats_HeldIsListedRoutedIsNot(t *testing.T) {
 	put(core.Message{ID: "w1", ChatJID: "web:demo", Sender: "u", Content: "direct", Timestamp: now, Verb: "message"})
 
 	// The loop's own verdicts: the routed chat dispatches, the held one drops.
-	if _, err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
+	if err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {
 		t.Fatal(err)
 	}
 	if runner.gotTurn != "r1" {
 		t.Fatalf("routed chat dispatched turn %q, want r1", runner.gotTurn)
 	}
-	if _, err := srv.loop.processGroupMessages("telegram:user/7"); err != nil {
+	if err := srv.loop.processGroupMessages("telegram:user/7"); err != nil {
 		t.Fatal(err)
 	}
 	if runner.gotTurn != "r1" {

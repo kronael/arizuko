@@ -44,7 +44,7 @@ func atSend(t *testing.T, db *DB, loop *Loop, id, content, topic string) {
 	t.Helper()
 	_ = db.PutMessage(core.Message{ID: id, ChatJID: atChat, Sender: "u", Content: content,
 		Topic: topic, Timestamp: time.Now().UTC(), Verb: "message"})
-	if _, err := loop.processGroupMessages(atChat); err != nil {
+	if err := loop.processGroupMessages(atChat); err != nil {
 		t.Fatal(err)
 	}
 }

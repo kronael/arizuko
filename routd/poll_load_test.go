@@ -111,7 +111,7 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 			loop.q.mu.Lock()
 			loop.q.getGroup(jid).active = true
 			loop.q.mu.Unlock()
-			if _, err := loop.processGroupMessages(jid); err != nil {
+			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
 			loop.q.mu.Lock()
@@ -159,7 +159,7 @@ func TestCommandWithPendingSuffixContinues(t *testing.T) {
 			loop.q.mu.Lock()
 			loop.q.getGroup(jid).active = true
 			loop.q.mu.Unlock()
-			if _, err := loop.processGroupMessages(jid); err != nil {
+			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
 			loop.q.mu.Lock()
@@ -234,7 +234,7 @@ func TestWakeReadsNoTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	ingest := counter.total()
-	if _, err := l.processGroupMessages(jid); err != nil {
+	if err := l.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("store reads: ingest %d, wake %d, turn_context whole %d",
@@ -291,11 +291,11 @@ func TestFailedPassIsRetried(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newTurnControl(1)
 		var passes atomic.Int32
-		q.SetProcessMessagesFn(func(string) (bool, error) {
+		q.SetProcessMessagesFn(func(string) error {
 			if passes.Add(1) == 1 {
-				return false, context.DeadlineExceeded
+				return context.DeadlineExceeded
 			}
-			return false, nil
+			return nil
 		})
 		q.EnqueueMessageCheck("chat")
 		time.Sleep(30*time.Second + time.Second)
@@ -455,7 +455,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 		Content: "q", Timestamp: now}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.processGroupMessages("web:demo"); err != nil {
+	if err := l.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -567,7 +567,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 	counter.mu.Lock()
 	clear(counter.chats)
 	counter.mu.Unlock()
-	if _, err := l.processGroupMessages("web:demo"); err != nil {
+	if err := l.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -593,7 +593,7 @@ func TestHeldModelInputMarksTheChatRefused(t *testing.T) {
 		Content: "q", Timestamp: now.Add(time.Second)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.processGroupMessages("telegram:group/9"); err != nil {
+	if err := l.processGroupMessages("telegram:group/9"); err != nil {
 		t.Fatal(err)
 	}
 	l.q.mu.Lock()

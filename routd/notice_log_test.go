@@ -71,7 +71,7 @@ func TestNoticeSend_FailureIsLogged(t *testing.T) {
 		_ = db.PutMessage(core.Message{ID: "g1", ChatJID: "slack:T/C/U", Sender: "u1",
 			Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-		_, _ = loop.processGroupMessages("slack:T/C/U")
+		_ = loop.processGroupMessages("slack:T/C/U")
 
 		if sent := dl.sentMsgs(); len(sent) != 1 || sent[0].text != renderTurnStatus(turnStatus{phase: "setup"}) {
 			t.Fatalf("sends=%+v, want the ghost-group notice", sent)
@@ -92,7 +92,7 @@ func TestNoticeSend_FailureIsLogged(t *testing.T) {
 			const jid = "slack:T/C/P1"
 			seedTypingMsg(t, db, srv, jid)
 
-			if _, err := srv.loop.processGroupMessages(jid); err != nil {
+			if err := srv.loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
 			var tried bool

@@ -18,7 +18,7 @@ func providerDue(t *testing.T, l *Loop, id string) {
 	t.Helper()
 	tc, _ := l.db.GetTurnContext(id)
 	l.q.now = func() time.Time { return tc.NextAttemptAt }
-	if _, err := l.replay(id); err != nil {
+	if err := l.replay(id); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -176,7 +176,7 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 			}
 			pauseInput(t, db, "web:a", "next", "u", "second", now.Add(time.Second))
 			processPauseChat(t, l, "web:a")
-			if _, err := l.replay("capped"); err != nil {
+			if err := l.replay("capped"); err != nil {
 				t.Fatal(err)
 			}
 			if len(p.runs) != 2 {
@@ -187,7 +187,7 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 			} else if w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", map[string]string{"turn_id": "capped"}); w.Code != 200 {
 				t.Fatalf("retry=%d %s", w.Code, w.Body.String())
 			}
-			if _, err := l.replay("capped"); err != nil {
+			if err := l.replay("capped"); err != nil {
 				t.Fatal(err)
 			}
 			processPauseChat(t, l, "web:a")
@@ -218,7 +218,7 @@ func TestInstanceRefusalTakesTheBreakerFromAFolderHold(t *testing.T) {
 		t.Fatalf("the outage did not take the breaker: %+v", control)
 	}
 	now = now.Add(30 * time.Second)
-	if _, err := l.replay("down"); err != nil {
+	if err := l.replay("down"); err != nil {
 		t.Fatal(err)
 	}
 	control, _, _ = db.ReadTurnControl(t.Context())
@@ -320,7 +320,7 @@ func TestTurnControlProviderTransportFailure(t *testing.T) {
 	p.runErr = &runedv1.APIError{Status: 502, Code: "gateway_error"}
 	p.stopErr = errors.New("kill unconfirmed")
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
-	if _, err := l.processGroupMessages("web:a"); !errors.Is(err, p.stopErr) {
+	if err := l.processGroupMessages("web:a"); !errors.Is(err, p.stopErr) {
 		t.Fatalf("provider transport did not reconcile: %v", err)
 	}
 	tc, _ := db.GetTurnContext("refused")

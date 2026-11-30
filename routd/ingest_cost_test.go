@@ -127,7 +127,7 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 			t.Errorf("%s: the accept made %d reads and %d batches, want 0 and 1", shape.name, q1-q0, b1-b0)
 		}
 	}
-	if _, err := l.processGroupMessages(jid); err != nil {
+	if err := l.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"a1", "a2", "a3", "a4", "a5"} {
@@ -145,7 +145,7 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 	if rec := doJSON(t, h, "POST", "/v1/messages", "", shapes[1].m); rec.Code != 200 {
 		t.Fatalf("redelivery: %d", rec.Code)
 	}
-	if _, err := l.processGroupMessages(jid); err != nil {
+	if err := l.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
 	if n := countUserRows(t, db, jid); n != 5 {

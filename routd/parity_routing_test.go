@@ -291,7 +291,7 @@ func TestBackslashNewDispatches(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: `\new`, Timestamp: time.Now().UTC()})
 
-	if _, err := l.processGroupMessages("web:demo"); err != nil {
+	if err := l.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if db.SessionID("demo", "") != "" {
