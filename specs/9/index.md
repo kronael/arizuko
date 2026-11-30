@@ -23,7 +23,7 @@ local service discovery also wait here for explicit contract approval.
 | [59-local-daemons.md](59-local-daemons.md)                         | draft   | Shared package declarations and socket discovery; 15–25 engineering days estimated; bootstrap, store enrollment and remote authorization need approval.                                                                                       |
 | [60-world-memory.md](60-world-memory.md)                           | draft   | A world's shared facts live in `/var/lib/share/facts/`; `/recall-memories` reads them after the folder's own and `/find` writes there on request. Skills and the manual only; 1–2 days.                                                       |
 | [61-connectors-resource.md](61-connectors-resource.md)             | draft   | Connectors become rows of a routd resreg resource, so a package can ship one; `connectors.toml` is deleted. A contract change; 3–5 days; build when a package must install a connector.                                                       |
-| [62-whisper-package.md](62-whisper-package.md)                     | draft   | Speech to text ships as the `whisper` service package on the in-repo `sidecar/whisper` image, replacing the host `whisper.service`; routd calls its `/inference`. Closes `L979`, `L514`, `L437`; 1–2 days.                                    |
+| [62-whisper-package.md](62-whisper-package.md)                     | partial | Speech to text ships as the `whisper` service package on the in-repo `sidecar/whisper` image, replacing the host `whisper.service`. routd calls `/inference` (`L979` fixed); the package, `L514` and `L437` remain.                           |
 
 ## The order of work
 
@@ -43,8 +43,8 @@ and no instance enables it yet.
    product runs on them.
 3. Run the four checks of `8/60-minimum-arizuko.md` on p7test and retire it
    into the docs.
-4. `62-whisper-package.md`. Voice transcription is on for krons and sloth
-   and returns nothing today (`L979`).
+4. `62-whisper-package.md`. routd now calls the host whisper's `/inference`
+   (`L979` fixed); the package and the host-unit retirement remain.
 5. `60-world-memory.md`. Skills only, and every guest already mounts the
    share.
 6. Enable the `litellm` package on krons, an owner action on a live

@@ -1,5 +1,5 @@
 ---
-status: draft
+status: partial
 ---
 
 # specs/9/62 — speech to text ships as the `whisper` package
@@ -9,6 +9,14 @@ A service package `whisper` runs arizuko's own transcription image beside
 the `transcript=` attribute of the attachment, as it does today. The release
 then carries both halves of voice: `ttsd` and `kokoro` speak, `whisper`
 listens.
+
+This spec is `partial`. The wire is built (`L979` fixed in
+`590b7b1fe43ab7c0ca58c248b8c3b3930c6c3d35`): `transcribeOnce` posts the
+multipart form to `/inference`, sends no model, and logs each non-200 answer.
+routd no longer reads `WHISPER_MODEL`. Acceptance 1 and 2 pass. Not built:
+the bearer token, the package files, the removal of `Config.WhisperModel` and
+the `[voice]` model line, the `acquire` skill section and the retirement of
+the host unit. Acceptance 5 and 6 need a release on krons.
 
 ## Voice transcription returns no text on both live instances
 

@@ -28,7 +28,7 @@ whether a tool took `/var/lib/share` as its home, is not measured.
 Deleting a file in a live share is the operator's step.
 **Type:** credential exposure.
 
-## L979 — routd posts voice notes to a path the host whisper server does not serve (2026-11-30, open — needs sign-off)
+## ✅ FIXED 2026-11-30 590b7b1fe43ab7c0ca58c248b8c3b3930c6c3d35 L979 — routd posts voice notes to a path the host whisper server does not serve (2026-11-30)
 
 `transcribeOnce` (`routd/enrich.go:340-377`) POSTs the raw audio to
 `<WHISPER_BASE_URL>/v1/audio/transcriptions?model=…&language=…`. krons and
@@ -46,6 +46,13 @@ routd calls (`routd/voice_test.go:222-227`), so no test sees the mismatch.
 **Fix:** one wire shape for routd and the server it calls; spec
 `specs/9/62-whisper-package.md` picks `/inference` and ships the server as a
 package. Until then routd should log a non-200 answer.
+**Fixed:** `transcribeOnce` posts a multipart form to `/inference` with the
+part `file` and the field `language`, sends no model, and logs each non-200
+answer at WARN with the URL, the status and the first 256 bytes of the body.
+Every whisper stub in `routd` and `tests/media_transfer_test.go` serves only
+`POST /inference` with the server's `{text, language}` answer;
+`TestTranscribeOnce_LogsNon200` covers 404 and 500. The packaging half of
+9/62 stays open. The live check (9/62 acceptance 5) needs a release on krons.
 **Type:** silent failure.
 
 ## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
@@ -1165,7 +1172,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
-- `L979` — routd posts voice notes to `/v1/audio/transcriptions`; the host whisper serves only `/inference`, so krons and sloth get no transcripts; 9/62.
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L970` — routd takes over 10 s to accept a message during GitHub bursts; measure first (request duration log).
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.

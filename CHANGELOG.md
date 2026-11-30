@@ -13,6 +13,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Fixed
+
+- Voice notes get a transcript again (BUGS `L979`). routd posts the audio to
+  the whisper server's `/inference` as a multipart form and sends no model;
+  the server loads its own `WHISPER_MODEL`. routd logs each non-200 answer
+  with the status and the start of the body. routd no longer reads
+  `WHISPER_MODEL`.
+
 ## [v0.75.33] — 2026-11-29
 
 > arizuko v0.75.33 — one folder's limit stays in its folder
