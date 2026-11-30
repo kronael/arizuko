@@ -14,20 +14,6 @@
 > so counting one as open overstates the queue.
 
 
-## L980 — a provider safety refusal is retried, and its failure holds the folder for an hour (2026-11-30, open)
-
-Codex answers a request its provider refuses on content with "This request was
-blocked by our safety systems". ant classes that as a retryable failure, so
-routd retries the turn and then posts "Agent could not complete the request.
-Automatic retries stopped." The failed run also trips turn control (`L930`).
-**Measured:** sloth, 2026-11-30, folder `sloth/morha`: 8 such Codex answers;
-turn control `phase=open folder=sloth/morha next_probe_at=21:51:53` after a
-failure at 20:51:53, so every later morha request waited an hour (the owner's
-report). The folder has since moved to the Claude backend.
-**Fix (owner, 2026-11-30):** a content or safety refusal is terminal for its
-turn: ant reports it once as `refused` and the turn is never retried. Claude's
-`stop_reason: refusal` already takes that path (`ant/src/claude.ts`).
-
 ## L979 — a message dump leaves out a message routd accepted and has not appended (2026-11-29, open)
 
 `store/messages_archive.go` `ExportMessagesJSONL` reads `messages` for each chat
@@ -647,36 +633,6 @@ operator must hold no narrower local row.
 row stays on krons and sloth.
 **Type:** correctness — auth evaluator change, needs sign-off.
 
-## L930 — the breaker repeats what a turn's own retry already does for a failed run (2026-11-23, open — needs sign-off)
-
-After `L826` a failed run holds its own folder only, and that hold adds nothing
-the turn's retry does not give. `complete` (`routd/turn_control.go`) defers the
-failed turn with `next_attempt_at` (30 s, doubling to one hour, nine retries),
-and `runBoundTurn` (`routd/dispatch.go`, `errModelInputOrder`) keeps every newer
-turn of the folder behind that pending retry. So a folder with a failing agent
-launches once per delay with or without the breaker; the second folder to fail
-already runs on that path alone
-(`routd/turn_control_folder_test.go::TestBreakerStaysOnItsFolderWhenASecondFolderFails`).
-The breaker is still the mechanism of three things: the provider refusal that
-holds folders, with the operator's `turn_control` list and retry
-(`routd/README.md` § "A provider refusal holds one folder or every folder"), the restart recovery of a running
-turn (`interrupt`, `recover`), and the write that records a failed turn's final
-status (`FinishControlledTurn`, `RecordControlledStatus`).
-**Measured:** `TurnControlState`, `ControlBefore`/`ControlAfter`, `turnWork` and
-`errTurnBlocked` occur in 7 source files and 23 test files; `turn_control.go` is
-886 lines. No test — design.
-**Options:** (a) delete the breaker for run failures: `complete` stops writing
-`turn_control` unless the failure is a provider refusal, and the status write
-and the restart recovery lose their control guard; `routd/README.md` § "The
-turn in routd" (the instance breaker) changes; (b) also replace the provider
-hold with the refused turn's own deferral as the gate, and delete the
-`turn_control` entity; (c) keep the folder hold.
-**Default if nothing is decided:** (c).
-**Decided 2026-11-30, owner verbatim:** "the safety breaker is bullshit":
-option (a). Measured the same day on sloth: one failed run in `sloth/morha`
-(`L980`) opened turn control for that folder for an hour.
-**Type:** design, no test — design.
-
 ## L917 — deep refine rounds 1-2: 25 findings that change a contract wait for sign-off (2026-11-22, open)
 
 Six read-only audits (one per area) and six fixers ran on v0.75.20; 101 findings
@@ -1172,7 +1128,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L980` — a provider safety refusal is retried and its failure holds the folder for an hour; decided: terminal refusal.
 - `L979` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
@@ -1182,7 +1137,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L937` — an operator with a narrower local row cannot delegate inside it; change `checkAuthority` (a) or document the rule (b); needs sign-off.
 - `L910` — the Google connector has no resolve or reopen tool; the `rest` schema cannot fix a body field; needs sign-off.
 - `L914` — a claude turn's shell has no Claude login: Claude Code deletes its own token; owner choice of a, b or c.
-- `L930` — the breaker repeats what a turn's own retry does for a failed run; delete it for run failures (a), the whole entity (b), or keep it (c); needs sign-off.
 - `L917` — 25 refine findings that change a contract or schema; one owner decision per line.
 - `L816` — gitd loses GitHub webhooks while the store is unreachable; retention lives in that store; proposal, needs sign-off.
 - `L803` — morha repeats recovery reports and replies to an old GitHub comment; cause unmeasured.
