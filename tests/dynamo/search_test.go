@@ -32,6 +32,11 @@ func searched(t *testing.T, d *routd.DB, query, scope string) []apiv1.FoundMessa
 func TestSearchRunsOverDynamo(t *testing.T) {
 	rdb := routd.OpenOver(routdHandle(t))
 	defer rdb.Close() //nolint:errcheck // the test is ending
+	for _, folder := range []string{"acme/eng", "other"} {
+		if err := rdb.PutGroup(core.Group{Folder: folder}); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	now := time.Now()
 	for i, m := range []struct{ id, jid, sender, folder, content string }{
@@ -75,6 +80,9 @@ func TestSearchRunsOverDynamo(t *testing.T) {
 func TestASearchReadsTheEndpoint(t *testing.T) {
 	h := routdHandle(t)
 	writer := routd.OpenOver(h)
+	if err := writer.PutGroup(core.Group{Folder: "acme/eng"}); err != nil {
+		t.Fatal(err)
+	}
 	now := time.Now()
 	for i := range 40 {
 		content := "filler entry"
