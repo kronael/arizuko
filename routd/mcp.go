@@ -772,7 +772,8 @@ func (s *Server) ServeTurnMCP(t turnMCP, ipcDir string) (func(), error) {
 	// on. It is NOT an authorization input: the gate's principals come from
 	// turnAuthorize (route + attested sender).
 	callerSub := turnPrincipal(t.folder)
-	visible := s.turnVisible(t)
+	storeFns := s.buildStoreFns(t)
+	visible := storeFns.Visible
 	// resreg/README.md: one postBuild seam per resreg-mounted resource; ServeMCP
 	// applies them all.
 	webRoutes := s.webRoutesPostBuild(t.folder, callerSub, authorize, visible)
@@ -791,5 +792,5 @@ func (s *Server) ServeTurnMCP(t turnMCP, ipcDir string) (func(), error) {
 	turnControl := s.turnControlPostBuild(t.folder, callerSub, authorize, visible)
 	turnUsage := s.turnUsagePostBuild(t.folder, callerSub, authorize, visible)
 	chats := s.chatsPostBuild(t.folder, callerSub, authorize, visible)
-	return ipc.ServeMCP(sockPath, s.buildRoutdFns(t), s.buildStoreFns(t), t.folder, callerID.IsRoot, expectedUID, callerSub, webRoutes, networkRules, scheduledTasks, routes, acl, routeTokens, githubSources, gdriveFiles, groups, membership, packages, auditTools, deadLetters, chats, turnControl, turnUsage)
+	return ipc.ServeMCP(sockPath, s.buildRoutdFns(t), storeFns, t.folder, callerID.IsRoot, expectedUID, callerSub, webRoutes, networkRules, scheduledTasks, routes, acl, routeTokens, githubSources, gdriveFiles, groups, membership, packages, auditTools, deadLetters, chats, turnControl, turnUsage)
 }

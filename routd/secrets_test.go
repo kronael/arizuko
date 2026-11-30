@@ -49,7 +49,7 @@ func TestUserSecretReadFailure(t *testing.T) {
 	if got, err := db.RefreshConnectorSecrets("atlas", "telegram:user/7", []string{"API_KEY"}); !errors.Is(err, errUserSecrets) || got != nil {
 		t.Errorf("refresh: %v, %v", got, err)
 	}
-	if got, err := db.ShellEnvSecrets("atlas", "telegram:user/7"); !errors.Is(err, errUserSecrets) || got != nil {
+	if got, err := db.ShellEnvSecrets(db.FolderPolicy("atlas"), "atlas", "telegram:user/7"); !errors.Is(err, errUserSecrets) || got != nil {
 		t.Errorf("shell: %v, %v", got, err)
 	}
 	if _, err := loop.dispatchRun(context.Background(), "atlas", "", "web:atlas", "turn", "telegram:user/7", "test", false, false, ""); !errors.Is(err, errUserSecrets) {

@@ -34,7 +34,7 @@ func shellEnvDB(t *testing.T) (*DB, *store.Store) {
 
 func shellEnv(t *testing.T, db *DB, folder, user string) map[string]string {
 	t.Helper()
-	got, err := db.ShellEnvSecrets(folder, user)
+	got, err := db.ShellEnvSecrets(db.FolderPolicy(folder), folder, user)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -639,6 +639,12 @@ func ShellEnvKeys(s *store.Store, caller Caller, scope string, keys []string) []
 		slog.Error("shell env: policy read failed", "err", err)
 		return nil
 	}
+	return p.ShellEnvKeys(scope, keys)
+}
+
+// ShellEnvKeys returns the keys the policy's caller may read from the shell
+// environment at scope.
+func (p Policy) ShellEnvKeys(scope string, keys []string) []string {
 	var out []string
 	for _, k := range keys {
 		if p.Allows(ShellEnvPrefix+k, scope, nil) {

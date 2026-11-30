@@ -2,6 +2,7 @@ package routd
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"time"
 
@@ -117,8 +118,9 @@ func (d *DB) EnvProfileSecrets(userSub string) map[string]string {
 // the whole set, the EnvProfileSecrets discipline. Env-profile keys are dropped
 // even when granted: they already have a path, and the store rejects folder
 // scope for them. A store.SharedShellKeys key is only the `.env` value its daemon
-// uses; a user or folder row of that name is ignored.
-func (d *DB) ShellEnvSecrets(folder, userSub string) (map[string]string, error) {
+// uses; a user or folder row of that name is ignored. policy is the folder's
+// own, from FolderPolicy.
+func (d *DB) ShellEnvSecrets(policy auth.Policy, folder, userSub string) (map[string]string, error) {
 	out := map[string]string{}
 	if folder == "" {
 		return out, nil
@@ -140,11 +142,21 @@ func (d *DB) ShellEnvSecrets(folder, userSub string) (map[string]string, error) 
 		}
 		keys = append(keys, k)
 	}
-	caller := auth.Caller{Principal: "folder:" + folder}
-	for _, k := range auth.ShellEnvKeys(d.store(), caller, folder, keys) {
+	for _, k := range policy.ShellEnvKeys(folder, keys) {
 		out[k] = vals[k]
 	}
 	return out, nil
+}
+
+// FolderPolicy reads the policy of a folder's own principal once, for a caller
+// that asks it several questions. A failed read denies every one of them.
+func (d *DB) FolderPolicy(folder string) auth.Policy {
+	policy, _, err := auth.ReadPolicy(d.store(), auth.Caller{Principal: "folder:" + folder})
+	if err != nil {
+		slog.Error("folder policy read failed; denying", "folder", folder, "err", err)
+		return auth.Policy{}
+	}
+	return policy
 }
 
 // SetSecret seals + upserts one folder/user secret (behind POST /v1/secrets).

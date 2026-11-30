@@ -929,17 +929,17 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 
 	secrets := l.db.EnvProfileSecrets(string(caller))
 
-	shellEnv, err := l.db.ShellEnvSecrets(folder, string(caller))
+	policy := l.db.FolderPolicy(folder)
+	shellEnv, err := l.db.ShellEnvSecrets(policy, folder, string(caller))
 	if err != nil {
 		return runedv1.RunOutcome{}, err
 	}
 	maps.Copy(secrets, shellEnv)
 
-	sub := "folder:" + folder
-	shareRO := !elevated && l.db.Authorize(sub, folder, "mcp:share_mount", map[string]string{"readonly": "true"})
-	egress := elevated || l.db.Authorize(sub, folder, "egress", nil)
-	webPublish := elevated || l.db.Authorize(sub, folder, "web:publish", nil)
-	ghWrite := elevated || l.db.Authorize(sub, folder, "gh:write", nil)
+	shareRO := !elevated && policy.Allows("mcp:share_mount", folder, map[string]string{"readonly": "true"})
+	egress := elevated || policy.Allows("egress", folder, nil)
+	webPublish := elevated || policy.Allows("web:publish", folder, nil)
+	ghWrite := elevated || policy.Allows("gh:write", folder, nil)
 
 	slog.Info("dispatch capabilities resolved",
 		"folder", folder, "turn_id", turnID, "elevated", elevated,
