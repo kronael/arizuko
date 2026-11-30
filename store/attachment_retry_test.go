@@ -147,7 +147,7 @@ type attachmentOwnerRace struct {
 
 func (r *attachmentOwnerRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	rows, err := r.Store.Query(ctx, q)
-	if q.Entity == objstore.IndexEntity && q.Partition == indexPartition("turns/chat", "chat") && !r.fired {
+	if q.Entity == TurnContexts && !r.fired {
 		r.fired = true
 		admission := &TurnAdmission{InputLast: MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
 		var ok bool
