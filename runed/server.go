@@ -30,7 +30,7 @@ type Server struct {
 	// proxyd-verified end-user identity, not a bearer. nil: local dev, gate
 	// open.
 	dashKeys *auth.KeySet
-	sub substrate.Profile
+	sub      substrate.Profile
 }
 
 // NewServer wires runed's HTTP server.
