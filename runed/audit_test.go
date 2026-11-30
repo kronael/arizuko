@@ -27,7 +27,6 @@ func auditServer(t *testing.T, rt Runtime, v Verifier) (*DB, *Server) {
 		MaxAgents: 5, RunTTL: time.Minute,
 		Cfg: cfg, Folders: folders,
 	})
-	mgr.RegisterExecutor(KindHold, NewHoldRuntime())
 	return db, NewServer(mgr, db, v)
 }
 

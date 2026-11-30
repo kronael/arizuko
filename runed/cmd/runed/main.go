@@ -125,9 +125,6 @@ func main() {
 		Cfg:       cfg,
 		Folders:   folders,
 	})
-	// POST /v1/holds: let an external process (arizuko apply, and any
-	// future folder-exclusive job) claim a folder's run slot (runed/README.md).
-	mgr.RegisterExecutor(runed.KindHold, runed.NewHoldRuntime())
 
 	// Hourly GC of aged spawns. The RETENTION is this policy's, not the
 	// store's: spawns lives in one partition and this sweep is what keeps it a

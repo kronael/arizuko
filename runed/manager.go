@@ -27,14 +27,12 @@ const defaultMaxConcurrent = 5
 // keeps NO internal admission queue, and a caller that cannot be admitted
 // gets a retryable busy outcome and routd re-feeds it.
 type Manager struct {
-	db *DB
-	// executors dispatches the post-claim step by spawns.kind (runed/README.md):
-	// KindAgent is wired by NewManager, other kinds register via
-	// RegisterExecutor. Executor IS the Runtime interface.
-	executors map[string]Runtime
-	runTTL    time.Duration
-	instance  string
-	maxRun    int
+	db       *DB
+	agent    Runtime
+	hold     Runtime
+	runTTL   time.Duration
+	instance string
+	maxRun   int
 	// cfg + folders are what renderTurn reads: with the request they decide
 	// every fact one turn delivers to its guest (spec 8/41 §"The renderer").
 	cfg     *core.Config
@@ -63,51 +61,25 @@ func NewManager(db *DB, runtime Runtime, cfg ManagerConfig) *Manager {
 		cfg.MaxAgents = defaultMaxConcurrent
 	}
 	return &Manager{
-		db:        db,
-		executors: map[string]Runtime{KindAgent: runtime},
-		runTTL:    cfg.RunTTL,
-		instance:  cfg.Instance,
-		maxRun:    cfg.MaxAgents,
-		cfg:       cfg.Cfg,
-		folders:   cfg.Folders,
+		db:       db,
+		agent:    runtime,
+		hold:     NewHoldRuntime(),
+		runTTL:   cfg.RunTTL,
+		instance: cfg.Instance,
+		maxRun:   cfg.MaxAgents,
+		cfg:      cfg.Cfg,
+		folders:  cfg.Folders,
 	}
 }
 
-// RegisterExecutor wires an additional kind's post-claim executor (runed/README.md).
-// KindAgent is reserved for the Runtime NewManager wired.
-func (m *Manager) RegisterExecutor(kind string, exec Runtime) {
-	if kind == "" || kind == KindAgent || exec == nil {
-		return
+func (m *Manager) executor(kind string) (Runtime, error) {
+	switch kindOf(kind) {
+	case KindAgent:
+		return m.agent, nil
+	case KindHold:
+		return m.hold, nil
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.executors[kind] = exec
-}
-
-// executor resolves kind to its Executor, defaulting an empty kind to 'agent'.
-// Used only by cleanup paths (Kill) that must not fail on an already-validated
-// spawn; admission calls requireExecutor and fails loud.
-func (m *Manager) executor(kind string) Runtime {
-	m.mu.Lock()
-	exec, ok := m.executors[kindOf(kind)]
-	m.mu.Unlock()
-	if !ok {
-		return m.executors[KindAgent]
-	}
-	return exec
-}
-
-// requireExecutor rejects a kind with no registered executor: admitting a
-// spawn with nothing to dispatch to would claim the folder and never release
-// it.
-func (m *Manager) requireExecutor(kind string) error {
-	m.mu.Lock()
-	_, known := m.executors[kind]
-	m.mu.Unlock()
-	if !known {
-		return fmt.Errorf("runed: unknown run kind %q", kind)
-	}
-	return nil
+	return nil, fmt.Errorf("runed: unknown run kind %q", kind)
 }
 
 // kindOf defaults an empty wire kind to KindAgent.
@@ -122,7 +94,7 @@ func kindOf(kind string) string {
 // all queueing. A busy folder or global cap rejects without claiming a slot.
 func (m *Manager) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 	kind := kindOf(req.Kind)
-	if err := m.requireExecutor(kind); err != nil {
+	if _, err := m.executor(kind); err != nil {
 		return runedv1.RunOutcome{}, err
 	}
 	claim, out, ok, err := m.admit(ctx, req, kind)
@@ -137,9 +109,6 @@ func (m *Manager) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunO
 // or RunTTL expires it. It is a pause on the folder expressed as a run, not a
 // second locking mechanism. Busy=true means nothing was claimed.
 func (m *Manager) Hold(ctx context.Context, folder types.Folder, reason string) (runedv1.HoldOutcome, error) {
-	if err := m.requireExecutor(KindHold); err != nil {
-		return runedv1.HoldOutcome{}, err
-	}
 	// Reason rides on the spawn's topic so an operator looking at dashd's
 	// runed page sees WHY the folder is held, with no column of its own.
 	req := runedv1.RunRequest{Folder: folder, Topic: reason, Kind: KindHold}
@@ -227,7 +196,8 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sessionID, containerName string) runedv1.RunOutcome {
 	folder := string(req.Folder)
 	kind := kindOf(req.Kind)
-	exec := m.executor(kind) // admit's caller already validated the kind.
+	// Run and Hold admit only a kind executor knows.
+	exec, _ := m.executor(kind)
 
 	// Take the claim BEFORE anything is recorded or launched. started=false
 	// means a DELETE killed this run between admit's CreateSpawn and here:
@@ -356,7 +326,11 @@ func (m *Manager) Kill(ctx context.Context, runID string) error {
 	}
 	live := sp.State == "running" || sp.State == "queued"
 	if live {
-		if err := m.executor(sp.Kind).Kill(sp.ContainerName); err != nil {
+		exec, err := m.executor(sp.Kind)
+		if err != nil {
+			return err
+		}
+		if err := exec.Kill(sp.ContainerName); err != nil {
 			return err
 		}
 		// KillSpawn re-checks liveness on the write — a run that completed

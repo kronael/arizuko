@@ -24,7 +24,6 @@ func newHoldMgr(t *testing.T, rt Runtime, max int, ttl time.Duration) (*DB, *Man
 		Instance: "test", MaxAgents: max, RunTTL: ttl,
 		Cfg: cfg, Folders: folders,
 	})
-	mgr.RegisterExecutor(KindHold, NewHoldRuntime())
 	return db, mgr
 }
 
@@ -234,17 +233,18 @@ func TestHoldDoesNotConsumeContainerCap(t *testing.T) {
 	}
 }
 
-// TestHoldUnknownKindFailsLoud: without RegisterExecutor, Hold must error
-// rather than claim a folder it has nothing to dispatch to — a claim with no
-// executor would take the slot and never give it back.
-func TestHoldUnknownKindFailsLoud(t *testing.T) {
-	db, mgr := newMgr(t, FakeRuntime{}, 5) // no KindHold executor registered
+// TestRunUnknownKindFailsLoud: a kind with no executor must error rather than
+// claim a folder it has nothing to dispatch to — a claim with no executor
+// would take the slot and never give it back.
+func TestRunUnknownKindFailsLoud(t *testing.T) {
+	db, mgr := newMgr(t, FakeRuntime{}, 5)
 
-	if _, err := mgr.Hold(context.Background(), types.Folder("demo"), "restore"); err == nil {
-		t.Fatal("Hold with no KindHold executor returned nil error")
+	req := runedv1.RunRequest{Folder: "demo", Kind: "probe"}
+	if _, err := mgr.Run(context.Background(), req); err == nil {
+		t.Fatal("Run of an unknown kind returned nil error")
 	}
 	if n, err := db.LiveSpawnCount(t.Context()); err != nil || n != 0 {
-		t.Fatalf("ActiveCount=%d err=%v want 0 — a failed Hold must claim nothing", n, err)
+		t.Fatalf("ActiveCount=%d err=%v want 0 — a failed Run must claim nothing", n, err)
 	}
 }
 
@@ -303,7 +303,6 @@ func holdServer(t *testing.T, v Verifier) (*DB, *Server) {
 		Instance: "test", MaxAgents: 5, RunTTL: time.Minute,
 		Cfg: cfg, Folders: folders,
 	})
-	mgr.RegisterExecutor(KindHold, NewHoldRuntime())
 	return db, NewServer(mgr, db, v)
 }
 
