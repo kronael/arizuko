@@ -35,6 +35,9 @@ type Indexed struct {
 
 type indexBatchContext struct{}
 
+// reindexContext marks a batch of Reindex, which puts every pointer of a row.
+type reindexContext struct{}
+
 func WithIndexes(s Store, index Indexer) Store {
 	if _, ok := s.(*Indexed); ok {
 		return s
@@ -60,14 +63,18 @@ func (s *Indexed) GuardedBatch(ctx context.Context, checks []Check, writes []Wri
 				batch = append(batch, w)
 				continue
 			}
-			old, exists, err := indexPoint(ctx, s.Store, w.Entity, w.Key)
-			if err != nil {
-				return false, err
+			old, exists := Item{Key: w.Key}, false
+			if w.Op != Put || w.Cond.Item != ItemAbsent {
+				var err error
+				old, exists, err = indexPoint(ctx, s.Store, w.Entity, w.Key)
+				if err != nil {
+					return false, err
+				}
+				if w.Op == Update && !exists || w.Cond.Item == ItemAbsent && exists {
+					return false, nil
+				}
+				before[i] = old
 			}
-			if w.Op == Update && !exists || w.Cond.Item == ItemAbsent && exists {
-				return false, nil
-			}
-			before[i] = old
 			next := maps.Clone(old.Attrs)
 			if w.Op == Put || next == nil {
 				next = map[string]string{}
@@ -119,7 +126,11 @@ func (s *Indexed) GuardedBatch(ctx context.Context, checks []Check, writes []Wri
 			if !exists {
 				old = Item{}
 			}
-			batch = append(batch, IndexChanges(s.Indexer, w.Entity, old, after)...)
+			indexed := old
+			if ctx.Value(reindexContext{}) != nil {
+				indexed = Item{}
+			}
+			batch = append(batch, IndexChanges(s.Indexer, w.Entity, indexed, after)...)
 			if index, ok := s.Indexer.(CompanionIndexer); ok {
 				for _, companion := range index.Companions(w.Entity, old, after) {
 					if companion.Op != Merge || len(companion.Remove) != 0 {
@@ -169,8 +180,9 @@ func (s *Indexed) GuardedBatch(ctx context.Context, checks []Check, writes []Wri
 	return false, fmt.Errorf("index write changed during 16 attempts")
 }
 
-// IndexChanges derives pointers for an externally guarded primary transition.
-// Journaled maintenance supplies exact before/after images without changing them.
+// IndexChanges derives the pointer writes of one primary transition: a delete
+// for each key only the before image has and a put for each key only the after
+// image has. A key both images have already has its pointer.
 func IndexChanges(index Indexer, entity string, before, after Item) []Write {
 	if !index.Indexed(entity) {
 		return nil
@@ -189,6 +201,9 @@ func IndexChanges(index Indexer, entity string, before, after Item) []Write {
 		}
 	}
 	for _, key := range now {
+		if slices.Contains(was, key) {
+			continue
+		}
 		writes = append(writes, Write{Op: Put, Entity: IndexEntity,
 			Key: key, Attrs: map[string]string{
 				"entity": entity, "source_partition": after.Key.Partition, "source_sort": after.Key.Sort,
@@ -253,7 +268,8 @@ func Reindex(ctx context.Context, s Store, marker string, partitions []Query) er
 			return err
 		}
 		for _, it := range rows {
-			ok, err := s.GuardedBatch(ctx, nil, []Write{{Op: Update, Entity: q.Entity, Key: it.Key}})
+			ok, err := s.GuardedBatch(context.WithValue(ctx, reindexContext{}, true), nil,
+				[]Write{{Op: Update, Entity: q.Entity, Key: it.Key}})
 			if err != nil {
 				return err
 			}
