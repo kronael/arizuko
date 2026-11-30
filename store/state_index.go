@@ -35,17 +35,7 @@ func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
 			return []objstore.Key{{Partition: "acl/wildcard", Sort: it.Key.Sort}}
 		}
 		return nil
-	case Chats:
-		cursor := it.Attrs[AttrChatAgentCursor]
-		if it.Attrs[attrChatInputLast] <= cursor {
-			return nil
-		}
-		at, _, ok := MsgCoord(max(it.Attrs[attrChatInputFirst], cursor))
-		if !ok {
-			return nil
-		}
-		return []objstore.Key{objstore.DueIndexKey("chats/input", at, entity, it.Key)}
-	case PendingActions, TurnControl, Routes, Groups:
+	case Chats, TurnContexts, PendingActions, TurnControl, Routes, Groups:
 		return nil
 	case RoutdWork:
 		return []objstore.Key{objstore.DueIndexKey("routd_work/"+it.Key.Partition, it.Attrs["due"], entity, it.Key)}
@@ -69,8 +59,12 @@ func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
 	if entity == Messages {
 		return messageIndexes(it)
 	}
-	if entity == TurnContexts || entity == TurnArchive {
-		return turnIndexes(entity, it)
+	if entity == TurnArchive {
+		at, err := time.Parse(time.RFC3339Nano, it.Attrs[AttrTurnStartedAt])
+		if err != nil {
+			return nil
+		}
+		return []objstore.Key{objstore.DueIndexKey(TurnArchive+"/started", core.TS(at), entity, it.Key)}
 	}
 	if entity == MessageDelivery {
 		if it.Key.Partition != core.MessageStatusPending {
@@ -102,7 +96,7 @@ func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 		return err
 	}
 	if err := objstore.Reindex(ctx, s.Obj(), "turns-v1", []objstore.Query{
-		{Entity: TurnContexts, Partition: OwnerRoutd}, {Entity: TurnArchive, Partition: OwnerRoutd},
+		{Entity: TurnArchive, Partition: OwnerRoutd},
 	}); err != nil {
 		return err
 	}
@@ -116,15 +110,6 @@ func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 		return err
 	}
 	if err := objstore.Reindex(ctx, s.Obj(), "approvals-v1", []objstore.Query{{Entity: PendingActions, Partition: OwnerRoutd}}); err != nil {
-		return err
-	}
-	if err := objstore.Reindex(ctx, s.Obj(), "chat-input-v1", []objstore.Query{{Entity: Chats, Partition: OwnerRoutd}}); err != nil {
-		return err
-	}
-	if err := objstore.Reindex(ctx, s.Obj(), "turn-access-v2", []objstore.Query{{Entity: TurnContexts, Partition: OwnerRoutd}}); err != nil {
-		return err
-	}
-	if err := objstore.Reindex(ctx, s.Obj(), "control-work-v1", []objstore.Query{{Entity: TurnControl, Partition: OwnerRoutd}}); err != nil {
 		return err
 	}
 	if err := s.migrateACLWildcard(ctx); err != nil {
@@ -143,58 +128,6 @@ func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 		partitions = append(partitions, objstore.Query{Entity: Messages, Partition: jid})
 	}
 	return objstore.Reindex(ctx, s.Obj(), marker.Sort, partitions)
-}
-
-func turnIndexes(entity string, it objstore.Item) []objstore.Key {
-	a := it.Attrs
-	var keys []objstore.Key
-	add := func(partition, sort string) { keys = append(keys, objstore.Key{Partition: partition, Sort: sort}) }
-	if at, err := time.Parse(time.RFC3339Nano, a[AttrTurnStartedAt]); err == nil {
-		keys = append(keys, objstore.DueIndexKey(entity+"/started", core.TS(at), entity, it.Key))
-		if entity == TurnContexts && a[attrTurnState] == TurnRunning &&
-			(a["provider_failure_attempt"] == "" || a["provider_failure_attempt"] != a["attempt_id"]) {
-			keys = append(keys, objstore.DueIndexKey("turns/expiry", core.TS(at), entity, it.Key))
-		}
-	}
-	if entity == TurnArchive {
-		return keys
-	}
-	switch a[attrTurnState] {
-	case TurnRunning, TurnPendingRetry:
-		add("turns/live", it.Key.Sort)
-		add(indexPartition("turns/folder", a[attrTurnFolder]), it.Key.Sort)
-		add(indexPartition("turns/chat", a[attrTurnChatJID]), it.Key.Sort)
-	}
-	if a[attrTurnState] == TurnRunning && a[attrTurnRunReturned] == flagSet {
-		add("turns/recovery", it.Key.Sort)
-	}
-	if a[attrTurnState] == TurnPendingRetry && a["next_attempt_at"] != "" {
-		keys = append(keys, objstore.DueIndexKey("turns/retry", a["next_attempt_at"], entity, it.Key))
-	}
-	if _, owed := a["status_owed"]; owed {
-		add("turns/status", it.Key.Sort)
-	}
-	return keys
-}
-
-func (s *Store) indexedTurns(ctx context.Context, partition string, key objstore.KeyPredicate) ([]TurnContext, error) {
-	items, err := objstore.IndexItems(ctx, s.Obj(), partition, key, 0)
-	if err != nil {
-		return nil, err
-	}
-	turns := make([]TurnContext, 0, len(items))
-	for _, it := range items {
-		tc, err := turnFrom(it)
-		if err != nil {
-			return nil, err
-		}
-		turns = append(turns, tc)
-	}
-	return turns, nil
-}
-
-func (s *Store) RecoverableTurns(ctx context.Context) ([]TurnContext, error) {
-	return s.indexedTurns(ctx, "turns/recovery", objstore.KeyPredicate{})
 }
 
 func indexPartition(kind string, values ...string) string {
@@ -233,14 +166,6 @@ func messageIndexes(it objstore.Item) []objstore.Key {
 		add("source")
 	}
 	return keys
-}
-
-func (s *Store) LiveTurnsInFolder(ctx context.Context, folder string) ([]TurnContext, error) {
-	return s.indexedTurns(ctx, indexPartition("turns/folder", folder), objstore.KeyPredicate{})
-}
-
-func (s *Store) LiveTurnsInChat(ctx context.Context, jid string) ([]TurnContext, error) {
-	return s.indexedTurns(ctx, indexPartition("turns/chat", jid), objstore.KeyPredicate{})
 }
 
 func (s *Store) migrateACLWildcard(ctx context.Context) error {

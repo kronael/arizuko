@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -254,7 +255,11 @@ func (s *Store) FinishControlledTurn(ctx context.Context, tc TurnContext, before
 }
 
 func (s *Store) DeferredTurns(ctx context.Context, now time.Time) ([]TurnContext, error) {
-	return s.indexedTurns(ctx, "turns/retry", objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(now) + "\x7f"})
+	turns, err := s.liveTurns(ctx, func(tc TurnContext) bool {
+		return tc.State == TurnPendingRetry && !tc.NextAttemptAt.IsZero() && !tc.NextAttemptAt.After(now)
+	})
+	slices.SortStableFunc(turns, func(a, b TurnContext) int { return a.NextAttemptAt.Compare(b.NextAttemptAt) })
+	return turns, err
 }
 
 func (s *Store) DeferredMessages(ctx context.Context, keys []objstore.Key) ([]core.Message, error) {
@@ -440,7 +445,7 @@ func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
 
 // OwedTurnStatuses includes completed turns whose lifecycle status still needs publication.
 func (s *Store) OwedTurnStatuses(ctx context.Context) ([]TurnContext, error) {
-	return s.indexedTurns(ctx, "turns/status", objstore.KeyPredicate{})
+	return s.liveTurns(ctx, func(tc TurnContext) bool { return tc.StatusOwed != "" })
 }
 
 func (s *Store) AcknowledgeTurnStatus(ctx context.Context, tc TurnContext) error {

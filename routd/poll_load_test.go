@@ -672,7 +672,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	}
 }
 
-func TestRuntimeRecoveryReadsNoRunningRows(t *testing.T) {
+func TestRuntimeRecoveryReadsTheLivePartitionOnce(t *testing.T) {
 	db, l, c := countedLoop(t)
 	if err := db.PutGroup(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
@@ -686,8 +686,8 @@ func TestRuntimeRecoveryReadsNoRunningRows(t *testing.T) {
 	if err := l.q.recover(l, false); err != nil {
 		t.Fatal(err)
 	}
-	if n := c.count(store.TurnContexts); n != 0 {
-		t.Fatalf("runtime recovery read %d running turns", n)
+	if n := c.count(store.TurnContexts); n != 1 {
+		t.Fatalf("runtime recovery made %d turn_context reads, want one", n)
 	}
 }
 

@@ -152,14 +152,13 @@ func (s *Store) ChatJIDs(ctx context.Context) ([]string, error) {
 
 // InputCursorsBefore answers, jid to agent cursor, the chats whose unconsumed
 // user rows may sort at or before `before`, a message cursor: every chat
-// holding such a row is in the answer. Timestamp keys select candidates; the
-// complete cursor resolves ties after hydration.
+// holding such a row is in the answer. It reads the chats partition, which is
+// small, and compares each chat's input span with the bound.
 func (s *Store) InputCursorsBefore(ctx context.Context, before string) (map[string]string, error) {
-	at, _, ok := MsgCoord(before)
-	if !ok {
+	if _, _, ok := MsgCoord(before); !ok {
 		return nil, fmt.Errorf("invalid input bound %q", before)
 	}
-	items, err := objstore.IndexItems(ctx, s.Obj(), "chats/input", objstore.KeyPredicate{Op: objstore.LtKey, Value: at + "\x7f"}, 0)
+	items, err := s.allChats(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read the chats holding input: %w", err)
 	}

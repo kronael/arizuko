@@ -457,8 +457,40 @@ func (s *Store) TurnGatewayKey(turnID string) (string, error) {
 	return it.Attrs[attrTurnGatewayKey], nil
 }
 
+// liveTurns reads the turn_context partition, which holds only the turns not
+// yet archived, and answers those keep accepts: the partition is the index.
+func (s *Store) liveTurns(ctx context.Context, keep func(TurnContext) bool) ([]TurnContext, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: TurnContexts, Partition: OwnerRoutd})
+	if err != nil {
+		return nil, fmt.Errorf("read the live turns: %w", err)
+	}
+	var turns []TurnContext
+	for _, it := range items {
+		tc, err := turnFrom(it)
+		if err != nil {
+			return nil, err
+		}
+		if keep(tc) {
+			turns = append(turns, tc)
+		}
+	}
+	return turns, nil
+}
+
 func (s *Store) RunningTurns() ([]TurnContext, error) {
-	return s.indexedTurns(context.Background(), "turns/live", objstore.KeyPredicate{})
+	return s.liveTurns(context.Background(), func(tc TurnContext) bool { return IsActiveTurnState(tc.State) })
+}
+
+func (s *Store) RecoverableTurns(ctx context.Context) ([]TurnContext, error) {
+	return s.liveTurns(ctx, func(tc TurnContext) bool { return tc.State == TurnRunning && tc.RunReturned })
+}
+
+func (s *Store) LiveTurnsInFolder(ctx context.Context, folder string) ([]TurnContext, error) {
+	return s.liveTurns(ctx, func(tc TurnContext) bool { return IsActiveTurnState(tc.State) && tc.Folder == folder })
+}
+
+func (s *Store) LiveTurnsInChat(ctx context.Context, jid string) ([]TurnContext, error) {
+	return s.liveTurns(ctx, func(tc TurnContext) bool { return IsActiveTurnState(tc.State) && tc.ChatJID == jid })
 }
 
 // TurnsSince answers every turn dispatched at or after `since`, whatever state
@@ -466,26 +498,23 @@ func (s *Store) RunningTurns() ([]TurnContext, error) {
 // A turn bound again after it expired is answered once, live.
 func (s *Store) TurnsSince(since time.Time) ([]TurnContext, error) {
 	ctx := context.Background()
-	live, err := objstore.IndexItems(ctx, s.Obj(), TurnContexts+"/started",
-		objstore.KeyPredicate{Op: objstore.GeKey, Value: core.TS(since)}, 0)
+	out, err := s.liveTurns(ctx, func(tc TurnContext) bool { return !tc.StartedAt.Before(since) })
 	if err != nil {
-		return nil, fmt.Errorf("read the turns dispatched since %s: %w", core.TS(since), err)
+		return nil, err
 	}
 	archived, err := s.archivedTurnsSince(ctx, core.TS(since))
 	if err != nil {
 		return nil, fmt.Errorf("read the turns archived since %s: %w", core.TS(since), err)
 	}
-	out := make([]TurnContext, 0, len(live)+len(archived))
-	seen := map[string]bool{}
-	for _, it := range append(live, archived...) {
-		if !seen[it.Key.Sort] {
-			seen[it.Key.Sort] = true
-			tc, err := turnFrom(it)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, tc)
+	for _, it := range archived {
+		if slices.ContainsFunc(out, func(tc TurnContext) bool { return tc.TurnID == it.Key.Sort }) {
+			continue
 		}
+		tc, err := turnFrom(it)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, tc)
 	}
 	return out, nil
 }
@@ -498,32 +527,31 @@ func (s *Store) TurnsSince(since time.Time) ([]TurnContext, error) {
 // read and the write is left alone.
 func (s *Store) SweepExpiredRunning(timeout time.Duration) (int64, error) {
 	ctx := context.Background()
-	cutoff := core.TS(time.Now().Add(-timeout))
-	items, err := objstore.IndexItems(ctx, s.Obj(), "turns/expiry",
-		objstore.KeyPredicate{Op: objstore.LtKey, Value: cutoff}, 0)
+	cutoff := time.Now().Add(-timeout)
+	turns, err := s.liveTurns(ctx, func(tc TurnContext) bool {
+		return tc.State == TurnRunning && tc.StartedAt.Before(cutoff) &&
+			(tc.ProviderFailureAttempt == "" || tc.ProviderFailureAttempt != tc.AttemptID)
+	})
 	if err != nil {
 		return 0, fmt.Errorf("read the stale running turns: %w", err)
 	}
 	var swept int64
-	for _, it := range items {
-		marker := objstore.Cmp{Attr: "provider_failure_attempt", Op: objstore.Eq,
-			Value: it.Attrs["provider_failure_attempt"]}
-		if marker.Value == "" {
-			marker.Op = objstore.Absent
-		} else if marker.Value == it.Attrs["attempt_id"] {
-			continue
+	for _, tc := range turns {
+		key, err := turnKey(tc.TurnID)
+		if err != nil {
+			return swept, err
 		}
 		moved, err := s.writeTurn(ctx, nil, nil, objstore.Write{
-			Op: objstore.Update, Entity: TurnContexts, Key: it.Key,
+			Op: objstore.Update, Entity: TurnContexts, Key: key,
 			Attrs: map[string]string{attrTurnState: TurnExpired},
 			Cond: objstore.Cond{Where: []objstore.Cmp{
 				{Attr: attrTurnState, Op: objstore.Eq, Value: TurnRunning},
-				{Attr: AttrTurnStartedAt, Op: objstore.Lt, Value: cutoff},
-				marker,
+				{Attr: AttrTurnStartedAt, Op: objstore.Lt, Value: core.TS(cutoff)},
+				attrIs("provider_failure_attempt", tc.ProviderFailureAttempt),
 			}},
 		})
 		if err != nil {
-			return swept, fmt.Errorf("expire turn %s: %w", it.Key.Sort, err)
+			return swept, fmt.Errorf("expire turn %s: %w", tc.TurnID, err)
 		}
 		if moved {
 			swept++

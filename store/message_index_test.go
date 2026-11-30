@@ -104,7 +104,7 @@ func TestMessageIndexMigrationPreservesLegacyRows(t *testing.T) {
 		}
 	}
 	c := &stateReadCounter{Store: s.obj}
-	if err := NewOver(c).MigrateStateIndexes(t.Context()); err != nil || c.rows != 12 {
+	if err := NewOver(c).MigrateStateIndexes(t.Context()); err != nil || c.rows != 8 {
 		t.Fatalf("repeat migration: %v rows=%d", err, c.rows)
 	}
 }

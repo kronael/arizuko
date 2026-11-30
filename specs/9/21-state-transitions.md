@@ -1257,15 +1257,12 @@ batch bound and settled version.
 
 ## Pending input ordering
 
-Chat writes maintain a pointer while `input_last` exceeds `agent_cursor`.
-Its due timestamp is the timestamp of `max(input_first, agent_cursor)`; the
-consumer verifies the complete cursor after hydration. Equal-timestamp
-candidates share the due bucket so a long message ID cannot overflow a key.
-Cursor advancement removes consumed spans or moves their lower bound. Live
-turns carry folder and chat partitions. Deferred input is selected by folder;
-admitted input is checked by chat even when its route changes folders.
-`chat-input-v1` and `turn-access-v2` backfill these keys once. The existing
-input-span and turn migrations remain intact.
+A chat with `input_last` past `agent_cursor` holds waiting input. The reader
+reads the `chats` partition once and keeps each chat whose
+`max(input_first, agent_cursor)` sorts at or before the bound. The live turns
+are the `turn_context` partition: deferred input is selected by folder, and
+admitted input is checked by chat even when its route changes folders. Both
+partitions are small, so each is its own index.
 
 Appends bind their span write to the chat revision used to compute it. A
 conflict retries the whole append, including timestamp selection. The message,
@@ -1473,8 +1470,10 @@ The change moves forward only, and a live row needs no rewrite.
   absent `revision` is the guard for a row that an old binary wrote.
 - `run_turns` and `message_folder_counts` keep their tables and rows. No code
   reads them, and no code deletes a table.
-- The reindex markers of the removed pointers (`turns-v1`, `turn-access-v2`,
-  `chat-input-v1`, `control-work-v1`) are not read after the pointers leave.
+- The reindex markers of the removed pointers (`turn-access-v2`,
+  `chat-input-v1`, `control-work-v1`) are not read after the pointers leave;
+  `turns-v1` now names only `turn_archive`. Pointer items an old write left in
+  `state_index` stay, and no code reads them.
 
 ### Order of work and state
 
@@ -1488,8 +1487,14 @@ The change moves forward only, and a live row needs no rewrite.
 | 6    | admission and run return are one write each                           | done                                  |
 | 7    | `run_turns` and `status_chats` removed                                | done                                  |
 | 8    | index writes: only new pointer keys; no read before an absence `Put`  | done                                  |
-| 9    | `turn_context` and `chats` leave the pointer index                    | planned                               |
+| 9    | `turn_context` and `chats` leave the pointer index                    | done; `Indexed` stays, see below      |
 | 10   | `message_folder_counts` removed                                       | planned                               |
+
+`chats` and `turn_context` keep the `Indexed` wrapper with no pointer keys.
+About 25 writers set their attributes, and the wrapper gives each write its
+revision guard and its `routd_work/control` companion, for one point read for
+each write. A plain write needs every writer to carry both itself, which is a
+change of its own.
 
 Each step keeps the tree green. `TestAcceptIsOneStoreWrite` bounds the accept
 and `TestTurnStoreProfile` bounds each phase of a turn; a step that lowers a

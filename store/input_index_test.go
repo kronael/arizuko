@@ -11,7 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-func TestInputIndexReadsOnlyEligibleChats(t *testing.T) {
+func TestInputCursorsReadTheChatsPartitionOnce(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	now := time.Now()
@@ -27,7 +27,7 @@ func TestInputIndexReadsOnlyEligibleChats(t *testing.T) {
 	c := &stateReadCounter{Store: s.Obj()}
 	reader := NewOver(c)
 	got, err := reader.InputCursorsBefore(t.Context(), MessageCursor(m))
-	if _, ok := got[m.ChatJID]; err != nil || len(got) != 1 || !ok || c.rows != 2 {
+	if _, ok := got[m.ChatJID]; err != nil || len(got) != 1 || !ok || c.rows != 41 {
 		t.Fatalf("candidates=%v rows=%d err=%v", got, c.rows, err)
 	}
 	if err := s.AdvanceAgentCursor(m.ChatJID, MessageCursor(m)); err != nil {
@@ -35,7 +35,7 @@ func TestInputIndexReadsOnlyEligibleChats(t *testing.T) {
 	}
 	c.rows = 0
 	got, err = reader.InputCursorsBefore(t.Context(), MessageCursor(m))
-	if err != nil || len(got) != 0 || c.rows != 0 {
+	if err != nil || len(got) != 0 || c.rows != 41 {
 		t.Fatalf("consumed=%v rows=%d err=%v", got, c.rows, err)
 	}
 }
@@ -58,34 +58,7 @@ func TestInputIndexHandlesLongCursorTies(t *testing.T) {
 	}
 }
 
-type inputReadRace struct {
-	objstore.Store
-	hook func()
-}
-
-func (r *inputReadRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == Chats && q.Key.Op == objstore.ExactKey && r.hook != nil {
-		hook := r.hook
-		r.hook = nil
-		hook()
-	}
-	return r.Store.Query(ctx, q)
-}
-func TestInputIndexChecksConsumedHydration(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-	m := putInput(t, s, "chat:one", "one", time.Now(), false)
-	r := &inputReadRace{Store: s.Obj(), hook: func() {
-		if err := s.AdvanceAgentCursor(m.ChatJID, MessageCursor(m)); err != nil {
-			t.Fatal(err)
-		}
-	}}
-	got, err := NewOver(r).InputCursorsBefore(t.Context(), MessageCursor(m))
-	if err != nil || len(got) != 0 {
-		t.Fatalf("consumed hydration=%v err=%v", got, err)
-	}
-}
-func TestLiveTurnIndexReadsOnlyFolder(t *testing.T) {
+func TestLiveTurnsInFolderReadTheLivePartitionOnce(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	for i := range 41 {
@@ -100,7 +73,7 @@ func TestLiveTurnIndexReadsOnlyFolder(t *testing.T) {
 	}
 	c := &stateReadCounter{Store: s.Obj()}
 	turns, err := NewOver(c).LiveTurnsInFolder(t.Context(), "mine")
-	if err != nil || len(turns) != 1 || turns[0].Folder != "mine" || c.rows != 2 {
+	if err != nil || len(turns) != 1 || turns[0].Folder != "mine" || c.rows != 41 {
 		t.Fatalf("turns=%v rows=%d err=%v", turns, c.rows, err)
 	}
 }
@@ -127,7 +100,7 @@ func TestInputIndexMigrationRunsOnce(t *testing.T) {
 		t.Fatalf("migrated turn %v %v", got, err)
 	}
 	c := &stateReadCounter{Store: s.Obj()}
-	if err := NewOver(c).MigrateStateIndexes(t.Context()); err != nil || c.rows != 12 {
+	if err := NewOver(c).MigrateStateIndexes(t.Context()); err != nil || c.rows != 8 {
 		t.Fatalf("repeat reads=%d err=%v", c.rows, err)
 	}
 }

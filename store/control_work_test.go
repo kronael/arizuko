@@ -104,30 +104,6 @@ func TestControlWorkChecksHydratedDeadline(t *testing.T) {
 		t.Fatalf("future hydration %v %v", got, err)
 	}
 }
-func TestControlWorkMigrationRunsOnce(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: TurnControl, Key: turnControlKey(), Attrs: controlAttrs(TurnControlState{Phase: "open", NextProbeAt: time.Now().Add(time.Hour)})}}); err != nil || !ok {
-		t.Fatalf("seed %v %v", ok, err)
-	}
-	if err := s.MigrateStateIndexes(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	work, err := s.DueWork(t.Context(), "control", time.Now())
-	if err != nil || len(work) != 1 {
-		t.Fatalf("migrate %v %v", work, err)
-	}
-	if err := s.AcknowledgeWork(t.Context(), work[0]); err != nil {
-		t.Fatal(err)
-	}
-	c := &stateReadCounter{Store: s.Obj()}
-	if err := NewOver(c).MigrateStateIndexes(t.Context()); err != nil || c.rows != 12 {
-		t.Fatalf("markers %d %v", c.rows, err)
-	}
-	if work, err := s.DueWork(t.Context(), "control", time.Now()); err != nil || len(work) != 0 {
-		t.Fatalf("repeat %v %v", work, err)
-	}
-}
 func TestControlWorkCoalescesBatch(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()

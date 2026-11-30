@@ -111,10 +111,10 @@ func (r *profileRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.
 // of a chat may make. A change that lowers a count lowers its bound here.
 var turnCallBounds = map[string][2]int{
 	"ingest": {0, 1},
-	"admit":  {75, 3},
-	"reply":  {32, 4},
+	"admit":  {70, 3},
+	"reply":  {28, 4},
 	"result": {12, 4},
-	"finish": {25, 6},
+	"finish": {21, 5},
 }
 
 // TestTurnStoreProfile reports the store calls of one addressed turn by phase

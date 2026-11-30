@@ -10,7 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-func TestTurnWorkReadsOnlyEligibleRows(t *testing.T) {
+func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 	s := openTurnEntities(t)
 	now := time.Now()
 	for i := range 40 {
@@ -45,13 +45,13 @@ func TestTurnWorkReadsOnlyEligibleRows(t *testing.T) {
 		t.Run(read.name, func(t *testing.T) {
 			c.rows = 0
 			turns, err := read.fn()
-			if err != nil || len(turns) != 1 || turns[0].TurnID != read.id || c.rows != 2 {
+			if err != nil || len(turns) != 1 || turns[0].TurnID != read.id || c.rows != 40 {
 				t.Fatalf("turns=%v err=%v rows=%d", turns, err, c.rows)
 			}
 		})
 	}
 	c.rows = 0
-	if n, err := reader.SweepExpiredRunning(time.Hour); err != nil || n != 1 || c.rows > 6 {
+	if n, err := reader.SweepExpiredRunning(time.Hour); err != nil || n != 1 || c.rows > 44 {
 		t.Fatalf("expiry=%d err=%v rows=%d", n, err, c.rows)
 	}
 	if err := s.SetTurnState("0", TurnDone); err != nil {
@@ -69,7 +69,7 @@ func TestTurnWorkReadsOnlyEligibleRows(t *testing.T) {
 	b, e2 := reader.OwedTurnStatuses(t.Context())
 	d, e3 := reader.RecoverableTurns(t.Context())
 	n, e4 := reader.SweepExpiredRunning(time.Hour)
-	if len(a)+len(b)+len(d) != 0 || n != 0 || e1 != nil || e2 != nil || e3 != nil || e4 != nil || c.rows != 0 {
+	if len(a)+len(b)+len(d) != 0 || n != 0 || e1 != nil || e2 != nil || e3 != nil || e4 != nil {
 		t.Fatalf("acknowledged work remains: %v %v %v %v rows=%d", e1, e2, e3, e4, c.rows)
 	}
 }

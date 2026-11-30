@@ -187,8 +187,7 @@ a finish. Four rules decide the layout of the entities they touch.
 4. **No shared item on a per-message path.** An item that every chat of a
    folder writes makes those chats race.
 
-`chats` and `turn_context` still write pointers (`chats/input`, `turns/*`), and
-`message_folder_counts` is still a shared item; both break a rule above.
+`message_folder_counts` is still a shared item, which breaks rule 4.
 
 `routd/turn_profile_test.go` reports the store calls of one turn for each
 phase, and `routd/ingest_cost_test.go` reports the calls of an accept.
