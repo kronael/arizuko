@@ -643,7 +643,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   never: filters the live partition to discover work
 - path: store/turn_archive.go (changed)
   job: keep retry facts and archived history keyed by start time
-  names: [archivedTurnsSince, turnAttrs]
+  names: [archivedTurnsSince, writeTurn]
   never: moves a turn outside the write that settles it
 - path: store/folder_scope.go (changed)
   job: fence folder retirement against the stored turn state

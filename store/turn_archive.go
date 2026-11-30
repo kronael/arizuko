@@ -21,15 +21,6 @@ func init() { objstore.OrderedAttr(TurnArchive, AttrTurnStartedAt, tsWidth) }
 
 const retryRounds = 8
 
-var turnAttrs = []string{
-	attrTurnFolder, attrTurnTopic, attrTurnChatJID, attrTurnTrigger, attrTurnTriggerMsg,
-	attrTurnReturnTo, attrTurnRunID, attrTurnState, attrTurnRunReturned, attrTurnRetryCount,
-	attrTurnGatewayKey, attrTurnAddressed, attrTurnNudged, AttrTurnStartedAt, "attempt_id",
-	"input_last", "provider_failure_attempt", "provider_failure_kind", "input_keys", "ambient_keys",
-	"next_attempt_at", "failure_cause", "status_owed",
-	"session_id",
-}
-
 func isFinished(attrs map[string]string) bool {
 	_, returned := attrs[attrTurnRunReturned]
 	return isSettled(attrs) && (returned || attrs[attrTurnState] == TurnExpired)
@@ -39,24 +30,6 @@ func isSettled(attrs map[string]string) bool {
 	_, owed := attrs["status_owed"]
 	state := attrs[attrTurnState]
 	return !owed && (state == TurnDone || state == TurnExpired)
-}
-
-func unchanged(attrs map[string]string) []objstore.Cmp {
-	var where []objstore.Cmp
-	for _, name := range slices.Sorted(maps.Keys(attrs)) {
-		// An ordered value of an old width is refused as a comparand (BUGS
-		// L97); every write that moves one of these moves the state too.
-		if name == AttrTurnStartedAt || name == "next_attempt_at" {
-			continue
-		}
-		where = append(where, objstore.Cmp{Attr: name, Op: objstore.Eq, Value: attrs[name]})
-	}
-	for _, name := range turnAttrs {
-		if _, ok := attrs[name]; !ok {
-			where = append(where, objstore.Cmp{Attr: name, Op: objstore.Absent})
-		}
-	}
-	return where
 }
 
 func moveWrites(from, to string, key objstore.Key, cond objstore.Cond, attrs map[string]string) []objstore.Write {
@@ -98,7 +71,7 @@ func (s *Store) writeTurn(ctx context.Context, checks []objstore.Check, others [
 		guarded := w
 		guarded.Entity = from
 		guarded.Cond.Where = slices.Clone(w.Cond.Where)
-		guarded.Cond.Where = append(guarded.Cond.Where, unchanged(it.Attrs)...)
+		guarded.Cond.Where = append(guarded.Cond.Where, attrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision]))
 		writes := append(slices.Clone(others), guarded)
 		if to != from {
 			writes = append(slices.Clone(others), moveWrites(from, to, w.Key, guarded.Cond, next)...)

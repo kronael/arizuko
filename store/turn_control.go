@@ -124,7 +124,8 @@ func (s *Store) InterruptTurn(ctx context.Context, tc TurnContext, before *TurnC
 	if current.State != tc.State || current.AttemptID != tc.AttemptID || current.RunReturned != tc.RunReturned || current.Folder != tc.Folder {
 		return false, nil
 	}
-	checks := []objstore.Check{{Entity: entity, Key: key, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: unchanged(it.Attrs)}}}
+	checks := []objstore.Check{{Entity: entity, Key: key, Cond: objstore.Cond{Item: objstore.ItemPresent,
+		Where: []objstore.Cmp{attrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision])}}}}
 	return s.TryWriteEntities(ctx, checks, controlWrite(before, after))
 }
 
