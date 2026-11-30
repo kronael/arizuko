@@ -101,7 +101,7 @@ func TestGroupRenameClassifiedRows(t *testing.T) {
 		{"routd", store.MessageFolders, "local:main", "main-id", "local:main", "main-id", map[string]string{"chat_jid": "web:main", "sender": "main/main"}, map[string]string{"chat_jid": "web:sloth", "sender": "main/main"}},
 		{"routd", "message_folder_counts", "routd", "local:main", "routd", "local:main", map[string]string{"n": "17"}, nil},
 		{"routd", "message_folder_counts", "routd", "main/main", "routd", "main/main", map[string]string{"n": "31211"}, nil},
-		{"routd", "run_turns", "run-1", "main-turn", "run-1", "main-turn", map[string]string{"chat_jid": "web:main"}, nil},
+		{"routd", "run_turns", "run-1", "main-turn", "run-1", "main-turn", map[string]string{"chat_jid": "web:main"}, map[string]string{"chat_jid": "web:sloth"}},
 		{"routd", store.MessageActivity, "routd", "main-id", "routd", "main-id", map[string]string{"chat_jid": "web:main", "preview": "main/main"}, map[string]string{"chat_jid": "web:sloth", "preview": "main/main"}},
 		{"routd", store.MessageDelivery, "pending", "main-id", "pending", "main-id", map[string]string{"chat_jid": "main/main", "attempts": "3"}, map[string]string{"chat_jid": "sloth/discord", "attempts": "3"}},
 		{"routd", store.ScheduledTasks, "routd", "main-task", "routd", "main-task", map[string]string{"owner": "main/trading", "chat_jid": "main/trading", "prompt": "main is mentioned", "next_run": "old-time"}, map[string]string{"owner": "sloth/trading", "chat_jid": "sloth/trading", "prompt": "main is mentioned", "next_run": "old-time"}},
