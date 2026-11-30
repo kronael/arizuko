@@ -101,10 +101,8 @@ func (s *Store) AgentCursor(jid string) (string, error) {
 	return it.Attrs[AttrChatAgentCursor], nil
 }
 
-// SetAgentCursor writes a chat's dispatch watermark, whatever it held.
-// UNGUARDED on purpose: the poll loop advances to the newest row of the batch
-// it just fed and nothing else writes this attribute on that path. The guarded
-// twin is the restore path, where two cursors genuinely race.
+// SetAgentCursor writes a chat's dispatch watermark, whatever it held: the
+// seeding door for tests. The poll loop advances the cursor with a guard.
 func (s *Store) SetAgentCursor(jid, cursor string) error {
 	if err := requireMessageCursor(cursor); err != nil {
 		return fmt.Errorf("set the agent cursor of %s: %w", jid, err)

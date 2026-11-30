@@ -187,7 +187,7 @@ Never derive the advertised set by probing paths (`resreg/README.md`).
 
 Every daemon calls `defer obs.Setup("name", instance)()` at the top of
 `main()`; with `OTEL_EXPORTER_OTLP_ENDPOINT` unset that is zero overhead.
-`audit_log` stays SQLite-canonical; OTLP is observability only. Wiring
+`audit_log` stays in the store; OTLP is observability only. Wiring
 rules and model: `obs/README.md`.
 
 ## Bug triage records a finding, then fixes it

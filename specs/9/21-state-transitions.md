@@ -271,8 +271,9 @@ it is not a successful periodic credential check. The native UI streams in
 SSE extension. They must share the browser reconnect policy with the token page
 and SDK. The extension and the application cannot both schedule reconnection.
 
-The DynamoDB SDK currently retries requests by default. `dynstore.Client` must
-use `aws.NopRetryer` so the owner receives each failed attempt once. Discord's
+The DynamoDB SDK retries requests by default, and `dynstore.Client` keeps that
+retryer: `aws.NopRetryer`, which would hand the owner each failed attempt once,
+is not set. Discord's
 `MaxRestRetries` and `ShouldRetryOnRateLimit` both control nested retries; set
 them to zero/false while retaining proactive rate-bucket waiting.
 

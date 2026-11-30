@@ -3,7 +3,7 @@
 // Setup is called once per daemon in main(). When OTEL_EXPORTER_OTLP_ENDPOINT
 // is unset, slog gets a stock JSON handler and Setup returns a no-op
 // shutdown. When set, slog records fan out to stderr AND an OTLP log
-// exporter. audit_log stays SQLite-canonical; OTLP is observability only.
+// exporter. audit_log stays in the store; OTLP is observability only.
 package obs
 
 import (

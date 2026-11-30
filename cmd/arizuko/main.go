@@ -396,7 +396,7 @@ func cmdCreate(args []string) {
 const containerUID, containerGID = 1000, 1000
 
 // chownStore best-effort chowns store/ (and its contents) to the container uid
-// so uid-1000 daemons can open their SQLite DBs in a root-owned tree. Non-root
+// so uid-1000 services can write what they keep under it. Non-root
 // callers can't chown to another uid (EPERM); warn and continue rather than
 // fail create — on a user-writable /srv/data the operator-owned dir is already
 // fine.

@@ -323,8 +323,7 @@ func main() {
 	_ = httpd.Shutdown(sctx)
 
 	// Wait for the poll loop before the deferred db.Close() runs (BUGS L160).
-	// On a timeout, exit WITHOUT closing: an unclosed SQLite WAL is recovered on
-	// the next open, a dropped inbound message is not.
+	// On a timeout, exit WITHOUT closing: the loop still uses the store.
 	if !loop.Wait(loopStopTimeout) {
 		slog.Warn("poll loop still running at shutdown; exiting without closing the DB",
 			"timeout", loopStopTimeout)

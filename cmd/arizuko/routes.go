@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/kronael/arizuko/compose"
 	"github.com/kronael/arizuko/proxycfg"
@@ -48,11 +47,6 @@ func syncProxydRoutes(dataDir string, routes []compose.ProxydRoute) {
 	if err != nil {
 		die("Failed: write proxyd routes: %v", err)
 	}
-	// routd.Open creates -wal/-shm beside routd.db, and generate usually runs as
-	// root while the daemons run as uid 1000 — leaving them root-owned makes
-	// every daemon write fail with SQLITE_CANTOPEN.
-	chownStore(filepath.Join(dataDir, "store"))
-
 	fmt.Printf("proxyd routes: %d written, %d operator-owned left alone\n", written, kept)
 }
 
