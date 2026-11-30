@@ -566,11 +566,6 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}()
 	}
 
-	if l.folders != nil && l.folders.IpcDir != "" {
-		container.WriteTasksSnapshot(l.folders, folder, elevated, l.db.Tasks(folder, elevated))
-		container.WriteGroupsSnapshot(l.folders, folder, elevated, slices.Collect(maps.Values(l.db.AllGroups())))
-	}
-
 	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
 		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(chatJID) {
 			slog.Info("session: resetting on idle expiry",

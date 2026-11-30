@@ -31,7 +31,6 @@ proxy process.
   group files that the mix would write and no earlier write copied; `-f`
   replaces them
 - `SanitizeFolder(folder) string` — safe guest, tap and share names
-- `WriteTasksSnapshot`, `WriteGroupsSnapshot` — per-group snapshots
 - `CopySession(groupDir, srcUUID, dstUUID) (bool, error)` — fork a session:
   copy `<groupDir>/.claude/projects/-home-node/<src>.jsonl` to `<dst>.jsonl`
   and restamp its `sessionId`. The copy ends at the last whole line, because

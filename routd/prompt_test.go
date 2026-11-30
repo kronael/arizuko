@@ -2,7 +2,6 @@ package routd
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -246,12 +245,10 @@ func TestSiblingTasks_RootVsChild(t *testing.T) {
 	}
 }
 
-// TestRunTurn_WritesSpawnSnapshots drives a turn with a real ipc dir and
-// asserts the per-spawn snapshot files land in the folder's ipc dir
-// (available_groups.json always; current_tasks.json carrying the task). routd
-// OWNS scheduled_tasks, so the task seeds into routd's OWN db.
-// G5: gated writes these right before spawn; routd's twin is runTurn.
-func TestRunTurn_WritesSpawnSnapshots(t *testing.T) {
+// TestRunTurnLeavesNoSnapshotFiles runs a turn of a folder that owns a task and
+// finds the folder's ipc dir without a file: no guest reads a task or group
+// snapshot, so the dispatch reads neither table.
+func TestRunTurnLeavesNoSnapshotFiles(t *testing.T) {
 	db, err := OpenMem()
 	if err != nil {
 		t.Fatal(err)
@@ -261,7 +258,9 @@ func TestRunTurn_WritesSpawnSnapshots(t *testing.T) {
 	seedTask(t, db, "t1", "demo", "jid", "do it")
 
 	ipcDir := t.TempDir()
+	ran := false
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
+		ran = true
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 	})
 	loop := NewLoop(db, runner, LoopConfig{IpcDir: ipcDir})
@@ -273,25 +272,12 @@ func TestRunTurn_WritesSpawnSnapshots(t *testing.T) {
 	if _, err := loop.processGroupMessages("slack:T/C/U"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
-
-	groupsSnap := filepath.Join(ipcDir, "demo", "available_groups.json")
-	tasksSnap := filepath.Join(ipcDir, "demo", "current_tasks.json")
-	g, err := os.ReadFile(groupsSnap)
-	if err != nil {
-		t.Fatalf("groups snapshot not written: %v", err)
+	if !ran {
+		t.Fatal("the turn did not reach the runner")
 	}
-	// A NON-elevated turn (a tenant, not root) gets its snapshots written but NO
-	// groups list — the all-groups view is a root/elevation privilege now.
-	if strings.Contains(string(g), `"demo"`) {
-		t.Errorf("non-elevated groups snapshot must not list groups: %s", g)
-	}
-	ts, err := os.ReadFile(tasksSnap)
-	if err != nil {
-		t.Fatalf("tasks snapshot not written: %v", err)
-	}
-	// The folder's OWN tasks still surface (owner filter, not the all view).
-	if !strings.Contains(string(ts), `"t1"`) {
-		t.Errorf("tasks snapshot missing seeded task: %s", ts)
+	files, err := filepath.Glob(filepath.Join(ipcDir, "demo", "*.json"))
+	if err != nil || len(files) != 0 {
+		t.Fatalf("snapshot files in the ipc dir: %v, %v", files, err)
 	}
 }
 
