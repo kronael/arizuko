@@ -212,11 +212,12 @@ func testTurnControlProbeRestart(t *testing.T) {
 	}
 	current, _, _ := db.ReadTurnControl(ctx)
 	bound, _ := db.GetTurnContext(tc.TurnID)
-	if current.Phase != "open" || early && (bound.State != store.TurnDone || bound.RetryCount != 0 || !current.NextProbeAt.Equal(before.NextProbeAt)) {
+	if early && (current.Phase != "open" || bound.State != store.TurnDone || bound.RetryCount != 0) ||
+		!early && current.Phase != "closed" {
 		t.Fatalf("reconciled early submission: turn=%+v control=%+v", bound, current)
 	}
 	if !early {
-		if bound.State != store.TurnPendingRetry || bound.RetryCount != 1 || !current.NextProbeAt.Equal(bound.NextAttemptAt) {
+		if bound.State != store.TurnPendingRetry || bound.RetryCount != 1 {
 			t.Fatalf("reconciled probe: turn=%+v control=%+v", bound, current)
 		}
 		if before.Successor && bound.NextAttemptAt.Before(now.Add(time.Hour)) {

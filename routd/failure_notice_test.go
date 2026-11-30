@@ -124,3 +124,43 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 		t.Fatalf("delivery attempts=%+v, want two turns with distinct keys", recorded.sends)
 	}
 }
+
+// BUGS L930 (a), L980: a failed run is its own turn's failure and holds no
+// folder. After a terminal failure the folder's next message runs at once;
+// after a retryable one it waits for the older input, as input order says.
+func TestFailedRunHoldsNoFolder(t *testing.T) {
+	for _, terminal := range []bool{false, true} {
+		db, err := OpenMem()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { db.Close() })
+		if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+			t.Fatal(err)
+		}
+		launches := 0
+		runner := runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
+			launches++
+			return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "boom", Terminal: terminal}, nil
+		})
+		loop := NewLoop(db, runner, LoopConfig{Deliver: &recDeliverer{}})
+		loop.StopQueue()
+		doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
+		for i, jid := range []string{"slack:T/A/U", "slack:T/B/U"} {
+			if err := db.PutMessage(core.Message{ID: fmt.Sprint("m", i), ChatJID: jid, Sender: "u",
+				Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := loop.processGroupMessages(jid); err != nil {
+				t.Fatal(err)
+			}
+			control, _, err := db.ReadTurnControl(t.Context())
+			if err != nil || control.Holds("demo") {
+				t.Fatalf("terminal=%v: a failed run holds the folder: %+v %v", terminal, control, err)
+			}
+		}
+		if terminal && launches != 2 {
+			t.Fatalf("the second chat's turn did not run at once: launches=%d", launches)
+		}
+	}
+}

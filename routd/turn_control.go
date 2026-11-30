@@ -271,7 +271,7 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 		}
 		owned := before.ProbeTurnID == tc.TurnID &&
 			(before.ProbeAttemptID == tc.AttemptID || before.ProbeAttemptID == "")
-		if decision.trip {
+		if provider && decision.trip {
 			next := before
 			next.Episode = randHex(16)
 			opens := !exists || before.Phase == "closed"
@@ -293,6 +293,8 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 				}
 			}
 			after = &next
+		} else if owned && before.Reason == "" {
+			after = &store.TurnControlState{Phase: "closed", Episode: before.Episode}
 		} else if owned && work.probe != nil {
 			next := before
 			next.Phase, next.ProbeAttemptID = "open", ""
@@ -307,7 +309,7 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 			if before.Episode != work.probe.Episode {
 				next = before
 			}
-			if before.Episode == work.probe.Episode && runErr == nil &&
+			if before.Episode == work.probe.Episode && runErr == nil && !decision.trip &&
 				(out.Outcome == runedv1.OutcomeOK || out.Outcome == runedv1.OutcomeSilent) {
 				next = store.TurnControlState{Phase: "closed", Episode: before.Episode}
 			}
@@ -319,7 +321,7 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 				PriorCursor: l.db.GetAgentCursor(tc.ChatJID), ControlBefore: prior, ControlAfter: after})
 		} else if (after != nil || tc.FailureCause != "") && (tc.State == store.TurnRunning || tc.State == store.TurnPendingRetry) {
 			ok, err = l.db.FinishControlledTurn(context.Background(), tc, prior, after)
-		} else if after != nil && decision.trip {
+		} else if after != nil && provider && decision.trip {
 			ok, err = l.db.RecordControlledStatus(context.Background(), tc, prior, *after)
 		} else if after != nil {
 			ok, err = l.db.WriteTurnControl(context.Background(), prior, *after)

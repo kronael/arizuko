@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/objstore"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 )
@@ -149,40 +148,6 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 	assertTypingCleared(t, &dl.typingDeliverer)
 	if sent := dl.messages(); len(sent) != 1 || sent[0] != "hello back" {
 		t.Errorf("busy replay sent unexpected messages: %q", sent)
-	}
-}
-
-func TestBusyProbeDoesNotTripControl(t *testing.T) {
-	db, loop, _, tc, _ := deferredFixture(t)
-	loop.q.now = func() time.Time { return tc.NextAttemptAt }
-	loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
-	})
-	if err := loop.replay(tc.TurnID); err != nil {
-		t.Fatal(err)
-	}
-	before, _, err := db.ReadTurnControl(t.Context())
-	if err != nil || before.Phase != "open" {
-		t.Fatalf("initial failure: %+v err=%v", before, err)
-	}
-	loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		if err := db.WriteEntities(t.Context(), nil, objstore.Write{
-			Op: objstore.Update, Entity: store.TurnContexts,
-			Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: tc.TurnID},
-			Attrs: map[string]string{"status_owed": "running"},
-		}); err != nil {
-			t.Fatal(err)
-		}
-		return runedv1.RunOutcome{Busy: true}, nil
-	})
-	providerDue(t, loop, tc.TurnID)
-	after, _, err := db.ReadTurnControl(t.Context())
-	tc, _ = db.GetTurnContext(tc.TurnID)
-	if err != nil || after.Phase != "open" || after.Episode != before.Episode || after.ProbeTurnID != before.ProbeTurnID || after.ProbeAttemptID != "" {
-		t.Errorf("busy probe changed control: before=%+v after=%+v err=%v", before, after, err)
-	}
-	if tc.State != store.TurnPendingRetry || tc.RetryCount != 2 || tc.StatusOwed != "" {
-		t.Errorf("busy probe turn: %+v", tc)
 	}
 }
 

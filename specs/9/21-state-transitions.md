@@ -294,9 +294,11 @@ Codex stops after three matching WAITING errors; a nonerror event resets the cou
 The Codex CLI's internal backoff remains unverified. Pi explicitly enables two
 retries with a two-second base delay, a ten-second cap and zero provider retries.
 
-The breaker remains distinct: it limits admission across operations to prevent
-loops (L826). Its episode, probe ownership and one-hour safety closure are not
-an operation retry budget. Provider libraries also own stream/session protocol
+The breaker remains distinct, and only a provider refusal opens it. A failed run
+is its own turn's failure: its retry schedule and notice handle it, and it holds
+no folder (L930 option (a), the owner's decision of 2026-11-30, after one failed
+run held `sloth/morha` for an hour). Its episode and probe ownership are not an
+operation retry budget. Provider libraries also own stream/session protocol
 state; replacing those internals with a message retry would replay different
 work. The exposed failure still reaches routd's durable policy.
 
