@@ -40,16 +40,14 @@ arizuko's self-learning pointed outward. Since 2026-08-27 it also
 carries the operator cockpit (`dashd/README.md`, `chanlib/README.md`): a daemon nobody can watch
 alone has not shipped alone.
 
-Phase 9 holds the unsigned persistent-machine, identity-held credential and
-local-daemon proposals. These proposals are not phase-6 implementation claims.
 **Phase 7** composes the core modules into one process for a single world,
 and defines the functional minimum.
 
-**Phase 8** layers enterprise hardening: encryption at rest, audit
-stream, per-daemon secrets, SSO/SAML, tool-level secret broker,
-MITM-isolated egress. The trust primitives make arizuko
-credible to regulated buyers. Phase 8 also contains packages,
-programmable turns and groups without agents.
+**Phase 8** holds the base that later features run on: the QEMU substrate
+(`8/41`) and DynamoDB over PostgreSQL (`8/42`), both built with live checks
+left, the acceptance checks of a core-only instance (`8/60`) and groups
+without agents (`8/40`). Its enterprise-hardening specs shipped into
+`SECURITY.md` and `authd/README.md`, or were declined.
 
 **Phase 9** owns later features and the data model: tier separation (cold / warm / hot), which
 is the vocabulary `CLAUDE.md` leans on for "every cold-tier entity is a resreg
@@ -57,6 +55,10 @@ resource". MCP+REST unification shipped in
 phase 5 (`resreg/README.md`). Git as truth is DECLINED: the store is
 authoritative and YAML a transport dump (`cmd/arizuko/README.md`), so committing a `dump` to git is fine and a
 continuously-synced working tree is not the model (`specs/9/index.md`).
+It also holds the owner's product asks of 2026-11-30, in the order
+`specs/9/index.md` gives: the whisper package (`9/62`), world memory
+(`9/60`) and connectors as rows of a resource (`9/61`), beside the unsigned
+persistent-machine, personal-account and local-daemon proposals.
 
 Together: phases 5 + 8 give **enterprise-ready** (capabilities +
 trust); phase 9 gives **operationally minimal** (one storage
@@ -72,8 +74,8 @@ combination is the platform thesis arizuko ships toward.
 | [5/](5/)         | platform core — surfaces, identity, routing, tenancy, runtime                                                                                      | partial    |
 | [6/](6/)         | split arizuko into parts — the environment contracts, crackbox                                                                                     | **active** |
 | [7/](7/index.md) | single-world deployment — one core process and the functional minimum                                                                              | queued     |
-| [8/](8/)         | enterprise hardening, the QEMU substrate (`8/41`), DynamoDB over PostgreSQL (`8/42`), packages, workflows and groups without agents                | queued     |
-| [9/](9/index.md) | Later features: persistent machines, personal model/tool accounts, local daemon discovery, and the cold / warm / hot data model.                   | drafting   |
+| [8/](8/)         | the QEMU substrate (`8/41`), DynamoDB over PostgreSQL (`8/42`), the core-only acceptance checks (`8/60`) and groups without agents (`8/40`)        | queued     |
+| [9/](9/index.md) | Later features: world memory, connectors as rows, the whisper package, persistent machines, personal accounts, local daemons, the data model.      | drafting   |
 | [10/](10/)       | self-healing — Aeon mechanism incorporation                                                                                                        | queued     |
 | [11/](11/)       | operator tools — branding, usage limits                                                                                                            | queued     |
 | [12/](12/)       | _dissolved 2026-07-14 → consolidated into [8/](8/) (`8/41`); self-learning (`ARCHITECTURE.md` § Decided, and why) and skill-guard → `SECURITY.md`_ | dissolved  |
