@@ -13,6 +13,13 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Changed
+
+- routd no longer runs six one-off start migrations (route modes, GitHub
+  route topics, the member send grant, GitHub source routes, the chat input
+  span, the turn archive). Every instance past v0.75.12 already ran them. An
+  instance older than v0.75.12 upgrades through v0.75.33 first.
+
 ## [v0.75.33] — 2026-11-29
 
 > arizuko v0.75.33 — one folder's limit stays in its folder

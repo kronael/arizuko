@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/objstore"
 )
 
 func putInput(t *testing.T, s *Store, jid, id string, at time.Time, bot bool) core.Message {
@@ -54,50 +53,5 @@ func TestInputSpanTracksTheOldestWaitingRow(t *testing.T) {
 	putInput(t, s, jid, "next", now.Add(5*time.Second), false)
 	if hasInputBefore(t, s, jid, core.Message{ID: "x", Timestamp: now.Add(4 * time.Second)}) {
 		t.Fatal("the span did not restart past the cursor")
-	}
-}
-
-// The migration writes the span of rows that predate it and runs once.
-func TestMigrateChatInputSpan(t *testing.T) {
-	s := openMem(t)
-	ctx := context.Background()
-	now := time.Now().UTC()
-	putInput(t, s, "web:waiting", "w1", now, false)
-	putInput(t, s, "web:waiting", "w2", now.Add(time.Second), false)
-	done := putInput(t, s, "web:done", "d1", now, false)
-	if err := s.SetAgentCursor("web:done", MessageCursor(done)); err != nil {
-		t.Fatal(err)
-	}
-	putInput(t, s, "web:bot", "b1", now, true)
-	strip := func() {
-		for _, jid := range []string{"web:waiting", "web:done", "web:bot"} {
-			key, err := chatKey(jid)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: Chats,
-				Key: key, Remove: []string{attrChatInputFirst, attrChatInputLast}}); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	strip()
-	bound := core.Message{ID: "z", Timestamp: now.Add(time.Second)}
-	if err := s.MigrateChatInputSpan(ctx); err != nil {
-		t.Fatal(err)
-	}
-	cursors, err := s.InputCursorsBefore(ctx, MessageCursor(bound))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := cursors["web:waiting"]; !ok || len(cursors) != 1 {
-		t.Fatalf("migrated chats holding input = %v, want web:waiting", cursors)
-	}
-	strip()
-	if err := s.MigrateChatInputSpan(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if hasInputBefore(t, s, "web:waiting", bound) {
-		t.Fatal("the migration ran a second time")
 	}
 }

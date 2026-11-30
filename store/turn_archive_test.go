@@ -6,7 +6,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 )
 
@@ -213,68 +212,5 @@ func TestArchiveMoveKeepsAConcurrentWrite(t *testing.T) {
 	it, ok := archivedTurn(t, s, "t1")
 	if !ok || it.Attrs["status_chats"] != `["tg:late"]` {
 		t.Fatalf("archive: %v ok=%v", it.Attrs, ok)
-	}
-}
-
-// The startup migration moves every finished row once, whole, leaves the live
-// ones, records their runs, and does nothing on a later start.
-func TestMigrateTurnArchiveMovesFinishedRowsOnce(t *testing.T) {
-	s := openTurnEntities(t)
-	ctx := t.Context()
-	rows := map[string]map[string]string{
-		"done":    {attrTurnFolder: "demo", attrTurnState: TurnDone, attrTurnRunID: "r0", "nudged": "1"},
-		"expired": {attrTurnFolder: "demo", attrTurnState: TurnExpired},
-		"owed":    {attrTurnFolder: "demo", attrTurnState: TurnDone, "status_owed": "final"},
-		"running": {attrTurnFolder: "demo", attrTurnState: TurnRunning, attrTurnRunID: "r1", attrTurnChatJID: "tg:1"},
-	}
-	for id, attrs := range rows {
-		if err := s.SeedItem(ctx, TurnContexts, []string{id}, attrs); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for i := range 2 * archiveBatch {
-		if err := s.SeedItem(ctx, TurnContexts, []string{core.MsgID("bulk")},
-			map[string]string{attrTurnState: TurnDone, "n": string(rune('a' + i%26))}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := s.MigrateTurnArchive(ctx); err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"done", "expired"} {
-		if _, ok := liveTurn(t, s, id); ok {
-			t.Errorf("%s is still live", id)
-		}
-		it, ok := archivedTurn(t, s, id)
-		delete(it.Attrs, "_index_revision")
-		if !ok || !maps.Equal(it.Attrs, rows[id]) {
-			t.Errorf("%s archived as %v, want %v", id, it.Attrs, rows[id])
-		}
-	}
-	for _, id := range []string{"owed", "running"} {
-		if _, ok := liveTurn(t, s, id); !ok {
-			t.Errorf("%s left turn_context", id)
-		}
-	}
-	live, err := s.Obj().Query(ctx, objstore.Query{Entity: TurnContexts, Partition: OwnerRoutd})
-	if err != nil || len(live) != 2 {
-		t.Fatalf("turn_context holds %d rows, want the 2 live: %v", len(live), err)
-	}
-	archived, err := s.Obj().Query(ctx, objstore.Query{Entity: TurnArchive, Partition: OwnerRoutd})
-	if err != nil || len(archived) != 2+2*archiveBatch {
-		t.Fatalf("turn_archive holds %d rows, want %d: %v", len(archived), 2+2*archiveBatch, err)
-	}
-	if got := s.TypingJIDsForRun("r1"); len(got) != 1 || got[0] != "tg:1" {
-		t.Fatalf("run of the live turn: %v", got)
-	}
-	if err := s.SeedItem(ctx, TurnContexts, []string{"later"},
-		map[string]string{attrTurnState: TurnDone}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.MigrateTurnArchive(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := liveTurn(t, s, "later"); !ok {
-		t.Fatal("the migration ran a second time")
 	}
 }

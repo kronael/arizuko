@@ -83,24 +83,6 @@ func Open() (*DB, error) {
 		return nil, err
 	}
 	d := OpenOver(h)
-	if err := d.MigrateRouteModes(ctx); err != nil {
-		return nil, err
-	}
-	if err := d.MigrateGitHubRouteTopics(ctx); err != nil {
-		return nil, err
-	}
-	if err := d.MigrateMemberSend(ctx); err != nil {
-		return nil, err
-	}
-	if err := d.MigrateGitHubSourceRoutes(ctx); err != nil {
-		return nil, err
-	}
-	if err := d.MigrateChatInputSpan(ctx); err != nil {
-		return nil, err
-	}
-	if err := d.MigrateTurnArchive(ctx); err != nil {
-		return nil, err
-	}
 	if err := d.MigrateStateIndexes(ctx); err != nil {
 		return nil, err
 	}
