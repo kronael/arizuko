@@ -56,7 +56,7 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: "a"}})
 	pauseInput(t, db, jid, "private", "sender", "private prior tenant input", time.Now())
 	gate := &admissionDeleteStore{Store: db.Obj()}
-	db.obj = gate
+	db.setRaw(gate)
 	if _, err := l.processGroupMessages(jid); !errors.Is(err, store.ErrGroupMissing) {
 		t.Fatalf("admission: %v", err)
 	}

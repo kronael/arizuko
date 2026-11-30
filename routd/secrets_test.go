@@ -42,7 +42,7 @@ func TestUserSecretReadFailure(t *testing.T) {
 			t.Fatalf("control %s: %v, %v", tc.user, got, err)
 		}
 	}
-	db.obj = failUserSecrets{db.obj}
+	db.setRaw(failUserSecrets{db.raw()})
 	if got, _, err := db.ConnectorSecrets("atlas", "telegram:user/7", []string{"API_KEY"}); !errors.Is(err, errUserSecrets) || got != nil {
 		t.Errorf("connector: %v, %v", got, err)
 	}
@@ -69,7 +69,7 @@ func TestUserSecretReadFailure(t *testing.T) {
 }
 
 func (d *DB) folderSecrets(folder string) map[string]string {
-	out, err := d.secretStore().FolderSecretsResolved(folder)
+	out, err := d.FolderSecretsResolved(folder)
 	if err != nil {
 		return map[string]string{}
 	}

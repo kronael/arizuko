@@ -88,7 +88,7 @@ func (d *DB) consumeApprovals(ctx context.Context, done chan struct{}) {
 	}
 }
 func (d *DB) publishApprovalWork(ctx context.Context) {
-	work, err := d.store().DueWork(ctx, "approvals", time.Now())
+	work, err := d.DueWork(ctx, "approvals", time.Now())
 	if err != nil {
 		slog.Error("read approval work", "err", err)
 		return
@@ -102,7 +102,7 @@ func (d *DB) publishApprovalWork(ctx context.Context) {
 			}
 		}
 		d.verdicts.mu.Unlock()
-		if err := d.store().AcknowledgeWork(ctx, item); err != nil {
+		if err := d.AcknowledgeWork(ctx, item); err != nil {
 			slog.Error("acknowledge approval work", "err", err)
 		}
 	}

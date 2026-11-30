@@ -22,7 +22,7 @@ func (s routeReadFailure) Query(ctx context.Context, q objstore.Query) ([]objsto
 }
 func TestRouteListReadErrorBothSurfaces(t *testing.T) {
 	db := memDB(t)
-	db.obj = routeReadFailure{db.obj}
+	db.setRaw(routeReadFailure{db.raw()})
 	s := NewServer(db, nil, nil, nil, 0, "")
 	for _, surface := range []string{audit.SurfaceMCP, audit.SurfaceREST} {
 		_, err := s.routesHandler(context.Background(), resreg.Execution{Action: resreg.ActionList, Surface: surface}, nil)
@@ -52,7 +52,7 @@ func TestRouteSetGuardReadError(t *testing.T) {
 	if _, err := db.AddRoute(core.Route{Seq: 0, Match: "platform=telegram", Target: "alice"}); err != nil {
 		t.Fatal(err)
 	}
-	db.obj = &routeGuardReadFailure{Store: db.obj}
+	db.setRaw(&routeGuardReadFailure{Store: db.raw()})
 	v := fakeVerifier{sub: "alice", folder: "alice", scope: []string{"routes:write"}}
 	h := NewServer(db, nil, nil, v, 0, "").Handler()
 	r := doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []core.Route{}})

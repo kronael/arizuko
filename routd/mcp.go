@@ -47,7 +47,7 @@ func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 		if !ok {
 			return fmt.Errorf("no turn context for turn %q", t.turnID)
 		}
-		inputs, err := s.db.store().DeferredMessages(context.Background(), tc.InputKeys)
+		inputs, err := s.db.DeferredMessages(context.Background(), tc.InputKeys)
 		if err != nil {
 			return err
 		}
@@ -156,7 +156,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		},
 		SetGroupOpen:          s.db.SetGroupOpen,
 		SetGroupObserveWindow: s.db.SetGroupObserveWindow,
-		GroupObserveWindow:    s.db.store().GroupObserveWindow,
+		GroupObserveWindow:    s.db.Store.GroupObserveWindow,
 		AddGroupWatcher:       s.db.AddGroupWatcher,
 		RemoveGroupWatcher:    s.db.RemoveGroupWatcher,
 		InjectMessage: func(jid, content, sender, senderName string) (string, error) {
@@ -190,7 +190,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			if oc == nil {
 				return ipc.InviteInfo{}, fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
 			}
-			if _, err := auth.CheckGrant(s.db.store(), turnGranter(t), auth.Ask{}, auth.Mutation{Row: store.InviteGrantRow(targetGlob)}); err != nil {
+			if _, err := auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{}, auth.Mutation{Row: store.InviteGrantRow(targetGlob)}); err != nil {
 				return ipc.InviteInfo{}, err
 			}
 			issuedBySub := "agent:" + t.folder
@@ -344,7 +344,7 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 		if jid != tc.ChatJID && jid != returnTarget(tc, tc.ChatJID) && replyTo != "" {
 			topic = s.db.TopicByID(jid, replyTo)
 			if topic == "" {
-				on, err := s.db.store().ChatThreadReplies(jid)
+				on, err := s.db.ChatThreadReplies(jid)
 				if err != nil {
 					return "", "", fmt.Errorf("%w: chat thread preference could not be read: %v", chanlib.ErrPermanent, err)
 				}
@@ -464,7 +464,7 @@ func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) 
 	if status.SessionID != "" {
 		var err error
 		if core.IsIsolatedSender(tc.Trigger) {
-			err = s.db.store().SetTurnSessionID(tc.TurnID, status.SessionID)
+			err = s.db.SetTurnSessionID(tc.TurnID, status.SessionID)
 		} else {
 			err = s.db.PutSession(tc.Folder, tc.Topic, status.SessionID)
 		}
@@ -618,9 +618,9 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		PutOutboundFailure: s.db.PutOutboundFailure,
 		GetLastReplyID:     s.db.LastReplyID,
 		SetLastReply:       s.db.SetLastReply,
-		SetEngagement:      s.db.store().BumpEngagement,
+		SetEngagement:      s.db.Store.BumpEngagement,
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
-			return s.db.store().RenewEngagement(t.turnID, jid, topic, folder, until)
+			return s.db.RenewEngagement(t.turnID, jid, topic, folder, until)
 		},
 		EngagedFolder:        func(jid, topic string) string { f, _ := s.db.Engaged(jid, topic); return f },
 		CurrentTriggerSender: t.trigger,
@@ -648,7 +648,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			if err != nil {
 				status = "err"
 			}
-			st := s.db.store()
+			st := s.db.Store
 			for _, k := range required {
 				scope := scopes[k]
 				if scope == "" {
@@ -698,7 +698,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		// left nil, the agent MCP surface was the one path /dash/audit/ could
 		// not see (BUGS F70).
 		LogIPCAudit: func(folder, sub, tool, params, outcome string) error {
-			return s.db.store().LogIPCAudit(t.turnID, folder, sub, tool, params, outcome)
+			return s.db.LogIPCAudit(t.turnID, folder, sub, tool, params, outcome)
 		},
 	}
 }
@@ -726,7 +726,7 @@ func (s *Server) derivedConnectorSecrets(t turnMCP, required []string) (map[stri
 	if !ok || j.Repo == "" {
 		return nil, fmt.Errorf("derived github credential requires a turn repository")
 	}
-	sources, err := s.db.store().ListGitHubSources("")
+	sources, err := s.db.ListGitHubSources("")
 	if err != nil {
 		return nil, err
 	}

@@ -223,7 +223,7 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
@@ -266,7 +266,7 @@ func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
@@ -300,7 +300,7 @@ func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{editErr: errSend}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
@@ -331,7 +331,7 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
@@ -716,7 +716,7 @@ func TestDeleteGroup_CascadesRoutes(t *testing.T) {
 		{Seq: 4, Match: "room=5", Target: "atlaswhatever"},
 	})
 
-	if _, _, err := db.store().DeleteGroup("atlas"); err != nil {
+	if _, _, err := db.DeleteGroup("atlas"); err != nil {
 		t.Fatal(err)
 	}
 	if db.GroupExists("atlas") {
@@ -913,7 +913,7 @@ func TestSweepExpiredRunning(t *testing.T) {
 		t.Fatalf("seed the stale turn: %v", err)
 	}
 	// a turn started just now, still running.
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.PutTurnContext("new", "demo", "", "slack:T/C/U2", "u1", "")
@@ -1242,7 +1242,7 @@ func TestDeleteGroup_CascadesTasks(t *testing.T) {
 		{"atlaswhatever-mem-0", "atlaswhatever"},
 	} {
 		next := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-		if err := db.store().CreateTask(core.Task{
+		if err := db.CreateTask(core.Task{
 			ID: tk.id, Owner: tk.owner, ChatJID: tk.owner, Prompt: "/compact-memories",
 			Cron: "0 2 * * *", NextRun: &next, Status: "active",
 			Created: next, ContextMode: "isolated",
@@ -1251,7 +1251,7 @@ func TestDeleteGroup_CascadesTasks(t *testing.T) {
 		}
 	}
 
-	if _, _, err := db.store().DeleteGroup("atlas"); err != nil {
+	if _, _, err := db.DeleteGroup("atlas"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1282,7 +1282,7 @@ func TestEnsureTopicLineage_InheritsParentObservedCursor(t *testing.T) {
 	if err := db.PutSession("main/trading", "", "root-uuid"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().AdvanceObservedCursor("main/trading", "", parentCursor); err != nil {
+	if err := db.AdvanceObservedCursor("main/trading", "", parentCursor); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1290,7 +1290,7 @@ func TestEnsureTopicLineage_InheritsParentObservedCursor(t *testing.T) {
 	if err != nil || !inserted {
 		t.Fatalf("EnsureTopicLineage: inserted=%v err=%v", inserted, err)
 	}
-	line, ok := db.store().TopicLineage("main/trading", "thread-1")
+	line, ok := db.TopicLineage("main/trading", "thread-1")
 	if !ok {
 		t.Fatal("no lineage row for the forked topic")
 	}
@@ -1304,7 +1304,7 @@ func TestEnsureTopicLineage_InheritsParentObservedCursor(t *testing.T) {
 	if _, err := db.EnsureTopicLineage("main/other", "thread-2", "", "child2"); err != nil {
 		t.Fatal(err)
 	}
-	line2, ok := db.store().TopicLineage("main/other", "thread-2")
+	line2, ok := db.TopicLineage("main/other", "thread-2")
 	if !ok {
 		t.Fatal("no lineage row for the cold-parent fork")
 	}
@@ -1404,7 +1404,7 @@ func invalidGroupAgentFailsOnce(t *testing.T, agent string) {
 	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"agent":` + agent + `}`}}); err != nil {
+	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"agent":` + agent + `}`}}); err != nil {
 		t.Fatal(err)
 	}
 	dl := &recDeliverer{}

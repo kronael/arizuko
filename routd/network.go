@@ -15,7 +15,7 @@ type NetworkRule struct {
 // ListNetworkRules returns the explicit rules for folder only (not the resolved
 // ancestry — use ResolveAllowlist for the inherited set), in target order.
 func (d *DB) ListNetworkRules(folder string) ([]NetworkRule, error) {
-	rules, err := d.store().ListNetworkRules(folder)
+	rules, err := d.Store.ListNetworkRules(folder)
 	if err != nil {
 		return nil, err
 	}
@@ -24,11 +24,4 @@ func (d *DB) ListNetworkRules(folder string) ([]NetworkRule, error) {
 		out = append(out, NetworkRule{Folder: r.Folder, Target: r.Target, CreatedBy: r.CreatedBy})
 	}
 	return out, nil
-}
-
-// ResolveAllowlist returns the egress allowlist for folder: every target for
-// the folder and all its ancestors (the folder="" base), de-duplicated and
-// sorted. Shipped to runed in RunRequest.EgressAllowlist at dispatch.
-func (d *DB) ResolveAllowlist(folder string) ([]string, error) {
-	return d.store().ResolveAllowlist(folder)
 }

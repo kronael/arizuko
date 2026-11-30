@@ -38,7 +38,7 @@ var webRoutesMCPNames = resources.WebRoutesMCPNames
 func (s *Server) webRoutesResource() resreg.Resource {
 	r := resreg.Mount(resources.WebRoutesName)
 	r.Handler = s.webRoutesHandler
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 

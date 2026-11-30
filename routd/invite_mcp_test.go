@@ -58,13 +58,13 @@ func TestBuildRoutdFns_InviteCreateList(t *testing.T) {
 	srv := NewServer(db, loop, nil, nil, 0, "")
 	fns := srv.buildRoutdFns(turnMCP{folder: "demo"})
 
-	if err := db.store().PutACLRow(core.ACLRow{Principal: "folder:demo", Action: "mcp:*", Scope: "demo/**", Effect: "allow"}); err != nil {
+	if err := db.PutACLRow(core.ACLRow{Principal: "folder:demo", Action: "mcp:*", Scope: "demo/**", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fns.CreateInvite("demo/sub", 1, &exp); err == nil {
 		t.Fatal("invite without grant option succeeded")
 	}
-	if err := db.store().PutACLRow(core.ACLRow{Principal: "folder:demo", Action: "admin", Scope: "demo/**", Effect: "allow", GrantOption: true}); err != nil {
+	if err := db.PutACLRow(core.ACLRow{Principal: "folder:demo", Action: "admin", Scope: "demo/**", Effect: "allow", GrantOption: true}); err != nil {
 		t.Fatal(err)
 	}
 	inv, err := fns.CreateInvite("demo/sub", 1, &exp)
@@ -117,7 +117,7 @@ func TestInviteElevatedUsesSender(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.store().AddMembership("github:op", "role:operator", "test"); err != nil {
+	if err := db.AddMembership("github:op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	fo := &fakeOnbod{}

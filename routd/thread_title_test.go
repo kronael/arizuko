@@ -64,10 +64,10 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	ctx := context.Background()
 	row := core.Message{ID: "status-title", ChatJID: jid, Topic: "root-1", TurnID: "t1", RoutedTo: "demo", Timestamp: time.Now(), BotMsg: true, FromMe: true, Verb: "status"}
-	if err := db.store().QueueStatus(ctx, row, "working", "progress"); err != nil {
+	if err := db.QueueStatus(ctx, row, "working", "progress"); err != nil {
 		t.Fatal(err)
 	}
-	status, ok, err := db.store().PendingDelivery(ctx, row)
+	status, ok, err := db.PendingDelivery(ctx, row)
 	if err != nil || !ok {
 		t.Fatalf("status not queued: %v %v", ok, err)
 	}

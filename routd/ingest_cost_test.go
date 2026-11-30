@@ -62,7 +62,7 @@ func TestStoreCallLatency(t *testing.T) {
 	writes := make([]time.Duration, n)
 	for i := range n {
 		start := time.Now()
-		ok, err := db.obj.GuardedBatch(ctx, nil, []objstore.Write{{
+		ok, err := db.raw().GuardedBatch(ctx, nil, []objstore.Write{{
 			Op: objstore.Put, Entity: store.Counters, Key: key(i),
 			Attrs: map[string]string{"n": "0"}, Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}})
@@ -74,7 +74,7 @@ func TestStoreCallLatency(t *testing.T) {
 	reads := make([]time.Duration, n)
 	for i := range n {
 		start := time.Now()
-		items, err := db.obj.Query(ctx, objstore.Query{Entity: store.Counters,
+		items, err := db.raw().Query(ctx, objstore.Query{Entity: store.Counters,
 			Partition: store.OwnerRoutd,
 			Key:       objstore.KeyPredicate{Op: objstore.ExactKey, Value: key(i).Sort}})
 		if err != nil || len(items) != 1 {
@@ -138,7 +138,7 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 	if m, _ := db.MessageByID(jid, "a2"); m.Content != "two" {
 		t.Errorf("a repeated id replaced the stored row: content %q", m.Content)
 	}
-	rows, err := db.store().InboundRows(context.Background(), jid)
+	rows, err := db.InboundRows(context.Background(), jid)
 	if err != nil || len(rows) != 0 {
 		t.Errorf("accepted rows left after the pass: %d, err %v", len(rows), err)
 	}
@@ -151,7 +151,7 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 	if n := countUserRows(t, db, jid); n != 5 {
 		t.Errorf("the chat holds %d user rows after a redelivery, want 5", n)
 	}
-	rows, err = db.store().InboundRows(context.Background(), jid)
+	rows, err = db.InboundRows(context.Background(), jid)
 	if err != nil || len(rows) != 0 {
 		t.Errorf("a redelivered row stayed accepted: %d, err %v", len(rows), err)
 	}
@@ -215,7 +215,7 @@ func TestTickAppendsAnAcceptedRowNobodyWoke(t *testing.T) {
 	defer l.StopQueue()
 	const jid = "github:o/r"
 	body := `{"id":"m1","chat_jid":"github:o/r","sender":"github:u","content":"left behind"}`
-	accepted, err := db.store().PutInbound(context.Background(), store.InboundRow{
+	accepted, err := db.PutInbound(context.Background(), store.InboundRow{
 		ChatJID: jid, ID: "m1", ReceivedAt: time.Now().UTC(), Body: body})
 	if err != nil || !accepted {
 		t.Fatalf("accept: %v, %v", accepted, err)

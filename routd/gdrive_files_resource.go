@@ -34,7 +34,7 @@ var gdriveFilesMCPNames = resources.GDriveFilesMCPNames
 func (s *Server) gdriveFilesResource() resreg.Resource {
 	r := resreg.Mount(resources.GDriveFilesName)
 	r.Handler = s.gdriveFilesHandler
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 
@@ -45,7 +45,7 @@ func gdriveFilesRow(f store.GDriveFile) resources.GDriveFilesRow {
 
 func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (any, error) {
 	folder := x.Caller.Folder
-	st := s.db.store()
+	st := s.db.Store
 	switch x.Action {
 	case resreg.ActionList:
 		rows, err := st.ListGDriveFiles(folder)

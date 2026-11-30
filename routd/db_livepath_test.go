@@ -78,7 +78,7 @@ func resolvePending(d *DB, id, status, reviewer, note string) (PendingAction, er
 	if err != nil {
 		return PendingAction{}, err
 	}
-	return p, d.store().Apply(context.Background(), ws)
+	return p, d.Apply(context.Background(), ws)
 }
 
 // errVerdictLost is what a refused verdict means, which production declares at
@@ -95,7 +95,7 @@ func resolveHold(d *DB, id, verdict, reviewer, note string, standing bool) (Pend
 	if err != nil {
 		return PendingAction{}, err
 	}
-	return p, d.store().Apply(context.Background(), ws)
+	return p, d.Apply(context.Background(), ws)
 }
 
 // grantACL sends one grant as its own batch — production buffers it beside the
@@ -105,7 +105,7 @@ func grantACL(d *DB, row core.ACLRow) error {
 	if err := d.grantACLInto(context.Background(), ws, row); err != nil {
 		return err
 	}
-	return d.store().Apply(context.Background(), ws)
+	return d.Apply(context.Background(), ws)
 }
 
 // revokeACL sends one revoke as its own batch and reports whether a row went.
@@ -117,7 +117,7 @@ func revokeACL(d *DB, row core.ACLRow) (bool, error) {
 	if err := d.revokeACLInto(ws, row, gone); err != nil {
 		return false, err
 	}
-	switch err := d.store().Apply(context.Background(), ws); {
+	switch err := d.Apply(context.Background(), ws); {
 	case errors.Is(err, gone):
 		return false, nil
 	case err != nil:

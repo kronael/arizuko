@@ -33,7 +33,7 @@ var installedPackagesMCPNames = resources.InstalledPackagesMCPNames
 func (s *Server) installedPackagesResource() resreg.Resource {
 	r := resreg.Mount(resources.InstalledPackagesName)
 	r.Handler = s.installedPackagesHandler
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 

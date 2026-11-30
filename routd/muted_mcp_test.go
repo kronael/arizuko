@@ -190,7 +190,7 @@ func TestMutedOutboundReplay(t *testing.T) {
 	if len(d.sends) != 0 || statusOf(t, db, m.ID) != core.MessageStatusSent {
 		t.Fatalf("sends=%v status=%s", d.sends, statusOf(t, db, m.ID))
 	}
-	if _, ok, err := db.store().PendingDelivery(t.Context(), m); err != nil || ok {
+	if _, ok, err := db.PendingDelivery(t.Context(), m); err != nil || ok {
 		t.Fatalf("pending=%v err=%v", ok, err)
 	}
 }
@@ -213,7 +213,7 @@ func TestMutedStatusReplay(t *testing.T) {
 	if len(d.sends) != 1 {
 		t.Fatalf("replayed status: %+v", d.sends)
 	}
-	if _, ok, err := db.store().PendingDelivery(t.Context(), row); err != nil || ok {
+	if _, ok, err := db.PendingDelivery(t.Context(), row); err != nil || ok {
 		t.Fatalf("pending=%v err=%v", ok, err)
 	}
 }

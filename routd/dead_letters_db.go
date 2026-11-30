@@ -16,13 +16,13 @@ import (
 // is added (BUGS L23). folder=="" is the operator-wide read; the caller's gate
 // decides whether it may ask for that.
 func (d *DB) DeadLetters(folder string, limit int) ([]store.PendingMessage, error) {
-	return d.store().DeadLetters(context.Background(), folder, limit)
+	return d.Store.DeadLetters(context.Background(), folder, limit)
 }
 
 // DeadLetterByID reads one dead-lettered row, for the containment check a replay
 // needs before it touches anything.
 func (d *DB) DeadLetterByID(id string) (core.Message, bool) {
-	return d.store().DeadLetterByID(context.Background(), id)
+	return d.Store.DeadLetterByID(context.Background(), id)
 }
 
 // ReplayDeadLetter puts one row back on the delivery queue with a fresh
@@ -30,5 +30,5 @@ func (d *DB) DeadLetterByID(id string) (core.Message, bool) {
 // it. It reports whether a row moved: a row that is not dead-lettered matches
 // nothing and must not read as success.
 func (d *DB) ReplayDeadLetter(m core.Message) (bool, error) {
-	return d.store().ReplayDeadLetter(context.Background(), m)
+	return d.Store.ReplayDeadLetter(context.Background(), m)
 }

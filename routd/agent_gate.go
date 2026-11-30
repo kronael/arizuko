@@ -63,7 +63,7 @@ func (s *Server) turnVisible(t turnMCP) func(name string) bool {
 	if t.elevated {
 		return func(string) bool { return true }
 	}
-	held := auth.EffectiveActions(s.db.store(),
+	held := auth.EffectiveActions(s.db.Store,
 		auth.Caller{Principal: turnCallerSub(t.trigger), Route: t.folder})
 	return func(name string) bool { return held("mcp:" + name) }
 }

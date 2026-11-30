@@ -31,7 +31,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 			}
 			defer db.Close()
 			srv := NewServer(db, nil, nil, nil, 0, "")
-			if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", "u1", ""); err != nil {
@@ -78,7 +78,7 @@ func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
 	}
 	defer db.Close()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", "u1", ""); err != nil {
@@ -165,7 +165,7 @@ func TestCheckTurnSocketBinding(t *testing.T) {
 	}
 	defer db.Close()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutTurnContext("other", "demo", "", "tg:1", "u1", ""); err != nil {
@@ -187,7 +187,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", "u1", ""); err != nil {
@@ -242,7 +242,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			defer db.Close()
 			dl := &recDeliverer{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
-			if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", tt.trigger, ""); err != nil {

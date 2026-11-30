@@ -47,7 +47,7 @@ var routeTokensMCPNames = resources.RouteTokensMCPNames
 func (s *Server) routeTokensResource() resreg.Resource {
 	r := resreg.Mount(resources.RouteTokensName)
 	r.Handler = s.routeTokensHandler
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 
@@ -94,7 +94,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		raw, err := s.db.store().MintRouteTokenInto(ctx, x.Writes, jid, folder, target,
+		raw, err := s.db.MintRouteTokenInto(ctx, x.Writes, jid, folder, target,
 			strings.TrimSpace(argString(x.Args, "context")))
 		if errors.Is(err, store.ErrRouteTokenTargetTaken) {
 			return nil, resreg.Errorf(http.StatusConflict, "%v", err)
@@ -130,7 +130,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if err != nil {
 			return nil, err
 		}
-		raw, err := s.db.store().IssuePairingLinkInto(x.Writes, sender, target)
+		raw, err := s.db.IssuePairingLinkInto(x.Writes, sender, target)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -144,7 +144,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		}
 		// DELETE scoped to owner_folder = the caller's folder: a cross-folder
 		// JID matches zero rows, never another folder's token.
-		deleted, err := s.db.store().RevokeRouteTokenInto(ctx, x.Writes, jid, folder)
+		deleted, err := s.db.RevokeRouteTokenInto(ctx, x.Writes, jid, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -215,7 +215,7 @@ func pairingSender(ctx context.Context, db *DB, jid, sender string) (string, err
 		return "", resreg.Errorf(http.StatusBadRequest,
 			"chat %s: sender %q required", jid, sender)
 	}
-	found, err := db.store().HasInboundSender(ctx, jid, sender)
+	found, err := db.HasInboundSender(ctx, jid, sender)
 	if err != nil {
 		return "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
 	}

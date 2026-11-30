@@ -183,7 +183,7 @@ func TestInputOrderKeepsAdmissionAcrossRouteChange(t *testing.T) {
 	now := time.Now()
 	pauseInput(t, db, "web:a", "old", "u", "first", now)
 	msg, _ := db.MessageByID("web:a", "old")
-	ok, err := db.store().OpenTurnContext("old", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
+	ok, err := db.OpenTurnContext("old", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
 	if err != nil || !ok {
 		t.Fatalf("admit: %v %v", ok, err)
 	}

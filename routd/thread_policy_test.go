@@ -56,7 +56,7 @@ func TestThreadMentionRequiresBotOrMentionRoot(t *testing.T) {
 						t.Fatalf("%s verb=%q want %q", test.id, seen.Verb, test.want)
 					}
 				}
-				if err := db.store().BumpEngagement(jid, "thread", "eng", time.Time{}); err != nil {
+				if err := db.BumpEngagement(jid, "thread", "eng", time.Time{}); err != nil {
 					t.Fatal(err)
 				}
 				rec := doJSON(t, srv.Handler(), "POST", "/v1/messages", "", chanlib.InboundMsg{ID: "stopped", ChatJID: jid, Sender: "user", Content: "ambient", Topic: "thread", ReplyTo: ambientReply, Verb: "message", IsGroup: true})

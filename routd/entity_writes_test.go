@@ -109,7 +109,7 @@ func TestWebRoute_CrossFolderDeleteRemovesNothing(t *testing.T) {
 	if err := db.deleteWebRouteInto(ws, "/p/", "rival", notMine); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().Apply(context.Background(), ws); !errors.Is(err, notMine) {
+	if err := db.Apply(context.Background(), ws); !errors.Is(err, notMine) {
 		t.Errorf("a cross-folder delete answered %v, want the not-found answer", err)
 	}
 }

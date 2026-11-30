@@ -205,7 +205,7 @@ func TestInstalledPackageStoreReadErrors(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := database.store().WriteEntities(context.Background(), nil, objstore.Write{
+			if err := database.Store.WriteEntities(context.Background(), nil, objstore.Write{
 				Op: objstore.Put, Entity: store.InstalledPackages, Key: key,
 				Attrs: map[string]string{attribute: "{"},
 			}); err != nil {
@@ -222,7 +222,7 @@ func TestInstalledPackageStoreReadErrors(t *testing.T) {
 					t.Fatalf("malformed document error changed: %v", err)
 				}
 			}
-			if err := database.store().WriteEntities(context.Background(), nil, objstore.Write{
+			if err := database.Store.WriteEntities(context.Background(), nil, objstore.Write{
 				Op: objstore.Put, Entity: store.InstalledPackages, Key: key,
 			}); err != nil {
 				t.Fatal(err)

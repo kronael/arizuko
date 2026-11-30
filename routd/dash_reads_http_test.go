@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestDashReadsFolderClaims(t *testing.T) {
@@ -105,3 +107,9 @@ func memDBOrSkip(t *testing.T) *DB {
 	t.Cleanup(func() { d.Close() })
 	return d
 }
+
+// raw is the handle below the pointer index, for a test that wraps it.
+func (d *DB) raw() objstore.Store { return d.Obj().(*objstore.Indexed).Store }
+
+// setRaw serves the database from another handle.
+func (d *DB) setRaw(obj objstore.Store) { d.Store = store.NewOver(obj) }

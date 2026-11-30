@@ -21,7 +21,7 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pair, err := db.store().IssuePairingLink(context.Background(), "telegram:user/1", "acme")
+	pair, err := db.IssuePairingLink(context.Background(), "telegram:user/1", "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,11 +42,11 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 	// minted from onbod's process too; kind-scoping is what keeps them apart.
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	route, err := db.store().MintRouteTokenInto(ctx, ws, "web:acme", "acme", "acme", "")
+	route, err := db.MintRouteTokenInto(ctx, ws, "web:acme", "acme", "acme", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().Apply(ctx, ws); err != nil {
+	if err := db.Apply(ctx, ws); err != nil {
 		t.Fatal(err)
 	}
 	row, ok := resolveToken(db, route)

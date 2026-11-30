@@ -95,7 +95,7 @@ func (d *DB) TurnUsage(ctx context.Context, since time.Time) ([]resources.TurnUs
 	if !since.IsZero() {
 		from = core.TS(since)
 	}
-	turns, err := d.store().ListTurnUsage(ctx, from)
+	turns, err := d.ListTurnUsage(ctx, from)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func (d *DB) TurnUsage(ctx context.Context, since time.Time) ([]resources.TurnUs
 
 func (s *Server) turnUsageResource() resreg.Resource {
 	r := resreg.Mount(resources.TurnUsageName)
-	r.Store, r.Handler = s.db.store(), s.turnUsageHandler
+	r.Store, r.Handler = s.db.Store, s.turnUsageHandler
 	return r
 }
 

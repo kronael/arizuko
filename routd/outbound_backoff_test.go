@@ -52,7 +52,7 @@ func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
 
 func pendingDeliveryForTest(t *testing.T, db *DB, m core.Message) store.PendingMessage {
 	t.Helper()
-	pending, ok, err := db.store().PendingDelivery(t.Context(), m)
+	pending, ok, err := db.PendingDelivery(t.Context(), m)
 	if err != nil || !ok {
 		t.Fatalf("pending delivery: %v %v", ok, err)
 	}

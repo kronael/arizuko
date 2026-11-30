@@ -23,10 +23,10 @@ func TestGroupDetailReadForDashboard(t *testing.T) {
 	if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().SetGroupOpen(folder, false); err != nil {
+	if err := db.SetGroupOpen(folder, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().SetGroupObserveWindow(folder, 12, 400); err != nil {
+	if err := db.SetGroupObserveWindow(folder, 12, 400); err != nil {
 		t.Fatal(err)
 	}
 	h := NewServer(db, nil, nil, nil, 0, "").Handler()

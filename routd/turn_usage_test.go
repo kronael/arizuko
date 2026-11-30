@@ -24,7 +24,7 @@ func TestTurnUsageIsOneRecordForTheLogAndTheRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutTurnContext("t9", "demo", "main", "web:demo", "u1", ""); err != nil {

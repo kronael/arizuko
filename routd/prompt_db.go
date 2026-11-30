@@ -19,12 +19,12 @@ import (
 // for the next flush instead of deleted unread.
 func (d *DB) FlushSysMsgs(folder string) string {
 	ctx := context.Background()
-	msgs, err := d.store().QueuedSystemMessages(ctx, folder)
+	msgs, err := d.QueuedSystemMessages(ctx, folder)
 	if err != nil || len(msgs) == 0 {
 		return ""
 	}
 	// A refusal means another flush took one of them: render nothing.
-	claimed, err := d.store().DrainSystemMessages(ctx, folder, msgs)
+	claimed, err := d.DrainSystemMessages(ctx, folder, msgs)
 	if err != nil || !claimed {
 		return ""
 	}
@@ -43,8 +43,8 @@ func (d *DB) FlushSysMsgs(folder string) string {
 // ALL (BUGS L54);
 // store owns that filter.
 func (d *DB) ObservedSince(folder, cursor string, maxMsgs, maxChars int) []core.Message {
-	msgs, err := d.store().ObservedSince(context.Background(), folder, cursor,
-		maxMsgs, maxChars, d.store().WatchedSources(folder))
+	msgs, err := d.Store.ObservedSince(context.Background(), folder, cursor,
+		maxMsgs, maxChars, d.WatchedSources(folder))
 	if err != nil {
 		slog.Error("ambient window", "folder", folder, "err", err)
 		return nil

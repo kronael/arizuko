@@ -25,7 +25,7 @@ func failedTurnFixture(t *testing.T) (*DB, *Loop, TurnContext, store.TurnControl
 		t.Fatal(err)
 	}
 	tc, _ = db.GetTurnContext(tc.TurnID)
-	control, _, err := db.store().ReadTurnControl(t.Context())
+	control, _, err := db.ReadTurnControl(t.Context())
 	if err != nil || control.Phase != "open" || control.ProbeTurnID != tc.TurnID {
 		t.Fatalf("breaker after one failure: %+v, %v", control, err)
 	}
@@ -65,7 +65,7 @@ func TestBreakerHoldsOnlyTheFailedFolder(t *testing.T) {
 	if launches != 1 {
 		t.Fatalf("another folder's turn launched %d times during the failed folder's cooldown, want 1", launches)
 	}
-	after, _, _ := db.store().ReadTurnControl(t.Context())
+	after, _, _ := db.ReadTurnControl(t.Context())
 	if after != control {
 		t.Fatalf("another folder's success changed the breaker: %+v", after)
 	}
@@ -92,7 +92,7 @@ func TestBreakerStaysOnItsFolderWhenASecondFolderFails(t *testing.T) {
 	if _, _, err := loop.runTurn("other", "", fresh.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); err != nil {
 		t.Fatal(err)
 	}
-	after, _, _ := db.store().ReadTurnControl(t.Context())
+	after, _, _ := db.ReadTurnControl(t.Context())
 	if after.Phase != "open" || after.Folder != control.Folder || after.ProbeTurnID != control.ProbeTurnID {
 		t.Fatalf("breaker after a second folder failed: %+v", after)
 	}
@@ -131,11 +131,11 @@ func TestBreakerHoldsThirtySecondsAfterAFailureThatIsNotRetried(t *testing.T) {
 	if _, _, err := loop.runTurn("demo", "", first.ChatJID, first.ID, false, []core.Message{first}, nil); err != nil {
 		t.Fatal(err)
 	}
-	control, _, _ := db.store().ReadTurnControl(t.Context())
+	control, _, _ := db.ReadTurnControl(t.Context())
 	if control.Phase != "open" || control.Folder != "demo" || !control.NextProbeAt.Equal(now.Add(30*time.Second)) {
 		t.Fatalf("breaker after a failure that is not retried: %+v", control)
 	}
-	if err := db.store().AdvanceAgentCursor(first.ChatJID, store.MessageCursor(first)); err != nil {
+	if err := db.AdvanceAgentCursor(first.ChatJID, store.MessageCursor(first)); err != nil {
 		t.Fatal(err)
 	}
 	second := core.Message{ID: "second", ChatJID: "web:demo", Sender: "user", Content: "again",
@@ -159,7 +159,7 @@ func TestBreakerHoldsThirtySecondsAfterAFailureThatIsNotRetried(t *testing.T) {
 	}
 	now = control.NextProbeAt
 	runSecond()
-	closed, _, _ := db.store().ReadTurnControl(t.Context())
+	closed, _, _ := db.ReadTurnControl(t.Context())
 	if launches != 2 || closed.Phase != "closed" {
 		t.Fatalf("the folder's next turn did not probe and close: launches=%d control=%+v", launches, closed)
 	}
@@ -173,11 +173,11 @@ func TestBreakerProbeNeverWaitsOnATurnThatCannotRun(t *testing.T) {
 		db, loop, tc, control, setNow := failedTurnFixture(t)
 		everyFolder := control
 		everyFolder.Folder = ""
-		if ok, err := db.store().WriteTurnControl(t.Context(), &control, everyFolder); err != nil || !ok {
+		if ok, err := db.WriteTurnControl(t.Context(), &control, everyFolder); err != nil || !ok {
 			t.Fatalf("hold every folder: %v %v", ok, err)
 		}
 		later := tc.NextAttemptAt.Add(time.Hour)
-		if ok, err := db.store().RequeueDeferredTurn(t.Context(), tc, later); err != nil || !ok {
+		if ok, err := db.RequeueDeferredTurn(t.Context(), tc, later); err != nil || !ok {
 			t.Fatalf("requeue the owner: %v %v", ok, err)
 		}
 		setNow(control.NextProbeAt)

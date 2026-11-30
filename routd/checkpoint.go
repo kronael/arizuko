@@ -71,7 +71,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 	}
 	message, exists := l.db.MessageByID(tc.ChatJID, id)
 	if !exists {
-		input, err := l.db.store().DeferredMessages(context.Background(), tc.InputKeys)
+		input, err := l.db.DeferredMessages(context.Background(), tc.InputKeys)
 		if err != nil {
 			return err
 		}
@@ -101,7 +101,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 		SessionID:    tc.SessionID,
 		InputLast:    tc.InputLast, InputKeys: keys, Addressed: tc.Addressed,
 		NextAttemptAt: l.q.now()}
-	ok, err := l.db.store().SavePendingTurn(context.Background(), next, l.db.GetAgentCursor(tc.ChatJID))
+	ok, err := l.db.SavePendingTurn(context.Background(), next, l.db.GetAgentCursor(tc.ChatJID))
 	if err != nil {
 		return err
 	}

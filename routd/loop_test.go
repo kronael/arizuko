@@ -393,7 +393,7 @@ func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
 	// A token whose mint recorded no target: the shape every row carried before
 	// the mint started recording one, and the shape the JID grammar has to answer
 	// for.
-	if err := db.store().InsertRouteToken(store.GenRouteToken(), store.RouteToken{
+	if err := db.InsertRouteToken(store.GenRouteToken(), store.RouteToken{
 		JID: "hook:acme/github", OwnerFolder: "acme",
 	}); err != nil {
 		t.Fatalf("seed a token with no recorded target: %v", err)
@@ -469,7 +469,7 @@ func TestTransportFailurePreservesInput(t *testing.T) {
 	if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != 1 {
 		t.Fatalf("retry input was not saved: %+v", tc)
 	}
-	input, err := db.store().DeferredMessages(context.Background(), tc.InputKeys)
+	input, err := db.DeferredMessages(context.Background(), tc.InputKeys)
 	if err != nil || len(input) != 1 || input[0].ID != "y" {
 		t.Fatalf("saved transport input = %+v, %v", input, err)
 	}
@@ -531,10 +531,10 @@ func doSetRoutes(t *testing.T, db *DB, routes []core.Route) {
 	t.Helper()
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	if err := db.store().ReplaceFolderRoutesInto(ctx, ws, "", routes, "test", "test"); err != nil {
+	if err := db.ReplaceFolderRoutesInto(ctx, ws, "", routes, "test", "test"); err != nil {
 		t.Fatalf("set routes: %v", err)
 	}
-	if err := db.store().Apply(ctx, ws); err != nil {
+	if err := db.Apply(ctx, ws); err != nil {
 		t.Fatalf("send routes: %v", err)
 	}
 }

@@ -43,7 +43,7 @@ func TestReplyThreadsOnTrigger(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
 	_ = db.SetChatIsGroup(jid, true)
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "root-1")
@@ -69,7 +69,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	jid := "discord:g1/ch-1"
 	_ = db.SetChatIsGroup(jid, true)
 	for _, folder := range []string{"demo", "child"} {
-		if err := db.store().PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.Store.PutGroup(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -96,10 +96,10 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	}
 	bFalse := false
 	var off store.WriteSet
-	if err := db.store().SetChatThreadRepliesInto(&off, jid, &bFalse); err != nil {
+	if err := db.SetChatThreadRepliesInto(&off, jid, &bFalse); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().Apply(context.Background(), &off); err != nil {
+	if err := db.Apply(context.Background(), &off); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t-off", "demo", jid, "root-3")
@@ -111,10 +111,10 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	// Preference on beats the DM default.
 	bTrue := true
 	var on store.WriteSet
-	if err := db.store().SetChatThreadRepliesInto(&on, dm, &bTrue); err != nil {
+	if err := db.SetChatThreadRepliesInto(&on, dm, &bTrue); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().Apply(context.Background(), &on); err != nil {
+	if err := db.Apply(context.Background(), &on); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t-on", "demo", dm, "root-4")
@@ -145,7 +145,7 @@ func TestMcpDeliverReplyThreadsSendDoesNot(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
 	_ = db.SetChatIsGroup(jid, true)
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "1700000111.000100")
@@ -178,14 +178,14 @@ func TestReplyStartsThreadSetsTopic(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
 	_ = db.SetChatIsGroup(jid, true)
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "root-1")
 
 	srv.replyForTest(t, "t1", jid, "answer")
 	// The bot message row must have Topic = threadRoot.
-	frames, err := db.store().TurnFrames(jid, "t1", "", 10)
+	frames, err := db.TurnFrames(jid, "t1", "", 10)
 	if err != nil || len(frames) == 0 {
 		t.Fatalf("the bot row did not land: %d frames, %v", len(frames), err)
 	}
@@ -213,10 +213,10 @@ func TestReplyThreadPrefOffKeepsThreadID(t *testing.T) {
 	}
 	atlFalse := false
 	var off store.WriteSet
-	if err := db.store().SetChatThreadRepliesInto(&off, jid, &atlFalse); err != nil {
+	if err := db.SetChatThreadRepliesInto(&off, jid, &atlFalse); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().Apply(context.Background(), &off); err != nil {
+	if err := db.Apply(context.Background(), &off); err != nil {
 		t.Fatal(err)
 	}
 	// Turn is IN a thread: topic = existing thread_ts.
@@ -294,7 +294,7 @@ func TestDocumentThreadsOnTopic(t *testing.T) {
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutTurnContext("t1", "demo", "th-9", jid, "u1", ""); err != nil {
@@ -320,7 +320,7 @@ func TestDocumentThreadsOnTrigger(t *testing.T) {
 	if err := db.SetChatIsGroup(jid, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "root-1")

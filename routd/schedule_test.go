@@ -114,8 +114,8 @@ func (g *recoveryGate) Query(ctx context.Context, q objstore.Query) ([]objstore.
 
 func TestScheduleWaitsForRecovery(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
-	gate := &recoveryGate{Store: db.obj, entered: make(chan struct{}), release: make(chan struct{}), tick: make(chan struct{})}
-	db.obj = gate
+	gate := &recoveryGate{Store: db.raw(), entered: make(chan struct{}), release: make(chan struct{}), tick: make(chan struct{})}
+	db.setRaw(gate)
 	loop := srv.loop
 	loop.BindServer(srv)
 	ctx, cancel := context.WithCancel(context.Background())

@@ -78,7 +78,7 @@ func TestApprovalIngressWhileChatIsBusy(t *testing.T) {
 						t.Fatal(rec.Body.String())
 					}
 					awaitCond(t, "the chat's worker did not take "+id, func() bool {
-						rows, err := db.store().InboundRows(context.Background(), jid)
+						rows, err := db.InboundRows(context.Background(), jid)
 						return err == nil && len(rows) == 0
 					})
 				}

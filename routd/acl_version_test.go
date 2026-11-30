@@ -24,17 +24,17 @@ func TestACLWriteProvesDoorVersion(t *testing.T) {
 	ws := &store.WriteSet{}
 	x := resreg.Execution{Action: resreg.Action("add"), Args: resreg.Args{"principal": "bob", "action": "mcp:send", "scope": "a"}, Writes: ws}
 	check := func(_ resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		v, err := auth.CheckGrant(db.store(), auth.Caller{Route: "a"}, auth.Ask{Action: "mcp:add_acl", Scope: "a"}, m)
+		v, err := auth.CheckGrant(db.Store, auth.Caller{Route: "a"}, auth.Ask{Action: "mcp:add_acl", Scope: "a"}, m)
 		if err != nil {
 			return v, err
 		}
-		err = db.store().AddACLRow(core.ACLRow{Principal: "folder:a", Action: "mcp:add_acl", Scope: "a", Effect: "deny"}, "")
+		err = db.AddACLRow(core.ACLRow{Principal: "folder:a", Action: "mcp:add_acl", Scope: "a", Effect: "deny"}, "")
 		return v, err
 	}
 	if _, err := s.aclHandler(context.Background(), x, check); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().Apply(context.Background(), ws); !errors.Is(err, objstore.ErrScopeMoved) {
+	if err := db.Apply(context.Background(), ws); !errors.Is(err, objstore.ErrScopeMoved) {
 		t.Fatalf("write: %v", err)
 	}
 }

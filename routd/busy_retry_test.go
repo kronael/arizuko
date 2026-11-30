@@ -112,13 +112,13 @@ func TestLegacyCapacityReplaysSavedInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := db.store().OpenTurnContext(input.ID, "demo", "", input.ChatJID, input.Sender, "", &store.TurnAdmission{
+	if ok, err := db.OpenTurnContext(input.ID, "demo", "", input.ChatJID, input.Sender, "", &store.TurnAdmission{
 		AttemptID: "old", InputLast: store.MessageCursor(input), InputKeys: keys,
 	}); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	due := now.Add(time.Minute)
-	if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts,
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts,
 		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: input.ID},
 		Attrs: map[string]string{"state": "waiting_capacity", "capacity_failures": "1", "next_attempt_at": core.TS(due)},
 	}); err != nil {
@@ -183,7 +183,7 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 	if len(events) == 0 || !events[0].on || dl.offs() != 0 {
 		t.Errorf("typing while deferred: %+v", events)
 	}
-	control, exists, err := db.store().ReadTurnControl(t.Context())
+	control, exists, err := db.ReadTurnControl(t.Context())
 	if err != nil || exists {
 		t.Errorf("busy changed turn control: %+v exists=%v err=%v", control, exists, err)
 	}
@@ -208,12 +208,12 @@ func TestBusyProbeDoesNotTripControl(t *testing.T) {
 	if _, err := loop.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	before, _, err := db.store().ReadTurnControl(t.Context())
+	before, _, err := db.ReadTurnControl(t.Context())
 	if err != nil || before.Phase != "open" {
 		t.Fatalf("initial failure: %+v err=%v", before, err)
 	}
 	loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{
+		if err := db.WriteEntities(t.Context(), nil, objstore.Write{
 			Op: objstore.Update, Entity: store.TurnContexts,
 			Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: tc.TurnID},
 			Attrs: map[string]string{"status_owed": "running"},
@@ -223,7 +223,7 @@ func TestBusyProbeDoesNotTripControl(t *testing.T) {
 		return runedv1.RunOutcome{Busy: true}, nil
 	})
 	providerDue(t, loop, tc.TurnID)
-	after, _, err := db.store().ReadTurnControl(t.Context())
+	after, _, err := db.ReadTurnControl(t.Context())
 	tc, _ = db.GetTurnContext(tc.TurnID)
 	if err != nil || after.Phase != "open" || after.Episode != before.Episode || after.ProbeTurnID != before.ProbeTurnID || after.ProbeAttemptID != "" {
 		t.Errorf("busy probe changed control: before=%+v after=%+v err=%v", before, after, err)
@@ -257,7 +257,7 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 		providerDue(t, srv.loop, tc.TurnID)
 	}
 	tc, _ := db.GetTurnContext("tm1")
-	control, exists, err := db.store().ReadTurnControl(t.Context())
+	control, exists, err := db.ReadTurnControl(t.Context())
 	sent := dl.messages()
 	if tc.State != store.TurnDone || tc.RetryCount != 9 || len(sent) != 1 ||
 		sent[0] != "Execution capacity unavailable. Automatic retries stopped." || exists || err != nil {

@@ -57,7 +57,7 @@ type containFn func(c resreg.Caller, a resreg.Action, target string) error
 // strings plus the numeric id, the exact wire names the agent sends.
 func (s *Server) routesResource(contain containFn) resreg.Resource {
 	r := resreg.Mount(resources.RoutesName)
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	r.Handler = func(ctx context.Context, x resreg.Execution) (any, error) {
 		return s.routesHandler(ctx, x, contain)
 	}
@@ -77,7 +77,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 		if id == 0 {
 			return false, resreg.Errorf(http.StatusBadRequest, "id required")
 		}
-		route, found, version, err := s.db.store().RouteByIDVersion(id)
+		route, found, version, err := s.db.RouteByIDVersion(id)
 		if err == nil && !found {
 			return false, resreg.Errorf(http.StatusNotFound, "route not found: %d", id)
 		}
@@ -95,7 +95,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 			return false, resreg.Errorf(http.StatusBadRequest, "invalid routes json: %v", err)
 		}
 		var existing []core.Route
-		version, err := objstore.ReadConsistent(context.Background(), s.db.store().Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
+		version, err := objstore.ReadConsistent(context.Background(), s.db.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
 			existing, err = s.db.Routes()
 			return err
@@ -162,7 +162,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		raced := resreg.Errorf(http.StatusConflict,
 			"route seq=%d target=%q match=%q was created under this call; ask again for its id",
 			route.Seq, route.Target, route.Match)
-		rid, err := s.db.store().PutRouteInto(ctx, x.Writes, route, x.Caller.Sub,
+		rid, err := s.db.PutRouteInto(ctx, x.Writes, route, x.Caller.Sub,
 			routesMCPNames[routesActionAdd], raced)
 		if errors.Is(err, store.ErrWebJIDRouted) {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
@@ -218,7 +218,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 				return nil, resreg.Errorf(http.StatusForbidden, "cannot delete own default route")
 			}
 		}
-		if err := s.db.store().ReplaceFolderRoutesInto(ctx, x.Writes, folder, routes,
+		if err := s.db.ReplaceFolderRoutesInto(ctx, x.Writes, folder, routes,
 			x.Caller.Sub, routesMCPNames[routesActionSet]); err != nil {
 			if errors.Is(err, store.ErrWebJIDRouted) {
 				return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
@@ -256,7 +256,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 			return nil, err
 		}
 		notFound := resreg.Errorf(http.StatusNotFound, "route not found: %d", rid)
-		gone, err := s.db.store().DeleteRouteInto(ctx, x.Writes, rid, notFound)
+		gone, err := s.db.DeleteRouteInto(ctx, x.Writes, rid, notFound)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

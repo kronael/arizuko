@@ -129,7 +129,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 	defer db.Close()
 	dl := &fakeDeliverer{platformID: "1716.0042"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
@@ -156,7 +156,7 @@ func TestResultRecordsOutcome(t *testing.T) {
 	}
 	defer db.Close()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.PutTurnContext("t9", "demo", "main", "web:demo", "u1", "")
@@ -382,7 +382,7 @@ func TestDispatch_AnAgentsOwnOutputIsDroppedQuietly(t *testing.T) {
 func TestDispatch_ARouteTokenChatsOwnReplyIsNotADelegation(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	const jid = "web:acme/tok"
-	if err := db.store().InsertRouteToken("raw-token-acme", store.RouteToken{
+	if err := db.InsertRouteToken("raw-token-acme", store.RouteToken{
 		JID: jid, OwnerFolder: "acme", TargetFolder: "acme",
 	}); err != nil {
 		t.Fatalf("mint: %v", err)

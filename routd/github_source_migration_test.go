@@ -43,7 +43,7 @@ func TestOpenMigratesGitHubSourceRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if hit, err := db.store().RemoveGitHubSource("app/sloth", "sloth/discord"); err != nil || !hit {
+	if hit, err := db.RemoveGitHubSource("app/sloth", "sloth/discord"); err != nil || !hit {
 		t.Fatalf("remove after startup migration = %v, %v", hit, err)
 	}
 }

@@ -59,7 +59,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 			loop.StopQueue()
 		}
 		cause = step.cause
-		control, _, err := db.store().ReadTurnControl(t.Context())
+		control, _, err := db.ReadTurnControl(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +74,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 		if _, err := loop.processGroupMessages(step.jid); err != nil {
 			t.Fatal(err)
 		}
-		if control, _, err := db.store().ReadTurnControl(t.Context()); err != nil || control.Holds("other") {
+		if control, _, err := db.ReadTurnControl(t.Context()); err != nil || control.Holds("other") {
 			t.Fatalf("raw failure prose paused the instance: %+v %v", control, err)
 		}
 		var got []string
@@ -112,7 +112,7 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	for i := range 2 {
-		control, _, err := db.store().ReadTurnControl(t.Context())
+		control, _, err := db.ReadTurnControl(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}

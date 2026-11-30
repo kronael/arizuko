@@ -87,7 +87,7 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			pending, err := db.store().CountPendingOutbound(t.Context())
+			pending, err := db.CountPendingOutbound(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -120,7 +120,7 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if sent()[1].ReplyTo != wantReply {
 				t.Fatal("recovery target changed", sent()[1])
 			}
-			pendingRows, err := db.store().PendingOutbound(t.Context(), time.Now().Add(time.Hour), 50)
+			pendingRows, err := db.Store.PendingOutbound(t.Context(), time.Now().Add(time.Hour), 50)
 			if err != nil || len(pendingRows) != 0 {
 				t.Fatalf("permanent failure queued duplicate retry: %+v %v", pendingRows, err)
 			}

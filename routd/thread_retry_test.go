@@ -151,10 +151,10 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 			if test.tool == "reply" && root != "" {
 				off := false
 				var ws store.WriteSet
-				if err := db.store().SetChatThreadRepliesInto(&ws, jid, &off); err != nil {
+				if err := db.SetChatThreadRepliesInto(&ws, jid, &off); err != nil {
 					t.Fatal(err)
 				}
-				if err := db.store().Apply(context.Background(), &ws); err != nil {
+				if err := db.Apply(context.Background(), &ws); err != nil {
 					t.Fatal(err)
 				}
 			}

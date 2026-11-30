@@ -21,7 +21,7 @@ func (d *DB) MessagesBefore(jid, before string, limit int) ([]core.Message, erro
 	if err != nil {
 		return nil, err
 	}
-	return d.store().MessagesBefore(jid, t, limit)
+	return d.Store.MessagesBefore(jid, t, limit)
 }
 
 // MessagesByThread returns rows for one (chat_jid, topic), newest first;
@@ -31,7 +31,7 @@ func (d *DB) MessagesByThread(jid, topic, before string, limit int) ([]core.Mess
 	if err != nil {
 		return nil, err
 	}
-	return d.store().MessagesByThread(jid, topic, t, limit)
+	return d.Store.MessagesByThread(jid, topic, t, limit)
 }
 
 // DefaultFolderForJID resolves the routing target folder for jid against the
@@ -83,7 +83,7 @@ var ErrNoRoute = errors.New("routd: no such route")
 // store error (500) — callers MUST distinguish them with errors.Is, and
 // store.ErrRouteIDAmbiguous is a third answer they owe a 409.
 func (d *DB) GetRoute(id int64) (core.Route, error) {
-	r, ok, err := d.store().RouteByID(id)
+	r, ok, err := d.RouteByID(id)
 	if err != nil {
 		return core.Route{}, err
 	}
@@ -96,7 +96,7 @@ func (d *DB) GetRoute(id int64) (core.Route, error) {
 // WebRouteOwner reports which folder owns an exact path_prefix row, if any
 // (set_web_route first-claim).
 func (d *DB) WebRouteOwner(pathPrefix string) (string, bool) {
-	routes, err := d.store().AllWebRoutes()
+	routes, err := d.AllWebRoutes()
 	if err != nil {
 		return "", false
 	}
@@ -122,7 +122,7 @@ type ErroredChat struct {
 // filter runs before the counts, so only a flagged, visible chat costs a read
 // — the store has no join.
 func (d *DB) ErroredChats(folder string, isRoot bool) ([]ErroredChat, error) {
-	jids, err := d.store().ErroredChatJIDs()
+	jids, err := d.ErroredChatJIDs()
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (d *DB) ErroredChats(folder string, isRoot bool) ([]ErroredChat, error) {
 			continue
 		}
 		// The count is inbound rows; the instant is the newest row of any kind.
-		count, lastAt, err := d.store().ChatActivity(context.Background(), jid)
+		count, lastAt, err := d.ChatActivity(context.Background(), jid)
 		if err != nil {
 			return out, err
 		}

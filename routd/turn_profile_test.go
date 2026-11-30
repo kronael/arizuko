@@ -122,7 +122,7 @@ var turnCallBounds = map[string][2]int{
 // and not a slower instance.
 func TestTurnStoreProfile(t *testing.T) {
 	base := memDBOrSkip(t)
-	p := &profileStore{Store: base.obj, reads: map[string]int{}, callers: map[string]int{},
+	p := &profileStore{Store: base.raw(), reads: map[string]int{}, callers: map[string]int{},
 		counts: map[string][2]int{}}
 	db := OpenOver(p)
 	runner := &profileRunner{t: t, p: p}

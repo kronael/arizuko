@@ -18,7 +18,7 @@ func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	msg, _ := db.MessageByID("web:a", "refused")
 	keys, _ := turnMessageKeys([]core.Message{msg})
-	ok, err := db.store().OpenTurnContext("refused", "a", "", "web:a", "u", "",
+	ok, err := db.OpenTurnContext("refused", "a", "", "web:a", "u", "",
 		&store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys})
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
@@ -61,7 +61,7 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 		t.Fatal("recovery error suppressed independent command polling")
 	}
 	after, _ := db.GetTurnContext(tc.TurnID)
-	control, _, _ := db.store().ReadTurnControl(t.Context())
+	control, _, _ := db.ReadTurnControl(t.Context())
 	if after.State != store.TurnRunning || control.Phase != "probe" || len(p.kills) != 1 {
 		t.Fatalf("failed recovery released ownership: turn=%+v control=%+v kills=%v", after, control, p.kills)
 	}
@@ -70,21 +70,21 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 func TestTurnControlRefusedInputSurvivesGCBeforeRuntimeReturn(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	tc := providerRefusal(t, db, p)
-	if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{
 		Op: objstore.Update, Entity: store.TurnContexts,
 		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: tc.TurnID},
 		Attrs: map[string]string{"started_at": core.TS(time.Now().Add(-24 * time.Hour))},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.store().SweepExpiredRunning(time.Second); err != nil {
+	if _, err := db.SweepExpiredRunning(time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.q.recover(l, true); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := db.GetTurnContext(tc.TurnID)
-	control, _, _ := db.store().ReadTurnControl(t.Context())
+	control, _, _ := db.ReadTurnControl(t.Context())
 	l.q.now = func() time.Time { return control.NextProbeAt }
 	processPauseChat(t, l, tc.ChatJID)
 	if after.State == store.TurnExpired || len(p.kills) == 0 || len(p.runs) != 0 {

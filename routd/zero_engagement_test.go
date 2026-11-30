@@ -26,7 +26,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 				}
 				doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
 				if stopped {
-					if err := db.store().BumpEngagement(jid, topic, folder, time.Time{}); err != nil {
+					if err := db.BumpEngagement(jid, topic, folder, time.Time{}); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -53,7 +53,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 				if _, live := db.Engaged(jid, topic); live {
 					t.Fatal("explicit0 opened automatic engagement")
 				}
-				if got, err := db.store().ThreadDisengaged(jid, topic); err != nil || got != stopped {
+				if got, err := db.ThreadDisengaged(jid, topic); err != nil || got != stopped {
 					t.Fatalf("reply changed explicit stop: stopped=%v want=%v err=%v", got, stopped, err)
 				}
 			})
@@ -77,7 +77,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
 			until := time.Now().Add(30 * time.Minute)
-			if err := db.store().BumpEngagement(jid, topic, "original-owner", until); err != nil {
+			if err := db.BumpEngagement(jid, topic, "original-owner", until); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.PutTurnContext("turn", folder, topic, jid, "user", ""); err != nil {

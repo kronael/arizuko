@@ -153,7 +153,7 @@ func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 	if row.StatusPhase != "final" || row.Content != want {
 		t.Fatalf("notice %+v, want final %q", row, want)
 	}
-	if got := db.store().TurnFailure("demo", "t1"); got != want {
+	if got := db.TurnFailure("demo", "t1"); got != want {
 		t.Fatalf("stored cause %q, want %q", got, want)
 	}
 	if !strings.Contains(logs.String(), "agent turn refused") {
@@ -165,7 +165,7 @@ func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 	if _, err := loop.q.complete(loop, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, turnWork{}); err != nil {
 		t.Fatal(err)
 	}
-	control, exists, err := db.store().ReadTurnControl(t.Context())
+	control, exists, err := db.ReadTurnControl(t.Context())
 	if err != nil || (exists && control.Phase != "closed") || tc.State != store.TurnDone {
 		t.Fatalf("control %+v exists=%v err=%v state=%s", control, exists, err, tc.State)
 	}
@@ -270,7 +270,7 @@ func TestTurnStatusRecoversFinalIntent(t *testing.T) {
 	db, _ := newProgressTurn(t, &recDeliverer{}, "")
 	tc, _ := db.GetTurnContext("t1")
 	tc.FailureCause = "Server storage is full"
-	if ok, err := db.store().FinishControlledTurn(t.Context(), tc, nil, nil); err != nil || !ok {
+	if ok, err := db.FinishControlledTurn(t.Context(), tc, nil, nil); err != nil || !ok {
 		t.Fatalf("finish %v %v", ok, err)
 	}
 	dl := &recDeliverer{}
@@ -328,9 +328,9 @@ func TestTurnStatusClearIntentSurvivesFailure(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
 	base := db.Obj()
-	db.obj = refuseStatusClear{base}
+	db.setRaw(refuseStatusClear{base})
 	finishTurn(db, dl, "t1", endDone)
-	db.obj = base
+	db.setRaw(base)
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	loop.recoverStatuses()
@@ -356,7 +356,7 @@ func TestTurnStatusRetryKeepsFanout(t *testing.T) {
 	if err := loop.publishStatus(tc, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"run_id": "new-run", "retry_count": "1"}}); err != nil {
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"run_id": "new-run", "retry_count": "1"}}); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ = db.GetTurnContext("t1")
@@ -412,7 +412,7 @@ func TestTurnStatusFinalIntentWinsCompletion(t *testing.T) {
 	db, _ := progressWithRow(t, dl)
 	tc, _ := db.GetTurnContext("t1")
 	tc.FailureCause = "Agent stopped unexpectedly"
-	if ok, err := db.store().FinishControlledTurn(t.Context(), tc, nil, nil); err != nil || !ok {
+	if ok, err := db.FinishControlledTurn(t.Context(), tc, nil, nil); err != nil || !ok {
 		t.Fatalf("final intent %v %v", ok, err)
 	}
 	finishTurn(db, dl, "t1", endDone)
@@ -489,7 +489,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 			} else {
 				attrs["provider_failure_kind"] = sample.kind
 			}
-			if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: attrs, Remove: remove}); err != nil {
+			if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: attrs, Remove: remove}); err != nil {
 				t.Fatal(err)
 			}
 			if !sample.legacy {
@@ -522,10 +522,10 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 func TestTurnStatusRetiredIntentDoesNotRetry(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"status_owed": "waiting", "failure_cause": "Model unavailable"}}); err != nil {
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"status_owed": "waiting", "failure_cause": "Model unavailable"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := db.store().DeleteGroup("demo"); err != nil {
+	if _, _, err := db.DeleteGroup("demo"); err != nil {
 		t.Fatal(err)
 	}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
@@ -568,7 +568,7 @@ func TestTurnStatusStopPostsOnce(t *testing.T) {
 func TestTurnStatusLegacyClearedIsAcknowledged(t *testing.T) {
 	db, _ := newProgressTurn(t, &recDeliverer{}, "")
 	key := objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}
-	if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update,
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update,
 		Entity: store.TurnContexts, Key: key, Remove: []string{"attempt_id"},
 		Attrs: map[string]string{"state": store.TurnDone, "status_owed": "cleared"}}); err != nil {
 		t.Fatal(err)
@@ -576,7 +576,7 @@ func TestTurnStatusLegacyClearedIsAcknowledged(t *testing.T) {
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: &recDeliverer{}})
 	loop.StopQueue()
 	loop.recoverStatuses()
-	owed, err := db.store().OwedTurnStatuses(t.Context())
+	owed, err := db.OwedTurnStatuses(t.Context())
 	if err != nil || len(owed) != 0 {
 		t.Fatalf("owed after recovery = %+v, err %v; want none", owed, err)
 	}

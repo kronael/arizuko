@@ -15,11 +15,11 @@ import (
 // received them. The caller holds the chat lock.
 func (l *Loop) drainInbound(chatJID string) error {
 	ctx := context.Background()
-	rows, err := l.db.store().InboundRows(ctx, chatJID)
+	rows, err := l.db.InboundRows(ctx, chatJID)
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	routes, err := l.db.store().RouteTable()
+	routes, err := l.db.RouteTable()
 	if err != nil {
 		return err
 	}
@@ -73,7 +73,7 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 			core.JidPlatform(m.ChatJID) != "slack")
 	threadMention := false
 	if verb != "untrusted" && verb != "mention" && !directReply && m.Topic != "" {
-		stopped, err := l.db.store().ThreadDisengaged(m.ChatJID, m.Topic)
+		stopped, err := l.db.ThreadDisengaged(m.ChatJID, m.Topic)
 		if err != nil {
 			return err
 		}
@@ -93,10 +93,10 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 	message := buildMessageRow(m, ts, verb)
 	// A held tool blocks the agent worker. Its verdict must not queue behind it.
 	if l.handleVerdictCommand(m.ChatJID, message) {
-		return l.db.store().DropInbound(ctx, row.ChatJID, row.ID)
+		return l.db.DropInbound(ctx, row.ChatJID, row.ID)
 	}
 	// Engagement is NOT committed here: the folder is unknown until route
 	// resolution. A claim with an empty folder would make Engaged return
 	// ("", true) and misroute.
-	return l.db.store().AppendInbound(ctx, message, m.IsGroup, routes)
+	return l.db.AppendInbound(ctx, message, m.IsGroup, routes)
 }

@@ -270,7 +270,7 @@ func (l *Loop) Run(ctx context.Context) {
 			l.q.Shutdown()
 			return
 		case <-t.C:
-			attachments, err := l.db.store().DueAttachments(ctx, time.Now())
+			attachments, err := l.db.DueAttachments(ctx, time.Now())
 			if err != nil {
 				slog.Warn("read attachment retries", "err", err)
 			} else {
@@ -431,7 +431,7 @@ func (l *Loop) maybeRecoverTurns(now time.Time) {
 // wakes its chat itself; this is for a row whose append failed and whose chat
 // got no later message, and for the rows a stopped routd left.
 func (l *Loop) wakeAccepted(ctx context.Context) {
-	chats, err := l.db.store().InboundChats(ctx)
+	chats, err := l.db.InboundChats(ctx)
 	if err != nil {
 		slog.Error("read the chats with accepted messages; the next message of a chat wakes it", "err", err)
 		return
@@ -705,7 +705,7 @@ func (r *chatReads) engagedFolder(topic string) (string, bool) {
 	}
 	folder, ok := r.db.Engaged(r.chatJID, topic)
 	if !ok && topic != "" {
-		stopped, err := r.db.store().ThreadDisengaged(r.chatJID, topic)
+		stopped, err := r.db.ThreadDisengaged(r.chatJID, topic)
 		if err != nil {
 			slog.Error("read thread engagement", "jid", r.chatJID, "topic", topic, "err", err)
 			r.remember(topic, "")
@@ -755,7 +755,7 @@ func (l *Loop) advance(chatJID string, last core.Message) {
 		p := reply.(presence)
 		l.pauseProgress(p.jid, p.topic, "")
 	}
-	if err := l.db.store().AdvanceAgentCursor(chatJID, store.MessageCursor(last)); err != nil {
+	if err := l.db.AdvanceAgentCursor(chatJID, store.MessageCursor(last)); err != nil {
 		slog.Error("advance chat cursor", "jid", chatJID, "err", err)
 	}
 }

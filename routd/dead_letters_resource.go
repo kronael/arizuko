@@ -32,7 +32,7 @@ var deadLettersMCPNames = resources.DeadLettersMCPNames
 func (s *Server) deadLettersResource() resreg.Resource {
 	r := resreg.Mount(resources.DeadLettersName)
 	r.Handler = s.deadLettersHandler
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 

@@ -11,7 +11,7 @@ import (
 
 func (s *Server) chatsResource() resreg.Resource {
 	r := resreg.Mount(resources.ChatsName)
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	r.Handler = s.chatsHandler
 	r.Authz = func(_ resreg.Caller, _ resreg.Action, args resreg.Args) (string, map[string]string, error) {
 		jid := args.Str("jid")
@@ -48,7 +48,7 @@ func (s *Server) chatsHandler(_ context.Context, x resreg.Execution) (any, error
 	var err error
 	switch x.Action {
 	case resreg.ActionGet:
-		on, err = s.db.store().ChatThreadReplies(jid)
+		on, err = s.db.ChatThreadReplies(jid)
 	case resreg.ActionUpdate:
 		var pref *bool
 		if value, exists := x.Args["thread_replies"]; exists && value != nil {
@@ -59,10 +59,10 @@ func (s *Server) chatsHandler(_ context.Context, x resreg.Execution) (any, error
 			pref = &v
 			on = v
 		} else {
-			on, err = s.db.store().ChatIsGroup(jid)
+			on, err = s.db.ChatIsGroup(jid)
 		}
 		if err == nil {
-			err = s.db.store().SetChatThreadRepliesInto(x.Writes, jid, pref)
+			err = s.db.SetChatThreadRepliesInto(x.Writes, jid, pref)
 		}
 	default:
 		return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)

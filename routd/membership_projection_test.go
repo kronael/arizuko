@@ -145,8 +145,8 @@ func putEdge(t *testing.T, db *DB, child, parent, addedBy string) error {
 	t.Helper()
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	if err := db.store().PutMembershipInto(ctx, ws, child, parent, addedBy); err != nil {
+	if err := db.PutMembershipInto(ctx, ws, child, parent, addedBy); err != nil {
 		return err
 	}
-	return db.store().Apply(ctx, ws)
+	return db.Apply(ctx, ws)
 }

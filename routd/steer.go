@@ -374,7 +374,7 @@ func (l *Loop) cmdInvite(chatJID, folder, arg, sender string) {
 		l.ack(chatJID, "Invites are managed by onbod; run `arizuko invite` (ONBOD_URL not wired).")
 		return
 	}
-	if _, err := auth.CheckGrant(l.db.store(), auth.Caller{Principal: sender}, auth.Ask{}, auth.Mutation{Row: store.InviteGrantRow(folder + "/")}); err != nil {
+	if _, err := auth.CheckGrant(l.db.Store, auth.Caller{Principal: sender}, auth.Ask{}, auth.Mutation{Row: store.InviteGrantRow(folder + "/")}); err != nil {
 		l.ack(chatJID, "Failed to create invite.")
 		return
 	}
@@ -677,7 +677,7 @@ func (l *Loop) cmdResolveHold(chatJID, folder, arg, sender, verdict string, stan
 		l.ack(chatJID, "Failed: "+err.Error())
 		return
 	}
-	if err := l.db.store().Apply(ctx, ws); err != nil {
+	if err := l.db.Apply(ctx, ws); err != nil {
 		l.ack(chatJID, "Failed: "+err.Error())
 		return
 	}

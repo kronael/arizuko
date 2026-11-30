@@ -22,7 +22,7 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 	for range 3 {
 		processPauseChat(t, l, "web:b")
 	}
-	control, _, _ := db.store().ReadTurnControl(t.Context())
+	control, _, _ := db.ReadTurnControl(t.Context())
 	line := "admission holds the turn"
 	got := logs.String()
 	if n := strings.Count(got, line); n != 1 {
@@ -33,7 +33,7 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 			t.Fatalf("hold line lacks %q: %s", want, got)
 		}
 	}
-	if _, err := db.store().OpenTurnContext("later", "a", "", "web:a", "u", "", nil); err != nil {
+	if _, err := db.OpenTurnContext("later", "a", "", "web:a", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	later, _ := db.GetTurnContext("later")

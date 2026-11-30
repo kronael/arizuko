@@ -21,7 +21,7 @@ func TestTimeoutAfterReplyRecordsFailureAndNotifiesOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, err := db.store().GetTurnResult("demo", "t1")
+	result, err := db.GetTurnResult("demo", "t1")
 	if err != nil || result.Status != "error" || db.TurnFailure("demo", "t1") != renderTurnStatus(turnStatus{phase: "timeout"}) {
 		t.Fatalf("timeout completion = %+v, %v", result, err)
 	}
@@ -52,7 +52,7 @@ func TestTimeoutAfterReplyKeepsRecordedCompletion(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, err := db.store().GetTurnResult("demo", "t1")
+	result, err := db.GetTurnResult("demo", "t1")
 	if err != nil || result.Status != "success" || db.TurnFailure("demo", "t1") != "" {
 		t.Fatalf("recorded completion = %+v, %v", result, err)
 	}

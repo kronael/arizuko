@@ -58,7 +58,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 						t.Fatal(err)
 					}
 					grantMCPTools(t, db, "alice", routeToolNames...)
-					raw := db.obj
+					raw := db.raw()
 					operator := core.Route{ID: id, Seq: 2, Match: "platform=github", Target: "bob"}
 					if action == "set" || point == "snapshot" {
 						operator.Target = "alice"
@@ -73,10 +73,10 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 					if point == "containment" {
 						entity, count = store.Routes, 2
 					}
-					db.obj = &routeVersionSlip{Store: raw, entity: entity, count: count, at: func() {
+					db.setRaw(&routeVersionSlip{Store: raw, entity: entity, count: count, at: func() {
 						fired = true
 						_, mutationErr = store.NewOver(raw).UpdateRoute(id, operator, "")
-					}}
+					}})
 					failure := false
 					if surface != "mcp" {
 						var verifier Verifier

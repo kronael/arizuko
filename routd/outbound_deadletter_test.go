@@ -279,7 +279,7 @@ func TestExpiredPairingGreetingIsNeverDelivered(t *testing.T) {
 	}
 	defer db.Close()
 	now := time.Now()
-	if err := db.store().QueuePairingGreeting(t.Context(), "expired-pair", "chat", "sender", now, "https://example.com", ""); err != nil {
+	if err := db.QueuePairingGreeting(t.Context(), "expired-pair", "chat", "sender", now, "https://example.com", ""); err != nil {
 		t.Fatal(err)
 	}
 	dl := &recDeliverer{}

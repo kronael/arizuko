@@ -23,7 +23,7 @@ import (
 // the row's parent for REST.
 func (s *Server) membershipResource(contain containFn, check grantCheck) resreg.Resource {
 	r := resreg.Mount(resources.ACLMembershipName)
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	r.Handler = func(ctx context.Context, x resreg.Execution) (any, error) {
 		return s.membershipHandler(ctx, x, contain, check)
 	}
@@ -69,7 +69,7 @@ func (s *Server) membershipHandler(ctx context.Context, x resreg.Execution, cont
 	// added_by='pairing' is the whole scope: a role or manifest edge matches
 	// zero rows. The delete conditions on the edge being pairing's, so its
 	// refusal IS the not-found answer, reached from the batch.
-	if err := s.db.store().UnpairInto(x.Writes, child, parent,
+	if err := s.db.UnpairInto(x.Writes, child, parent,
 		resreg.Errorf(http.StatusNotFound,
 			"no pairing between %s and %s to remove", child, parent)); err != nil {
 		return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
@@ -82,7 +82,7 @@ func (s *Server) membershipHandler(ctx context.Context, x resreg.Execution, cont
 func (s *Server) membershipPostBuild(folder, callerSub string, visible func(string) bool, t turnMCP) func(*mcpserver.MCPServer) {
 	contain := func(resreg.Caller, resreg.Action, string) error { return nil }
 	res := s.membershipResource(contain, func(_ resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		return auth.CheckGrant(s.db.store(), turnGranter(t), auth.Ask{Action: "mcp:unpair", Scope: m.Row.Scope}, m)
+		return auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{Action: "mcp:unpair", Scope: m.Row.Scope}, m)
 	})
 	res.Gate = agentAllowGate
 	return mountAgentResource(res, callerSub, folder, visible)
@@ -105,7 +105,7 @@ func (s *Server) mountMembership(mux *http.ServeMux) {
 		return nil
 	}
 	res := s.membershipResource(contain, func(x resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		return auth.CheckGrant(s.db.store(), auth.Caller{Principal: auth.BareSub(x.Caller.Sub)}, auth.Ask{}, m)
+		return auth.CheckGrant(s.db.Store, auth.Caller{Principal: auth.BareSub(x.Caller.Sub)}, auth.Ask{}, m)
 	})
 	// No scope gate: being the edge's parent IS the authorization, and that
 	// check needs the row's parent arg, so it rides contain. resreg's

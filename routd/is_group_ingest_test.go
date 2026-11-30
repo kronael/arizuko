@@ -36,7 +36,7 @@ func TestCronFireLeavesTheChatClassification(t *testing.T) {
 
 	post("adapter inbound", apiv1.Message{ID: "m1", ChatJID: jid,
 		Sender: "telegram:user/1", Content: "hi", IsGroup: stated(true)})
-	isGroup, err := db.store().ChatIsGroup(jid)
+	isGroup, err := db.ChatIsGroup(jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestCronFireLeavesTheChatClassification(t *testing.T) {
 
 	post("cron fire", apiv1.Message{ID: "sched-demo-mem@2026-09-19T06:00:00Z", ChatJID: jid,
 		Sender: "timed", Content: "run the memory task", Timestamp: 1758261600})
-	isGroup, err = db.store().ChatIsGroup(jid)
+	isGroup, err = db.ChatIsGroup(jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestCronFireLeavesTheChatClassification(t *testing.T) {
 	// it is what takes a wrong `true` back off a chat routd saw misclassified.
 	post("adapter says DM", apiv1.Message{ID: "m2", ChatJID: jid,
 		Sender: "telegram:user/1", Content: "hi", IsGroup: stated(false)})
-	isGroup, err = db.store().ChatIsGroup(jid)
+	isGroup, err = db.ChatIsGroup(jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestCronFireOpensAnUnclassifiedChat(t *testing.T) {
 		t.Fatalf("the chats partition is %v and does not name %s: a message sits in a "+
 			"chat nothing feeds and nothing exports", jids, jid)
 	}
-	isGroup, err := db.store().ChatIsGroup(jid)
+	isGroup, err := db.ChatIsGroup(jid)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -220,15 +220,15 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 		t.Fatalf("cursor advanced past the deferred message: %q", got)
 	}
 
-	rows, err := db.store().NewMessagesForChat(context.Background(), "telegram:group/1", "", 10)
+	rows, err := db.Store.NewMessagesForChat(context.Background(), "telegram:group/1", "", 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("read input: %v %v", rows, err)
 	}
-	snapshot, found, err := db.store().ReadAttachmentRetry(context.Background(), rows[0])
+	snapshot, found, err := db.ReadAttachmentRetry(context.Background(), rows[0])
 	if err != nil || !found {
 		t.Fatalf("read retry: %v %v", found, err)
 	}
-	if err := db.store().WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: snapshot.Observed.Key, Attrs: map[string]string{"attachment_retry_at": core.TS(time.Now().Add(-time.Second))}}); err != nil {
+	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: snapshot.Observed.Key, Attrs: map[string]string{"attachment_retry_at": core.TS(time.Now().Add(-time.Second))}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := srv.loop.processGroupMessages("telegram:group/1"); err != nil {

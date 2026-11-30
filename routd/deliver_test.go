@@ -389,7 +389,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 	if statusOf(t, db, bare.ID) != core.MessageStatusFailed {
 		t.Fatal("bare folder must retain failed evidence")
 	}
-	dead, err := db.store().DeadLetters(t.Context(), "", 10)
+	dead, err := db.Store.DeadLetters(t.Context(), "", 10)
 	if err != nil || len(dead) != 2 {
 		t.Fatalf("dead letters=%+v err=%v", dead, err)
 	}
@@ -438,7 +438,7 @@ func TestOutboundAcceptedSendSurvivesStoreFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	db.obj = failOutboundWrite{db.obj}
+	db.setRaw(failOutboundWrite{db.raw()})
 	deliver := &recDeliverer{pid: "accepted"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	rec := doJSON(t, srv.Handler(), "POST", "/v1/outbound", "", apiv1.OutboundRequest{JID: "slack:channel", Text: "hello"})

@@ -65,7 +65,7 @@ func putWebRoute(t *testing.T, d *DB, r WebRouteRow) {
 	if err := d.putWebRouteInto(ws, r); err != nil {
 		t.Fatalf("put web route %s: %v", r.PathPrefix, err)
 	}
-	if err := d.store().Apply(context.Background(), ws); err != nil {
+	if err := d.Apply(context.Background(), ws); err != nil {
 		t.Fatal(err)
 	}
 }

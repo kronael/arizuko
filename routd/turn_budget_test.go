@@ -66,7 +66,7 @@ func TestTurnBudgetEndsTheTurnWithoutOpeningTheBreaker(t *testing.T) {
 	if notices != 1 {
 		t.Fatalf("budget notices = %d, want 1: %+v", notices, dl.sentMsgs())
 	}
-	if got := db.store().TurnFailure("a", "spent"); got != want {
+	if got := db.TurnFailure("a", "spent"); got != want {
 		t.Fatalf("stored cause %q, want %q", got, want)
 	}
 	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "budget") {
@@ -76,7 +76,7 @@ func TestTurnBudgetEndsTheTurnWithoutOpeningTheBreaker(t *testing.T) {
 		t.Fatalf("input replayed: runs in folders %v, want one", got)
 	}
 	tc, _ := db.GetTurnContext("spent")
-	control, exists, err := db.store().ReadTurnControl(t.Context())
+	control, exists, err := db.ReadTurnControl(t.Context())
 	if err != nil || (exists && control.Phase != "closed") {
 		t.Fatalf("control %+v exists=%v err=%v state=%s", control, exists, err, tc.State)
 	}

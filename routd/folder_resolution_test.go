@@ -64,8 +64,8 @@ func TestFolderForJidReadsThePendingBatchOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	reads := &folderMessageReads{Store: db.obj}
-	db.obj = reads
+	reads := &folderMessageReads{Store: db.raw()}
+	db.setRaw(reads)
 	loop := &Loop{db: db}
 	for _, tt := range []struct {
 		jid  string
@@ -117,8 +117,8 @@ func TestBatchResolve_ReadsEachChatFactOnce(t *testing.T) {
 	if err := db.SetEngagement(jid, "", "held", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	reads := &storeQueries{Store: db.obj}
-	db.obj = reads
+	reads := &storeQueries{Store: db.raw()}
+	db.setRaw(reads)
 	batch := func(n int) []core.Message {
 		msgs := make([]core.Message, n)
 		for i := range msgs {

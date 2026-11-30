@@ -96,7 +96,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 			if mode == "delivered" || mode == "social" {
 				wantMark, wantStatus, wantFailure = "✓ working", "success", ""
 			}
-			result, err := db.store().GetTurnResult("demo", "t1")
+			result, err := db.GetTurnResult("demo", "t1")
 			if err != nil || result.Status != wantStatus || db.TurnFailure("demo", "t1") != wantFailure {
 				t.Fatalf("persisted completion=%+v failure=%q err=%v", result, db.TurnFailure("demo", "t1"), err)
 			}
@@ -125,7 +125,7 @@ func (s failedCompletionRead) Query(ctx context.Context, q objstore.Query) ([]ob
 func TestCompletionReadFailureDoesNotFinishTurn(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	wantErr := errors.New("completion read unavailable")
-	db.obj = failedCompletionRead{Store: db.Obj(), err: wantErr}
+	db.setRaw(failedCompletionRead{Store: db.Obj(), err: wantErr})
 	dl := &recDeliverer{}
 	srv.deliver = dl
 	srv.loop.deliver = dl

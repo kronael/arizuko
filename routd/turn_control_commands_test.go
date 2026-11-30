@@ -37,7 +37,7 @@ func TestTurnControlCommandsPreserveQueuedInput(t *testing.T) {
 	if _, err := l.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	control, _, _ := db.store().ReadTurnControl(t.Context())
+	control, _, _ := db.ReadTurnControl(t.Context())
 	for i, text := range []string{"fresh one", "fresh two", "/ping"} {
 		if err := db.PutMessage(core.Message{ID: fmt.Sprint(i), ChatJID: tc.ChatJID,
 			Sender: fmt.Sprint(i), Topic: fmt.Sprint(i), Content: text,
@@ -48,14 +48,14 @@ func TestTurnControlCommandsPreserveQueuedInput(t *testing.T) {
 	dl := &recDeliverer{}
 	l.deliver = dl
 	base := db.Obj()
-	db.obj = refusePending{base}
+	db.setRaw(refusePending{base})
 	if _, err := l.processGroupMessages(tc.ChatJID); err == nil {
 		t.Fatal("command consumed after pending save failed")
 	}
 	if len(dl.sends) != 0 || db.GetAgentCursor(tc.ChatJID) != tc.InputLast {
 		t.Fatal("command response or cursor advance preceded pending save")
 	}
-	db.obj = base
+	db.setRaw(base)
 	if _, err := l.processGroupMessages(tc.ChatJID); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestTurnControlCommandsPreserveQueuedInput(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	after, _, _ := db.store().ReadTurnControl(t.Context())
+	after, _, _ := db.ReadTurnControl(t.Context())
 	if after != control || launches != 1 {
 		t.Fatalf("command or fresh input changed cooldown: %+v launches=%d", after, launches)
 	}
@@ -98,7 +98,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	}
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	runner := &recoveryRunner{run: runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		if _, err := db.store().RecordTurnResult("demo", req.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
+		if _, err := db.RecordTurnResult("demo", req.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
 			t.Error(err)
 		}
 		finishTurn(db, nil, req.TurnID, endDone)
@@ -154,7 +154,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	if db.GetAgentCursor("web:demo") != cursor {
 		t.Fatal("active completion rewound command cursor")
 	}
-	control, exists, err := db.store().ReadTurnControl(t.Context())
+	control, exists, err := db.ReadTurnControl(t.Context())
 	if err != nil || (exists && control.Phase != "closed") {
 		t.Fatalf("intentional stop opened breaker: %+v %v", control, err)
 	}
@@ -169,7 +169,7 @@ type cancelObserver struct {
 
 func (r *cancelObserver) StopFolder(_ context.Context, _, _ string) (runedv1.StopRunResponse, error) {
 	tc, ok := r.db.GetTurnContext(r.turnID)
-	control, _, err := r.db.store().ReadTurnControl(context.Background())
+	control, _, err := r.db.ReadTurnControl(context.Background())
 	r.canceled = ok && tc.State == store.TurnDone && tc.RunReturned && control.ProbeTurnID == ""
 	return runedv1.StopRunResponse{Killed: true}, err
 }
@@ -184,7 +184,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 	if _, err := l.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	before, _, _ := db.store().ReadTurnControl(t.Context())
+	before, _, _ := db.ReadTurnControl(t.Context())
 	r := &cancelObserver{db: db, turnID: tc.TurnID}
 	l.runner = r
 	l.cmdStop(tc.ChatJID, tc.Folder)
@@ -195,7 +195,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 	if _, err := l.q.complete(l, canceled, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
 		t.Fatal(err)
 	}
-	after, _, _ := db.store().ReadTurnControl(t.Context())
+	after, _, _ := db.ReadTurnControl(t.Context())
 	if !after.NextProbeAt.Equal(before.NextProbeAt) || after.ProbeTurnID != "" {
 		t.Fatalf("cancel changed cooldown or retained ownership: %+v", after)
 	}

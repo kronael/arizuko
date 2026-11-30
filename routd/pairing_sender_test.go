@@ -38,7 +38,7 @@ func TestPairingExplicitSender(t *testing.T) {
 				grantMCPTools(t, db, "hq", tool)
 				sock = serveMembershipMCP(t, db, "hq", "folder:hq")
 				for _, child := range []string{sender, "discord:user/B", "discord:user/C"} {
-					if err := db.store().PutMembership(child, parent, store.PairingAddedBy); err != nil {
+					if err := db.PutMembership(child, parent, store.PairingAddedBy); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -68,7 +68,7 @@ func TestPairingExplicitSender(t *testing.T) {
 					t.Fatal(err)
 				}
 				raw := strings.TrimPrefix(out.URL, "https://x.test/pair/")
-				got, err := db.store().PeekPairing(raw)
+				got, err := db.PeekPairing(raw)
 				if err != nil || got != sender {
 					t.Fatalf("pairing bound %q, want %q (A spoke before B): %v", got, sender, err)
 				}

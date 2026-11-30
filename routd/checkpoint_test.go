@@ -144,7 +144,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				if db.GetAgentCursor(jid) >= store.MessageCursor(unread) {
 					t.Fatal("continuation consumed unread input")
 				}
-				if control, exists, err := db.store().ReadTurnControl(context.Background()); err != nil || exists && control.Phase != "closed" {
+				if control, exists, err := db.ReadTurnControl(context.Background()); err != nil || exists && control.Phase != "closed" {
 					t.Fatalf("checkpoint opened failure circuit: %+v, %v", control, err)
 				}
 			})
@@ -239,7 +239,7 @@ func TestCheckpointAfterStop(t *testing.T) {
 // Restart recovery schedules an acknowledged checkpoint once while retaining its bound topic and caller.
 func TestCheckpointRecovery(t *testing.T) {
 	db, _, _, tc, _ := deferredFixture(t)
-	if ok, err := db.store().ClaimDeferredTurn(t.Context(), tc, "attempt", tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := db.ClaimDeferredTurn(t.Context(), tc, "attempt", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim=%t, %v", ok, err)
 	}
 	loop := NewLoop(db, &recoveryRunner{}, LoopConfig{})

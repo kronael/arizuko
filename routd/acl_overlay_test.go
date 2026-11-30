@@ -201,7 +201,7 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 
 	const folder = "w/a/b/c"
 	const jid = "slack:team/channel/c1"
-	if err := db.store().PutGroup(core.Group{Folder: folder}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})

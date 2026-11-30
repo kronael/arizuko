@@ -61,7 +61,7 @@ func (l *Loop) UnroutedChats() ([]UnroutedChat, error) {
 // inboundChatSummary aggregates every chat's inbound human rows; bot rows and
 // the operator's own phone (is_from_me) are not traffic that needs a route.
 func (d *DB) inboundChatSummary() ([]UnroutedChat, error) {
-	rows, err := d.store().InboundChatSummary(context.Background())
+	rows, err := d.InboundChatSummary(context.Background())
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (d *DB) inboundChatSummary() ([]UnroutedChat, error) {
 // lastInboundMessage is the chat's newest inbound human row — the message the
 // loop resolved last.
 func (d *DB) lastInboundMessage(chatJID string) (core.Message, bool, error) {
-	return d.store().LastInboundMessage(context.Background(), chatJID)
+	return d.LastInboundMessage(context.Background(), chatJID)
 }
 
 // handleUnroutedChats serves GET /v1/routing/unrouted — a plain read, not a

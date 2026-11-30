@@ -16,7 +16,7 @@ func TestApprovalWaitReadsOnlyOnTransition(t *testing.T) {
 	if err := base.PutPendingAction(PendingAction{ID: "one", GroupFolder: "atlas", Tool: "delete"}); err != nil {
 		t.Fatal(err)
 	}
-	c := &countingStore{Store: base.obj, reads: map[string]int{}}
+	c := &countingStore{Store: base.raw(), reads: map[string]int{}}
 	db := OpenOver(c)
 	defer db.Close()
 	done := make(chan bool, 1)
@@ -27,7 +27,7 @@ func TestApprovalWaitReadsOnlyOnTransition(t *testing.T) {
 		t.Fatalf("unchanged held row read %d times", got)
 	}
 	key, _ := store.PendingActionKey("one")
-	if err := store.NewOver(base.obj).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.PendingActions, Key: key, Attrs: map[string]string{store.AttrPendStatus: PendingApproved}}); err != nil {
+	if err := store.NewOver(base.raw()).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.PendingActions, Key: key, Attrs: map[string]string{store.AttrPendStatus: PendingApproved}}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -70,12 +70,12 @@ func TestApprovalRegistrationPrecedesRead(t *testing.T) {
 	if err := base.PutPendingAction(PendingAction{ID: "one", GroupFolder: "atlas", Tool: "delete"}); err != nil {
 		t.Fatal(err)
 	}
-	hook := &approvalReadHook{Store: base.obj, afterVersion: true}
+	hook := &approvalReadHook{Store: base.raw(), afterVersion: true}
 	db := OpenOver(hook)
 	defer db.Close()
 	hook.hook = func() {
 		key, _ := store.PendingActionKey("one")
-		if err := store.NewOver(base.obj).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.PendingActions, Key: key, Attrs: map[string]string{store.AttrPendStatus: PendingApproved}}); err != nil {
+		if err := store.NewOver(base.raw()).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.PendingActions, Key: key, Attrs: map[string]string{store.AttrPendStatus: PendingApproved}}); err != nil {
 			t.Error(err)
 		}
 		db.publishApprovalWork(t.Context())
@@ -98,7 +98,7 @@ func TestApprovalWaitRetriesReadFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	base.publishApprovalWork(t.Context())
-	hook := &approvalReadHook{Store: base.obj}
+	hook := &approvalReadHook{Store: base.raw()}
 	hook.fail.Store(true)
 	db := OpenOver(hook)
 	defer db.Close()
@@ -120,14 +120,14 @@ func TestApprovalRemovalEndsWait(t *testing.T) {
 	if err := db.PutPendingAction(PendingAction{ID: "one", GroupFolder: "atlas", Tool: "delete"}); err != nil {
 		t.Fatal(err)
 	}
-	c := &countingStore{Store: db.obj, reads: map[string]int{}}
+	c := &countingStore{Store: db.raw(), reads: map[string]int{}}
 	waiting := OpenOver(c)
 	defer waiting.Close()
 	done := make(chan bool, 1)
 	go func() { _, held := (&Server{db: waiting}).awaitVerdict("one", "delete"); done <- held }()
 	awaitCond(t, "waiter missing", func() bool { return c.count(store.PendingActions) > 0 })
 	key, _ := store.PendingActionKey("one")
-	if err := db.store().WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.PendingActions, Key: key}); err != nil {
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.PendingActions, Key: key}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -158,7 +158,7 @@ func (b *blockedApprovalStore) Query(ctx context.Context, q objstore.Query) ([]o
 }
 func TestApprovalCloseCancelsWorkRead(t *testing.T) {
 	base := memDB(t)
-	blocked := &blockedApprovalStore{Store: base.obj, entered: make(chan struct{})}
+	blocked := &blockedApprovalStore{Store: base.raw(), entered: make(chan struct{})}
 	db := OpenOver(blocked)
 	_, unsubscribe := db.waitForApproval("one")
 	defer unsubscribe()
@@ -178,18 +178,18 @@ func TestApprovalWaitDefersHeldReplacement(t *testing.T) {
 	if err := base.PutPendingAction(PendingAction{ID: "one", GroupFolder: "atlas", Tool: "delete"}); err != nil {
 		t.Fatal(err)
 	}
-	c := &countingStore{Store: base.obj, reads: map[string]int{}}
+	c := &countingStore{Store: base.raw(), reads: map[string]int{}}
 	db := OpenOver(c)
 	defer db.Close()
 	done := make(chan bool, 1)
 	go func() { _, held := (&Server{db: db}).awaitVerdict("one", "delete"); done <- held }()
 	awaitCond(t, "initial read missing", func() bool { return c.count(store.PendingActions) > 0 })
 	sc := store.OwnerScope(store.OwnerRoutd)
-	if ok, err := base.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Update, Entity: sc.Entity, Key: sc.Key, Attrs: map[string]string{"holder": "replace"}}}); err != nil || !ok {
+	if ok, err := base.raw().GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Update, Entity: sc.Entity, Key: sc.Key, Attrs: map[string]string{"holder": "replace"}}}); err != nil || !ok {
 		t.Fatalf("hold scope %v %v", ok, err)
 	}
 	key, _ := store.PendingActionKey("one")
-	if err := base.store().WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.PendingActions, Key: key}); err != nil {
+	if err := base.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.PendingActions, Key: key}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -205,7 +205,7 @@ func TestApprovalWaitDefersHeldReplacement(t *testing.T) {
 		t.Fatal("held replacement authorized the call")
 	case <-time.After(25 * time.Millisecond):
 	}
-	if ok, err := base.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Update, Entity: sc.Entity, Key: sc.Key, Remove: []string{"holder"}}}); err != nil || !ok {
+	if ok, err := base.raw().GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Update, Entity: sc.Entity, Key: sc.Key, Remove: []string{"holder"}}}); err != nil || !ok {
 		t.Fatalf("release scope %v %v", ok, err)
 	}
 	select {

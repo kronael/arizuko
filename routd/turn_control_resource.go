@@ -16,7 +16,7 @@ import (
 
 func (s *Server) turnControlResource() resreg.Resource {
 	r := resreg.Mount(resources.TurnControlName)
-	r.Store, r.Handler = s.db.store(), s.turnControlHandler
+	r.Store, r.Handler = s.db.Store, s.turnControlHandler
 	return r
 }
 
@@ -51,7 +51,7 @@ func (s *Server) turnControlPostBuild(folder, caller string, authorize authorize
 }
 
 func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (any, error) {
-	control, _, err := s.db.store().ReadTurnControl(ctx)
+	control, _, err := s.db.ReadTurnControl(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 		if hold == nil && tc == nil {
 			return nil, resreg.Errorf(http.StatusConflict, "the breaker holds nothing for a later time")
 		}
-		ok, err := s.db.store().RetryNow(ctx, hold, tc, now)
+		ok, err := s.db.RetryNow(ctx, hold, tc, now)
 		if err != nil {
 			return nil, err
 		}

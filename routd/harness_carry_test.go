@@ -48,10 +48,10 @@ func TestHarnessCarry(t *testing.T) {
 		t.Fatal(err)
 	}
 	const harness = `{ "z" : {"unknown": [9007199254740993, "\\u0061"]}, "backend" : "codex" }`
-	if err := db.store().WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"harness":` + harness + `}`, "container_config": `{"MaxChildren":16}`}}); err != nil {
+	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"harness":` + harness + `}`, "container_config": `{"MaxChildren":16}`}}); err != nil {
 		t.Fatal(err)
 	}
-	_, _, containerCfg, err := db.store().GroupConfig("demo")
+	_, _, containerCfg, err := db.GroupConfig("demo")
 	if err != nil || containerCfg["MaxChildren"] != float64(16) {
 		t.Fatalf("container config = %v, %v", containerCfg, err)
 	}
@@ -102,7 +102,7 @@ func TestHarnessCarry(t *testing.T) {
 			t.Fatalf("harness = %q, want %q", got, want.String())
 		}
 	}
-	if err := db.store().SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
+	if err := db.SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
 		t.Fatal(err)
 	}
 	check()
@@ -112,11 +112,11 @@ func TestHarnessCarry(t *testing.T) {
 	if sentConfig["MaxChildren"] != float64(16) {
 		t.Fatalf("dispatched container config = %v", sentConfig)
 	}
-	if err := db.store().SetGroupOpen("demo", false); err != nil {
+	if err := db.SetGroupOpen("demo", false); err != nil {
 		t.Fatal(err)
 	}
 	check()
-	if err := db.store().SetGroupObserveWindow("demo", 10, 20); err != nil {
+	if err := db.SetGroupObserveWindow("demo", 10, 20); err != nil {
 		t.Fatal(err)
 	}
 	check()
@@ -139,7 +139,7 @@ func TestHarnessCarry(t *testing.T) {
 	if err := db.PutGroup(core.Group{Folder: "demo/child"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo/child"}, Attrs: map[string]string{"config": `{"model":"flat-model","effort":"flat-effort"}`}}); err != nil {
+	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo/child"}, Attrs: map[string]string{"config": `{"model":"flat-model","effort":"flat-effort"}`}}); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := loop.dispatchRun(ctx, "demo/child", "topic", "web:child", "turn-child", "timed-isolated:test", "hello", false, false, ""); err != nil || out.Outcome != runedv1.OutcomeOK {
@@ -148,7 +148,7 @@ func TestHarnessCarry(t *testing.T) {
 	if _, ok := env["ARIZUKO_HARNESS"]; ok || strings.Contains(fmt.Sprint(env), "flat-") {
 		t.Fatalf("child env = %v, want no harness and no flat setting", env)
 	}
-	if err := db.store().WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{`}}); err != nil {
+	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{`}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := loop.dispatchRun(ctx, "demo", "topic", "web:demo", "turn", "timed-isolated:test", "hello", false, false, ""); err == nil {

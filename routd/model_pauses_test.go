@@ -128,7 +128,7 @@ func processPauseChat(t *testing.T, l *Loop, jid string) {
 
 func pauseChatInFolder(t *testing.T, db *DB, jid, folder string) {
 	t.Helper()
-	if err := db.store().InsertRouteToken("pause-"+jid, store.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder}); err != nil {
+	if err := db.InsertRouteToken("pause-"+jid, store.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -157,14 +157,14 @@ func TestModelPauseNoticeDurableBeyondAppendWindow(t *testing.T) {
 			n++
 		}
 	}
-	pending, err := db.store().PendingOutbound(t.Context(), time.Now().Add(time.Hour), 500)
+	pending, err := db.Store.PendingOutbound(t.Context(), time.Now().Add(time.Hour), 500)
 	if err != nil || n != 1 || len(pending) != 1 {
 		t.Fatalf("notices=%d pending=%d %v", n, len(pending), err)
 	}
 	dl.failSend = false
 	l.nextRetryAt = time.Time{}
 	l.maybeRetryOutbound(time.Now().Add(time.Hour))
-	if pending, err := db.store().PendingOutbound(t.Context(), time.Now().Add(2*time.Hour), 500); err != nil || len(pending) != 0 {
+	if pending, err := db.Store.PendingOutbound(t.Context(), time.Now().Add(2*time.Hour), 500); err != nil || len(pending) != 0 {
 		t.Fatalf("notice did not retry: %+v %v", pending, err)
 	}
 }
@@ -257,8 +257,8 @@ func (s *deleteGroupAtAdmission) GuardedBatch(ctx context.Context, checks []objs
 func TestMissingGroupAtAdmissionLeavesInputUnanswered(t *testing.T) {
 	db, loop, provider, deliver := pauseFixture(t)
 	pauseInput(t, db, "web:a", "input", "u", "question", time.Now())
-	gate := &deleteGroupAtAdmission{Store: db.obj}
-	db.obj = gate
+	gate := &deleteGroupAtAdmission{Store: db.raw()}
+	db.setRaw(gate)
 	_, err := loop.processGroupMessages("web:a")
 	if !gate.fired || !errors.Is(err, store.ErrGroupMissing) {
 		t.Fatalf("admission: fired=%v err=%v", gate.fired, err)

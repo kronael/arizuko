@@ -290,7 +290,7 @@ func TestPairingMintDiscordChatBindsExplicitSender(t *testing.T) {
 	if got != "discord:dm/200" {
 		t.Fatalf("response chat = %q", got)
 	}
-	if _, err := db.store().RedeemPairing(strings.TrimPrefix(url, "https://x.test/pair/"), "github:alice"); err != nil {
+	if _, err := db.RedeemPairing(strings.TrimPrefix(url, "https://x.test/pair/"), "github:alice"); err != nil {
 		t.Fatal(err)
 	}
 	if !hasEdge(db, sender, "github:alice") || hasEdge(db, "discord:dm/200", "github:alice") {
@@ -322,7 +322,7 @@ func TestPairingMintRequiresInboundSender(t *testing.T) {
 		if _, e := callToolText(t, sock, "issue_pairing_link", map[string]any{"jid": sender, "sender": sender}); e == "" {
 			t.Errorf("pairing accepted unattested sender %s", sender)
 		}
-		if err := db.store().PutMembership(sender, "github:alice", store.PairingAddedBy); err != nil {
+		if err := db.PutMembership(sender, "github:alice", store.PairingAddedBy); err != nil {
 			t.Fatal(err)
 		}
 	}

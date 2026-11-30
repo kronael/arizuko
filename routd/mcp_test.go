@@ -25,7 +25,7 @@ func TestBuildRoutdFnsSendReply(t *testing.T) {
 
 	deliver := &recDeliverer{pid: "pid-9"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
-	if err := db.store().PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutTurnContext("t1", "demo", "", "tg:42", "u1", ""); err != nil {
@@ -141,7 +141,7 @@ func TestRegisterGroupKeepsContainerConfig(t *testing.T) {
 	if err := srv.registerGroup("telegram:777", core.Group{Folder: "ops"}); err != nil {
 		t.Fatalf("registerGroup: %v", err)
 	}
-	got, ok := db.store().GroupByFolder("ops")
+	got, ok := db.GroupByFolder("ops")
 	if !ok || len(got.Config.Mounts) != 1 {
 		t.Fatalf("container_config wiped: ok=%v config=%+v", ok, got.Config)
 	}
@@ -211,7 +211,7 @@ func TestRegisterGroup_RollbackLeavesAnOperatorDeny(t *testing.T) {
 	d := memDB(t)
 	srv := &Server{db: d, groupsDir: t.TempDir()}
 	deny := core.ACLRow{Principal: "google:bob", Action: "mcp:send", Scope: "acme/**", Effect: "deny"}
-	if err := d.store().PutACLRow(deny); err != nil {
+	if err := d.PutACLRow(deny); err != nil {
 		t.Fatal(err)
 	}
 	dropEntity(t, d, store.Routes)
@@ -223,7 +223,7 @@ func TestRegisterGroup_RollbackLeavesAnOperatorDeny(t *testing.T) {
 	if d.GroupExists("acme") {
 		t.Error("the rollback left the groups row it wrote")
 	}
-	rows, err := d.store().ListACLByScope("acme/**")
+	rows, err := d.ListACLByScope("acme/**")
 	if err != nil || len(rows) != 1 {
 		t.Errorf("the rollback removed the operator's deny: %v %v", rows, err)
 	}

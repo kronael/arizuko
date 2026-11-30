@@ -77,7 +77,7 @@ func TestGitHubIngressResponsibilityMentionUsesRoute(t *testing.T) {
 	defer loop.StopQueue()
 	for i, stopped := range []bool{false, true} {
 		if stopped {
-			if err := db.store().BumpEngagement(jid, topic, "fallback", time.Time{}); err != nil {
+			if err := db.BumpEngagement(jid, topic, "fallback", time.Time{}); err != nil {
 				t.Fatal(err)
 			}
 		}

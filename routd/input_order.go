@@ -16,7 +16,7 @@ import (
 var errModelInputOrder = errors.New("older model input pending")
 
 func (l *Loop) oldestModelInput(folder string, first core.Message) (core.Message, error) {
-	turns, err := l.db.store().LiveTurnsInFolder(context.Background(), folder)
+	turns, err := l.db.LiveTurnsInFolder(context.Background(), folder)
 	if err != nil {
 		return core.Message{}, err
 	}
@@ -26,7 +26,7 @@ func (l *Loop) oldestModelInput(folder string, first core.Message) (core.Message
 			l.q.isTopicActive(folder, tc.Topic) {
 			continue
 		}
-		msgs, err := l.db.store().DeferredMessages(context.Background(), tc.InputKeys)
+		msgs, err := l.db.DeferredMessages(context.Background(), tc.InputKeys)
 		if err != nil {
 			return core.Message{}, err
 		}
@@ -34,12 +34,12 @@ func (l *Loop) oldestModelInput(folder string, first core.Message) (core.Message
 			oldest = msgs[0]
 		}
 	}
-	cursors, err := l.db.store().InputCursorsBefore(context.Background(), store.MessageCursor(first))
+	cursors, err := l.db.InputCursorsBefore(context.Background(), store.MessageCursor(first))
 	if err != nil {
 		return core.Message{}, err
 	}
 	for jid, cursor := range cursors {
-		admittedTurns, err := l.db.store().LiveTurnsInChat(context.Background(), jid)
+		admittedTurns, err := l.db.LiveTurnsInChat(context.Background(), jid)
 		if err != nil {
 			return core.Message{}, err
 		}

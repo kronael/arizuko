@@ -38,7 +38,7 @@ func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
 	if _, err := db.PutTurnContext("t1", "demo", "tt", progressJID, "u1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().PutMessage(core.Message{ID: "future", ChatJID: progressJID, Content: "future", Timestamp: time.Now().Add(time.Hour)}); err != nil {
+	if err := db.Store.PutMessage(core.Message{ID: "future", ChatJID: progressJID, Content: "future", Timestamp: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
 	dl := &progressInspectDeliverer{recDeliverer: &recDeliverer{}, db: db}

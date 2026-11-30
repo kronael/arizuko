@@ -29,7 +29,7 @@ type grantCheck func(resreg.Execution, auth.Mutation) (objstore.Version, error)
 func (s *Server) aclResource(check grantCheck) resreg.Resource {
 	r := resreg.Mount(resources.ACLName)
 	r.Handler = func(ctx context.Context, x resreg.Execution) (any, error) { return s.aclHandler(ctx, x, check) }
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 
@@ -39,7 +39,7 @@ func (s *Server) aclResource(check grantCheck) resreg.Resource {
 // endpoints_source_test.go probes this mux to catch it.
 func (s *Server) mountACL(mux *http.ServeMux) {
 	res := s.aclResource(func(x resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		return auth.CheckGrant(s.db.store(), auth.Caller{Principal: x.Caller.Sub}, auth.Ask{}, m)
+		return auth.CheckGrant(s.db.Store, auth.Caller{Principal: x.Caller.Sub}, auth.Ask{}, m)
 	})
 	res.Gate = s.aclRESTGate
 	resreg.RegisterREST(mux, res, s.restCaller(nil))
@@ -159,7 +159,7 @@ func proveACL(x resreg.Execution, check grantCheck, row core.ACLRow, remove bool
 // aclPostBuild mounts the ACL tools with the turn’s policy and visibility.
 func (s *Server) aclPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool, t turnMCP) func(*mcpserver.MCPServer) {
 	res := s.aclResource(func(x resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		return auth.CheckGrant(s.db.store(), turnGranter(t), auth.Ask{Action: "mcp:" + aclMCPNames[x.Action], Scope: argString(x.Args, "scope")}, m)
+		return auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{Action: "mcp:" + aclMCPNames[x.Action], Scope: argString(x.Args, "scope")}, m)
 	})
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
 		if x.Action == resreg.ActionList && !authorize(argString(x.Args, "folder"), "mcp:"+aclMCPNames[x.Action], nil) {
@@ -235,11 +235,11 @@ func (d *DB) grantACLInto(ctx context.Context, ws *store.WriteSet, row core.ACLR
 	if store.OperatorShape(row) {
 		// The edge is the operator role itself, so the cycle walk runs here too
 		// (store.PutMembershipInto).
-		return d.store().PutMembershipInto(ctx, ws, row.Principal, "role:operator", grantedBy)
+		return d.PutMembershipInto(ctx, ws, row.Principal, "role:operator", grantedBy)
 	}
 	row = store.GrantDefaults(row)
 	row.GrantedBy = grantedBy
-	return d.store().PutACLRowInto(ws, row)
+	return d.PutACLRowInto(ws, row)
 }
 
 // revokeACLInto is the remove_acl/DELETE twin of grantACLInto. Its write is
@@ -251,8 +251,8 @@ func (d *DB) revokeACLInto(ws *store.WriteSet, row core.ACLRow, refused error) e
 	// Same raw-row test as the grant guard: keying on scope alone let a
 	// narrow-row revoke strip an operator membership granted separately.
 	if store.OperatorShape(row) {
-		return d.store().RemoveMembershipInto(ws, row.Principal, "role:operator", refused)
+		return d.RemoveMembershipInto(ws, row.Principal, "role:operator", refused)
 	}
 	// The six coordinate fields address exactly one grant.
-	return d.store().RemoveACLRowInto(ws, store.GrantDefaults(row), refused)
+	return d.RemoveACLRowInto(ws, store.GrantDefaults(row), refused)
 }

@@ -22,11 +22,11 @@ func TestTurnControlBusyProbeSpendsRetry(t *testing.T) {
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	processPauseChat(t, l, "web:a")
 	before, _ := db.GetTurnContext("refused")
-	prior, _, _ := db.store().ReadTurnControl(t.Context())
+	prior, _, _ := db.ReadTurnControl(t.Context())
 	p.busy = true
 	providerDue(t, l, "refused")
 	after, _ := db.GetTurnContext("refused")
-	control, _, err := db.store().ReadTurnControl(t.Context())
+	control, _, err := db.ReadTurnControl(t.Context())
 	if err != nil || after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount+1 ||
 		control.Phase != "open" || control.ProbeAttemptID != "" || after.NextAttemptAt.IsZero() ||
 		control.Episode != prior.Episode || control.ProbeTurnID != before.TurnID || control.Reason != "outage" ||
@@ -40,13 +40,13 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	pauseInput(t, db, "web:a", "running", "u", "private input", time.Now())
 	msg, _ := db.MessageByID("web:a", "running")
-	ok, err := db.store().OpenTurnContext("running", "a", "", "web:a", "u", "",
+	ok, err := db.OpenTurnContext("running", "a", "", "web:a", "u", "",
 		&store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := db.GetTurnContext("running")
-	_, _, err = db.store().DeleteGroupStopping(t.Context(), "a", func(context.Context, string) error {
+	_, _, err = db.DeleteGroupStopping(t.Context(), "a", func(context.Context, string) error {
 		_, err := p.srv.recordTurnResultAttempt(tc.TurnID, tc.AttemptID,
 			apiv1.TurnResult{Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}})
 		if err == nil {
@@ -248,7 +248,7 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 				runtime.Gosched()
 			}
 			after, _ := db.GetTurnContext("refused")
-			control, _, _ := db.store().ReadTurnControl(t.Context())
+			control, _, _ := db.ReadTurnControl(t.Context())
 			want := store.TurnPendingRetry
 			if completed {
 				want = store.TurnDone

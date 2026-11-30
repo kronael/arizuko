@@ -213,7 +213,7 @@ func TestGDriveFilesMCP_TargetOutsideTheGrantIsDenied(t *testing.T) {
 	if n := routeCount(t, db); n != 0 {
 		t.Fatalf("a denied register seeded routes: %d", n)
 	}
-	if rows, _ := db.store().ListGDriveFiles(""); len(rows) != 0 {
+	if rows, _ := db.ListGDriveFiles(""); len(rows) != 0 {
 		t.Fatalf("a denied register wrote a binding: %+v", rows)
 	}
 }

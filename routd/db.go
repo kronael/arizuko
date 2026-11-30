@@ -20,16 +20,14 @@ import (
 
 // DB is routd's owner tables: the message/event store + routing rules + turn
 // lifecycle + route tokens. routd is the SOLE appender of messages. Times are
-// core.TSLayout UTC, computed in Go.
+// core.TSLayout UTC, computed in Go. The embedded store is the one seam routd
+// reaches its tables through; SetSecretKeys on it supplies the SECRETS_KEY
+// keyring, and without one a secret read stays ciphertext.
 type DB struct {
-	obj            objstore.Store
+	*store.Store
 	progress       sync.Map
 	verdicts       verdictWaiters
 	disabledGroups []string
-
-	// SECRETS_KEY material, raw. Empty → reads stay ciphertext and writes
-	// store plaintext.
-	secretKeyring [][]byte
 
 	// nil → no refresh; ConnectorSecrets reads the stored value unchanged
 	// (SECURITY.md).
@@ -60,11 +58,6 @@ func (d *DB) sendOutbound(folder string, send func() (string, error)) (string, e
 // near-expiry credentials with. nil-safe (no refresh).
 func (d *DB) SetSurrogate(e *surrogate.Engine) { d.surrogate = e }
 
-// SetSecretKeys supplies the SECRETS_KEY keyring: the active seal key first,
-// retired keys after. Empty/no-call → reads stay ciphertext, writes store
-// plaintext.
-func (d *DB) SetSecretKeys(raws ...[]byte) { d.secretKeyring = raws }
-
 // Open dials the endpoint routd's tables live on and makes them: routd is
 // their OWNER, and a reader dials and makes nothing (store.OpenOwner). routd
 // opens NO sibling owner; every other table is federated over HTTP.
@@ -90,25 +83,25 @@ func Open() (*DB, error) {
 		return nil, err
 	}
 	d := OpenOver(h)
-	if err := d.store().MigrateRouteModes(ctx); err != nil {
+	if err := d.MigrateRouteModes(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.store().MigrateGitHubRouteTopics(ctx); err != nil {
+	if err := d.MigrateGitHubRouteTopics(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.store().MigrateMemberSend(ctx); err != nil {
+	if err := d.MigrateMemberSend(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.store().MigrateGitHubSourceRoutes(ctx); err != nil {
+	if err := d.MigrateGitHubSourceRoutes(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.store().MigrateChatInputSpan(ctx); err != nil {
+	if err := d.MigrateChatInputSpan(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.store().MigrateTurnArchive(ctx); err != nil {
+	if err := d.MigrateTurnArchive(ctx); err != nil {
 		return nil, err
 	}
-	if err := d.store().MigrateStateIndexes(ctx); err != nil {
+	if err := d.MigrateStateIndexes(ctx); err != nil {
 		return nil, err
 	}
 	return d, nil
@@ -141,79 +134,42 @@ func (d *DB) Close() error {
 	return nil
 }
 
-// Obj is this database through objstore's two primitives — how audit reaches
-// it, and how an audited row joins the transaction the mutation runs on.
-func (d *DB) Obj() objstore.Store { return d.store().Obj() }
-
 // PutGroup upserts a group row and binds the folder to role:member in the SAME
 // transaction (store.PutGroupRow, the ONE upsert): a folder with no edge
 // matches zero allow rows and comes up with no messaging tools (BUGS L119).
 func (d *DB) PutGroup(g core.Group) error {
-	return d.store().PutGroupRow(g)
+	return d.PutGroupRow(g)
 }
 
 // GroupExists reports whether folder is a registered group.
 func (d *DB) GroupExists(folder string) bool {
-	_, ok := d.store().GroupByFolder(folder)
+	_, ok := d.GroupByFolder(folder)
 	return ok
-}
-
-// DeleteGroupRow removes the one groups row, for the registration rollback.
-// The purge is `arizuko group rm`, never a routd path (BUGS L669).
-func (d *DB) DeleteGroupRow(folder string) error {
-	return d.store().DeleteGroupRow(folder)
-}
-
-// AllGroups returns every registered group keyed by folder. A read failure
-// answers nil — the caller fails closed.
-func (d *DB) AllGroups() map[string]core.Group {
-	return d.store().AllGroups()
-}
-
-// SetGroupOpen toggles the group's open flag (ambient turn admission).
-func (d *DB) SetGroupOpen(folder string, open bool) error {
-	return d.store().SetGroupOpen(folder, open)
-}
-
-// SetGroupObserveWindow overrides the group's observe-window (messages, chars).
-// A negative value clears the key so the cfg default wins.
-func (d *DB) SetGroupObserveWindow(folder string, msgs, chars int) error {
-	return d.store().SetGroupObserveWindow(folder, msgs, chars)
-}
-
-// AddGroupWatcher subscribes observer to source's ambient context (idempotent).
-func (d *DB) AddGroupWatcher(observer, source string) error {
-	return d.store().AddGroupWatcher(observer, source)
-}
-
-// RemoveGroupWatcher drops the observe_group subscription.
-func (d *DB) RemoveGroupWatcher(observer, source string) error {
-	return d.store().RemoveGroupWatcher(observer, source)
 }
 
 // PutMessage appends one message row; routd is the only writer.
 func (d *DB) PutMessage(m core.Message) error {
 	unlock := lockTurn("\x00append:" + m.ChatJID)
-	_, err := d.store().AppendMessage(m)
+	_, err := d.AppendMessage(m)
 	unlock()
 	return err
 }
 
 func (d *DB) PutOutboundFailure(m core.Message, failure retry.Failure) (retry.Decision, error) {
-	return d.store().PutOutboundFailure(context.Background(), m, failure)
+	return d.Store.PutOutboundFailure(context.Background(), m, failure)
 }
 
 // PutOutbound appends one outbound row and the delivery state it still owes.
 // `sent` writes no delivery item, which is what makes it the absence of one.
 func (d *DB) PutOutbound(m core.Message, status string) error {
-	return d.store().PutOutbound(context.Background(), m, status)
+	return d.Store.PutOutbound(context.Background(), m, status)
 }
 
 // NewMessagesForChat returns one chat's rows after its watermark, oldest first.
 // The cursor is a whole message key, so a row at exactly the cursor instant is
 // consumed once.
 func (d *DB) NewMessagesForChat(jid, cursor string, limit int) ([]core.Message, error) {
-	return d.store().NewMessagesForChat(context.Background(), jid, cursor, limit)
+	return d.Store.NewMessagesForChat(context.Background(), jid, cursor, limit)
 }
 
 // MessagesSince returns one chat's rows strictly after an instant.
@@ -222,7 +178,7 @@ func (d *DB) MessagesSince(chatJID, since string) ([]core.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	return d.store().MessagesSince(chatJID, t)
+	return d.Store.MessagesSince(chatJID, t)
 }
 
 // readStoredInstant parses a cursor or bound the caller holds as text; empty
@@ -241,31 +197,23 @@ func readStoredInstant(v string) (time.Time, error) {
 // MarkDelivered records that the platform accepted an outbound row: its
 // delivery item goes and the platform's own id lands on the message.
 func (d *DB) MarkDelivered(m core.Message, platformID string) error {
-	return d.store().MarkDelivered(context.Background(), m, platformID)
+	return d.Store.MarkDelivered(context.Background(), m, platformID)
 }
 
 // DeadLetter moves an outbound row to the terminal state with its failure count.
 func (d *DB) DeadLetter(p store.PendingMessage, attempts int) error {
-	return d.store().DeadLetter(context.Background(), p, attempts)
+	return d.Store.DeadLetter(context.Background(), p, attempts)
 }
 
 // RecordDeliveryFailure records one failure and its retry decision.
 func (d *DB) RecordDeliveryFailure(p store.PendingMessage, failure retry.Failure) (int, bool, error) {
-	return d.store().RecordDeliveryFailure(context.Background(), p, failure)
+	return d.Store.RecordDeliveryFailure(context.Background(), p, failure)
 }
 
 // PendingOutbound returns the bot rows still owed a delivery at or before
 // cutoff — the outbound retry feed, with each row's attempt count.
 func (d *DB) PendingOutbound(cutoff time.Time, limit int) ([]store.PendingMessage, error) {
-	return d.store().PendingOutbound(context.Background(), cutoff, limit)
-}
-
-// MessageByID resolves a reply target WITHIN one chat, by row id or platform
-// id. The chat bound is not optional: platform_id is per-platform, so an
-// unscoped lookup resolves to a row in another chat and folder, and the caller
-// copies that row's sender, text and topic into this message.
-func (d *DB) MessageByID(chatJID, id string) (core.Message, bool) {
-	return d.store().MessageByID(chatJID, id)
+	return d.Store.PendingOutbound(context.Background(), cutoff, limit)
 }
 
 // TopicByID returns the topic of the row MessageByID matches, so a reply to a
@@ -277,32 +225,20 @@ func (d *DB) TopicByID(chatJID, id string) string {
 	return strings.TrimPrefix(m.Topic, chatJID+"/")
 }
 
-// ClearChatErrored is the dual of MarkChatErrored; dispatch calls it on a
-// clean turn.
-func (d *DB) ClearChatErrored(chatJID string) error {
-	return d.store().ClearChatErrored(chatJID)
-}
-
-// MarkChatErrored flags a chat as errored. The flag surfaces in inspection; it
-// does not block re-feed (the cursor advance is the starvation guard).
-func (d *DB) MarkChatErrored(chatJID string) error {
-	return d.store().MarkChatErrored(chatJID)
-}
-
 // ClearErrored un-flags a chat's errored rows so dispatch feeds them again. It
 // answers how many moved: a retry that retried nothing is not a retry.
 func (d *DB) ClearErrored(chatJID string) (int64, error) {
-	return d.store().ClearErrored(context.Background(), chatJID)
+	return d.Store.ClearErrored(context.Background(), chatJID)
 }
 
 // MarkMessagesErrored flags a failed run's trigger rows for inspection and cleanup.
 func (d *DB) MarkMessagesErrored(msgs []core.Message) error {
-	return d.store().MarkMessagesErrored(context.Background(), msgs)
+	return d.Store.MarkMessagesErrored(context.Background(), msgs)
 }
 
 // DeleteErroredMessages drops a chat's errored rows and their index entries.
 func (d *DB) DeleteErroredMessages(chatJID string) error {
-	_, err := d.store().DeleteErroredMessages(context.Background(), chatJID)
+	_, err := d.Store.DeleteErroredMessages(context.Background(), chatJID)
 	return err
 }
 
@@ -310,7 +246,7 @@ func (d *DB) DeleteErroredMessages(chatJID string) error {
 // chats.errored is the coarse flag; messages.errored is the per-message
 // target.
 func (d *DB) CountErroredChats() int {
-	jids, err := d.store().ErroredChatJIDs()
+	jids, err := d.ErroredChatJIDs()
 	if err != nil {
 		return 0
 	}
@@ -320,98 +256,56 @@ func (d *DB) CountErroredChats() int {
 // ChatJIDs lists every chat the instance has seen — the partition list the
 // startup sweep reads and the archive exports.
 func (d *DB) ChatJIDs() ([]string, error) {
-	return d.store().ChatJIDs(context.Background())
-}
-
-// DailyVolume answers how many human messages each of the last `days` days
-// carried — the usage page's histogram.
-func (d *DB) DailyVolume(ctx context.Context, days int) (map[string]int, error) {
-	return d.store().DailyVolume(ctx, days)
-}
-
-// RecentActivity answers the newest messages across every chat, newest first,
-// optionally paged by an instant the caller has already read past.
-func (d *DB) RecentActivity(ctx context.Context, before string, limit int) ([]store.ActivityRow, error) {
-	return d.store().RecentActivity(ctx, before, limit)
+	return d.Store.ChatJIDs(context.Background())
 }
 
 // SweepActivity drops activity-feed entries past the retention window and
 // answers how many went.
 func (d *DB) SweepActivity(now time.Time) (int, error) {
-	return d.store().SweepActivity(context.Background(), now)
+	return d.Store.SweepActivity(context.Background(), now)
 }
 
 // GetAgentCursor reads the per-chat high-water mark fed to the agent.
 func (d *DB) GetAgentCursor(chatJID string) string {
-	cur, err := d.store().AgentCursor(chatJID)
+	cur, err := d.AgentCursor(chatJID)
 	if err != nil {
 		return ""
 	}
 	return cur
 }
 
-// SetAgentCursor advances the per-chat cursor (upsert).
-func (d *DB) SetAgentCursor(chatJID, cursor string) error {
-	return d.store().SetAgentCursor(chatJID, cursor)
-}
-
-// SetChatIsGroup records whether a chat is a multi-party group.
-func (d *DB) SetChatIsGroup(chatJID string, isGroup bool) error {
-	return d.store().SetChatIsGroup(chatJID, isGroup)
-}
-
 // StickyState returns the @group / #topic navigation pins for a chat.
 func (d *DB) StickyState(chatJID string) (group, topic string) {
-	g, t, err := d.store().StickyPins(chatJID)
+	g, t, err := d.StickyPins(chatJID)
 	if err != nil {
 		return "", ""
 	}
 	return g, t
 }
 
-// SetStickyGroup pins (or clears, when folder=="") the @group navigation
-// target for a chat.
-func (d *DB) SetStickyGroup(chatJID, folder string) error {
-	return d.store().SetStickyGroup(chatJID, folder)
-}
-
-// SetStickyTopic pins (or clears, when topic=="") the #topic navigation
-// target for a chat.
-func (d *DB) SetStickyTopic(chatJID, topic string) error {
-	return d.store().SetStickyTopic(chatJID, topic)
-}
-
-// RoutedToByMessageID returns the folder a message of this chat routed to, or
-// "". Delegation looks it up to send a reply-to-bot back to the authoring
-// child. CHAT-SCOPED without narrowing: a reply names a message in the chat it
-// was sent to.
-func (d *DB) RoutedToByMessageID(chatJID, id string) string {
-	return d.store().RoutedToByMessageID(chatJID, id)
-}
-
 // MarkMessagesObserved flags rows observed and stamps routed_to, so an observe
 // rule (target=folder?observe) ingests them into the folder's ambient context
 // without a turn.
 func (d *DB) MarkMessagesObserved(folder string, msgs []core.Message) error {
-	return d.store().MarkMessagesObserved(context.Background(), folder, msgs)
+	return d.Store.MarkMessagesObserved(context.Background(), folder, msgs)
 }
 
 // Routes returns the route table in resolve order: seq, then id. Every live
 // rule sits at seq 0, so insertion order decides which one answers a chat.
 func (d *DB) Routes() ([]core.Route, error) {
-	return d.store().RouteTable()
+	return d.RouteTable()
 }
 
 // AddRoute appends one route, returning the id it holds.
 func (d *DB) AddRoute(r core.Route) (int64, error) {
-	return d.store().PutRouteRow(r)
+	return d.PutRouteRow(r)
 }
 
 // SetEngagement claims an engagement window for (jid, topic) by folder until
 // now+ttl. Un-audited on purpose: its callers are the per-turn claim sites;
 // operator writes take SetEngagementAudited.
 func (d *DB) SetEngagement(jid, topic, folder string, ttl time.Duration) error {
-	return d.store().BumpEngagement(jid, topic, folder, time.Now().Add(ttl))
+	return d.BumpEngagement(jid, topic, folder, time.Now().Add(ttl))
 }
 
 // SetEngagementAudited is SetEngagement plus its audit_log row in ONE batch —
@@ -419,18 +313,12 @@ func (d *DB) SetEngagement(jid, topic, folder string, ttl time.Duration) error {
 // batch is all-or-nothing, so neither half can outlive the other (objstore/README.md).
 func (d *DB) SetEngagementAudited(ctx context.Context, jid, topic, folder string, ttl time.Duration, ev audit.Event) error {
 	_, rec := audit.WriteFor(ev)
-	return d.store().BumpEngagementWith(ctx, jid, topic, folder, time.Now().Add(ttl), rec)
+	return d.BumpEngagementWith(ctx, jid, topic, folder, time.Now().Add(ttl), rec)
 }
 
 // Engagement is one LIVE engagement window (ROUTING.md). An alias, not a struct:
 // a second copy of the four fields is a second place for the shape to drift.
 type Engagement = store.Engagement
-
-// Engagement returns the live window for (jid, topic). Not live: no row, a NULL
-// deadline or folder, an unparseable deadline, or a deadline already past.
-func (d *DB) Engagement(jid, topic string) (Engagement, bool) {
-	return d.store().Engagement(jid, topic)
-}
 
 // Engaged returns (folder, true) when (jid, topic) has a live engagement.
 func (d *DB) Engaged(jid, topic string) (string, bool) {
@@ -443,7 +331,7 @@ func (d *DB) Engaged(jid, topic string) (string, bool) {
 // (visibleTo). Both filters run in memory: the deadline is TEXT, and a LIKE
 // pattern on a folder containing _ or % would silently widen.
 func (d *DB) ListEngaged(folder string) ([]Engagement, error) {
-	live, err := d.store().LiveEngagements(time.Now())
+	live, err := d.LiveEngagements(time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -456,34 +344,12 @@ func (d *DB) ListEngaged(folder string) ([]Engagement, error) {
 	return out, nil
 }
 
-// SetLastReply seeds the reply-to-bot threading anchor for (jid, topic). It
-// never clobbers engaged_folder on an existing row: a broadcast send from
-// another group would hijack a live engagement window.
-func (d *DB) SetLastReply(jid, topic, msgID, folder string) error {
-	return d.store().SetLastReply(jid, topic, msgID, folder)
-}
-
-// LastReplyID returns the thread anchor for (jid, topic).
-func (d *DB) LastReplyID(jid, topic string) string {
-	return d.store().LastReplyID(jid, topic)
-}
-
 // PutTurnContext binds a turn to (folder, topic, chat_jid) so late callbacks
 // resolve their target from turn_id alone; returnTo is the delegation return
 // address. live=false when the turn is ALREADY terminal: a re-fed batch whose
 // run completed must NOT be resurrected.
 func (d *DB) PutTurnContext(turnID, folder, topic, chatJID, trigger, returnTo string) (bool, error) {
-	return d.store().OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnTo, nil)
-}
-
-// SetTurnAddressed records resolve's fact that a person is owed an answer.
-func (d *DB) SetTurnAddressed(turnID string, addressed bool) error {
-	return d.store().SetTurnAddressed(turnID, addressed)
-}
-
-// IncrementNudged records the delivery nudge handed out under lockTurn.
-func (d *DB) IncrementNudged(turnID string) error {
-	return d.store().IncrementNudged(turnID)
+	return d.OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnTo, nil)
 }
 
 // TurnContext is a turn's bound run-start context.
@@ -491,38 +357,7 @@ type TurnContext = store.TurnContext
 
 // GetTurnContext recovers a turn's context by turn_id.
 func (d *DB) GetTurnContext(turnID string) (TurnContext, bool) {
-	return d.store().TurnContextOf(turnID)
-}
-
-// SetTurnTriggerMsg records the trigger message's platform id — the message a
-// threaded reply roots a new platform thread on.
-func (d *DB) SetTurnTriggerMsg(turnID, msgID string) error {
-	return d.store().SetTurnTriggerMsg(turnID, msgID)
-}
-
-// SetTurnState flips a turn's lifecycle state (running|done|expired).
-func (d *DB) SetTurnState(turnID, state string) error {
-	return d.store().SetTurnState(turnID, state)
-}
-
-// SetRunReturned marks that POST /v1/runs returned: after it, late callbacks
-// 409 turn_done; before it, trailing frames stay valid past an early
-// submit_turn.
-func (d *DB) SetRunReturned(turnID string) error {
-	return d.store().SetRunReturned(turnID)
-}
-
-// SetTurnRunID records the runed-assigned run_id for a turn, the handle
-// linking routd's turn to runed's spawn.
-func (d *DB) SetTurnRunID(turnID, runID string) error {
-	return d.store().SetTurnRunID(turnID, runID)
-}
-
-// TypingJIDsForRun returns the chats whose typing indicator a run owns, one
-// per turn recorded against run_id. Steering is by FOLDER, so a steered turn's
-// chat is not always the running turn's chat (BUGS T1).
-func (d *DB) TypingJIDsForRun(runID string) []string {
-	return d.store().TypingJIDsForRun(runID)
+	return d.TurnContextOf(turnID)
 }
 
 // chatsOwnedBy lists the chats a finished run owed something to: primary plus
@@ -541,69 +376,22 @@ func (d *DB) chatsOwnedBy(primary, runID string) []string {
 	return jids
 }
 
-// RunningTurns lists turns still in state=running or pending_retry — the
-// crash-recovery feed.
-func (d *DB) RunningTurns() ([]TurnContext, error) {
-	return d.store().RunningTurns()
-}
-
-// TurnsSince lists every turn dispatched at or after `since`, in whatever
-// state it reached — the outcome window the answering read folds into counts.
-func (d *DB) TurnsSince(since time.Time) ([]TurnContext, error) {
-	return d.store().TurnsSince(since)
-}
-
 // LastHumanMessage answers a chat's newest row a person wrote, and whether
 // there is one.
 func (d *DB) LastHumanMessage(jid string) (core.Message, bool, error) {
-	return d.store().LastHumanMessage(context.Background(), jid)
+	return d.Store.LastHumanMessage(context.Background(), jid)
 }
 
 // LastBotMessage answers a chat's newest agent reply, and whether there is one.
 func (d *DB) LastBotMessage(jid string) (core.Message, bool, error) {
-	return d.store().LastBotMessage(context.Background(), jid)
-}
-
-// SweepExpiredRunning flips stale running turns older than the timeout to the
-// DISTINCT terminal 'expired' (NOT 'done'), so crash recovery stops re-feeding
-// them without tripping the done-guard on a legitimate re-dispatch.
-func (d *DB) SweepExpiredRunning(timeout time.Duration) (int64, error) {
-	return d.store().SweepExpiredRunning(timeout)
-}
-
-// RecordTurnResult records the agent-submitted outcome and usage for one turn.
-// Returns true on the FIRST record, false on a repeat — the claim that makes
-// one report one delivery.
-func (d *DB) RecordTurnResult(folder, turnID, sessionID, status, failure string,
-	usage store.TurnUsage) (bool, error) {
-	return d.store().RecordTurnResult(folder, turnID, sessionID, status, failure, usage)
-}
-
-// TurnHasBotReply reports whether the agent already delivered a bot message
-// for this turn: the "delivered" fact recordTurnResult and check_turn read.
-// Interim verb="status" rows are excluded: an auto-status must NEVER count as the
-// reply, or the agent's real answer is swallowed (routd/README.md).
-func (d *DB) TurnHasBotReply(chatJID, turnID string) bool {
-	return d.store().TurnHasBotReply(chatJID, turnID)
-}
-
-// LastStatusRow returns the turn's newest verb="status" row, delivered or not
-// (routd/progress.go).
-func (d *DB) LastStatusRow(chatJID, turnID string) (core.Message, bool) {
-	return d.store().LastStatusRow(chatJID, turnID)
-}
-
-// SetMessageContent rewrites a held message's content in the log, so a row
-// edited on the platform reads as the user sees it.
-func (d *DB) SetMessageContent(m core.Message, content string) error {
-	return d.store().SetMessageContent(m, content)
+	return d.Store.LastBotMessage(context.Background(), jid)
 }
 
 // TurnResultRecorded reports whether submit_turn already recorded an outcome
 // for (folder, turn_id), so the run-response backstop lets submit_turn's value
 // win. A FAILED read answers false and says so: both consumers act on a false.
 func (d *DB) TurnResultRecorded(folder, turnID string) bool {
-	recorded, err := d.store().TurnResultRecorded(folder, turnID)
+	recorded, err := d.Store.TurnResultRecorded(folder, turnID)
 	if err != nil {
 		slog.Error("turn result lookup", "folder", folder, "turn_id", turnID, "err", err)
 		return false
@@ -613,86 +401,24 @@ func (d *DB) TurnResultRecorded(folder, turnID string) bool {
 
 // PutSession persists the session_id runed produced for (folder, topic).
 func (d *DB) PutSession(folder, topic, sessionID string) error {
-	return d.store().SetSession(folder, topic, sessionID)
-}
-
-// GetSession returns the persisted session id for (folder, topic) and whether
-// a row exists.
-func (d *DB) GetSession(folder, topic string) (string, bool) {
-	return d.store().GetSession(folder, topic)
-}
-
-// EnsureTopicLineage inserts a sessions row for (folder, topic) with lineage
-// if none exists; parentTopic="" forks from main, and main itself is skipped.
-// inserted=true tells the caller to copy the parent session file.
-func (d *DB) EnsureTopicLineage(folder, topic, parentTopic, newSessionID string) (bool, error) {
-	return d.store().EnsureTopicLineage(folder, topic, parentTopic, newSessionID)
-}
-
-// DeleteSession drops the persisted session for (folder, topic) — the /new
-// command's session reset.
-func (d *DB) DeleteSession(folder, topic string) error {
-	return d.store().DeleteSession(folder, topic)
-}
-
-// ForkTopic seeds a fresh session row for child with its parent topic, fork
-// time and observed_cursor=now, so the child reads only post-fork context.
-// force overwrites an existing child; otherwise a collision returns
-// core.ErrTopicExists.
-func (d *DB) ForkTopic(folder, parent, child, newSessionID string, force bool) error {
-	return d.store().ForkTopic(folder, parent, child, newSessionID, force)
-}
-
-// TopicsPerFolder answers how many topics each folder holds.
-func (d *DB) TopicsPerFolder() (map[string]int, error) {
-	return d.store().TopicsPerFolder()
+	return d.SetSession(folder, topic, sessionID)
 }
 
 // SessionID returns the persisted session id for (folder, topic).
 func (d *DB) SessionID(folder, topic string) string {
-	id, _ := d.store().GetSession(folder, topic)
+	id, _ := d.GetSession(folder, topic)
 	return id
-}
-
-// SetTurnGatewayKey records the sha256 of the turn's gateway key: the gateway
-// names a key in its spend log by that hash, so this is the pointer arizuko
-// keeps in place of a copy of its numbers (routd/README.md).
-func (d *DB) SetTurnGatewayKey(turnID, keyHash string) error {
-	return d.store().SetTurnGatewayKey(turnID, keyHash)
-}
-
-// TurnGatewayKey returns the key hash that metered a turn. Empty means the
-// turn ran with no gateway, so no meter holds a number for it.
-func (d *DB) TurnGatewayKey(turnID string) (string, error) {
-	return d.store().TurnGatewayKey(turnID)
-}
-
-// FolderCap returns the per-day spend cap for a folder in cents; zero is
-// uncapped.
-func (d *DB) FolderCap(folder string) (int, error) {
-	return d.store().FolderCap(folder)
-}
-
-// SetFolderCap writes the per-day spend cap on the groups row; zero is
-// uncapped. The operator write half of FolderCap.
-func (d *DB) SetFolderCap(folder string, cents int) error {
-	return d.store().SetFolderCap(folder, cents)
 }
 
 // LatestSource returns the adapter that delivered the newest real inbound row
 // on a chat, so the Deliverer routes an outbound back the way it came; empty
 // when the chat has no sourced inbound.
 func (d *DB) LatestSource(jid string) string {
-	return d.store().LatestSource(context.Background(), jid)
+	return d.Store.LatestSource(context.Background(), jid)
 }
 
 // OpenOver serves routd from a handle the caller owns and has made the entities
 // on; there is no chain to run.
 func OpenOver(obj objstore.Store) *DB {
-	return &DB{obj: obj}
-}
-
-// TurnFailure answers the agent's own report of why a turn failed.
-func (d *DB) TurnFailure(folder, turnID string) string {
-	return d.store().TurnFailure(folder, turnID)
+	return &DB{Store: store.NewOver(obj)}
 }

@@ -49,7 +49,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (hadOutput bool, r
 	if err := l.drainInbound(chatJID); err != nil {
 		return false, err
 	}
-	cursor, err := l.db.store().AgentCursor(chatJID)
+	cursor, err := l.db.AgentCursor(chatJID)
 	if err != nil {
 		return false, err
 	}
@@ -67,7 +67,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (hadOutput bool, r
 			if rerr != nil {
 				return
 			}
-			cursor, err := l.db.store().AgentCursor(chatJID)
+			cursor, err := l.db.AgentCursor(chatJID)
 			if err != nil {
 				rerr = err
 				return
@@ -107,7 +107,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (hadOutput bool, r
 		return false, nil
 	}
 	owned := map[string]bool{}
-	turns, err := l.db.store().LiveTurnsInChat(context.Background(), chatJID)
+	turns, err := l.db.LiveTurnsInChat(context.Background(), chatJID)
 	if err != nil {
 		return false, err
 	}
@@ -316,7 +316,7 @@ func (l *Loop) advanceFinished(chatJID, folder string, msgs []core.Message, firs
 // context the failed attempt saw (BUGS L58).
 func (l *Loop) advanceObserved(folder string, marks []observedAdvance) {
 	for _, m := range marks {
-		if err := l.db.store().AdvanceObservedCursor(folder, m.topic, m.ts); err != nil {
+		if err := l.db.AdvanceObservedCursor(folder, m.topic, m.ts); err != nil {
 			slog.Error("observed cursor advance failed — the topic re-sees this window next turn",
 				"folder", folder, "topic", m.topic, "ts", m.ts, "err", err)
 		}
@@ -467,7 +467,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 					if saved.NextAttemptAt.After(due) {
 						due = saved.NextAttemptAt
 					}
-					if _, err := l.db.store().RequeueDeferredTurn(ctx, *saved, due); err != nil {
+					if _, err := l.db.RequeueDeferredTurn(ctx, *saved, due); err != nil {
 						return false, "", err
 					}
 				}
@@ -503,7 +503,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		defer func() {
 			current, ok := l.db.GetTurnContext(turnID)
 			if ok && current.State == store.TurnRunning && current.AttemptID == admission.AttemptID && !launched {
-				_, err := l.db.store().RequeueDeferredTurn(ctx, current, requeueAt)
+				_, err := l.db.RequeueDeferredTurn(ctx, current, requeueAt)
 				if err != nil {
 					rerr = err
 				}
@@ -640,7 +640,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			return false, "", err
 		}
 		current, _ := l.db.GetTurnContext(turnID)
-		result, err := l.db.store().GetTurnResult(folder, turnID)
+		result, err := l.db.GetTurnResult(folder, turnID)
 		if err != nil {
 			return false, "", err
 		}
@@ -678,7 +678,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		out.Outcome = runedv1.OutcomeError
 	}
 
-	current, exists, err := l.db.store().ReadTurnContext(ctx, turnID)
+	current, exists, err := l.db.ReadTurnContext(ctx, turnID)
 	if err != nil {
 		return false, "", err
 	}
@@ -717,7 +717,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return false, "", nil
 	}
 	end := endDone
-	result, err := l.db.store().GetTurnResult(folder, turnID)
+	result, err := l.db.GetTurnResult(folder, turnID)
 	if err != nil {
 		return false, "", err
 	}
@@ -790,7 +790,7 @@ func (l *Loop) inheritParentSession(folder, parent, childTopic, childUUID string
 	if l.copyParentSession(folder, parent, childUUID) {
 		return
 	}
-	if err := l.db.store().ClearObservedCursor(folder, childTopic); err != nil {
+	if err := l.db.ClearObservedCursor(folder, childTopic); err != nil {
 		slog.Warn("inheritParentSession: clearing the observed cursor failed — the child topic starts with no context",
 			"folder", folder, "topic", childTopic, "err", err)
 	}
@@ -906,7 +906,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 			}
 		}
 	}
-	harness, agentValue, containerCfg, err := l.db.store().GroupConfig(folder)
+	harness, agentValue, containerCfg, err := l.db.GroupConfig(folder)
 	if err != nil {
 		return runedv1.RunOutcome{}, err
 	}

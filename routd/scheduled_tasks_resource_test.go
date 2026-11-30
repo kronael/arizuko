@@ -287,13 +287,13 @@ func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
 	sock := serveTasksMCP(t, db, "world/a", "folder:world/a")
 
 	// The scheduler fills each seeded task's first run; two days on, both are due.
-	if filled, err := db.store().DueTasks(time.Now()); err != nil || len(filled) != 0 {
+	if filled, err := db.Store.DueTasks(time.Now()); err != nil || len(filled) != 0 {
 		t.Fatalf("first poll claimed %d tasks, err %v; it only fills next_run", len(filled), err)
 	}
 	later := time.Now().Add(48 * time.Hour)
 
 	// The fire: the scheduler claims the due task, enqueues, and asks routd to re-arm.
-	if due, err := db.store().DueTasks(later); err != nil || len(due) != 2 {
+	if due, err := db.Store.DueTasks(later); err != nil || len(due) != 2 {
 		t.Fatalf("DueTasks = %d tasks, err %v; want both seeded tasks", len(due), err)
 	}
 	if err := db.RescheduleTask("task-a", ""); err != nil {
@@ -311,7 +311,7 @@ func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
 	if got.NextRun == nil || !got.NextRun.Equal(moved) {
 		t.Fatalf("next_run = %v, want the job's %v", got.NextRun, moved)
 	}
-	if again, err := db.store().DueTasks(later); err != nil || len(again) != 0 {
+	if again, err := db.Store.DueTasks(later); err != nil || len(again) != 0 {
 		t.Fatalf("next poll claimed %d tasks, err %v; the override must stand", len(again), err)
 	}
 	if got, _ := db.GetTask("task-a"); got.NextRun == nil || !got.NextRun.Equal(moved) {

@@ -33,13 +33,13 @@ var githubSourcesMCPNames = resources.GitHubSourcesMCPNames
 func (s *Server) githubSourcesResource() resreg.Resource {
 	r := resreg.Mount(resources.GitHubSourcesName)
 	r.Handler = s.githubSourcesHandler
-	r.Store = s.db.secretStore()
+	r.Store = s.db.Store
 	return r
 }
 
 func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (any, error) {
 	folder := x.Caller.Folder
-	st := s.db.secretStore()
+	st := s.db.Store
 	switch x.Action {
 	case resreg.ActionList:
 		rows, err := st.ListGitHubSources(folder)

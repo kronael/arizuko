@@ -32,7 +32,7 @@ var auditMCPNames = resources.AuditMCPNames
 func (s *Server) auditResource() resreg.Resource {
 	r := resreg.Mount(resources.AuditName)
 	r.Handler = s.auditHandler
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 

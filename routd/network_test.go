@@ -20,7 +20,7 @@ func TestResolveAllowlist(t *testing.T) {
 		{"acme", "acme.com"},
 		{"acme/eng", "github.com"},
 	} {
-		if err := db.store().AddNetworkRule(r.folder, r.target, "test"); err != nil {
+		if err := db.AddNetworkRule(r.folder, r.target, "test"); err != nil {
 			t.Fatal(err)
 		}
 	}

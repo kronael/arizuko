@@ -39,7 +39,7 @@ type RouteTokenRow struct {
 // ListRouteTokens returns the delivery tokens owned by ownerFolder (no raw
 // token), newest first. Pairing rows are excluded — see store.ListRouteTokens.
 func (d *DB) ListRouteTokens(ownerFolder string) ([]RouteTokenRow, error) {
-	tokens := d.store().ListRouteTokens(ownerFolder)
+	tokens := d.Store.ListRouteTokens(ownerFolder)
 	out := make([]RouteTokenRow, 0, len(tokens))
 	for _, t := range tokens {
 		out = append(out, RouteTokenRow{
@@ -62,7 +62,7 @@ type WebRouteRow struct {
 // WebRoutes lists routes for a folder (or all when empty) in path-prefix
 // order — the coordinate's own order, which proxyd longest-prefix-matches.
 func (d *DB) WebRoutes(folder string) ([]WebRouteRow, error) {
-	routes, err := d.store().AllWebRoutes()
+	routes, err := d.AllWebRoutes()
 	if err != nil {
 		return nil, err
 	}

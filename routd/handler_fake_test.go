@@ -56,7 +56,7 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
+	if err := db.SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
 		t.Fatal(err)
 	}
 	runDB, err := runed.OpenMem()
@@ -113,7 +113,7 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if len(sends) != 1 || sends[0].jid != "web:demo" || !strings.Contains(sends[0].text, "fake: ") || !strings.Contains(sends[0].text, "question") {
 		t.Fatalf("replies = %+v", sends)
 	}
-	info, err := db.store().GetTurnResult("demo", "fake-turn")
+	info, err := db.GetTurnResult("demo", "fake-turn")
 	if err != nil || info.Status != "success" {
 		t.Fatalf("turn result %+v, %v, want success", info, err)
 	}

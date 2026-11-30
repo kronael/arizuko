@@ -106,7 +106,7 @@ func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 		}
 	}
 	runner := runnerFn(func(ctx context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		tc, ok, err := db.store().ReadTurnContext(ctx, input.ID)
+		tc, ok, err := db.ReadTurnContext(ctx, input.ID)
 		if err != nil || !ok {
 			t.Fatalf("read binding: ok=%v err=%v", ok, err)
 		}

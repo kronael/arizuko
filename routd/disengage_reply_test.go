@@ -156,7 +156,7 @@ func TestMemberDisengageRequiresOwnedConversation(t *testing.T) {
 	if _, errText := callToolOverSock(t, sock, "disengage", map[string]any{"jid": foreign, "topic": "thread"}); errText == "" {
 		t.Fatal("member cleared a fresh foreign thread")
 	}
-	if stopped, err := db.store().ThreadDisengaged(foreign, "thread"); err != nil || stopped {
+	if stopped, err := db.ThreadDisengaged(foreign, "thread"); err != nil || stopped {
 		t.Fatalf("foreign thread changed: stopped=%v err=%v", stopped, err)
 	}
 	if _, errText := callToolOverSock(t, sock, "disengage", map[string]any{"jid": jid}); errText != "" {

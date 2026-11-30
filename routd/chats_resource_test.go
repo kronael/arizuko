@@ -68,22 +68,22 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 	if code := put(token, map[string]any{"jid": jid, "thread_replies": "false"}); code != 400 {
 		t.Fatalf("wrong type = %d", code)
 	}
-	if got, err := db.store().ChatThreadReplies(jid); err != nil || got {
+	if got, err := db.ChatThreadReplies(jid); err != nil || got {
 		t.Fatalf("saved preference = %v, %v", got, err)
 	}
-	if got, err := db.store().ChatThreadReplies("discord:g/forged"); err != nil || !got {
+	if got, err := db.ChatThreadReplies("discord:g/forged"); err != nil || !got {
 		t.Fatalf("body jid changed a different chat = %v, %v", got, err)
 	}
 	for _, value := range []map[string]any{{"thread_replies": nil}, {}} {
 		if code := put(token, value); code != 200 {
 			t.Fatalf("reset = %d", code)
 		}
-		if got, err := db.store().ChatThreadReplies(jid); err != nil || !got {
+		if got, err := db.ChatThreadReplies(jid); err != nil || !got {
 			t.Fatalf("reset = %v, %v", got, err)
 		}
 	}
 	row := core.ACLRow{Principal: "service:dashd", Action: "chats:update", Scope: "**", Effect: store.EffectDeny}
-	if err := db.store().AddACLRow(row, ""); err != nil {
+	if err := db.AddACLRow(row, ""); err != nil {
 		t.Fatal(err)
 	}
 	if code := put(token, map[string]any{"jid": jid, "thread_replies": false}); code != 403 {
@@ -93,7 +93,7 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 		t.Fatalf("GET after revoke = %d", code)
 	}
 	row.Action, row.Effect = "chats:get", store.EffectDeny
-	if err := db.store().AddACLRow(row, ""); err != nil {
+	if err := db.AddACLRow(row, ""); err != nil {
 		t.Fatal(err)
 	}
 	if code := read(token); code != 403 {
@@ -131,7 +131,7 @@ func TestChatSettingsAgentTargetScope(t *testing.T) {
 	if _, msg := callToolOverSock(t, sock, "set_chat", map[string]any{"jid": other, "thread_replies": true}); msg == "" {
 		t.Fatal("cross-folder mutation allowed")
 	}
-	if got, err := db.store().ChatThreadReplies(other); err != nil || got {
+	if got, err := db.ChatThreadReplies(other); err != nil || got {
 		t.Fatalf("other chat changed = %v, %v", got, err)
 	}
 	if _, msg := callToolOverSock(t, sock, "get_chat", map[string]any{"jid": other}); msg == "" {

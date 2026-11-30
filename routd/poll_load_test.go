@@ -212,7 +212,7 @@ func countedLoop(t *testing.T) (*DB, *Loop, *countingStore) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { base.Close() })
-	counter := &countingStore{Store: base.obj, reads: map[string]int{}}
+	counter := &countingStore{Store: base.raw(), reads: map[string]int{}}
 	db := OpenOver(counter)
 	l := NewLoop(db, nopRunner{}, LoopConfig{})
 	l.StopQueue()
@@ -258,7 +258,7 @@ func TestTickReadsNoChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer base.Close()
-	counter := &countingStore{Store: base.obj, reads: map[string]int{}}
+	counter := &countingStore{Store: base.raw(), reads: map[string]int{}}
 	db := OpenOver(counter)
 	const chats = 5
 	for i := range chats {
@@ -413,7 +413,7 @@ func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
 		Content: "q", Timestamp: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	gated := &gatedStore{Store: base.obj, gate: make(chan struct{})}
+	gated := &gatedStore{Store: base.raw(), gate: make(chan struct{})}
 	runner := &chanRunner{runs: make(chan string, 4)}
 	l := NewLoop(OpenOver(gated), runner, LoopConfig{Deliver: &recDeliverer{}})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -442,7 +442,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	_ = db.PutGroup(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	open := store.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(time.Hour)}
-	if ok, err := db.store().WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
+	if ok, err := db.WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
 		t.Fatalf("open the breaker: %v %v", ok, err)
 	}
 	runner := &chanRunner{runs: make(chan string, 4)}
@@ -476,14 +476,14 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	clock.Store(open.NextProbeAt.Add(time.Second).UnixNano())
 	probe := open
 	probe.Phase, probe.ProbeTurnID, probe.ProbeAttemptID = "probe", "active-probe", "probe-attempt"
-	if ok, err := db.store().OpenTurnContext(probe.ProbeTurnID, "demo", "", "web:probe", "u", "",
+	if ok, err := db.OpenTurnContext(probe.ProbeTurnID, "demo", "", "web:probe", "u", "",
 		&store.TurnAdmission{AttemptID: probe.ProbeAttemptID}); err != nil || !ok {
 		t.Fatalf("probe turn: %v %v", ok, err)
 	}
 	l.q.mu.Lock()
 	l.q.activeTopics[topicKey{folder: "demo"}] = "web:probe"
 	l.q.mu.Unlock()
-	if ok, err := db.store().WriteTurnControl(t.Context(), &open, probe); err != nil || !ok {
+	if ok, err := db.WriteTurnControl(t.Context(), &open, probe); err != nil || !ok {
 		t.Fatalf("start a probe: %v %v", ok, err)
 	}
 	l.q.tick(l)
@@ -499,7 +499,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	if err := db.SetRunReturned(probe.ProbeTurnID); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := db.store().WriteTurnControl(t.Context(), &probe, open); err != nil || !ok {
+	if ok, err := db.WriteTurnControl(t.Context(), &probe, open); err != nil || !ok {
 		t.Fatalf("reopen the breaker: %v %v", ok, err)
 	}
 	l.q.tick(l)
@@ -535,7 +535,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer base.Close()
-	counter := &partitionStore{Store: base.obj, chats: map[string]int{}}
+	counter := &partitionStore{Store: base.raw(), chats: map[string]int{}}
 	db := OpenOver(counter)
 	_ = db.PutGroup(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
@@ -554,7 +554,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 		}
 	}
 	open := store.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(-time.Second)}
-	if ok, err := db.store().WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
+	if ok, err := db.WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
 		t.Fatalf("open the breaker: %v %v", ok, err)
 	}
 	if err := db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
@@ -654,7 +654,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	if _, err := base.PutTurnContext("live", "demo", "", "web:demo", "u", ""); err != nil {
 		t.Fatal(err)
 	}
-	counter := &scanStore{Store: base.obj, scanned: map[string]int{}}
+	counter := &scanStore{Store: base.raw(), scanned: map[string]int{}}
 	db := OpenOver(counter)
 	l := NewLoop(db, nopRunner{}, LoopConfig{})
 	l.StopQueue()
@@ -679,7 +679,7 @@ func TestRuntimeRecoveryReadsNoRunningRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 40 {
-		if _, err := db.store().OpenTurnContext(fmt.Sprint(i), "eng", "", "chat", "u", "", nil); err != nil {
+		if _, err := db.OpenTurnContext(fmt.Sprint(i), "eng", "", "chat", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}

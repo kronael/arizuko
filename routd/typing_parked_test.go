@@ -118,7 +118,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
 	held := store.TurnControlState{Phase: "open", Episode: "e", NextProbeAt: time.Now().Add(time.Hour)}
-	if ok, err := db.store().WriteTurnControl(t.Context(), nil, held); err != nil || !ok {
+	if ok, err := db.WriteTurnControl(t.Context(), nil, held); err != nil || !ok {
 		t.Fatalf("hold every folder: %v %v", ok, err)
 	}
 	srv.loop.noteParked(jid)
@@ -127,7 +127,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	}
 	elsewhere := held
 	elsewhere.Folder = "other"
-	if ok, err := db.store().WriteTurnControl(t.Context(), &held, elsewhere); err != nil || !ok {
+	if ok, err := db.WriteTurnControl(t.Context(), &held, elsewhere); err != nil || !ok {
 		t.Fatalf("hold another folder: %v %v", ok, err)
 	}
 	srv.loop.noteParked(jid)
@@ -165,7 +165,7 @@ func TestTyping_WaitingThreadSurvivesRootTurnStop(t *testing.T) {
 	const jid, thread = "slack:T/C/U1", "th-1"
 	seedThreadMsg(t, db, srv, jid, thread)
 	// tm1 (root) is consumed by the running turn; only the thread row waits.
-	if err := db.store().AdvanceAgentCursor(jid, store.MessageCursor(core.Message{ID: "tm1"})); err != nil {
+	if err := db.AdvanceAgentCursor(jid, store.MessageCursor(core.Message{ID: "tm1"})); err != nil {
 		t.Fatal(err)
 	}
 	srv.loop.beginProgress(jid, "")

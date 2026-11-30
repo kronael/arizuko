@@ -29,7 +29,7 @@ const (
 func (s *Server) pendingActionsResource() resreg.Resource {
 	r := resreg.Mount(resources.PendingActionsName)
 	r.Handler = s.pendingActionsHandler
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	return r
 }
 

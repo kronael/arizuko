@@ -41,7 +41,7 @@ func placeTurnDelivery(db *DB, tc TurnContext, jid, explicitThread string, reply
 		return p, nil
 	}
 	if reply && p.threadID == "" && p.jid == tc.ChatJID {
-		on, err := db.store().ChatThreadReplies(p.jid)
+		on, err := db.ChatThreadReplies(p.jid)
 		if err != nil {
 			return p, fmt.Errorf("%w: chat thread preference could not be read: %v", chanlib.ErrPermanent, err)
 		}

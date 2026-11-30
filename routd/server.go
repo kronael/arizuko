@@ -484,7 +484,7 @@ func (s *Server) ingestMessage(m apiv1.Message, sub, idemKey string) (string, er
 		return "", &ingressError{400, "bad_request", err.Error()}
 	}
 	accepted := store.InboundRow{ChatJID: m.ChatJID, ID: m.ID, ReceivedAt: time.Now().UTC(), Body: string(body)}
-	if _, err := s.db.store().PutInbound(context.Background(), accepted); err != nil {
+	if _, err := s.db.PutInbound(context.Background(), accepted); err != nil {
 		return "", &ingressError{500, "store_error", err.Error()}
 	}
 	if s.loop != nil {

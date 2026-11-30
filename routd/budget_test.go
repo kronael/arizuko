@@ -26,7 +26,7 @@ func TestReconcileCapsReadFailure(t *testing.T) {
 	if err := db.SetFolderCap("demo", 500); err != nil {
 		t.Fatal(err)
 	}
-	db.obj = capReadFailure{db.obj}
+	db.setRaw(capReadFailure{db.raw()})
 	err := loop.reconcileCaps(context.Background(), "demo", "")
 	cap, _ := fake.teamCap("demo")
 	if err == nil || cap != 500 {

@@ -237,7 +237,7 @@ func (l *Loop) noteParked(chatJID string) {
 	if l.deliver == nil {
 		return
 	}
-	control, _, err := l.db.store().ReadTurnControl(context.Background())
+	control, _, err := l.db.ReadTurnControl(context.Background())
 	if err != nil || control.Holds(l.folderForJid(chatJID)) {
 		return
 	}
@@ -289,7 +289,7 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 	if !ok {
 		return
 	}
-	committed, err := db.store().FinishTurnStatus(context.Background(), tc)
+	committed, err := db.FinishTurnStatus(context.Background(), tc)
 	if err != nil || !committed {
 		slog.Error("persist turn completion", "turn_id", turnID, "err", err)
 		return
@@ -302,7 +302,7 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 		slog.Error("queue status cleanup", "turn_id", turnID, "err", err)
 		return
 	}
-	if err := db.store().AcknowledgeTurnStatus(context.Background(), tc); err != nil {
+	if err := db.AcknowledgeTurnStatus(context.Background(), tc); err != nil {
 		slog.Error("acknowledge status cleanup", "turn_id", turnID, "err", err)
 	}
 }
@@ -313,7 +313,7 @@ func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
 	}
 	unlock := lockTurn(pending.TurnID)
 	defer unlock()
-	current, ok, err := l.db.store().PendingDelivery(context.Background(), pending.Message)
+	current, ok, err := l.db.PendingDelivery(context.Background(), pending.Message)
 	if err != nil {
 		slog.Error("read status delivery", "err", err)
 		return true
@@ -322,7 +322,7 @@ func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
 		return true
 	}
 	if current.StatusRevision == 0 {
-		active, err := l.db.store().ActiveProgress(current.ChatJID, current.Topic, current.TurnID)
+		active, err := l.db.ActiveProgress(current.ChatJID, current.Topic, current.TurnID)
 		if err != nil {
 			slog.Error("read active status", "err", err)
 			return true
@@ -471,7 +471,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 			status = turnStatus{phase: "recovered"}
 		}
 		if row.PlatformID == "" {
-			if err := db.store().QueueStatus(context.Background(), row, renderTurnStatus(turnStatus{phase: "cleared", text: row.Content}), "cleared"); err != nil {
+			if err := db.QueueStatus(context.Background(), row, renderTurnStatus(turnStatus{phase: "cleared", text: row.Content}), "cleared"); err != nil {
 				return err
 			}
 			if err := flushStatus(db, dl, row); err != nil {
@@ -488,11 +488,11 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 	if phase == "timeout" || phase == "silent" || phase == "setup" || phase == "stopped" || phase == "recovered" {
 		phase = "final"
 	}
-	if err := db.store().QueueStatus(context.Background(), row, content, phase); err != nil {
+	if err := db.QueueStatus(context.Background(), row, content, phase); err != nil {
 		return err
 	}
 	if !exists {
-		if err := db.store().AddTurnStatusChat(context.Background(), tc.TurnID, place.jid); err != nil {
+		if err := db.AddTurnStatusChat(context.Background(), tc.TurnID, place.jid); err != nil {
 			return err
 		}
 	}
@@ -511,7 +511,7 @@ func flushStatus(db *DB, dl Deliverer, row core.Message) error {
 	if dl == nil {
 		return nil
 	}
-	pending, ok, err := db.store().PendingDelivery(context.Background(), row)
+	pending, ok, err := db.PendingDelivery(context.Background(), row)
 	if err != nil || !ok {
 		return err
 	}
@@ -547,7 +547,7 @@ func executeStatus(db *DB, dl Deliverer, pending store.PendingMessage) error {
 	if err == nil {
 		return db.MarkDelivered(row, pid)
 	}
-	if saveErr := db.store().FailStatus(context.Background(), pending, retry.FromError(err, time.Now())); saveErr != nil {
+	if saveErr := db.FailStatus(context.Background(), pending, retry.FromError(err, time.Now())); saveErr != nil {
 		return saveErr
 	}
 	return err
@@ -608,7 +608,7 @@ func (l *Loop) publishOwedStatus(tc TurnContext) error {
 }
 
 func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
-	current, ok, err := l.db.store().ReadTurnContext(context.Background(), tc.TurnID)
+	current, ok, err := l.db.ReadTurnContext(context.Background(), tc.TurnID)
 	if err != nil {
 		return err
 	}
@@ -634,11 +634,11 @@ func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
 	if err := l.publishStatusLocked(current, status); err != nil {
 		return err
 	}
-	return l.db.store().AcknowledgeTurnStatus(context.Background(), current)
+	return l.db.AcknowledgeTurnStatus(context.Background(), current)
 }
 
 func (l *Loop) recoverStatuses() {
-	turns, err := l.db.store().OwedTurnStatuses(context.Background())
+	turns, err := l.db.OwedTurnStatuses(context.Background())
 	if err != nil {
 		slog.Error("read owed turn statuses", "err", err)
 		return

@@ -189,7 +189,7 @@ func TestIngress_RewritesAReactionIntoItsVerdict(t *testing.T) {
 	if _, stored := db.MessageByID("tg:1", "react-1"); stored {
 		t.Error("the verdict reaction was stored as a message")
 	}
-	rows, err := db.store().InboundRows(context.Background(), "tg:1")
+	rows, err := db.InboundRows(context.Background(), "tg:1")
 	if err != nil || len(rows) != 0 {
 		t.Errorf("the consumed reaction stayed accepted: %d rows, err %v", len(rows), err)
 	}

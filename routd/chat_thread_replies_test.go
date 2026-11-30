@@ -19,7 +19,7 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.store().WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"thread_replies":0}`}}); err != nil {
+	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"thread_replies":0}`}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -32,10 +32,10 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		var ws store.WriteSet
-		if err := db.store().SetChatThreadRepliesInto(&ws, tc.jid, &tc.on); err != nil {
+		if err := db.SetChatThreadRepliesInto(&ws, tc.jid, &tc.on); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.store().Apply(context.Background(), &ws); err != nil {
+		if err := db.Apply(context.Background(), &ws); err != nil {
 			t.Fatal(err)
 		}
 		threadTurn(t, db, tc.turn, "demo", tc.jid, "trigger")
@@ -62,11 +62,11 @@ func (s chatQueryFailure) Query(ctx context.Context, q objstore.Query) ([]objsto
 func TestChatThreadRepliesReadFailureAndExistingTopic(t *testing.T) {
 	db, srv := newProgressTurn(t, &recDeliverer{canThread: true}, "")
 	tc, _ := db.GetTurnContext("t1")
-	if err := db.store().WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: progressJID}, Attrs: map[string]string{"thread_replies": "invalid"}}); err != nil {
+	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: progressJID}, Attrs: map[string]string{"thread_replies": "invalid"}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, broken := range []objstore.Store{db.obj, chatQueryFailure{db.obj}} {
-		db.obj = broken
+	for _, broken := range []objstore.Store{db.raw(), chatQueryFailure{db.raw()}} {
+		db.setRaw(broken)
 		if _, err := placeTurnDelivery(db, tc, progressJID, "", true); err == nil {
 			t.Fatal("unreadable preference accepted")
 		}

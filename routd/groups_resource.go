@@ -60,7 +60,7 @@ func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, erro
 
 	case resreg.ActionGet:
 		folder := x.Args.Str("folder")
-		group, ok, err := s.db.store().GroupByFolderChecked(folder)
+		group, ok, err := s.db.GroupByFolderChecked(folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -83,10 +83,10 @@ func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, erro
 				changes[key] = value
 			}
 		}
-		if err := s.db.store().AsUser(x.Caller.Sub).SetGroupSettings(x.Args.Str("folder"), changes); err != nil {
+		if err := s.db.AsUser(x.Caller.Sub).SetGroupSettings(x.Args.Str("folder"), changes); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		group, ok, err := s.db.store().GroupByFolderChecked(x.Args.Str("folder"))
+		group, ok, err := s.db.GroupByFolderChecked(x.Args.Str("folder"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

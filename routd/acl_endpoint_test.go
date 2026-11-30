@@ -58,13 +58,13 @@ func TestACLAddEndpoint(t *testing.T) {
 
 func TestOperatorDeniedScopes(t *testing.T) {
 	db, _ := authSrv(t, fakeVerifier{})
-	if err := db.store().AddMembership("op", "role:operator", "test"); err != nil {
+	if err := db.AddMembership("op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if !db.IsOperator("op") {
 		t.Fatal("operator membership must grant admin")
 	}
-	if err := db.store().AddACLRow(core.ACLRow{Principal: "op", Action: "admin", Scope: "**", Effect: "deny"}, ""); err != nil {
+	if err := db.AddACLRow(core.ACLRow{Principal: "op", Action: "admin", Scope: "**", Effect: "deny"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if db.IsOperator("op") {
@@ -88,7 +88,7 @@ func TestACLAddOperatorEndpoint(t *testing.T) {
 		Principal: "github:9", Scope: "**"}); rec.Code != 200 {
 		t.Fatalf("operator POST = %d body=%s", rec.Code, rec.Body.String())
 	}
-	st := db.store()
+	st := db.Store
 	found := false
 	ancs9, err := st.Ancestors("github:9")
 	if err != nil {
@@ -131,7 +131,7 @@ func TestACLRemoveEndpoint(t *testing.T) {
 		Principal: "u1", Scope: "**"}); rec.Code != 200 {
 		t.Fatalf("DELETE operator = %d body=%s", rec.Code, rec.Body.String())
 	}
-	ancsU1, err := db.store().Ancestors("u1")
+	ancsU1, err := db.Ancestors("u1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestACLListEndpointIsOperatorOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.store().PutACLRow(core.ACLRow{Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow"}); err != nil {
+	if err := db.PutACLRow(core.ACLRow{Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := addMembership(db, "op@x", "role:operator", "test"); err != nil {

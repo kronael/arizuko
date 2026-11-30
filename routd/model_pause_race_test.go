@@ -45,7 +45,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 				t.Fatal(err)
 			}
 			keys, _ := turnMessageKeys(msgs)
-			live, err := db.store().OpenTurnContext("held", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "old", InputLast: store.MessageCursor(msgs[0]), InputKeys: keys})
+			live, err := db.OpenTurnContext("held", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "old", InputLast: store.MessageCursor(msgs[0]), InputKeys: keys})
 			if err != nil || !live {
 				t.Fatalf("open: %v %v", live, err)
 			}
@@ -59,8 +59,8 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			}
 			modelPauseDue(t, l)
 			p.blockAt, p.started, p.release = 1, make(chan struct{}), make(chan struct{})
-			gate := &callbackReadGate{Store: db.obj, read: make(chan struct{}), release: make(chan struct{})}
-			db.obj = gate
+			gate := &callbackReadGate{Store: db.raw(), read: make(chan struct{}), release: make(chan struct{})}
+			db.setRaw(gate)
 			result := ipc.TurnResult{TurnID: "held", Status: status, TimedOut: status == "success"}
 			if status == "error" {
 				result.ProviderFailure = &apiv1.ProviderFailure{Reason: "outage"}
@@ -75,7 +75,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			close(gate.release)
 			callbackErr := <-done
 			tc, ok := db.GetTurnContext("held")
-			control, _, err := db.store().ReadTurnControl(t.Context())
+			control, _, err := db.ReadTurnControl(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}

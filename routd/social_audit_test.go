@@ -66,7 +66,7 @@ func socialSrv(t *testing.T) (*DB, *recDeliverer, *Server) {
 	t.Cleanup(func() { db.Close() })
 	dl := &recDeliverer{pid: "pid-1"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.store().SeedItem(t.Context(), store.Groups, []string{"demo"}, map[string]string{}); err != nil {
+	if err := db.SeedItem(t.Context(), store.Groups, []string{"demo"}, map[string]string{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", ""); err != nil {

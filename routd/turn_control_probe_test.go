@@ -24,7 +24,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 				t.Fatal(err)
 			}
 			tc, _ = db.GetTurnContext(tc.TurnID)
-			control, _, _ := db.store().ReadTurnControl(context.Background())
+			control, _, _ := db.ReadTurnControl(context.Background())
 			if control.Phase != "open" || control.ProbeTurnID != tc.TurnID || !control.NextProbeAt.Equal(tc.NextAttemptAt) {
 				t.Fatalf("failure owner: %+v", control)
 			}
@@ -32,7 +32,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			// turn_control_folder_test.go covers the breaker of one folder.
 			held := control
 			control.Folder = ""
-			if ok, err := db.store().WriteTurnControl(context.Background(), &held, control); err != nil || !ok {
+			if ok, err := db.WriteTurnControl(context.Background(), &held, control); err != nil || !ok {
 				t.Fatalf("hold every folder: %v %v", ok, err)
 			}
 			if err := db.PutGroup(core.Group{Folder: "other"}); err != nil {
@@ -44,7 +44,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			unchanged, _, _ := db.store().ReadTurnControl(context.Background())
+			unchanged, _, _ := db.ReadTurnControl(context.Background())
 			if unchanged != control {
 				t.Fatalf("unrelated completion cleared outage: %+v", unchanged)
 			}
@@ -74,7 +74,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			}
 			loop.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 				launches++
-				if _, err := db.store().RecordTurnResult(tc.Folder, tc.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
+				if _, err := db.RecordTurnResult(tc.Folder, tc.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
 					t.Fatal(err)
 				}
 				finishTurn(db, nil, tc.TurnID, endDone)
@@ -93,7 +93,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			if _, err := loop.replay(tc.TurnID); err != nil {
 				t.Fatal(err)
 			}
-			current, _, _ := db.store().ReadTurnControl(context.Background())
+			current, _, _ := db.ReadTurnControl(context.Background())
 			if newerFailure {
 				if current.Phase == "closed" || current.Episode == control.Episode || !current.NextProbeAt.Equal(control.NextProbeAt) {
 					t.Fatalf("stale probe cleared newer episode or changed cooldown: %+v", current)
@@ -121,7 +121,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 			}
 			tc, _ = db.GetTurnContext(tc.TurnID)
 		}
-		control, _, _ := db.store().ReadTurnControl(context.Background())
+		control, _, _ := db.ReadTurnControl(context.Background())
 		if tc.State != store.TurnDone || tc.RetryCount != 9 || control.Phase != "open" ||
 			control.ProbeTurnID != "" || !control.NextProbeAt.Equal(now.Add(time.Hour)) {
 			t.Fatalf("exhaustion: turn=%+v control=%+v", tc, control)
@@ -137,7 +137,7 @@ func TestTurnControlProbeFence(t *testing.T) {
 		if _, _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); err != nil || launches != 11 {
 			t.Fatalf("due successor: launches=%d err=%v", launches, err)
 		}
-		control, _, _ = db.store().ReadTurnControl(context.Background())
+		control, _, _ = db.ReadTurnControl(context.Background())
 		successor, _ := db.GetTurnContext(fresh.ID)
 		if control.NextProbeAt.Before(now.Add(time.Hour)) || successor.NextAttemptAt.Before(now.Add(time.Hour)) {
 			t.Fatalf("successor shortened cooldown: turn=%+v control=%+v", successor, control)

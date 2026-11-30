@@ -61,7 +61,7 @@ func TestAttachmentRetryAfterAndInlineCleanup(t *testing.T) {
 	if err != nil || len(files) != 0 {
 		t.Fatalf("files: %v %v", files, err)
 	}
-	work, found, err := db.store().ReadAttachmentRetry(context.Background(), *msg)
+	work, found, err := db.ReadAttachmentRetry(context.Background(), *msg)
 	if err != nil || !found || work.Failures != 1 || work.NextAt.Before(before.Add(600*time.Second)) {
 		t.Fatalf("retry: %+v %v", work, err)
 	}
@@ -88,7 +88,7 @@ func TestSavedTurnAttachmentPostponesWithoutSpendingRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc := store.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now}
-	if ok, err := db.store().SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
+	if ok, err := db.SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
 	before, _ := db.GetTurnContext(tc.TurnID)
@@ -114,11 +114,11 @@ func TestAttachmentTenthFailureIsTerminalOnce(t *testing.T) {
 	if err := db.PutMessage(*msg); err != nil {
 		t.Fatal(err)
 	}
-	snap, _, err := db.store().ReadAttachmentRetry(context.Background(), *msg)
+	snap, _, err := db.ReadAttachmentRetry(context.Background(), *msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := db.store().DeferAttachments(context.Background(), snap, retry.Decision{Failures: 9, NextAt: time.Now().Add(-time.Second)}, ""); err != nil || !ok {
+	if ok, err := db.DeferAttachments(context.Background(), snap, retry.Decision{Failures: 9, NextAt: time.Now().Add(-time.Second)}, ""); err != nil || !ok {
 		t.Fatalf("seed: %v %v", ok, err)
 	}
 	if err := loop.enrichAttachments(context.Background(), msg, "demo", true); err != nil {
@@ -130,7 +130,7 @@ func TestAttachmentTenthFailureIsTerminalOnce(t *testing.T) {
 	if requests != 1 || strings.Count(msg.Content, "unavailable=") != 1 {
 		t.Fatalf("terminal: requests=%d content=%q", requests, msg.Content)
 	}
-	work, _, err := db.store().ReadAttachmentRetry(context.Background(), *msg)
+	work, _, err := db.ReadAttachmentRetry(context.Background(), *msg)
 	if err != nil || work.State != "failed" || work.Failures != 10 || work.Message.Attachments != string(raw) {
 		t.Fatalf("state: %+v %v", work, err)
 	}
@@ -140,7 +140,7 @@ func TestAttachmentFailedCommitKeepsCallerAndSearch(t *testing.T) {
 	db, loop, groups := enrichLoop(t, mediaConfig{Enabled: true, MaxBytes: 1024})
 	msg := &core.Message{ID: "changed", ChatJID: "tg:chat", Content: "original", Timestamp: time.Now().UTC()}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if err := db.store().SetMessageContent(*msg, "edited"); err != nil {
+		if err := db.SetMessageContent(*msg, "edited"); err != nil {
 			t.Error(err)
 		}
 		_, _ = w.Write([]byte("file"))
@@ -217,7 +217,7 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 					t.Fatal(err)
 				}
 				tc := store.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now.Add(-time.Second)}
-				if ok, err := db.store().SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
+				if ok, err := db.SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
 					t.Fatalf("save: %v %v", ok, err)
 				}
 			}
@@ -241,7 +241,7 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("startup did not dispatch legacy input")
 			}
-			work, found, err := db.store().ReadAttachmentRetry(context.Background(), msg)
+			work, found, err := db.ReadAttachmentRetry(context.Background(), msg)
 			if err != nil || !found || work.State != "pending" || work.Failures != 1 || work.NextAt.IsZero() {
 				t.Fatalf("legacy retry: %+v %v", work, err)
 			}

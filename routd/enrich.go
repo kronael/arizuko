@@ -73,7 +73,7 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	if !l.media.Enabled || msg.Attachments == "" {
 		return nil
 	}
-	snapshot, found, err := l.db.store().ReadAttachmentRetry(ctx, *msg)
+	snapshot, found, err := l.db.ReadAttachmentRetry(ctx, *msg)
 	if err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 			}
 			if !decision.Stop {
 				cleanup()
-				committed, err := l.db.store().DeferAttachments(ctx, snapshot, decision, "")
+				committed, err := l.db.DeferAttachments(ctx, snapshot, decision, "")
 				if err != nil {
 					return err
 				}
@@ -193,9 +193,9 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	content := msg.Content + extra.String()
 	var committed bool
 	if terminal != nil {
-		committed, err = l.db.store().DeferAttachments(ctx, snapshot, *terminal, content)
+		committed, err = l.db.DeferAttachments(ctx, snapshot, *terminal, content)
 	} else {
-		committed, err = l.db.store().CompleteAttachments(ctx, snapshot, content)
+		committed, err = l.db.CompleteAttachments(ctx, snapshot, content)
 	}
 	if err != nil || !committed {
 		cleanup()

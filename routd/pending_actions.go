@@ -85,7 +85,7 @@ func (d *DB) PutPendingAction(p PendingAction) error {
 	if p.CreatedAt == "" {
 		p.CreatedAt = time.Now().UTC().Format(time.RFC3339)
 	}
-	err = d.store().WriteEntities(context.Background(), nil, objstore.Write{
+	err = d.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Put, Entity: store.PendingActions, Key: key, Attrs: pendingAttrs(p),
 	})
 	return err
@@ -178,7 +178,7 @@ func (d *DB) setPendingAttr(id, name, value string) error {
 	if err != nil {
 		return err
 	}
-	err = d.store().WriteEntities(context.Background(), nil, objstore.Write{
+	err = d.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Update, Entity: store.PendingActions, Key: key,
 		Attrs: map[string]string{name: value},
 	})
@@ -332,7 +332,7 @@ func (d *DB) resolveHoldInto(ctx context.Context, ws *store.WriteSet, id, verdic
 	if verdict == PendingApproved && standing {
 		mutations = append(mutations, auth.Mutation{Row: skipApprovalRow(held, reviewer)})
 	}
-	v, err := auth.CheckGrant(d.store(), auth.Caller{Principal: reviewer}, auth.Ask{Action: "admin", Scope: held.GroupFolder}, mutations...)
+	v, err := auth.CheckGrant(d.Store, auth.Caller{Principal: reviewer}, auth.Ask{Action: "admin", Scope: held.GroupFolder}, mutations...)
 	if err != nil {
 		return PendingAction{}, fmt.Errorf("%w: answering a held call in %q: %v", ErrPendingForbidden, held.GroupFolder, err)
 	}
@@ -365,7 +365,7 @@ func (d *DB) expirePendingAction(id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return d.store().TryWriteEntities(context.Background(), nil, objstore.Write{
+	return d.TryWriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Update, Entity: store.PendingActions, Key: key,
 		Attrs: map[string]string{store.AttrPendStatus: PendingExpired},
 		Cond: objstore.Cond{Where: []objstore.Cmp{

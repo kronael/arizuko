@@ -24,7 +24,7 @@ const nearExpiryWindow = 60 * time.Second
 // an optimistic expires_in leaves the stored expiry looking healthy while the
 // token is already dead.
 func (d *DB) refreshOAuth(userSub string, required []string, out map[string]string, force bool) error {
-	rows, err := d.secretStore().UserOAuthSecrets(userSub, required)
+	rows, err := d.UserOAuthSecrets(userSub, required)
 	if err != nil {
 		slog.Warn("surrogate: read oauth rows", "sub", userSub, "err", err)
 		return nil // best-effort: don't fail the connector call on a read error
@@ -38,7 +38,7 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 		tok, rerr := d.surrogate.Refresh(context.Background(), oa.Provider, oa.Refresh)
 		if rerr != nil {
 			if errors.Is(rerr, surrogate.ErrReconnect) {
-				if cerr := d.secretStore().ClearOAuthSecret(userSub, oa.Key); cerr != nil {
+				if cerr := d.ClearOAuthSecret(userSub, oa.Key); cerr != nil {
 					slog.Warn("surrogate: clear revoked row", "sub", userSub, "key", oa.Key, "err", cerr)
 				}
 				delete(out, oa.Key)
@@ -57,7 +57,7 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 				"sub", userSub, "key", oa.Key, "provider", oa.Provider, "err", rerr)
 			continue
 		}
-		if uerr := d.secretStore().UpdateOAuthSecret(userSub, oa.Key, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope); uerr != nil {
+		if uerr := d.UpdateOAuthSecret(userSub, oa.Key, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope); uerr != nil {
 			slog.Warn("surrogate: write refreshed row", "sub", userSub, "key", oa.Key, "err", uerr)
 		}
 		out[oa.Key] = tok.Access

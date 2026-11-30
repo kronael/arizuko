@@ -38,7 +38,7 @@ var tasksMCPNames = resources.ScheduledTasksMCPNames
 
 func (s *Server) scheduledTasksResource(contain containFn, elevated bool) resreg.Resource {
 	r := resreg.Mount(resources.ScheduledTasksName)
-	r.Store = s.db.store()
+	r.Store = s.db.Store
 	r.Handler = func(ctx context.Context, x resreg.Execution) (any, error) {
 		return s.scheduledTasksHandler(ctx, x, contain, elevated)
 	}
@@ -53,7 +53,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		if _, rest := x.Caller.Claims["jwt_folder"]; rest {
 			all = x.Caller.Folder == ""
 		}
-		tasks, err := s.db.store().ListTasksChecked(x.Caller.Folder, all)
+		tasks, err := s.db.ListTasksChecked(x.Caller.Folder, all)
 		if err != nil {
 			return nil, err
 		}
@@ -104,7 +104,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 			}
 		}
 		taskID := fmt.Sprintf("task-%d-%s", time.Now().UnixMilli(), uuid.New().String()[:8])
-		if err := s.db.store().CreateTaskInto(x.Writes, core.Task{
+		if err := s.db.CreateTaskInto(x.Writes, core.Task{
 			ID: taskID, Owner: targetFolder, ChatJID: targetJid,
 			Prompt: prompt, Cron: cronStore, NextRun: nextRun,
 			Status: core.TaskActive, Created: time.Now(), ContextMode: contextMode,
@@ -128,11 +128,11 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		var err error
 		switch x.Action {
 		case tasksActionPause:
-			err = s.db.store().SetTaskStatusInto(x.Writes, taskID, core.TaskPaused, gone)
+			err = s.db.SetTaskStatusInto(x.Writes, taskID, core.TaskPaused, gone)
 		case tasksActionResume:
-			err = s.db.store().ResumeTaskInto(x.Writes, task, gone)
+			err = s.db.ResumeTaskInto(x.Writes, task, gone)
 		case tasksActionCancel:
-			err = s.db.store().DeleteTaskInto(x.Writes, taskID)
+			err = s.db.DeleteTaskInto(x.Writes, taskID)
 		}
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
@@ -172,14 +172,14 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		var err error
 		switch {
 		case status == core.TaskActive && nextRun == "" && task.Status == core.TaskPaused:
-			err = s.db.store().ResumeTaskInto(x.Writes, task, gone)
+			err = s.db.ResumeTaskInto(x.Writes, task, gone)
 		default:
 
 			if status == "" && nextRun != "" &&
 				(task.Status == core.TaskCompleted || task.Status == store.TaskStatusFiring) {
 				status = core.TaskActive
 			}
-			err = s.db.store().PatchTaskInto(x.Writes, taskID, status, nextRun, gone)
+			err = s.db.PatchTaskInto(x.Writes, taskID, status, nextRun, gone)
 		}
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
