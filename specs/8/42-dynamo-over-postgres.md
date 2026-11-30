@@ -627,8 +627,9 @@ scope is a folder ──► store.ScanFolders   message_folders[folder] for each
 - **Chat scope.** One `Query` for each page of the chat's partition: `LtKey`
   on the position of the last row read, `Descending`, `Limit` 1,000, `Project`
   on `content`, `sender`, `routed_to` and the two flags.
-- **Folder scope.** The folders of the subtree are the keys of
-  `message_folder_counts` under the scope: one `Query`. The scan reads each
+- **Folder scope.** The folders of the subtree are the keys of the `groups`
+  partition under the scope: one `Query`. A message routed to a folder that is
+  no longer a group is found by its chat, not by the folder. The scan reads each
   folder's `message_folders` partition as it reads a chat and merges the
   pointers newest first. One ranged read for each chat gives the messages
   behind a page of pointers. A chat whose messages go to more than one folder

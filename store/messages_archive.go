@@ -268,12 +268,7 @@ func (s *Store) importMessageBatch(ctx context.Context, rows []ArchiveMessageRow
 		if held[key.Partition][key.Sort] {
 			continue
 		}
-		var committed bool
-		if folder := writes[0].Attrs[attrMsgRoutedTo]; folder != "" {
-			committed, err = s.tryCountFolderMessageBy(ctx, folder, 1, writes)
-		} else {
-			committed, err = s.TryWriteEntities(ctx, nil, writes...)
-		}
+		committed, err := s.TryWriteEntities(ctx, nil, writes...)
 		if err != nil {
 			return staged, refused, fmt.Errorf("import message %s: %w", key.Sort, err)
 		}

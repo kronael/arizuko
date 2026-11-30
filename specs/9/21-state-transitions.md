@@ -1488,7 +1488,7 @@ The change moves forward only, and a live row needs no rewrite.
 | 7    | `run_turns` and `status_chats` removed                                | done                                  |
 | 8    | index writes: only new pointer keys; no read before an absence `Put`  | done                                  |
 | 9    | `turn_context` and `chats` leave the pointer index                    | done; `Indexed` stays, see below      |
-| 10   | `message_folder_counts` removed                                       | planned                               |
+| 10   | `message_folder_counts` removed                                       | done                                  |
 
 `chats` and `turn_context` keep the `Indexed` wrapper with no pointer keys.
 About 25 writers set their attributes, and the wrapper gives each write its

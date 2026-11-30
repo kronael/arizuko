@@ -134,6 +134,7 @@ func TestEnrichmentRewritesWhatAnswers(t *testing.T) {
 // is what a folder scope reads.
 func TestObservingPutsTheMessageInTheFolderScope(t *testing.T) {
 	db := memDB(t)
+	putGroups(t, db, []string{"atlas/eng"})
 	m := core.Message{
 		ID: "m1", ChatJID: "tg:1", Sender: "u", Content: "ambient budget note",
 		Timestamp: time.Now(),
@@ -158,10 +159,21 @@ func TestObservingPutsTheMessageInTheFolderScope(t *testing.T) {
 	}
 }
 
+// putGroups registers folders: a folder scope searches the groups under it.
+func putGroups(t *testing.T, db *DB, folders []string) {
+	t.Helper()
+	for _, folder := range folders {
+		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // A folder scope merges the chats that route into the subtree, newest first,
 // and each hit is reported under the chat it was written in.
 func TestAFolderScopeMergesItsChatsNewestFirst(t *testing.T) {
 	db := memDB(t)
+	putGroups(t, db, []string{"world/z", "world/a", "other"})
 	now := time.Now()
 	for i, m := range []struct{ id, jid, folder string }{
 		{"z1", "tg:zulu", "world/z"},
@@ -195,6 +207,7 @@ func TestAFolderScopeMergesItsChatsNewestFirst(t *testing.T) {
 // calls together return each hit one time.
 func TestAnIncompleteSearchContinuesFromSearchedTo(t *testing.T) {
 	db := memDB(t)
+	putGroups(t, db, []string{"world"})
 	now := time.Now().Add(-time.Hour)
 	for i := range 7 {
 		if err := db.PutMessage(core.Message{
@@ -247,6 +260,7 @@ func TestFindMessagesRefusesABoundThatIsNotAnInstant(t *testing.T) {
 func TestRESTFindMessagesConfinesTheScopeBeforeTheSearch(t *testing.T) {
 	read := []string{"chats:read:own_group"}
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: read, folder: "alice"})
+	putGroups(t, db, []string{"alice", "bob"})
 	now := time.Now().Add(-time.Hour)
 	for i := range 6 {
 		folder, jid := "bob", "web:bob"

@@ -390,8 +390,6 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 	parts := strings.Split(before.Key.Sort, store.KeySep)
 	arity := 0
 	switch entity {
-	case store.MessageFolderCounts:
-		after.Key.Sort = mapping.identity(before.Key.Sort)
 	case store.Groups:
 		after.Key.Sort = mapping.folder(before.Key.Sort)
 	case store.Chats, store.Onboarding:
@@ -459,7 +457,8 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 		after.Key.Partition = mapping.identity(before.Key.Partition)
 	case runstore.SessionLog:
 		after.Key.Partition = mapping.folder(before.Key.Partition)
-	case store.TurnControl, store.RouteTokens, store.ScheduledTasks, store.PendingActions, store.GitHubSources, store.GDriveFiles, store.PaneSessions, store.Counters, store.UserProfiles, store.TaskRunLogs, store.TurnContexts, store.TurnArchive, store.MessageActivity, store.MessageDelivery, store.OnboardingGates, store.Invites, store.InviteRedemptions, store.ScopeEntity, runstore.Spawns, authstore.SigningKeys, authstore.SigningKeySlot, authstore.AuthUsers, authstore.OAuthIdentities, authstore.RefreshTokens, authstore.RefreshFamilies, chanstore.OutboundDedup, chanstore.InboundPending, chanstore.FileURL, chanstore.AckMark, emaistore.EmailThreads, emaistore.EmailMsgIDs:
+	case store.TurnControl, store.RouteTokens, store.ScheduledTasks, store.PendingActions, store.GitHubSources, store.GDriveFiles, store.PaneSessions, store.Counters, store.UserProfiles, store.TaskRunLogs, store.TurnContexts, store.TurnArchive, store.MessageActivity, store.MessageDelivery, store.OnboardingGates, store.Invites, store.InviteRedemptions, store.ScopeEntity, runstore.Spawns, authstore.SigningKeys, authstore.SigningKeySlot, authstore.AuthUsers, authstore.OAuthIdentities, authstore.RefreshTokens, authstore.RefreshFamilies, chanstore.OutboundDedup, chanstore.InboundPending, chanstore.FileURL, chanstore.AckMark, emaistore.EmailThreads, emaistore.EmailMsgIDs,
+		"run_turns", "message_folder_counts":
 	default:
 		return after, fmt.Errorf("unclassified coordinate schema %s.%s", owner, entity)
 	}

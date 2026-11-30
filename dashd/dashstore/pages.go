@@ -2,6 +2,7 @@ package dashstore
 
 import (
 	"context"
+
 	"github.com/kronael/arizuko/core"
 
 	"github.com/kronael/arizuko/groupfolder"
@@ -132,24 +133,19 @@ type MessageActivity struct {
 // messages is absent from the map rather than present with a zero, so the
 // caller can tell "never used" from "used and counted zero".
 //
-// THE COUNT IS AN ATTRIBUTE, NOT A GROUP BY. The statement this replaces scanned
-// every message and folded it by `routed_to`; the count now lives on the folder,
-// moved by the same write that files the message, so all 95 folders come back in
-// ONE read. The last-active instant is the newest key of each folder's feed —
-// one item each, never a scan of the folder's history.
+// Each folder costs one read of the keys of its feed: the count is the number
+// of keys and the last-active instant is the newest one.
 func (s *Store) MessageActivityByFolder(folders []string) (map[string]MessageActivity, error) {
 	ctx := context.Background()
-	counts, err := s.st().FolderMessageCounts(ctx, folders)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]MessageActivity, len(counts))
-	for folder, n := range counts {
-		lastAt, err := s.st().FolderLastMessageAt(ctx, folder)
+	out := make(map[string]MessageActivity, len(folders))
+	for _, folder := range folders {
+		n, lastAt, err := s.st().FolderActivity(ctx, folder)
 		if err != nil {
 			return nil, err
 		}
-		out[folder] = MessageActivity{Count: n, LastAt: lastAt}
+		if n > 0 {
+			out[folder] = MessageActivity{Count: n, LastAt: lastAt}
+		}
 	}
 	return out, nil
 }

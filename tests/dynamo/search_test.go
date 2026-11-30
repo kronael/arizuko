@@ -3,7 +3,7 @@ package dynamo_test
 // search_test.go is message search over the ENDPOINT. A search holds nothing,
 // so what the server has to answer is the scan itself: a descending, limited,
 // PROJECTED read of a chat's partition, and for a folder scope the subtree read
-// of `message_folder_counts`, the folder feeds and the ranged read of each chat.
+// of the groups partition, the folder feeds and the ranged read of each chat.
 
 import (
 	"strings"

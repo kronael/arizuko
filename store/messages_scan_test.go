@@ -13,9 +13,15 @@ import (
 var scanEpoch = time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
 
 // scanSeed writes one message at an exact instant, so two messages can share
-// one: the delivery and onboarding writers do the same.
+// one: the delivery and onboarding writers do the same. A folder scan lists
+// the groups, so the folder is registered as one.
 func scanSeed(t *testing.T, s *Store, chat, folder, id string, minute int) {
 	t.Helper()
+	if folder != "" {
+		if err := s.PutGroup(core.Group{Folder: folder}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	m := core.Message{
 		ID: id, ChatJID: chat, Sender: "u", Content: "body " + id, RoutedTo: folder,
 		Timestamp: scanEpoch.Add(time.Duration(minute) * time.Minute),

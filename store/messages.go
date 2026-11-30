@@ -352,16 +352,14 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 	if options.inbound != nil {
 		writes = append(writes, *options.inbound)
 	}
-	folderWrite, counted, err := folderFeedWrite(key, m)
+	folderWrite, routed, err := folderFeedWrite(key, m)
 	if err != nil {
 		return m, false, err
 	}
-	var committed bool
-	if counted {
-		committed, err = s.tryCountFolderMessageBy(ctx, m.RoutedTo, 1, append(writes, folderWrite))
-	} else {
-		committed, err = s.TryWriteEntities(ctx, nil, writes...)
+	if routed {
+		writes = append(writes, folderWrite)
 	}
+	committed, err := s.TryWriteEntities(ctx, nil, writes...)
 	if err != nil || committed {
 		return m, false, err
 	}

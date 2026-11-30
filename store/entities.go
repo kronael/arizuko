@@ -114,9 +114,6 @@ const (
 	// MessageFolders is the folder feed: one pointer per message that carries a
 	// `routed_to`, addressed by that folder and by the message's own position.
 	MessageFolders = "message_folders"
-	// MessageFolderCounts holds one folder's message count, addressed by the
-	// folder, so the usage page reads 95 items instead of 95 partitions.
-	MessageFolderCounts = "message_folder_counts"
 	// MessageActivity is the cross-chat feed: one projection per message in one
 	// constant partition, swept at ActivityRetention.
 	MessageActivity = "message_activity"
@@ -170,7 +167,7 @@ var EntitiesByOwner = map[string][]string{
 		Chats, Sessions, ChatReplyState, SystemMessages, UserProfiles,
 		TurnResults, GroupWatchers, TaskRunLogs, TurnContexts, TurnArchive,
 		TurnControl,
-		Inbound, Messages, MessageFolders, MessageFolderCounts, MessageActivity, MessageDelivery,
+		Inbound, Messages, MessageFolders, MessageActivity, MessageDelivery,
 	},
 	OwnerOnbod: {Onboarding, OnboardingGates, Invites, InviteRedemptions, OnboardingWork, objstore.IndexEntity},
 }

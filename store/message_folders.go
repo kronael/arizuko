@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
-	"strings"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
@@ -20,10 +18,6 @@ const (
 	attrFeedBot      = "is_bot_message"
 )
 
-// counterAttrN is the attribute a folder's message count lives in: the same
-// name Counters uses.
-const counterAttrN = counterAttr
-
 func init() { objstore.OrderedLead(MessageFolders, "", tsWidth) }
 
 func folderFeedKey(folder string, msgKey objstore.Key) (objstore.Key, error) {
@@ -32,10 +26,6 @@ func folderFeedKey(folder string, msgKey objstore.Key) (objstore.Key, error) {
 			"its partition")
 	}
 	return objstore.Key{Partition: folder, Sort: msgKey.Sort}, nil
-}
-
-func folderCountKey(folder string) objstore.Key {
-	return objstore.Key{Partition: OwnerRoutd, Sort: folder}
 }
 
 func folderFeedWrite(msgKey objstore.Key, m core.Message) (objstore.Write, bool, error) {
@@ -55,80 +45,28 @@ func folderFeedWrite(msgKey objstore.Key, m core.Message) (objstore.Write, bool,
 	}, true, nil
 }
 
-// errNoCounter is what a folder with no counter yet answers, so the seed runs
-// once rather than on every message.
-var errNoCounter = errors.New("the folder has no message counter")
-
-// addFolderCount moves one folder's count by delta with `also` riding the same
-// batch, and ANSWERS whether it committed, because the two callers mean
-// different things by a refusal: on the append path a false is the message's
-// own create-if-absent saying the row is already there, exactly when the count
-// must NOT move; every other caller writes unconditional Puts, where a false
-// is a fault. Dropping the bit made both read as success (BUGS L268).
-func (s *Store) addFolderCount(ctx context.Context, folder string, delta int,
-	also []objstore.Write) (bool, error) {
-	_, committed, err := s.incrementEntity(ctx, MessageFolderCounts,
-		folderCountKey(folder), counterAttrN, delta, nil, also)
-	if err != nil {
-		if strings.Contains(err.Error(), "no such item") {
-			return false, errNoCounter
-		}
-		return false, fmt.Errorf("count a message for %s: %w", folder, err)
-	}
-	return committed, nil
-}
-
-// FolderMessageCounts answers how many messages each named folder has taken,
-// for the folders that have taken any. ONE READ answers every folder, because
-// the counts share a partition. A folder absent from the answer has taken
-// none, which lets the caller tell "never used" from "used and counted zero".
-func (s *Store) FolderMessageCounts(ctx context.Context, folders []string) (map[string]int, error) {
+// FolderActivity answers how many messages one folder holds and when it last
+// took one, empty when it has taken none: one read of the keys of the folder's
+// feed, newest first.
+func (s *Store) FolderActivity(ctx context.Context, folder string) (int, string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageFolderCounts, Partition: OwnerRoutd, Project: []string{counterAttrN},
+		Entity: MessageFolders, Partition: folder, Descending: true, Project: []string{},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read the folder message counts: %w", err)
-	}
-	want := make(map[string]bool, len(folders))
-	for _, f := range folders {
-		want[f] = true
-	}
-	out := make(map[string]int, len(folders))
-	for _, it := range items {
-		if !want[it.Key.Sort] {
-			continue
-		}
-		n, err := parseCount(it.Attrs[counterAttrN])
-		if err != nil {
-			return nil, fmt.Errorf("%s's message count: %w", it.Key.Sort, err)
-		}
-		out[it.Key.Sort] = n
-	}
-	return out, nil
-}
-
-// FolderLastMessageAt answers when one folder last took a message, or empty
-// when it has taken none: the newest key of the folder's feed, one item.
-func (s *Store) FolderLastMessageAt(ctx context.Context, folder string) (string, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageFolders, Partition: folder,
-		Descending: true, Limit: 1, Project: []string{},
-	})
-	if err != nil {
-		return "", fmt.Errorf("read %s's newest message: %w", folder, err)
+		return 0, "", fmt.Errorf("read %s's messages: %w", folder, err)
 	}
 	if len(items) == 0 {
-		return "", nil
+		return 0, "", nil
 	}
 	ts, _, _ := MsgCoord(items[0].Key.Sort)
-	return ts, nil
+	return len(items), ts, nil
 }
 
 // MarkMessagesObserved records messages as ambient context for a folder; the
 // poll loop calls it when the resolved route target is `folder?observe`. It
 // stamps the message AND the feed, in one batch per message. A message already
-// routed somewhere else moves: its old feed entry goes and the old folder's
-// count comes down, so a folder never counts a message it no longer holds.
+// routed somewhere else moves: its old feed entry goes, so a folder never lists
+// a message it no longer holds.
 func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 	msgs []core.Message) error {
 	if folder == "" {
@@ -170,24 +108,8 @@ func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 					if err != nil {
 						return err
 					}
-					count, ok, err := s.itemAt(ctx, MessageFolderCounts, folderCountKey(from))
-					if err != nil {
-						return err
-					}
-					if !ok || count.Attrs[counterAttrN] == "" {
-						return fmt.Errorf("observe message %s: %s has no message count", m.ID, from)
-					}
-					n, err := strconv.Atoi(count.Attrs[counterAttrN])
-					if err != nil {
-						return fmt.Errorf("observe message %s: %w", m.ID, err)
-					}
 					writes = append(writes,
-						objstore.Write{Op: objstore.Delete, Entity: MessageFolders, Key: oldKey},
-						objstore.Write{Op: objstore.Update, Entity: MessageFolderCounts, Key: count.Key,
-							Attrs: map[string]string{counterAttrN: strconv.Itoa(n - 1)},
-							Cond: objstore.Cond{Where: []objstore.Cmp{
-								attrIs(counterAttrN, count.Attrs[counterAttrN]),
-							}}})
+						objstore.Write{Op: objstore.Delete, Entity: MessageFolders, Key: oldKey})
 				}
 				attrs := map[string]string{attrFeedChatJID: m.ChatJID, attrFeedObserved: flagSet}
 				setAttr(attrs, attrFeedSender, item.Attrs[attrMsgSender])
@@ -195,7 +117,7 @@ func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 				writes = append(writes, objstore.Write{
 					Op: objstore.Put, Entity: MessageFolders, Key: feedKey, Attrs: attrs,
 				})
-				committed, err = s.tryCountFolderMessageBy(ctx, folder, 1, writes)
+				committed, err = s.TryWriteEntities(ctx, nil, writes...)
 			}
 			if err != nil {
 				return err
@@ -209,21 +131,6 @@ func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 		}
 	}
 	return nil
-}
-
-func (s *Store) tryCountFolderMessageBy(ctx context.Context, folder string,
-	delta int, writes []objstore.Write) (bool, error) {
-	committed, err := s.addFolderCount(ctx, folder, delta, writes)
-	if err == nil || !errors.Is(err, errNoCounter) {
-		return committed, err
-	}
-	if seedErr := putIfAbsent(ctx, s.Obj(), objstore.Write{
-		Op: objstore.Put, Entity: MessageFolderCounts, Key: folderCountKey(folder),
-		Attrs: map[string]string{counterAttrN: "0"},
-	}); seedErr != nil {
-		return false, fmt.Errorf("open %s's message count: %w", folder, seedErr)
-	}
-	return s.addFolderCount(ctx, folder, delta, writes)
 }
 
 // observedFetchFactor is how many feed entries are read for each message the

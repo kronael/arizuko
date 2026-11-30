@@ -88,10 +88,6 @@ var entityScopePurge = []entityScope{
 		return folder, err == nil
 	}},
 	{entity: ChatReplyState, folderOf: attrScope(AttrReplyEngagedFolder)},
-	// The folder's message count. The FEED it counts is partitioned by the
-	// folder and goes through folderPartitionPurge.
-	{entity: MessageFolderCounts,
-		folderOf: func(it objstore.Item) (string, bool) { return it.Key.Sort, true }},
 	{entity: SystemMessages, folderOf: func(it objstore.Item) (string, bool) {
 		return SysMsgFolder(it.Key.Sort)
 	}},

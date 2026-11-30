@@ -99,8 +99,9 @@ func TestGroupRenameClassifiedRows(t *testing.T) {
 		{"routd", store.GroupWatchers, "routd", "other" + sep + "main/main", "routd", "other" + sep + "sloth/discord", nil, nil},
 		{"routd", store.Messages, "local:main", "instant" + sep + "main-message", "local:main", "instant" + sep + "main-message", map[string]string{"routed_to": "main/main", "sender": "main", "content": "main/main stays in history", "turn_id": "main-turn"}, map[string]string{"routed_to": "sloth/discord", "sender": "main", "content": "main/main stays in history", "turn_id": "main-turn"}},
 		{"routd", store.MessageFolders, "local:main", "main-id", "local:main", "main-id", map[string]string{"chat_jid": "web:main", "sender": "main/main"}, map[string]string{"chat_jid": "web:sloth", "sender": "main/main"}},
-		{"routd", store.MessageFolderCounts, "routd", "local:main", "routd", "local:main", map[string]string{"n": "17"}, nil},
-		{"routd", store.MessageFolderCounts, "routd", "main/main", "routd", "sloth/discord", map[string]string{"n": "31211"}, nil},
+		{"routd", "message_folder_counts", "routd", "local:main", "routd", "local:main", map[string]string{"n": "17"}, nil},
+		{"routd", "message_folder_counts", "routd", "main/main", "routd", "main/main", map[string]string{"n": "31211"}, nil},
+		{"routd", "run_turns", "run-1", "main-turn", "run-1", "main-turn", map[string]string{"chat_jid": "web:main"}, nil},
 		{"routd", store.MessageActivity, "routd", "main-id", "routd", "main-id", map[string]string{"chat_jid": "web:main", "preview": "main/main"}, map[string]string{"chat_jid": "web:sloth", "preview": "main/main"}},
 		{"routd", store.MessageDelivery, "pending", "main-id", "pending", "main-id", map[string]string{"chat_jid": "main/main", "attempts": "3"}, map[string]string{"chat_jid": "sloth/discord", "attempts": "3"}},
 		{"routd", store.ScheduledTasks, "routd", "main-task", "routd", "main-task", map[string]string{"owner": "main/trading", "chat_jid": "main/trading", "prompt": "main is mentioned", "next_run": "old-time"}, map[string]string{"owner": "sloth/trading", "chat_jid": "sloth/trading", "prompt": "main is mentioned", "next_run": "old-time"}},
@@ -912,7 +913,6 @@ func TestGroupRenameLegacyLocalFeedsAndRouting(t *testing.T) {
 		renameSeed(t, &inventory, drivers, "routd", store.Chats, objstore.Key{Partition: "routd", Sort: jid}, map[string]string{"sticky_group": "main/main", "agent_cursor": "2026-10-14T00:00:00.000000000Z" + store.KeySep + jid})
 		renameSeed(t, &inventory, drivers, "routd", store.Messages, objstore.Key{Partition: jid, Sort: "2026-10-14T00:00:00.000000000Z" + store.KeySep + "opaque-id"}, map[string]string{"routed_to": "main/main", "sender": "main", "content": "main history"})
 		renameSeed(t, &inventory, drivers, "routd", store.MessageFolders, objstore.Key{Partition: jid, Sort: "2026-10-14T00:00:00.000000000Z" + store.KeySep + "opaque-id"}, map[string]string{"chat_jid": jid, "sender": "main"})
-		renameSeed(t, &inventory, drivers, "routd", store.MessageFolderCounts, objstore.Key{Partition: "routd", Sort: jid}, map[string]string{"n": "17"})
 	}
 	renameSeed(t, &inventory, drivers, "routd", store.Routes, objstore.Key{Partition: "routd", Sort: strings.Join([]string{"0000000016", "main/main", "room=main"}, store.KeySep)}, map[string]string{"id": "16"})
 	db := store.NewOver(drivers["routd"])
@@ -948,10 +948,6 @@ func TestGroupRenameLegacyLocalFeedsAndRouting(t *testing.T) {
 		rows, err = drivers["routd"].Query(ctx, objstore.Query{Entity: store.MessageFolders, Partition: jid})
 		if err != nil || len(rows) != 1 || rows[0].Attrs["chat_jid"] != jid {
 			t.Fatalf("feed index changed: %#v %v", rows, err)
-		}
-		rows, err = drivers["routd"].Query(ctx, objstore.Query{Entity: store.MessageFolderCounts, Partition: "routd", Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: jid}})
-		if err != nil || len(rows) != 1 || rows[0].Attrs["n"] != "17" {
-			t.Fatalf("feed count changed: %#v %v", rows, err)
 		}
 	}
 	for before, want := range map[string]string{"room=main": "room=main", "platform=local room=main": "platform=local room=main", "platform=web room=main": "platform=web room=sloth", "platform=hook room=main/main": "platform=hook room=sloth/main", "chat_jid=local:main": "chat_jid=local:main", "chat_jid=web:main/main": "chat_jid=web:sloth/discord", "sender=main": "sender=main"} {

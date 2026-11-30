@@ -160,15 +160,14 @@ func (s *Store) ScanFolders(ctx context.Context, scope string,
 	if scope != "" {
 		key = objstore.KeyPredicate{Op: objstore.PrefixKey, Value: scope, Sep: "/"}
 	}
-	counts, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageFolderCounts, Partition: OwnerRoutd, Key: key,
-		Project: []string{counterAttrN},
+	groups, err := s.Obj().Query(ctx, objstore.Query{
+		Entity: Groups, Partition: OwnerRoutd, Key: key, Project: []string{},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read the folders under %q that hold messages: %w", scope, err)
+		return nil, fmt.Errorf("read the folders under %q: %w", scope, err)
 	}
 	scan := &FolderScan{s: s, page: scanPage}
-	for _, it := range counts {
+	for _, it := range groups {
 		scan.feeds = append(scan.feeds,
 			&folderFeed{folder: it.Key.Sort, cursor: scanCursor(before)})
 	}

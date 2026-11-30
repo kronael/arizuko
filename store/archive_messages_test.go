@@ -62,10 +62,6 @@ func TestObserveMoveRetryIsAtomic(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	counts, err := base.FolderMessageCounts(t.Context(), []string{"old", "new"})
-	if err != nil || counts["old"] != 0 || counts["new"] != 1 {
-		t.Fatalf("counts = %v, error = %v; want old 0 and new 1", counts, err)
-	}
 	for folder, want := range map[string]int{"old": 0, "new": 1} {
 		rows, err := base.Obj().Query(t.Context(), objstore.Query{Entity: store.MessageFolders, Partition: folder})
 		if err != nil || len(rows) != want {
@@ -111,9 +107,8 @@ func TestImportMessagesRetryAfterFeedFailure(t *testing.T) {
 	if err != nil || len(rows) != 3 || countMessages(t, base, "web:world") != 3 {
 		t.Fatalf("feed rows = %d, error = %v; want three messages and feed rows", len(rows), err)
 	}
-	counts, err := base.FolderMessageCounts(t.Context(), []string{"world"})
-	if err != nil || counts["world"] != 3 {
-		t.Fatalf("folder counts = %v, error = %v; want three", counts, err)
+	if n, _, err := base.FolderActivity(t.Context(), "world"); err != nil || n != 3 {
+		t.Fatalf("folder count = %d, error = %v; want three", n, err)
 	}
 }
 
@@ -141,9 +136,8 @@ func TestImportDuplicateMessageCoordinates(t *testing.T) {
 			if !ok || msg.Content != "first" {
 				t.Fatalf("message = %+v, found = %v; want first row", msg, ok)
 			}
-			counts, err := st.FolderMessageCounts(t.Context(), []string{"world"})
-			if err != nil || counts["world"] != 1 {
-				t.Fatalf("folder counts = %v, error = %v; want one", counts, err)
+			if n, _, err := st.FolderActivity(t.Context(), "world"); err != nil || n != 1 {
+				t.Fatalf("folder count = %d, error = %v; want one", n, err)
 			}
 		})
 	}
