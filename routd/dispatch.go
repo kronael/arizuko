@@ -441,6 +441,9 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		workKey = deferredWorkPrefix + turnID
 	}
 	if !l.q.reserve(workKey, folder, topic, core.IsScheduledSender(last.Sender), turnID) {
+		if saved == nil && addressed {
+			l.noteParked(folder, chatJID, replyChat(chatJID, last), topic)
+		}
 		return false, "", errTurnBlocked
 	}
 	defer l.q.release(workKey)

@@ -636,8 +636,6 @@ func (r turnReservation) key() topicKey { return topicKey{folder: r.folder, topi
 
 type processMessagesFn func(groupJid string) (bool, error)
 
-type parkedFn func(groupJid string)
-
 type turnControl struct {
 	mu              sync.Mutex
 	groups          map[string]*groupState
@@ -649,7 +647,6 @@ type turnControl struct {
 	maxConcurrent   int
 	waitingGroups   []string
 	processMessages processMessagesFn
-	parked          parkedFn
 	shuttingDown    bool
 	now             func() time.Time
 }
@@ -678,11 +675,6 @@ func (q *turnControl) SetProcessMessagesFn(fn processMessagesFn) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.processMessages = fn
-}
-func (q *turnControl) SetParkedFn(fn parkedFn) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.parked = fn
 }
 
 // WithIdleTopic runs fn while admission to an idle (folder, topic) is excluded.
@@ -752,11 +744,7 @@ func (q *turnControl) reserve(jid, folder, topic string, cron bool, turnID strin
 	if !slices.Contains(q.waitingGroups, jid) {
 		q.waitingGroups = append(q.waitingGroups, jid)
 	}
-	fn := q.parked
 	q.mu.Unlock()
-	if fn != nil {
-		fn(jid)
-	}
 	return false
 }
 

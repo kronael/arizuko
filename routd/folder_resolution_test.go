@@ -3,6 +3,7 @@ package routd
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -140,4 +141,21 @@ func TestBatchResolve_ReadsEachChatFactOnce(t *testing.T) {
 	if !b.ok || b.Folder != "held" {
 		t.Fatalf("batch resolution changed: %+v", b.resolution)
 	}
+}
+
+// folderForJid resolves the folder a chat's pending batch routes to: the
+// resolution the dispatch reads, the probe these tests share.
+func (l *Loop) folderForJid(chatJID string) string {
+	if turnID, ok := strings.CutPrefix(chatJID, deferredWorkPrefix); ok {
+		tc, _ := l.db.GetTurnContext(turnID)
+		return tc.Folder
+	}
+	msgs, b, err := l.pendingBatch(chatJID, l.db.GetAgentCursor(chatJID), pollBatch)
+	if err != nil || newestUserIdx(msgs) < 0 {
+		return chatJID
+	}
+	if !b.ok {
+		return chatJID
+	}
+	return b.Folder
 }

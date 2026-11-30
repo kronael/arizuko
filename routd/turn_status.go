@@ -232,29 +232,13 @@ func (l *Loop) beginProgress(jid, topic string) {
 	_ = l.deliver.Typing(jid, topic, true)
 }
 
-func (l *Loop) noteParked(chatJID string) {
+func (l *Loop) noteParked(folder, chatJID, reply, topic string) {
 	if l.deliver == nil {
 		return
 	}
 	control, _, err := l.db.ReadTurnControl(context.Background())
-	if err != nil || control.Holds(l.folderForJid(chatJID)) {
+	if err != nil || control.Holds(folder) {
 		return
-	}
-	msgs, err := l.db.NewMessagesForChat(chatJID, l.db.GetAgentCursor(chatJID), pollBatch)
-	if err != nil {
-		return
-	}
-	i := newestUserIdx(msgs)
-	if i < 0 {
-		return
-	}
-	if row := l.resolveBatch(chatJID, msgs).rows[i]; !row.ok || !row.Addressed {
-		return
-	}
-	reply := replyChat(chatJID, msgs[i])
-	topic := msgs[i].Topic
-	if _, pin := l.db.StickyState(chatJID); pin != "" {
-		topic = pin
 	}
 	l.waiting.Store(chatJID, presence{reply, topic})
 	l.beginProgress(reply, topic)

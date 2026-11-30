@@ -175,7 +175,6 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 	}
 	l.q = newTurnControl(cfg.MaxAgents)
 	l.q.SetProcessMessagesFn(l.processGroupMessages)
-	l.q.SetParkedFn(l.noteParked)
 	return l
 }
 
@@ -391,21 +390,6 @@ func (l *Loop) recoverPending() {
 		return
 	}
 	l.q.tick(l)
-}
-
-func (l *Loop) folderForJid(chatJID string) string {
-	if turnID, ok := strings.CutPrefix(chatJID, deferredWorkPrefix); ok {
-		tc, _ := l.db.GetTurnContext(turnID)
-		return tc.Folder
-	}
-	msgs, b, err := l.pendingBatch(chatJID, l.db.GetAgentCursor(chatJID), pollBatch)
-	if err != nil || newestUserIdx(msgs) < 0 {
-		return chatJID
-	}
-	if !b.ok {
-		return chatJID
-	}
-	return b.Folder
 }
 
 const pollBatch = 200

@@ -48,13 +48,6 @@ func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
 	t.Cleanup(func() { release(); loop.StopQueue() })
 	srv := NewServer(db, loop, dl, nil, 0, "https://example.test")
 	const a, b = "slack:T/C/A", "slack:T/C/B"
-	parked := make(chan struct{}, 1)
-	loop.q.SetParkedFn(func(jid string) {
-		loop.noteParked(jid)
-		if jid == b {
-			parked <- struct{}{}
-		}
-	})
 	finished := make(chan struct{}, 3)
 	loop.q.SetProcessMessagesFn(func(jid string) (bool, error) {
 		had, err := loop.processGroupMessages(jid)
@@ -74,13 +67,10 @@ func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("ingest status=%d", rec.Code)
 	}
-	select {
-	case <-parked:
-	case <-time.After(5 * time.Second):
-		t.Fatal("chat B did not park")
-	}
-	if !hasTyping(dl, b, true) {
-		t.Fatalf("chat B waits behind A and shows no typing: events=%+v", dl.snapshot())
+	for deadline := time.Now().Add(5 * time.Second); !hasTyping(dl, b, true); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("chat B waits behind A and shows no typing: events=%+v", dl.snapshot())
+		}
 	}
 	release()
 	for range 3 {
@@ -99,7 +89,7 @@ func TestTyping_ParkedChatDroppedClears(t *testing.T) {
 	db, srv := newTypingRoutd(t, &stubRunner{t: t}, dl)
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
-	srv.loop.noteParked(jid)
+	srv.loop.noteParked("demo", jid, jid, "")
 	if !hasTyping(dl, jid, true) {
 		t.Fatalf("parked addressed chat shows no typing: %+v", dl.snapshot())
 	}
@@ -121,7 +111,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	if ok, err := db.WriteTurnControl(t.Context(), nil, held); err != nil || !ok {
 		t.Fatalf("hold every folder: %v %v", ok, err)
 	}
-	srv.loop.noteParked(jid)
+	srv.loop.noteParked("demo", jid, jid, "")
 	if hasTyping(dl, jid, true) {
 		t.Fatalf("a chat in a held folder shows typing: %+v", dl.snapshot())
 	}
@@ -130,7 +120,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	if ok, err := db.WriteTurnControl(t.Context(), &held, elsewhere); err != nil || !ok {
 		t.Fatalf("hold another folder: %v %v", ok, err)
 	}
-	srv.loop.noteParked(jid)
+	srv.loop.noteParked("demo", jid, jid, "")
 	if !hasTyping(dl, jid, true) {
 		t.Fatalf("a hold on another folder silenced this chat: %+v", dl.snapshot())
 	}
@@ -169,7 +159,7 @@ func TestTyping_WaitingThreadSurvivesRootTurnStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv.loop.beginProgress(jid, "")
-	srv.loop.noteParked(jid)
+	srv.loop.noteParked("demo", jid, jid, thread)
 	if !hasTypingIn(dl, jid, thread, true) {
 		t.Fatalf("the waiting thread message shows no typing in its thread: %+v", dl.snapshot())
 	}
