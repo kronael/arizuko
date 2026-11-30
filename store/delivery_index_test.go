@@ -227,27 +227,6 @@ func TestStatusAcknowledgementClearsConcurrentFailure(t *testing.T) {
 	}
 }
 
-type outboundMigrationRace struct {
-	objstore.Store
-	other *Store
-	key   objstore.Key
-	due   time.Time
-	fired bool
-}
-
-func (r *outboundMigrationRace) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
-	for _, write := range writes {
-		if !r.fired && write.Entity == MessageDelivery && write.Key == r.key {
-			r.fired = true
-			err := r.other.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: MessageDelivery, Key: r.key, Attrs: map[string]string{attrDelAttempts: "4", "next_attempt_at": core.TS(r.due)}})
-			if err != nil {
-				return false, err
-			}
-		}
-	}
-	return r.Store.GuardedBatch(ctx, checks, writes)
-}
-
 func TestFirstOutboundFailure(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()

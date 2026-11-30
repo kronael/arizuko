@@ -156,7 +156,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		},
 		SetGroupOpen:          s.db.SetGroupOpen,
 		SetGroupObserveWindow: s.db.SetGroupObserveWindow,
-		GroupObserveWindow:    s.db.Store.GroupObserveWindow,
+		GroupObserveWindow:    s.db.GroupObserveWindow,
 		AddGroupWatcher:       s.db.AddGroupWatcher,
 		RemoveGroupWatcher:    s.db.RemoveGroupWatcher,
 		InjectMessage: func(jid, content, sender, senderName string) (string, error) {
@@ -618,7 +618,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		PutOutboundFailure: s.db.PutOutboundFailure,
 		GetLastReplyID:     s.db.LastReplyID,
 		SetLastReply:       s.db.SetLastReply,
-		SetEngagement:      s.db.Store.BumpEngagement,
+		SetEngagement:      s.db.BumpEngagement,
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
 			return s.db.RenewEngagement(t.turnID, jid, topic, folder, until)
 		},
