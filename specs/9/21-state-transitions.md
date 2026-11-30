@@ -362,7 +362,6 @@ Its first failed fetch commits the deadline and due pointer atomically.
     - 'ProviderFailure(reason, resetAt, now) Failure'
     - 'Error{Failure, Err}; Error() string; Unwrap() error'
     - 'FromError(err, now) Failure'
-    - 'Wait(ctx, at) error'
     - 'Notice(cause, decision) string'
   never: owns payloads, stores or a worker loop
 - path: retry/retry.mjs (new)
@@ -383,7 +382,6 @@ Its first failed fetch commits the deadline and due pointer atomically.
     [
       TestPolicy,
       TestJavaScriptPolicy,
-      TestWaitCancellation,
       TestDecisionEpisode,
       TestHTTPFailureCombinedFacts,
       TestRetryAfterParity,

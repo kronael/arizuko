@@ -208,20 +208,6 @@ func HTTPFailure(status int, retryAfter string, err error, now time.Time) Failur
 	return failure
 }
 
-func Wait(ctx context.Context, at time.Time) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	timer := time.NewTimer(time.Until(at))
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
-}
-
 func Notice(cause string, decision Decision) string {
 	key := "retry"
 	if decision.Stop {

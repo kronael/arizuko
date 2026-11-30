@@ -692,7 +692,6 @@ changes a documented contract, schema or cross-daemon flow:
 7. store: task error wrappers swallow errors (exported return contracts).
 8. store: message archives omit hops and status (schema).
 9. store: projection keys omit chat identity (migration).
-10. store: `SiblingFolders` has test callers only (exported API).
 11. proxyd: private-file and DAV ACL denies need read/write actions and COPY/MOVE authorization (`proxyd/main.go:498`).
 12. proxyd: dashboard mutations bypass resource execution (`proxyd/dash.go:62`).
 13. proxyd: forward-auth refresh needs cookie propagation across the proxy (`proxyd/README.md:163`).
@@ -1411,8 +1410,8 @@ reads those words now.
 - `L535` — after a turn ends, a background subagent's result restarts the
   model and every tool call is refused, so the reply is lost (117 krons, 38
   sloth sessions).
-- `L529` — `set_group_open` writes an `open` flag that no production code
-  reads; measure whether the ambient join is unwired.
+- `L497` — `set_group_open` writes an `open` flag that no production code
+  reads.
 **Found by the per-group machine spec (2026-10-23).**
 - `L537` — DECIDED: each group sizes its own guest with `mem`, `smp` and
   `timeout` keys in `container_config` (`specs/9/20-group-machine-size.md`);
@@ -3276,12 +3275,12 @@ FOUND 2026-10-20 by the docs fold. `open` is set by the agent tool
 (`dashd/groups_admin.go:344-351`), and `SCREENS.md:623` and
 `ant/skills/self/mcp.md:73` tell the operator and the agent that it makes
 messages visible to sibling groups. The readers are `Store.IsGroupOpen`
-(`store/groups.go:391`) and `Store.SiblingFolders` (`store/groups.go:506`,
-which skips closed siblings). `git grep -n 'IsGroupOpen(\|SiblingFolders('`
+(`store/groups.go:391`) and `Store.SiblingFolders`, which skipped closed
+siblings and was deleted as unused on 2026-11-30. `git grep -n 'IsGroupOpen('`
 finds no caller outside `store/*_test.go`, and the only other read is the
 dashd display (`dashd/groups_admin.go:260`). `ObservedSince`
 (`routd/prompt_db.go:82`) does not consult `open`. The flag changes no turn.
-`specs/9/7-configurable-autocalls.md:262` plans `SiblingFolders` as a consumer;
+`specs/9/7-configurable-autocalls.md` plans a sibling reader as a consumer;
 `specs/5/F-topic-lineage.md:90` describes the flag as exposing observed rows to
 open siblings.
 
@@ -3516,17 +3515,6 @@ chat held one bot row at the 2026-10-22 re-measure. Re-open only with a duplicat
 A change here would make a reply (or a `fetch_history` read) consume the rows it
 names. That is a change to the consume contract (`L104`, `L347`) and needs
 sign-off; nothing is proposed.
-
-## L529 — the `open` flag `set_group_open` writes has no production reader (2026-10-22, open)
-
-FOUND by the dead-code sweep at `90403e2d`: `store/groups.go:457` writes
-`open`; `store.SiblingFolders` and `IsGroupOpen`, its readers, have test
-callers only. Spec `5/F-topic-lineage` (shipped) uses it for the ambient join.
-Not measured whether the ambient join reads it by another path.
-
-- **Severity:** unknown until measured.
-- **Fix:** measure first.
-- **Status:** open.
 
 ## L535 — a background subagent's result arrives after the turn ends, and every tool call is refused (2026-10-23, open)
 

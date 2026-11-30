@@ -149,14 +149,12 @@ func TestConsumeInviteNoGrantSkipsACL(t *testing.T) {
 	}
 
 	// No acl row written by the no-grant path.
-	rows, err := s.ListACLByScope("alice")
+	rows, err := s.ListACL("github:bob")
 	if err != nil {
-		t.Fatalf("ListACLByScope: %v", err)
+		t.Fatalf("ListACL: %v", err)
 	}
-	for _, r := range rows {
-		if r.Principal == "github:bob" {
-			t.Errorf("the no-grant path wrote an acl row: %+v", r)
-		}
+	if len(rows) != 0 {
+		t.Errorf("the no-grant path wrote an acl row: %+v", rows)
 	}
 }
 

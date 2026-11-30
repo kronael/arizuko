@@ -210,7 +210,7 @@ func TestDash_GrantsView(t *testing.T) {
 	}
 }
 
-// TestDash_GrantAdd: admin adds a grant, it appears in ListACLByScope.
+// TestDash_GrantAdd: admin adds a grant, it appears at the folder's scope.
 func TestDash_GrantAdd(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
@@ -241,7 +241,7 @@ func TestDash_GrantAdd(t *testing.T) {
 		t.Fatalf("add grant status = %d", resp.StatusCode)
 	}
 
-	rows, err := s.ListACLByScope(folder)
+	rows, err := aclAtScope(s, folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func TestDash_GrantRevoke(t *testing.T) {
 		t.Fatalf("revoke status = %d", resp.StatusCode)
 	}
 
-	rows, err := s.ListACLByScope(folder)
+	rows, err := aclAtScope(s, folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,7 +547,7 @@ func TestDash_GrantAdd_DelegatesSubsetOfHeld(t *testing.T) {
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("grant of an unheld row = %d, want 403", resp.StatusCode)
 	}
-	rows, err := s.ListACLByScope("world")
+	rows, err := aclAtScope(s, "world")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -311,19 +311,6 @@ func TestPolicy(t *testing.T) {
 	}
 }
 
-func TestWaitCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	if err := Wait(ctx, time.Now().Add(time.Hour)); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	for range 100 {
-		if err := Wait(ctx, time.Now().Add(-time.Hour)); !errors.Is(err, context.Canceled) {
-			t.Fatal(err)
-		}
-	}
-}
-
 func TestDecisionEpisode(t *testing.T) {
 	now := time.Unix(1000000, 0)
 	var decision Decision

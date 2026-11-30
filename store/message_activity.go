@@ -184,19 +184,3 @@ func parseCount(v string) (int, error) {
 	}
 	return n, nil
 }
-
-// indexDeletes names the index entries one message item owns, so a delete of
-// the message takes them with it: a pointer left behind is a feed entry the
-// reader would drop silently on every read for ever.
-func indexDeletes(msg objstore.Item) []objstore.Write {
-	out := []objstore.Write{{
-		Op: objstore.Delete, Entity: MessageActivity, Key: activityKey(msg.Key),
-	}}
-	if folder := msg.Attrs[attrMsgRoutedTo]; folder != "" {
-		out = append(out, objstore.Write{
-			Op: objstore.Delete, Entity: MessageFolders,
-			Key: objstore.Key{Partition: folder, Sort: msg.Key.Sort},
-		})
-	}
-	return out
-}

@@ -41,7 +41,7 @@ func TestGroupDelete_RemovesNothing(t *testing.T) {
 			t.Errorf("membership edge of %s was removed: %v %v", f, edges, err)
 		}
 	}
-	if rows, err := st.ListACLByScope("team/**"); err != nil || len(rows) != 1 {
+	if rows, err := aclAtScope(st, "team/**"); err != nil || len(rows) != 1 {
 		t.Errorf("acl row under the folder was removed: %v %v", rows, err)
 	}
 }

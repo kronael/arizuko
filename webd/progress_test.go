@@ -72,7 +72,7 @@ func TestProgress_TurnSnapshotKeepsNormalCursor(t *testing.T) {
 	if !ok {
 		t.Fatal("missing progress")
 	}
-	if err := st.SetMessageContent(progress, "edited"); err != nil {
+	if err := st.QueueStatus(t.Context(), progress, "edited", progress.StatusPhase); err != nil {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest("GET", "/?after=cursor", nil)

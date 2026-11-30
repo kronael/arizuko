@@ -502,12 +502,6 @@ func (s *Store) ListOnboarding(statusFilter string) ([]OnboardingRow, error) {
 	return out, nil
 }
 
-// AwaitingOnboarding returns the rows still awaiting a pairing.
-func (s *Store) AwaitingOnboarding() ([]OnboardingRow, error) {
-	return s.readOnboarding(context.Background(),
-		objstore.Cmp{Attr: attrOnbStatus, Op: objstore.Eq, Value: statusAwaitingMessage})
-}
-
 // QueuedJIDs names the chats queued behind one gate, oldest first, at most
 // limit of them: the batch a gate's remaining daily quota admits.
 func (s *Store) QueuedJIDs(gate string, limit int) ([]string, error) {

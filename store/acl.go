@@ -361,22 +361,6 @@ func (s *Store) ACLRowsFor(principals []string) ([]core.ACLRow, error) {
 	return out, nil
 }
 
-// ListACLByScope returns all acl rows whose scope exactly matches scope.
-// Errors, never an empty list, on a read failure (file header).
-func (s *Store) ListACLByScope(scope string) ([]core.ACLRow, error) {
-	all, err := s.aclAll("read rows for scope " + scope)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]core.ACLRow, 0, len(all))
-	for _, r := range all {
-		if r.Scope == scope {
-			out = append(out, r)
-		}
-	}
-	return out, nil
-}
-
 // ListACL returns every acl row, optionally filtered by principal.
 func (s *Store) ListACL(principal string) ([]core.ACLRow, error) {
 	if principal != "" {

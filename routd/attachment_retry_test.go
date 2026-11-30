@@ -15,6 +15,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 )
@@ -140,7 +141,13 @@ func TestAttachmentFailedCommitKeepsCallerAndSearch(t *testing.T) {
 	db, loop, groups := enrichLoop(t, mediaConfig{Enabled: true, MaxBytes: 1024})
 	msg := &core.Message{ID: "changed", ChatJID: "tg:chat", Content: "original", Timestamp: time.Now().UTC()}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if err := db.SetMessageContent(*msg, "edited"); err != nil {
+		key, err := store.MessageKey(msg.ChatJID, core.TS(msg.Timestamp), msg.ID)
+		if err != nil {
+			t.Error(err)
+		}
+		edit := objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: key,
+			Attrs: map[string]string{"content": "edited"}}
+		if _, err := db.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{edit}); err != nil {
 			t.Error(err)
 		}
 		_, _ = w.Write([]byte("file"))

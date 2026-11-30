@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
@@ -223,7 +224,8 @@ func TestRegisterGroup_RollbackLeavesAnOperatorDeny(t *testing.T) {
 	if d.GroupExists("acme") {
 		t.Error("the rollback left the groups row it wrote")
 	}
-	rows, err := d.ListACLByScope("acme/**")
+	rows, err := d.ListACL("")
+	rows = slices.DeleteFunc(rows, func(r core.ACLRow) bool { return r.Scope != "acme/**" })
 	if err != nil || len(rows) != 1 {
 		t.Errorf("the rollback removed the operator's deny: %v %v", rows, err)
 	}

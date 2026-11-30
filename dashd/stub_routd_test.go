@@ -21,6 +21,14 @@ import (
 	"github.com/kronael/arizuko/store"
 )
 
+func aclAtScope(s *store.Store, scope string) ([]core.ACLRow, error) {
+	all, err := s.ListACL("")
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(r core.ACLRow) bool { return r.Scope != scope }), nil
+}
+
 // stubRoutd stands in for routd's /v1 read face, serving from the SAME
 // routd.db the test seeds.
 //
@@ -238,7 +246,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	// serve.
 	mux.HandleFunc("GET /v1/acl", func(w http.ResponseWriter, r *http.Request) {
 		folder := r.URL.Query().Get("folder")
-		out, err := store.NewOver(db).ListACLByScope(folder)
+		out, err := aclAtScope(store.NewOver(db), folder)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

@@ -326,7 +326,7 @@ func TestSetLastReply_EmptyReplyIDPreservesExisting(t *testing.T) {
 	}
 }
 
-func TestMarkMessagesErrored_AndDelete(t *testing.T) {
+func TestMarkMessagesErrored(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
@@ -352,24 +352,6 @@ func TestMarkMessagesErrored_AndDelete(t *testing.T) {
 	}
 	if len(items) != 2 {
 		t.Errorf("errored count = %d, want 2", len(items))
-	}
-
-	gone, err := s.DeleteErroredMessages(ctx, "tg:1")
-	if err != nil {
-		t.Fatalf("DeleteErroredMessages: %v", err)
-	}
-	if len(gone) != 2 {
-		t.Errorf("deleted positions = %d, want the 2 rows it dropped", len(gone))
-	}
-	items, err = s.erroredItems(ctx, "tg:1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(items) != 0 {
-		t.Errorf("errored remaining = %d, want 0", len(items))
-	}
-	if _, ok := s.MessageByID("tg:1", "e3"); !ok {
-		t.Error("e3 should not have been deleted")
 	}
 }
 

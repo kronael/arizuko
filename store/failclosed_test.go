@@ -62,7 +62,6 @@ func TestACLLists_FailClosedOnStoreError(t *testing.T) {
 	readers := map[string]func() ([]core.ACLRow, error){
 		"ACLRowsFor":      func() ([]core.ACLRow, error) { return s.ACLRowsFor([]string{"google:alice"}) },
 		"ListACL":         func() ([]core.ACLRow, error) { return s.ListACL("") },
-		"ListACLByScope":  func() ([]core.ACLRow, error) { return s.ListACLByScope("atlas") },
 		"ACLWildcardRows": func() ([]core.ACLRow, error) { return s.ACLWildcardRows() },
 	}
 	for name, read := range readers {

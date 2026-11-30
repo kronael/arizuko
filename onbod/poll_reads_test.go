@@ -11,7 +11,7 @@ import (
 
 func awaitingRows(t *testing.T, db *store.Store) []store.OnboardingRow {
 	t.Helper()
-	rows, err := db.AwaitingOnboarding()
+	rows, err := db.ListOnboarding("awaiting_message")
 	if err != nil {
 		t.Fatalf("read awaiting admissions: %v", err)
 	}

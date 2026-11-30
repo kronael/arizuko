@@ -797,30 +797,6 @@ func (s *Store) ClearErrored(ctx context.Context, chatJID string) (int64, error)
 	return int64(n), err
 }
 
-// DeleteErroredMessages drops a chat's errored rows and the index entries that
-// point at them, so the next inbound starts the chat from a clean batch. It
-// answers the positions it deleted.
-func (s *Store) DeleteErroredMessages(ctx context.Context, chatJID string) ([]string, error) {
-	items, err := s.erroredItems(ctx, chatJID)
-	if err != nil {
-		return nil, err
-	}
-	var writes []objstore.Write
-	gone := make([]string, 0, len(items))
-	for _, it := range items {
-		writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: Messages, Key: it.Key})
-		writes = append(writes, indexDeletes(it)...)
-		gone = append(gone, it.Key.Sort)
-	}
-	if len(writes) == 0 {
-		return nil, nil
-	}
-	if _, err := s.applyInChunks(ctx, "delete "+chatJID+"'s errored messages", writes); err != nil {
-		return nil, err
-	}
-	return gone, nil
-}
-
 // TurnFrames answers the bot rows one turn stamped, oldest first, paged by the
 // message a caller last saw: the key IS the (timestamp, id) comparison. An
 // anchor this chat does not hold feeds from the start. chatJID binds the turn
@@ -877,30 +853,6 @@ func (s *Store) LastStatusRow(chatJID, turnID string) (core.Message, bool) {
 		return core.Message{}, false
 	}
 	return messageFrom(items[0]), true
-}
-
-// SetMessageContent rewrites the content of a message the caller holds, and
-// the feed preview cut from it, in one batch: a row that says one thing while
-// its preview says another is two answers to "what was sent". A message
-// nobody appended is refused.
-func (s *Store) SetMessageContent(m core.Message, content string) error {
-	key, err := messageKeyOf(m)
-	if err != nil {
-		return err
-	}
-	err = s.WriteEntities(context.Background(), nil,
-		objstore.Write{
-			Op: objstore.Update, Entity: Messages, Key: key,
-			Attrs: map[string]string{attrMsgContent: content},
-		},
-		objstore.Write{
-			Op: objstore.Update, Entity: MessageActivity, Key: activityKey(key),
-			Attrs: map[string]string{attrActPreview: truncateRunes(content, activityPreviewChars)},
-		})
-	if err != nil {
-		return fmt.Errorf("rewrite %s: %w", m.ID, err)
-	}
-	return nil
 }
 
 func (s *Store) newestMessageKey(ctx context.Context, jid string) (string, error) {

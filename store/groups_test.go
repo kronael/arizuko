@@ -136,46 +136,6 @@ func TestSetGroupObserveWindow_ClearViaNegOne(t *testing.T) {
 	}
 }
 
-func TestSiblingFolders_FiltersClosedAndSelf(t *testing.T) {
-	s, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	for _, f := range []string{"main/a", "main/b", "main/c", "main/c/deep", "other/x"} {
-		putBareGroup(t, s, f)
-	}
-	if err := s.SetGroupOpen("main/c", false); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.SiblingFolders("main/a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]bool{"main/b": true}
-	if len(got) != len(want) {
-		t.Fatalf("siblings = %v, want %v", got, want)
-	}
-	for _, f := range got {
-		if !want[f] {
-			t.Errorf("unexpected sibling %q", f)
-		}
-	}
-}
-
-func TestSiblingFolders_RootHasNone(t *testing.T) {
-	s, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	putBareGroup(t, s, "main")
-	putBareGroup(t, s, "other")
-	if got, err := s.SiblingFolders("main"); err != nil || len(got) != 0 {
-		t.Errorf("root sibling list = %v, %v, want []", got, err)
-	}
-}
-
 // A leftover MaxChildren key in container_config (written before the prototype
 // spawn was removed) must decode harmlessly: core.GroupConfig no longer has the
 // field, and the unknown key must neither error nor disturb Mounts. This
@@ -504,9 +464,6 @@ func TestMalformedSettingsFailVisibly(t *testing.T) {
 	malformed := `{"open":0,"future":{"x":1},"bad"`
 	putRawConfig(t, s, "main/b", malformed)
 
-	if _, err := s.SiblingFolders("main/a"); err == nil || !strings.Contains(err.Error(), "invalid settings JSON") {
-		t.Errorf("SiblingFolders over a malformed row: err = %v", err)
-	}
 	if m, c, err := s.GroupObserveWindow("main/b"); err == nil || !strings.Contains(err.Error(), "invalid settings JSON") {
 		t.Errorf("GroupObserveWindow over a malformed row = (%d,%d), err = %v", m, c, err)
 	}
@@ -532,9 +489,8 @@ func TestAbsentSettingsReadAsEmpty(t *testing.T) {
 	defer s.Close()
 	putBareGroup(t, s, "main/a")
 	putBareGroup(t, s, "main/b")
-	got, err := s.SiblingFolders("main/a")
-	if err != nil || len(got) != 1 || got[0] != "main/b" {
-		t.Fatalf("siblings = %v, %v", got, err)
+	if m, c, err := s.GroupObserveWindow("main/b"); err != nil || m != -1 || c != -1 {
+		t.Fatalf("observe window = (%d,%d), %v", m, c, err)
 	}
 	if err := s.SetGroupOpen("main/b", false); err != nil {
 		t.Fatal(err)

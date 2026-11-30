@@ -644,7 +644,7 @@ func TestStatusRow_FoundBeforeDeliveryAndRewritten(t *testing.T) {
 	if !ok || row.ID != "st1" || row.PlatformID != "" {
 		t.Fatalf("an undelivered status row must be found: ok=%v row=%+v", ok, row)
 	}
-	if err := s.SetMessageContent(row, "⏳ two"); err != nil {
+	if err := s.QueueStatus(context.Background(), row, "⏳ two", row.StatusPhase); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := s.LastStatusRow("tg:1", "t1")
@@ -654,8 +654,5 @@ func TestStatusRow_FoundBeforeDeliveryAndRewritten(t *testing.T) {
 	feed, err := s.RecentActivity(context.Background(), "", 10)
 	if err != nil || len(feed) != 1 || feed[0].Preview != "⏳ two" {
 		t.Fatalf("feed preview not rewritten with the content: %+v err=%v", feed, err)
-	}
-	if err := s.SetMessageContent(core.Message{ID: "nobody", ChatJID: "tg:1", Timestamp: time.Now()}, "x"); err == nil {
-		t.Fatal("rewriting a message nobody appended must be refused")
 	}
 }

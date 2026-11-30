@@ -21,13 +21,11 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
-	"slices"
 	"strconv"
 	"time"
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/router"
 )
@@ -574,46 +572,6 @@ func (s *Store) SetGroupSettings(folder string, settings map[string]json.RawMess
 			Cond:  objstore.Cond{Where: []objstore.Cmp{attrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 		}}, audit.Event{Category: audit.CategoryMutation, Action: "group.settings", Actor: actor, ActorSub: sub, Surface: surface, Resource: "groups/" + folder, Folder: folder, Outcome: audit.OutcomeOK}, nil
 	})
-}
-
-// SiblingFolders returns folders that share folder's immediate parent,
-// excluding folder itself and any closed sibling. Root folders have no
-// siblings. ROUTING.md ambient join.
-func (s *Store) SiblingFolders(folder string) ([]string, error) {
-	parent := groupfolder.ParentOf(folder)
-	if parent == "" {
-		return nil, nil
-	}
-	// begins_with on the coordinate with "/" as the subtree separator: it
-	// matches `parent` and everything under `parent/`, nothing else.
-	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Groups, Partition: OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: parent, Sep: "/"},
-	})
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, it := range items {
-		f := it.Key.Sort
-		if f == folder || f == parent {
-			continue
-		}
-		// Direct children only.
-		if groupfolder.ParentOf(f) != parent {
-			continue
-		}
-		cfg, err := decodeSettings(it)
-		if err != nil {
-			return nil, err
-		}
-		if open, set := settingNum(cfg, cfgOpen); set && open == 0 {
-			continue
-		}
-		out = append(out, f)
-	}
-	slices.Sort(out)
-	return out, nil
 }
 
 // costCapOf reads the per-group daily spend cap, in cents. Absent is no cap.

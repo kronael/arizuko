@@ -236,12 +236,6 @@ func (d *DB) MarkMessagesErrored(msgs []core.Message) error {
 	return d.Store.MarkMessagesErrored(context.Background(), msgs)
 }
 
-// DeleteErroredMessages drops a chat's errored rows and their index entries.
-func (d *DB) DeleteErroredMessages(chatJID string) error {
-	_, err := d.Store.DeleteErroredMessages(context.Background(), chatJID)
-	return err
-}
-
 // CountErroredChats counts chats flagged errored — the /status surface.
 // chats.errored is the coarse flag; messages.errored is the per-message
 // target.

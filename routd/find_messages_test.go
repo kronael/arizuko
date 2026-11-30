@@ -158,25 +158,6 @@ func TestObservingPutsTheMessageInTheFolderScope(t *testing.T) {
 	}
 }
 
-func TestAPrunedMessageStopsAnswering(t *testing.T) {
-	db := memDB(t)
-	if err := db.PutMessage(core.Message{
-		ID: "d1", ChatJID: "tg:err", Sender: "u", Errored: true,
-		Content: "to be deleted soon", Timestamp: time.Now(),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if hits := searched(t, db, "deleted", "tg:err", "", "", 10); len(hits) != 1 {
-		t.Fatalf("pre-prune hits = %d, want 1", len(hits))
-	}
-	if err := db.DeleteErroredMessages("tg:err"); err != nil {
-		t.Fatal(err)
-	}
-	if hits := searched(t, db, "deleted", "tg:err", "", "", 10); len(hits) != 0 {
-		t.Errorf("post-prune hits = %d, want 0", len(hits))
-	}
-}
-
 // A folder scope merges the chats that route into the subtree, newest first,
 // and each hit is reported under the chat it was written in.
 func TestAFolderScopeMergesItsChatsNewestFirst(t *testing.T) {
