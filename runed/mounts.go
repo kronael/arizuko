@@ -174,6 +174,8 @@ func buildMounts(
 	if cfg.HostCodexDir != "" && cfg.ModelGatewayURL == "" {
 		container.SeedCodexMountTargets(groupCodex)
 		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir)...)
+	} else {
+		container.RemoveCodexMountTargets(groupCodex)
 	}
 
 	if len(gc.Mounts) > 0 {

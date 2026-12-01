@@ -43,3 +43,18 @@ func SeedCodexMountTargets(codexDir string) {
 		_ = f.Close()
 	}
 }
+
+// RemoveCodexMountTargets deletes the empty overmount targets under a group's
+// .codex/ for a turn that mounts no login over them. A file with content stays.
+func RemoveCodexMountTargets(codexDir string) {
+	for _, name := range CodexCredMounts {
+		p := filepath.Join(codexDir, name)
+		fi, err := os.Lstat(p)
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() > 0 {
+			continue
+		}
+		if err := os.Remove(p); err != nil {
+			slog.Warn("codex mount target: empty stub not removable", "path", p, "err", err)
+		}
+	}
+}

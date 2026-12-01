@@ -45,6 +45,9 @@ proxy process.
   is where pi resolves `--session <id>`. A parent Codex rollout without a
   Claude file logs an INFO skip; its model context does not transfer.
 - `SeedCodexMountTargets(codexDir)` — pre-create the files codex overmounts
+- `RemoveCodexMountTargets(codexDir)` — delete the empty targets when a turn
+  mounts no login over them; ant's pi harness refuses a `~/.codex/auth.json`
+  that is not its own mount point (BUGS `L983`)
 - `InstallPackage(dataDir, source, build) (ProductManifest, []string, error)`
   replaces the package payload and returns the manifest and skill names. When
   `build` is true, it runs the optional install command as the invoking user,

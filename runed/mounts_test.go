@@ -474,6 +474,43 @@ func TestBuildMountsCodexCredentials(t *testing.T) {
 
 // runed runs as root, so a slot it creates is root-owned unless mkSlot hands it
 // to the run uid. A root-owned slot mounts but the agent cannot write it.
+// BUGS L983: a turn that stages no Codex login leaves no empty overmount
+// target in the group's .codex, or ant's pi harness refuses the turn; a file
+// with content is the agent's own and stays.
+func TestBuildMountsWithoutLoginRemovesTheEmptyCodexStubs(t *testing.T) {
+	for _, gateway := range []string{"", "http://gateway"} {
+		cfg, folders := fhsConfig(t)
+		if gateway != "" {
+			cfg.HostCodexDir = t.TempDir()
+			cfg.ModelGatewayURL = gateway
+		}
+		req := runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas/support"}
+		groupDir := filepath.Join(cfg.GroupsDir, string(req.Folder))
+		codex := filepath.Join(groupDir, ".codex")
+		if err := os.MkdirAll(codex, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range container.CodexCredMounts {
+			if err := os.WriteFile(filepath.Join(codex, n), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		kept := filepath.Join(codex, "config.toml")
+		if err := os.WriteFile(kept, []byte("model = \"x\"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
+
+		if _, err := os.Stat(filepath.Join(codex, "auth.json")); !os.IsNotExist(err) {
+			t.Errorf("gateway=%q: empty auth.json stub left in the group (err=%v)", gateway, err)
+		}
+		if _, err := os.Stat(kept); err != nil {
+			t.Errorf("gateway=%q: a config.toml with content was removed: %v", gateway, err)
+		}
+	}
+}
+
 func TestMkSlotGivesTheNewSlotToTheRunUID(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "pub", "main")
 	mkSlot(dir)
