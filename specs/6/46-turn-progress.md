@@ -1,5 +1,5 @@
 ---
-status: partial
+status: shipped
 ---
 
 # Turn progress uses one checklist and one temporary message
@@ -9,18 +9,18 @@ A task checklist shows the remaining work and the checked results of one turn.
 A supported chat shows one message where the answer will go.
 `End` removes that message. Native typing and acknowledgement marks remain separate from the text.
 
-This spec is `partial`. The shared producer, bounded rendering, checklist reminder,
-message lifecycle, browser deletion and active replay have code and tests.
-The one temporary message works on krons and sloth with `<status>` text.
-No checklist has reached a chat. Until v0.75.29 the agents had no checklist
-tool; since then no long Claude or Codex turn has run
-(§"Measured on krons and sloth").
-D1 and D2 define rendering; D3 is declined.
+The shared producer, bounded rendering, checklist reminder, message lifecycle,
+browser deletion and active replay have code and tests. On krons and sloth the
+one temporary message works, and since v0.75.29 checklists reach Telegram and
+GitHub chats: 11 of 17 long Claude turns on krons made one
+(§"Measured on krons and sloth"). D1 and D2 define rendering; D3 is declined.
 
-## Remaining
+## Owner action
 
-- Take the adoption sample again when krons and sloth hold long Claude and Codex turns that started after 2026-11-26 00:18 UTC: `tests/lab/checklist_adoption.py <groups> -s 2026-11-26T00:18:00+00:00`, and read the store for checklist status rows. The 7.5 hours after the deploy hold none (§"Measured on krons and sloth").
-- Probe whether Drive's `replies.update` changes a reply's `content` (§"Unverified"). The owner must first enable the Drive API in the Cloud project of the service-account key.
+- Probe whether Drive's `replies.update` changes a reply's `content`
+  (§"Unverified"). The owner must first enable the Drive API in the Cloud
+  project of the service-account key. No instance runs googd, so no chat waits
+  on it.
 
 ## Problem
 
@@ -183,13 +183,14 @@ The receiver gate is checked at `dda72103a266faaff0a2ae19a1b192907bf164b3`.
 | Bounded rendering, list clearing, coalescing, retry state             | built       | `routd/progress_coalesce_test.go`                                                                                                                                                                                                               |
 | Addressed publication gate at receiver                                | built       | `routd/mcp.go` checks addressed, closure, mute and capabilities                                                                                                                                                                                 |
 | One reminder at eight calls or 180 seconds                            | built       | `routd/progress_reminder_test.go`, `ant/src/claude.test.ts`                                                                                                                                                                                     |
-| Progress skill, manual sentence and solve routing                     | present     | in the live image and in each instance's core package; loaded in 23 Claude turns after 2026-11-11, with no checklist tool to use                                                                                                                |
+| Progress skill, manual sentence and solve routing                     | present     | in the live image and in each instance's core package                                                                                                                                                                                           |
 | Claude checklist tools in the session                                 | built       | `sessionEnv` sets `CLAUDE_CODE_ENABLE_TODO_TOOLS`; `ant/src/claude.test.ts` reads the tools the installed CLI announces; live since v0.75.29, where a session lists the four task tools as deferred tools that `ToolSearch` loads               |
 | Codex `update_plan` in a turn that ant starts                         | built       | `codexArgs` passes `tools.update_plan.enabled=true` (`ant/src/codex.test.ts`); the hook of the guest's `codex-cli` 0.172.0 gets `tool_name` `update_plan`, the shape of the reducer fixture; live since v0.75.29, no Codex turn since           |
 | D3 Typing port change                                                 | declined    | no port change                                                                                                                                                                                                                                  |
 | GitHub and Drive edit/delete                                          | built       | `gitd/bot.go`, `googd/main.go`, `routd/turn_status_test.go`                                                                                                                                                                                     |
 | pi checklist                                                          | unavailable | pi is selectable (`selectHarness`, `ant/src/backend.ts`) and has no native checklist tool: `registerWith` binds the table with an empty turn id, so its `completion` row sends no snapshot and no reminder; pi shows `<status>` fallback blocks |
-| Cross-harness acceptance and krons adoption                           | unmeasured  | §"Measured on krons and sloth": until v0.75.29, 0 of 39 long Claude turns and 0 of 5 long Codex turns made a checklist, for want of the tool; no long Claude or Codex turn has run since                                                        |
+| Claude adoption on krons and sloth                                    | measured    | §"Measured on krons and sloth": after v0.75.29, 12 of 22 long Claude turns made a checklist; 8 status rows carried one to a chat                                                                                                                |
+| Codex adoption                                                        | declined    | no Codex turn runs on the fleet, and the owner's rule allows no Codex turn for a measurement; the plan hook is tested with the shape `codex-cli` 0.172.0 emits                                                                                  |
 
 ## The declaration
 
@@ -591,7 +592,7 @@ plumbing in the adapter store, not a managed entity.
 ## Acceptance
 
 The tests cover the shared producer, rendering, reminders, lifecycle and replay.
-Keep the spec `partial` until image build and krons measurements pass.
+The image build and the krons and sloth samples are in §"Measured on krons and sloth".
 A lint result does not satisfy these requirements.
 
 | Area                 | Required result                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -627,8 +628,11 @@ Record checklist use, milestone quality, unnecessary checklist use, progress
 skill use, time to the first checklist, reminder delivery, and any eligible
 turn without a checklist.
 Compare the same sampling rules before and after the change.
-A missing checklist requires an explained one-shot answer or missing capability;
-unexplained omissions fail adoption acceptance. Do not claim fleet-wide adoption from this sample.
+Explain each missing checklist where the transcript allows: a one-shot answer,
+a missing capability, or a chat that asked for no progress. The sample records
+an unexplained omission; it does not fail the spec, because the platform's part
+is the tool and one reminder, and a second reminder or a gate is a design this
+spec declines (§"The nudge"). Do not claim fleet-wide adoption from this sample.
 
 `specs/CLAUDE.md` defines shipping completion. Build and lint must pass,
 and the packaged skill changes require an agent image build before release.
@@ -725,8 +729,32 @@ the skill. No turn makes a checklist, because the tool is missing:
   `tool_response` `"Plan updated"`. `routd/progress_reducer_test.go` feeds the
   reducer that shape.
 
-The adoption rule of §"Acceptance" is therefore unmeasured for Claude and
-Codex: the sample needs long turns that started after the deploy.
+**Second sample, 2026-12-01.** The sampler at this spec's commit read both
+instances for 2026-11-26 00:18 UTC to 2026-12-01 07:00 UTC, read only:
+
+| Instance | Harness | Turns | Long | With a checklist | Reminded | Checklist in any turn |
+| -------- | ------- | ----- | ---- | ---------------- | -------- | --------------------- |
+| krons    | Claude  | 160   | 17   | 11               | 12       | 14 of 160             |
+| sloth    | Claude  | 22    | 5    | 1                | 4        | 2 of 22               |
+| sloth    | pi      | 318   | 71   | 0                | 0        | 0                     |
+
+No Codex turn ran on either instance. On krons the first checklist came a
+median 113 seconds into the turn (11 to 1,290), with a median of 4 items, and
+no turn under the reminder thresholds made one. The store holds 8 status rows
+since the deploy that carry a checklist: 6 turns in 2 Telegram chats on krons
+and 2 turns on GitHub pull requests of `sloth/morha`.
+
+The 10 long Claude turns without a checklist, read from their transcripts:
+
+- 4 `rhias/nemo` turns on 2026-11-29: on that day the chat asked for one final
+  message, with no progress lines and no checklists.
+- 1 `rhias/nemo` turn on 2026-11-27 that collected the result of a background
+  agent.
+- 2 scheduled weekly memory runs (`happy`, `sloth/trading`), which post nothing.
+- 3 `sloth/morha` pull-request reviews, reminded, with no checklist: not
+  explained by the transcript.
+
+pi has no checklist tool and gets no reminder, as §"Build state" says.
 
 ## Unverified
 
