@@ -22,6 +22,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 > • Accept — a message is accepted with one store write (5–9 ms at the median, down from 37 ms), and a failed run no longer holds a whole folder for an hour.
 > • Core — the code is about 1,100 lines smaller, and one turn makes 130 store reads and 17 batches, down from 146 and 18.
 > • Refusals — a provider safety refusal ends its turn once and is not retried.
+> • Shares — a folder that holds `mcp:*` or `admin` gets a writable world share, and a container capability needs a row that names it.
+> • pi — a pi turn no longer fails on an empty Codex login file left in the group's `.codex`.
+> • Specs — phases 5, 6 and 7 are closed.
 >
 > Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
 
@@ -66,6 +69,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - A Codex safety refusal ("blocked by our safety systems") ends its turn as
   refused and is not retried (BUGS `L982`). It was retried and posted the stop
   notice, 8 times in sloth/morha on 2026-11-30.
+- A pi turn no longer fails on the empty `auth.json` runed left in the group's
+  `.codex` after `HOST_CODEX_DIR` was removed (BUGS `L983`). runed deletes the
+  empty login files when a turn stages no login; a file with content stays.
+
+### Specs
+
+- Phases 5, 6 and 7 are closed: 6/46, 7/26, 7/60 and 7/61 are shipped, and
+  7/60 ran a pi turn on a local model with no vendor model call.
 
 ## [v0.75.34] — 2026-11-30
 

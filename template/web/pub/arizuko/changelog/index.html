@@ -36,6 +36,9 @@
         <li><strong>Accept</strong> &mdash; a message is accepted with one store write (5&ndash;9 ms at the median, down from 37 ms), and a failed run no longer holds a whole folder for an hour.</li>
         <li><strong>Core</strong> &mdash; the code is about 1,100 lines smaller, and one turn makes 130 store reads and 17 batches, down from 146 and 18.</li>
         <li><strong>Refusals</strong> &mdash; a provider safety refusal ends its turn once and is not retried.</li>
+        <li><strong>Shares</strong> &mdash; a folder that holds <code>mcp:*</code> or <code>admin</code> gets a writable world share, and a container capability needs a row that names it.</li>
+        <li><strong>pi</strong> &mdash; a pi turn no longer fails on an empty Codex login file left in the group&rsquo;s <code>.codex</code>.</li>
+        <li><strong>Specs</strong> &mdash; phases 5, 6 and 7 are closed.</li>
       </ul>
       <p class="note">Full notes: <a href="https://github.com/kronael/arizuko/blob/main/CHANGELOG.md#v07535--2026-12-01">CHANGELOG &sect; v0.75.35</a>.</p>
 
@@ -661,7 +664,7 @@
 
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/changelog/index.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-30">2026-11-30</time>
+        &middot; updated <time class="docs-updated" datetime="2026-12-01">2026-12-01</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>
