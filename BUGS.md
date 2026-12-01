@@ -14,7 +14,7 @@
 > so counting one as open overstates the queue.
 
 
-## L983 — a pi turn fails on the empty login stub runed left in the group's `.codex` (2026-12-01, open — needs sign-off)
+## ✅ FIXED 2026-12-01 68d62073524cbdda05dd66be144290b8341bbaea L983 — a pi turn fails on the empty login stub runed left in the group's `.codex` (2026-12-01)
 
 runed mounts the staged Codex login over `~/.codex/auth.json` and `config.toml`
 (`runed/mounts.go` `stageCodexCreds`), and the mount targets persist as empty
@@ -33,6 +33,13 @@ point, since such a file never qualifies as a login; (b) runed deletes the two
 stubs when it stages no login.
 **Default if nothing is decided:** an operator who removes `HOST_CODEX_DIR`
 deletes `groups/*/.codex/auth.json` and `config.toml` of the 0-byte kind.
+**Fixed:** option (b). `buildMounts` calls `container.RemoveCodexMountTargets`
+when it stages no login (no `HOST_CODEX_DIR`, or a model gateway): each 0-byte
+`auth.json` and `config.toml` in the group's `.codex` goes, and a file with
+content stays, so ant's refusal and its test are unchanged.
+`TestBuildMountsWithoutLoginRemovesTheEmptyCodexStubs` fails without the
+removal. A turn with `HOST_CODEX_DIR` set and no `auth.json` on the host still
+seeds a stub it does not mount over.
 
 ## L981 — a message dump leaves out a message routd accepted and has not appended (2026-11-29, open)
 
@@ -1191,7 +1198,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
-- `L983` — a pi turn fails on the empty Codex login stub runed left after `HOST_CODEX_DIR` is removed; ant skips it (a) or runed deletes it (b).
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
 - `L972` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
