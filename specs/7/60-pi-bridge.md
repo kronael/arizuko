@@ -1,5 +1,5 @@
 ---
-status: partial
+status: shipped
 ---
 
 # specs/7/60 — pi is a full ant harness
@@ -92,15 +92,40 @@ send on other is outside main's granted scope" and wrote an `mcp/send` audit row
 with outcome `denied`; a `send` to the granted `fake` returned `ok`. The only
 egress connect of the turn was `chatgpt.com`.
 
-Acceptance remains partial. Remaining:
+In that run the denied row carried `turn_id: ""` and `reply` wrote no audit
+row (BUGS `L976`, fixed in v0.75.33).
 
-- Audit evidence bound to the turn on a live instance. In this run the denied row
-  carried `turn_id: ""` and `reply` wrote no audit row (BUGS `L976`); the fix
-  gives every `mcp.tool.invoke` row its socket's turn id and gives `reply` a row,
-  and a live turn has not shown it yet.
-- The local-model reachability and privacy measurement: no local model server
-  runs on the test host, so the live turn used a remote provider (LIVE).
-- Full acceptance gates in step 6 (LIVE).
+On 2026-12-01 a pi turn on `p7test` (v0.75.34, rootfs `rootfs-9d38802a4bcc`)
+used a local model and no vendor: a scripted OpenAI-compatible server in a
+container named `p7model` on the instance's network, at private address
+192.168.48.10, declared in `/mnt/pi/models.json` as provider `local`, model
+`scripted`, with a `network_rules` row for `p7model` only. Turn
+`cli-1796110354741456397` in `main`:
+
+- The server received the turn's prompt, with its nonce `pilocal-1796110354`,
+  and the 27 tools, `mcp__arizuko__reply` among them. Its tool call reached
+  routd over `gated.sock`: routd stored `mcp-1796110362724236549`, verb
+  `reply`, text `pong pilocal-1796110354`, platform id
+  `bot-1796110362732498714`.
+- The tool result `{"id":"bot-1796110362732498714","ok":true}` went back to the
+  same server in the next model call.
+- routd wrote the audit row `mcp.tool.invoke` `mcp/reply`, outcome `ok`, with
+  `turn_id` `cli-1796110354741456397` and folder `main`.
+- The guest exited 0; routd logged usage for model `local/scripted`, harness
+  `pi`. The egress proxy logged two connects, both to `p7model`, and no other
+  host.
+
+This measures the routing the privacy claim rests on: the prompt, the model
+transcript and the tool results of the turn went to the declared model host and
+to no other host. It does not measure a real model's answers; a real local model
+is the same provider declaration (owner, 2026-11-08, §"Borrowed-login
+ownership"). The run took four turns and no vendor model call: the first failed
+on a stale Codex login stub (BUGS `L981`), and two more went to bugs in the
+scripted server.
+
+The step 6 gates: `live_gate` passed on 2026-11-29 and 2026-12-01; `docs_gate`
+and `agent_gate` pass at the commit that ships this spec; `gate` is the release
+gate of the integration that carries it.
 
 Any pi provider works through its normal operator configuration and a
 `network_rules` row for the provider host. A local model uses that same setup.
@@ -108,7 +133,7 @@ Any pi provider works through its normal operator configuration and a
 The design excerpts below compare base `6d5095d685e8e4aae891df8464b005231fb3a12c`
 with the intended bridge. Their line numbers refer to that base; the status above
 states what the release line implements. The module map defines the full acceptance
-scope, including deferred work. Live acceptance is partial, as listed above.
+scope. The live evidence is above.
 
 ## Where it fits
 
@@ -841,4 +866,4 @@ These are files read for this revision. Static verification is not runtime accep
 
 No native import of Codex auth.json, CODEX_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN is assumed.
 Searches covered unpacked coding-agent and pi-ai auth, provider, and runtime JavaScript, excluding bundles and source maps.
-The snapshot conversion and aliases are implemented in ant with fixtures. Live acceptance remains deferred.
+The snapshot conversion and aliases are implemented in ant with fixtures. The live evidence is in §"Implementation status".

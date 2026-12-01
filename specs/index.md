@@ -69,9 +69,9 @@ combination is the platform thesis arizuko ships toward.
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | [3/](3/)         | permissions, cleanup, gaps                                                                                                                         | shipped   |
 | [4/](4/)         | dashboards, memory, scheduler, personas — core architecture (ACL → `5/33`)                                                                         | shipped   |
-| [5/](5/)         | platform core — surfaces, identity, routing, tenancy, runtime                                                                                      | shipped   |
-| [6/](6/)         | split arizuko into parts — the environment contracts, crackbox                                                                                     | shipped   |
-| [7/](7/index.md) | single-world deployment — one core process and the functional minimum                                                                              | queued    |
+| [5/](5/index.md) | platform core — surfaces, identity, routing, tenancy, runtime                                                                                      | shipped   |
+| [6/](6/index.md) | split arizuko into parts — the environment contracts, crackbox                                                                                     | shipped   |
+| [7/](7/index.md) | single-world deployment — one core process and the functional minimum                                                                              | shipped   |
 | [8/](8/)         | enterprise hardening, the QEMU substrate (`8/41`), DynamoDB over PostgreSQL (`8/42`), packages, workflows and groups without agents                | queued    |
 | [9/](9/index.md) | Later features: persistent machines, personal model/tool accounts, local daemon discovery, and the cold / warm / hot data model.                   | drafting  |
 | [10/](10/)       | self-healing — Aeon mechanism incorporation                                                                                                        | queued    |
@@ -94,8 +94,8 @@ that every backtick spec ID names a file.
 holds it — the table said `active` on six phases at once, which expressed no
 order at all. `queued` is committed and waiting its turn; `drafting` is still
 being designed; `planned` is a placeholder with no specs written. `partial`
-marks a phase with unfinished implementation or acceptance. No phase is
-active until the owner starts the next one.
+marks a phase with unfinished implementation or acceptance. Phases 3 to 7 are
+shipped, and no phase is active until the owner starts phase 8.
 
 **Composition boundaries.** Phase 6 defines independently usable components.
 The [phase 9 index](9/index.md) holds the unsigned machine, personal-account

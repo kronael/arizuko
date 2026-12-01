@@ -79,7 +79,7 @@ Authorization: Bearer &lt;ES256 service:proxyd token&gt;</code></pre>
         <li><strong>No SAML or OIDC login of its own.</strong> Sign-in uses GitHub, Google and Discord OAuth, and Dex when <code>DEX_ISSUER</code> and <code>DEX_CLIENT_ID</code> are set. Invite links onboard new users.</li>
         <li><strong>No defense against host root.</strong> The operator owns the host. arizuko does not keep secrets from the person who runs it.</li>
         <li><strong>No revocation list for tokens.</strong> The verifiers stay offline, so an access token lives out its 15 minutes. A refresh token lasts 30 days. An operator ends a login with <code>DELETE /v1/sessions/{family_id}</code>, which stops the renewal. A revoked grant takes effect at the next tool call.</li>
-        <li><strong>A local model keeps only the model calls local.</strong> With <code>pi</code> and a local model, the prompts, model transcripts and tool results that go to that model stay with it. Channels, connector calls, transcription, published pages and shell traffic keep their own destinations. <code>--offline</code> stops pi&rsquo;s automatic network activity, but its model and tool requests still use the network. A live measurement of that routing on a real turn is still open.</li>
+        <li><strong>A local model keeps only the model calls local.</strong> With <code>pi</code> and a local model, the prompts, model transcripts and tool results that go to that model stay with it. Channels, connector calls, transcription, published pages and shell traffic keep their own destinations. <code>--offline</code> stops pi&rsquo;s automatic network activity, but its model and tool requests still use the network. A pi turn on a test instance measured that routing on 2026-12-01: the prompt and the tool results went to the declared model host, and the egress proxy saw no other host.</li>
         <li><strong>No IPv6 for the guest.</strong> <code>runed</code> turns IPv6 off on the tap before the link comes up. The rule set of the tap covers IPv4 only. A turn whose tap cannot be sealed fails.</li>
       </ul>
 
@@ -119,7 +119,7 @@ Authorization: Bearer &lt;ES256 service:proxyd token&gt;</code></pre>
 
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/security/index.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-10-28">2026-10-28</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-15">2026-11-15</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>
