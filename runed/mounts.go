@@ -129,15 +129,13 @@ func buildMounts(
 
 	// Every guest gets the world's shared dir at /var/lib/share (writable):
 	// a per-world scratch/handoff space all its groups see. Elevated turns
-	// (world == "") share the instance-wide groups/share. A `share_mount`
-	// grant with readonly=true downgrades it to RO for that folder.
+	// (world == "") share the instance-wide groups/share.
 	world := worldOf(folder, elevated)
 	share := filepath.Join(cfg.GroupsDir, world, "share")
 	mkSlot(share)
 	m = append(m, core.Mount{
 		Host:      share,
 		Container: "/var/lib/share",
-		RO:        req.ShareReadOnly, // 5/33-paths-roles: a `share_mount(readonly=true)` grant downgrades to RO
 	})
 
 	mkMountSource(filepath.Join(groupDir, ".claude"))

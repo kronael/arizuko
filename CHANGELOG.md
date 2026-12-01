@@ -15,6 +15,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ### Changed
 
+- A container capability — `egress`, `web:publish` or `gh:write` — needs a row
+  that names it. `*`, `admin` and `mcp:*` no longer grant one. Every turn's
+  world share is writable: the `share_mount(readonly)` grant is gone, and a
+  folder holding `admin` or `mcp:*` (every onboarded world, and six `sloth`
+  folders) no longer gets a read-only share (BUGS `L538`).
 - routd no longer runs six one-off start migrations (route modes, GitHub
   route topics, the member send grant, GitHub source routes, the chat input
   span, the turn archive). Every instance past v0.75.12 already ran them. An

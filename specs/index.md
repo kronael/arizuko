@@ -69,7 +69,7 @@ combination is the platform thesis arizuko ships toward.
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | [3/](3/)         | permissions, cleanup, gaps                                                                                                                         | shipped   |
 | [4/](4/)         | dashboards, memory, scheduler, personas — core architecture (ACL → `5/33`)                                                                         | shipped   |
-| [5/](5/)         | platform core — surfaces, identity, routing, tenancy, runtime                                                                                      | partial   |
+| [5/](5/)         | platform core — surfaces, identity, routing, tenancy, runtime                                                                                      | shipped   |
 | [6/](6/)         | split arizuko into parts — the environment contracts, crackbox                                                                                     | shipped   |
 | [7/](7/index.md) | single-world deployment — one core process and the functional minimum                                                                              | queued    |
 | [8/](8/)         | enterprise hardening, the QEMU substrate (`8/41`), DynamoDB over PostgreSQL (`8/42`), packages, workflows and groups without agents                | queued    |
