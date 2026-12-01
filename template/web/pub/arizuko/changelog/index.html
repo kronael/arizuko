@@ -30,6 +30,15 @@
 
       <p>What shipped, dated, terse. Reverse chronological. The chat broadcast for each release lives at the top of every block; the bullets below expand it for operators.</p>
 
+      <h2>arizuko v0.75.35 <span class="dim">&mdash; 1 December 2026</span></h2>
+      <p>routd accepts a message faster, a failed run holds no folder, and the core is smaller.</p>
+      <ul>
+        <li><strong>Accept</strong> &mdash; a message is accepted with one store write (5&ndash;9 ms at the median, down from 37 ms), and a failed run no longer holds a whole folder for an hour.</li>
+        <li><strong>Core</strong> &mdash; the code is about 1,100 lines smaller, and one turn makes 130 store reads and 17 batches, down from 146 and 18.</li>
+        <li><strong>Refusals</strong> &mdash; a provider safety refusal ends its turn once and is not retried.</li>
+      </ul>
+      <p class="note">Full notes: <a href="https://github.com/kronael/arizuko/blob/main/CHANGELOG.md#v07535--2026-12-01">CHANGELOG &sect; v0.75.35</a>.</p>
+
       <h2>arizuko v0.75.34 <span class="dim">&mdash; 30 November 2026</span></h2>
       <p>A voice note reaches the agent with its text again, and phase 9 has its first three specs.</p>
       <ul>
@@ -652,7 +661,7 @@
 
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/changelog/index.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-30">2026-11-30</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

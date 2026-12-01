@@ -13,8 +13,31 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.35] — 2026-12-01
+
+> arizuko v0.75.35 — a message is accepted with one store write
+>
+> routd accepts a message faster, a failed run holds no folder, and the core is smaller.
+>
+> • Accept — a message is accepted with one store write (5–9 ms at the median, down from 37 ms), and a failed run no longer holds a whole folder for an hour.
+> • Core — the code is about 1,100 lines smaller, and one turn makes 130 store reads and 17 batches, down from 146 and 18.
+> • Refusals — a provider safety refusal ends its turn once and is not retried.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
 ### Changed
 
+- routd accepts a message with one store write. `POST /v1/messages` checks
+  the fields in memory, writes one `inbound` row and answers. The chat's
+  worker resolves the reply parent, the thread and a verdict, and appends the
+  message in the batch that deletes its `inbound` row. A start and the 30 s
+  tick wake every chat that holds an `inbound` row. A burst of 50 messages
+  into a chat with a running turn took 37 ms at the median for one accept and
+  594 ms at p99; it now takes 5 to 9 ms and 25 ms.
+- routd reads due attachment retries on the 30 s tick, and only with media
+  on, not on the 2 s poll.
+- routd no longer writes `current_tasks.json` and `available_groups.json`
+  into the ipc dir; nothing read them.
 - routd no longer runs six one-off start migrations (route modes, GitHub
   route topics, the member send grant, GitHub source routes, the chat input
   span, the turn archive). Every instance past v0.75.12 already ran them. An
@@ -27,6 +50,17 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   folders from the groups.
 - The `run_turns` and `message_folder_counts` tables keep their rows, and no
   code reads them.
+
+### Fixed
+
+- A failed run no longer holds its folder (BUGS `L930`). A failed run held the
+  folder for the turn's retry, then one hour after the retries ran out; one
+  failed Codex run held sloth/morha for an hour on 2026-11-30. Only a provider
+  refusal opens turn control now; the turn's own retry schedule and notice
+  handle a failed run.
+- A Codex safety refusal ("blocked by our safety systems") ends its turn as
+  refused and is not retried (BUGS `L982`). It was retried and posted the stop
+  notice, 8 times in sloth/morha on 2026-11-30.
 
 ## [v0.75.34] — 2026-11-30
 
