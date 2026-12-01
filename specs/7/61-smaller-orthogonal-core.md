@@ -1,11 +1,24 @@
 ---
-status: draft
+status: shipped
 ---
 
 # specs/7/61 — smaller, orthogonal components
 
 A phase-7 task to remove integration code and give each remaining concern one owner.
-The task covers ant, upstream login, the core component boundaries, and turn control.
+The task covers ant, upstream login, the core component boundaries, turn control
+and the hot paths.
+
+## State on 2026-12-01
+
+| Section                        | Outcome                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| 1. ant environment integration | declined for phase 7: no pinned harness reads a shared declaration; the Go ant is phase 8   |
+| 2. upstream broker for login   | declined: Dex stays optional (`authd/README.md`)                                            |
+| 3. core component cuts         | declined until a measured incident names one; each would be its own spec                    |
+| 4. turn control                | cuts 1 to 3 built                                                                           |
+| 5. hot paths                   | two passes built; A6, B2, B6, B7, B8, B9 and B10 declined, with the reasons in that section |
+
+Nothing in this spec waits on code.
 
 ## The owner asks for less machinery
 
@@ -24,8 +37,8 @@ whatever language ant is written in.
 All source measurements below use detached commit
 `9be919983c1f2c60772631cc2eab5b4f67b6039e`, measured 2026-11-08.
 Counts include blank lines and comments. Production counts exclude test filenames.
-Sections 1 to 3 authorize no implementation, deployment, or live data change.
-Section 4 records the cuts the owner approved and their state.
+Sections 1 to 3 end in a decision not to build. Sections 4 and 5 record the cuts
+the owner approved and their state.
 
 ## Each cut keeps the product contract
 
@@ -72,9 +85,9 @@ The cuts here must preserve ownership when components share a process.
   names: [ant, authd, routd]
   never: approve a runtime contract or prescribe unmeasured replacement code
 - path: specs/7/index.md (changed)
-  job: expose the draft task
+  job: list the spec and its state
   names: [status]
-  never: claim implementation completion
+  never: report a status the spec does not hold
 ```
 
 ## 1. Ant can lose translations when the environment supplies them
@@ -130,6 +143,13 @@ count, and the same successful and refused calls through each installed harness.
 Keep `policy.ts` as the declaration. Keep credentials, skills, prompt delivery,
 steering, cancellation, deadlines, continuity, event reduction, and `submit_turn`
 until a separately measured replacement supplies each responsibility.
+
+**Decision (2026-12-01): not built in phase 7.** Each cut needs a pinned harness
+that consumes one environment declaration or one hook contract, and none does:
+Claude, Codex and pi each read their own MCP format and their own hook events.
+A local standard without harness adoption is a fourth format with three
+translators behind it. The owner moved ant's rewrite in Go to phase 8; that
+rewrite meets the same question with the harnesses of its day.
 
 ## 2. An upstream broker can replace only the provider dance
 
@@ -200,6 +220,11 @@ The native checks are `authd/oauth.go:219` and `:245`.
 The current Dex claims reader at `authd/dex.go:107` does not read email verification.
 Do not remove an admission rule merely to make the deletion larger.
 Without new evidence and an owner decision, retain the optional broker.
+
+**Decision (2026-12-01): declined.** Dex stays optional. The candidate deletion
+is 256 lines of function bodies, the native callbacks enforce admission rules the
+Dex claims reader does not read, and a required broker adds a process, its
+storage, its secrets and a login dependency.
 
 ## 3. Core components need one owner per concern
 
@@ -291,6 +316,13 @@ Go entrypoints come from `rg -l '^func main\(' --glob '*.go'`.
 Sources for the incident measurements: `.diary/20261108.md` entries L716, L719,
 and L720; `BUGS.md` entry L761. These records describe distinct failures.
 The draft does not claim one refactor fixes all four.
+
+**Decision (2026-12-01): declined until a measured incident names a cut.** The
+incidents above are from 2026-11-08. The local change for L761 admits mention
+routes and the bound Discord thread, and its live report is the open item in
+that entry. A resolver or a placement rule written now would rest on those
+incidents and not on a current measurement. A cut that a new incident justifies
+is its own spec with the proof named above.
 
 Keep authn, authorization, resource handling, storage, and execution as separate
 concerns. Keep one resource handler for REST and MCP.
@@ -436,7 +468,14 @@ removed parts, the migration and the state of each step.
 | A10, one revision guard for a turn write              | done, `541890180caea6ea952c6168b4c9f1a116df8a90`                                                                                                  |
 | step 10, `message_folder_counts`                      | done, `6e8f5facbd870f039e2bc3d48b97489e0e3499b7`                                                                                                  |
 | A14, parked typing from facts in hand                 | done, `54160c908e86fbf5c929bcb7cdc61eca1b51024f`                                                                                                  |
-| A6 (step 5), B6, B7, B8, B9, B10                      | not built; [9/21-state-transitions](../9/21-state-transitions.md) and the list below say why                                                      |
+| A6 (step 5), B2, B6, B7, B8, B9, B10                  | declined; [9/21-state-transitions](../9/21-state-transitions.md) and the list below say why                                                       |
+
+Each declined item, and why:
+
+- A6, step 5 of [9/21-state-transitions](../9/21-state-transitions.md): the pass
+  holds no copy of chat, routes, group and session, because writes inside the
+  pass change those facts (idle expiry, topic lineage, the append), and a held
+  value needs a re-read rule of its own.
 
 Two premises of the scan were false at
 `396f0be8c5167648726237f23334520caf019ebc`.
@@ -456,26 +495,6 @@ Two premises of the scan were false at
   The CLI writes a group row and onbod appends a message from their own
   processes, and the companion is the only signal that reaches routd from them.
 
-## Open questions
-
-1. **Should environment integration require upstream support before ant changes?**
-   Recommendation: yes. The three MCP renderers and hook translations above are
-   today's concrete targets. A local standard without harness adoption adds machinery.
-   Measure installed harness behavior first; the language rewrite is phase 8.
-2. **Should Dex become required for a small callback deletion?**
-   Recommendation: no on present evidence. The candidate function bodies total
-   256 lines, and the native callbacks enforce admission rules absent from the
-   current Dex claims reader. Reconsider only after the parity and operating-cost
-   measurements above support a deletion. The optional-Dex decision stands meanwhile.
-3. **Should conversation normalization be the first core cut?**
-   Recommendation: yes, followed by placement as a separate change.
-   L716 and the source sites show repeated address knowledge.
-   Require a measured explanation of L761 before approving any read-policy change.
-4. **Should a fronting-proxy trial precede the single-process composition?**
-   Recommendation: keep it separate from 7/26. Existing `proxycfg` and
-   `/auth/forward` make the transport boundary independently testable.
-   The owner must approve an actual proxy cutover after the comparison.
-
 ## Contract
 
 Reproduce whole-file counts from the recorded commit:
@@ -491,11 +510,9 @@ wc -l auth/oauth.go authd/oauth.go auth/es256.go auth/jwks.go \
 
 The native-body count sums each function from its `func` line through its closing
 brace, excluding blank separators between functions. It uses the ranges above.
-Before implementation, remeasure changed sources and record the actual deletion
-against each candidate's retained behavior and replacement cost.
-Mutation checks must break each claimed equivalence when the shared resolver,
-placement rule, gate, or required hook effect is bypassed.
+A later spec that reopens a declined cut remeasures the changed sources, records
+the actual deletion against the retained behavior and the replacement cost, and
+names a mutation check that breaks each claimed equivalence.
 
-For this draft, `go test ./tests/specrefs/ -count=1` must exit zero.
-Prettier and pre-commit must pass on the spec and phase index.
-Only those two files belong to the draft commit.
+Sections 4 and 5 keep their bounds in tests: `TestAcceptIsOneStoreWrite` and
+`TestTurnStoreProfile` (`routd`), and the turn-control tests that cut 3 names.
