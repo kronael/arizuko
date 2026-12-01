@@ -700,11 +700,11 @@ func (q *turnControl) WithIdleTopic(folder, topic string, fn func() error) (bool
 	return true, fn()
 }
 
-func (q *turnControl) isTopicActive(folder, topic string) bool {
+func (q *turnControl) isTopicHeldByOther(workKey, folder, topic string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	_, active := q.activeTopics[topicKey{folder: folder, topic: topic}]
-	return active
+	holder, active := q.activeTopics[topicKey{folder: folder, topic: topic}]
+	return active && holder != workKey
 }
 
 func (q *turnControl) activateLocked(jid string) {

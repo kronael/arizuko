@@ -425,16 +425,16 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if err != nil {
 		return "", err
 	}
-	oldest, err := l.oldestModelInput(folder, trigger[0])
+	workKey := chatJID
+	if saved != nil {
+		workKey = deferredWorkPrefix + turnID
+	}
+	oldest, err := l.oldestModelInput(folder, workKey, trigger[0])
 	if err != nil {
 		return "", err
 	}
 	if oldest.ID != "" && modelInputBefore(oldest, trigger[0]) {
 		return "", errModelInputOrder
-	}
-	workKey := chatJID
-	if saved != nil {
-		workKey = deferredWorkPrefix + turnID
 	}
 	if !l.q.reserve(workKey, folder, topic, core.IsScheduledSender(last.Sender), turnID) {
 		if saved == nil && addressed {

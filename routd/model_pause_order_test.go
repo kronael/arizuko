@@ -178,6 +178,44 @@ func TestModelPausePollHeldOrder(t *testing.T) {
 	}
 }
 
+// BUGS L984: a0's replay holds the folder topic while web:z and then web:a
+// wait for it; the drain reserves the topic for web:z first, and the older a1
+// still runs before b.
+func TestInputOrderDrainKeepsOlderInputFirst(t *testing.T) {
+	db, setup, p, dl := pauseFixture(t)
+	pauseChatInFolder(t, db, "web:z", "a")
+	l := NewLoop(db, p, LoopConfig{Deliver: dl, MaxAgents: 1})
+	p.srv = NewServer(db, l, dl, nil, 0, "")
+	t.Cleanup(l.StopQueue)
+	setup.StopQueue()
+	now := time.Now().UTC()
+	pauseInput(t, db, "web:a", "a1", "u", "first", now)
+	pauseInput(t, db, "web:z", "b", "v", "second", now.Add(time.Second))
+	replayKey := deferredWorkPrefix + "a0"
+	if !l.q.reserve(replayKey, "a", "", false, "a0") {
+		t.Fatal("a0 replay did not reserve the topic")
+	}
+	processPauseChat(t, l, "web:z")
+	processPauseChat(t, l, "web:a")
+	l.q.release(replayKey)
+	for queueHasWorker(l.q) {
+		runtime.Gosched()
+	}
+	l.sweepChats(t.Context())
+	for queueHasWorker(l.q) {
+		runtime.Gosched()
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	got := make([]string, 0, len(p.runs))
+	for _, run := range p.runs {
+		got = append(got, run.TurnID)
+	}
+	if len(got) != 2 || got[0] != "a1" || got[1] != "b" {
+		t.Fatalf("admission order = %v, want [a1 b]", got)
+	}
+}
+
 func TestInputOrderKeepsAdmissionAcrossRouteChange(t *testing.T) {
 	db, l, _, _ := pauseFixture(t)
 	now := time.Now()
@@ -188,7 +226,7 @@ func TestInputOrderKeepsAdmissionAcrossRouteChange(t *testing.T) {
 		t.Fatalf("admit: %v %v", ok, err)
 	}
 	pauseChatInFolder(t, db, "web:a", "b")
-	oldest, err := l.oldestModelInput("b", core.Message{ID: "later", ChatJID: "web:b", Timestamp: now.Add(time.Second)})
+	oldest, err := l.oldestModelInput("b", "web:b", core.Message{ID: "later", ChatJID: "web:b", Timestamp: now.Add(time.Second)})
 	if err != nil || oldest.ID != "" {
 		t.Fatalf("already admitted input became a blocker: %+v %v", oldest, err)
 	}
@@ -205,13 +243,13 @@ func TestInputOrderSkipsARunningTopic(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := core.Message{ID: "later", ChatJID: "web:b", Topic: "pr-2", Timestamp: now.Add(time.Second)}
-	if oldest, err := l.oldestModelInput("b", later); err != nil || oldest.ID != "queued" {
+	if oldest, err := l.oldestModelInput("b", "web:b", later); err != nil || oldest.ID != "queued" {
 		t.Fatalf("an idle topic's older input does not lead: %+v %v", oldest, err)
 	}
 	l.q.mu.Lock()
 	l.q.activeTopics[topicKey{folder: "b", topic: "pr-1"}] = "web:a"
 	l.q.mu.Unlock()
-	if oldest, err := l.oldestModelInput("b", later); err != nil || oldest.ID != "" {
+	if oldest, err := l.oldestModelInput("b", "web:b", later); err != nil || oldest.ID != "" {
 		t.Fatalf("a running topic's queued input blocks another topic: %+v %v", oldest, err)
 	}
 }

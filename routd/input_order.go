@@ -15,7 +15,7 @@ import (
 
 var errModelInputOrder = errors.New("older model input pending")
 
-func (l *Loop) oldestModelInput(folder string, first core.Message) (core.Message, error) {
+func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (core.Message, error) {
 	turns, err := l.db.LiveTurnsInFolder(context.Background(), folder)
 	if err != nil {
 		return core.Message{}, err
@@ -23,7 +23,7 @@ func (l *Loop) oldestModelInput(folder string, first core.Message) (core.Message
 	var oldest core.Message
 	for _, tc := range turns {
 		if tc.Folder != folder || tc.State != store.TurnPendingRetry ||
-			l.q.isTopicActive(folder, tc.Topic) {
+			l.q.isTopicHeldByOther(workKey, folder, tc.Topic) {
 			continue
 		}
 		msgs, err := l.db.DeferredMessages(context.Background(), tc.InputKeys)
@@ -52,7 +52,7 @@ func (l *Loop) oldestModelInput(folder string, first core.Message) (core.Message
 				return tc.State == store.TurnRunning && !tc.RunReturned && tc.ChatJID == jid && tc.InputLast >= store.MessageCursor(msg)
 			})
 			if !msg.BotMsg && !admitted && batch.rows[i].ok && batch.rows[i].Folder == folder &&
-				!l.q.isTopicActive(folder, msg.Topic) && (oldest.ID == "" || modelInputBefore(msg, oldest)) {
+				!l.q.isTopicHeldByOther(workKey, folder, msg.Topic) && (oldest.ID == "" || modelInputBefore(msg, oldest)) {
 				oldest = msg
 			}
 		}
