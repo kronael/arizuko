@@ -1,9 +1,5 @@
 ---
-status: defected
-# defects: OPEN BUGS entries contradict this spec —
-# L538: § "Where the axis deliberately does NOT reach" says the container
-# capabilities refuse the action lattice; routd reads them through it
-defects: [L538]
+status: shipped
 ---
 
 # specs/5/33 — paths, roles, and grant-option (tiers removed)
@@ -58,10 +54,11 @@ the tier axis was net cost.
    onboard, `onbod/README.md`); everything under it exists by delegation. No third
    structural tier.
 
-6. **Mounts and egress are grants.** Filesystem share, network egress, and web
-   publishing are resolved from `acl` at dispatch, not from depth
-   (`routd/dispatch.go:532-534` → typed `ShareReadOnly`/`Egress`/`WebPublish`
-   booleans on the run request). **Still open:** skill modification as a grant,
+6. **Egress and publishing are grants.** Network egress, web publishing and
+   GitHub writes are resolved from `acl` at dispatch, not from depth
+   (`routd/dispatch.go` → `auth.Policy.Capability` → typed
+   `Egress`/`WebPublish`/`GHWrite` booleans on the run request). Every turn's
+   world share is writable; no grant changes it. **Still open:** skill modification as a grant,
    with global skills operator-only — no skill-write tool exists yet, so there
    is nothing to gate.
 
@@ -177,8 +174,9 @@ type makes it impossible rather than the convention discouraging it.
 
 Three reads stay single-axis on `folder:<folder>`, and each for its own reason:
 
-- **Container capabilities** (`share_mount`, `egress`, `web:publish`, resolved at
-  `routd/dispatch.go`) describe the SANDBOX, not a call. They are decided once
+- **Container capabilities** (`egress`, `web:publish`, `gh:write`, resolved at
+  `routd/dispatch.go` by `auth.Policy.Capability`) describe the SANDBOX, not a
+  call. They are decided once
   per spawn; letting whoever spoke change what the container is mounted with
   makes the sandbox a function of the conversation.
 - **`auth.ShellEnvKeys`** hands a folder secret into the agent's shell. Folding a
@@ -186,7 +184,9 @@ Three reads stay single-axis on `folder:<folder>`, and each for its own reason:
 - **`auth.CheckHold`** answers "must this wait for a human?". Whether a call is
   held is a property of the folder's policy, not of who asked.
 
-All three already refuse the action lattice for the same family of reason
+All three refuse the action lattice for the same family of reason: a
+capability needs a row that names it, and `shell:env:` and `hold:` reach only
+their own namespace wildcard
 (`template/web/pub/arizuko/reference/grants.html` Hazard 2). Adding an axis to any of them is a separate decision.
 
 ### Residual, recorded

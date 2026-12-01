@@ -104,7 +104,7 @@ func TestRenderTurnGolden(t *testing.T) {
 		ContainerConfig: map[string]any{
 			"Mounts": []any{map[string]any{"Host": filepath.Join(root, "extra"), "Container": "extra", "RO": false}},
 		},
-		ShareReadOnly: true, Egress: true, WebPublish: true, GHWrite: true, Progress: true,
+		Egress: true, WebPublish: true, GHWrite: true, Progress: true,
 		EgressAllowlist: []string{"github.com"},
 		Secrets:         map[string]string{"ANTHROPIC_API_KEY": "sk-user"}}, "arizuko-krons-atlas-support-1700000000000", 20*time.Minute)
 	if err != nil {
@@ -132,7 +132,7 @@ func TestRenderTurnGolden(t *testing.T) {
 		root + "/ipc/atlas/support/t-c8196fb128b8/codex-config.toml -> /etc/codex/config.toml ro",
 		root + "/ipc/atlas/support/t-c8196fb128b8/codex-hooks.json -> /etc/codex/hooks.json ro",
 		root + "/ipc/atlas/support/t-c8196fb128b8/package-CLAUDE.md -> /home/node/.claude/CLAUDE.md ro",
-		root + "/groups/atlas/share -> /var/lib/share ro",
+		root + "/groups/atlas/share -> /var/lib/share",
 		root + "/ipc/atlas/support/t-c8196fb128b8 -> /run/ipc",
 		root + "/groups/atlas/support/.codex -> /home/node/.codex",
 		root + "/ipc/atlas/support/t-c8196fb128b8/codex-cred-auth.json -> /home/node/.codex/auth.json",

@@ -921,14 +921,13 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	}
 	maps.Copy(secrets, shellEnv)
 
-	shareRO := !elevated && policy.Allows("mcp:share_mount", folder, map[string]string{"readonly": "true"})
-	egress := elevated || policy.Allows("egress", folder, nil)
-	webPublish := elevated || policy.Allows("web:publish", folder, nil)
-	ghWrite := elevated || policy.Allows("gh:write", folder, nil)
+	egress := elevated || policy.Capability("egress", folder)
+	webPublish := elevated || policy.Capability("web:publish", folder)
+	ghWrite := elevated || policy.Capability("gh:write", folder)
 
 	slog.Info("dispatch capabilities resolved",
 		"folder", folder, "turn_id", turnID, "elevated", elevated,
-		"egress", egress, "share_readonly", shareRO, "web_publish", webPublish,
+		"egress", egress, "web_publish", webPublish,
 		"gh_write", ghWrite,
 		"shell_env", slices.Sorted(maps.Keys(shellEnv)))
 	packages, managed, err := l.db.SelectedPackages(folder)
@@ -954,7 +953,6 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 		Isolated:        isolated,
 		Elevated:        elevated,
 		Progress:        progress,
-		ShareReadOnly:   shareRO,
 		Egress:          egress,
 		WebPublish:      webPublish,
 		GHWrite:         ghWrite,

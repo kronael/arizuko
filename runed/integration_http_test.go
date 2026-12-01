@@ -53,7 +53,6 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 		Channel: "telegram", SessionID: "resume-me", MessageBatch: "rendered",
 		TriggerSender: "user:trig", CallerSub: "user:caller", TurnID: "wamid.Z",
 		ContainerConfig: map[string]any{"MaxChildren": 4},
-		ShareReadOnly:   true,
 		Egress:          true,
 		WebPublish:      true,
 		EgressAllowlist: []string{"api.acme.com", "github.com"}})
@@ -104,11 +103,10 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 		t.Errorf("Env[ARIZUKO_QUERY_TIMEOUT_MS]=%q want 2400000", turn.Env["ARIZUKO_QUERY_TIMEOUT_MS"])
 	}
 
-	// The grants: share downgraded to RO, both web surfaces mounted, and the
+	// The grants: the share stays writable, both web surfaces mounted, and the
 	// egress grant appending "*" to the resolved allowlist.
-	share := mountAt(t, *turn, "/var/lib/share")
-	if !share.RO {
-		t.Errorf("share_read_only did not downgrade /var/lib/share: %+v", share)
+	if share := mountAt(t, *turn, "/var/lib/share"); share.RO {
+		t.Errorf("/var/lib/share mounted read-only: %+v", share)
 	}
 	mountAt(t, *turn, "/home/node/public_html")
 	mountAt(t, *turn, "/home/node/private_html")

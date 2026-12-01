@@ -14,6 +14,26 @@
 > so counting one as open overstates the queue.
 
 
+## L983 — a pi turn fails on the empty login stub runed left in the group's `.codex` (2026-12-01, open — needs sign-off)
+
+runed mounts the staged Codex login over `~/.codex/auth.json` and `config.toml`
+(`runed/mounts.go` `stageCodexCreds`), and the mount targets persist as empty
+files in the group's writable `groups/<folder>/.codex/`. When the instance later
+runs without `HOST_CODEX_DIR`, nothing covers them, and ant's pi harness refuses
+the turn: `readMountedFile(loginFile, true)` (`ant/src/pi.ts`) throws "pi login
+is not a mount point of its own" for any `~/.codex/auth.json` that exists.
+`ant/src/pi.test.ts` 'a login that is not its own mount point is refused' pins
+the refusal. An agent that writes that file stops its own folder's pi turns.
+**Measured:** p7test, 2026-12-01 07:26, turn `cli-1796109973132915755` in
+`main` (pi, a local model, no `HOST_CODEX_DIR`): exit 1 with that error; the two
+files are 0 bytes, mode 644, dated 2026-11-29 14:12:15, the first pi turn that
+had the login. Moving them away let the next pi turn run.
+**Options:** (a) ant skips a `~/.codex/auth.json` that is not its own mount
+point, since such a file never qualifies as a login; (b) runed deletes the two
+stubs when it stages no login.
+**Default if nothing is decided:** an operator who removes `HOST_CODEX_DIR`
+deletes `groups/*/.codex/auth.json` and `config.toml` of the 0-byte kind.
+
 ## L981 — a message dump leaves out a message routd accepted and has not appended (2026-11-29, open)
 
 `store/messages_archive.go` `ExportMessagesJSONL` reads `messages` for each chat
@@ -1171,6 +1191,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
+- `L983` — a pi turn fails on the empty Codex login stub runed left after `HOST_CODEX_DIR` is removed; ant skips it (a) or runed deletes it (b).
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
 - `L971` — a krons turn hit the 8-connection MCP limit 40 times; cause unmeasured.
 - `L972` — a turn killed by an unclean restart leaves its ipc dir with credential copies; sweep fix.
@@ -1412,9 +1433,6 @@ reads those words now.
 - `L537` — DECIDED: each group sizes its own guest with `mem`, `smp` and
   `timeout` keys in `container_config` (`specs/9/20-group-machine-size.md`);
   waits for a measured group that needs more than 2 GB or 2 vCPUs.
-- `L538` — routd reads the guest capabilities through the action lattice, so
-  every onboarded world's agent gets a read-only share: exact match, and
-  delete `share_mount(readonly)`?
 **Found while measuring `L535` (2026-10-23).**
 - `L543` — the chassis sets no `turn.signal`: delete the claude and pi readers,
   or give them a writer?
@@ -3649,39 +3667,6 @@ place of `memoryFits`. Not a grant: the `cap:` acl-row draft is dropped.
   build waits on `L656` and on the spec's open question 1 (`runed.Turn` gains
   `Mem` and `CPUs`).
 - **Status:** open — waits on the trigger.
-
-## L538 — routd reads the guest capabilities through the action lattice, so `admin` or `mcp:*` makes a folder's share read-only (2026-10-23, open — needs sign-off)
-
-READ at `491204eb`: `routd/dispatch.go:762-765` resolves
-`mcp:share_mount(readonly=true)`, `egress`, `web:publish` and `gh:write` with
-`auth.Authorize`. That evaluator applies the action lattice
-(`auth/authorize.go:391`: `admin` and `mcp:*` cover every `mcp:<tool>`, `*`
-covers every action), and a row with empty `params` matches any arguments
-(`:443`). So:
-
-- a folder holding `admin` or `mcp:*` on itself resolves the read-only share
-  TRUE, and its `/var/lib/share` is mounted read-only (`runed/mounts.go:77`):
-  more authority gives less. onbod grants every world it creates `mcp:*` on
-  its own subtree (`onbod/main.go:908-911`), so every onboarded world's agent
-  runs this way. `admin` is also the default action of `arizuko group grant`
-  (`store/acl.go:184` `GrantDefaults`);
-- a folder holding `*` resolves `egress`, `web:publish` and `gh:write` true.
-
-`specs/5/33-paths-roles.md` §"Where the axis deliberately does NOT reach" says
-these container capabilities "already refuse the action lattice"; the code
-does not. Exposure: the krons `grants` listing of 2026-10-20 has no folder
-holding `admin`, `mcp:*` or `*`, no onboarded world and no `share_mount` row.
-sloth was not read.
-
-- **Severity:** medium — every onboarded world's agent loses its writable
-  share; latent on krons.
-- **Fix:** read the four by exact match, `namespacedAllows`
-  (`auth/authorize.go:619`), as `ShellEnvKeys` and `CheckHold` do, and delete
-  `share_mount(readonly)`, which no row on krons uses.
-- **Test:** none yet. A folder holding `admin`, one holding `mcp:*` and one
-  holding `*` each resolve `egress`, `web:publish` and `gh:write` false with a
-  writable share; an explicit row resolves true; a deny wins.
-- **Status:** open — needs sign-off (an auth change).
 
 ## L570 — a message that arrives during a turn never reaches that turn (2026-10-24, open — needs sign-off)
 

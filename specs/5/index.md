@@ -1,5 +1,5 @@
 ---
-status: partial
+status: shipped
 ---
 
 # specs/5 — platform core: surfaces, identity, routing, tenancy, runtime
@@ -9,8 +9,8 @@ single channel adapter.
 
 ## Phase status
 
-**Phase 5 is partial.** The shipped specs that the docs now hold are
-retired. The authorization spec remains `defected` on BUGS `L538`.
+**Phase 5 is shipped.** The shipped specs that the docs now hold are
+retired. The authorization spec stays as the model the code cites.
 Three files carry `reference` — analysis with no lifecycle to finish
 (`25`, `26`, `35`).
 
@@ -28,9 +28,9 @@ surfaces, identity, and tenancy. The directory `../9/` closes and minimizes:
 
 ## Identity and authorization
 
-| Spec | Status | Hook |
-| ------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [33-paths-roles.md](33-paths-roles.md) | defected | **The authorization model.** A path grants no authority. Role membership selects defaults. `auth.CheckGrant` checks rule mutations against the selected policy layer. **DEFECTED `L538`**: guest capabilities use the action lattice. | ; facts in `auth/README.md` § Authorization is one row and one question, `SECURITY.md` § The sender cannot lend the agent authority, `ARCHITECTURE.md` § Decided, and why |
+| Spec                                   | Status  | Hook                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [33-paths-roles.md](33-paths-roles.md) | shipped | **The authorization model.** A path grants no authority. Role membership selects defaults. `auth.CheckGrant` checks rule mutations against the selected policy layer. A container capability needs a row that names it (`auth.Policy.Capability`). Facts in `auth/README.md` § Authorization is one row and one question, `SECURITY.md` § The sender cannot lend the agent authority, `ARCHITECTURE.md` § Decided, and why. |
 
 ## Routing and messaging
 
@@ -39,10 +39,10 @@ surfaces, identity, and tenancy. The directory `../9/` closes and minimizes:
 
 ## Tenancy, onboarding, credentials
 
-| Spec | Status | Hook |
-| ---------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| [25-integration-catalog.md](25-integration-catalog.md) | reference | The integration surface: arizuko as the gated, audited fabric an agent operates. |
-| [26-integration-usecases.md](26-integration-usecases.md) | reference | The use-case corpus grounding `5/25`. |
+| Spec                                                     | Status    | Hook                                                                             |
+| -------------------------------------------------------- | --------- | -------------------------------------------------------------------------------- |
+| [25-integration-catalog.md](25-integration-catalog.md)   | reference | The integration surface: arizuko as the gated, audited fabric an agent operates. |
+| [26-integration-usecases.md](26-integration-usecases.md) | reference | The use-case corpus grounding `5/25`.                                            |
 
 ## Docs, tooling, interop
 

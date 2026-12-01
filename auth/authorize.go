@@ -148,6 +148,24 @@ func (p Policy) Allows(action, scope string, params map[string]string) bool {
 	return verdict(p.matching(p.defaults, action, scope, params))
 }
 
+// Capability reports whether the policy grants a container capability — `egress`,
+// `web:publish` or `gh:write` — at scope. Only a row that names the capability
+// counts, allow or deny, and a deny wins. A capability describes the sandbox,
+// not a call, so the action lattice does not reach it: `*`, `admin` and `mcp:*`
+// confer none of them (specs/5/33-paths-roles.md §"Where the axis deliberately
+// does NOT reach"; BUGS L538).
+func (p Policy) Capability(action, scope string) bool {
+	named := func(rows []core.ACLRow) []core.ACLRow {
+		return slices.DeleteFunc(p.matching(rows, action, scope, nil), func(r core.ACLRow) bool {
+			return r.Action != action
+		})
+	}
+	if rows := named(p.local); len(rows) > 0 {
+		return verdict(rows)
+	}
+	return verdict(named(p.defaults))
+}
+
 // routePrincipals is the ROUTE axis's own expansion: the destination folder's
 // principal plus its transitive role memberships. A row reachable from this set is
 // one the DESTINATION holds, so it authorizes unconfined. Empty when there is no

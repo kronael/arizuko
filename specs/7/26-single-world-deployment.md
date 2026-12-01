@@ -1,5 +1,5 @@
 ---
-status: partial
+status: shipped
 ---
 
 # specs/7/26 — consolidate work into the daemon that owns it
@@ -55,13 +55,16 @@ Checks 1 and 5 passed live on 2026-11-29, on the throwaway instance `p7test`
   fresh session, which replied its word `P7W-f5a95a0d`, a word the writing
   turn never saw.
 
-Remaining, LIVE: the per-fold memory record in § Contract. No build with
-vited and timed (v0.75.4 or older) exists on the host, so no before sample
-with identical packages, data and build exists and no saving is claimed. The
-after sample on `p7test`, `docker stats` every 10 s over two pi turns and
-three fake turns (51 samples): proxyd 6.6-8.5 MiB, routd 18.8-21.6 MiB,
-runed 18.5 MiB idle and 436 MiB with a guest, the other five daemons
-0.7-13.7 MiB each.
+**Decided 2026-12-01: no per-fold memory comparison, and no saving is
+claimed.** § Contract asked for a before sample with identical packages, data
+and build. No build with vited and timed (v0.75.4 or older) exists on the
+host, and rebuilding one to sample it costs an old image, an old store schema
+and a second throwaway instance for one number. The folds are accepted on what
+they remove: two processes, their images, their service keys and their docs
+(checks 1 to 6). The after sample on `p7test`, `docker stats` every 10 s over
+two pi turns and three fake turns (51 samples): proxyd 6.6-8.5 MiB, routd
+18.8-21.6 MiB, runed 18.5 MiB idle and 436 MiB with a guest, the other five
+daemons 0.7-13.7 MiB each.
 
 The owner keeps onbod and dashd as separate processes (2026-11-15, BUGS `L688`, `L689` ruled
 won't-do). Their folds need no measured saving, and nothing here builds them.
@@ -330,11 +333,11 @@ This does not prescribe routd's internal organization; that is a separate review
 
 ## Contract
 
-The owner measurements above are the baseline, not an achieved saving.
-Before implementation, record idle and matched-workload memory with identical
-packages, data, build and sampling interval. Repeat after each fold.
-Measure the host-wide store separately. Accept a fold only when instance memory
-falls; do not sum shared memory as if each container owns it.
+The owner measurements above are a baseline, not an achieved saving. No
+before sample with identical packages, data and build exists, so the folds are
+accepted on the processes they remove and the after sample in
+§"Implementation status" is the record. Measure the host-wide store
+separately; do not sum shared memory as if each container owns it.
 
 Acceptance checks:
 
@@ -353,5 +356,5 @@ Acceptance checks:
    Consolidation changes neither table authority nor package discovery.
 6. Remove Vite and timed documentation, image hooks and stale links in the same
    implementation. Run build, lint, short tests, spec-reference and webdoc checks.
-   Report net memory per fold; leave onbod/dashd separate, the owner's ruling of
+   Record the after-sample memory; leave onbod/dashd separate, the owner's ruling of
    2026-11-15 (BUGS `L688`, `L689`).

@@ -76,8 +76,8 @@ func TestDispatchLogsDeniedWebPublish(t *testing.T) {
 	if !strings.Contains(out, "folder=demo") {
 		t.Errorf("capability log does not name the folder.\nlog: %s", out)
 	}
-	// The other two decisions ride the same line (BUGS F63 asks for all three).
-	for _, want := range []string{"egress=false", "share_readonly="} {
+	// The other decisions ride the same line (BUGS F63).
+	for _, want := range []string{"egress=false", "gh_write=false"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("capability log missing %q.\nlog: %s", want, out)
 		}
@@ -106,5 +106,50 @@ func TestDispatchLogsGrantedWebPublish(t *testing.T) {
 	}
 	if out := logged(); !strings.Contains(out, "web_publish=true") {
 		t.Errorf("capability log did not follow the grant.\nlog: %s", out)
+	}
+}
+
+// TestDispatchCapabilitiesNeedTheirOwnRow is BUGS L538: the container
+// capabilities describe the sandbox, so only a row naming one grants it. A folder
+// holding `admin`, `mcp:*` or `*` gets none of them; an explicit row grants one;
+// a deny naming it wins over the allow.
+func TestDispatchCapabilitiesNeedTheirOwnRow(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		rows []core.ACLRow
+		want [3]bool
+	}{
+		{"admin", []core.ACLRow{{Action: "admin", Scope: "demo"}}, [3]bool{}},
+		{"mcp:*", []core.ACLRow{{Action: "mcp:*", Scope: "demo"}}, [3]bool{}},
+		{"*", []core.ACLRow{{Action: "*", Scope: "**"}}, [3]bool{}},
+		{"explicit", []core.ACLRow{
+			{Action: "egress", Scope: "demo"},
+			{Action: "web:publish", Scope: "demo"},
+			{Action: "gh:write", Scope: "demo"},
+		}, [3]bool{true, true, true}},
+		{"deny wins", []core.ACLRow{
+			{Action: "egress", Scope: "demo"},
+			{Action: "egress", Scope: "**", Effect: store.EffectDeny},
+			{Action: "gh:write", Scope: "demo"},
+		}, [3]bool{false, false, true}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db, err := OpenMem()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			_ = db.PutGroup(core.Group{Folder: "demo"})
+			for _, row := range c.rows {
+				row.Principal, row.GrantedBy = "folder:demo", "test"
+				if err := grantACL(db, row); err != nil {
+					t.Fatalf("grant %+v: %v", row, err)
+				}
+			}
+			req := dispatchOnce(t, db)
+			if got := [3]bool{req.Egress, req.WebPublish, req.GHWrite}; got != c.want {
+				t.Errorf("egress, web:publish, gh:write = %v, want %v", got, c.want)
+			}
+		})
 	}
 }

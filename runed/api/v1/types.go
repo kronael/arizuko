@@ -48,16 +48,15 @@ type RunRequest struct {
 	// person is owed an answer and the reply chat edits and deletes. The
 	// renderer turns it into ARIZUKO_PROGRESS=1 for fallback status text.
 	Progress bool `json:"progress,omitempty"`
-	// ShareReadOnly/Egress/WebPublish are the guest-capability DECISIONS routd
-	// resolved from the folder's acl grants (5/33-paths-roles: mounts/egress/web are grants, not
-	// tier). runed's renderer downgrades the share to RO, appends "*" to the egress
-	// allowlist, and mounts the web surfaces — each only when its grant holds.
+	// Egress/WebPublish are the guest-capability DECISIONS routd resolved from
+	// the folder's acl grants (5/33-paths-roles: egress/web are grants, not
+	// tier). runed's renderer appends "*" to the egress allowlist and mounts the
+	// web surfaces — each only when its grant holds.
 	// EgressAllowlist is the resolved egress allowlist (network_rules ancestry);
 	// the renderer puts it on Turn.Egress, which the substrate hands its proxy.
 	// routd is the authz plane; runed has no store (routd/README.md).
-	ShareReadOnly bool `json:"share_read_only,omitempty"`
-	Egress        bool `json:"egress,omitempty"`
-	WebPublish    bool `json:"web_publish,omitempty"`
+	Egress     bool `json:"egress,omitempty"`
+	WebPublish bool `json:"web_publish,omitempty"`
 	// GHWrite lets the agent make the GitHub writes ant's gh gate refuses by
 	// default — approving, merging, opening a pull request, cutting a release.
 	// The gate is defence in depth either way: the token's own scope is the lock.

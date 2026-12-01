@@ -176,7 +176,7 @@ routd's format, not the port's.
 - `MessageBatch`, `SessionID`, `ChatJID`, `Topic`, `TurnID`, `TriggerSender`,
   `Secrets`, `Channel` → `Stdin`.
 - `Model`, `Effort`, `GHWrite`, `ModelGatewayKey`, `Elevated` → `Env`.
-  `Elevated`, `ShareReadOnly`, `WebPublish` → `Mounts`. `Channel`, `ChatJID`,
+  `Elevated`, `WebPublish` → `Mounts`. `Channel`, `ChatJID`,
   `Topic`, `WebPublish`, `Elevated` → `settings.json`.
 - `EgressAllowlist` and the `Egress` grant → `Egress`.
 - `CallerSub`: nothing in runed reads it. It stays on the pinned wire body
