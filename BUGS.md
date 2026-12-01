@@ -100,6 +100,20 @@ Every whisper stub in `routd` and `tests/media_transfer_test.go` serves only
 9/62 stays open. The live check (9/62 acceptance 5) needs a release on krons.
 **Type:** silent failure.
 
+## L984 — `TestModelPausePollHeldOrder/operator_retry` admits `b` before `a1` in a full test chunk (2026-12-01, open — cause unmeasured)
+
+The test expects the admission order `[a0 a1 b a3 c]` after an operator retry
+(`routd/model_pause_order_test.go:174`). **Measured 2026-12-01** on
+`8de8a57e0`, 2 CPUs, `GOMAXPROCS=2 GOFLAGS=-p=1`: in two gate runs of one
+110-test `-run` chunk of `./routd` it got `[a0 b a1 a3 c]` both times; the same
+chunk passed twice after, the test alone passed 5 of 5, and the 61 tests up to
+it passed. Whether the drain loop (`queueHasWorker` sees no active worker
+before a queued chat starts) or the admission order under load is at fault is
+not measured.
+**Fix:** measure first: run the chunk under `-race` and with
+`GODEBUG=asyncpreemptoff=1`, and log the admission of each turn.
+**Type:** flaky test.
+
 ## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
 
 `routd/turn_control.go` `savePending` returns
