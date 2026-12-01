@@ -28,7 +28,7 @@ func fileServer(t *testing.T) (*httptest.Server, func() string) {
 func enrichFrom(t *testing.T, adapters *chanreg.Registry, fileURL string) {
 	t.Helper()
 	bearer := func(context.Context) (string, error) { return "routd-token", nil }
-	db, l, _ := enrichLoop(t, MediaConfig(true, 1<<20, "", "", false, false, bearer, adapters))
+	db, l, _ := enrichLoop(t, MediaConfig(true, 1<<20, "", false, false, bearer, adapters))
 	raw, _ := json.Marshal([]chanlib.InboundAttachment{{URL: fileURL, Mime: "image/png", Filename: "a.png"}})
 	msg := &core.Message{ID: "m1", ChatJID: "tg:1", Content: "x",
 		Timestamp: time.Now().UTC(), Attachments: string(raw)}

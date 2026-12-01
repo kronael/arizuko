@@ -44,6 +44,9 @@ Each group has these isolated parts:
   the `litellm` package, the model credential stays out of the guest as well.
   [Secret injection](#secret-injection) draws
   both doors.
+- **Other stored rows.** The store server holds messages and every row other
+  than a secret value unencrypted. Encryption of that server's disk is the
+  operator's job.
 
 The model defends against a malicious agent in group A that tries to reach the
 data, files or network of group B. Separate guests, separate taps and separate

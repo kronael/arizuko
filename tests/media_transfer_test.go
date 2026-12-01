@@ -114,7 +114,7 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 		GroupsDir:    f.groupsDir,
 		// nil-ish bearer → the enrich download goes out unauthenticated; the
 		// stub file server accepts it.
-		Media: routd.MediaConfig(enabled, maxBytes, whisperURL, "turbo",
+		Media: routd.MediaConfig(enabled, maxBytes, whisperURL,
 			whisperURL != "", false, func(context.Context) (string, error) { return "", nil }, nil),
 	})
 	routdSrv := routd.NewServer(rodb, loop, fedDeliverer{}, newFedVerifier(t, f.authd), 0, "https://media.test")
@@ -331,9 +331,17 @@ func TestMediaInbound_OverSizeSkipped(t *testing.T) {
 func TestMediaInbound_VoiceTranscribed(t *testing.T) {
 	fs := newFileServer(t, []byte("OggS fake opus"), 200)
 	var whisperHits int
-	whisper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	whisper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		whisperHits++
-		json.NewEncoder(w).Encode(map[string]string{"text": "hello from the voice note"})
+		if r.URL.Path != "/inference" {
+			http.Error(w, `{"detail":"Not Found"}`, 404)
+			return
+		}
+		if _, _, err := r.FormFile("file"); err != nil {
+			http.Error(w, `{"detail":"field required: file"}`, http.StatusUnprocessableEntity)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"text": "hello from the voice note", "language": "en"})
 	}))
 	t.Cleanup(whisper.Close)
 

@@ -124,7 +124,7 @@ func TestEveryDependsEntryResolves(t *testing.T) {
 	}
 }
 
-// specIDRe matches a spec ID written as prose in backticks — `8/42`, `8/E`,
+// specIDRe matches a spec ID written as prose in backticks — `8/42`, `17/A`,
 // `specs/5/33`. That is how most of the corpus cites a spec, and it is the form
 // no other check sees: a link check reads `](path.md)` and the depends check
 // reads frontmatter, so a prose ID can name a retired number while the build

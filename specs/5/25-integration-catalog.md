@@ -6,7 +6,7 @@ status: reference
 
 > **Terminal state: `reference` (2026-08-07).** This is an analysis doc, not a
 > deliverable — the surface it derives is implemented by the specs it names
-> (`EXTENDING.md` shapes 2 and 3 ship; `openapi2mcp` is `8/A`; the OAuth wall is `SECURITY.md`;
+> (`EXTENDING.md` shapes 2 and 3 ship; `openapi2mcp` is researched and not built; the OAuth wall is `SECURITY.md`;
 > the stakes axis is `template/web/pub/arizuko/reference/grants.html`, shipped 2026-08-07). Nothing here waits on a
 > decision, and there is no `specs/5` code left to write against it. Its sibling
 > corpus [`26-integration-usecases.md`](26-integration-usecases.md) carries the
@@ -33,7 +33,7 @@ asserted.
       (shipped, `EXTENDING.md` shape 2).
    2. **OpenAPI auto-import** — the DEFAULT for API-first services
       (Cloudflare, Vercel, Datadog, Sentry, PayPal, Airtable, …). →
-      `openapi2mcp`, **the key gap** (`8/A`; researched, not built).
+      `openapi2mcp`, **the key gap** (researched, not built).
    3. **Hand REST descriptor** — the workhorse for small/stable/no-spec
       APIs (Porkbun, Vault, Prometheus, Ghost, Home Assistant, …). →
       `[[connector]]` TOML, `transport = "rest"` (shipped, shape 3).
@@ -131,5 +131,5 @@ new machinery.
 `EXTENDING.md` (the dispatch mechanism this catalogs) · `SECURITY.md` (credentials) ·
 `SECURITY.md` (OAuth broker — the auth wall) · `resreg/README.md` (two-face; arizuko's OWN
 resources are the reflexive case) · `template/web/pub/arizuko/reference/grants.html` (HITL hold) · `mcpfw` (MCP
-firewall) · `8/A` (openapi2mcp) ·
+firewall) ·
 [`5/26`](26-integration-usecases.md) (the corpus).

@@ -128,7 +128,7 @@ const RESUME_MISS = /no rollout found for thread id/;
 const WAITING = /^Reconnecting\.\.\. waiting for network/;
 export const WAITING_LIMIT = 3;
 
-// SAFETY matches the provider's content refusal (BUGS L980, sloth 2026-11-30).
+// SAFETY matches the provider's content refusal (BUGS L982, sloth 2026-11-30).
 // The same request is refused again, so the turn ends refused and never retries.
 const SAFETY = /blocked by our safety systems/i;
 const DEFAULT_MODEL_HOST = 'api.openai.com or chatgpt.com';

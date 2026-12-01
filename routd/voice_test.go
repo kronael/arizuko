@@ -3,10 +3,12 @@ package routd
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -217,24 +219,46 @@ func voiceAtt(url string) string {
 	return string(raw)
 }
 
-func TestEnrich_TranscribesVoiceAttachment(t *testing.T) {
-	// Whisper stub serves /v1/audio/transcriptions; media server serves the file.
-	whisper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/audio/transcriptions" {
-			http.Error(w, "nope", 404)
+// inferenceStub serves only what sidecar/whisper/main.py serves: POST
+// /inference, a multipart form with the part "file" and an optional field
+// "language", answered with {text, language}. Any other path answers 404, as
+// the live server does.
+func inferenceStub(t *testing.T, text func(lang string) string) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/inference" {
+			http.Error(w, `{"detail":"Not Found"}`, 404)
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]string{"text": "  hello from whisper  "})
+		file, header, err := r.FormFile("file")
+		if err != nil {
+			http.Error(w, `{"detail":"field required: file"}`, http.StatusUnprocessableEntity)
+			return
+		}
+		defer file.Close()
+		audio, _ := io.ReadAll(file)
+		if len(audio) == 0 || header.Header.Get("Content-Type") == "" {
+			t.Errorf("file part: %d bytes, content type %q", len(audio), header.Header.Get("Content-Type"))
+		}
+		if r.URL.Query().Has("model") || r.MultipartForm.Value["model"] != nil {
+			t.Error("routd sent a model; the whisper server owns it")
+		}
+		lang := r.FormValue("language")
+		json.NewEncoder(w).Encode(map[string]string{"text": text(lang), "language": lang})
 	}))
-	defer whisper.Close()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestEnrich_TranscribesVoiceAttachment(t *testing.T) {
+	whisper := inferenceStub(t, func(string) string { return "  hello from whisper  " })
 	mediaSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte("fake-ogg-audio"))
 	}))
 	defer mediaSrv.Close()
 
 	db, l, groups := enrichLoop(t, mediaConfig{
-		Enabled: true, MaxBytes: 1 << 20, WhisperURL: whisper.URL,
-		WhisperModel: "turbo", VoiceEnabled: true,
+		Enabled: true, MaxBytes: 1 << 20, WhisperURL: whisper.URL, VoiceEnabled: true,
 	})
 
 	// The timestamp is part of the message's coordinate, so the fixture stamps
@@ -400,23 +424,37 @@ func TestDownloadFile_AtLimitSucceeds(t *testing.T) {
 	}
 }
 
-func TestTranscribeOnce_Non200ClosesBody(t *testing.T) {
-	var calls int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls++
-		http.Error(w, "boom", 500)
-	}))
-	defer srv.Close()
+// A whisper answer other than 200 yields no transcript and one WARN line that
+// names the URL, the status and the start of the body. Without the line every
+// voice note lost its transcript and nothing said so (BUGS L979).
+func TestTranscribeOnce_LogsNon200(t *testing.T) {
 	f := filepath.Join(t.TempDir(), "a.ogg")
 	os.WriteFile(f, []byte("audio"), 0o644)
-	if got := transcribeOnce(context.Background(), srv.URL, "m", f, "", "audio/ogg"); got != "" {
-		t.Errorf("transcribeOnce on 500 = %q, want empty", got)
-	}
-	if got := transcribeOnce(context.Background(), srv.URL, "m", f, "", "audio/ogg"); got != "" {
-		t.Errorf("second transcribeOnce = %q, want empty", got)
-	}
-	if calls != 2 {
-		t.Errorf("server saw %d calls, want 2", calls)
+	for _, status := range []int{404, 500} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				http.Error(w, `{"detail":"refused here"}`, status)
+			}))
+			defer srv.Close()
+			logs := captureLogs(t)
+			if got := transcribeOnce(context.Background(), srv.URL, f, "", "audio/ogg"); got != "" {
+				t.Errorf("transcribeOnce on %d = %q, want empty", status, got)
+			}
+			var lines []string
+			for line := range strings.SplitSeq(logs.String(), "\n") {
+				if strings.Contains(line, "whisper") {
+					lines = append(lines, line)
+				}
+			}
+			if len(lines) != 1 {
+				t.Fatalf("want one whisper log line, got %q", lines)
+			}
+			for _, want := range []string{"level=WARN", "status=" + strconv.Itoa(status), srv.URL + "/inference", "refused here"} {
+				if !strings.Contains(lines[0], want) {
+					t.Errorf("log line %q lacks %q", lines[0], want)
+				}
+			}
+		})
 	}
 }
 

@@ -28,6 +28,25 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - The `run_turns` and `message_folder_counts` tables keep their rows, and no
   code reads them.
 
+## [v0.75.34] — 2026-11-30
+
+> arizuko v0.75.34 — voice notes are transcribed again
+>
+> A voice note reaches the agent with its text again, and phase 9 has its first three specs.
+>
+> • Voice — routd sends voice notes to the whisper server's `/inference`, so the agent reads what was said.
+> • Specs — 9/60 shared world memory, 9/61 connectors as a resource and 9/62 the whisper package are drafted; 8/A, 8/E and 8/X are retired.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Fixed
+
+- Voice notes get a transcript again (BUGS `L979`). routd posts the audio to
+  the whisper server's `/inference` as a multipart form and sends no model;
+  the server loads its own `WHISPER_MODEL`. routd logs each non-200 answer
+  with the status and the start of the body. routd no longer reads
+  `WHISPER_MODEL`.
+
 ## [v0.75.33] — 2026-11-29
 
 > arizuko v0.75.33 — one folder's limit stays in its folder

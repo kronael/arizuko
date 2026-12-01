@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -9,7 +10,9 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"os"
 	"os/exec"
@@ -29,7 +32,6 @@ type mediaConfig struct {
 	Enabled      bool
 	MaxBytes     int64
 	WhisperURL   string
-	WhisperModel string
 	VoiceEnabled bool
 	VideoEnabled bool
 	// Bearer yields routd's service token for the adapter /files download;
@@ -41,11 +43,11 @@ type mediaConfig struct {
 }
 
 // MediaConfig builds the inbound enrichment config for the cmd layer.
-func MediaConfig(enabled bool, maxBytes int64, whisperURL, whisperModel string,
+func MediaConfig(enabled bool, maxBytes int64, whisperURL string,
 	voiceEnabled, videoEnabled bool, bearer func(context.Context) (string, error),
 	adapters *chanreg.Registry) mediaConfig {
 	return mediaConfig{
-		Enabled: enabled, MaxBytes: maxBytes, WhisperURL: whisperURL, WhisperModel: whisperModel,
+		Enabled: enabled, MaxBytes: maxBytes, WhisperURL: whisperURL,
 		VoiceEnabled: voiceEnabled, VideoEnabled: videoEnabled, Bearer: bearer, Adapters: adapters,
 	}
 }
@@ -175,10 +177,10 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 		transcript := ""
 		if l.media.WhisperURL != "" {
 			if l.media.VoiceEnabled && strings.HasPrefix(att.Mime, "audio/") {
-				transcript = whisperTranscribe(ctx, l.media.WhisperURL, l.media.WhisperModel, dest, att.Mime, langs)
+				transcript = whisperTranscribe(ctx, l.media.WhisperURL, dest, att.Mime, langs)
 			} else if l.media.VideoEnabled && strings.HasPrefix(att.Mime, "video/") {
 				if audioPath := extractVideoAudio(dest); audioPath != "" {
-					transcript = whisperTranscribe(ctx, l.media.WhisperURL, l.media.WhisperModel, audioPath, "audio/mpeg", langs)
+					transcript = whisperTranscribe(ctx, l.media.WhisperURL, audioPath, "audio/mpeg", langs)
 					_ = os.Remove(audioPath)
 				}
 			}
@@ -324,44 +326,59 @@ func fetchCause(ctx context.Context, err error) error {
 	return err
 }
 
-func whisperTranscribe(ctx context.Context, baseURL, model, path, mime string, langs []string) string {
+func whisperTranscribe(ctx context.Context, baseURL, path, mimeType string, langs []string) string {
 	if len(langs) == 0 {
 		langs = []string{""}
 	}
 	var results []string
 	for _, lang := range langs {
-		if t := transcribeOnce(ctx, baseURL, model, path, lang, mime); t != "" {
+		if t := transcribeOnce(ctx, baseURL, path, lang, mimeType); t != "" {
 			results = append(results, t)
 		}
 	}
 	return strings.Join(results, "\n")
 }
 
-func transcribeOnce(ctx context.Context, baseURL, model, path, lang, mime string) string {
-	f, err := os.Open(path)
+func transcribeOnce(ctx context.Context, baseURL, path, lang, mimeType string) string {
+	audio, err := os.ReadFile(path)
 	if err != nil {
 		return ""
 	}
-	defer func() { _ = f.Close() }()
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	header := make(textproto.MIMEHeader)
+	header.Set("Content-Disposition", mime.FormatMediaType("form-data",
+		map[string]string{"name": "file", "filename": filepath.Base(path)}))
+	header.Set("Content-Type", mimeType)
+	part, err := form.CreatePart(header)
+	if err == nil {
+		_, err = part.Write(audio)
+	}
+	if err == nil && lang != "" {
+		err = form.WriteField("language", lang)
+	}
+	if err == nil {
+		err = form.Close()
+	}
+	if err != nil {
+		return ""
+	}
 
-	url := baseURL + "/v1/audio/transcriptions"
-	req, err := http.NewRequestWithContext(ctx, "POST", url, f)
+	url := baseURL + "/inference"
+	req, err := http.NewRequestWithContext(ctx, "POST", url, &body)
 	if err != nil {
 		return ""
 	}
-	req.Header.Set("Content-Type", mime)
-	q := req.URL.Query()
-	q.Set("model", model)
-	if lang != "" {
-		q.Set("language", lang)
-	}
-	req.URL.RawQuery = q.Encode()
+	req.Header.Set("Content-Type", form.FormDataContentType())
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		return ""
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != 200 {
+		// a failed read still logs the bytes that arrived
+		head, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+		slog.Warn("whisper refused the transcription", "url", url, "status", resp.StatusCode, "body", string(head))
 		return ""
 	}
 	var out struct {

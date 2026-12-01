@@ -290,7 +290,7 @@ test('quoted budget refusals do not classify', () => {
 
 const safety = 'This request was blocked by our safety systems.';
 
-/** BUGS L980: a provider safety refusal ends the turn refused, never retried. */
+/** BUGS L982: a provider safety refusal ends the turn refused, never retried. */
 test('Codex safety refusal is a refused result', () => {
   for (const finish of [false, true]) {
     const turn = new CodexTurn();

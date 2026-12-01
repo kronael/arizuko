@@ -4,8 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,15 +70,14 @@ func TestReadWhisperLanguages(t *testing.T) {
 // once; results join with newlines. Mirrors gated whisperTranscribe per-lang fan-out.
 func TestWhisperTranscribe_MultiLanguage(t *testing.T) {
 	var langs []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		langs = append(langs, r.URL.Query().Get("language"))
-		json.NewEncoder(w).Encode(map[string]string{"text": "[" + r.URL.Query().Get("language") + "]"})
-	}))
-	defer srv.Close()
+	srv := inferenceStub(t, func(lang string) string {
+		langs = append(langs, lang)
+		return "[" + lang + "]"
+	})
 
 	f := filepath.Join(t.TempDir(), "a.ogg")
 	os.WriteFile(f, []byte("audio"), 0o644)
-	got := whisperTranscribe(context.Background(), srv.URL, "m", f, "audio/ogg", []string{"en", "cs"})
+	got := whisperTranscribe(context.Background(), srv.URL, f, "audio/ogg", []string{"en", "cs"})
 
 	if got != "[en]\n[cs]" {
 		t.Errorf("transcribe = %q, want %q (one line per language)", got, "[en]\n[cs]")
@@ -95,16 +92,15 @@ func TestWhisperTranscribe_MultiLanguage(t *testing.T) {
 func TestWhisperTranscribe_DefaultSingleLang(t *testing.T) {
 	var hits int32
 	var sawLang string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := inferenceStub(t, func(lang string) string {
 		atomic.AddInt32(&hits, 1)
-		sawLang = r.URL.Query().Get("language")
-		json.NewEncoder(w).Encode(map[string]string{"text": "hi"})
-	}))
-	defer srv.Close()
+		sawLang = lang
+		return "hi"
+	})
 
 	f := filepath.Join(t.TempDir(), "a.ogg")
 	os.WriteFile(f, []byte("audio"), 0o644)
-	if got := whisperTranscribe(context.Background(), srv.URL, "m", f, "audio/ogg", nil); got != "hi" {
+	if got := whisperTranscribe(context.Background(), srv.URL, f, "audio/ogg", nil); got != "hi" {
 		t.Errorf("transcribe = %q, want hi", got)
 	}
 	if atomic.LoadInt32(&hits) != 1 {
@@ -125,10 +121,7 @@ func b64VoiceAtt(data string) string {
 // TestEnrich_Base64Attachment: an attachment carrying inline base64 (no URL) is
 // decoded to the media dir and transcribed (gated base64 arm of enrichAttachments).
 func TestEnrich_Base64Attachment(t *testing.T) {
-	whisper := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		json.NewEncoder(w).Encode(map[string]string{"text": "decoded audio"})
-	}))
-	defer whisper.Close()
+	whisper := inferenceStub(t, func(string) string { return "decoded audio" })
 
 	db, l, groups := enrichLoop(t, mediaConfig{
 		Enabled: true, MaxBytes: 1 << 20, WhisperURL: whisper.URL, VoiceEnabled: true,

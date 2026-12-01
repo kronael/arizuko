@@ -125,7 +125,7 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 	}
 }
 
-// BUGS L930 (a), L980: a failed run is its own turn's failure and holds no
+// BUGS L930 (a), L982: a failed run is its own turn's failure and holds no
 // folder. After a terminal failure the folder's next message runs at once;
 // after a retryable one it waits for the older input, as input order says.
 func TestFailedRunHoldsNoFolder(t *testing.T) {

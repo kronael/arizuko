@@ -220,13 +220,12 @@ func main() {
 		OnboardingEnabled:   core.EnvOr("ONBOARDING_ENABLED", "false") == "true",
 		OnboardingPlatforms: core.ParseCSV(os.Getenv("ONBOARDING_PLATFORMS")),
 		// Inbound media enrichment (download + Whisper transcription); unset
-		// MEDIA_ENABLED leaves it off. The MEDIA_* and WHISPER_MODEL defaults
-		// mirror core.LoadConfig, which runed reads for the agent's media config.
+		// MEDIA_ENABLED leaves it off. The MEDIA_* defaults mirror
+		// core.LoadConfig, which runed reads for the agent's media config.
 		Media: routd.MediaConfig(
 			core.EnvOr("MEDIA_ENABLED", "false") == "true",
 			int64(core.EnvInt("MEDIA_MAX_FILE_BYTES", core.DefaultMediaMaxBytes)),
 			core.EnvOr("WHISPER_BASE_URL", "http://localhost:8080"),
-			core.EnvOr("WHISPER_MODEL", core.DefaultWhisperModel),
 			core.EnvOr("VOICE_TRANSCRIPTION_ENABLED", "false") == "true",
 			core.EnvOr("VIDEO_TRANSCRIPTION_ENABLED", "false") == "true",
 			svcSrc, // service:routd token for the adapter /files download

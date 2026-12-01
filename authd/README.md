@@ -238,6 +238,13 @@ and the grants per request. `POST /v1/service-token` is arizuko's too:
 `auth.ProxydTransit` pins `typ=service` and `sub=service:proxyd` on
 arizuko's own verifier.
 
+An enterprise identity provider, SAML 2.0 or OIDC, connects as a Dex
+connector, and authd holds no SAML code of its own. authd has no SCIM
+endpoint. A user removed at the provider cannot log in again, and a refresh
+token issued before the removal stays valid until it expires after 30 days
+(`refreshTTL`, `authd/main.go`). Build SCIM deprovisioning when a buyer asks
+for a shorter window.
+
 ## Health signal
 
 `GET /health` probes the store and returns 200 `ok` or 503 `store unreachable`.

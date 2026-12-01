@@ -4,7 +4,7 @@ status: draft
 
 # specs/9 — data model and later features
 
-What arizuko's state is, tier by tier, and which unsigned features wait for later approval.
+What arizuko's state is, tier by tier, the product asks of 2026-11-30, and which unsigned features wait for later approval.
 
 Phase 9 opened in 2026-05 as a three-action platform program: MCP+REST
 unification, data-model sharpening, and git-as-truth. Two of the three have
@@ -21,6 +21,43 @@ local service discovery also wait here for explicit contract approval.
 | [55-identity-held-credentials.md](55-identity-held-credentials.md) | draft   | Canonical personal payer and model enrollment; 12–20 engineering days estimated; billing, token exposure and internal funding need approval.                                                                                                  |
 | [56-identity-held-tools.md](56-identity-held-tools.md)             | draft   | Explicit human-account selection for tools; 5–8 engineering days estimated after the identity join; consent, audit and revocation need approval.                                                                                              |
 | [59-local-daemons.md](59-local-daemons.md)                         | draft   | Shared package declarations and socket discovery; 15–25 engineering days estimated; bootstrap, store enrollment and remote authorization need approval.                                                                                       |
+| [60-world-memory.md](60-world-memory.md)                           | draft   | A world's shared facts live in `/var/lib/share/facts/`; `/recall-memories` reads them after the folder's own and `/find` writes there on request. Skills and the manual only; 1–2 days.                                                       |
+| [61-connectors-resource.md](61-connectors-resource.md)             | draft   | Connectors become rows of a routd resreg resource, so a package can ship one; `connectors.toml` is deleted. A contract change; 3–5 days; build when a package must install a connector.                                                       |
+| [62-whisper-package.md](62-whisper-package.md)                     | partial | Speech to text ships as the `whisper` service package on the in-repo `sidecar/whisper` image, replacing the host `whisper.service`. routd calls `/inference` (`L979` fixed); the package, `L514` and `L437` remain.                           |
+
+## The order of work
+
+The owner asked for six products on 2026-11-30: shared memory, one interface
+to chat with different agents, a shared MCP and skills gateway, ephemeral
+machines for agents, an inference gateway, and voice to text. Three need a
+new spec, 60 to 62. The other three are built or have their spec already:
+the `/me` portal is the shared interface and `8/40-groups-without-agents.md`
+adds shared rooms; every turn already runs on its own machine
+(`8/41-qemu-substrate.md`); the `litellm` package is the inference gateway
+and no instance enables it yet.
+
+1. Finish phase 7 first: the `7/61` core cuts land, and the `7/26` and
+   `7/60` live checks run. Nothing below rebases onto an unlanded core cut.
+2. Start the 14-day soak of `8/42-dynamo-over-postgres.md` and run the live
+   items of `8/41-qemu-substrate.md`. Both are operator time, and every
+   product runs on them.
+3. Run the four checks of `8/60-minimum-arizuko.md` on p7test and retire it
+   into the docs.
+4. `62-whisper-package.md`. routd now calls the host whisper's `/inference`
+   (`L979` fixed); the package and the host-unit retirement remain.
+5. `60-world-memory.md`. Skills only, and every guest already mounts the
+   share.
+6. Enable the `litellm` package on krons, an owner action on a live
+   instance: one Claude, one Codex and one pi turn through the gateway, each
+   with a cost row from `GET /v1/cost?turn_id=`.
+7. `61-connectors-resource.md`, after sign-off on the contract change.
+8. `8/40-groups-without-agents.md`, after the owner answers its open
+   questions and a shared room is a real case.
+
+Deferred, not ordered: `20-group-machine-size.md`, `54-agent-machine.md`,
+`55-identity-held-credentials.md`, `56-identity-held-tools.md`,
+`59-local-daemons.md`, `7-configurable-autocalls.md`, and the Go rewrite of
+ant, which has no spec yet.
 
 ## Where the other two actions went
 
