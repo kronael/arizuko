@@ -35,8 +35,6 @@ user-invocable: true
 
 ## Configuration
 
-- Precedence: flags > env vars > config file > defaults; fail fast on an
-  invalid value at load.
 - ALWAYS keep a secret in the server's environment or an uncommitted env
   file (mode 600) — NEVER in the repo, a log or a client bundle.
 
