@@ -7,7 +7,7 @@ description: >
   about X". NOT for live chat history (use recall-messages) or fresh
   research (use find).
 user-invocable: true
-arg: <question>
+argument-hint: "<question>"
 ---
 
 # Recall Memories

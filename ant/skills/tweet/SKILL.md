@@ -6,7 +6,7 @@ description: >
   tweet drafting. NOT for other social content (use the platform's
   send tools directly).
 user-invocable: true
-arg: <topic or draft>
+argument-hint: "<topic or draft>"
 ---
 
 # X/Twitter thread
