@@ -136,6 +136,9 @@ Read on demand, in this directory — ALWAYS before the first edit its row names
 
 ## Build
 - uv for packages, pyright for types
+- In this container the system `python3` is 3.11: ALWAYS run a script with
+  `uv run --python 3.14`, a one-off tool with `uvx`, a dependency with `uv add`;
+  NEVER bare `pip`.
 - ALWAYS keep `pyproject.toml` and other build config to what is needed, defaults implicit,
   and recheck each entry by removing it: one nothing misses stays out, even `[build-system]`.
 - NEVER a binary wheel of a native dependency (`psycopg2-binary`, `psycopg[binary]`): its
