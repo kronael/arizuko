@@ -13,6 +13,22 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.36] — 2026-12-02
+
+> arizuko v0.75.36 — a tool that runs out of memory no longer kills the agent
+>
+> When a tool fills the guest, the kernel kills the tool and the turn continues; two chats of one folder keep their input order.
+>
+> • Memory — a tool that runs out of memory no longer kills the agent in the middle of a turn: the kernel kills the tool, and the turn continues and reports the failure.
+> • Order — two chats of one folder keep their input order.
+> • Guest — each guest reports its real peak memory and its memory pressure when it exits.
+> • Skills — the agent skills follow kronael/tools v0.5.21, and the core package has 66 skills, down from 89.
+> • Skill guard — the skill guard no longer flags the packaged skills.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Changed
+
 - **Agent skills follow kronael/tools v0.5.21.** browse, diagrams, humanize
   and tsx are synced; py, rs, ts and software are merged by hand (software
   gains cli, service, data, trader, credits, money and js-perf runbooks);
@@ -26,6 +42,25 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   whose mode files no longer name tools the agent lacks.
 - **solve matches `when_to_use` too.** The skill scan read `description`
   only, so the trigger words of 22 skills never reached it.
+- runed adds `psi=1` to the guest command line, and the `guest exited` line
+  carries the guest's peak used memory and the `some` and `full` memory
+  pressure totals (BUGS `L986`). The QEMU resident set it showed before counts
+  the guest page cache.
+
+### Fixed
+
+- A tool that runs out of memory no longer kills the agent's harness (BUGS
+  `L985`). guest-init starts the agent at `oom_score_adj` -900 and sets
+  `BASH_ENV` to a file that resets each tool's bash to 0, so the kernel kills
+  the tool. On sloth/morha 2 of 7 guest OOM kills since 2026-11-30 killed
+  `claude` and failed the turn. guest-init changed, so the kernel artifact
+  must be rebuilt.
+- Two chats of one folder keep their input order (BUGS `L984`). While a
+  replay held the folder's topic, a later input of another chat could run
+  before an older one.
+- The skill guard skips skills on a read-only mount (BUGS `L987`). It flagged
+  9 packaged files and failed to quarantine them on every turn; on codex and
+  pi it left those skills out of the session.
 
 ## [v0.75.35] — 2026-12-01
 
