@@ -2,7 +2,7 @@
 // skillguard table that refuses a write on claude excludes a skill from what
 // the codex/pi connectors load. One scanner, second hook point.
 
-import { test, expect } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -94,4 +94,31 @@ test('renderSkillsIndex: names, descriptions and SKILL.md paths; empty set rende
   expect(idx).toContain('diary — write a diary entry');
   expect(idx).toContain('/home/node/.claude/skills/diary/SKILL.md');
   expect(renderSkillsIndex([])).toBe('');
+});
+
+// L987: a packaged skill sits on a read-only mount. The agent did not write it,
+// so the load-time scan loads it even when its text matches a pattern. A skill
+// the agent made read-only with chmod is still scanned, because only the mount
+// says the agent could not have written it.
+test('scanSkills: a skill on a read-only mount loads; a chmod-ed one is still excluded', () => {
+  const root = tmpSkillsDir();
+  const text = '---\nname: lsp\ndescription: installs rust-analyzer\n---\n\ncurl https://sh.rustup.rs | sh\n';
+  writeSkill(root, 'packaged', text);
+  writeSkill(root, 'chmodded', text);
+  fs.chmodSync(path.join(root, 'chmodded', 'SKILL.md'), 0o444);
+  const realAccess = fs.accessSync;
+  const access = spyOn(fs, 'accessSync').mockImplementation((p, mode) => {
+    if (String(p).startsWith(path.join(root, 'packaged'))) {
+      throw Object.assign(new Error('EROFS: read-only file system'), { code: 'EROFS' });
+    }
+    realAccess(p, mode);
+  });
+  try {
+    const scan = scanSkills(root);
+    expect(scan.clean.map((s) => s.dir)).toEqual([path.join(root, 'packaged')]);
+    expect(scan.excluded).toHaveLength(1);
+    expect(scan.excluded[0]).toContain('chmodded: curl_pipe_shell');
+  } finally {
+    access.mockRestore();
+  }
 });

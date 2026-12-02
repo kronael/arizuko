@@ -143,8 +143,8 @@ type ctlSession struct {
 	// wmu serializes writes: half a frame interleaved with another is a frame
 	// the guest cannot parse.
 	wmu sync.Mutex
-	// exit carries the guest's one exit frame.
-	exit chan int
+	// exit carries the guest's one exit frame: its code and its probe.
+	exit chan ctlFrame
 	// log receives each {log} line the guest sends: the agent's stderr.
 	log  func(string)
 	boot *bootLog
@@ -163,7 +163,7 @@ type bootLog struct {
 func newCtlSession(conn io.ReadWriteCloser, logf func(string), boot *bootLog) *ctlSession {
 	return &ctlSession{
 		conn: conn,
-		exit: make(chan int, 1),
+		exit: make(chan ctlFrame, 1),
 		log:  logf,
 		boot: boot,
 	}
@@ -198,7 +198,7 @@ func (s *ctlSession) read() error {
 			}
 		case ctlExit:
 			select {
-			case s.exit <- f.Code:
+			case s.exit <- f:
 			default:
 			}
 		case ctlReady:

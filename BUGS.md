@@ -100,6 +100,104 @@ Every whisper stub in `routd` and `tests/media_transfer_test.go` serves only
 9/62 stays open. The live check (9/62 acceptance 5) needs a release on krons.
 **Type:** silent failure.
 
+## ✅ FIXED 2026-12-02 d0ac1cbc1a27b1385337c17f76fc88f77a38d098 L985 — the guest OOM killer kills the agent's harness and not the tool that used the memory (2026-12-02)
+
+guest-init starts the agent with the kernel default `oom_score_adj` 0
+(`kernel/guest-init/main.go` `run`), so the harness, ant and every tool rank by
+resident size alone. A tool that fills the guest is often not larger than the
+harness, and the kernel kills the harness. The turn then fails with no answer.
+**Measured:** sloth, folder `sloth/morha` (Claude, `-m 1G`), turn log
+`container-2026-12-01T08-11-22-20.log`: exit 1,
+`[ant] Agent error: Claude Code process terminated by signal SIGKILL`, PR 607
+got "Agent could not complete the request". Its console:
+`533.8 Out of memory: Killed process 1149 (python3) … anon-rss:212848kB`, then
+`546.5 python3 invoked oom-killer … Killed process 268 (claude) … anon-rss:181824kB … oom_score_adj:0`.
+The five `sloth/morha` consoles of 2026-12-01 that hold an OOM kill hold 18:
+14 tools (`python`, `python3`, `node`) and 4 `claude`. Eval 2026-12-02: since
+`sloth/morha` moved to Claude (2026-11-30 22:00), 7 of its 20 turns logged a
+guest OOM kill, and 2 of the 7 killed `claude` (exit 1); krons logged none.
+Both instances set `RUNED_GUEST_MEM=1G` in `.env`, below runed's `2047M`
+default, so every guest on them has 1 GiB. A harness forks its tools, and a
+child inherits its parent's `oom_score_adj`, so a negative value on the agent
+alone protects nothing: the tools rank the same as before. The second kill above
+came 13 s after the first, from a `python3` that was probably new, so a reset
+that runs on a timer is too late.
+**Fix:** guest-init lowers its own `oom_score_adj` to -900 before it starts the
+agent, so ant and the harness inherit it, and starts the agent with
+`BASH_ENV` set to a file that sets `oom_score_adj` back to 0. Every tool of
+claude (`bash -c -l`), codex (`bash -lc`) and pi (`bash -c`) starts in a
+non-interactive bash, which reads `BASH_ENV`, so each tool and its children
+rank at 0 again.
+**Type:** correctness.
+**Fixed:** as the fix above says. `TestAToolsBashResetsTheAgentsOOMScoreAdj`
+starts a process at +500 and its bash: without `BASH_ENV` the tool runs at 500,
+with the agent's `BASH_ENV` at 0 (lowering below 0 needs `CAP_SYS_RESOURCE`, so
+the test uses +500). Mutating the file to `true` or dropping `BASH_ENV` fails
+it. The -900 write on PID 1 needs root and a guest, so no test covers it. A
+process that the harness starts without bash (an MCP server, a hook) keeps
+-900. Ships in the kernel artifact: `KERNEL_KEY` hashes `guest-init`.
+
+## ✅ FIXED 2026-12-02 72b8bb5097bedbc41858fd906b77a55731646db8 L986 — the turn's memory figure includes the guest page cache and shows no memory pressure (2026-12-02)
+
+`peakGuestKiB` on the `guest exited` line (`runed/qemu.go`) is the QEMU
+process's `ru_maxrss`: every guest page that the guest touched, page cache
+included. The `guest-init: meminfo` line is one sample after the agent exited.
+Neither shows how close the guest came to its limit or how long it stalled on
+reclaim. **Measured:** the L985 turn logged `Peak guest memory: 1068 MiB` for a
+1 GiB guest (`MemTotal=1010840` kB); the value is above the guest size and
+gives no stall time. The pinned guest kernel has `CONFIG_PSI=y` and
+`CONFIG_PSI_DEFAULT_DISABLED=y` (`images/kernel-6.1.112-3e54615a210d/kernel.config`
+on sloth), so `/proc/pressure/memory` stays off until the command line carries
+`psi=1`.
+**Fix:** runed adds `psi=1` to the guest command line. guest-init samples
+`MemTotal − MemAvailable` on its 30 s tick and once at the agent's exit, and
+puts the peak and the `some` and `full` `total=` values of
+`/proc/pressure/memory` in the exit frame's `probe`. runed adds that `probe` to
+the `guest exited` line.
+**Type:** observability.
+**Fixed:** the `guest exited` line carries
+`probe=map[mem_full_total_us:… mem_peak_used_kib:… mem_some_total_us:…]`.
+`TestMemoryLoopDropsAndSamplesOnEveryInterval`,
+`TestExitProbeCarriesThePeakAndThePressureTotals` and
+`TestAwaitCarriesTheExitFramesProbe` fail when the peak keeps a lower sample,
+the `full` line is dropped, `run` sends no probe or `await` drops it. A peak
+between two 30 s ticks is not in `mem_peak_used_kib`; the pressure totals count
+it. The guest half ships in the kernel artifact, the `psi=1` half in runed.
+
+## ✅ FIXED 2026-12-02 519a404bdc6c0cafad9e8340b1edb49557c4a482 L987 — the skill guard scans the read-only packaged skills and then fails to quarantine them (2026-12-02)
+
+`bashSkillRescan` (`ant/src/guards.ts`) and `scanSkills`
+(`ant/src/skills-scan.ts`) scan every file under `~/.claude/skills`. runed
+mounts each packaged skill there read-only (`runed/mounts.go` `buildMounts`,
+`destinations["skills"]`). The guard exists for files the agent WRITES
+(SECURITY.md § The skill guard): the agent cannot write a read-only mount, and
+the release reviews these files. On a match the rescan tries to rename the file
+and fails on every turn, and on codex and pi the load-time scan leaves the
+packaged skill out of the session.
+**Measured:** sloth turn logs of 2026-12-0x carry
+`skillguard: quarantine failed for /home/node/.claude/skills/<file>: … EROFS`
+for 9 distinct files. `blockingVerdict` over sloth's installed packages, 2026-12-02:
+`core/skills` 7 of 362 files, `kronael-tools/skills` 5 of 378. The matches are
+documentation, not attacks: `mk/SKILL.md:44` `echo_pipe_exec` and
+`curl_pipe_shell` (a `curl … -o "$$t"; echo "$(SHA)  $$t" | sha256sum -c`
+recipe), `software/docker.md:16` `destructive_root_rm` (`rm -rf /var/lib/apt/lists/*`)
+and `curl_pipe_shell` (the uv installer), `software/lsp.md:45`
+`curl_pipe_shell` (the rustup installer), `p5js/scripts/export-frames.js:106`
+and `p5js/references/export-pipeline.md:285` `setuid_setgid`
+(`--disable-setuid-sandbox`), `self/chat-link.md:73,81,90` `env_exfil_fetch`
+(`fetch(\`${BASE}/chat/${TOKEN}\`)`), `self/extension.md:8`
+`agent_config_mod` (``Edit `~/CLAUDE.md` `` in a table). A narrower pattern
+for each would fix nine lines and not the next package.
+**Fix:** both scanners skip a file on a read-only filesystem (`access(W_OK)`
+answers `EROFS`). The check is the mount, not the permission bits: an agent can
+`chmod a-w` its own file, and it cannot make its home read-only.
+**Type:** correctness.
+**Fixed:** `onReadOnlyMount` (`ant/src/skillguard.ts`) gates both scans. The
+guards test fakes `EROFS` for one skill and expects it kept and a writable one
+quarantined; the skills-scan test expects the read-only skill loaded and a
+`chmod 444` one excluded. Answering `false` always, or `true` for every
+refusal, fails them. The write-time gate is unchanged.
+
 ## ✅ FIXED 2026-12-01 e00d89f867aa345afe8ffa8ababf043038c21291 L984 — `TestModelPausePollHeldOrder/operator_retry` admits `b` before `a1` in a full test chunk (2026-12-01)
 
 The test expects the admission order `[a0 a1 b a3 c]` after an operator retry

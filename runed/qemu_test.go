@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,7 +55,7 @@ func TestQemuArgsRendersTheMeasuredMachine(t *testing.T) {
 		// the turn's deadline — the agent reached "Session initialized" and waited
 		// there (BUGS `L377`). The gateway is the tap's host side, which is where
 		// this turn's proxy listens and the only address its rule set accepts.
-		"-append", "console=ttyS0 reboot=t panic=-1 ARIZUKO_CTL=5563 ARIZUKO_MCP=5564 " +
+		"-append", "console=ttyS0 reboot=t panic=-1 psi=1 ARIZUKO_CTL=5563 ARIZUKO_MCP=5564 " +
 			"ip=10.97.0.17::10.97.0.18:255.255.255.252::eth0:off loglevel=5",
 		"-chardev", "socket,id=vfs0,path=/srv/vms/h1/root.sock",
 		"-device", "vhost-user-fs-device,queue-size=1024,chardev=vfs0,tag=root",
@@ -1221,6 +1222,27 @@ func TestAwaitExitFramePrecedesControlError(t *testing.T) {
 		if err != nil || !end.framed || end.code != 78 {
 			t.Fatalf("await = %+v, %v", end, err)
 		}
+	}
+}
+
+// The exit frame's probe — the guest's memory peak and pressure totals — reaches
+// the turn's end, which is what the "guest exited" line logs (BUGS `L986`).
+func TestAwaitCarriesTheExitFramesProbe(t *testing.T) {
+	host, guest := net.Pipe()
+	defer host.Close()
+	sess := newCtlSession(host, nil, nil)
+	served := make(chan error, 1)
+	go func() { served <- sess.serve() }()
+	probe := map[string]string{"mem_peak_used_kib": "713356", "mem_some_total_us": "1611211664", "mem_full_total_us": "302348069"}
+	frame, err := encodeCtlFrame(ctlFrame{Kind: ctlExit, Code: 137, Probe: probe})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = guest.Write(frame); guest.Close() }()
+	q := &qemuRuntime{paths: qemuPaths{Grace: time.Second}}
+	end, err := q.await(context.Background(), sess, nil, served, Turn{})
+	if err != nil || !end.framed || end.code != 137 || !reflect.DeepEqual(end.probe, probe) {
+		t.Fatalf("await = %+v, %v; want code 137 and probe %v", end, err, probe)
 	}
 }
 

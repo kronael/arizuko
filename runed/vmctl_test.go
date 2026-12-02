@@ -112,9 +112,9 @@ func TestExitFrameCarriesTheGuestsCode(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case code := <-sess.exit:
-		if code != 78 {
-			t.Errorf("exit code %d, want 78", code)
+	case f := <-sess.exit:
+		if f.Code != 78 {
+			t.Errorf("exit code %d, want 78", f.Code)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("the exit frame never reached the session")

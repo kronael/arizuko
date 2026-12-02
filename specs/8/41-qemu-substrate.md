@@ -701,6 +701,17 @@ any of them. Measured on hel1v5 (the krons host) 2026-09-23.
   per-instance tunables, so an instance that raises `-m` does not raise them;
   Open question 3's peak-RSS measurement is what says whether they should move
   onto the command line beside `ARIZUKO_CTL` and `ARIZUKO_MCP`.
+- **A tool that fills the guest is the one the guest kills.** `guest-init`
+  sets its own `oom_score_adj` to -900 before it starts ant, so ant and the
+  harness inherit it, and starts ant with `BASH_ENV=/etc/arizuko/tool-env.sh`,
+  a file in the overlay upper that sets `oom_score_adj` back to 0. Every
+  harness starts a tool in a non-interactive bash, which reads `BASH_ENV`, so
+  the tool and its children rank by size alone and the harness ranks last. The
+  turn survives the kill and reports it. -900 and not -1000, so a harness that
+  holds the memory itself is still killable and the guest does not panic. A
+  process the harness starts without bash (an MCP server, a hook) keeps -900.
+  Measured on sloth 2026-12-01 before the change: `sloth/morha` lost 4 of 18
+  OOM kills to `claude` (BUGS `L985`).
 - **Disk holds rootfs trees.** The export is
   8.26 GB uncompressed. Free space is the operator's, not a guard in the build:
   `docker builder prune -f` is the lever and it recovered 4.37 GB on krons
@@ -1025,6 +1036,10 @@ measurement decides two settings, not one. Each turn log carries the guest's
 `/proc/meminfo` at turn exit (the `guest-init: meminfo` line, `runed/README.md`
 step 8), which splits what the guest holds into page cache (`Cached`), tmpfs
 (`Shmem`) and process memory (`AnonPages`); `RUNED_GUEST_MEM` is set from it.
+The `guest exited` line carries the exit frame's `probe`: the turn's peak of
+`MemTotal - MemAvailable`, sampled every 30 s, and the `some` and `full`
+totals of `/proc/pressure/memory`, read with `psi=1` on the command line
+(BUGS `L986`). QEMU's resident set counts the page cache and these do not.
 
 ## Ties
 

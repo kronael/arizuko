@@ -349,7 +349,11 @@ and the line, so the agent can rewrite the file and not retry blindly.
   scan the skills directory when they load it, see `ant/src/skills-scan.ts`.
 - The guard checks content and not the origin of the content. It has one trust
   level and no list of trusted repositories, because the hook sees the text of
-  one write and nothing else.
+  one write and nothing else. The rescan and the load-time scan skip a file on
+  a read-only filesystem: runed mounts each packaged skill read-only, so the
+  agent did not write it and cannot, and the release reviews it. They test the
+  mount (`EROFS`), not the permission bits, because the agent can `chmod` its
+  own file (BUGS `L987`).
 - Nothing outside `~/.claude/` is scanned. The home of the group and both web
   slots are data, and the mounts and the web tree gate them.
 - **The guard fails open.** A crash of the scanner or an unknown tool shape

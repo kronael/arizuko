@@ -346,17 +346,27 @@ func TestTheExitFrameCarriesTheAgentsOwnCode(t *testing.T) {
 	})
 }
 
-// The page cache is dropped on every interval and not before the first one, and a
-// write the kernel refuses ends the loop instead of retrying it forever.
-func TestDropCachesLoopWritesOnEveryInterval(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "drop_caches")
+// The page cache is dropped and the memory sampled on every interval and not
+// before the first one, and a write the kernel refuses ends the drops and not the
+// samples.
+func TestMemoryLoopDropsAndSamplesOnEveryInterval(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "drop_caches")
+	meminfo := filepath.Join(dir, "meminfo")
 	synctest.Test(t, func(t *testing.T) {
 		if err := os.WriteFile(path, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
+		setMeminfo := func(availKB string) {
+			if err := os.WriteFile(meminfo, []byte("MemTotal: 1000 kB\nMemAvailable: "+availKB+" kB\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		setMeminfo("900")
+		var peak memPeak
 		done := make(chan struct{})
 		go func() {
-			dropCachesLoop(path, 30*time.Second)
+			memoryLoop(path, meminfo, 30*time.Second, &peak)
 			close(done)
 		}()
 		read := func() string {
@@ -368,21 +378,16 @@ func TestDropCachesLoopWritesOnEveryInterval(t *testing.T) {
 		}
 		time.Sleep(29 * time.Second)
 		synctest.Wait()
-		if got := read(); got != "" {
-			t.Fatalf("written before the first interval: %q", got)
+		if got := read(); got != "" || peak.kib.Load() != 0 {
+			t.Fatalf("worked before the first interval: drop %q, peak %d", got, peak.kib.Load())
 		}
 		time.Sleep(time.Second)
 		synctest.Wait()
 		if got := read(); got != "1" {
 			t.Fatalf("after one interval the file holds %q, want \"1\"", got)
 		}
-		if err := os.WriteFile(path, nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(30 * time.Second)
-		synctest.Wait()
-		if got := read(); got != "1" {
-			t.Fatalf("after the second interval the file holds %q, want \"1\"", got)
+		if got := peak.kib.Load(); got != 100 {
+			t.Fatalf("after one interval the peak is %d kB, want 100", got)
 		}
 		if err := os.Remove(path); err != nil {
 			t.Fatal(err)
@@ -390,12 +395,56 @@ func TestDropCachesLoopWritesOnEveryInterval(t *testing.T) {
 		if err := os.Mkdir(path, 0o700); err != nil {
 			t.Fatal(err)
 		}
+		setMeminfo("400")
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		if got := peak.kib.Load(); got != 600 {
+			t.Fatalf("after the refused drop the peak is %d kB, want 600", got)
+		}
+		setMeminfo("950")
+		time.Sleep(30 * time.Second)
+		synctest.Wait()
+		if got := peak.kib.Load(); got != 600 {
+			t.Fatalf("a lower sample moved the peak to %d kB, want 600", got)
+		}
+		if err := os.Remove(meminfo); err != nil {
+			t.Fatal(err)
+		}
 		select {
 		case <-done:
 		case <-time.After(time.Hour):
-			t.Fatal("a refused write must end the loop")
+			t.Fatal("a refused read after a refused write must end the loop")
 		}
 	})
+}
+
+// The exit frame carries the turn's memory: the peak and the two pressure
+// totals, which is what the host-side peakGuestKiB cannot show (BUGS `L986`).
+// A guest without PSI says why instead of reporting nothing.
+func TestExitProbeCarriesThePeakAndThePressureTotals(t *testing.T) {
+	const pressure = `some avg10=7.24 avg60=2.26 avg300=1.43 total=1611211664
+full avg10=5.62 avg60=1.53 avg300=0.86 total=302348069
+`
+	want := map[string]string{
+		"mem_peak_used_kib": "713356",
+		"mem_some_total_us": "1611211664",
+		"mem_full_total_us": "302348069",
+	}
+	if got := exitProbe(713356, []byte(pressure), nil); !reflect.DeepEqual(got, want) {
+		t.Errorf("exitProbe\ngot:  %v\nwant: %v", got, want)
+	}
+	got := exitProbe(0, nil, errors.New("open /proc/pressure/memory: no such file or directory"))
+	if got["mem_pressure_error"] == "" || got["mem_peak_used_kib"] != "0" {
+		t.Errorf("a guest without PSI reported %v", got)
+	}
+
+	var wire bytes.Buffer
+	run(&turn{c: &ctl{w: &wire}}, exec.Command("/bin/sh", "-c", "exit 0"))
+	frames := decodeAll(t, bytes.NewReader(wire.Bytes()))
+	last := frames[len(frames)-1]
+	if last.Kind != kindExit || last.Probe["mem_peak_used_kib"] == "" {
+		t.Errorf("the exit frame carries no memory probe: %+v", last)
+	}
 }
 
 // The exit line carries the six fields RUNED_GUEST_MEM is sized from, in a fixed
@@ -429,8 +478,8 @@ func TestAgentCmdRunsTheImagesEntrypointAsTheAgent(t *testing.T) {
 	if cmd.Path != "/usr/local/bin/ant" {
 		t.Errorf("execs %q, want the image's entrypoint /usr/local/bin/ant", cmd.Path)
 	}
-	if !reflect.DeepEqual(cmd.Env, []string{"A=1", "B=2"}) {
-		t.Errorf("environment %v, want exactly the turn's, sorted", cmd.Env)
+	if !reflect.DeepEqual(cmd.Env, []string{"A=1", "B=2", "BASH_ENV=/etc/arizuko/tool-env.sh"}) {
+		t.Errorf("environment %v, want the turn's, sorted, and then BASH_ENV", cmd.Env)
 	}
 	if cmd.SysProcAttr.Chroot != "/newroot" {
 		t.Errorf("chroots to %q, want the assembled root /newroot", cmd.SysProcAttr.Chroot)
@@ -445,6 +494,45 @@ func TestAgentCmdRunsTheImagesEntrypointAsTheAgent(t *testing.T) {
 	}
 	if string(b) != "payload" {
 		t.Errorf("stdin is %q, want the turn's payload", b)
+	}
+}
+
+// A tool the harness starts in bash ranks at the kernel default again, whatever
+// oom_score_adj the agent passed it, so the OOM killer picks the tool and not
+// the harness (BUGS `L985`). The agent's value here is +500, because lowering
+// it below 0 needs CAP_SYS_RESOURCE; the reset is the same write either way.
+func TestAToolsBashResetsTheAgentsOOMScoreAdj(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash on this host")
+	}
+	root := t.TempDir()
+	if err := writeToolEnv(root); err != nil {
+		t.Fatal(err)
+	}
+	var bashEnv string
+	for _, kv := range agentCmd(nil, nil).Env {
+		if v, ok := strings.CutPrefix(kv, "BASH_ENV="); ok {
+			bashEnv = root + v
+		}
+	}
+	if bashEnv == "" {
+		t.Fatal("the agent's environment carries no BASH_ENV")
+	}
+	for _, tc := range []struct{ env, want string }{
+		{"", "500"},
+		{"BASH_ENV=" + bashEnv, "0"},
+	} {
+		tool := exec.Command("/bin/sh", "-c",
+			`echo 500 >/proc/self/oom_score_adj && exec "$0" -c 'cat /proc/$$/oom_score_adj'`, bash)
+		tool.Env = []string{tc.env}
+		out, err := tool.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		if got := strings.TrimSpace(string(out)); got != tc.want {
+			t.Errorf("with %q the tool runs at oom_score_adj %s, want %s", tc.env, got, tc.want)
+		}
 	}
 }
 
