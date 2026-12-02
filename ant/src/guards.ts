@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import { ALLOW, ToolEvent, Verdict } from './policy.js';
-import { blockingVerdict } from './skillguard.js';
+import { blockingVerdict, onReadOnlyMount } from './skillguard.js';
 
 // GH_DENIED are the `gh` spellings the agent may not run once a folder holds a
 // GitHub shell credential (SECURITY.md credentials). Each entry is the
@@ -119,6 +119,7 @@ export function bashSkillRescan(home: string): (ev: ToolEvent) => Verdict {
           // A quarantined file is already out of discovery. Rescanning it renamed it
           // AGAIN on every sweep — and codex sweeps per tool call, one process each.
           if (file.endsWith('.quarantined')) continue;
+          if (onReadOnlyMount(file)) continue;
           let st: fs.Stats;
           try {
             st = fs.statSync(file);

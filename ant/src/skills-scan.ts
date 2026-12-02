@@ -6,7 +6,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { blockingVerdict, frontmatterOf, scalarOf } from './skillguard.js';
+import { blockingVerdict, frontmatterOf, onReadOnlyMount, scalarOf } from './skillguard.js';
 
 export interface SkillRef {
   name: string;
@@ -43,8 +43,9 @@ export function scanSkills(dir: string): SkillScan {
       continue;
     }
     // Whole file read off disk, always a SKILL.md — blockingVerdict validates
-    // frontmatter, same verdict as the write gate and the Bash rescan.
-    const blocking = blockingVerdict(skillFile, text, true);
+    // frontmatter, same verdict as the write gate and the Bash rescan. A
+    // packaged skill on its read-only mount is not the agent's and loads.
+    const blocking = onReadOnlyMount(skillFile) ? [] : blockingVerdict(skillFile, text, true);
     if (blocking.length > 0) {
       const f = blocking[0];
       out.excluded.push(`${e.name}: ${f.patternId} (${f.description})`);

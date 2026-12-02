@@ -186,6 +186,22 @@ export function blockingVerdict(path: string, text: string, whole: boolean): Fin
   return blockingFindings(findings);
 }
 
+// onReadOnlyMount says the file sits on a read-only filesystem, so the agent did
+// not write it and cannot: runed mounts each packaged skill read-only
+// (runed/mounts.go buildMounts), the release reviews it, and the guard is for
+// what the agent writes. The rescan and the load-time scan skip such a file;
+// before they did, every turn tried to quarantine 9 packaged files and failed
+// with EROFS (BUGS L987). EROFS and not any refusal: an agent can `chmod a-w`
+// its own file, and it cannot make its own home read-only.
+export function onReadOnlyMount(file: string): boolean {
+  try {
+    fs.accessSync(file, fs.constants.W_OK);
+    return false;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EROFS';
+  }
+}
+
 // blockingFindings is the set that refuses a write: any `critical` threat
 // pattern, plus EVERY structural finding whatever its severity.
 //
