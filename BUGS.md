@@ -100,7 +100,7 @@ Every whisper stub in `routd` and `tests/media_transfer_test.go` serves only
 9/62 stays open. The live check (9/62 acceptance 5) needs a release on krons.
 **Type:** silent failure.
 
-## L985 — the guest OOM killer kills the agent's harness and not the tool that used the memory (2026-12-02, open)
+## ✅ FIXED 2026-12-02 d0ac1cbc1a27b1385337c17f76fc88f77a38d098 L985 — the guest OOM killer kills the agent's harness and not the tool that used the memory (2026-12-02)
 
 guest-init starts the agent with the kernel default `oom_score_adj` 0
 (`kernel/guest-init/main.go` `run`), so the harness, ant and every tool rank by
@@ -129,8 +129,15 @@ claude (`bash -c -l`), codex (`bash -lc`) and pi (`bash -c`) starts in a
 non-interactive bash, which reads `BASH_ENV`, so each tool and its children
 rank at 0 again.
 **Type:** correctness.
+**Fixed:** as the fix above says. `TestAToolsBashResetsTheAgentsOOMScoreAdj`
+starts a process at +500 and its bash: without `BASH_ENV` the tool runs at 500,
+with the agent's `BASH_ENV` at 0 (lowering below 0 needs `CAP_SYS_RESOURCE`, so
+the test uses +500). Mutating the file to `true` or dropping `BASH_ENV` fails
+it. The -900 write on PID 1 needs root and a guest, so no test covers it. A
+process that the harness starts without bash (an MCP server, a hook) keeps
+-900. Ships in the kernel artifact: `KERNEL_KEY` hashes `guest-init`.
 
-## L986 — the turn's memory figure includes the guest page cache and shows no memory pressure (2026-12-02, open)
+## ✅ FIXED 2026-12-02 72b8bb5097bedbc41858fd906b77a55731646db8 L986 — the turn's memory figure includes the guest page cache and shows no memory pressure (2026-12-02)
 
 `peakGuestKiB` on the `guest exited` line (`runed/qemu.go`) is the QEMU
 process's `ru_maxrss`: every guest page that the guest touched, page cache
@@ -148,8 +155,16 @@ puts the peak and the `some` and `full` `total=` values of
 `/proc/pressure/memory` in the exit frame's `probe`. runed adds that `probe` to
 the `guest exited` line.
 **Type:** observability.
+**Fixed:** the `guest exited` line carries
+`probe=map[mem_full_total_us:… mem_peak_used_kib:… mem_some_total_us:…]`.
+`TestMemoryLoopDropsAndSamplesOnEveryInterval`,
+`TestExitProbeCarriesThePeakAndThePressureTotals` and
+`TestAwaitCarriesTheExitFramesProbe` fail when the peak keeps a lower sample,
+the `full` line is dropped, `run` sends no probe or `await` drops it. A peak
+between two 30 s ticks is not in `mem_peak_used_kib`; the pressure totals count
+it. The guest half ships in the kernel artifact, the `psi=1` half in runed.
 
-## L987 — the skill guard scans the read-only packaged skills and then fails to quarantine them (2026-12-02, open)
+## ✅ FIXED 2026-12-02 519a404bdc6c0cafad9e8340b1edb49557c4a482 L987 — the skill guard scans the read-only packaged skills and then fails to quarantine them (2026-12-02)
 
 `bashSkillRescan` (`ant/src/guards.ts`) and `scanSkills`
 (`ant/src/skills-scan.ts`) scan every file under `~/.claude/skills`. runed
@@ -177,6 +192,11 @@ for each would fix nine lines and not the next package.
 answers `EROFS`). The check is the mount, not the permission bits: an agent can
 `chmod a-w` its own file, and it cannot make its home read-only.
 **Type:** correctness.
+**Fixed:** `onReadOnlyMount` (`ant/src/skillguard.ts`) gates both scans. The
+guards test fakes `EROFS` for one skill and expects it kept and a writable one
+quarantined; the skills-scan test expects the read-only skill loaded and a
+`chmod 444` one excluded. Answering `false` always, or `true` for every
+refusal, fails them. The write-time gate is unchanged.
 
 ## ✅ FIXED 2026-12-01 e00d89f867aa345afe8ffa8ababf043038c21291 L984 — `TestModelPausePollHeldOrder/operator_retry` admits `b` before `a1` in a full test chunk (2026-12-01)
 
