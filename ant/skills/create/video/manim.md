@@ -5,11 +5,27 @@ version: 1.0.0
 platforms: [linux, macos, windows]
 ---
 
+<!-- CREDITS: adapted from NousResearch/hermes-agent
+     skills/creative/manim-video (MIT). Manim reference docs unchanged;
+     setup, rendering, and delivery adapted to the arizuko runtime
+     (uv-install manim, LaTeX fail-soft, send_file). -->
+
 # Manim Video Production Pipeline
 
-## When to use
+## Runtime (arizuko)
 
-Use when users request: animated explanations, math animations, concept visualizations, algorithm walkthroughs, technical explainers, 3Blue1Brown style videos, or any programmatic animation with geometric/mathematical content. Creates 3Blue1Brown-style explainer videos, algorithm visualizations, equation derivations, architecture diagrams, and data stories using Manim Community Edition.
+- `ffmpeg` ships in the image. **Manim and LaTeX do NOT.** Install Manim
+  per-turn: `uv pip install --system manim -q` (or `uvx --from manim
+  manim ...`). It pulls a large dependency tree — needs PyPI egress.
+- **No system LaTeX.** `Tex`/`MathTex` mobjects (which shell out to
+  `pdflatex`) will fail. Use `Text` / `MarkupText` for labels instead, or
+  ask root/world to bake `texlive` into the image. Fail soft — do not
+  block the whole render on a missing equation; substitute `Text`.
+- Render headless to MP4, then deliver with `send_file
+  caption="<what it shows>"`. Read reference files with `Read`
+  (`~/.claude/skills/create/video/manim/references/<file>.md`).
+- `manim/scripts/setup.sh` is a prereq checker — run it first; it reports
+  exactly what's missing.
 
 ## Creative Standard
 
@@ -29,7 +45,7 @@ This is educational cinema. Every frame teaches. Every animation reveals structu
 
 ## Prerequisites
 
-Run `manim/scripts/setup.sh` to verify all dependencies. Requires: Python 3.10+, Manim Community Edition v0.20+ (`pip install manim`), LaTeX (`texlive-full` on Linux, `mactex` on macOS), and ffmpeg. Reference docs tested against Manim CE v0.20.1.
+Run `bash ~/.claude/skills/create/video/manim/scripts/setup.sh` to verify dependencies. Requires: Python 3.10+, Manim Community Edition v0.20+ (`uv pip install --system manim`), ffmpeg (in the image). LaTeX is OPTIONAL and NOT in the image — only needed for `Tex`/`MathTex`; without it, use `Text`/`MarkupText` (see the runtime note above). Reference docs tested against Manim CE v0.20.1.
 
 ## Modes
 

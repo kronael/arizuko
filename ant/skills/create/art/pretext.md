@@ -153,7 +153,7 @@ See `pretext/templates/donut-orbit.html` and `pretext/templates/hello-orb-flow.h
 2. **Start from a template**:
    - `pretext/templates/hello-orb-flow.html` — text reflowing around a moving orb (reflow-around-obstacle pattern)
    - `pretext/templates/donut-orbit.html` — advanced example: measured ASCII logo obstacles, draggable wire sphere/cube, morphing shape fields, selectable DOM text, and dev-only controls
-   - `write_file` to a new `.html` in `/tmp/` or the user's workspace.
+   - `Write` it to a new `.html` under `~/tmp/` or `~/workspace/`.
 3. **Swap the corpus** for something intentional to the brief. Real prose, 10-100 sentences, no lorem.
 4. **Tune the aesthetic** — font, palette, composition, interaction. This is the work; don't skip it.
 5. **Verify locally**:
