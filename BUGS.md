@@ -14,6 +14,19 @@
 > so counting one as open overstates the queue.
 
 
+## L989 — a full disk stops a turn's retries at the first failure (2026-12-02, open)
+
+`retry.HTTPFailure` (`retry/retry.go:138`) classes a status-0 error as transient
+only for transport errnos; `syscall.ENOSPC` falls through to `permanent`, so
+`retry.Next` stops at once and the chat gets "Server storage is full. Automatic
+retries stopped." A full disk clears when space is freed; the turn needs the
+normal backoff.
+
+**Measured:** 2026-12-02 22:52:58 and 22:53:00 sloth journal, `github:vumilan/morha/pr/605`
+and `/pr/606`: `serve turn mcp: mkdir /srv/app/home/ipc/sloth/morha/t-...: no space
+left on device`; both turns ended final, no retry, during the v0.75.36 build.
+**Fix:** treat `syscall.ENOSPC` as transient in `HTTPFailure`.
+
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two
