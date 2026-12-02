@@ -13,6 +13,20 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- **Agent skills follow kronael/tools v0.5.21.** browse, diagrams, humanize
+  and tsx are synced; py, rs, ts and software are merged by hand (software
+  gains cli, service, data, trader, credits, money and js-perf runbooks);
+  fin, merge, sh, writing and 16 more tuned skills take upstream's changes
+  that need no host tools.
+- **One skill per job.** The core package ships 66 skills, down from 89:
+  duplicates go (bash, python, rust, typescript, cli, service, data,
+  testing, agent-browser, merge-trivial, dispatch, soul, the four model-tier
+  skills, create-eval), and the p5js, ascii-art, ascii-video, manim-video,
+  excalidraw and popular-web-designs skills live once, inside `create`,
+  whose mode files no longer name tools the agent lacks.
+- **solve matches `when_to_use` too.** The skill scan read `description`
+  only, so the trigger words of 22 skills never reached it.
+
 ## [v0.75.35] — 2026-12-01
 
 > arizuko v0.75.35 — a message is accepted with one store write
