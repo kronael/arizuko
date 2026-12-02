@@ -15,6 +15,19 @@ engine is **basedpyright** (a drop-in pyright replacement, `uvx basedpyright`)
 whose `reportExplicitAny`/`reportAny` ban it, backed by **ruff `ANN401`** as a
 second annotation-level guard. No mypy.
 
+The `py` skill's pass-through `**kwargs: Any` is the one annotation exception.
+ALWAYS suppress only `ANN401`, `reportAny` and `reportExplicitAny` on that
+parameter, and `reportAny` on the forwarding call:
+
+```python
+def forward(
+    **kwargs: Any,  # noqa: ANN401  # pyright: ignore[reportAny, reportExplicitAny]
+) -> str:
+    return callee(**kwargs)  # pyright: ignore[reportAny]
+```
+
+NEVER widen these suppressions to a file or project.
+
 ---
 
 ## Python
@@ -31,6 +44,9 @@ Proven blind spot: stock pyright `strict` errors on an *unannotated* param
 (`reportUnknownParameterType`) but stays silent on an explicit `def f(x: Any)`.
 basedpyright's `reportExplicitAny` closes exactly that; ruff `ANN401` double-covers it.
 
+The tables below go wherever the repo already keeps that tool's settings — a config its
+projects share when there is one, `pyproject.toml` otherwise (`py` § Build).
+
 ### basedpyright — `pyproject.toml`
 
 Only the non-default lines. basedpyright is a strict superset of pyright —
@@ -40,7 +56,7 @@ and the suppression kill-switch on top:
 
 ```toml
 [tool.basedpyright]
-pythonVersion = "3.12"
+pythonVersion = "3.13"
 # the Any-bans — set explicitly, they are the point of this file:
 reportAny = "error"                       # using an Any value
 reportExplicitAny = "error"               # writing `Any` in an annotation
@@ -53,6 +69,11 @@ reportIgnoreCommentWithoutRule = "error"  # `# pyright: ignore` must name a rule
 - `enableTypeIgnoreComments = false` deletes the `# type: ignore` hatch outright;
   `reportIgnoreCommentWithoutRule` forces the surviving `# pyright: ignore` to
   name a rule, so a suppression can't be blanket.
+- ALWAYS one `typeCheckingMode` for the whole project (`"strict"` under stock
+  pyright), covering every source; NEVER a `basic` default with a per-file
+  `strict = [...]` list — a file missing from the list is silently unchecked. A
+  test file that cannot meet it opts down with `# pyright: basic` on its first
+  line; the one project-wide exception is `py` § Build's.
 
 ### ruff — `pyproject.toml`
 
@@ -70,7 +91,15 @@ select = [
   "BLE",  # BLE001 blind `except:`
   "TRY",  # swallowed / re-raised-wrong exceptions
   "S",    # S307 eval
+  "T20",  # T201 print
+  "TID",  # TID251 banned-api below
 ]
+
+# sys.stdout.write is a print that T201 cannot see: ban it, and a real print
+# carries `# noqa: T201`. sys.stdout.buffer (binary output) stays allowed.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"sys.stdout.write".msg = "a print in disguise: use print() with # noqa: T201"
+"sys.stderr.write".msg = "a print in disguise: use print(..., file=sys.stderr) with # noqa: T201"
 
 # NEVER add per-file-ignores for ANN401/PGH003/PGH004/RUF100 — that reopens
 # every hatch this page closed. per-file-ignores IS the circumvention.
@@ -80,12 +109,14 @@ select = [
 
 | The move | Blocked by |
 |---|---|
-| annotate `Any` | basedpyright `reportExplicitAny`; ruff `ANN401` |
+| annotate a param or return `Any` | basedpyright `reportExplicitAny`; ruff `ANN401` |
+| `Any` inside a generic (`dict[str, Any]`, `list[Any]`) or on a variable (`x: Any`) | basedpyright `reportExplicitAny` only — `ANN401` sees a bare param/return `Any` and nothing else |
 | *use* an `Any` value (untyped-lib return, `cast(Any, …)`) | basedpyright `reportAny` |
 | leave a fn unannotated | basedpyright `reportUnknownParameterType`; ruff `ANN001/201/...` |
 | `# type: ignore` | basedpyright `enableTypeIgnoreComments=false`; ruff `PGH003` |
 | bare `# pyright: ignore` | basedpyright `reportIgnoreCommentWithoutRule` |
 | `# noqa` (bare/blanket) | ruff `PGH004` + `RUF100` |
+| `sys.stdout.write` / `sys.stderr.write` in place of a banned `print` | ruff `TID251` banned-api |
 | implicit `Optional` (`x: T = None`) | basedpyright; ruff `RUF013` |
 | `*args`/`**kwargs` typed `Any` | ruff `ANN401` (star-args not exempt by default) |
 | no-op `cast()` | basedpyright `reportUnnecessaryCast` |
@@ -95,9 +126,10 @@ select = [
 ## TypeScript
 
 `strict: true` bans only *implicit* `any`. Writing `any`, `as any`, `!`, `as`,
-`@ts-ignore`, `{}` — all legal under bare `strict`. Closing those needs
-**typescript-eslint** with **type-aware** linting (`projectService: true`); a
-`tsconfig` alone cannot.
+`@ts-ignore`, `{}` — all legal under bare `strict`. Closing those needs a
+linter on top — **Biome** in a new project (the `ts` skill's tooling rule),
+**typescript-eslint** with **type-aware** linting (`projectService: true`) in
+a project that already runs eslint; a `tsconfig` alone cannot.
 
 ### tsconfig.json
 
@@ -123,7 +155,41 @@ select = [
 }
 ```
 
-### eslint flat config — `eslint.config.js`
+`bun init` writes `strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`
+and `verbatimModuleSyntax` but leaves `noUnusedLocals`, `noUnusedParameters`
+and `noPropertyAccessFromIndexSignature` at `false` — ALWAYS turn those on.
+
+### biome.json — a new project
+
+```jsonc
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "linter": {
+    "rules": {
+      "preset": "recommended",             // already errors on noExplicitAny, noTsIgnore,
+                                           // noNonNullAssertion (`foo!`), noBannedTypes (`{}`, `Function`)
+      "style": { "useImportType": "error" },
+      "nursery": {
+        "noUnsafeTypeAssertion": "error",  // bans every `x as T` except `as const`
+        "noFloatingPromises": "error",
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
+      }
+    }
+  }
+}
+```
+
+- Biome has no type-aware `no-unsafe-*` set: an `any` value from an untyped
+  boundary (`JSON.parse`, a `.d.ts`-less import) flows unflagged. ALWAYS take
+  the boundary value as `unknown` and narrow it; the tsconfig flags above and
+  `tsc --noEmit` are the rest of the floor.
+- `nursery` rules sit outside `recommended` and move between minor versions —
+  pin `@biomejs/biome` and re-run `biome check` after a bump.
+- `biome check` fails on lint and format drift alike; `biome ci` is the
+  read-only form for CI.
+
+### eslint flat config — `eslint.config.js`, a project already on eslint
 
 ```js
 import tseslint from 'typescript-eslint';
@@ -161,17 +227,17 @@ export default tseslint.config(
 
 ### TypeScript escape hatch → rule that blocks it
 
-| The move | Blocked by |
-|---|---|
-| `: any` / `as any` | `no-explicit-any` |
-| launder `any` from an untyped boundary | `no-unsafe-assignment` / `-call` / `-member-access` / `-return` / `-argument` |
-| implicit `any` param | tsconfig `noImplicitAny` (in `strict`) |
-| `x as T` reinterpret | `consistent-type-assertions: never`; no-op ones `no-unnecessary-type-assertion` |
-| `foo!` non-null | `no-non-null-assertion` |
-| `{}` / `Function` / `Object` as a type | `no-empty-object-type` / `no-unsafe-function-type` / `no-wrapper-object-types` |
-| `@ts-ignore` / `@ts-nocheck` | `ban-ts-comment` (require `@ts-expect-error` + description) |
-| unchecked `arr[i]` | tsconfig `noUncheckedIndexedAccess` |
-| `?:` treated as always-present | tsconfig `exactOptionalPropertyTypes` |
+| The move | Biome | typescript-eslint |
+|---|---|---|
+| `: any` / `as any` | `noExplicitAny` | `no-explicit-any` |
+| launder `any` from an untyped boundary | none — narrow from `unknown` at the boundary | `no-unsafe-assignment` / `-call` / `-member-access` / `-return` / `-argument` |
+| implicit `any` param | tsconfig `noImplicitAny` (in `strict`) | same |
+| `x as T` reinterpret | `noUnsafeTypeAssertion` (nursery) | `consistent-type-assertions: never`; no-op ones `no-unnecessary-type-assertion` |
+| `foo!` non-null | `noNonNullAssertion` | `no-non-null-assertion` |
+| `{}` / `Function` / `Object` as a type | `noBannedTypes` | `no-empty-object-type` / `no-unsafe-function-type` / `no-wrapper-object-types` |
+| `@ts-ignore` / `@ts-nocheck` | `noTsIgnore` | `ban-ts-comment` (require `@ts-expect-error` + description) |
+| unchecked `arr[i]` | tsconfig `noUncheckedIndexedAccess` | same |
+| `?:` treated as always-present | tsconfig `exactOptionalPropertyTypes` | same |
 
 ---
 

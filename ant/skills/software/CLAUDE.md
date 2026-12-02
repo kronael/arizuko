@@ -6,16 +6,11 @@ Router for deep engineering runbooks extracted from `../ops/SKILL.md`
 
 ## What lives where
 
-| File | Holds |
-|---|---|
-| `code.md` | language-agnostic code baseline: naming, layout, design, boring-code, grug — the base every language skill pulls in via `requires: software` |
-| `docker.md` | Python+uv two-layer Dockerfile, m4 monorepo Dockerfile generation |
-| `ci.md` | Makefile pattern for Python+uv (prepare/build/test/right/image/clean) |
-| `deploy.md` | Ansible docker-service role, per-deployable subdir layout |
-| `observe.md` | logging format, monitoring, alerting, error-handling hierarchy |
-| `uvx-tools.md` | PEP 723 single-file scripts, uvx distribution, package layout |
-| `strict-typing.md` | un-circumventable strict lint/type config (py basedpyright/ruff, ts tsconfig/eslint, go golangci-lint) — which linters to run + bans `Any`, `# type: ignore`, `as any`, blanket `//nolint` |
-| `dynamic-analysis.md` | runtime checkers as test/CI targets (not pre-commit): race detector, sanitizers, fuzzing, Miri, memory/leak, property testing — go, rust, py |
+The dispatch table in `SKILL.md` names every file and what it holds. Merged
+from kronael/tools without its `lsp.md`, `serena.md`, `codemap.md` and
+`refactor-stack.md`: they drive host tools (Serena, ripwire, stacked GitHub
+PRs) that the agent image does not ship. Upstream's `data/trader.md` is
+`trader.md` here: the repo `.gitignore` ignores every `data/` directory.
 
 ## Editing rules
 
