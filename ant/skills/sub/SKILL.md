@@ -1,7 +1,7 @@
 ---
 name: sub
 description: /sub — launch background subagent, auto-select model tier by complexity. NOT for tasks the main thread needs results from immediately.
-when_to_use: do this in the background, run this separately, spawn a sub, launch sub, background agent, sub for this, do X while I do Y, background task, async work, run in background, implement this, write these tests, fix this bug, check this file, grep and report
+when_to_use: do this in the background, run this separately, use opus, use sonnet, use haiku, use fable, opus sub, sonnet sub, haiku sub, fable sub, cheap sub, spawn a sub, launch sub, background agent, sub for this, do X while I do Y, background task, async work, run in background, implement this, write these tests, fix this bug, check this file, grep and report
 user-invocable: true
 ---
 
@@ -27,9 +27,13 @@ ALWAYS pick exactly one tier before launching. Be explicit about the choice.
 - Architecture decisions + executing them, cross-package refactors
 - Security review + implementing the hardening
 
+**fable** — the most capable and most expensive tier, at xhigh effort:
+- Hardest architecture or long-horizon work that opus cannot handle
+- Deep security audit; NEVER the default tier
+
 ## Launch rules
 
 NEVER pass a bare task — ALWAYS include: exact file paths, what to change, what to return.
 ALWAYS write the prompt as if the subagent has no memory of this session.
-ALWAYS use `subagent_type: "haiku"` / `subagent_type: "sonnet"` / `subagent_type: "opus"` on the Agent tool.
+ALWAYS use `subagent_type: "haiku"` / `"sonnet"` / `"opus"` / `"fable"` on the Agent tool.
 NEVER use `model:` parameter alone — effort is set by the agent definition, not the model param.

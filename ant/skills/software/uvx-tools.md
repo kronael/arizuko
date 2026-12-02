@@ -9,7 +9,7 @@ points:
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.13"
 # dependencies = ["click", "httpx"]
 # ///
 import click
@@ -37,14 +37,11 @@ reach for a package layout only when justified.
 ```toml
 [project.scripts]
 mytool = "mytool.mytool:main"
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["mytool", "lib"]
 ```
+
+NEVER add `[build-system]` or any other entry before something fails without it (`py`
+§ Build). ALWAYS check by running the tool the way its users do and reading the file list
+of the wheel `uv build` makes.
 
 Run from anywhere off GitHub:
 ```
@@ -54,5 +51,4 @@ uvx --from git+https://github.com/<owner>/<repo> mytool ...
 - The CLI module name conventionally matches the package name
   (`mypkg/mypkg.py:main`) so `uvx mypkg` lines up cleanly.
 - Local dev: `uvx --from . mytool ...` reproduces the github flow.
-- Bundle assets inside the package dir — hatchling picks them up via
-  `packages = [...]`.
+- Bundle assets inside the package dir, and confirm the wheel's file list carries them.

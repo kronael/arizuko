@@ -7,7 +7,7 @@ description: >
   scrollback search. NOT for stored knowledge — facts/diary/episodes
   (use recall-memories).
 user-invocable: true
-arg: <question>
+argument-hint: "<question>"
 ---
 
 # Recall Messages

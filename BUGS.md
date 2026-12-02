@@ -14,6 +14,24 @@
 > so counting one as open overstates the queue.
 
 
+## L985 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
+
+Claude Code lists a skill as `description` plus `when_to_use`. The other two
+harnesses read `description` only: codex gets the prompt index that
+`renderSkillsIndex` (`ant/src/skills-scan.ts`) builds from `name` and
+`description`, and pi gets the skill directories (`ant/src/pi.ts`
+`piArgs(..., scan.clean.map((s) => s.dir))`) and parses the frontmatter
+itself. **Measured:** at 846d2d982b15007da406892bdede0d663c8dcb09, 22 of the core `ant/skills/*/SKILL.md`
+keep their trigger words in `when_to_use` (the kronael/tools shape); the rest
+keep them in a multi-line `description` (`USE for … NOT for …`). On codex and
+pi the 22 match on their short summary alone. The `solve` scan had the same
+gap and reads both keys since 846d2d982b15007da406892bdede0d663c8dcb09.
+**Options:** (a) `renderSkillsIndex` appends `when_to_use`, as Claude Code
+does; pi still misses it. (b) Every core skill keeps its trigger words in
+`description`, and the vendored kronael/tools skills become TUNED. (c) Both.
+**Default if nothing is decided:** the 22 skills route by summary on codex
+and pi.
+
 ## ✅ FIXED 2026-12-01 68d62073524cbdda05dd66be144290b8341bbaea L983 — a pi turn fails on the empty login stub runed left in the group's `.codex` (2026-12-01)
 
 runed mounts the staged Codex login over `~/.codex/auth.json` and `config.toml`
@@ -1320,6 +1338,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L985` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
@@ -8876,7 +8895,7 @@ To request another agent's work, call `send` with its bare group folder as
 - **Default if nothing is decided:** platform sends deliver bot output;
   agents use bare-folder `send` to request work.
 
-## F75 — three skill trees are triplicated and one pair has already drifted (2026-08-08, partly fixed 2026-09-21 — live drift closed, de-triplication still a redesign)
+## ✅ FIXED 2026-12-02 51bf4c15394c5b7e1f5629275a25bfa64ed36d4c F75 — three skill trees are triplicated and one pair has already drifted (2026-08-08)
 
 `ant/skills/p5js/` also exists under `ant/skills/create/art/.../p5js/` (same for
 excalidraw and manim-video). A `diff` shows the top-level
@@ -8962,6 +8981,20 @@ states explicitly.
 
 **Ships with the next release** — editing `ant/` rides a `MIGRATION_VERSION`
 bump plus an agent image rebuild. Neither is done here, deliberately.
+
+**Fixed 2026-12-02 in `51bf4c15394c5b7e1f5629275a25bfa64ed36d4c`, create canonical** — the opposite of the
+shape above, and it leaves create's subtree paths, the invariant that asked
+for sign-off, unchanged. kronael/tools keeps these modes only inside
+`create`, so this shape is the one a sync can follow. Measured first: the
+duplication was six pairs, not three (ascii-art, ascii-video and
+popular-web-designs too), and the create mode files were the generic Hermes
+text that names tools the agent lacks (`write_file`, `terminal`,
+`browser_vision`), while the top-level copies held the arizuko runtime steps.
+The mode files take the top-level bodies with `<slug>/` path prefixes, the
+six top-level skills go, and `skill-tree-parity.test.ts` now fails when a
+top-level copy returns or a create file names a Hermes-only tool (both
+probes failed before the fix). To keep the top-level shape instead:
+`git revert 51bf4c15394c5b7e1f5629275a25bfa64ed36d4c`.
 
 ## F41 — the re-greet cooldown is a rate, not a cap (2026-08-06, open question — NOT a spec defect; sharpened to a three-way choice with costs 2026-09-21, UNANSWERED by design)
 

@@ -4,7 +4,7 @@
 
 - Containers MUST have `./main` or `python -m main`
 - Entrypoint: `[[ -x ./main ]] && exec ./main $args $cfg || exec python -m main $args $cfg`
-- Service names: underscores (`funding_report`), image names: dashes (`funding-report`)
+- Service names: underscores (`price_feed`), image names: dashes (`price-feed`)
 - `--network=host` (no port mapping), config: `/cfg/<server>/<service>.toml`
 - Volumes: `/srv/spool/<name>` (persistent), `/srv/run/<name>` (runtime)
 
@@ -58,7 +58,7 @@ subdir at the repo root. Each subdir is **self-contained**:
 - Repo root `pyproject.toml` excludes deployable dirs from its test
   discovery: `addopts = "--ignore=<deployable-1> --ignore=<deployable-2>"`.
 
-This is what core's ansible/CLAUDE.md describes from the deployment side
+This is what core's ansible/AGENTS.md describes from the deployment side
 (image per service, systemd unit per image). The per-subdir code layout
 is the upstream half of the same pattern: code is colocated with its
 deployment unit so you can reason about each in isolation and they

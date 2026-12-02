@@ -51,15 +51,13 @@ bot    ...
 ```
 
 If `~/BRANDING.md` is absent: fall back to the generic template. Read
-`~/PERSONA.md` if present for a tagline + persona snippet (legacy path),
-otherwise render the template as-is. Do not invoke `/soul`.
+`~/PERSONA.md` if present for a tagline + persona snippet, otherwise
+render the template as-is.
 
 ## 2 — Read the content + style specs
 
-```bash
-cat /opt/arizuko/packages/core/skills/web/template/pub/howto/CONTENT.md
-cat /opt/arizuko/packages/core/skills/web/template/pub/howto/STYLE.md
-```
+ALWAYS read `CONTENT.md` and `STYLE.md` in this directory before you write
+the page.
 
 ## 3 — Pick a style
 

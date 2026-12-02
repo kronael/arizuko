@@ -9,15 +9,28 @@ metadata:
     related_skills: [ascii-video, manim-video, excalidraw]
 ---
 
+<!-- CREDITS: adapted from NousResearch/hermes-agent skills/creative/p5js
+     (MIT). References + scripts + viewer template unchanged; the serve /
+     preview / export / delivery steps are adapted to the arizuko runtime
+     (chromium headless, ~/public_html web slots, send_file). -->
+
 # p5.js Production Pipeline
 
-## When to use
+## Runtime (arizuko)
 
-Use when users request: p5.js sketches, creative coding, generative art, interactive visualizations, canvas animations, browser-based visual art, data viz, shader effects, or any p5.js project.
-
-## What's inside
-
-Production pipeline for interactive and generative visual art using p5.js. Creates browser-based sketches, generative art, data visualizations, interactive experiences, 3D scenes, audio-reactive visuals, and motion graphics — exported as HTML, PNG, GIF, MP4, or SVG. Covers: 2D/3D rendering, noise and particle systems, flow fields, shaders (GLSL), pixel manipulation, kinetic typography, WebGL scenes, audio analysis, mouse/keyboard interaction, and headless high-res export.
+- p5.js loads from CDN — needs `cdnjs.cloudflare.com` on your egress
+  allowlist (root/world can `network_allow` it). The sketch HTML is
+  self-contained otherwise; no build step.
+- `chromium`, `node`/`bun`, and `ffmpeg` ship in the image. There is no
+  display — preview/export is HEADLESS. To "open in a browser" use
+  `chromium --headless` via `p5js/scripts/export-frames.js` (Puppeteer drives
+  the bundled chromium); never `open`/`xdg-open` (no GUI, no macOS).
+- Read reference files with the `Read` tool (e.g.
+  `~/.claude/skills/create/art/p5js/references/visual-effects.md`).
+- **Deliver**: a still/GIF/MP4 via `send_file` (caption = what it shows),
+  OR publish the interactive sketch to your public web slot —
+  `~/public_html/<name>/index.html` → `/pub/<folder>/<name>/`. Verify the
+  URL returns 200 before announcing (see the publish rules in CLAUDE.md).
 
 ## Creative Standard
 
@@ -253,11 +266,14 @@ Key implementation patterns:
 
 ### Step 4: Preview & Iterate
 
-- Open HTML file directly in browser — no server needed for basic sketches
-- For `loadImage()`/`loadFont()` from local files: use `p5js/scripts/serve.sh` or `python3 -m http.server`
-- Chrome DevTools Performance tab to verify 60fps
-- Test at target export resolution, not just the window size
-- Adjust parameters until the visual matches the concept from Step 1
+- No GUI display in the container — "preview" means a headless screenshot.
+  Capture one with the bundled Puppeteer script (it launches the image's
+  chromium): `node ~/.claude/skills/create/art/p5js/scripts/export-frames.js
+  sketch.html --frames 1`, then `Read` the PNG to inspect it.
+- For `loadImage()`/`loadFont()` from local files, serve over HTTP first:
+  `python3 -m http.server 8080` (or `p5js/scripts/serve.sh`) in the sketch dir.
+- Test at the target export resolution, not just the window size.
+- Adjust parameters until the visual matches the concept from Step 1.
 
 ### Step 5: Export
 
@@ -482,16 +498,24 @@ For multi-scene videos, use the per-clip architecture: one HTML per scene, rende
 
 ### Agent Workflow
 
-When building p5.js sketches:
+When building p5.js sketches (no GUI — everything headless):
 
-1. **Write the HTML file** — single self-contained file, all code inline
-2. **Open in browser** — `open sketch.html` (macOS) or `xdg-open sketch.html` (Linux)
-3. **Local assets** (fonts, images) require a server: `python3 -m http.server 8080` in the project directory, then open `http://localhost:8080/sketch.html`
-4. **Export PNG/GIF** — add `keyPressed()` shortcuts as shown above, tell the user which key to press
-5. **Headless export** — `node p5js/scripts/export-frames.js sketch.html --frames 300` for automated frame capture (sketch must use `noLoop()` + `_p5Ready`)
-6. **MP4 rendering** — `bash p5js/scripts/render.sh sketch.html output.mp4 --duration 30`
-7. **Iterative refinement** — edit the HTML file, user refreshes browser to see changes
-8. **Load references on demand** — read `p5js/references/...` to load specific reference files as needed during implementation
+1. **Write the HTML file** — single self-contained file, all code inline,
+   under `~/tmp/` or `~/workspace/` (use the `Write` tool)
+2. **Local assets** (fonts, images) require a server: `python3 -m
+   http.server 8080` in the project directory
+3. **Headless screenshot / export** — `node
+   ~/.claude/skills/create/art/p5js/scripts/export-frames.js sketch.html --frames N`
+   drives the image's chromium via Puppeteer (sketch must use `noLoop()`
+   + `_p5Ready` for >1 frame); `Read` the PNG to inspect quality
+4. **MP4 rendering** — `bash ~/.claude/skills/create/art/p5js/scripts/render.sh
+   sketch.html output.mp4 --duration 30`
+5. **Deliver** — still/GIF/MP4 via `send_file caption="…"`, or publish the
+   interactive HTML to `~/public_html/<name>/index.html` and send the
+   verified `/pub/<folder>/<name>/` URL
+6. **Load references on demand** — `Read`
+   `~/.claude/skills/create/art/p5js/references/<file>.md` as needed during
+   implementation
 
 ## Performance Targets
 

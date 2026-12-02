@@ -10,10 +10,20 @@ user-invocable: true
 
 # Commit
 
+Finished, verified, user-directed work is committed by default — NEVER ask
+"should I commit?" as a separate question. One commit = one logical change:
+a fix and its test together, a fix and a refactor apart.
+
 ## Format
 
 `[section] Message` — why not what, 1-2 sentences.
 Sections: fix, feat, refactor, docs, test, chore, perf, style
+
+ALWAYS read the repo's commit-msg gate and its recent `git log` before its
+first commit (`commitlint.config.*`, `.commitlintrc*`, `.husky/commit-msg`);
+where the repo uses another format, the repo wins. Under
+`@commitlint/config-conventional`: `type(scope): subject`, lowercase subject,
+body lines ≤100.
 
 Markers: `[checkpoint]`, `[section] ... [refined]`
 

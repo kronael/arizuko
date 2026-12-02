@@ -18,8 +18,8 @@ Its composite task asks a child agent to publish an app with a public chat
 entrypoint. The privilege pair checks access through the public surface:
 allowed access returns 200; denied access returns 404.
 
-Operational health belongs to the `eval` skill. `create-eval` writes a project's
-evaluation skill, and `make test-e2e` drives one in-tree round through webd.
+Operational health belongs to the `eval` skill, and `make test-e2e` drives one
+in-tree round through webd.
 Neither certifies a running model's platform capability.
 
 ## Run

@@ -32,3 +32,21 @@ user-invocable: true
 - User adds indexes (remind, don't add them)
 - Stored-proc params suffix `_param`, locals suffix `_var`
 - Dynamic SQL: `format()` with `%I` (identifiers), `%s` (values)
+
+## Round trips
+
+- ALWAYS count round trips, not statements: one call per unit of work,
+  and a number that does not grow with the batch.
+- ALWAYS pass a batch as one parameter: `jsonb` for heterogeneous records,
+  read with `jsonb_to_recordset`; a SQL array for plain keys, read with
+  `= ANY($1)` or `unnest`. NEVER one round trip per row.
+
+## Concurrency
+
+- NEVER an advisory or global lock for row concurrency — ALWAYS row locks:
+  compare inside the write (`ON CONFLICT ... DO UPDATE ... WHERE t.hash IS
+  DISTINCT FROM EXCLUDED.hash`, `UPDATE ... WHERE hash = $2`), sort a batch by
+  its key before writing, and `SELECT ... FOR UPDATE` only where code must read
+  before it decides.
+- ALWAYS retry the whole call on a deadlock, a bounded number of times — NEVER
+  one statement of it.

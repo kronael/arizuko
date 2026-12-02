@@ -13,9 +13,28 @@ metadata:
 
 ---
 
+<!-- CREDITS: adapted from NousResearch/hermes-agent
+     skills/creative/ascii-art (MIT, 0xbyt4). Tooling adapted to the
+     arizuko agent runtime: Bash not `terminal`, `uv` not bare pip,
+     and an egress note for remote-API tools. -->
+
 # ASCII Art Skill
 
-Multiple tools for different ASCII art needs. All tools are local CLI programs or free REST APIs — no API keys required.
+Multiple tools for different ASCII art needs — local CLI programs, free
+REST APIs (need egress), or a pure-Unicode fallback. No API keys required.
+
+## Runtime notes (arizuko)
+
+- `qrencode` and `imagemagick` ship in the agent image. `pyfiglet`,
+  `cowsay`, `boxes`, `toilet`, `jp2a`, and `ascii-image-converter` do
+  NOT — install per-turn as shown, or fall back to a remote API or the
+  Unicode palette (Tool 9).
+- Remote APIs (`asciified.thelicato.io`, `ascii.co.uk`, `qrenco.de`,
+  `wttr.in`) need the host on your egress allowlist. A 403 on
+  every path = host not allowed, not the API being down — ask root/world
+  to `network_allow` it, or use a local tool instead.
+- Run commands with `Bash`. Deliver multi-line art with `send_file` (a
+  `.txt`) — chat platforms mangle wide monospace blocks.
 
 ## Tool 1: Text Banners (pyfiglet — local)
 
@@ -24,15 +43,17 @@ Render text as large ASCII art banners. 571 built-in fonts.
 ### Setup
 
 ```bash
-pip install pyfiglet --break-system-packages -q
+uvx --from pyfiglet pyfiglet --version   # one-off, no install needed
+# or, if you'll call it many times this turn:
+uv pip install --system pyfiglet -q
 ```
 
 ### Usage
 
 ```bash
-python3 -m pyfiglet "YOUR TEXT" -f slant
-python3 -m pyfiglet "TEXT" -f doom -w 80    # Set width
-python3 -m pyfiglet --list_fonts             # List all 571 fonts
+uvx pyfiglet "YOUR TEXT" -f slant
+uvx pyfiglet "TEXT" -f doom -w 80    # Set width
+uvx pyfiglet --list_fonts             # List all 571 fonts
 ```
 
 ### Recommended fonts
@@ -88,9 +109,13 @@ Classic tool that wraps text in a speech bubble with an ASCII character.
 
 ### Setup
 
+cowsay/boxes/toilet/jp2a are apt packages and need root. The agent runs
+unprivileged (no `sudo`), so these install only if the operator baked
+them into the image. If `cowsay` isn't found, fall through to a remote
+API (Tool 2) or the Unicode palette (Tool 9) — don't try `sudo apt`.
+
 ```bash
-sudo apt install cowsay -y    # Debian/Ubuntu
-# brew install cowsay         # macOS
+command -v cowsay || echo "not installed — use Tool 2 or Tool 9"
 ```
 
 ### Usage
@@ -278,9 +303,17 @@ These free services return ASCII art directly — great for fun extras.
 
 ### QR Codes as ASCII Art
 
+`qrencode` ships in the image — prefer it (no egress needed):
+
+```bash
+qrencode -t UTF8 "Hello World"
+qrencode -t ANSIUTF8 "https://example.com"   # higher-contrast terminal output
+```
+
+Remote fallback (needs `qrenco.de` on the egress allowlist):
+
 ```bash
 curl -s "qrenco.de/Hello+World"
-curl -s "qrenco.de/https://example.com"
 ```
 
 ### Weather as ASCII Art

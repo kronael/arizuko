@@ -1,7 +1,7 @@
 ---
 name: software
-description: Router for engineering knowledge — the language-agnostic code baseline (naming, style, boring-code, design) plus deep runbooks for tests, Docker images, CI Makefiles, deploys, observability, Python tool distribution. NOT for language-specific idioms (use go/rs/py/ts/sh/sql) or terse Docker/systemd rules (ops keeps those hot).
-when_to_use: "writing or reviewing code in any language, naming a function or variable, boring code, abstraction discipline, explicit over clever, over-engineering, complected code, line width, file layout; writing tests, debugging test failures, reading test output, testcontainers, smoke tests, e2e tests, test hangs; Python uv Dockerfile, m4 monorepo image, .dockerignore, Ansible docker-service role, deploy a service, Makefile for uv, CI make targets, logging format, Prometheus metrics, SLO burn-rate alerts, error-handling hierarchy, distribute a Python tool, PEP 723 script, uvx; strict typing config, ban Any, basedpyright pyright ruff tsconfig eslint strict flags, no-explicit-any, ban type ignore, un-circumventable types, which linters to run/build, golangci-lint, go lint set, nolintlint, errcheck, staticcheck, govet; race detector, data race, sanitizer, ASan TSan MSan LSan, Miri, fuzzing, go test -race, cargo nextest, cargo careful, loom, cargo-fuzz cargo-mutants, memory checker, leak detector, goleak, hypothesis property testing, pytest-memray, python -X dev, ThreadSanitizer, valgrind alternative, dynamic analysis test targets"
+description: "Router for engineering knowledge — the language-agnostic code baseline plus engineering runbooks. NOT for language idioms (use go/rs/py/ts/sh/sql) or terse Docker/systemd rules (ops)."
+when_to_use: "writing or reviewing code in any language, naming, comments policy, file layout; writing tests, test failure diagnosis, testcontainers, which tests to run; Python uv Dockerfile, .dockerignore; Makefile for uv, CI targets; Ansible docker-service role; logging format, Prometheus metrics, SLO alerts; PEP 723 script, uvx; strict typing config, ban Any; race detector, sanitizers, fuzzing, Miri, mutation testing, mutmut; fast JS for V8; money as float, checked overflow; NOTICE file, attribution, port upstream code; CLI tool, argparse/click/clap, --instance, exit codes; REST API, /health endpoint; scraper, ETL pipeline, real-time feed, trading bot, exchange API"
 ---
 
 # Software — runbook router
@@ -11,14 +11,20 @@ Paths are relative to this directory.
 
 | If you need | Read |
 |---|---|
-| language-agnostic code baseline: naming, style, layout, design, boring-code, grug rules | `code.md` |
-| Python+uv two-layer Dockerfile, m4 monorepo Dockerfiles, .dockerignore | `docker.md` |
-| Makefile pattern for Python+uv (prepare/build/test/right/image/clean) | `ci.md` |
-| test naming, test failure diagnosis, testcontainers, smoke/e2e boundaries, hangs | `testing.md` |
-| Ansible docker-service role, per-deployable subdir layout | `deploy.md` |
-| logging format, monitoring, SLO/burn-rate alerting, error handling | `observe.md` |
-| distributing Python tools: PEP 723 single-file, uvx, package layout | `uvx-tools.md` |
-| un-circumventable strict lint/type config — which linters to run + strict flags (py basedpyright+ruff, ts eslint, go golangci-lint) | `strict-typing.md` |
-| runtime/dynamic checkers as test-CI targets: race detector, sanitizers (ASan/TSan/MSan/LSan), fuzzing, Miri, memory/leak, property testing (go, rust, py) | `dynamic-analysis.md` |
+| the language-agnostic baseline every language skill sits on: naming, layout, comments policy, design and abstraction limits, system-change discipline, boring-code and grug rules | `code.md` |
+| a Dockerfile: Python+uv two-layer deps/source split, m4-generated monorepo images, what `.dockerignore` must exclude | `docker.md` |
+| the Makefile every Python+uv repo gets — `prepare`/`build`/`test`/`right`/`image`/`clean` targets and what CI calls | `ci.md` |
+| to write or fix tests: naming, the three kinds, reading a failure down to its cause, which tests to run per edit and what a focused run proves, testcontainers, hangs, gates | `testing.md` |
+| to deploy a service: the Ansible docker-service role, per-deployable subdir layout | `deploy.md` |
+| to make a running service legible: log format, Prometheus metrics, SLO burn-rate alerts, the error-handling hierarchy | `observe.md` |
+| to hand someone a Python tool: PEP 723 single-file scripts run by uvx, when a package layout is needed instead | `uvx-tools.md` |
+| lint/type config a future edit cannot loosen — exact strict flags per language (py basedpyright+ruff, ts biome or eslint, go golangci-lint) and the holes config cannot close | `strict-typing.md` |
+| to catch bugs no type checker sees, wired as make targets: race detector, sanitizers, Miri, fuzzing, leak and property testing, mutation testing (`mut_changed.py`) | `dynamic-analysis.md` |
+| JS/TS that must be fast under V8: hidden classes, inline caches, elements kinds, deopts, typed arrays, Wasm/N-API boundary cost | `js-perf.md` |
+| exact arithmetic for money/token amounts: integer vs fixed-point, the overflow bound, round once at the edge, checked add | `money.md` |
+| a CLI tool: short flags with long aliases, `-i/--instance`, config precedence, exit codes, stdout vs stderr, `--json`/`--yes`/`--dry-run` | `cli.md` |
+| an HTTP service or REST API: `/health` and `/ready`, versioned paths, request-ID logs, the error shape | `service.md` |
+| a data collector, scraper or ETL pipeline: collectors, resume state, idempotent writes; a trading bot also reads `trader.md` | `data.md` |
+| to port or adapt upstream code: the `NOTICE` file, per-file headers and LICENSE retention, license compatibility | `credits.md` |
 
 NEVER duplicate these runbooks into ops or language skills — link here instead.

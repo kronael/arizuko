@@ -1,7 +1,7 @@
 # Design System: Uber
 
 
-> **Hermes Agent — Implementation Notes**
+> **Implementation Notes**
 >
 > The original site uses proprietary fonts. For self-contained HTML output, use these CDN substitutes:
 > - **Primary:** `DM Sans` | **Mono:** `system monospace stack`
@@ -10,8 +10,8 @@
 > ```html
 > <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&display=swap" rel="stylesheet">
 > ```
-> Use `write_file` to create HTML, serve via `generative-widgets` skill (cloudflared tunnel).
-> Verify visual accuracy with `browser_vision` after generating.
+> Use the `Write` tool to create HTML under `~/public_html/<name>/index.html` (served at `/pub/<folder>/<name>/`, no tunnel needed).
+> Verify visual accuracy by screenshotting the live `/pub/` URL with the `browse` skill.
 
 ## 1. Visual Theme & Atmosphere
 

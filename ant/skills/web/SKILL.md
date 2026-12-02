@@ -6,7 +6,7 @@ description: >
   "build a page", "deploy this site", "publish a dashboard", "show my
   web", static sites, index.html, single-page apps. NOT for
   howto/getting-started (use howto), knowledge hubs (use hub), or REST
-  APIs (use service).
+  APIs (use software).
 user-invocable: true
 ---
 

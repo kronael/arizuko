@@ -18,33 +18,33 @@ triggers:
   - website styled like
 ---
 
+<!-- CREDITS: adapted from NousResearch/hermes-agent
+     skills/creative/popular-web-designs (MIT; design systems sourced from
+     VoltAgent/awesome-design-md). The 54 templates are unchanged; the
+     load / serve / verify steps are adapted to the arizuko runtime
+     (Read, ~/public_html web slots, agent-browser). -->
+
 # Popular Web Designs
 
 54 real-world design systems ready for use when generating HTML/CSS. Each template captures a
 site's complete visual language: color palette, typography hierarchy, component styles, spacing
 system, shadows, responsive behavior, and practical agent prompts with exact CSS values.
 
-## Related design skills
-
-- **`claude-design`** — use for the design *process and taste* (scoping a brief,
-  producing variants, verifying a local HTML artifact, avoiding AI-design slop).
-  Pair it with this skill when the user wants a thoughtfully-designed page styled
-  after a known brand: `claude-design` drives the workflow, this skill supplies
-  the visual vocabulary.
-- **`design-md`** — use when the deliverable is a formal DESIGN.md token spec
-  file, not a rendered artifact.
-
 ## How to Use
 
 1. Pick a design from the catalog below
-2. Load it: read `popular-web-designs/templates/<site>.md`
+2. Load it with `Read`: `~/.claude/skills/create/web/popular-web-designs/templates/<site>.md`
 3. Use the design tokens and component specs when generating HTML
-4. Pair with the `generative-widgets` skill to serve the result via cloudflared tunnel
+4. **Serve it on your web slot** — write to `~/public_html/<name>/index.html`
+   (public, `/pub/<folder>/<name>/`) or `~/private_html/<name>/` (JWT,
+   `/priv/<folder>/<name>/`). Verify the URL returns 200/401 before
+   announcing (see the publish rules in CLAUDE.md). No tunnel needed.
 
-Each template includes a **Hermes Implementation Notes** block at the top with:
-- CDN font substitute and Google Fonts `<link>` tag (ready to paste)
+Each template's notes block carries:
+- A CDN font substitute + Google Fonts `<link>` tag (ready to paste)
 - CSS font-family stacks for primary and monospace
-- Reminders to use `write_file` for HTML creation and `browser_vision` for verification
+- Use the `Write` tool for the HTML; verify the rendered look with the
+  `browse` skill (headless chromium screenshot of the `/pub/` URL)
 
 ## HTML Generation Pattern
 
@@ -82,8 +82,10 @@ Each template includes a **Hermes Implementation Notes** block at the top with:
 </html>
 ```
 
-Write the file with `write_file`, serve with the `generative-widgets` workflow (cloudflared tunnel),
-and verify the result with `browser_vision` to confirm visual accuracy.
+Write the file with the `Write` tool to `~/public_html/<name>/index.html`,
+then confirm it serves: `curl -sI https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/<name>/ | head -1`
+(MUST be 200). For visual accuracy, screenshot the live URL with the
+`browse` skill.
 
 ## Font Substitution Reference
 

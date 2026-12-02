@@ -7,6 +7,7 @@ file; everything else is cold data. Convention: `../CLAUDE.md`.
 
 | File | Holds | Origin |
 |---|---|---|
+| `explainer.md` | Local explainer artifact: medium choice, source-backed workflow, checks | kronael/tools create |
 | `cv.md` | Evidence-led CV/resume workflow with visual-style preservation | distilled from production CV revision |
 | `web.md` | Claude Design process/taste + § Sketch (2-3 throwaway variants) | create-claude-design, create-sketch |
 | `web/design-md.md` + `web/design-md/` | Google DESIGN.md token specs | create-design-md |
@@ -33,4 +34,4 @@ file; everything else is cold data. Convention: `../CLAUDE.md`.
   `../../NOTICE` points at it. Update NOTICE when adding/removing a port.
 - Only port generators that run locally — no paid APIs, no cloud accounts;
   local CLI/lib deps (ffmpeg, manim, pyfiglet) are fine.
-- `humanize` and `create-eval` are NOT in this router — leave them flat.
+- `humanize` is NOT in this router — leave it flat.

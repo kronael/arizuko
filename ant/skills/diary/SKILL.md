@@ -6,7 +6,7 @@ description: >
   PreCompact nudge. NOT for routine ops, NOT for stable user facts (use
   users) or researched knowledge (use find).
 user-invocable: true
-arg: <entry text>
+argument-hint: "<entry text>"
 ---
 
 # Diary

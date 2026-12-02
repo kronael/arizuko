@@ -13,30 +13,31 @@ metadata:
 
 ---
 
+<!-- CREDITS: adapted from NousResearch/hermes-agent
+     skills/creative/excalidraw (MIT). Element-format reference and color
+     tables unchanged; file I/O + delivery adapted to the arizuko runtime
+     (Write tool, send_file, fixed upload-script path). -->
+
 # Excalidraw Diagram Skill
 
 Create diagrams by writing standard Excalidraw element JSON and saving as `.excalidraw` files. These files can be drag-and-dropped onto [excalidraw.com](https://excalidraw.com) for viewing and editing. No accounts, no API keys, no rendering libraries -- just JSON.
 
-## When to use
-
-Generate `.excalidraw` files for architecture diagrams, flowcharts, sequence diagrams, concept maps, and more. Files can be opened at excalidraw.com or uploaded for shareable links.
-
 ## Workflow
 
-1. **Load this skill** (you already did)
-2. **Write the elements JSON** -- an array of Excalidraw element objects
-3. **Save the file** using `write_file` to create a `.excalidraw` file
-4. **Optionally upload** for a shareable link using `excalidraw/scripts/upload.py` via `terminal`
+1. **Write the elements JSON** -- an array of Excalidraw element objects
+2. **Save the file** with the `Write` tool, under `~/tmp/` or `~/workspace/`
+3. **Deliver it** with `send_file` (caption = what the diagram shows), or
+   optionally upload for a shareable link (below)
 
 ### Saving a Diagram
 
-Wrap your elements array in the standard `.excalidraw` envelope and save with `write_file`:
+Wrap your elements array in the standard `.excalidraw` envelope and save with `Write`:
 
 ```json
 {
   "type": "excalidraw",
   "version": 2,
-  "source": "hermes-agent",
+  "source": "arizuko-agent",
   "elements": [ ...your elements array here... ],
   "appState": {
     "viewBackgroundColor": "#ffffff"
@@ -44,17 +45,23 @@ Wrap your elements array in the standard `.excalidraw` envelope and save with `w
 }
 ```
 
-Save to any path, e.g. `~/diagrams/my_diagram.excalidraw`.
+Save to a `~/`-rooted path, e.g. `~/tmp/my_diagram.excalidraw`, then
+`send_file ~/tmp/my_diagram.excalidraw caption="<one-line summary>"`.
+The user opens it by dragging onto excalidraw.com.
 
-### Uploading for a Shareable Link
+### Uploading for a Shareable Link (optional)
 
-Run the upload script (located in this skill's `excalidraw/scripts/` directory) via terminal:
+The bundled script encrypts and uploads to excalidraw.com (no account)
+and prints a shareable URL. Requires the `cryptography` package and
+`excalidraw.com` on your egress allowlist:
 
 ```bash
-python ~/.claude/skills/create/diagram/excalidraw/scripts/upload.py ~/diagrams/my_diagram.excalidraw
+uv pip install --system cryptography -q
+uv run --python 3.14 ~/.claude/skills/create/diagram/excalidraw/scripts/upload.py ~/tmp/my_diagram.excalidraw
 ```
 
-This uploads to excalidraw.com (no account needed) and prints a shareable URL. Requires the `cryptography` pip package (`pip install cryptography`).
+If the host is denied (403 on every path) the upload fails — fall back
+to `send_file` and tell the user to open the file at excalidraw.com.
 
 ---
 

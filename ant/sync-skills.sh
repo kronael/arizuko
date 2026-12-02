@@ -3,35 +3,41 @@
 #
 # Run: make -C ant sync-skills   (TOOLS=/path/to/tools to override the default)
 #
-# THE ALLOW-LIST BELOW IS THE POINT. `ant/skills` and `tools/skills` share 49
+# THE ALLOW-LIST BELOW IS THE POINT. `ant/skills` and `tools/skills` share 32
 # names, and only the ones named here may be delete-synced. Every other shared
 # name carries arizuko tuning that a wholesale copy would destroy — the tuning
 # is invisible in a directory listing, which is why it is written down instead
 # of rediscovered by diffing each time.
 #
-# Three groups, measured 2026-08-28 against tools da28b93:
+# Four groups, measured 2026-12-02 against tools cec49190 (v0.5.21):
 #
-#   VENDORED (below) — byte-identical to upstream, so arizuko has made no local
-#   change and a delete-sync is safe. 15 skills.
+#   VENDORED (below) — identical to upstream, so arizuko has made no local
+#   change and a delete-sync is safe. 4 skills. The pre-commit end-of-file
+#   fixer drops a trailing blank line from humanize/patterns.md after each sync.
 #
-#   TUNED — arizuko rewrote the frontmatter, the body, or both. NEVER sync:
-#     agent-browser bugs cli commit create data diary dispatch distill go
-#     improve learn ops oracle readme recall-memories refine release
-#     resolve service ship specs sql tweet visual wisdom
-#   The common shape is a `description:` rewritten into arizuko's multi-line
-#   "/x — launch @x agent … USE for … NOT for …" form, plus arizuko-only body
-#   sections (distill's context-reducer comparison, specs' ship discipline).
+#   TUNED — arizuko rewrote the frontmatter, the body, or both. NEVER sync;
+#   port upstream's change by hand, skill by skill:
+#     bugs commit compact-memories create diary fin go improve learn merge
+#     ops readme recall-memories refine release sh ship solve specs sql tweet
+#     visual wisdom writing
+#   The common shape is a multi-line `description:` that carries the trigger
+#   words ("USE for … NOT for …"), arizuko runtime steps (Write, send_file,
+#   ~/public_html, the container's tools), and no host-only text: upstream
+#   fin, merge, sh and writing cite WISDOM, kronael/sync and the owner's page
+#   rules, which an agent cannot read.
 #
 #   NOT SHIPPED: the upstream review, PR-comment and PR-draft skills. Their
 #   text is owner-host text (push, merge and PR bans, a sign-off prompt, owner
 #   hooks).
 #
-#   UPSTREAM-AHEAD — upstream added real content AND arizuko tuned the same
-#   file, so these are a per-skill MERGE, never a sync: py rs software ts.
-#   Upstream carries `## Lints` sections plus `lints/` ast-grep rule dirs
-#   (~100K of rules + fixtures driven by the tools repo's own `make lints`) and
-#   `software/js-perf.md`. The lint dirs have no consumer inside an agent
-#   container; js-perf.md and ts's `## Performance` section do. Adopt by hand.
+#   UPSTREAM-AHEAD — a per-skill MERGE, never a sync: py rs software ts.
+#   Last merged 2026-12-02 at cec49190. Arizuko's copies drop upstream's
+#   `## Lints` sections and `lints/` ast-grep dirs (no consumer in the agent
+#   container; a rule upstream states only as a lint id is written out as its
+#   rule text), drop software's lsp, serena, codemap and refactor-stack
+#   runbooks (host tools) and its review sign-off section, keep the 80-column
+#   rule in software/code.md, and keep upstream's software/data/trader.md as
+#   software/trader.md (the repo .gitignore ignores data/).
 #
 # After a sync that changes anything, deliver it (the step that gets forgotten):
 #   1. add a CHANGELOG.md entry (its first bullet is the release notice)
@@ -46,8 +52,7 @@ SRC="$TOOLS/skills"
 DST="$HERE/skills"
 
 VENDORED=(
-  browse create-eval diagrams explore fable fin haiku humanize
-  merge opus scavenge sh sonnet tsx writing
+  browse diagrams humanize tsx
 )
 
 [ -d "$SRC" ] || { echo "no tools skills at $SRC (set TOOLS=)" >&2; exit 1; }

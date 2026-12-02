@@ -1,7 +1,7 @@
 ---
 name: merge
 description: Resolve conflicts in a git merge, rebase, or cherry-pick and drive it to completion. NOT for ambiguous semantic conflicts (resolve manually).
-when_to_use: "git merge conflicts, resolve conflicts, fix merge conflicts, continue/finish the rebase, rebase conflict, cherry-pick conflict, continue cherry-pick"
+when_to_use: "git merge conflicts, resolve conflicts, fix merge conflicts, continue/finish the rebase, rebase conflict, cherry-pick conflict, continue cherry-pick, rebase onto squash-merged main, rebase --onto, update a pushed PR branch, merge the base forward"
 user-invocable: true
 ---
 
@@ -27,6 +27,38 @@ Before resolving ANYTHING, size the merge and decide whether to ask first.
 - Only skip the ask for small, obviously-trivial merges (a handful of
   complementary/formatting conflicts). When in doubt, ask.
 
+## 0b. Rebasing onto a squash-merged main
+
+When your line was squash-merged to the default branch and local has diverged,
+`git rebase origin/<default>` replays EVERY commit and conflicts on work the
+default branch already holds.
+
+- ALWAYS rebase only the post-merge commits: find the boundary (the local
+  commit whose tree matches `origin/<default>`), then
+  `git rebase --onto origin/<default> <boundary> HEAD`. Usually zero
+  conflicts.
+- Find the boundary by tree, not by eyeballing:
+  `t=$(git rev-parse 'origin/<default>^{tree}'); for c in $(git rev-list --first-parent
+  HEAD); do [ "$(git rev-parse $c^{tree})" = "$t" ] && echo "$c" && break; done`
+- ALWAYS prove nothing was lost: `git diff --quiet <old-tip> HEAD` (exit 0 =
+  identical tree). The old tip stays in reflog — NEVER trust the replay blind.
+
+## 0c. Updating a pushed branch — merge, never rebase
+
+A branch on the remote — an open PR — comes up to its base by merging the base
+in. A rebase of it needs a force push, which needs the user's explicit ask; a
+merge commit fast-forwards its head. § 0b is for a line that exists only
+locally.
+
+1. `git fetch origin`, then start from the remote tip `origin/<b>`, not a
+   local copy that may have drifted from it.
+2. `git -c merge.conflictstyle=zdiff3 merge --no-ff origin/<base>` — zdiff3
+   shows the base inside every hunk — then resolve per §§ 2-6. Completion
+   criterion: `git diff --name-only --diff-filter=U` is empty.
+3. ALWAYS run the gates on HEAD, or prove HEAD is a tree they already passed:
+   `git diff <tested-commit> HEAD` empty. A green suite on a rebase or on
+   another resolution says nothing about this merge.
+
 ## 1. Orient — which operation is in flight
 
 Detect the operation FIRST; it decides the finish command AND which side is "ours":
@@ -44,10 +76,7 @@ Detect the operation FIRST; it decides the finish command AND which side is "our
 
 ## 2. Find all conflicts
 
-```bash
-grep -rln "<<<<<<< HEAD" <project_dirs>/
-grep -n "<<<<<<\|=======\|>>>>>>>" <file>   # per-file
-```
+`git diff --name-only --diff-filter=U`, then `grep -n '^<<<<<<<\|^=======\|^>>>>>>>' <file>` per file.
 
 ## 3. Classify each conflict
 

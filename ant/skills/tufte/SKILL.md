@@ -8,8 +8,10 @@ description: >
   "data viz", "chart", "graph", "dashboard", "infographic", "improve
   this chart", "design a dashboard", "Tufte", `/tufte`. Outputs
   self-contained HTML/SVG (no runtime deps) or React (Recharts + D3).
+  NOT for box diagrams in docs (use diagrams) or architecture drawings
+  (use create).
 user-invocable: true
-arg: <what to visualize, or a chart to critique>
+argument-hint: "<what to visualize, or a chart to critique>"
 ---
 
 <!-- CREDITS: adapted from github.com/aref-vc/tufte-claude-skill (MIT).

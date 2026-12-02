@@ -4,15 +4,24 @@ description: "ASCII video: convert video/audio to colored ASCII MP4/GIF."
 platforms: [linux, macos, windows]
 ---
 
+<!-- CREDITS: adapted from NousResearch/hermes-agent
+     skills/creative/ascii-video (MIT). Pipeline + reference docs
+     unchanged; deps + delivery noted for the arizuko runtime. -->
+
 # ASCII Video Production Pipeline
 
-## When to use
+## Runtime (arizuko)
 
-Use when users request: ASCII video, text art video, terminal-style video, character art animation, retro text visualization, audio visualizer in ASCII, converting video to ASCII art, matrix-style effects, or any animated ASCII output.
-
-## What's inside
-
-Production pipeline for ASCII art video — any format. Converts video/audio/images/generative input into colored ASCII character video output (MP4, GIF, image sequence). Covers: video-to-ASCII conversion, audio-reactive music visualizers, generative ASCII art animations, hybrid video+audio reactive, text/lyrics overlays, real-time terminal rendering.
+- `ffmpeg` ships in the image; NumPy/SciPy/Pillow are pre-installed.
+  Add anything missing per-turn with `uv pip install --system <pkg> -q`
+  (e.g. `opencv-python-headless`). Run pipeline code with
+  `uv run --python 3.14 <script>.py` from `~/tmp/` or `~/workspace/`.
+- Read reference files with the `Read` tool
+  (`~/.claude/skills/create/art/ascii-video/references/<file>.md`).
+- Deliver the rendered MP4/GIF with `send_file caption="<what it shows>"`.
+  Large renders: write to `~/tmp/` (never `/tmp/` — wiped at turn end).
+- The optional ElevenLabs narration path needs an API key + egress; skip
+  it unless the operator configured one.
 
 ## Creative Standard
 

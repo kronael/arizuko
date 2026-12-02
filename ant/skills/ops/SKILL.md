@@ -15,6 +15,7 @@ user-invocable: true
 - ALWAYS pin image versions (NEVER `:latest`)
 - Multi-stage if intermediate layers >100MB
 - Layer order: base + system deps → lang deps → fetch → copy source → build
+- NEVER copy source into the base layer — it breaks the cache on every change
 - Memory limit (2GB typical), build timeout (30m)
 
 ## Logging
@@ -32,7 +33,20 @@ user-invocable: true
 - Exponential backoff (100ms…1600ms), only retry transient errors
 - Alert after >10 persistent failures
 
+## Configuration
+
+- ALWAYS keep a secret in the server's environment or an uncommitted env
+  file (mode 600) — NEVER in the repo, a log or a client bundle.
+
+## Deploy
+
+- ALWAYS follow the project's deployment instructions; if none exist, ask
+  the user.
+- Ansible: ALWAYS write a service's config before the task that first starts
+  it, and restart it through `notify`. NEVER `meta: flush_handlers` unless a
+  later task needs the restarted service.
+
 ## CI/CD
 
 - Explicit make targets: `make build`, `make image`, `make test`
-- Never mix debug/release artifacts locally
+- ALWAYS debug builds locally; NEVER mix debug/release artifacts locally

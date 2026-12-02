@@ -889,7 +889,7 @@ To add one:
    `runed/mounts.go`: `config.toml` read-only and `auth.json` read-write, because
    runed carries a refreshed login back to the host file.
 3. Write `ant/skills/<name>/SKILL.md`. It needs a sharp frontmatter
-   `description`, because `/dispatch` matches on it. It also needs a "when to
+   `description`, because `/solve` matches on it. It also needs a "when to
    invoke" section, invocations that can be copied and pasted, and a fallback
    for missing authentication that fails soft and does not crash the turn.
 4. Rebuild the agent image for bundled tools, or install a source package for
