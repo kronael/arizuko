@@ -8797,7 +8797,7 @@ To request another agent's work, call `send` with its bare group folder as
 - **Default if nothing is decided:** platform sends deliver bot output;
   agents use bare-folder `send` to request work.
 
-## F75 — three skill trees are triplicated and one pair has already drifted (2026-08-08, partly fixed 2026-09-21 — live drift closed, de-triplication still a redesign)
+## ✅ FIXED 2026-12-02 51bf4c153 F75 — three skill trees are triplicated and one pair has already drifted (2026-08-08)
 
 `ant/skills/p5js/` also exists under `ant/skills/create/art/.../p5js/` (same for
 excalidraw and manim-video). A `diff` shows the top-level
@@ -8883,6 +8883,20 @@ states explicitly.
 
 **Ships with the next release** — editing `ant/` rides a `MIGRATION_VERSION`
 bump plus an agent image rebuild. Neither is done here, deliberately.
+
+**Fixed 2026-12-02 in `51bf4c153`, create canonical** — the opposite of the
+shape above, and it leaves create's subtree paths, the invariant that asked
+for sign-off, unchanged. kronael/tools keeps these modes only inside
+`create`, so this shape is the one a sync can follow. Measured first: the
+duplication was six pairs, not three (ascii-art, ascii-video and
+popular-web-designs too), and the create mode files were the generic Hermes
+text that names tools the agent lacks (`write_file`, `terminal`,
+`browser_vision`), while the top-level copies held the arizuko runtime steps.
+The mode files take the top-level bodies with `<slug>/` path prefixes, the
+six top-level skills go, and `skill-tree-parity.test.ts` now fails when a
+top-level copy returns or a create file names a Hermes-only tool (both
+probes failed before the fix). To keep the top-level shape instead:
+`git revert 51bf4c153`.
 
 ## F41 — the re-greet cooldown is a rate, not a cap (2026-08-06, open question — NOT a spec defect; sharpened to a three-way choice with costs 2026-09-21, UNANSWERED by design)
 
