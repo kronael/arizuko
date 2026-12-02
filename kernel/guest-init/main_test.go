@@ -429,8 +429,8 @@ func TestAgentCmdRunsTheImagesEntrypointAsTheAgent(t *testing.T) {
 	if cmd.Path != "/usr/local/bin/ant" {
 		t.Errorf("execs %q, want the image's entrypoint /usr/local/bin/ant", cmd.Path)
 	}
-	if !reflect.DeepEqual(cmd.Env, []string{"A=1", "B=2"}) {
-		t.Errorf("environment %v, want exactly the turn's, sorted", cmd.Env)
+	if !reflect.DeepEqual(cmd.Env, []string{"A=1", "B=2", "BASH_ENV=/etc/arizuko/tool-env.sh"}) {
+		t.Errorf("environment %v, want the turn's, sorted, and then BASH_ENV", cmd.Env)
 	}
 	if cmd.SysProcAttr.Chroot != "/newroot" {
 		t.Errorf("chroots to %q, want the assembled root /newroot", cmd.SysProcAttr.Chroot)
@@ -445,6 +445,45 @@ func TestAgentCmdRunsTheImagesEntrypointAsTheAgent(t *testing.T) {
 	}
 	if string(b) != "payload" {
 		t.Errorf("stdin is %q, want the turn's payload", b)
+	}
+}
+
+// A tool the harness starts in bash ranks at the kernel default again, whatever
+// oom_score_adj the agent passed it, so the OOM killer picks the tool and not
+// the harness (BUGS `L985`). The agent's value here is +500, because lowering
+// it below 0 needs CAP_SYS_RESOURCE; the reset is the same write either way.
+func TestAToolsBashResetsTheAgentsOOMScoreAdj(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash on this host")
+	}
+	root := t.TempDir()
+	if err := writeToolEnv(root); err != nil {
+		t.Fatal(err)
+	}
+	var bashEnv string
+	for _, kv := range agentCmd(nil, nil).Env {
+		if v, ok := strings.CutPrefix(kv, "BASH_ENV="); ok {
+			bashEnv = root + v
+		}
+	}
+	if bashEnv == "" {
+		t.Fatal("the agent's environment carries no BASH_ENV")
+	}
+	for _, tc := range []struct{ env, want string }{
+		{"", "500"},
+		{"BASH_ENV=" + bashEnv, "0"},
+	} {
+		tool := exec.Command("/bin/sh", "-c",
+			`echo 500 >/proc/self/oom_score_adj && exec "$0" -c 'cat /proc/$$/oom_score_adj'`, bash)
+		tool.Env = []string{tc.env}
+		out, err := tool.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		if got := strings.TrimSpace(string(out)); got != tc.want {
+			t.Errorf("with %q the tool runs at oom_score_adj %s, want %s", tc.env, got, tc.want)
+		}
 	}
 }
 

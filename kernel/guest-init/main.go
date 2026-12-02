@@ -134,6 +134,24 @@ const (
 	mcpSocket = "/run/ipc/gated.sock"
 )
 
+// The guest's OOM policy: when a tool fills the guest, the kernel kills the
+// tool, never ant or the harness, so the turn survives and reports it (BUGS
+// `L985`). A child inherits oom_score_adj, so a value on the agent alone would
+// rank every tool the same as the harness.
+const (
+	// agentOOMScoreAdj is what ant and the harness run with. -900, not -1000:
+	// at -1000 nothing in the guest is killable once the harness itself holds
+	// the memory, and the kernel panics instead of killing it.
+	agentOOMScoreAdj = "-900"
+	// toolEnvFile is BASH_ENV, inside the agent's root. Every harness starts a
+	// tool in a non-interactive bash (claude `bash -c -l`, codex `bash -lc`, pi
+	// `bash -c`), and such a bash reads this file before the command, so the
+	// tool and its children rank at the default 0 again. Raising the value
+	// needs no privilege.
+	toolEnvFile = "/etc/arizuko/tool-env.sh"
+	toolEnv     = "echo 0 >/proc/self/oom_score_adj\n"
+)
+
 // The three waits this guest holds, each bounded because a guest that waits
 // forever is one the host has to SIGKILL.
 const (
@@ -267,6 +285,15 @@ func main() {
 		c.fail("guest-init: %v", err)
 	}
 	go dropCachesLoop("/proc/sys/vm/drop_caches", dropCachesEvery)
+	if err := writeToolEnv(guestRoot); err != nil {
+		c.fail("guest-init: %v", err)
+	}
+	// On PID 1 itself, before the agent starts, so the agent inherits it at fork
+	// and no window exists in which it runs at 0. The kernel never picks PID 1,
+	// and socat, already running, keeps 0.
+	if err := os.WriteFile("/proc/self/oom_score_adj", []byte(agentOOMScoreAdj), 0o644); err != nil {
+		c.logf("guest-init: oom_score_adj: %v", err)
+	}
 	run(t, agentCmd(turnFrame.Env, turnFrame.Stdin))
 	// The exit frame is the turn's only result, so the guest waits for the host to
 	// have it before the VM is destroyed (BUGS `L375`).
@@ -781,7 +808,7 @@ func agentCmd(env map[string]string, stdin []byte) *exec.Cmd {
 	}
 	// Non-nil even when it is empty, because a nil Env hands the child THIS
 	// process's environment — which holds the kernel command line's own keys.
-	cmd.Env = envList(env)
+	cmd.Env = append(envList(env), "BASH_ENV="+toolEnvFile)
 	cmd.Stdin = bytes.NewReader(stdin)
 	// Discarded, exactly as the Docker substrate discards it
 	// (runed/docker.go `cmd.Stdout = io.Discard`): the agent's answer goes out of
@@ -793,6 +820,19 @@ func agentCmd(env map[string]string, stdin []byte) *exec.Cmd {
 	cmd.Dir = "/"
 	cmd.SysProcAttr = inRoot()
 	return cmd
+}
+
+// writeToolEnv writes toolEnvFile under root, owned by root, so the agent can
+// read it and cannot change it. It lands in the overlay's tmpfs upper.
+func writeToolEnv(root string) error {
+	file := root + toolEnvFile
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return fmt.Errorf("tool env: %w", err)
+	}
+	if err := os.WriteFile(file, []byte(toolEnv), 0o644); err != nil {
+		return fmt.Errorf("tool env: %w", err)
+	}
+	return nil
 }
 
 // inRoot is how both children enter the assembled root.
