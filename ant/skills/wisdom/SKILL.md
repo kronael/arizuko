@@ -21,14 +21,22 @@ description: >          # one-sentence what-it-does + USE/NOT triggers
   "deploy a site", dashboards. NOT for /howto pages (use howto).
 user-invocable: true    # default true — user can /slash it
 disable-model-invocation: true  # optional — user-only, Claude never auto-triggers
-arg: <spec>             # optional — only if takes args
+argument-hint: "<spec>"  # optional — shown after /name
 ---
 ```
 
-`description` is the entire matching surface. arizuko's dispatch
-(`resolve/SKILL.md:42-47`) reads ONLY this field — any `when_to_use:`
-field is silently ignored. Anthropic spec also lists `description` as
-canonical; arizuko's reading matches.
+`description` is the entire matching surface. arizuko's `solve` and
+`dispatch` scans and the codex skill index read ONLY this field — a
+`when_to_use:` field reaches Claude Code's own listing and nothing else.
+The Agent Skills spec lists `description` as canonical; arizuko's reading
+matches.
+
+NEVER invent a key — Claude Code reads `name`, `description`,
+`when_to_use`, `user-invocable`, `disable-model-invocation`,
+`argument-hint`, `arguments`, `allowed-tools`, `disallowed-tools`, `model`,
+`effort`, `shell`, `context`, `agent`, `background`, `paths`, `hooks`,
+`metadata`, `license`, `compatibility`. Any other key (`arg:`) is silently
+ignored. ALWAYS put provenance (author, version) under `metadata`.
 
 ## Description shape: USE / NOT
 
@@ -45,17 +53,24 @@ canonical; arizuko's reading matches.
 
 `user-invocable: true` on almost every skill. Set `false` ONLY for
 internal-only skills invoked by other skills (e.g. `dispatch` runs
-inside `resolve`; `resolve` runs on a session's first prompt via the core `UserPromptSubmit` hook).
+inside `solve`; a core `UserPromptSubmit` hook nudges `solve` on every prompt).
 If a human might ever type `/<skillname>`, it's `true`.
 
 ## Body rules
 
-- Imperative voice: ALWAYS, NEVER, MUST, SHOULD
+- ALWAYS use ALWAYS/NEVER for every directive, NEVER the soft "should"
+  form; pair them: "NEVER X — ALWAYS Y instead."
 - Concrete steps with code, not prose explaining concepts
 - One skill = one capability. If it does two things, split it.
-- Under 200 lines; link to supporting files if larger
+- ALWAYS extend the right existing skill over adding a near-duplicate —
+  grep the skill list first; two skills on one concern race in `/solve`
+  and drift apart.
+- ALWAYS keep SKILL.md under 200 lines: it loads in full on every
+  invocation. Overflow goes to sibling files the SKILL.md links.
 - NEVER "This skill helps you..." marketing prose
-- NEVER duplicate logic between skills — call them, don't copy them
+- NEVER duplicate logic between skills or with the manual
+  (`~/.claude/CLAUDE.md`) — one rule lives in the file that owns it; the
+  others point
 - NEVER store transient info in skills (releases, dates, in-flight work) — use diary/memory
 - Minimality may be violated by examples that pinpoint a real past failure mode — those earn their lines because they re-anchor the rule to a concrete cost. Hypothetical examples don't earn lines.
 
@@ -79,8 +94,10 @@ description: >
 EOF
 ```
 
-Test that `/resolve` matches it for the intended task; if not, sharpen
-`description` — that's the only field resolve reads.
+ALWAYS test reachability: write the request the way a user types it and
+`grep -il '<its key word>' ~/.claude/skills/*/SKILL.md` — the hit is this
+skill and no sibling's primary trigger. If `/solve` does not match it,
+sharpen `description` — that's the only field solve reads.
 
 ## Common problems
 
