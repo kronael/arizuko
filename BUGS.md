@@ -21,11 +21,11 @@ harnesses read `description` only: codex gets the prompt index that
 `renderSkillsIndex` (`ant/src/skills-scan.ts`) builds from `name` and
 `description`, and pi gets the skill directories (`ant/src/pi.ts`
 `piArgs(..., scan.clean.map((s) => s.dir))`) and parses the frontmatter
-itself. **Measured:** at 846d2d982, 24 of the core `ant/skills/*/SKILL.md`
+itself. **Measured:** at 846d2d982b15007da406892bdede0d663c8dcb09, 24 of the core `ant/skills/*/SKILL.md`
 keep their trigger words in `when_to_use` (the kronael/tools shape); the rest
 keep them in a multi-line `description` (`USE for … NOT for …`). On codex and
 pi the 24 match on their short summary alone. The `solve` scan had the same
-gap and reads both keys since 846d2d982.
+gap and reads both keys since 846d2d982b15007da406892bdede0d663c8dcb09.
 **Options:** (a) `renderSkillsIndex` appends `when_to_use`, as Claude Code
 does; pi still misses it. (b) Every core skill keeps its trigger words in
 `description`, and the vendored kronael/tools skills become TUNED. (c) Both.
@@ -8797,7 +8797,7 @@ To request another agent's work, call `send` with its bare group folder as
 - **Default if nothing is decided:** platform sends deliver bot output;
   agents use bare-folder `send` to request work.
 
-## ✅ FIXED 2026-12-02 51bf4c153 F75 — three skill trees are triplicated and one pair has already drifted (2026-08-08)
+## ✅ FIXED 2026-12-02 51bf4c15394c5b7e1f5629275a25bfa64ed36d4c F75 — three skill trees are triplicated and one pair has already drifted (2026-08-08)
 
 `ant/skills/p5js/` also exists under `ant/skills/create/art/.../p5js/` (same for
 excalidraw and manim-video). A `diff` shows the top-level
@@ -8884,7 +8884,7 @@ states explicitly.
 **Ships with the next release** — editing `ant/` rides a `MIGRATION_VERSION`
 bump plus an agent image rebuild. Neither is done here, deliberately.
 
-**Fixed 2026-12-02 in `51bf4c153`, create canonical** — the opposite of the
+**Fixed 2026-12-02 in `51bf4c15394c5b7e1f5629275a25bfa64ed36d4c`, create canonical** — the opposite of the
 shape above, and it leaves create's subtree paths, the invariant that asked
 for sign-off, unchanged. kronael/tools keeps these modes only inside
 `create`, so this shape is the one a sync can follow. Measured first: the
@@ -8896,7 +8896,7 @@ The mode files take the top-level bodies with `<slug>/` path prefixes, the
 six top-level skills go, and `skill-tree-parity.test.ts` now fails when a
 top-level copy returns or a create file names a Hermes-only tool (both
 probes failed before the fix). To keep the top-level shape instead:
-`git revert 51bf4c153`.
+`git revert 51bf4c15394c5b7e1f5629275a25bfa64ed36d4c`.
 
 ## F41 — the re-greet cooldown is a rate, not a cap (2026-08-06, open question — NOT a spec defect; sharpened to a three-way choice with costs 2026-09-21, UNANSWERED by design)
 
