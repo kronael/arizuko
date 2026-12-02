@@ -113,7 +113,11 @@ got "Agent could not complete the request". Its console:
 `533.8 Out of memory: Killed process 1149 (python3) … anon-rss:212848kB`, then
 `546.5 python3 invoked oom-killer … Killed process 268 (claude) … anon-rss:181824kB … oom_score_adj:0`.
 The five `sloth/morha` consoles of 2026-12-01 that hold an OOM kill hold 18:
-14 tools (`python`, `python3`, `node`) and 4 `claude`. A harness forks its tools, and a
+14 tools (`python`, `python3`, `node`) and 4 `claude`. Eval 2026-12-02: since
+`sloth/morha` moved to Claude (2026-11-30 22:00), 7 of its 20 turns logged a
+guest OOM kill, and 2 of the 7 killed `claude` (exit 1); krons logged none.
+Both instances set `RUNED_GUEST_MEM=1G` in `.env`, below runed's `2047M`
+default, so every guest on them has 1 GiB. A harness forks its tools, and a
 child inherits its parent's `oom_score_adj`, so a negative value on the agent
 alone protects nothing: the tools rank the same as before. The second kill above
 came 13 s after the first, from a `python3` that was probably new, so a reset
