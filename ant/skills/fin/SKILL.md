@@ -1,6 +1,6 @@
 ---
 name: fin
-description: /fin — drive the current goal to completion, no confirmation stops. NOT for a single command (just run it), NOT for resuming interrupted/paused agents or tasks from earlier in the session (use con, the multi-goal recall mode).
+description: /fin — drive the current goal to completion, no confirmation stops. NOT for a single command (just run it).
 when_to_use: "finish this, keep going, don't stop, just do it"
 user-invocable: true
 ---
@@ -35,19 +35,38 @@ Drive the current goal to completion. Don't stop until it's actually done.
 - Minor style choices (use existing patterns)
 - Uncertainty about best approach (try the obvious one first)
 
+## Scope ledger
+
+At invocation, reread every user message since the goal began and build one
+acceptance ledger. Merge additions, apply the latest correction over
+superseded wording, and preserve explicit pauses/deferments. Refresh it when
+the user interrupts with another requirement.
+
+Completion is semantic, not merely mechanical. A working substitute does not
+close an item unless it matches the requested class of result or the user
+accepted the substitution. Name every substitution explicitly.
+
+NEVER say "everything is done" while an item is deferred or blocked. Say
+"active scope complete" and name what remains.
+
 ## Stopping discipline (the hard part)
 
 Before declaring done, run an **open-items pass**:
 
-1. **Re-read the most recent diary entry's open-items list.**
-   Anything tagged `[open <date>]` or in a "open items for
-   next session" list is a candidate.
+1. **Re-read the most recent diary entry's open items.**
+   Anything in its `summary:` open items is a candidate.
 2. **Scan your last 5 outputs in this conversation for**
    any of: "I'll … next", "still TBD", "pending", "next:",
    "next sprint", "queued", "leftover", "deferred". If you
    said it, it counts.
 3. **List in-flight subagents** you spawned and haven't
    received completion for. They are pending work.
+4. **Reap stale watches.** List the background watches you
+   started: Monitor tasks, background Bash and `until` loops.
+   ALWAYS stop each one whose work ended or whose condition
+   can never become true. Stop it with
+   TaskStop or by its recorded PID. NEVER leave a watch running
+   past /fin — ALWAYS reap it or name it as pending.
 
 For each candidate item, classify:
 
