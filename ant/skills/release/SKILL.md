@@ -73,7 +73,12 @@ user-invocable: true
    - Lead with notable user-facing features. First bullets name what
      the user can now do, in user vocabulary.
      Internal refactors and plumbing go after.
-   - One bullet per change. Drop commit SHAs and internal-only file
+   - Keep only what a user, operator or caller must know: new or removed
+     features, flags and config keys; changed behaviour or data format;
+     breaking changes; deploy steps. Leave out function and module names,
+     refactors, tests and evidence; an entry with nothing user-visible is
+     one line.
+   - One bullet per change, one sentence, never a paragraph. Drop commit SHAs and internal-only file
      paths from body bullets (migration numbers and `Spec: specs/X.md`
      pointers stay).
    - Collapse synonymous bullets across sections.
@@ -104,7 +109,11 @@ user-invocable: true
 - ALWAYS `git tag vX.Y.Z` on the release commit
 - NEVER compress the `>` blockquote past the rules above — it's broadcast verbatim
 - NEVER drop security fixes, breaking changes, schema migrations, env renames during distill
-- Default to patch bump unless user says otherwise
+- ALWAYS bump the patch unless the user asks for minor or major. MAJOR,
+  MINOR and PATCH are independent integers that never carry: `0.3.99` →
+  `0.3.100`
+- NEVER re-point a tag that already exists on origin (`git ls-remote --tags
+  origin`) — ALWAYS report it and pick the next free version
 - No changes since last tag → "nothing to release", stop
 - First release with no prior tag → tag whatever pyproject already
   says (typically 0.1.0). Don't fabricate a 0.0.0 → 0.1.0 bump just
