@@ -56,10 +56,8 @@ render the template as-is.
 
 ## 2 — Read the content + style specs
 
-```bash
-cat /opt/arizuko/packages/core/skills/web/template/pub/howto/CONTENT.md
-cat /opt/arizuko/packages/core/skills/web/template/pub/howto/STYLE.md
-```
+ALWAYS read `CONTENT.md` and `STYLE.md` in this directory before you write
+the page.
 
 ## 3 — Pick a style
 
