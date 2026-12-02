@@ -1,13 +1,14 @@
 ---
 name: rs
 description: Rust development. NOT for non-Rust code (use go, py, ts, tsx, or sh).
-when_to_use: editing .rs files or writing Rust code
+when_to_use: "editing .rs files or writing Rust code; rename a Rust symbol, rust-analyzer ssr, tokio, clap, cargo clippy, unwrap, Cargo.toml"
 ---
 
 # Rust
 
-Requires `software/code.md` (naming, style, design) and
-`software/dynamic-analysis.md` (test-target checkers: Miri, `-Zsanitizer`, loom,
+ALWAYS Read `../software/code.md` before the first edit — it owns naming,
+comments, design and the boring-code rules. Also requires
+`../software/dynamic-analysis.md` (test-target checkers: Miri, `-Zsanitizer`, loom,
 cargo-fuzz, cargo-mutants, nextest). Below are Rust-specific additions.
 
 ## Imports
@@ -15,25 +16,21 @@ cargo-fuzz, cargo-mutants, nextest). Below are Rust-specific additions.
 - NEVER `use super::`, NEVER local `use` inside function bodies
   (exception: tests/main where scoping demands it)
 - ALWAYS `use crate::` for absolute paths
-- NEVER rename — full path or canonical name; renaming erases origin
-- **Common types in scope, rare types full-path — consistently project-wide.**
-  A type a crate uses pervasively (`Arc`, the project's main error type, common
-  wire/record types) gets a top-of-file single-line `use` so it reads bare
-  (`Arc<str>`, not `std::sync::Arc<str>`). A type used once or twice gets a full
-  inline path (`std::time::Duration`, `std::sync::atomic::AtomicU64`) instead of
-  a `use`. Pick the SAME side project-wide: if `Arc` is `use`d where it's common,
-  `use` it everywhere it's common — do NOT scatter bare `Arc` in some files and
-  `std::sync::Arc::...` full paths in others. Reduces import churn + makes every
-  file read the same way.
+- **Common items bare, rare items prefixed — the same way project-wide.**
+  An item a crate uses often (`Arc`, its main error type, common wire types)
+  gets a top-of-file `use` and reads bare. A rare std or external item may
+  stay a full inline path (`std::time::Duration`). A rare item of this crate
+  goes through its imported module: `use crate::store;` then `store::open(..)`.
+  NEVER `crate::` inside a body (a macro body needs `$crate::` paths; that is
+  the exception), and NEVER a generic prefix (`types::`, `args::`,
+  `accounts::`) that hides which module is meant; keep a prefix only where it
+  carries meaning (`postgres::connect` beside `redis::connect`).
 - Keep files small enough to hold in one mental context; small files + uniform
   imports make any file quick to reason about. Split a file that outgrows that.
 
 ## Naming
-- ALWAYS verb-based function names unless trivially a constructor
-  - `collect_tx_summaries()` not `tx_summaries()`; nouns ok for `new()`, `from_str()`
-- Function params: full names for multi-word concepts; short OK in closures (`v`, `k`, `n` in `.map(|v| ...)`)
-- Short vars OK: `n`, `k`, `i`, `j`, `x`, `y`, `z`, `m`, `g`, `f`, `h`; doubled (`kk`, `vv`) for nested/plural; short descriptive (`data`, `msg`) fine
-- NEVER visually ambiguous singles: `o`, `O`, `I`, `l` (look like `0` or `1`)
+`software/code.md` § Naming owns names. Rust additions:
+- Constructors (`new()`, `from_str()`) are nouns; every other API-visible function is a verb phrase.
 - Macro meta-variables: shortcuts OK (`$a`, `$val`, `$ty`); meaningful names for semantic roles (`$state`, `$key`)
 
 ## Code Style
@@ -41,11 +38,6 @@ cargo-fuzz, cargo-mutants, nextest). Below are Rust-specific additions.
 - NEVER use `.filter().map().unwrap_or()` as a disguised `if/else` — write `if`/`let` directly
 - `.filter()` filters collections; it is NOT a conditional branch
 - `.map()`, `.filter()` ok on iterators/collections, NEVER on `Option` to express control flow
-
-## Comments
-- Comment only the NON-OBVIOUS (the why, the gotcha, the load-bearing invariant);
-  NEVER narrate what the code plainly does. Terse, wrap ≤80 like code.
-- A comment that re-says the next statement is worse than none — fix the code instead.
 
 ## Design Patterns
 - NEVER accessor methods — access fields directly with interior mutability
@@ -58,23 +50,36 @@ cargo-fuzz, cargo-mutants, nextest). Below are Rust-specific additions.
 - DB status/type columns as smallint, `#[repr(i16)]` enum in code
 
 ## Testing
-- Unit tests live alongside source as `src/<module>_test.rs`, imported with
-  `#[cfg(test)] mod <module>_test;` at the bottom of the source file —
-  NOT inline `#[cfg(test)] mod tests { ... }`, NOT in `tests/`
+- Unit tests live alongside source as `src/<module>_test.rs`, declared at the
+  TOP of the source file with the imports, where a reader meets it before the
+  code it covers — NOT inline `#[cfg(test)] mod tests { ... }`,
+  NOT a `<module>/tests.rs` subdirectory, NOT in `tests/`
+- **`#[path]` is REQUIRED on every module that is not the crate root or a
+  `mod.rs`.** A bare `#[cfg(test)] mod foo_test;` inside `src/a/foo.rs` resolves
+  to `src/a/foo/foo_test.rs`, not the sibling — you get a single-file directory
+  per module, or a compile error. Write it as:
+  ```rust
+  #[cfg(test)]
+  #[path = "foo_test.rs"]
+  mod foo_test;
+  ```
+  `#[path]` is relative to the DIRECTORY the declaring file sits in, so this
+  lands on `src/a/foo_test.rs`. The test module stays a CHILD of `foo`, which is
+  what keeps `foo`'s private items (private fns, private struct fields, consts)
+  reachable from the test. A sibling module cannot see them — that is why the
+  file must be wired this way and not declared from the parent.
 - Integration tests (cross-crate, external API surface) go in `tests/`
 - Inside `src/<module>_test.rs` use `crate::` paths, not `super::*`
-- `--test-threads=1` if global state via DashMap/RwLock
-- Centralize setup in `tests/common/mod.rs`
+- ALWAYS follow `../software/testing.md` § Testcontainers for shared container setup.
 - Testcontainers: dynamic port via `.get_host_port_ipv4()`
 
 ## Threading
 - Pin OS threads to specific CPU cores via core_affinity
-- Document exact core assignments in CLAUDE.md
+- Document exact core assignments in AGENTS.md
 - Generic services: set a panic handler `std::panic::set_hook(Box::new(|_| std::process::exit(0)));`. NEVER where the project bans `process::exit` — graceful-shutdown-sensitive code (e.g. trading engines that must cancel orders first) must signal the shutdown path instead.
 
 ## CLI with Clap
 - ALWAYS derive API, never builder
-- ALWAYS short flags for common options
 - Subcommands as enum variants with `#[command]`
 
 ## Error Handling
@@ -114,15 +119,19 @@ fn main() -> eyre::Result<()> {
 ```
 
 ## Unwrap Safety
-- NEVER bare `.unwrap()` in non-test code; use `.expect("msg")`
-- `.expect()` ok at startup (fail-fast) or on documented invariants; otherwise propagate
-- Prefer propagating to panicking: if the fn already returns `Result` (and the
-  caller has a retry/backoff/supervisor), `?` the error — don't `.expect()`. A
-  socket bind, PG connect, etc. can fail TRANSIENTLY; fail-fast-panic is only for
-  truly unrecoverable config. "It's at startup" is not a reason to panic if
-  startup is re-entered (e.g. a re-entrant `run_main` on demote/restart).
-- `.expect("msg")`: put the REASON in the message; do NOT prefix a `// SAFETY:`
-  comment (see Unsafe).
+- In a library crate NEVER `.unwrap()`, `.expect()`, `panic!`, `unreachable!`
+  or an index that can panic: return `Result` and let `main` or a test decide
+  to crash (`software/code.md` § Design). Enforce it at the crate root with
+  `#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic,
+  clippy::indexing_slicing)]`, allowed again only in `main.rs` and test
+  modules — NEVER per call site.
+- In a binary NEVER bare `.unwrap()` in non-test code; use `.expect("msg")`;
+  the one exception is a `//` reason on the line directly above, NEVER `// SAFETY:`.
+- In a binary `.expect()` is for truly unrecoverable config at startup, with
+  the REASON in its message (§ Unsafe owns `// SAFETY:`); a fn that returns
+  `Result` under a retry, backoff or supervisor `?`s the error instead — a
+  socket bind or a PG connect fails TRANSIENTLY, and a re-entered startup
+  (`run_main` on demote/restart) is no startup.
 - Mutex: `.lock().unwrap_or_else(|e| e.into_inner())` to recover poison
 
 ## Unsafe
@@ -132,14 +141,11 @@ fn main() -> eyre::Result<()> {
   greps when reviewing `unsafe`. NEVER put `// SAFETY:` on SAFE code to justify a
   `.expect()` / `panic!` / fail-fast / `.unwrap()`. That dilutes the convention
   and is wrong. For a deliberate panic, the reason goes in the `.expect("…")`
-  message or a plain `//` comment — `// SAFETY:` means "this unsafe is sound", nothing else.
+  message — `// SAFETY:` means "this unsafe is sound", nothing else.
 
 ## serde_json Value
-- NEVER `serde_json::from_value::<T>(value.clone())` — `&Value` implements `Deserializer`, use
-  `T::deserialize(value)` (ref, no clone):
-  ```rust
-  let Ok(value) = MyType::deserialize(details) else { continue };
-  ```
+- NEVER `serde_json::from_value::<T>(value.clone())` — `&Value` implements
+  `Deserializer`: ALWAYS `T::deserialize(value)`, no clone.
 - For sparse reads (1–2 fields), prefer direct access over full deserialization:
   ```rust
   let Some(value) = details.get("count").and_then(|v| v.as_u64()) else { continue };
@@ -151,41 +157,30 @@ fn main() -> eyre::Result<()> {
 - Clone only when you actually need an owned duplicate
 
 ## Async Spawn
-- NEVER anonymous `spawn(async { ... })` — name the coroutine as a function:
-
-```rust
-// WRONG: tokio::spawn(async move { ... });
-// RIGHT:
-async fn fetch_and_process(client: Client) { ... }
-tokio::spawn(fetch_and_process(client));
-```
+- NEVER anonymous `spawn(async { ... })` — ALWAYS name the coroutine as an
+  `async fn` and spawn that: `tokio::spawn(fetch_and_process(client))`.
 
 ## Crate Organization
-- Crate-per-concern: types/, common/, clients/, engine/
+- ALWAYS one crate per concern, named for its concrete job.
 - Flat modules: lib.rs lists all `pub mod` flat, no nested `mod.rs`
-- Re-export key types at crate root
+- ALWAYS re-export the crate's own key types at its root — NEVER re-export another crate's items
+  (`pub use other_crate::X`, a `pub use solana_pubkey::Pubkey`): a caller depends on the crate that
+  defines `X` and imports it from there, so one item has one path and the dependency is visible.
 - When the project draws a domain/adapter boundary, keep `Serialize`/`Deserialize` on adapter-layer DTOs, not on core domain entities
 
 ## Non-Workspace Repos
 - ALWAYS scan Cargo.toml independently, NEVER assume workspace.members
 
+## Refactor tools
+- NEVER rename by grep-and-edit — ALWAYS a language-server rename, then
+  `cargo check --all-features` for code behind a disabled cargo feature.
+- NEVER `rust-analyzer ssr` — it rewrites files in place with no preview.
+
 ## Development Workflow
-- `cargo check` fastest for error checking (no codegen)
-- Faster debug **builds/tests** (not `check` — it does no codegen): cranelift
-  backend, nightly-only. Two ways:
-  - **Opt-in (project stays stable):** per-invocation
-    `cargo +nightly build -Zcodegen-backend --config
-    'profile.dev.codegen-backend="cranelift"'`. NEVER put that block in
-    `.cargo/config.toml` — stable cargo then hard-errors on EVERY build.
-  - **Default (project commits to nightly):** pin nightly in
-    `rust-toolchain.toml` (`components = ["rustc-codegen-cranelift-preview",
-    ...]` auto-installs it), then put `[unstable] codegen-backend = true` +
-    `[profile.dev] codegen-backend = "cranelift"` in `.cargo/config.toml`.
-    `cargo build` = cranelift, `cargo build --release` = LLVM (release profile
-    untouched). Pin a DATED nightly so a `rustup update` can't drift clippy/
-    cranelift and break CI.
-- **C+asm crates don't link under cranelift** (`aws-lc-rs`/`aws-lc-sys` +
-  their `rustls` dependents = undefined native symbols, any linker). Pin just
-  those to LLVM, cranelift does the rest:
-  `--config 'profile.dev.package.aws-lc-rs.codegen-backend="llvm"'` (repeat for
-  `aws-lc-sys`, `rustls`). ~7× faster rebuilds on codegen-heavy crates.
+- `cargo check` fastest for error checking (no codegen, no link: 1.3 s after
+  an edit where `cargo build` takes 2.1 s)
+- ALWAYS read `fast-builds.md` before adding a profile, linker, cache or
+  `rustflags` entry: it holds the house dev profile for stable.
+- Debug builds/tests still too slow? The nightly cranelift backend (opt-in per
+  invocation, or pinned for the project) and the crates that must stay on
+  LLVM are in `cranelift.md`.
