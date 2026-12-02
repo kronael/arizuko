@@ -9,30 +9,22 @@
 # is invisible in a directory listing, which is why it is written down instead
 # of rediscovered by diffing each time.
 #
-# Four groups, measured 2026-12-02 against tools cec49190 (v0.5.21):
+# Four groups, measured 2026-12-02 against tools 9ebce087 (v0.5.23):
 #
 #   VENDORED (below) — identical to upstream, so arizuko has made no local
-#   change and a delete-sync is safe. 4 skills. The pre-commit end-of-file
+#   change and a delete-sync is safe. 5 skills. The pre-commit end-of-file
 #   fixer drops a trailing blank line from humanize/patterns.md after each sync.
 #
 #   TUNED — arizuko rewrote the frontmatter, the body, or both. NEVER sync;
 #   port upstream's change by hand, skill by skill:
 #     bugs commit compact-memories create diary fin go improve learn merge
-#     ops readme recall-memories refine release sh ship solve specs sql tweet
-#     visual wisdom writing
+#     ops readme recall-memories release sh ship solve specs sql tweet visual
+#     wisdom writing
 #   The common shape is a multi-line `description:` that carries the trigger
 #   words ("USE for … NOT for …"), arizuko runtime steps (Write, send_file,
 #   ~/public_html, the container's tools), and no host-only text: upstream
 #   fin, merge, sh and writing cite WISDOM, kronael/sync and the owner's page
 #   rules, which an agent cannot read.
-#   refine carries upstream's convergence loop, ported by hand from tools
-#   ec9c10eb6766182db062a14054e2e32f5c738017 and
-#   0ff146a5e3aceb38c5a3867256cf12c6803e7798: the audit by an agent that
-#   wrote none of the change, the correctness, test-completeness (the
-#   changed-behaviour lens) and minimality lenses, rounds until one applies
-#   no fix, the cap of three and the APPROVE / REQUEST_CHANGES / COMMENT
-#   verdict, all in refine/converge.md. Left out: dispatch, gh-comment,
-#   rip, the owner's permission prompt and the ~/.claude scripts.
 #
 #   NOT SHIPPED: the upstream review, PR-comment and PR-draft skills. Their
 #   text is owner-host text (push, merge and PR bans, a sign-off prompt, owner
@@ -60,7 +52,7 @@ SRC="$TOOLS/skills"
 DST="$HERE/skills"
 
 VENDORED=(
-  browse diagrams humanize tsx
+  browse diagrams humanize refine tsx
 )
 
 [ -d "$SRC" ] || { echo "no tools skills at $SRC (set TOOLS=)" >&2; exit 1; }

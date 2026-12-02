@@ -25,22 +25,11 @@ only.
   rule replaces the step that it contradicts.
 
 1. **Refine.** ALWAYS run `/refine` on the pull request to convergence.
-   `refine/converge.md` gives the scope, the auditor and its lenses, the
-   rounds, the cap of three and the verdict.
-2. **Verdict.** ALWAYS push the audited head, then submit the verdict as a
-   review on that SHA:
-
-   ```bash
-   sha=$(git rev-parse HEAD)
-   gh api repos/{owner}/{repo}/pulls/<n>/reviews -f event=APPROVE \
-     -f commit_id="$sha" -f body="Converged in <k> rounds."
-   gh api repos/{owner}/{repo}/pulls/<n>/reviews -f event=REQUEST_CHANGES \
-     -f commit_id="$sha" -f body="<each open finding with file:line>"
-   ```
-
-   GitHub refuses both events (HTTP 422) on a pull request that your own
-   account opened. Then ALWAYS submit `-f event=COMMENT` with `APPROVE` or
-   `REQUEST_CHANGES` as the first line of the body.
+   `refine/converge.md` gives the scope, the audit's lenses, the rounds and
+   the cap of three.
+2. **Verdict.** ALWAYS push the audited head, then submit the review that
+   `refine/close.md` § Verdict names, with the `gh api` command it gives.
+   The assignment or the review request is the instruction that names it.
 3. **Release.** When the repository's rules require a version or a changelog
    entry for this change, ALWAYS add it with `/release` before the merge.
 4. **Merge.** ALWAYS merge an `APPROVE` verdict when the instruction says

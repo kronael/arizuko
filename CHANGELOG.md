@@ -20,6 +20,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   three rounds at most, then submits `APPROVE` or `REQUEST_CHANGES` on the
   audited head. The audit checks correctness, test completeness and
   minimality.
+- **`/refine` is the kronael/tools v0.5.23 skill, copied unchanged.** It
+  settles the ask and every claim, runs the diff gates, reviews by context
+  and loops to convergence.
 
 ## [v0.75.36] — 2026-12-02
 

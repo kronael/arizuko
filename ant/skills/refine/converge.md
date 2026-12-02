@@ -1,64 +1,37 @@
 # Converge
 
-Step 3 briefs its audit from § The audit; step 8 runs § Rounds; step 9
-states § Verdict.
+Step 3.5 briefs its audit from § The audit's lenses; step 10.5 runs § Rounds.
 
-## A pull request
+## A pull request assigned to you
 
-An assignment or a review request is the ask in full: the scope is the pull
-request's range against its base branch, and every step up to the verdict
-runs without a go-ahead (`CLAUDE.md` § Task discipline).
+An assignment is the ask in full: the PR's range is the scope, and every step
+up to the verdict runs without a go-ahead. Submitting the verdict stays under
+step 11's rule (`close.md` § Verdict).
 
-- Each open review thread, and each CI check that the change makes fail on
-  the head, is a finding for step 4. ALWAYS answer each thread that you fixed
-  or declined, and resolve it.
-- ALWAYS push each round's commit to the pull request's branch, and make the
-  title and the description true for the final head.
+## The audit's lenses
 
-## The audit
-
-ALWAYS brief the auditor to prove the change wrong on each lens, and to
-return each finding with its `file:line` and its evidence:
+ALWAYS brief the audit to prove the change wrong, on each of these:
 
 - **Correctness** — a claim in the code, a comment or the description that
   the code contradicts; an input that breaks the change.
-- **Test completeness** — list each behaviour the range changes, read from
-  the diff and never from the description, and name the test that fails
-  without it: revert that hunk in a throwaway worktree and run the test. A
-  behaviour that no test turns red is a finding. Where the repository has a
-  mutation run, run it on the changed lines (`software/dynamic-analysis.md`,
-  or the repository's own target).
-- **Minimality** — a smaller change that does the same job: a comment that
-  tells history or repeats the code; a test that cannot fail, or that only
-  helped to write the change; an option, a rename, a move or a feature that
-  nobody asked for; code for a case that does not occur.
+- **Test completeness** — `software.md` § Changed behaviour no test pins, and
+  the mutation run on changed lines (`diff.md`, or the repo's own target).
+- **Minimality** — a smaller change that does the same job: `software.md`'s
+  `simplify` lenses, among them a comment that tells history, a test that
+  cannot fail, an option or a rename nobody asked for.
 
 ## Rounds
 
-Steps 3 to 7 are one round; each audits `<base>...HEAD` at the local head.
+Steps 3.5 to 10 are one round; each audits `<base>...HEAD` at the local head.
 
-- ALWAYS run another round after a round that applied a fix, with a new
-  auditor that has not seen the earlier rounds. NEVER give it the earlier
-  findings: a reviewer that has read them agrees with them.
-- A finding is **open** when the run confirmed it and did not fix it: it
-  needs a decision that the change's author owns (a new contract, a
-  redesign), or the third round confirmed it.
-- The run **converged** when its last round applied no fix and no finding
-  is open.
-- Three rounds are the cap. In the third round step 4 applies nothing: every
-  finding it confirms, a lint failure included, stays open, and the summary
-  says that the cap ended the run.
-
-## Verdict
-
-ALWAYS state what changed, what stays open and why, and the outcome of each
-instruction in the request. On a pull request the verdict is also a review
-on the last audited SHA:
-
-- converged → `APPROVE`;
-- not converged → `REQUEST_CHANGES`, its body each open finding with
-  `file:line`, and the cap when the cap ended the run.
-
-NEVER approve while a finding is open. NEVER submit while the pull request's
-head differs from that SHA: push it first. `pr-assigned` step 2 gives the
-commands.
+- ALWAYS run another round after a round that applied a fix: a new audit
+  worker that has not seen the earlier rounds, the step-3 gates, and context
+  reviews where the audit's depth asks for them. NEVER hand it the earlier
+  findings: a reviewer that has read them ratifies them.
+- A finding is **open** when the run confirmed it and did not fix it:
+  deferred to `BUGS.md` at step 8, or confirmed in the third round.
+- The run **converged** when its last round applied no fix and no finding is
+  open.
+- Three rounds are the cap. In the third round step 8 applies nothing: every
+  finding it confirms, a lint failure included, stays open for the verdict,
+  and the report says the cap ended the run.
