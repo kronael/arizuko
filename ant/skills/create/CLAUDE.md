@@ -33,4 +33,4 @@ file; everything else is cold data. Convention: `../CLAUDE.md`.
   `../../NOTICE` points at it. Update NOTICE when adding/removing a port.
 - Only port generators that run locally — no paid APIs, no cloud accounts;
   local CLI/lib deps (ffmpeg, manim, pyfiglet) are fine.
-- `humanize` and `create-eval` are NOT in this router — leave them flat.
+- `humanize` is NOT in this router — leave it flat.

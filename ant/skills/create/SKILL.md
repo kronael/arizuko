@@ -1,6 +1,6 @@
 ---
 name: create
-description: Router for creative artifact generation — CVs, web pages, videos, generative art, diagrams. NOT for code (use language skills), Unicode box diagrams in docs (use diagrams), de-AI-ing prose (use humanize), or generating eval skills (use create-eval).
+description: Router for creative artifact generation — CVs, web pages, videos, generative art, diagrams. NOT for code (use language skills), Unicode box diagrams in docs (use diagrams) or de-AI-ing prose (use humanize).
 when_to_use: "CV, resume, curriculum vitae, role-targeted application, logo, emblem, badge, brand mark, favicon, logo candidates sheet, landing page, HTML mockup, deck, reveal.js presentation, code talk slides, knowledge-session deck, sketch UI variants, wireframe, design tokens, DESIGN.md, make it look like Stripe/Linear/Vercel, video script, shorts/reel/TikTok, render video to MP4/GIF, Remotion, Motion Canvas, Manim, 3Blue1Brown math animation, p5.js, generative art, shaders, ASCII art, figlet, ASCII video, matrix effect, audio visualizer, pretext, kinetic typography, Excalidraw, architecture diagram, flowchart, SVG infra diagram"
 user-invocable: true
 ---
@@ -44,6 +44,5 @@ the subtree files it references (`<mode>/<slug>/references/...`, `scripts/`,
 - ALWAYS size a still image (diagram, logo sheet, poster) for a phone per
   `~/.claude/CLAUDE.md` § Images are read on a phone.
 
-Related, NOT in this router: `humanize` (strip AI-isms from prose),
-`diagrams` (Unicode box diagrams inside docs), `create-eval` (scaffold a
-project eval skill).
+Related, NOT in this router: `humanize` (strip AI-isms from prose) and
+`diagrams` (Unicode box diagrams inside docs).

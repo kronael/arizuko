@@ -14,8 +14,8 @@ Attack surface · dependency chain · secret exposure · auth/authz gaps · inje
 
 ## Execution
 
-ALWAYS fan the checklist out via /fable background agents (Agent tool,
-`model: "fable"`, `run_in_background: true`), NEVER more than 4:
+ALWAYS fan the checklist out via fable background agents (Agent tool,
+`subagent_type: "fable"`, `run_in_background: true`), NEVER more than 4:
 
 1. Build & static analysis + dependency audit + supply chain (§1, §2, §8)
 2. Secret scan + operational security (§3, §9)
