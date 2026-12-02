@@ -51,8 +51,8 @@ bot    ...
 ```
 
 If `~/BRANDING.md` is absent: fall back to the generic template. Read
-`~/PERSONA.md` if present for a tagline + persona snippet (legacy path),
-otherwise render the template as-is. Do not invoke `/soul`.
+`~/PERSONA.md` if present for a tagline + persona snippet, otherwise
+render the template as-is.
 
 ## 2 — Read the content + style specs
 
