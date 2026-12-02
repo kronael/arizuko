@@ -9,7 +9,7 @@ description: >
   recall-memories), NOT for performing product setup (link the user
   to the setup page).
 user-invocable: true
-arg: <question or keyword>
+argument-hint: "<question or keyword>"
 ---
 
 # Arizuko

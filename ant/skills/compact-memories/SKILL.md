@@ -5,10 +5,11 @@ description: >
   (session transcripts, the folder seen from outside) or diary (the agent's
   own entries, the folder seen from inside), by day, week or month. USE on
   the scheduled cron prompt, or "compact", "roll up the week", "summarise
-  last month". NOT mid-conversation (self-trigger forbidden), NOT to
+  last month". NOT for today's entry (use diary) or a search (use
+  recall-memories); NOT mid-conversation (self-trigger forbidden), NOT to
   recompact an existing file unless the user names the period.
 user-invocable: true
-arg: <lens> <level> [period]
+argument-hint: "<lens> <level> [period]"
 ---
 
 # Compact Memories

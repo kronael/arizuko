@@ -7,7 +7,7 @@ description: >
   up a user's profile. NOT for chat history (use recall-messages) or
   one-off events (use diary).
 user-invocable: true
-arg: <user-id or action>
+argument-hint: "<user-id or action>"
 ---
 
 # User Context

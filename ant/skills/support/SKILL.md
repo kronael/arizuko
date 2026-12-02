@@ -10,7 +10,7 @@ description: >
   NOT for research into how something works (use /find), howto pages
   (use /howto), or greetings (use /hello).
 user-invocable: true
-arg: <question, optional — defaults to the latest user message>
+argument-hint: "<question, optional — defaults to the latest user message>"
 ---
 
 # Support

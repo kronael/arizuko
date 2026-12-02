@@ -6,7 +6,7 @@ description: >
   facts are stale (>14 days), or "research X". NOT for live chat history
   (use recall-messages) or stored knowledge lookup (use recall-memories).
 user-invocable: true
-arg: <question or topic to research>
+argument-hint: "<question or topic to research>"
 ---
 
 # Find
