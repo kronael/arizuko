@@ -14,6 +14,24 @@
 > so counting one as open overstates the queue.
 
 
+## L985 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
+
+Claude Code lists a skill as `description` plus `when_to_use`. The other two
+harnesses read `description` only: codex gets the prompt index that
+`renderSkillsIndex` (`ant/src/skills-scan.ts`) builds from `name` and
+`description`, and pi gets the skill directories (`ant/src/pi.ts`
+`piArgs(..., scan.clean.map((s) => s.dir))`) and parses the frontmatter
+itself. **Measured:** at 846d2d982, 24 of the core `ant/skills/*/SKILL.md`
+keep their trigger words in `when_to_use` (the kronael/tools shape); the rest
+keep them in a multi-line `description` (`USE for … NOT for …`). On codex and
+pi the 24 match on their short summary alone. The `solve` scan had the same
+gap and reads both keys since 846d2d982.
+**Options:** (a) `renderSkillsIndex` appends `when_to_use`, as Claude Code
+does; pi still misses it. (b) Every core skill keeps its trigger words in
+`description`, and the vendored kronael/tools skills become TUNED. (c) Both.
+**Default if nothing is decided:** the 24 skills route by summary on codex
+and pi.
+
 ## ✅ FIXED 2026-12-01 68d62073524cbdda05dd66be144290b8341bbaea L983 — a pi turn fails on the empty login stub runed left in the group's `.codex` (2026-12-01)
 
 runed mounts the staged Codex login over `~/.codex/auth.json` and `config.toml`
@@ -1222,6 +1240,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L985` — codex and pi route the 24 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
