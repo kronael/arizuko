@@ -13,6 +13,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Changed
+
+- **An assigned pull request gets a review verdict.** An assignment or a
+  review request runs `/refine` until a fresh audit finds nothing to fix,
+  three rounds at most, then submits `APPROVE` or `REQUEST_CHANGES` on the
+  audited head. The audit checks correctness, test completeness and
+  minimality.
+
 ## [v0.75.36] — 2026-12-02
 
 > arizuko v0.75.36 — a tool that runs out of memory no longer kills the agent
