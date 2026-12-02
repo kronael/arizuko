@@ -25,6 +25,14 @@
 #   ~/public_html, the container's tools), and no host-only text: upstream
 #   fin, merge, sh and writing cite WISDOM, kronael/sync and the owner's page
 #   rules, which an agent cannot read.
+#   refine carries upstream's convergence loop, ported by hand from tools
+#   ec9c10eb6766182db062a14054e2e32f5c738017 and
+#   0ff146a5e3aceb38c5a3867256cf12c6803e7798: the audit by an agent that
+#   wrote none of the change, the correctness, test-completeness (the
+#   changed-behaviour lens) and minimality lenses, rounds until one applies
+#   no fix, the cap of three and the APPROVE / REQUEST_CHANGES / COMMENT
+#   verdict, all in refine/converge.md. Left out: dispatch, gh-comment,
+#   rip, the owner's permission prompt and the ~/.claude scripts.
 #
 #   NOT SHIPPED: the upstream review, PR-comment and PR-draft skills. Their
 #   text is owner-host text (push, merge and PR bans, a sign-off prompt, owner
