@@ -4,7 +4,7 @@ description: >
   Go code patterns — goroutines, modules, *_test.go, build tooling.
   USE for "write Go", "fix this Go function", .go files, go.mod,
   goroutines, Go tests, *_test.go, testing.Short. NOT for shell scripts
-  (use bash) or Docker (use ops).
+  (use sh) or Docker (use ops).
 user-invocable: true
 ---
 

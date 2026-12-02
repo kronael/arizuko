@@ -25,11 +25,10 @@ argument-hint: "<spec>"  # optional — shown after /name
 ---
 ```
 
-`description` is the entire matching surface. arizuko's `solve` and
-`dispatch` scans and the codex skill index read ONLY this field — a
-`when_to_use:` field reaches Claude Code's own listing and nothing else.
-The Agent Skills spec lists `description` as canonical; arizuko's reading
-matches.
+ALWAYS put the trigger words in `description`. Claude Code's listing and
+the `solve` scan read `description` and `when_to_use`, but the codex skill
+index and pi read `description` only, and the Agent Skills
+spec names `description` as the one matching field.
 
 NEVER invent a key — Claude Code reads `name`, `description`,
 `when_to_use`, `user-invocable`, `disable-model-invocation`,
@@ -52,8 +51,8 @@ ignored. ALWAYS put provenance (author, version) under `metadata`.
 ## user-invocable default
 
 `user-invocable: true` on almost every skill. Set `false` ONLY for
-internal-only skills invoked by other skills (e.g. `dispatch` runs
-inside `solve`; a core `UserPromptSubmit` hook nudges `solve` on every prompt).
+internal-only skills invoked by other skills or a hook (e.g. a core
+`UserPromptSubmit` hook nudges `solve` on every prompt).
 If a human might ever type `/<skillname>`, it's `true`.
 
 ## Body rules
@@ -97,7 +96,7 @@ EOF
 ALWAYS test reachability: write the request the way a user types it and
 `grep -il '<its key word>' ~/.claude/skills/*/SKILL.md` — the hit is this
 skill and no sibling's primary trigger. If `/solve` does not match it,
-sharpen `description` — that's the only field solve reads.
+sharpen `description`.
 
 ## Common problems
 
