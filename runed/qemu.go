@@ -149,8 +149,12 @@ func qemuArgs(s qemuSpec) []string {
 		// tap's HOST side, which is where this turn's egress proxy listens, and the
 		// rule set drops everything else — so a default route through it grants
 		// nothing the proxy does not.
+		//
+		// psi=1, because the pinned kernel is built with
+		// CONFIG_PSI_DEFAULT_DISABLED, and guest-init reads /proc/pressure/memory
+		// for the exit frame (BUGS `L986`).
 		"-append", fmt.Sprintf(
-			"console=ttyS0 reboot=t panic=-1 ARIZUKO_CTL=%d ARIZUKO_MCP=%d ip=%s::%s:%s::eth0:off loglevel=5",
+			"console=ttyS0 reboot=t panic=-1 psi=1 ARIZUKO_CTL=%d ARIZUKO_MCP=%d ip=%s::%s:%s::eth0:off loglevel=5",
 			s.CtlPort, s.McpPort, s.GuestIP, s.HostIP, net.IP(net.CIDRMask(tapPrefix, 32)).String()),
 		"-chardev", "socket,id=vfs0,path=" + s.RootSock,
 		"-device", "vhost-user-fs-device,queue-size=1024,chardev=vfs0,tag=" + shareRoot,
@@ -440,7 +444,8 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	writeLog(logFile, t, elapsed, code, timedOut, end.framed, peakKiB, logbuf.String()+"\nkernel console: "+console+"\n")
 
 	slog.Info("guest exited", "folder", t.Folder, "handle", t.Handle,
-		"code", code, "duration", elapsed, "timedOut", timedOut, "peakGuestKiB", peakKiB)
+		"code", code, "duration", elapsed, "timedOut", timedOut, "peakGuestKiB", peakKiB,
+		"probe", end.probe)
 	exitOutcome := audit.OutcomeOK
 	exitErrMsg := ""
 	if timedOut {
@@ -555,11 +560,11 @@ func (q *qemuRuntime) await(
 ) (turnEnd, error) {
 	for {
 		select {
-		case code := <-sess.exit:
-			return turnEnd{code: code, framed: true}, nil
+		case f := <-sess.exit:
+			return framedEnd(f, false), nil
 		case err := <-served:
-			if code, ok := drainExit(sess); ok {
-				return turnEnd{code: code, framed: true}, nil
+			if f, ok := drainExit(sess); ok {
+				return framedEnd(f, false), nil
 			}
 			if err != nil {
 				return turnEnd{}, err
@@ -575,9 +580,9 @@ func (q *qemuRuntime) await(
 			}
 			return end, nil
 		case werr := <-qemuDone:
-			code, ok, err := lastWord(sess, served, q.paths.Grace)
+			f, ok, err := lastWord(sess, served, q.paths.Grace)
 			if ok {
-				return turnEnd{code: code, framed: true}, nil
+				return framedEnd(f, false), nil
 			}
 			if ctx.Err() != nil {
 				return turnEnd{}, ctx.Err()
@@ -591,8 +596,8 @@ func (q *qemuRuntime) await(
 			closeTimer := time.AfterFunc(q.paths.Grace, func() { _ = sess.conn.Close() })
 			defer closeTimer.Stop()
 			_ = sess.stop()
-			if code, ok, _ := lastWord(sess, served, q.paths.Grace); ok {
-				return turnEnd{code: code, timedOut: true, framed: true}, nil
+			if f, ok, _ := lastWord(sess, served, q.paths.Grace); ok {
+				return framedEnd(f, true), nil
 			}
 			return turnEnd{timedOut: true}, nil
 		}
@@ -601,27 +606,32 @@ func (q *qemuRuntime) await(
 
 // The reader publishes the exit frame before returning. Draining after served
 // preserves that frame when process completion races the control reader.
-func lastWord(sess *ctlSession, served <-chan error, grace time.Duration) (int, bool, error) {
+func lastWord(sess *ctlSession, served <-chan error, grace time.Duration) (ctlFrame, bool, error) {
 	select {
-	case code := <-sess.exit:
-		return code, true, nil
+	case f := <-sess.exit:
+		return f, true, nil
 	case err := <-served:
-		code, ok := drainExit(sess)
-		return code, ok, err
+		f, ok := drainExit(sess)
+		return f, ok, err
 	case <-time.After(grace):
-		code, ok := drainExit(sess)
-		return code, ok, nil
+		f, ok := drainExit(sess)
+		return f, ok, nil
 	}
 }
 
 // drainExit takes the exit frame if one has already arrived.
-func drainExit(sess *ctlSession) (int, bool) {
+func drainExit(sess *ctlSession) (ctlFrame, bool) {
 	select {
-	case code := <-sess.exit:
-		return code, true
+	case f := <-sess.exit:
+		return f, true
 	default:
-		return 0, false
+		return ctlFrame{}, false
 	}
+}
+
+// framedEnd is the end of a turn whose guest sent its exit frame.
+func framedEnd(f ctlFrame, timedOut bool) turnEnd {
+	return turnEnd{code: f.Code, timedOut: timedOut, framed: true, probe: f.Probe}
 }
 
 // turnEnd is how a turn ended.
@@ -633,6 +643,10 @@ type turnEnd struct {
 	// result: QEMU's own status says the VMM ended, never how the agent did.
 	// Reporting that as a clean turn is the silent-success the project forbids.
 	framed bool
+	// probe is the exit frame's: the guest's memory peak and pressure totals
+	// (kernel/guest-init/main.go exitProbe). It reaches the "guest exited" line
+	// only.
+	probe map[string]string
 }
 
 // guestTerminalExit reports whether the guest's exit code proves a retry cannot

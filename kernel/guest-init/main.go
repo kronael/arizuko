@@ -58,8 +58,9 @@ type frame struct {
 	Stdin []byte            `json:"stdin,omitempty"`
 	Line  string            `json:"line,omitempty"`
 	Code  int               `json:"code,omitempty"`
-	// Probe carries step 0's measurements. It is the only field the production
-	// turn does not use, and it is what `make bench-boot` reads.
+	// Probe carries measurements: step 0's on the ready frame, which is what
+	// `make bench-boot` reads, and the turn's memory on the exit frame
+	// (exitProbe).
 	Probe map[string]string `json:"probe,omitempty"`
 }
 
@@ -178,11 +179,12 @@ const (
 	// shortening the agent's window to make the frame arrive would trade a
 	// user's answer for a tidier status.
 	stopGrace = 10 * time.Second
-	// dropCachesEvery is how often the guest drops its clean page cache, so the
-	// free-page-reporting balloon hands those pages back to the host during the
-	// turn. A 2G guest is never under memory pressure, so without the drop every
-	// file the turn read stays resident in the host memfd until QEMU exits.
-	dropCachesEvery = 30 * time.Second
+	// memoryEvery is the guest's memory tick. On each one the guest samples the
+	// memory it holds into the turn's peak, then drops its clean page cache, so
+	// the free-page-reporting balloon hands those pages back to the host during
+	// the turn. A 2G guest is never under memory pressure, so without the drop
+	// every file the turn read stays resident in the host memfd until QEMU exits.
+	memoryEvery = 30 * time.Second
 )
 
 // The exit codes guest-init reports as its own.
@@ -284,7 +286,7 @@ func main() {
 	if err := startBridge(c, mcpPort); err != nil {
 		c.fail("guest-init: %v", err)
 	}
-	go dropCachesLoop("/proc/sys/vm/drop_caches", dropCachesEvery)
+	go memoryLoop("/proc/sys/vm/drop_caches", "/proc/meminfo", memoryEvery, &t.peak)
 	if err := writeToolEnv(guestRoot); err != nil {
 		c.fail("guest-init: %v", err)
 	}
@@ -686,9 +688,9 @@ func (c *ctl) logf(format string, a ...any) {
 
 // report sends the turn's one exit frame. RunResult.ExitCode IS this frame
 // (spec §"The turn"), so a turn without one has no result at all.
-func (c *ctl) report(code int) {
+func (c *ctl) report(code int, probe map[string]string) {
 	c.once.Do(func() {
-		if err := c.send(frame{Kind: kindExit, Code: code}); err != nil {
+		if err := c.send(frame{Kind: kindExit, Code: code, Probe: probe}); err != nil {
 			logf("guest-init: exit frame failed: %v", err)
 		}
 	})
@@ -698,7 +700,7 @@ func (c *ctl) report(code int) {
 // return: off() never does.
 func (c *ctl) fail(format string, a ...any) {
 	c.logf(format, a...)
-	c.report(initExit)
+	c.report(initExit, nil)
 	c.settle(ctlSettle)
 	off()
 }
@@ -709,6 +711,8 @@ type turn struct {
 	// pid is the agent's, 0 until it starts.
 	pid   atomic.Int32
 	stops sync.Once
+	// peak is the turn's memory peak, which memoryLoop samples.
+	peak memPeak
 }
 
 // read serves the host's frames for the rest of the turn, handing main the one
@@ -747,7 +751,7 @@ func (t *turn) stop() {
 		}
 		time.AfterFunc(stopGrace, func() {
 			t.c.logf("guest-init: the agent is still up %s after SIGTERM; powering off", stopGrace)
-			t.c.report(sigtermExit)
+			t.c.report(sigtermExit, t.memoryProbe())
 			off()
 		})
 	})
@@ -869,12 +873,12 @@ func run(t *turn, cmd *exec.Cmd) {
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.c.logf("guest-init: agent stderr: %v", err)
-		t.c.report(initExit)
+		t.c.report(initExit, nil)
 		return
 	}
 	if err := cmd.Start(); err != nil {
 		t.c.logf("guest-init: exec %s: %v", cmd.Path, err)
-		t.c.report(startExit(err))
+		t.c.report(startExit(err), nil)
 		return
 	}
 	t.pid.Store(int32(cmd.Process.Pid))
@@ -893,31 +897,105 @@ func run(t *turn, cmd *exec.Cmd) {
 		t.c.logf("guest-init: meminfo: %v", err)
 	} else {
 		t.c.logf("guest-init: meminfo %s", meminfoLine(b))
+		t.peak.sample(b)
 	}
-	t.c.report(exitCode(cmd.ProcessState))
+	t.c.report(exitCode(cmd.ProcessState), t.memoryProbe())
 }
 
-// dropCachesLoop writes 1 to drop_caches every interval for the rest of the turn:
-// the kernel frees clean, unmapped page cache, and tmpfs, dirty and mapped pages
-// stay. A failed write ends the loop, because a guest that refuses one refuses
-// them all.
-func dropCachesLoop(path string, every time.Duration) {
+// memoryLoop runs the memory tick for the rest of the turn. It samples meminfo
+// into peak, then writes 1 to drop_caches: the kernel frees clean, unmapped page
+// cache, and tmpfs, dirty and mapped pages stay. A refused read ends the
+// samples and a refused write ends the drops, because a guest that refuses one
+// refuses them all; the loop ends when both have ended.
+func memoryLoop(dropCaches, meminfo string, every time.Duration, peak *memPeak) {
 	tick := time.NewTicker(every)
 	defer tick.Stop()
+	sample, drop := true, true
 	for range tick.C {
-		if err := os.WriteFile(path, []byte("1"), 0o200); err != nil {
-			logf("guest-init: drop_caches: %v", err)
+		if sample {
+			b, err := os.ReadFile(meminfo)
+			if err != nil {
+				logf("guest-init: meminfo: %v", err)
+				sample = false
+			} else {
+				peak.sample(b)
+			}
+		}
+		if drop {
+			if err := os.WriteFile(dropCaches, []byte("1"), 0o200); err != nil {
+				logf("guest-init: drop_caches: %v", err)
+				drop = false
+			}
+		}
+		if !sample && !drop {
 			return
 		}
 	}
+}
+
+// memPeak is the most memory the guest held in the turn, in kB:
+// MemTotal - MemAvailable, the kernel's estimate of what no reclaim frees. The
+// page cache is not in it, and QEMU's resident set on the host (runed's
+// peakGuestKiB) cannot leave it out (BUGS `L986`). A sample on the tick misses
+// a peak between two ticks; the pressure totals in exitProbe do not.
+type memPeak struct{ kib atomic.Int64 }
+
+func (p *memPeak) sample(meminfo []byte) {
+	v := meminfoFields(meminfo)
+	total, err := strconv.ParseInt(v["MemTotal"], 10, 64)
+	if err != nil {
+		return
+	}
+	avail, err := strconv.ParseInt(v["MemAvailable"], 10, 64)
+	if err != nil {
+		return
+	}
+	used := total - avail
+	for {
+		old := p.kib.Load()
+		if used <= old || p.kib.CompareAndSwap(old, used) {
+			return
+		}
+	}
+}
+
+// memoryProbe is the exit frame's probe for this turn.
+func (t *turn) memoryProbe() map[string]string {
+	pressure, err := os.ReadFile("/proc/pressure/memory")
+	return exitProbe(t.peak.kib.Load(), pressure, err)
+}
+
+// exitProbe renders the turn's memory for the exit frame: the peak, and the
+// `total=` of the `some` and `full` lines of /proc/pressure/memory, the
+// microseconds in which some task, or every task, waited on memory. The guest
+// boots with psi=1 because the pinned kernel has CONFIG_PSI_DEFAULT_DISABLED
+// (runed/qemu.go qemuArgs); a guest without it reports the read's error.
+func exitProbe(peakKiB int64, pressure []byte, err error) map[string]string {
+	probe := map[string]string{"mem_peak_used_kib": strconv.FormatInt(peakKiB, 10)}
+	if err != nil {
+		probe["mem_pressure_error"] = err.Error()
+		return probe
+	}
+	for line := range strings.Lines(string(pressure)) {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || (fields[0] != "some" && fields[0] != "full") {
+			continue
+		}
+		for _, f := range fields[1:] {
+			if v, ok := strings.CutPrefix(f, "total="); ok {
+				probe["mem_"+fields[0]+"_total_us"] = v
+			}
+		}
+	}
+	return probe
 }
 
 // meminfoKeys are the /proc/meminfo fields the exit line carries: what the guest
 // still holds when the agent is gone, which is what RUNED_GUEST_MEM is sized from.
 var meminfoKeys = []string{"MemTotal", "MemFree", "Cached", "Shmem", "AnonPages", "SReclaimable"}
 
-// meminfoLine renders meminfoKeys as `Key=<kB>` pairs, in meminfoKeys order.
-func meminfoLine(meminfo []byte) string {
+// meminfoFields maps each /proc/meminfo field to its value, unit dropped.
+func meminfoFields(meminfo []byte) map[string]string {
 	values := map[string]string{}
 	for line := range strings.Lines(string(meminfo)) {
 		k, v, ok := strings.Cut(line, ":")
@@ -925,6 +1003,12 @@ func meminfoLine(meminfo []byte) string {
 			values[k] = strings.TrimSuffix(strings.TrimSpace(v), " kB")
 		}
 	}
+	return values
+}
+
+// meminfoLine renders meminfoKeys as `Key=<kB>` pairs, in meminfoKeys order.
+func meminfoLine(meminfo []byte) string {
+	values := meminfoFields(meminfo)
 	pairs := make([]string, 0, len(meminfoKeys))
 	for _, k := range meminfoKeys {
 		pairs = append(pairs, k+"="+values[k])

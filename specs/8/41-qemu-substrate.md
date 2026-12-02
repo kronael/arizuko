@@ -1036,6 +1036,10 @@ measurement decides two settings, not one. Each turn log carries the guest's
 `/proc/meminfo` at turn exit (the `guest-init: meminfo` line, `runed/README.md`
 step 8), which splits what the guest holds into page cache (`Cached`), tmpfs
 (`Shmem`) and process memory (`AnonPages`); `RUNED_GUEST_MEM` is set from it.
+The `guest exited` line carries the exit frame's `probe`: the turn's peak of
+`MemTotal - MemAvailable`, sampled every 30 s, and the `some` and `full`
+totals of `/proc/pressure/memory`, read with `psi=1` on the command line
+(BUGS `L986`). QEMU's resident set counts the page cache and these do not.
 
 ## Ties
 
