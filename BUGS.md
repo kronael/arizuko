@@ -14,7 +14,7 @@
 > so counting one as open overstates the queue.
 
 
-## L985 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
+## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two
 harnesses read `description` only: codex gets the prompt index that
@@ -1338,7 +1338,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L985` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
+- `L988` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
 - `L978` — routd refused to save a pending turn with no error, twice on sloth since 11-20; cause unmeasured.
