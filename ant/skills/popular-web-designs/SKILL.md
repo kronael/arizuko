@@ -38,7 +38,7 @@ Each template's notes block carries:
 - A CDN font substitute + Google Fonts `<link>` tag (ready to paste)
 - CSS font-family stacks for primary and monospace
 - Use the `Write` tool for the HTML; verify the rendered look with the
-  `agent-browser` skill (headless chromium screenshot of the `/pub/` URL)
+  `browse` skill (headless chromium screenshot of the `/pub/` URL)
 
 ## HTML Generation Pattern
 
@@ -79,7 +79,7 @@ Each template's notes block carries:
 Write the file with the `Write` tool to `~/public_html/<name>/index.html`,
 then confirm it serves: `curl -sI https://$WEB_HOST/pub/$ARIZUKO_GROUP_FOLDER/<name>/ | head -1`
 (MUST be 200). For visual accuracy, screenshot the live URL with the
-`agent-browser` skill.
+`browse` skill.
 
 ## Font Substitution Reference
 
