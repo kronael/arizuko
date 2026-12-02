@@ -46,8 +46,7 @@ SRC="$TOOLS/skills"
 DST="$HERE/skills"
 
 VENDORED=(
-  browse create-eval diagrams explore fable fin haiku humanize
-  merge opus scavenge sh sonnet tsx writing
+  browse diagrams humanize tsx
 )
 
 [ -d "$SRC" ] || { echo "no tools skills at $SRC (set TOOLS=)" >&2; exit 1; }
