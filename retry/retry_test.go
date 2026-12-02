@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -87,6 +88,7 @@ func TestHTTPFailureErrorTree(t *testing.T) {
 		{"wrapped timeout", &url.Error{Op: "GET", Err: fmt.Errorf("wrapped: %w", os.ErrDeadlineExceeded)}, "timeout"},
 		{"nested false timeout", falseTimeout{context.DeadlineExceeded}, "timeout"},
 		{"joined transport", errors.Join(errors.New("dependency down"), syscall.ECONNRESET), "transient"},
+		{"full disk", fmt.Errorf("serve turn mcp: %w", &fs.PathError{Op: "mkdir", Path: "/x", Err: syscall.ENOSPC}), "transient"},
 		{"canceled before timeout", errors.Join(context.DeadlineExceeded, context.Canceled), "canceled"},
 		{"explicit permanent before timeout", errors.Join(context.DeadlineExceeded, &Error{Failure: Failure{Kind: "permanent"}, Err: errors.New("refused")}), "permanent"},
 		{"joined TLS", errors.Join(errors.New("dependency down"), x509.UnknownAuthorityError{}), "permanent"},
