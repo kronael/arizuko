@@ -39,3 +39,10 @@ For the readme agent: list what changed (file + one-liner each).
 - NEVER do improvement work yourself — delegate to the improve agent
 - NEVER summarize user intent — pass the original request
 - Skip commit only if no file changes
+- ALWAYS re-derive a delegated finding with a differently shaped query than
+  the report used (by file where it counted lines, by AST where it grepped)
+  before you act on it
+- NEVER read an empty result as "none" until the same query has returned a
+  hit where one belongs
+- ALWAYS name the outcome that would fail a check before you run it; a check
+  that cannot fail leaves the claim open
