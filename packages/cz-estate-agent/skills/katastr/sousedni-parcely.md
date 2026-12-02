@@ -8,7 +8,7 @@ Použij pro: druh pozemku, výměra, ÚP (zastavitelnost), BPEJ + **úřední ce
 (= kotva pro land rate v ocenění), záplavy, vzdálenost k sítím, budovy, a hlavně
 mapování SOUSEDNÍCH parcel pro pacht/odkup.
 
-## Kroky (přes agent-browser skill)
+## Kroky (přes browse skill)
 
 1. GPS nemovitosti vezmi z inzerátu (ne z geokodéru středu obce).
 2. Otevři `https://katastrnemovitosti.cz/mapa/#18/<lat>/<lon>` → klik do mapy vybere parcelu.
