@@ -43,11 +43,8 @@ ls ~/facts/ 2>/dev/null | head -20
 ```
 
 Read the 2 most recent diary files. Scan fact filenames; read any
-relevant to the topic. If the user references an unrecognized name:
-
-```bash
-grep -ril "<term>" ~/diary/ ~/facts/ ~/users/ 2>/dev/null | head -5
-```
+relevant to the topic. If the user references an unrecognized name, ALWAYS
+run `/recall-memories <term>`; it also searches `~/episodes/`.
 
 Delete a fact that is wrong; refresh a stale one as CLAUDE.md § Memory
 stores says.
