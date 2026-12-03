@@ -359,6 +359,7 @@ func TestGuestTurnOverCtl(t *testing.T) {
 				Mounts: []core.Mount{
 					{Host: home, Container: core.ContainerHome},
 					{Host: entry, Container: "/usr/local/bin/probe", RO: true},
+					{Host: filepath.Join(cfg.IpcDir, "solo", "inbox"), Container: ipcMount},
 				},
 				Env:   env,
 				Stdin: []byte("turn-stdin\n"), Egress: []string{cfg.Name},
