@@ -14,12 +14,15 @@ turn from these two files (`runed/README.md` § The guest's turn, step by step).
 - `kernel.config`, the resolved configuration, kept so the artifact names
   what produced it.
 
-The base configuration is Firecracker's 6.1 microvm config, pinned to a
-Firecracker tag in `Dockerfile`. `arizuko.fragment` is the delta on top of it.
-Every driver a turn needs is built in, never a module, because the initrd
-carries no module loader. `check-config.sh` runs after `olddefconfig` and fails
-the build when the resolved config dropped a line the fragment asked for, or
-when the fragment disables a symbol Kconfig does not declare.
+The configuration is `make allnoconfig` with `arizuko.fragment` as
+`KCONFIG_ALLCONFIG`: an option the fragment does not name is off, so the
+fragment is the whole feature set of the guest kernel. Every driver a turn
+needs is built in, never a module, because the initrd carries no module loader.
+`check-config.sh` runs on the resolved config and fails the build when it
+dropped a line the fragment asked for, or when the fragment disables a symbol
+Kconfig does not declare. An option needs a line in the fragment and a reason
+beside it: a turn tool that needs a kernel feature the fragment leaves out
+fails inside the guest, not at build time.
 
 ## The key is every input
 

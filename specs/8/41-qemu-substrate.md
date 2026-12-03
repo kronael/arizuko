@@ -611,11 +611,15 @@ the build cache such a stage would live in: the spec would tell the operator to
 throw away the kernel. A directory keyed by version and config hash is rebuilt
 only when its key changes and survives every prune.
 
-`make kernel` builds a pinned Linux 6.1 from Firecracker's
-`microvm-kernel-ci-x86_64-6.1.config`
-(github.com/firecracker-microvm/firecracker/tree/main/resources/guest_configs)
-plus arizuko's fragment: `VIRTIO_FS`, `FUSE_FS`, `VIRTIO_VSOCKETS`,
-`OVERLAY_FS`, `VIRTIO_MMIO`, `VIRTIO_NET`, built in, no modules.
+`make kernel` builds a pinned Linux 6.1 with `make allnoconfig` and
+`kernel/arizuko.fragment` as `KCONFIG_ALLCONFIG`: every option the fragment
+does not name is off, so the fragment is the guest's whole feature set. It
+names the microvm platform (KVM guest, kvm-clock, ACPI discovery and power-off),
+the devices (`VIRTIO_MMIO`, `VIRTIO_FS`, `VIRTIO_VSOCKETS`, `VIRTIO_NET`,
+`VIRTIO_BALLOON`), the root (`OVERLAY_FS`, `TMPFS`, devpts), `ip=`, PSI, and the
+process ABI the release rootfs uses. It leaves out modules, the block layer,
+cgroups, netfilter, LSMs, CPU mitigations, KASLR and every driver for hardware
+a microvm does not have; PCI stays for the q35 variant of the paired boot test.
 `CONFIG_KERNEL_LZ4=y` selects kernel compression. The build validates the resolved
 config against `kernel/arizuko.fragment` with `kernel/check-config.sh` before
 compilation. The artifact holds `bzImage`, `kernel.config`, and a gzip initrd
@@ -670,21 +674,14 @@ any of them. Measured on hel1v5 (the krons host) 2026-09-23.
   writes `1` to `/proc/sys/vm/drop_caches` every 30 s during the turn and the
   balloon returns the clean cache it frees; tmpfs, dirty and mapped pages stay.
   The pinned kernel needs `CONFIG_VIRTIO_BALLOON=y` and `CONFIG_PAGE_REPORTING=y`.
-  Both come from Firecracker's base config; `kernel/arizuko.fragment` names
-  neither, so a base-config bump can remove them without a failed build. The
+  `kernel/arizuko.fragment` names both, so a build without them fails. The
   size of the saving is not measured: compare `Peak guest memory` of the same
   turn before and after. A page reported while virtiofsd maps the same memfd
   is not yet tested under load; the boot tests pass with the device.
-- **A pty works, and it rests on an INHERITED config value.** The guest mounts
-  `devpts` at `/dev/pts`, because a pty is allocated by opening `/dev/ptmx` and
-  then the numbered slave, and without the mount that second open is `ENOENT`.
-  Measured 2026-09-24 in the BUILT artifact rather than read off the fragment:
-  `kernel.config` carries `CONFIG_UNIX98_PTYS=y` and `CONFIG_TTY=y`, inherited
-  from Firecracker's base config, and `kernel/arizuko.fragment` names neither. So
-  a base-config bump can take ptys away silently. Both are pinned in the fragment
-  at the next kernel rebuild — not now, because pinning a value that is already
-  set changes the `KERNEL_KEY` and costs the operator 30–60 minutes of both vCPUs
-  for no change in the artifact.
+- **A pty works.** The guest mounts `devpts` at `/dev/pts`, because a pty is
+  allocated by opening `/dev/ptmx` and then the numbered slave, and without the
+  mount that second open is `ENOENT`. `kernel/arizuko.fragment` names
+  `CONFIG_TTY=y` and `CONFIG_UNIX98_PTYS=y`.
 - **The tmpfs overlay upper is inside `-m`, and it is capped.** The guest's
   writable layer outside its shares is RAM, so an agent that unpacks a large
   dependency tree outside `/tmp` and its home consumes the guest's memory rather

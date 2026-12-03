@@ -25,14 +25,14 @@ do
       fi
       if grep -Eq "^CONFIG_${symbol}=" "$resolved"
       then
-        echo "kernel: requested CONFIG_$symbol=n, but olddefconfig enabled it" >&2
+        echo "kernel: requested CONFIG_$symbol=n, but the resolved config enabled it" >&2
         exit 1
       fi
       ;;
     *)
       if ! grep -Fxq "$expected" "$resolved"
       then
-        echo "kernel: olddefconfig did not keep $expected" >&2
+        echo "kernel: the resolved config did not keep $expected" >&2
         exit 1
       fi
       ;;

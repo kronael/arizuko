@@ -1,76 +1,123 @@
-# arizuko guest kernel fragment (spec 8/41 §"The image and the guest kernel").
-# Every driver the turn needs is built IN, never a module: the initrd carries
-# guest-init and nothing else, so a module has nothing to load it.
-# Measured 2026-09-24: the distro kernel ships these three as =m and a guest on
-# it answers AF_VSOCK with "address family not supported".
-# CONFIG_KERNEL_GZIP is not set
+# arizuko guest kernel (spec 8/41 §"The image and the guest kernel").
+# The build is `make allnoconfig` with this file as KCONFIG_ALLCONFIG: every
+# option not named here is off, so this file IS the kernel's feature set, and
+# check-config.sh fails the build when the resolved config dropped a line.
+# Every driver is built in; the initrd carries no module loader.
+
+# --- platform: a 64-bit KVM guest on QEMU microvm
+CONFIG_64BIT=y
+CONFIG_SMP=y
+CONFIG_NR_CPUS=16
+CONFIG_HYPERVISOR_GUEST=y
+CONFIG_PARAVIRT=y
+CONFIG_PARAVIRT_SPINLOCKS=y
+# kvm-clock is the clocksource and the wall clock at boot; no RTC driver.
+CONFIG_KVM_GUEST=y
+CONFIG_PARAVIRT_CLOCK=y
+CONFIG_X86_X2APIC=y
+CONFIG_HIGH_RES_TIMERS=y
+CONFIG_NO_HZ_IDLE=y
+CONFIG_JUMP_LABEL=y
+# RDRAND seeds the CRNG at boot, so getrandom() never blocks in the turn.
+CONFIG_RANDOM_TRUST_CPU=y
+# The guest is not a boundary: the VM is, and guest root is clamped by the
+# host's virtiofsd. Mitigations would only tax every syscall the agent makes.
+# CONFIG_CPU_MITIGATIONS is not set
+# CONFIG_RANDOMIZE_BASE is not set
+# CONFIG_MODULES is not set
 CONFIG_KERNEL_LZ4=y
-CONFIG_VIRTIO=y
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_GZIP=y
+
+# --- device discovery and power-off
+# microvm's ACPI tables list the virtio-mmio devices and carry power-off.
+CONFIG_ACPI=y
 CONFIG_VIRTIO_MENU=y
+CONFIG_VIRTIO=y
 CONFIG_VIRTIO_MMIO=y
-# The guest finds microvm's mmio devices from the kernel command line, not from
-# ACPI. Measured 2026-09-24 on QEMU 7.2.22: -M microvm,acpi=on publishes a 365-byte
-# DSDT that declares no virtio device at all, and the guest logs no virtio-mmio
-# line, so a vsock connect fails with ENODEV. This option is what makes
-# `virtio_mmio.device=<size>@<base>:<irq>` on the command line work.
-CONFIG_VIRTIO_MMIO_CMDLINE_DEVICES=y
-# PCI, because the q35 fallback needs it and the Firecracker base turns it off.
-# Measured 2026-09-24: on -M microvm the guest registers every mmio slot from the
-# command line and still binds no device, so vsock stays ENODEV; q35 with
-# virtio-pci is the path that enumerates. Setting CONFIG_PCI here also un-drops
-# CONFIG_VIRTIO_PCI, which the base config silently discarded.
+# PCI for the q35 variant `make bench-boot` compares microvm against.
 CONFIG_PCI=y
 CONFIG_PCI_MSI=y
 CONFIG_VIRTIO_PCI=y
-CONFIG_VIRTIO_PCI_LEGACY=y
-CONFIG_VIRTIO_PCI=y
-CONFIG_VIRTIO_PCI_LEGACY=y
-CONFIG_VIRTIO_BLK=y
-CONFIG_VIRTIO_NET=y
-CONFIG_VIRTIO_CONSOLE=y
-# virtio-fs: the one share the staging tree is exported through.
+# virtio-balloon with free-page reporting returns freed guest pages to the host.
+CONFIG_MEMORY_BALLOON=y
+CONFIG_VIRTIO_BALLOON=y
+CONFIG_PAGE_REPORTING=y
+
+# --- console: the serial port, never a virtual terminal
+CONFIG_EXPERT=y
+CONFIG_PRINTK=y
+CONFIG_PRINTK_TIME=y
+CONFIG_EARLY_PRINTK=y
+CONFIG_TTY=y
+CONFIG_UNIX98_PTYS=y
+CONFIG_SERIAL_8250=y
+CONFIG_SERIAL_8250_CONSOLE=y
+CONFIG_SERIAL_8250_NR_UARTS=1
+CONFIG_SERIAL_8250_RUNTIME_UARTS=1
+# CONFIG_VT is not set
+
+# --- the shares and the root: virtio-fs, overlay on tmpfs, no block layer
 CONFIG_FUSE_FS=y
 CONFIG_VIRTIO_FS=y
-# vsock: the ctl and mcp transport, CID-pinned by the host.
-CONFIG_VSOCKETS=y
-CONFIG_VSOCKETS_DIAG=y
-CONFIG_VIRTIO_VSOCKETS=y
-CONFIG_VIRTIO_VSOCKETS_COMMON=y
-# overlayfs: root share read-only as lower, tmpfs as upper.
 CONFIG_OVERLAY_FS=y
+CONFIG_SHMEM=y
 CONFIG_TMPFS=y
 CONFIG_TMPFS_POSIX_ACL=y
 CONFIG_TMPFS_XATTR=y
-# The guest is one process from boot to power-off; it needs a console and a
-# reboot path (reboot=t triple fault, spec §"The turn" step 9) and no more.
-CONFIG_SERIAL_8250=y
-CONFIG_SERIAL_8250_CONSOLE=y
-# No virtual terminal. A microvm guest has no video, and CONFIG_VT=y makes
-# /dev/console route to the VT instead of the serial port: the kernel's printk
-# still reaches ttyS0 because it writes every registered console, but a userspace
-# write to /dev/console lands on an invisible CGA text screen. Measured
-# 2026-09-24: guest-init's every line vanished while its mount syscalls appeared
-# in the kernel log from the same function.
-CONFIG_EXPERT=y
-# CONFIG_VT is not set
-# CONFIG_VGA_CONSOLE is not set
-CONFIG_PRINTK=y
+CONFIG_PROC_FS=y
+CONFIG_PROC_SYSCTL=y
+CONFIG_PROC_PAGE_MONITOR=y
+CONFIG_SYSFS=y
+CONFIG_FILE_LOCKING=y
+CONFIG_INOTIFY_USER=y
+# CONFIG_BLOCK is not set
+
+# --- network: one static address from ip=, vsock for ctl and mcp
+CONFIG_NET=y
+CONFIG_UNIX=y
+CONFIG_INET=y
+CONFIG_IPV6=y
+# CONFIG_IPV6_SIT is not set
+CONFIG_IP_PNP=y
+CONFIG_NETDEVICES=y
+CONFIG_NET_CORE=y
+CONFIG_VIRTIO_NET=y
+CONFIG_VSOCKETS=y
+CONFIG_VIRTIO_VSOCKETS=y
+
+# --- the process ABI the agent's userland expects
+CONFIG_MULTIUSER=y
 CONFIG_BINFMT_ELF=y
-CONFIG_BLK_DEV_INITRD=y
-CONFIG_RD_GZIP=y
-CONFIG_EPOLL=y
+CONFIG_BINFMT_SCRIPT=y
+CONFIG_POSIX_TIMERS=y
 CONFIG_FUTEX=y
+CONFIG_EPOLL=y
 CONFIG_SIGNALFD=y
 CONFIG_TIMERFD=y
 CONFIG_EVENTFD=y
-CONFIG_SHMEM=y
-CONFIG_PROC_FS=y
-CONFIG_SYSFS=y
-CONFIG_DEVTMPFS=y
-CONFIG_DEVTMPFS_MOUNT=y
-CONFIG_UNIX=y
-CONFIG_INET=y
-CONFIG_NET=y
-CONFIG_PACKET=y
-# No module loader at all: a kernel that cannot load a module cannot be asked to.
-# CONFIG_MODULES is not set
+CONFIG_AIO=y
+CONFIG_IO_URING=y
+CONFIG_ADVISE_SYSCALLS=y
+CONFIG_MEMBARRIER=y
+CONFIG_RSEQ=y
+CONFIG_KCMP=y
+CONFIG_SYSVIPC=y
+CONFIG_POSIX_MQUEUE=y
+CONFIG_BASE_FULL=y
+CONFIG_ELF_CORE=y
+CONFIG_COREDUMP=y
+CONFIG_VM_EVENT_COUNTERS=y
+CONFIG_KALLSYMS=y
+# Namespaces and seccomp-bpf.
+CONFIG_NAMESPACES=y
+CONFIG_UTS_NS=y
+CONFIG_IPC_NS=y
+CONFIG_USER_NS=y
+CONFIG_PID_NS=y
+CONFIG_NET_NS=y
+CONFIG_SECCOMP=y
+CONFIG_SECCOMP_FILTER=y
+# /proc/pressure/memory for the exit frame; runed passes psi=1.
+CONFIG_PSI=y
+CONFIG_PSI_DEFAULT_DISABLED=y

@@ -152,7 +152,7 @@ Tunables, with their defaults:
 
 The CID space and the vsock port space belong to the host, not to the instance. Two instances on one host that both start at CID 3 and port 5555 ask for the same values. The second turn then fails with "address already in use". So each instance needs its own `RUNED_VSOCK_CID_BASE` and `RUNED_VSOCK_PORT_BASE`.
 
-The machine is an ACPI microvm with modern virtio-MMIO transports and a shared memfd bound through `memory-backend=mem`. A `virtio-balloon-device` with `free-page-reporting=on` gives pages that the guest frees back to the host during the turn. Page cache is not free memory, so `guest-init` writes `1` to `/proc/sys/vm/drop_caches` every 30 seconds during the turn; the kernel then frees the clean page cache and the balloon returns those pages. Tmpfs content, dirty pages and mapped pages stay. The pinned kernel must set `CONFIG_VIRTIO_BALLOON` and `CONFIG_PAGE_REPORTING`; the Firecracker base config sets both. ACPI supplies device discovery and poweroff. The kernel command line uses `loglevel=5`, which keeps warnings and errors. The pinned kernel uses LZ4 compression.
+The machine is an ACPI microvm with modern virtio-MMIO transports and a shared memfd bound through `memory-backend=mem`. A `virtio-balloon-device` with `free-page-reporting=on` gives pages that the guest frees back to the host during the turn. Page cache is not free memory, so `guest-init` writes `1` to `/proc/sys/vm/drop_caches` every 30 seconds during the turn; the kernel then frees the clean page cache and the balloon returns those pages. Tmpfs content, dirty pages and mapped pages stay. The pinned kernel must set `CONFIG_VIRTIO_BALLOON` and `CONFIG_PAGE_REPORTING`; `kernel/arizuko.fragment` names both. ACPI supplies device discovery and poweroff. The kernel command line uses `loglevel=5`, which keeps warnings and errors. The pinned kernel uses LZ4 compression.
 
 PID 1 is the static Go binary `guest-init` in the initrd. The release rootfs supplies the Debian and Node userspace and the agent tools. Each turn uses that rootfs read-only with a temporary writable overlay.
 
@@ -163,6 +163,8 @@ The frame precedes root assembly and agent startup; it does not measure model re
 `make bench-boot` exercises the production renderer, guest control, mount behavior, egress policy, and cleanup.
 [Boot tests](qemu_boot_test.go), [turn proof](qemu_turn_boot_test.go), and [control tests](vmctl_test.go) hold the assertions.
 Local documentation checks do not execute those KVM tests or reproduce a performance result.
+`BENCH_MODE=kernel` boots two kernel builds in alternating pairs: `KERNEL_DIR` holds the runed artifact plus `base/bzImage` and `candidate/bzImage`, and `kernel-trace` adds the console and QEMU trace timings.
+Measured 2026-12-02 on the 2-vCPU sloth/krons host at load average 10-13, 10 pairs: the Firecracker-based kernel (bzImage 9.1 MB) p50 3394 ms, p90 3969 ms; the allnoconfig kernel (bzImage 3.8 MB) p50 2216 ms, p90 2639 ms.
 Two integration limits remain: a live guest-observable smoke test and recovery after an abrupt daemon crash.
 
 ## Health signal
