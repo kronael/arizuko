@@ -14,19 +14,6 @@
 > so counting one as open overstates the queue.
 
 
-## L992 — the `post` tool text and `self/mcp.md` name Discord, and discd refuses `post` (2026-12-03, open)
-
-The `post` tool description says "discord channel message" (`ipc/ipc.go`
-`registerRaw("post", …)`), and `ant/skills/self/mcp.md` lists `post` as
-"(discord, …)". discd refuses it: `discd/bot.go` `(*bot).Post` returns
-`chanlib.Unsupported("post", "discord", …)` with the hint to `send` to the
-channel JID. whapd and emaid refuse it too; teled (text only) and slakd send it
-as a message to the chat. **Measured:** `grep -rn 'func (.*) Post(' --include=*.go`
-and whapd `server.ts` `case '/post'` at c96c793b75ba71c3737de73adfd932d67f598f0b;
-agent report S 11-30 (discord-post-capability). **Fix:** name the adapters
-that take `post`, and say that on Discord `send` to the channel JID makes the
-post.
-
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two

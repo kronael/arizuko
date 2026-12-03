@@ -32,7 +32,7 @@ action did not run, include any reviewer's note, and NEVER retry the call.
 | `reply`          | Reply to the current conversation; returns `id`. GitHub requires `replyToId` with the message ID. Other platforms use the current conversation when omitted. |
 | `send_file`      | Send a file from workspace to user as platform-native attachment; returns `id` |
 | `send_voice`     | Synthesize text and deliver as voice (Telegram/WhatsApp PTT, Discord audio) |
-| `post`           | Create a new top-level post on a feed/timeline (discord, …)     |
+| `post`           | Create a new top-level post in a chat (Slack; Telegram, text only). On Discord, `send` to the channel JID instead |
 | `like`           | Like/favourite/react to an existing message                               |
 | `dislike`        | Endorse-negative (discord 👎, telegram 👎, whatsapp 👎)   |
 | `delete`         | Delete a message previously created by this agent                         |
