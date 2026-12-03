@@ -22,7 +22,7 @@ from gather_discord import read_env
 
 HOME = os.environ.get("HOME", "/home/node")
 MINUTES = config.load()["post_jid"]  # the one chat the digest posts to
-GONE_MARKERS = ("Unknown Message", "10008", "404")
+GONE_MARKERS = ("Unknown Message", "10008", "404", "50005")
 
 
 def build_plan(blocks, slots):

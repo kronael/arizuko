@@ -14,18 +14,6 @@
 > so counting one as open overstates the queue.
 
 
-## L994 — the digest stops on a slot whose message the bot can no longer edit (2026-12-03, open)
-
-`packages/company-brain/skills/digest/scripts/post_blocks.py` treats an edit
-error as "message gone" only on `GONE_MARKERS = ("Unknown Message", "10008",
-"404")`. Discord answers an edit of a message with another author with code
-50005 (seen after the bot app changed), so `apply_plan` records
-`Failed: edit …`, sends nothing new, and the state stays behind. **Measured:**
-`tests/digest_post_test.go::TestDigestPostEditOfAnotherAuthorSendsNew` fails at
-c96c793b75ba71c3737de73adfd932d67f598f0b with `Failed: edit intro 111: discord
-edit: HTTP 403 Forbidden, {… "code": 50005}`; agent report SD 11-06.
-**Fix:** add `"50005"` to `GONE_MARKERS`.
-
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two
