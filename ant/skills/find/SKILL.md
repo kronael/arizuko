@@ -76,7 +76,12 @@ is silent: no chat output, no `<status>` block, no Step 1 and no Step 3.
    oldest first, at most 10.
 2. Run Step 2 on them. A file without frontmatter gets the shape from its
    body and its sources, or fails check 1.
-3. A pass sets `verified_at` to today. A fail is corrected from the source
+3. A source that the egress proxy refuses (403 on every path of its host,
+   or a failed connect, curl `000`) is unverifiable, not a fail. ALWAYS
+   keep that file unchanged, `verified_at` included, and add one `/diary`
+   line that names the host and the files kept. NEVER delete or rewrite a
+   fact for that reason.
+4. A pass sets `verified_at` to today. A fail is corrected from the source
    and checked again, or deleted.
 
 ## Step 3: Answer
