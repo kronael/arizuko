@@ -14,6 +14,16 @@
 > so counting one as open overstates the queue.
 
 
+## L995 — `/solve` looks up an unknown name with a bare grep, not `/recall-memories` (2026-12-03, open)
+
+`ant/skills/solve/SKILL.md` § 2 Recall handles a name the agent does not know
+with `grep -ril "<term>" ~/diary/ ~/facts/ ~/users/ | head -5`. That grep
+skips `~/episodes/` and the `summary:` lines `/recall-memories` reads, so a
+name known only from an episode reads as unknown. **Measured:** line 49 at
+c96c793b75ba71c3737de73adfd932d67f598f0b; `ant/skills/recall-memories/SKILL.md`
+searches `~/facts/`, `~/diary/`, `~/users/` and `~/episodes/`; agent report
+SA 05-27. **Fix:** call `/recall-memories <term>` instead of the grep.
+
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two
