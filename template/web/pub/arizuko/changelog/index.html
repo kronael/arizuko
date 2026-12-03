@@ -30,6 +30,16 @@
 
       <p>What shipped, dated, terse. Reverse chronological. The chat broadcast for each release lives at the top of every block; the bullets below expand it for operators.</p>
 
+      <h2>arizuko v0.75.37 <span class="dim">&mdash; 3 December 2026</span></h2>
+      <p>The guest kernel is cut to what an agent uses, so a turn starts about a third sooner; the agent reviews an assigned pull request to a verdict; a full disk no longer stops a turn.</p>
+      <ul>
+        <li><strong>Boot</strong> &mdash; the guest kernel is built from allnoconfig plus one fragment: bzImage 3.8 MB instead of 9.1 MB, boot p50 1050 ms instead of 1591 ms.</li>
+        <li><strong>Review</strong> &mdash; an assigned pull request or a review request runs <code>/refine</code> to convergence, then submits APPROVE or REQUEST_CHANGES.</li>
+        <li><strong>Retry</strong> &mdash; a turn that fails on a full disk retries with the normal backoff instead of stopping.</li>
+        <li><strong>Skills</strong> &mdash; <code>/refine</code> is the kronael/tools v0.5.23 skill, copied unchanged.</li>
+      </ul>
+      <p class="note">Full notes: <a href="https://github.com/kronael/arizuko/blob/main/CHANGELOG.md#v07537--2026-12-03">CHANGELOG &sect; v0.75.37</a>.</p>
+
       <h2>arizuko v0.75.36 <span class="dim">&mdash; 2 December 2026</span></h2>
       <p>When a tool fills the guest, the kernel kills the tool and the turn continues; two chats of one folder keep their input order.</p>
       <ul>
@@ -675,7 +685,7 @@
 
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/changelog/index.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-12-01">2026-12-01</time>
+        &middot; updated <time class="docs-updated" datetime="2026-12-02">2026-12-02</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

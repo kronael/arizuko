@@ -13,8 +13,30 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.37] — 2026-12-03
+
+> arizuko v0.75.37 — a guest boots in about 1 s, and an assigned pull request gets a review verdict
+>
+> The guest kernel is cut to what an agent uses, so a turn starts about a third sooner; the agent reviews an assigned pull request to a verdict; a full disk no longer stops a turn.
+>
+> • Boot — the guest kernel is built from allnoconfig plus one fragment: bzImage 3.8 MB instead of 9.1 MB, boot p50 1050 ms instead of 1591 ms.
+> • Review — an assigned pull request or a review request runs `/refine` to convergence, then submits APPROVE or REQUEST_CHANGES.
+> • Retry — a turn that fails on a full disk retries with the normal backoff instead of stopping.
+> • Skills — `/refine` is the kronael/tools v0.5.23 skill, copied unchanged.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Fixed
+
+- **A full disk no longer stops a turn.** `retry` classes `ENOSPC` as
+  transient, so routd retries the turn with the normal backoff (L989).
+
 ### Changed
 
+- **A smaller, faster guest kernel.** `kernel/Dockerfile` runs `allnoconfig`
+  with `kernel/arizuko.fragment`; 510 options instead of 1204. Modules, the
+  block layer, cgroups, netfilter, namespaces, seccomp, KASLR and CPU
+  speculation mitigations are off: the VM is the security boundary.
 - **An assigned pull request gets a review verdict.** An assignment or a
   review request runs `/refine` until a fresh audit finds nothing to fix,
   three rounds at most, then submits `APPROVE` or `REQUEST_CHANGES` on the
