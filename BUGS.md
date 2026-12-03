@@ -14,6 +14,19 @@
 > so counting one as open overstates the queue.
 
 
+## L993 — `/find stale` deletes a fact whose source the egress proxy refuses (2026-12-03, open)
+
+`ant/skills/find/SKILL.md` § Stale step 3: a fact that fails Step 2 is
+"corrected from the source and checked again, or deleted". Check 2 fails when a
+source URL does not return 200, and the egress proxy answers 403 on every path
+of a host the folder may not reach (or the connect fails, curl `000`). The skill
+has no rule for that case, so a folder without the grant deletes facts that are
+true. **Measured:** `grep -n -i '403\|proxy\|egress' ant/skills/find/SKILL.md`
+finds nothing at c96c793b75ba71c3737de73adfd932d67f598f0b; `rhias/trip` holds no
+network grant (only `web:publish`) and none of its 20 fact hosts is allowed
+(agent report KT 11-30 find-stale-egress-denied). **Fix:** a proxy refusal is
+"unverifiable": keep the file unchanged and log one line.
+
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two
