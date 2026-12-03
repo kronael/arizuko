@@ -132,7 +132,8 @@ in `schedule_test.go` cover firing and retry behavior.
 `loop.go` declares `Addressed` once and stores it on the turn. A person using
 a direct web chat, a leading name route or a trigger route addresses the
 folder. Direct hooks and bare-folder messages do not. Observation routes,
-engagement alone, scheduled senders and system senders create no addressed
+engagement alone, scheduled senders, system senders and any verb other than
+`message` or `mention` (a reaction, a join, a `merge`) create no addressed
 obligation. `TestResolve_Addressed` in [loop_test.go](loop_test.go) covers
 these distinctions.
 

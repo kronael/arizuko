@@ -14,22 +14,6 @@
 > so counting one as open overstates the queue.
 
 
-## L996 — a turn started by an event verb owes a reply to its origin chat (2026-12-03, open)
-
-`routd/loop.go` `routedFolder` sets `Addressed: true` for any trigger route
-whatever the row's verb. A default-branch push arrives from gitd as
-`verb=merge` with sender `github:<login>` (`gitd/event.go:403`), so
-`isSystemTrigger` does not clear it. `turnDelivered` (`routd/turns.go`)
-counts only a reply to the origin chat or a message action, and the origin
-is `github:<owner>/<repo>`, which gitd refuses as a reply target
-(`gitd/bot.go:320-322`, L947). **Measured:** route 101 on sloth,
-`chat_jid=github:vumilan/morha verb=merge -> sloth`, a trigger route; agent
-reports S 11-14 (x3) and S 11-18: every merge turn got the `[deliver]` nudge
-after its Discord post succeeded. The verbs a person writes to be answered
-are `message` and `mention` (the set `chatReads.engaged` already rides the
-window on). **Fix:** a row whose verb is neither is not addressed, in the one
-place `resolveRows` already clears `Addressed` for system senders.
-
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two

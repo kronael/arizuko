@@ -537,7 +537,8 @@ func doSetRoutes(t *testing.T, db *DB, routes []core.Route) {
 
 // TestResolve_Addressed pins the distinctions in routd/README.md,
 // "Addressed turns share one delivery decision". The observe rule on an engaged
-// chat is BUGS L445: nobody spoke to the folder, so its turn owes no answer.
+// chat is BUGS L445: nobody spoke to the folder, so its turn owes no answer. An
+// event verb on a trigger route is BUGS L996: a merge has no one to answer.
 func TestResolve_Addressed(t *testing.T) {
 	const slack = "slack:T/C"
 	tests := []struct {
@@ -548,19 +549,23 @@ func TestResolve_Addressed(t *testing.T) {
 		engaged  bool
 		wantOK   bool
 		wantAddr bool
+		verb     string
 	}{
-		{"direct web", "web:eng", "u1", "", false, true, true},
-		{"direct hook", "hook:eng/events", "u1", "", false, true, false},
-		{"bare folder", "eng", "u1", "", false, true, false},
-		{"trigger route", slack, "u1", "eng", false, true, true},
-		{"trigger route on an engaged chat", slack, "u1", "eng", true, true, true},
-		{"observe route", slack, "u1", "eng?observe", false, false, false},
-		{"observe route on an engaged chat", slack, "u1", "eng?observe", true, true, false},
-		{"engaged chat with no route", slack, "u1", "", true, true, false},
-		{"timed-isolated sender on a trigger route", slack, "timed-isolated:cron", "eng", false, true, false},
-		{"plain timed sender on a trigger route", slack, "timed", "eng", false, true, false},
-		{"system sender on a trigger route", slack, "system:boot", "eng", false, true, false},
-		{"timed sender on a web chat", "web:eng", "timed", "", false, true, false},
+		{"direct web", "web:eng", "u1", "", false, true, true, "message"},
+		{"direct hook", "hook:eng/events", "u1", "", false, true, false, "message"},
+		{"bare folder", "eng", "u1", "", false, true, false, "message"},
+		{"trigger route", slack, "u1", "eng", false, true, true, "message"},
+		{"trigger route on an engaged chat", slack, "u1", "eng", true, true, true, "message"},
+		{"observe route", slack, "u1", "eng?observe", false, false, false, "message"},
+		{"observe route on an engaged chat", slack, "u1", "eng?observe", true, true, false, "message"},
+		{"engaged chat with no route", slack, "u1", "", true, true, false, "message"},
+		{"timed-isolated sender on a trigger route", slack, "timed-isolated:cron", "eng", false, true, false, "message"},
+		{"plain timed sender on a trigger route", slack, "timed", "eng", false, true, false, "message"},
+		{"system sender on a trigger route", slack, "system:boot", "eng", false, true, false, "message"},
+		{"timed sender on a web chat", "web:eng", "timed", "", false, true, false, "message"},
+		{"mention on a trigger route", slack, "u1", "eng", false, true, true, "mention"},
+		{"merge on a trigger route", slack, "u1", "eng", false, true, false, "merge"},
+		{"reaction on a trigger route", slack, "u1", "eng", false, true, false, "like"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -578,7 +583,7 @@ func TestResolve_Addressed(t *testing.T) {
 			}
 			got := srv.loop.resolve(tt.jid, core.Message{
 				ID: "m", ChatJID: tt.jid, Sender: tt.sender, Content: "hi",
-				Timestamp: time.Now().UTC(), Verb: "message",
+				Timestamp: time.Now().UTC(), Verb: tt.verb,
 			})
 			if got.ok != tt.wantOK || got.Addressed != tt.wantAddr {
 				t.Fatalf("resolve = {ok:%v addressed:%v}, want {ok:%v addressed:%v}",

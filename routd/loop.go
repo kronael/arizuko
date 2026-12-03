@@ -586,11 +586,18 @@ func (l *Loop) resolveRows(chatJID string, rows []core.Message) []resolution {
 		} else {
 			out[i] = l.resolveFolder(reads, m, routes, routesOK)
 		}
-		if isSystemTrigger(m.Sender) {
+		if isSystemTrigger(m.Sender) || !conversational(m.Verb) {
 			out[i].Addressed = false
 		}
 	}
 	return out
+}
+
+// conversational reports whether a person wrote the row to the chat: a message
+// or a mention. Every other verb is an event (a reaction, a join, a merge, a CI
+// run), which neither rides an engagement window nor is owed a reply.
+func conversational(verb string) bool {
+	return verb == "" || verb == "message" || verb == "mention"
 }
 
 func (l *Loop) resolveFolder(reads *chatReads, last core.Message, routes []core.Route, routesOK bool) resolution {
@@ -675,7 +682,7 @@ func (r *chatReads) effectiveTopic(msgTopic string) string {
 }
 
 func (r *chatReads) engaged(topic string, last core.Message) (string, bool) {
-	if last.Verb != "" && last.Verb != "message" && last.Verb != "mention" {
+	if !conversational(last.Verb) {
 		return "", false
 	}
 
