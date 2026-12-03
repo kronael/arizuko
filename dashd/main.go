@@ -399,25 +399,36 @@ func handleHtmxAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 var navLinks = []struct {
-	Href, Label string
-	operator    bool
+	Href, Label, Icon string
+	operator          bool
 }{
-	{"/dash/", "arizuko", false},
-	{"/dash/status/", "status", false},
-	{"/dash/tasks/", "tasks", false},
-	{"/dash/activity/", "activity", false},
-	{"/dash/groups/", "groups", false},
-	{"/dash/routes/", "routes", false},
-	{"/dash/github_sources/", "GitHub sources", false},
-	{"/dash/services/", "services", true},
-	{"/dash/packages/", "packages", true},
-	{"/dash/invites/", "invites", true},
-	{"/dash/approvals/", "approvals", false},
-	{"/dash/audit/", "audit", true},
-	{"/dash/usage/", "usage", true},
-	{"/dash/engagement/", "engagement", true},
-	{"/dash/turn-control/", "waiting turns", true},
-	{"/dash/memory/", "memory", false},
+	{"/dash/", "arizuko", `<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>`, false},
+	{"/dash/status/", "status", `<path d="M3 12h4l3-8 4 16 3-8h4"/>`, false},
+	{"/dash/tasks/", "tasks", `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`, false},
+	{"/dash/activity/", "activity", `<path d="M4 5h16v11H9l-5 4z"/>`, false},
+	{"/dash/groups/", "groups", `<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .7 3 2.8 3 6"/>`, false},
+	{"/dash/routes/", "routes", `<path d="M4 7h5l6 10h5"/><path d="M4 17h5l2-3.3"/><path d="M15 7h5"/><path d="M17 4l3 3-3 3"/><path d="M17 14l3 3-3 3"/>`, false},
+	{"/dash/github_sources/", "GitHub sources", `<path d="M8 6l-6 6 6 6"/><path d="M16 6l6 6-6 6"/>`, false},
+	{"/dash/services/", "services", `<rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01"/><path d="M7 16.5h.01"/>`, true},
+	{"/dash/packages/", "packages", `<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/>`, true},
+	{"/dash/invites/", "invites", `<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/>`, true},
+	{"/dash/approvals/", "approvals", `<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>`, false},
+	{"/dash/audit/", "audit", `<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7"/><path d="M9 16h7"/>`, true},
+	{"/dash/usage/", "usage", `<path d="M4 20V11"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>`, true},
+	{"/dash/engagement/", "engagement", `<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`, true},
+	{"/dash/turn-control/", "waiting turns", `<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3v3l5 6 5-6V3"/><path d="M7 21v-3l5-6 5 6v3"/>`, true},
+	{"/dash/memory/", "memory", `<path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>`, false},
+}
+
+const profileIcon = `<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>`
+
+func railLink(b *strings.Builder, href, label, icon string, active bool) {
+	current := ""
+	if active {
+		current = ` aria-current="page"`
+	}
+	fmt.Fprintf(b, `<a href=%q title="%s" aria-label="%s"%s><svg viewBox="0 0 24 24" aria-hidden="true">%s</svg></a>`,
+		href, esc(label), esc(label), current, icon)
 }
 
 func dashNavFor(r *http.Request) string {
@@ -434,7 +445,7 @@ func dashNavFor(r *http.Request) string {
 	}
 
 	var b strings.Builder
-	b.WriteString(`<nav hx-boost="true" hx-target="#content" hx-swap="innerHTML" hx-indicator="#global-spinner" style="display:flex;align-items:center;flex-wrap:wrap">`)
+	b.WriteString(`<nav class="rail" hx-boost="true" hx-target="#content" hx-swap="innerHTML" hx-indicator="#global-spinner">`)
 	for _, l := range navLinks {
 		if l.operator && !operator {
 			continue
@@ -445,28 +456,87 @@ func dashNavFor(r *http.Request) string {
 		} else {
 			active = strings.HasPrefix(urlPath, l.Href)
 		}
-		if active {
-			fmt.Fprintf(&b, `<a href=%q aria-current="page">%s</a>`, l.Href, l.Label)
-		} else {
-			fmt.Fprintf(&b, `<a href=%q>%s</a>`, l.Href, l.Label)
-		}
+		railLink(&b, l.Href, l.Label, l.Icon, active)
 	}
+	b.WriteString(`<span class="rail-gap"></span>`)
 	if name != "" {
-		badge := esc(name)
+		label := name
 		if operator {
-			badge += " ◆"
+			label += " (operator)"
 		}
-		fmt.Fprintf(&b, `<a href="/dash/profile/" style="margin-left:auto;font-size:.85em;white-space:nowrap">%s</a>`, badge)
+		railLink(&b, "/dash/profile/", label, profileIcon, strings.HasPrefix(urlPath, "/dash/profile/"))
 	}
-	b.WriteString(`</nav><button class="theme-toggle"></button>`)
-	b.WriteString(`<div id="global-spinner" class="htmx-indicator dim" style="position:fixed;top:8px;right:12px;font-size:0.85em">loading…</div>`)
+	b.WriteString(`<button class="theme-toggle" title="theme" aria-label="theme"></button></nav>`)
+	b.WriteString(`<div id="global-spinner" class="htmx-indicator dim">loading…</div>`)
 	return b.String()
 }
 
 const navActiveScript = `<script>document.addEventListener('htmx:afterSettle',function(){var p=location.pathname;document.querySelectorAll('nav a').forEach(function(a){var h=a.getAttribute('href');var active=h==='/dash/'?(p==='/dash/'||p==='/dash'):p.startsWith(h);active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')})});</script>`
 
+// dashCSS follows theme.CSS and restyles only dashd's shell: a fixed icon rail
+// on the left, flat surfaces, a system font. Phone width turns the rail into a
+// scrolling top row.
+const dashCSS = `
+:root { --rail: 52px; --muted: rgba(127,127,127,.14); }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.5; }
+code, pre, .mono, .id { font-family: "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace; }
+.page-wide { max-width: 1100px; margin: 0 0 0 var(--rail); padding: 1.75rem 2.5rem 3rem; }
+h1 { font-size: 1.4em; margin-bottom: .5em; }
+h2 { color: var(--fg); font-size: 1em; margin: 2em 0 .6em; }
+.brand { color: var(--fg); }
+input, select, textarea { border-radius: 4px; box-shadow: none; }
+input:focus, select:focus, textarea:focus { box-shadow: none; border-color: var(--accent); }
+textarea { padding: .5rem .7rem; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; }
+button, .btn { border-radius: 4px; font-weight: 500; }
+th { font-weight: 500; }
+tbody tr:nth-child(even) td { background: transparent; }
+tbody tr:hover td { background: var(--muted); }
+.card, .section, .tile, .service-tile { box-shadow: none; border-radius: 4px; }
+.tiles { gap: 0; border-top: 1px solid var(--border); }
+.tile { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: .8em .2em; }
+.tile:hover { border-color: var(--border); box-shadow: none; background: var(--muted); }
+.banner-ok, .banner-warn, .banner-err { border-radius: 4px; border-width: 0 0 0 3px; }
+.form-row { max-width: 640px; }
+.form-row label { flex-direction: column; align-items: stretch; gap: .2em; }
+
+nav.rail {
+  position: fixed; top: 0; left: 0; bottom: 0; width: var(--rail);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  margin: 0; padding: .5rem 0; overflow-y: auto;
+  background: var(--bg); border: 0; border-right: 1px solid var(--border);
+}
+nav.rail a, nav.rail .theme-toggle {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 36px; height: 36px; padding: 0; border-radius: 4px;
+  color: var(--dim); background: transparent; font-size: 1em; font-weight: normal;
+  border-left: 2px solid transparent;
+}
+nav.rail a:hover, nav.rail .theme-toggle:hover { color: var(--fg); background: var(--muted); text-decoration: none; transform: none; opacity: 1; }
+nav.rail a[aria-current="page"] { color: var(--fg); background: var(--muted); border-left-color: var(--accent); }
+nav.rail svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+nav.rail .rail-gap { flex: 1 0 .5rem; }
+nav.rail .theme-toggle { position: static; border-top: 0; border-right: 0; border-bottom: 0; font-size: 0; cursor: pointer; }
+nav.rail .theme-toggle::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 3.5v17a8.5 8.5 0 0 0 0-17z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 3.5v17a8.5 8.5 0 0 0 0-17z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#global-spinner { position: fixed; top: 8px; right: 12px; }
+
+@media (max-width: 640px) {
+  nav.rail {
+    position: sticky; bottom: auto; width: auto; height: 48px;
+    flex-direction: row; padding: 0 .5rem; overflow-x: auto; overflow-y: hidden;
+    border-right: 0; border-bottom: 1px solid var(--border); z-index: 1;
+  }
+  nav.rail a, nav.rail .theme-toggle { border-left: 0; border-bottom: 2px solid transparent; }
+  nav.rail a[aria-current="page"] { border-bottom-color: var(--accent); }
+  .page-wide { margin: 0; padding: 1.25rem 1rem 2rem; }
+}
+`
+
 func dashHead(title string) string {
-	css := theme.CSS
+	css := theme.CSS + dashCSS
 
 	if accentOverride != "" {
 		css += `:root{--accent:` + accentOverride + `}`
@@ -550,7 +620,7 @@ func pageShell(w http.ResponseWriter, r *http.Request, title string) {
 	if isHtmx(r) {
 		return
 	}
-	_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html>%s<body><div class="page-wide">%s<div id="content">`,
+	_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html>%s<body>%s<div class="page-wide"><div id="content">`,
 		dashHead(title), dashNavFor(r))
 }
 

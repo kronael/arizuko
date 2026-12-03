@@ -601,3 +601,23 @@ func TestPortalHtmxFragmentHasNoShell(t *testing.T) {
 		t.Fatal("htmx portal fragment lacks the tile grid")
 	}
 }
+
+// TestNavRailMarksEntries: the rail shows each entry as an icon, so the entry
+// name lives only in title and aria-label; the current page carries
+// aria-current, and the profile entry names the caller.
+func TestNavRailMarksEntries(t *testing.T) {
+	w := httptest.NewRecorder()
+	newMux(&dash{routd: routdDB(t)}).ServeHTTP(w, asOperator(httptest.NewRequest("GET", "/dash/status/", nil)))
+	body := w.Body.String()
+	for _, want := range []string{
+		`<nav class="rail"`,
+		`<a href="/dash/tasks/" title="tasks" aria-label="tasks"><svg`,
+		`<a href="/dash/audit/" title="audit" aria-label="audit"><svg`,
+		`<a href="/dash/status/" title="status" aria-label="status" aria-current="page"><svg`,
+		`<a href="/dash/profile/" title="op@x (operator)" aria-label="op@x (operator)"><svg`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("rail lacks %s", want)
+		}
+	}
+}
