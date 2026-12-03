@@ -164,7 +164,8 @@ The frame precedes root assembly and agent startup; it does not measure model re
 [Boot tests](qemu_boot_test.go), [turn proof](qemu_turn_boot_test.go), and [control tests](vmctl_test.go) hold the assertions.
 Local documentation checks do not execute those KVM tests or reproduce a performance result.
 `BENCH_MODE=kernel` boots two kernel builds in alternating pairs: `KERNEL_DIR` holds the runed artifact plus `base/bzImage` and `candidate/bzImage`, and `kernel-trace` adds the console and QEMU trace timings.
-Measured 2026-12-02 on the 2-vCPU sloth/krons host at load average 10-13, 10 pairs: the Firecracker-based kernel (bzImage 9.1 MB) p50 3394 ms, p90 3969 ms; the allnoconfig kernel (bzImage 3.8 MB) p50 2216 ms, p90 2639 ms.
+Measured 2026-12-03 on the 2-vCPU sloth/krons host at load average 3-4, 10 pairs: the Firecracker-based kernel (bzImage 9.1 MB) p50 1591 ms, p90 1771 ms; the allnoconfig kernel (bzImage 3.8 MB) p50 1050 ms, p90 1164 ms.
+At load average 10-13 the same pair measured p50 3394 ms against 2216 ms, before struct page init was deferred.
 Two integration limits remain: a live guest-observable smoke test and recovery after an abrupt daemon crash.
 
 ## Health signal
