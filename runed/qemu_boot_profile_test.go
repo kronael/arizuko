@@ -29,10 +29,10 @@ func bootVariants(mode string) ([]*bootVariant, error) {
 			{name: "q35", level: "5", machine: "q35", trace: true},
 			{name: "microvm", level: "5", machine: "microvm", trace: true},
 		}, nil
-	case "compression", "compression-trace":
+	case "kernel", "kernel-trace":
 		return []*bootVariant{
-			{name: "gzip-kernel", level: "5", kernel: "/bench/kernel/gzip/bzImage", trace: mode == "compression-trace"},
-			{name: "lz4-kernel", level: "5", kernel: "/bench/kernel/lz4/bzImage", trace: mode == "compression-trace"},
+			{name: "base-kernel", level: "5", kernel: "/bench/kernel/base/bzImage", trace: mode == "kernel-trace"},
+			{name: "candidate-kernel", level: "5", kernel: "/bench/kernel/candidate/bzImage", trace: mode == "kernel-trace"},
 		}, nil
 	case "microvm":
 		return []*bootVariant{
@@ -257,7 +257,7 @@ func TestBootVariantsRenderDifferentArguments(t *testing.T) {
 	args := qemuArgs(qemuSpec{SMP: 2, Mem: "2G"})
 	for _, mode := range []string{
 		"", "loglevel", "trace", "microvm", "microvm-trace",
-		"compression", "compression-trace",
+		"kernel", "kernel-trace",
 	} {
 		t.Run(mode, func(t *testing.T) {
 			variants, err := bootVariants(mode)
