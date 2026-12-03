@@ -26,6 +26,12 @@ CONFIG_RANDOM_TRUST_CPU=y
 # CONFIG_RANDOMIZE_BASE is not set
 # CONFIG_MODULES is not set
 CONFIG_KERNEL_LZ4=y
+# The decompressor's progress lines, printed only under earlyprintk; the
+# kernel-trace mode of `make bench-boot` times its phases by them.
+CONFIG_X86_VERBOSE_BOOTUP=y
+# struct page init for the guest's 2 GB runs on every vCPU after SMP bring-up
+# instead of on one CPU before it.
+CONFIG_DEFERRED_STRUCT_PAGE_INIT=y
 CONFIG_BLK_DEV_INITRD=y
 CONFIG_RD_GZIP=y
 
@@ -109,15 +115,6 @@ CONFIG_ELF_CORE=y
 CONFIG_COREDUMP=y
 CONFIG_VM_EVENT_COUNTERS=y
 CONFIG_KALLSYMS=y
-# Namespaces and seccomp-bpf.
-CONFIG_NAMESPACES=y
-CONFIG_UTS_NS=y
-CONFIG_IPC_NS=y
-CONFIG_USER_NS=y
-CONFIG_PID_NS=y
-CONFIG_NET_NS=y
-CONFIG_SECCOMP=y
-CONFIG_SECCOMP_FILTER=y
 # /proc/pressure/memory for the exit frame; runed passes psi=1.
 CONFIG_PSI=y
 CONFIG_PSI_DEFAULT_DISABLED=y
