@@ -14,19 +14,6 @@
 > so counting one as open overstates the queue.
 
 
-## L991 — the oracle skill runs `codex exec` with codex's own sandbox, which cannot start in the guest (2026-12-03, open)
-
-`ant/skills/oracle/SKILL.md` lines 19, 22, 28 and 52 run a plain `codex exec`,
-so codex starts its bwrap sandbox. The guest kernel has no user namespaces:
-`grep -c -i 'USER_NS\|CONFIG_NAMESPACES' kernel/arizuko.fragment` = 0 at
-c96c793b75ba71c3737de73adfd932d67f598f0b, and 422ed8e8336c3158df65f503e52f5e4c9347d5cd records that
-`unshare(CLONE_NEWUSER)` was already EPERM in the guest chroot. The harness
-passes `--dangerously-bypass-approvals-and-sandbox` for this reason
-(`ant/src/codex.ts` `codexArgs`). **Measured:** the agent reports S 11-30
-(reviewer-namespace-refusal) and ST 11-04 (bwrap warning); no guest run of
-the skill's command at HEAD. **Fix:** pass the same flag on every `codex exec`
-in the skill.
-
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two

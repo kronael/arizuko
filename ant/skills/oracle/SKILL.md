@@ -16,17 +16,21 @@ user-invocable: true
 
 ```bash
 # Argv form — short prompts
-codex exec "is there a stdlib equivalent of Python's bisect in Go?"
+codex exec --dangerously-bypass-approvals-and-sandbox "is there a stdlib equivalent of Python's bisect in Go?"
 
 # Stdin form — multi-line context
-cat <<'EOF' | codex exec -
+cat <<'EOF' | codex exec --dangerously-bypass-approvals-and-sandbox -
 Review this CRDT merge function for ordering bugs:
 <paste code>
 EOF
 
 # Pipe form — feed another command's output as context
-go test ./... 2>&1 | codex exec "summarize the failure and propose the smallest fix"
+go test ./... 2>&1 | codex exec --dangerously-bypass-approvals-and-sandbox "summarize the failure and propose the smallest fix"
 ```
+
+ALWAYS pass `--dangerously-bypass-approvals-and-sandbox`, as the harness
+does: the guest kernel has no user namespaces, so codex's bwrap sandbox
+cannot start. The VM and the egress proxy are the perimeter.
 
 Useful flags: `--json` for machine-readable output, `-o <path>` to
 write the final message to a file, `--ephemeral` to skip session
@@ -49,7 +53,7 @@ if ! codex login status >/dev/null 2>&1 \
   echo "oracle unavailable — no codex login on host mount and no env-profile key"
   exit 0
 fi
-codex exec "$prompt"
+codex exec --dangerously-bypass-approvals-and-sandbox "$prompt"
 ```
 
 ## Output
