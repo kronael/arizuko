@@ -84,22 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 43b1d0f9562297688871a3a04a54566d1f304f6b L968 — `dashd/README.md` states two `/v1` writes and omits three files (2026-11-29)
-
-The README says "Two kinds of write go over `/v1`": the engagement disengage and
-the approval verdict. Its `## Files` list has no entry for `answering_section.go`,
-`chat_settings.go` and `model_pauses.go`.
-**Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
-`grep -n -E 'http\.Method(Post|Put|Delete)' dashd/*.go` finds six writes to
-routd's `/v1` in production files: `POST /v1/engagement`,
-`POST /v1/pending_actions/{id}/approve|reject`, `POST /v1/model_pauses/clear`,
-`PUT /v1/chats/{jid}`, `POST /v1/github_sources` and
-`DELETE /v1/github_sources/{source}`. `ls dashd/*.go` against the list finds the
-three files.
-**Fix target:** the README names each `/v1` write and each production file.
-**Type:** docs — no test — docs. The file list leaves `model_pauses.go` out: a
-parallel change deletes that file.
-
 ## ✅ FIXED 2026-11-29 ba1bf48ce8e2f88f38723dc6f3f2dfcb4323ec1e L967 — the "no reply" verdict on the status page has no style (2026-11-29)
 
 `dashd/answering_section.go` `verdictLabel` gives the "no reply" verdict the class
