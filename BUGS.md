@@ -84,21 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 18200ac96085adca383fcedbf4bb1a9e05e899ec L965 — a task change from the dashboard audits actor `rest:dashd` (2026-11-29)
-
-`dashd/tasks_admin.go` `handleTaskCreate` and `handleTaskAction` write their
-audit event with `Actor: "rest:dashd"` and no `ActorSub`. Both handlers drop the
-sub that `requireAdmin` returns, so the trail cannot name who created, paused,
-resumed or cancelled a task. The group, route, grant and token writes on the
-same pages name the operator.
-**Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
-`dashd/audit_mutations_test.go::TestTaskMutations_Audited` reads the row
-`Action:task.create Actor:rest:dashd ActorSub:` after a create by `alice@x`.
-**Fix target:** both events carry `Actor: "user:<sub>"` and `ActorSub: <sub>`.
-**Regression:** `dashd/audit_mutations_test.go::TestTaskMutations_Audited`
-requires one `task.create` row and three `task.update` rows by `user:alice@x`.
-It fails without the fix on either event and passes with it.
-
 ## ✅ FIXED 2026-11-29 485f08d237cff1075e5c16b5302a88a46ce641ae L974 — agent memory upkeep: no fact refreshed in 21 days, diary summaries missing, one profile for a two-person group (2026-11-29)
 
 These are three criteria from checks 11–13, measured on the active groups.
