@@ -84,21 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 ba1bf48ce8e2f88f38723dc6f3f2dfcb4323ec1e L967 — the "no reply" verdict on the status page has no style (2026-11-29)
-
-`dashd/answering_section.go` `verdictLabel` gives the "no reply" verdict the class
-`bad`. `theme/theme.go` has no `.bad` rule, so the one fault in the Answering
-table renders as plain text beside the dimmed "observed" and "no route" rows.
-**Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
-`grep -c '\.bad' theme/theme.go` prints 0, and
-`dashd/answering_section_test.go::TestVerdictClassesHaveAThemeRule` fails on
-class `bad`.
-**Fix target:** the verdict uses `status-err`, the class the theme styles for a
-fault.
-**Regression:** `dashd/answering_section_test.go::TestVerdictClassesHaveAThemeRule`
-requires a rule in `theme.CSS` for the class of every verdict. It fails without
-the fix and passes with it.
-
 ## ✅ FIXED 2026-11-29 a7d4295bfe6e41e7760da16d3dd923cc5290a924 L966 — an invite revoke from the dashboard audits actor `system` (2026-11-29)
 
 `store/invites.go` `RevokeInviteByRef` writes its audit row with the fixed actor
