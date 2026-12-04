@@ -111,23 +111,6 @@ the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
 
-## ✅ FIXED 2026-11-29 7bb6475179e3308daa4c6e50f758ea24a0e12ace L977 — the pi image smoke still allows three model calls after the retry raise (2026-11-29)
-
-`b2ae6a9ad` (2026-11-23) set `PI_SETTINGS.retry.maxRetries` to 3
-(`ant/src/pi.ts`), so a model call that keeps failing is made four times. The
-image smoke `ant/smoke/pi-bridge.ts` still checked `requests.length <= 3` for
-the 502 provider, and `specs/7/60-pi-bridge.md` said the 502 provider "gets
-three calls".
-**Measured:** `make -C ant pi-smoke`'s command run in the v0.75.32 release
-rootfs `rootfs-d754d42218d1` through a private overlay: 37 checks ok, 1 failed,
-`bounded provider failure: the retry budget is finite` with 4 requests.
-**Fix target:** the smoke bounds the 502 case at four calls, a literal and not
-a value read from `PI_SETTINGS`, and the spec states four.
-**Regression:** `ant/smoke/pi-bridge.ts` `boundedFailure` requires exactly 4
-calls. In the same rootfs with the new smoke placed in the overlay: all 38
-checks ok, exit 0. The old smoke fails with 4 calls, and the new smoke with
-`maxRetries: 2` in `ant/src/pi.ts` fails with 3 calls (both exit 1).
-
 ## ✅ FIXED 2026-11-29 35dd23b852376904af6abab1b9de2a00199f10e5 L976 — an MCP tool audit row carries no turn id (2026-11-29)
 
 `store.LogIPCAudit` (`store/ipc_audit.go`) took folder, actor, tool, params
