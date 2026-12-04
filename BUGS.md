@@ -991,8 +991,6 @@ reads those words now.
 - `L517` — onbod never sweeps expired pairing rows.
 - `L519` — the `repost` verb has no adapter since the social adapters were
   retired: drop the verb, or keep it for a future adapter?
-- `L520` — sloth's ExtendDB grew to 2.7 GB in 54 h and fell to 152 MiB on
-  restart; is it load or a leak?
 **Found by the rhias evaluation (2026-10-21).**
 - `L526` — thirteen more variables routd reads are not in `daemonKeys["routd"]`.
   An operator names which of them to deliver, because delivering one can switch
@@ -2958,18 +2956,6 @@ its tool text (`ipc/ipc.go:1552`) remain.
 - **Severity:** low — the tool returns unsupported on every platform.
 - **Fix:** drop the verb, or keep it for a future adapter.
 - **Status:** open — needs sign-off.
-
-## L520 — sloth's ExtendDB grows to gigabytes and a restart frees it (2026-10-21, open)
-
-MEASURED 2026-10-21: `arizuko_extenddb_sloth` held 2309 MiB plus 391 MiB swap
-after 54 h up, against krons' 607 MiB; both `extenddb.toml` files carry only
-defaults. One 1.5 GB block of large allocations and 12 allocator arenas. After
-`docker restart` at 19:59 UTC it held 152 MiB with no swap.
-
-- **Severity:** medium — the largest single memory holder on the host.
-- **Fix:** sample both stores for 48 h to tell load from a leak, then
-  `MALLOC_ARENA_MAX=2` or an upstream report (memory plan step 6).
-- **Status:** open.
 
 ## 📋 RECORD L523 — the nemo reply named the wrong listing: premise refuted (2026-10-21, ruled 2026-10-22)
 
