@@ -111,40 +111,6 @@ the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
 
-## ✅ FIXED 2026-11-29 641c09a264b9f8a645589b38a55906b827018312 L975 — the v0.75.32 guest artifact never boots at runed's default 2G (2026-11-29)
-
-`RUNED_GUEST_MEM` defaulted to `2G`. With the release kernel artifact
-`kernel-6.1.112-3e54615a210d`, a guest of exactly 2048 MiB printed nothing on
-its console and never opened ctl, so every turn of an instance on the default
-ended "guest did not open ctl within 30s". krons and sloth set `1G`.
-**Measured** on hel1v5, qemu 9.0.2 in the p7test runed container, microvm with
-SeaBIOS `bios-microvm.bin`: `1G`, `1536M`, `2047M`, `2049M` and up to `4G`
-boot; `2G` never does (6 of 6 in the first pass, 6 of 6 in this one). With `earlyprintk` the 2G guest logs `Move
-RAMDISK from [mem 0x7fef0000-0x7fffff03]`, the firmware's ACPI tables at
-`0x7FFFFD00`-`0x7FFFFFFF` (DSDT, FACP at `0x7FFFFE29`, APIC, XSDT at
-`0x7FFFFF8F`), a FACP of garbage with length `0x85D1735C`, `Memory:
-260860K/2096756K available`, and a hang after `ACPI: Core revision`.
-**Cause:** the initrd is loaded over those tables. `x86_load_linux` caps the
-initrd at the RAM end minus `acpi_data_size`, and microvm passes 0, so at 2
-GiB it ends in the top page `0x7ffff000`. `linuxboot_dma.bin` moves an initrd
-below the firmware's tables (e801 top) only when its last page differs from
-the kernel's `initrd_addr_max` page, which at 2 GiB is that same top page. At
-2047M and 2049M it moves the initrd below the tables (`RAMDISK: [mem
-0x7fde0000-0x7feeffff]` and `[mem 0x7ffe0000-0x800effff]`). Whether a 2 GiB
-guest boots then depends on what the initrd's tail writes over the tables:
-the old `initrd.gz` (1118803 bytes) ends at `0x7ffff252`, under the DSDT, and
-boots; the new one (1113860 bytes) ends at `0x7fffff03` and writes compressed
-data over DSDT and FACP. The new initrd padded with zero bytes: +1 hangs; +200
-zeroes the XSDT, and the guest boots with ACPI rejected and 1 CPU; +4096 ends
-at the same address as the unpadded file, puts zeros over DSDT and FACP, and
-boots with 2 CPUs. At 2047M every variant boots with 2 CPUs.
-**Fix:** `parseGuestMem` refuses exactly 2 GiB in any spelling at start,
-naming `RUNED_GUEST_MEM`, and the default is `2047M`.
-**Regression:** `runed/qemu_test.go::TestParseGuestMemRefusesExactly2GiB`
-fails with the guard removed (all five spellings parse) and passes with it.
-No test boots the artifact at the default size; the measurement above is the
-boot evidence.
-
 ## ✅ FIXED 2026-11-29 7bb6475179e3308daa4c6e50f758ea24a0e12ace L977 — the pi image smoke still allows three model calls after the retry raise (2026-11-29)
 
 `b2ae6a9ad` (2026-11-23) set `PI_SETTINGS.retry.maxRetries` to 3
