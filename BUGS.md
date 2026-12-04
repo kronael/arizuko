@@ -64,40 +64,6 @@ whether a tool took `/var/lib/share` as its home, is not measured.
 Deleting a file in a live share is the operator's step.
 **Type:** credential exposure.
 
-## ✅ FIXED 2026-12-02 519a404bdc6c0cafad9e8340b1edb49557c4a482 L987 — the skill guard scans the read-only packaged skills and then fails to quarantine them (2026-12-02)
-
-`bashSkillRescan` (`ant/src/guards.ts`) and `scanSkills`
-(`ant/src/skills-scan.ts`) scan every file under `~/.claude/skills`. runed
-mounts each packaged skill there read-only (`runed/mounts.go` `buildMounts`,
-`destinations["skills"]`). The guard exists for files the agent WRITES
-(SECURITY.md § The skill guard): the agent cannot write a read-only mount, and
-the release reviews these files. On a match the rescan tries to rename the file
-and fails on every turn, and on codex and pi the load-time scan leaves the
-packaged skill out of the session.
-**Measured:** sloth turn logs of 2026-12-0x carry
-`skillguard: quarantine failed for /home/node/.claude/skills/<file>: … EROFS`
-for 9 distinct files. `blockingVerdict` over sloth's installed packages, 2026-12-02:
-`core/skills` 7 of 362 files, `kronael-tools/skills` 5 of 378. The matches are
-documentation, not attacks: `mk/SKILL.md:44` `echo_pipe_exec` and
-`curl_pipe_shell` (a `curl … -o "$$t"; echo "$(SHA)  $$t" | sha256sum -c`
-recipe), `software/docker.md:16` `destructive_root_rm` (`rm -rf /var/lib/apt/lists/*`)
-and `curl_pipe_shell` (the uv installer), `software/lsp.md:45`
-`curl_pipe_shell` (the rustup installer), `p5js/scripts/export-frames.js:106`
-and `p5js/references/export-pipeline.md:285` `setuid_setgid`
-(`--disable-setuid-sandbox`), `self/chat-link.md:73,81,90` `env_exfil_fetch`
-(`fetch(\`${BASE}/chat/${TOKEN}\`)`), `self/extension.md:8`
-`agent_config_mod` (``Edit `~/CLAUDE.md` `` in a table). A narrower pattern
-for each would fix nine lines and not the next package.
-**Fix:** both scanners skip a file on a read-only filesystem (`access(W_OK)`
-answers `EROFS`). The check is the mount, not the permission bits: an agent can
-`chmod a-w` its own file, and it cannot make its home read-only.
-**Type:** correctness.
-**Fixed:** `onReadOnlyMount` (`ant/src/skillguard.ts`) gates both scans. The
-guards test fakes `EROFS` for one skill and expects it kept and a writable one
-quarantined; the skills-scan test expects the read-only skill loaded and a
-`chmod 444` one excluded. Answering `false` always, or `true` for every
-refusal, fails them. The write-time gate is unchanged.
-
 ## ✅ FIXED 2026-12-01 e00d89f867aa345afe8ffa8ababf043038c21291 L984 — `TestModelPausePollHeldOrder/operator_retry` admits `b` before `a1` in a full test chunk (2026-12-01)
 
 The test expects the admission order `[a0 a1 b a3 c]` after an operator retry
