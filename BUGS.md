@@ -84,33 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 68b1ce467cc995ca5da94db65af1c964ac09d5d8 L964 — the grants page reads `GET /v1/acl`, which routd does not mount (2026-11-29)
-
-`dashd/grants_admin.go` `listACL` calls `GET /v1/acl?folder=<folder>` on routd.
-`resreg/resources/acl.go` declares the acl list as `MCPOnly`, so routd mounts
-only `POST` and `DELETE` on `/v1/acl`. `/dash/groups/<folder>/grants` then shows
-"could not read grants: routd /v1/acl: status 405" and no table. dashd's test
-stub mounts its own `GET /v1/acl`, so the suite stays green.
-**Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
-`dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/acl` calls `listACL`
-against `routd.NewServer(...).Handler()` and gets `status 405`. The subtest is
-skipped with this id. No live instance was measured.
-**Options:** (a) routd mounts the REST twin of the acl list, gated by a read
-scope and the caller's folder; (b) dashd reads the folder's rows through its own
-store handle with `store.ListACLByScope`, which is the read this page had before
-`5d5b6a8ff00a40acbf78e4e1ce02f6886c8e9ad5`.
-**Default if nothing is decided:** the page keeps its error banner. Grant add
-and revoke still work, because they write through the store.
-**Type:** correctness. (a) adds a route to routd's contract and (b) moves a read
-between doors; both are the owner's decision.
-**Fixed:** option (a), owner direction 2026-11-29. `resources.ACLEndpoints`
-declares `GET /v1/acl` and routd mounts it on the shared `aclHandler`. The REST
-list is operator-only with turn control's test: a root token whose sub is an
-operator, or `service:dashd` holding `acl:read`, which authd adds to dashd's
-ceiling. `routd/acl_endpoint_test.go::TestACLListEndpointIsOperatorOnly` and the
-unskipped `TestReadersDecodeRoutdsOwnAnswer/acl` fail without the mount (405);
-removing the gate fails the 403 cases.
-
 ## ✅ FIXED 2026-11-29 fdab06d1de4aebc8e3c330c92cb3a12a1fc25d32 L963 — the task page cannot read routd's run history (2026-11-29)
 
 `dashd/tasks_admin.go` `taskRuns` decodes `GET /v1/tasks/{id}/runs` as a bare
