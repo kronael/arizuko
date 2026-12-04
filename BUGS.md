@@ -2908,23 +2908,6 @@ persona and style are present. No test yet — this pass records only.
 - **Status:** open — needs a decision. **Options:** as above. **Default if
   nothing is decided:** replacement, as the code does.
 
-## ✅ FIXED 2026-11-03 97282bdce L500 — the `diary` skill tells the agent a Stop hook nudges it, and ant registers no Stop hook (2026-10-20)
-
-FOUND 2026-10-20 by the docs fold. `ant/skills/diary/SKILL.md:5` ("Stop-hook
-nudge") and `:41` ("the Stop hook nudges; don't wait to be asked") promise a
-hook. `ant/src/claude.ts:522-525` registers `PreCompact` plus the rows of
-`policy.ts`, and `ant/src/policy.ts:27` types the events as `PreToolUse |
-PostToolUse`; `grep -n Stop ant/src/*.ts` finds only the `lastStop` variable in `pi.ts` outside tests. The
-agent reads the skill, waits for a nudge that never comes, and writes no diary.
-
-**Fix:** drop the claim from the skill, or add the hook. A change under
-`ant/skills/` reaches agents only with a `MIGRATION_VERSION` bump. No test —
-docs.
-
-- **Status:** FIXED 2026-11-03 `97282bdce` — the skill names the PreCompact hook
-  as its only nudge; arizuko installs crons, the owner's tools nudge
-  (`specs/4/28-memory-levels.md`).
-
 ## L501 — `tests/lab/product-lab.sh` drives a subcommand the CLI no longer has (2026-10-20, open)
 
 `tests/lab/product-lab.sh:47,65,73,80,88` run `"$BIN" products "$INST" apply
