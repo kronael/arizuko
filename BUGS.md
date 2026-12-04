@@ -1493,9 +1493,6 @@ ones no measurement can settle.
 **An operator action on live data.** The platform side is done in each.
 (`L334` is closed and carries one too: the third party's `**` on sloth is not
 revoked — see its entry.)
-- `L406` — `gitd` holds no store key, so enabling it restart-loops the instance.
-  gitd holds a key and runs on sloth; what is left is the refusal that should
-  stop an enable without a key, and the mint is `L319`.
 - `L409` — the `vumilan/morha` webhook posts to sloth's App path and gitd
   refuses it without the flagged bypass. Deliveries are accepted behind the
   bypass; repointing the webhook needs admin on `vumilan/morha`.
