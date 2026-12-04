@@ -6974,48 +6974,6 @@ and its isolation boundaries. A teardown of what anteval makes on krons is not t
   network rule or directory, and the host has no `eval` docker network. The cleanup is
   `arizuko group -i sloth rm <folder>` for each of the ten folders. No test — ops.
 
-## ✅ FIXED 2026-10-08 L62 — emaid retries an IMAP authentication rejection forever (2026-08-21, re-aimed 2026-09-25)
-
-Filed against `arizuko_emaid_marinade`, which was `Up (unhealthy)` from
-2026-08-18 and logged once a minute:
-
-```
-{"level":"ERROR","msg":"imap idle error","err":"login: imap: NO [AUTHENTICATIONFAILED] Invalid credentials (Failure)"}
-```
-
-**The operator half is moot: the marinade instance was removed 2026-09-25**, its
-store consolidated into sloth (`L335`) and its tree staged at
-`/srv/data/tmp_removed_marinade_20260925`. Nobody has an IMAP password to fix.
-
-**The code defect outlives the instance and is unchanged.** Verified 2026-09-25:
-`emaid/imap.go:117-124` logs the error, sleeps, doubles the backoff to
-`maxRetryBackoff` and loops — with no test for a non-transient failure. WISDOM
-says retry only transient errors, and an authentication rejection is a
-configuration fault, not a network blip. `AUTHENTICATIONFAILED` must stop the
-loop and surface once. Same cadence class as `L61`.
-
-- **Severity:** low (no instance runs emaid today, so nothing is failing now; the
-  next one to configure it wrong gets a silent minute-by-minute loop)
-- **Scope:** `emaid/imap.go`
-- **Source:** `emaid/imap.go:117-124`, read 2026-09-25
-- **Status:** open — a code fix, and it needs a test that a non-transient
-  rejection ends the loop.
-
-- **Status:** ✅ FIXED 2026-10-08. `connect` wraps a rejected credential in
-  `errAuthRejected` and `run` returns on it instead of looping. The classification reads
-  the server's own RESPONSE CODE — RFC 5530's `AUTHENTICATIONFAILED` and
-  `AUTHORIZATIONFAILED`, which exist for exactly this — rather than matching the prose,
-  which differs per server.
-
-  **What stays retryable is the point.** A bare `NO` with no code, `UNAVAILABLE`, and a
-  plain dial error all keep the backoff: a server refusing logins during maintenance
-  sends one of those, and ending the loop there would lose a mailbox that recovers on its
-  own. The log names the account, the host and what to fix.
-
-  `TestAuthRejectionEndsThePollLoop` covers both directions and the wrap `connect` adds;
-  mutating the classification to a different code fails it with
-  `permanentAuthFailure(imap: [AUTHENTICATIONFAILED]) = false, want true`.
-
 ## L63 — krons whapd 401-loops, needs a phone re-pair (2026-08-21, open)
 
 `arizuko_whapd_krons` is `Restarting` continuously. Known cause: the WhatsApp
