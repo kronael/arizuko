@@ -84,21 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 d7c508b0d9fedd9eb29771dd83406e589c074875 L960 — the retry notice names a time and no date (2026-11-29)
-
-`renderTurnStatus` (`routd/turn_status.go`) formats the next attempt as
-`15:04:05` only. On krons at 2026-11-29 02:05 UTC a spend cap with the reset
-2026-12-02 13:00 UTC produced "Retry 1 at 13:00:00 UTC", which reads as the same
-day.
-**Measured:** code read of `renderTurnStatus`; the krons notice text.
-**Fix target:** the notice carries the date when the attempt is on another UTC
-day than the day the notice is written.
-**Regression:** `routd/turn_status_test.go::TestWaitingNoticeCarriesTheDateOnAnotherDay`
-and the notice assertion of
-`routd/turn_control_provider_test.go::TestProviderResetHoldsItsFolder`. The
-first fails when the layout is the time alone.
-**Type:** correctness.
-
 ## ✅ FIXED 2026-11-29 71c335b892c7cc684de07714a45819e3ed147f87 L959 — admission holds a turn and writes no log line (2026-11-29)
 
 When `admit` (`routd/turn_control.go`) answers `errTurnBlocked`, `runBoundTurn`
