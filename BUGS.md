@@ -5126,42 +5126,6 @@ through `template/services/gitd.yml`, which defaults it to empty. The generated
      carry, and resolves the source by what the payload names. That changes the
      containment contract `6/27` states, so it is a redesign and needs sign-off.
 
-## ✅ FIXED 2026-10-16 L407 — a failed turn reports the LAST 200 bytes of the agent's output, so the sentence naming the cause is cut off mid-word (2026-10-14)
-
-MEASURED on sloth, twice today. The error routd recorded and the operator read
-begins mid-word:
-
-```
-Guest exited with code 78: imit · ask your admin to raise it at
-claude.ai/admin-settings/usage · your weekly limit resets Oct 18, 11am (UTC)
-```
-
-`runed/qemu.go:483-486` keeps `tail[len(tail)-200:]`. An agent that fails prints
-its reason FIRST and then whatever follows, so the 200 bytes kept are the end of
-the message and the discarded bytes are the diagnosis. Here the lost text is
-whatever named the limit and whose account holds it — the only part that tells an
-operator what to do.
-
-This cost real time today: with the first line gone I read "weekly limit" and
-asserted a shared quota between instances. The two instances hold different
-tokens (`sha256` prefixes `772560947cb9` and `c3ffbf8a54dc`), so that conclusion
-was wrong, and the sentence that would have settled it was the part thrown away.
-
-- **Severity:** medium — every failed turn reports a mangled cause, and the
-  mangling points the reader at the wrong one
-- **Scope:** `runed/qemu.go`
-- **Affected:** every instance, every non-zero guest exit
-- **Status:** fixed
-- **Fix:** `failureReason` keeps the front under the same 200-byte bound and
-  marks the cut with an ellipsis, so the reason arrives whole and a long log
-  still cannot fill an audit row. `TestFailureReasonIsTheLastLineFront` fails on the
-  old behaviour with `"ck frame\n..."` — the same mid-word cut, from the other
-  end of the same output.
-
-`068d3170` kept the front of the whole buffer and lost the reason entirely
-(ant's startup lines come first); `3d4f0302` keeps the last line's first 200
-bytes. `runed/qemu_test.go` pins ant's order.
-
 ## L408 — one turn is dispatched up to seven times, seconds apart (2026-10-14, NOT A DEFECT — re-measured twice; the repeats are Busy refusals)
 
 MEASURED on sloth, 2026-10-14 18:28-18:29, after a restart on a current image.
