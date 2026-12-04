@@ -84,24 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 a7d4295bfe6e41e7760da16d3dd923cc5290a924 L966 — an invite revoke from the dashboard audits actor `system` (2026-11-29)
-
-`store/invites.go` `RevokeInviteByRef` writes its audit row with the fixed actor
-`system`, and `dashd/invites.go` `handleInviteRevoke` drops the operator's sub.
-The audit trail then cannot name who revoked an invite. `CreateInvite` names the
-issuer.
-**Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
-`dashd/invites_test.go::TestInviteRevoke_Audited` reads the row
-`Action:invite.revoke Actor:system ActorSub: Surface:gateway` after a revoke by
-`github:operator`.
-**Fix target:** `RevokeInviteByRef` takes the actor from `auditIdentity`, as the
-other audited writers do, and dashd revokes through `AsUser(sub)`. A caller that
-sets no user keeps `system`.
-**Regression:** `dashd/invites_test.go::TestInviteRevoke_Audited` requires the
-row by `user:github:operator`, and
-`store/invites_test.go::TestRevokeInviteAuditNamesTheCaller` requires both the
-user row and the `system` row. Each fails without its half of the fix.
-
 ## ✅ FIXED 2026-11-29 18200ac96085adca383fcedbf4bb1a9e05e899ec L965 — a task change from the dashboard audits actor `rest:dashd` (2026-11-29)
 
 `dashd/tasks_admin.go` `handleTaskCreate` and `handleTaskAction` write their
