@@ -64,33 +64,6 @@ whether a tool took `/var/lib/share` as its home, is not measured.
 Deleting a file in a live share is the operator's step.
 **Type:** credential exposure.
 
-## ✅ FIXED 2026-11-30 590b7b1fe43ab7c0ca58c248b8c3b3930c6c3d35 L979 — routd posts voice notes to a path the host whisper server does not serve (2026-11-30)
-
-`transcribeOnce` (`routd/enrich.go:340-377`) POSTs the raw audio to
-`<WHISPER_BASE_URL>/v1/audio/transcriptions?model=…&language=…`. krons and
-sloth set `WHISPER_BASE_URL=http://host.docker.internal:8178`, the host unit
-`whisper.service` (image `kanipi-whisper`). That server routes only
-`POST /inference`, a multipart form with `file` and `language`
-(`/app/main.py` in the image, the same code as `sidecar/whisper/main.py`).
-`transcribeOnce` treats any status but 200 as no transcript and logs nothing,
-so each voice note reaches the agent with no `transcript=` attribute.
-**Measured 2026-11-30:** `GET http://127.0.0.1:8178/openapi.json` lists the
-paths `['/inference']`; an empty `POST /v1/audio/transcriptions?model=turbo`
-answers 404. The request shape has been the same since `656767b23`
-(2026-03-29). routd's tests pass against a fake server that serves the path
-routd calls (`routd/voice_test.go:222-227`), so no test sees the mismatch.
-**Fix:** one wire shape for routd and the server it calls; spec
-`specs/9/62-whisper-package.md` picks `/inference` and ships the server as a
-package. Until then routd should log a non-200 answer.
-**Fixed:** `transcribeOnce` posts a multipart form to `/inference` with the
-part `file` and the field `language`, sends no model, and logs each non-200
-answer at WARN with the URL, the status and the first 256 bytes of the body.
-Every whisper stub in `routd` and `tests/media_transfer_test.go` serves only
-`POST /inference` with the server's `{text, language}` answer;
-`TestTranscribeOnce_LogsNon200` covers 404 and 500. The packaging half of
-9/62 stays open. The live check (9/62 acceptance 5) needs a release on krons.
-**Type:** silent failure.
-
 ## ✅ FIXED 2026-12-02 d0ac1cbc1a27b1385337c17f76fc88f77a38d098 L985 — the guest OOM killer kills the agent's harness and not the tool that used the memory (2026-12-02)
 
 guest-init starts the agent with the kernel default `oom_score_adj` 0
