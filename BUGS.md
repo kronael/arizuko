@@ -1588,7 +1588,6 @@ reads those words now.
 - `L40` — the edge must set `X-Forwarded-For` before `TRUSTED_PROXIES` may
   widen. Adding the gateway without that buys nothing.
 **Blocked on another entry.**
-- `L189` — blocked on `L137`. Do not take it alone.
 
 ## L907 — the gitd App completion has never run on a credentialed disposable repository (2026-11-15, open — operator task)
 
@@ -8562,86 +8561,6 @@ Local paths table (`link-is-public-url`), the map (`self-skill`).
   (`anteval/README.md` §"Measured on a disposable instance"). The one
   row with a case is `@<unknown>` prefix: its answer rule is resident in `ant/CLAUDE.md`
   § When to respond, and `unknown-addressee` measures that text.
-
-## L189 — `sandbox/` writes no netfilter rule for a host-name allowlist entry (2026-09-05, SILENT HALF FIXED 2026-09-20; the rule is ANSWERED by `8/41`, pending that spec's step 1)
-
-Measured at `7c631ed3`: `sandbox/internal/netfilter.go` `RestoreNetworkRules`
-and `CleanupNetworkRules` walk `meta.AllowList` and act only where
-`match.LooksLikeIP(target)` is true; the other branch is the comment
-"domains are handled by egred proxy — no iptables rules needed". `6/24`
-removed that proxy and the registration, and nothing on the VM path resolves
-a name. `sandbox/README.md` said the matcher is shared with the proxy "so a
-rule means the same thing on both substrates"; `specs/6/9` line 70 says
-"host allowlist enforced by netfilter". Both overstate. The declaration
-`sandbox.Profile.Egress = address` (shipped with `6/25` §3) now states the
-measured level, and the README paragraph is corrected to match it.
-
-What a name entry does at the packet level depends on the `cbx-<H4>`
-chain's default policy, which is not in the tree (`libexec/crackbox-tap`
-writes only NAT rules) — so whether a name is denied or is allow-all is
-unmeasured. Decision needed, not taken here because the substrate is unwired
-and each option is a design choice: (a) resolve names at spawn and write
-address rules (TTL churn, rebinding); (b) a proxy inside the VM network;
-(c) declare address-only in `6/9` and have `Spawn` reject a name in
-`VMConfig.AllowList` — the strict option, the same rule `6/25` 1b applied to
-the proxy ("a rule that never matches reads as protection and is not").
-
-- **Severity:** low (nothing in arizuko runs `sandbox/` yet)
-- **Scope:** `sandbox/internal/netfilter.go`
-- **Affected:** a caller that passes host names in `VMConfig.AllowList`
-- **Source:** `sandbox/internal/netfilter.go` RestoreNetworkRules; `egress/match.LooksLikeIP`; `sandbox/sandbox.go` Profile
-- **Status:** open — the design answer is settled and the code change waits on
-  `specs/8/41-qemu-substrate.md` step 1. `L137` chose option C, so the KVM
-  lifecycle becomes runed's own code, and `8/41` §"Egress by name, sealed
-  below the kernel" reaches option (c) by construction rather than by a
-  reject: the tap rule set is static (accept guest to the host-side proxy,
-  drop everything else), and every allowlist entry — name and address alike —
-  goes to the proxy, which already matches both. A name never reaches
-  netfilter, so no rule that "never matches" is left to read as protection.
-- **Fix:** lands with `8/41` step 1; no separate change.
-
-- **The silence is fixed 2026-09-20, and the stale comment with it.**
-  `RestoreNetworkRules` said "domains are handled by egred proxy — no iptables
-  rules needed". `egred` has not existed in the code for months; the only
-  survivors are `CHANGELOG.md` and `USELESS.md`, which record what was true when
-  written. A host-name entry now logs that NOTHING enforces it, naming the entry
-  and the VM.
-- **What the comment should have said, and now does:** iptables matches
-  addresses, not names, and there is no proxy on the VM path to resolve one.
-  `6/24` cut per-folder egress to one forward proxy per SPAWN — arizuko's path,
-  not this one. So an operator who allowlists `api.github.com` here has
-  allowlisted nothing.
-- **PROVEN BY MUTATION:** make it silent again and the first test fails; drop
-  the no-IP early return and the second fails, because a VM with no address yet
-  must claim nothing either way.
-- **Still open, and it is `L137`'s decision, not this entry's. RE-MEASURED
-  2026-09-21 at `fdb59418`.** `L137` is still `proposal — needs sign-off` with
-  nothing chosen among its four options, and three of the four make the rule
-  wasted work: under **B** (`sandbox/` + `crackbox/` leave as qemubox) and
-  **D** (delete) the code is not arizuko's to harden, and under **A** (keep as
-  is) the package stays unwired, so a rule enforces nothing any arizuko path
-  reaches. Only **C** — wire `sandbox/` into runed as a second backend — gives
-  the rule a caller, and `L137` prices **C** as "real engineering, not
-  packaging … a separate project".
-
-  So the honest verdict is: **do not write the rule, and do not spend the ~10
-  lines on (c) either.** (c) is cheap but it is a behaviour change to a shipped
-  public API (`Spawn` starts rejecting a `VMConfig.AllowList` a caller accepts
-  today), which is its own sign-off, spent on a package three of four options
-  move or leave. Writing either one buys a decision `L137` has not taken.
-
-  Re-open this the moment `L137` is signed **C**. Until then the log is the
-  whole of what is owed, and it is shipped.
-
-- **The `specs/6/9` half is discharged, without taking this decision.** That
-  line is out of scope now: `6/9` points at `sandbox.Profile.Egress` instead of
-  restating a granularity (`L190`, 2026-09-21), so it asserts nothing about
-  host names and needs no second edit whichever option lands — adopting (a) or
-  (b) moves the declaration to `EgressDomain` and the prose follows for free.
-
-- **Stale in the neighbour, noted not fixed:** `L137`'s closing paragraph says
-  "`6/9` stays `defected`". `6/9`'s frontmatter is `status: shipped` with no
-  `defects:` key at `fdb59418`.
 
 ## L200 — first-party wiring lives in five Go tables no manifest can express, so a third-party package cannot be an adapter (2026-09-05, open — proposal, needs sign-off; RE-MEASURED 2026-09-21: two hooks dissolved, one table missed, the XOR refuted)
 
