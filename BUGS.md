@@ -978,8 +978,6 @@ reads those words now.
 - `L494`, `L496` — small fixes, each bounded in its entry: onbod's route
   writes on any allow row, extra mounts with no blocklist.
 - `L488` — the standalone mcpfw image has no container build gate.
-- `L501` — `tests/lab/product-lab.sh` drives the removed `arizuko products`
-  subcommand: delete it or port it.
 **Found by the anteval-leak investigation (2026-10-21).**
 - `L72` — the disposable anteval lifecycle is built and measured; the operator
   cleanup of the eval leftovers on sloth remains (ten groups, 20 tokens).
@@ -2907,22 +2905,6 @@ persona and style are present. No test yet — this pass records only.
 
 - **Status:** open — needs a decision. **Options:** as above. **Default if
   nothing is decided:** replacement, as the code does.
-
-## L501 — `tests/lab/product-lab.sh` drives a subcommand the CLI no longer has (2026-10-20, open)
-
-`tests/lab/product-lab.sh:47,65,73,80,88` run `"$BIN" products "$INST" apply
-main`, and its header (`:9-10`) says `arizuko create` and `products apply` are
-"filesystem + SQLite only" and need no docker. `cmd/arizuko` has no `products`
-subcommand (`grep -n 'products\b' cmd/arizuko/*.go` finds none outside tests;
-the verb is `arizuko package`), and the store is DynamoDB, so `create` needs an
-endpoint. `tests/README.md:96` lists the script as a manual experiment, not a
-gate. The script was not run. No test — docs.
-
-**Fix:** delete the script and its `tests/README.md` row, or port it to
-`arizuko package` and state the DynamoDB endpoint it needs.
-
-- **Status:** open (record only). The other seven comments this entry listed
-  are corrected in `1ab1158b5`; the `onbod/main.go` one was already gone.
 
 ## ✅ FIXED 2026-10-21 L504 — the docs shell's top bar, sidebar and contents rail scroll away with the page (2026-10-21)
 
