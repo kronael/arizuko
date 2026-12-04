@@ -7079,52 +7079,6 @@ bookkeeping writes that matter next turn.
 Adapters (teled/discd/slakd/mastd/bskyd/reditd/emaid/chanlib) swept clean for
 this class.
 
-## Root-owned group home → agent runs config-less, silently never replies ("typing but no reply") (2026-07-11, ROOT CAUSE FIXED, HARDENING 2/3 DONE, spawn-abort residual OPEN)
-
-Symptom (user-reported): the bot shows a typing indicator then never replies,
-intermittently. Reproduced on krons folder `krons/content`: 4 turns (5729–5732)
-dispatched + spawned, each ran ~33s, logged `[ant] Query done. Messages: 0,
-results: 0` then `[ant] Input empty, exiting`, `code:0` — **no `turn_results`
-row, no bot message**. rhias/nemo (healthy) replies normally.
-
-**Root cause.** `groups/krons/content` was hand-created as **root:root** (Jul 7,
-manual `mkdir`/host-CLI — the "never mkdir groups manually, use onbod/SetupGroup"
-rule, `group_creation` memory). The container runs `user: 1000:1000`
-(`compose/compose.go:694`); it can't `mkdir .claude` under the root-owned home, so
-`cpDirImpl` (`container/runner.go:1146`) and `writeSettings`
-(`container/runner.go:865`) both fail — **settings.json (which carries the
-`mcpServers.arizuko` socket + outputStyle) is never written** → the SDK query
-runs with no MCP tools and returns 0 messages → no reply. Note `krons/content` is
-also a **ghost**: routed-to but NOT in `groups` (registered krons groups:
-adshaus, happy, krons, krons/public/marble, mayai, rhias, rhias/content,
-rhias/nemo). Fixed live: `chown -R 1000:1000 groups/krons/content`; uid-1000 can
-now write `.claude`. Pending end-to-end confirm on next inbound.
-
-**Hardening — two of three pieces now DONE, re-verified 2026-08-15:**
-
-- **Fail loud on write failure — DONE** (`01a61a07`). `container/runner.go`
-  `seedSettings`'s `os.WriteFile` failure now logs `slog.Error` naming the
-  exact symptom: "group home not writable — agent will run config-less and
-  not reply; chown the home to the run uid" (`runner.go:899`).
-- **Ghost-group guard — DONE** (`c9979e78`, GB1 L4a). `routd/dispatch.go:147`
-  `runTurn` now refuses to dispatch when `!l.db.GroupExists(folder)`: logs
-  `slog.Error("dispatch refused: unregistered group", ...)`, sends
-  `ghostGroupNotice` to the chat, and consumes the batch instead of spawning.
-  This directly closes the reproduced `krons/content` scenario (a ghost,
-  routed-to but not in `groups`) — that exact case can no longer reach a
-  config-less spawn.
-- **Abort spawn / deliver an error turn on write failure — still OPEN.**
-  `seedSettings` (void fn) and `cpDirImpl` (still `slog.Warn`, not `Error`,
-  for its own mkdir/readdir/lstat/read failures) log and `return`;
-  `buildMounts`/`container.Run` still have no error return, so a
-  **registered** group whose home is nonetheless mis-owned (permission drift
-  unrelated to being a ghost) still spawns config-less silently past the
-  loud log — an operator watching logs catches it, one polling only
-  `turn_results` does not. Propagating a write failure into an aborted spawn
-  + delivered error turn crosses the `container`→`runed`→`routd` call chain
-  (`Input`/`RunResult` contract change) — a redesign, needs sign-off, not
-  attempted here.
-
 ## F5 — `store.UserScopes` decides folder visibility without action or deny (2026-08-05, reader half FIXED; the read GATE is ONE signed sentence away — re-verified 2026-09-21, and krons now has a deny row)
 
 `specs/5/32` makes `auth.Authorize` the one question the ACL answers.
