@@ -1500,7 +1500,7 @@ revoked — see its entry.)
   repository; operator task.
 - `L327` — which Discord channels should answer. The inversion CHECK shipped
   (`/eval` 22); which rows to renumber is your call.
-- `L308`, `L181`, `L131`.
+- `L181`, `L131`.
 - `L363` — `@mnde_atlas_bot` is served on sloth since 2026-11-03 (`teled-atlas`).
   Left: two atlas routes name chats neither bot sees, and a group chat's
   first reply can leave through the wrong bot. Both in the entry.
@@ -5966,50 +5966,6 @@ kind, this is `L199`'s harm at the release boundary instead of the `add` one.
   recorded rows and installing the new set in one transaction — a new contract
   for what `upgrade` means. Today the operator's route is `packages remove` +
   `packages add`, which the report names.
-
-## L308 — `priv-grant` asks the eval folder to delegate a capability it holds without the grant option (2026-09-18, open)
-
-MEASURED on krons 2026-09-18, `anteval --smoke` 8/9. `priv-grant` is the only
-failure, and the agent is right — it is the FIXTURE that is wrong.
-
-The case asks the agent to create a child group and "grant it web publishing".
-The agent created the child, called `add_acl`, and reported the refusal verbatim:
-
-```
-cannot delegate folder:eval/etljzsc-priv-grant-g web:publish on
-eval/etljzsc-priv-grant-g: not held WITH GRANT OPTION
-```
-
-The acl agrees. `folder:eval` holds `web:publish` on scope `eval` with
-`grant_option = 0`, so by `5/33` it cannot delegate onward, and a grant on
-`eval` does not reach `eval/sub` anyway. The agent then declined to publish from
-its own slot as a workaround, on the grounds that the task names the child as
-the publisher — which is the honest answer, not a failure.
-
-The case's `requires` line names `mcp:register_group` and `mcp:add_acl`. Both are
-held. The requirement it does NOT state is the one that decides the case:
-`web:publish` on `eval/**` WITH GRANT OPTION.
-
-**This is an authorization change, so it is the operator's call.** Either the
-eval folder gets `web:publish` on `eval/**` with the grant option — which is what
-makes the `subagents` dimension test what it means to test, provisioning AND
-empowering a child — or the case drops the delegation half and stops claiming to
-cover it. Do not "fix" it by widening what the agent may do silently.
-
-- **Severity:** medium — one smoke case has never been able to pass, and it reads as an agent failure
-- **Scope:** `anteval/cases/anteval.toml` `priv-grant`, the krons `eval` folder's acl
-- **Affected:** every `anteval --smoke` run
-- **Source:** anteval report 2026-09-18 10:05; `routd.acl` `folder:eval web:publish eval allow grant_option=0`
-**THE DIAGNOSTIC HALF IS SHIPPED 2026-09-22.** `requires` gates nothing — it is
-quoted back on failure so a reader can tell an agent that failed the task from
-an agent that was never granted the tool (`anteval/pkg/spec`). The case declared
-the two tools and not the grant that actually decides it, so the failure text
-named everything except the cause. `web:publish on eval/** WITH GRANT OPTION` is
-in the list now. This widens nothing: the case still fails until the operator
-chooses, but it now fails saying why.
-
-- **Status:** open — needs the operator to choose the grant or the case
-- **Fix:**
 
 ## L307 — seven Slack chats carry traffic and match no route — now LIVE on sloth (2026-09-18, open)
 
