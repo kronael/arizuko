@@ -985,8 +985,6 @@ reads those words now.
 - `L513` — may runed's start check sum the guest budget of every instance on
   the host? Today each instance passes alone; krons and sloth together cap 8 GB
   of guests on a 16 GB host.
-- `L514` — the whisper server loads `WHISPER_MODEL` at start and ignores the
-  `turbo` routd sends; which side owns the model choice?
 - `L515` — pin the kokoro image to a digest instead of `:latest`.
 - `L516` — krons rhias/nemo turns end at the 20-minute deadline with no exit
   frame; find what the turn waits on.
@@ -2919,21 +2917,6 @@ also runs two store stacks; swap was full (5 GB) that day.
 - **Fix:** a host-wide budget the instances share. It crosses instances, so it
   is a redesign (memory plan step 9, `ship/plan-memory-20261021.md`).
 - **Status:** open — needs sign-off.
-
-## L514 — the whisper server ignores the model routd asks for (2026-10-21, open)
-
-MEASURED 2026-10-21: routd sends `model=turbo` (`core/config.go:33`
-`DefaultWhisperModel`). The host service `kanipi-whisper` builds one
-`WhisperModel(MODEL_SIZE)` at import from `WHISPER_MODEL` (`/app/main.py:7,12`
-in the image) and never reads the request's model. The unit ran
-`WHISPER_MODEL=large-v3`: 3.0 GB, almost all in swap. The operator set
-`large-v3-turbo` in `/etc/systemd/system/whisper.service` on 2026-10-21; the
-container now holds 1.53 GiB and `/docs` answers 200. The unit lives outside
-this repo, so a re-provision of hel1v5 can bring `large-v3` back.
-
-- **Severity:** low — memory, and routd's setting does nothing.
-- **Fix:** drop the request field from routd, or make the server honour it.
-- **Status:** open.
 
 ## L515 — the kokoro fragment pulls `:latest` (2026-10-21, open)
 
