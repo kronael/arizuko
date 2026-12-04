@@ -1600,7 +1600,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name:   "quote",
-		desc:   "Republish a message on your own feed with added commentary (a quote post). Native only — Discord has no quote primitive and returns unsupported with a hint to use `post(content=..., source_url=...)`. Not for in-chat threaded replies (`reply`) or simple amplification (`repost`).",
+		desc:   "Post your commentary with a reference to an existing message (a quote). Discord posts `comment` as a reply to the source message in the same channel. Telegram, Slack, WhatsApp and email return unsupported with a hint. Not for in-chat threaded replies (`reply`) or simple amplification (`repost`).",
 		args:   []string{"chatJid", "sourceMsgId", "comment"},
 		idOut:  true,
 		record: func(a map[string]string) string { return a["comment"] },
