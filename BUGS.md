@@ -2906,30 +2906,6 @@ persona and style are present. No test yet — this pass records only.
 - **Status:** open — needs a decision. **Options:** as above. **Default if
   nothing is decided:** replacement, as the code does.
 
-## ✅ FIXED 2026-10-21 L504 — the docs shell's top bar, sidebar and contents rail scroll away with the page (2026-10-21)
-
-FOUND 2026-10-21 by the docs style pass, measured at `8c8ae96e` in Chromium
-through `agent-browser` at 1440×900. `template/web/CLAUDE.md` says "The top bar
-is sticky at every width", and `hub.css` gives `.docs-topbar`, `.docs-nav` and
-`.docs-toc` `position: sticky` (`assets/hub.css:174`, `:258`, `:346`). On
-`reference/env.html` scrolled by 1400px, `.docs-topbar` reads
-`getBoundingClientRect().top` = -1400 and `.docs-nav` -1324: neither sticks.
-The cause is `html, body { overflow-x: hidden }` (`assets/hub.css:119`). With
-both elements non-visible, the body's overflow does not pass to the viewport,
-so the body computes `overflow-y: auto` and becomes the scroll container that
-every sticky element binds to. The window scrolls and the body never does. The
-live krons site carries the same `hub.css`, so every page there has the defect.
-
-- **Severity:** low — navigation still works; the shell does not hold its
-  place as the docs say.
-- **Scope:** the operator docs site.
-- **Affected:** `template/web/pub/arizuko/assets/hub.css`.
-- **Status:** fixed in `5d8b989e`. `hub.css` sets `overflow-x: clip`, which
-  stops the sideways scroll and makes no scroll container. After the fix the
-  same probe reads 0 for the top bar at 1440 and at 375 wide, and the page is
-  no wider than the viewport. Measured: `tests/webdocs/design_test.go::TestShellStaysSticky`,
-  red against `overflow-x: hidden`.
-
 ## L513 — runed's host-budget check counts one instance, so two instances overcommit guest memory (2026-10-21, open — needs sign-off)
 
 MEASURED on hel1v5 2026-10-21: `memoryFits` (`runed/qemuhost.go:313`, called at
