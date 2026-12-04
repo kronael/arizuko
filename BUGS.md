@@ -64,33 +64,6 @@ whether a tool took `/var/lib/share` as its home, is not measured.
 Deleting a file in a live share is the operator's step.
 **Type:** credential exposure.
 
-## ✅ FIXED 2026-12-02 72b8bb5097bedbc41858fd906b77a55731646db8 L986 — the turn's memory figure includes the guest page cache and shows no memory pressure (2026-12-02)
-
-`peakGuestKiB` on the `guest exited` line (`runed/qemu.go`) is the QEMU
-process's `ru_maxrss`: every guest page that the guest touched, page cache
-included. The `guest-init: meminfo` line is one sample after the agent exited.
-Neither shows how close the guest came to its limit or how long it stalled on
-reclaim. **Measured:** the L985 turn logged `Peak guest memory: 1068 MiB` for a
-1 GiB guest (`MemTotal=1010840` kB); the value is above the guest size and
-gives no stall time. The pinned guest kernel has `CONFIG_PSI=y` and
-`CONFIG_PSI_DEFAULT_DISABLED=y` (`images/kernel-6.1.112-3e54615a210d/kernel.config`
-on sloth), so `/proc/pressure/memory` stays off until the command line carries
-`psi=1`.
-**Fix:** runed adds `psi=1` to the guest command line. guest-init samples
-`MemTotal − MemAvailable` on its 30 s tick and once at the agent's exit, and
-puts the peak and the `some` and `full` `total=` values of
-`/proc/pressure/memory` in the exit frame's `probe`. runed adds that `probe` to
-the `guest exited` line.
-**Type:** observability.
-**Fixed:** the `guest exited` line carries
-`probe=map[mem_full_total_us:… mem_peak_used_kib:… mem_some_total_us:…]`.
-`TestMemoryLoopDropsAndSamplesOnEveryInterval`,
-`TestExitProbeCarriesThePeakAndThePressureTotals` and
-`TestAwaitCarriesTheExitFramesProbe` fail when the peak keeps a lower sample,
-the `full` line is dropped, `run` sends no probe or `await` drops it. A peak
-between two 30 s ticks is not in `mem_peak_used_kib`; the pressure totals count
-it. The guest half ships in the kernel artifact, the `psi=1` half in runed.
-
 ## ✅ FIXED 2026-12-02 519a404bdc6c0cafad9e8340b1edb49557c4a482 L987 — the skill guard scans the read-only packaged skills and then fails to quarantine them (2026-12-02)
 
 `bashSkillRescan` (`ant/src/guards.ts`) and `scanSkills`
