@@ -84,21 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 71c335b892c7cc684de07714a45819e3ed147f87 L959 — admission holds a turn and writes no log line (2026-11-29)
-
-When `admit` (`routd/turn_control.go`) answers `errTurnBlocked`, `runBoundTurn`
-(`routd/dispatch.go`) stops the typing indicator and returns the error, and
-`processGroupMessages` returns nil. No line names the folder or the time the
-breaker lets a probe through. On krons from 2026-11-29 02:05 UTC the instance
-answered nothing for 11 hours and its logs showed no cause.
-**Measured:** code read of the `errTurnBlocked` branch of `runBoundTurn`; the
-krons log for those 11 hours.
-**Fix target:** one line for each chat and breaker episode, with the folder, the
-held folder and `next_probe_at`.
-**Regression:** `routd/admission_hold_log_test.go::TestAdmissionHoldLogsOncePerEpisodeAndChat`.
-It fails with three lines when the episode check is off.
-**Type:** traceability.
-
 ## ✅ FIXED 2026-11-29 9083c730d5f50e7354b47130b37b4637f615fe87 L958 — a provider refusal with a known reset holds every folder until the reset (2026-11-29, owner signed off)
 
 `refuse` (`routd/turn_control.go`) opens the instance breaker with an empty
