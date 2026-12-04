@@ -64,32 +64,6 @@ whether a tool took `/var/lib/share` as its home, is not measured.
 Deleting a file in a live share is the operator's step.
 **Type:** credential exposure.
 
-## ✅ FIXED 2026-12-01 e00d89f867aa345afe8ffa8ababf043038c21291 L984 — `TestModelPausePollHeldOrder/operator_retry` admits `b` before `a1` in a full test chunk (2026-12-01)
-
-The test expects the admission order `[a0 a1 b a3 c]` after an operator retry
-(`routd/model_pause_order_test.go:174`). **Measured 2026-12-01** on
-`8de8a57e0`, 2 CPUs, `GOMAXPROCS=2 GOFLAGS=-p=1`: in two gate runs of one
-110-test `-run` chunk of `./routd` it got `[a0 b a1 a3 c]` both times; the same
-chunk passed twice after, the test alone passed 5 of 5, and the 61 tests up to
-it passed. Whether the drain loop (`queueHasWorker` sees no active worker
-before a queued chat starts) or the admission order under load is at fault is
-not measured.
-**Fix:** measure first: run the chunk under `-race` and with
-`GODEBUG=asyncpreemptoff=1`, and log the admission of each turn.
-**Type:** flaky test.
-**Cause:** a production ordering defect, not the test's drain loop. While
-`a0`'s replay holds the topic (`a`, `""`), `oldestModelInput` skips every input
-of a held topic, so `b` passes the order check and waits in `waitingGroups`
-beside `web:a`. The drain reserves the topic for the first waiting chat before
-its goroutine starts; when that is `web:z`, `b`'s order check skips `a1` again,
-because `b`'s own reservation now holds the topic, and `b` runs first. A trace
-of each order check, reserve and drain showed the window on every run.
-**Fixed:** `oldestModelInput` takes the caller's work key and skips an older
-input only when a different key holds its topic, in both the deferred-turn and
-the chat loop. `TestInputOrderDrainKeepsOlderInputFirst` reserves the topic
-under `a0`'s replay key, queues `web:z` and then `web:a`, releases it and
-expects `[a1 b]`; without the key check it gets `[b a1]` (3 of 3 runs).
-
 ## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
 
 `routd/turn_control.go` `savePending` returns
