@@ -64,43 +64,6 @@ whether a tool took `/var/lib/share` as its home, is not measured.
 Deleting a file in a live share is the operator's step.
 **Type:** credential exposure.
 
-## ✅ FIXED 2026-12-02 d0ac1cbc1a27b1385337c17f76fc88f77a38d098 L985 — the guest OOM killer kills the agent's harness and not the tool that used the memory (2026-12-02)
-
-guest-init starts the agent with the kernel default `oom_score_adj` 0
-(`kernel/guest-init/main.go` `run`), so the harness, ant and every tool rank by
-resident size alone. A tool that fills the guest is often not larger than the
-harness, and the kernel kills the harness. The turn then fails with no answer.
-**Measured:** sloth, folder `sloth/morha` (Claude, `-m 1G`), turn log
-`container-2026-12-01T08-11-22-20.log`: exit 1,
-`[ant] Agent error: Claude Code process terminated by signal SIGKILL`, PR 607
-got "Agent could not complete the request". Its console:
-`533.8 Out of memory: Killed process 1149 (python3) … anon-rss:212848kB`, then
-`546.5 python3 invoked oom-killer … Killed process 268 (claude) … anon-rss:181824kB … oom_score_adj:0`.
-The five `sloth/morha` consoles of 2026-12-01 that hold an OOM kill hold 18:
-14 tools (`python`, `python3`, `node`) and 4 `claude`. Eval 2026-12-02: since
-`sloth/morha` moved to Claude (2026-11-30 22:00), 7 of its 20 turns logged a
-guest OOM kill, and 2 of the 7 killed `claude` (exit 1); krons logged none.
-Both instances set `RUNED_GUEST_MEM=1G` in `.env`, below runed's `2047M`
-default, so every guest on them has 1 GiB. A harness forks its tools, and a
-child inherits its parent's `oom_score_adj`, so a negative value on the agent
-alone protects nothing: the tools rank the same as before. The second kill above
-came 13 s after the first, from a `python3` that was probably new, so a reset
-that runs on a timer is too late.
-**Fix:** guest-init lowers its own `oom_score_adj` to -900 before it starts the
-agent, so ant and the harness inherit it, and starts the agent with
-`BASH_ENV` set to a file that sets `oom_score_adj` back to 0. Every tool of
-claude (`bash -c -l`), codex (`bash -lc`) and pi (`bash -c`) starts in a
-non-interactive bash, which reads `BASH_ENV`, so each tool and its children
-rank at 0 again.
-**Type:** correctness.
-**Fixed:** as the fix above says. `TestAToolsBashResetsTheAgentsOOMScoreAdj`
-starts a process at +500 and its bash: without `BASH_ENV` the tool runs at 500,
-with the agent's `BASH_ENV` at 0 (lowering below 0 needs `CAP_SYS_RESOURCE`, so
-the test uses +500). Mutating the file to `true` or dropping `BASH_ENV` fails
-it. The -900 write on PID 1 needs root and a guest, so no test covers it. A
-process that the harness starts without bash (an MCP server, a hook) keeps
--900. Ships in the kernel artifact: `KERNEL_KEY` hashes `guest-init`.
-
 ## ✅ FIXED 2026-12-02 72b8bb5097bedbc41858fd906b77a55731646db8 L986 — the turn's memory figure includes the guest page cache and shows no memory pressure (2026-12-02)
 
 `peakGuestKiB` on the `guest exited` line (`runed/qemu.go`) is the QEMU
