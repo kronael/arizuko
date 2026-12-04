@@ -32,33 +32,6 @@ does; pi still misses it. (b) Every core skill keeps its trigger words in
 **Default if nothing is decided:** the 22 skills route by summary on codex
 and pi.
 
-## ✅ FIXED 2026-12-01 68d62073524cbdda05dd66be144290b8341bbaea L983 — a pi turn fails on the empty login stub runed left in the group's `.codex` (2026-12-01)
-
-runed mounts the staged Codex login over `~/.codex/auth.json` and `config.toml`
-(`runed/mounts.go` `stageCodexCreds`), and the mount targets persist as empty
-files in the group's writable `groups/<folder>/.codex/`. When the instance later
-runs without `HOST_CODEX_DIR`, nothing covers them, and ant's pi harness refuses
-the turn: `readMountedFile(loginFile, true)` (`ant/src/pi.ts`) throws "pi login
-is not a mount point of its own" for any `~/.codex/auth.json` that exists.
-`ant/src/pi.test.ts` 'a login that is not its own mount point is refused' pins
-the refusal. An agent that writes that file stops its own folder's pi turns.
-**Measured:** p7test, 2026-12-01 07:26, turn `cli-1796109973132915755` in
-`main` (pi, a local model, no `HOST_CODEX_DIR`): exit 1 with that error; the two
-files are 0 bytes, mode 644, dated 2026-11-29 14:12:15, the first pi turn that
-had the login. Moving them away let the next pi turn run.
-**Options:** (a) ant skips a `~/.codex/auth.json` that is not its own mount
-point, since such a file never qualifies as a login; (b) runed deletes the two
-stubs when it stages no login.
-**Default if nothing is decided:** an operator who removes `HOST_CODEX_DIR`
-deletes `groups/*/.codex/auth.json` and `config.toml` of the 0-byte kind.
-**Fixed:** option (b). `buildMounts` calls `container.RemoveCodexMountTargets`
-when it stages no login (no `HOST_CODEX_DIR`, or a model gateway): each 0-byte
-`auth.json` and `config.toml` in the group's `.codex` goes, and a file with
-content stays, so ant's refusal and its test are unchanged.
-`TestBuildMountsWithoutLoginRemovesTheEmptyCodexStubs` fails without the
-removal. A turn with `HOST_CODEX_DIR` set and no `auth.json` on the host still
-seeds a stub it does not mount over.
-
 ## L981 — a message dump leaves out a message routd accepted and has not appended (2026-11-29, open)
 
 `store/messages_archive.go` `ExportMessagesJSONL` reads `messages` for each chat
