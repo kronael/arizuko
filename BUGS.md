@@ -1400,7 +1400,7 @@ line; none can be answered from the code.
 - `L317` — may `/stop` drop the backlog older than itself, and is that drop
   sender-scoped? No other command eats a row it did not author.
 - `L249`, `L159` — proposals, each costed in its entry.
-- `L339`, `L167`, `L200` — proposals too. `L200` and `L133` were re-measured
+- `L167`, `L200` — proposals too. `L200` and `L133` were re-measured
   2026-09-21 and each came back narrower than filed.
 - `L436` — measure whether a route target holding `..` resolves, then fix the
   gate in every resource that takes a folder.
