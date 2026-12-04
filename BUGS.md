@@ -84,34 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 9083c730d5f50e7354b47130b37b4637f615fe87 L958 — a provider refusal with a known reset holds every folder until the reset (2026-11-29, owner signed off)
-
-`refuse` (`routd/turn_control.go`) opens the instance breaker with an empty
-`folder` for every provider failure, and sets `next_probe_at` to the provider's
-reset. A model is set for each folder, so one folder's spend cap stops every
-folder. On krons at 2026-11-29 02:05 UTC a monthly spend cap in `rhias/trip`
-(reset 2026-12-02 13:00 UTC) held every folder; the operator moved
-`next_probe_at` by hand after 11 hours. `arizuko model-pauses clear` deletes
-only the `model_pauses` row, which admission never reads.
-**Measured:** code read of `refuse`; the krons `turn_control` row
-(`folder` empty, `next_probe_at` 2026-12-02T13:00Z).
-**Owner, verbatim:** "the breaker can't be there for all the chats if it's just
-one model's spend ... it's ok if the breaker has a known unblock date in the
-future but it should be per chat or like in this case. you should be able to
-have even a global blocker but not really for trivial stuff".
-**Fix target:** a refusal that carries a future reset holds the folder of the
-refused turn until the reset. A refusal with no reset holds every folder and
-keeps its probe. The operator's retry makes a hold due now. A hold for one model
-or one credential inside a folder is a different design and is not built.
-**Regression:** `routd/turn_control_provider_test.go::TestProviderResetHoldsItsFolder`
-(folder b runs beside a 72-hour hold on folder a; folder a waits for the reset
-or the operator's retry) and `TestInstanceRefusalTakesTheBreakerFromAFolderHold`.
-The first fails when the hold has no folder; the second fails when an outage
-leaves the folder hold's due time in place.
-`routd/turn_control_resource_test.go::TestTurnControlRetryProbesAfterAPermanentRefusal`
-fails when the retry omits the breaker write.
-**Type:** correctness — control flow change, signed off.
-
 ## ✅ FIXED 2026-11-29 68b1ce467cc995ca5da94db65af1c964ac09d5d8 L964 — the grants page reads `GET /v1/acl`, which routd does not mount (2026-11-29)
 
 `dashd/grants_admin.go` `listACL` calls `GET /v1/acl?folder=<folder>` on routd.
