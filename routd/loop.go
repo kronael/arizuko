@@ -473,7 +473,7 @@ func (l *Loop) routeMiss(chatJID string, msgs []core.Message, r resolution) {
 
 			discordGuild := strings.HasPrefix(chatJID, "discord:") &&
 				!strings.HasPrefix(chatJID, "discord:dm/")
-			if onboardingAllowed(chatJID, l.onboardingPlatforms) &&
+			if l.directFolder(chatJID) == "" && onboardingAllowed(chatJID, l.onboardingPlatforms) &&
 				(!discordGuild || last.Verb == "mention") {
 				created, err := l.onbod.InsertOnboarding(chatJID, last.Sender)
 				if created {

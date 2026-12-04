@@ -159,6 +159,45 @@ func TestRouteMissInsertsOnboarding(t *testing.T) {
 	})
 }
 
+func TestRouteMissDirectChatsDoNotOnboard(t *testing.T) {
+	for _, tc := range []struct {
+		name, jid, target string
+	}{
+		{"web minted", "web:gone/suffix", "gone"},
+		{"hook minted", "hook:gone/source/suffix", "gone"},
+		{"web grammar", "web:gone", ""},
+		{"hook grammar", "hook:gone/source", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db, err := OpenMem()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { db.Close() })
+			loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
+			loop.StopQueue()
+			fo := &fakeOnbod{}
+			loop.SetOnbodClient(fo)
+			if tc.target != "" {
+				mintToken(t, db, tc.jid, tc.target, tc.target, "")
+			}
+			if err := db.PutMessage(core.Message{ID: "m1", ChatJID: tc.jid,
+				Sender: "u", Content: "hello", Timestamp: time.Now(), Verb: "message"}); err != nil {
+				t.Fatal(err)
+			}
+			if err := loop.processGroupMessages(tc.jid); err != nil {
+				t.Fatal(err)
+			}
+			if len(fo.onboarded) != 0 {
+				t.Fatalf("orphan direct chat onboarded: %v", fo.onboarded)
+			}
+			if db.GetAgentCursor(tc.jid) == "" {
+				t.Fatal("route miss did not advance cursor")
+			}
+		})
+	}
+}
+
 func TestRouteMissCarriesSenderOverHTTP(t *testing.T) {
 	db, err := OpenMem()
 	if err != nil {

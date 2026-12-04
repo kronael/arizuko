@@ -989,7 +989,6 @@ reads those words now.
 - `L516` — krons rhias/nemo turns end at the 20-minute deadline with no exit
   frame; find what the turn waits on.
 - `L517` — onbod never sweeps expired pairing rows.
-- `L518` — a `web:` or `hook:` JID whose folder is gone is still onboarded.
 - `L519` — the `repost` verb has no adapter since the social adapters were
   retired: drop the verb, or keep it for a future adapter?
 - `L520` — sloth's ExtendDB grew to 2.7 GB in 54 h and fell to 152 MiB on
@@ -2948,17 +2947,6 @@ one-off `objstore` program because no API exists.
 
 - **Severity:** low — dead rows, no access.
 - **Fix:** sweep expired rows in onbod's existing loop.
-- **Status:** open.
-
-## L518 — a `web:` or `hook:` JID whose folder is gone is still onboarded (2026-10-21, open)
-
-MEASURED on krons 2026-10-21: `hook:eval/etjgjnv` (2026-08-08) and
-`web:krons/docs` hold onboarding rows. `3beb1503` stops a bare folder JID from
-onboarding; a `web:` or `hook:` JID has a platform prefix, so it
-still passes `onboardingAllowed` (`routd/loop.go`).
-
-- **Severity:** low — a greeting into a dead web or hook chat.
-- **Fix:** do not onboard a `web:`/`hook:` JID whose folder has no group row.
 - **Status:** open.
 
 ## L519 — the `repost` verb has no adapter (2026-10-21, open — needs sign-off)
