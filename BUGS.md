@@ -111,28 +111,6 @@ the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
 
-## ✅ FIXED 2026-11-29 35dd23b852376904af6abab1b9de2a00199f10e5 L976 — an MCP tool audit row carries no turn id (2026-11-29)
-
-`store.LogIPCAudit` (`store/ipc_audit.go`) took folder, actor, tool, params
-and outcome, and never set `audit.Event.TurnID`, so no `mcp.tool.invoke` row
-named the turn that made the call, although the socket serves one turn. A
-successful `reply` wrote no audit row: only denials and the social verbs reach
-`emitSys`/`emitAuthzDenied` in `ipc/ipc.go`.
-**Measured** on p7test: pi turn `cli-1795961534464556360` (folder `main`) made
-a refused `send` to `other`; `GET /v1/audit?folder=main` returned `mcp/send`,
-outcome `denied`, `turn_id: ""`. The turn's `reply` wrote no audit row.
-**Fix:** `store.LogIPCAudit` takes the turn id, and routd's per-turn
-`StoreFns.LogIPCAudit` (`routd/mcp.go` `buildStoreFns`) passes the socket's
-`t.turnID`, so every row through the one write path carries it. `reply` calls
-`emitSys` after `SendReply`, as the social verbs do, with `chatJid` and
-`replyToId` (not the text). `send` and `send_file` still write no row on
-success.
-**Regression:** `routd/mcp_audit_test.go::TestBuildStoreFnsLogsIPCAudit`
-requires `turn_id` `t1` on every row, and
-`ipc/gate_jid_audit_test.go::TestGateJIDAllowsContainedChat` requires one `ok`
-row for a delivered `reply`. Each fails with its half of the fix removed
-(`turn_id = ""`; `audit rows = []`) and passes with it.
-
 ## ✅ FIXED 2026-11-28 5b3d0c0e6656624d080b66242862e41379b5885a L957 — the tenth Busy answer ends the turn with no notice (2026-11-28)
 
 After L956 (`c1200414f`), a Busy turn that spends the last retry finishes as
