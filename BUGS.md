@@ -2957,16 +2957,6 @@ its tool text (`ipc/ipc.go:1552`) remain.
 - **Fix:** drop the verb, or keep it for a future adapter.
 - **Status:** open — needs sign-off.
 
-## 📋 RECORD L523 — the nemo reply named the wrong listing: premise refuted (2026-10-21, ruled 2026-10-22)
-
-Measured in `groups/rhias/nemo/.claude/projects/-home-node/71e82fa5-1967-43d4-a169-2fbcbdd3c8bc.jsonl`:
-the 20:08:33 reply (id 249, `replyToId` 239) gave BOTH listings. Its Žebrák
-line came from coordinates read out of the idnes page (lines 39-41,
-`49.7040801004, 14.2493341068`); OSRM gave 50 min from Smíchov (line 45). The
-Soběhrdy line repeated an answer the topic-232 turn had sent at 19:53:41
-(session `abe5ddc8-eac4-47da-86ac-32da83cad464.jsonl`). The repeat was fixed in `63a72d04`.
-`L521` (doubled message) was not a factor.
-
 ## 📋 RECORD L524 — a message the running turn answered gets its own turn: by design, the turn READ the row, routd never delivered it (2026-10-22, closed)
 
 REPORTED 2026-10-21 on krons, `telegram:user/8177590051` → `rhias/niki`: turn
