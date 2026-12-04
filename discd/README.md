@@ -1,7 +1,7 @@
 # discd
 
 discd connects Discord gateway events and REST actions to routd. It owns `discd.*` delivery, attachment, and retention entities.
-The gateway offers no adapter replay cursor, so discd retains failed inbound deliveries in its own store.
+The gateway replays nothing across a new session, so discd keeps its own catch-up cursor and retains failed inbound deliveries in its own store.
 
 [Architecture](../ARCHITECTURE.md) covers the system; [channel protocol](../chanlib/README.md) defines the shared wire format.
 
@@ -48,8 +48,9 @@ JIDs are `discord:<guild>/<channel>` or `discord:dm/<channel>`.
 | `inbound_pending` | Retained inbound payload and retry schedule, where retention is enabled. |
 | `file_urls`       | Opaque attachment IDs and platform download URLs, where used.            |
 | `ack_marks`       | Per-chat acknowledgement reaction and expiry, where used.                |
+| `inbound_cursors` | Per channel or thread JID, the newest Discord message ID routd accepted. |
 
-The adapter creates these entities through `chanlib.OpenAdapterStore`.
+The adapter creates the first four through `chanlib.OpenAdapterStore` and `inbound_cursors` from [`discstore`](discstore/discstore.go).
 `/send` and `/send-file` deduplicate keyed deliveries. Other verbs do not use that ledger.
 An uncertain platform outcome keeps the claim; another attempt returns 409 for operator review.
 A proven non-delivery can release the claim. Store failure refuses a keyed send before a platform call.
@@ -89,6 +90,17 @@ If the router and retention store both fail, no durable queue holds that event.
 Grep `Retry scheduled`, `Automatic retries stopped`, and `inbound retention unavailable`.
 
 Discordgo manages gateway reconnection. A disconnected gateway makes `/health` return 503.
+
+### Catch-up
+
+Each inbound message routd accepts advances its channel's cursor; a thread is its own channel, keyed `discord:<guild>/<thread>`.
+The cursor never moves back. A resumed session gets its missed events from Discord, so only a new session catches up.
+`Ready` covers the guilds it carries and every DM with a cursor; each `GuildCreate` covers that guild's channels and active threads.
+A channel with a cursor and a newer `last_message_id` gets one page (100) of messages after the cursor, oldest first, through the live inbound path.
+routd drops a `(chat, id)` it already holds, so an overlap is harmless. A channel without a cursor is never fetched, so old history never arrives as new.
+More than 100 missed messages in one channel lose the rest. A thread created during the outage has no cursor and is not caught up.
+Grep `discord catch-up`, `discord catch-up fetch failed` and `cursor not advanced`.
+
 Typing refreshes every 4 s and stops after 10 minutes. The request's `topic` is
 the thread, so typing shows in the thread channel for a thread turn and in the
 parent channel for a root turn; each is its own indicator.

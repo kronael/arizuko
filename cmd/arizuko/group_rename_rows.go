@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/authd/authstore"
 	"github.com/kronael/arizuko/chanlib/chanstore"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/discd/discstore"
 	"github.com/kronael/arizuko/emaid/emaistore"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
@@ -119,7 +120,9 @@ func renameEntities(owner string) ([]string, error) {
 		return append(slices.Clone(authstore.Entities), audit.Entity), nil
 	case "emaid":
 		return append(slices.Clone(emaistore.Entities), chanstore.Entities...), nil
-	case "discd", "slakd", "teled", "gitd", "whapd":
+	case "discd":
+		return append(slices.Clone(discstore.Entities), chanstore.Entities...), nil
+	case "slakd", "teled", "gitd", "whapd":
 		return slices.Clone(chanstore.Entities), nil
 	default:
 		return nil, fmt.Errorf("owner %q has no classified rename schema", owner)
@@ -457,7 +460,7 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 		after.Key.Partition = mapping.identity(before.Key.Partition)
 	case runstore.SessionLog:
 		after.Key.Partition = mapping.folder(before.Key.Partition)
-	case store.TurnControl, store.RouteTokens, store.ScheduledTasks, store.PendingActions, store.GitHubSources, store.GDriveFiles, store.PaneSessions, store.Counters, store.UserProfiles, store.TaskRunLogs, store.TurnContexts, store.TurnArchive, store.MessageActivity, store.MessageDelivery, store.OnboardingGates, store.Invites, store.InviteRedemptions, store.ScopeEntity, runstore.Spawns, authstore.SigningKeys, authstore.SigningKeySlot, authstore.AuthUsers, authstore.OAuthIdentities, authstore.RefreshTokens, authstore.RefreshFamilies, chanstore.OutboundDedup, chanstore.InboundPending, chanstore.FileURL, chanstore.AckMark, emaistore.EmailThreads, emaistore.EmailMsgIDs,
+	case store.TurnControl, store.RouteTokens, store.ScheduledTasks, store.PendingActions, store.GitHubSources, store.GDriveFiles, store.PaneSessions, store.Counters, store.UserProfiles, store.TaskRunLogs, store.TurnContexts, store.TurnArchive, store.MessageActivity, store.MessageDelivery, store.OnboardingGates, store.Invites, store.InviteRedemptions, store.ScopeEntity, runstore.Spawns, authstore.SigningKeys, authstore.SigningKeySlot, authstore.AuthUsers, authstore.OAuthIdentities, authstore.RefreshTokens, authstore.RefreshFamilies, chanstore.OutboundDedup, chanstore.InboundPending, chanstore.FileURL, chanstore.AckMark, emaistore.EmailThreads, emaistore.EmailMsgIDs, discstore.InboundCursors,
 		"run_turns", "message_folder_counts":
 	default:
 		return after, fmt.Errorf("unclassified coordinate schema %s.%s", owner, entity)

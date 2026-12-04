@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -16,6 +19,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
+	"github.com/kronael/arizuko/discd/discstore"
 	"github.com/kronael/arizuko/retry"
 )
 
@@ -25,6 +29,7 @@ type bot struct {
 	rc            *chanlib.RouterClient
 	typing        *chanlib.TypingRefresher
 	files         *chanstore.Store
+	cursors       *discstore.Store
 	lastInboundAt atomic.Int64
 }
 
@@ -73,6 +78,8 @@ func (b *bot) start(rc *chanlib.RouterClient) error {
 	b.session.AddHandler(b.onMessage)
 	b.session.AddHandler(b.onReactionAdd)
 	b.session.AddHandler(b.onPress)
+	b.session.AddHandler(b.onReady)
+	b.session.AddHandler(b.onGuildCreate)
 	if err := b.session.Open(); err != nil {
 		return fmt.Errorf("discord open: %w", err)
 	}
@@ -226,7 +233,103 @@ func (b *bot) onMessage(_ *discordgo.Session, m *discordgo.MessageCreate) {
 		return
 	}
 	b.lastInboundAt.Store(time.Now().Unix())
+	b.advanceCursor(chatJID(m.GuildID, m.ChannelID), m.ID)
 	slog.Debug("inbound", "chat_jid", jid, "sender_jid", "discord:user/"+m.Author.ID, "message_id", m.ID, "content_len", len(content))
+}
+
+func (b *bot) advanceCursor(jid, messageID string) {
+	if b.cursors == nil {
+		return
+	}
+	id, err := strconv.ParseUint(messageID, 10, 64)
+	if err != nil {
+		slog.Error("cursor not advanced: message id is not a snowflake", "jid", jid, "message_id", messageID)
+		return
+	}
+	if err := b.cursors.Advance(context.Background(), jid, id); err != nil {
+		slog.Error("cursor not advanced", "jid", jid, "message_id", messageID, "err", err)
+	}
+}
+
+// onReady starts the catch-up of a new gateway session: a resumed session
+// replays its missed events and fires no Ready. Bot accounts receive their
+// guilds later, one GuildCreate each; DM channels are the ones with a cursor.
+func (b *bot) onReady(_ *discordgo.Session, r *discordgo.Ready) {
+	cursors, ok := b.readCursors()
+	if !ok {
+		return
+	}
+	for _, g := range r.Guilds {
+		b.catchUp(cursors, g.ID, slices.Concat(g.Channels, g.Threads))
+	}
+	var dms []*discordgo.Channel
+	for jid := range cursors {
+		id, isDM := strings.CutPrefix(jid, "discord:dm/")
+		if !isDM {
+			continue
+		}
+		ch, err := b.session.State.Channel(id)
+		if err != nil {
+			ch = &discordgo.Channel{ID: id}
+		}
+		dms = append(dms, ch)
+	}
+	b.catchUp(cursors, "", dms)
+}
+
+func (b *bot) onGuildCreate(_ *discordgo.Session, g *discordgo.GuildCreate) {
+	cursors, ok := b.readCursors()
+	if !ok {
+		return
+	}
+	b.catchUp(cursors, g.ID, slices.Concat(g.Channels, g.Threads))
+}
+
+func (b *bot) readCursors() (map[string]uint64, bool) {
+	if b.cursors == nil {
+		return nil, false
+	}
+	cursors, err := b.cursors.Cursors(context.Background())
+	if err != nil {
+		slog.Error("discord catch-up skipped", "err", err)
+		return nil, false
+	}
+	return cursors, true
+}
+
+// catchUp delivers what each channel received after its cursor, oldest first,
+// through onMessage. Only a channel with a cursor is fetched, so history older
+// than the adapter never arrives as new; a channel whose last message is the
+// cursor costs no request. One page bounds the fetch.
+func (b *bot) catchUp(cursors map[string]uint64, guildID string, channels []*discordgo.Channel) {
+	for _, ch := range channels {
+		after, ok := cursors[chatJID(guildID, ch.ID)]
+		if !ok || !isAfter(ch.LastMessageID, after) {
+			continue
+		}
+		msgs, err := b.session.ChannelMessages(ch.ID, 100, "", strconv.FormatUint(after, 10), "")
+		if err != nil {
+			slog.Warn("discord catch-up fetch failed", "channel", ch.ID, "err", err)
+			continue
+		}
+		slices.SortFunc(msgs, func(x, y *discordgo.Message) int {
+			return cmp.Or(cmp.Compare(len(x.ID), len(y.ID)), strings.Compare(x.ID, y.ID))
+		})
+		for _, m := range msgs {
+			m.GuildID = guildID
+			b.onMessage(b.session, &discordgo.MessageCreate{Message: m})
+		}
+		if len(msgs) > 0 {
+			slog.Info("discord catch-up", "channel", ch.ID, "after", after, "messages", len(msgs))
+		}
+	}
+}
+
+// isAfter reports whether a channel's last message id is newer than the cursor;
+// an unknown last id counts as newer, so the fetch decides.
+func isAfter(lastMessageID string, cursor uint64) bool {
+	last, err := strconv.ParseUint(lastMessageID, 10, 64)
+	return err != nil || last > cursor
 }
 
 // onReactionAdd emits verb=like/dislike for each reaction; bot's own reactions

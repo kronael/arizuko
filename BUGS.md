@@ -14,31 +14,6 @@
 > so counting one as open overstates the queue.
 
 
-## L997 — a Discord message posted while discd is down never reaches the agent (2026-12-04, open — needs a decision)
-
-discd reads no history when it connects (`discd/bot.go` `start`: `Open` and
-nothing more), and the Discord gateway does not replay events across a new
-session. A message posted while discd is down is lost to routd. **Measured:**
-issues triage row O10 (S 11-03 thread-message-not-routed): the 21:07Z message
-reached the store only through `fetch_history`. The owner signed off on a
-catch-up on connect. **Blocked:** discd can read no "newest seen" cursor today.
-routd's newest stored row (`GET /v1/messages/inspect?jid=&limit=1`) needs
-`messages:read`, and `service:discd` holds only `messages:write`
-(`authd/http.go:43`). discd's own store keeps no per-chat inbound record:
-`inbound_pending` drops a row when routd accepts it, and `outbound_dedup` is
-keyed by idempotency key with `chat_jid` documented as "nothing selects on
-them". Overlap is not a risk: routd drops a re-delivered `(chat, id)` as a
-no-op (`store/messages.go:278`). **Options:** (a) grant `service:discd`
-`messages:read` and read routd's newest row per chat — an auth change that lets
-an adapter read every chat's content. (b) A new chanstore entity, one item per
-chat and topic with the newest Discord message id routd accepted; on connect
-discd reads it, fetches `after=<id>` (one page, 100) per channel and active
-thread, and sends each message through `SendMessage` — a new storage entity in
-the shared chanstore. (c) No cursor, fetch the last page of every visible
-channel — rejected: messages routd never stored, older than the bot, arrive as
-new and start turns. **Default if nothing is decided:** messages posted during
-a discd outage stay lost.
-
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two

@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/discd/discstore"
 )
 
 // caps advertises the gated verbs discd actually implements. Forward/Quote*/
@@ -49,6 +50,14 @@ func main() {
 				slog.Error("adapter store open failed", "err", err)
 				return nil, nil, err
 			}
+			for _, entity := range discstore.Entities {
+				if err := as.Driver.CreateEntity(ctx, entity); err != nil {
+					slog.Error("adapter store open failed", "err", err)
+					as.Close() //nolint:errcheck // the open already failed
+					return nil, nil, err
+				}
+			}
+			b.cursors = discstore.New(as.Driver)
 			// Inbound durability. The Discord gateway hands each event over
 			// exactly once and offers no replay, so a routd that is restarting
 			// used to drop the message (BUGS L25).

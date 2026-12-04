@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/chanlib/chanstore"
 	"github.com/kronael/arizuko/compose"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/discd/discstore"
 	"github.com/kronael/arizuko/emaid/emaistore"
 	"github.com/kronael/arizuko/googd/googstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
@@ -268,7 +269,9 @@ func removalEntities(owner string) []string {
 		return append(slices.Clone(chanstore.Entities), googstore.PollEntity)
 	case "emaid":
 		return append(slices.Clone(chanstore.Entities), emaistore.Entities...)
-	case "gitd", "slakd", "teled", "discd":
+	case "discd":
+		return append(slices.Clone(chanstore.Entities), discstore.Entities...)
+	case "gitd", "slakd", "teled":
 		return slices.Clone(chanstore.Entities)
 	default:
 		return nil
