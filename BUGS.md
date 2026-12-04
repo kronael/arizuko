@@ -84,25 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 d5a354e879ff74820c135630c93d08353a7d1a64 L961 — the provider reason from the guest is stored and shown unchecked (2026-11-29)
-
-`submit_turn.provider_failure.reason` comes from the guest over the turn's MCP
-socket. `refuse` (`routd/turn_control.go`) passes it to `retry.ProviderFailure`,
-which treats a reason outside `retry/policy.json` `provider_reasons` as
-permanent, and stores the string as `turn_control.reason`. `GET /v1/turn_control`,
-`list_turn_control` and `/dash/turn-control/` show it. Nothing bounds its length
-or its content, so code in a guest can write any text to the singleton row that
-every admission reads, and an operator agent reads that text in a tool result.
-The dashboard escapes it. Before `294fd024d31cbfa983a6f9ecdfa97c57f553f692` the
-same string went to `model_pauses.reason` and `evidence`, which
-`list_model_pauses` returned.
-**Measured:** code read of `recordTurnResultAttempt` (`routd/turns.go`),
-`refuse` and `turnControlHandler`; no test — hardening.
-**Fix:** store the reason only when `provider_reasons` holds it, else `unknown`.
-**Regression:** `routd/turn_control_resource_test.go::TestTurnControlRefusalStoresTheProviderReason`
-stores `unknown` for a reason outside the policy. It fails without the check.
-**Type:** hardening.
-
 ## ✅ FIXED 2026-11-29 d7c508b0d9fedd9eb29771dd83406e589c074875 L960 — the retry notice names a time and no date (2026-11-29)
 
 `renderTurnStatus` (`routd/turn_status.go`) formats the next attempt as
