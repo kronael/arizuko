@@ -111,56 +111,6 @@ the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
 
-## ✅ FIXED 2026-11-30 6c8a99c6265bd4f944f3c96918a44a4c3bd7bb84 L970 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29)
-
-During the L969 bursts, gitd's `POST http://routd:8080/v1/messages` took more
-than 9.6 s for 2628 requests and more than 60 s for 26 of them.
-**Measured:** ExtendDB `dynamo_catalog.metrics`, `SuccessfulRequestLatency` for
-`routd.messages`. The metric does not separate krons from sloth. The samples per
-hour for GetItem and Query:
-- 2026-11-28 18 h: 9 and 6.
-- 20 h: 11289 and 4106.
-- 21 h: 22952 and 7274.
-- 2026-11-29 12 h: 12191 and 4622.
-The hourly maximum is 120308–174743 in the burst hours and 1218–2790 at 18 h.
-The unit is not confirmed. 2026-11-28 23 h also peaked (Query max 128931) but
-had no 502 burst. routd logged
-`mark observed … increment message_folder_counts.n on routd/sloth/morha lost 8 races in a row`
-8 times at 20:39:03–08 and once at 21:50:35, inside the first burst.
-**Cause (measured 2026-11-29 on the test store, `routd/ingest_cost_test.go`
-`TestIngestCostMeasure` at `396f0be8c5167648726237f23334520caf019ebc`):**
-`ingestMessage` answers after the whole append and, for a chat that has a
-worker, after a command pass over the chat.
-- An accept makes 8 store calls for a plain message (7 reads, 1 batch), 10 with
-  `is_group`, 11 for a reply and 13 for a threaded message. 50 threaded messages
-  made 600 reads and 50 batches, p50 16 ms and p99 42 ms.
-- `Loop.Enqueue` runs `processChat(chatJID, true)` inside the request when the
-  chat has a worker. 50 messages into such a chat made 1423 reads and 207
-  batches, p50 37 ms and p99 594 ms.
-- That pass takes the chat lock. A request that arrived while the lock was held
-  got no answer in 2 s and answered 39 ms after the lock was released. The
-  worker holds the lock while it observes a batch of up to 200 rows
-  (`observeRows`), and each observed row is about 5 store calls.
-- An inbound row carries no `routed_to`, so the accept does not write
-  `message_folder_counts`. The lost races are in `MarkMessagesObserved`, which
-  the worker runs under the chat lock; they make the pass longer and the accept
-  waits for the pass.
-**Fix:** the accept writes one `inbound` row and answers; the chat's worker
-appends it and does every lookup (`routd/inbound.go`). `handleMessages` logs
-`ingest … duration_ms=` for each request.
-**Regression:** `routd/ingest_cost_test.go`. `TestAcceptIsOneStoreWrite` holds
-the accept to no read and one batch for a new chat, a plain message, a stated
-`is_group`, a thread, a reply and a repeated id. `TestAcceptDoesNotWaitForTheChat`
-and `TestAcceptLatencyInABurst` fail when the command pass runs inside the
-request again: no answer in 2 s, and a median of 46 ms against the bound of 20.
-`TestTickAppendsAnAcceptedRowNobodyWoke` fails without the 30 s wake.
-**Measured after, test endpoint:** a burst of 50 into a chat with a running
-turn has a median accept of 5 to 9 ms and a p99 of 25 ms. One batch of one
-write takes 1.5 to 2.1 ms at the median on that endpoint, so that is the floor.
-**Not measured:** the accept on krons or sloth. Read the `ingest` lines after
-the next release.
-**Type:** latency.
-
 ## L971 — a krons turn reached the 8-connection MCP limit and 40 tool connections were refused (2026-11-29, open — unmeasured cause)
 
 `ipc/ipc.go:391`: when a turn socket already holds `maxMCPConns` (8)
