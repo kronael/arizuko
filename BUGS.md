@@ -5491,67 +5491,6 @@ by rotating it for everyone). The silence was not.
   Until then `6/23`'s own sentence is the thing that is wrong, and the operator note
   beside it should say the row is dropped.
 
-## ✅ FIXED 2026-10-08 L350 — spec `6/37` cites six artifacts that no longer exist, four of them the guards it rests on (2026-09-22)
-
-`specs/6/37-store-model.md` is `status: partial` and its steps 1-2 name the
-tests that hold the SQL→objstore move honest. Every path in the spec was
-checked against HEAD on 2026-09-22; six do not resolve:
-
-| named in `6/37` | at HEAD |
-| --- | --- |
-| `db_utils/opener_test.go` | the whole `db_utils/` package is gone |
-| `db_utils/sql_layer_test.go` | gone with it |
-| `store/migrations/` | gone |
-| `store/migrations_frozen_test.go` | gone |
-| `auditstore/` | gone |
-| `audit/query.go` | gone (`audit/query_test.go` remains) |
-
-It also says "`migrate-split` migrates FROM it and nothing else runs it". No
-`migrate-*` subcommand exists; `773cb5c5` deleted the last on 2026-09-13.
-
-**The INVARIANTS still hold — it is the guards that are missing.** No
-production file imports `database/sql` (one match, `objstore/ordered.go`, is a
-comment naming `database/sql.Register` as an analogy). The one live import is
-`audit/audit_log_test.go`, for a `routeCount` helper nothing calls. So the move
-finished, and `6/37` describes it with tests that were removed once it did.
-
-That is the question this entry holds: a spec at `status: partial` whose guards
-were deleted as complete reads as work outstanding AND as protected, and it is
-neither. Either `6/37` moves to `shipped` with the dead references cut, or the
-guards come back because the invariant still needs holding.
-
-- **Severity:** low (no runtime defect; a spec that sends a reader to six files
-  that are not there)
-- **Scope:** `specs/6/37-store-model.md`
-- **Affected:** nobody at runtime; the next person to read `6/37`
-- **Source:** every `` `path` `` in `6/37` tested against HEAD 2026-09-22;
-  `git ls-files | xargs grep -l database/sql`
-- **Status:** open — needs a decision: shipped-and-cut, or the guards return.
-  Memory `phase5_closed` is the precedent: re-verifying 50 "shipped" specs
-  found 13 drifts, so a status is a claim, not a fact.
-- **Fix:**
-
-- **Status:** ✅ FIXED 2026-10-08, both halves.
-
-  The PROSE half: `6/37`'s **State** paragraph claimed in present tense that "the seam
-  is built: `db_utils.Open` selects the engine". It now says shipped and names what
-  superseded it, and everything from `## Order` down is explicitly the record of the
-  move. The spec already carried that disclaimer — but it sat BELOW the paragraph, so it
-  covered the ordered steps and not the claim above them.
-
-  The GUARD half, which is the one that mattered: this entry's own line was *"the
-  invariant still holds; the tests that held it do not."* `db_utils/opener_test.go`
-  failed the build on any opener but one, and `objstore/sqlstore`'s refusal covered the
-  engine; both left with the SQL they guarded, and nothing stopped a second one
-  arriving. `TestNoPackageOpensSQL` (`tests/components`) refuses an import of
-  `database/sql` and of five named drivers. `database/sql/driver` stays permitted — the
-  AWS SDK and `google/uuid` reach it transitively and neither opens anything.
-
-  Planting `import "database/sql"` in `core/` fails it. My first probe went in
-  `tmp/_sqlprobe/` and proved nothing, because the go tool ignores a directory whose
-  name starts with `_` — the project's own convention, and it makes a probe invisible as
-  readily as it makes scratch invisible.
-
 ## L339 — a sourced fragment can interpolate any `.env` key, so the `L201` bound stops at the mount (2026-09-21, open — proposal, needs sign-off)
 
 `docker compose` interpolates `${KEY}` in every included fragment from the
