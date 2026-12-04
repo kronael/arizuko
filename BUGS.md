@@ -84,27 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 76b0856c1c8f4ca2b3c5dffd87285f88f4f71fa3 c768d94938ba0282bd7f97309c97260979e9cc2b L962 — the tokens page cannot read routd's token list (2026-11-29)
-
-`dashd/route_tokens.go` `listRouteTokens` decodes `GET /v1/route_tokens` as a
-bare array of `resources.RouteTokensRow`. `routd/route_tokens_resource.go`
-answers `{"tokens":[…]}` of `ipc.RouteTokenInfo`. `/dash/tokens/<folder>/` then
-shows "could not reach routd for token data" and the operator cannot see or
-revoke a token there. The reader also sends `?folder=`, and routd's
-`routeTokensOwner` reads `?owner_folder=`, so a service caller would list the
-tokens of the empty owner, which are none. dashd's test stub serves a bare array
-keyed on `folder`, so the suite stays green.
-**Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
-`dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/route_tokens` fails
-with "json: cannot unmarshal object into Go value of type
-[]resources.RouteTokensRow".
-**Fix target:** `listRouteTokens` sends `owner_folder`, decodes routd's envelope
-into `ipc.RouteTokenInfo`, and the stub hands the route to routd's own handler.
-**Regression:** `dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/route_tokens`
-reads one folder's token through routd's own handler while a second folder holds
-another. It fails without the fix, with `?folder=` and with a bare-array decode,
-and passes with the fix.
-
 ## ✅ FIXED 2026-11-29 43b1d0f9562297688871a3a04a54566d1f304f6b L968 — `dashd/README.md` states two `/v1` writes and omits three files (2026-11-29)
 
 The README says "Two kinds of write go over `/v1`": the engagement disengage and
