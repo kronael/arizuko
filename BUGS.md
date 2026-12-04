@@ -84,22 +84,6 @@ message was not lost in that case. Which guard refused is not measured.
 occurrence. No test — the cause is not measured.
 **Type:** traceability.
 
-## ✅ FIXED 2026-11-29 fdab06d1de4aebc8e3c330c92cb3a12a1fc25d32 L963 — the task page cannot read routd's run history (2026-11-29)
-
-`dashd/tasks_admin.go` `taskRuns` decodes `GET /v1/tasks/{id}/runs` as a bare
-array. `routd/tasks_http.go` `handleTaskRunLogs` answers `{"runs":[…]}`, and each
-run carries `run_at` as a time. `/dash/tasks/<id>` then shows "could not reach
-routd for run history" for a task that has runs. dashd's test stub serves a bare
-array, so the suite stays green.
-**Measured:** at `aa4c7b371492a91602391cc821198adebf5efbaa`,
-`dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/task_runs` fails with
-"json: cannot unmarshal object into Go value of type []main.taskRunLog".
-**Fix target:** `taskRuns` decodes routd's envelope into `ipc.TaskRunLog`, and
-the stub serves the envelope routd serves.
-**Regression:** `dashd/routd_wire_test.go::TestReadersDecodeRoutdsOwnAnswer/task_runs`
-reads the seeded run through routd's own handler. It fails without the fix and
-with the envelope field renamed, and passes with the fix.
-
 ## ✅ FIXED 2026-11-29 76b0856c1c8f4ca2b3c5dffd87285f88f4f71fa3 c768d94938ba0282bd7f97309c97260979e9cc2b L962 — the tokens page cannot read routd's token list (2026-11-29)
 
 `dashd/route_tokens.go` `listRouteTokens` decodes `GET /v1/route_tokens` as a
