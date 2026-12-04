@@ -111,28 +111,6 @@ the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
 
-## ✅ FIXED 2026-11-29 2154025071e825267633dfcbdfe44b3893ab248e L969 — gitd answers a GitHub webhook after GitHub's 10 s timeout, so GitHub records it as 502 (2026-11-29)
-
-`gitd/server.go` `handleWebhook` called `s.rc.SendMessage` before it wrote the
-response, with chanlib's 60 s router timeout. GitHub cancels a delivery after
-10 s, and proxyd then logs 502.
-**Measured (sloth, 24 h to 2026-11-29 13:01):** 2628 of 7019
-`POST /github/app/sloth` returned 502, each after about 9.6 s with
-`http: proxy error: context canceled`. In the same 24 h gitd logged
-`router /v1/messages … Client.Timeout exceeded` 26 times, and all 26 were later
-`retained inbound delivered`.
-**Fix:** the store is the only webhook path. gitd writes every accepted message
-to `gitd.inbound_pending` (`chanlib.HoldInbound`, the `RetainInbound` write, due
-now) and answers 202 after that write; a failed write answers 503. The write
-wakes the retention sweep, which posts the message to routd. routd's
-`PutMessage` is a no-op for an id it already stores (`store/messages.go`), so a
-post repeated after a lost answer is not a duplicate. A routd refusal now
-reaches GitHub as 202 and stays held as a stopped row.
-**Regression:** `gitd/server_test.go::TestWebhook_SlowRoutdAnswersAfterHold`
-(a routd that holds its answer 15 s; 202 in under 2 s, one post) fails at
-`0962d3b44` after 15.08 s. `TestWebhook_FastRoutdDeliversOnWake` (post within
-2 s) and the slow test both fail with the sweep's wake removed.
-
 ## ✅ FIXED 2026-11-30 6c8a99c6265bd4f944f3c96918a44a4c3bd7bb84 L970 — routd takes more than 10 s to accept an inbound message during GitHub bursts (2026-11-29)
 
 During the L969 bursts, gitd's `POST http://routd:8080/v1/messages` took more
