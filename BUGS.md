@@ -111,22 +111,6 @@ the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
 
-## ✅ FIXED 2026-11-28 c1200414f3aeda9854089391b3444dd56a9a07dc L956 — a Busy answer posts a failure notice and opens the breaker (2026-11-26)
-
-The one-state cut (`6f56958aa`) maps runed `Busy` to `OutcomeError`, so
-`classifyTurn` trips. A full runed is a normal wait, not a failed run.
-**Measured:** a typing-deliverer probe (Busy stub, `slack:T/C/U1`) at
-`59a18a53f13868900925d11c552e8378605a1601` sends "Agent could not complete the
-request. Retry scheduled. Retry 1 at …", turns typing on then off, and leaves
-turn control `phase=open folder=demo`. At `955e5ccc5` the same probe sends
-nothing, keeps typing on, and leaves turn control empty (L897 behaviour).
-**Fix target:** Busy stays an ordinary `pending_retry` deferral with the shared
-retry budget, but it sends no notice, keeps typing on and does not trip.
-**Regression:** `routd/busy_retry_test.go::TestBusyKeepsTypingAndDefersSilently`
-fails against `d79bf523b9f92824ab94f0b0e421c7f3970cfc4a` on the sent notice,
-typing-off and open-control assertions, and passes with the fix. Four isolated
-mutations make it fail: typing-off, waiting notice, breaker trip and replay notice.
-
 ## ✅ FIXED 2026-11-29 2154025071e825267633dfcbdfe44b3893ab248e L969 — gitd answers a GitHub webhook after GitHub's 10 s timeout, so GitHub records it as 502 (2026-11-29)
 
 `gitd/server.go` `handleWebhook` called `s.rc.SendMessage` before it wrote the
