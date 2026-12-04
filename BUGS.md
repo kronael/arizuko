@@ -998,9 +998,6 @@ reads those words now.
 **Found by the dead-code sweep (2026-10-22).**
 - `L536` — delete the stored numeric route id (−371 lines, astra): the id
   becomes the encoded coordinate. Changes the route API and the tie order.
-- `L535` — after a turn ends, a background subagent's result restarts the
-  model and every tool call is refused, so the reply is lost (117 krons, 38
-  sloth sessions).
 - `L497` — `set_group_open` writes an `open` flag that no production code
   reads.
 **Found by the per-group machine spec (2026-10-23).**
@@ -2997,98 +2994,6 @@ chat held one bot row at the 2026-10-22 re-measure. Re-open only with a duplicat
 A change here would make a reply (or a `fetch_history` read) consume the rows it
 names. That is a change to the consume contract (`L104`, `L347`) and needs
 sign-off; nothing is proposed.
-
-## L535 — a background subagent's result arrives after the turn ends, and every tool call is refused (2026-10-23, open)
-
-MEASURED on sloth 2026-10-23, `groups/sloth/morha/.claude/projects/-home-node/6ff07819-e3c0-431f-b4bd-1acc44b9b9aa.jsonl`
-(PR #304): the agent started an `Agent` subagent in the background (line 122),
-wrote "I'll wait for the engine review to complete before posting findings"
-and ended its turn (line 139, Stop hook at 140). At 12:17:49 the subagent's
-`<task-notification>` was queued and the model ran again in the same process
-(lines 141-143). Every tool call after that — a Bash read (line 147) and the
-`reply` with the partial review (line 152) — returned "The user doesn't want to
-take this action right now. STOP what you are doing and wait for the user to
-tell you how to proceed." The agent then wrote "nothing posted" (line 159). The
-PR shows only the 12:15 status "waiting on deep engine review".
-
-The refusal text appears in 117 session files on krons (rhias/niki, rhias/nemo,
-rhias/content among them) and 38 on sloth: the owner's "unfinished replies" in
-rhias are the same pattern. Only a file with an `is_error` tool result that
-STARTS with that text holds a refusal; the rest quote it. Counting those gives
-the table.
-
-| Instance | Main session, after a notification turn | Main session, queued notification ran ahead of the prompt | Subagent transcripts | CLI versions              |
-| -------- | --------------------------------------- | --------------------------------------------------------- | -------------------- | ------------------------- |
-| krons    | 25                                      | 5                                                         | 62                   | 2.1.220, 2.1.237, 2.1.278 |
-| sloth    | 12                                      | 0                                                         | 25                   | 2.1.237, 2.1.278          |
-
-The 5 krons "prompt" cases (`happy/4254eef2`, `rhias/nemo/a7a0489b`,
-`rhias/nemo/24658113`, `rhias/niki/71cfd99e`, `rhias/content/0e41352a`) each
-have a `task-notification` queued just ahead of the turn's prompt: the
-notification turn's `result` closed the stream and the real prompt ran with
-stdin closed. A subagent refusal is a subagent still working when the parent's
-`result` closed stdin.
-
-MEASURED cause, from the deployed image (SDK 0.3.278, CLI 2.1.278; the CLI is
-`/app/node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude`, sha256
-`5c4735937844e84f8a93306e841a5b0e12252909b07870f789b190468da147ab`; offsets
-are bytes in that file). Evidence: the sloth transcript above and its subagent
-transcript `…/6ff07819-…/subagents/agent-aa4438f203f48dc33.jsonl`. The main
-Stop is at 12:17:21.898; the subagent's last good call is 12:17:19.799 and its
-next, 12:17:28.551, is refused.
-
-1. `ant/src/claude.ts:513` — `if (m.type === 'result') stream.end();` ends the
-   prompt stream at the FIRST `result`.
-2. SDK `sdk.mjs:131` `Query.streamInput`: when the prompt iterable ends and
-   `hasBidirectionalNeeds()` holds (ant registers hooks, `claude.ts:501-504`),
-   it awaits `waitForFirstResult()`, already satisfied, then
-   `transport.endInput()`, which is `processStdin.end()` (`sdk.mjs:127`). The
-   CLI's stdin closes seconds after the first result.
-3. On stdin EOF the CLI's `structuredIO.read()` sets `inputClosed=true`;
-   `sendRequest` then throws `new Oa("Stream closed")` (213185350). `Oa`
-   extends `Ge`, whose name is `AbortError` (191970285).
-4. Every tool call runs the PreToolUse hooks. ant's `tool-log-pre` row has no
-   matcher (`ant/src/policy.ts:78`), so every tool carries an SDK-callback
-   hook, sent to ant as a `hook_callback` control request.
-   `createHookCallback` rethrows an AbortError (213188154).
-5. The PreToolUse runner catches it, logs "PreToolUse hook cancelled (control
-   stream closed)" and yields `{type:"stop"}` (200065385).
-6. The tool executor's `case "stop"` sets the tool result to
-   `stopReason ?? e$e(signal)` (200097691). `e$e` returns `g_` (199946979),
-   the text "The user doesn't want to take this action right now. STOP …"
-   (193308260).
-
-Not the cause: `permissionMode: 'bypassPermissions'` (`claude.ts:489`) — no
-permission request is made; the abort controller (`claude.ts:445`) — never
-aborted; `turn.signal` — the chassis sets none (`L543`).
-
-The CLI reports `session_state_changed: idle` at turn end only when no
-background agent or workflow runs and no notification is queued, once
-`CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` is set. SDK 0.3.303 waits for it
-(`waitForRunEnd`) before it closes stdin; 0.3.278 waits for the first result.
-A bump of the SDK alone does not fix this: ant would still end its stream at
-the first result, and `submit_turn` (and with it the reply-owed check) would
-still run at that result. The rules below also need a steering row that leaves subagents alone.
-
-- **Severity:** high — finished work never reaches the chat.
-- **Fix (owner, 2026-10-23):** five rules.
-  1. The main agent's Stop is not the end of the session: the guest, the MCP
-     connection to the chat and the SDK query stay up while any background
-     task it started still runs.
-  2. The session ends when every task has reported and the model has
-     processed the results and answered, or at the run timeout.
-  3. About 1 minute before the timeout, the session steers the agent to post its output now,
-     through the existing progress-nudge hook (`<user-steering>`), so the work
-     reaches the chat instead of being cut off.
-  4. The agent may end the session itself before its tasks finish (stop them
-     and post what it has); otherwise the session waits for them.
-  5. The reply-owed check (`ant/src/policy.ts:65`, the `Stop` event) runs once,
-     just before the session really ends, not on each Stop while tasks still
-     run.
-- **Status:** open — direction set by the owner; the cause is measured above.
-  Fixed in steps: the harness ends the session at `idle` and submits once
-  (rules 1, 2), then the Stop check (5), the process deadline (done), the
-  steering row (done), the deadline note (3) and the manual (4).
 
 ## L536 — PROPOSED: delete the stored numeric route id; the id is the encoded coordinate (2026-10-23, open — needs sign-off)
 
