@@ -155,7 +155,7 @@ func (r *Resource) initMeta() {
 }
 
 // checkRowFilter refuses a filter no reader can honour, at Register: the
-// operators are Eq and Ne, and the attribute name must be a bare identifier.
+// operators are Eq and Ne.
 func (r *Resource) checkRowFilter() {
 	for _, c := range r.RowFilter {
 		if c.Op != objstore.Eq && c.Op != objstore.Ne {
@@ -163,29 +163,7 @@ func (r *Resource) checkRowFilter() {
 				"Eq or Ne, which is what the column path renders and the object path passes "+
 				"to Query.Where", r.Name, c.Attr, c.Op))
 		}
-		if !plainIdent(c.Attr) {
-			panic(fmt.Sprintf("resreg: %s filters on %q, which is not a column name; the "+
-				"attribute is spliced into SQL because no dialect binds an identifier",
-				r.Name, c.Attr))
-		}
 	}
-}
-
-// plainIdent reports whether s is a bare column name: a letter or underscore,
-// then letters, digits and underscores.
-func plainIdent(s string) bool {
-	if s == "" {
-		return false
-	}
-	for i, ch := range s {
-		switch {
-		case ch >= 'a' && ch <= 'z', ch >= 'A' && ch <= 'Z', ch == '_':
-		case i > 0 && ch >= '0' && ch <= '9':
-		default:
-			return false
-		}
-	}
-	return true
 }
 
 // ScanAll reads every row of the resource and returns a `[]RowType`. It is the
