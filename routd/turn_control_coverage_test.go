@@ -116,7 +116,7 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 	pauseInput(t, db, "web:b", "later", "v", "other backend", now.Add(time.Second))
 	processPauseChat(t, l, "web:b")
 	for _, jid := range []string{"slack:origin", "web:b"} {
-		msgs, err := db.MessagesSince(jid, "")
+		msgs, err := db.Store.MessagesSince(jid, time.Time{})
 		if err != nil {
 			t.Fatal(err)
 		}

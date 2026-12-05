@@ -22,7 +22,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if _, err := db.PutTurnContext("t1", "demo", "", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	deliver := &muteDeliverer{recDeliverer: &recDeliverer{pid: "pid"}}
@@ -75,7 +75,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 	if len(deliver.sends)+len(deliver.docs)+len(deliver.voices)+deliver.posts+deliver.forward+deliver.quote+deliver.repost != 0 {
 		t.Fatal("muted creation reached deliverer")
 	}
-	rows, err := db.MessagesSince(jid, "")
+	rows, err := db.Store.MessagesSince(jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestMutedCreationPaths(t *testing.T) {
 	d := &muteDeliverer{recDeliverer: &recDeliverer{pid: "pid"}}
 	s := NewServer(db, nil, d, nil, 0, "")
 	s.SetDisabledGroups([]string{"DeMo"})
-	if _, err := db.PutTurnContext("t", "demo", "", "slack:foreign", "existing", ""); err != nil {
+	if _, err := db.OpenTurnContext("t", "demo", "", "slack:foreign", "existing", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	f := s.buildRoutdFns(turnMCP{folder: "demo", turnID: "t"})

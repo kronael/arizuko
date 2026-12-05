@@ -226,7 +226,7 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
+	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
 	if err := db.SetTurnAddressed("t1", true); err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
+	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
 	if err := db.SetTurnAddressed("t1", true); err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
+	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
 	if err := db.SetTurnAddressed("t1", true); err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +334,7 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
+	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
 	if err := db.SetTurnAddressed("t1", true); err != nil {
 		t.Fatal(err)
 	}
@@ -860,7 +860,7 @@ func TestSweepExpiredRunning(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("new", "demo", "", "slack:T/C/U2", "u1", "")
+	db.OpenTurnContext("new", "demo", "", "slack:T/C/U2", "u1", "", nil)
 
 	n, err := db.SweepExpiredRunning(time.Hour)
 	if err != nil {
@@ -908,7 +908,7 @@ func TestRoundDoneKeysOnChatJID(t *testing.T) {
 	loop.BindServer(srv)
 
 	// The turn's chat JID is the web submission folder; its routed target is "bob".
-	db.PutTurnContext("t1", "bob", "", "web:alice/submissions", "u1", "")
+	db.OpenTurnContext("t1", "bob", "", "web:alice/submissions", "u1", "", nil)
 
 	if _, err := srv.recordTurnResult("t1", apiv1.TurnResult{TurnID: "t1", SessionID: "sX", Status: "success"}); err != nil {
 		t.Fatal(err)
@@ -940,7 +940,7 @@ func TestRoundDoneHookJIDVerbatim(t *testing.T) {
 	srv := NewServer(db, loop, dl, nil, 0, "")
 	loop.BindServer(srv)
 
-	db.PutTurnContext("t2", "acme", "", "hook:acme/stripe", "u1", "")
+	db.OpenTurnContext("t2", "acme", "", "hook:acme/stripe", "u1", "", nil)
 
 	if _, err := srv.recordTurnResult("t2", apiv1.TurnResult{TurnID: "t2", SessionID: "sY", Status: "success"}); err != nil {
 		t.Fatal(err)

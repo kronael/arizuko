@@ -46,7 +46,7 @@ func newProgressTurn(t *testing.T, dl *recDeliverer, returnTo string) (*DB, *Ser
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if _, err := db.PutTurnContext("t1", "demo", "", progressJID, "u1", returnTo); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", progressJID, "u1", returnTo, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnAddressed("t1", true); err != nil {
@@ -71,7 +71,7 @@ func TestProgress_UnaddressedTurnDoesNotPublish(t *testing.T) {
 
 func statusRows(t *testing.T, db *DB, jid string) []core.Message {
 	t.Helper()
-	msgs, err := db.MessagesSince(jid, "")
+	msgs, err := db.Store.MessagesSince(jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestProgress_HardEditErrorSurfaces(t *testing.T) {
 func TestProgress_ThreadContextReachesUpdatesAndCompletion(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if _, err := db.PutTurnContext("threaded", "demo", "th-7", progressJID, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnAddressed("threaded", true); err != nil {
@@ -542,7 +542,7 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := &recDeliverer{}
-	if _, err := db.PutTurnContext("t1", "demo", "", progressJID, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnAddressed("t1", true); err != nil {
@@ -623,7 +623,7 @@ func TestFinishTurn_IsTheOnlyDoneWriter(t *testing.T) {
 func TestProgress_EndDeleteCarriesTheStatusThread(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if _, err := db.PutTurnContext("threaded", "demo", "th-7", progressJID, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnAddressed("threaded", true); err != nil {

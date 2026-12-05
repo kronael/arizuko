@@ -22,7 +22,7 @@ func TestModelPauseDueProbeDoesNotPostForWaitingInput(t *testing.T) {
 	for range 2 {
 		processPauseChat(t, l, "web:b")
 	}
-	rows, err := db.MessagesSince("web:b", "")
+	rows, err := db.Store.MessagesSince("web:b", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

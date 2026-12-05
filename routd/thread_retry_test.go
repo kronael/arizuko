@@ -28,7 +28,7 @@ func TestDelegatedReplyRetryPreservesDestination(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			dl := &recDeliverer{}
 			db, _, sock := progressBroker(t, dl)
-			if _, err := db.PutTurnContext("t1", "demo", test.topic, progressJID, "u1", origin); err != nil {
+			if _, err := db.OpenTurnContext("t1", "demo", test.topic, progressJID, "u1", origin, nil); err != nil {
 				t.Fatal(err)
 			}
 			dl.failSend = test.fail
@@ -97,7 +97,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 			if err := db.SetChatIsGroup(jid, true); err != nil {
 				t.Fatal(err)
 			}
-			_, err = db.PutTurnContext("t1", "demo", test.topic, jid, "u1", "")
+			_, err = db.OpenTurnContext("t1", "demo", test.topic, jid, "u1", "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
@@ -45,7 +46,7 @@ func msgByID(t *testing.T, d *DB, chatJID, id string) core.Message {
 // chatMessages reads a chat's whole history, oldest first.
 func chatMessages(t *testing.T, d *DB, chatJID string) []core.Message {
 	t.Helper()
-	msgs, err := d.MessagesSince(chatJID, "")
+	msgs, err := d.Store.MessagesSince(chatJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

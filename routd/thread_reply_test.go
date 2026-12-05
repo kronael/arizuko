@@ -22,7 +22,7 @@ func (s *Server) replyThreadRoot(tc TurnContext, jid string) string {
 // trigger message id the dispatch path records via SetTurnTriggerMsg.
 func threadTurn(t *testing.T, db *DB, turnID, folder, jid, trigger string) {
 	t.Helper()
-	if _, err := db.PutTurnContext(turnID, folder, "", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext(turnID, folder, "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnTriggerMsg(turnID, trigger); err != nil {
@@ -73,7 +73,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.PutTurnContext("t-th", "demo", "th-9", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t-th", "demo", "th-9", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.SetTurnTriggerMsg("t-th", "root-1")
@@ -124,7 +124,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	}
 
 	// Delegated turn: delivery redirected off the trigger chat.
-	if _, err := db.PutTurnContext("t-del", "child", "", "web:child", "u1", "slack:T/C/ORIGIN"); err != nil {
+	if _, err := db.OpenTurnContext("t-del", "child", "", "web:child", "u1", "slack:T/C/ORIGIN", nil); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.SetTurnTriggerMsg("t-del", "fwd-1")
@@ -220,7 +220,7 @@ func TestReplyThreadPrefOffKeepsThreadID(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Turn is IN a thread: topic = existing thread_ts.
-	if _, err := db.PutTurnContext("t1", "atlas", "1700000100.000100", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "atlas", "1700000100.000100", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.SetTurnTriggerMsg("t1", "1700000200.000200")
@@ -297,7 +297,7 @@ func TestDocumentThreadsOnTopic(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t1", "demo", "th-9", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "th-9", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := srv.mcpAppendDoc("t1", "demo", jid, "/tmp/report.pdf", "report.pdf", "", "", "", "mcp-3", ""); err != nil {

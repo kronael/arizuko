@@ -128,7 +128,7 @@ func TestTurnStatusFinalRetained(t *testing.T) {
 	}
 	finishTurn(db, dl, "t1", endFailed)
 	finishTurn(db, dl, "t1", endDone)
-	if _, err := db.PutTurnContext("other", "demo", "", progressJID, "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("other", "demo", "", progressJID, "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	finishTurn(db, dl, "other", endDone)
@@ -188,7 +188,7 @@ func TestTurnStatusNoRawError(t *testing.T) {
 func TestTurnStatusForwardedCron(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, progressJID)
-	if _, err := db.PutTurnContext("cron", "demo", "thread", "demo", "timed-task", progressJID); err != nil {
+	if _, err := db.OpenTurnContext("cron", "demo", "thread", "demo", "timed-task", progressJID, nil); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := db.GetTurnContext("cron")
@@ -252,7 +252,7 @@ func TestTurnStatusCompletionBeforeSend(t *testing.T) {
 func TestTurnStatusEmail(t *testing.T) {
 	dl := &recDeliverer{noEdit: true, noDelete: true}
 	db, _ := newProgressTurn(t, dl, "")
-	if _, err := db.PutTurnContext("email-turn", "demo", "thread", "email:thread/1", "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("email-turn", "demo", "thread", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := db.GetTurnContext("email-turn")
@@ -328,7 +328,7 @@ func TestTurnStatusFailureAfterEarlySuccess(t *testing.T) {
 func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
 	dl := &recDeliverer{failSend: true}
 	db, _ := newProgressTurn(t, dl, "")
-	if _, err := db.PutTurnContext("mail", "demo", "", "email:thread/1", "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("mail", "demo", "", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := db.GetTurnContext("mail")

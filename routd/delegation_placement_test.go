@@ -9,7 +9,7 @@ import (
 func TestDelegationPreservesExplicitForeignTarget(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if _, err := db.PutTurnContext("delegated", "demo", "42", progressJID, "u1", "slack:T/C/origin"); err != nil {
+	if _, err := db.OpenTurnContext("delegated", "demo", "42", progressJID, "u1", "slack:T/C/origin", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, topic, err := srv.mcpDeliver("delegated", "demo", progressJID, "parent notice", "", "send-id", "", false); err != nil || topic != "" {
@@ -61,7 +61,7 @@ func TestCrossChatReplyUsesTargetMessageThread(t *testing.T) {
 	if err := db.SetChatIsGroup(jid, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("escalated", "demo", "", "demo", "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("escalated", "demo", "", "demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range []core.Message{

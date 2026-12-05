@@ -38,7 +38,7 @@ func runVoluntaryMainFixture(t *testing.T) (*DB, *recDeliverer, []string, string
 		t.Fatal(err)
 	}
 	for _, id := range []string{"first", "second"} {
-		if _, err := db.PutTurnContext(id, "demo", "", "tg:1", "u1", ""); err != nil {
+		if _, err := db.OpenTurnContext(id, "demo", "", "tg:1", "u1", "", nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := db.SetTurnAddressed(id, true); err != nil {

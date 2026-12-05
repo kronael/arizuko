@@ -3,6 +3,7 @@ package routd
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // A turn that runs inside a platform thread posts its first status inside that
@@ -14,7 +15,7 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 	if err := db.SetChatIsGroup(progressJID, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("threaded", "demo", "th-7", progressJID, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnAddressed("threaded", true); err != nil {
@@ -31,7 +32,7 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 	if strings.Contains(dl.sends[0].text, "🤖") {
 		t.Fatalf("an opener was posted: %+v", dl.sends)
 	}
-	rows, err := db.MessagesSince(progressJID, "")
+	rows, err := db.Store.MessagesSince(progressJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

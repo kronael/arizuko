@@ -26,7 +26,7 @@ func TestProgress_GitdCapsPostNoProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, newChanDeliverer(reg, nil, nil), nil, 0, "")
-	if _, err := db.PutTurnContext("t1", "demo", "", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

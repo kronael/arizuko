@@ -135,15 +135,6 @@ func (d *DB) PutMessage(m core.Message) error {
 	return err
 }
 
-// MessagesSince returns one chat's rows strictly after an instant.
-func (d *DB) MessagesSince(chatJID, since string) ([]core.Message, error) {
-	t, err := readStoredInstant(since)
-	if err != nil {
-		return nil, err
-	}
-	return d.Store.MessagesSince(chatJID, t)
-}
-
 // readStoredInstant parses a cursor or bound the caller holds as text; empty
 // is the zero time, "no lower bound".
 func readStoredInstant(v string) (time.Time, error) {
@@ -247,14 +238,6 @@ func (d *DB) ListEngaged(folder string) ([]Engagement, error) {
 		}
 	}
 	return out, nil
-}
-
-// PutTurnContext binds a turn to (folder, topic, chat_jid) so late callbacks
-// resolve their target from turn_id alone; returnTo is the delegation return
-// address. live=false when the turn is ALREADY terminal: a re-fed batch whose
-// run completed must NOT be resurrected.
-func (d *DB) PutTurnContext(turnID, folder, topic, chatJID, trigger, returnTo string) (bool, error) {
-	return d.OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnTo, nil)
 }
 
 // TurnContext is a turn's bound run-start context.

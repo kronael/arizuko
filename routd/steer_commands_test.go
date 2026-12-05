@@ -256,7 +256,7 @@ func TestCmdRootDeniedNonOperator(t *testing.T) {
 		t.Fatalf("non-operator /root ack=%q want operator-denial", got)
 	}
 	// No message was re-injected — the turn was refused, not downgraded.
-	if msgs, _ := db.MessagesSince("web:demo", ""); len(msgs) != 0 {
+	if msgs, _ := db.Store.MessagesSince("web:demo", time.Time{}); len(msgs) != 0 {
 		t.Fatalf("non-operator /root re-injected %d messages, want 0", len(msgs))
 	}
 }
@@ -296,7 +296,7 @@ func TestOperatorDenialNamesTheSender(t *testing.T) {
 	if !steerAs(loop, chat, "demo", "telegram:user/1183985669", "/root do a thing") {
 		t.Fatal("granted /root not consumed")
 	}
-	msgs, _ := db.MessagesSince(chat, "")
+	msgs, _ := db.Store.MessagesSince(chat, time.Time{})
 	if len(msgs) != 1 || msgs[0].Content != "do a thing" {
 		t.Fatalf("granted /root re-injected %+v, want one row content=do a thing", msgs)
 	}
@@ -313,7 +313,7 @@ func TestCmdRootElevates(t *testing.T) {
 	if !steerOne(loop, "web:demo", "demo", "/root escalate this") {
 		t.Fatal("/root not consumed")
 	}
-	msgs, _ := db.MessagesSince("web:demo", "")
+	msgs, _ := db.Store.MessagesSince("web:demo", time.Time{})
 	if len(msgs) != 1 {
 		t.Fatalf("re-injected rows=%d want 1", len(msgs))
 	}
@@ -644,7 +644,7 @@ func TestDelegateToMissingFolderFailsLoudly(t *testing.T) {
 	if routes, _ := db.Routes(); len(routes) != 0 {
 		t.Fatalf("delegation added routes for a missing folder: %+v", routes)
 	}
-	if msgs, _ := db.MessagesSince("root/ghost", ""); len(msgs) != 0 {
+	if msgs, _ := db.Store.MessagesSince("root/ghost", time.Time{}); len(msgs) != 0 {
 		t.Fatalf("delegation row landed on a non-existent folder: %+v", msgs)
 	}
 	got := lastAck(t, dl)
@@ -670,7 +670,7 @@ func TestDelegateToExistingChildStillWorks(t *testing.T) {
 
 	loop.delegate("rhias/nemo", "do the thing", "tg:555")
 
-	msgs, _ := db.MessagesSince("rhias/nemo", "")
+	msgs, _ := db.Store.MessagesSince("rhias/nemo", time.Time{})
 	if len(msgs) != 1 || msgs[0].Content != "do the thing" || msgs[0].ForwardedFrom != "tg:555" {
 		t.Fatalf("delegation row=%+v want content=do the thing from tg:555", msgs)
 	}

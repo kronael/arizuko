@@ -234,7 +234,7 @@ func TestAnswering_TurnOutcomesCountTheWindow(t *testing.T) {
 	h := srv.Handler()
 	open := func(id, folder, state string) {
 		t.Helper()
-		if _, err := db.PutTurnContext(id, folder, "", "telegram:user/1", "u", ""); err != nil {
+		if _, err := db.OpenTurnContext(id, folder, "", "telegram:user/1", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
 		if state != store.TurnRunning {
@@ -296,10 +296,10 @@ func TestAnswering_ScopedTokenSeesItsSubtreeAndNoHeldChats(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.PutTurnContext("eng-turn", "corp/eng", "", "telegram:group/eng", "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("eng-turn", "corp/eng", "", "telegram:group/eng", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("sales-turn", "corp/sales", "", "telegram:group/sales", "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("sales-turn", "corp/sales", "", "telegram:group/sales", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

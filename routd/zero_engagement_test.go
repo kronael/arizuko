@@ -30,7 +30,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if _, err := db.PutTurnContext("turn", folder, topic, jid, "user", ""); err != nil {
+				if _, err := db.OpenTurnContext("turn", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
 				srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, 0, "")
@@ -80,7 +80,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 			if err := db.BumpEngagement(jid, topic, "original-owner", until); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.PutTurnContext("turn", folder, topic, jid, "user", ""); err != nil {
+			if _, err := db.OpenTurnContext("turn", folder, topic, jid, "user", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, 0, "")

@@ -240,7 +240,7 @@ func TestServerWiresDelivererViaRegistry(t *testing.T) {
 	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("t1", "demo", "", "slack:T1/C/U", "u1", "")
+	db.OpenTurnContext("t1", "demo", "", "slack:T1/C/U", "u1", "", nil)
 	srv.replyForTest(t, "t1", "slack:T1/C/U", "answer")
 	if a.count() != 1 {
 		t.Fatalf("adapter delivered=%d want 1", a.count())
@@ -405,7 +405,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 // appended.
 func outboundRowOf(t *testing.T, db *DB, jid string) core.Message {
 	t.Helper()
-	msgs, err := db.MessagesSince(jid, "")
+	msgs, err := db.Store.MessagesSince(jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

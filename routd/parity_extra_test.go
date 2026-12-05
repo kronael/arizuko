@@ -106,13 +106,13 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Two chats with running turns; one with a terminal turn (must NOT re-feed).
-	if _, err := db.PutTurnContext("t1", "demo", "", "tg:100", "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", "tg:100", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t2", "demo", "", "discord:200", "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("t2", "demo", "", "discord:200", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t3", "demo", "", "tg:300", "u", ""); err != nil {
+	if _, err := db.OpenTurnContext("t3", "demo", "", "tg:300", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	// t3 reached a terminal state and its cursor passed the input.

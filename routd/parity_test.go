@@ -554,7 +554,7 @@ func TestDelegatedReplyReturnsToOrigin(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	_ = db.PutGroup(core.Group{Folder: "root/eng"})
 	// a delegated turn: the run addresses the child folder JID; return_to is the origin.
-	db.PutTurnContext("t-deleg", "root/eng", "", "root/eng", "delegate", "slack:T/C/ORIGIN")
+	db.OpenTurnContext("t-deleg", "root/eng", "", "root/eng", "delegate", "slack:T/C/ORIGIN", nil)
 
 	srv.replyForTest(t, "t-deleg", "root/eng", "done")
 	if countBots(t, db, "root/eng") != 1 {
@@ -580,7 +580,7 @@ func TestDelegatedReplyEngagesDispatchChat(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, time.Hour, "") // non-zero engagement TTL
 	_ = db.PutGroup(core.Group{Folder: "root/eng"})
 	// dispatch chat = web:root/eng; the run returns to a different origin JID.
-	db.PutTurnContext("t-deleg", "root/eng", "", "web:root/eng", "delegate", "slack:T/C/ORIGIN")
+	db.OpenTurnContext("t-deleg", "root/eng", "", "web:root/eng", "delegate", "slack:T/C/ORIGIN", nil)
 
 	srv.replyForTest(t, "t-deleg", "web:root/eng", "done")
 	// engagement is claimed on the DISPATCH chat, not the origin.

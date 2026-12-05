@@ -184,7 +184,7 @@ assertions in the acceptance section.
   never: persist a token or overwrite a bound payer on retry
 - path: routd/db.go (changed)
   job: carry the payer through the existing turn-context facade
-  names: [PutTurnContext, GetTurnContext]
+  names: [GetTurnContext]
   never: maintain another identity table
 - path: store/secrets.go (changed)
   job: declare model keys and share native-cache validation and sealing across writes
@@ -452,7 +452,7 @@ Proposed resolution in `runTurn`, before the `reconcileCaps` call in
 ```go
 modelSub, err := l.srv.ResolveInitiator(last.Sender)
 // Classify failures and reject a configured gateway before any model work.
-// Bind modelSub through PutTurnContext before reading credentials.
+// Bind modelSub through OpenTurnContext before reading credentials.
 ```
 
 Proposed personal read in `dispatchRun`; `modelSub` is its new argument from

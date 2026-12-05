@@ -57,7 +57,7 @@ func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
 	// so seed a route (mirrors the other routd tests) and use a slack jid.
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if _, err := db.PutTurnContext("t1", "demo", "", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -167,7 +167,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if _, err := db.PutTurnContext("t1", "demo", "", jid, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -27,7 +27,7 @@ func TestTurnUsageIsOneRecordForTheLogAndTheRow(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t9", "demo", "main", "web:demo", "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t9", "demo", "main", "web:demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer

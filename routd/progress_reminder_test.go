@@ -85,7 +85,7 @@ func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testi
 	if err != nil || ack.Remind || ack.ReminderAfterMS != nil {
 		t.Fatalf("cleared checklist: %+v %v", ack, err)
 	}
-	if _, err := db.PutTurnContext("t2", "demo", "", progressJID, "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t2", "demo", "", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	ack, err = srv.submitStatus(ipc.TurnStatus{TurnID: "t2"})

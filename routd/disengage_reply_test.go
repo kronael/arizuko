@@ -24,7 +24,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 					t.Fatal(err)
 				}
 				srv := NewServer(db, nil, &recDeliverer{}, nil, time.Hour, "")
-				if _, err := db.PutTurnContext("old", folder, topic, jid, "user", ""); err != nil {
+				if _, err := db.OpenTurnContext("old", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
 				fns := srv.buildStoreFns(turnMCP{folder: folder, topic: topic, chatJID: jid, turnID: "old", trigger: "user"})
@@ -47,7 +47,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 				if _, live := db.Engaged(jid, destTopic); live {
 					t.Fatal("trailing answer opened a new thread after disengage")
 				}
-				if _, err := db.PutTurnContext("fresh", folder, topic, jid, "user", ""); err != nil {
+				if _, err := db.OpenTurnContext("fresh", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
 				srv.replyForTest(t, "fresh", jid, "fresh mention answer")
@@ -71,7 +71,7 @@ func TestMemberCanDisengageOwnConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
-	if _, err := db.PutTurnContext("turn", folder, "", jid, "user", ""); err != nil {
+	if _, err := db.OpenTurnContext("turn", folder, "", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetEngagement(jid, "", folder, time.Hour); err != nil {
@@ -138,7 +138,7 @@ func TestMemberDisengageRequiresOwnedConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: "other"}, {Match: "chat_jid=" + foreign, Target: "other"}})
-	if _, err := db.PutTurnContext("turn", folder, "", jid, "user", ""); err != nil {
+	if _, err := db.OpenTurnContext("turn", folder, "", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetEngagement(foreign, "", "other", time.Hour); err != nil {

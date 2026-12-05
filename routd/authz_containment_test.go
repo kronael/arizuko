@@ -89,10 +89,10 @@ func TestRESTCostRead(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.PutTurnContext("t1", "alice", "", "web:alice", "user:u", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "alice", "", "web:alice", "user:u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t2", "bob", "", "web:bob", "user:v", ""); err != nil {
+	if _, err := db.OpenTurnContext("t2", "bob", "", "web:bob", "user:v", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

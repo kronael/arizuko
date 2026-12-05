@@ -34,7 +34,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 			if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", "u1", ""); err != nil {
+			if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := db.SetTurnAddressed("t1", tt.addressed); err != nil {
@@ -81,7 +81,7 @@ func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnAddressed("t1", true); err != nil {
@@ -168,7 +168,7 @@ func TestCheckTurnSocketBinding(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("other", "demo", "", "tg:1", "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("other", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	fns := srv.buildRoutdFns(turnMCP{turnID: "bound"})
@@ -190,7 +190,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", "u1", ""); err != nil {
+	if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetTurnAddressed("t1", true); err != nil {
@@ -245,7 +245,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.PutTurnContext("t1", "demo", "", "tg:1", tt.trigger, ""); err != nil {
+			if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", tt.trigger, "", nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := db.SetTurnAddressed("t1", tt.addressed); err != nil {

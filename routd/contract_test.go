@@ -128,7 +128,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "")
+	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
 
 	srv.replyForTest(t, "t1", "slack:T/C/U", "answer")
 	if dl.sends != 1 {
@@ -155,7 +155,7 @@ func TestResultRecordsOutcome(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.PutTurnContext("t9", "demo", "main", "web:demo", "u1", "")
+	db.OpenTurnContext("t9", "demo", "main", "web:demo", "u1", "", nil)
 
 	body := apiv1.TurnResult{TurnID: "t9", SessionID: "sX", Status: "success",
 		Models: map[string]apiv1.ModelUsage{"claude": {Input: 100, Output: 20, CostCents: 3}}}
@@ -266,7 +266,7 @@ func (d *fakeDeliverer) FetchHistory(_ string, _ time.Time, _ int) ([]byte, erro
 // through the chat partition that holds it.
 func countBots(t *testing.T, db *DB, jid string) int {
 	t.Helper()
-	msgs, err := db.MessagesSince(jid, "")
+	msgs, err := db.Store.MessagesSince(jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

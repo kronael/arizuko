@@ -91,7 +91,7 @@ func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	if err := db.Store.PutGroup(core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutTurnContext("t-1", "a/b", "", "a/b", core.ScheduledSender, nemoChat); err != nil {
+	if _, err := db.OpenTurnContext("t-1", "a/b", "", "a/b", core.ScheduledSender, nemoChat, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutMessage(core.Message{ID: "out-1", ChatJID: nemoChat, Sender: "a/b", Content: "done",
@@ -128,7 +128,7 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 			if err := db.Store.PutGroup(core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.PutTurnContext("t-1", "a/b", "th1", parent, "u1", ""); err != nil {
+			if _, err := db.OpenTurnContext("t-1", "a/b", "th1", parent, "u1", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := db.PutMessage(core.Message{ID: "out-1", ChatJID: test.replyJID, Sender: "a/b", Content: "hi",

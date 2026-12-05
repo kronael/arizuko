@@ -641,7 +641,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	const finished = 40
 	for i := range finished {
 		id := fmt.Sprintf("done-%d", i)
-		if _, err := base.PutTurnContext(id, "demo", "", "web:demo", "u", ""); err != nil {
+		if _, err := base.OpenTurnContext(id, "demo", "", "web:demo", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := base.SetRunReturned(id, ""); err != nil {
@@ -651,7 +651,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := base.PutTurnContext("live", "demo", "", "web:demo", "u", ""); err != nil {
+	if _, err := base.OpenTurnContext("live", "demo", "", "web:demo", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	counter := &scanStore{Store: base.raw(), scanned: map[string]int{}}

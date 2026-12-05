@@ -147,7 +147,7 @@ func TestModelPauseNoticeDurableBeyondAppendWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	msgs, err := db.MessagesSince("web:a", "")
+	msgs, err := db.Store.MessagesSince("web:a", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
