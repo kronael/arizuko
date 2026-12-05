@@ -44,7 +44,7 @@ var ErrPairingUnavailable = errors.New("pairing: link unavailable")
 var ErrPairingConflict = errors.New("pairing: channel identity is linked to another account")
 
 // IssuePairingLink mints a pairing token for jid and returns the raw token
-// ONCE; only sha256(raw) is stored. It is onbod's greeting path.
+// ONCE; only sha256(raw) is stored.
 //
 // ownerFolder is the CALLER's: routd binds it to the folder the JID already
 // routes to, onbod passes "" because a greeting is sent before any human is

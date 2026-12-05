@@ -9,11 +9,10 @@ package store
 // a begins_with; `key` is the last field, so that read IS `ORDER BY key`.
 //
 // `value` and the four surrogate-OAuth attributes are written only here and
-// are absent from the resource's RowType (routd/resource_columns_test.go
-// rowTypeGaps): a manifest that carried them would carry a live credential.
-// Every upsert is a MERGE, because a Put would erase the OAuth state beside the
-// blob. `created_at` is core.TS at 30 bytes, the width resreg's entity path
-// stamps (BUGS L97).
+// are absent from the resource's RowType: a manifest that carried them would
+// carry a live credential. Every upsert is a MERGE, because a Put would erase
+// the OAuth state beside the blob. `created_at` is core.TS at 30 bytes, the
+// width resreg's entity path stamps (BUGS L97).
 
 import (
 	"context"

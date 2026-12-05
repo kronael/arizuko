@@ -282,10 +282,6 @@ func LoadConfig() (*Config, error) {
 		SecretsKey: EnvOr("SECRETS_KEY", ""),
 	}
 
-	// Validation of the egress vars lives in runed (the only daemon that uses
-	// egress isolation, in docker.go), not here — other daemons call
-	// LoadConfig too and must not fail when egress is on.
-
 	if strings.ContainsAny(c.Name, " \t\r\n:'\"\\/") {
 		return nil, fmt.Errorf("ASSISTANT_NAME %q contains whitespace or special characters", c.Name)
 	}

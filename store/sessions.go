@@ -32,13 +32,12 @@ const (
 	attrSessID     = "session_id"
 	attrSessParent = "parent_topic"
 	attrSessForked = "forked_at"
-	// AttrSessObservedCursor is the ambient window's watermark. Exported because
-	// import_hot.go names the attribute it must NOT re-render.
-	AttrSessObservedCursor = "observed_cursor"
+	// attrSessObservedCursor is the ambient window's watermark.
+	attrSessObservedCursor = "observed_cursor"
 )
 
 // The ordered declaration is what makes the observed cursor a cursor.
-func init() { objstore.OrderedAttr(Sessions, AttrSessObservedCursor, tsWidth) }
+func init() { objstore.OrderedAttr(Sessions, attrSessObservedCursor, tsWidth) }
 
 // sessionKey is the coordinate of one topic's session. A topic may be empty:
 // the folder's main timeline.
@@ -125,7 +124,7 @@ func (s *Store) EnsureTopicLineage(folder, topic, parentTopic, newSessionID stri
 	if parent, ok, perr := s.sessionItem(ctx, folder, parentTopic); perr != nil {
 		return false, perr
 	} else if ok {
-		setAttr(attrs, AttrSessObservedCursor, parent.Attrs[AttrSessObservedCursor])
+		setAttr(attrs, attrSessObservedCursor, parent.Attrs[attrSessObservedCursor])
 	}
 	created, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Put, Entity: Sessions, Key: key, Attrs: attrs,
@@ -163,7 +162,7 @@ func (s *Store) TopicLineage(folder, topic string) (core.TopicLineage, bool) {
 		Folder:         folder,
 		Topic:          topic,
 		ForkedAt:       it.Attrs[attrSessForked],
-		ObservedCursor: it.Attrs[AttrSessObservedCursor],
+		ObservedCursor: it.Attrs[attrSessObservedCursor],
 	}
 	// THE FORK INSTANT IS WHAT SAYS A PARENT WAS RECORDED, not the parent
 	// attribute: a topic forked from the MAIN timeline has the empty string for
@@ -189,7 +188,7 @@ func (s *Store) AdvanceObservedCursor(folder, topic, ts string) error {
 		return err
 	}
 	_, err = s.advanceCursor(context.Background(), Sessions, key,
-		AttrSessObservedCursor, ts, nil)
+		attrSessObservedCursor, ts, nil)
 	return err
 }
 
@@ -205,7 +204,7 @@ func (s *Store) ClearObservedCursor(folder, topic string) error {
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Update, Entity: Sessions, Key: key,
-		Remove: []string{AttrSessObservedCursor},
+		Remove: []string{attrSessObservedCursor},
 	}); err != nil {
 		return fmt.Errorf("clear the observed cursor of %s#%s: %w", folder, topic, err)
 	}
@@ -225,7 +224,7 @@ func (s *Store) ForkTopic(folder, parent, child, newSessionID string, force bool
 		return err
 	}
 	now := core.NowTS()
-	attrs := map[string]string{attrSessForked: now, AttrSessObservedCursor: now}
+	attrs := map[string]string{attrSessForked: now, attrSessObservedCursor: now}
 	setAttr(attrs, attrSessID, newSessionID)
 	setAttr(attrs, attrSessParent, parent)
 	w := objstore.Write{Op: objstore.Put, Entity: Sessions, Key: key, Attrs: attrs}

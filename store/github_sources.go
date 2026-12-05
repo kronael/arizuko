@@ -9,10 +9,9 @@ package store
 // verification read is one exact key. ListGitHubSources scans the partition:
 // `owner_folder` is an attribute. Coordinate order IS `ORDER BY source`.
 //
-// `secret` is absent from the RowType (routd/resource_columns_test.go
-// rowTypeGaps), so this file is its only writer: the sealed credential never
-// reaches the export an operator reads. `created_at` is core.TS at 30 bytes,
-// the width resreg's entity path stamps (BUGS L97).
+// `secret` is absent from the RowType, so this file is its only writer: the
+// sealed credential never reaches the export an operator reads. `created_at`
+// is core.TS at 30 bytes, the width resreg's entity path stamps (BUGS L97).
 
 import (
 	"context"

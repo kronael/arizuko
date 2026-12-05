@@ -181,8 +181,7 @@ func (s *Store) ListTurnUsage(ctx context.Context, since string) ([]TurnUsage, e
 }
 
 // TurnFailure answers the agent's own report of why a turn failed, or "" when
-// it reported none. routd prefers it over the container's stderr tail when it
-// tells the user a turn died.
+// it reported none.
 func (s *Store) TurnFailure(folder, turnID string) string {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
