@@ -274,7 +274,7 @@ func TestAnswering_TurnOutcomesCountTheWindow(t *testing.T) {
 // An unclaimed chat's folder is EMPTY, and ownsFolder counts an empty target as
 // owned by anyone — so a folder-scoped bearer reaching this read through
 // ownsFolder would be handed every unclaimed chat on the instance. The test
-// pins descendant() semantics from all three sides: own subtree visible, a
+// pins groupfolder.Contains semantics from all three sides: own subtree visible, a
 // sibling folder invisible, held rows invisible.
 func TestAnswering_ScopedTokenSeesItsSubtreeAndNoHeldChats(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)

@@ -161,7 +161,7 @@ func TestEngagementList_NoCrossFolderLeak(t *testing.T) {
 		}
 	}
 	// An unclaimed row (empty engaged_folder) must not be visible either:
-	// containment is descendant(), not ownsFolder, which counts an empty target
+	// containment is groupfolder.Contains, not ownsFolder, which counts an empty target
 	// as owned by everyone.
 	if strings.Contains(body, "slack:c/unclaimed") {
 		t.Errorf("tenant alice sees the unclaimed window — containment used the empty-target-is-owned rule.\nbody: %s", body)

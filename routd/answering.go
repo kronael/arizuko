@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 )
@@ -116,14 +117,14 @@ func countTurn(out *apiv1.TurnOutcomes, state string) {
 }
 
 // visibleTo reports whether a bearer claiming tokenFolder may see a row of
-// rowFolder. descendant(), NOT ownsFolder(): ownsFolder counts an EMPTY target
+// rowFolder. groupfolder.Contains, NOT ownsFolder(): ownsFolder counts an EMPTY target
 // as owned by anyone, and a held chat's folder is empty, so it would hand every
 // scoped bearer every unclaimed chat. An empty claim sees everything.
 func visibleTo(tokenFolder, rowFolder string) bool {
 	if tokenFolder == "" {
 		return true
 	}
-	return rowFolder != "" && descendant(rowFolder, tokenFolder)
+	return rowFolder != "" && groupfolder.Contains(tokenFolder, rowFolder)
 }
 
 // answeringSince reads the window bound: absent is the default week, and an

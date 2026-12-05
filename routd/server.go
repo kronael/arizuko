@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/githubapp"
+	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/retry"
@@ -339,7 +340,7 @@ func ownsFolder(tokenFolder, target string) bool {
 	if tokenFolder == "" || target == "" {
 		return true
 	}
-	return descendant(target, tokenFolder)
+	return groupfolder.Contains(tokenFolder, target)
 }
 
 func (s *Server) authed(w http.ResponseWriter, r *http.Request, anyScope ...string) bool {
