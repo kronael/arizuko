@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/resreg"
+	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -65,13 +66,13 @@ func TestAdminInviteCreateListDelete(t *testing.T) {
 		mux.ServeHTTP(w, req)
 		return w
 	}
-	list := func() []inviteJSON {
+	list := func() []resources.InvitesRow {
 		w := do("GET", "/v1/invites", "")
 		if w.Code != http.StatusOK {
 			t.Fatalf("list status=%d body=%s", w.Code, w.Body.String())
 		}
 		var listed struct {
-			Invites []inviteJSON `json:"invites"`
+			Invites []resources.InvitesRow `json:"invites"`
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &listed); err != nil {
 			t.Fatalf("decode invites: %v", err)

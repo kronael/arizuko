@@ -74,7 +74,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
-		out := make([]inviteJSON, len(invs))
+		out := make([]resources.InvitesRow, len(invs))
 		for i, inv := range invs {
 			out[i] = toInviteJSON(inv)
 		}
