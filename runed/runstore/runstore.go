@@ -28,25 +28,6 @@ const (
 // whoever holds the driver (runed's opener, the import tool).
 var Entities = []string{Spawns, SessionLog, objstore.IndexEntity}
 
-// EntityMaker is a driver that needs its entities declared before they answer.
-// An engine with no DDL implements it as a no-op, which is why it is not on
-// objstore.Store: schema is driver-local (objstore/README.md).
-type EntityMaker interface {
-	CreateEntity(ctx context.Context, entity string) error
-}
-
-// EnsureEntities prepares a database to hold runed's state. Production uses
-// store.PrepareOwner (runed/db.go); tests and the importer call this.
-// Asking twice is a no-op.
-func EnsureEntities(ctx context.Context, m EntityMaker) error {
-	for _, entity := range Entities {
-		if err := m.CreateEntity(ctx, entity); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // tsWidth is core.TS's width; a test checks it against core.TS itself.
 const tsWidth = 30
 
