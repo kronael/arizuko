@@ -125,13 +125,13 @@ func TestAdminInviteCreateListDelete(t *testing.T) {
 	}
 }
 
-// invitesRESTGate reproduces the retired handlers' scope check: invites:read OR
-// invites:write lists; only invites:write mutates (create/revoke). Non-nil ks
-// makes it enforce; nil ks is covered by TestAdminInviteCreateListDelete (open).
+// The invites gate: invites:read OR invites:write lists; only invites:write
+// mutates (create/revoke). Non-nil ks makes it enforce; nil ks is covered by
+// TestAdminInviteCreateListDelete (open).
 func TestInvitesRESTGateScopes(t *testing.T) {
 	a := &admin{ks: &auth.KeySet{}}
 	call := func(action resreg.Action, scopes string) error {
-		return a.invitesRESTGate(resreg.Execution{
+		return a.readWriteGate("invites")(resreg.Execution{
 			Action: action,
 			Caller: resreg.Caller{Claims: map[string]string{resreg.ScopeClaimKey: scopes}},
 		}, "", nil)
@@ -258,14 +258,13 @@ func TestEnablingAGateThatIsNotThereIsNotASuccess(t *testing.T) {
 	}
 }
 
-// gatesRESTGate reproduces the retired handlers' any-of scope check: gates:read
-// OR gates:write lists; only gates:write mutates. Non-nil ks makes it enforce
-// (the gate itself never touches ks, so an empty KeySet suffices). nil ks is
-// covered by TestAdminGatePutListDelete (open path).
+// The gates gate: gates:read OR gates:write lists; only gates:write mutates.
+// Non-nil ks makes it enforce (the gate itself never touches ks, so an empty
+// KeySet suffices). nil ks is covered by TestAdminGatePutListDelete (open path).
 func TestGatesRESTGateScopes(t *testing.T) {
 	a := &admin{ks: &auth.KeySet{}}
 	call := func(action resreg.Action, scopes string) error {
-		return a.gatesRESTGate(resreg.Execution{
+		return a.readWriteGate("gates")(resreg.Execution{
 			Action: action,
 			Caller: resreg.Caller{Claims: map[string]string{resreg.ScopeClaimKey: scopes}},
 		}, "", nil)

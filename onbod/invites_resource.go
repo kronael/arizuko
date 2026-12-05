@@ -14,7 +14,6 @@ package main
 import (
 	"context"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/resreg"
@@ -35,29 +34,9 @@ func (a *admin) mountInvites(mux *http.ServeMux) {
 func (a *admin) invitesResource() resreg.Resource {
 	r := resreg.Mount(resources.InvitesName)
 	r.Handler = a.invitesHandler
-	r.Gate = a.invitesRESTGate
+	r.Gate = a.readWriteGate("invites")
 	r.Store = a.st
 	return r
-}
-
-// invitesRESTGate reproduces the retired handlers' bearer-scope checks VERBATIM:
-// invites:write to create/revoke; invites:read OR invites:write to list. Invites
-// are instance-global (not folder-scoped) — scope IS the whole gate, so there is
-// no folder containment. nil KeySet → open (mirrors gatesRESTGate / the nil-ks
-// path in gatesRESTCaller).
-func (a *admin) invitesRESTGate(x resreg.Execution, _ string, _ map[string]string) error {
-	if a.ks == nil {
-		return nil
-	}
-	held := x.Caller.Scopes()
-	want := []string{"invites:read", "invites:write"}
-	if x.Action.Mutates() {
-		want = []string{"invites:write"}
-	}
-	if !hasAnyScope(held, want...) {
-		return resreg.Errorf(http.StatusForbidden, "missing scope %s", strings.Join(want, " or "))
-	}
-	return nil
 }
 
 // invitesHandler runs create/list/revoke against onbod.db. The mutating verbs

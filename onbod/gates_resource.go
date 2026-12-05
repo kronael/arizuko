@@ -45,7 +45,7 @@ func (a *admin) mountGates(mux *http.ServeMux) {
 func (a *admin) gatesResource() resreg.Resource {
 	r := resreg.Mount(resources.OnboardingGatesName)
 	r.Handler = a.gatesHandler
-	r.Gate = a.gatesRESTGate
+	r.Gate = a.readWriteGate("gates")
 	r.Store = a.st
 	return r
 }
@@ -68,25 +68,24 @@ func (a *admin) gatesRESTCaller(r *http.Request) (resreg.Caller, error) {
 	}, nil
 }
 
-// gatesRESTGate is the operator/human REST twin gate for onboarding_gates: an
-// any-of bearer-scope check on the caller's held scopes. Gates are instance-
-// global (github:org=acme, google:domain=…), not folder-scoped, so there is no
-// folder containment — scope IS the whole gate. It reproduces the retired
-// handlers' auth verbatim: gates:read OR gates:write to list, gates:write to
-// mutate. nil KeySet → open (mirrors gatesRESTCaller).
-func (a *admin) gatesRESTGate(x resreg.Execution, _ string, _ map[string]string) error {
-	if a.ks == nil {
+// readWriteGate is the REST gate of an instance-global onbod resource (gates,
+// invites): an any-of bearer-scope check, <resource>:read OR <resource>:write
+// to list, <resource>:write to mutate. The rows are not folder-scoped, so the
+// scope IS the whole gate. nil KeySet → open (mirrors gatesRESTCaller).
+func (a *admin) readWriteGate(resource string) func(resreg.Execution, string, map[string]string) error {
+	return func(x resreg.Execution, _ string, _ map[string]string) error {
+		if a.ks == nil {
+			return nil
+		}
+		want := []string{resource + ":read", resource + ":write"}
+		if x.Action.Mutates() {
+			want = want[1:]
+		}
+		if !hasAnyScope(x.Caller.Scopes(), want...) {
+			return resreg.Errorf(http.StatusForbidden, "missing scope %s", strings.Join(want, " or "))
+		}
 		return nil
 	}
-	held := x.Caller.Scopes()
-	want := []string{"gates:read", "gates:write"}
-	if x.Action.Mutates() {
-		want = []string{"gates:write"}
-	}
-	if !hasAnyScope(held, want...) {
-		return resreg.Errorf(http.StatusForbidden, "missing scope %s", strings.Join(want, " or "))
-	}
-	return nil
 }
 
 // gatesHandler runs list/update(upsert)/delete against onbod.db. The mutating
