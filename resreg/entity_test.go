@@ -418,11 +418,6 @@ func TestEntity_RegisterRefusesAMisdeclaredShape(t *testing.T) {
 				r.RowFilter = []objstore.Cmp{{Attr: "key", Op: objstore.Eq, Value: "a"}}
 				return r
 			}},
-		{"a scope column of its own", "named by its db: tag and nothing else",
-			func(r Resource) Resource {
-				r.Scope = ScopeSpec{Field: "Note", Column: "other"}
-				return r
-			}},
 		{"a stamped coordinate", "invents addresses a new item",
 			func(r Resource) Resource { r.StampedFields = []string{"Key"}; return r }},
 		{"unrenderable attribute", "declares its encoding in the db: tag", func(r Resource) Resource {

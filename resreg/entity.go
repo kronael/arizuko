@@ -233,12 +233,6 @@ func (r *Resource) entityScopeOf(m *resourceMeta, sortFields []fieldMeta) *entit
 	if m.scopeField == nil {
 		return nil
 	}
-	if r.Scope.Column != "" {
-		// The attribute name IS the `db:` tag; a second spelling would select
-		// nothing, silently.
-		panic(fmt.Sprintf("resreg: %s is entity-backed and its ScopeSpec names the column "+
-			"%q; an attribute is named by its db: tag and nothing else", r.Name, r.Scope.Column))
-	}
 	for i, fm := range sortFields {
 		if fm.idx != m.scopeField.idx {
 			continue

@@ -23,12 +23,10 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// ScopeSpec declares how a scoped delete selects rows. Field is the Go
-// struct-field name carrying the folder; Column overrides the field's `db:`
-// tag name.
+// ScopeSpec declares how a scoped delete selects rows. Field is the `db:` tag
+// of the field carrying the folder.
 type ScopeSpec struct {
-	Field  string
-	Column string
+	Field string
 }
 
 // Hooks are optional per-resource semantics callbacks. All are nil-safe.
@@ -116,9 +114,6 @@ func (r *Resource) initMeta() {
 			panic(fmt.Sprintf("resreg: %s Scope.Field %q not in struct", r.Name, r.Scope.Field))
 		}
 		fm := m.fields[i]
-		if r.Scope.Column != "" {
-			fm.col = r.Scope.Column
-		}
 		m.scopeField = &fm
 	}
 	absent := nameSet(r.AbsentStamps)
