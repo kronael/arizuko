@@ -13,6 +13,41 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.38] — 2026-12-05
+
+> arizuko v0.75.38 — a GitLab-style dashboard, and Discord messages survive a restart
+>
+> The dashboard is a narrow icon rail and flat pages; discd catches up on messages posted while it was down; seven agent-filed problems are fixed.
+>
+> • Dashboard — a 52 px icon rail on the left, flat pages, one accent colour; a top icon row on a phone.
+> • Discord — after a restart, discd fetches up to 100 missed messages per channel and thread, oldest first.
+> • Replies — a turn that a merge, a reaction or a CI event starts no longer owes a reply to its origin chat.
+> • Skills — oracle runs codex without its sandbox; find keeps a fact whose source the proxy refuses; solve looks names up with /recall-memories.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Changed
+
+- **dashd is an icon rail.** The top navigation is a fixed 52 px rail of
+  monochrome icons with tooltips; pages are flat, with one accent colour.
+
+### Fixed
+
+- **discd catches up after a restart (L997).** discd keeps the newest accepted
+  message id per channel in its own `inbound_cursors` entity and fetches one
+  page after it on a new gateway session.
+- **An event-verb turn owes no reply (L996).** routd marks a turn addressed
+  only for a message or a mention.
+- **Agent-filed problems (L991-L995).** The oracle skill passes
+  `--dangerously-bypass-approvals-and-sandbox`; the `post` and `quote` tool
+  texts name the adapters that take them; find § Stale keeps a fact whose
+  source the egress proxy refuses; the company-brain digest treats Discord
+  50005 as a gone message; solve uses `/recall-memories`.
+- **A direct chat whose folder is gone is not onboarded (L518).**
+- **The obsolete product lab script is removed (L501).**
+- **BUGS.md** drops about 80 entries that earlier commits had fixed or whose
+  premise no longer holds.
+
 ## [v0.75.37] — 2026-12-03
 
 > arizuko v0.75.37 — a guest boots in about 1 s, and an assigned pull request gets a review verdict
