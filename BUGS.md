@@ -13,6 +13,23 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L999 — a claude turn that ends with a background shell never runs the reply-owed check (2026-12-05, open)
+
+`ant/src/reply-owed.ts:7` allows every Stop whose hook input lists
+`background_tasks` without calling `check_turn`. That rests on a background
+task keeping the session open, so a later Stop with an empty list runs the
+check. Since 113686e7617bd7ffb16cf4ec2286c835a59ceb46 and
+d808011fee849d426a798793be0f11f7912791f3 only a background Agent holds the
+session: a shell or Monitor gets one `<background-tasks>` notice, and the next
+session end closes the query and stops the task (`ant/src/claude.ts`
+`SessionEnd`, `runClaude`; `ant/CLAUDE.md`). Both Stops of that flow still list
+the task, so the check never runs and the turn can end owing a reply.
+**Measured:** by reading `SessionEnd.leftover` and `runClaude` at
+d808011fee849d426a798793be0f11f7912791f3; `reply-owed.test.ts` pins the skip with a
+`subagent` task only, so no test covers a shell. The SDK `StopHookInput.background_tasks[].type` labels
+each task (`shell`, `subagent`, `monitor`, `workflow`).
+**Fix:** skip only while a `subagent` task runs.
+
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two
