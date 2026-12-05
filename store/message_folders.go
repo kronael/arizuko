@@ -198,7 +198,7 @@ func (s *Store) ObservedSince(ctx context.Context, folder, cursor string, maxMsg
 		if core.IsScheduledSender(it.Attrs[attrFeedSender]) {
 			continue
 		}
-		m, ok, err := s.messageBehind(ctx, it)
+		m, ok, err := s.messageBehind(ctx, it, attrFeedChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -214,11 +214,11 @@ func (s *Store) ObservedSince(ctx context.Context, folder, cursor string, maxMsg
 	return reversed(out), nil
 }
 
-func (s *Store) messageBehind(ctx context.Context, it objstore.Item) (core.Message, bool, error) {
-	chatJID := it.Attrs[attrFeedChatJID]
+func (s *Store) messageBehind(ctx context.Context, it objstore.Item, chatAttr string) (core.Message, bool, error) {
+	chatJID := it.Attrs[chatAttr]
 	if chatJID == "" {
-		return core.Message{}, false, fmt.Errorf("folder feed entry %s/%s names no chat, so "+
-			"the message it points at cannot be read", it.Key.Partition, it.Key.Sort)
+		return core.Message{}, false, fmt.Errorf("item %s/%s names no chat, so the message "+
+			"it points at cannot be read", it.Key.Partition, it.Key.Sort)
 	}
 	found, ok, err := s.itemAt(ctx, Messages, objstore.Key{Partition: chatJID, Sort: it.Key.Sort})
 	if err != nil || !ok {

@@ -153,7 +153,7 @@ func (s *Store) PendingOutbound(ctx context.Context, now time.Time,
 func (s *Store) pendingFrom(ctx context.Context, items []objstore.Item) ([]PendingMessage, error) {
 	out := make([]PendingMessage, 0, len(items))
 	for _, it := range items {
-		m, ok, err := s.messageBehindDelivery(ctx, it)
+		m, ok, err := s.messageBehind(ctx, it, attrDelChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -178,20 +178,6 @@ func (s *Store) pendingFrom(ctx context.Context, items []objstore.Item) ([]Pendi
 		out = append(out, PendingMessage{ExpiresAt: expires, Notice: it.Attrs["last_error"], Message: m, Attempts: n, Operation: it.Attrs["operation"], QueuedAt: deliveryQueuedAt(it, m), NextAttemptAt: due, observed: it})
 	}
 	return out, nil
-}
-
-func (s *Store) messageBehindDelivery(ctx context.Context,
-	it objstore.Item) (core.Message, bool, error) {
-	chatJID := it.Attrs[attrDelChatJID]
-	if chatJID == "" {
-		return core.Message{}, false, fmt.Errorf("delivery item %s/%s names no chat, so the "+
-			"message it owes cannot be read", it.Key.Partition, it.Key.Sort)
-	}
-	found, ok, err := s.itemAt(ctx, Messages, objstore.Key{Partition: chatJID, Sort: it.Key.Sort})
-	if err != nil || !ok {
-		return core.Message{}, false, err
-	}
-	return messageFrom(found), true, nil
 }
 
 // MarkDelivered records that the platform accepted a row: the delivery item goes
@@ -284,7 +270,7 @@ func (s *Store) DeadLetters(ctx context.Context, folder string, limit int) ([]Pe
 		if len(out) >= limit {
 			break
 		}
-		m, ok, err := s.messageBehindDelivery(ctx, it)
+		m, ok, err := s.messageBehind(ctx, it, attrDelChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -335,7 +321,7 @@ func (s *Store) DeadLetterByID(ctx context.Context, id string) (core.Message, bo
 		if _, got, ok := MsgCoord(it.Key.Sort); !ok || got != id {
 			continue
 		}
-		m, found, err := s.messageBehindDelivery(ctx, it)
+		m, found, err := s.messageBehind(ctx, it, attrDelChatJID)
 		if err != nil || !found {
 			return core.Message{}, false
 		}
