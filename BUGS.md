@@ -13,6 +13,39 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1002 — minimization round 3: three cuts that change a REST path or a test seam wait for sign-off (2026-12-05, open — needs sign-off)
+
+Each item is a surface no code in the repository uses. Each changes a
+documented REST path or a test seam shared by many files, so none was built.
+Line counts are production lines.
+
+1. routd serves the scheduler's former fire-loop control plane:
+   `POST /v1/tasks/runlog` (`routd/server.go` `handleTaskRunLog`,
+   `taskRunLogBody`), `POST /v1/tasks/{id}/reschedule` (`handleTaskReschedule`,
+   `rescheduleBody`) and `GET /v1/tasks/runs` (`routd/tasks_http.go`
+   `handleAllRunLogs`, `store.AllRunLogs`). The scheduler runs inside routd
+   (`routd/schedule.go` `ScheduleLoop` calls `RecordTaskRun` and
+   `RescheduleTask` in-process), and `git grep` finds no client of any of the
+   three paths outside `routd/server.go` and `routd/tasks_test.go`. dashd reads
+   `GET /v1/tasks/{id}/runs` only. Cut: drop the three paths and
+   `store.AllRunLogs`. About 95 lines; `routd/tasks_test.go` loses its tests of
+   them; three rows of `routd/README.md`.
+2. routd serves `GET /v1/web_routes/owner` (`routd/web_routes_http.go`
+   `handleWebRouteOwner`). No caller in the repository; `WebRouteOwner` stays
+   for the create gate in `routd/web_routes_resource.go`. Cut: drop the path.
+   About 10 lines and one `routd/README.md` row.
+3. onbod keeps an open mode for a nil key set (`a.ks == nil` in
+   `gatesRESTCaller`, `gatesRESTGate`, `invitesRESTGate`, `onboardingRESTGate`,
+   the audit pair and `stripUnsignedGuard`). `loadConfig` requires
+   `AUTHD_URL` and `main` exits when `auth.FetchKeys` fails, so production
+   never reaches it; only tests pass `nil`. Cut: the branches go and the tests
+   carry a key set. About 15 lines; most `onbod/*_test.go` fixtures change.
+
+**Measured:** `git grep` of each path and symbol over the repository,
+`deadcode ./...`, and a read of each handler on
+`fc4dd54810f5b6d3f344bcbeed8e57f4a1a85c96`.
+**Type:** design — no test — owner decisions, one per line.
+
 ## L1001 — minimization round 2: four cuts that change a seam, a REST path or an operator knob wait for sign-off (2026-12-05, open — needs sign-off)
 
 Each item keeps a second mechanism beside one that does the job. Each changes
@@ -860,6 +893,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
 - `L1001` — four minimization cuts (about 400 production lines) that change a test seam, a REST path or an operator setting; one decision per line.
 - `L1000` — six minimization cuts (about 400 production lines) that change a surface, a contract or a cross-daemon flow; one decision per line.
 - `L988` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
