@@ -79,13 +79,7 @@ func turnResultKey(folder, turnID string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("turn result carries folder=%q turn_id=%q, and both "+
 			"are its coordinate", folder, turnID)
 	}
-	for name, v := range map[string]string{"folder": folder, "turn_id": turnID} {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("turn result %s=%q carries the separator that "+
-				"divides the two fields of its coordinate", name, v)
-		}
-	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: folder + KeySep + turnID}, nil
+	return routdKey("turn result", "folder,turn_id", folder, turnID)
 }
 
 // RecordTurnResult records the agent-submitted outcome and usage for one turn,

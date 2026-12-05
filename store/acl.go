@@ -39,19 +39,11 @@ const aclKeyFields = "principal,action,scope,params,predicate,effect"
 // makes the same refusal). An EMPTY part is allowed, because the separator
 // count is fixed.
 func aclKey(r core.ACLRow) (objstore.Key, error) {
-	parts := []string{r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect}
-	for i, v := range parts {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("acl row carries %s=%q, and that byte "+
-				"separates the six fields of its coordinate (%s); two rows would address "+
-				"one item", strings.Split(aclKeyFields, ",")[i], v, aclKeyFields)
-		}
-	}
 	if r.Principal == "" || r.Action == "" || r.Scope == "" {
 		return objstore.Key{}, fmt.Errorf("acl row carries principal=%q action=%q scope=%q; "+
 			"a grant with an empty one of those names nothing", r.Principal, r.Action, r.Scope)
 	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: strings.Join(parts, KeySep)}, nil
+	return routdKey("acl row", aclKeyFields, r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect)
 }
 
 func aclRowFrom(it objstore.Item) (core.ACLRow, error) {

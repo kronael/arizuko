@@ -27,13 +27,7 @@ func watcherKey(observer, source string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("group watcher carries observer=%q source=%q, and "+
 			"both are its coordinate", observer, source)
 	}
-	for name, v := range map[string]string{"observer": observer, "source": source} {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("group watcher %s=%q carries the separator that "+
-				"divides the two fields of its coordinate", name, v)
-		}
-	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: observer + KeySep + source}, nil
+	return routdKey("group watcher", "observer,source", observer, source)
 }
 
 // watcherCoord splits a sort key back into (observer, source). A key that does

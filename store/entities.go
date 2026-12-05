@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/kronael/arizuko/objstore"
 )
@@ -137,6 +138,19 @@ const (
 // byte absent from every live value measured 2026-09-08; the refusal, not the
 // measurement, is the guarantee.
 const KeySep = "\x1f"
+
+// routdKey joins values into one routd coordinate. A value carrying KeySep is
+// REFUSED: two items would address one coordinate. fields names the values,
+// comma-separated, for the error.
+func routdKey(what, fields string, values ...string) (objstore.Key, error) {
+	for i, v := range values {
+		if strings.Contains(v, KeySep) {
+			return objstore.Key{}, fmt.Errorf("%s carries %s=%q, and that byte separates "+
+				"the fields of its coordinate (%s)", what, strings.Split(fields, ",")[i], v, fields)
+		}
+	}
+	return objstore.Key{Partition: OwnerRoutd, Sort: strings.Join(values, KeySep)}, nil
+}
 
 // The counters this package mints, and the attribute each is held in.
 const (

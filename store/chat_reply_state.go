@@ -55,13 +55,7 @@ func replyStateKey(jid, topic string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("reply state carries no jid, which is half its "+
 			"coordinate (topic %q)", topic)
 	}
-	for name, v := range map[string]string{"jid": jid, "topic": topic} {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("reply state %s=%q carries the separator that "+
-				"divides the two fields of its coordinate", name, v)
-		}
-	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: jid + KeySep + topic}, nil
+	return routdKey("reply state", "jid,topic", jid, topic)
 }
 
 // replyStateCoord splits a sort key back into (jid, topic).

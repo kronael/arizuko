@@ -49,18 +49,7 @@ const (
 // REFUSED: two secrets would address one item. resreg/entity.go sortKeyFor
 // makes the same refusal over the same three fields.
 func secretKey(scope SecretScope, scopeID, key string) (objstore.Key, error) {
-	parts := []string{string(scope), scopeID, key}
-	for i, v := range parts {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("secret carries %s=%q, and that byte separates "+
-				"the three fields of its coordinate (scope_kind,scope_id,key)",
-				[]string{"scope_kind", "scope_id", "key"}[i], v)
-		}
-	}
-	return objstore.Key{
-		Partition: OwnerRoutd,
-		Sort:      strings.Join(parts, KeySep),
-	}, nil
+	return routdKey("secret", "scope_kind,scope_id,key", string(scope), scopeID, key)
 }
 
 // secretScopePrefix is the leading fragment every one-scope read selects on.

@@ -51,13 +51,7 @@ func membershipKey(child, parent string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("membership edge carries child=%q parent=%q; "+
 			"an edge with an empty end joins nothing", child, parent)
 	}
-	for name, v := range map[string]string{"child": child, "parent": parent} {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("membership edge %s=%q carries the byte that "+
-				"separates the two fields of its coordinate", name, v)
-		}
-	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: child + KeySep + parent}, nil
+	return routdKey("membership edge", "child,parent", child, parent)
 }
 
 // membershipEdgeOf splits one item's key back into the edge it names. A key

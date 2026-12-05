@@ -74,19 +74,14 @@ func routeKey(r core.Route) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("route carries no target, which is part of its "+
 			"coordinate (seq=%d match=%q)", r.Seq, r.Match)
 	}
-	for name, v := range map[string]string{"target": r.Target, "match": r.Match} {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("route %s=%q carries the byte that separates "+
-				"the three fields of its coordinate", name, v)
-		}
+	key, err := routdKey("route", "seq,target,match", seq, r.Target, r.Match)
+	if err != nil {
+		return key, err
 	}
 	if err := core.ValidateRouteTarget(r.Target); err != nil {
 		return objstore.Key{}, err
 	}
-	return objstore.Key{
-		Partition: OwnerRoutd,
-		Sort:      seq + KeySep + r.Target + KeySep + r.Match,
-	}, nil
+	return key, nil
 }
 
 // padSeq renders one seq at the declared width.

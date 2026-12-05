@@ -47,13 +47,7 @@ func sessionKey(folder, topic string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("session row carries no folder, which is half "+
 			"its coordinate (topic %q)", topic)
 	}
-	for name, v := range map[string]string{"folder": folder, "topic": topic} {
-		if strings.Contains(v, KeySep) {
-			return objstore.Key{}, fmt.Errorf("session %s=%q carries the separator that "+
-				"divides the two fields of its coordinate", name, v)
-		}
-	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: folder + KeySep + topic}, nil
+	return routdKey("session", "folder,topic", folder, topic)
 }
 
 // sessionCoord splits a sort key back into (folder, topic). A key that does

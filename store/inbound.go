@@ -29,10 +29,7 @@ func inboundKey(chatJID, id string) (objstore.Key, error) {
 	if chatJID == "" || id == "" {
 		return objstore.Key{}, fmt.Errorf("inbound row carries no chat or no id, and the two are its coordinate")
 	}
-	if strings.Contains(chatJID, KeySep) || strings.Contains(id, KeySep) {
-		return objstore.Key{}, fmt.Errorf("inbound row %q in %q carries the separator that divides its coordinate", id, chatJID)
-	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: chatJID + KeySep + id}, nil
+	return routdKey("inbound row", "chat_jid,id", chatJID, id)
 }
 
 // PutInbound stores an accepted message in ONE write and answers false when

@@ -68,16 +68,12 @@ func sysMsgKey(folder, at string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("system message carries no folder, which is half " +
 			"its coordinate")
 	}
-	if strings.Contains(folder, KeySep) {
-		return objstore.Key{}, fmt.Errorf("system message folder %q carries the separator "+
-			"that divides the two fields of its coordinate", folder)
-	}
 	if len(at) != SysStampWidth {
 		return objstore.Key{}, fmt.Errorf("system message queue position %q is %d bytes and "+
 			"a position is %d; the folder's queue is read in position order, so a short one "+
 			"sorts into the wrong place instead of failing (BUGS L97)", at, len(at), SysStampWidth)
 	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: folder + KeySep + at}, nil
+	return routdKey("system message", "folder,at", folder, at)
 }
 
 // SysMsgFolder reads the folder out of one item's coordinate. Exported because
