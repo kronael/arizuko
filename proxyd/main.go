@@ -492,14 +492,7 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) {
 		s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
 			slotPath := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/priv"), "/")
 			if slotPath != "" {
-				var gs []string
-				if hdr := r.Header.Get("X-User-Groups"); hdr != "" {
-					if err := json.Unmarshal([]byte(hdr), &gs); err != nil {
-						http.Error(w, "Forbidden", http.StatusForbidden)
-						return
-					}
-				}
-				prefix := auth.MatchSlotPrefix(gs, slotPath)
+				prefix := auth.MatchSlotPrefix(auth.CallerGroups(r), slotPath)
 				if prefix == "" {
 					slog.Warn("priv forbidden", "sub", r.Header.Get("X-User-Sub"),
 						"slot_path", slotPath, "path", r.URL.Path)
@@ -588,13 +581,7 @@ func (s *server) davRoute(rp *httputil.ReverseProxy, w http.ResponseWriter, r *h
 		return
 	}
 	rest := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/dav"), "/")
-	var gs []string
-	if hdr := r.Header.Get("X-User-Groups"); hdr != "" {
-		if err := json.Unmarshal([]byte(hdr), &gs); err != nil {
-			http.Error(w, "Forbidden", http.StatusForbidden)
-			return
-		}
-	}
+	gs := auth.CallerGroups(r)
 
 	if rest == "" {
 		group := "root"
@@ -941,19 +928,24 @@ func (s *server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		slog.Warn("auth denied", "reason", "no_valid_credential",
 			"path", r.URL.Path, "remote", clientIP(r))
-		if rt := r.URL.Path; rt != "" && rt != "/" && strings.HasPrefix(rt, "/") &&
-			!strings.HasPrefix(rt, "/auth/") {
-			if r.URL.RawQuery != "" {
-				rt += "?" + r.URL.RawQuery
-			}
-			http.SetCookie(w, &http.Cookie{
-				Name: "auth_return", Value: rt, Path: "/",
-				MaxAge: 600, HttpOnly: true, Secure: auth.SecureRequest(r),
-				SameSite: http.SameSiteLaxMode,
-			})
+		rt := r.URL.Path
+		if rt != "/" && r.URL.RawQuery != "" {
+			rt += "?" + r.URL.RawQuery
 		}
-		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		redirectToLogin(w, r, rt)
 	}
+}
+
+func redirectToLogin(w http.ResponseWriter, r *http.Request, returnTo string) {
+	if returnTo != "" && returnTo != "/" && strings.HasPrefix(returnTo, "/") &&
+		!strings.HasPrefix(returnTo, "/auth/") {
+		http.SetCookie(w, &http.Cookie{
+			Name: "auth_return", Value: returnTo, Path: "/",
+			MaxAge: 600, HttpOnly: true, Secure: auth.SecureRequest(r),
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
+	http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 }
 
 func main() {

@@ -297,12 +297,8 @@ func callerFromHTTP(ks *auth.KeySet) resreg.CallerFromHTTPFunc {
 		// to itself alone, matches no row and silently denies everything
 		// (BUGS L100).
 		sub := auth.BareSub(r.Header.Get("X-User-Sub"))
-		var groups []string
-		if hdr := r.Header.Get("X-User-Groups"); hdr != "" {
-			_ = json.Unmarshal([]byte(hdr), &groups)
-		}
 		c := resreg.Caller{Sub: sub, Claims: map[string]string{}}
-		if slices.Contains(groups, "**") {
+		if auth.IsOperator(r) {
 			c.Claims["operator"] = "1"
 		}
 		return c, nil

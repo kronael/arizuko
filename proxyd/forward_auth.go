@@ -33,15 +33,7 @@ func (s *server) handleForwardAuth(w http.ResponseWriter, r *http.Request) {
 	if authed == nil {
 		slog.Warn("forward auth denied", "reason", "no_valid_credential",
 			"route", orig, "remote", clientIP(r))
-		if orig != "" && orig != "/" && strings.HasPrefix(orig, "/") &&
-			!strings.HasPrefix(orig, "/auth/") {
-			http.SetCookie(w, &http.Cookie{
-				Name: "auth_return", Value: orig, Path: "/",
-				MaxAge: 600, HttpOnly: true, Secure: auth.SecureRequest(r),
-				SameSite: http.SameSiteLaxMode,
-			})
-		}
-		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
+		redirectToLogin(w, r, orig)
 		return
 	}
 	for _, h := range auth.TransitHeaders {
@@ -60,11 +52,7 @@ func (s *server) decideForwardAuth(r *http.Request) *http.Request {
 	if s.cfg.authSecret == "" {
 		return nil
 	}
-	if a := s.tryAuth(r); a != nil {
-		return a
-	}
-
-	return nil
+	return s.tryAuth(r)
 }
 
 func (s *server) forwardRouteIsOptional(uri string) bool {
