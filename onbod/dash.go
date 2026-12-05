@@ -74,36 +74,24 @@ func actionForms(jid string) string {
 // and runed have always used RequireWrite for their dashboard writes; onbod was the
 // daemon that read the scope and skipped the origin (BUGS `L403`).
 func (a *admin) handleDashApprove(w http.ResponseWriter, r *http.Request) {
-	if !auth.RequireWrite(w, r, a.ks, "onbod") {
-		return
-	}
-	if err := a.st.ApproveOnboarding(r.PathValue("jid")); err != nil {
-		slog.Error("dash: approve", "jid", r.PathValue("jid"), "err", err)
-		http.Error(w, "approve failed", http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, "/dash/onbod/", http.StatusSeeOther)
+	a.dashAction(w, r, "approve", a.st.ApproveOnboarding)
 }
 
 func (a *admin) handleDashDeny(w http.ResponseWriter, r *http.Request) {
-	if !auth.RequireWrite(w, r, a.ks, "onbod") {
-		return
-	}
-	if err := a.st.DenyOnboarding(r.PathValue("jid")); err != nil {
-		slog.Error("dash: deny", "jid", r.PathValue("jid"), "err", err)
-		http.Error(w, "deny failed", http.StatusInternalServerError)
-		return
-	}
-	http.Redirect(w, r, "/dash/onbod/", http.StatusSeeOther)
+	a.dashAction(w, r, "deny", a.st.DenyOnboarding)
 }
 
 func (a *admin) handleDashReprompt(w http.ResponseWriter, r *http.Request) {
+	a.dashAction(w, r, "reprompt", a.st.RepromptOnboarding)
+}
+
+func (a *admin) dashAction(w http.ResponseWriter, r *http.Request, action string, write func(jid string) error) {
 	if !auth.RequireWrite(w, r, a.ks, "onbod") {
 		return
 	}
-	if err := a.st.RepromptOnboarding(r.PathValue("jid")); err != nil {
-		slog.Error("dash: reprompt", "jid", r.PathValue("jid"), "err", err)
-		http.Error(w, "reprompt failed", http.StatusInternalServerError)
+	if err := write(r.PathValue("jid")); err != nil {
+		slog.Error("dash: "+action, "jid", r.PathValue("jid"), "err", err)
+		http.Error(w, action+" failed", http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, r, "/dash/onbod/", http.StatusSeeOther)
