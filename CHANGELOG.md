@@ -13,6 +13,27 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.41] — 2026-12-05
+
+> arizuko v0.75.41 — the agent is told before its background shells stop
+>
+> An agent that ends its turn with background shells still running gets one notice naming them, saying they stop at the end, and how to wait for them.
+>
+> • Background shells — one notice before they stop; the agent can wait in the turn or stop them, and a second end stops them.
+> • Owed replies — the check that the agent answered runs even while a background shell runs.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Fixed
+
+- **The turn knows its background shells stop at the end.** A session that
+  would end with background shells or Monitors running first sends the agent a
+  `<background-tasks>` notice naming each task, how to wait for it (a foreground
+  Bash command, then Read its output) and how to stop it (TaskStop). A second
+  end stops them.
+- **The owed-reply check runs while a background shell runs (L999).** Only a
+  running background Agent defers it.
+
 ## [v0.75.40] — 2026-12-05
 
 > arizuko v0.75.40 — a turn ends when the agent is done, and stops any leftover shell
