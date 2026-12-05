@@ -67,7 +67,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
-			parked, _ := db.GetTurnContext("turn")
+			parked, _ := db.TurnContextOf("turn")
 			if db.GetAgentCursor(jid) != parked.InputLast {
 				t.Fatal("status advanced the input cursor")
 			}
@@ -81,7 +81,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 				t.Fatal("late progress replaced waiting status")
 			}
 			for range 2 {
-				tc, _ := db.GetTurnContext("turn")
+				tc, _ := db.TurnContextOf("turn")
 				now = tc.NextAttemptAt
 				if err := loop.replay("turn"); err != nil {
 					t.Fatal(err)
@@ -116,7 +116,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 func TestTurnStatusFinalRetained(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	if err := loop.publishStatus(tc, turnStatus{phase: "final", cause: "Server storage is full", retry: 3}); err != nil {
@@ -155,7 +155,7 @@ func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 	if !strings.Contains(logs.String(), "agent turn refused") {
 		t.Fatalf("no refusal log line; log:\n%s", logs.String())
 	}
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	if _, err := loop.q.complete(loop, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, turnWork{}); err != nil {
@@ -187,7 +187,7 @@ func TestTurnStatusForwardedCron(t *testing.T) {
 	if _, err := db.OpenTurnContext("cron", "demo", "thread", "demo", "timed-task", progressJID, nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.GetTurnContext("cron")
+	tc, _ := db.TurnContextOf("cron")
 	if err := applyStatus(db, dl, tc, tc.ChatJID, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Date(2026, 11, 9, 3, 15, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestTurnStatusForwardedCron(t *testing.T) {
 func TestTurnStatusRestartOperations(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	dl.editErr = errSend
 	if err := applyStatus(db, dl, tc, progressJID, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}); err != nil {
 		t.Fatal(err)
@@ -251,7 +251,7 @@ func TestTurnStatusEmail(t *testing.T) {
 	if _, err := db.OpenTurnContext("email-turn", "demo", "thread", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.GetTurnContext("email-turn")
+	tc, _ := db.TurnContextOf("email-turn")
 	for _, status := range []turnStatus{{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}, {phase: "running", retry: 1}, {phase: "waiting", cause: "Model unavailable", retry: 2, at: time.Now()}, {phase: "cleared"}, {phase: "cleared"}} {
 		if err := applyStatus(db, dl, tc, tc.ChatJID, status); err != nil {
 			t.Fatal(err)
@@ -264,7 +264,7 @@ func TestTurnStatusEmail(t *testing.T) {
 
 func TestTurnStatusRecoversFinalIntent(t *testing.T) {
 	db, _ := newProgressTurn(t, &recDeliverer{}, "")
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	tc.FailureCause = "Server storage is full"
 	if ok, err := db.FinishControlledTurn(t.Context(), tc, nil, nil); err != nil || !ok {
 		t.Fatalf("finish %v %v", ok, err)
@@ -310,7 +310,7 @@ func TestTurnStatusFailureAfterEarlySuccess(t *testing.T) {
 	db, _ := progressWithRow(t, dl)
 	first := dl.sends[0]
 	finishTurn(db, dl, "t1", endDone)
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	if err := loop.publishStatus(tc, turnStatus{phase: "final", cause: "Agent stopped unexpectedly"}); err != nil {
@@ -327,7 +327,7 @@ func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
 	if _, err := db.OpenTurnContext("mail", "demo", "", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.GetTurnContext("mail")
+	tc, _ := db.TurnContextOf("mail")
 	if err := applyStatus(db, dl, tc, tc.ChatJID, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
 func TestTurnStatusFinalIntentWinsCompletion(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	tc.FailureCause = "Agent stopped unexpectedly"
 	if ok, err := db.FinishControlledTurn(t.Context(), tc, nil, nil); err != nil || !ok {
 		t.Fatalf("final intent %v %v", ok, err)
@@ -410,7 +410,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 			db, _ := progressWithRow(t, dl)
 			loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 			loop.StopQueue()
-			tc, ok := db.GetTurnContext("t1")
+			tc, ok := db.TurnContextOf("t1")
 			if !ok {
 				t.Fatal("missing turn")
 			}

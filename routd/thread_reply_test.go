@@ -69,7 +69,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = db.SetTurnTriggerMsg("t-th", "root-1")
-	tc, _ := db.GetTurnContext("t-th")
+	tc, _ := db.TurnContextOf("t-th")
 	if got := srv.replyThreadRoot(tc, jid); got != "" {
 		t.Errorf("in-thread turn: threadRoot = %q, want empty", got)
 	}
@@ -77,7 +77,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	// DM: chat not multi-user.
 	dm := "discord:dm/d-1"
 	threadTurn(t, db, "t-dm", "demo", dm, "root-2")
-	tc, _ = db.GetTurnContext("t-dm")
+	tc, _ = db.TurnContextOf("t-dm")
 	if got := srv.replyThreadRoot(tc, dm); got != "" {
 		t.Errorf("dm turn: threadRoot = %q, want empty", got)
 	}
@@ -95,7 +95,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t-off", "demo", jid, "root-3")
-	tc, _ = db.GetTurnContext("t-off")
+	tc, _ = db.TurnContextOf("t-off")
 	if got := srv.replyThreadRoot(tc, jid); got != "" {
 		t.Errorf("pref off: threadRoot = %q, want empty", got)
 	}
@@ -110,7 +110,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t-on", "demo", dm, "root-4")
-	tc, _ = db.GetTurnContext("t-on")
+	tc, _ = db.TurnContextOf("t-on")
 	if got := srv.replyThreadRoot(tc, dm); got != "root-4" {
 		t.Errorf("pref on: threadRoot = %q, want root-4", got)
 	}
@@ -120,7 +120,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = db.SetTurnTriggerMsg("t-del", "fwd-1")
-	tc, _ = db.GetTurnContext("t-del")
+	tc, _ = db.TurnContextOf("t-del")
 	if got := srv.replyThreadRoot(tc, returnTarget(tc, "web:child")); got != "" {
 		t.Errorf("delegated turn: threadRoot = %q, want empty", got)
 	}

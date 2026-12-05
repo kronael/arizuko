@@ -61,7 +61,7 @@ func TestReleaseAnnouncements(t *testing.T) {
 		if row.Content != "v1.2.3 — first change\n\nhttps://github.com/kronael/arizuko/blob/main/CHANGELOG.md" || !row.FromMe || !row.BotMsg || row.TurnID != "" || row.RoutedTo != "demo" {
 			t.Fatalf("row=%+v", row)
 		}
-		if _, ok := db.GetTurnContext(row.ID); ok {
+		if _, ok := db.TurnContextOf(row.ID); ok {
 			t.Fatal("announcement has turn context")
 		}
 	}

@@ -269,7 +269,7 @@ func (s *Server) handleCostGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad_request", "turn_id required")
 		return
 	}
-	tc, found := s.db.GetTurnContext(turnID)
+	tc, found := s.db.TurnContextOf(turnID)
 	if !found {
 		writeErr(w, 404, "not_found", "no such turn "+turnID)
 		return

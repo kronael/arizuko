@@ -60,7 +60,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			if len(runner.runs) != 0 {
 				t.Errorf("runner started: %+v", runner.runs)
 			}
-			current, ok := db.GetTurnContext(tc.TurnID)
+			current, ok := db.TurnContextOf(tc.TurnID)
 			if !ok || current.State == store.TurnRunning {
 				t.Errorf("turn not settled: %+v", current)
 			}

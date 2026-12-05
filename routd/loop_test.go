@@ -62,7 +62,7 @@ func TestAtomicAppendRouteTurn(t *testing.T) {
 	}
 
 	// turn_context bound at dispatch with the LAST inbound id as turn_id.
-	tc, ok := db.GetTurnContext("b")
+	tc, ok := db.TurnContextOf("b")
 	if !ok || tc.Folder != "demo" {
 		t.Fatalf("turn_context not bound: %+v ok=%v", tc, ok)
 	}
@@ -75,7 +75,7 @@ func TestAtomicAppendRouteTurn(t *testing.T) {
 		t.Fatal("cursor not advanced after turn close")
 	}
 	// turn flipped to done.
-	tc2, _ := db.GetTurnContext("b")
+	tc2, _ := db.TurnContextOf("b")
 	if tc2.State != "done" {
 		t.Fatalf("turn state=%q want done", tc2.State)
 	}
@@ -306,7 +306,7 @@ func TestHookJIDDispatchesToOwnerFolder(t *testing.T) {
 	if runner.gotTurn != "h1" {
 		t.Fatalf("turn_id=%q want h1 (webhook payload did not dispatch)", runner.gotTurn)
 	}
-	tc, ok := db.GetTurnContext("h1")
+	tc, ok := db.TurnContextOf("h1")
 	if !ok || tc.Folder != "eval" {
 		t.Fatalf("turn_context=%+v ok=%v, want folder eval", tc, ok)
 	}
@@ -367,7 +367,7 @@ func TestSuffixedRouteTokenDispatchesToMintedFolder(t *testing.T) {
 			if runner.gotTurn != "m1" {
 				t.Fatalf("turn_id=%q want m1 (%s payload did not dispatch)", runner.gotTurn, jid)
 			}
-			tc, ok := db.GetTurnContext("m1")
+			tc, ok := db.TurnContextOf("m1")
 			if !ok || tc.Folder != c.target {
 				t.Fatalf("%s dispatched to folder %q (ok=%v), want %q", jid, tc.Folder, ok, c.target)
 			}
@@ -410,7 +410,7 @@ func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
 	if err := loop.processGroupMessages("hook:acme/github"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
-	tc, ok := db.GetTurnContext("old1")
+	tc, ok := db.TurnContextOf("old1")
 	if !ok || tc.Folder != "acme" {
 		t.Fatalf("pre-column token dispatched to %q (ok=%v), want acme", tc.Folder, ok)
 	}
@@ -460,7 +460,7 @@ func TestTransportFailurePreservesInput(t *testing.T) {
 	if !errors.Is(derr, syscall.ECONNREFUSED) {
 		t.Fatalf("transport error = %v, want connection refused", derr)
 	}
-	tc, ok := db.GetTurnContext("y")
+	tc, ok := db.TurnContextOf("y")
 	if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != 1 {
 		t.Fatalf("retry input was not saved: %+v", tc)
 	}
@@ -610,7 +610,7 @@ func TestDispatchStoresAddressedOnTheTurn(t *testing.T) {
 		}
 	}
 	for id, want := range map[string]bool{"web-1": true, "cron-1": false} {
-		tc, ok := db.GetTurnContext(id)
+		tc, ok := db.TurnContextOf(id)
 		if !ok || tc.Addressed != want {
 			t.Errorf("turn %s: bound=%v addressed=%v, want addressed=%v", id, ok, tc.Addressed, want)
 		}

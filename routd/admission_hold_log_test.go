@@ -36,7 +36,7 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 	if _, err := db.OpenTurnContext("later", "a", "", "web:a", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	later, _ := db.GetTurnContext("later")
+	later, _ := db.TurnContextOf("later")
 	if err := l.q.refuse(l, later, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}

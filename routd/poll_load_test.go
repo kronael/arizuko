@@ -332,7 +332,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 	}
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		tc, ok := db.GetTurnContext("a")
+		tc, ok := db.TurnContextOf("a")
 		if ok && tc.State == store.TurnPendingRetry {
 			l.q.now = func() time.Time { return tc.NextAttemptAt }
 			break

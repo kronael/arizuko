@@ -812,7 +812,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("router did not finish consuming the input")
 			}
-			tc, _ := routerDB.GetTurnContext("ending")
+			tc, _ := routerDB.TurnContextOf("ending")
 			want := store.TurnDone
 			retried := name == "crash" || name == "preparation"
 			if retried {

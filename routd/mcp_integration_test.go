@@ -21,7 +21,7 @@ import (
 // an explicit delivery. It replaces the retired prose-output callback.
 func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 	t.Helper()
-	tc, ok := s.db.GetTurnContext(turnID)
+	tc, ok := s.db.TurnContextOf(turnID)
 	if !ok {
 		t.Fatalf("missing turn %s", turnID)
 	}

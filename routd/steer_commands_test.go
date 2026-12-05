@@ -826,7 +826,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 		t.Fatalf("process: %v", err)
 	}
 
-	queued, ok := db.GetTurnContext("q1")
+	queued, ok := db.TurnContextOf("q1")
 	if !ok || queued.State != "pending_retry" || queued.RetryCount != 1 {
 		t.Fatalf("command did not preserve unlaunched input: %+v", queued)
 	}

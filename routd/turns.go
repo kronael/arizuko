@@ -106,7 +106,7 @@ func (s *Server) gateway() *modelGateway {
 func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnResult) (ipc.TurnAck, error) {
 	unlock := lockTurn(turnID)
 	defer unlock()
-	tc, ok := s.db.GetTurnContext(turnID)
+	tc, ok := s.db.TurnContextOf(turnID)
 	if !ok {
 		return ipc.TurnAck{}, fmt.Errorf("no turn context for turn_id")
 	}

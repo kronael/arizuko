@@ -225,11 +225,6 @@ func (d *DB) ListEngaged(folder string) ([]Engagement, error) {
 // TurnContext is a turn's bound run-start context.
 type TurnContext = store.TurnContext
 
-// GetTurnContext recovers a turn's context by turn_id.
-func (d *DB) GetTurnContext(turnID string) (TurnContext, bool) {
-	return d.TurnContextOf(turnID)
-}
-
 // TurnResultRecorded reports whether submit_turn already recorded an outcome
 // for (folder, turn_id), so the run-response backstop lets submit_turn's value
 // win. A FAILED read answers false and says so: both consumers act on a false.

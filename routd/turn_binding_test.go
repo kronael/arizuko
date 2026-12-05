@@ -80,7 +80,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 			if msg := callTurnMethod(t, sock, method, "foreign"); msg == "" {
 				t.Error("foreign existing turn accepted")
 			}
-			tc, _ := db.GetTurnContext("foreign")
+			tc, _ := db.TurnContextOf("foreign")
 			_, status := db.LastStatusRow("tg:2", "foreign")
 			if tc.State != "running" || tc.Nudged != 0 || status || db.TurnResultRecorded("other", "foreign") || db.SessionID("other", "") != "" || len(dl.sends) != 0 {
 				t.Errorf("foreign context mutated: context=%+v status=%v sends=%+v", tc, status, dl.sends)
@@ -88,7 +88,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 			if msg := callTurnMethod(t, sock, method, "bound"); msg != "" {
 				t.Errorf("bound turn refused: %s", msg)
 			}
-			tc, _ = db.GetTurnContext("bound")
+			tc, _ = db.TurnContextOf("bound")
 			if method == "check_turn" && tc.Nudged != 1 {
 				t.Error("valid nudge lost")
 			}

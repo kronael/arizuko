@@ -39,7 +39,7 @@ func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, TurnContext, time.Ti
 	if ok, err := db.SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
-	tc, _ = db.GetTurnContext(tc.TurnID)
+	tc, _ = db.TurnContextOf(tc.TurnID)
 	return db, loop, runner, tc, now
 }
 
@@ -48,12 +48,12 @@ func TestTurnControlSavedReplay(t *testing.T) {
 	if ok, err := db.ClaimDeferredTurn(t.Context(), tc, "failed", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	tc, _ = db.GetTurnContext(tc.TurnID)
+	tc, _ = db.TurnContextOf(tc.TurnID)
 	tc.NextAttemptAt = now.Add(2 * time.Minute)
 	if ok, err := db.DeferTurn(t.Context(), store.DeferredTurn{Turn: tc, PriorCursor: tc.InputLast}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	tc, _ = db.GetTurnContext(tc.TurnID)
+	tc, _ = db.TurnContextOf(tc.TurnID)
 	if err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 0 {
 		t.Fatalf("early replay: runs=%d err=%v", len(runner.runs), err)
 	}
@@ -154,7 +154,7 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	if err := restarted.q.recover(restarted, true); err != nil {
 		t.Fatal(err)
 	}
-	bound, _ := db.GetTurnContext(tc.TurnID)
+	bound, _ := db.TurnContextOf(tc.TurnID)
 	if bound.State != store.TurnPendingRetry || bound.RetryCount != 1 || !bound.NextAttemptAt.Equal(now.Add(30*time.Second)) {
 		t.Fatalf("recovery binding: %+v", bound)
 	}
@@ -211,7 +211,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	current, _, _ := db.ReadTurnControl(ctx)
-	bound, _ := db.GetTurnContext(tc.TurnID)
+	bound, _ := db.TurnContextOf(tc.TurnID)
 	if early && (current.Phase != "open" || bound.State != store.TurnDone || bound.RetryCount != 0) ||
 		!early && current.Phase != "closed" {
 		t.Fatalf("reconciled early submission: turn=%+v control=%+v", bound, current)
@@ -256,7 +256,7 @@ func TestTurnControlExecutionTransport(t *testing.T) {
 	if err := loop.q.recover(loop, false); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.GetTurnContext("uncertain")
+	tc, _ := db.TurnContextOf("uncertain")
 	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 {
 		t.Fatalf("transport recovery: %+v", tc)
 	}

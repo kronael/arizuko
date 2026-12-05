@@ -113,7 +113,7 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if err != nil || info.Status != "success" {
 		t.Fatalf("turn result %+v, %v, want success", info, err)
 	}
-	tc, _ := db.GetTurnContext("fake-turn")
+	tc, _ := db.TurnContextOf("fake-turn")
 	if tc.State != store.TurnDone || tc.RetryCount != 0 {
 		t.Fatalf("turn = %+v", tc)
 	}

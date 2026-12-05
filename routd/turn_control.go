@@ -75,7 +75,7 @@ func (q *turnControl) cancel(l *Loop, folder string) ([]string, error) {
 	}
 	q.mu.Unlock()
 	for _, activeID := range activeIDs {
-		active, ok := l.db.GetTurnContext(activeID)
+		active, ok := l.db.TurnContextOf(activeID)
 		if ok && active.Folder == folder && active.State == store.TurnDone && !active.RunReturned &&
 			!slices.ContainsFunc(turns, func(tc TurnContext) bool { return tc.TurnID == activeID }) {
 			turns = append(turns, active)
@@ -106,7 +106,7 @@ func (q *turnControl) cancel(l *Loop, folder string) ([]string, error) {
 			if err != nil {
 				return canceled, err
 			}
-			current, exists := l.db.GetTurnContext(tc.TurnID)
+			current, exists := l.db.TurnContextOf(tc.TurnID)
 			if ok || !exists {
 				if ok {
 					canceled = append(canceled, current.TurnID)
@@ -330,14 +330,14 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 		}
 		if err != nil || ok {
 			if ok {
-				current, _ := l.db.GetTurnContext(tc.TurnID)
+				current, _ := l.db.TurnContextOf(tc.TurnID)
 				if statusErr := l.publishOwedStatus(current); err == nil {
 					err = statusErr
 				}
 			}
 			return shouldRetry && ok, err
 		}
-		current, ok := l.db.GetTurnContext(tc.TurnID)
+		current, ok := l.db.TurnContextOf(tc.TurnID)
 		if !ok || current.State != tc.State || current.AttemptID != tc.AttemptID {
 			return false, fmt.Errorf("complete turn %s refused", tc.TurnID)
 		}

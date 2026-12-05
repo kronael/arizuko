@@ -53,7 +53,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			old, _ := db.GetTurnContext("held")
+			old, _ := db.TurnContextOf("held")
 			if _, err := l.q.complete(l, old, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +74,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			<-p.started
 			close(gate.release)
 			callbackErr := <-done
-			tc, ok := db.GetTurnContext("held")
+			tc, ok := db.TurnContextOf("held")
 			control, _, err := db.ReadTurnControl(t.Context())
 			if err != nil {
 				t.Fatal(err)

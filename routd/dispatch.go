@@ -122,7 +122,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		l.q.mu.Lock()
 		turnID := l.q.reservations[chatJID].turnID
 		l.q.mu.Unlock()
-		tc, ok := l.db.GetTurnContext(turnID)
+		tc, ok := l.db.TurnContextOf(turnID)
 		if ok && !tc.RunReturned {
 			for _, key := range tc.InputKeys {
 				owned[key.Sort] = true
@@ -500,7 +500,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	requeueAt := l.q.now()
 	if saved != nil {
 		defer func() {
-			current, ok := l.db.GetTurnContext(turnID)
+			current, ok := l.db.TurnContextOf(turnID)
 			if ok && current.State == store.TurnRunning && current.AttemptID == admission.AttemptID && !launched {
 				_, err := l.db.RequeueDeferredTurn(ctx, current, requeueAt)
 				if err != nil {
@@ -521,7 +521,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	started := false
 	defer func() {
 		if !started && errors.Is(rerr, ErrDependencyDown) {
-			current, _ := l.db.GetTurnContext(turnID)
+			current, _ := l.db.TurnContextOf(turnID)
 			_, err := l.q.complete(l, current, runedv1.RunOutcome{}, rerr, work)
 			if err != nil {
 				rerr = err
@@ -538,7 +538,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
 	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil)
 
-	if tc, ok := l.db.GetTurnContext(turnID); ok && tc.RetryCount > 0 {
+	if tc, ok := l.db.TurnContextOf(turnID); ok && tc.RetryCount > 0 {
 		rendered = retryNoteBlock(tc.RetryCount) + rendered
 	}
 
@@ -617,14 +617,14 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	l.beginProgress(replyJID, topic)
 
 	progress := addressed && canShowProgress(l.deliver, replyJID)
-	currentStatus, _ := l.db.GetTurnContext(turnID)
+	currentStatus, _ := l.db.TurnContextOf(turnID)
 	if err := l.publishOwedStatus(currentStatus); err != nil {
 		return "", err
 	}
 	started = true
 	launched = true
 	out, derr := l.dispatchRun(ctx, folder, topic, replyJID, turnID, last.Sender, rendered, elevated, progress, gwKey.Key)
-	closed, closedOK := l.db.GetTurnContext(turnID)
+	closed, closedOK := l.db.TurnContextOf(turnID)
 	if closedOK && closed.State == store.TurnDone && closed.RunReturned {
 		finishTurn(l.db, l.deliver, turnID, endClosed)
 		return "", nil
@@ -635,7 +635,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		if err := l.db.SetRunReturned(turnID, out.RunID); err != nil {
 			return "", err
 		}
-		current, _ := l.db.GetTurnContext(turnID)
+		current, _ := l.db.TurnContextOf(turnID)
 		result, err := l.db.GetTurnResult(folder, turnID)
 		if err != nil {
 			return "", err
@@ -699,7 +699,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return "", nil
 	}
 	if out.Outcome == runedv1.OutcomeError {
-		tc, _ := l.db.GetTurnContext(turnID)
+		tc, _ := l.db.TurnContextOf(turnID)
 
 		slog.Warn("run outcome error", "folder", folder, "turn_id", turnID, "err", out.Error,
 			"retry_count", tc.RetryCount)
@@ -730,7 +730,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			"folder", folder, "turn_id", turnID, "jid", chatJID)
 		obs.RecordSilentTurn(folder)
 		end = endFailed
-		current, _ := l.db.GetTurnContext(turnID)
+		current, _ := l.db.TurnContextOf(turnID)
 		if err := l.publishStatus(current, turnStatus{phase: "silent"}); err != nil {
 			return "", err
 		}
@@ -887,7 +887,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	isolated := core.IsIsolatedSender(trigger)
 	sessionID := ""
 	if isolated {
-		if tc, ok := l.db.GetTurnContext(turnID); ok {
+		if tc, ok := l.db.TurnContextOf(turnID); ok {
 			sessionID = tc.SessionID
 		}
 	} else {

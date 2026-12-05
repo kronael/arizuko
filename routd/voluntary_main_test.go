@@ -87,7 +87,7 @@ func runVoluntaryMainFixture(t *testing.T) (*DB, *recDeliverer, []string, string
 // broker binding, deliver explicitly, and record exactly one final completion.
 func TestVoluntaryReplyMainContinuesSubmissionNudge(t *testing.T) {
 	db, dl, submitted, output := runVoluntaryMainFixture(t)
-	tc, _ := db.GetTurnContext("first")
+	tc, _ := db.TurnContextOf("first")
 	if len(submitted) != 2 || submitted[0] != "first" || submitted[1] != "first" || tc.Nudged != 1 || tc.State != "done" || !db.TurnResultRecorded("demo", "first") {
 		t.Fatalf("submission nudge lost its binding: submissions=%q context=%+v\n%s", submitted, tc, output)
 	}
@@ -242,13 +242,13 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 		t.Fatalf("rendered identities=%q\n%s", ids, outputs)
 	}
 	for _, id := range []string{"first", "second"} {
-		turn, ok := db.GetTurnContext(id)
+		turn, ok := db.TurnContextOf(id)
 		if !ok || turn.State != "done" || turn.Nudged != 1 || !db.TurnResultRecorded("demo", id) {
 			t.Fatalf("turn %s did not close under its own binding: %+v\n%s", id, turn, outputs)
 		}
 	}
-	first, _ := db.GetTurnContext("first")
-	second, _ := db.GetTurnContext("second")
+	first, _ := db.TurnContextOf("first")
+	second, _ := db.TurnContextOf("second")
 	if first.RunID == "" || second.RunID == "" || first.RunID == second.RunID {
 		t.Fatalf("turns share a run: first=%+v second=%+v", first, second)
 	}

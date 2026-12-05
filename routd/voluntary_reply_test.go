@@ -53,7 +53,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 			if err != nil || second.Nudge != "" {
 				t.Fatalf("second check=%+v err=%v", second, err)
 			}
-			tc, _ := db.GetTurnContext("t1")
+			tc, _ := db.TurnContextOf("t1")
 			want := 0
 			if tt.sentence != "" {
 				want = 1
@@ -103,7 +103,7 @@ func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
 			nudges++
 		}
 	}
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	if nudges != 1 || tc.Nudged != 1 {
 		t.Fatalf("nudges=%d context=%+v", nudges, tc)
 	}
@@ -185,7 +185,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	if err != nil || ack.Nudge == "" {
 		t.Fatalf("ack=%+v err=%v", ack, err)
 	}
-	tc, _ := db.GetTurnContext("t1")
+	tc, _ := db.TurnContextOf("t1")
 	if db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnRunning || tc.Nudged != 1 {
 		t.Fatalf("held turn was recorded or closed: %+v", tc)
 	}
@@ -199,7 +199,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 			t.Fatalf("ack=%+v err=%v", ack, err)
 		}
 	}
-	tc, _ = db.GetTurnContext("t1")
+	tc, _ = db.TurnContextOf("t1")
 	if !db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnDone || len(dl.sends) != 1 || db.SessionID("demo", "") != "s1" {
 		t.Fatalf("completion tc=%+v sends=%+v", tc, dl.sends)
 	}
@@ -262,7 +262,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			if notices != want {
 				t.Fatalf("notices=%d want=%d sends=%+v", notices, want, dl.sends)
 			}
-			tc, _ := db.GetTurnContext("t1")
+			tc, _ := db.TurnContextOf("t1")
 			if !db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnDone {
 				t.Fatalf("not completed: %+v", tc)
 			}

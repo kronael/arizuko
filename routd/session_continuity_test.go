@@ -32,7 +32,7 @@ func TestKilledTurnResumesItsOwnSession(t *testing.T) {
 	if err := loop.processGroupMessages("slack:T/C/U"); err == nil {
 		t.Fatal("the killed run must surface as an error so the batch re-feeds")
 	}
-	tc, ok := db.GetTurnContext("m1")
+	tc, ok := db.TurnContextOf("m1")
 	if !ok || tc.State != "pending_retry" || tc.RetryCount != 1 {
 		t.Fatalf("interrupted turn not deferred: %+v", tc)
 	}

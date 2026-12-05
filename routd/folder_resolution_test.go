@@ -143,7 +143,7 @@ func TestBatchResolve_ReadsEachChatFactOnce(t *testing.T) {
 // resolution the dispatch reads, the probe these tests share.
 func (l *Loop) folderForJid(chatJID string) string {
 	if turnID, ok := strings.CutPrefix(chatJID, deferredWorkPrefix); ok {
-		tc, _ := l.db.GetTurnContext(turnID)
+		tc, _ := l.db.TurnContextOf(turnID)
 		return tc.Folder
 	}
 	msgs, b, err := l.pendingBatch(chatJID, l.db.GetAgentCursor(chatJID), pollBatch)

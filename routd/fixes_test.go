@@ -237,7 +237,7 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 		t.Fatal("interim status row not persisted")
 	}
 	// The turn must remain open: no submit_turn yet, so state is not done.
-	if tc, _ := db.GetTurnContext("t1"); tc.State == "done" || tc.RunReturned {
+	if tc, _ := db.TurnContextOf("t1"); tc.State == "done" || tc.RunReturned {
 		t.Fatalf("submit_status ended the turn: state=%q run_returned=%v", tc.State, tc.RunReturned)
 	}
 
@@ -433,7 +433,7 @@ func TestRunErrorMarksAndNotifies(t *testing.T) {
 		t.Fatalf("chat not marked errored after outcome:error: %+v", errored)
 	}
 	// run_returned set so a late callback 409s.
-	if tc, _ := db.GetTurnContext("e"); !tc.RunReturned {
+	if tc, _ := db.TurnContextOf("e"); !tc.RunReturned {
 		t.Fatal("run_returned not set after run-response")
 	}
 }
@@ -460,7 +460,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	if attempts != 1 {
 		t.Fatalf("expected 1 attempt, got %d", attempts)
 	}
-	tc, _ := db.GetTurnContext("r1")
+	tc, _ := db.TurnContextOf("r1")
 	if tc.RetryCount != 1 {
 		t.Fatalf("expected retry_count=1, got %d", tc.RetryCount)
 	}
@@ -475,7 +475,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	}
 
 	_ = loop.processGroupMessages("slack:T/C/U")
-	tc, _ = db.GetTurnContext("r1")
+	tc, _ = db.TurnContextOf("r1")
 	if tc.NextAttemptAt.IsZero() || db.GetAgentCursor(tc.ChatJID) != tc.InputLast || attempts != 1 {
 		t.Fatalf("deferred retry: attempts=%d turn=%+v", attempts, tc)
 	}
@@ -486,7 +486,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	if attempts != 2 {
 		t.Fatalf("the retry never re-dispatched: attempts = %d, want 2", attempts)
 	}
-	if tc, _ := db.GetTurnContext("r1"); tc.RetryCount != 2 {
+	if tc, _ := db.TurnContextOf("r1"); tc.RetryCount != 2 {
 		t.Fatalf("expected retry_count=2 after the second attempt, got %d", tc.RetryCount)
 	}
 }
@@ -517,7 +517,7 @@ func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 	if attempts != 1 {
 		t.Fatalf("terminal failure spawned %d attempts, want 1 (retry burned on a misconfiguration)", attempts)
 	}
-	tc, _ := db.GetTurnContext("tm1")
+	tc, _ := db.TurnContextOf("tm1")
 	if tc.RetryCount != 0 {
 		t.Fatalf("terminal failure incremented retry_count=%d, want 0", tc.RetryCount)
 	}
@@ -552,7 +552,7 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 
 	_ = loop.processGroupMessages("slack:T/C/U")
 	for range 9 {
-		pending, _ := db.GetTurnContext("r2")
+		pending, _ := db.TurnContextOf("r2")
 		loop.q.now = func() time.Time { return pending.NextAttemptAt }
 		if err := loop.replay("r2"); err != nil {
 			t.Fatal(err)
@@ -562,7 +562,7 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 	if len(dl.sends) != 1 || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request", retry: 9}) {
 		t.Fatalf("expected retry exhausted notice, got %+v", dl.sends)
 	}
-	tc, _ := db.GetTurnContext("r2")
+	tc, _ := db.TurnContextOf("r2")
 	if tc.State != "done" {
 		t.Fatalf("expected state=done after exhaustion, got %q", tc.State)
 	}
@@ -796,10 +796,10 @@ func TestSweepExpiredRunning(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("swept %d want 1", n)
 	}
-	if tc, _ := db.GetTurnContext("old"); tc.State != "expired" {
+	if tc, _ := db.TurnContextOf("old"); tc.State != "expired" {
 		t.Fatalf("old turn state=%q want expired", tc.State)
 	}
-	if tc, _ := db.GetTurnContext("new"); tc.State != "running" {
+	if tc, _ := db.TurnContextOf("new"); tc.State != "running" {
 		t.Fatalf("new turn state=%q want running (under timeout)", tc.State)
 	}
 	// expired is neither re-fed (not running) nor a done-guard hit.
@@ -1271,7 +1271,7 @@ func invalidGroupAgentFailsOnce(t *testing.T, agent string) {
 			t.Fatal(err)
 		}
 	}
-	tc, ok := db.GetTurnContext("bad-agent")
+	tc, ok := db.TurnContextOf("bad-agent")
 	if !ok {
 		t.Fatal("turn not found")
 	}

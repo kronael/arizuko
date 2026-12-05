@@ -169,7 +169,7 @@ func (s *Server) flushProgress(now time.Time) {
 		if progress.pendingText == "" || !progressDue(progress, now) {
 			return true
 		}
-		tc, ok := s.db.GetTurnContext(turnID)
+		tc, ok := s.db.TurnContextOf(turnID)
 		if !ok || !store.IsActiveTurnState(tc.State) || s.callbackClosed(tc) {
 			return true
 		}
@@ -243,7 +243,7 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 		}
 		return
 	}
-	tc, ok := db.GetTurnContext(turnID)
+	tc, ok := db.TurnContextOf(turnID)
 	if !ok {
 		return
 	}
@@ -304,7 +304,7 @@ func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
 }
 
 func endProgress(db *DB, dl Deliverer, turnID string, end turnEnd) error {
-	tc, ok := db.GetTurnContext(turnID)
+	tc, ok := db.TurnContextOf(turnID)
 	if !ok {
 		return fmt.Errorf("no turn context for %s", turnID)
 	}
@@ -476,7 +476,7 @@ func executeStatus(db *DB, dl Deliverer, pending store.PendingMessage) error {
 		}
 	default:
 		place := deliveryPlace{jid: row.ChatJID, threadID: row.Topic}
-		if tc, ok := db.GetTurnContext(row.TurnID); ok {
+		if tc, ok := db.TurnContextOf(row.TurnID); ok {
 			place, err = placeStatus(db, dl, tc, row.ChatJID, row.Topic)
 		}
 		if err == nil {

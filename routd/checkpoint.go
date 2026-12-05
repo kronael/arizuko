@@ -47,13 +47,13 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 	defer unlockFolder()
 	unlock := lockTurn(tc.TurnID)
 	defer unlock()
-	current, exists := l.db.GetTurnContext(tc.TurnID)
+	current, exists := l.db.TurnContextOf(tc.TurnID)
 	if !exists || current.StatusOwed == "stopped" ||
 		hasStoppedStatus(l.db, returnTarget(current, current.ChatJID), []string{tc.TurnID}) {
 		return nil
 	}
 	id := checkpointTurnID(tc.TurnID)
-	if _, exists := l.db.GetTurnContext(id); exists {
+	if _, exists := l.db.TurnContextOf(id); exists {
 		finishTurnLocked(l.db, l.deliver, tc.TurnID, endDone)
 		return nil
 	}

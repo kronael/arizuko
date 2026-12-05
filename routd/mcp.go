@@ -44,7 +44,7 @@ type turnMCP struct {
 func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 	hops := 0
 	if t.turnID != "" {
-		tc, ok := s.db.GetTurnContext(t.turnID)
+		tc, ok := s.db.TurnContextOf(t.turnID)
 		if !ok {
 			return fmt.Errorf("no turn context for turn %q", t.turnID)
 		}
@@ -75,7 +75,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			return fmt.Errorf("turn_id does not match this socket")
 		}
 		if t.attempt != "" {
-			tc, ok := s.db.GetTurnContext(turnID)
+			tc, ok := s.db.TurnContextOf(turnID)
 			if !ok || tc.AttemptID != t.attempt || s.callbackClosed(tc) {
 				return fmt.Errorf("turn attempt is closed")
 			}
@@ -309,7 +309,7 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 		return "", "", nil
 	}
 	topic, threadRoot := "", ""
-	if tc, ok := s.db.GetTurnContext(turnID); threaded && ok {
+	if tc, ok := s.db.TurnContextOf(turnID); threaded && ok {
 		place, err := placeTurnDelivery(s.db, tc, jid, "", true)
 		if err != nil {
 			return "", "", err
@@ -346,7 +346,7 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 		return "", "", nil
 	}
 	place := deliveryPlace{jid: jid, threadID: threadID}
-	if tc, ok := s.db.GetTurnContext(turnID); ok {
+	if tc, ok := s.db.TurnContextOf(turnID); ok {
 		var err error
 		place, err = placeTurnDelivery(s.db, tc, jid, threadID, true)
 		if err != nil {
@@ -367,7 +367,7 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 // its origin, as in mcpDeliver.
 func (s *Server) mcpSendVoice(turnID, jid, text, voice, folder, threadID, title string) (string, string, error) {
 	place := deliveryPlace{jid: jid, threadID: threadID}
-	if tc, ok := s.db.GetTurnContext(turnID); ok {
+	if tc, ok := s.db.TurnContextOf(turnID); ok {
 		var err error
 		place, err = placeTurnDelivery(s.db, tc, jid, threadID, false)
 		if err != nil {
@@ -387,7 +387,7 @@ func (s *Server) mcpSendVoice(turnID, jid, text, voice, folder, threadID, title 
 func (s *Server) mcpCheckTurn(turnID string) (ipc.TurnCheck, error) {
 	unlock := lockTurn(turnID)
 	defer unlock()
-	tc, ok := s.db.GetTurnContext(turnID)
+	tc, ok := s.db.TurnContextOf(turnID)
 	if !ok {
 		return ipc.TurnCheck{}, fmt.Errorf("no turn context for turn_id")
 	}
@@ -428,7 +428,7 @@ func (s *Server) mcpSubmitTurnAttempt(t ipc.TurnResult, attempt string) (ipc.Tur
 func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) {
 	unlock := lockTurn(status.TurnID)
 	defer unlock()
-	tc, ok := s.db.GetTurnContext(status.TurnID)
+	tc, ok := s.db.TurnContextOf(status.TurnID)
 	if !ok {
 		return ipc.TurnStatusAck{}, fmt.Errorf("no turn context for turn_id")
 	}

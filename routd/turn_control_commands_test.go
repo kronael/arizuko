@@ -49,7 +49,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	put("ping", "/ping", 2*time.Second)
 	l.Enqueue("web:demo")
 	awaitCond(t, "command waited for active execution", func() bool {
-		fresh, ok := db.GetTurnContext("fresh")
+		fresh, ok := db.TurnContextOf("fresh")
 		return ok && fresh.State == store.TurnPendingRetry && fresh.RetryCount == 0 &&
 			len(dl.sentMsgs()) == 1 && l.q.ActiveCount() == 1
 	})
@@ -60,7 +60,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 		return topic == "next" && len(dl.sentMsgs()) == 2
 	})
 	l.cmdStop("web:demo", "demo")
-	closed, _ := db.GetTurnContext("active")
+	closed, _ := db.TurnContextOf("active")
 	if !closed.RunReturned || runner.killed != "demo" || l.q.ActiveCount() != 1 {
 		t.Error("stop did not close the submitted attempt before kill")
 	}
@@ -87,7 +87,7 @@ type cancelObserver struct {
 }
 
 func (r *cancelObserver) StopFolder(_ context.Context, _, _ string) (runedv1.StopRunResponse, error) {
-	tc, ok := r.db.GetTurnContext(r.turnID)
+	tc, ok := r.db.TurnContextOf(r.turnID)
 	control, _, err := r.db.ReadTurnControl(context.Background())
 	r.canceled = ok && tc.State == store.TurnDone && tc.RunReturned && control.ProbeTurnID == ""
 	return runedv1.StopRunResponse{Killed: true}, err
@@ -110,7 +110,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 	if !r.canceled {
 		t.Fatal("kill preceded deferred cancellation")
 	}
-	canceled, _ := db.GetTurnContext(tc.TurnID)
+	canceled, _ := db.TurnContextOf(tc.TurnID)
 	if _, err := l.q.complete(l, canceled, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
 		t.Fatal(err)
 	}

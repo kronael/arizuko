@@ -332,7 +332,7 @@ func (l *Loop) retryOutbound(now time.Time, p store.PendingMessage) {
 		return
 	}
 	place := deliveryPlace{jid: m.ChatJID, threadID: m.Topic}
-	if tc, ok := l.db.GetTurnContext(m.TurnID); ok {
+	if tc, ok := l.db.TurnContextOf(m.TurnID); ok {
 		if m.Verb == "reply" && m.ChatJID == tc.ChatJID {
 			place.jid = returnTarget(tc, m.ChatJID)
 		}

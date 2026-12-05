@@ -109,7 +109,7 @@ func TestTurnControlIsOperatorOnlyOnRESTAndMCP(t *testing.T) {
 			db, l, p, _ := pauseFixture(t, "rate_limit")
 			pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 			processPauseChat(t, l, "web:a")
-			before, _ := db.GetTurnContext("refused")
+			before, _ := db.TurnContextOf("refused")
 			retry := map[string]any{"turn_id": "refused"}
 			if surface == audit.SurfaceREST {
 				for _, v := range []fakeVerifier{
@@ -157,7 +157,7 @@ func TestTurnControlIsOperatorOnlyOnRESTAndMCP(t *testing.T) {
 					}
 				}
 			}
-			after, _ := db.GetTurnContext("refused")
+			after, _ := db.TurnContextOf("refused")
 			if !after.NextAttemptAt.Before(before.NextAttemptAt) {
 				t.Fatalf("retry left the turn at %v", after.NextAttemptAt)
 			}
@@ -189,7 +189,7 @@ func TestTurnControlRefusalStoresTheProviderReason(t *testing.T) {
 		if _, err := db.OpenTurnContext("held", "a", "", "web:a", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
-		tc, _ := db.GetTurnContext("held")
+		tc, _ := db.TurnContextOf("held")
 		fns := p.srv.buildRoutdFns(turnMCP{folder: "a", turnID: tc.TurnID, attempt: tc.AttemptID})
 		if _, err := fns.SubmitTurn("a", ipc.TurnResult{TurnID: tc.TurnID, Status: "error",
 			ProviderFailure: &apiv1.ProviderFailure{Reason: reported}}); err != nil {

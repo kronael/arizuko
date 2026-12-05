@@ -90,7 +90,7 @@ func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 		Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true, TurnID: "t-1"}); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.GetTurnContext("t-1")
+	tc, _ := db.TurnContextOf("t-1")
 	delivered, err := srv.turnDelivered(tc)
 	if err != nil || !delivered {
 		t.Fatalf("turnDelivered = %v, %v; the reply sits in %s", delivered, err, nemoChat)
@@ -123,7 +123,7 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 				Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true, TurnID: "t-1"}); err != nil {
 				t.Fatal(err)
 			}
-			tc, _ := db.GetTurnContext("t-1")
+			tc, _ := db.TurnContextOf("t-1")
 			if got, err := srv.turnDelivered(tc); err != nil || got != test.want {
 				t.Fatalf("turnDelivered = %v, %v; want %v", got, err, test.want)
 			}

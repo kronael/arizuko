@@ -40,7 +40,7 @@ type admissionProvider struct {
 
 func (p *admissionProvider) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 	p.runs = append(p.runs, req)
-	tc, _ := p.srv.db.GetTurnContext(req.TurnID)
+	tc, _ := p.srv.db.TurnContextOf(req.TurnID)
 	fns := p.srv.buildRoutdFns(turnMCP{folder: tc.Folder, turnID: tc.TurnID, attempt: tc.AttemptID})
 	result := ipc.TurnResult{TurnID: req.TurnID, Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}}
 	_, err := fns.SubmitTurn(tc.Folder, result)
@@ -60,7 +60,7 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	if err := l.processGroupMessages(jid); !errors.Is(err, store.ErrGroupMissing) {
 		t.Fatalf("admission: %v", err)
 	}
-	tc, ok := db.GetTurnContext("private")
+	tc, ok := db.TurnContextOf("private")
 	if !gate.fired || db.GroupExists("a") || ok {
 		t.Fatalf("late admission state: %+v exists=%v", tc, ok)
 	}

@@ -75,7 +75,7 @@ func TestTurnBudgetEndsTheTurnWithoutOpeningTheBreaker(t *testing.T) {
 	if got := runner.ran(); len(got) != 1 {
 		t.Fatalf("input replayed: runs in folders %v, want one", got)
 	}
-	tc, _ := db.GetTurnContext("spent")
+	tc, _ := db.TurnContextOf("spent")
 	control, exists, err := db.ReadTurnControl(t.Context())
 	if err != nil || (exists && control.Phase != "closed") {
 		t.Fatalf("control %+v exists=%v err=%v state=%s", control, exists, err, tc.State)

@@ -53,7 +53,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.GetTurnContext("crash")
+	tc, _ := db.TurnContextOf("crash")
 	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || launches != 1 {
 		t.Fatalf("crash did not defer: %+v launches=%d", tc, launches)
 	}
@@ -91,7 +91,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 			}
 			delays := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour}
 			for i, delay := range delays {
-				tc, _ := db.GetTurnContext("retry")
+				tc, _ := db.TurnContextOf("retry")
 				if tc.State != store.TurnPendingRetry || tc.RetryCount != i+1 || !tc.NextAttemptAt.Equal(now.Add(delay)) {
 					t.Fatalf("retry %d: %+v, want delay %v", i+1, tc, delay)
 				}
@@ -103,7 +103,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 					if err := loop.processGroupMessages("web:demo"); err != nil {
 						t.Fatal(err)
 					}
-					bound, _ := db.GetTurnContext("retry")
+					bound, _ := db.TurnContextOf("retry")
 					if bound.RetryCount != tc.RetryCount || !bound.NextAttemptAt.Equal(tc.NextAttemptAt) {
 						t.Fatalf("fresh input reset retry: %+v", bound)
 					}
@@ -119,7 +119,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 					t.Fatalf("due replay: launches=%d err=%v", launches, err)
 				}
 			}
-			tc, _ := db.GetTurnContext("retry")
+			tc, _ := db.TurnContextOf("retry")
 			if tc.State != store.TurnDone || tc.RetryCount != 9 {
 				t.Fatalf("exhaustion: %+v", tc)
 			}
@@ -162,7 +162,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 			if err := loop.processGroupMessages("web:demo"); err != nil {
 				t.Fatal(err)
 			}
-			tc, _ := db.GetTurnContext("excluded")
+			tc, _ := db.TurnContextOf("excluded")
 			if tc.RetryCount != 0 || tc.State == store.TurnPendingRetry {
 				t.Fatalf("excluded outcome retried: %+v", tc)
 			}
@@ -206,7 +206,7 @@ func TestTurnControlExecutionFailureFacts(t *testing.T) {
 				t.Fatal(err)
 			}
 			_ = loop.processGroupMessages("web:demo")
-			turn, ok := db.GetTurnContext("facts")
+			turn, ok := db.TurnContextOf("facts")
 			if !ok {
 				t.Fatal("turn missing")
 			}

@@ -63,7 +63,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 				rows := statusRows(t, db, req.ChatJID)
 				failed := mode != "delivered" && mode != "social"
 				if mode == "timeout" {
-					current, _ := db.GetTurnContext(req.TurnID)
+					current, _ := db.TurnContextOf(req.TurnID)
 					if current.State != store.TurnRunning || len(rows) != 1 ||
 						rows[0].StatusPhase != "progress" || len(dl.edits) != 0 || len(dl.deletes) != 0 {
 						t.Fatalf("checkpoint closed before run return: turn=%+v rows=%+v", current, rows)
@@ -148,7 +148,7 @@ func TestCompletionReadFailureDoesNotFinishTurn(t *testing.T) {
 	if err := srv.loop.processGroupMessages(progressJID); !errors.Is(err, wantErr) {
 		t.Fatalf("completion read error=%v, want %v", err, wantErr)
 	}
-	turn, _ := db.GetTurnContext("t1")
+	turn, _ := db.TurnContextOf("t1")
 	rows := statusRows(t, db, progressJID)
 	if turn.State != store.TurnRunning || db.GetAgentCursor(progressJID) != "" ||
 		len(dl.deletes) != 0 || len(rows) != 1 || rows[0].Content != "⏳ working" {

@@ -39,7 +39,7 @@ func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.GetTurnContext("refused")
+	tc, _ := db.TurnContextOf("refused")
 	return tc
 }
 
@@ -68,7 +68,7 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	if polled.Load() == 0 {
 		t.Fatal("recovery error suppressed independent command polling")
 	}
-	after, _ := db.GetTurnContext(tc.TurnID)
+	after, _ := db.TurnContextOf(tc.TurnID)
 	control, _, _ := db.ReadTurnControl(t.Context())
 	if after.State != store.TurnRunning || control.Phase != "probe" || len(p.kills) != 1 {
 		t.Fatalf("failed recovery released ownership: turn=%+v control=%+v kills=%v", after, control, p.kills)
@@ -91,7 +91,7 @@ func TestTurnControlRefusedInputSurvivesGCBeforeRuntimeReturn(t *testing.T) {
 	if err := l.q.recover(l, true); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := db.GetTurnContext(tc.TurnID)
+	after, _ := db.TurnContextOf(tc.TurnID)
 	control, _, _ := db.ReadTurnControl(t.Context())
 	l.q.now = func() time.Time { return control.NextProbeAt }
 	processPauseChat(t, l, tc.ChatJID)

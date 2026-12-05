@@ -67,7 +67,7 @@ func TestTurnContextRunIDPersisted(t *testing.T) {
 	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
-	if tc, ok := db.GetTurnContext("a"); !ok || tc.RunID != "r" || !tc.RunReturned {
+	if tc, ok := db.TurnContextOf("a"); !ok || tc.RunID != "r" || !tc.RunReturned {
 		t.Fatalf("turn = %+v, %v: the run handle recRunner returned did not land on the turn", tc, ok)
 	}
 }

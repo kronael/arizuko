@@ -48,7 +48,7 @@ func TestModelPauseOrderedCommandKeepsInput(t *testing.T) {
 	pauseInput(t, db, "web:a", "question", "u", "second", now.Add(2*time.Second))
 	pauseInput(t, db, "web:a", "command", "u", "/new", now.Add(3*time.Second))
 	processPauseChat(t, l, "web:a")
-	question, ok := db.GetTurnContext("question")
+	question, ok := db.TurnContextOf("question")
 	if !ok || question.State != store.TurnPendingRetry || question.RetryCount != 0 ||
 		!strings.HasSuffix(db.GetAgentCursor("web:a"), "command") {
 		t.Fatalf("command lost waiting input: %+v", question)
@@ -273,7 +273,7 @@ func TestDeferredInputOrderWaitsForPeriodicReplay(t *testing.T) {
 			runtime.Gosched()
 		}
 	}
-	tc, ok := db.GetTurnContext("held")
+	tc, ok := db.TurnContextOf("held")
 	if !ok || tc.State != store.TurnPendingRetry || len(p.runs) != 0 {
 		t.Fatalf("held turn: %+v runs=%d", tc, len(p.runs))
 	}

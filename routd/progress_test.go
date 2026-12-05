@@ -373,7 +373,7 @@ func TestProgress_EndDeletesTheLine(t *testing.T) {
 	if rows := statusRows(t, db, progressJID); rows[0].Content != "✓ working" {
 		t.Fatalf("row after the delete = %q, want %q", rows[0].Content, "✓ working")
 	}
-	if tc, _ := db.GetTurnContext("t1"); tc.State != store.TurnDone {
+	if tc, _ := db.TurnContextOf("t1"); tc.State != store.TurnDone {
 		t.Fatalf("turn state = %q, want done", tc.State)
 	}
 	if len(dl.typings) != 1 || dl.typings[0] != (typingEvent{progressJID, "", false}) {
@@ -426,7 +426,7 @@ func TestProgress_ClosedEndOnlyMarksTheTurnDone(t *testing.T) {
 	if len(dl.deletes) != 0 || len(dl.typings) != 0 {
 		t.Fatalf("a turn closed under its run ended the run's progress: deletes=%+v typings=%+v", dl.deletes, dl.typings)
 	}
-	if tc, _ := db.GetTurnContext("t1"); tc.State != store.TurnDone {
+	if tc, _ := db.TurnContextOf("t1"); tc.State != store.TurnDone {
 		t.Fatalf("turn state = %q, want done", tc.State)
 	}
 }
@@ -442,7 +442,7 @@ func TestProgress_FailedDeleteStillFinishesTheTurn(t *testing.T) {
 	dl.deleteErr = errSend
 
 	finishTurn(db, dl, "t1", endDone)
-	if tc, _ := db.GetTurnContext("t1"); tc.State != store.TurnDone {
+	if tc, _ := db.TurnContextOf("t1"); tc.State != store.TurnDone {
 		t.Fatalf("a failed delete left the turn %q, want done", tc.State)
 	}
 	if rows := statusRows(t, db, progressJID); rows[0].StatusPhase != "cleared" {
