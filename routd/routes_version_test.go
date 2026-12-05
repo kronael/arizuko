@@ -53,7 +53,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 					if err := db.PutGroup(core.Group{Folder: "alice"}); err != nil {
 						t.Fatal(err)
 					}
-					id, err := db.AddRoute(core.Route{Seq: 1, Match: "platform=slack", Target: "alice"})
+					id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "alice"})
 					if err != nil {
 						t.Fatal(err)
 					}

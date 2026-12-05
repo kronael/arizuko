@@ -45,7 +45,7 @@ type dashSnapshot struct {
 func (s *Server) snapshot() dashSnapshot {
 	snap := dashSnapshot{Instance: s.instanceName()}
 	snap.Groups = len(s.db.AllGroups())
-	if routes, err := s.db.Routes(); err == nil {
+	if routes, err := s.db.RouteTable(); err == nil {
 		snap.Routes = len(routes)
 	}
 	// The dashboard is operator-only, so the unscoped read is the correct one.

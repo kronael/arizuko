@@ -70,7 +70,7 @@ func TestSpawnResetsStaleSession(t *testing.T) {
 	const folder = "main"
 	_ = db.PutGroup(core.Group{Folder: folder})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: folder}})
-	_ = db.PutSession(folder, "", "sid-week-old")
+	_ = db.SetSession(folder, "", "sid-week-old")
 
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "n1", ChatJID: jid, Sender: "u", Content: "hello", Timestamp: now, Verb: "message"})
@@ -101,7 +101,7 @@ func TestSpawnKeepsFreshSession(t *testing.T) {
 	const folder = "main"
 	_ = db.PutGroup(core.Group{Folder: folder})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: folder}})
-	_ = db.PutSession(folder, "", "sid-active")
+	_ = db.SetSession(folder, "", "sid-active")
 
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "f1", ChatJID: jid, Sender: "u", Content: "hello", Timestamp: now, Verb: "message"})

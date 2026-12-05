@@ -44,7 +44,7 @@ func TestFeature_MessageRouting(t *testing.T) {
 		if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.routdDB.AddRoute(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		in := routdv1.Message{ID: "feat.route.1", ChatJID: "slack:T/C/U", Sender: "u1", Content: "hi", Verb: "message"}

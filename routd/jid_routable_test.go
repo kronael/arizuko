@@ -16,10 +16,10 @@ func TestJIDRoutableToFolder_MentionOnlySubfolder(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	jid := "slack:T4PNSRSP7/channel/C0B4JMQ8X89"
-	if _, err := db.AddRoute(core.Route{Seq: 10, Match: "chat_jid=" + jid + " verb=mention", Target: "atlas/support"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Seq: 10, Match: "chat_jid=" + jid + " verb=mention", Target: "atlas/support"}); err != nil {
 		t.Fatalf("AddRoute mention: %v", err)
 	}
-	if _, err := db.AddRoute(core.Route{Seq: 100, Match: "chat_jid=slack:*/channel/*", Target: "atlas?observe"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Seq: 100, Match: "chat_jid=slack:*/channel/*", Target: "atlas?observe"}); err != nil {
 		t.Fatalf("AddRoute wildcard: %v", err)
 	}
 

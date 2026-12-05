@@ -48,7 +48,7 @@ func (d *DB) QueueReleaseAnnouncements(changelogPath string) error {
 }
 
 func (d *DB) taggedRoutes(pick func(core.RouteTarget) bool) ([]core.Route, error) {
-	routes, err := d.Routes()
+	routes, err := d.RouteTable()
 	if err != nil {
 		return nil, err
 	}

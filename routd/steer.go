@@ -632,7 +632,7 @@ func (l *Loop) resolveTarget(chatJID string, msg core.Message, selfFolder string
 		}
 		return ""
 	}
-	routes, err := l.db.Routes()
+	routes, err := l.db.RouteTable()
 	if err != nil || len(routes) == 0 {
 		return ""
 	}

@@ -86,10 +86,10 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 	if err := db.PutGroup(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	if _, err := db.AddRoute(core.Route{Match: "chat_jid=telegram:1", Target: "acme"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Match: "chat_jid=telegram:1", Target: "acme"}); err != nil {
 		t.Fatalf("AddRoute: %v", err)
 	}
-	routes, err := db.Routes()
+	routes, err := db.RouteTable()
 	if err != nil {
 		t.Fatalf("Routes: %v", err)
 	}

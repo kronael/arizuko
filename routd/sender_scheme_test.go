@@ -39,7 +39,7 @@ func TestSenderSchemeGuard(t *testing.T) {
 	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := db.AddRoute(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 

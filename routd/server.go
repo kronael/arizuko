@@ -600,19 +600,19 @@ func (s *Server) handlePaneSet(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "missing_field", "team_id, user_id, thread_ts, channel_id required for open")
 			return
 		}
-		err = s.db.UpsertPane(body.TeamID, body.UserID, body.ThreadTS, body.ChannelID)
+		err = s.db.OpenPane(body.TeamID, body.UserID, body.ThreadTS, body.ChannelID)
 	case "context":
 		if body.TeamID == "" || body.UserID == "" || body.ThreadTS == "" {
 			writeErr(w, 400, "missing_field", "team_id, user_id, thread_ts required for context")
 			return
 		}
-		err = s.db.SetPaneContextByTriple(body.TeamID, body.UserID, body.ThreadTS, body.JID)
+		err = s.db.Store.SetPaneContext(body.TeamID, body.UserID, body.ThreadTS, body.JID)
 	default:
 		if body.ChannelID == "" {
 			writeErr(w, 400, "missing_field", "channel_id required")
 			return
 		}
-		err = s.db.SetPaneContext(body.ChannelID, body.JID)
+		err = s.db.SetPaneContextByChannel(body.ChannelID, body.JID)
 	}
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())

@@ -32,7 +32,7 @@ type UnroutedChat struct {
 // table is read up front so a store fault is an error to the caller: resolve
 // treats it as a miss, which would render as "everything is unrouted".
 func (l *Loop) UnroutedChats() ([]UnroutedChat, error) {
-	if _, err := l.db.Routes(); err != nil {
+	if _, err := l.db.RouteTable(); err != nil {
 		return nil, err
 	}
 	candidates, err := l.db.inboundChatSummary()

@@ -186,17 +186,6 @@ func (d *DB) StickyState(chatJID string) (group, topic string) {
 	return g, t
 }
 
-// Routes returns the route table in resolve order: seq, then id. Every live
-// rule sits at seq 0, so insertion order decides which one answers a chat.
-func (d *DB) Routes() ([]core.Route, error) {
-	return d.RouteTable()
-}
-
-// AddRoute appends one route, returning the id it holds.
-func (d *DB) AddRoute(r core.Route) (int64, error) {
-	return d.PutRouteRow(r)
-}
-
 // SetEngagement claims an engagement window for (jid, topic) by folder until
 // now+ttl. Un-audited on purpose: its callers are the per-turn claim sites;
 // operator writes take SetEngagementAudited.
@@ -258,11 +247,6 @@ func (d *DB) TurnResultRecorded(folder, turnID string) bool {
 		return false
 	}
 	return recorded
-}
-
-// PutSession persists the session_id runed produced for (folder, topic).
-func (d *DB) PutSession(folder, topic, sessionID string) error {
-	return d.SetSession(folder, topic, sessionID)
 }
 
 // SessionID returns the persisted session id for (folder, topic).

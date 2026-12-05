@@ -289,7 +289,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 		}
 	}
 	match := groupRouteMatch(jid)
-	if _, err := s.db.AddRoute(core.Route{Seq: 0, Match: match, Target: g.Folder}); err != nil {
+	if _, err := s.db.PutRouteRow(core.Route{Seq: 0, Match: match, Target: g.Folder}); err != nil {
 		if !existed {
 			// A rollback that ALSO fails leaves the orphan this rollback exists
 			// to prevent, and the next register sees existed==true; the caller
@@ -467,7 +467,7 @@ func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) 
 		if core.IsIsolatedSender(tc.Trigger) {
 			err = s.db.SetTurnSessionID(tc.TurnID, status.SessionID)
 		} else {
-			err = s.db.PutSession(tc.Folder, tc.Topic, status.SessionID)
+			err = s.db.SetSession(tc.Folder, tc.Topic, status.SessionID)
 		}
 		if err != nil {
 			return ipc.TurnStatusAck{}, err
@@ -548,7 +548,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		// own call for their own approval is a deadlock (template/web/pub/arizuko/reference/grants.html).
 		CheckHold: s.holdGate(t),
 		// The task write tools live on the scheduled_tasks resreg seam (resreg/README.md).
-		ListTasks:         s.db.Tasks,
+		ListTasks:         s.db.ListTasks,
 		GetTask:           s.db.GetTask,
 		TaskRunLogs:       s.db.TaskRunLogs,
 		GetSession:        s.db.GetSession,

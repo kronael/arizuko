@@ -46,7 +46,7 @@ func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 
 	// A pane without a context → surface only. It is opened through the writer:
 	// pane_sessions is an objstore entity in routd's OWN routd.db.
-	if err := db.UpsertPane("T1", "U99", "1700.1", "D0XY"); err != nil {
+	if err := db.OpenPane("T1", "U99", "1700.1", "D0XY"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := loop.buildAgentPrompt("main", "", trigger, nil)
@@ -58,7 +58,7 @@ func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 	}
 
 	// Pane row with context (set via the POST /v1/pane backing) → context tag too.
-	if err := db.SetPaneContext("D0XY", "slack:T1/channel/C42"); err != nil {
+	if err := db.SetPaneContextByChannel("D0XY", "slack:T1/channel/C42"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = loop.buildAgentPrompt("main", "", trigger, nil)
@@ -147,7 +147,7 @@ func TestEmitSystemEvents_NewDay(t *testing.T) {
 	// The cursor is a whole message key now, and the day is read off its lead.
 	yesterday := store.MsgStamp(core.TS(time.Now().AddDate(0, 0, -1)), "m0")
 	_ = db.SetAgentCursor("jid1", yesterday)
-	_ = db.PutSession("grp1", "", "sess-1") // a live session suppresses new_session
+	_ = db.SetSession("grp1", "", "sess-1") // a live session suppresses new_session
 
 	loop.emitSystemEvents("grp1", "jid1")
 
@@ -236,10 +236,10 @@ func TestSiblingTasks_RootVsChild(t *testing.T) {
 	for _, r := range [][2]string{{"t-main", "main"}, {"t-sub", "main/sub"}} {
 		seedTask(t, db, r[0], r[1], "jid", "do it")
 	}
-	if got := db.Tasks("main", true); len(got) != 2 {
+	if got := db.ListTasks("main", true); len(got) != 2 {
 		t.Errorf("root: want 2 tasks, got %d", len(got))
 	}
-	got := db.Tasks("main/sub", false)
+	got := db.ListTasks("main/sub", false)
 	if len(got) != 1 || got[0].ID != "t-sub" {
 		t.Errorf("child: want [t-sub], got %+v", got)
 	}
@@ -292,13 +292,13 @@ func TestTasksReadOwnDB(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 
 	// Empty routd.db → no tasks (no cross-DB read to leak a sibling task).
-	if got := db.Tasks("main", true); len(got) != 0 {
+	if got := db.ListTasks("main", true); len(got) != 0 {
 		t.Errorf("empty routd.db must surface no tasks, got %+v", got)
 	}
 
 	// A task in routd's OWN db DOES surface.
 	seedTask(t, db, "own-task", "main", "jid", "from routd")
-	got := db.Tasks("main", true)
+	got := db.ListTasks("main", true)
 	if len(got) != 1 || got[0].ID != "own-task" {
 		t.Errorf("routd.db task should surface, got %+v", got)
 	}
@@ -313,7 +313,7 @@ func TestSiblings_EmptyOwnDB(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if got := db.Tasks("main", true); got != nil {
+	if got := db.ListTasks("main", true); got != nil {
 		t.Errorf("empty routd.db: want nil tasks, got %+v", got)
 	}
 	if _, ok := db.PaneContextJID("D0XY"); ok {

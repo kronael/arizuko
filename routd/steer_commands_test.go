@@ -88,7 +88,7 @@ func TestCmdPing(t *testing.T) {
 	dl := &recDeliverer{}
 	loop.deliver = dl
 	_ = db.PutGroup(core.Group{Folder: "demo"})
-	_ = db.PutSession("demo", "", "sessionABCDEF")
+	_ = db.SetSession("demo", "", "sessionABCDEF")
 	if !steerOne(loop, "web:demo", "demo", "/ping") {
 		t.Fatal("/ping not consumed")
 	}
@@ -641,7 +641,7 @@ func TestDelegateToMissingFolderFailsLoudly(t *testing.T) {
 	if db.GroupExists("root/ghost") {
 		t.Fatal("delegation auto-created a group; groups are created explicitly")
 	}
-	if routes, _ := db.Routes(); len(routes) != 0 {
+	if routes, _ := db.RouteTable(); len(routes) != 0 {
 		t.Fatalf("delegation added routes for a missing folder: %+v", routes)
 	}
 	if msgs, _ := db.MessagesSince("root/ghost", time.Time{}); len(msgs) != 0 {
@@ -664,7 +664,7 @@ func TestDelegateToExistingChildStillWorks(t *testing.T) {
 	loop.deliver = dl
 	_ = db.PutGroup(core.Group{Folder: "rhias"})
 	_ = db.PutGroup(core.Group{Folder: "rhias/nemo"})
-	if _, err := db.AddRoute(core.Route{Seq: 0, Match: "room=" + core.JidRoom("tg:555"), Target: "rhias/nemo"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "room=" + core.JidRoom("tg:555"), Target: "rhias/nemo"}); err != nil {
 		t.Fatal(err)
 	}
 

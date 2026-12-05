@@ -129,13 +129,13 @@ func TestScheduledTasksMCP_ScheduleParsesCron(t *testing.T) {
 	}
 
 	// Invalid cron: rejected, nothing persisted.
-	before := len(db.Tasks("hq", true))
+	before := len(db.ListTasks("hq", true))
 	if _, e := callToolOverSock(t, sock, "schedule_task", map[string]any{
 		"targetJid": jid, "prompt": "bad", "cron": "not-a-cron-expr",
 	}); !strings.Contains(e, "invalid cron") {
 		t.Fatalf("invalid cron: got %q, want 'invalid cron'", e)
 	}
-	if got := len(db.Tasks("hq", true)); got != before {
+	if got := len(db.ListTasks("hq", true)); got != before {
 		t.Fatalf("invalid cron persisted a task: %d → %d", before, got)
 	}
 }
@@ -166,7 +166,7 @@ func TestScheduledTasksMCP_ScheduleDedup(t *testing.T) {
 	if first["taskId"] != second["taskId"] {
 		t.Fatalf("dedup: second id %v != first %v", second["taskId"], first["taskId"])
 	}
-	if got := len(db.Tasks("hq", true)); got != 1 {
+	if got := len(db.ListTasks("hq", true)); got != 1 {
 		t.Fatalf("dedup: %d tasks, want 1", got)
 	}
 }
@@ -201,7 +201,7 @@ func TestScheduledTasksMCP_ScheduleNamesTheOwner(t *testing.T) {
 			t.Fatalf("%s: owner = %v, want %q (answer %v)", pass, res["owner"], child, res)
 		}
 	}
-	if got := len(db.Tasks(parent, false)); got != 0 {
+	if got := len(db.ListTasks(parent, false)); got != 0 {
 		t.Fatalf("caller folder holds %d tasks, want 0", got)
 	}
 }
@@ -455,7 +455,7 @@ func TestScheduledTasksMCP_GateDenies(t *testing.T) {
 	}); e == "" {
 		t.Fatal("schedule_task should be denied by the deny row")
 	}
-	if got := len(db.Tasks("hq", true)); got != 0 {
+	if got := len(db.ListTasks("hq", true)); got != 0 {
 		t.Fatalf("denied schedule still wrote a task: %d", got)
 	}
 }
@@ -529,7 +529,7 @@ func TestScheduledTasksMCP_InternalFolderTarget(t *testing.T) {
 			t.Fatalf("target %s accepted through caller's catch-all route", target)
 		}
 	}
-	if got := len(db.Tasks(owner, false)); got != 1 {
+	if got := len(db.ListTasks(owner, false)); got != 1 {
 		t.Fatalf("denied targets wrote tasks: %d", got)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: owner}})

@@ -96,7 +96,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 		var existing []core.Route
 		version, err := objstore.ReadConsistent(context.Background(), s.db.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			existing, err = s.db.Routes()
+			existing, err = s.db.RouteTable()
 			return err
 		})
 		if err != nil {
@@ -124,7 +124,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 	folder := x.Caller.Folder
 	switch x.Action {
 	case resreg.ActionList:
-		routes, err := s.db.Routes()
+		routes, err := s.db.RouteTable()
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "store_error")
 		}
@@ -194,7 +194,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		}
 		// Invariant 2: if the live table holds a seq-0 route at this folder, the
 		// replacement must keep one.
-		existing, err := s.db.Routes()
+		existing, err := s.db.RouteTable()
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

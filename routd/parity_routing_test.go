@@ -46,7 +46,7 @@ func TestResolveTarget_EmptyReplyTo(t *testing.T) {
 func TestResolveTarget_EqualSeqFirstWrittenWins(t *testing.T) {
 	db, l := targetLoop(t)
 	for _, target := range []string{"zeta", "alpha"} {
-		if _, err := db.AddRoute(core.Route{Seq: 0, Match: "platform=tg", Target: target}); err != nil {
+		if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "platform=tg", Target: target}); err != nil {
 			t.Fatalf("add the rule for %s: %v", target, err)
 		}
 	}
@@ -243,8 +243,8 @@ func TestCmdNew_WithTopic_ClearsTopicSession(t *testing.T) {
 	db, l := targetLoop(t)
 	l.deliver = &recDeliverer{}
 	_ = db.PutGroup(core.Group{Folder: "grp"})
-	_ = db.PutSession("grp", "#deploy", "topic-sess-1")
-	_ = db.PutSession("grp", "", "root-sess-1")
+	_ = db.SetSession("grp", "#deploy", "topic-sess-1")
+	_ = db.SetSession("grp", "", "root-sess-1")
 
 	l.cmdNew("web:grp", "grp", "#deploy")
 
@@ -287,7 +287,7 @@ func TestBackslashNewDispatches(t *testing.T) {
 	db, l, rr := recLoop(t)
 	l.deliver = &recDeliverer{}
 	_ = db.PutGroup(core.Group{Folder: "demo"})
-	_ = db.PutSession("demo", "", "sess-X")
+	_ = db.SetSession("demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: `\new`, Timestamp: time.Now().UTC()})
 

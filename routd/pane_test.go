@@ -14,7 +14,7 @@ func TestPaneSetEndpoint(t *testing.T) {
 	// slakd opens the pane first (its own UpsertPane path) — open it here so the
 	// channel-keyed context write has a target. pane_sessions is an objstore
 	// entity, so the seed goes through the writer rather than a statement.
-	if err := db.UpsertPane("T1", "U99", "1700.1", "D0XY"); err != nil {
+	if err := db.OpenPane("T1", "U99", "1700.1", "D0XY"); err != nil {
 		t.Fatalf("seed pane: %v", err)
 	}
 

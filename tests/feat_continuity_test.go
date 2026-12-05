@@ -92,14 +92,14 @@ func TestFeature_ForkContinuity(t *testing.T) {
 		if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.routdDB.AddRoute(core.Route{Match: "", Target: "demo"}); err != nil {
+		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 
 		// The chat's main conversation: a persisted root session with its
 		// transcript on disk, as N turns on the root topic leave behind.
 		parentUUID := core.NewSessionID()
-		if err := f.routdDB.PutSession("demo", "", parentUUID); err != nil {
+		if err := f.routdDB.SetSession("demo", "", parentUUID); err != nil {
 			t.Fatal(err)
 		}
 		// The root has read some of the channel's ambient backlog. The fork must
@@ -172,7 +172,7 @@ func TestFeature_ForkContinuity(t *testing.T) {
 		if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.routdDB.AddRoute(core.Route{Match: "", Target: "demo"}); err != nil {
+		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 

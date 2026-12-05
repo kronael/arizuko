@@ -50,7 +50,7 @@ func unpairFixture(t *testing.T) *DB {
 	if err := db.PutGroup(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.AddRoute(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	st := store.NewOver(db.Obj())

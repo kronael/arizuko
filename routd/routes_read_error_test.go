@@ -49,7 +49,7 @@ func (s *routeGuardReadFailure) Query(ctx context.Context, q objstore.Query) ([]
 
 func TestRouteSetGuardReadError(t *testing.T) {
 	db := memDB(t)
-	if _, err := db.AddRoute(core.Route{Seq: 0, Match: "platform=telegram", Target: "alice"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "platform=telegram", Target: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	db.setRaw(&routeGuardReadFailure{Store: db.raw()})
@@ -59,7 +59,7 @@ func TestRouteSetGuardReadError(t *testing.T) {
 	if r.Code != 500 {
 		t.Errorf("status = %d, want 500: %s", r.Code, r.Body.String())
 	}
-	routes, err := db.Routes()
+	routes, err := db.RouteTable()
 	if err != nil || len(routes) != 1 {
 		t.Errorf("routes = %v, err = %v; want protected route", routes, err)
 	}

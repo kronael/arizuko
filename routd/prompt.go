@@ -209,7 +209,7 @@ func (l *Loop) observeWindow(folder string) (int, int) {
 	if gc >= 0 {
 		maxC = gc
 	}
-	routes, _ := l.db.Routes()
+	routes, _ := l.db.RouteTable()
 	for _, r := range routes {
 		if core.ParseRouteTarget(r.Target).Folder != folder {
 			continue

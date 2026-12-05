@@ -88,7 +88,7 @@ func TestOverviewCountsRoutdsOwnState(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.AddRoute(core.Route{Seq: 1, Match: "platform=slack", Target: "acme"}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 

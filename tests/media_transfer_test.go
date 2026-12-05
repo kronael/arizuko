@@ -125,7 +125,7 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 	if err := rodb.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := rodb.AddRoute(core.Route{Match: "", Target: "demo"}); err != nil {
+	if _, err := rodb.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 

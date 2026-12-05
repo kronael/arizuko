@@ -35,7 +35,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				sender := "slack:user"
 				if harness == "isolated" {
 					sender = core.IsolatedSenderPrefix + "task"
-					if err := db.PutSession("demo", topic, "chat-session"); err != nil {
+					if err := db.SetSession("demo", topic, "chat-session"); err != nil {
 						t.Fatal(err)
 					}
 				}

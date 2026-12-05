@@ -173,7 +173,7 @@ func TestSlashNewClearsSession(t *testing.T) {
 	dl := &recDeliverer{}
 	loop.deliver = dl
 	_ = db.PutGroup(core.Group{Folder: "demo"})
-	_ = db.PutSession("demo", "", "sess-X")
+	_ = db.SetSession("demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u", Content: "/new", Timestamp: time.Now().UTC()})
 
 	if err := loop.processGroupMessages("web:demo"); err != nil {
@@ -327,7 +327,7 @@ func TestEngagementTopicRootNormalization(t *testing.T) {
 // target lies outside its subtree — 404, not a leak (info-leak fix).
 func TestRouteGetScopeFilter(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:read:own_group"}, folder: "a"})
-	id, err := db.AddRoute(core.Route{Seq: 1, Match: "platform=slack", Target: "b"})
+	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,7 +465,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 	dl := &recDeliverer{}
 	loop.deliver = dl
 	_ = db.PutGroup(core.Group{Folder: "demo"})
-	_ = db.PutSession("demo", "", "sess-X")
+	_ = db.SetSession("demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "/new look into X", Timestamp: time.Now().UTC()})
 

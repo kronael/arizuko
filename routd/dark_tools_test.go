@@ -512,7 +512,7 @@ func TestTaskWriteTools_WriteOwnDB(t *testing.T) {
 	if _, ok := db.GetTask("task-1"); ok {
 		t.Fatal("cancel_task: task-1 still present after cancel")
 	}
-	if tasks := db.Tasks("demo", true); len(tasks) != 1 || tasks[0].ID != newID {
+	if tasks := db.ListTasks("demo", true); len(tasks) != 1 || tasks[0].ID != newID {
 		t.Fatalf("after cancel, want only the scheduled task %q, got %+v", newID, tasks)
 	}
 }

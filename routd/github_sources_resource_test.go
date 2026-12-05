@@ -193,7 +193,7 @@ func TestGitHubSources_NoSecretsKeyRefuses(t *testing.T) {
 
 func routeCount(t *testing.T, db *DB) int {
 	t.Helper()
-	rows, err := db.Routes()
+	rows, err := db.RouteTable()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,9 +18,7 @@ func erroredDB(t *testing.T, routes map[string]string) *DB {
 	t.Cleanup(func() { db.Close() })
 	seq := 1
 	for jid, folder := range routes {
-		if _, err := db.AddRoute(core.Route{
-			Seq: seq, Match: "chat_jid=" + jid, Target: folder,
-		}); err != nil {
+		if _, err := db.PutRouteRow(core.Route{Seq: seq, Match: "chat_jid=" + jid, Target: folder}); err != nil {
 			t.Fatal(err)
 		}
 		seq++

@@ -102,10 +102,10 @@ func TestRoutdRunsOverDynamo(t *testing.T) {
 	if err := rdb.PutGroup(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup through routd: %v", err)
 	}
-	if _, err := rdb.AddRoute(core.Route{Match: "chat_jid=telegram:9", Target: "acme"}); err != nil {
+	if _, err := rdb.PutRouteRow(core.Route{Match: "chat_jid=telegram:9", Target: "acme"}); err != nil {
 		t.Fatalf("AddRoute through routd: %v", err)
 	}
-	routes, err := rdb.Routes()
+	routes, err := rdb.RouteTable()
 	if err != nil {
 		t.Fatalf("Routes: %v", err)
 	}

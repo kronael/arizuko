@@ -162,7 +162,7 @@ func TestTurnControlProviderReplaySessionAndAddressed(t *testing.T) {
 	if err := db.SetEngagement(jid, "", "a", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.PutSession("a", "", "original-session"); err != nil {
+	if err := db.SetSession("a", "", "original-session"); err != nil {
 		t.Fatal(err)
 	}
 	pauseInput(t, db, jid, "refused", "u", "saved", time.Now())

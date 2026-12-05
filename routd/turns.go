@@ -218,7 +218,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 
 		// Isolated turns never replace the chat's session lineage (BUGS L54).
 		if req.SessionID != "" && !strings.HasPrefix(tc.Trigger, core.IsolatedSenderPrefix) {
-			if err := s.db.PutSession(tc.Folder, tc.Topic, req.SessionID); err != nil {
+			if err := s.db.SetSession(tc.Folder, tc.Topic, req.SessionID); err != nil {
 				slog.Error("recordTurnResult: PutSession failed; next turn in this topic loses session continuity", "folder", tc.Folder, "turn_id", turnID, "err", err)
 			}
 		}

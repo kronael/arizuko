@@ -895,7 +895,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 
 		if sessionID == "" {
 			sessionID = core.NewSessionID()
-			if err := l.db.PutSession(folder, topic, sessionID); err != nil {
+			if err := l.db.SetSession(folder, topic, sessionID); err != nil {
 				return runedv1.RunOutcome{}, fmt.Errorf("persist the session of %s#%s: %w", folder, topic, err)
 			}
 		}

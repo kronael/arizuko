@@ -97,7 +97,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		prompt := x.Args.Str("prompt")
 
 		if cronStore != "" {
-			for _, t := range s.db.Tasks(targetFolder, false) {
+			for _, t := range s.db.ListTasks(targetFolder, false) {
 				if t.Status == core.TaskActive && t.Cron == cronStore && t.Prompt == prompt {
 					return map[string]any{"taskId": t.ID, "owner": targetFolder}, nil
 				}

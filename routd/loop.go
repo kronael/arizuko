@@ -570,7 +570,7 @@ func (l *Loop) resolveRows(chatJID string, rows []core.Message) []resolution {
 	routesOK := false
 	if !isDirect {
 		var err error
-		routes, err = l.db.Routes()
+		routes, err = l.db.RouteTable()
 		if err != nil {
 
 			slog.Error("resolve: route table read failed; message dropped as route-miss",

@@ -139,7 +139,7 @@ func TestGroupsMCP_RegisterCreatesChild(t *testing.T) {
 	if !db.GroupExists("world/team/child") {
 		t.Fatal("group row not persisted")
 	}
-	routes, _ := db.Routes()
+	routes, _ := db.RouteTable()
 	var found bool
 	for _, r := range routes {
 		if r.Match == "platform=telegram room=900" && r.Target == "world/team/child" {

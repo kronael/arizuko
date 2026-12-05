@@ -5,7 +5,6 @@ import (
 	"os"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -13,12 +12,6 @@ import (
 // secrets/secret_use_log (it holds SECRETS_KEY), scheduled_tasks/task_run_logs
 // and pane_sessions (serving slakd); authd owns identity and
 // runed owns session_log, both federated over HTTP.
-
-// Tasks reads scheduled_tasks for the tasks.json spawn snapshot: a root group
-// sees every task; a child sees only its own.
-func (d *DB) Tasks(folder string, isRoot bool) []core.Task {
-	return d.ListTasks(folder, isRoot)
-}
 
 // PaneContextJID returns (contextJID, true) when a Slack assistant pane exists
 // for the DM channelID.
@@ -28,24 +21,6 @@ func (d *DB) PaneContextJID(channelID string) (string, bool) {
 		return "", false
 	}
 	return p.ContextJID, true
-}
-
-// SetPaneContext upserts the workspace-channel context for the pane keyed by
-// channelID (behind POST /v1/pane).
-func (d *DB) SetPaneContext(channelID, contextJID string) error {
-	return d.SetPaneContextByChannel(channelID, contextJID)
-}
-
-// UpsertPane creates/refreshes the pane row keyed by (team, user, thread)
-// (behind POST /v1/pane op=open).
-func (d *DB) UpsertPane(teamID, userID, threadTS, channelID string) error {
-	return d.OpenPane(teamID, userID, threadTS, channelID)
-}
-
-// SetPaneContextByTriple updates the pane's workspace-channel context keyed by
-// (team, user, thread); empty contextJID clears it.
-func (d *DB) SetPaneContextByTriple(teamID, userID, threadTS, contextJID string) error {
-	return d.Store.SetPaneContext(teamID, userID, threadTS, contextJID)
 }
 
 // EnvProfileSecrets resolves the caller's OWN user-scoped model credentials
@@ -115,17 +90,6 @@ func (d *DB) FolderPolicy(folder string) auth.Policy {
 		return auth.Policy{}
 	}
 	return policy
-}
-
-// SetSecret seals + upserts one folder/user secret (behind POST /v1/secrets).
-func (d *DB) SetSecret(scope store.SecretScope, scopeID, key, value string) error {
-	return d.Store.SetSecret(scope, scopeID, key, value)
-}
-
-// DeleteSecret removes one folder/user secret (behind DELETE /v1/secrets/{key});
-// ErrSecretNotFound when no row matched.
-func (d *DB) DeleteSecret(scope store.SecretScope, scopeID, key string) error {
-	return d.Store.DeleteSecret(scope, scopeID, key)
 }
 
 // ConnectorSecrets narrows the resolved secrets to the `required` names a

@@ -34,17 +34,6 @@ func (d *DB) MessagesByThread(jid, topic, before string, limit int) ([]core.Mess
 	return d.Store.MessagesByThread(jid, topic, t, limit)
 }
 
-// DefaultFolderForJID resolves the routing target folder for jid against the
-// current route table; "" when no route matches.
-func (d *DB) DefaultFolderForJID(jid string) string {
-	routes, err := d.Routes()
-	if err != nil {
-		return ""
-	}
-	t := router.ResolveRoute(core.Message{ChatJID: jid, Verb: "message"}, routes)
-	return core.ParseRouteTarget(t).Folder
-}
-
 // JIDRoutedToFolder reports whether jid's default route target is folder or a
 // descendant of it.
 func (d *DB) JIDRoutedToFolder(jid, folder string) bool {
@@ -59,7 +48,7 @@ func (d *DB) JIDRoutedToFolder(jid, folder string) bool {
 // of any route matching jid with the verb predicate ignored — what lets a
 // mention-only sub-folder agent reply.
 func (d *DB) JIDRoutableToFolder(jid, folder string) bool {
-	routes, err := d.Routes()
+	routes, err := d.RouteTable()
 	if err != nil {
 		return false
 	}

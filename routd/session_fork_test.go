@@ -29,7 +29,7 @@ func newForkLoop(t *testing.T) (*DB, *Loop) {
 // group's container-mounted projects dir, returning the projects dir.
 func seedParentSession(t *testing.T, l *Loop, db *DB, folder, parentTopic, uuid string, body []byte) string {
 	t.Helper()
-	if err := db.PutSession(folder, parentTopic, uuid); err != nil {
+	if err := db.SetSession(folder, parentTopic, uuid); err != nil {
 		t.Fatalf("put parent session: %v", err)
 	}
 	groupDir, err := l.folders.GroupPath(folder)

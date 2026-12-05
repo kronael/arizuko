@@ -21,12 +21,10 @@ import (
 func TestObserveWindow_FirstRouteWins(t *testing.T) {
 	db, l := targetLoop(t)
 	_ = db.PutGroup(core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
-	if _, err := db.AddRoute(core.Route{Seq: 0, Match: "room=a", Target: "grp",
-		ObserveWindowMessages: 5, ObserveWindowChars: 100}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "room=a", Target: "grp", ObserveWindowMessages: 5, ObserveWindowChars: 100}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.AddRoute(core.Route{Seq: 1, Match: "room=b", Target: "grp",
-		ObserveWindowMessages: 9, ObserveWindowChars: 900}); err != nil {
+	if _, err := db.PutRouteRow(core.Route{Seq: 1, Match: "room=b", Target: "grp", ObserveWindowMessages: 9, ObserveWindowChars: 900}); err != nil {
 		t.Fatal(err)
 	}
 	n, c := l.observeWindow("grp")
@@ -66,7 +64,7 @@ func TestObserveWindow_GroupWindow(t *testing.T) {
 			if c.route != nil {
 				r := *c.route
 				r.Match, r.Target = "room=a", "grp"
-				if _, err := db.AddRoute(r); err != nil {
+				if _, err := db.PutRouteRow(r); err != nil {
 					t.Fatalf("add the route: %v", err)
 				}
 			}

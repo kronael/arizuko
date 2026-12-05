@@ -16,7 +16,7 @@ func TestFeature_AgentDispatch(t *testing.T) {
 		if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.routdDB.AddRoute(core.Route{Match: "", Target: "demo"}); err != nil {
+		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		in := routdv1.Message{ID: "feat.spawn.1", ChatJID: "slack:T/C/U", Sender: "u1", Content: "go", Verb: "message"}

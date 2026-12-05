@@ -503,7 +503,7 @@ func TestSplitFederation_InboundToTurnRoundTrip(t *testing.T) {
 	if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := f.routdDB.AddRoute(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+	if _, err := f.routdDB.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 
@@ -698,7 +698,7 @@ func TestSplitVsMonolithRoutingParity(t *testing.T) {
 				}
 			}
 			for _, r := range tc.routes {
-				if _, err := f.routdDB.AddRoute(r); err != nil {
+				if _, err := f.routdDB.PutRouteRow(r); err != nil {
 					t.Fatalf("routd add route: %v", err)
 				}
 				if _, err := mono.AddRoute(r); err != nil {

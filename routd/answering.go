@@ -47,7 +47,7 @@ type WaitingChat struct {
 // label every chat `held`. It walks the chat list, and the second read is
 // bounded by the window; an operator's read, not a hot path.
 func (l *Loop) WaitingChats(since time.Time) ([]WaitingChat, error) {
-	if _, err := l.db.Routes(); err != nil {
+	if _, err := l.db.RouteTable(); err != nil {
 		return nil, err
 	}
 	jids, err := l.db.ChatJIDs(context.Background())
