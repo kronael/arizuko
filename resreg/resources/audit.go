@@ -10,6 +10,9 @@ import (
 	"github.com/kronael/arizuko/resreg"
 )
 
+// AuditHandler serves the audit-log read over obj. A caller with a folder is
+// pinned to it and the `folder` argument cannot widen it; on the MCP surface a
+// caller without a folder is refused rather than read as "everything".
 func AuditHandler(obj objstore.Store) resreg.Handler {
 	return func(ctx context.Context, x resreg.Execution) (any, error) {
 		if x.Action != resreg.ActionList {
@@ -18,6 +21,10 @@ func AuditHandler(obj objstore.Store) resreg.Handler {
 		f := audit.Filter{
 			Folder: x.Args.Str("folder"), Category: x.Args.Str("category"),
 			Actor: x.Args.Str("actor"), Before: x.Args.Str("before_id"), Limit: int(x.Args.Int("limit")),
+		}
+		if x.Surface == audit.SurfaceMCP && x.Caller.Folder == "" {
+			return nil, resreg.Errorf(http.StatusForbidden,
+				"query_audit needs a folder-bound socket")
 		}
 		if x.Caller.Folder != "" {
 			f.Folder = x.Caller.Folder
