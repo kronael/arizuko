@@ -365,6 +365,37 @@ type CostSummaryResponse struct {
 	Folders []FolderSpend `json:"folders"`
 }
 
+// SessionCount is one row of GET /v1/sessions/counts: one folder's live
+// session tally.
+type SessionCount struct {
+	Folder string `json:"folder"`
+	Count  int    `json:"count"`
+}
+
+// DailyVolume is one row of GET /v1/messages/volume: one day's human-message
+// count. The is_bot_message filter lives with the owner.
+type DailyVolume struct {
+	Day   string `json:"day"`
+	Count int    `json:"count"`
+}
+
+// ActivityRow is one row of GET /v1/messages/activity. Preview is truncated
+// by the owner at 80 characters.
+type ActivityRow struct {
+	Timestamp string `json:"timestamp"`
+	Source    string `json:"source"`
+	ChatJID   string `json:"chat_jid"`
+	Sender    string `json:"sender"`
+	Verb      string `json:"verb"`
+	Preview   string `json:"preview"`
+}
+
+// Principal is one row of GET /v1/principals: a sub a grant may name.
+type Principal struct {
+	Sub  string `json:"sub"`
+	Name string `json:"name"`
+}
+
 // Err is the uniform JSON error envelope.
 type Err struct {
 	Error   string `json:"error"`

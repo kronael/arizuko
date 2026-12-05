@@ -14,14 +14,9 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/objstore"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 )
-
-// sessionCount is one folder's live session tally.
-type sessionCount struct {
-	Folder string `json:"folder"`
-	Count  int    `json:"count"`
-}
 
 // handleSessionCounts serves GET /v1/sessions/counts, in folder order.
 func (s *Server) handleSessionCounts(w http.ResponseWriter, r *http.Request) {
@@ -43,17 +38,11 @@ func (s *Server) handleSessionCounts(w http.ResponseWriter, r *http.Request) {
 		folders = append(folders, folder)
 	}
 	sort.Strings(folders)
-	out := make([]sessionCount, 0, len(folders))
+	out := make([]apiv1.SessionCount, 0, len(folders))
 	for _, folder := range folders {
-		out = append(out, sessionCount{Folder: folder, Count: perFolder[folder]})
+		out = append(out, apiv1.SessionCount{Folder: folder, Count: perFolder[folder]})
 	}
 	writeJSON(w, 200, out)
-}
-
-// dailyVolume is one day's human-message count.
-type dailyVolume struct {
-	Day   string `json:"day"`
-	Count int    `json:"count"`
 }
 
 // handleMessageVolume serves GET /v1/messages/volume, the usage page's 7-day
@@ -73,9 +62,9 @@ func (s *Server) handleMessageVolume(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "db_error", err.Error())
 		return
 	}
-	out := make([]dailyVolume, 0, len(counts))
+	out := make([]apiv1.DailyVolume, 0, len(counts))
 	for day, n := range counts {
-		out = append(out, dailyVolume{Day: day, Count: n})
+		out = append(out, apiv1.DailyVolume{Day: day, Count: n})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Day > out[j].Day })
 	writeJSON(w, 200, out)
@@ -83,18 +72,6 @@ func (s *Server) handleMessageVolume(w http.ResponseWriter, r *http.Request) {
 
 // volumeDays is the histogram's window.
 const volumeDays = 7
-
-// activityRow is one line of the cross-folder activity feed. Content is
-// truncated by the OWNER at 80 characters: a preview is all this surface will
-// ever serve.
-type activityRow struct {
-	Timestamp string `json:"timestamp"`
-	Source    string `json:"source"`
-	ChatJID   string `json:"chat_jid"`
-	Sender    string `json:"sender"`
-	Verb      string `json:"verb"`
-	Preview   string `json:"preview"`
-}
 
 // handleActivity serves GET /v1/messages/activity?before=&limit=. It reads
 // the activity feed — one partition, newest first, its own retention;
@@ -119,20 +96,14 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "db_error", err.Error())
 		return
 	}
-	out := make([]activityRow, 0, len(rows))
+	out := make([]apiv1.ActivityRow, 0, len(rows))
 	for _, a := range rows {
-		out = append(out, activityRow{
+		out = append(out, apiv1.ActivityRow{
 			Timestamp: a.Timestamp, Source: a.Source, ChatJID: a.ChatJID,
 			Sender: a.Sender, Verb: a.Verb, Preview: a.Preview,
 		})
 	}
 	writeJSON(w, 200, out)
-}
-
-// principal is one datalist entry for the grants form: who a grant can name.
-type principal struct {
-	Sub  string `json:"sub"`
-	Name string `json:"name"`
 }
 
 // handlePrincipals serves GET /v1/principals — the subs a grant may name, from
@@ -167,10 +138,10 @@ func (s *Server) handlePrincipals(w http.ResponseWriter, r *http.Request) {
 			names[child] = ""
 		}
 	}
-	out := make([]principal, 0, len(names))
+	out := make([]apiv1.Principal, 0, len(names))
 	for sub, name := range names {
-		out = append(out, principal{Sub: sub, Name: name})
+		out = append(out, apiv1.Principal{Sub: sub, Name: name})
 	}
-	slices.SortFunc(out, func(a, b principal) int { return strings.Compare(a.Sub, b.Sub) })
+	slices.SortFunc(out, func(a, b apiv1.Principal) int { return strings.Compare(a.Sub, b.Sub) })
 	writeJSON(w, 200, out)
 }

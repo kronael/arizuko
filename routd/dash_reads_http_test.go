@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -85,7 +86,7 @@ func TestMessageVolume_CountsHumansOnly(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("status = %d", w.Code)
 	}
-	var days []dailyVolume
+	var days []apiv1.DailyVolume
 	if err := json.Unmarshal(w.Body.Bytes(), &days); err != nil {
 		t.Fatal(err)
 	}

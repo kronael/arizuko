@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -309,13 +310,8 @@ func (d *dash) listACL(ctx context.Context, folder string) ([]core.ACLRow, error
 	return env.ACL, err
 }
 
-type Principal struct {
-	Sub  string `json:"sub"`
-	Name string `json:"name"`
-}
-
-func (d *dash) principalsViaRoutd(ctx context.Context) ([]Principal, error) {
-	var rows []Principal
+func (d *dash) principalsViaRoutd(ctx context.Context) ([]apiv1.Principal, error) {
+	var rows []apiv1.Principal
 	err := d.readRoutd(ctx, "/v1/principals", &rows)
 	return rows, err
 }

@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/obs"
 	"github.com/kronael/arizuko/resreg"
+	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/theme"
 )
@@ -706,15 +707,8 @@ func (d *dash) handleStatus(w http.ResponseWriter, r *http.Request) {
 	pageClose(w, r)
 }
 
-// SessionCount is one folder's live session tally, as routd's
-// GET /v1/sessions/counts serves it.
-type SessionCount struct {
-	Folder string `json:"folder"`
-	Count  int    `json:"count"`
-}
-
-func (d *dash) sessionCountsViaRoutd(ctx context.Context) ([]SessionCount, error) {
-	var rows []SessionCount
+func (d *dash) sessionCountsViaRoutd(ctx context.Context) ([]apiv1.SessionCount, error) {
+	var rows []apiv1.SessionCount
 	err := d.readRoutd(ctx, "/v1/sessions/counts", &rows)
 	return rows, err
 }
@@ -888,23 +882,12 @@ func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, all
 	return lastTS
 }
 
-// ActivityRow is one line of the cross-folder activity feed, as routd's
-// GET /v1/messages/activity serves it. Preview is truncated by the owner.
-type ActivityRow struct {
-	Timestamp string `json:"timestamp"`
-	Source    string `json:"source"`
-	ChatJID   string `json:"chat_jid"`
-	Sender    string `json:"sender"`
-	Verb      string `json:"verb"`
-	Preview   string `json:"preview"`
-}
-
-func (d *dash) activityViaRoutd(ctx context.Context, before string, limit int) ([]ActivityRow, error) {
+func (d *dash) activityViaRoutd(ctx context.Context, before string, limit int) ([]apiv1.ActivityRow, error) {
 	path := fmt.Sprintf("/v1/messages/activity?limit=%d", limit)
 	if before != "" {
 		path += "&before=" + url.QueryEscape(before)
 	}
-	var rows []ActivityRow
+	var rows []apiv1.ActivityRow
 	err := d.readRoutd(ctx, path, &rows)
 	return rows, err
 }

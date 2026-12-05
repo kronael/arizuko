@@ -192,16 +192,8 @@ func (d *dash) costSummary(ctx context.Context, cutoff string) (apiv1.CostSummar
 	return out, err
 }
 
-// DailyVolume is one day's human-message count, as routd's
-// GET /v1/messages/volume serves it. The is_bot_message filter lives with the
-// owner, so this page cannot widen it to include the agent's own output.
-type DailyVolume struct {
-	Day   string `json:"day"`
-	Count int    `json:"count"`
-}
-
-func (d *dash) messageVolumeViaRoutd(ctx context.Context) ([]DailyVolume, error) {
-	var rows []DailyVolume
+func (d *dash) messageVolumeViaRoutd(ctx context.Context) ([]apiv1.DailyVolume, error) {
+	var rows []apiv1.DailyVolume
 	err := d.readRoutd(ctx, "/v1/messages/volume", &rows)
 	return rows, err
 }
