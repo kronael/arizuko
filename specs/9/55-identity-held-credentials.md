@@ -184,7 +184,7 @@ assertions in the acceptance section.
   never: persist a token or overwrite a bound payer on retry
 - path: routd/db.go (changed)
   job: carry the payer through the existing turn-context facade
-  names: [GetTurnContext]
+  names: [DB.TurnContextOf]
   never: maintain another identity table
 - path: store/secrets.go (changed)
   job: declare model keys and share native-cache validation and sealing across writes
