@@ -13,6 +13,45 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1001 — minimization round 2: four cuts that change a seam, a REST path or an operator knob wait for sign-off (2026-12-05, open — needs sign-off)
+
+Each item keeps a second mechanism beside one that does the job. Each changes
+a test seam shared by many files, a documented REST path or a documented
+operator setting, so none was built. Line counts are production lines.
+
+1. ipc takes its per-turn callbacks as two structs of function fields,
+   `ipc.RoutdFns` (`ipc/ipc.go:40`, about 35 fields) and `ipc.StoreFns`
+   (`ipc/ipc.go:178`, about 30 fields). routd fills them with closures once per
+   turn (`routd/mcp.go:72` `buildRoutdFns`, 162 lines; `routd/mcp.go:518`
+   `buildStoreFns`, 134 lines). `software/code.md` § Design bans a
+   function-typed field: from a call site in ipc no reader can name the
+   assignment. Cut: one interface per struct, implemented by a routd type that
+   carries the turn. About 150 lines of closures go; 23 test files build a
+   `StoreFns` and 25 build a `RoutdFns`, and each needs a fake type.
+2. routd's `Deliverer` interface has 20 verbs (`routd/server.go:33-77`), and
+   its one production type forwards each verb to `chanreg.HTTPChannel` after
+   one resolve (`routd/deliver.go`, 277 lines). Cut: the seam answers the
+   channel for a JID, and callers call the channel. About 180 lines; 78 routd
+   test files use a `Deliverer` fake.
+3. runed serves `GET /v1/spawn_sessions` (`runed/server.go:58`,
+   `handleSessions`, `runedv1.SessionRow`, `runedv1.SessionsResponse` at
+   `runed/api/v1/types.go:164-178`). No code in the repository calls it; routd
+   uses only `/v1/spawn_sessions/recent` (`runed/api/v1/client.go:187`). Cut:
+   drop the plain path. About 45 lines. REST surface change
+   (`runed/README.md:61` documents it).
+4. runed reads seven host settings that no template, compose fragment or
+   Makefile in the repository sets: `RUNED_QEMU`, `RUNED_VIRTIOFSD`,
+   `RUNED_EGRESS_BIN`, `RUNED_FIREWALL_BIN`, `RUNED_IP_BIN`,
+   `RUNED_BOOT_TIMEOUT`, `RUNED_REAP_GRACE` (`runed/qemuhost.go:111-126`,
+   passed through at `compose/compose.go:151-156`). Cut: fixed values. About 25
+   lines and seven rows of `reference/env.html`. An instance `.env` can set
+   them; those files were not read.
+
+**Measured:** go/packages use counts with test files split out, and gopls
+references on `6145af0b4f6f6a3bd470494ff492ae7c3a61baca`; each premise
+re-read in the code.
+**Type:** design — no test — owner decisions, one per line.
+
 ## L1000 — minimization round 1: six cuts that change a contract or a cross-daemon flow wait for sign-off (2026-12-05, open — needs sign-off)
 
 Each item is a second mechanism beside one that already does the job. Each
@@ -821,6 +860,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1001` — four minimization cuts (about 400 production lines) that change a test seam, a REST path or an operator setting; one decision per line.
 - `L1000` — six minimization cuts (about 400 production lines) that change a surface, a contract or a cross-daemon flow; one decision per line.
 - `L988` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
