@@ -496,6 +496,30 @@ test('runClaude: the session stays open for a task-notification after the first 
 });
 
 /**
+ * Claude Code reports idle while a background shell runs (BUGS L998). Its
+ * notification turn calls SDK hooks, so the stream stays open until an idle
+ * arrives with no live background task.
+ */
+test('runClaude: the session stays open while a background shell runs', async () => {
+  const shell = { task_id: 'b1', task_type: 'local_bash', description: 'tests' };
+  const tasks = (list: unknown[]) => ({ type: 'system', subtype: 'background_tasks_changed', tasks: list });
+  const { query, probe } = fakeQuery([
+    state('running'),
+    tasks([shell]),
+    result('waiting for the tests'),
+    state('idle'),
+    tasks([]),
+    { type: 'system', subtype: 'task_notification', task_id: 'b1', status: 'completed', summary: 'tests done' },
+    state('running'),
+    result('tests passed'),
+    state('idle'),
+  ]);
+  const frames = await collect(runClaude(turn, query));
+  expect(frames.filter((f) => f.kind === 'result')).toEqual([expect.objectContaining({ text: 'tests passed' })]);
+  expect(probe.open).toEqual([true, true, true, true, true, true, true, true, false]);
+});
+
+/**
  * A session that never reaches idle (a task that never ends) is aborted at the
  * turn's deadline and the chassis gets the timed-out frame: the timer comes
  * from the deadline, not from a per-run constant.
@@ -632,9 +656,10 @@ test('SessionEnd: result and idle end it in either order, a new prompt resets th
 });
 
 /**
- * ant depends on two strings in the CLI it bundles: the env key that turns the
- * state events on, and the event's own subtype. Each bundled CLI binary must
- * hold both, so a release that drops either fails here and not in production.
+ * ant depends on strings in the CLI it bundles: the env key that turns the
+ * state events on, the event's own subtype, and the background task set's
+ * subtype. Each bundled CLI binary must hold them, so a release that drops one
+ * fails here and not in production.
  */
 test('the bundled Claude Code CLI knows the session-state env key and event', () => {
   const scope = path.join(import.meta.dir, '..', 'node_modules', '@anthropic-ai');
@@ -645,7 +670,7 @@ test('the bundled Claude Code CLI knows the session-state env key and event', ()
     .filter((p) => fs.existsSync(p));
   expect(binaries.length).toBeGreaterThan(0);
   for (const bin of binaries) {
-    for (const needle of ['CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS', 'session_state_changed', 'CLAUDE_CODE_ENABLE_TODO_TOOLS']) {
+    for (const needle of ['CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS', 'session_state_changed', 'background_tasks_changed', 'CLAUDE_CODE_ENABLE_TODO_TOOLS']) {
       const n = Number(new TextDecoder().decode(Bun.spawnSync(['grep', '-c', '-a', '-F', needle, bin]).stdout).trim());
       const label = `${path.basename(path.dirname(bin))} ${needle}`;
       expect(`${label} ${n > 0}`).toBe(`${label} true`);

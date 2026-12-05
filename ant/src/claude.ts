@@ -504,16 +504,19 @@ export function claudeAPIError(text: string | undefined) {
 }
 
 // SessionEnd decides when the prompt stream may close. The session is over when
-// Claude Code has sent a result AND reported `idle`, in either order: it reports
-// idle only once no background task runs and no notification waits, so a
-// task-notification that arrives after the first result is still handled with
-// working tools. prompted() marks a new prompt in flight and clears both facts.
+// Claude Code has sent a result AND reported `idle` with no live background
+// task, in either order. Its `idle` waits for a background Agent and a pending
+// notification but not for a background shell or Monitor (BUGS L998), so the
+// task set comes from the last `background_tasks_changed`. A notification turn
+// then still has working tools: its SDK hooks need the open stream.
+// prompted() marks a new prompt in flight and clears both facts.
 // A CLI that sent no state event before a result is not reporting, so that
 // result ends the session.
 export class SessionEnd {
   private resulted = false;
   private idle = false;
   private reporting = false;
+  private tasks = 0;
 
   get sawState(): boolean {
     return this.reporting;
@@ -531,10 +534,12 @@ export class SessionEnd {
   }
 
   push(message: unknown): boolean {
-    const m = message as { type?: string; subtype?: string; state?: string };
-    if (m.type === 'system' && m.subtype === 'session_state_changed') {
+    const m = message as { type?: string; subtype?: string; state?: string; tasks?: { ambient?: boolean }[] };
+    if (m.type === 'system' && m.subtype === 'background_tasks_changed') {
+      this.tasks = (m.tasks ?? []).filter((t) => !t.ambient).length;
+    } else if (m.type === 'system' && m.subtype === 'session_state_changed') {
       this.reporting = true;
-      this.idle = m.state === 'idle';
+      this.idle = m.state === 'idle' && this.tasks === 0;
     } else if (m.type === 'result') {
       this.resulted = true;
       if (!this.reporting) return true;
