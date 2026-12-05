@@ -91,7 +91,7 @@ func TestStoreCallLatency(t *testing.T) {
 func acceptFixture(t *testing.T) (*DB, *Loop, *countingStore, *Server) {
 	t.Helper()
 	db, l, counter := countedLoop(t)
-	if err := db.PutGroup(core.Group{Folder: "eng"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "eng?observe"}})
@@ -207,7 +207,7 @@ func TestAcceptDoesNotWaitForTheChat(t *testing.T) {
 // that failed, leaves a row that only the store names.
 func TestTickAppendsAnAcceptedRowNobodyWoke(t *testing.T) {
 	db := memDBOrSkip(t)
-	if err := db.PutGroup(core.Group{Folder: "eng"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "eng?observe"}})

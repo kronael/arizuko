@@ -122,7 +122,7 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 	f.routdTS = httptest.NewServer(routdSrv.Handler())
 	t.Cleanup(f.routdTS.Close)
 
-	if err := rodb.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := rodb.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := rodb.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {

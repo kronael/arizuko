@@ -13,7 +13,7 @@ import (
 // creates the group first).
 func seedFolder(t *testing.T, s *Store, folder string) {
 	t.Helper()
-	if err := s.PutGroup(core.Group{Folder: folder}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatalf("PutGroup(%q): %v", folder, err)
 	}
 }

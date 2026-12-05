@@ -16,7 +16,7 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"thread_replies":0}`}}); err != nil {

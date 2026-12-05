@@ -168,7 +168,7 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 	if err := s.PutMessage(msg); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	snapshot, _, err := s.ReadAttachmentRetry(ctx, msg)

@@ -20,7 +20,7 @@ func TestGroupDetailReadForDashboard(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	const folder = "team/child"
-	if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetGroupOpen(folder, false); err != nil {
@@ -35,7 +35,7 @@ func TestGroupDetailReadForDashboard(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &g) != nil || g.Folder != folder || g.Open || g.ObserveWindowMessages != 12 || g.ObserveWindowChars != 400 {
 		t.Fatalf("dashboard group detail = %d %s", w.Code, w.Body.String())
 	}
-	if err := db.PutGroup(core.Group{Folder: "flat"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "flat"}); err != nil {
 		t.Fatal(err)
 	}
 	if !resregtest.AssertDocumentedResponse(t, "routd", h.(*http.ServeMux), httptest.NewRequest(http.MethodGet, "/v1/groups/flat", nil)) {
@@ -50,7 +50,7 @@ func TestGroupDetailScopedRESTAndMCP(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, folder := range []string{"team/child", "other"} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -104,7 +104,7 @@ func TestGroupHarnessUpdateScope(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, folder := range []string{"team/child", "other"} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

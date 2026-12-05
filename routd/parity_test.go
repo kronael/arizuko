@@ -64,7 +64,7 @@ func recLoop(t *testing.T) (*DB, *Loop, *recRunner) {
 // that was previously left NULL.
 func TestTurnContextRunIDPersisted(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()})
 
@@ -82,7 +82,7 @@ func TestTurnContextRunIDPersisted(t *testing.T) {
 // TestGroupByTopicConsecutiveRuns.
 func TestWebPerTopicDispatch(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u", Content: "q1", Topic: "alpha", Timestamp: now})
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:demo", Sender: "u", Content: "q3", Topic: "alpha", Timestamp: now.Add(time.Second)})
@@ -112,7 +112,7 @@ func TestWebPerTopicDispatch(t *testing.T) {
 // are covered by TestGroupBySenderConsecutiveRuns.
 func TestGroupBySenderBatching(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "alice", Content: "m1", Timestamp: now, Verb: "message"})
@@ -139,8 +139,8 @@ func TestStickyNavConsumed(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
-	_ = db.PutGroup(core.Group{Folder: "child"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "child"})
 	// the chat routes to demo via the route table; sticky-nav runs post-resolve
 	// (mirrors gated: handleStickyCommand fires only after resolveOrEngaged).
 	doSetRoutes(t, db, []core.Route{{Match: "platform=tg", Target: "demo"}})
@@ -172,7 +172,7 @@ func TestSlashNewClearsSession(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = db.SetSession("demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u", Content: "/new", Timestamp: time.Now().UTC()})
 
@@ -192,8 +192,8 @@ func TestSlashNewClearsSession(t *testing.T) {
 // address). Mirrors gated handlePrefixLayer + delegateViaMessage.
 func TestChildDelegation(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "root"})
-	_ = db.PutGroup(core.Group{Folder: "root/eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root/eng"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "root"}})
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "u",
 		Content: "@eng please ship it", Timestamp: time.Now().UTC(), Verb: "message"})
@@ -231,7 +231,7 @@ func TestTopicPrefix(t *testing.T) {
 	})
 	t.Cleanup(loop.StopQueue)
 
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "root"}})
 	const chat = "slack:T/C/X"
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: chat, Sender: "u", Name: "Una",
@@ -280,7 +280,7 @@ func TestTopicPrefix(t *testing.T) {
 // advances the cursor (gated MarkMessagesObserved parity).
 func TestObserveMarksMessages(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo?observe"}})
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "u",
 		Content: "ambient", Timestamp: time.Now().UTC(), Verb: "message"})
@@ -310,7 +310,7 @@ func TestObserveMarksMessages(t *testing.T) {
 // record of its own — the thread→root fallback (gated poll engTopic).
 func TestEngagementTopicRootNormalization(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	// engagement claimed on root topic for the chat → eng.
 	_ = db.SetEngagement("slack:T/C/X", "", "eng", time.Hour)
 	// a message arrives in a thread (its own topic, no engagement record).
@@ -343,7 +343,7 @@ func TestRouteGetScopeFilter(t *testing.T) {
 func TestNoEngagementOnMentionIngress(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Match: "platform=slack", Target: "demo"}}})
 	in := apiv1.Message{ID: "m1", ChatJID: "slack:T/C/U", Sender: "u1", Content: "hi", Verb: "mention"}
 	if rec := doJSON(t, h, "POST", "/v1/messages", "", in); rec.Code != 200 {
@@ -364,7 +364,7 @@ func TestNoEngagementOnMentionIngress(t *testing.T) {
 func TestThreadParticipationPromotion(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Match: "platform=slack", Target: "demo"}}})
 	now := time.Now().UTC()
 	// Bot participated in thread "th1" of chat C1; the thread root is a HUMAN msg
@@ -409,7 +409,7 @@ func contains(s, sub string) bool { return strings.Contains(s, sub) }
 // map regroup would produce (consecutive-run grouping parity).
 func TestGroupBySenderConsecutiveRuns(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "alice", Content: "m1", Timestamp: now, Verb: "message"})
@@ -436,7 +436,7 @@ func TestGroupBySenderConsecutiveRuns(t *testing.T) {
 // whole-slice map regroup would produce (gated processWebTopics parity).
 func TestGroupByTopicConsecutiveRuns(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u", Content: "q1", Topic: "alpha", Timestamp: now})
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:demo", Sender: "u", Content: "q2", Topic: "beta", Timestamp: now.Add(time.Second)})
@@ -464,7 +464,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = db.SetSession("demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "/new look into X", Timestamp: time.Now().UTC()})
@@ -502,7 +502,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 // parity) — without applying sticky_topic it was dead state.
 func TestStickyTopicRoutesSubsequent(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	if err := db.SetStickyTopic("slack:T/C/X", "support"); err != nil {
 		t.Fatalf("set sticky topic: %v", err)
@@ -527,7 +527,7 @@ func TestStickyTopicRoutesSubsequent(t *testing.T) {
 // inbound whose own topic is empty.
 func TestEngagementNormalizedOffEffectiveTopic(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	_ = db.SetStickyTopic("slack:T/C/X", "support")
 	// engagement claimed on the sticky topic for the chat → eng.
 	_ = db.SetEngagement("slack:T/C/X", "support", "eng", time.Hour)
@@ -552,7 +552,7 @@ func TestDelegatedReplyReturnsToOrigin(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	_ = db.PutGroup(core.Group{Folder: "root/eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "root/eng"})
 	// a delegated turn: the run addresses the child folder JID; return_to is the origin.
 	db.OpenTurnContext("t-deleg", "root/eng", "", "root/eng", "delegate", "slack:T/C/ORIGIN", nil)
 
@@ -578,7 +578,7 @@ func TestDelegatedReplyEngagesDispatchChat(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, time.Hour, "") // non-zero engagement TTL
-	_ = db.PutGroup(core.Group{Folder: "root/eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "root/eng"})
 	// dispatch chat = web:root/eng; the run returns to a different origin JID.
 	db.OpenTurnContext("t-deleg", "root/eng", "", "web:root/eng", "delegate", "slack:T/C/ORIGIN", nil)
 

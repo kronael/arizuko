@@ -39,7 +39,7 @@ func newCaptureLoop(t *testing.T) (*DB, *Loop, *captureRunner) {
 func TestDispatchRun_IsolatedTaskGetsNoSession(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
 	folder := "main/trading"
-	if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetSession(folder, "", "a2fb6376-30aa-498c-be8c-c13d58312ab1"); err != nil {
@@ -65,7 +65,7 @@ func TestDispatchRun_IsolatedTaskGetsNoSession(t *testing.T) {
 func TestDispatchRun_GroupTaskResumesSession(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
 	folder := "main/trading"
-	if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	const sid = "a2fb6376-30aa-498c-be8c-c13d58312ab1"

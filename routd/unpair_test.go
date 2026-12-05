@@ -47,7 +47,7 @@ func unpairFixture(t *testing.T) *DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "hq"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
@@ -114,7 +114,7 @@ func TestUnpairMCP_CannotReachRoleMembership(t *testing.T) {
 // A folder that does not handle the chat cannot unpair it.
 func TestUnpairMCP_ForeignChatRefused(t *testing.T) {
 	db := unpairFixture(t)
-	if err := db.PutGroup(core.Group{Folder: "rival"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "rival"}); err != nil {
 		t.Fatal(err)
 	}
 	grantMCPTools(t, db, "rival", "unpair")

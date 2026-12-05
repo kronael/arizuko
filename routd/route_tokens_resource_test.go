@@ -71,7 +71,7 @@ func TestRouteTokensMCP_IssueListRevoke(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "https://x.test")
 
@@ -145,7 +145,7 @@ func TestRouteTokensMCP_IssueWithContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "")
 
@@ -195,8 +195,8 @@ func TestRouteTokensMCP_RevokeCrossFolderDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "acme"})
-	_ = db.PutGroup(core.Group{Folder: "other"})
+	_ = db.PutGroupRow(core.Group{Folder: "acme"})
+	_ = db.PutGroupRow(core.Group{Folder: "other"})
 	// acme mints its own token out-of-band.
 	acmeTok := mintToken(t, db, "web:acme", "acme", "acme", "")
 
@@ -225,7 +225,7 @@ func TestRouteTokensMCP_MintTargetContainment(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "acme"})
+	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	grantMCPTools(t, db, "acme", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "acme", "folder:acme", "")
 
@@ -254,8 +254,8 @@ func TestRouteTokensMCP_Visibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 
 	granted := listToolNames(t, serveRouteTokensMCP(t, db, "hq", "folder:hq", ""))
@@ -284,7 +284,7 @@ func TestServeTurnMCP_ElevatedMintsChatLink(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
 	ipcDir := t.TempDir()
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "hq", turnID: "t1", elevated: true}, ipcDir)
@@ -314,7 +314,7 @@ func TestServeTurnMCP_UnelevatedHidesMint(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	ipcDir := t.TempDir()
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "hq", turnID: "t1"}, ipcDir)
@@ -343,7 +343,7 @@ func TestRouteTokensMCP_GateDenies(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
 	if err := addACLRow(db, core.ACLRow{
@@ -374,7 +374,7 @@ func TestRouteTokensMCP_AuditRowLands(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "")
 

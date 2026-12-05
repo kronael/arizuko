@@ -222,8 +222,8 @@ func TestGroupsMCP_NoSpawnCap(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world/team"})
-	_ = db.PutGroup(core.Group{Folder: "world/team/existing"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/team"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/team/existing"})
 	grantMCPTools(t, db, "world/team", "register_group")
 	sock := serveGroupsMCP(t, db, "world/team", "folder:world/team", t.TempDir())
 
@@ -244,7 +244,7 @@ func TestGroupsMCP_RegisterThenDelegate(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "world/team"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/team"})
 	grantMCPTools(t, db, "world/team", "register_group")
 	sock := serveGroupsMCP(t, db, "world/team", "folder:world/team", t.TempDir())
 
@@ -277,9 +277,9 @@ func TestGroupsMCP_RefreshGroupsLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
-	_ = db.PutGroup(core.Group{Folder: "solo/inbox"})
+	_ = db.PutGroupRow(core.Group{Folder: "world"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "solo/inbox"})
 	grantMCPTools(t, db, "world", "refresh_groups")
 	sock := serveGroupsMCP(t, db, "world", "folder:world", t.TempDir())
 
@@ -314,9 +314,9 @@ func TestGroupsMCP_Visibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
-	_ = db.PutGroup(core.Group{Folder: "world/a/b"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"})
 	grantMCPTools(t, db, "hq", "register_group", "refresh_groups")
 	grantMCPTools(t, db, "world/a", "refresh_groups")
 

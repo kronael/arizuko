@@ -90,7 +90,7 @@ func TestWebRoutesMCP_CreateListDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 	sock := serveWebRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -129,8 +129,8 @@ func TestWebRoutesMCP_SelfSlotAndPathClaim(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "other"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "other"})
 	// other already owns a top-level prefix.
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/shared", Access: "public", Folder: "other"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
@@ -168,8 +168,8 @@ func TestWebRoutesMCP_DeleteFolderBound(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world/eng"})
-	_ = db.PutGroup(core.Group{Folder: "world/ops"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/ops"})
 	// Delegate world/eng the delete tool, scoped exactly to itself.
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "folder:world/eng", Action: "mcp:del_web_route",
@@ -209,8 +209,8 @@ func TestWebRoutesMCP_DeleteTenantNoCrossTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "acme"})
-	_ = db.PutGroup(core.Group{Folder: "globex"})
+	_ = db.PutGroupRow(core.Group{Folder: "acme"})
+	_ = db.PutGroupRow(core.Group{Folder: "globex"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/globex/landing", Access: "public", Folder: "globex"})
 	// acme is a tenant granted del_web_route — so the delete is permitted by the grant
 	// gate and only folder-containment can still block the cross-tenant hit.
@@ -234,8 +234,8 @@ func TestWebRoutesMCP_Visibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 
 	granted := listToolNames(t, serveWebRoutesMCP(t, db, "hq", "folder:hq"))
@@ -261,7 +261,7 @@ func TestWebRoutesMCP_GateDenies(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
 	if err := addACLRow(db, core.ACLRow{
@@ -294,7 +294,7 @@ func TestWebRoutesMCP_AuditRowLands(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 	sock := serveWebRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -324,7 +324,7 @@ func TestWebRoutesMCP_RedirectShadowsAnotherSlot(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"atlas", "coach", "eval"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "atlas", "set_web_route")
 	sock := serveWebRoutesMCP(t, db, "atlas", "folder:atlas")

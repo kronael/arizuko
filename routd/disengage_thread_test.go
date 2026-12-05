@@ -64,7 +64,7 @@ func TestDisengagedThreadDoesNotInheritRootEngagement(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			db, loop := targetLoop(t)
 			const jid = "slack:T/C"
-			if err := db.PutGroup(core.Group{Folder: "eng"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 				t.Fatal(err)
 			}
 			if route == "observe" {

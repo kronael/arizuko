@@ -25,7 +25,7 @@ func budgetDB(t *testing.T) *routd.DB {
 
 func TestRunBudgetSet_Folder(t *testing.T) {
 	s := budgetDB(t)
-	if err := s.PutGroup(core.Group{Folder: "atlas/eng"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "atlas/eng"}); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	var buf bytes.Buffer
@@ -50,7 +50,7 @@ func TestRunBudgetSet_Folder(t *testing.T) {
 // read returned 0 no matter what `budget set` wrote.
 func TestRunBudgetSet_ReachesEnforcementReads(t *testing.T) {
 	s := budgetDB(t)
-	if err := s.PutGroup(core.Group{Folder: "team"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "team"}); err != nil {
 		t.Fatalf("seed group: %v", err)
 	}
 	if err := store.NewOver(s.Obj()).CreateUserProfile("google:bob", "bob", "Bob"); err != nil {
@@ -75,7 +75,7 @@ func TestRunBudgetSet_ReachesEnforcementReads(t *testing.T) {
 
 func TestRunBudgetSet_FolderUncap(t *testing.T) {
 	s := budgetDB(t)
-	if err := s.PutGroup(core.Group{Folder: "f"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "f"}); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	var buf bytes.Buffer
@@ -101,7 +101,7 @@ func TestRunBudgetSet_RejectsBadScope(t *testing.T) {
 // number here would either be stale or be a second ledger (routd/README.md).
 func TestRunBudgetShow_Folder(t *testing.T) {
 	s := budgetDB(t)
-	if err := s.PutGroup(core.Group{Folder: "team"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "team"}); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	if err := s.SetFolderCap("team", 100); err != nil {
@@ -141,7 +141,7 @@ func TestRunBudgetShow_User(t *testing.T) {
 
 func TestRunBudgetShow_Uncapped(t *testing.T) {
 	s := budgetDB(t)
-	if err := s.PutGroup(core.Group{Folder: "f"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "f"}); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	var buf bytes.Buffer

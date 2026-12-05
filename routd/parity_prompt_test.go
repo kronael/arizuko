@@ -147,7 +147,7 @@ summary: |
 // block (gated TestBuildAgentPrompt_TopicEnvelope).
 func TestBuildAgentPrompt_TopicEnvelope(t *testing.T) {
 	db, l, _ := promptLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "main"})
+	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	now := time.Now().UTC()
 	trigger := []core.Message{{ID: "t1", ChatJID: "tg:1", Sender: "alice",
 		Content: "hey", Timestamp: now, Verb: "message"}}

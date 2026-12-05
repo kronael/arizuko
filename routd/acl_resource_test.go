@@ -107,7 +107,7 @@ func TestACLMCP_AddListRemove(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"root", "root/team"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl", "remove_acl", "list_acl")
 	// 5/33-paths-roles: folder:root was DELEGATED "mcp:fetch_history" over its subtree WITH the grant option,
@@ -157,7 +157,7 @@ func TestACLMCP_OperatorGrantDeniedViaAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 	grantMCPTools(t, db, "root", "add_acl")
 	sock := serveACLMCP(t, db, "root", "folder:root")
 
@@ -183,7 +183,7 @@ func TestACLMCP_ContainmentDenied(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"world", "world/a", "world/b", "other", "other/x"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	// Delegate folder:world/a the add_acl tool over the `world` subtree. That scope
 	// is exactly the caller's authority: the tool's `scope` arg must fall inside it.
@@ -242,7 +242,7 @@ func TestACLMCP_RootElevationGrantsOperatorRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 	sock := serveACLMCPElevated(t, db, "root")
 
 	if _, e := callToolOverSock(t, sock, "add_acl", map[string]any{
@@ -262,7 +262,7 @@ func TestACLMCP_NonRootCanWriteADenyRow(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"world", "world/a", "world/b"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "folder:world/a", Action: "mcp:add_acl", Scope: "world/**",

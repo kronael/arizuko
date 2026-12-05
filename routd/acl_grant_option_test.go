@@ -46,7 +46,7 @@ func TestACLMCP_AddWritesGrantOption(t *testing.T) {
 			}
 			t.Cleanup(func() { db.Close() })
 			for _, f := range []string{"root", "root/team"} {
-				_ = db.PutGroup(core.Group{Folder: f})
+				_ = db.PutGroupRow(core.Group{Folder: f})
 			}
 			grantMCPTools(t, db, "root", "add_acl")
 			grantWithOption(t, db, "folder:root", "mcp:fetch_history", "root/**", "")
@@ -83,7 +83,7 @@ func TestACLMCP_GrantedOptionLetsGranteeRegrant(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"root", "root/team", "root/team/sub"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	grantMCPTools(t, db, "root/team", "add_acl")
@@ -124,7 +124,7 @@ func TestACLMCP_NoOptionCannotDelegate(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"root", "root/team"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	// `mcp:fetch_history` held with NO grant option.

@@ -27,7 +27,7 @@ func TestUsagePageNumbersViaRealRoutd(t *testing.T) {
 	}
 	seedOperators(t, db.Obj())
 	for _, f := range []string{"alpha", "beta"} {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

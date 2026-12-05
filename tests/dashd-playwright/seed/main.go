@@ -81,7 +81,7 @@ func main() {
 	now := time.Now().UTC()
 	nowS := now.Format(time.RFC3339)
 
-	if err := rdb.PutGroup(core.Group{Folder: "inbox", AddedAt: now, Product: "assistant"}); err != nil {
+	if err := rdb.PutGroupRow(core.Group{Folder: "inbox", AddedAt: now, Product: "assistant"}); err != nil {
 		log.Fatalf("seed: put group: %v", err)
 	}
 

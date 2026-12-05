@@ -41,7 +41,7 @@ func TestStore_WebRouteInventory(t *testing.T) {
 
 	now := time.Now()
 	for _, f := range []string{"a", "b"} {
-		if err := s.PutGroup(core.Group{Folder: f, AddedAt: now}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: f, AddedAt: now}); err != nil {
 			t.Fatal(err)
 		}
 	}

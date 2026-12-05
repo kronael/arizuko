@@ -38,7 +38,7 @@ func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
 	rr := &replyRunner{srv: NewServer(db, nil, dl, nil, 0, ""), t: t}
 	loop := NewLoop(db, rr, LoopConfig{})
 	t.Cleanup(loop.StopQueue)
-	_ = db.PutGroup(core.Group{Folder: "a/b"})
+	_ = db.PutGroupRow(core.Group{Folder: "a/b"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "a/b?observe"}})
 
 	m := apiv1.Message{ID: "sched-t@1", ChatJID: "a/b", ForwardedFrom: nemoChat,
@@ -65,7 +65,7 @@ func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
 // starts no turn: the routing the scheduled fire no longer goes through.
 func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "a/b"})
+	_ = db.PutGroupRow(core.Group{Folder: "a/b"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "a/b?observe"}})
 	m := apiv1.Message{ID: "sched-t@1", ChatJID: nemoChat, Sender: core.ScheduledSender, Content: "Run /nemo skill"}
 	if err := db.PutMessage(buildMessageRow(m, time.Now().UTC(), "message")); err != nil {
@@ -88,7 +88,7 @@ func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
-	if err := db.Store.PutGroup(core.Group{Folder: "a/b"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t-1", "a/b", "", "a/b", core.ScheduledSender, nemoChat, nil); err != nil {
@@ -125,7 +125,7 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 			}
 			t.Cleanup(func() { db.Close() })
 			srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
-			if err := db.Store.PutGroup(core.Group{Folder: "a/b"}); err != nil {
+			if err := db.Store.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.OpenTurnContext("t-1", "a/b", "th1", parent, "u1", "", nil); err != nil {

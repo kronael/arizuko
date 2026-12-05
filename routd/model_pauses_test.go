@@ -105,7 +105,7 @@ func pauseFixture(t *testing.T, reasons ...string) (*DB, *Loop, *pauseProvider, 
 	loop.runner, loop.deliver = provider, dl
 	provider.srv = NewServer(db, loop, dl, nil, 0, "")
 	for _, folder := range []string{"a", "b"} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

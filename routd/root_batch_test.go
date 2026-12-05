@@ -14,7 +14,7 @@ import (
 func TestRootTurnHoldsOnlyTheIssuersRow(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	loop.deliver = &recDeliverer{}
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}

@@ -27,7 +27,7 @@ func TestGitHubSourcesAuthorizationREST(t *testing.T) {
 		t.Run(tc.kind+tc.scope, func(t *testing.T) {
 			db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{tc.scope}, folder: tc.folder})
 			db.SetSecretKeys([]byte("k1"))
-			_ = db.PutGroup(core.Group{Folder: "eng"})
+			_ = db.PutGroupRow(core.Group{Folder: "eng"})
 			name := "bot"
 			if tc.kind == "repo" {
 				name = "owner/repo"
@@ -63,7 +63,7 @@ func TestGitHubSourcesAuthorizationMCP(t *testing.T) {
 			}
 			t.Cleanup(func() { db.Close() })
 			db.SetSecretKeys([]byte("k1"))
-			_ = db.PutGroup(core.Group{Folder: "eng"})
+			_ = db.PutGroupRow(core.Group{Folder: "eng"})
 			grantMCPTools(t, db, "eng", "register_github_source")
 			srv := NewServer(db, nil, nil, nil, 0, "")
 			turn := turnMCP{folder: "eng", elevated: elevated}
@@ -114,7 +114,7 @@ func TestGitHubSources_RESTRoundTrip(t *testing.T) {
 	}
 	defer db.Close()
 	db.SetSecretKeys([]byte("k1"))
-	_ = db.PutGroup(core.Group{Folder: "eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	h := NewServer(db, nil, nil, nil, 0, "krons.test").Handler()
 
 	rec := doJSON(t, h, "POST", "/v1/github_sources", "",
@@ -179,7 +179,7 @@ func TestGitHubSources_NoSecretsKeyRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	h := NewServer(db, nil, nil, nil, 0, "").Handler()
 	rec := doJSON(t, h, "POST", "/v1/github_sources", "",
 		map[string]string{"owner_folder": "eng", "kind": "org", "name": "kronael"})

@@ -20,7 +20,7 @@ import (
 // TestObserveWindow_FirstRouteWins).
 func TestObserveWindow_FirstRouteWins(t *testing.T) {
 	db, l := targetLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
+	_ = db.PutGroupRow(core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
 	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "room=a", Target: "grp", ObserveWindowMessages: 5, ObserveWindowChars: 100}); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestObserveWindow_GroupWindow(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			db, l := targetLoop(t)
 			l.observeMessages, l.observeChars = 20, 1000
-			_ = db.PutGroup(core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
+			_ = db.PutGroupRow(core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
 			if err := db.SetGroupObserveWindow("grp", c.groupMsgs, c.groupChars); err != nil {
 				t.Fatalf("set the group window: %v", err)
 			}
@@ -100,7 +100,7 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 		return nil
 	})
 
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	// Two chats with running turns; one with a terminal turn (must NOT re-feed).

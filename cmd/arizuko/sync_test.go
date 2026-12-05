@@ -133,7 +133,7 @@ func seedPackageInstance(t *testing.T, name string, sources map[string]string) (
 	}
 	db := mustOpenRoutd()
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.NewOver(db.Obj()).PutGroup(core.Group{Folder: "main"}); err != nil {
+	if err := store.NewOver(db.Obj()).PutGroupRow(core.Group{Folder: "main"}); err != nil {
 		t.Fatal(err)
 	}
 	return dataDir, db

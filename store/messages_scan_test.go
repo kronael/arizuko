@@ -18,7 +18,7 @@ var scanEpoch = time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
 func scanSeed(t *testing.T, s *Store, chat, folder, id string, minute int) {
 	t.Helper()
 	if folder != "" {
-		if err := s.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -100,7 +100,7 @@ func TestOnboardingEndToEnd(t *testing.T) {
 	if err := onbodStore.ApproveOnboarding(jid); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if err := f.routdDB.PutGroup(core.Group{Folder: "niki"}); err != nil {
+	if err := f.routdDB.PutGroupRow(core.Group{Folder: "niki"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := f.routdDB.PutRouteRow(core.Route{Match: "room=" + core.JidRoom(jid), Target: "niki"}); err != nil {

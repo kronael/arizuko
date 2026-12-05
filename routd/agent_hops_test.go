@@ -20,7 +20,7 @@ import (
 func TestAgentHopsBound(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	for _, folder := range []string{"a", "b", "c"} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

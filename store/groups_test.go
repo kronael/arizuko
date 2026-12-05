@@ -56,7 +56,7 @@ func TestPartialGroupSettingsRefuseConcurrentEdit(t *testing.T) {
 // the schema defaults applied (open=1, observe-window NULLs).
 func putBareGroup(t *testing.T, s *Store, folder string) {
 	t.Helper()
-	if err := s.PutGroup(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup(%q): %v", folder, err)
 	}
 }
@@ -244,7 +244,7 @@ func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
 func TestGroupRowProjectsConfigDefaultsLikeTheAccessors(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	if err := s.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -274,7 +274,7 @@ func TestGroupRowProjectsConfigDefaultsLikeTheAccessors(t *testing.T) {
 func TestGroupRowTracksTheSetters(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	if err := s.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetGroupOpen("acme", false); err != nil {
@@ -294,7 +294,7 @@ func TestGroupRowTracksTheSetters(t *testing.T) {
 
 	// PutGroup writes container_config, never config — so a round-trip through
 	// core.Group must not clobber what the setters wrote.
-	if err := s.PutGroup(g); err != nil {
+	if err := s.PutGroupRow(g); err != nil {
 		t.Fatal(err)
 	}
 	again, _ := s.GroupByFolder("acme")

@@ -67,7 +67,7 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	if routes, err := db.RouteTable(); err != nil || len(routes) != 0 {
 		t.Fatalf("routes after deletion: %+v err=%v", routes, err)
 	}
-	if err := db.PutGroup(core.Group{Folder: "a"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	processPauseChat(t, l, jid)

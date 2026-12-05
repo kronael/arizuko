@@ -18,7 +18,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	dl := &recDeliverer{}
@@ -94,7 +94,7 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	recorded := &recDeliverer{}
@@ -135,7 +135,7 @@ func TestFailedRunHoldsNoFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { db.Close() })
-		if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		launches := 0

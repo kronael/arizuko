@@ -13,7 +13,7 @@ import (
 func TestFeature_AgentDispatch(t *testing.T) {
 	t.Run("spawn-persisted", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
+		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
@@ -28,7 +28,7 @@ func TestFeature_AgentDispatch(t *testing.T) {
 
 	t.Run("model-override", func(t *testing.T) {
 		s := testutils.NewRoutdStore(t)
-		if err := s.PutGroup(core.Group{Folder: "corp/eng"}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: "corp/eng"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetGroupSettings("corp/eng", map[string]json.RawMessage{"harness": []byte(`{"backend":"claude","model":"claude-haiku"}`)}); err != nil {
@@ -57,7 +57,7 @@ func TestFeature_AgentDispatch(t *testing.T) {
 
 	t.Run("observe-window", func(t *testing.T) {
 		s := testutils.NewRoutdStore(t)
-		if err := s.PutGroup(core.Group{Folder: "w"}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: "w"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetGroupObserveWindow("w", 5, 200); err != nil {

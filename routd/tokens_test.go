@@ -17,7 +17,7 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -66,8 +66,8 @@ func TestRouteTokenTargetConflict(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "a"})
-	_ = db.PutGroup(core.Group{Folder: "a/b"})
+	_ = db.PutGroupRow(core.Group{Folder: "a"})
+	_ = db.PutGroupRow(core.Group{Folder: "a/b"})
 
 	// folder a mints hook:a/b/c as (source b, suffix c).
 	mintToken(t, db, "hook:a/b/c", "a", "a", "")

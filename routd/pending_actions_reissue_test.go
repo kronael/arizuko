@@ -36,7 +36,7 @@ func cursorSecondRow(t *testing.T, db *DB, chatJID string) core.Message {
 // routedChat stands up a group and the route that reaches it.
 func routedChat(t *testing.T, db *DB, srv *Server, chatJID string) {
 	t.Helper()
-	if err := db.PutGroup(core.Group{Folder: "atlas"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "atlas"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	doJSON(t, srv.Handler(), "PUT", "/v1/routes", "",

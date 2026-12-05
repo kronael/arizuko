@@ -75,10 +75,10 @@ func TestSetSecretKeepsTheOAuthHalfItDoesNotName(t *testing.T) {
 func TestAnUpsertLeavesTheInstantTheFolderAppeared(t *testing.T) {
 	s := openEntities(t)
 	born := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
-	if err := s.PutGroup(core.Group{Folder: "atlas/eng", AddedAt: born}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "atlas/eng", AddedAt: born}); err != nil {
 		t.Fatalf("create the group: %v", err)
 	}
-	if err := s.PutGroup(core.Group{
+	if err := s.PutGroupRow(core.Group{
 		Folder: "atlas/eng", AddedAt: time.Now(), Product: "chat",
 	}); err != nil {
 		t.Fatalf("upsert the group: %v", err)
@@ -98,13 +98,13 @@ func TestAnUpsertLeavesTheInstantTheFolderAppeared(t *testing.T) {
 
 func TestAnUpsertKeepsTheSettingsItDoesNotState(t *testing.T) {
 	s := openEntities(t)
-	if err := s.PutGroup(core.Group{Folder: "atlas", AddedAt: time.Now()}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "atlas", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("create the group: %v", err)
 	}
 	if err := s.SetGroupOpen("atlas", false); err != nil {
 		t.Fatalf("close the group: %v", err)
 	}
-	if err := s.PutGroup(core.Group{
+	if err := s.PutGroupRow(core.Group{
 		Folder: "atlas", AddedAt: time.Now(),
 	}); err != nil {
 		t.Fatalf("upsert: %v", err)

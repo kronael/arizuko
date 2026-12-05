@@ -29,7 +29,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 				loop.q.now = func() time.Time { return tc.NextAttemptAt }
 			} else {
 				db, loop, runner = recLoop(t)
-				if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+				if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 					t.Fatal(err)
 				}
 				msg := core.Message{ID: "fresh", ChatJID: "web:demo", Sender: "user", Content: "hello", Timestamp: time.Now().UTC()}
@@ -94,7 +94,7 @@ func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()

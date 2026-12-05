@@ -29,7 +29,7 @@ func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "main"})
+	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 
@@ -84,7 +84,7 @@ func TestBuildAgentPrompt_LinkContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "main"})
+	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 	srv := NewServer(db, loop, nil, nil, 0, "")
@@ -140,7 +140,7 @@ func TestEmitSystemEvents_NewDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "grp1"})
+	_ = db.PutGroupRow(core.Group{Folder: "grp1"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 
@@ -183,7 +183,7 @@ func TestEmitSystemEvents_NewSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "grp2"})
+	_ = db.PutGroupRow(core.Group{Folder: "grp2"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 
@@ -254,7 +254,7 @@ func TestRunTurnLeavesNoSnapshotFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	seedTask(t, db, "t1", "demo", "jid", "do it")
 
 	ipcDir := t.TempDir()
@@ -336,7 +336,7 @@ func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "main"})
+	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
 	})
@@ -459,7 +459,7 @@ func TestObservedSince_WatchedSources(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"root", "child"} {
-		if err := db.PutGroup(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -503,7 +503,7 @@ func TestObservedSince_WatchedSourcesWithCursor(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"root", "child"} {
-		if err := db.PutGroup(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -533,7 +533,7 @@ func TestBuildAgentPrompt_TriggerNotRepeatedAsObserved(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "main"})
+	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
 	})
@@ -572,7 +572,7 @@ func TestBuildAgentPrompt_SiblingTopicReplyIsObservedBotRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "nemo"})
+	_ = db.PutGroupRow(core.Group{Folder: "nemo"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
 	})

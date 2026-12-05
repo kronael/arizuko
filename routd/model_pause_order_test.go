@@ -134,7 +134,7 @@ func TestModelPausePollHeldOrder(t *testing.T) {
 			processPauseChat(t, setup, "web:a")
 			pauseInput(t, db, "web:a", "a1", "u", "first", now.Add(time.Second))
 			pauseInput(t, db, "web:z", "b", "v", "second", now.Add(2*time.Second))
-			if err := db.PutGroup(core.Group{Folder: "z"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "z"}); err != nil {
 				t.Fatal(err)
 			}
 			if err := db.PutMessage(core.Message{ChatJID: "web:a", ID: "a3", Sender: "u", Content: "third", Timestamp: now.Add(3 * time.Second), Topic: "other"}); err != nil {

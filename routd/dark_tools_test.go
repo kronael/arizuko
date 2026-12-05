@@ -284,7 +284,7 @@ func TestListTasks_OwnDB(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	seedTask(t, db, "task-1", "demo", "slack:T/C/U", "daily standup")
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "list_tasks")
 
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
@@ -334,7 +334,7 @@ func TestFetchHistory_AdapterRows(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
@@ -386,7 +386,7 @@ func TestFetchHistory_AdapterFailFallsBackToCache(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
@@ -434,7 +434,7 @@ func TestListTasks_NilSibling(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "list_tasks")
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
@@ -466,7 +466,7 @@ func TestTaskWriteTools_WriteOwnDB(t *testing.T) {
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
 	seedTask(t, db, "task-1", "demo", jid, "existing") // pause/cancel target
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "schedule_task", "pause_task", "cancel_task", "list_tasks")
 
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")

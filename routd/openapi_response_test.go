@@ -38,7 +38,7 @@ func documentedBodyFixture(t *testing.T) *http.ServeMux {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "hq"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "hq"}); err != nil {

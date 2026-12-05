@@ -85,7 +85,7 @@ func TestScheduledTasksMCP_ScheduleParsesCron(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	const jid = "slack:team/channel/c1"
 	grantMCPTools(t, db, "hq", taskToolNames...)
@@ -148,7 +148,7 @@ func TestScheduledTasksMCP_ScheduleDedup(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	const jid = "slack:team/channel/c1"
 	grantMCPTools(t, db, "hq", taskToolNames...)
@@ -183,7 +183,7 @@ func TestScheduledTasksMCP_ScheduleNamesTheOwner(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	const parent, child = "world", "world/child"
 	for _, folder := range []string{parent, child} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -215,7 +215,7 @@ func TestScheduledTasksMCP_ListOwnFolderOnly(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"world", "world/a", "world/b"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	seedTask(t, db, "task-a", "world/a", "slack:a", "mine")
 	seedTask(t, db, "task-b", "world/b", "slack:b", "theirs")
@@ -242,8 +242,8 @@ func TestScheduledTasksMCP_PauseResumeCancelOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "world"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	seedTask(t, db, "task-a", "world/a", "slack:a", "mine")
 	grantMCPTools(t, db, "world/a", taskToolNames...)
 	sock := serveTasksMCP(t, db, "world/a", "folder:world/a")
@@ -278,9 +278,9 @@ func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
-	_ = db.PutGroup(core.Group{Folder: "world/b"})
+	_ = db.PutGroupRow(core.Group{Folder: "world"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/b"})
 	seedTask(t, db, "task-a", "world/a", "slack:a", "mine")
 	seedTask(t, db, "task-b", "world/b", "slack:b", "theirs")
 	grantMCPTools(t, db, "world/a", taskToolNames...)
@@ -341,8 +341,8 @@ func TestScheduledTasksMCP_CrossFolderTaskDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world/a/b"}) // caller
-	_ = db.PutGroup(core.Group{Folder: "world/a/c"}) // sibling
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // caller
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/c"}) // sibling
 	// The operator delegates cancel_task scoped EXACTLY to the caller's own folder —
 	// so the tool is held and visible, and only the per-task target can still deny.
 	if err := addACLRow(db, core.ACLRow{
@@ -385,8 +385,8 @@ func TestScheduledTasksMCP_RootElevationCancelsCrossFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world/a/b"}) // caller
-	_ = db.PutGroup(core.Group{Folder: "world/a/c"}) // sibling
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // caller
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/c"}) // sibling
 	seedTask(t, db, "sibling", "world/a/c", "slack:sib", "theirs")
 	sock := serveTasksMCPElevated(t, db, "world/a/b")
 
@@ -407,8 +407,8 @@ func TestScheduledTasksMCP_Visibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "world/a/b"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"})
 	grantMCPTools(t, db, "hq", taskToolNames...)
 
 	granted := listToolNames(t, serveTasksMCP(t, db, "hq", "folder:hq"))
@@ -436,7 +436,7 @@ func TestScheduledTasksMCP_GateDenies(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	grantMCPTools(t, db, "hq", "schedule_task")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
@@ -469,7 +469,7 @@ func TestScheduledTasksMCP_AuditRowLands(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	grantMCPTools(t, db, "hq", taskToolNames...)
 	sock := serveTasksMCP(t, db, "hq", "folder:hq")
@@ -499,7 +499,7 @@ func TestScheduledTasksMCP_InternalFolderTarget(t *testing.T) {
 	const owner = "world/a"
 	const foreign = "world/b"
 	for _, folder := range []string{owner, foreign} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -565,8 +565,8 @@ func TestScheduledTasksMCP_ResumeAndRescheduleStates(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "world"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "world/a"}})
 	grantMCPTools(t, db, "world/a", taskToolNames...)
 	sock := serveTasksMCP(t, db, "world/a", "folder:world/a")

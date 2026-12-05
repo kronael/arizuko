@@ -500,7 +500,7 @@ func (f *federation) agentReply(turn runed.Turn, frame turnFrame, text string) e
 func TestSplitFederation_InboundToTurnRoundTrip(t *testing.T) {
 	f := bootFederation(t)
 
-	if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := f.routdDB.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
@@ -543,7 +543,7 @@ func TestSplitFederation_InboundToTurnRoundTrip(t *testing.T) {
 // the live split (adapters had no service token); it would catch A1's return.
 func TestSplitFederation_InboundViaServiceToken(t *testing.T) {
 	f := bootFederation(t)
-	if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 
@@ -690,10 +690,10 @@ func TestSplitVsMonolithRoutingParity(t *testing.T) {
 			// the shared router.ResolveRouteTarget every dispatch path calls.
 			mono := testutils.NewRoutdStore(t)
 			for _, target := range distinctTargets(tc.routes) {
-				if err := f.routdDB.PutGroup(core.Group{Folder: target}); err != nil {
+				if err := f.routdDB.PutGroupRow(core.Group{Folder: target}); err != nil {
 					t.Fatalf("routd put group: %v", err)
 				}
-				if err := mono.PutGroup(core.Group{Folder: target}); err != nil {
+				if err := mono.PutGroupRow(core.Group{Folder: target}); err != nil {
 					t.Fatalf("mono put group: %v", err)
 				}
 			}

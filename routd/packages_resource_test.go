@@ -48,7 +48,7 @@ func packagesFixture(t *testing.T) *DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "hq"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutInstalledPackage(ttsdRecord); err != nil {

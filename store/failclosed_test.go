@@ -30,7 +30,7 @@ func dropEntity(t *testing.T, s *Store, entity string) {
 // truncated list when the store cannot be read.
 func TestAllGroups_FailsClosedOnStoreError(t *testing.T) {
 	s := openMem(t)
-	if err := s.PutGroup(core.Group{Folder: "atlas"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.AllGroups(); len(got) != 1 {

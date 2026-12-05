@@ -22,7 +22,7 @@ func TestGroupsList_RESTScopedMCPUnscoped(t *testing.T) {
 	}
 	defer db.Close()
 	for _, f := range []string{"acme", "acme/eng", "other", "other/x"} {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -67,7 +67,7 @@ func TestGroupSettingsAtomicAndAudited(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "team"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "team"}); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")

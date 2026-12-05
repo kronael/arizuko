@@ -14,7 +14,7 @@ import (
 
 func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	db, srv, runner := newTestRoutd(t)
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	jid := "web:demo"
@@ -65,7 +65,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 
 func TestBusySharesExecutionRetryBudget(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	launches := 0

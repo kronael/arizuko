@@ -10,7 +10,7 @@ import (
 func TestFeature_Auth(t *testing.T) {
 	t.Run("inbound-valid-token", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroup(core.Group{Folder: "demo"}); err != nil {
+		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		in := routdv1.Message{ID: "auth.ok.1", ChatJID: "slack:T/C/U", Sender: "u1", Content: "x", Verb: "message"}

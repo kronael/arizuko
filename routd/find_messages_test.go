@@ -163,7 +163,7 @@ func TestObservingPutsTheMessageInTheFolderScope(t *testing.T) {
 func putGroups(t *testing.T, db *DB, folders []string) {
 	t.Helper()
 	for _, folder := range folders {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

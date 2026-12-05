@@ -212,7 +212,7 @@ func groupAttrs(g core.Group) (map[string]string, error) {
 // folder creation's whole batch themselves (dashd, onbod): the row, the member
 // edge and an admin grant land together (BUGS L119). It is create-if-absent
 // and the ONLY guarded write in either batch, so a refused batch is the folder
-// ALREADY BEING THERE; PutGroup is an upsert and would hand it over silently.
+// ALREADY BEING THERE; PutGroupRow is an upsert and would hand it over silently.
 func GroupCreateWrite(g core.Group) (objstore.Write, error) {
 	key, err := groupKey(g.Folder)
 	if err != nil {
@@ -247,35 +247,10 @@ func groupUpsert(g core.Group) (objstore.Write, error) {
 	}, nil
 }
 
-func (s *Store) PutGroup(g core.Group) error {
-	product := g.Product
-	if product == "" {
-		product = core.DefaultProduct
-	}
-	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
-		w, err := groupUpsert(g)
-		if err != nil {
-			return nil, audit.Event{}, err
-		}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryMutation,
-			Action:   "group.upsert",
-			Actor:    "system",
-			Surface:  audit.SurfaceGateway,
-			Resource: "groups/" + g.Folder,
-			Folder:   g.Folder,
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"product": product,
-			},
-		}, nil
-	})
-}
-
-// PutGroupRow is the audit-free twin of PutGroup, for the CLI `group add`,
-// which records the act itself. A groups row implies the member edge, in the
-// SAME batch (BUGS L119): a folder with no edge expands to nothing and comes
-// up with no messaging tools at all.
+// PutGroupRow upserts one groups row and writes no audit row: each caller
+// records its own act. A groups row implies the member edge, in the SAME batch
+// (BUGS L119): a folder with no edge expands to nothing and comes up with no
+// messaging tools at all.
 func (s *Store) PutGroupRow(g core.Group) error {
 	ctx := context.Background()
 	row, err := groupUpsert(g)

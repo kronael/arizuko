@@ -39,7 +39,7 @@ func deadLetterFixture(t *testing.T) (*DB, map[string]core.Message) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"hq", "hq/support", "rival"} {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -310,7 +310,7 @@ func TestDeadLettersFolderScopeIsNotWidenedByLikeMetacharacters(t *testing.T) {
 	// and proves nothing.
 	folders := []string{"a_b", "a_b/one", "aXb", "aXb/two", "A_B", "A_B/three"}
 	for i, f := range folders {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 		if err := db.PutOutbound(context.Background(), core.Message{

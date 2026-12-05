@@ -57,7 +57,7 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.PutGroup(core.Group{Folder: "a"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := db.GetTurnContext(tc.TurnID)

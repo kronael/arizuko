@@ -129,7 +129,7 @@ func TestInboundDispatchAuthorizedWithValidToken(t *testing.T) {
 	db, srv, runner := newVerifiedRoutd(t, authd)
 	h := srv.Handler()
 
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
@@ -171,7 +171,7 @@ func TestInboundDispatchDeniedMissingScope(t *testing.T) {
 	db, srv, _ := newVerifiedRoutd(t, authd)
 	h := srv.Handler()
 
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
@@ -221,7 +221,7 @@ func TestInboundDispatchIngressFolderNotBound(t *testing.T) {
 	db, srv, _ := newVerifiedRoutd(t, authd)
 	h := srv.Handler()
 
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {

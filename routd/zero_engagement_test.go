@@ -21,7 +21,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 				const folder = "eng"
 				const jid = "slack:T/C"
 				const topic = "thread"
-				if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+				if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)
 				}
 				doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
@@ -72,7 +72,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 			const folder = "eng"
 			const jid = "slack:T/C"
 			const topic = "thread"
-			if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})

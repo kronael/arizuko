@@ -100,7 +100,7 @@ type Group struct {
 	// exist so ONE read answers the whole group settings page instead of the
 	// page reaching into another daemon's DB for them (dashd/README.md).
 	//
-	// Safe as read-only because Store.PutGroup writes `container_config`,
+	// Safe as read-only because Store.PutGroupRow writes `container_config`,
 	// `product` and `updated_at` and never `config` — so a round-trip through
 	// this struct cannot clobber them. Their own setters (SetGroupOpen,
 	// SetGroupObserveWindow) remain the only writers.

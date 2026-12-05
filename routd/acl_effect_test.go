@@ -24,7 +24,7 @@ func aclDelegator(t *testing.T) (*DB, string) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"root", "root/team"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	if err := addACLRow(db, core.ACLRow{

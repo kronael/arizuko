@@ -65,7 +65,7 @@ func TestNetworkRulesMCP_AllowListDeny(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
 	sock := serveNetworkMCP(t, db, "hq", "folder:hq")
 
@@ -112,7 +112,7 @@ func TestNetworkRulesMCP_BadHostRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
 	sock := serveNetworkMCP(t, db, "hq", "folder:hq")
 
@@ -157,8 +157,8 @@ func TestNetworkRulesMCP_DescendantTargeting(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world"})   // tier 1 (granted the tool)
-	_ = db.PutGroup(core.Group{Folder: "world/a"}) // descendant target
+	_ = db.PutGroupRow(core.Group{Folder: "world"})   // tier 1 (granted the tool)
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"}) // descendant target
 	grantMCPTools(t, db, "world", "network_allow", "network_deny", "network_list")
 	sock := serveNetworkMCP(t, db, "world", "folder:world")
 
@@ -204,7 +204,7 @@ func TestNetworkRulesMCP_Tier1SubtreeContainment(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"world", "world/a", "world/a/x", "world/b"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	// Operator delegates world/a egress management over its own subtree (world/a/**):
 	// covers the folder itself and every descendant, denies siblings/parent — 5/33-paths-roles
@@ -258,7 +258,7 @@ func TestNetworkRulesMCP_ScopedGrantAllowsInScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world/a/b"}) // depth 2 — no longer a cap
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // depth 2 — no longer a cap
 	// Operator delegates egress management scoped to the folder's own subtree.
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "folder:world/a/b", Action: "mcp:network_allow",
@@ -279,7 +279,7 @@ func TestNetworkRulesMCP_ScopedGrantAllowsInScope(t *testing.T) {
 		t.Fatalf("in-scope allow should have written one rule, got %+v", got)
 	}
 	// Sibling subtree (out of scope): DENIED — containment is the grant's scope.
-	_ = db.PutGroup(core.Group{Folder: "world/a/c"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/c"})
 	if _, e := callToolText(t, sock, "network_allow", map[string]any{
 		"folder": "world/a/c", "host": "example.com",
 	}); e == "" {
@@ -327,7 +327,7 @@ func TestNetworkRulesMCP_RootElevationManagesEgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "world/a/b"}) // tier 2 socket
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // tier 2 socket
 	sock := serveNetworkMCPElevated(t, db, "world/a/b")
 
 	// Own folder: allowed under /root.
@@ -357,8 +357,8 @@ func TestNetworkRulesMCP_Visibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "world/a"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
 
 	granted := listToolNames(t, serveNetworkMCP(t, db, "hq", "folder:hq"))
@@ -382,7 +382,7 @@ func TestNetworkRulesMCP_GateDenies(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
 	if err := addACLRow(db, core.ACLRow{
@@ -412,7 +412,7 @@ func TestNetworkRulesMCP_AuditRowLands(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
 	sock := serveNetworkMCP(t, db, "hq", "folder:hq")
 

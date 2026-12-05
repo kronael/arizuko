@@ -141,7 +141,7 @@ func TestDash_NestedFolderRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := "corp/eng/sre"
-	if err := s.PutGroup(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(groupsDir, folder), 0o755); err != nil {

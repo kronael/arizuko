@@ -33,7 +33,7 @@ func TestSearchRunsOverDynamo(t *testing.T) {
 	rdb := routd.OpenOver(routdHandle(t))
 	defer rdb.Close() //nolint:errcheck // the test is ending
 	for _, folder := range []string{"acme/eng", "other"} {
-		if err := rdb.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := rdb.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,7 +80,7 @@ func TestSearchRunsOverDynamo(t *testing.T) {
 func TestASearchReadsTheEndpoint(t *testing.T) {
 	h := routdHandle(t)
 	writer := routd.OpenOver(h)
-	if err := writer.PutGroup(core.Group{Folder: "acme/eng"}); err != nil {
+	if err := writer.PutGroupRow(core.Group{Folder: "acme/eng"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()

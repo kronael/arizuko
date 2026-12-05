@@ -178,7 +178,7 @@ func TestDeleteGroupRefusesAnEmptyFolder(t *testing.T) {
 func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	s := openEntities(t)
 	for _, folder := range []string{"a", "a/child", "ab"} {
-		if err := s.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -204,8 +204,8 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, swept, err := s.DeleteGroup("a")
-	if err != nil || swept != 2 {
-		t.Fatalf("orphan retirement: swept=%d err=%v", swept, err)
+	if err != nil || swept != 4 {
+		t.Fatalf("orphan retirement (two turns, two member edges): swept=%d err=%v", swept, err)
 	}
 	for _, id := range []string{"held", "ahead"} {
 		tc, ok := s.TurnContextOf(id)

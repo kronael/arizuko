@@ -52,7 +52,7 @@ func newMCPHarness(t *testing.T, folder string) *mcpHarness {
 	h := &mcpHarness{S: s, Folder: folder, Tmp: tmp}
 
 	// Per-group ambient writes need a real row.
-	if err := s.PutGroup(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -220,7 +220,7 @@ func TestSetGroupOpen_MCP_FlipsAndContains(t *testing.T) {
 	}
 
 	// A folder outside the grant scope (an unrelated world) is denied.
-	if err := h.S.PutGroup(core.Group{Folder: "world/other", AddedAt: time.Now()}); err != nil {
+	if err := h.S.PutGroupRow(core.Group{Folder: "world/other", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res = h.call(t, "set_group_open", map[string]any{"open": false, "folder": "world/other"})
@@ -241,7 +241,7 @@ func TestSetGroupOpen_MCP_FlipsAndContains(t *testing.T) {
 func TestSetGroupOpen_MCP_CrossFolder_DescendantAllowed(t *testing.T) {
 	h := newMCPHarness(t, "world/parent") // tier 1
 	// Create a descendant row so SetGroupOpen has something to update.
-	if err := h.S.PutGroup(core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
+	if err := h.S.PutGroupRow(core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res := h.call(t, "set_group_open", map[string]any{
@@ -265,7 +265,7 @@ func TestSetGroupOpen_MCP_CrossFolder_DescendantAllowed(t *testing.T) {
 // route exists for parent→descendant only.
 func TestSetGroupOpen_MCP_CrossFolder_OutsideSubtreeDenied(t *testing.T) {
 	h := newMCPHarness(t, "world/a") // tier 1
-	if err := h.S.PutGroup(core.Group{Folder: "world/b", AddedAt: time.Now()}); err != nil {
+	if err := h.S.PutGroupRow(core.Group{Folder: "world/b", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res := h.call(t, "set_group_open", map[string]any{
@@ -288,7 +288,7 @@ func TestSetGroupOpen_MCP_CrossFolder_OutsideSubtreeDenied(t *testing.T) {
 // window via the optional `folder` arg.
 func TestSetObserveWindow_MCP_CrossFolder_DescendantAllowed(t *testing.T) {
 	h := newMCPHarness(t, "world/parent")
-	if err := h.S.PutGroup(core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
+	if err := h.S.PutGroupRow(core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res := h.call(t, "set_observe_window", map[string]any{

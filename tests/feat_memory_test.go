@@ -15,7 +15,7 @@ func TestFeature_MemoryGroupState(t *testing.T) {
 	// New group defaults open; SetGroupOpen(false) closes it.
 	t.Run("group-open-flag", func(t *testing.T) {
 		s := testutils.NewRoutdStore(t)
-		if err := s.PutGroup(core.Group{Folder: "g"}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: "g"}); err != nil {
 			t.Fatal(err)
 		}
 		if !groupOpen(t, s, "g") {
@@ -61,7 +61,7 @@ func TestFeature_MemoryGroupState(t *testing.T) {
 	// Observe window (msgs, chars) persists; partial updates preserve the omitted dimension.
 	t.Run("observe-window-partial-update", func(t *testing.T) {
 		s := testutils.NewRoutdStore(t)
-		if err := s.PutGroup(core.Group{Folder: "ow"}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: "ow"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetGroupObserveWindow("ow", 10, 500); err != nil {
@@ -82,7 +82,7 @@ func TestFeature_MemoryGroupState(t *testing.T) {
 	// Per-group model override persists and reads back.
 	t.Run("model-override-persists", func(t *testing.T) {
 		s := testutils.NewRoutdStore(t)
-		if err := s.PutGroup(core.Group{Folder: "m"}); err != nil {
+		if err := s.PutGroupRow(core.Group{Folder: "m"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetGroupSettings("m", map[string]json.RawMessage{"harness": []byte(`{"backend":"claude","model":"claude-haiku-4-5"}`)}); err != nil {

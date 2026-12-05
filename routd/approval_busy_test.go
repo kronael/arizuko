@@ -46,7 +46,7 @@ func TestApprovalIngressWhileChatIsBusy(t *testing.T) {
 					"discord":  "discord:g1/ch-1",
 				}[platform]
 				sender := platform + ":user/operator"
-				if err := db.PutGroup(core.Group{Folder: "atlas"}); err != nil {
+				if err := db.PutGroupRow(core.Group{Folder: "atlas"}); err != nil {
 					t.Fatal(err)
 				}
 				doSetRoutes(t, db, []core.Route{{Match: "", Target: "atlas"}})

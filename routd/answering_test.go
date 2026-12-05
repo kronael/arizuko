@@ -49,7 +49,7 @@ func TestAnswering_VerdictSeparatesDeafFromBroken(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
 	for _, f := range []string{"rhias/nemo", "demo"} {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -112,7 +112,7 @@ func TestAnswering_VerdictSeparatesDeafFromBroken(t *testing.T) {
 func TestAnswering_ObserveIsAVerdictNotAFault(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	if err := db.PutGroup(core.Group{Folder: "staging"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "staging"}); err != nil {
 		t.Fatal(err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{
@@ -139,7 +139,7 @@ func TestAnswering_ObserveIsAVerdictNotAFault(t *testing.T) {
 func TestAnswering_AnAnswerAfterTheQuestionClearsTheChat(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{
@@ -189,7 +189,7 @@ func TestAnswering_AnAnswerAfterTheQuestionClearsTheChat(t *testing.T) {
 func TestAnswering_SyntheticSendersAreNotPeopleWaiting(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{
@@ -228,7 +228,7 @@ func TestAnswering_SyntheticSendersAreNotPeopleWaiting(t *testing.T) {
 // maintainer could not read off any surface.
 func TestAnswering_TurnOutcomesCountTheWindow(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	h := srv.Handler()
@@ -280,7 +280,7 @@ func TestAnswering_ScopedTokenSeesItsSubtreeAndNoHeldChats(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
 	for _, f := range []string{"corp/eng", "corp/sales"} {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

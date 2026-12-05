@@ -22,7 +22,7 @@ func TestProgress_GitdCapsPostNoProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, newChanDeliverer(reg, nil, nil), nil, 0, "")

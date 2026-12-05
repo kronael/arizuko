@@ -72,7 +72,7 @@ func TestContractRoundTrip(t *testing.T) {
 	h := srv.Handler()
 
 	// register the target group and a single route rule.
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Seq: 0, Match: "platform=slack", Target: "demo"}}})
@@ -125,7 +125,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 	defer db.Close()
 	dl := &fakeDeliverer{platformID: "1716.0042"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -152,7 +152,7 @@ func TestResultRecordsOutcome(t *testing.T) {
 	}
 	defer db.Close()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.OpenTurnContext("t9", "demo", "main", "web:demo", "u1", "", nil)
@@ -182,7 +182,7 @@ func TestRouteTokenRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "acme"})
+	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
 	h := srv.Handler()
 

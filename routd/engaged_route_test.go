@@ -112,7 +112,7 @@ func TestEngagedRoute_TheWorkerFiresOnlyWhileEngaged(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { db.Close() })
-			if err := db.PutGroup(core.Group{Folder: "eng"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, engagedCIRoutes(t))
@@ -149,7 +149,7 @@ func TestEngagedRoute_TheCITurnOfAMixedBatchIsNotAddressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "eng"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, engagedCIRoutes(t))

@@ -31,7 +31,7 @@ func TestFolderCap_ClearedCapLeavesTheSettingsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetFolderCap("acme", 250); err != nil {

@@ -39,7 +39,7 @@ func TestRoutesMCP_AddStampsAttribution(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -67,7 +67,7 @@ func TestRoutesMCP_SetStampsEveryReplacedRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	// An unstamped rule, written the way every live instance's rows were.
 	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "platform=old", Target: "hq"}); err != nil {
@@ -98,7 +98,7 @@ func TestRoutesMCP_SetStampsEveryReplacedRow(t *testing.T) {
 func TestRESTRouteStampsAttribution(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 
 	r := doJSON(t, h, "POST", "/v1/routes", "",
 		map[string]any{"route": apiv1.Route{Seq: 1, Match: "platform=slack", Target: "hq"}})

@@ -48,7 +48,7 @@ func openStore(t *testing.T) *store.Store {
 func TestStoreRunsOverDynamo(t *testing.T) {
 	s := openStore(t)
 
-	if err := s.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
 	folders, err := s.GroupFolders(0)
@@ -99,7 +99,7 @@ func TestStoreRunsOverDynamo(t *testing.T) {
 func TestRoutdRunsOverDynamo(t *testing.T) {
 	rdb := routd.OpenOver(routdHandle(t))
 
-	if err := rdb.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := rdb.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup through routd: %v", err)
 	}
 	if _, err := rdb.PutRouteRow(core.Route{Match: "chat_jid=telegram:9", Target: "acme"}); err != nil {

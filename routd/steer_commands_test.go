@@ -88,7 +88,7 @@ func TestCmdPing(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = db.SetSession("demo", "", "sessionABCDEF")
 	if !steerOne(loop, "web:demo", "demo", "/ping") {
 		t.Fatal("/ping not consumed")
@@ -104,7 +104,7 @@ func TestCmdPingNoSession(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = steerOne(loop, "web:demo", "demo", "/ping")
 	if !strings.Contains(lastAck(t, dl), "session: none") {
 		t.Fatalf("/ping ack=%q want session: none", lastAck(t, dl))
@@ -192,7 +192,7 @@ func TestCmdStatusOperatorOnly(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	if !steerOne(loop, "web:demo", "demo", "/status") {
 		t.Fatal("/status not consumed")
@@ -208,7 +208,7 @@ func TestCmdStatusErroredCount(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	_ = db.MarkChatErrored("tg:99")
 	_ = steerOne(loop, "web:demo", "demo", "/status")
@@ -223,7 +223,7 @@ func TestCmdStatusPermissionDenied(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "root/child"})
+	_ = db.PutGroupRow(core.Group{Folder: "root/child"})
 	_ = steerOne(loop, "web:root/child", "root/child", "/status")
 	if got := lastAck(t, dl); got != `Permission denied: /status requires an operator grant (**); "u" has none.` {
 		t.Fatalf("/status non-operator ack=%q", got)
@@ -235,7 +235,7 @@ func TestCmdRootUsage(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "root/eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "root/eng"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	_ = steerOne(loop, "web:root/eng", "root/eng", "/root")
 	if got := lastAck(t, dl); got != "Usage: /root <message>" {
@@ -249,7 +249,7 @@ func TestCmdRootDeniedNonOperator(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	if !steerOne(loop, "web:demo", "demo", "/root do a thing") {
 		t.Fatal("/root not consumed")
 	}
@@ -273,7 +273,7 @@ func TestOperatorDenialNamesTheSender(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	// The grant names the WRONG platform id — a real, live principal, just not
 	// the one that talks here. This is what an operator cannot see from the chat.
 	_ = addMembership(db, "telegram:user/1183985669", "role:operator", "test")
@@ -309,7 +309,7 @@ func TestCmdRootElevates(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	if !steerOne(loop, "web:demo", "demo", "/root escalate this") {
 		t.Fatal("/root not consumed")
@@ -337,7 +337,7 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: "web:demo", Sender: "u",
 		Content: "/root mint the token", Timestamp: time.Now().UTC()})
@@ -373,7 +373,7 @@ func TestCmdInviteFederation(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 
 	// non-operator → denied.
 	_ = steerOne(loop, "web:root", "root", "/invite")
@@ -399,7 +399,7 @@ func TestCmdGateFederation(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 
 	_ = steerOne(loop, "web:root", "root", "/gate list")
 	if got := lastAck(t, dl); got != `Permission denied: /gate requires an operator grant (**); "u" has none.` {
@@ -474,7 +474,7 @@ func TestCmdInviteFederated(t *testing.T) {
 	loop.deliver = dl
 	fo := &fakeOnbod{}
 	loop.SetOnbodClient(fo)
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 	_ = addMembership(db, "u", "role:operator", "test")
 
 	_ = steerOne(loop, "web:root", "root", "/invite 5")
@@ -494,7 +494,7 @@ func TestCmdGateFederated(t *testing.T) {
 	loop.deliver = dl
 	fo := &fakeOnbod{gates: []GateRow{{Gate: "*", LimitPerDay: 10, Enabled: true}}}
 	loop.SetOnbodClient(fo)
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 	_ = addMembership(db, "u", "role:operator", "test")
 
 	_ = steerOne(loop, "web:root", "root", "/gate list")
@@ -631,7 +631,7 @@ func TestDelegateToMissingFolderFailsLoudly(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "root"})
+	_ = db.PutGroupRow(core.Group{Folder: "root"})
 
 	loop.delegate("root/ghost", "do the thing", "tg:1")
 
@@ -659,8 +659,8 @@ func TestDelegateToExistingChildStillWorks(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = db.PutGroup(core.Group{Folder: "rhias"})
-	_ = db.PutGroup(core.Group{Folder: "rhias/nemo"})
+	_ = db.PutGroupRow(core.Group{Folder: "rhias"})
+	_ = db.PutGroupRow(core.Group{Folder: "rhias/nemo"})
 	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "room=" + core.JidRoom("tg:555"), Target: "rhias/nemo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -765,7 +765,7 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 			loop := NewLoop(db, sr, LoopConfig{})
 			loop.StopQueue()
 			loop.deliver = &recDeliverer{}
-			if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "chat_jid=tg:1", Target: "demo"}})
@@ -819,7 +819,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 	}), LoopConfig{})
 	loop.StopQueue()
 	loop.deliver = &recDeliverer{}
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "chat_jid=tg:1", Target: "demo"}})

@@ -114,13 +114,6 @@ func (d *DB) Close() error {
 	return nil
 }
 
-// PutGroup upserts a group row and binds the folder to role:member in the SAME
-// transaction (store.PutGroupRow, the ONE upsert): a folder with no edge
-// matches zero allow rows and comes up with no messaging tools (BUGS L119).
-func (d *DB) PutGroup(g core.Group) error {
-	return d.PutGroupRow(g)
-}
-
 // GroupExists reports whether folder is a registered group.
 func (d *DB) GroupExists(folder string) bool {
 	_, ok := d.GroupByFolder(folder)

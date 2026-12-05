@@ -12,7 +12,7 @@ import (
 
 func TestTurnControlCommandsWhileActive(t *testing.T) {
 	db, l, _ := recLoop(t)
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})

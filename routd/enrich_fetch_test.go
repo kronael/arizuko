@@ -158,7 +158,7 @@ func attachmentRoutd(t *testing.T) (*DB, *Server, *stubRunner, string) {
 	loop.StopQueue()
 	srv := NewServer(db, loop, nil, nil, DefaultEngagementTTL, "https://example.test")
 	runner.srv = srv
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doJSON(t, srv.Handler(), "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Seq: 0, Match: "platform=telegram", Target: "demo"}}})

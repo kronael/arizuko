@@ -32,7 +32,7 @@ func TestWakeDrainsObservationBatches(t *testing.T) {
 	for _, observations := range []int{200, 400} {
 		t.Run(fmt.Sprint(observations), func(t *testing.T) {
 			db := memDBOrSkip(t)
-			if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "at=agent", Target: "demo"}, {Match: "platform=slack", Target: "demo?observe"}})
@@ -78,7 +78,7 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 	for _, mode := range []string{"busy", "steer"} {
 		t.Run(mode, func(t *testing.T) {
 			db := memDBOrSkip(t)
-			if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			jid := "web:demo"
@@ -142,7 +142,7 @@ func TestCommandWithPendingSuffixContinues(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			db := memDBOrSkip(t)
-			if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			jid := "web:demo"
@@ -223,7 +223,7 @@ func countedLoop(t *testing.T) (*DB, *Loop, *countingStore) {
 // a turn_context read per wake grew with every turn ever run (BUGS L823).
 func TestWakeReadsNoTurn(t *testing.T) {
 	db, l, counter := countedLoop(t)
-	_ = db.PutGroup(core.Group{Folder: "eng"})
+	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "eng?observe"}})
 	srv := NewServer(db, l, nil, nil, 0, "")
 	clear(counter.reads)
@@ -328,7 +328,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	runner := &chanRunner{runs: make(chan string, 4), busyFirst: true}
 	l := NewLoop(db, runner, LoopConfig{})
 	defer l.StopQueue()
@@ -369,7 +369,7 @@ func TestAgentMessageWakesTheChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	runner := &chanRunner{runs: make(chan string, 4)}
 	l := NewLoop(db, runner, LoopConfig{})
 	defer l.StopQueue()
@@ -408,7 +408,7 @@ func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer base.Close()
-	_ = base.PutGroup(core.Group{Folder: "demo"})
+	_ = base.PutGroupRow(core.Group{Folder: "demo"})
 	if err := base.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
@@ -439,7 +439,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	open := store.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(time.Hour)}
 	if ok, err := db.WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
@@ -537,7 +537,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 	defer base.Close()
 	counter := &partitionStore{Store: base.raw(), chats: map[string]int{}}
 	db := OpenOver(counter)
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	for i := range 5 {
 		if err := db.PutMessage(core.Message{ID: fmt.Sprintf("o%d", i), ChatJID: fmt.Sprintf("web:other%d", i),
@@ -635,7 +635,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer base.Close()
-	if err := base.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := base.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	const finished = 40
@@ -674,7 +674,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 
 func TestRuntimeRecoveryReadsTheLivePartitionOnce(t *testing.T) {
 	db, l, c := countedLoop(t)
-	if err := db.PutGroup(core.Group{Folder: "eng"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 40 {

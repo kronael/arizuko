@@ -90,7 +90,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 
 func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	s := openMem(t)
-	if err := s.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	jid, topic := "web:tenant-a", "thread"

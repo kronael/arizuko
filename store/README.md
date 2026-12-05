@@ -210,7 +210,7 @@ policy is written:
 Primary methods (by domain):
 
 - Messages: `PutMessage`, `NewMessagesForChat`, `MessagesSince`, `CompleteAttachments`, `MarkMessagesErrored`, `LatestSource`
-- Groups: `PutGroup`, `DeleteGroup`, `AllGroups`, `GroupByFolder`, `SetGroupSettings`
+- Groups: `PutGroupRow`, `DeleteGroup`, `AllGroups`, `GroupByFolder`, `SetGroupSettings`
 - Sessions: `GetSession`, `SetSession`, `EnsureTopicLineage`, `ForkTopic`, `TopicLineage` — the run history is runed's, over its own `/v1`
 - Sticky: `StickyPins` (both at once), `SetStickyGroup`, `SetStickyTopic`
 - People: `CreateUserProfile`, `Username`, `SetUsername`, `ProfileNames`, `UserCap`, `SetUserCap` — one item per sub in `user_profiles`. Account linking lives in authd (`auth_users` + `oauth_identities`), not here.

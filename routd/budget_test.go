@@ -67,7 +67,7 @@ func TestReconcileCaps_HonorsOperatorSetCaps(t *testing.T) {
 	}
 
 	// And `arizuko budget set user google:bob --daily 10`.
-	_ = db.PutGroup(core.Group{Folder: "wide"})
+	_ = db.PutGroupRow(core.Group{Folder: "wide"})
 	seedUser(t, db, "google:bob", 10)
 	if err := loop.reconcileCaps(context.Background(), "wide", "google:bob"); err != nil {
 		t.Fatal(err)

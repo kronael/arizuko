@@ -10,7 +10,7 @@ import (
 
 func TestGDriveAddListRm(t *testing.T) {
 	s := routdStore(t)
-	if err := s.PutGroup(core.Group{Folder: "eng"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	cli := s.AsCLI("alice")
@@ -58,7 +58,7 @@ func TestGDriveAddListRm(t *testing.T) {
 
 func TestGDriveAddRefuses(t *testing.T) {
 	s := routdStore(t)
-	if err := s.PutGroup(core.Group{Folder: "eng"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer

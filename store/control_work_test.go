@@ -123,7 +123,7 @@ func TestControlWorkCoalescesBatch(t *testing.T) {
 func TestInterruptTurnKeepsConcurrentCompletion(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	if err := s.PutGroup(core.Group{Folder: "a"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.OpenTurnContext("probe", "a", "", "web:a", "u", "", &TurnAdmission{AttemptID: "attempt"}); err != nil || !ok {

@@ -276,7 +276,7 @@ func gatewayLoop(t *testing.T, folder string) (*DB, *Loop, *keyRunner, *fakeGate
 		CostCapsEnabled: true,
 	})
 	loop.StopQueue()
-	_ = db.PutGroup(core.Group{Folder: folder})
+	_ = db.PutGroupRow(core.Group{Folder: folder})
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:" + folder, Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()})
 	return db, loop, runner, fake
@@ -529,7 +529,7 @@ func TestNoGatewaySpawnsAndEnforcesNothing(t *testing.T) {
 	runner := &keyRunner{}
 	loop := NewLoop(db, runner, LoopConfig{GroupsDir: t.TempDir(), CostCapsEnabled: true})
 	loop.StopQueue()
-	_ = db.PutGroup(core.Group{Folder: "demo"})
+	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = db.SetFolderCap("demo", 1)
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()})

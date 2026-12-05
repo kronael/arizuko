@@ -177,7 +177,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	if ok, err := s.SavePendingTurn(ctx, tc, ""); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
-	if err := s.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	prior := MsgStamp(core.TS(now.Add(time.Minute)), "later")
@@ -244,7 +244,7 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
-	if err := s.PutGroup(core.Group{Folder: tc.Folder}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: tc.Folder}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || !ok {
@@ -297,7 +297,7 @@ func TestControlledFinishGuards(t *testing.T) {
 	if ok, err := s.FinishControlledTurn(ctx, tc, &before, &after); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
-	if err := s.PutGroup(core.Group{Folder: tc.Folder}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: tc.Folder}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.FinishControlledTurn(ctx, tc, &before, &after); err != nil || !ok {
@@ -444,7 +444,7 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim after deletion: %v %v", ok, err)
 	}
-	if err := s.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || ok {
@@ -487,7 +487,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 		}
 	})
 	s := NewOver(handle)
-	if err := s.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -588,7 +588,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	if current.State != TurnRunning || cursor != "" {
 		t.Fatalf("partial write: %+v cursor=%q", current, cursor)
 	}
-	if err := s.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc}); err != nil || !ok {

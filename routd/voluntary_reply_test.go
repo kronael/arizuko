@@ -31,7 +31,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 			}
 			defer db.Close()
 			srv := NewServer(db, nil, nil, nil, 0, "")
-			if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -78,7 +78,7 @@ func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
 	}
 	defer db.Close()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -165,7 +165,7 @@ func TestCheckTurnSocketBinding(t *testing.T) {
 	}
 	defer db.Close()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("other", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -187,7 +187,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -242,7 +242,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			defer db.Close()
 			dl := &recDeliverer{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
-			if err := db.Store.PutGroup(core.Group{Folder: "demo"}); err != nil {
+			if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.OpenTurnContext("t1", "demo", "", "tg:1", tt.trigger, "", nil); err != nil {

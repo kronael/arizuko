@@ -37,7 +37,7 @@ func auditFixture(t *testing.T) *DB {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"hq", "hq/support", "rival"} {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

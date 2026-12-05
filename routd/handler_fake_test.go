@@ -53,7 +53,7 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if err := db.PutInstalledPackage(InstalledPackage{Name: manifest.Name, Source: "ant", Revision: "release", Manifest: map[string][]string{"skill": skills}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {

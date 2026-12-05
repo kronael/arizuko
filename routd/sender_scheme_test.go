@@ -36,7 +36,7 @@ func TestSenderSchemeGuard(t *testing.T) {
 	srv.SetChannelRegistry(reg)
 	h := srv.Handler()
 
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {

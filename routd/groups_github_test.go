@@ -21,7 +21,7 @@ func TestGroupsMCPGitHubIngress(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	db.SetSecretKeys([]byte("k1"))
 	for _, folder := range []string{"alice/existing", "bob"} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,7 +87,7 @@ func TestGroupsMCPWebChildNeedsNoOperator(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "alice/existing"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "alice/existing"}); err != nil {
 		t.Fatal(err)
 	}
 	groupsDir := t.TempDir()

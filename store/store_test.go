@@ -154,7 +154,7 @@ func TestGroupCRUD(t *testing.T) {
 		Folder:  "main",
 		AddedAt: time.Now(),
 	}
-	if err := s.PutGroup(g); err != nil {
+	if err := s.PutGroupRow(g); err != nil {
 		t.Fatal(err)
 	}
 

@@ -26,7 +26,7 @@ func TestNewGroupIsBornWithTheFloor(t *testing.T) {
 	}
 	defer db.Close()
 
-	if err := db.PutGroup(core.Group{Folder: "fresh"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "fresh"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	held := auth.EffectiveActions(store.NewOver(db.Obj()), auth.Caller{Principal: "folder:fresh"})

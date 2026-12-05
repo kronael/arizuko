@@ -50,7 +50,7 @@ func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	// PutGroup binds demo to role:member (5/33-paths-roles messaging floor) so reply is visible.
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	// The reply tool's authorizeJID requires the chat to resolve to the folder,
@@ -162,7 +162,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
@@ -228,7 +228,7 @@ func TestMCPFirstFailureKeepsThreadAndDue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})

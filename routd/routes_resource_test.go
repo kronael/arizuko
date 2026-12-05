@@ -40,7 +40,7 @@ func TestRoutesMCPGitHubIngressDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "alice"})
+	_ = db.PutGroupRow(core.Group{Folder: "alice"})
 	grantMCPTools(t, db, "alice", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "alice", "folder:alice")
 	_, failure := callToolOverSock(t, sock, "add_route", map[string]any{"route": `{"seq":0,"match":"platform=github","target":"alice"}`})
@@ -55,7 +55,7 @@ func TestRoutesMCPGitHubOperator(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "alice"})
+	_ = db.PutGroupRow(core.Group{Folder: "alice"})
 	sock := serveRoutesMCPElevated(t, db, "alice")
 	for _, route := range []string{`{"seq":1,"match":"platform=github","target":"alice"}`, `{"seq":2,"match":"chat_jid=*:owner/repo","target":"alice"}`, `{"seq":3,"match":"verb=mention","target":"alice"}`} {
 		_, failure := callToolOverSock(t, sock, "add_route", map[string]any{"route": route})
@@ -71,7 +71,7 @@ func TestRoutesMCPGitHubReplacementDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "alice"})
+	_ = db.PutGroupRow(core.Group{Folder: "alice"})
 	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestRoutesMCPReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, folder := range []string{"alice", "bob"} {
-		_ = db.PutGroup(core.Group{Folder: folder})
+		_ = db.PutGroupRow(core.Group{Folder: folder})
 	}
 	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=github", Target: "bob"})
 	if err != nil {
@@ -195,7 +195,7 @@ func TestRoutesMCP_AddListDeleteOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -238,7 +238,7 @@ func TestRoutesMCP_SetRoutesBulkReplace(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{
 		{Seq: 0, Match: "room=old", Target: "hq"},
 		{Seq: 1, Match: "platform=slack", Target: "hq"},
@@ -276,7 +276,7 @@ func TestRoutesMCP_SetRoutesCrossFolderDenied(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "room=hq", Target: "hq"}})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
@@ -308,7 +308,7 @@ func TestRoutesMCP_AddCrossFolderDenied(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"world", "world/a", "world/a/x", "world/b"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "world/a", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "world/a", "folder:world/a")
@@ -353,7 +353,7 @@ func TestRoutesMCP_RootElevationAddsCrossFolder(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"world", "world/a", "world/b"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	sock := serveRoutesMCPElevated(t, db, "world/a")
 
@@ -378,7 +378,7 @@ func TestRoutesMCP_DeleteCrossFolderDenied(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, f := range []string{"world", "world/a", "world/a/x", "world/b"} {
-		_ = db.PutGroup(core.Group{Folder: f})
+		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
 	doSetRoutes(t, db, []core.Route{
 		{Seq: 1, Match: "platform=slack", Target: "world/a/x"},
@@ -415,7 +415,7 @@ func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "room=hq", Target: "hq"}})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
@@ -450,7 +450,7 @@ func TestRoutesMCP_DeleteSelfDefaultRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "room=hq", Target: "hq"}})
 	rid := findRouteID(t, db, "hq")
 	grantMCPTools(t, db, "hq", routeToolNames...)
@@ -473,7 +473,7 @@ func TestRoutesMCP_GateDenies(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "add_route")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
 	if err := addACLRow(db, core.ACLRow{
@@ -505,8 +505,8 @@ func TestRoutesMCP_Visibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
-	_ = db.PutGroup(core.Group{Folder: "world/a/b"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 
 	granted := listToolNames(t, serveRoutesMCP(t, db, "hq", "folder:hq"))
@@ -532,7 +532,7 @@ func TestRoutesMCP_AuditRowLands(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -668,7 +668,7 @@ func TestRoutesMCP_WebJIDRuleIsRefusedOnBothWriters(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	_ = db.PutGroup(core.Group{Folder: "hq"})
+	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -693,7 +693,7 @@ func TestRoutesMCPRejectInvalidTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "hq"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	grantMCPTools(t, db, "hq", routeToolNames...)
@@ -714,7 +714,7 @@ func TestRoutesMCPAuthorizesTargetFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "hq"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	grantMCPTools(t, db, "hq", routeToolNames...)

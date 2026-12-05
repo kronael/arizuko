@@ -61,7 +61,7 @@ func TestTurnControlOccurrenceIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := db.PutGroup(core.Group{Folder: "cron"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "cron"}); err != nil {
 		t.Fatal(err)
 	}
 	var ids []string

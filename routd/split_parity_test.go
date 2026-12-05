@@ -68,7 +68,7 @@ func TestSpawnResetsStaleSession(t *testing.T) {
 
 	const jid = "telegram:42"
 	const folder = "main"
-	_ = db.PutGroup(core.Group{Folder: folder})
+	_ = db.PutGroupRow(core.Group{Folder: folder})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: folder}})
 	_ = db.SetSession(folder, "", "sid-week-old")
 
@@ -99,7 +99,7 @@ func TestSpawnKeepsFreshSession(t *testing.T) {
 
 	const jid = "telegram:42"
 	const folder = "main"
-	_ = db.PutGroup(core.Group{Folder: folder})
+	_ = db.PutGroupRow(core.Group{Folder: folder})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: folder}})
 	_ = db.SetSession(folder, "", "sid-active")
 
@@ -124,7 +124,7 @@ func TestSpawnKeepsFreshSession(t *testing.T) {
 func TestSelfRoutedDispatchCannotReEcho(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	const folder = "main"
-	_ = db.PutGroup(core.Group{Folder: folder})
+	_ = db.PutGroupRow(core.Group{Folder: folder})
 
 	// resolveTarget refuses every self-target shape: a reply routed back to self,
 	// a sticky pinned to self, and a route resolving to self.

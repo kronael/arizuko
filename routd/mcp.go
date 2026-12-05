@@ -257,7 +257,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 	// g.Config, and a registration carries none, so an upsert would wipe the
 	// operator's Mounts (BUGS L656). Re-registering adds the route only.
 	if !existed {
-		if err := s.db.PutGroup(g); err != nil {
+		if err := s.db.PutGroupRow(g); err != nil {
 			return err
 		}
 	}

@@ -13,7 +13,7 @@ func atLoop(t *testing.T, folders ...string) (*DB, *Loop) {
 	db, loop, _ := recLoop(t)
 	loop.engagementTTL = time.Hour
 	for _, f := range folders {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -64,7 +64,7 @@ func atLoopRec(t *testing.T, folders ...string) (*DB, *Loop, *recRunner) {
 	db, loop, rr := recLoop(t)
 	loop.engagementTTL = time.Hour
 	for _, f := range folders {
-		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

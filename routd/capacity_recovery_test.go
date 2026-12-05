@@ -13,7 +13,7 @@ import (
 
 func TestBusyRejectsNewerAttempt(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	msg := core.Message{ID: "input", ChatJID: "web:demo", Sender: "u", Content: "question", Timestamp: time.Now()}

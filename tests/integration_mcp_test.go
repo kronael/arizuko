@@ -66,7 +66,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 	t.Cleanup(func() { s.Close() })
 
 	h := &fullMCPHarness{S: s, Folder: folder}
-	if err := s.PutGroup(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 

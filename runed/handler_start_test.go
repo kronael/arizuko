@@ -26,7 +26,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.NewOver(db.Obj()).SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(`"missing"`)}); err != nil {

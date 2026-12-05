@@ -85,7 +85,7 @@ func (m *mockRouter) sent() []chanlib.InboundMsg {
 }
 
 // newTestServer builds a server wired to in-memory store + mock router.
-// Callers append groups via st.PutGroup before driving requests.
+// Callers append groups via st.PutGroupRow before driving requests.
 // In tests, st stands in for routd.db (single in-memory DB).
 // The mock router persists inbound messages to st (simulates routd).
 func newTestServer(t *testing.T) (*server, *mockRouter, *store.Store) {
@@ -109,7 +109,7 @@ func seedGroup(t *testing.T, st *store.Store, folder, name string) core.Group {
 	t.Helper()
 	_ = name
 	g := core.Group{Folder: folder, AddedAt: time.Now()}
-	if err := st.PutGroup(g); err != nil {
+	if err := st.PutGroupRow(g); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
 	got, _ := st.GroupByFolder(folder)

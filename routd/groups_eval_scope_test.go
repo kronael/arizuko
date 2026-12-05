@@ -19,7 +19,7 @@ func TestEvalBearerHarnessUpdate(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	for _, folder := range []string{"eval", "other"} {
-		if err := db.PutGroup(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

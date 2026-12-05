@@ -83,7 +83,7 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 	}
 	defer db.Close() //nolint:errcheck // the test is ending
 
-	if err := db.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "chat_jid=telegram:1", Target: "acme"}); err != nil {
@@ -258,7 +258,7 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("routd.Open: %v", err)
 	}
 	defer rdb.Close() //nolint:errcheck // the test is ending
-	if err := rdb.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := rdb.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
 	xst, err := store.OpenOwner(store.OwnerRoutd)
@@ -372,7 +372,7 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("routd.Open over the endpoint: %v", err)
 	}
 	defer rdb.Close() //nolint:errcheck // the test is ending
-	if err := rdb.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := rdb.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
 
@@ -483,7 +483,7 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 // refuses every reply the agent makes (BUGS L292).
 func TestABotReplyLandsOverTheEndpoint(t *testing.T) {
 	rdb := routd.OpenOver(routdHandle(t))
-	if err := rdb.PutGroup(core.Group{Folder: "acme"}); err != nil {
+	if err := rdb.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
 	reply := core.Message{

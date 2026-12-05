@@ -131,7 +131,7 @@ func TestTurnStoreProfile(t *testing.T) {
 	srv := NewServer(db, loop, &fakeDeliverer{platformID: "p1"}, nil, DefaultEngagementTTL, "https://example.test")
 	loop.BindServer(srv)
 	runner.srv = srv
-	if err := db.PutGroup(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
