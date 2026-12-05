@@ -69,7 +69,7 @@ func newBot(cfg config) (*bot, error) {
 	}
 	b := &bot{session: s, cfg: cfg}
 	b.lastInboundAt.Store(time.Now().Unix())
-	b.typing = chanlib.NewTypingRefresher(4*time.Second, chanlib.DefaultTypingMaxTTL, b.sendTyping, nil)
+	b.typing = chanlib.NewTypingRefresher(4*time.Second, chanlib.DefaultTypingMaxTTL, b.sendTyping)
 	return b, nil
 }
 

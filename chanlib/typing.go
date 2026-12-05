@@ -27,10 +27,8 @@ func typingMaxTTL(runTTL time.Duration) time.Duration {
 // Set(jid, false), Stop, or maxTTL. send returning false in the loop cancels
 // it (permanent failure — 403, bad JID). An initial send failure in Set is
 // treated as transient: the loop starts anyway and retries on the next tick.
-// clear is called on stop/TTL; pass nil if the platform has no stop primitive.
 type TypingRefresher struct {
 	send        func(jid string) bool
-	clear       func(jid string)
 	refreshRate time.Duration
 	maxTTL      time.Duration
 
@@ -41,10 +39,9 @@ type TypingRefresher struct {
 	wg sync.WaitGroup
 }
 
-func NewTypingRefresher(refreshRate, maxTTL time.Duration, send func(jid string) bool, clear func(jid string)) *TypingRefresher {
+func NewTypingRefresher(refreshRate, maxTTL time.Duration, send func(jid string) bool) *TypingRefresher {
 	return &TypingRefresher{
 		send:        send,
-		clear:       clear,
 		refreshRate: refreshRate,
 		maxTTL:      maxTTL,
 		active:      make(map[string]chan struct{}),
@@ -59,9 +56,6 @@ func (r *TypingRefresher) Set(jid string, on bool) {
 	}
 	if !on {
 		r.mu.Unlock()
-		if r.clear != nil {
-			r.clear(jid)
-		}
 		return
 	}
 	stop := make(chan struct{})
@@ -88,9 +82,6 @@ func (r *TypingRefresher) loop(jid string, stop chan struct{}) {
 				delete(r.active, jid)
 			}
 			r.mu.Unlock()
-			if r.clear != nil {
-				r.clear(jid)
-			}
 			return
 		case <-t.C:
 			select {

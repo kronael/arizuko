@@ -489,7 +489,7 @@ func TestTyping_DebouncesAndSends(t *testing.T) {
 
 	b := &bot{session: newTestSession(t)}
 	// Use a fast refresher so the test stays under budget.
-	b.typing = chanlib.NewTypingRefresher(20*time.Millisecond, time.Second, b.sendTyping, nil)
+	b.typing = chanlib.NewTypingRefresher(20*time.Millisecond, time.Second, b.sendTyping)
 	defer b.typing.Stop()
 
 	b.Typing("discord:ch-1", "", true)
@@ -511,7 +511,7 @@ func TestTyping_Off_NoSend(t *testing.T) {
 	defer mockDiscordEndpoints(srv.URL)()
 
 	b := &bot{session: newTestSession(t)}
-	b.typing = chanlib.NewTypingRefresher(20*time.Millisecond, time.Second, b.sendTyping, nil)
+	b.typing = chanlib.NewTypingRefresher(20*time.Millisecond, time.Second, b.sendTyping)
 	defer b.typing.Stop()
 
 	// Set off without ever setting on — should not trigger any API call.
@@ -953,7 +953,7 @@ func TestTyping_TopicTargetsThread(t *testing.T) {
 	defer mockDiscordEndpoints(srv.URL)()
 
 	b := &bot{session: newTestSession(t)}
-	b.typing = chanlib.NewTypingRefresher(20*time.Millisecond, time.Second, b.sendTyping, nil)
+	b.typing = chanlib.NewTypingRefresher(20*time.Millisecond, time.Second, b.sendTyping)
 	defer b.typing.Stop()
 
 	count := func(path string) int {

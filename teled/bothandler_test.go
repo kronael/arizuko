@@ -84,7 +84,7 @@ func newTeledBotForPlatform(t *testing.T, fp *testutils.FakePlatform) *bot {
 	}
 	cfg := config{Name: "telegram", AssistantName: "Ari"}
 	b := &bot{api: api, cfg: cfg, done: make(chan struct{})}
-	b.typing = chanlib.NewTypingRefresher(50_000_000, 1_000_000_000, b.sendTyping, nil)
+	b.typing = chanlib.NewTypingRefresher(50_000_000, 1_000_000_000, b.sendTyping)
 	b.mentionRe = regexp.MustCompile(`(?i)^@Ari\b`)
 	return b
 }

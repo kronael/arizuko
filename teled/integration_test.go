@@ -204,7 +204,7 @@ func newTestBot(t *testing.T, m *tgMock, cfg config) *bot {
 		t.Fatal(err)
 	}
 	b := &bot{api: api, cfg: cfg, done: make(chan struct{})}
-	b.typing = chanlib.NewTypingRefresher(50*time.Millisecond, time.Second, b.sendTyping, nil)
+	b.typing = chanlib.NewTypingRefresher(50*time.Millisecond, time.Second, b.sendTyping)
 	if cfg.AssistantName != "" {
 		b.mentionRe = regexp.MustCompile(
 			fmt.Sprintf(`(?i)^@%s\b`, regexp.QuoteMeta(cfg.AssistantName)))

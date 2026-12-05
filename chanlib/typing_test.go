@@ -19,7 +19,7 @@ func TestTypingStopWaitsForEagerSend(t *testing.T) {
 			close(entered)
 			<-release
 			return true
-		}, nil)
+		})
 		go func() { r.Set("chat", true); close(setDone) }()
 		<-entered
 		go func() { r.Stop(); close(stopped) }()
@@ -37,10 +37,8 @@ func TestTypingStopWaitsForEagerSend(t *testing.T) {
 
 func TestTypingRefresher_RefreshesUntilStopped(t *testing.T) {
 	var sends atomic.Int32
-	var clears atomic.Int32
 	r := NewTypingRefresher(20*time.Millisecond, time.Second,
 		func(string) bool { sends.Add(1); return true },
-		func(string) { clears.Add(1) },
 	)
 
 	r.Set("jid1", true)
@@ -52,9 +50,6 @@ func TestTypingRefresher_RefreshesUntilStopped(t *testing.T) {
 
 	if got := sends.Load(); got < 3 {
 		t.Errorf("sends = %d, want >= 3", got)
-	}
-	if got := clears.Load(); got != 1 {
-		t.Errorf("clears = %d, want 1", got)
 	}
 
 	// After stop, no more sends should arrive.
@@ -69,7 +64,6 @@ func TestTypingRefresher_MaxTTLCap(t *testing.T) {
 	var sends atomic.Int32
 	r := NewTypingRefresher(10*time.Millisecond, 50*time.Millisecond,
 		func(string) bool { sends.Add(1); return true },
-		nil,
 	)
 
 	r.Set("jid1", true)
@@ -89,45 +83,15 @@ func TestTypingRefresher_MaxTTLCap(t *testing.T) {
 	}
 }
 
-func TestTypingRefresher_MaxTTLCallsClear(t *testing.T) {
-	var clears atomic.Int32
-	r := NewTypingRefresher(10*time.Millisecond, 50*time.Millisecond,
-		func(string) bool { return true },
-		func(string) { clears.Add(1) },
-	)
-
-	r.Set("jid1", true)
-	time.Sleep(200 * time.Millisecond) // well past maxTTL
-
-	if got := clears.Load(); got != 1 {
-		t.Errorf("clears after maxTTL = %d, want 1", got)
-	}
-}
-
-func TestTypingRefresher_NilClearSafe(t *testing.T) {
-	r := NewTypingRefresher(10*time.Millisecond, 50*time.Millisecond,
-		func(string) bool { return true },
-		nil,
-	)
-	// Should not panic with nil clear on any path.
-	r.Set("jid1", true)
-	time.Sleep(100 * time.Millisecond) // maxTTL fires
-	r.Set("jid2", true)
-	r.Set("jid2", false) // explicit off
-}
-
 func TestTypingRefresher_PerJIDIsolation(t *testing.T) {
 	var mu sync.Mutex
 	sends := map[string]int{}
-	r := NewTypingRefresher(15*time.Millisecond, time.Second,
-		func(jid string) bool {
-			mu.Lock()
-			sends[jid]++
-			mu.Unlock()
-			return true
-		},
-		nil,
-	)
+	r := NewTypingRefresher(15*time.Millisecond, time.Second, func(jid string) bool {
+		mu.Lock()
+		sends[jid]++
+		mu.Unlock()
+		return true
+	})
 
 	r.Set("jidA", true)
 	r.Set("jidB", true)
@@ -150,10 +114,7 @@ func TestTypingRefresher_PerJIDIsolation(t *testing.T) {
 
 func TestTypingRefresher_ReentrantSetOn(t *testing.T) {
 	var sends atomic.Int32
-	r := NewTypingRefresher(20*time.Millisecond, time.Second,
-		func(string) bool { sends.Add(1); return true },
-		nil,
-	)
+	r := NewTypingRefresher(20*time.Millisecond, time.Second, func(string) bool { sends.Add(1); return true })
 
 	// Two Set(true) in a row should cancel the first loop and start a fresh one.
 	r.Set("jid1", true)
@@ -172,10 +133,7 @@ func TestTypingRefresher_ReentrantSetOn(t *testing.T) {
 
 func TestTypingRefresher_StopAllOnShutdown(t *testing.T) {
 	var sends atomic.Int32
-	r := NewTypingRefresher(15*time.Millisecond, time.Second,
-		func(string) bool { sends.Add(1); return true },
-		nil,
-	)
+	r := NewTypingRefresher(15*time.Millisecond, time.Second, func(string) bool { sends.Add(1); return true })
 
 	r.Set("jidA", true)
 	r.Set("jidB", true)
@@ -191,10 +149,7 @@ func TestTypingRefresher_StopAllOnShutdown(t *testing.T) {
 
 func TestTypingRefresher_StopsOnSendError(t *testing.T) {
 	var sends atomic.Int32
-	r := NewTypingRefresher(20*time.Millisecond, time.Second,
-		func(string) bool { sends.Add(1); return false },
-		nil,
-	)
+	r := NewTypingRefresher(20*time.Millisecond, time.Second, func(string) bool { sends.Add(1); return false })
 
 	r.Set("jid1", true)
 	time.Sleep(80 * time.Millisecond)
@@ -211,13 +166,10 @@ func TestTypingRefresher_EagerSendFailureStartsLoop(t *testing.T) {
 	// subsequent ticks. This is the fix for "typing dead when first API call
 	// hits a transient error."
 	var sends atomic.Int32
-	r := NewTypingRefresher(20*time.Millisecond, time.Second,
-		func(string) bool {
-			n := sends.Add(1)
-			return n != 1 // first (eager) call fails; loop ticks succeed
-		},
-		nil,
-	)
+	r := NewTypingRefresher(20*time.Millisecond, time.Second, func(string) bool {
+		n := sends.Add(1)
+		return n != 1 // first (eager) call fails; loop ticks succeed
+	})
 
 	r.Set("jid1", true)
 	time.Sleep(100 * time.Millisecond) // several loop ticks
