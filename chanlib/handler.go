@@ -603,42 +603,45 @@ func handleUnpin(bot BotHandler) http.HandlerFunc {
 	}
 }
 
-// staleThresholds: /health flips to stale when lastInboundAt is older than this.
-// email: IDLE+poll-fallback is lumpier.
-var staleThresholds = map[string]time.Duration{
-	"email": 10 * time.Minute,
-}
-
+// staleThreshold is how long an adapter's inbound may stay quiet before it
+// reads as stale. Email's IDLE+poll fallback is lumpier.
+//
 // Stale inbound is informational only: a quiet-but-connected channel is
 // normal, so /health stays 200 with status=stale. Platform-link death is
 // isConnected() (503), which each adapter drives from its own liveness probe
 // — slakd via auth.test, not silence; a quiet workspace must not 503.
-const defaultStaleThreshold = 5 * time.Minute
+func staleThreshold(name string) time.Duration {
+	if name == "email" {
+		return 10 * time.Minute
+	}
+	return 5 * time.Minute
+}
+
+// adapterStatus is the one reading of an adapter's state that /health and the
+// dashboard both render: disconnected, stale or ok.
+func adapterStatus(name string, connected bool, last int64) string {
+	switch {
+	case !connected:
+		return "disconnected"
+	case last > 0 && time.Now().Unix()-last > int64(staleThreshold(name).Seconds()):
+		return "stale"
+	}
+	return "ok"
+}
 
 func handleHealth(name string, prefixes []string, isConnected func() bool, lastInboundAt func() int64, st *chanstore.Store) http.HandlerFunc {
-	threshold := defaultStaleThreshold
-	if t, ok := staleThresholds[name]; ok {
-		threshold = t
-	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		status, code := "ok", http.StatusOK
 		last := lastInboundAt()
-		var staleSec int64
-		switch {
-		case !isConnected():
-			status, code = "disconnected", http.StatusServiceUnavailable
-		default:
-			staleSec = time.Now().Unix() - last
-			if last > 0 && staleSec > int64(threshold.Seconds()) {
-				status = "stale"
-			}
+		status, code := adapterStatus(name, isConnected(), last), http.StatusOK
+		if status == "disconnected" {
+			code = http.StatusServiceUnavailable
 		}
 		resp := map[string]any{
 			"status": status, "name": name, "jid_prefixes": prefixes,
 			"last_inbound_at": last,
 		}
 		if status == "stale" {
-			resp["stale_seconds"] = staleSec
+			resp["stale_seconds"] = time.Now().Unix() - last
 		}
 		// Inbound routd has not accepted yet (BUGS L25). Reported, not fatal:
 		// the sweep is working through it and the adapter is otherwise healthy.

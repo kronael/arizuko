@@ -70,19 +70,6 @@ func TestStatusDistinguishesStaleFromDownAndOk(t *testing.T) {
 	}
 }
 
-// The page and /health must not disagree about when an adapter went quiet, so
-// the threshold comes from the same table.
-func TestStaleThresholdMatchesTheHealthEndpoint(t *testing.T) {
-	for name, want := range staleThresholds {
-		if got := staleThresholdFor(name); got != want {
-			t.Errorf("%s: dashboard threshold %v, /health uses %v", name, got, want)
-		}
-	}
-	if got := staleThresholdFor("no-such-adapter"); got != defaultStaleThreshold {
-		t.Errorf("unknown adapter threshold = %v, want the default %v", got, defaultStaleThreshold)
-	}
-}
-
 // Deployed, the adapter page is operator-only (dashd/README.md), and the operator scope
 // counts only behind proxyd's transit bearer. Eight adapters inherit this one
 // handler, so the third case below is eight surfaces at once (BUGS L270).

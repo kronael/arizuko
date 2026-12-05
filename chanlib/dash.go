@@ -71,13 +71,7 @@ func handleAdapterDash(name string, prefixes []string, bot BotHandler,
 // "healthchecks green but the agent doesn't reply" case — and collapsing it
 // into ok or disconnected loses the only signal that distinguishes them.
 func adapterOverview(name string, prefixes []string, connected bool, last int64) string {
-	status := "disconnected"
-	switch {
-	case connected && last > 0 && time.Since(time.Unix(last, 0)) > staleThresholdFor(name):
-		status = "stale"
-	case connected:
-		status = "ok"
-	}
+	status := adapterStatus(name, connected, last)
 	inbound := "never"
 	if last > 0 {
 		inbound = time.Unix(last, 0).UTC().Format(time.RFC3339)
@@ -103,15 +97,6 @@ func tileState(status string) string {
 	default:
 		return "err"
 	}
-}
-
-// staleThresholdFor returns the adapter's staleness window, falling back to
-// /health's own default so the page and /health cannot disagree.
-func staleThresholdFor(name string) time.Duration {
-	if t, ok := staleThresholds[name]; ok {
-		return t
-	}
-	return defaultStaleThreshold
 }
 
 // capStrip renders which verbs this adapter really implements, PROBED rather
