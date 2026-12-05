@@ -204,6 +204,9 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 	if err := db.Store.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
+	if err := db.RemoveMembership("folder:"+folder, store.RoleMember); err != nil {
+		t.Fatal(err)
+	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})
 	if _, err := db.OpenTurnContext("t1", folder, "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
