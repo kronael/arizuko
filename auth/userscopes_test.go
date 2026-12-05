@@ -191,8 +191,8 @@ func TestMembershipReadFailureRefuses(t *testing.T) {
 	if _, err := auth.CheckHold(s, c, "send", "atlas", nil); err == nil {
 		t.Error("CheckHold answered without an error on an unreadable membership table")
 	}
-	if got := auth.ShellEnvKeys(s, c, "atlas", []string{"K"}); len(got) != 0 {
-		t.Errorf("ShellEnvKeys = %v, want none", got)
+	if _, _, err := auth.ReadPolicy(s, c); err == nil {
+		t.Error("ReadPolicy answered without an error")
 	}
 	if _, err := auth.UserScopes(s, "u1"); err == nil {
 		t.Error("UserScopes answered without an error")

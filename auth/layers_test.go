@@ -56,7 +56,7 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 	if mustHold(t, s, c, "reply", "w", nil) {
 		t.Fatal("operator wildcard holds reply")
 	}
-	if keys := auth.ShellEnvKeys(s, c, "w", []string{"SECRET"}); len(keys) != 0 {
+	if keys := shellEnvKeys(t, s, c, "w", []string{"SECRET"}); len(keys) != 0 {
 		t.Fatalf("operator wildcard grants secrets: %v", keys)
 	}
 	if err := authDelegateForTest(s, c.Principal, []core.ACLRow{{Principal: "user:other", Action: "mcp:send", Scope: "w", Effect: store.EffectAllow}}); err != nil {

@@ -179,7 +179,7 @@ Three reads stay single-axis on `folder:<folder>`, and each for its own reason:
   call. They are decided once
   per spawn; letting whoever spoke change what the container is mounted with
   makes the sandbox a function of the conversation.
-- **`auth.ShellEnvKeys`** hands a folder secret into the agent's shell. Folding a
+- **`auth.Policy.ShellEnvKeys`** hands a folder secret into the agent's shell. Folding a
   person in would put their credentials in a container they do not control.
 - **`auth.CheckHold`** answers "must this wait for a human?". Whether a call is
   held is a property of the folder's policy, not of who asked.

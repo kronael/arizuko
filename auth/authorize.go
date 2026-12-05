@@ -649,19 +649,6 @@ const ShellEnvPrefix = store.ShellEnvPrefix
 // elevation, both of which confer everything (BUGS L230).
 const ExtScopePrefix = "ext:"
 
-// ShellEnvKeys returns the keys the caller may read from the shell environment.
-func ShellEnvKeys(s *store.Store, caller Caller, scope string, keys []string) []string {
-	if s == nil || caller.Principal == "" || len(keys) == 0 {
-		return nil
-	}
-	p, _, err := ReadPolicy(s, caller)
-	if err != nil {
-		slog.Error("shell env: policy read failed", "err", err)
-		return nil
-	}
-	return p.ShellEnvKeys(scope, keys)
-}
-
 // ShellEnvKeys returns the keys the policy's caller may read from the shell
 // environment at scope.
 func (p Policy) ShellEnvKeys(scope string, keys []string) []string {

@@ -45,8 +45,11 @@ func TestGrantActionSubmission(t *testing.T) {
 				t.Errorf("valid action persisted %d rows", n)
 			}
 			if action == "shell:env:CUSTOM_TOKEN" {
-				keys := auth.ShellEnvKeys(store.NewOver(db),
-					auth.Caller{Principal: "folder:team"}, "team", []string{"CUSTOM_TOKEN"})
+				p, _, err := auth.ReadPolicy(store.NewOver(db), auth.Caller{Principal: "folder:team"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				keys := p.ShellEnvKeys("team", []string{"CUSTOM_TOKEN"})
 				if len(keys) != 1 || keys[0] != "CUSTOM_TOKEN" {
 					t.Errorf("shell resolver omitted the custom key: %v", keys)
 				}

@@ -128,19 +128,25 @@ func TestGrantActionReachesShellEnv(t *testing.T) {
 	s := newMem(t)
 	var out bytes.Buffer
 
+	shellKeys := func() []string {
+		p, _, err := auth.ReadPolicy(s, auth.Caller{Principal: "folder:atlas"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.ShellEnvKeys("atlas", []string{"GITHUB_TOKEN"})
+	}
+
 	if err := runGrant(s, core.ACLRow{Principal: "folder:atlas", Scope: "atlas"}, &out); err != nil {
 		t.Fatalf("admin grant: %v", err)
 	}
-	if got := auth.ShellEnvKeys(s, auth.Caller{Principal: "folder:atlas"}, "atlas",
-		[]string{"GITHUB_TOKEN"}); len(got) != 0 {
+	if got := shellKeys(); len(got) != 0 {
 		t.Fatalf("an admin grant must not confer a shell credential, got %v", got)
 	}
 
 	if err := runGrant(s, core.ACLRow{Principal: "folder:atlas", Scope: "atlas", Action: auth.ShellEnvPrefix + "GITHUB_TOKEN"}, &out); err != nil {
 		t.Fatalf("shell:env grant: %v", err)
 	}
-	if got := auth.ShellEnvKeys(s, auth.Caller{Principal: "folder:atlas"}, "atlas",
-		[]string{"GITHUB_TOKEN"}); len(got) != 1 {
+	if got := shellKeys(); len(got) != 1 {
 		t.Fatalf("explicit shell:env grant did not confer the key, got %v", got)
 	}
 }
