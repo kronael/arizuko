@@ -38,10 +38,6 @@ const (
 	routeTokensActionRevoke    = resreg.Action("revoke")
 )
 
-// routeTokensMCPNames is the action→flat-tool-name map, single-sourced in
-// resreg/resources; the Gate's lookup and the handler's slog tool-name source.
-var routeTokensMCPNames = resources.RouteTokensMCPNames
-
 // routeTokensResource is the single renderer for BOTH faces: the agent's token
 // tools and the operator REST face tokens_http.go mounts from this resource.
 func (s *Server) routeTokensResource() resreg.Resource {
@@ -109,7 +105,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 				url += "/"
 			}
 		}
-		slog.Info(routeTokensMCPNames[x.Action], "folder", folder, "target", target, "jid", jid)
+		slog.Info(resources.RouteTokensMCPNames[x.Action], "folder", folder, "target", target, "jid", jid)
 		return map[string]any{"token": raw, "jid": jid, "url": url}, nil
 
 	case routeTokensActionIssuePair:
@@ -160,7 +156,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 func (s *Server) routeTokensPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.routeTokensResource()
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := routeTokensMCPNames[x.Action]
+		name := resources.RouteTokensMCPNames[x.Action]
 		// The target is the folder a minted token points at, else the owner
 		// folder (list/revoke are owner-scoped). Minting a public endpoint is
 		// default-deny (not in role:member): /root or an operator-delegated

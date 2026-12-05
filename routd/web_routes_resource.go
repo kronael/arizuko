@@ -28,10 +28,6 @@ import (
 	"github.com/kronael/arizuko/store"
 )
 
-// webRoutesMCPNames is the action→flat-tool-name map, single-sourced in
-// resreg/resources; the Gate's action→policy-name lookup.
-var webRoutesMCPNames = resources.WebRoutesMCPNames
-
 // webRoutesResource is the single renderer for the three web_route tools.
 // Endpoints exist only to drive deriveMCPTools; the REST face is not mounted
 // from this resource.
@@ -172,7 +168,7 @@ func (s *Server) shadowedFolders(pathPrefix, caller string) ([]string, error) {
 func (s *Server) webRoutesPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.webRoutesResource()
 	// The tools act on the caller's OWN folder; one evaluator.
-	res.Gate = agentScopeGate(webRoutesMCPNames, folder, authorize, ": not permitted")
+	res.Gate = agentScopeGate(resources.WebRoutesMCPNames, folder, authorize, ": not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }
 

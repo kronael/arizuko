@@ -18,10 +18,6 @@ import (
 	"github.com/kronael/arizuko/store"
 )
 
-// aclMCPNames is the action→flat-tool-name map, single-sourced in
-// resreg/resources; the Gate's action→policy-name lookup.
-var aclMCPNames = resources.ACLMCPNames
-
 // aclResource is the acl agent-face Resource. No RowType: args are the exact
 // wire shapes, single-sourced in resreg/resources.
 type grantCheck func(resreg.Execution, auth.Mutation) (objstore.Version, error)
@@ -159,10 +155,10 @@ func proveACL(x resreg.Execution, check grantCheck, row core.ACLRow, remove bool
 // aclPostBuild mounts the ACL tools with the turn’s policy and visibility.
 func (s *Server) aclPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool, t turnMCP) func(*mcpserver.MCPServer) {
 	res := s.aclResource(func(x resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		return auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{Action: "mcp:" + aclMCPNames[x.Action], Scope: x.Args.Str("scope")}, m)
+		return auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{Action: "mcp:" + resources.ACLMCPNames[x.Action], Scope: x.Args.Str("scope")}, m)
 	})
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		if x.Action == resreg.ActionList && !authorize(x.Args.Str("folder"), "mcp:"+aclMCPNames[x.Action], nil) {
+		if x.Action == resreg.ActionList && !authorize(x.Args.Str("folder"), "mcp:"+resources.ACLMCPNames[x.Action], nil) {
 			return resreg.Errorf(http.StatusForbidden, "list_acl: not permitted")
 		}
 		return nil

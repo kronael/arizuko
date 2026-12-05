@@ -24,9 +24,6 @@ import (
 // tree, and a folder-scoped grant (`acme/**`) does not glob-match it.
 const installedPackagesScope = "**"
 
-// installedPackagesMCPNames is single-sourced in resreg/resources.
-var installedPackagesMCPNames = resources.InstalledPackagesMCPNames
-
 // installedPackagesResource is the single renderer for both faces. Store is
 // non-nil so resreg runs the Gate at all — a nil Store marks a forwarder, and
 // invoke skips authorization for those.
@@ -65,7 +62,7 @@ func (s *Server) installedPackagesRESTGate(x resreg.Execution, _ string, _ map[s
 // reaches it.
 func (s *Server) installedPackagesPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.installedPackagesResource()
-	res.Gate = agentScopeGate(installedPackagesMCPNames, installedPackagesScope, authorize,
+	res.Gate = agentScopeGate(resources.InstalledPackagesMCPNames, installedPackagesScope, authorize,
 		" reads instance-wide package state: not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }

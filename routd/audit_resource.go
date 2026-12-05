@@ -21,9 +21,6 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 )
 
-// auditMCPNames is single-sourced in resreg/resources.
-var auditMCPNames = resources.AuditMCPNames
-
 // auditResource is the single renderer for both faces. Store is non-nil so
 // resreg runs the Gate at all — a nil Store marks a forwarder, and invoke
 // skips authorization for those.
@@ -58,7 +55,7 @@ func (s *Server) auditRESTGate(x resreg.Execution, _ string, _ map[string]string
 // row is folder-shaped.
 func (s *Server) auditPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.auditResource()
-	res.Gate = agentScopeGate(auditMCPNames, folder, authorize,
+	res.Gate = agentScopeGate(resources.AuditMCPNames, folder, authorize,
 		" reads this folder's audit trail: not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }

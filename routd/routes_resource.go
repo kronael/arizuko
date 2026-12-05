@@ -39,11 +39,6 @@ const (
 	routesActionDelete = resreg.Action("delete")
 )
 
-// routesMCPNames is the action→flat-tool-name map, single-sourced in
-// resreg/resources so the socket, /openapi.json and dashd's tool browser read
-// one owner.
-var routesMCPNames = resources.RoutesMCPNames
-
 // containFn is the per-face containment seam the shared routes/scheduled_tasks
 // handlers call for one (action, target). resreg carries no auth policy of its
 // own; each face closes over its own rule — the agent over auth.Authorize on
@@ -162,7 +157,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 			"route seq=%d target=%q match=%q was created under this call; ask again for its id",
 			route.Seq, route.Target, route.Match)
 		rid, err := s.db.PutRouteInto(ctx, x.Writes, route, x.Caller.Sub,
-			routesMCPNames[routesActionAdd], raced)
+			resources.RoutesMCPNames[routesActionAdd], raced)
 		if errors.Is(err, store.ErrWebJIDRouted) {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
@@ -218,7 +213,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 			}
 		}
 		if err := s.db.ReplaceFolderRoutesInto(ctx, x.Writes, folder, routes,
-			x.Caller.Sub, routesMCPNames[routesActionSet]); err != nil {
+			x.Caller.Sub, resources.RoutesMCPNames[routesActionSet]); err != nil {
 			if errors.Is(err, store.ErrWebJIDRouted) {
 				return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 			}
@@ -273,7 +268,7 @@ func (s *Server) routesPostBuild(folder, callerSub string, authorize authorizeFn
 	// One evaluator on the resolved target: the caller must hold mcp:<name>
 	// scoped to cover it; /root elevates via authorize's allow-all.
 	contain := func(_ resreg.Caller, a resreg.Action, target string) error {
-		name := routesMCPNames[a]
+		name := resources.RoutesMCPNames[a]
 		target = core.ParseRouteTarget(target).Folder
 		if !authorize(target, "mcp:"+name, nil) {
 			return resreg.Errorf(http.StatusForbidden, "%s on %s: not permitted", name, target)

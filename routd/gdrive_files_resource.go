@@ -29,8 +29,6 @@ const (
 	gdriveFilesActionRevoke   = resreg.Action("revoke")
 )
 
-var gdriveFilesMCPNames = resources.GDriveFilesMCPNames
-
 func (s *Server) gdriveFilesResource() resreg.Resource {
 	r := resreg.Mount(resources.GDriveFilesName)
 	r.Handler = s.gdriveFilesHandler
@@ -113,7 +111,7 @@ func (s *Server) mountGDriveFiles(mux *http.ServeMux) {
 func (s *Server) gdriveFilesPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.gdriveFilesResource()
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := gdriveFilesMCPNames[x.Action]
+		name := resources.GDriveFilesMCPNames[x.Action]
 		target := folder
 		if x.Action == gdriveFilesActionRegister {
 			if t := strings.TrimSpace(x.Args.Str("target_folder")); t != "" {

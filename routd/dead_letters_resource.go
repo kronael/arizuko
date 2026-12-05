@@ -24,9 +24,6 @@ import (
 
 const actionReplay = resreg.Action("replay")
 
-// deadLettersMCPNames is single-sourced in resreg/resources.
-var deadLettersMCPNames = resources.DeadLettersMCPNames
-
 // deadLettersResource is the single renderer for both faces. Store is non-nil
 // so resreg runs the Gate and opens the replay tx.
 func (s *Server) deadLettersResource() resreg.Resource {
@@ -67,7 +64,7 @@ func (s *Server) deadLettersRESTGate(x resreg.Execution, _ string, _ map[string]
 // agent's OWN folder: replaying one re-sends its own message.
 func (s *Server) deadLettersPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.deadLettersResource()
-	res.Gate = agentScopeGate(deadLettersMCPNames, folder, authorize,
+	res.Gate = agentScopeGate(resources.DeadLettersMCPNames, folder, authorize,
 		" acts on this folder's undelivered messages: not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }

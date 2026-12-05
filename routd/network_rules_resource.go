@@ -27,9 +27,6 @@ const (
 	networkActionDeny  = resreg.Action("deny")
 )
 
-// networkMCPNames is single-sourced in resreg/resources.
-var networkMCPNames = resources.NetworkRulesMCPNames
-
 // networkRulesResource is the single renderer for the agent's three egress
 // tools; the REST face is not mounted from it (network is agent-only).
 func (s *Server) networkRulesResource() resreg.Resource {
@@ -108,7 +105,7 @@ func networkTargetFolder(args resreg.Args, socketFolder string) string {
 func (s *Server) networkRulesPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.networkRulesResource()
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := networkMCPNames[x.Action]
+		name := resources.NetworkRulesMCPNames[x.Action]
 		// One evaluator on the TARGET folder: only an operator-delegated
 		// `mcp:<name>` scoped to cover it, or /root (5/33-paths-roles decision 8).
 		target := networkTargetFolder(x.Args, folder)

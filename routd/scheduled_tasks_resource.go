@@ -34,8 +34,6 @@ const (
 	tasksActionPatch = resreg.Action("patch")
 )
 
-var tasksMCPNames = resources.ScheduledTasksMCPNames
-
 func (s *Server) scheduledTasksResource(contain containFn, elevated bool) resreg.Resource {
 	r := resreg.Mount(resources.ScheduledTasksName)
 	r.Store = s.db.Store
@@ -201,7 +199,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 func (s *Server) scheduledTasksPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool, callerID auth.Identity) func(*mcpserver.MCPServer) {
 
 	contain := func(_ resreg.Caller, a resreg.Action, target string) error {
-		name := tasksMCPNames[a]
+		name := resources.ScheduledTasksMCPNames[a]
 		if !authorize(target, "mcp:"+name, nil) {
 			return resreg.Errorf(http.StatusForbidden, "%s on %s: not permitted", name, target)
 		}

@@ -19,7 +19,7 @@ func TestCaseRequiresTheRegisteredTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"chat-entrypoint":   "mcp:" + routeTokensMCPNames[routeTokensActionIssueChat],
+		"chat-entrypoint":   "mcp:" + resources.RouteTokensMCPNames[routeTokensActionIssueChat],
 		"web-route":         "mcp:" + resources.WebRoutesMCPNames[resreg.ActionCreate],
 		"web-route-private": "mcp:" + resources.WebRoutesMCPNames[resreg.ActionCreate],
 	}

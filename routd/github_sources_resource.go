@@ -28,8 +28,6 @@ const (
 	githubSourcesActionRevoke   = resreg.Action("revoke")
 )
 
-var githubSourcesMCPNames = resources.GitHubSourcesMCPNames
-
 func (s *Server) githubSourcesResource() resreg.Resource {
 	r := resreg.Mount(resources.GitHubSourcesName)
 	r.Handler = s.githubSourcesHandler
@@ -125,7 +123,7 @@ func (s *Server) mountGitHubSources(mux *http.ServeMux) {
 func (s *Server) githubSourcesPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.githubSourcesResource()
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := githubSourcesMCPNames[x.Action]
+		name := resources.GitHubSourcesMCPNames[x.Action]
 		target := folder
 		if x.Action == githubSourcesActionRegister {
 			if !authorize("**", "admin", nil) {
