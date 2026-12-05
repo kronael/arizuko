@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -346,11 +347,8 @@ func (d *dash) handleGroupSettingsSave(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
 	}
-	agent := r.FormValue("agent")
-	var agentValue json.RawMessage = []byte("1")
-	if agent != "" {
-		agentValue, _ = json.Marshal(agent)
-	}
+	agent := cmp.Or(r.FormValue("agent"), "ant")
+	agentValue, _ := json.Marshal(agent)
 	open, _ := json.Marshal(r.FormValue("open") == "1")
 	msgs, _ := json.Marshal(clearableNum(r.FormValue("observe_window_messages")))
 	chars, _ := json.Marshal(clearableNum(r.FormValue("observe_window_chars")))

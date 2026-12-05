@@ -220,9 +220,9 @@ func TestGroupHarnessDashboard(t *testing.T) {
 		t.Fatalf("save audit = %+v, want one new mutation by user:alice", rows)
 	}
 
-	// Blank optional fields are omitted from the document.
-	if w = save(url.Values{"harness_backend": {" claude "}}); w.Code != 303 || string(stored().Harness) != `{"backend":"claude"}` {
-		t.Fatalf("blank optionals: %d %s", w.Code, stored().Harness)
+	// Blank optional fields are omitted from the document; a blank Agent names ant.
+	if w = save(url.Values{"harness_backend": {" claude "}}); w.Code != 303 || string(stored().Harness) != `{"backend":"claude"}` || stored().Agent != "ant" {
+		t.Fatalf("blank optionals: %d %s agent=%q", w.Code, stored().Harness, stored().Agent)
 	}
 
 	// Blank backend with the control unset: refused, nothing written.
