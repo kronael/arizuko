@@ -791,9 +791,6 @@ func loadGates(db *store.Store) ([]gate, error) {
 }
 
 func gateFromKey(key string, limit int) gate {
-	if key == "*" {
-		return gate{kind: "*", limitPerDay: limit}
-	}
 	kind, param, _ := strings.Cut(key, ":")
 	return gate{kind: kind, param: param, limitPerDay: limit}
 }
