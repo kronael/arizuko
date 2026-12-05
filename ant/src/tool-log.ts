@@ -25,39 +25,26 @@ export interface ToolLogLine {
   error?: string;
 }
 
+const SUMMARY_KEYS = new Map<string, string[]>([
+  ['Bash', ['command']],
+  ['Read', ['file_path']],
+  ['Write', ['file_path']],
+  ['Edit', ['file_path']],
+  ['NotebookEdit', ['file_path']],
+  ['Glob', ['pattern']],
+  ['Grep', ['pattern']],
+  ['WebFetch', ['url', 'query']],
+  ['WebSearch', ['url', 'query']],
+  ['Task', ['description']],
+]);
+
 export function summarizeArgs(toolName: string, toolInput: unknown): string {
   if (!toolInput || typeof toolInput !== 'object') return '';
   const ti = toolInput as Record<string, unknown>;
-  switch (toolName) {
-    case 'Bash': {
-      const cmd = typeof ti.command === 'string' ? ti.command : '';
-      return cmd.slice(0, ARG_SUMMARY_MAX);
-    }
-    case 'Read':
-    case 'Write':
-    case 'Edit':
-    case 'NotebookEdit': {
-      const fp = typeof ti.file_path === 'string' ? ti.file_path : '';
-      return fp.slice(0, ARG_SUMMARY_MAX);
-    }
-    case 'Glob':
-    case 'Grep': {
-      const pat = typeof ti.pattern === 'string' ? ti.pattern : '';
-      return pat.slice(0, ARG_SUMMARY_MAX);
-    }
-    case 'WebFetch':
-    case 'WebSearch': {
-      const q = typeof ti.url === 'string' ? ti.url
-        : typeof ti.query === 'string' ? ti.query : '';
-      return q.slice(0, ARG_SUMMARY_MAX);
-    }
-    case 'Task': {
-      const desc = typeof ti.description === 'string' ? ti.description : '';
-      return desc.slice(0, ARG_SUMMARY_MAX);
-    }
-    default:
-      return '';
-  }
+  const value = (SUMMARY_KEYS.get(toolName) ?? [])
+    .map((k) => ti[k])
+    .find((v) => typeof v === 'string');
+  return typeof value === 'string' ? value.slice(0, ARG_SUMMARY_MAX) : '';
 }
 
 export function buildToolLogLine(
