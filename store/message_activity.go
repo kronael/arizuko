@@ -124,7 +124,7 @@ func (s *Store) DailyVolume(ctx context.Context, days int) (map[string]int, erro
 	from := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: MessageActivity, Partition: activityPartition,
-		Key:     objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampAt(from)},
+		Key:     objstore.KeyPredicate{Op: objstore.GeKey, Value: core.TS(from)},
 		Where:   []objstore.Cmp{{Attr: attrActBot, Op: objstore.Absent}},
 		Project: []string{},
 	})
@@ -149,7 +149,7 @@ func (s *Store) SweepActivity(ctx context.Context, now time.Time) (int, error) {
 	cutoff := now.Add(-ActivityRetention)
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: MessageActivity, Partition: activityPartition,
-		Key:     objstore.KeyPredicate{Op: objstore.LtKey, Value: msgStampAt(cutoff)},
+		Key:     objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(cutoff)},
 		Project: []string{},
 	})
 	if err != nil {

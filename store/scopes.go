@@ -105,10 +105,6 @@ func (s *Store) TryWriteEntities(ctx context.Context, checks []objstore.Check,
 	return s.Obj().GuardedBatch(ctx, checks, withBumps(writes))
 }
 
-func (s *Store) tryWriteEntitiesAt(ctx context.Context, version objstore.Version, writes []objstore.Write) (bool, error) {
-	return s.tryWriteOwnerEntitiesAt(ctx, OwnerRoutd, version, writes)
-}
-
 func (s *Store) tryWriteOwnerEntitiesAt(ctx context.Context, owner string, version objstore.Version, writes []objstore.Write) (bool, error) {
 	batch := withBumps(writes)
 	if version != "" {

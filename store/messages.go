@@ -102,8 +102,6 @@ func CursorInstant(cursor string) (time.Time, bool) {
 	return t, err == nil
 }
 
-func msgStampAt(t time.Time) string { return core.TS(t) }
-
 func msgStampPast(t time.Time) string { return core.TS(t) + string(KeySep[0]+1) }
 
 // MessageKey is the coordinate of one message, built from the values a caller
@@ -484,7 +482,7 @@ func (s *Store) MessagesBefore(jid string, before time.Time, limit int) ([]core.
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: Messages, Partition: jid,
-		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: msgStampAt(before)},
+		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(before)},
 		Descending: true, Limit: limit,
 	})
 	if err != nil {
@@ -505,7 +503,7 @@ func (s *Store) MessagesByThread(jid, topic string, before time.Time,
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: Messages, Partition: jid,
-		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: msgStampAt(before)},
+		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(before)},
 		Where:      []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: attrMsgVerb, Op: objstore.Ne, Value: verbStatus}},
 		Descending: true, Limit: limit,
 	})
@@ -515,12 +513,10 @@ func (s *Store) MessagesByThread(jid, topic string, before time.Time,
 	return messagesFrom(items), nil
 }
 
-func webChatJID(folder string) string { return groupfolder.WebJID(folder) }
-
 // MessagesByTopic is MessagesByThread on a folder's web chat.
 func (s *Store) MessagesByTopic(folder, topic string, before time.Time,
 	limit int) ([]core.Message, error) {
-	return s.MessagesByThread(webChatJID(folder), topic, before, limit)
+	return s.MessagesByThread(groupfolder.WebJID(folder), topic, before, limit)
 }
 
 // MessagesSinceTopic answers one (chat, topic)'s messages strictly after an
@@ -625,7 +621,7 @@ const maxTopics = 100
 // grouping is the reader's; a web chat is one chat, which bounds it.
 func (s *Store) Topics(folder string) ([]TopicSummary, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Messages, Partition: webChatJID(folder),
+		Entity: Messages, Partition: groupfolder.WebJID(folder),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read %s's topics: %w", folder, err)

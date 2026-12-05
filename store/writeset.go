@@ -62,7 +62,7 @@ func (s *Store) Apply(ctx context.Context, ws *WriteSet, also ...objstore.Write)
 	if len(writes) == 0 {
 		return nil
 	}
-	committed, err := s.tryWriteEntitiesAt(ctx, ws.version, writes)
+	committed, err := s.tryWriteOwnerEntitiesAt(ctx, OwnerRoutd, ws.version, writes)
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 )
 
@@ -61,7 +62,7 @@ func scanCursor(before time.Time) string {
 	if before.IsZero() {
 		return ""
 	}
-	return msgStampAt(before)
+	return core.TS(before)
 }
 
 func (s *Store) pageBefore(ctx context.Context, entity, partition, cursor string,
