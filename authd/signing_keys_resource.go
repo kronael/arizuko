@@ -19,9 +19,6 @@ import (
 // (resreg/resources/signing_keys.go).
 func (s *server) signingKeysResource() resreg.Resource {
 	r := resreg.Mount(resources.SigningKeysName)
-	r.Authz = func(resreg.Caller, resreg.Action, resreg.Args) (string, map[string]string, error) {
-		return "", nil, nil
-	}
 	r.Gate = instanceWideGate("signing_keys", "read")
 	r.Handler = s.signingKeysHandler
 	r.Store = s.auditStore()

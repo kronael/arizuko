@@ -256,13 +256,8 @@ func normalisePath(v any) string {
 	return s
 }
 
-func routesAuthz(_ resreg.Caller, _ resreg.Action, _ resreg.Args) (string, map[string]string, error) {
-	return "", nil, nil
-}
-
 func routesResourceDecl(rr *routesResource) resreg.Resource {
 	r := resreg.Mount(resources.ProxydRoutesName)
-	r.Authz = routesAuthz
 	r.Handler = rr.handle
 	r.Store = rr.st
 	return r
