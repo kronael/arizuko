@@ -1236,8 +1236,3 @@ func BySubsystem(subsystem string) []*Resource {
 	}
 	return out
 }
-
-// reset clears the registry. Test-only.
-func reset() {
-	registry = nil
-}

@@ -71,7 +71,7 @@ func TestSplitDocumentsUsesTheYAMLBoundaryNotTheCharacters(t *testing.T) {
 // rule has something to catch.
 func twoSubsystems(t *testing.T) {
 	t.Helper()
-	reset()
+	registry = nil
 	Register(Resource{
 		Name: "testrows", Table: "testrows", DB: testSubsystem,
 		RowType: reflect.TypeFor[TestRow](), PKFields: []string{"Kind", "Name"},
@@ -185,7 +185,7 @@ type GroupRow struct {
 
 func folderEngine(t *testing.T) Backend {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t, objstore.IndexEntity, store.RoutdWork)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -256,7 +256,7 @@ func TestKnownFoldersUnionsTheLiveDBAndEveryManifest(t *testing.T) {
 }
 
 func TestKnownFoldersErrorsWhenGroupsIsNotRegistered(t *testing.T) {
-	reset()
+	registry = nil
 	if _, err := KnownFolders(On(dyntest.Store(t))); err == nil {
 		t.Fatal("KnownFolders succeeded with no groups resource; every folder would read as unknown")
 	}

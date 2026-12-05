@@ -27,7 +27,7 @@ import (
 // the state L267 was reproduced from.
 func halfMigrated(t *testing.T) (Backend, *Resource, *dynstore.Store) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	r := Register(Resource{
 		Name:          "entityrows",

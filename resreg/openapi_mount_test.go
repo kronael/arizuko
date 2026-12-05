@@ -42,7 +42,7 @@ func driftResource() Resource {
 // by-name anchor and the mux-derived set are comparing over one known thing.
 func registerDrift(t *testing.T) {
 	t.Helper()
-	reset()
+	registry = nil
 	Register(driftResource())
 }
 
@@ -153,7 +153,7 @@ func TestMountedResources_KeepsRealMount(t *testing.T) {
 // face stays out. RegisterREST skips MCPOnly, so nothing is mounted to derive
 // from — network_rules is entirely MCPOnly and drifted into a document once.
 func TestMountedResources_DropsMCPOnlyEndpoint(t *testing.T) {
-	reset()
+	registry = nil
 	r := driftResource()
 	r.Endpoints = append(r.Endpoints, Endpoint{Action: Action("custom"), MCPOnly: true})
 	Register(r)

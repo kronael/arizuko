@@ -44,7 +44,7 @@ const entitySubsystem = "entitytest"
 // version marker fails here the way it would fail at boot.
 func freshEntity(t *testing.T) (objstore.Store, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -428,7 +428,7 @@ func TestEntity_RegisterRefusesAMisdeclaredShape(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reset()
+			registry = nil
 			defer func() {
 				got := recover()
 				if got == nil {
@@ -447,7 +447,7 @@ func TestEntity_RegisterRefusesAMisdeclaredShape(t *testing.T) {
 // names, so an opener calls it unconditionally and the entity set follows the
 // registrations rather than a second list beside them.
 func TestEntity_EnsureSubsystemIsQuietWithNoEntityBackedResource(t *testing.T) {
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	Register(Resource{
 		Name:     "columnrows",
@@ -492,7 +492,7 @@ const compositeSep = "\x1f"
 
 func freshComposite(t *testing.T) (objstore.Store, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -653,7 +653,7 @@ func TestEntity_RegisterRefusesAMisdeclaredCoordinate(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reset()
+			registry = nil
 			defer func() {
 				got := recover()
 				if got == nil {
@@ -684,7 +684,7 @@ type PaddedRow struct {
 
 func freshPadded(t *testing.T) (Backend, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -797,7 +797,7 @@ func TestEntity_RegisterRefusesAMisplacedPadding(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reset()
+			registry = nil
 			defer func() {
 				got := recover()
 				if got == nil {
@@ -829,7 +829,7 @@ type StampedRow struct {
 
 func freshStamped(t *testing.T) (objstore.Store, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -916,7 +916,7 @@ type NumberedRow struct {
 
 func freshNumbered(t *testing.T) (Backend, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -984,7 +984,7 @@ func TestEntity_RegisterRefusesAMintedNumberOnAScopedResource(t *testing.T) {
 		Folder string `db:"folder"`
 		ID     int    `db:"id"`
 	}
-	reset()
+	registry = nil
 	defer func() {
 		got := recover()
 		if got == nil {
@@ -1019,7 +1019,7 @@ type FilteredRow struct {
 
 func freshFiltered(t *testing.T) (objstore.Store, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -1195,7 +1195,7 @@ type DefaultedRow struct {
 
 func freshDefaulted(t *testing.T) (objstore.Store, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -1275,7 +1275,7 @@ func TestEntity_DeclaredDefaultDoesNotEditTheManifest(t *testing.T) {
 // set carrying the key "bad".
 func freshValidated(t *testing.T) (Backend, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -1358,7 +1358,7 @@ const codecEntitySubsystem = "codecobj"
 // every body that only reads or writes ITEMS runs on both drivers.
 func freshCodecEntity(t *testing.T) (objstore.Store, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -1494,7 +1494,7 @@ func TestCodec_RegisterRefusesAMisdeclaredEncoding(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reset()
+			registry = nil
 			defer func() {
 				got := recover()
 				if got == nil {
@@ -1546,7 +1546,7 @@ type PrefixScopedRow struct {
 // database and returns it ready to apply.
 func registerScoped(t *testing.T, r Resource) (Backend, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -1703,7 +1703,7 @@ func TestEntity_ScopedApplyWipesOnAnEmptyList(t *testing.T) {
 // predicate: a key operator reaches a leading fragment, and the coordinate is
 // not an attribute a Where can filter on.
 func TestEntity_RegisterRefusesAScopeInsideACoordinate(t *testing.T) {
-	reset()
+	registry = nil
 	defer func() {
 		got := recover()
 		if got == nil {
@@ -1751,7 +1751,7 @@ func scanRows[T any](t *testing.T, be Backend, r *Resource) []T {
 // deliberately broken code because the collision has to fall in one window and
 // usually does not.
 func TestEntity_ScopedDeletesRideInsideTheClaim(t *testing.T) {
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)

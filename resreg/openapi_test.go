@@ -20,7 +20,7 @@ type oapiTestRow struct {
 
 func registerOAPI(t *testing.T) {
 	t.Helper()
-	reset()
+	registry = nil
 	Register(Resource{
 		Name:      "oapi_rows",
 		Table:     "oapi_rows",
@@ -159,7 +159,7 @@ func TestOpenAPI_StandardErrors(t *testing.T) {
 // is what let a daemon document a sibling daemon's resource (BUGS F33); it is
 // now the mux, so `first` cannot appear on a daemon that never mounts it.
 func TestOpenAPI_ResourceFilter(t *testing.T) {
-	reset()
+	registry = nil
 	one := func(name string) Resource {
 		return Resource{
 			Name:      name,
@@ -188,7 +188,7 @@ func TestOpenAPI_ResourceFilter(t *testing.T) {
 }
 
 func TestOpenAPI_MCPDoc(t *testing.T) {
-	reset()
+	registry = nil
 	Register(Resource{
 		Name:      "oapi_rows",
 		Table:     "oapi_rows",
@@ -238,7 +238,7 @@ func TestOpenAPI_Deterministic(t *testing.T) {
 // phantom /{seq} path, no PATCH the resource never mounts — and withMCPDoc still
 // rides the annotated operation.
 func TestOpenAPI_EndpointsDriven(t *testing.T) {
-	reset()
+	registry = nil
 	Register(Resource{
 		Name:     "ep_rows",
 		Table:    "ep_rows",
@@ -307,7 +307,7 @@ func TestOpenAPI_EndpointsDriven(t *testing.T) {
 // resources.TestEveryResourceDeclaresEndpoints is what stops one from being
 // registered that way in the first place.
 func TestOpenAPI_NoEndpointsNoPaths(t *testing.T) {
-	reset()
+	registry = nil
 	Register(Resource{
 		Name:     "oapi_rows",
 		Table:    "oapi_rows",

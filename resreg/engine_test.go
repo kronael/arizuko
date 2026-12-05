@@ -54,7 +54,7 @@ const testKeySep = "\x1f"
 // would fail at boot.
 func freshEngine(t *testing.T) (Backend, *Resource) {
 	t.Helper()
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -142,7 +142,7 @@ func TestScanAll_RoundTrip(t *testing.T) {
 // and a coordinate is a key rather than an attribute a Where can reach
 // (initEntity).
 func TestRowFilter_ExcludesFromScanAndChecksum(t *testing.T) {
-	reset()
+	registry = nil
 	s := dyntest.Store(t)
 	if err := s.CreateEntity(t.Context(), "audit_log"); err != nil {
 		t.Fatalf("audit_log: %v", err)
@@ -600,7 +600,7 @@ func TestApply_Force(t *testing.T) {
 // must not carry another subsystem's rows.
 func TestApply_UnknownSubsystem(t *testing.T) {
 	be, _ := freshEngine(t)
-	reset()
+	registry = nil
 	Register(Resource{
 		Name:          "testrows",
 		Table:         "testrows",

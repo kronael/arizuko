@@ -34,7 +34,7 @@ func archiveTestStore(t *testing.T) *store.Store {
 
 // TestExportSnapshot_MatchesChecksum does NOT assert on any specific
 // resource key being present in the manifest: other tests in this package
-// binary (engine_test.go, openapi_test.go) call the package-private reset()
+// binary (engine_test.go, openapi_test.go) clear the package registry
 // between their own runs, and Go gives no ordering guarantee between an
 // internal (package resreg) and external (package resreg_test) test file's
 // registrations — so which resources are registered when THIS test runs is
