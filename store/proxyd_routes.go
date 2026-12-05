@@ -270,7 +270,6 @@ func proxydRouteDeleteWrite(path string) (objstore.Write, error) {
 // set.
 func (s *Store) SyncProxydRoutes(routes []ProxydRoute) (written, kept int, err error) {
 	ctx := context.Background()
-	actor, actorSub, surface := s.auditIdentity()
 	err = func() error {
 		owners, err := s.proxydRouteOwners(ctx)
 		if err != nil {
@@ -305,19 +304,12 @@ func (s *Store) SyncProxydRoutes(routes []ProxydRoute) (written, kept int, err e
 		if _, err := s.applyInChunks(ctx, "sync proxyd routes", writes); err != nil {
 			return err
 		}
-		_, rec := audit.WriteFor(audit.Event{
-			Category: audit.CategoryMutation,
-			Action:   "proxyd_route.sync",
-			Actor:    actor,
-			ActorSub: actorSub,
-			Surface:  surface,
-			Resource: "proxyd_routes",
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"written":       written,
-				"kept_operator": kept,
-			},
-		})
+		ev := s.auditEvent(audit.CategoryMutation, "proxyd_route.sync", "proxyd_routes", "")
+		ev.ParamsSummary = map[string]any{
+			"written":       written,
+			"kept_operator": kept,
+		}
+		_, rec := audit.WriteFor(ev)
 		return s.WriteEntities(ctx, nil, rec)
 	}()
 	return written, kept, err

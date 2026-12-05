@@ -329,18 +329,9 @@ func (s *Store) deleteGroup(ctx context.Context, folder string) ([]string, int, 
 	if removed == 0 && swept == 0 {
 		return owned, 0, 0, nil
 	}
-	actor, actorSub, surface := s.auditIdentity()
-	_, rec := audit.WriteFor(audit.Event{
-		Category:      audit.CategoryMutation,
-		Action:        "group.delete",
-		Actor:         actor,
-		ActorSub:      actorSub,
-		Surface:       surface,
-		Resource:      "groups/" + folder,
-		Folder:        folder,
-		Outcome:       audit.OutcomeOK,
-		ParamsSummary: map[string]any{"groups_removed": removed, "orphans_swept": swept},
-	})
+	ev := s.auditEvent(audit.CategoryMutation, "group.delete", "groups/"+folder, folder)
+	ev.ParamsSummary = map[string]any{"groups_removed": removed, "orphans_swept": swept}
+	_, rec := audit.WriteFor(ev)
 	if err := s.WriteEntities(ctx, nil, rec); err != nil {
 		return owned, removed, swept, err
 	}
@@ -530,11 +521,10 @@ func (s *Store) SetGroupSettings(folder string, settings map[string]json.RawMess
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		actor, sub, surface := s.auditIdentity()
 		return []objstore.Write{{Op: objstore.Update, Entity: Groups, Key: it.Key,
 			Attrs: map[string]string{attrGrpConfig: string(raw)},
 			Cond:  objstore.Cond{Where: []objstore.Cmp{attrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
-		}}, audit.Event{Category: audit.CategoryMutation, Action: "group.settings", Actor: actor, ActorSub: sub, Surface: surface, Resource: "groups/" + folder, Folder: folder, Outcome: audit.OutcomeOK}, nil
+		}}, s.auditEvent(audit.CategoryMutation, "group.settings", "groups/"+folder, folder), nil
 	})
 }
 

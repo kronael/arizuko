@@ -379,27 +379,18 @@ func (s *Store) AddRoute(r core.Route) (int64, error) {
 		}
 		r.ID = id
 	}
-	actor, actorSub, surface := s.auditIdentity()
+	ev := s.auditEvent(audit.CategoryMutation, "route.create", fmt.Sprintf("routes/%d", r.ID), r.Target)
+	ev.ParamsSummary = map[string]any{
+		"match":  r.Match,
+		"target": r.Target,
+		"seq":    r.Seq,
+	}
 	created, err := s.tryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{
 			Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, "", ""),
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryMutation,
-			Action:   "route.create",
-			Actor:    actor,
-			ActorSub: actorSub,
-			Surface:  surface,
-			Resource: fmt.Sprintf("routes/%d", r.ID),
-			Folder:   r.Target,
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"match":  r.Match,
-				"target": r.Target,
-				"seq":    r.Seq,
-			},
-		}, nil
+		return []objstore.Write{w}, ev, nil
 	})
 	if err != nil {
 		return 0, err
@@ -458,20 +449,11 @@ func (s *Store) DeleteRoute(id int64, v objstore.Version) (int64, error) {
 	if !ok {
 		return 0, nil
 	}
-	actor, actorSub, surface := s.auditIdentity()
 	ws := &WriteSet{}
 	ws.Prove(v)
 	ws.Add(objstore.Write{Op: objstore.Delete, Entity: Routes, Key: it.Key})
-	_, rec := audit.WriteFor(audit.Event{
-		Category: audit.CategoryMutation,
-		Action:   "route.delete",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: fmt.Sprintf("routes/%d", id),
-		Folder:   core.ParseRouteTarget(r.Target).Folder,
-		Outcome:  audit.OutcomeOK,
-	})
+	_, rec := audit.WriteFor(s.auditEvent(audit.CategoryMutation, "route.delete",
+		fmt.Sprintf("routes/%d", id), core.ParseRouteTarget(r.Target).Folder))
 	err = s.Apply(ctx, ws, rec)
 	if err != nil {
 		return 0, err
@@ -510,25 +492,16 @@ func (s *Store) UpdateRoute(id int64, r core.Route, v objstore.Version) (int64, 
 			Op: objstore.Delete, Entity: Routes, Key: it.Key,
 		}}, writes...)
 	}
-	actor, actorSub, surface := s.auditIdentity()
 	ws := &WriteSet{}
 	ws.Prove(v)
 	ws.Add(writes...)
-	_, rec := audit.WriteFor(audit.Event{
-		Category: audit.CategoryMutation,
-		Action:   "route.update",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: fmt.Sprintf("routes/%d", id),
-		Folder:   r.Target,
-		Outcome:  audit.OutcomeOK,
-		ParamsSummary: map[string]any{
-			"match":  r.Match,
-			"target": r.Target,
-			"seq":    r.Seq,
-		},
-	})
+	ev := s.auditEvent(audit.CategoryMutation, "route.update", fmt.Sprintf("routes/%d", id), r.Target)
+	ev.ParamsSummary = map[string]any{
+		"match":  r.Match,
+		"target": r.Target,
+		"seq":    r.Seq,
+	}
+	_, rec := audit.WriteFor(ev)
 	err = s.Apply(ctx, ws, rec)
 	if err != nil {
 		return 0, err

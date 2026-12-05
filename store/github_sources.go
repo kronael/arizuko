@@ -315,17 +315,7 @@ func (s *Store) deleteRoutesMatchingInto(ctx context.Context, ws *WriteSet, seed
 }
 
 func (s *Store) githubSourceEvent(action, key, owner string) audit.Event {
-	actor, actorSub, surface := s.auditIdentity()
-	return audit.Event{
-		Category: audit.CategoryChannel,
-		Action:   action,
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: "github_sources/" + key,
-		Folder:   owner,
-		Outcome:  audit.OutcomeOK,
-	}
+	return s.auditEvent(audit.CategoryChannel, action, "github_sources/"+key, owner)
 }
 
 // AddGitHubSource registers a source and the rules that route it (the CLI

@@ -310,21 +310,11 @@ func (s *Store) SetSecret(scope SecretScope, scopeID, key, value string) error {
 		folder = scopeID
 	}
 	// The row MUST NOT carry the value.
-	actor, actorSub, surface := s.auditIdentity()
-	_, rec := audit.WriteFor(audit.Event{
-		Category: audit.CategorySecret,
-		Action:   "secret.set",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: fmt.Sprintf("secrets/%s/%s/%s", scope, scopeID, key),
-		Scope:    string(scope),
-		Folder:   folder,
-		Outcome:  audit.OutcomeOK,
-		ParamsSummary: map[string]any{
-			"encrypted": len(s.secretKeys) > 0,
-		},
-	})
+	ev := s.auditEvent(audit.CategorySecret, "secret.set",
+		fmt.Sprintf("secrets/%s/%s/%s", scope, scopeID, key), folder)
+	ev.Scope = string(scope)
+	ev.ParamsSummary = map[string]any{"encrypted": len(s.secretKeys) > 0}
+	_, rec := audit.WriteFor(ev)
 	return s.WriteEntities(context.Background(), nil, w, rec)
 }
 
@@ -448,18 +438,10 @@ func (s *Store) DeleteSecret(scope SecretScope, scopeID, key string) error {
 	if scope == ScopeFolder {
 		folder = scopeID
 	}
-	actor, actorSub, surface := s.auditIdentity()
-	_, rec := audit.WriteFor(audit.Event{
-		Category: audit.CategorySecret,
-		Action:   "secret.delete",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: fmt.Sprintf("secrets/%s/%s/%s", scope, scopeID, key),
-		Scope:    string(scope),
-		Folder:   folder,
-		Outcome:  audit.OutcomeOK,
-	})
+	ev := s.auditEvent(audit.CategorySecret, "secret.delete",
+		fmt.Sprintf("secrets/%s/%s/%s", scope, scopeID, key), folder)
+	ev.Scope = string(scope)
+	_, rec := audit.WriteFor(ev)
 	return s.deleteSecret(context.Background(), scope, scopeID, key, rec)
 }
 

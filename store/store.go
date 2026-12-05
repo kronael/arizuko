@@ -38,15 +38,23 @@ func (s *Store) AsCLI(osUser string) *Store {
 	return &cp
 }
 
-func (s *Store) auditIdentity() (actor, actorSub, surface string) {
+func (s *Store) auditEvent(category, action, resource, folder string) audit.Event {
+	ev := audit.Event{
+		Category: category,
+		Action:   action,
+		Resource: resource,
+		Folder:   folder,
+		Outcome:  audit.OutcomeOK,
+	}
 	switch {
 	case s.auditSub == "":
-		return "system", "", audit.SurfaceGateway
+		ev.Actor, ev.Surface = "system", audit.SurfaceGateway
 	case s.auditSurface == audit.SurfaceCLI:
-		return "cli:" + s.auditSub, s.auditSub, audit.SurfaceCLI
+		ev.Actor, ev.ActorSub, ev.Surface = "cli:"+s.auditSub, s.auditSub, audit.SurfaceCLI
 	default:
-		return "user:" + s.auditSub, s.auditSub, audit.SurfaceREST
+		ev.Actor, ev.ActorSub, ev.Surface = "user:"+s.auditSub, s.auditSub, audit.SurfaceREST
 	}
+	return ev
 }
 
 // SetSecretKeys derives a 32-byte AES key from each raw value via SHA-256.

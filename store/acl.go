@@ -239,28 +239,18 @@ func (s *Store) AddACLRow(row core.ACLRow, v objstore.Version) error {
 		return err
 	}
 	// A refusal is the grant already being there, and it records nothing.
-	actor, actorSub, surface := s.auditIdentity()
+	ev := s.auditEvent(audit.CategoryAuthZ, "acl.add",
+		fmt.Sprintf("acl/%s/%s/%s", row.Principal, row.Action, row.Scope), row.Scope)
 	if s.auditSub == "" && row.GrantedBy != "" {
-		actor, actorSub = row.GrantedBy, row.GrantedBy
+		ev.Actor, ev.ActorSub = row.GrantedBy, row.GrantedBy
 	}
-	ev := audit.Event{
-		Category: audit.CategoryAuthZ,
-		Action:   "acl.add",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: fmt.Sprintf("acl/%s/%s/%s", row.Principal, row.Action, row.Scope),
-		Folder:   row.Scope,
-		Outcome:  audit.OutcomeOK,
-		ParamsSummary: map[string]any{
-			"principal": row.Principal,
-			"action":    row.Action,
-			"scope":     row.Scope,
-			"effect":    row.Effect,
-			"predicate": row.Predicate,
-
-			"granted_by": row.GrantedBy,
-		},
+	ev.ParamsSummary = map[string]any{
+		"principal":  row.Principal,
+		"action":     row.Action,
+		"scope":      row.Scope,
+		"effect":     row.Effect,
+		"predicate":  row.Predicate,
+		"granted_by": row.GrantedBy,
 	}
 	_, rec := audit.WriteFor(ev)
 	ws := &WriteSet{}
@@ -277,22 +267,13 @@ func (s *Store) RemoveACLRow(row core.ACLRow, v objstore.Version) error {
 	if err != nil {
 		return err
 	}
-	actor, actorSub, surface := s.auditIdentity()
-	ev := audit.Event{
-		Category: audit.CategoryAuthZ,
-		Action:   "acl.remove",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: fmt.Sprintf("acl/%s/%s/%s", row.Principal, row.Action, row.Scope),
-		Folder:   row.Scope,
-		Outcome:  audit.OutcomeOK,
-		ParamsSummary: map[string]any{
-			"principal": row.Principal,
-			"action":    row.Action,
-			"scope":     row.Scope,
-			"effect":    row.Effect,
-		},
+	ev := s.auditEvent(audit.CategoryAuthZ, "acl.remove",
+		fmt.Sprintf("acl/%s/%s/%s", row.Principal, row.Action, row.Scope), row.Scope)
+	ev.ParamsSummary = map[string]any{
+		"principal": row.Principal,
+		"action":    row.Action,
+		"scope":     row.Scope,
+		"effect":    row.Effect,
 	}
 	_, rec := audit.WriteFor(ev)
 	ws := &WriteSet{}

@@ -139,23 +139,15 @@ func (s *Store) AddMembership(child, parent, addedBy string) error {
 	}
 	// addedBy stands in as the actor for callers that never set AsUser/AsCLI,
 	// the fallback AddACLRow uses too.
-	actor, actorSub, surface := s.auditIdentity()
+	ev := s.auditEvent(audit.CategoryAuthZ, "membership.add", "acl_membership/"+child+"/"+parent, "")
 	if s.auditSub == "" && addedBy != "" {
-		actor, actorSub = addedBy, addedBy
+		ev.Actor, ev.ActorSub = addedBy, addedBy
 	}
-	_, w := audit.WriteFor(audit.Event{
-		Category: audit.CategoryAuthZ,
-		Action:   "membership.add",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: "acl_membership/" + child + "/" + parent,
-		Outcome:  audit.OutcomeOK,
-		ParamsSummary: map[string]any{
-			"child":  child,
-			"parent": parent,
-		},
-	})
+	ev.ParamsSummary = map[string]any{
+		"child":  child,
+		"parent": parent,
+	}
+	_, w := audit.WriteFor(ev)
 	return s.addEdge(child, parent, edge, w)
 }
 
@@ -206,18 +198,10 @@ func (s *Store) RemoveMembership(child, parent string) error {
 	if err != nil {
 		return err
 	}
-	actor, actorSub, surface := s.auditIdentity()
+	ev := s.auditEvent(audit.CategoryAuthZ, "membership.remove", "acl_membership/"+child+"/"+parent, "")
 	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{Op: objstore.Delete, Entity: ACLMembership, Key: key}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryAuthZ,
-			Action:   "membership.remove",
-			Actor:    actor,
-			ActorSub: actorSub,
-			Surface:  surface,
-			Resource: "acl_membership/" + child + "/" + parent,
-			Outcome:  audit.OutcomeOK,
-		}, nil
+		return []objstore.Write{w}, ev, nil
 	})
 }
 

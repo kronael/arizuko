@@ -218,22 +218,13 @@ func (s *Store) InsertRouteToken(rawToken string, t RouteToken) error {
 	if err != nil {
 		return err
 	}
-	actor, actorSub, surface := s.auditIdentity()
+	ev := s.auditEvent(audit.CategoryChannel, "route_token.mint", "route_tokens/"+t.JID, t.OwnerFolder)
+	ev.ParamsSummary = map[string]any{
+		"owner_folder": t.OwnerFolder,
+		"jid_kind":     RouteTokenJIDKind(t.JID),
+	}
 	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryChannel,
-			Action:   "route_token.mint",
-			Actor:    actor,
-			ActorSub: actorSub,
-			Surface:  surface,
-			Resource: "route_tokens/" + t.JID,
-			Folder:   t.OwnerFolder,
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"owner_folder": t.OwnerFolder,
-				"jid_kind":     RouteTokenJIDKind(t.JID),
-			},
-		}, nil
+		return []objstore.Write{w}, ev, nil
 	})
 }
 
@@ -328,17 +319,8 @@ func (s *Store) RevokeRouteToken(jid, ownerFolder string) (bool, error) {
 	if _, err := s.applyInChunks(ctx, "revoke "+jid, writes); err != nil {
 		return false, err
 	}
-	actor, actorSub, surface := s.auditIdentity()
-	_, rec := audit.WriteFor(audit.Event{
-		Category: audit.CategoryChannel,
-		Action:   "route_token.revoke",
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: "route_tokens/" + jid,
-		Folder:   ownerFolder,
-		Outcome:  audit.OutcomeOK,
-	})
+	ev := s.auditEvent(audit.CategoryChannel, "route_token.revoke", "route_tokens/"+jid, ownerFolder)
+	_, rec := audit.WriteFor(ev)
 	if err := s.WriteEntities(ctx, nil, rec); err != nil {
 		return true, err
 	}

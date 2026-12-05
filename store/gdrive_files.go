@@ -192,17 +192,7 @@ func (s *Store) RemoveGDriveFileInto(ctx context.Context, ws *WriteSet, fileID, 
 }
 
 func (s *Store) gdriveFileEvent(action, fileID, owner string) audit.Event {
-	actor, actorSub, surface := s.auditIdentity()
-	return audit.Event{
-		Category: audit.CategoryChannel,
-		Action:   action,
-		Actor:    actor,
-		ActorSub: actorSub,
-		Surface:  surface,
-		Resource: "gdrive_files/" + fileID,
-		Folder:   owner,
-		Outcome:  audit.OutcomeOK,
-	}
+	return s.auditEvent(audit.CategoryChannel, action, "gdrive_files/"+fileID, owner)
 }
 
 // AddGDriveFile binds a file and the rules that route it (the CLI path), in ONE
