@@ -9,6 +9,16 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
+// ActiveRunID returns the run_id of a folder's newest live spawn, or "" when
+// none.
+func (m *Manager) ActiveRunID(ctx context.Context, folder string) (string, error) {
+	active, err := m.db.LiveSpawnsInFolder(ctx, folder)
+	if err != nil || len(active) == 0 {
+		return "", err
+	}
+	return active[0].RunID, nil
+}
+
 // TestSpawnAbortsWhenKilledBeforeStart: a DELETE landing between admit's claim
 // and StartSpawn must stop the LAUNCH, not just fix the row.
 //

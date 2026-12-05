@@ -365,16 +365,6 @@ func (m *Manager) StopFolder(ctx context.Context, folder, turnID string) (runID 
 	return runID, killed, nil
 }
 
-// ActiveRunID returns the run_id of a folder's newest live spawn, or "" when
-// none.
-func (m *Manager) ActiveRunID(ctx context.Context, folder string) (string, error) {
-	active, err := m.db.LiveSpawnsInFolder(ctx, folder)
-	if err != nil || len(active) == 0 {
-		return "", err
-	}
-	return active[0].RunID, nil
-}
-
 // ActiveCount returns the number of live spawns (test/observability).
 func (m *Manager) ActiveCount(ctx context.Context) int {
 	n, _ := m.db.LiveSpawnCount(ctx)
