@@ -88,7 +88,7 @@ func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
-	if err := db.Store.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t-1", "a/b", "", "a/b", core.ScheduledSender, nemoChat, nil); err != nil {
@@ -125,7 +125,7 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 			}
 			t.Cleanup(func() { db.Close() })
 			srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
-			if err := db.Store.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
+			if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.OpenTurnContext("t-1", "a/b", "th1", parent, "u1", "", nil); err != nil {

@@ -85,7 +85,7 @@ type webRouteReq struct {
 func TestRESTCostRead(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"cost:read:own_group"}, folder: "alice"})
 	for _, folder := range []string{"alice", "bob"} {
-		if err := db.Store.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

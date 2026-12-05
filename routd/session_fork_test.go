@@ -225,7 +225,7 @@ func TestInheritParentSession_ExplicitForkWithNoParentKeepsObservedWindow(t *tes
 func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 	db, loop := newForkLoop(t)
 	folder := "main"
-	if err := db.Store.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	jid := "telegram:group/100"

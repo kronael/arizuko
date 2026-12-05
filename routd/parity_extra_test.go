@@ -100,7 +100,7 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 		return nil
 	})
 
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	// Two chats with running turns; one with a terminal turn (must NOT re-feed).

@@ -223,7 +223,7 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -266,7 +266,7 @@ func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -300,7 +300,7 @@ func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{editErr: errSend}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -331,7 +331,7 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	defer db.Close()
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -857,7 +857,7 @@ func TestSweepExpiredRunning(t *testing.T) {
 		t.Fatalf("seed the stale turn: %v", err)
 	}
 	// a turn started just now, still running.
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	db.OpenTurnContext("new", "demo", "", "slack:T/C/U2", "u1", "", nil)

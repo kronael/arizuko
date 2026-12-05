@@ -389,7 +389,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 	if statusOf(t, db, bare.ID) != core.MessageStatusFailed {
 		t.Fatal("bare folder must retain failed evidence")
 	}
-	dead, err := db.Store.DeadLetters(t.Context(), "", 10)
+	dead, err := db.DeadLetters(t.Context(), "", 10)
 	if err != nil || len(dead) != 2 {
 		t.Fatalf("dead letters=%+v err=%v", dead, err)
 	}

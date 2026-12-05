@@ -606,7 +606,7 @@ func (s *Server) handlePaneSet(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 400, "missing_field", "team_id, user_id, thread_ts required for context")
 			return
 		}
-		err = s.db.Store.SetPaneContext(body.TeamID, body.UserID, body.ThreadTS, body.JID)
+		err = s.db.SetPaneContext(body.TeamID, body.UserID, body.ThreadTS, body.JID)
 	default:
 		if body.ChannelID == "" {
 			writeErr(w, 400, "missing_field", "channel_id required")

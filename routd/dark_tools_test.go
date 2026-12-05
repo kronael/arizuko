@@ -334,7 +334,7 @@ func TestFetchHistory_AdapterRows(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
@@ -386,7 +386,7 @@ func TestFetchHistory_AdapterFailFallsBackToCache(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if err := db.Store.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {

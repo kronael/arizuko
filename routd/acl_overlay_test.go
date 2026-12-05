@@ -201,7 +201,7 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 
 	const folder = "w/a/b/c"
 	const jid = "slack:team/channel/c1"
-	if err := db.Store.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.RemoveMembership("folder:"+folder, store.RoleMember); err != nil {
