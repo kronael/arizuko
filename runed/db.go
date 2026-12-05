@@ -14,15 +14,6 @@ import (
 	"github.com/kronael/arizuko/store"
 )
 
-// ErrNotFound signals an absent item to the HTTP layer (404).
-var ErrNotFound = runstore.ErrNotFound
-
-// The shapes runed's handlers pass around are runstore's.
-type (
-	// Spawn records one run, including its state and outcome.
-	Spawn = runstore.Spawn
-)
-
 // DB owns runed's tables. Every read and write is runstore's, embedded so this
 // file holds no pass-through method to drift.
 type DB struct {

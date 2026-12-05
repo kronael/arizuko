@@ -7,6 +7,7 @@ import (
 	"time"
 
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/types"
 )
 
@@ -29,10 +30,10 @@ func newHoldMgr(t *testing.T, rt Runtime, max int, ttl time.Duration) (*DB, *Man
 
 // waitSpawnState polls until run's spawns row reaches a terminal state, so a
 // test never races the detached goroutine Hold() launches.
-func waitSpawnState(t *testing.T, db *DB, runID string, want ...string) Spawn {
+func waitSpawnState(t *testing.T, db *DB, runID string, want ...string) runstore.Spawn {
 	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
-	var sp Spawn
+	var sp runstore.Spawn
 	for time.Now().Before(deadline) {
 		var err error
 		sp, err = db.SpawnByRunID(t.Context(), runID)

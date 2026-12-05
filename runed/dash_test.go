@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/runed/runstore"
 )
 
 // The dashboard states what the substrate delivers (substrate/README.md).
@@ -55,7 +56,7 @@ func dashPost(h http.Handler, path, form, groups string) *httptest.ResponseRecor
 // over from dashd along with the prefix (dashd/README.md).
 func TestDashboardAndItsControlAreServedByRuned(t *testing.T) {
 	_, db, h := dashSrv(t)
-	_ = db.CreateSpawn(t.Context(), Spawn{RunID: "r1", Folder: "acme", ContainerName: "c1",
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "acme", ContainerName: "c1",
 		State: "running", SessionID: "s"})
 
 	w := dashGet(h, "", `["**"]`)
@@ -78,7 +79,7 @@ func TestDashboardAndItsControlAreServedByRuned(t *testing.T) {
 // uses, not a second one.
 func TestDashKillStopsTheRun(t *testing.T) {
 	_, db, h := dashSrv(t)
-	_ = db.CreateSpawn(t.Context(), Spawn{RunID: "r1", Folder: "acme", ContainerName: "c1",
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "acme", ContainerName: "c1",
 		State: "running", SessionID: "s"})
 
 	if w := dashPost(h, "/dash/runed/kill", "run_id=r1", `["**"]`); w.Code != http.StatusSeeOther {
@@ -97,12 +98,12 @@ func TestDashKillStopsTheRun(t *testing.T) {
 // so rendering the control on one invites an operator to press a button that
 // does nothing and reports success.
 func TestOnlyLiveRunsOfferKill(t *testing.T) {
-	live := runTable([]Spawn{{RunID: "r1", Folder: "acme", State: "running"}})
+	live := runTable([]runstore.Spawn{{RunID: "r1", Folder: "acme", State: "running"}})
 	if !strings.Contains(live, "/dash/runed/kill") {
 		t.Error("a running run has no kill button")
 	}
 	for _, state := range []string{"exited", "killed"} {
-		got := runTable([]Spawn{{RunID: "r1", Folder: "acme", State: state}})
+		got := runTable([]runstore.Spawn{{RunID: "r1", Folder: "acme", State: state}})
 		if strings.Contains(got, "/dash/runed/kill") {
 			t.Errorf("state %q offers kill; killing it is a no-op that reports success", state)
 		}
@@ -117,8 +118,8 @@ func TestOnlyLiveRunsOfferKill(t *testing.T) {
 // when an operator reaches for it.
 func TestStateFilterNarrowsAndStaysComplete(t *testing.T) {
 	_, db, h := dashSrv(t)
-	_ = db.CreateSpawn(t.Context(), Spawn{RunID: "live", Folder: "acme", ContainerName: "c1", State: "running"})
-	_ = db.CreateSpawn(t.Context(), Spawn{RunID: "done", Folder: "acme", ContainerName: "c2", State: "exited"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "live", Folder: "acme", ContainerName: "c1", State: "running"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "done", Folder: "acme", ContainerName: "c2", State: "exited"})
 
 	running := dashGet(h, "?state=running", `["**"]`).Body.String()
 	if !strings.Contains(running, "live") || strings.Contains(running, `<code>done</code>`) {
@@ -148,7 +149,7 @@ func TestRunedDashboardGate(t *testing.T) {
 
 // A folder name reaches HTML from operator-supplied data.
 func TestRunTableEscapes(t *testing.T) {
-	got := runTable([]Spawn{{RunID: `<script>x</script>`, Folder: `a"b`, State: "exited"}})
+	got := runTable([]runstore.Spawn{{RunID: `<script>x</script>`, Folder: `a"b`, State: "exited"}})
 	if strings.Contains(got, "<script>") {
 		t.Error("a run id rendered as live markup")
 	}

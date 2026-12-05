@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/runed/runstore"
 )
 
 // ActiveRunID returns the run_id of a folder's newest live spawn, or "" when
@@ -145,7 +146,7 @@ func TestStartSpawnReportsWhetherItFired(t *testing.T) {
 	}
 	defer db.Close()
 
-	_ = db.CreateSpawn(t.Context(), Spawn{RunID: "r1", Folder: "demo", ContainerName: "c1", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "demo", ContainerName: "c1", State: "queued"})
 	started, err := db.StartSpawn(t.Context(), "r1", "s")
 	if err != nil || !started {
 		t.Fatalf("StartSpawn on queued = (%v, %v) want (true, nil)", started, err)
@@ -155,7 +156,7 @@ func TestStartSpawnReportsWhetherItFired(t *testing.T) {
 		t.Errorf("StartSpawn on running = (%v, %v) want (false, nil)", started, err)
 	}
 
-	_ = db.CreateSpawn(t.Context(), Spawn{RunID: "r2", Folder: "demo2", ContainerName: "c2", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r2", Folder: "demo2", ContainerName: "c2", State: "queued"})
 	if err := db.KillSpawn(t.Context(), "r2"); err != nil {
 		t.Fatalf("kill spawn: %v", err)
 	}

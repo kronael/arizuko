@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/types"
 )
 
@@ -147,7 +148,7 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 		m.mu.Unlock()
 		return claim{}, runedv1.RunOutcome{}, false, fmt.Errorf("check active spawn: %w", err)
 	}
-	if slices.ContainsFunc(active, func(sp Spawn) bool {
+	if slices.ContainsFunc(active, func(sp runstore.Spawn) bool {
 		return kind == KindHold || sp.Kind == KindHold || sp.Topic == req.Topic
 	}) {
 		m.mu.Unlock()
@@ -180,7 +181,7 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 	if c.sessionID == "" {
 		c.sessionID = core.NewSessionID()
 	}
-	if err := m.db.CreateSpawn(ctx, Spawn{
+	if err := m.db.CreateSpawn(ctx, runstore.Spawn{
 		RunID: c.runID, Folder: folder, Topic: req.Topic, TurnID: req.TurnID, ContainerName: c.containerName,
 		SessionID: c.sessionID, Kind: kind, State: "queued",
 	}); err != nil {

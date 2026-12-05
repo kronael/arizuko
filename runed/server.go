@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/substrate"
 )
 
@@ -195,7 +196,7 @@ func (s *Server) handleRunStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sp, err := s.db.SpawnByRunID(r.Context(), r.PathValue("run_id"))
-	if err == ErrNotFound {
+	if err == runstore.ErrNotFound {
 		writeErr(w, 404, "unknown_run", "no such run")
 		return
 	}
@@ -224,7 +225,7 @@ func (s *Server) handleRunKill(w http.ResponseWriter, r *http.Request) {
 	// kill its own subtree, and the audit row records WHICH folder's slot
 	// this freed, root and service:routd included.
 	sp, err := s.db.SpawnByRunID(r.Context(), runID)
-	if err == ErrNotFound {
+	if err == runstore.ErrNotFound {
 		writeErr(w, 404, "unknown_run", "no such run")
 		return
 	}
@@ -241,7 +242,7 @@ func (s *Server) handleRunKill(w http.ResponseWriter, r *http.Request) {
 	killed := isLive(sp.State)
 	err = s.mgr.Kill(r.Context(), runID)
 	s.auditRunSlot(r.Context(), sub, actionRunKill, sp.Folder, runID, killParams(killed && err == nil), err)
-	if err == ErrNotFound {
+	if err == runstore.ErrNotFound {
 		writeErr(w, 404, "unknown_run", "no such run")
 		return
 	}

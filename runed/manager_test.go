@@ -13,6 +13,7 @@ import (
 
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/types"
 )
 
@@ -265,7 +266,7 @@ func (ctxWatchingRuntime) Kill(string) error { return nil }
 
 func TestKillDoesNotRelabelCompletedRun(t *testing.T) {
 	db, mgr := newMgr(t, FakeRuntime{}, 5)
-	_ = db.CreateSpawn(t.Context(), Spawn{RunID: "r", Folder: "demo", ContainerName: "c", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r", Folder: "demo", ContainerName: "c", State: "queued"})
 	_, _ = db.StartSpawn(t.Context(), "r", "s")
 	if err := db.EndSpawn(t.Context(), "r", "exited", "ok", 0); err != nil {
 		t.Fatalf("end spawn: %v", err)

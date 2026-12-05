@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/substrate"
 	"github.com/kronael/arizuko/theme"
 )
@@ -117,7 +118,7 @@ func stateFilter(current string) string {
 func isLive(state string) bool { return state == "running" || state == "queued" }
 
 // runTable renders the recent runs, with a kill button on the live ones only.
-func runTable(rows []Spawn) string {
+func runTable(rows []runstore.Spawn) string {
 	if len(rows) == 0 {
 		return `<p class="ok">No runs.</p>`
 	}
