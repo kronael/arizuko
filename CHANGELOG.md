@@ -13,6 +13,24 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.39] — 2026-12-05
+
+> arizuko v0.75.39 — a background shell no longer makes the agent's tools refuse
+>
+> When an agent ran a background shell or Monitor and its turn ended, the follow-up turn got every tool call refused; now the session stays open until the shell reports.
+>
+> • Background shells — the claude session stays open while a background shell or Monitor runs, so its notification turn keeps working tools.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Fixed
+
+- **A background shell's notification turn keeps its tools (L998).** ant ended
+  the prompt stream on `idle` while a background shell or Monitor still ran;
+  Claude Code then ran the notification turn with its SDK hooks unreachable and
+  answered every tool call with its cancel text. `SessionEnd` now counts the
+  tasks of the last `background_tasks_changed`.
+
 ## [v0.75.38] — 2026-12-05
 
 > arizuko v0.75.38 — a GitLab-style dashboard, and Discord messages survive a restart
