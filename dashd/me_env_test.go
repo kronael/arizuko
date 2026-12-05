@@ -234,7 +234,7 @@ func TestMeEnv_CrossGuard(t *testing.T) {
 
 // TestMeEnv_ScopeValidationRejectsBadScope covers the store-layer enforcement the
 // env page's writes go through (SECURITY.md § "Door 1 puts the credential in
-// the environment at spawn"). PutSecretRow is the exact call handleMeEnvCreate
+// the environment at spawn"). PutSecretRow is the exact call createUserKey
 // makes.
 func TestMeEnv_ScopeValidationRejectsBadScope(t *testing.T) {
 	d, _ := meSecretsTestDB(t)

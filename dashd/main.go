@@ -344,14 +344,12 @@ func (d *dash) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /dash/tasks/", g(d.handleTaskCreate))
 	mux.HandleFunc("POST /dash/tasks/{id}/{action}", g(d.handleTaskAction))
 
-	mux.HandleFunc("GET /dash/me/secrets", g(d.handleMeSecrets))
-	mux.HandleFunc("POST /dash/me/secrets", g(d.handleMeSecretCreate))
-	mux.HandleFunc("PATCH /dash/me/secrets/{key}", g(d.handleMeSecretUpdate))
-	mux.HandleFunc("DELETE /dash/me/secrets/{key}", g(d.handleMeSecretDelete))
-	mux.HandleFunc("GET /dash/me/env", g(d.handleMeEnv))
-	mux.HandleFunc("POST /dash/me/env", g(d.handleMeEnvCreate))
-	mux.HandleFunc("PATCH /dash/me/env/{key}", g(d.handleMeEnvUpdate))
-	mux.HandleFunc("DELETE /dash/me/env/{key}", g(d.handleMeEnvDelete))
+	for _, p := range []keyPage{secretsPage, envPage} {
+		mux.HandleFunc("GET "+p.path(), g(func(w http.ResponseWriter, r *http.Request) { d.listUserKeys(w, r, p) }))
+		mux.HandleFunc("POST "+p.path(), g(func(w http.ResponseWriter, r *http.Request) { d.createUserKey(w, r, p) }))
+		mux.HandleFunc("PATCH "+p.path()+"/{key}", g(func(w http.ResponseWriter, r *http.Request) { d.updateUserKey(w, r, p) }))
+		mux.HandleFunc("DELETE "+p.path()+"/{key}", g(func(w http.ResponseWriter, r *http.Request) { d.deleteUserKey(w, r, p) }))
+	}
 
 	mux.HandleFunc("GET /dash/me/connections", g(d.handleMeConnections))
 	mux.HandleFunc("POST /dash/me/connections/{provider}/start", g(d.handleMeConnectionStart))

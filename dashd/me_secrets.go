@@ -75,38 +75,6 @@ func (d *dash) userSecretWrite(w http.ResponseWriter, r *http.Request) (sub stri
 // surfaces are allowed to show.
 type secretItem = dashstore.SecretKey
 
-func (d *dash) handleMeSecrets(w http.ResponseWriter, r *http.Request) {
-	d.listUserKeys(w, r, secretsPage)
-}
-
-func (d *dash) handleMeSecretCreate(w http.ResponseWriter, r *http.Request) {
-	d.createUserKey(w, r, secretsPage)
-}
-
-func (d *dash) handleMeSecretUpdate(w http.ResponseWriter, r *http.Request) {
-	d.updateUserKey(w, r, secretsPage)
-}
-
-func (d *dash) handleMeSecretDelete(w http.ResponseWriter, r *http.Request) {
-	d.deleteUserKey(w, r, secretsPage)
-}
-
-func (d *dash) handleMeEnv(w http.ResponseWriter, r *http.Request) {
-	d.listUserKeys(w, r, envPage)
-}
-
-func (d *dash) handleMeEnvCreate(w http.ResponseWriter, r *http.Request) {
-	d.createUserKey(w, r, envPage)
-}
-
-func (d *dash) handleMeEnvUpdate(w http.ResponseWriter, r *http.Request) {
-	d.updateUserKey(w, r, envPage)
-}
-
-func (d *dash) handleMeEnvDelete(w http.ResponseWriter, r *http.Request) {
-	d.deleteUserKey(w, r, envPage)
-}
-
 // listUserKeys serves the user's key list: an HTML management page for a
 // browser (Accept: text/html) and JSON for API callers. Values are never
 // returned on either surface.
