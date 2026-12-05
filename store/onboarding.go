@@ -406,18 +406,25 @@ func (s *Store) EnableGate(gate string, enabled bool) error {
 	})
 }
 
-// OnboardingRow is one row from the onboarding admission table.
+// OnboardingRow is one row from the onboarding admission table, and one row of
+// the archive's onboarding document; it carries no credential (BUGS F40). The
+// archive is the only lane that carries admissions: `onboarding` is
+// SkipApplyRebuild (runtime state, never declared in a manifest), and
+// rederiving is impossible, because routeMiss advances agent_cursor past a
+// route-missed message whether or not the admission insert succeeded (a
+// deliberate fail-forward). Work, the in-flight prompt state, rides the
+// archive and never the JSON face.
 type OnboardingRow struct {
-	JID        string            `json:"jid"`
-	Sender     string            `json:"sender,omitempty"`
-	Status     string            `json:"status"`
-	UserSub    string            `json:"user_sub,omitempty"`
-	Gate       string            `json:"gate,omitempty"`
-	Created    string            `json:"created"`
-	PromptedAt string            `json:"prompted_at,omitempty"`
-	QueuedAt   string            `json:"queued_at,omitempty"`
-	AdmittedAt string            `json:"admitted_at,omitempty"`
-	Work       map[string]string `json:"-"`
+	JID        string            `json:"jid" yaml:"jid"`
+	Sender     string            `json:"sender,omitempty" yaml:"sender,omitempty"`
+	Status     string            `json:"status" yaml:"status"`
+	UserSub    string            `json:"user_sub,omitempty" yaml:"user_sub,omitempty"`
+	Gate       string            `json:"gate,omitempty" yaml:"gate,omitempty"`
+	Created    string            `json:"created" yaml:"created"`
+	PromptedAt string            `json:"prompted_at,omitempty" yaml:"prompted_at,omitempty"`
+	QueuedAt   string            `json:"queued_at,omitempty" yaml:"queued_at,omitempty"`
+	AdmittedAt string            `json:"admitted_at,omitempty" yaml:"admitted_at,omitempty"`
+	Work       map[string]string `json:"-" yaml:"work,omitempty"`
 }
 
 var onboardingWorkAttrs = []string{"_prompt_id", "_prompt_retry_at", "_prompt_queued", "_notice_id", "_notice_retry_at", "_notice_queued", "_notice_at", "_notice_state"}
@@ -729,40 +736,11 @@ func (s *Store) RepromptOnboarding(jid string) error {
 	return nil
 }
 
-// ArchiveOnboardingRow is one row of the archive's onboarding document, the
-// same shape OnboardingRow publishes; it carries no credential (BUGS F40).
-//
-// Admissions need this archive-only lane: `onboarding` is SkipApplyRebuild
-// (runtime state, never declared in a manifest), and rederiving is
-// impossible, because routeMiss advances agent_cursor past a route-missed
-// message whether or not the admission insert succeeded (a deliberate
-// fail-forward). It rides the same off-by-default gate as route_tokens and
-// invites: importing admission verdicts onto a live instance is a merge, not a
-// restore.
-type ArchiveOnboardingRow struct {
-	JID        string            `yaml:"jid"`
-	Sender     string            `yaml:"sender,omitempty"`
-	Status     string            `yaml:"status"`
-	UserSub    string            `yaml:"user_sub,omitempty"`
-	Gate       string            `yaml:"gate,omitempty"`
-	Created    string            `yaml:"created"`
-	PromptedAt string            `yaml:"prompted_at,omitempty"`
-	QueuedAt   string            `yaml:"queued_at,omitempty"`
-	AdmittedAt string            `yaml:"admitted_at,omitempty"`
-	Work       map[string]string `yaml:"work,omitempty"`
-}
-
 // ExportOnboarding reads every admission row, in jid order (the coordinate's).
-func (s *Store) ExportOnboarding(ctx context.Context) ([]ArchiveOnboardingRow, error) {
-	rows, err := s.readOnboarding(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var out []ArchiveOnboardingRow
-	for _, r := range rows {
-		out = append(out, ArchiveOnboardingRow(r))
-	}
-	return out, nil
+// It rides the same off-by-default gate as route_tokens and invites: importing
+// admission verdicts onto a live instance is a merge, not a restore.
+func (s *Store) ExportOnboarding(ctx context.Context) ([]OnboardingRow, error) {
+	return s.readOnboarding(ctx)
 }
 
 // ImportOnboarding writes by jid and never replaces: an admission's history is
@@ -772,7 +750,7 @@ func (s *Store) ExportOnboarding(ctx context.Context) ([]ArchiveOnboardingRow, e
 // every other row; the write itself stays conditional, so a jid that appears
 // in between is a loud refusal. NO gating: that is `apply`
 // orchestration in cmd/arizuko.
-func (s *Store) ImportOnboarding(ctx context.Context, rows []ArchiveOnboardingRow) (int, error) {
+func (s *Store) ImportOnboarding(ctx context.Context, rows []OnboardingRow) (int, error) {
 	if len(rows) == 0 {
 		return 0, nil
 	}
@@ -790,7 +768,7 @@ func (s *Store) ImportOnboarding(ctx context.Context, rows []ArchiveOnboardingRo
 			continue
 		}
 		seen[r.JID] = true
-		w, err := onboardingPut(OnboardingRow(r))
+		w, err := onboardingPut(r)
 		if err != nil {
 			return 0, fmt.Errorf("insert onboarding %s: %w", r.JID, err)
 		}

@@ -49,12 +49,12 @@ func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
 	for _, status := range []string{statusAwaitingMessage, statusQueued, statusApproved, statusRefused} {
 		t.Run(status, func(t *testing.T) {
 			s := openEntities(t)
-			row := ArchiveOnboardingRow{
+			row := OnboardingRow{
 				JID: "discord:dm/456", Status: status, UserSub: "github:alice", Gate: "*",
 				Created: onbodTS(time.Now()), PromptedAt: onbodTS(time.Now()),
 				QueuedAt: onbodTS(time.Now()), AdmittedAt: onbodTS(time.Now()),
 			}
-			if _, err := s.ImportOnboarding(t.Context(), []ArchiveOnboardingRow{row}); err != nil {
+			if _, err := s.ImportOnboarding(t.Context(), []OnboardingRow{row}); err != nil {
 				t.Fatal(err)
 			}
 			want := withoutIndexRevision(admissionItem(t, s, row.JID).Attrs)
@@ -77,11 +77,11 @@ func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
 
 func TestInsertOnboardingResolvesSenderAndRearmsGreeting(t *testing.T) {
 	s := openEntities(t)
-	row := ArchiveOnboardingRow{
+	row := OnboardingRow{
 		JID: "discord:dm/456", Status: statusAwaitingMessage,
 		Created: onbodTS(time.Now()), PromptedAt: onbodTS(time.Now()),
 	}
-	if _, err := s.ImportOnboarding(t.Context(), []ArchiveOnboardingRow{row}); err != nil {
+	if _, err := s.ImportOnboarding(t.Context(), []OnboardingRow{row}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.InsertOnboarding(row.JID, "discord:user/123"); err != nil {

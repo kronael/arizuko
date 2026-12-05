@@ -37,7 +37,7 @@ type archiveSecretsDoc struct {
 	Secrets     []store.ArchiveSecretRow     `yaml:"secrets,omitempty"`
 	RouteTokens []store.ArchiveRouteTokenRow `yaml:"route_tokens,omitempty"`
 	Invites     []store.ArchiveInviteRow     `yaml:"invites,omitempty"`
-	Onboarding  []store.ArchiveOnboardingRow `yaml:"onboarding,omitempty"`
+	Onboarding  []store.OnboardingRow        `yaml:"onboarding,omitempty"`
 }
 
 func cmdDump(args []string) {

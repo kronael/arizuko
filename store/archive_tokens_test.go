@@ -188,7 +188,7 @@ func invitesCarryNoExpiry(t *testing.T, s *store.Store) error {
 func TestExportOnboardingRoundTripsTheEmptyTimestampsAsAbsent(t *testing.T) {
 	src := archiveStore(t)
 	ctx := context.Background()
-	if _, err := src.ImportOnboarding(ctx, []store.ArchiveOnboardingRow{
+	if _, err := src.ImportOnboarding(ctx, []store.OnboardingRow{
 		{JID: "telegram:user/7", Status: "pending", Created: "2026-01-01T00:00:00Z"},
 		{
 			JID: "telegram:user/8", Status: "admitted", UserSub: "user:x", Gate: "g1",
@@ -248,14 +248,14 @@ func TestExportOnboardingRoundTripsTheEmptyTimestampsAsAbsent(t *testing.T) {
 func TestImportOnboardingLeavesALiveAdmissionAlone(t *testing.T) {
 	st := archiveStore(t)
 	ctx := context.Background()
-	live := store.ArchiveOnboardingRow{
+	live := store.OnboardingRow{
 		JID: "telegram:user/9", Status: "admitted",
 		Created: "2026-01-01T00:00:00Z", AdmittedAt: "2026-02-01T00:00:00Z",
 	}
-	if _, err := st.ImportOnboarding(ctx, []store.ArchiveOnboardingRow{live}); err != nil {
+	if _, err := st.ImportOnboarding(ctx, []store.OnboardingRow{live}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := st.ImportOnboarding(ctx, []store.ArchiveOnboardingRow{
+	n, err := st.ImportOnboarding(ctx, []store.OnboardingRow{
 		{JID: "telegram:user/9", Status: "pending", Created: "2025-01-01T00:00:00Z"},
 	})
 	if err != nil {

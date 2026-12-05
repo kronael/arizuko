@@ -86,7 +86,7 @@ func TestOnboardingFlow(t *testing.T) {
 	srv, inst, cfg := newOnbodServer(t)
 
 	jid := "telegram:42"
-	seedAdmission(t, inst.Ob, store.ArchiveOnboardingRow{JID: jid, Status: "awaiting_message"})
+	seedAdmission(t, inst.Ob, store.OnboardingRow{JID: jid, Status: "awaiting_message"})
 
 	promptUnprompted(inst.X, inst.Ob, cfg, awaitingRows(t, inst.Ob))
 
@@ -230,7 +230,7 @@ func TestGateRateLimit(t *testing.T) {
 
 	for i, jid := range []string{"telegram:1", "telegram:2", "telegram:3"} {
 		sub := "github:u" + string(rune('a'+i))
-		seedAdmission(t, inst.Ob, store.ArchiveOnboardingRow{JID: jid, Status: "awaiting_message"})
+		seedAdmission(t, inst.Ob, store.OnboardingRow{JID: jid, Status: "awaiting_message"})
 		admitJID(inst.Ob, config{}, jid, sub)
 	}
 

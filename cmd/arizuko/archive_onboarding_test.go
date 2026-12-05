@@ -25,7 +25,7 @@ import (
 func seedAdmission(t *testing.T, db *store.Store, jid string) {
 	t.Helper()
 	st := db
-	if _, err := st.ImportOnboarding(t.Context(), []store.ArchiveOnboardingRow{{
+	if _, err := st.ImportOnboarding(t.Context(), []store.OnboardingRow{{
 		JID:      jid,
 		Status:   "queued",
 		Created:  "2026-08-06T00:00:00Z",

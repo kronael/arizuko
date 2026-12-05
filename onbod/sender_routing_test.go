@@ -78,7 +78,7 @@ func TestPairedDiscordDMDoesNotOwnSharedChannel(t *testing.T) {
 func TestUnresolvedOnboardingSenderWaitsForInbound(t *testing.T) {
 	xdb, obdb := migratedDB(t)
 	const chat = "discord:dm/456"
-	if _, err := obdb.ImportOnboarding(t.Context(), []store.ArchiveOnboardingRow{
+	if _, err := obdb.ImportOnboarding(t.Context(), []store.OnboardingRow{
 		{JID: chat, Status: "awaiting_message", Created: fixtureTS},
 	}); err != nil {
 		t.Fatal(err)

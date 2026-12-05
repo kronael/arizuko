@@ -56,7 +56,7 @@ func (c *onboardingReadCounter) Query(ctx context.Context, q objstore.Query) ([]
 func TestIdleTickReadsNoOnboardingRows(t *testing.T) {
 	db := testDB(t)
 	for i := range 40 {
-		seedAdmission(t, db, store.ArchiveOnboardingRow{JID: fmt.Sprint(i), Status: "awaiting_message", PromptedAt: "2026-08-06T00:00:00Z"})
+		seedAdmission(t, db, store.OnboardingRow{JID: fmt.Sprint(i), Status: "awaiting_message", PromptedAt: "2026-08-06T00:00:00Z"})
 	}
 	counter := &onboardingReadCounter{Store: db.Obj()}
 	pollOnboarding(db, store.NewOver(counter), config{})

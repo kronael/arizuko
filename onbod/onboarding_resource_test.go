@@ -39,7 +39,7 @@ func TestOnboardingRowHasNoTokenField(t *testing.T) {
 // different key, and counted first so an empty table cannot pass it vacuously.
 func TestOnboardingListLeaksNoToken(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.ArchiveOnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 
 	a := &admin{st: db}
 	mux := http.NewServeMux()

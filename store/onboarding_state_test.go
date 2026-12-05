@@ -147,9 +147,9 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 func TestOnboardingReadsOnlyDueWork(t *testing.T) {
 	s := openMem(t)
 	now := time.Now()
-	var rows []ArchiveOnboardingRow
+	var rows []OnboardingRow
 	for i := range 40 {
-		rows = append(rows, ArchiveOnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: statusAwaitingMessage, Created: onbodTS(now), PromptedAt: onbodTS(now)})
+		rows = append(rows, OnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: statusAwaitingMessage, Created: onbodTS(now), PromptedAt: onbodTS(now)})
 	}
 	if _, err := s.ImportOnboarding(t.Context(), rows); err != nil {
 		t.Fatal(err)
@@ -267,9 +267,9 @@ func TestOnboardingGateTransitionsAndQuotaKeys(t *testing.T) {
 	if err := s.PutGate("*", 1); err != nil {
 		t.Fatal(err)
 	}
-	var old []ArchiveOnboardingRow
+	var old []OnboardingRow
 	for i := range 40 {
-		old = append(old, ArchiveOnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: statusApproved, Gate: "*", Created: onbodTS(now.Add(-48 * time.Hour)), AdmittedAt: onbodTS(now.Add(-48 * time.Hour))})
+		old = append(old, OnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: statusApproved, Gate: "*", Created: onbodTS(now.Add(-48 * time.Hour)), AdmittedAt: onbodTS(now.Add(-48 * time.Hour))})
 	}
 	if _, err := s.ImportOnboarding(t.Context(), old); err != nil {
 		t.Fatal(err)
