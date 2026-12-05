@@ -41,7 +41,7 @@ func (l *Loop) UnroutedChats() ([]UnroutedChat, error) {
 	}
 	var out []UnroutedChat
 	for _, c := range candidates {
-		last, ok, err := l.db.lastInboundMessage(c.ChatJID)
+		last, ok, err := l.db.LastInboundMessage(context.Background(), c.ChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -72,12 +72,6 @@ func (d *DB) inboundChatSummary() ([]UnroutedChat, error) {
 		})
 	}
 	return out, nil
-}
-
-// lastInboundMessage is the chat's newest inbound human row — the message the
-// loop resolved last.
-func (d *DB) lastInboundMessage(chatJID string) (core.Message, bool, error) {
-	return d.LastInboundMessage(context.Background(), chatJID)
 }
 
 // handleUnroutedChats serves GET /v1/routing/unrouted — a plain read, not a

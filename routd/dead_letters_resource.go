@@ -78,7 +78,7 @@ func (s *Server) deadLettersPostBuild(folder, callerSub string, authorize author
 	return mountAgentResource(res, callerSub, folder, visible)
 }
 
-func (s *Server) deadLettersHandler(_ context.Context, x resreg.Execution) (any, error) {
+func (s *Server) deadLettersHandler(ctx context.Context, x resreg.Execution) (any, error) {
 	switch x.Action {
 	case resreg.ActionList:
 		folder := x.Args.Str("folder")
@@ -89,7 +89,7 @@ func (s *Server) deadLettersHandler(_ context.Context, x resreg.Execution) (any,
 		if x.Caller.Folder != "" {
 			folder = x.Caller.Folder
 		}
-		msgs, err := s.db.DeadLetters(folder, int(x.Args.Int("limit")))
+		msgs, err := s.db.DeadLetters(ctx, folder, int(x.Args.Int("limit")))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -112,7 +112,7 @@ func (s *Server) deadLettersHandler(_ context.Context, x resreg.Execution) (any,
 		}
 		// Containment before mutation: the id alone would let one tenant
 		// re-send another's message.
-		msg, ok := s.db.DeadLetterByID(id)
+		msg, ok := s.db.DeadLetterByID(ctx, id)
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "no dead-lettered message %s", id)
 		}
@@ -120,7 +120,7 @@ func (s *Server) deadLettersHandler(_ context.Context, x resreg.Execution) (any,
 			return nil, resreg.Errorf(http.StatusForbidden,
 				"message %s is routed outside the caller subtree", id)
 		}
-		moved, err := s.db.ReplayDeadLetter(msg)
+		moved, err := s.db.ReplayDeadLetter(ctx, msg)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

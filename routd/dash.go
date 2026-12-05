@@ -55,7 +55,7 @@ func (s *Server) snapshot() dashSnapshot {
 	if pending, err := s.db.PendingOutbound(context.Background(), time.Now(), 500); err == nil {
 		snap.Pending = len(pending)
 	}
-	if dead, err := s.db.DeadLetters("", erroredPreview); err == nil {
+	if dead, err := s.db.DeadLetters(context.Background(), "", erroredPreview); err == nil {
 		snap.Dead = make([]core.Message, len(dead))
 		for i, p := range dead {
 			snap.Dead[i] = p.Message
@@ -137,12 +137,12 @@ func (s *Server) handleDashReplay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "id required", http.StatusBadRequest)
 		return
 	}
-	msg, found := s.db.DeadLetterByID(id)
+	msg, found := s.db.DeadLetterByID(r.Context(), id)
 	if !found {
 		auth.Forbidden(w, "routd", "No dead-lettered message "+id+".")
 		return
 	}
-	ok, err := s.db.ReplayDeadLetter(msg)
+	ok, err := s.db.ReplayDeadLetter(r.Context(), msg)
 	if err != nil {
 		slog.Error("dash replay", "id", id, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)

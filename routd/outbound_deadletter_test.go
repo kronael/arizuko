@@ -52,7 +52,7 @@ func attemptsOf(t *testing.T, db *DB, id string) int {
 			return m.Attempts
 		}
 	}
-	dead, err := db.DeadLetters("", 200)
+	dead, err := db.DeadLetters(t.Context(), "", 200)
 	if err != nil {
 		t.Fatal(err)
 	}

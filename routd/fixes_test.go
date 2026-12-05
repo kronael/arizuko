@@ -972,7 +972,7 @@ func (f runnerFn) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunO
 // surface do, so a test and production ask the same question.
 func statusOf(t *testing.T, db *DB, id string) string {
 	t.Helper()
-	if _, dead := db.DeadLetterByID(id); dead {
+	if _, dead := db.DeadLetterByID(t.Context(), id); dead {
 		return core.MessageStatusFailed
 	}
 	pending, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 500)
