@@ -79,7 +79,6 @@ type Config struct {
 	HostProjectRoot string
 	HostAppDir      string
 	AppSrcDir       string // in-container source path; defaults to HostAppDir via EffectiveAppSrcDir()
-	StoreDir        string
 	GroupsDir       string
 	IpcDir          string
 	WebDir          string
@@ -264,7 +263,6 @@ func LoadConfig() (*Config, error) {
 		HostProjectRoot:   hostRoot,
 		HostAppDir:        appDir,
 		AppSrcDir:         appSrcDir,
-		StoreDir:          filepath.Join(root, "store"),
 		GroupsDir:         filepath.Join(root, "groups"),
 		IpcDir:            filepath.Join(root, "ipc"),
 		WebDir:            filepath.Join(root, "web"),

@@ -158,7 +158,7 @@ func main() {
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 
 	go func() {
-		slog.Info("runed started", "addr", listenAddr, "db", cfg.StoreDir)
+		slog.Info("runed started", "addr", listenAddr)
 		if err := httpd.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			slog.Error("http server", "err", err)
 			os.Exit(1)
