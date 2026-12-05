@@ -539,29 +539,6 @@ func beforeStr(t time.Time) string {
 	return core.TS(t)
 }
 
-// scopeRoutes applies store.Store.ListRoutes's folder-visibility filter
-// (target equals the folder or nests under `folder#`/`folder/`; root sees every
-// row) to an unscoped reader, since routd.DB's `routes` has no scoped query of
-// its own (BUGS A3).
-func scopeRoutes(all func() ([]core.Route, error)) func(folder string, isRoot bool) ([]core.Route, error) {
-	return func(folder string, isRoot bool) ([]core.Route, error) {
-		routes, err := all()
-		if err != nil {
-			return nil, err
-		}
-		if isRoot || folder == "" {
-			return routes, nil
-		}
-		out := make([]core.Route, 0, len(routes))
-		for _, r := range routes {
-			if groupfolder.ContainsSep(folder, core.ParseRouteTarget(r.Target).Folder, "/") {
-				out = append(out, r)
-			}
-		}
-		return out, nil
-	}
-}
-
 // buildStoreFns wires the read/manage agent tools to routd.DB. Read tools whose
 // state lives elsewhere federate over HTTP (identity → authd, session_log →
 // runed); graceful-absent → empty.
@@ -577,11 +554,10 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		GetSession:        s.db.GetSession,
 		RecentSessions:    s.recentSessions,
 		GetIdentityForSub: s.resolveIdentity,
-		// The route CRUD tools live on the routes resreg seam. s.db.Routes() is
-		// the WHOLE table, so scope it and propagate the error: unscoped let
-		// inspect see other groups' routes and hid a DB error as an empty list
-		// (BUGS A3).
-		ListRoutes:          scopeRoutes(func() ([]core.Route, error) { return s.db.Routes() }),
+		// The route CRUD tools live on the routes resreg seam. The read is
+		// scoped and propagates the error: unscoped let inspect see other
+		// groups' routes and hid a DB error as an empty list (BUGS A3).
+		ListRoutes:          s.db.ListRoutes,
 		DefaultFolderForJID: s.db.DefaultFolderForJID,
 		RouteTokenTarget:    s.db.RouteTokenTarget,
 		JIDRoutedToFolder: func(jid, folder string) bool {

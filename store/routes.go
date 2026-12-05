@@ -562,13 +562,10 @@ func routeInSubtree(folder, target string) bool {
 // every rule for a root caller. The target is the SECOND field of the
 // coordinate, so containment is a filter: a folder matches itself, its
 // children under "/" and its topics under "#" (groupfolder/README.md).
-func (s *Store) ListRoutes(folder string, isRoot bool) []core.Route {
+func (s *Store) ListRoutes(folder string, isRoot bool) ([]core.Route, error) {
 	all, err := s.allRoutes(context.Background())
-	if err != nil {
-		return nil
-	}
-	if isRoot || folder == "" {
-		return all
+	if err != nil || isRoot || folder == "" {
+		return all, err
 	}
 	out := make([]core.Route, 0, len(all))
 	for _, r := range all {
@@ -576,7 +573,7 @@ func (s *Store) ListRoutes(folder string, isRoot bool) []core.Route {
 			out = append(out, r)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // PutRouteInto buffers one rule's creation on the caller's write set and
