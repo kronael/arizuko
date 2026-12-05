@@ -90,7 +90,7 @@
                                               ▼
                     ┌──────────────────────────────────────────────────┐
                     │ idle past SESSION_IDLE_EXPIRY ► routd drops it   │
-                    │ no id ► routd mints one and runs PutSession      │
+                    │ no id ► routd mints one and runs SetSession      │
                     │ BEFORE it calls runed                            │
                     └─────────────────────────┬────────────────────────┘
                                               │ RunRequest.SessionID
@@ -102,7 +102,7 @@
                                               │ submit_turn
                                               ▼
                     ┌──────────────────────────────────────────────────┐
-                    │ recordTurnResultAttempt: PutSession with the id  │
+                    │ recordTurnResultAttempt: SetSession with the id  │
                     │ the harness ran under; killed turns report none, │
                     │ and the next turn resumes the id routd minted    │
                     └──────────────────────────────────────────────────┘
@@ -140,7 +140,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/topics.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-13">2026-11-13</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-25">2026-11-25</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

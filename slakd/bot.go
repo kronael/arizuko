@@ -1408,7 +1408,7 @@ func (b *bot) Typing(jid, _ string, on bool) {
 
 // paneWrite POSTs one pane mutation to routd's POST /v1/pane (routd OWNS
 // pane_sessions in the split topology — ARCHITECTURE.md), authed with slakd's
-// registered channel token. op is "open" (UpsertPane) or "context"
+// registered channel token. op is "open" (OpenPane) or "context"
 // (SetPaneContext). routd routes the write to routd.db; slakd never opens
 // messages.db for pane writes.
 func (b *bot) paneWrite(op, teamID, userID, threadTS, channelID, jid string) error {

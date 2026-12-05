@@ -641,7 +641,7 @@ own Claude session, reply chain and message history.
                                               ▼
                     ┌──────────────────────────────────────────────────┐
                     │ idle past SESSION_IDLE_EXPIRY ► routd drops it   │
-                    │ no id ► routd mints one and runs PutSession      │
+                    │ no id ► routd mints one and runs SetSession      │
                     │ BEFORE it calls runed                            │
                     └─────────────────────────┬────────────────────────┘
                                               │ RunRequest.SessionID
@@ -653,7 +653,7 @@ own Claude session, reply chain and message history.
                                               │ submit_turn
                                               ▼
                     ┌──────────────────────────────────────────────────┐
-                    │ recordTurnResultAttempt: PutSession with the id  │
+                    │ recordTurnResultAttempt: SetSession with the id  │
                     │ the harness ran under; killed turns report none, │
                     │ and the next turn resumes the id routd minted    │
                     └──────────────────────────────────────────────────┘

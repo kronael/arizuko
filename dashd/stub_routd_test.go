@@ -369,8 +369,7 @@ func stubMeter(t *testing.T, metered bool, rows ...stubSpendRow) {
 
 // stubOnbod serves the one onbod read dashd makes, GET /v1/invites. onbod's
 // admin is package main, so its real resource cannot be mounted here; this
-// mirrors the shape onbod answers (onbod/admin.go inviteJSON), and a drift
-// between the two is what TestInviteRowMatchesOnbodsWireShape pins.
+// answers resources.InvitesRow, the row onbod serves.
 func stubOnbod(t *testing.T, db objstore.Store) string {
 	t.Helper()
 	mux := http.NewServeMux()

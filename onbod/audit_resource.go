@@ -43,7 +43,7 @@ func (a *admin) auditResource() resreg.Resource {
 // auditRESTCaller builds the resreg Caller from the bearer, verified against authd's
 // JWKS — the same mechanism gatesRESTCaller uses. The scopes ride in Claims because
 // only the Gate may answer 403; a Caller builder can fail 401 and nothing else. The
-// folder claim rides too so auditHandler can pin a folder-scoped caller to its own
+// folder claim rides too so resources.AuditHandler can pin a folder-scoped caller to its own
 // subtree. A nil KeySet is open, mirroring gatesRESTCaller.
 func (a *admin) auditRESTCaller(r *http.Request) (resreg.Caller, error) {
 	if a.ks == nil {

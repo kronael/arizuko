@@ -216,7 +216,7 @@ The verbs each adapter supports are in [EXTENDING.md § Verb support matrix](EXT
 | Task tools           | The task tools write to the routd store.                                                      | `routd/dark_tools_test.go::TestTaskWriteTools_WriteOwnDB`                              |
 | `reset_session`      | The tool clears the session of the named folder.                                              | `ipc/untested_tools_test.go::TestResetSessionClearsTheNamedFolder`                     |
 | `inspect_messages`   | The tool returns the recent messages of a chat.                                               | `tests/integration_mcp_test.go::TestMCP_MessageInspection/inspect_messages`            |
-| `inspect_routing`    | The tool lists only the routes of the caller, and the whole table for root.                   | `routd/mcp_test.go::TestScopeRoutes`                                                   |
+| `inspect_routing`    | The tool lists only the routes of the caller, and the whole table for root.                   | `store/subtree_filter_test.go::TestListRoutesIsNotWidenedByLikeMetacharacters`         |
 | `inspect_session`    | The tool asks a resolver for the session.                                                     | `routd/dark_tools_test.go::TestInspectSession_Federated`                               |
 | `inspect_identity`   | The tool resolves a sub to its identity through authd.                                        | `routd/dark_tools_test.go::TestInspectIdentity_ViaAuthd`                               |
 | `find_messages`      | The tool confines the scope to the folder of the caller before it searches.                   | `ipc/find_messages_test.go::TestServeMCP_FindMessages_ConfinesTheScopeBeforeTheSearch` |

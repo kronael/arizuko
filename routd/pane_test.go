@@ -11,7 +11,7 @@ import (
 func TestPaneSetEndpoint(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "service:slakd", scope: []string{"messages:write"}})
 
-	// slakd opens the pane first (its own UpsertPane path) — open it here so the
+	// slakd opens the pane first (the "open" op of POST /v1/pane) — open it here so the
 	// channel-keyed context write has a target. pane_sessions is an objstore
 	// entity, so the seed goes through the writer rather than a statement.
 	if err := db.OpenPane("T1", "U99", "1700.1", "D0XY"); err != nil {
