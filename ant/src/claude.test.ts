@@ -450,15 +450,16 @@ async function collect(frames: AsyncIterable<Frame>): Promise<Frame[]> {
 
 // fakeQuery replays an SDK message list. After the consumer handles each
 // message it records whether the prompt iterable is still open, which is the
-// stdin the real SDK closes when the prompt stream ends. A consumer that leaves
-// the loop closes the query, and the list stops there.
+// stdin the real SDK closes when the prompt stream ends, and it records each
+// prompt the agent receives. A consumer that leaves the loop closes the query,
+// and the list stops there.
 function fakeQuery(messages: unknown[]) {
-  const probe: { env?: Record<string, string | undefined>; open: boolean[] } = { open: [] };
-  const query = async function* ({ prompt, options }: { prompt: AsyncIterable<unknown>; options: { env?: Record<string, string | undefined> } }) {
+  const probe: { env?: Record<string, string | undefined>; open: boolean[]; prompts: string[] } = { open: [], prompts: [] };
+  const query = async function* ({ prompt, options }: { prompt: AsyncIterable<{ message: { content: string } }>; options: { env?: Record<string, string | undefined> } }) {
     probe.env = options.env;
     let promptEnded = false;
     void (async () => {
-      for await (const _ of prompt);
+      for await (const p of prompt) probe.prompts.push(p.message.content);
       promptEnded = true;
     })();
     for (const message of messages) {
@@ -499,15 +500,47 @@ test('runClaude: the session stays open for a task-notification after the first 
   expect(probe.env?.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS).toBe('1');
 });
 
+const tasks = (list: unknown[]) => ({ type: 'system', subtype: 'background_tasks_changed', tasks: list });
+const shell = { task_id: 'b1', task_type: 'local_bash', description: 'run the tests' };
+
 /**
- * Claude Code reports idle while a background shell runs (BUGS L998): the run
- * ends there, so the shell's notification turn with refused tools never runs.
+ * Claude Code reports idle while a background shell runs (BUGS L998). The
+ * first such end does not end the session: the agent gets one notice that
+ * names the task, says the end stops it and how to wait or stop it, and its
+ * next turn runs on the open stream.
  */
-test('runClaude: the session ends at idle while a background shell runs', async () => {
+test('runClaude: idle with a background shell running sends the agent the leftover notice', async () => {
   const { query, probe } = fakeQuery([
     state('running'),
-    { type: 'system', subtype: 'background_tasks_changed', tasks: [{ task_id: 'b1', task_type: 'local_bash' }] },
+    tasks([shell]),
     result('waiting for the tests'),
+    state('idle'),
+    state('running'),
+    tasks([]),
+    result('tests passed'),
+    state('idle'),
+  ]);
+  const frames = await collect(runClaude(turn, query));
+  expect(probe.prompts).toHaveLength(2);
+  for (const part of ['b1 (local_bash): run the tests', 'stop', 'Bash', 'TaskStop'])
+    expect(probe.prompts[1]).toContain(part);
+  expect(frames.filter((f) => f.kind === 'result')).toEqual([expect.objectContaining({ text: 'tests passed' })]);
+  expect(probe.open).toEqual([true, true, true, true, true, true, true, false]);
+});
+
+/**
+ * After the notice, an end with the shell still running ends the session: the
+ * loop stops there, so the shell's notification turn with refused tools never
+ * runs, and no second notice is sent.
+ */
+test('runClaude: after the notice, idle with the shell still running ends the session', async () => {
+  const { query, probe } = fakeQuery([
+    state('running'),
+    tasks([shell]),
+    result('waiting for the tests'),
+    state('idle'),
+    state('running'),
+    result('leaving the tests'),
     state('idle'),
     { type: 'system', subtype: 'task_notification', task_id: 'b1', status: 'completed', summary: 'tests done' },
     state('running'),
@@ -516,8 +549,24 @@ test('runClaude: the session ends at idle while a background shell runs', async 
     state('idle'),
   ]);
   const frames = await collect(runClaude(turn, query));
-  expect(frames.filter((f) => f.kind === 'result')).toEqual([expect.objectContaining({ text: 'waiting for the tests' })]);
-  expect(probe.open).toEqual([true, true, true, false]);
+  expect(probe.prompts).toHaveLength(2);
+  expect(frames.filter((f) => f.kind === 'result')).toEqual([expect.objectContaining({ text: 'leaving the tests' })]);
+  expect(probe.open).toEqual([true, true, true, true, true, true, false]);
+});
+
+/**
+ * A session that ends with no task running, or with only an ambient watcher,
+ * gets no notice and ends at the first idle.
+ */
+test('runClaude: idle with no running task sends no notice', async () => {
+  const watcher = { task_id: 'w1', task_type: 'local_bash', description: 'watch', ambient: true };
+  for (const set of [tasks([]), tasks([watcher])]) {
+    const { query, probe } = fakeQuery([state('running'), tasks([shell]), set, result('done'), state('idle')]);
+    const frames = await collect(runClaude(turn, query));
+    expect(probe.prompts).toEqual(['review the PR']);
+    expect(frames.filter((f) => f.kind === 'result')).toEqual([expect.objectContaining({ text: 'done' })]);
+    expect(probe.open).toEqual([true, true, true, true, false]);
+  }
 });
 
 /**
@@ -657,9 +706,10 @@ test('SessionEnd: result and idle end it in either order, a new prompt resets th
 });
 
 /**
- * ant depends on two strings in the CLI it bundles: the env key that turns the
- * state events on, and the event's own subtype. Each bundled CLI binary must
- * hold both, so a release that drops either fails here and not in production.
+ * ant depends on strings in the CLI it bundles: the env key that turns the
+ * state events on, the event's own subtype, the background task set's subtype
+ * and the TaskStop tool the leftover notice names. Each bundled CLI binary must
+ * hold them, so a release that drops one fails here and not in production.
  */
 test('the bundled Claude Code CLI knows the session-state env key and event', () => {
   const scope = path.join(import.meta.dir, '..', 'node_modules', '@anthropic-ai');
@@ -670,7 +720,7 @@ test('the bundled Claude Code CLI knows the session-state env key and event', ()
     .filter((p) => fs.existsSync(p));
   expect(binaries.length).toBeGreaterThan(0);
   for (const bin of binaries) {
-    for (const needle of ['CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS', 'session_state_changed', 'CLAUDE_CODE_ENABLE_TODO_TOOLS']) {
+    for (const needle of ['CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS', 'session_state_changed', 'background_tasks_changed', 'TaskStop', 'CLAUDE_CODE_ENABLE_TODO_TOOLS']) {
       const n = Number(new TextDecoder().decode(Bun.spawnSync(['grep', '-c', '-a', '-F', needle, bin]).stdout).trim());
       const label = `${path.basename(path.dirname(bin))} ${needle}`;
       expect(`${label} ${n > 0}`).toBe(`${label} true`);

@@ -503,18 +503,39 @@ export function claudeAPIError(text: string | undefined) {
   return { status, failure, budget };
 }
 
+type BackgroundTask = { task_id: string; task_type: string; description: string; ambient?: boolean };
+
+// renderLeftover is the one notice a session gets when it ends with background
+// tasks still running: the agent can still wait for them or stop them.
+function renderLeftover(tasks: BackgroundTask[]): string {
+  return [
+    '<background-tasks>',
+    'You ended the turn, but these background tasks still run:',
+    ...tasks.map((t) => `- ${t.task_id} (${t.task_type}): ${t.description}`),
+    'When this turn ends, the session ends and these tasks stop. You get no notification and no output from them after that.',
+    'To keep a result, wait for the task in this turn: run a foreground Bash command that returns when the task is done, then read its output file with Read.',
+    'To stop a task, call TaskStop with its task_id (load it with ToolSearch, select:TaskStop).',
+    'You get this notice once. If you end the turn again while a task runs, the session ends and the task stops.',
+    '</background-tasks>',
+  ].join('\n');
+}
+
 // SessionEnd decides when the prompt stream may close. The session is over when
 // Claude Code has sent a result AND reported `idle`, in either order: it reports
 // idle only once no background Agent runs and no notification waits, so a
 // task-notification that arrives after the first result is still handled with
-// working tools. A background shell or Monitor does not hold idle. prompted()
-// marks a new prompt in flight and clears both facts.
+// working tools. A background shell or Monitor does not hold idle, so the
+// running set comes from the last `background_tasks_changed`; leftover() hands
+// it out once, for the notice. prompted() marks a new prompt in flight and
+// clears both facts.
 // A CLI that sent no state event before a result is not reporting, so that
 // result ends the session.
 export class SessionEnd {
   private resulted = false;
   private idle = false;
   private reporting = false;
+  private tasks: BackgroundTask[] = [];
+  private noticed = false;
 
   get sawState(): boolean {
     return this.reporting;
@@ -531,9 +552,19 @@ export class SessionEnd {
     this.idle = false;
   }
 
+  // leftover: the running non-ambient tasks the first time it is asked while
+  // any run, then none.
+  leftover(): BackgroundTask[] {
+    if (this.noticed || this.tasks.length === 0) return [];
+    this.noticed = true;
+    return this.tasks;
+  }
+
   push(message: unknown): boolean {
-    const m = message as { type?: string; subtype?: string; state?: string };
-    if (m.type === 'system' && m.subtype === 'session_state_changed') {
+    const m = message as { type?: string; subtype?: string; state?: string; tasks?: BackgroundTask[] };
+    if (m.type === 'system' && m.subtype === 'background_tasks_changed') {
+      this.tasks = (m.tasks ?? []).filter((t) => !t.ambient);
+    } else if (m.type === 'system' && m.subtype === 'session_state_changed') {
       this.reporting = true;
       this.idle = m.state === 'idle';
     } else if (m.type === 'result') {
@@ -552,9 +583,11 @@ type QueryFn = (params: {
 // runClaude is one run: unpack the continuity token, drive the query, reduce
 // the SDK stream to frames. The prompt stream stays open until SessionEnd says
 // the session is over, and result frames are held so the chassis sees exactly
-// one, the last: submit_turn runs once, at the real end. Leaving the loop then
-// closes the query: the SDK stops the CLI and any background shell with it, so
-// no notification turn runs after its hooks lost the stream.
+// one, the last: submit_turn runs once, at the real end. A session that would
+// end with background tasks running first gets the leftover notice as a prompt;
+// the next end leaves the loop, which closes the query: the SDK stops the CLI
+// and any background shell with it, so no notification turn runs after its
+// hooks lost the stream.
 export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerator<Frame> {
   const { sessionId, resumeAt } = unpackContinuity(turn.continuity);
   // A lineage placeholder or a pruned transcript starts fresh silently.
@@ -647,6 +680,13 @@ export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerat
         else yield frame;
       }
       if (end.push(message)) {
+        const tasks = stream.ended ? [] : end.leftover();
+        if (tasks.length > 0) {
+          log(`Session end with background tasks running (${tasks.map((t) => t.task_id).join(', ')}); sending the leftover notice`);
+          stream.push(renderLeftover(tasks));
+          end.prompted();
+          continue;
+        }
         if (!end.sawState) {
           log('ERROR: Claude Code sent no session_state_changed before its first result; ending the session at that result');
         }

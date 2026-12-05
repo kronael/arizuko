@@ -65,9 +65,13 @@ not at the first `result`. The prompt stream stays open until Claude Code
 reports `session_state_changed: idle` after a result. It reports `idle` only
 when no background Agent runs and no notification waits, so a
 `task-notification` that arrives after the main turn is handled with working
-tools. A background shell or Monitor does not hold `idle`: at the session end
-ant closes the query and the SDK stops the CLI and the shell, so no notification
-turn runs without the stream its tools' hooks need. ant asks for the state
+tools. A background shell or Monitor does not hold `idle`, so ant tracks the
+running set from `background_tasks_changed` (ambient tasks excluded). The first
+session end with tasks running pushes one `<background-tasks>` prompt that names
+them, says the end stops them, and says how to wait for them or stop them with
+`TaskStop`. The next session end closes the query and the SDK stops the CLI and
+every shell, so no notification turn runs without the stream its tools' hooks
+need. ant asks for the state
 events with `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`; a Claude Code that
 sends none ends the session at its first result. ant holds each `result`
 frame and delivers the last one, so `submit_turn` runs once per run, at the
