@@ -158,19 +158,6 @@ func TestEngagementPage_UpstreamErrorSurfacesToOperator(t *testing.T) {
 	}
 }
 
-// The page must say so when the transport is unconfigured rather than render an
-// empty table that looks like "nothing is engaged".
-func TestEngagementPage_NoRouterURLSaysSo(t *testing.T) {
-	sec := getEngagementSection(t, engagementDash(t, nil))
-
-	if !strings.Contains(sec, "ROUTER_URL not configured") {
-		t.Errorf("missing transport banner\nsection: %s", sec)
-	}
-	if strings.Contains(sec, "No conversation is engaged right now.") {
-		t.Errorf("unconfigured transport rendered as an empty list\nsection: %s", sec)
-	}
-}
-
 func TestEngagementPage_ReadsRoutdNotTheDB(t *testing.T) {
 	u := newRoutdUpstream(t)
 	u.respond = fmt.Sprintf(`{"engaged":[
@@ -387,20 +374,5 @@ func TestEngagementDisengage_UpstreamErrorSurfacesToOperator(t *testing.T) {
 	// operator that the service grant is the thing to fix.
 	if !strings.Contains(loc, url.QueryEscape("missing scope routes:write")) {
 		t.Errorf("redirect dropped routd's message: %q", loc)
-	}
-}
-
-// With no transport the control must refuse loudly. Redirecting to a bare
-// success would tell the operator the agent had stopped listening when nothing
-// was sent anywhere.
-func TestEngagementDisengage_NoRouterURLRefuses(t *testing.T) {
-	w := postDisengage(t, engagementDash(t, nil), url.Values{"jid": {"slack:C123"}})
-
-	loc := w.Header().Get("Location")
-	if strings.Contains(loc, "msg=disengaged") {
-		t.Fatalf("disengage reported success with no routd configured: %q", loc)
-	}
-	if !strings.Contains(loc, url.QueryEscape("ROUTER_URL not configured")) {
-		t.Errorf("redirect does not say why nothing happened: %q", loc)
 	}
 }

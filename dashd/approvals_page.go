@@ -160,7 +160,7 @@ func approvalStatusClass(status string) string {
 // proxyd-verified sub travels as `reviewer` so reviewed_by names the human, not
 // dashd's service principal, and so routd can authorize the verdict against the
 // held call's folder. routd refuses with 403 when the human holds no admin
-// there, and that refusal reaches the operator through approvalsRedirect.
+// there, and that refusal reaches the operator through flashRedirect.
 func (d *dash) handleApprovalResolve(w http.ResponseWriter, r *http.Request) {
 	if _, ok := requireUser(w, r); !ok {
 		return
@@ -191,12 +191,12 @@ func (d *dash) handleApprovalResolve(w http.ResponseWriter, r *http.Request) {
 		"/v1/pending_actions/"+url.PathEscape(id)+"/"+action, payload)
 	if err != nil {
 		slog.Warn("approval resolve: routd call", "id", id, "verdict", verdict, "err", err)
-		approvalsRedirect(w, r, "", "could not reach routd: "+err.Error())
+		flashRedirect(w, r, "/dash/approvals/", "", "could not reach routd: "+err.Error())
 		return
 	}
 	if status < 200 || status >= 300 {
 		slog.Warn("approval resolve: routd status", "id", id, "verdict", verdict, "status", status)
-		approvalsRedirect(w, r, "", upstreamErr("routd", status, body))
+		flashRedirect(w, r, "/dash/approvals/", "", upstreamErr("routd", status, body))
 		return
 	}
 	slog.Info("approval resolved", "id", id, "verdict", verdict)
@@ -207,15 +207,7 @@ func (d *dash) handleApprovalResolve(w http.ResponseWriter, r *http.Request) {
 	case "always":
 		msg = "always"
 	}
-	approvalsRedirect(w, r, msg, "")
-}
-
-func approvalsRedirect(w http.ResponseWriter, r *http.Request, msg, errMsg string) {
-	dest := "/dash/approvals/?msg=" + msg
-	if errMsg != "" {
-		dest = "/dash/approvals/?err=" + url.QueryEscape(errMsg)
-	}
-	http.Redirect(w, r, dest, http.StatusSeeOther)
+	flashRedirect(w, r, "/dash/approvals/", msg, "")
 }
 
 // countHeldApprovals counts the calls this caller may answer — the portal

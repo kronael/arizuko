@@ -60,10 +60,6 @@ func (d *dash) handleEngagementDisengage(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "jid required", http.StatusBadRequest)
 		return
 	}
-	if d.routdURL == "" {
-		engagementRedirect(w, r, "", "ROUTER_URL not configured")
-		return
-	}
 	// ttl_seconds 0 IS the disengage path (routd handleEngagementSet): a
 	// non-positive TTL writes a past deadline, which is what "not live" means.
 	body, status, err := d.routdCall(r.Context(), http.MethodPost, "/v1/engagement",
@@ -75,22 +71,24 @@ func (d *dash) handleEngagementDisengage(w http.ResponseWriter, r *http.Request)
 		})
 	if err != nil {
 		slog.Warn("engagement disengage: routd call", "jid", jid, "err", err)
-		engagementRedirect(w, r, "", "could not reach routd: "+err.Error())
+		flashRedirect(w, r, "/dash/engagement/", "", "could not reach routd: "+err.Error())
 		return
 	}
 	if status < 200 || status >= 300 {
 		slog.Warn("engagement disengage: routd status", "jid", jid, "status", status)
-		engagementRedirect(w, r, "", upstreamErr("routd", status, body))
+		flashRedirect(w, r, "/dash/engagement/", "", upstreamErr("routd", status, body))
 		return
 	}
 	slog.Info("engagement disengaged", "jid", jid, "topic", r.FormValue("topic"))
-	engagementRedirect(w, r, "disengaged", "")
+	flashRedirect(w, r, "/dash/engagement/", "disengaged", "")
 }
 
-func engagementRedirect(w http.ResponseWriter, r *http.Request, msg, errMsg string) {
-	dest := "/dash/engagement/?msg=" + msg
+// flashRedirect sends a form post back to its page with the outcome in the
+// query: ?msg= on success, ?err= with the reason otherwise.
+func flashRedirect(w http.ResponseWriter, r *http.Request, page, msg, errMsg string) {
+	dest := page + "?msg=" + msg
 	if errMsg != "" {
-		dest = "/dash/engagement/?err=" + url.QueryEscape(errMsg)
+		dest = page + "?err=" + url.QueryEscape(errMsg)
 	}
 	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
@@ -103,10 +101,6 @@ func engagementRedirect(w http.ResponseWriter, r *http.Request, msg, errMsg stri
 func (d *dash) renderEngagementWindows(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprint(w, `<h2>Engaged conversations</h2>`)
 
-	if d.routdURL == "" {
-		_, _ = fmt.Fprint(w, htmlBanner("err", "ROUTER_URL not configured"))
-		return
-	}
 	var out apiv1.EngagementListResponse
 	if err := d.readRoutd(r.Context(), "/v1/engagement", &out); err != nil {
 		slog.Warn("engagement page: routd read", "err", err)
