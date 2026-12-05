@@ -13,6 +13,48 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1000 — minimization round 1: six cuts that change a contract or a cross-daemon flow wait for sign-off (2026-12-05, open — needs sign-off)
+
+Each item is a second mechanism beside one that already does the job. Each
+changes a user-visible surface, a cross-daemon flow or a documented contract,
+so none was built. Line counts are production lines the cut removes.
+
+1. dashd pause/resume/cancel writes `scheduled_tasks` straight to the store
+   (`dashd/dashstore/tasks.go:27-95`, `dashd/tasks_admin.go:115-170`) beside
+   routd's `PATCH /v1/tasks/{taskId}` and `DELETE` (`resreg/resources/scheduled_tasks.go:46-47`).
+   Cut: dashd calls the resource. About 100 lines. Contract change: dashd's
+   cancel keeps the row as `cancelled`, the resource's cancel deletes it.
+2. proxyd's dashboard creates and deletes routes through its own forms
+   (`proxyd/dash.go:39-104,139-150`, `store.CreateProxydRoute`,
+   `store.DeleteProxydRoute`) beside the `proxyd_routes` resource, and the create
+   path skips `validateRoute`. This is `L917` item 12. Cut: drop the write half
+   of the page; the resource and `arizuko` CLI stay. About 100 lines.
+3. onbod's onboarding page adds and deletes `routes` rows directly
+   (`onbod/main.go` `handleAddRoute`, `handleDeleteRoute`, `insertRoute`,
+   `deleteRoute`) beside dashd's `/dash/routes` and the `routes` resource. Cut:
+   drop the forms. About 110 lines with the HTML. Feature call: the page serves
+   non-operators.
+4. ipc writes each authz denial and system event to two sinks, `audit_log`
+   (`db.LogIPCAudit`) and the jsonl file (`routd.Audit.EmitSystem`,
+   `ipc/ipc.go:1117,1177`). Cut: drop the `EmitSystem` calls and the
+   `RoutdFns.Audit` field. About 25 lines. Observability change.
+5. chanlib keeps the registration-token path for `POST /v1/messages`
+   (`SetToken`, `usingServiceToken`, the re-register loop in `postInbound`,
+   `chanlib/chanlib.go:142-155,300-350`). Every production client calls
+   `SetServiceToken` (`chanlib/run.go:56`, `webd/main.go:122`,
+   `cmd/arizuko/send.go:132`), and the registration token is not a JWT, so
+   routd's verifier refuses it. Cut: one post with the service bearer. About 35
+   lines; 30 adapter test sites move from `SetToken` to `SetServiceToken`.
+6. proxyd keeps a store-less route mode for tests (`manualRoutes`,
+   `installManual`, `installManualWeb`, the `st == nil` branches in
+   `proxyd/resource.go:20-90`). `main()` exits without a store. Cut: tests use a
+   test store. About 35 lines; 18 proxyd tests change.
+
+**Measured:** read-only audits of the core packages on
+`57eb5cd39aac5f8d8b348ab6c9446c9827b23305`; each premise re-read in the code.
+**Type:** design — no test — owner decisions, one per line.
+
+
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
 Claude Code lists a skill as `description` plus `when_to_use`. The other two
@@ -779,6 +821,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1000` — six minimization cuts (about 400 production lines) that change a surface, a contract or a cross-daemon flow; one decision per line.
 - `L988` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
 - `L980` — tool credential files (`.codex/auth.json`, `.mcpc/credentials.json`) sit in world share dirs every turn of the world mounts; writer unmeasured.
