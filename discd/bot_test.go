@@ -87,7 +87,7 @@ func TestReplaceMentions_OtherUsers(t *testing.T) {
 // group not found` warnings, one per poll.
 func TestReplaceMentions_NoLeadingAtPrefix(t *testing.T) {
 	self := &discordgo.User{ID: "77", Username: "sloth"}
-	// Mirrors routd/steer.go's rePrefixAt.
+	// Mirrors router.RePrefixAt.
 	prefixAt := regexp.MustCompile(`^\s*@(\w[\w-]*)`)
 
 	for _, in := range []string{

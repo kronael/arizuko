@@ -502,11 +502,10 @@ func (l *Loop) cmdNew(chatJID, folder, arg string) {
 
 // Navigation prefixes sit at the very start of the message; mid-content
 // @mentions / #tags are references, not nav.
-var rePrefixAt = router.RePrefixAt
 var rePrefixHash = regexp.MustCompile(`^\s*#(\w[\w-]*)`)
 
 func parsePrefix(text string) (name, rest string, ok bool) {
-	for _, re := range []*regexp.Regexp{rePrefixAt, rePrefixHash} {
+	for _, re := range []*regexp.Regexp{router.RePrefixAt, rePrefixHash} {
 		m := re.FindStringSubmatchIndex(text)
 		if m == nil {
 			continue
@@ -571,7 +570,7 @@ func (l *Loop) handlePrefixLayer(chatJID string, msg core.Message) bool {
 // the prefix, envelope kept.
 func leadingAt(content string) (name, rest string, ok bool) {
 	envelope, typed := typedText(content)
-	m := rePrefixAt.FindStringSubmatchIndex(typed)
+	m := router.RePrefixAt.FindStringSubmatchIndex(typed)
 	if m == nil {
 		return "", "", false
 	}
