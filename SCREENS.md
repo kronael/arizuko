@@ -599,9 +599,9 @@ container.SetupGroup; admin is granted to the creator.
 View and edit group configuration: agent handler, model, open flag, observe window,
 skills, danger zone.
 
-The Agent field writes the group's `config.agent`. An absent value or numeric
-`1` selects `ant`; a handler name selects `/usr/local/bin/<name>`.
-Numeric `0` is unsupported. See [EXTENDING.md](EXTENDING.md#swapping-the-agent-harness).
+The Agent field writes the group's `config.agent`: the name of the command
+that runs each turn. A blank field writes `ant`; a name selects
+`/usr/local/bin/<name>`. See [EXTENDING.md](EXTENDING.md#swapping-the-agent-harness).
 
 #### User stories
 

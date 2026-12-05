@@ -899,13 +899,15 @@ To add one:
 
 ## Swapping the agent harness
 
-A handler is the program that runs a group's turns. The group's `agent`
-setting selects the executable. An absent value or numeric `1` selects `ant`,
+Every group runs one command for each turn. The group's `agent` setting names
+it, and no group is without one. An absent value or `"ant"` selects `ant`,
 which runs under Bun at `/usr/local/bin/ant`. A string matching
-`[A-Za-z0-9_][A-Za-z0-9_.-]*` selects `/usr/local/bin/<name>`.
-Numeric `0` is unsupported. An installed package supplies the handler as
-`bin/<name>`. Set `agent` through the dashboard's Agent field or
-`PATCH /v1/groups/{folder}`. The setting is separate from ant's model backend.
+`[A-Za-z0-9_][A-Za-z0-9_.-]*` selects `/usr/local/bin/<name>`. Every other
+value is refused, `0` included. The value is a name and not a command line: an
+installed package supplies the command as `bin/<name>`, and an interpreter or
+an argument goes into that file as a shebang or a wrapper script. Set `agent`
+through the dashboard's Agent field or `PATCH /v1/groups/{folder}`. The
+setting is separate from ant's model backend.
 
 ant wraps an agentic harness and is never one. The extension point is the
 process boundary and not an interface inside ant. `routd` serves the MCP

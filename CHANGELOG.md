@@ -13,6 +13,13 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Changed
+
+- **Every group runs a command.** The group `agent` setting names the command
+  that runs each turn, `ant` by default; there is no group without one. `0` is
+  refused like any other value that is not a name, and the dashboard writes
+  `ant` for a blank Agent field.
+
 ## [v0.75.41] — 2026-12-05
 
 > arizuko v0.75.41 — the agent is told before its background shells stop
