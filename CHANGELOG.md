@@ -13,23 +13,28 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.41] — 2026-12-05
+
+> arizuko v0.75.41 — the agent is told before its background shells stop, and every group runs a command
+>
+> An agent that ends its turn with background shells still running gets one notice naming them, saying they stop at the end, and how to wait for them.
+>
+> • Background shells — one notice before they stop; the agent can wait in the turn or stop them, and a second end stops them.
+> • Owed replies — the check that the agent answered runs even while a background shell runs.
+> • Groups — the group `agent` setting names the command each turn runs, `ant` by default.
+> • Smaller core — 443 lines of duplicated and forwarding code removed, no feature lost.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
 ### Changed
 
 - **Every group runs a command.** The group `agent` setting names the command
   that runs each turn, `ant` by default; there is no group without one. `0` is
   refused like any other value that is not a name, and the dashboard writes
   `ant` for a blank Agent field.
-
-## [v0.75.41] — 2026-12-05
-
-> arizuko v0.75.41 — the agent is told before its background shells stop
->
-> An agent that ends its turn with background shells still running gets one notice naming them, saying they stop at the end, and how to wait for them.
->
-> • Background shells — one notice before they stop; the agent can wait in the turn or stop them, and a second end stops them.
-> • Owed replies — the check that the agent answered runs even while a background shell runs.
->
-> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+- **Smaller core.** Minimization round 1 removes 443 lines: one OAuth
+  exchange for three providers, test-only store and routd methods, forwarding
+  wrappers and an unused resreg hook surface.
 
 ### Fixed
 
