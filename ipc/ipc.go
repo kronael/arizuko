@@ -488,10 +488,7 @@ func serveConn(ctx context.Context, c net.Conn, srv *server.MCPServer, routd Rou
 			ID     any    `json:"id"`
 		}
 		if err := json.Unmarshal(raw, &head); err != nil {
-			writeJSON(nil, map[string]any{
-				"jsonrpc": "2.0", "id": nil,
-				"error": map[string]any{"code": -32700, "message": "parse error"},
-			})
+			writeJSON(nil, rpcError(nil, -32700, "parse error"))
 			continue
 		}
 		// reply carries this request's id alongside the response, so a response
@@ -553,22 +550,19 @@ func handleCheckTurn(raw []byte, id any, routd RoutdFns, folder string, write fu
 		} `json:"params"`
 	}
 	if err := json.Unmarshal(raw, &req); err != nil || req.Params.TurnID == "" {
-		write(map[string]any{"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32602, "message": "turn_id required"}})
+		write(rpcError(id, -32602, "turn_id required"))
 		return
 	}
 	if routd.CheckTurn == nil {
-		write(map[string]any{"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32603, "message": "check_turn not configured"}})
+		write(rpcError(id, -32603, "check_turn not configured"))
 		return
 	}
 	check, err := routd.CheckTurn(folder, req.Params.TurnID)
 	if err != nil {
-		write(map[string]any{"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32603, "message": err.Error()}})
+		write(rpcError(id, -32603, err.Error()))
 		return
 	}
-	write(map[string]any{"jsonrpc": "2.0", "id": id, "result": check})
+	write(rpcResult(id, check))
 }
 
 func handleSubmitTurn(raw []byte, id any, routd RoutdFns, folder string, write func(any)) {
@@ -576,41 +570,35 @@ func handleSubmitTurn(raw []byte, id any, routd RoutdFns, folder string, write f
 		Params TurnResult `json:"params"`
 	}
 	if err := json.Unmarshal(raw, &req); err != nil {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32602, "message": "invalid params: " + err.Error()},
-		})
+		write(rpcError(id, -32602, "invalid params: "+err.Error()))
 		return
 	}
 	if req.Params.TurnID == "" {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32602, "message": "turn_id required"},
-		})
+		write(rpcError(id, -32602, "turn_id required"))
 		return
 	}
 	if routd.SubmitTurn == nil {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32603, "message": "submit_turn not configured"},
-		})
+		write(rpcError(id, -32603, "submit_turn not configured"))
 		return
 	}
 	ack, err := routd.SubmitTurn(folder, req.Params)
 	if err != nil {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32603, "message": err.Error()},
-		})
+		write(rpcError(id, -32603, err.Error()))
 		return
 	}
 	slog.Debug("submit_turn ok", "folder", folder,
 		"turn_id", req.Params.TurnID, "session", req.Params.SessionID,
 		"status", req.Params.Status)
-	write(map[string]any{
-		"jsonrpc": "2.0", "id": id,
-		"result": ack,
-	})
+	write(rpcResult(id, ack))
+}
+
+func rpcError(id any, code int, message string) map[string]any {
+	return map[string]any{"jsonrpc": "2.0", "id": id,
+		"error": map[string]any{"code": code, "message": message}}
+}
+
+func rpcResult(id, result any) map[string]any {
+	return map[string]any{"jsonrpc": "2.0", "id": id, "result": result}
 }
 
 type TurnStatus struct {
@@ -632,38 +620,23 @@ func handleSubmitStatus(raw []byte, id any, routd RoutdFns, folder string, write
 		Params TurnStatus `json:"params"`
 	}
 	if err := json.Unmarshal(raw, &req); err != nil {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32602, "message": "invalid params: " + err.Error()},
-		})
+		write(rpcError(id, -32602, "invalid params: "+err.Error()))
 		return
 	}
 	if req.Params.TurnID == "" {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32602, "message": "turn_id required"},
-		})
+		write(rpcError(id, -32602, "turn_id required"))
 		return
 	}
 	if routd.SubmitStatus == nil {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32603, "message": "submit_status not configured"},
-		})
+		write(rpcError(id, -32603, "submit_status not configured"))
 		return
 	}
 	ack, err := routd.SubmitStatus(folder, req.Params)
 	if err != nil {
-		write(map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{"code": -32603, "message": err.Error()},
-		})
+		write(rpcError(id, -32603, err.Error()))
 		return
 	}
-	write(map[string]any{
-		"jsonrpc": "2.0", "id": id,
-		"result": ack,
-	})
+	write(rpcResult(id, ack))
 }
 
 func peerCred(c net.Conn) (*unix.Ucred, error) {
@@ -2478,24 +2451,15 @@ func auditParams(vals map[string]string) map[string]any {
 
 func holdResponse(id any, refusal, tool string) map[string]any {
 	if refusal == "" {
-		return map[string]any{
-			"jsonrpc": "2.0", "id": id,
-			"error": map[string]any{
-				"code": -32603,
-				"message": tool + " needs human approval and the hold could not be " +
-					"recorded, so the call was blocked. There is nothing to approve — " +
-					"tell the user, and an operator must check the router.",
-			},
-		}
+		return rpcError(id, -32603, tool+" needs human approval and the hold could not be "+
+			"recorded, so the call was blocked. There is nothing to approve — "+
+			"tell the user, and an operator must check the router.")
 	}
 	// The call already has its answer by the time this frame is built — the gate
 	// waited for it — so the text NAMES the verdict rather than describing a wait.
 	// isError, because the call did not run: a plain result reads as "done".
-	return map[string]any{
-		"jsonrpc": "2.0", "id": id,
-		"result": map[string]any{
-			"content": []map[string]any{{"type": "text", "text": refusal}},
-			"isError": true,
-		},
-	}
+	return rpcResult(id, map[string]any{
+		"content": []map[string]any{{"type": "text", "text": refusal}},
+		"isError": true,
+	})
 }
