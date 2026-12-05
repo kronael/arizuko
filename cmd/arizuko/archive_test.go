@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
@@ -99,11 +100,13 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 		{"aabbcc", "web:atlas", store.RouteTokenKindRoute},
 		{"ddeeff", "telegram:user/1", store.RouteTokenKindPair},
 	} {
-		if err := srcRoutd.SeedItem(t.Context(), store.RouteTokens, []string{tok.hash},
-			map[string]string{
+		if err := srcRoutd.WriteEntities(t.Context(), nil, objstore.Write{
+			Op: objstore.Put, Entity: store.RouteTokens,
+			Key: objstore.Key{Partition: store.OwnerRoutd, Sort: tok.hash},
+			Attrs: map[string]string{
 				"jid": tok.jid, "owner_folder": "atlas",
 				"created_at": seededAt, "kind": tok.kind,
-			}); err != nil {
+			}}); err != nil {
 			t.Fatal(err)
 		}
 	}

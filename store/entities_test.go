@@ -29,6 +29,17 @@ func openEntities(t *testing.T) *Store {
 	return s
 }
 
+// seed writes one item with the attributes verbatim, for a fixture no live
+// writer can make: an instant in the past, an attribute every writer stamps.
+func seed(t *testing.T, s *Store, entity string, key objstore.Key, attrs map[string]string) {
+	t.Helper()
+	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
+		Op: objstore.Put, Entity: entity, Key: key, Attrs: attrs,
+	}); err != nil {
+		t.Fatalf("seed %s: %v", entity, err)
+	}
+}
+
 func countItems(t *testing.T, s *Store, entity, partition string) int {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{Entity: entity, Partition: partition})

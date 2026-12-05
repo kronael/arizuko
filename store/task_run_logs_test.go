@@ -81,8 +81,8 @@ func TestThePerTaskHistoryNamesOneTaskAndHonoursItsLimit(t *testing.T) {
 // portal's dot read it through one method so they cannot disagree about which
 // runs they mean.
 //
-// The old run below is seeded: SeedItem is the only writer that can put a run
-// in the past, because RecordTaskRun stamps the instant itself.
+// The old run below is seeded: RecordTaskRun stamps the instant itself, so no
+// live writer can put a run in the past.
 func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
 	s := openEntities(t)
 	ctx := context.Background()
@@ -93,10 +93,11 @@ func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-48 * time.Hour)
-	if err := s.SeedItem(ctx, TaskRunLogs, []string{old.UTC().Format(time.RFC3339), "1"},
-		map[string]string{"task_id": "t1", "status": "error"}); err != nil {
-		t.Fatalf("seed an older run: %v", err)
+	key, err := runLogKey(RunStamp(core.TS(old), "00000001"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	seed(t, s, TaskRunLogs, key, map[string]string{"task_id": "t1", "status": "error"})
 
 	since := time.Now().Add(-24 * time.Hour)
 	got, err := s.FailedRunsSince(ctx, since, 1000)

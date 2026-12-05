@@ -9,7 +9,9 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
+	"github.com/kronael/arizuko/store"
 )
 
 func memDB(t *testing.T) *DB {
@@ -20,6 +22,18 @@ func memDB(t *testing.T) *DB {
 	}
 	t.Cleanup(func() { d.Close() })
 	return d
+}
+
+// seedTurn writes one turn context with the attributes verbatim: the live
+// writer stamps `started_at` itself, so only a seed puts a turn in the past.
+func seedTurn(t *testing.T, d *DB, turnID string, attrs map[string]string) {
+	t.Helper()
+	if err := d.WriteEntities(t.Context(), nil, objstore.Write{
+		Op: objstore.Put, Entity: store.TurnContexts,
+		Key: objstore.Key{Partition: store.OwnerRoutd, Sort: turnID}, Attrs: attrs,
+	}); err != nil {
+		t.Fatalf("seed turn %s: %v", turnID, err)
+	}
 }
 
 func TestPendingAction_RoundTrip(t *testing.T) {

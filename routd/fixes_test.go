@@ -778,16 +778,11 @@ func TestOutboundRetryFailureKeepsRowPendingAndContinues(t *testing.T) {
 // done-guard against a legitimate re-dispatch (routd/README.md lifecycle).
 func TestSweepExpiredRunning(t *testing.T) {
 	db := memDB(t)
-	// A turn started 2h ago, still running. Only SeedItem can place a turn in
-	// the past, because the live writer stamps the instant itself, and that is
-	// the point: `started_at` is written once.
-	if err := store.NewOver(db.Obj()).SeedItem(t.Context(), store.TurnContexts,
-		[]string{"old"}, map[string]string{
-			"folder": "demo", "chat_jid": "slack:T/C/U", "trigger_sender": "u1",
-			"state": "running", "started_at": core.TS(time.Now().Add(-2 * time.Hour)),
-		}); err != nil {
-		t.Fatalf("seed the stale turn: %v", err)
-	}
+	// A turn started 2h ago, still running.
+	seedTurn(t, db, "old", map[string]string{
+		"folder": "demo", "chat_jid": "slack:T/C/U", "trigger_sender": "u1",
+		"state": "running", "started_at": core.TS(time.Now().Add(-2 * time.Hour)),
+	})
 	// a turn started just now, still running.
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)

@@ -27,9 +27,7 @@ func TestControlledRefusalExpiry(t *testing.T) {
 		if sample.marker != "" {
 			attrs["provider_failure_attempt"] = sample.marker
 		}
-		if err := s.SeedItem(t.Context(), TurnContexts, []string{sample.id}, attrs); err != nil {
-			t.Fatal(err)
-		}
+		seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: sample.id}, attrs)
 		if _, err := s.SweepExpiredRunning(time.Hour); err != nil {
 			t.Fatal(err)
 		}
@@ -51,12 +49,10 @@ func TestControlledEightConcurrentProbeClaims(t *testing.T) {
 	results := make(chan bool, 8)
 	for i := range 8 {
 		id := "candidate-" + strconv.Itoa(i)
-		if err := s.SeedItem(t.Context(), TurnContexts, []string{id}, map[string]string{
+		seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: id}, map[string]string{
 			"folder": "demo", "state": TurnPendingRetry, "attempt_id": "waiting",
 			"next_attempt_at": core.TS(now),
-		}); err != nil {
-			t.Fatal(err)
-		}
+		})
 		tc, ok, err := s.ReadTurnContext(t.Context(), id)
 		if err != nil || !ok {
 			t.Fatalf("read %s: %v", id, err)

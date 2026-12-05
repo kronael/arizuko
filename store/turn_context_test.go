@@ -175,20 +175,16 @@ func TestDeferredTurnStaleCount(t *testing.T) {
 // the sweep working on values that got past it.
 func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 	s := openTurnEntities(t)
-	ctx := context.Background()
-	// SeedItem is the only writer that can put `started_at` in the past: the
-	// live one stamps the instant itself.
+	// The live writer stamps `started_at` itself, so a stale turn is seeded.
 	stale := core.TS(time.Now().Add(-2 * time.Hour))
-	for _, seed := range []struct{ turnID, jid, state string }{
+	for _, turn := range []struct{ turnID, jid, state string }{
 		{"stale", "tg:1", TurnRunning},
 		{"stale-but-done", "tg:2", TurnDone},
 	} {
-		if err := s.SeedItem(ctx, TurnContexts, []string{seed.turnID}, map[string]string{
-			"folder": "demo", "chat_jid": seed.jid, "state": seed.state,
+		seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: turn.turnID}, map[string]string{
+			"folder": "demo", "chat_jid": turn.jid, "state": turn.state,
 			"started_at": stale,
-		}); err != nil {
-			t.Fatalf("seed the stale turn %s: %v", seed.turnID, err)
-		}
+		})
 	}
 	if _, err := s.OpenTurnContext("fresh", "demo", "", "tg:3", "u1", "", nil); err != nil {
 		t.Fatal(err)

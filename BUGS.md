@@ -5178,9 +5178,9 @@ routd 0046 — the SQLite era — so it was re-checked at HEAD. The finding hold
 **And the apply half is NOT already written**, which `L348` measured on
 2026-09-22 before deleting it: `RoutdSnapshot`/`RoutdRow` modelled legacy SQL
 rows, not the archive's resreg snapshot shape, so it could never have been this
-entry's apply side. Both halves are still to write. What remains of that
-region — `store/coordinate.go` — gives an apply side its coordinate builders
-for every runtime entity, which is the part that would otherwise be rewritten.
+entry's apply side. Both halves are still to write. Each runtime entity keeps
+its own coordinate builder in its store file (`turnKey`, `runLogKey`, …); an
+apply side calls those.
 
 - **Severity:** high (blocks `6/37` step 4 — the per-daemon export/import port)
 - **Scope:** `resreg/resources/`, `cmd/arizuko/archive.go`, `specs/6/37`

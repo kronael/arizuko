@@ -51,11 +51,13 @@ func TestExportApplyIsNoOpForNullStampedColumn(t *testing.T) {
 
 	// A group carrying added_at and no updated_at. No live writer makes one:
 	// every group-writing method stamps both, so the fixture is seeded.
-	if err := st.SeedItem(context.Background(), store.Groups, []string{"acme"},
-		map[string]string{
+	if err := st.WriteEntities(context.Background(), nil, objstore.Write{
+		Op: objstore.Put, Entity: store.Groups,
+		Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "acme"},
+		Attrs: map[string]string{
 			"added_at": core.TS(time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)),
 			"product":  "assistant",
-		}); err != nil {
+		}}); err != nil {
 		t.Fatalf("seed the group: %v", err)
 	}
 	if _, ok := updatedAtOf(t, st, "acme"); ok {

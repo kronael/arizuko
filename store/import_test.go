@@ -11,7 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 )
 
@@ -265,6 +267,20 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 			len(refused), strings.Join(refused, "\n  "))
 	}
 	return writes, counts, nil
+}
+
+// normaliseInstant re-renders one stored instant at core.TS's width; a value
+// none of the layouts reads is an error.
+func normaliseInstant(entity, attr, raw string) (string, error) {
+	if raw == "" {
+		return "", nil
+	}
+	for _, layout := range instantLayouts {
+		if t, err := time.Parse(layout, raw); err == nil {
+			return core.TS(t), nil
+		}
+	}
+	return "", fmt.Errorf("%s.%s is %q, which is not an instant this reads", entity, attr, raw)
 }
 
 // redemptionRowPut renders one legacy row as the item it becomes. `redeemed_at`

@@ -1,7 +1,6 @@
 package store
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -18,20 +17,3 @@ const sqliteDatetime = "2006-01-02 15:04:05"
 // web_routes. Four widths in one column: 19 sorts before 20 before 28, so
 // `granted_at <` ordered by width first (BUGS L97).
 var instantLayouts = []string{core.TSLayout, time.RFC3339Nano, time.RFC3339, sqliteDatetime}
-
-// normaliseInstant re-renders one stored instant at core.TS's width. Anything
-// none of the layouts reads is a LOUD fault: an instant nobody can read is one
-// a comparison answers by byte order.
-func normaliseInstant(entity, attr, raw string) (string, error) {
-	if raw == "" {
-		return "", nil
-	}
-	for _, layout := range instantLayouts {
-		if t, err := time.Parse(layout, raw); err == nil {
-			return core.TS(t), nil
-		}
-	}
-	return "", fmt.Errorf("%s.%s is %q, which is not an instant this reads; "+
-		"a stored instant is compared as TEXT and a value of another shape answers by "+
-		"byte order rather than by time", entity, attr, raw)
-}

@@ -97,9 +97,7 @@ func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testi
 func TestProgress_ReminderSurvivesFallbackEditFailure(t *testing.T) {
 	dl := &recDeliverer{}
 	db := memDB(t)
-	if err := store.NewOver(db.Obj()).SeedItem(t.Context(), store.TurnContexts, []string{"t1"}, map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute)), "addressed": "1"}); err != nil {
-		t.Fatal(err)
-	}
+	seedTurn(t, db, "t1", map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute)), "addressed": "1"})
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if _, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Text: "first"}); err != nil {
 		t.Fatal(err)
@@ -120,9 +118,7 @@ func TestProgress_ReminderSurvivesFallbackEditFailure(t *testing.T) {
 
 func TestProgress_ReminderTimeAndCallRace(t *testing.T) {
 	db := memDB(t)
-	if err := store.NewOver(db.Obj()).SeedItem(t.Context(), store.TurnContexts, []string{"t1"}, map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute))}); err != nil {
-		t.Fatal(err)
-	}
+	seedTurn(t, db, "t1", map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute))})
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	db.progress.Store("t1", &turnProgress{calls: map[string]bool{"1": true, "2": true, "3": true, "4": true, "5": true, "6": true, "7": true}, sources: make(map[string][]progressItem), seen: make(map[string]bool)})
 	raw := `{"hook_event_name":"PostToolUse","tool_name":"Read","session_id":"s","tool_use_id":"8","tool_input":{}}`

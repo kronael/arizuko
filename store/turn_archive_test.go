@@ -143,12 +143,10 @@ func TestOwedStatusKeepsTheTurnLiveUntilAcknowledged(t *testing.T) {
 // The expiry sweep finishes a turn too.
 func TestExpiredTurnMovesToTheArchive(t *testing.T) {
 	s := openTurnEntities(t)
-	if err := s.SeedItem(t.Context(), TurnContexts, []string{"stale"}, map[string]string{
+	seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: "stale"}, map[string]string{
 		attrTurnFolder: "demo", attrTurnState: TurnRunning, "attempt_id": "a",
 		AttrTurnStartedAt: "2026-01-01T00:00:00.000000000Z",
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 	if n, err := s.SweepExpiredRunning(0); err != nil || n != 1 {
 		t.Fatalf("swept %d err %v", n, err)
 	}
@@ -163,11 +161,9 @@ func TestExpiredTurnMovesToTheArchive(t *testing.T) {
 // An expired turn may be bound again, afresh; a done one may not.
 func TestAnArchivedExpiredTurnBindsAgain(t *testing.T) {
 	s := openTurnEntities(t)
-	if err := s.SeedItem(t.Context(), TurnArchive, []string{"stale"}, map[string]string{
+	seed(t, s, TurnArchive, objstore.Key{Partition: OwnerRoutd, Sort: "stale"}, map[string]string{
 		attrTurnFolder: "demo", attrTurnState: TurnExpired,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	})
 	live, err := s.OpenTurnContext("stale", "demo", "", "tg:1", "u1", "", nil)
 	if err != nil || !live {
 		t.Fatalf("rebind of an expired turn: live=%v err=%v", live, err)
