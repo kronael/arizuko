@@ -410,7 +410,7 @@ func TestGroupAgent(t *testing.T) {
 		valid bool
 	}{{`1`, true}, {`"fake"`, true}, {`0`, false}, {`"../bad"`, false}, {`null`, false}, {`true`, false}, {`2`, false}} {
 		err := s.SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(test.value)})
-		if (err == nil) != test.valid {
+		if (err == nil) != test.valid || (err != nil && err.Error() != "invalid group agent: "+test.value) {
 			t.Errorf("set %s: %v", test.value, err)
 		}
 	}
