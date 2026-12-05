@@ -25,8 +25,9 @@ from the draft's boolean binding remained:
 
 - `ParseGroupAgent` refused `0` with "groups without agents are not built
   yet", a promise of the mode the owner declined.
-- dashd's settings form wrote the number `1` for a blank Agent field, a second
-  spelling of `ant`.
+- `ParseGroupAgent` read the number `1` as `ant`, and dashd's settings form
+  wrote `1` for a blank Agent field: a second spelling of `ant`. No group on
+  krons or sloth stored an `agent` key (measured 2026-12-05), so no row moves.
 
 So this change adds no mechanism. It removes the two encodings and states the
 contract that a command keeps.
@@ -68,12 +69,11 @@ contract that a command keeps.
 
 ## The value is the name of a command
 
-| `agent` value                                   | Command                                      |
-| ----------------------------------------------- | -------------------------------------------- |
-| absent or `"ant"`                               | `/usr/local/bin/ant`, running under Bun      |
-| a string matching `[A-Za-z0-9_][A-Za-z0-9_.-]*` | `/usr/local/bin/<name>`                      |
-| `0`, `null`, `true`, a path or another value    | refused: `invalid group agent: <value>`      |
-| `1`                                             | read as `ant`; BUGS `L999` holds its removal |
+| `agent` value                                     | Command                                 |
+| ------------------------------------------------- | --------------------------------------- |
+| absent or `"ant"`                                 | `/usr/local/bin/ant`, running under Bun |
+| a string matching `[A-Za-z0-9_][A-Za-z0-9_.-]*`   | `/usr/local/bin/<name>`                 |
+| `0`, `1`, `null`, `true`, a path or another value | refused: `invalid group agent: <value>` |
 
 `SetGroupSettings` refuses an invalid value, so neither writer stores one
 (`store/groups.go`). A row that holds one anyway fails its turn once, with a

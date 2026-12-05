@@ -104,10 +104,9 @@ func (s *Store) GroupConfig(folder string) (json.RawMessage, json.RawMessage, ma
 var agentName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 
 // ParseGroupAgent reads a group's `agent` setting: the name of the command that
-// guest init runs from /usr/local/bin for each turn. "" is ant. A stored 1 also
-// reads as ant.
+// guest init runs from /usr/local/bin for each turn. "" is ant.
 func ParseGroupAgent(value json.RawMessage) (string, error) {
-	if len(value) == 0 || string(value) == "1" {
+	if len(value) == 0 {
 		return "", nil
 	}
 	var name string
