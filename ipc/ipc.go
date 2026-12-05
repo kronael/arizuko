@@ -206,7 +206,7 @@ type StoreFns struct {
 	JIDRoutedToFolder   func(jid, folder string) bool
 	JIDRoutableToFolder func(jid, folder string) bool
 	ErroredChats        func(folder string, isRoot bool) []ErroredChat
-	TaskRunLogs         func(taskID string, limit int) []TaskRunLog
+	TaskRunLogs         func(taskID string, limit int) []store.TaskRunLog
 	RecentSessions      func(folder string, n int) []core.SessionRecord
 	GetSession          func(folder, topic string) (string, bool)
 	GetIdentityForSub   func(sub string) (Identity, []string, bool)
@@ -312,25 +312,13 @@ type Identity struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// ErroredChat mirrors store.ErroredChat to avoid an ipc→store import.
+// ErroredChat is one chat in the errored set with its inbound-since-error
+// count and resolved routing target.
 type ErroredChat struct {
 	ChatJID  string    `json:"chat_jid"`
 	Count    int       `json:"count"`
 	LastAt   time.Time `json:"last_at"`
 	RoutedTo string    `json:"routed_to"`
-}
-
-// TaskRunLog mirrors store.TaskRunLog.
-type TaskRunLog struct {
-	// ID is the run's position, which is its identity: a fixed-width instant
-	// and a suffix. It is what the reads order by.
-	ID         string    `json:"id"`
-	TaskID     string    `json:"task_id"`
-	RunAt      time.Time `json:"run_at"`
-	DurationMS int64     `json:"duration_ms"`
-	Status     string    `json:"status"`
-	Result     string    `json:"result,omitempty"`
-	Error      string    `json:"error,omitempty"`
 }
 
 // maxMCPConns bounds concurrent in-flight MCP connections per group.

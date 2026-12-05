@@ -571,11 +571,9 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		// own call for their own approval is a deadlock (template/web/pub/arizuko/reference/grants.html).
 		CheckHold: s.holdGate(t),
 		// The task write tools live on the scheduled_tasks resreg seam (resreg/README.md).
-		ListTasks: s.db.Tasks,
-		GetTask:   s.db.GetTask,
-		TaskRunLogs: func(taskID string, limit int) []ipc.TaskRunLog {
-			return s.db.TaskRunLogs(taskID, limit)
-		},
+		ListTasks:         s.db.Tasks,
+		GetTask:           s.db.GetTask,
+		TaskRunLogs:       s.db.TaskRunLogs,
 		GetSession:        s.db.GetSession,
 		RecentSessions:    s.recentSessions,
 		GetIdentityForSub: s.resolveIdentity,
@@ -608,11 +606,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			if err != nil {
 				return nil
 			}
-			out := make([]ipc.ErroredChat, len(rows))
-			for i, r := range rows {
-				out[i] = ipc.ErroredChat{ChatJID: r.ChatJID, Count: r.Count, LastAt: r.LastAt, RoutedTo: r.RoutedTo}
-			}
-			return out
+			return rows
 		},
 		PutMessage: func(m core.Message) error { return s.putAgentMessage(t, m) },
 		PutOutbound: func(m core.Message, status string) error {

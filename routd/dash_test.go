@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/ipc"
 )
 
 // dashSrv builds a routd Server with a seeded DB and its dashboard mounted.
@@ -109,7 +110,7 @@ func TestErroredChatsRenderAsRows(t *testing.T) {
 	if got := erroredTable(nil); !strings.Contains(got, "No errored chats") {
 		t.Errorf("empty table = %q, want the clean-state line", got)
 	}
-	rows := []ErroredChat{
+	rows := []ipc.ErroredChat{
 		{ChatJID: "slack:T1/channel/C1", RoutedTo: "acme", Count: 3, LastAt: time.Now()},
 		{ChatJID: "tg:2", RoutedTo: "acme/support", Count: 1, LastAt: time.Now().Add(-time.Hour)},
 	}
@@ -128,9 +129,9 @@ func TestErroredChatsRenderAsRows(t *testing.T) {
 // The preview is capped, and says so — an instance with a broken adapter can
 // carry hundreds and the overview is a summary, not the errored page.
 func TestErroredPreviewIsCappedAndSaysSo(t *testing.T) {
-	var rows []ErroredChat
+	var rows []ipc.ErroredChat
 	for i := range erroredPreview + 7 {
-		rows = append(rows, ErroredChat{
+		rows = append(rows, ipc.ErroredChat{
 			ChatJID: "tg:" + string(rune('a'+i%26)), RoutedTo: "acme",
 			Count: 1, LastAt: time.Now().Add(-time.Duration(i) * time.Minute),
 		})
@@ -147,7 +148,7 @@ func TestErroredPreviewIsCappedAndSaysSo(t *testing.T) {
 // A chat JID is operator-supplied data rendered into HTML. It must be escaped,
 // or a crafted channel name is stored XSS on the operator's own dashboard.
 func TestRenderedValuesAreEscaped(t *testing.T) {
-	got := erroredTable([]ErroredChat{{
+	got := erroredTable([]ipc.ErroredChat{{
 		ChatJID:  `<script>alert(1)</script>`,
 		RoutedTo: `a"onmouseover="x`,
 		Count:    1, LastAt: time.Now(),

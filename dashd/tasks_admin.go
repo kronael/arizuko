@@ -14,7 +14,6 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/dashd/dashstore"
-	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
@@ -267,9 +266,9 @@ func (d *dash) getTask(ctx context.Context, id string) (core.Task, bool, error) 
 	return t, err == nil, err
 }
 
-func (d *dash) taskRuns(ctx context.Context, id string) ([]ipc.TaskRunLog, error) {
+func (d *dash) taskRuns(ctx context.Context, id string) ([]store.TaskRunLog, error) {
 	var out struct {
-		Runs []ipc.TaskRunLog `json:"runs"`
+		Runs []store.TaskRunLog `json:"runs"`
 	}
 	err := d.readRoutd(ctx, "/v1/tasks/"+url.PathEscape(id)+"/runs", &out)
 	return out.Runs, err

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -227,7 +226,7 @@ func TestTaskRunLogsEndpoint(t *testing.T) {
 		t.Fatalf("GET /v1/tasks/trl-1/runs = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
 	var resp struct {
-		Runs []ipc.TaskRunLog `json:"runs"`
+		Runs []store.TaskRunLog `json:"runs"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -261,7 +260,7 @@ func TestAllRunLogsEndpoint(t *testing.T) {
 		t.Fatalf("GET /v1/tasks/runs = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
 	var resp struct {
-		Runs []ipc.TaskRunLog `json:"runs"`
+		Runs []store.TaskRunLog `json:"runs"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)

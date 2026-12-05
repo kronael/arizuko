@@ -21,6 +21,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -33,7 +34,7 @@ const erroredPreview = 15
 type dashSnapshot struct {
 	Groups   int
 	Routes   int
-	Errored  []ErroredChat
+	Errored  []ipc.ErroredChat
 	Dead     []core.Message
 	Pending  int
 	Instance string
@@ -194,7 +195,7 @@ func tile(b *strings.Builder, label string, n int, state string) {
 
 // erroredTable renders the errored-chat preview, newest first — the one
 // figure an operator acts on from the overview, so it gets rows, not a count.
-func erroredTable(rows []ErroredChat) string {
+func erroredTable(rows []ipc.ErroredChat) string {
 	if len(rows) == 0 {
 		return `<p class="ok">No errored chats.</p>`
 	}

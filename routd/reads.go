@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/router"
 )
 
@@ -108,27 +108,18 @@ func (d *DB) WebRouteOwner(pathPrefix string) (string, bool) {
 	return "", false
 }
 
-// ErroredChat is one chat in the errored set with its inbound-since-error
-// count and resolved routing target.
-type ErroredChat struct {
-	ChatJID  string    `json:"chat_jid"`
-	Count    int       `json:"count"`
-	LastAt   time.Time `json:"last_at"`
-	RoutedTo string    `json:"routed_to"`
-}
-
 // ErroredChats lists chats flagged errored whose resolved folder is owned by
 // `folder` (isRoot sees all), scoped by the live route resolution. The scope
 // filter runs before the counts, so only a flagged, visible chat costs a read
 // — the store has no join.
-func (d *DB) ErroredChats(folder string, isRoot bool) ([]ErroredChat, error) {
+func (d *DB) ErroredChats(folder string, isRoot bool) ([]ipc.ErroredChat, error) {
 	jids, err := d.ErroredChatJIDs()
 	if err != nil {
 		return nil, err
 	}
-	var out []ErroredChat
+	var out []ipc.ErroredChat
 	for _, jid := range jids {
-		ec := ErroredChat{ChatJID: jid, RoutedTo: d.DefaultFolderForJID(jid)}
+		ec := ipc.ErroredChat{ChatJID: jid, RoutedTo: d.DefaultFolderForJID(jid)}
 		if !isRoot && ec.RoutedTo != folder && !strings.HasPrefix(ec.RoutedTo, folder+"/") {
 			continue
 		}

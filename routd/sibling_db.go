@@ -6,7 +6,6 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -210,22 +209,4 @@ func (d *DB) CheckHold(sub, folder, tool string, params map[string]string) (bool
 // IsOperator reports whether sub may administer the global scope.
 func (d *DB) IsOperator(sub string) bool {
 	return sub != "" && auth.Authorize(d.Store, auth.Caller{Principal: sub}, "admin", "**", nil)
-}
-
-// TaskRunLogs reads a task's run history, translated to ipc.TaskRunLog.
-func (d *DB) TaskRunLogs(taskID string, limit int) []ipc.TaskRunLog {
-	return toTaskRunLogs(d.Store.TaskRunLogs(taskID, limit))
-}
-
-// AllRunLogs returns recent task_run_logs rows across all tasks (GET /v1/tasks/runs).
-func (d *DB) AllRunLogs(limit int) []ipc.TaskRunLog {
-	return toTaskRunLogs(d.Store.AllRunLogs(limit))
-}
-
-func toTaskRunLogs(rows []store.TaskRunLog) []ipc.TaskRunLog {
-	out := make([]ipc.TaskRunLog, len(rows))
-	for i, r := range rows {
-		out[i] = ipc.TaskRunLog(r)
-	}
-	return out
 }
