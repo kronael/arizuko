@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/ipc"
 )
 
 // buildRoutdFns.RevokeInvite enforces folder ownership: onbod's DELETE is
@@ -17,7 +18,7 @@ func TestBuildRoutdFns_RevokeInvite_OwnershipGate(t *testing.T) {
 	}
 	t.Cleanup(func() { db.Close() })
 
-	fo := &fakeOnbod{listed: []Invite{{Ref: "ref-mine", TargetGlob: "demo/", IssuedBySub: "agent:demo"}}}
+	fo := &fakeOnbod{listed: []ipc.InviteInfo{{Ref: "ref-mine", TargetGlob: "demo/", IssuedBySub: "agent:demo"}}}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{})
 	loop.SetOnbodClient(fo)
 	srv := NewServer(db, loop, nil, nil, 0, "")
@@ -52,7 +53,7 @@ func TestBuildRoutdFns_InviteCreateList(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 
 	exp := time.Date(2030, 5, 1, 0, 0, 0, 0, time.UTC)
-	fo := &fakeOnbod{listed: []Invite{{Ref: "ref-t1", TargetGlob: "demo/", MaxUses: 2, ExpiresAt: &exp}}}
+	fo := &fakeOnbod{listed: []ipc.InviteInfo{{Ref: "ref-t1", TargetGlob: "demo/", MaxUses: 2, ExpiresAt: &exp}}}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{})
 	loop.SetOnbodClient(fo)
 	srv := NewServer(db, loop, nil, nil, 0, "")

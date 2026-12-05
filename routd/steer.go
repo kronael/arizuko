@@ -378,13 +378,13 @@ func (l *Loop) cmdInvite(chatJID, folder, arg, sender string) {
 		l.ack(chatJID, "Failed to create invite.")
 		return
 	}
-	token, err := l.onbod.CreateInvite(folder+"/", sender, maxUses)
+	inv, err := l.onbod.CreateInvite(folder+"/", sender, maxUses, nil)
 	if err != nil {
 		slog.Warn("cmdInvite: onbod create failed", "jid", chatJID, "folder", folder, "err", err)
 		l.ack(chatJID, "Failed to create invite.")
 		return
 	}
-	l.ack(chatJID, "Invite link token: "+token)
+	l.ack(chatJID, "Invite link token: "+inv.Token)
 }
 
 // cmdGate manages the onboarding gates via onbod's /v1/gates, operator-only.

@@ -198,26 +198,14 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			if t.elevated {
 				issuedBySub = t.trigger
 			}
-			inv, err := oc.CreateInviteFull(targetGlob, issuedBySub, maxUses, expiresAt)
-			if err != nil {
-				return ipc.InviteInfo{}, err
-			}
-			return toInviteInfo(inv), nil
+			return oc.CreateInvite(targetGlob, issuedBySub, maxUses, expiresAt)
 		},
 		ListInvites: func(issuedBy string) ([]ipc.InviteInfo, error) {
 			oc := s.onbodClient()
 			if oc == nil {
 				return nil, fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
 			}
-			invs, err := oc.ListInvites(issuedBy)
-			if err != nil {
-				return nil, err
-			}
-			out := make([]ipc.InviteInfo, len(invs))
-			for i, inv := range invs {
-				out[i] = toInviteInfo(inv)
-			}
-			return out, nil
+			return oc.ListInvites(issuedBy)
 		},
 		RevokeInvite: func(ref string) error {
 			oc := s.onbodClient()
@@ -251,21 +239,6 @@ func (s *Server) onbodClient() OnbodClient {
 		return nil
 	}
 	return s.loop.onbod
-}
-
-// toInviteInfo maps a routd-local Invite to the ipc layer's InviteInfo so the
-// MCP tools never import store.
-func toInviteInfo(inv Invite) ipc.InviteInfo {
-	return ipc.InviteInfo{
-		Ref:         inv.Ref,
-		Token:       inv.Token,
-		TargetGlob:  inv.TargetGlob,
-		IssuedBySub: inv.IssuedBySub,
-		IssuedAt:    inv.IssuedAt,
-		ExpiresAt:   inv.ExpiresAt,
-		MaxUses:     inv.MaxUses,
-		UsedCount:   inv.UsedCount,
-	}
 }
 
 func groupRouteMatch(jid string) string {

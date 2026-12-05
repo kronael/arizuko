@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/ipc"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
@@ -418,26 +419,22 @@ func TestCmdGateFederation(t *testing.T) {
 // fakeOnbod records calls and returns canned results for the /invite + /gate
 // federation tests (the production OnbodClient is httpOnbod against onbod).
 type fakeOnbod struct {
-	created   []string // target globs passed to CreateInvite/CreateInviteFull
-	listed    []Invite // canned ListInvites result
-	revoked   []string // tokens passed to RevokeInvite
-	onboarded []string // jids passed to InsertOnboarding
-	insertErr error    // forced InsertOnboarding failure (fail-loud tests)
+	created   []string         // target globs passed to CreateInvite
+	listed    []ipc.InviteInfo // canned ListInvites result
+	revoked   []string         // tokens passed to RevokeInvite
+	onboarded []string         // jids passed to InsertOnboarding
+	insertErr error            // forced InsertOnboarding failure (fail-loud tests)
 	gates     []GateRow
 	putCalls  []string // "gate=N"
 	rmCalls   []string
 	enCalls   []string // "gate=true|false"
 }
 
-func (f *fakeOnbod) CreateInvite(targetGlob, issuedBySub string, maxUses int) (string, error) {
+func (f *fakeOnbod) CreateInvite(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
 	f.created = append(f.created, targetGlob)
-	return "tok-123", nil
+	return ipc.InviteInfo{Token: "tok-123", TargetGlob: targetGlob, IssuedBySub: issuedBySub, MaxUses: maxUses, ExpiresAt: expiresAt}, nil
 }
-func (f *fakeOnbod) CreateInviteFull(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (Invite, error) {
-	f.created = append(f.created, targetGlob)
-	return Invite{Token: "tok-123", TargetGlob: targetGlob, IssuedBySub: issuedBySub, MaxUses: maxUses, ExpiresAt: expiresAt}, nil
-}
-func (f *fakeOnbod) ListInvites(issuedBy string) ([]Invite, error) { return f.listed, nil }
+func (f *fakeOnbod) ListInvites(issuedBy string) ([]ipc.InviteInfo, error) { return f.listed, nil }
 func (f *fakeOnbod) RevokeInviteByRef(ref string) error {
 	f.revoked = append(f.revoked, ref)
 	return nil

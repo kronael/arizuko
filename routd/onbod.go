@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/kronael/arizuko/ipc"
 )
 
 // OnbodClient is routd's federation to onbod's invite/gate admin surface:
@@ -16,28 +18,14 @@ import (
 // commands reach them over HTTP. nil (ONBOD_URL unset) → the commands report
 // the federation gap.
 type OnbodClient interface {
-	CreateInvite(targetGlob, issuedBySub string, maxUses int) (token string, err error)
-	CreateInviteFull(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (Invite, error)
-	ListInvites(issuedBy string) ([]Invite, error)
+	CreateInvite(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error)
+	ListInvites(issuedBy string) ([]ipc.InviteInfo, error)
 	RevokeInviteByRef(ref string) error
 	InsertOnboarding(jid, sender string) (created bool, err error)
 	ListGates() ([]GateRow, error)
 	PutGate(gate string, limitPerDay int) error
 	DeleteGate(gate string) error
 	EnableGate(gate string, enabled bool) error
-}
-
-// Invite is one row decoded from onbod's invite JSON. Token is populated ONLY
-// by the create response; onbod's list omits it.
-type Invite struct {
-	Ref         string     `json:"ref"`
-	Token       string     `json:"token"`
-	TargetGlob  string     `json:"target_glob"`
-	IssuedBySub string     `json:"issued_by_sub"`
-	IssuedAt    time.Time  `json:"issued_at"`
-	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
-	MaxUses     int        `json:"max_uses"`
-	UsedCount   int        `json:"used_count"`
 }
 
 // GateRow is one onboarding gate as returned by onbod's GET /v1/gates.
@@ -107,33 +95,24 @@ func (o *httpOnbod) do(method, path string, body, out any) error {
 	return nil
 }
 
-func (o *httpOnbod) CreateInvite(targetGlob, issuedBySub string, maxUses int) (string, error) {
-	var out struct {
-		Token string `json:"token"`
-	}
-	err := o.do(http.MethodPost, "/v1/invites",
-		map[string]any{"target_glob": targetGlob, "max_uses": maxUses, "issued_by_sub": issuedBySub}, &out)
-	return out.Token, err
-}
-
-// CreateInviteFull mints an invite and decodes onbod's full invite JSON.
-// issuedBySub records the issuer so ListInvites can scope to it; nil
-// expiresAt → no expiry.
-func (o *httpOnbod) CreateInviteFull(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (Invite, error) {
+// CreateInvite mints an invite and decodes onbod's full invite JSON, the only
+// answer that carries the token. issuedBySub records the issuer so ListInvites
+// can scope to it; nil expiresAt → no expiry.
+func (o *httpOnbod) CreateInvite(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
 	body := map[string]any{"target_glob": targetGlob, "max_uses": maxUses, "issued_by_sub": issuedBySub}
 	if expiresAt != nil {
 		body["expires_at"] = expiresAt.Format(time.RFC3339)
 	}
-	var out Invite
+	var out ipc.InviteInfo
 	err := o.do(http.MethodPost, "/v1/invites", body, &out)
 	return out, err
 }
 
 // ListInvites returns the invites on record for issuedBy; empty lists all
 // (operator surface), and the MCP twin always passes "agent:<folder>".
-func (o *httpOnbod) ListInvites(issuedBy string) ([]Invite, error) {
+func (o *httpOnbod) ListInvites(issuedBy string) ([]ipc.InviteInfo, error) {
 	var out struct {
-		Invites []Invite `json:"invites"`
+		Invites []ipc.InviteInfo `json:"invites"`
 	}
 	path := "/v1/invites"
 	if issuedBy != "" {
