@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -200,7 +201,7 @@ func TestRetryClearsErroredRowsAndReportsAnEmptyRetry(t *testing.T) {
 	if err := db.PutMessage(m); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.MarkMessagesErrored([]core.Message{m}); err != nil {
+	if err := db.Store.MarkMessagesErrored(context.Background(), []core.Message{m}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -348,7 +348,7 @@ func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
 	if err := db.PutMessage(ambient); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.MarkMessagesObserved("main", []core.Message{ambient}); err != nil {
+	if err := db.Store.MarkMessagesObserved(context.Background(), "main", []core.Message{ambient}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -411,7 +411,7 @@ func TestObservedSinceExcludesIsolatedCronRuns(t *testing.T) {
 		if err := db.PutMessage(m); err != nil {
 			t.Fatalf("insert %s: %v", id, err)
 		}
-		if err := db.MarkMessagesObserved("trading", []core.Message{m}); err != nil {
+		if err := db.Store.MarkMessagesObserved(context.Background(), "trading", []core.Message{m}); err != nil {
 			t.Fatalf("observe %s: %v", id, err)
 		}
 	}
@@ -544,7 +544,7 @@ func TestBuildAgentPrompt_TriggerNotRepeatedAsObserved(t *testing.T) {
 	if err := db.PutMessage(msg); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.MarkMessagesObserved("main", []core.Message{msg}); err != nil {
+	if err := db.Store.MarkMessagesObserved(context.Background(), "main", []core.Message{msg}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -589,7 +589,7 @@ func TestBuildAgentPrompt_SiblingTopicReplyIsObservedBotRow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := db.MarkMessagesObserved("nemo", []core.Message{ask}); err != nil {
+	if err := db.Store.MarkMessagesObserved(context.Background(), "nemo", []core.Message{ask}); err != nil {
 		t.Fatal(err)
 	}
 

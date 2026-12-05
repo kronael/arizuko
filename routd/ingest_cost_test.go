@@ -159,7 +159,7 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 
 func countUserRows(t *testing.T, db *DB, jid string) int {
 	t.Helper()
-	msgs, err := db.NewMessagesForChat(jid, "", 1000)
+	msgs, err := db.Store.NewMessagesForChat(context.Background(), jid, "", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}

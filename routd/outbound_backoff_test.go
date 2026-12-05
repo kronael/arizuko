@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -21,10 +22,10 @@ func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
 	now := time.Now().UTC()
 	owed := core.Message{ID: "once-failed", ChatJID: "slack:T/C/U", Sender: "demo",
 		Content: "retry me", Timestamp: now.Add(-45 * time.Second), BotMsg: true}
-	if err := db.PutOutbound(owed, core.MessageStatusPending); err != nil {
+	if err := db.Store.PutOutbound(context.Background(), owed, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := db.RecordDeliveryFailure(pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"}); err != nil {
+	if _, _, err := db.Store.RecordDeliveryFailure(context.Background(), pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"}); err != nil {
 		t.Fatal(err)
 	}
 

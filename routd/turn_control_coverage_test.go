@@ -140,7 +140,7 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 			t.Fatalf("notice/typing destination %s: notices=%d stopped=%v", jid, n, stopped)
 		}
 	}
-	pending, err := db.NewMessagesForChat("web:b", db.GetAgentCursor("web:b"), 10)
+	pending, err := db.Store.NewMessagesForChat(context.Background(), "web:b", db.GetAgentCursor("web:b"), 10)
 	if err != nil || len(pending) != 1 || pending[0].ID != "later" || db.GetAgentCursor("web:b") != "" || len(provider.runs) != 1 {
 		t.Fatalf("blocked input: pending=%+v runs=%d cursor=%q err=%v", pending, len(provider.runs), db.GetAgentCursor("web:b"), err)
 	}

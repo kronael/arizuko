@@ -3,7 +3,6 @@ package routd
 import (
 	"log/slog"
 	"os"
-	"time"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
@@ -212,15 +211,6 @@ func (d *DB) CheckHold(sub, folder, tool string, params map[string]string) (bool
 func (d *DB) IsOperator(sub string) bool {
 	return sub != "" && auth.Authorize(d.Store, auth.Caller{Principal: sub}, "admin", "**", nil)
 }
-
-// DueTasks atomically claims + returns the tasks ready to fire for the scheduler.
-func (d *DB) DueTasks(now time.Time) ([]core.Task, error) { return d.Store.DueTasks(now) }
-
-// RecoverFiringTasks re-arms tasks stranded in 'firing' by a crash mid-fire.
-func (d *DB) RecoverFiringTasks() (int64, error) { return d.Store.RecoverFiringTasks() }
-
-// RecordTaskRun appends one task_run_logs row for the scheduler.
-func (d *DB) RecordTaskRun(l store.TaskRunLog) error { return d.Store.RecordTaskRun(l) }
 
 // TaskRunLogs reads a task's run history, translated to ipc.TaskRunLog.
 func (d *DB) TaskRunLogs(taskID string, limit int) []ipc.TaskRunLog {

@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"runtime"
 	"strings"
 	"testing"
@@ -107,7 +108,7 @@ func TestModelPauseOrderedRootKeepsElevation(t *testing.T) {
 	}
 	pauseInput(t, db, "web:b", "older", "v", "first", time.Now().Add(-time.Second))
 	l.cmdRoot("web:a", "a", "root work", "u")
-	rows, err := db.NewMessagesForChat("web:a", "", 0)
+	rows, err := db.Store.NewMessagesForChat(context.Background(), "web:a", "", 0)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("root input: %v %v", rows, err)
 	}

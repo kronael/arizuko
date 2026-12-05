@@ -13,7 +13,6 @@ import (
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -136,23 +135,6 @@ func (d *DB) PutMessage(m core.Message) error {
 	return err
 }
 
-func (d *DB) PutOutboundFailure(m core.Message, failure retry.Failure) (retry.Decision, error) {
-	return d.Store.PutOutboundFailure(context.Background(), m, failure)
-}
-
-// PutOutbound appends one outbound row and the delivery state it still owes.
-// `sent` writes no delivery item, which is what makes it the absence of one.
-func (d *DB) PutOutbound(m core.Message, status string) error {
-	return d.Store.PutOutbound(context.Background(), m, status)
-}
-
-// NewMessagesForChat returns one chat's rows after its watermark, oldest first.
-// The cursor is a whole message key, so a row at exactly the cursor instant is
-// consumed once.
-func (d *DB) NewMessagesForChat(jid, cursor string, limit int) ([]core.Message, error) {
-	return d.Store.NewMessagesForChat(context.Background(), jid, cursor, limit)
-}
-
 // MessagesSince returns one chat's rows strictly after an instant.
 func (d *DB) MessagesSince(chatJID, since string) ([]core.Message, error) {
 	t, err := readStoredInstant(since)
@@ -175,28 +157,6 @@ func readStoredInstant(v string) (time.Time, error) {
 	return t, nil
 }
 
-// MarkDelivered records that the platform accepted an outbound row: its
-// delivery item goes and the platform's own id lands on the message.
-func (d *DB) MarkDelivered(m core.Message, platformID string) error {
-	return d.Store.MarkDelivered(context.Background(), m, platformID)
-}
-
-// DeadLetter moves an outbound row to the terminal state with its failure count.
-func (d *DB) DeadLetter(p store.PendingMessage, attempts int) error {
-	return d.Store.DeadLetter(context.Background(), p, attempts)
-}
-
-// RecordDeliveryFailure records one failure and its retry decision.
-func (d *DB) RecordDeliveryFailure(p store.PendingMessage, failure retry.Failure) (int, bool, error) {
-	return d.Store.RecordDeliveryFailure(context.Background(), p, failure)
-}
-
-// PendingOutbound returns the bot rows still owed a delivery at or before
-// cutoff — the outbound retry feed, with each row's attempt count.
-func (d *DB) PendingOutbound(cutoff time.Time, limit int) ([]store.PendingMessage, error) {
-	return d.Store.PendingOutbound(context.Background(), cutoff, limit)
-}
-
 // TopicByID returns the topic of the row MessageByID matches, so a reply to a
 // threaded message forks lineage from the parent's topic, not main. A topic
 // stored as "<chat jid>/<id>" reads as the bare id; the writer stores the bare
@@ -204,17 +164,6 @@ func (d *DB) PendingOutbound(cutoff time.Time, limit int) ([]store.PendingMessag
 func (d *DB) TopicByID(chatJID, id string) string {
 	m, _ := d.MessageByID(chatJID, id)
 	return strings.TrimPrefix(m.Topic, chatJID+"/")
-}
-
-// ClearErrored un-flags a chat's errored rows so dispatch feeds them again. It
-// answers how many moved: a retry that retried nothing is not a retry.
-func (d *DB) ClearErrored(chatJID string) (int64, error) {
-	return d.Store.ClearErrored(context.Background(), chatJID)
-}
-
-// MarkMessagesErrored flags a failed run's trigger rows for inspection and cleanup.
-func (d *DB) MarkMessagesErrored(msgs []core.Message) error {
-	return d.Store.MarkMessagesErrored(context.Background(), msgs)
 }
 
 // CountErroredChats counts chats flagged errored — the /status surface.
@@ -226,18 +175,6 @@ func (d *DB) CountErroredChats() int {
 		return 0
 	}
 	return len(jids)
-}
-
-// ChatJIDs lists every chat the instance has seen — the partition list the
-// startup sweep reads and the archive exports.
-func (d *DB) ChatJIDs() ([]string, error) {
-	return d.Store.ChatJIDs(context.Background())
-}
-
-// SweepActivity drops activity-feed entries past the retention window and
-// answers how many went.
-func (d *DB) SweepActivity(now time.Time) (int, error) {
-	return d.Store.SweepActivity(context.Background(), now)
 }
 
 // GetAgentCursor reads the per-chat high-water mark fed to the agent.
@@ -256,13 +193,6 @@ func (d *DB) StickyState(chatJID string) (group, topic string) {
 		return "", ""
 	}
 	return g, t
-}
-
-// MarkMessagesObserved flags rows observed and stamps routed_to, so an observe
-// rule (target=folder?observe) ingests them into the folder's ambient context
-// without a turn.
-func (d *DB) MarkMessagesObserved(folder string, msgs []core.Message) error {
-	return d.Store.MarkMessagesObserved(context.Background(), folder, msgs)
 }
 
 // Routes returns the route table in resolve order: seq, then id. Every live
@@ -333,17 +263,6 @@ type TurnContext = store.TurnContext
 // GetTurnContext recovers a turn's context by turn_id.
 func (d *DB) GetTurnContext(turnID string) (TurnContext, bool) {
 	return d.TurnContextOf(turnID)
-}
-
-// LastHumanMessage answers a chat's newest row a person wrote, and whether
-// there is one.
-func (d *DB) LastHumanMessage(jid string) (core.Message, bool, error) {
-	return d.Store.LastHumanMessage(context.Background(), jid)
-}
-
-// LastBotMessage answers a chat's newest agent reply, and whether there is one.
-func (d *DB) LastBotMessage(jid string) (core.Message, bool, error) {
-	return d.Store.LastBotMessage(context.Background(), jid)
 }
 
 // TurnResultRecorded reports whether submit_turn already recorded an outcome

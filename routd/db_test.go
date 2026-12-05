@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -74,7 +75,7 @@ func TestMarkMessagesObservedMarksEveryIDInTheBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := db.MarkMessagesObserved("demo", batch); err != nil {
+	if err := db.Store.MarkMessagesObserved(context.Background(), "demo", batch); err != nil {
 		t.Fatalf("MarkMessagesObserved: %v", err)
 	}
 	for _, m := range batch {

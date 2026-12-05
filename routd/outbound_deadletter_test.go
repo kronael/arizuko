@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -27,7 +28,7 @@ func TestOutboundUnknownFailureStops(t *testing.T) {
 	deliver := &unknownDeliverer{}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: deliver})
 	now := time.Now().UTC()
-	if err := db.PutOutbound(core.Message{ID: "unknown", ChatJID: "slack:T/C/U", Sender: "demo", Content: "hi", Timestamp: now, BotMsg: true}, core.MessageStatusPending); err != nil {
+	if err := db.Store.PutOutbound(context.Background(), core.Message{ID: "unknown", ChatJID: "slack:T/C/U", Sender: "demo", Content: "hi", Timestamp: now, BotMsg: true}, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	sweepNow(loop, now.Add(time.Hour))
@@ -42,7 +43,7 @@ func TestOutboundUnknownFailureStops(t *testing.T) {
 // row that owes no delivery has spent nothing.
 func attemptsOf(t *testing.T, db *DB, id string) int {
 	t.Helper()
-	pending, err := db.PendingOutbound(time.Now().Add(48*time.Hour), 200)
+	pending, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(48*time.Hour), 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,9 +80,8 @@ func TestOutboundPermanentFailureDeadLettersOnFirstAttempt(t *testing.T) {
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
 
 	now := time.Now().UTC()
-	_ = db.PutOutbound(core.Message{ID: "refused", ChatJID: "slack:T/C/U", Sender: "demo",
-		Content: "the chat is deleted", Timestamp: now.Add(-2 * time.Minute), BotMsg: true},
-		core.MessageStatusPending)
+	_ = db.Store.PutOutbound(context.Background(), core.Message{ID: "refused", ChatJID: "slack:T/C/U", Sender: "demo",
+		Content: "the chat is deleted", Timestamp: now.Add(-2 * time.Minute), BotMsg: true}, core.MessageStatusPending)
 
 	sweepNow(loop, now)
 
@@ -116,9 +116,8 @@ func TestOutboundTransientFailureDeadLettersAtCap(t *testing.T) {
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
 
 	now := time.Now().UTC()
-	_ = db.PutOutbound(core.Message{ID: "flaky", ChatJID: "slack:T/C/U", Sender: "demo",
-		Content: "adapter is down", Timestamp: now.Add(-2 * time.Minute), BotMsg: true},
-		core.MessageStatusPending)
+	_ = db.Store.PutOutbound(context.Background(), core.Message{ID: "flaky", ChatJID: "slack:T/C/U", Sender: "demo",
+		Content: "adapter is down", Timestamp: now.Add(-2 * time.Minute), BotMsg: true}, core.MessageStatusPending)
 
 	for i := 1; i <= maxAttempts; i++ {
 		sweepNow(loop, now.Add(time.Duration(i)*time.Hour))
@@ -157,9 +156,8 @@ func TestOutboundRetrySucceedsBeforeCap(t *testing.T) {
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
 
 	now := time.Now().UTC()
-	_ = db.PutOutbound(core.Message{ID: "recovers", ChatJID: "slack:T/C/U", Sender: "demo",
-		Content: "hold on", Timestamp: now.Add(-2 * time.Minute), BotMsg: true},
-		core.MessageStatusPending)
+	_ = db.Store.PutOutbound(context.Background(), core.Message{ID: "recovers", ChatJID: "slack:T/C/U", Sender: "demo",
+		Content: "hold on", Timestamp: now.Add(-2 * time.Minute), BotMsg: true}, core.MessageStatusPending)
 
 	sweepNow(loop, now)
 	sweepNow(loop, now.Add(61*time.Second))
@@ -190,7 +188,7 @@ func TestExistingPendingRowKeepsFullBudget(t *testing.T) {
 	}
 	defer db.Close()
 
-	if err := db.PutOutbound(core.Message{
+	if err := db.Store.PutOutbound(context.Background(), core.Message{
 		ID: "legacy", ChatJID: "slack:T/C/U", Sender: "demo",
 		Content: "queued before the upgrade", Timestamp: time.Now().UTC().Add(-48 * time.Hour),
 		FromMe: true, BotMsg: true,
@@ -251,7 +249,7 @@ func TestMCPSendFailureLeavesPendingRowForSweep(t *testing.T) {
 	}
 
 	// ... and the row must survive as the sweep's work item.
-	rows, err := db.PendingOutbound(time.Now().UTC().Add(time.Hour), 10)
+	rows, err := db.Store.PendingOutbound(context.Background(), time.Now().UTC().Add(time.Hour), 10)
 	if err != nil {
 		t.Fatal(err)
 	}

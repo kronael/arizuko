@@ -347,7 +347,7 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 	if len(rr.runs) != 0 {
 		t.Fatalf("raw /root reached a turn unsteered: %+v", rr.runs)
 	}
-	msgs, err := db.NewMessagesForChat("web:demo", db.GetAgentCursor("web:demo"), 100)
+	msgs, err := db.Store.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -856,7 +856,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 	if cursor := db.GetAgentCursor("tg:1"); !strings.HasSuffix(cursor, "\x1fs1") {
 		t.Fatalf("command cursor=%q", cursor)
 	}
-	pending, err := db.NewMessagesForChat("tg:1", "", 100)
+	pending, err := db.Store.NewMessagesForChat(context.Background(), "tg:1", "", 100)
 	if err != nil {
 		t.Fatal(err)
 	}

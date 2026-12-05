@@ -307,7 +307,7 @@ func (l *Loop) maybeRetryOutbound(now time.Time) {
 	}
 	l.nextRetryAt = now.Add(outboundRetryEvery)
 	l.recoverStatuses()
-	rows, err := l.db.PendingOutbound(now, 200)
+	rows, err := l.db.Store.PendingOutbound(context.Background(), now, 200)
 	if err != nil {
 		slog.Warn("retry outbound: list pending", "err", err)
 		return
@@ -323,7 +323,7 @@ func (l *Loop) maybeRetryOutbound(now time.Time) {
 func (l *Loop) retryOutbound(now time.Time, p store.PendingMessage) {
 	m := p.Message
 	if !p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt) {
-		if err := l.db.DeadLetter(p, p.Attempts); err != nil {
+		if err := l.db.Store.DeadLetter(context.Background(), p, p.Attempts); err != nil {
 			slog.Error("expire outbound", "id", m.ID, "err", err)
 		}
 		return
@@ -346,12 +346,12 @@ func (l *Loop) retryOutbound(now time.Time, p store.PendingMessage) {
 	})
 	switch derr {
 	case nil:
-		if err := l.db.MarkDelivered(m, pid); err != nil {
+		if err := l.db.Store.MarkDelivered(context.Background(), m, pid); err != nil {
 			slog.Error("retry outbound: mark sent", "id", m.ID, "err", err)
 		}
 	default:
 		failure := retry.FromError(derr, time.Now())
-		attempts, dead, err := l.db.RecordDeliveryFailure(p, failure)
+		attempts, dead, err := l.db.Store.RecordDeliveryFailure(context.Background(), p, failure)
 		if err != nil {
 			slog.Error("retry outbound: count attempt", "id", m.ID, "err", err)
 			return
@@ -377,7 +377,7 @@ func (l *Loop) maybeGC(now time.Time) {
 		}
 	}
 
-	if n, err := l.db.SweepActivity(now); err != nil {
+	if n, err := l.db.Store.SweepActivity(context.Background(), now); err != nil {
 		slog.Warn("gc: sweep the activity feed", "err", err)
 	} else if n > 0 {
 		slog.Info("gc: swept the activity feed", "count", n)
@@ -433,7 +433,7 @@ func (l *Loop) wakeAccepted(ctx context.Context) {
 }
 
 func (l *Loop) sweepChats(ctx context.Context) {
-	jids, err := l.db.ChatJIDs()
+	jids, err := l.db.Store.ChatJIDs(context.Background())
 	for err != nil {
 		slog.Error("sweep chats: list the chats", "err", err)
 		select {
@@ -441,11 +441,11 @@ func (l *Loop) sweepChats(ctx context.Context) {
 			return
 		case <-time.After(turnsEvery):
 		}
-		jids, err = l.db.ChatJIDs()
+		jids, err = l.db.Store.ChatJIDs(context.Background())
 	}
 	l.wakeAccepted(ctx)
 	for _, chatJID := range jids {
-		msgs, err := l.db.NewMessagesForChat(chatJID, l.db.GetAgentCursor(chatJID), 1)
+		msgs, err := l.db.Store.NewMessagesForChat(context.Background(), chatJID, l.db.GetAgentCursor(chatJID), 1)
 		if err != nil {
 			slog.Error("sweep chats: read a chat; its next message wakes it",
 				"jid", chatJID, "err", err)
@@ -506,7 +506,7 @@ func (l *Loop) observeRows(chatJID, folder string, rows []core.Message) {
 			_ = l.enrichAttachments(context.Background(), &rows[i], folder, false)
 		}
 	}
-	if err := l.db.MarkMessagesObserved(folder, rows); err != nil {
+	if err := l.db.Store.MarkMessagesObserved(context.Background(), folder, rows); err != nil {
 		slog.Warn("mark observed", "jid", chatJID, "folder", folder, "err", err)
 	}
 }

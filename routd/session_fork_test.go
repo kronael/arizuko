@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -243,7 +244,7 @@ func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 	}
 	bot := core.Message{ID: "out-1", ChatJID: jid, Sender: "main", BotMsg: true, FromMe: true,
 		Timestamp: time.Now().UTC(), Topic: "151", PlatformID: "152"}
-	if err := db.PutOutbound(bot, core.MessageStatusSent); err != nil {
+	if err := db.Store.PutOutbound(context.Background(), bot, core.MessageStatusSent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -274,7 +275,7 @@ func TestTopicByIDReadsFullJIDSpelling(t *testing.T) {
 	jid := "telegram:group/100"
 	row := core.Message{ID: "out-1", ChatJID: jid, Sender: "main", BotMsg: true, FromMe: true,
 		Timestamp: time.Now().UTC(), Topic: jid + "/151", PlatformID: "152"}
-	if err := db.PutOutbound(row, core.MessageStatusSent); err != nil {
+	if err := db.Store.PutOutbound(context.Background(), row, core.MessageStatusSent); err != nil {
 		t.Fatal(err)
 	}
 	if got := db.TopicByID(jid, jid+"/152"); got != "151" {

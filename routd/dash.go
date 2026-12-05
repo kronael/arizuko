@@ -8,6 +8,7 @@ package routd
 // because a page that renders an empty table turns the hub tile green anyway.
 
 import (
+	"context"
 	"fmt"
 	"html"
 	"html/template"
@@ -50,7 +51,7 @@ func (s *Server) snapshot() dashSnapshot {
 	if errored, err := s.db.ErroredChats("", true); err == nil {
 		snap.Errored = errored
 	}
-	if pending, err := s.db.PendingOutbound(time.Now(), 500); err == nil {
+	if pending, err := s.db.Store.PendingOutbound(context.Background(), time.Now(), 500); err == nil {
 		snap.Pending = len(pending)
 	}
 	if dead, err := s.db.DeadLetters("", erroredPreview); err == nil {
@@ -110,7 +111,7 @@ func (s *Server) handleDashRetry(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "chat_jid required", http.StatusBadRequest)
 		return
 	}
-	n, err := s.db.ClearErrored(chatJID)
+	n, err := s.db.Store.ClearErrored(context.Background(), chatJID)
 	if err != nil {
 		slog.Error("dash retry", "chat_jid", chatJID, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)

@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/githubapp"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 )
@@ -613,12 +614,16 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			}
 			return out
 		},
-		PutMessage:         func(m core.Message) error { return s.putAgentMessage(t, m) },
-		PutOutbound:        s.db.PutOutbound,
-		PutOutboundFailure: s.db.PutOutboundFailure,
-		GetLastReplyID:     s.db.LastReplyID,
-		SetLastReply:       s.db.SetLastReply,
-		SetEngagement:      s.db.BumpEngagement,
+		PutMessage: func(m core.Message) error { return s.putAgentMessage(t, m) },
+		PutOutbound: func(m core.Message, status string) error {
+			return s.db.Store.PutOutbound(context.Background(), m, status)
+		},
+		PutOutboundFailure: func(m core.Message, failure retry.Failure) (retry.Decision, error) {
+			return s.db.Store.PutOutboundFailure(context.Background(), m, failure)
+		},
+		GetLastReplyID: s.db.LastReplyID,
+		SetLastReply:   s.db.SetLastReply,
+		SetEngagement:  s.db.BumpEngagement,
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
 			return s.db.RenewEngagement(t.turnID, jid, topic, folder, until)
 		},

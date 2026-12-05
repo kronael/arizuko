@@ -2,6 +2,7 @@ package routd
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -196,7 +197,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 	}
 
 	// The row the sweep re-sends must BE that key: it sends under m.ID.
-	pending, err := db.PendingOutbound(time.Now().Add(time.Hour), 10)
+	pending, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +248,7 @@ func TestMCPFirstFailureKeepsThreadAndDue(t *testing.T) {
 	if !strings.Contains(errText, "router will resend") {
 		t.Fatalf("error=%q", errText)
 	}
-	rows, err := db.PendingOutbound(time.Now().Add(time.Hour), 10)
+	rows, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 10)
 	if err != nil || len(rows) != 1 || rows[0].Attempts != 1 || rows[0].Topic != "root-9" || !rows[0].NextAttemptAt.After(time.Now()) {
 		t.Fatalf("pending=%+v err=%v", rows, err)
 	}

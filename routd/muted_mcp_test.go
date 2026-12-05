@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -181,7 +182,7 @@ func TestMutedOutboundReplay(t *testing.T) {
 	d := &recDeliverer{failSend: true}
 	s := NewServer(db, nil, d, nil, 0, "")
 	m := core.Message{ID: "muted-replay", ChatJID: "slack:foreign", Sender: "demo", RoutedTo: "demo", Content: "x", Timestamp: time.Now().UTC(), BotMsg: true}
-	if err := db.PutOutbound(m, core.MessageStatusPending); err != nil {
+	if err := db.Store.PutOutbound(context.Background(), m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	pending := pendingDeliveryForTest(t, db, m)

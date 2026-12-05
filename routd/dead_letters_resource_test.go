@@ -10,6 +10,7 @@ package routd
 // ordinary filter and would still pass with the pin deleted.
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -56,7 +57,7 @@ func deadLetterFixture(t *testing.T) (*DB, map[string]core.Message) {
 			Content: "lost text " + r.id, Timestamp: now.Add(time.Duration(i) * time.Second),
 			BotMsg: true, RoutedTo: r.folder,
 		}
-		if err := db.PutOutbound(m, r.status); err != nil {
+		if err := db.Store.PutOutbound(context.Background(), m, r.status); err != nil {
 			t.Fatal(err)
 		}
 		msgs[r.id] = m
@@ -184,7 +185,7 @@ func TestReplayDeadLetterRequeuesForTheExistingSweep(t *testing.T) {
 	// replay that kept them would die again on its first retry.
 	owed := msgs["still-pending-hq"]
 	for i := 1; i <= 10; i++ {
-		n, died, err := db.RecordDeliveryFailure(pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"})
+		n, died, err := db.Store.RecordDeliveryFailure(context.Background(), pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"})
 		if err != nil || died != (i == 10) || n != i {
 			t.Fatalf("seed attempts: n=%d died=%v err=%v", n, died, err)
 		}
@@ -193,7 +194,7 @@ func TestReplayDeadLetterRequeuesForTheExistingSweep(t *testing.T) {
 	if err != nil || !moved {
 		t.Fatalf("ReplayDeadLetter = %v, %v; want true, nil", moved, err)
 	}
-	pending, err := db.PendingOutbound(time.Now().Add(time.Hour), 50)
+	pending, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 50)
 	if err != nil {
 		t.Fatalf("PendingOutbound: %v", err)
 	}
@@ -312,7 +313,7 @@ func TestDeadLettersFolderScopeIsNotWidenedByLikeMetacharacters(t *testing.T) {
 		if err := db.PutGroup(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.PutOutbound(core.Message{
+		if err := db.Store.PutOutbound(context.Background(), core.Message{
 			ID: "dl-" + f, ChatJID: "slack:T/C" + string(rune('0'+i)) + "/U",
 			Content: "lost text", Timestamp: time.Now(),
 			BotMsg: true, RoutedTo: f,

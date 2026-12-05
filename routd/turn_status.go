@@ -311,7 +311,7 @@ func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
 			return true
 		}
 		if len(active) == 0 {
-			if err := l.db.DeadLetter(current, 0); err != nil {
+			if err := l.db.Store.DeadLetter(context.Background(), current, 0); err != nil {
 				slog.Error("retire status", "err", err)
 			}
 			return true
@@ -515,7 +515,7 @@ func executeStatus(db *DB, dl Deliverer, pending store.PendingMessage) error {
 		}
 	}
 	if err == nil {
-		return db.MarkDelivered(row, pid)
+		return db.Store.MarkDelivered(context.Background(), row, pid)
 	}
 	if saveErr := db.FailStatus(context.Background(), pending, retry.FromError(err, time.Now())); saveErr != nil {
 		return saveErr
