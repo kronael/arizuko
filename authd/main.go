@@ -53,7 +53,7 @@ func main() {
 
 	// authd verifies its OWN tokens, so the dashboard gate uses its own keys.
 	srv := &server{a: a, serviceSecrets: loadServiceSecrets(), gateDash: true}
-	serving, err := a.PublicKeys()
+	_, serving, err := a.readKeys()
 	if err != nil {
 		slog.Error("read signing keys", "err", err)
 		os.Exit(1)

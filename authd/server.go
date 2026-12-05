@@ -95,19 +95,6 @@ func genKid(created time.Time) string {
 	return fmt.Sprintf("%d-%s", created.Unix(), hex.EncodeToString(b))
 }
 
-// PublicKeys returns the public halves of all serving keys, keyed by kid.
-func (a *Authd) PublicKeys() (map[string]*ecdsa.PublicKey, error) {
-	_, serving, err := a.readKeys()
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]*ecdsa.PublicKey{}
-	for _, kr := range serving {
-		out[kr.Key.Kid] = &kr.Key.Priv.PublicKey
-	}
-	return out, nil
-}
-
 // LocalKeySet is the in-process verifier authd uses on itself: public keys plus
 // per-kid retirement, so a token minted with a stolen retired key (iat past
 // retired_at) is rejected even inside the key's serving window. The active key

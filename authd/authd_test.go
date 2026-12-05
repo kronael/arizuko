@@ -55,9 +55,13 @@ func keySet(t *testing.T, a *Authd) *auth.KeySet {
 
 func publicKeys(t *testing.T, a *Authd) map[string]*ecdsa.PublicKey {
 	t.Helper()
-	keys, err := a.PublicKeys()
+	_, serving, err := a.readKeys()
 	if err != nil {
-		t.Fatalf("PublicKeys: %v", err)
+		t.Fatalf("readKeys: %v", err)
+	}
+	keys := map[string]*ecdsa.PublicKey{}
+	for _, kr := range serving {
+		keys[kr.Key.Kid] = &kr.Key.Priv.PublicKey
 	}
 	return keys
 }
