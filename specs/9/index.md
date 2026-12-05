@@ -31,8 +31,7 @@ The owner asked for six products on 2026-11-30: shared memory, one interface
 to chat with different agents, a shared MCP and skills gateway, ephemeral
 machines for agents, an inference gateway, and voice to text. Three need a
 new spec, 60 to 62. The other three are built or have their spec already:
-the `/me` portal is the shared interface and `8/40-groups-without-agents.md`
-adds shared rooms; every turn already runs on its own machine
+the `/me` portal is the shared interface; every turn already runs on its own machine
 (`8/41-qemu-substrate.md`); the `litellm` package is the inference gateway
 and no instance enables it yet.
 
@@ -51,8 +50,6 @@ and no instance enables it yet.
    instance: one Claude, one Codex and one pi turn through the gateway, each
    with a cost row from `GET /v1/cost?turn_id=`.
 7. `61-connectors-resource.md`, after sign-off on the contract change.
-8. `8/40-groups-without-agents.md`, after the owner answers its open
-   questions and a shared room is a real case.
 
 Deferred, not ordered: `20-group-machine-size.md`, `54-agent-machine.md`,
 `55-identity-held-credentials.md`, `56-identity-held-tools.md`,

@@ -18,10 +18,10 @@ A handler that cannot start ends the turn terminally. Guest init reports exit
 handler. runed reads 78 as terminal (`guestTerminalExit`, `runed/qemu.go:655`), so routd does not
 retry and sends one failure notice.
 
-`agent: 0` is refused. routd ends the turn once with a failure notice and
-calls no runner (`TestInvalidGroupAgentFailsOnce`). A group without an agent
-is the 8/40 draft, which waits for the owner's answers; this spec builds no
-part of it.
+An invalid `agent` value, `0` included, is refused. routd ends the turn once
+with a failure notice and calls no runner (`TestInvalidGroupAgentFailsOnce`).
+No group is without a command
+([8/40-groups-without-agents](../8/40-groups-without-agents.md)).
 
 Acceptance 2 and 3 have tests: `TestFakeHandlerRepliesAndSubmitsTheTurn`
 (`routd/handler_fake_test.go`) and `TestMissingHandlerFailsTheTurnOnce`
@@ -39,12 +39,11 @@ installed package in a guest (acceptance 2 live) and exited 0.
 
 ## The change
 
-The group setting `agent` from
-[8/40-groups-without-agents](../8/40-groups-without-agents.md)
-§"The binding is one key in the settings document" names the handler:
+The group setting `agent` names the handler
+([8/40-groups-without-agents](../8/40-groups-without-agents.md)
+§"The value is the name of a command"):
 
-- absent or `1`: `ant`
-- `0`: proposed no-turn behavior under 8/40; unsupported by the current parser
+- absent or `ant`: `ant`
 - a name matching `[A-Za-z0-9_][A-Za-z0-9_.-]*`: `/usr/local/bin/<name>`
 
 routd carries the name in the run request, runed puts it in the turn
