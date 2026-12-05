@@ -62,10 +62,6 @@ func chatKey(jid string) (objstore.Key, error) {
 }
 
 func (s *Store) chatItem(ctx context.Context, jid string) (objstore.Item, bool, error) {
-	return s.chatItemVia(ctx, jid)
-}
-
-func (s *Store) chatItemVia(ctx context.Context, jid string) (objstore.Item, bool, error) {
 	key, err := chatKey(jid)
 	if err != nil {
 		return objstore.Item{}, false, err

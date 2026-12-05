@@ -208,9 +208,12 @@ func groupAttrs(g core.Group) (map[string]string, error) {
 	return attrs, nil
 }
 
-// groupCreate renders the create-if-absent a folder CREATION issues, whose
-// refusal is the "that folder is already someone's" answer its callers give.
-func groupCreate(g core.Group) (objstore.Write, error) {
+// GroupCreateWrite hands the groups CREATE to the daemons that assemble a
+// folder creation's whole batch themselves (dashd, onbod): the row, the member
+// edge and an admin grant land together (BUGS L119). It is create-if-absent
+// and the ONLY guarded write in either batch, so a refused batch is the folder
+// ALREADY BEING THERE; PutGroup is an upsert and would hand it over silently.
+func GroupCreateWrite(g core.Group) (objstore.Write, error) {
 	key, err := groupKey(g.Folder)
 	if err != nil {
 		return objstore.Write{}, err
@@ -386,13 +389,6 @@ func (s *Store) GroupFolders(limit int) ([]string, error) {
 	}
 	return out, nil
 }
-
-// GroupCreateWrite hands the groups CREATE to the daemons that assemble a
-// folder creation's whole batch themselves (dashd, onbod): the row, the member
-// edge and an admin grant land together (BUGS L119). It is create-if-absent
-// and the ONLY guarded write in either batch, so a refused batch is the folder
-// ALREADY BEING THERE; PutGroup is an upsert and would hand it over silently.
-func GroupCreateWrite(g core.Group) (objstore.Write, error) { return groupCreate(g) }
 
 func (s *Store) AllGroups() map[string]core.Group {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
