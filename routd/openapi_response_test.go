@@ -33,11 +33,7 @@ import (
 // unrestricted operator read every case here wants.
 func documentedBodyFixture(t *testing.T) *http.ServeMux {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}

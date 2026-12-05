@@ -11,11 +11,7 @@ import (
 )
 
 func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{pid: "pid-x"}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
 

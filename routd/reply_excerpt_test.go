@@ -15,11 +15,7 @@ import (
 // sender="unknown" with no body — 2520 of 2520 in the live transcripts of
 // three instances on 2026-09-05, including the 80 rows teled had filled.
 func TestReplyExcerptReadsBack(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutMessage(core.Message{
 		ID: "m1", ChatJID: "telegram:user/1", Sender: "telegram:user/1", Content: "fine.",
 		Timestamp: time.Now().UTC(), ReplyToID: "p9", ReplyToText: "how are you?", ReplyToSender: "Bot",

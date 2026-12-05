@@ -216,11 +216,7 @@ func TestDelivererResolvesCurrentEntry(t *testing.T) {
 func TestServerWiresDelivererViaRegistry(t *testing.T) {
 	t.Setenv("CHANNEL_REGISTER_ALLOW_PUBLIC", "1")
 	a := newFakeAdapter(t, "1716.0042")
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	reg := chanreg.New()
 	srv := NewServer(db, nil, NewChannelDeliverer(reg, nil, db.LatestSource), nil, 0, "")
@@ -288,11 +284,7 @@ func TestDelivererPinBeatsInboundSourceAndForJID(t *testing.T) {
 func TestOutboundHonoursChannelPin(t *testing.T) {
 	pinned := newFakeAdapter(t, "from-pinned")
 	other := newFakeAdapter(t, "from-other")
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	reg := chanreg.New()
 	// lookupSource pins the fallback to "telegram" so the unpinned resolution is
@@ -334,11 +326,7 @@ func TestOutboundHonoursChannelPin(t *testing.T) {
 // messages table stays empty.
 func TestOutboundAppendsMessagesRow(t *testing.T) {
 	adapter := newFakeAdapter(t, "pid-out-1")
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	reg := chanreg.New()
 	// The inbound-source fallback knows telegram only, so a slack: jid has no
 	// adapter to resolve to.
@@ -433,11 +421,7 @@ func (s failOutboundWrite) GuardedBatch(ctx context.Context, checks []objstore.C
 }
 
 func TestOutboundAcceptedSendSurvivesStoreFailure(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	db.setRaw(failOutboundWrite{db.raw()})
 	deliver := &recDeliverer{pid: "accepted"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")

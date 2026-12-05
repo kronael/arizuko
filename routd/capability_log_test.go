@@ -55,11 +55,7 @@ func dispatchOnce(t *testing.T, db *DB) runedv1.RunRequest {
 // web:publish grant, the web surface is silently absent, and the ONLY
 // attribution an operator can get is this line.
 func TestDispatchLogsDeniedWebPublish(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 
 	logged := captureInfoLog(t)
@@ -87,11 +83,7 @@ func TestDispatchLogsDeniedWebPublish(t *testing.T) {
 // TestDispatchLogsGrantedWebPublish pins the line to the DECISION rather than a
 // constant: granting web:publish must flip both the RunRequest and the log.
 func TestDispatchLogsGrantedWebPublish(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 
 	if err := grantACL(db, core.ACLRow{Principal: "folder:demo", Scope: "demo", Action: "web:publish", GrantedBy: "test"}); err != nil {
@@ -134,11 +126,7 @@ func TestDispatchCapabilitiesNeedTheirOwnRow(t *testing.T) {
 		}, [3]bool{false, false, true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer db.Close()
+			db := memDB(t)
 			_ = db.PutGroupRow(core.Group{Folder: "demo"})
 			for _, row := range c.rows {
 				row.Principal, row.GrantedBy = "folder:demo", "test"

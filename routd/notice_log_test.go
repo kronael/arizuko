@@ -57,11 +57,7 @@ func assertNoticeLogged(t *testing.T, logs *syncBuf, jid string) {
 func TestNoticeSend_FailureIsLogged(t *testing.T) {
 	t.Run("ghost group", func(t *testing.T) {
 		logs := captureWarnings(t)
-		db, err := OpenMem()
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer db.Close()
+		db := memDB(t)
 		dl := &noticeFailingDeliverer{&recDeliverer{}}
 		loop := NewLoop(db, runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 			return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil

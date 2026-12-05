@@ -12,11 +12,7 @@ import (
 )
 
 func TestKilledTurnResumesItsOwnSession(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 
 	var sent []string

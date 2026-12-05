@@ -40,11 +40,7 @@ func TestACLMCP_AddWritesGrantOption(t *testing.T) {
 		{"explicitly false", map[string]any{"grant_option": false}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			for _, f := range []string{"root", "root/team"} {
 				_ = db.PutGroupRow(core.Group{Folder: f})
 			}
@@ -77,11 +73,7 @@ func TestACLMCP_AddWritesGrantOption(t *testing.T) {
 // holder. Without the write, the chain stopped at the first hop and only
 // resreg.Apply could start one.
 func TestACLMCP_GrantedOptionLetsGranteeRegrant(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "root/team", "root/team/sub"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -118,11 +110,7 @@ func TestACLMCP_GrantedOptionLetsGranteeRegrant(t *testing.T) {
 // refused. This is the guard that keeps the new argument from being an
 // escalation.
 func TestACLMCP_NoOptionCannotDelegate(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}

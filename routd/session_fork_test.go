@@ -15,11 +15,7 @@ import (
 // for the fork/session-copy path).
 func newForkLoop(t *testing.T) (*DB, *Loop) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, nopRunner{}, LoopConfig{GroupsDir: t.TempDir()})
 	loop.StopQueue()
 	return db, loop
@@ -267,11 +263,7 @@ func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 // A bot row written with the "<chat jid>/<id>" topic spelling still resolves
 // to the bare thread id on read.
 func TestTopicByIDReadsFullJIDSpelling(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	jid := "telegram:group/100"
 	row := core.Message{ID: "out-1", ChatJID: jid, Sender: "main", BotMsg: true, FromMe: true,
 		Timestamp: time.Now().UTC(), Topic: jid + "/151", PlatformID: "152"}

@@ -333,7 +333,7 @@ func TestAttachmentInlineLimit(t *testing.T) {
 // is on: with media off no pass enriches, so the read is skipped.
 func TestTickWakesAChatWithADueAttachment(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
-		db := memDBOrSkip(t)
+		db := memDB(t)
 		l := NewLoop(db, nopRunner{}, LoopConfig{Media: mediaConfig{Enabled: enabled}})
 		woke := make(chan string, 4)
 		l.q.SetProcessMessagesFn(func(jid string) error {

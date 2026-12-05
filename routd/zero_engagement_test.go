@@ -13,11 +13,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 	for _, path := range []string{"tool"} {
 		for _, stopped := range []bool{false, true} {
 			t.Run(path, func(t *testing.T) {
-				db, err := OpenMem()
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { db.Close() })
+				db := memDB(t)
 				const folder = "eng"
 				const jid = "slack:T/C"
 				const topic = "thread"
@@ -64,11 +60,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 	for _, path := range []string{"tool"} {
 		t.Run(path, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			const folder = "eng"
 			const jid = "slack:T/C"
 			const topic = "thread"

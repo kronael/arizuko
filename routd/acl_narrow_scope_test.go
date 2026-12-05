@@ -13,10 +13,7 @@ import (
 // and then mint a strictly stronger right than it held.
 func TestGrantACLTx_NarrowActionAtTreeScopeIsNotOperator(t *testing.T) {
 	for _, action := range []string{"mcp:fetch_history", "admin", "mcp:reply", "egress", "*"} {
-		db, err := OpenMem()
-		if err != nil {
-			t.Fatal(err)
-		}
+		db := memDB(t)
 		if err := grantACL(db, core.ACLRow{Principal: "user:a", Scope: "**", Action: action, GrantedBy: "test"}); err != nil {
 			t.Fatalf("grant %s: %v", action, err)
 		}
@@ -43,10 +40,7 @@ func TestGrantACLTx_NarrowActionAtTreeScopeIsNotOperator(t *testing.T) {
 // this is the path TestACLMCP_RootElevationGrantsOperatorRole exercises.
 func TestGrantACLTx_OperatorShapeStillMintsMembership(t *testing.T) {
 	for _, action := range []string{""} {
-		db, err := OpenMem()
-		if err != nil {
-			t.Fatal(err)
-		}
+		db := memDB(t)
 		if err := grantACL(db, core.ACLRow{Principal: "user:b", Scope: "**", Action: action, GrantedBy: "test"}); err != nil {
 			t.Fatalf("grant %q: %v", action, err)
 		}
@@ -60,11 +54,7 @@ func TestGrantACLTx_OperatorShapeStillMintsMembership(t *testing.T) {
 
 // Revoking a narrow row must not strip a membership edge granted separately.
 func TestRevokeACLTx_NarrowRevokeLeavesOperatorMembership(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	if err := grantACL(db, core.ACLRow{Principal: "user:c", Scope: "**", GrantedBy: "test"}); err != nil {
 		t.Fatal(err)
@@ -90,11 +80,7 @@ func TestRevokeACLTx_NarrowRevokeLeavesOperatorMembership(t *testing.T) {
 // does not reach a narrowed row — it used to delete nothing and answer
 // {"ok":true}, reporting a live grant as revoked (BUGS L79).
 func TestRevokeACLTx_ReportsZeroWhenNothingMatched(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "user:n", Action: "mcp:fetch_history", Scope: "acme", Effect: "allow",
 		Params: "jid=telegram:*", GrantedBy: "test",
@@ -120,11 +106,7 @@ func TestRevokeACLTx_ReportsZeroWhenNothingMatched(t *testing.T) {
 // the empty-literal `params` had, pointing the other way — and it is the
 // revocation template/web/pub/arizuko/reference/grants.html names as the way to undo an `always`.
 func TestRevokeACLTx_ExactParamsRemovesTheNarrowedRow(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, params := range []string{"jid=telegram:*", ""} {
 		if err := addACLRow(db, core.ACLRow{
 			Principal: "user:n", Action: "mcp:fetch_history", Scope: "acme", Effect: "allow",

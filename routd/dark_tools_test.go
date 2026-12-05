@@ -118,11 +118,7 @@ func (s stubIdentity) Resolve(sub string) (ipc.Identity, []string, bool, error) 
 // identity + linked subs through the authd resolver (SetIdentityResolver), NOT
 // the sibling messages.db. An unclaimed sub returns {identity:null, subs:[]}.
 func TestInspectIdentity_ViaAuthd(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	srv.SetIdentityResolver(stubIdentity{
@@ -164,11 +160,7 @@ func TestInspectIdentity_ViaAuthd(t *testing.T) {
 // TestInspectIdentity_NoResolver: with no resolver wired (no AUTHD_URL) the sub
 // is unclaimed; the tool answers {identity:null, subs:[]} rather than erroring.
 func TestInspectIdentity_NoResolver(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
@@ -191,11 +183,7 @@ func TestInspectIdentity_NoResolver(t *testing.T) {
 // never reads identity from a local DB (authd OWNS it, served over HTTP). routd
 // opens NO sibling messages.db, so there is no cross-DB claim to surface.
 func TestInspectIdentity_NoResolverUnclaimed(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	// No resolver wired → the sub stays unclaimed.
@@ -220,11 +208,7 @@ func TestInspectIdentity_NoResolverUnclaimed(t *testing.T) {
 // (here a SessionResolver stub). No cross-DB runed.db read — runed owns
 // session_log and serves it over HTTP.
 func TestInspectSession_Federated(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	srv.SetSessionResolver(&stubSessions{rows: []core.SessionRecord{{
@@ -252,11 +236,7 @@ func TestInspectSession_Federated(t *testing.T) {
 // empty/null, no error. The tool registers (GetSession backs it from routd.db)
 // and answers.
 func TestInspectSession_NilResolver(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
@@ -278,11 +258,7 @@ func TestInspectSession_NilResolver(t *testing.T) {
 // routd.db (routd OWNS the table — migration 0009). ListTasks was nil in routd
 // → dark.
 func TestListTasks_OwnDB(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	seedTask(t, db, "task-1", "demo", "slack:T/C/U", "daily standup")
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "list_tasks")
@@ -327,11 +303,7 @@ func TestListTasks_OwnDB(t *testing.T) {
 // (Deliverer.FetchHistory), decodes the HistoryResponse, and returns the rows.
 // RoutdFns.FetchPlatformHistory was nil in routd → the tool was dark.
 func TestFetchHistory_AdapterRows(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -379,11 +351,7 @@ func TestFetchHistory_AdapterRows(t *testing.T) {
 // TestFetchHistory_AdapterFailFallsBackToCache: when the adapter errors,
 // fetch_history falls back to source:"cache" with the local routd.db rows.
 func TestFetchHistory_AdapterFailFallsBackToCache(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -429,11 +397,7 @@ func countMsgs(t *testing.T, db *DB, jid string) int {
 // TestListTasks_NilSibling: no messages.db → list_tasks answers an empty array,
 // not an error.
 func TestListTasks_NilSibling(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "list_tasks")
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
@@ -457,11 +421,7 @@ func TestListTasks_NilSibling(t *testing.T) {
 // scheduled_tasks — migration 0009). No errTaskFederation: schedule_task
 // round-trips via list_tasks; pause flips status; cancel removes the row.
 func TestTaskWriteTools_WriteOwnDB(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	// schedule_task resolves targetJid → folder; route it so it reaches CreateTask.
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"

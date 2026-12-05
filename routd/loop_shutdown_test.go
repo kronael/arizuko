@@ -44,11 +44,7 @@ func captureLogs(t *testing.T) *syncBuf {
 // resolve() fails FORWARD: cursor advanced, message dropped as a route-miss
 // (BUGS L160).
 func TestLoopWaitBlocksWhileRunning(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	loop := NewLoop(db, &stubRunner{t: t}, LoopConfig{PollEvery: 10 * time.Millisecond})
 	ctx, cancel := context.WithCancel(context.Background())
@@ -72,10 +68,7 @@ func TestLoopWaitBlocksWhileRunning(t *testing.T) {
 func TestLoopShutdownDropsNoMessage(t *testing.T) {
 	logs := captureLogs(t)
 
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
+	db := memDB(t)
 	loop := NewLoop(db, &stubRunner{t: t}, LoopConfig{PollEvery: time.Millisecond})
 	ctx, cancel := context.WithCancel(context.Background())
 	go loop.Run(ctx)

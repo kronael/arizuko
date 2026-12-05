@@ -12,11 +12,7 @@ import (
 // A pairing token is not a delivery credential: routd's own resolve/list/revoke
 // surfaces are scoped to kind='route' (ROUTING.md).
 func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
@@ -61,11 +57,7 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 // first. A second mint at the SAME folder stays legal — ROUTING.md permits several
 // active tokens per JID.
 func TestRouteTokenTargetConflict(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "a"})
 	_ = db.PutGroupRow(core.Group{Folder: "a/b"})
 
@@ -73,7 +65,7 @@ func TestRouteTokenTargetConflict(t *testing.T) {
 	mintToken(t, db, "hook:a/b/c", "a", "a", "")
 	// folder a/b would mint the SAME jid as (source c) — rejected. Minted
 	// through the live store writer so the guard's error reaches the test.
-	err = liveStore(db).InsertRouteToken(store.GenRouteToken(), store.RouteToken{
+	err := liveStore(db).InsertRouteToken(store.GenRouteToken(), store.RouteToken{
 		JID: "hook:a/b/c", OwnerFolder: "a/b", TargetFolder: "a/b"})
 	if !errors.Is(err, store.ErrRouteTokenTargetTaken) {
 		t.Fatalf("second folder minted the same jid: err = %v, want ErrRouteTokenTargetTaken", err)

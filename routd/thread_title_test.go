@@ -19,11 +19,7 @@ import (
 )
 
 func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	const jid = "discord:g1/ch-1"
 	if err := db.SetChatIsGroup(jid, true); err != nil {
 		t.Fatal(err)

@@ -11,11 +11,7 @@ import (
 )
 
 func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}

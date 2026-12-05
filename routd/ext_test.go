@@ -543,11 +543,7 @@ func TestExtTool_Granted_IsListedBesideTheOtherTools(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadExtProviders: %v", err)
 	}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	grantMCPTools(t, db, "main", "cloudflare_dns_list")
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "folder:main", Action: "ext:cloudflare:dns:read",

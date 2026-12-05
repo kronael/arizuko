@@ -15,11 +15,7 @@ import (
 // The managed files are the group files the packages of that folder alone
 // wrote, whatever the other folders and the instance hold.
 func TestSelectedPackagesOrder(t *testing.T) {
-	d, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := memDB(t)
 	skills := map[string][]string{"skill": {"one"}}
 	files := func(rels ...string) map[string][]string {
 		return map[string][]string{"skill": {"one"}, container.ManifestGroupFiles: rels}
@@ -48,11 +44,7 @@ func TestSelectedPackagesOrder(t *testing.T) {
 
 // Core is implicit: a turn mounts it with no record in the store.
 func TestSelectedPackagesCoreNeedsNoRecord(t *testing.T) {
-	d, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
+	d := memDB(t)
 	got, managed, err := d.SelectedPackages("main")
 	if want := []string{"core"}; err != nil || !reflect.DeepEqual(got, want) || len(managed) != 0 {
 		t.Fatalf("selected %v, managed %v, %v; want %v", got, managed, err, want)

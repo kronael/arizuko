@@ -48,11 +48,7 @@ func (r *recRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunO
 
 func recLoop(t *testing.T) (*DB, *Loop, *recRunner) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	rr := &recRunner{}
 	loop := NewLoop(db, rr, LoopConfig{})
 	loop.StopQueue()
@@ -217,11 +213,7 @@ func TestChildDelegation(t *testing.T) {
 // chat under topic "#deploy", queues the chat, and advances the cursor past the
 // prefixed row, so no turn runs on the raw text.
 func TestTopicPrefix(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	rr := &recRunner{}
 	loop := NewLoop(db, rr, LoopConfig{})
 	queued := make(chan string, 4)
@@ -545,11 +537,7 @@ func TestEngagementNormalizedOffEffectiveTopic(t *testing.T) {
 // forwarded_from = origin JID) delivers its reply back to the ORIGIN chat, not
 // the child folder JID the run addresses (gated deliverTo override parity).
 func TestDelegatedReplyReturnsToOrigin(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	_ = db.PutGroupRow(core.Group{Folder: "root/eng"})
@@ -571,11 +559,7 @@ func TestDelegatedReplyReturnsToOrigin(t *testing.T) {
 // return-substituted origin JID, so the dispatch chat never engaged and the
 // origin chat engaged a folder that doesn't own it.
 func TestDelegatedReplyEngagesDispatchChat(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, time.Hour, "") // non-zero engagement TTL
 	_ = db.PutGroupRow(core.Group{Folder: "root/eng"})
@@ -598,11 +582,7 @@ func TestDelegatedReplyEngagesDispatchChat(t *testing.T) {
 // SetLastReply("telegram:user/X","","id","happy") which clobbered
 // engaged_folder="krons" → "happy" while leaving engaged_until intact.
 func TestSetLastReplyPreservesEngagement(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	jid := "telegram:user/1112184352"
 	// krons claims engagement on the DM (normal reply path).
 	if err := db.SetEngagement(jid, "", "krons", time.Hour); err != nil {

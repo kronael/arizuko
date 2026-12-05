@@ -19,11 +19,7 @@ import (
 // and the log line `agent self-reported model usage` carry the same fields,
 // codex credits included, one per model.
 func TestTurnUsageIsOneRecordForTheLogAndTheRow(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +84,7 @@ func TestTurnUsageIsOneRecordForTheLogAndTheRow(t *testing.T) {
 
 // The usage ledger answers an operator only.
 func TestTurnUsageRESTRefusesANonOperator(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, scopeVerifier{sub: "service:x", scope: []string{"**"}}, 0, "")
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/v1/turn_usage", nil))

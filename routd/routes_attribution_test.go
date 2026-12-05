@@ -34,11 +34,7 @@ func routeAttribution(t *testing.T, db *DB, match string) (string, string) {
 // TestRoutesMCP_AddStampsAttribution: the agent socket's caller is the folder
 // principal, and add_route records it plus the tool that ran.
 func TestRoutesMCP_AddStampsAttribution(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
@@ -62,11 +58,7 @@ func TestRoutesMCP_AddStampsAttribution(t *testing.T) {
 // editing them, so each survivor was created by this caller. Carrying the
 // replaced rows' attribution forward would credit an act that did not happen.
 func TestRoutesMCP_SetStampsEveryReplacedRow(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	// An unstamped rule, written the way every live instance's rows were.
@@ -119,11 +111,7 @@ func TestRESTRouteStampsAttribution(t *testing.T) {
 // that named neither field carries NEITHER attribute — absent is the only null
 // this model has — and that must not be mistaken for an actor.
 func TestUnattributedRoutesCarryNoActor(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "platform=legacy", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}

@@ -83,11 +83,7 @@ func TestObserveWindow_GroupWindow(t *testing.T) {
 // crash mid-turn re-attempts it (turn_results dedups the old run's
 // submit_turn); a terminal turn's chat, its cursor past the input, is not.
 func TestStartup_ReFeedsRunningTurns(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	l := NewLoop(db, &recRunner{}, LoopConfig{})
 	// queue stays live so EnqueueMessageCheck flows to processGroupMessages.
 

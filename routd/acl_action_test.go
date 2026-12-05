@@ -19,11 +19,7 @@ func TestACLRESTRejectsBareToolAction(t *testing.T) {
 }
 
 func TestACLMCPRejectsBareToolAction(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	sock := serveACLMCPElevated(t, db, "root")
 	_, toolErr := callToolOverSock(t, sock, "add_acl", map[string]any{
 		"principal": "google:bob", "scope": "root", "action": "send",

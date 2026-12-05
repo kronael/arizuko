@@ -105,11 +105,7 @@ func TestRouteMissDrops(t *testing.T) {
 // platform-filtered chats do NOT. Discord guild channels onboard only on mention.
 func TestRouteMissInsertsOnboarding(t *testing.T) {
 	mk := func(t *testing.T, enabled bool, platforms []string) *fakeOnbod {
-		db, err := OpenMem()
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { db.Close() })
+		db := memDB(t)
 		loop := NewLoop(db, nopRunner{}, LoopConfig{
 			OnboardingEnabled: enabled, OnboardingPlatforms: platforms,
 		})
@@ -169,11 +165,7 @@ func TestRouteMissDirectChatsDoNotOnboard(t *testing.T) {
 		{"hook grammar", "hook:gone/source", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
 			loop.StopQueue()
 			fo := &fakeOnbod{}
@@ -199,11 +191,7 @@ func TestRouteMissDirectChatsDoNotOnboard(t *testing.T) {
 }
 
 func TestRouteMissCarriesSenderOverHTTP(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	var got struct {
 		JID    string `json:"jid"`
 		Sender string `json:"sender"`
@@ -241,11 +229,7 @@ func TestRouteMissCarriesSenderOverHTTP(t *testing.T) {
 // every new chat's first message advanced the cursor silently and no admission
 // row ever appeared (krons 2026-07-12).
 func TestQueuePathRouteMissInsertsOnboarding(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
 	fo := &fakeOnbod{}
@@ -269,11 +253,7 @@ func TestQueuePathRouteMissInsertsOnboarding(t *testing.T) {
 // not queue an onboarding row (krons 2026-10-21: 23 rows for eval/<child>). The
 // telegram control above still onboards.
 func TestRouteMissBareFolderJIDNotOnboarded(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
 	fo := &fakeOnbod{}
@@ -301,11 +281,7 @@ func TestRouteMissBareFolderJIDNotOnboarded(t *testing.T) {
 // asserts BOTH halves: a run dispatches for the owner folder, and no
 // onboarding row appears.
 func TestHookJIDDispatchesToOwnerFolder(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	runner := &stubRunner{t: t}
 	loop := NewLoop(db, runner, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
@@ -363,11 +339,7 @@ func TestSuffixedRouteTokenDispatchesToMintedFolder(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			runner := &stubRunner{t: t}
 			loop := NewLoop(db, runner, LoopConfig{OnboardingEnabled: true})
 			loop.StopQueue()
@@ -411,11 +383,7 @@ func TestSuffixedRouteTokenDispatchesToMintedFolder(t *testing.T) {
 // the rule that token was minted under. An upgrade must not break a live
 // instance.
 func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	runner := &stubRunner{t: t}
 	loop := NewLoop(db, runner, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
@@ -455,11 +423,7 @@ func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
 // be swallowed — the chat gets a notice (else the new user faces permanent
 // silence) and the cursor still advances (fail-forward, no poison replay).
 func TestRouteMissOnboardingFailureSurfaces(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
 	loop.SetOnbodClient(&fakeOnbod{insertErr: context.DeadlineExceeded})
@@ -481,11 +445,7 @@ func TestRouteMissOnboardingFailureSurfaces(t *testing.T) {
 
 // A refused connection preserves the original error and the saved retry input.
 func TestTransportFailurePreservesInput(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	failing := failingRunner{}
 	loop := NewLoop(db, failing, LoopConfig{})
@@ -518,11 +478,7 @@ func (failingRunner) Run(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOu
 
 // The startup sweep must not enqueue a chat whose own cursor is current.
 func TestSweepChatsGatesCurrentChat(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	now := time.Now().UTC()

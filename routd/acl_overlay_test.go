@@ -36,11 +36,7 @@ func holdsAction(db *DB, folder, action string) bool {
 // (EffectiveActions expands Ancestors) and ALLOWED (auth.Authorize expands
 // Ancestors) — the two reads agree.
 func TestIntegration_RoleInheritedGrant(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	const folder = "w/a/b/c"
 	// A role grants mcp:post; the folder agent is a member of that role.
@@ -62,11 +58,7 @@ func TestIntegration_RoleInheritedGrant(t *testing.T) {
 // the role:member floor. An allow grants a non-floor tool; a deny blocks a floor
 // verb (deny wins); floor verbs the operator didn't touch stay allowed.
 func TestOperatorOverlay(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	const folder = "w/a/b/c"
 	const sub = "folder:" + folder
@@ -95,11 +87,7 @@ func TestOperatorOverlay(t *testing.T) {
 // folder's role:member membership (DATA seeded at register), NOT depth. An
 // UNregistered folder (no membership) is denied — there is no tier default.
 func TestDBAuthorize_MagnitudeFromMembership(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	// Unregistered folder → no membership → deny (no fallback).
 	if db.Authorize("folder:w/a/b/c", "w/a/b/c", "mcp:reply", nil) {
@@ -132,11 +120,7 @@ func TestDBAuthorize_MagnitudeFromMembership(t *testing.T) {
 // TestACLReadsOwnDB proves routd evaluates ACL against its OWN routd.db: a deny row
 // seeded there blocks a floor verb (deny wins). routd opens NO sibling DB.
 func TestACLReadsOwnDB(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	const folder = "w/a/b/c"
 	const sub = "folder:" + folder
@@ -155,11 +139,7 @@ func TestACLReadsOwnDB(t *testing.T) {
 // TestServeTurnMCP_OperatorDenyBlocksTool drives the wired socket: an operator deny
 // row on mcp:reply blocks the reply tool the floor would allow.
 func TestServeTurnMCP_OperatorDenyBlocksTool(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	const folder = "w/a/b/c"
 	const jid = "slack:team/channel/c1"
@@ -193,11 +173,7 @@ func TestServeTurnMCP_OperatorDenyBlocksTool(t *testing.T) {
 // the floor does NOT grant. The folder is unregistered (no floor), so send is dark
 // until the operator's allow row grants it.
 func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	const folder = "w/a/b/c"
 	const jid = "slack:team/channel/c1"
@@ -242,11 +218,7 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 // itself is filtered out of the folder-scoped list (only rows whose scope == the
 // queried folder are returned).
 func TestServeTurnMCP_ListACL(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	const folder = "w"
 	addACL(t, db, "folder:"+folder, "mcp:list_acl", "**", "allow")

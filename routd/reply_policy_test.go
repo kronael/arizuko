@@ -11,11 +11,7 @@ import (
 // A reply to a message that addressed the bot addresses the bot too; a
 // reaction does so only on the bot's own message.
 func TestReplyToAMessageThatAddressedTheBot(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	jid := "discord:G/C"
 	srv := NewServer(db, nil, nil, nil, time.Hour, "")
 	for _, p := range []core.Message{

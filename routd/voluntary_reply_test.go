@@ -25,11 +25,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 		{name: "reply", addressed: true, verb: "reply", owed: true, delivered: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer db.Close()
+			db := memDB(t)
 			srv := NewServer(db, nil, nil, nil, 0, "")
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
@@ -72,11 +68,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 // Concurrent Stop readers must spend one shared nudge, rather than each
 // receiving its own continuation while their store reads are in flight.
 func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -159,11 +151,7 @@ func TestCheckTurnReadsSocialDelivery(t *testing.T) {
 
 // The hidden turn check cannot name another turn through a bound MCP socket.
 func TestCheckTurnSocketBinding(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -180,11 +168,7 @@ func TestCheckTurnSocketBinding(t *testing.T) {
 // An owed success is held before recording. A reply on the resumed transcript
 // closes the same turn, and a duplicate submission sends nothing again.
 func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -235,11 +219,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 		{name: "timeout", status: "success", addressed: true, timedOut: true, notice: renderTurnStatus(turnStatus{phase: "timeout"})},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer db.Close()
+			db := memDB(t)
 			dl := &recDeliverer{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {

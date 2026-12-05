@@ -12,11 +12,7 @@ import (
 // ref-only, so the closure first lists the folder's own invites and refuses a
 // ref it didn't issue — an agent can't revoke another folder's invite.
 func TestBuildRoutdFns_RevokeInvite_OwnershipGate(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	fo := &fakeOnbod{listed: []ipc.InviteInfo{{Ref: "ref-mine", TargetGlob: "demo/", IssuedBySub: "agent:demo"}}}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{})
@@ -34,7 +30,7 @@ func TestBuildRoutdFns_RevokeInvite_OwnershipGate(t *testing.T) {
 	}
 
 	// Ref issued by another folder → rejected before the DELETE.
-	err = fns.RevokeInvite("someone-elses")
+	err := fns.RevokeInvite("someone-elses")
 	if err == nil {
 		t.Fatalf("RevokeInvite(cross-folder) should be rejected")
 	}
@@ -46,11 +42,7 @@ func TestBuildRoutdFns_RevokeInvite_OwnershipGate(t *testing.T) {
 // CreateInvite + ListInvites federate to onbod and map to ipc.InviteInfo;
 // ListInvites scopes to "agent:<folder>" so an agent sees only its own.
 func TestBuildRoutdFns_InviteCreateList(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	exp := time.Date(2030, 5, 1, 0, 0, 0, 0, time.UTC)
 	fo := &fakeOnbod{listed: []ipc.InviteInfo{{Ref: "ref-t1", TargetGlob: "demo/", MaxUses: 2, ExpiresAt: &exp}}}
@@ -93,11 +85,7 @@ func TestBuildRoutdFns_InviteCreateList(t *testing.T) {
 // nil onbod (ONBOD_URL unset) → the invite closures return a clear error
 // instead of nil-derefing.
 func TestBuildRoutdFns_InviteNoOnbod(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, NewLoop(db, &recRunner{}, LoopConfig{}), nil, nil, 0, "")
 	fns := srv.buildRoutdFns(turnMCP{folder: "demo"})
 
@@ -113,11 +101,7 @@ func TestBuildRoutdFns_InviteNoOnbod(t *testing.T) {
 }
 
 func TestInviteElevatedUsesSender(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.AddMembership("github:op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}

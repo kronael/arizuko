@@ -10,11 +10,7 @@ import (
 )
 
 func TestGitHubIngressPromotesOnlyAReplyToTheBot(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	routes, err := store.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
 	if err != nil {
 		t.Fatal(err)
@@ -62,11 +58,7 @@ func TestGitHubIngressPromotesOnlyAReplyToTheBot(t *testing.T) {
 }
 
 func TestGitHubIngressResponsibilityMentionUsesRoute(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const jid, topic = "github:kronael/arizuko/pr/5", "pr/5"
 	doSetRoutes(t, db, []core.Route{
 		{Seq: 0, Match: "chat_jid=" + jid + " verb=mention", Target: "review"},

@@ -14,11 +14,7 @@ import (
 )
 
 func TestGroupsMCPGitHubIngress(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	db.SetSecretKeys([]byte("k1"))
 	for _, folder := range []string{"alice/existing", "bob"} {
 		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
@@ -64,11 +60,7 @@ func TestGroupsMCPGitHubIngress(t *testing.T) {
 }
 
 func TestGroupsMCPGitHubIngressOperator(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	sock := serveGroupsMCPElevated(t, db, "alice", t.TempDir())
 	_, failure := callToolText(t, sock, "register_group", map[string]any{
 		"jid": "github:victim/private/pr/1", "folder": "alice/child",
@@ -82,11 +74,7 @@ func TestGroupsMCPGitHubIngressOperator(t *testing.T) {
 // chat of another platform, whatever the room: the route names that platform,
 // so a GitHub chat with the same room reaches no registered folder.
 func TestGroupsMCPWebChildNeedsNoOperator(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "alice/existing"}); err != nil {
 		t.Fatal(err)
 	}

@@ -8,11 +8,7 @@ import (
 // TestResolveAllowlist: a folder inherits the instance base (folder=”) seeded by
 // the migration plus every ancestor's network_rules, de-duped + sorted.
 func TestResolveAllowlist(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	// base seed (anthropic.com, api.anthropic.com at folder='') comes from the
 	// migration. Add a world rule + a leaf rule.

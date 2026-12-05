@@ -66,11 +66,7 @@ func issueToken(t *testing.T, sock, tool string, args map[string]any) (token, ji
 // resolves to the right JID/owner, list returns both, revoke removes the caller's
 // own token and the raw token stops resolving.
 func TestRouteTokensMCP_IssueListRevoke(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "https://x.test")
@@ -140,11 +136,7 @@ func TestRouteTokensMCP_IssueListRevoke(t *testing.T) {
 // context) lands on the row and surfaces via resolve + list_tokens; omitted →
 // empty, exactly the pre-context behavior.
 func TestRouteTokensMCP_IssueWithContext(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "")
@@ -190,11 +182,7 @@ func TestRouteTokensMCP_IssueWithContext(t *testing.T) {
 // predicate in revokeRouteTokenTx would delete acme's token and flip this to
 // deleted=true — so this test fails-on-broken, guarding the ownership containment.
 func TestRouteTokensMCP_RevokeCrossFolderDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	_ = db.PutGroupRow(core.Group{Folder: "other"})
 	// acme mints its own token out-of-band.
@@ -220,11 +208,7 @@ func TestRouteTokensMCP_RevokeCrossFolderDenied(t *testing.T) {
 // acme/**, may NOT point a token at a sibling top-level folder "other", but MAY
 // point at a descendant "acme/sub".
 func TestRouteTokensMCP_MintTargetContainment(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	grantMCPTools(t, db, "acme", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "acme", "folder:acme", "")
@@ -249,11 +233,7 @@ func TestRouteTokensMCP_MintTargetContainment(t *testing.T) {
 // list_tokens/revoke_token are not in the role:member floor either, so a folder that
 // was never delegated them sees no token tool at all.
 func TestRouteTokensMCP_Visibility(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
@@ -279,11 +259,7 @@ func TestRouteTokensMCP_Visibility(t *testing.T) {
 // half unelevated, so issue_chat_link 403'd even under /root and the agent fell back
 // to the broken mcpc path.
 func TestServeTurnMCP_ElevatedMintsChatLink(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
 	ipcDir := t.TempDir()
@@ -309,11 +285,7 @@ func TestServeTurnMCP_ElevatedMintsChatLink(t *testing.T) {
 // tier-1 self-service pair is advertised without an explicit delegation. `reply`
 // (a floor verb) is asserted visible so this is a real gate, not a dead socket.
 func TestServeTurnMCP_UnelevatedHidesMint(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	ipcDir := t.TempDir()
@@ -338,11 +310,7 @@ func TestServeTurnMCP_UnelevatedHidesMint(t *testing.T) {
 // overridden by a DENY row is rejected at call time by the injected Gate
 // (auth.Authorize is deny-wins), before the mint runs.
 func TestRouteTokensMCP_GateDenies(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
@@ -369,11 +337,7 @@ func TestRouteTokensMCP_GateDenies(t *testing.T) {
 // audit ROW still lands; note the shape change (action route_tokens:issue_chat,
 // resource route_tokens, surface mcp) vs the old flat "issue_chat_link" tool name.
 func TestRouteTokensMCP_AuditRowLands(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "")

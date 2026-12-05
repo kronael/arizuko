@@ -57,11 +57,7 @@ func TestGitHubSourcesAuthorizationREST(t *testing.T) {
 func TestGitHubSourcesAuthorizationMCP(t *testing.T) {
 	for _, elevated := range []bool{false, true} {
 		t.Run(map[bool]string{false: "scoped", true: "operator"}[elevated], func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			db.SetSecretKeys([]byte("k1"))
 			_ = db.PutGroupRow(core.Group{Folder: "eng"})
 			grantMCPTools(t, db, "eng", "register_github_source")
@@ -108,11 +104,7 @@ func TestGitHubSourcesAuthorizationMCP(t *testing.T) {
 }
 
 func TestGitHubSources_RESTRoundTrip(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	db.SetSecretKeys([]byte("k1"))
 	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	h := NewServer(db, nil, nil, nil, 0, "krons.test").Handler()
@@ -174,11 +166,7 @@ func TestGitHubSources_RESTRoundTrip(t *testing.T) {
 }
 
 func TestGitHubSources_NoSecretsKeyRefuses(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	h := NewServer(db, nil, nil, nil, 0, "").Handler()
 	rec := doJSON(t, h, "POST", "/v1/github_sources", "",

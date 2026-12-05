@@ -41,11 +41,7 @@ func membershipRows(t *testing.T, db *DB) []resources.ACLMembershipRow {
 // in the projection. It only does because the writer stores the empty string
 // rather than NULL.
 func TestMembership_UnattributedEdgeStaysInTheProjection(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	if err := putEdge(t, db, "user:alice", "role:operator", ""); err != nil {
 		t.Fatalf("put edge: %v", err)
@@ -65,11 +61,7 @@ func TestMembership_UnattributedEdgeStaysInTheProjection(t *testing.T) {
 // The other half of the same predicate, and the reason it exists: a pairing edge
 // is consented runtime state and never enters the projection (resreg/README.md).
 func TestMembership_PairingEdgeStaysOutOfTheProjection(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	if err := putEdge(t, db, "telegram:user/42", "google:alice", store.PairingAddedBy); err != nil {
 		t.Fatalf("put pairing edge: %v", err)
@@ -89,11 +81,7 @@ func TestMembership_PairingEdgeStaysOutOfTheProjection(t *testing.T) {
 // compare on every edge. Absent is the only null this model has, and an item
 // that left the attribute off would answer no comparison at all.
 func TestMembership_AddedByIsAlwaysWritten(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	if err := putEdge(t, db, "a", "b", ""); err != nil {
 		t.Fatalf("put edge: %v", err)
@@ -118,11 +106,7 @@ func TestMembership_AddedByIsAlwaysWritten(t *testing.T) {
 // is routd's — the agent-facing add. A transitive cycle is the case a
 // single-level check answers wrong, so it is the one worth stating (BUGS L256).
 func TestMembership_TransitiveCycleIsRefused(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	if err := putEdge(t, db, "a", "b", "cli"); err != nil {
 		t.Fatalf("a -> b: %v", err)

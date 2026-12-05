@@ -27,11 +27,7 @@ func runVoluntaryMainFixture(t *testing.T) (*DB, *recDeliverer, []string, string
 	if err != nil {
 		t.Skip("bun is required for the entrypoint fixture")
 	}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -127,11 +123,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 		}
 	}
 	folders := &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	manifest, skills, err := container.InstallPackage(root, "../ant", false)
 	if err != nil {
 		t.Fatal(err)

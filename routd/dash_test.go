@@ -16,11 +16,7 @@ import (
 // dashSrv builds a routd Server with a seeded DB and its dashboard mounted.
 func dashSrv(t *testing.T) (*Server, *DB, http.Handler) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	s := NewServer(db, nil, nil, nil, time.Minute, "krons.example")
 	return s, db, s.Handler()
 }

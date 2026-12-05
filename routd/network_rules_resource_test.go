@@ -60,11 +60,7 @@ func serveNetworkMCP(t *testing.T, db *DB, folder, callerSub string) string {
 // appends a rule, list returns it in both the resolved set and the folder's own
 // set, deny removes it.
 func TestNetworkRulesMCP_AllowListDeny(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
 	sock := serveNetworkMCP(t, db, "hq", "folder:hq")
@@ -107,11 +103,7 @@ func TestNetworkRulesMCP_AllowListDeny(t *testing.T) {
 // with a scheme/path is rejected before it can persist; a *.glob is normalized to
 // the apex; bare * (allow-all) stays rejected.
 func TestNetworkRulesMCP_BadHostRejected(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
 	sock := serveNetworkMCP(t, db, "hq", "folder:hq")
@@ -152,11 +144,7 @@ func TestNetworkRulesMCP_BadHostRejected(t *testing.T) {
 // arg (socket `world` writes a rule for `world/a`). Omitting `folder` defaults to
 // the caller's own folder.
 func TestNetworkRulesMCP_DescendantTargeting(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world"})   // tier 1 (granted the tool)
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"}) // descendant target
 	grantMCPTools(t, db, "world", "network_allow", "network_deny", "network_list")
@@ -198,11 +186,7 @@ func TestNetworkRulesMCP_DescendantTargeting(t *testing.T) {
 // may target its own folder or a descendant, but NOT a sibling or its parent —
 // the AuthorizeStructural containment on the ARG folder. Nothing writes on denial.
 func TestNetworkRulesMCP_Tier1SubtreeContainment(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/a/x", "world/b"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -253,11 +237,7 @@ func TestNetworkRulesMCP_Tier1SubtreeContainment(t *testing.T) {
 // CONTAINED to that scope (a sibling target is denied). Depth is irrelevant; only
 // the grant + its scope decide.
 func TestNetworkRulesMCP_ScopedGrantAllowsInScope(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // depth 2 — no longer a cap
 	// Operator delegates egress management scoped to the folder's own subtree.
 	if err := addACLRow(db, core.ACLRow{
@@ -322,11 +302,7 @@ func serveNetworkMCPElevated(t *testing.T, db *DB, folder string) string {
 // egress" because elevation reached the row-ACL gate (turnAuthorize) but not this
 // structural gate.
 func TestNetworkRulesMCP_RootElevationManagesEgress(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // tier 2 socket
 	sock := serveNetworkMCPElevated(t, db, "world/a/b")
 
@@ -352,11 +328,7 @@ func TestNetworkRulesMCP_RootElevationManagesEgress(t *testing.T) {
 // tools/list gating — a tier-0 folder sees the tools; a tier-1 folder (whose
 // derived rules don't grant them) does not.
 func TestNetworkRulesMCP_Visibility(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
@@ -377,11 +349,7 @@ func TestNetworkRulesMCP_Visibility(t *testing.T) {
 // but overridden by a DENY row is rejected at call time by the injected Gate
 // (auth.Authorize is deny-wins), before the mutation runs.
 func TestNetworkRulesMCP_GateDenies(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
@@ -407,11 +375,7 @@ func TestNetworkRulesMCP_GateDenies(t *testing.T) {
 // routd.db via resreg's tx-bound EmitInTx (was emitSys/LogIPCAudit). The action is
 // network_rules:allow, resource network_rules, surface mcp.
 func TestNetworkRulesMCP_AuditRowLands(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "network_allow", "network_deny", "network_list")
 	sock := serveNetworkMCP(t, db, "hq", "folder:hq")

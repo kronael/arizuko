@@ -20,11 +20,7 @@ import (
 // send_voice/edit all false while the operator principal held them via
 // role:operator.
 func TestNewGroupIsBornWithTheFloor(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open routd.db: %v", err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	if err := db.PutGroupRow(core.Group{Folder: "fresh"}); err != nil {
 		t.Fatalf("put group: %v", err)

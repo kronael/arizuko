@@ -283,11 +283,7 @@ func TestACLRootTokenNeedsGrant(t *testing.T) {
 // acl:read and a root operator read the folder's rows; a folder-scoped caller
 // and a dashd token without acl:read are refused (BUGS L964).
 func TestACLListEndpointIsOperatorOnly(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutACLRow(core.ACLRow{Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}

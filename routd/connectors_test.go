@@ -142,11 +142,7 @@ func TestLoadConnectors_RefusesPlaintextEndpoint(t *testing.T) {
 // TestFolderSecrets_DecryptsV2: a folder secret seeded as a `v2:` encrypted row
 // resolves back to plaintext via the sibling RO read + SECRETS_KEY decrypt.
 func TestFolderSecrets_DecryptsV2(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	s := seedSecretsStore(t, db, "test-secrets-key-0123456789")
 
 	// PutSecretRow with a keyring seals it as "v2:..." — verify it really is.
@@ -183,11 +179,7 @@ func TestFolderSecrets_DecryptsV2(t *testing.T) {
 // ValidateAndImportSecrets (seeded here as the item itself, because no writer
 // with a scope check produces that shape).
 func TestEnvProfileSecrets_OnlyUserModelCredentials(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	s := seedSecretsStore(t, db, "byoa-routd-key")
 
 	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
@@ -238,11 +230,7 @@ func TestEnvProfileSecrets_OnlyUserModelCredentials(t *testing.T) {
 // resolve (decrypted). routd opens NO sibling messages.db. Mirrors
 // TestACLReadsOwnDB.
 func TestSecretsReadOwnDB(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	// No secret seeded → nothing resolves (routd reads only routd.db; it opens
 	// NO sibling messages.db, so there is no cross-DB secret to leak).
@@ -274,11 +262,7 @@ func TestConnectorCall_ReceivesResolvedSecret(t *testing.T) {
 		t.Fatalf("LoadConnectors: %v", err)
 	}
 
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	s := seedSecretsStore(t, db, "test-secrets-key-0123456789")
 	if err := s.PutSecretRow(store.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_livetoken"); err != nil {
 		t.Fatalf("PutSecretRow: %v", err)
@@ -320,11 +304,7 @@ func TestConnectorCall_ReceivesResolvedSecret(t *testing.T) {
 // passthrough, no panic. Reads come from routd's OWN secrets table (always
 // present). Two arms: empty table, and a v2: row read with no keyring.
 func TestConnectorSecrets_GracefulWhenUnset(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	// Arm 1: empty secrets table, no keyring → empty.
 	if got, _, _ := db.ConnectorSecrets("main", "", []string{"GITHUB_TOKEN"}); len(got) != 0 {
@@ -360,11 +340,7 @@ func fileExists(p string) bool {
 // ConnectorSecrets called FolderSecrets (folder scope only) — the user BYOA key
 // was silently invisible to the connector.
 func TestConnectorSecrets_UserBYOAWins(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	db.SetSecretKeys([]byte("connector-byoa-key"))
 
 	seed := seedSecretsStore(t, db, "connector-byoa-key")
@@ -405,11 +381,7 @@ func TestConnectorSecrets_UserBYOAWins(t *testing.T) {
 // Drives the real writer: buildStoreFns' ResolveConnectorSecrets closure, which
 // is what ipc calls per connector/ext tool invocation.
 func TestSecretUseLogRecordsScopeAndTool(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	s := seedSecretsStore(t, db, "test-secrets-key-0123456789")
 
 	// SHARED lives only at folder scope; MINE exists at BOTH and the user row

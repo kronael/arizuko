@@ -58,11 +58,7 @@ func routdResources(s *Server) []resreg.Resource {
 
 func testServer(t *testing.T) *Server {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	return NewServer(db, nil, &recDeliverer{}, fakeVerifier{}, 0, "")
 }
 

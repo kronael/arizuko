@@ -35,11 +35,7 @@ import (
 )
 
 func TestRoutesMCPGitHubIngressDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "alice"})
 	grantMCPTools(t, db, "alice", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "alice", "folder:alice")
@@ -50,11 +46,7 @@ func TestRoutesMCPGitHubIngressDenied(t *testing.T) {
 }
 
 func TestRoutesMCPGitHubOperator(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "alice"})
 	sock := serveRoutesMCPElevated(t, db, "alice")
 	for _, route := range []string{`{"seq":1,"match":"platform=github","target":"alice"}`, `{"seq":2,"match":"chat_jid=*:owner/repo","target":"alice"}`, `{"seq":3,"match":"verb=mention","target":"alice"}`} {
@@ -66,11 +58,7 @@ func TestRoutesMCPGitHubOperator(t *testing.T) {
 }
 
 func TestRoutesMCPGitHubReplacementDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "alice"})
 	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
 	if err != nil {
@@ -97,11 +85,7 @@ func TestRoutesMCPGitHubReplacementDenied(t *testing.T) {
 }
 
 func TestRoutesMCPReplacementIgnoresOtherFolderGitHub(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, folder := range []string{"alice", "bob"} {
 		_ = db.PutGroupRow(core.Group{Folder: folder})
 	}
@@ -190,11 +174,7 @@ func findRouteID(t *testing.T, db *DB, target string) int64 {
 // TestRoutesMCP_AddListDeleteOwn: happy path for a delegated folder — add appends a
 // rule, list returns it, delete removes it by id.
 func TestRoutesMCP_AddListDeleteOwn(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
@@ -233,11 +213,7 @@ func TestRoutesMCP_AddListDeleteOwn(t *testing.T) {
 // wholesale; the reply carries the new count and the table holds exactly the new
 // set (all targeting the own folder).
 func TestRoutesMCP_SetRoutesBulkReplace(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{
 		{Seq: 0, Match: "room=old", Target: "hq"},
@@ -271,11 +247,7 @@ func TestRoutesMCP_SetRoutesBulkReplace(t *testing.T) {
 // routeTargetWithin, and NOTHING is written (the pre-seeded table is intact). Fails
 // if the per-route containment loop is removed — a cross-folder route would land.
 func TestRoutesMCP_SetRoutesCrossFolderDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "room=hq", Target: "hq"}})
 	grantMCPTools(t, db, "hq", routeToolNames...)
@@ -302,11 +274,7 @@ func TestRoutesMCP_SetRoutesCrossFolderDenied(t *testing.T) {
 // sibling or its parent — auth.Authorize on the arg-carried target. Nothing writes
 // on denial. Fails if the handler's contain seam is dropped.
 func TestRoutesMCP_AddCrossFolderDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/a/x", "world/b"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -347,11 +315,7 @@ func TestRoutesMCP_AddCrossFolderDenied(t *testing.T) {
 // folder can — elevation swaps in the allow-all authorize. Regression guard for the
 // class of bug d452d6ef fixed.
 func TestRoutesMCP_RootElevationAddsCrossFolder(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -372,11 +336,7 @@ func TestRoutesMCP_RootElevationAddsCrossFolder(t *testing.T) {
 // if the handler's contain on the resolved target is dropped (the sibling's route
 // would be deleted).
 func TestRoutesMCP_DeleteCrossFolderDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/a/x", "world/b"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -410,11 +370,7 @@ func TestRoutesMCP_DeleteCrossFolderDenied(t *testing.T) {
 // stays); one that keeps a seq-0 self-default is allowed. Fails if the guard is
 // removed (the first set would wipe the default).
 func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "room=hq", Target: "hq"}})
 	grantMCPTools(t, db, "hq", routeToolNames...)
@@ -445,11 +401,7 @@ func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
 // TestRoutesMCP_DeleteSelfDefaultRefused: the delete side of the self-default guard
 // — a folder can't delete its own seq-0 default route.
 func TestRoutesMCP_DeleteSelfDefaultRefused(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "room=hq", Target: "hq"}})
 	rid := findRouteID(t, db, "hq")
@@ -468,11 +420,7 @@ func TestRoutesMCP_DeleteSelfDefaultRefused(t *testing.T) {
 // overridden by a DENY row is rejected at call time by the contain seam
 // (auth.Authorize is deny-wins), before the mutation runs.
 func TestRoutesMCP_GateDenies(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "add_route")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
@@ -500,11 +448,7 @@ func TestRoutesMCP_GateDenies(t *testing.T) {
 // tools/list gating — a delegated folder sees the four tools; an ungranted folder
 // sees none (no route tool is in the role:member floor).
 func TestRoutesMCP_Visibility(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
@@ -527,11 +471,7 @@ func TestRoutesMCP_Visibility(t *testing.T) {
 // routd.db via resreg's tx-bound EmitInTx (was emitSys). The action is routes:add,
 // resource routes, surface mcp.
 func TestRoutesMCP_AuditRowLands(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
@@ -663,11 +603,7 @@ func TestRouteContainment_OwnObserveFragment(t *testing.T) {
 // a rule that did nothing while inspect_routing annotated it as governing
 // (BUGS L57).
 func TestRoutesMCP_WebJIDRuleIsRefusedOnBothWriters(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
@@ -688,11 +624,7 @@ func TestRoutesMCP_WebJIDRuleIsRefusedOnBothWriters(t *testing.T) {
 }
 
 func TestRoutesMCPRejectInvalidTargets(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
@@ -709,11 +641,7 @@ func TestRoutesMCPRejectInvalidTargets(t *testing.T) {
 }
 
 func TestRoutesMCPAuthorizesTargetFolder(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}

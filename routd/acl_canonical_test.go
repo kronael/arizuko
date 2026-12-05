@@ -20,11 +20,7 @@ import (
 // to ride back on the RESPONSE. A fail-open guard whose only output is a log
 // line is a guard nobody sees.
 func TestNonCanonicalWarning(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	claimed := stubIdentity{
 		// Alice's canonical is google:X; she has linked github:Y.
@@ -103,11 +99,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 // rewrite of the principal (moving a grant the operator did not ask to move is
 // the failure mode N1 chose an immutable canonical sub to avoid).
 func TestAddACLToAnAliasStillWritesTheRowAsAsked(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	srv.SetIdentityResolver(stubIdentity{

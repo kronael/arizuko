@@ -17,11 +17,7 @@ func TestProgress_GitdCapsPostNoProgress(t *testing.T) {
 	if _, err := reg.Register("gitd", adapter.srv.URL, []string{"github:"}, gitdCaps); err != nil {
 		t.Fatal(err)
 	}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}

@@ -13,11 +13,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 	for _, topic := range []string{"", "thread-1"} {
 		for _, path := range []string{"tool", "new-thread"} {
 			t.Run(topic+"/"+path, func(t *testing.T) {
-				db, err := OpenMem()
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { db.Close() })
+				db := memDB(t)
 				const jid = "slack:T/C"
 				const folder = "eng"
 				if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
@@ -60,11 +56,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 }
 
 func TestMemberCanDisengageOwnConversation(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const folder = "eng"
 	const jid = "slack:T/C"
 	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
@@ -126,11 +118,7 @@ func TestMemberCanDisengageOwnConversation(t *testing.T) {
 }
 
 func TestMemberDisengageRequiresOwnedConversation(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const folder = "eng"
 	const jid = "slack:T/C"
 	const foreign = "slack:T/FOREIGN"

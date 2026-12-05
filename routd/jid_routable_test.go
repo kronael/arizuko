@@ -10,11 +10,7 @@ import (
 // whose default (verb="message") route resolves to an ancestor — without
 // over-broadening to siblings.
 func TestJIDRoutableToFolder_MentionOnlySubfolder(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	jid := "slack:T4PNSRSP7/channel/C0B4JMQ8X89"
 	if _, err := db.PutRouteRow(core.Route{Seq: 10, Match: "chat_jid=" + jid + " verb=mention", Target: "atlas/support"}); err != nil {
 		t.Fatalf("AddRoute mention: %v", err)

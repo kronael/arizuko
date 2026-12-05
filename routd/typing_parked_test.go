@@ -38,11 +38,7 @@ func hasTyping(dl *typingDeliverer, jid string, on bool) bool {
 func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
 	dl := &typingDeliverer{}
 	runner := &holdRunner{started: make(chan string, 4), release: make(chan struct{})}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, runner, LoopConfig{Deliver: dl, MaxAgents: 5})
 	release := sync.OnceFunc(func() { close(runner.release) })
 	t.Cleanup(func() { release(); loop.StopQueue() })

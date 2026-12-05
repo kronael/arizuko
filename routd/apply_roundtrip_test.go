@@ -52,11 +52,7 @@ func routeRows(t *testing.T, be resreg.Backend) []resources.RoutesRow {
 }
 
 func TestApply_RoundTripsEveryColumnItRebuilds(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	be := resreg.On(db.Obj())
 	ctx := context.Background()
 
@@ -127,11 +123,7 @@ func TestApply_RoundTripsEveryColumnItRebuilds(t *testing.T) {
 // A manifest states the fields a held call carries and nothing more. The row it
 // writes has to come back as a held call the review queue can answer.
 func TestApply_WritesAHeldCallAManifestStates(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	be := resreg.On(db.Obj())
 
 	sum, err := resreg.Checksum(be, resreg.SubsystemRoutd)

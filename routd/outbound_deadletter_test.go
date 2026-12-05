@@ -20,11 +20,7 @@ func (d *unknownDeliverer) Send(jid, text, replyTo, threadID, threadRoot, idem s
 }
 
 func TestOutboundUnknownFailureStops(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	deliver := &unknownDeliverer{}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: deliver})
 	now := time.Now().UTC()
@@ -71,11 +67,7 @@ func sweepNow(l *Loop, now time.Time) {
 }
 
 func TestOutboundPermanentFailureDeadLettersOnFirstAttempt(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{permIdem: "refused"}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
 
@@ -106,11 +98,7 @@ func TestOutboundPermanentFailureDeadLettersOnFirstAttempt(t *testing.T) {
 // with a transient error gets exactly ten attempts, then the row
 // dead-letters. It never retries forever.
 func TestOutboundTransientFailureDeadLettersAtCap(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	const maxAttempts = 10
 	dl := &recDeliverer{failSend: true}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
@@ -147,11 +135,7 @@ func TestOutboundTransientFailureDeadLettersAtCap(t *testing.T) {
 // the budget delivers, and the row goes 'sent'. The counter must not turn a
 // recoverable outage into a lost message.
 func TestOutboundRetrySucceedsBeforeCap(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{failSend: true}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
 
@@ -182,11 +166,7 @@ func TestOutboundRetrySucceedsBeforeCap(t *testing.T) {
 // three live instances already hold as 'pending' gets its whole budget and does
 // not dead-letter on the first sweep.
 func TestExistingPendingRowKeepsFullBudget(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	if err := db.PutOutbound(context.Background(), core.Message{
 		ID: "legacy", ChatJID: "slack:T/C/U", Sender: "demo",
@@ -217,11 +197,7 @@ func TestExistingPendingRowKeepsFullBudget(t *testing.T) {
 // returned on the error and recordOutbound never ran, so PendingOutbound never
 // saw the message and nothing retried it.
 func TestMCPSendFailureLeavesPendingRowForSweep(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -271,11 +247,7 @@ func TestMCPSendFailureLeavesPendingRowForSweep(t *testing.T) {
 }
 
 func TestExpiredPairingGreetingIsNeverDelivered(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	now := time.Now()
 	if err := db.QueuePairingGreeting(t.Context(), "expired-pair", "chat", "sender", now, "https://example.com", ""); err != nil {
 		t.Fatal(err)

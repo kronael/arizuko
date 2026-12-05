@@ -31,7 +31,7 @@ type countingStore struct {
 func TestWakeDrainsObservationBatches(t *testing.T) {
 	for _, observations := range []int{200, 400} {
 		t.Run(fmt.Sprint(observations), func(t *testing.T) {
-			db := memDBOrSkip(t)
+			db := memDB(t)
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
@@ -77,7 +77,7 @@ func TestWakeDrainsObservationBatches(t *testing.T) {
 func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 	for _, mode := range []string{"busy", "steer"} {
 		t.Run(mode, func(t *testing.T) {
-			db := memDBOrSkip(t)
+			db := memDB(t)
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +141,7 @@ func TestCommandWithPendingSuffixContinues(t *testing.T) {
 		"older prefix":  {"older question", "/ping", "answer me"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			db := memDBOrSkip(t)
+			db := memDB(t)
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
@@ -207,11 +207,7 @@ func (c *countingStore) totalLocked() int {
 // countedLoop is a loop over a store that counts every read, the queue stopped.
 func countedLoop(t *testing.T) (*DB, *Loop, *countingStore) {
 	t.Helper()
-	base, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { base.Close() })
+	base := memDB(t)
 	counter := &countingStore{Store: base.raw(), reads: map[string]int{}}
 	db := OpenOver(counter)
 	l := NewLoop(db, nopRunner{}, LoopConfig{})
@@ -253,11 +249,7 @@ func (c *countingStore) chatReads() int {
 // The loop sweeps the chats once at startup and then reads none of them, however
 // many ticks pass: krons asked 471 queries per 2 s tick over 155 chats.
 func TestTickReadsNoChat(t *testing.T) {
-	base, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer base.Close()
+	base := memDB(t)
 	counter := &countingStore{Store: base.raw(), reads: map[string]int{}}
 	db := OpenOver(counter)
 	const chats = 5
@@ -323,11 +315,7 @@ func (r *chanRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 }
 
 func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	runner := &chanRunner{runs: make(chan string, 4), busyFirst: true}
 	l := NewLoop(db, runner, LoopConfig{})
@@ -364,11 +352,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 
 // An agent's inject_message or send to a group wakes the target chat itself.
 func TestAgentMessageWakesTheChat(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	runner := &chanRunner{runs: make(chan string, 4)}
 	l := NewLoop(db, runner, LoopConfig{})
@@ -403,11 +387,7 @@ func (g *gatedStore) Query(ctx context.Context, q objstore.Query) ([]objstore.It
 // owed-status read takes: on krons the startup recovery held the chat sweep
 // (BUGS L825).
 func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
-	base, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer base.Close()
+	base := memDB(t)
 	_ = base.PutGroupRow(core.Group{Folder: "demo"})
 	if err := base.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()}); err != nil {
@@ -434,11 +414,7 @@ func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
 // message to wake it: krons' CLI message waited behind a breaker that rhias/nemo
 // opened, and nothing woke its chat again (BUGS L824).
 func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	open := store.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(time.Hour)}
@@ -530,11 +506,7 @@ func (p *partitionStore) Query(ctx context.Context, q objstore.Query) ([]objstor
 // model input and choosing the probe each read every chat's pending batch, 155
 // on krons, per dispatch (BUGS L824, L827).
 func TestDispatchReadsNoOtherChat(t *testing.T) {
-	base, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer base.Close()
+	base := memDB(t)
 	counter := &partitionStore{Store: base.raw(), chats: map[string]int{}}
 	db := OpenOver(counter)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
@@ -630,11 +602,7 @@ func (c *scanStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Ite
 // has moved to turn_archive, which neither reads (BUGS L823: 5,693 rows on
 // krons, read whole four times a pass).
 func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
-	base, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer base.Close()
+	base := memDB(t)
 	if err := base.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}

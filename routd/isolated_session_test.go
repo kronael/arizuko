@@ -19,11 +19,7 @@ func (c *captureRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.
 
 func newCaptureLoop(t *testing.T) (*DB, *Loop, *captureRunner) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	r := &captureRunner{}
 	loop := NewLoop(db, r, LoopConfig{GroupsDir: t.TempDir()})
 	loop.StopQueue()

@@ -9,11 +9,7 @@ import (
 )
 
 func TestOperatorSeededWithGrantOption(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	rows, err := store.NewOver(db.Obj()).ListACL("role:operator")
 	if err != nil || len(rows) != 0 {

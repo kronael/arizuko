@@ -152,11 +152,7 @@ func TestPairingMint_IngressSurfacesRefused(t *testing.T) {
 // Without the delegation the tool is neither callable nor visible — the mint is
 // default-deny, like the other token verbs.
 func TestPairingMint_DefaultDeny(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
@@ -188,11 +184,7 @@ func TestPairingMint_DefaultDeny(t *testing.T) {
 // clients do not, and a browser resolves it as a relative path. Both the
 // pairing mint and the chat/webhook mints must emit a scheme.
 func TestIssuedURLsCarrySchemeForBareWebHost(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}

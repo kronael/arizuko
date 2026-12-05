@@ -14,7 +14,7 @@ import (
 )
 
 func TestDashReadsFolderClaims(t *testing.T) {
-	db := memDBOrSkip(t)
+	db := memDB(t)
 	if err := db.SetSession("bob", "", "session"); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestDashReadsFolderClaims(t *testing.T) {
 // than resreg resources precisely so they do NOT become agent tools; that makes
 // the scope check the only gate, and an untested gate is no gate.
 func TestDashReads_RefuseWithoutScope(t *testing.T) {
-	db := memDBOrSkip(t)
+	db := memDB(t)
 	srv := &Server{db: db, verify: fakeVerifier{sub: "user:nobody", scope: []string{"audit:read"}}}
 	for _, path := range []string{"/v1/sessions/counts", "/v1/messages/volume"} {
 		mux := http.NewServeMux()
@@ -69,7 +69,7 @@ func TestDashReads_RefuseWithoutScope(t *testing.T) {
 // OWNER, so a caller cannot widen the histogram to include the agent's own
 // output. That is the reason the aggregate is served rather than the rows.
 func TestMessageVolume_CountsHumansOnly(t *testing.T) {
-	db := memDBOrSkip(t)
+	db := memDB(t)
 	now := time.Now()
 	for _, m := range []core.Message{
 		{ID: "h1", ChatJID: "web:a", Sender: "u", Content: "hi", Timestamp: now},
@@ -97,16 +97,6 @@ func TestMessageVolume_CountsHumansOnly(t *testing.T) {
 	if total != 1 {
 		t.Errorf("counted %d messages, want 1 — the bot row must not be counted", total)
 	}
-}
-
-func memDBOrSkip(t *testing.T) *DB {
-	t.Helper()
-	d, err := OpenMem()
-	if err != nil {
-		t.Fatalf("OpenMem: %v", err)
-	}
-	t.Cleanup(func() { d.Close() })
-	return d
 }
 
 // raw is the handle below the pointer index, for a test that wraps it.

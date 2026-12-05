@@ -13,11 +13,7 @@ import (
 // the update is refused, with routes:write:own_group it reaches only that
 // folder's subtree.
 func TestEvalBearerHarnessUpdate(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, folder := range []string{"eval", "other"} {
 		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)

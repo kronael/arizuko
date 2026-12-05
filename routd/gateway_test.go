@@ -521,11 +521,7 @@ func TestTurnRecordsTheKeyThatMeteredIt(t *testing.T) {
 // An instance with no gateway has no meter. It still runs turns: the harness is
 // supported without one, and refusing every turn would break it.
 func TestNoGatewaySpawnsAndEnforcesNothing(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	runner := &keyRunner{}
 	loop := NewLoop(db, runner, LoopConfig{GroupsDir: t.TempDir(), CostCapsEnabled: true})
 	loop.StopQueue()
@@ -667,11 +663,7 @@ func TestCostSummaryNarrowsToTheCallersSubtree(t *testing.T) {
 		"bob":       {"spend": 4.00, "prompt_tokens": 40, "completion_tokens": 0},
 	}}
 
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, &keyRunner{}, LoopConfig{
 		GroupsDir: t.TempDir(), GatewayURL: url, GatewayKey: "sk-master",
 	})

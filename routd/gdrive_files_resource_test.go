@@ -12,11 +12,7 @@ import (
 )
 
 func TestGDriveFiles_RESTRoundTrip(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "eng"})
 	h := NewServer(db, nil, nil, nil, 0, "").Handler()
 
@@ -159,11 +155,7 @@ func serveGDriveFilesMCP(t *testing.T, db *DB, folder string) string {
 }
 
 func TestGDriveFilesMCP_RegisterListRevoke(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file", "list_gdrive_files", "revoke_gdrive_file")
 	sock := serveGDriveFilesMCP(t, db, "acme")
@@ -195,11 +187,7 @@ func TestGDriveFilesMCP_RegisterListRevoke(t *testing.T) {
 // skips groupfolder.Contains on the MCP surface, so a gate that stopped asking
 // would let an agent route a file into a sibling folder.
 func TestGDriveFilesMCP_TargetOutsideTheGrantIsDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	_ = db.PutGroupRow(core.Group{Folder: "other"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file", "list_gdrive_files", "revoke_gdrive_file")
@@ -219,11 +207,7 @@ func TestGDriveFilesMCP_TargetOutsideTheGrantIsDenied(t *testing.T) {
 }
 
 func TestGDriveFilesMCP_UngrantedFolderSeesNoTool(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	_ = db.PutGroupRow(core.Group{Folder: "other"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file", "list_gdrive_files", "revoke_gdrive_file")
@@ -241,11 +225,7 @@ func TestGDriveFilesMCP_UngrantedFolderSeesNoTool(t *testing.T) {
 }
 
 func TestServeTurnMCP_ElevatedRegistersGDriveFile(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	ipcDir := t.TempDir()
@@ -264,11 +244,7 @@ func TestServeTurnMCP_ElevatedRegistersGDriveFile(t *testing.T) {
 }
 
 func TestGDriveFilesMCP_RevokeCrossFolderDeletesNothing(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	_ = db.PutGroupRow(core.Group{Folder: "other"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file")

@@ -14,11 +14,7 @@ import (
 // names the turn the socket serves (BUGS "an MCP tool audit row carries no
 // turn id").
 func TestBuildStoreFnsLogsIPCAudit(t *testing.T) {
-	d, err := OpenMem()
-	if err != nil {
-		t.Fatalf("OpenMem: %v", err)
-	}
-	defer d.Close()
+	d := memDB(t)
 	audit.Init(d.Obj(), "test")
 	t.Cleanup(func() { audit.Init(nil, "") })
 

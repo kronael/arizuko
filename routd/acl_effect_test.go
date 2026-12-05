@@ -18,11 +18,7 @@ import (
 // — the precondition add_acl needs before the effect is even looked at.
 func aclDelegator(t *testing.T) (*DB, string) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -79,11 +75,7 @@ func TestACLMCP_DenyAndAllowStillWrite(t *testing.T) {
 // TestStoreACLWriter_RefusesJunkEffect: the guard is at the WRITER, so a caller
 // that never passes through a face cannot bypass it either.
 func TestStoreACLWriter_RefusesJunkEffect(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	s := store.NewOver(db.Obj())
 	if err := s.PutACLRow(core.ACLRow{
 		Principal: "google:bob", Action: "mcp:fetch_history", Scope: "root", Effect: "denny",

@@ -101,11 +101,7 @@ func operatorMembershipExists(_ *testing.T, db *DB, child string) bool {
 // it, remove_acl drops it. Cross-subtree and `**` grants stay the operator
 // REST/CLI face. Exercises the seam + handler end-to-end.
 func TestACLMCP_AddListRemove(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -152,11 +148,7 @@ func TestACLMCP_AddListRemove(t *testing.T) {
 // operator identity). The scope=="**"→edge overload itself is covered by
 // TestACLAddOperatorEndpoint on the REST twin.
 func TestACLMCP_OperatorGrantDeniedViaAgent(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "root"})
 	grantMCPTools(t, db, "root", "add_acl")
 	sock := serveACLMCP(t, db, "root", "folder:root")
@@ -177,11 +169,7 @@ func TestACLMCP_OperatorGrantDeniedViaAgent(t *testing.T) {
 // the grant's scope (5/33-paths-roles decision 8) — fails if the Gate stops binding the `scope`
 // arg to it.
 func TestACLMCP_ContainmentDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b", "other", "other/x"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -237,11 +225,7 @@ func TestACLMCP_ContainmentDenied(t *testing.T) {
 // allow-all authorize AND the root identity that skips auth.CheckGrant). Regression
 // guard for the class of bug d452d6ef fixed.
 func TestACLMCP_RootElevationGrantsOperatorRole(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "root"})
 	sock := serveACLMCPElevated(t, db, "root")
 
@@ -256,11 +240,7 @@ func TestACLMCP_RootElevationGrantsOperatorRole(t *testing.T) {
 }
 
 func TestACLMCP_NonRootCanWriteADenyRow(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -303,11 +283,7 @@ func TestACLMCP_NonRootCanWriteADenyRow(t *testing.T) {
 }
 
 func TestACLMCPSenderDenyBlocksGrant(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, row := range []core.ACLRow{
 		{Principal: "folder:a", Action: "admin", Scope: "a", Effect: "allow", GrantOption: true},
 		{Principal: "google:sender", Action: "mcp:send", Scope: "a", Effect: "deny"},
@@ -336,11 +312,7 @@ func TestACLMCPSenderDenyBlocksGrant(t *testing.T) {
 }
 
 func TestACLRemoveDenyRequiresGrantOption(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	grantMCPTools(t, db, "a", "remove_acl")
 	if err := addACLRow(db, core.ACLRow{Principal: "bob", Action: "mcp:send", Scope: "a", Effect: "deny"}); err != nil {
 		t.Fatal(err)

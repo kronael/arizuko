@@ -33,11 +33,7 @@ import (
 // absent", which an empty result satisfies.
 func deadLetterFixture(t *testing.T) (*DB, map[string]core.Message) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"hq", "hq/support", "rival"} {
 		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
@@ -300,11 +296,7 @@ func TestDeadLetterReplayRESTRequiresWriteScope(t *testing.T) {
 // cross-folder read, not a wrong list. A folder name may hold `_` and `%` and
 // SQL LIKE folds ASCII case, so the predicate is substr (BUGS L252).
 func TestDeadLettersFolderScopeIsNotWidenedByLikeMetacharacters(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	// The decoys need CHILDREN: `LIKE 'a_b/%'` widens on the subtree half of
 	// the predicate, so a decoy with no child is matched by neither predicate
 	// and proves nothing.

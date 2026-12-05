@@ -14,11 +14,7 @@ import (
 )
 
 func TestGroupDetailReadForDashboard(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const folder = "team/child"
 	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
@@ -44,11 +40,7 @@ func TestGroupDetailReadForDashboard(t *testing.T) {
 }
 
 func TestGroupDetailScopedRESTAndMCP(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, folder := range []string{"team/child", "other"} {
 		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
@@ -98,11 +90,7 @@ func TestGroupDetailMetadata(t *testing.T) {
 }
 
 func TestGroupHarnessUpdateScope(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, folder := range []string{"team/child", "other"} {
 		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)

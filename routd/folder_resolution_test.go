@@ -36,11 +36,7 @@ func (s *folderMessageReads) Query(ctx context.Context,
 // decides it as the worker does: the bot row "newest" never resolves a batch, so
 // slack:T/C keys on "old", the folder its user rows dispatch to.
 func TestFolderForJidReadsThePendingBatchOnce(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, folder := range []string{"old", "new", "direct"} {
 		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)

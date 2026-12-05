@@ -11,11 +11,7 @@ import (
 func TestDisengageStopsImplicitThreadMentions(t *testing.T) {
 	for _, clearTopic := range []string{"thread", ""} {
 		t.Run(clearTopic, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			const jid = "slack:T/C"
 			srv := NewServer(db, nil, nil, nil, time.Hour, "")
 			if err := db.PutMessage(core.Message{ID: "bot", ChatJID: jid, Topic: "thread", BotMsg: true, Timestamp: time.Now()}); err != nil {

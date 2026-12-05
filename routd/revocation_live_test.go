@@ -24,11 +24,7 @@ import (
 // immediate, elevation is not (a mid-turn allow still needs the next turn to
 // register the tool).
 func TestServeTurnMCP_RevokeAppliesToNextCallInSameTurn(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	const folder = "w/a/b/c"
 	const jid = "slack:team/channel/c1"

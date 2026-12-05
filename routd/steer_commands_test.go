@@ -54,11 +54,7 @@ func TestCmdChatID(t *testing.T) {
 // Steer never runs on a miss, so routeMiss carries the intercept; the miss
 // still queues onboarding (the /chatid is a first contact like any other).
 func TestRouteMissChatID(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
 	fo := &fakeOnbod{}
@@ -142,11 +138,7 @@ func (r *stopRunner) StopFolder(_ context.Context, folder, _ string) (runedv1.St
 // TestCmdStopKillsViaRuned: /stop asks runed to kill the resolved folder's live
 // run (POST /v1/runs/stop) and, on killed:true, acks gated's "Turn stopped."
 func TestCmdStopKillsViaRuned(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true, RunID: "run_x"}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
@@ -167,11 +159,7 @@ func TestCmdStopKillsViaRuned(t *testing.T) {
 // TestCmdStopNoActiveViaRuned: runed reporting killed:false renders gated's
 // no-active text (the folder had no live spawn).
 func TestCmdStopNoActiveViaRuned(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: false}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
@@ -756,11 +744,7 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 		{"a question either side", []string{"do X", "/stop", "do Y"}, []string{"do Y"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true, RunID: "run_x"}}
 			loop := NewLoop(db, sr, LoopConfig{})
 			loop.StopQueue()
@@ -809,11 +793,7 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 }
 
 func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Busy: true}, nil
 	}), LoopConfig{})

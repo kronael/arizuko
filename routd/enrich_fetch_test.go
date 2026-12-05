@@ -143,11 +143,7 @@ func TestDownloadFile_A4xxIsPermanentAnd5xxTransient(t *testing.T) {
 
 func attachmentRoutd(t *testing.T) (*DB, *Server, *stubRunner, string) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	groups := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(groups, "demo"), 0o755); err != nil {
 		t.Fatal(err)

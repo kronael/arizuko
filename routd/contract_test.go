@@ -50,11 +50,7 @@ func (r *stubRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 
 func newTestRoutd(t *testing.T) (*DB, *Server, *stubRunner) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	runner := &stubRunner{t: t}
 	loop := NewLoop(db, runner, LoopConfig{})
 	loop.StopQueue() // drive processGroupMessages directly; no async dispatch races
@@ -118,11 +114,7 @@ func TestContractRoundTrip(t *testing.T) {
 // TestTurnReplyAppendsAndDelivers checks the sole appender writes the bot row
 // and delivers via the Deliverer, stamping the platform id on the row.
 func TestTurnReplyAppendsAndDelivers(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &fakeDeliverer{platformID: "1716.0042"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -146,11 +138,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 // TestResultRecordsOutcome checks recordTurnResult (submit_turn) records
 // session_id, cost, flips turn state, and dedups on (folder, turn_id).
 func TestResultRecordsOutcome(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -177,11 +165,7 @@ func TestResultRecordsOutcome(t *testing.T) {
 // call store.LookupRouteToken in-process, so that is what the round trip
 // exercises (ROUTING.md).
 func TestRouteTokenRoundTrip(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
 	h := srv.Handler()

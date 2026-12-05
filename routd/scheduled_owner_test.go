@@ -29,11 +29,7 @@ func (r *replyRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Ru
 // ?observe. The row addresses the owner folder and carries the task chat as its
 // return address, so the turn runs in a/b and answers in the chat.
 func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	dl := &recDeliverer{}
 	rr := &replyRunner{srv: NewServer(db, nil, dl, nil, 0, ""), t: t}
 	loop := NewLoop(db, rr, LoopConfig{})
@@ -82,11 +78,7 @@ func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 // A reply delivered to the return chat is the turn's reply: the nudge and the
 // failed-run retry must look there, not in the chat the run addressed.
 func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
@@ -119,11 +111,7 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 		{"other-chat", "discord:g/elsewhere", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 			if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)

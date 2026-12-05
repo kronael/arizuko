@@ -56,11 +56,7 @@ func TestTurnControlLimits(t *testing.T) {
 }
 
 func TestTurnControlOccurrenceIsolation(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "cron"}); err != nil {
 		t.Fatal(err)
 	}

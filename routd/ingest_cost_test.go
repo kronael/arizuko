@@ -53,7 +53,7 @@ func TestIngestLogsItsDuration(t *testing.T) {
 // The floor of one accept is one store call. This reports what the endpoint
 // under test charges for a point read and for a batch of one write.
 func TestStoreCallLatency(t *testing.T) {
-	db := memDBOrSkip(t)
+	db := memDB(t)
 	ctx := context.Background()
 	key := func(i int) objstore.Key {
 		return objstore.Key{Partition: store.OwnerRoutd, Sort: fmt.Sprintf("probe-%03d", i)}
@@ -206,7 +206,7 @@ func TestAcceptDoesNotWaitForTheChat(t *testing.T) {
 // wake is in memory, so a routd that stopped after the write, or an append
 // that failed, leaves a row that only the store names.
 func TestTickAppendsAnAcceptedRowNobodyWoke(t *testing.T) {
-	db := memDBOrSkip(t)
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}

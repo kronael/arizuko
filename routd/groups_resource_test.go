@@ -116,11 +116,7 @@ func serveGroupsMCPElevated(t *testing.T, db *DB, folder, groupsDir string) stri
 // route lands, and the group dir is git-inited (the s.registerGroup side-effects,
 // preserved through the forwarder).
 func TestGroupsMCP_RegisterCreatesChild(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	groupsDir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(groupsDir, "world/team/child"), 0o755); err != nil {
 		t.Fatal(err)
@@ -161,11 +157,7 @@ func TestGroupsMCP_RegisterCreatesChild(t *testing.T) {
 // written. Dropping the authorize call from groupsPostBuild's Authz flips this to a
 // success — so this test fails-on-broken, guarding the containment.
 func TestGroupsMCP_RegisterOutsideSubtreeDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	grantMCPTools(t, db, "world/team", "register_group")
 	sock := serveGroupsMCP(t, db, "world/team", "folder:world/team", t.TempDir())
 
@@ -190,11 +182,7 @@ func TestGroupsMCP_RegisterOutsideSubtreeDenied(t *testing.T) {
 // turn from that SAME folder can — elevation swaps in the allow-all authorize.
 // Regression guard for the class of bug d452d6ef fixed.
 func TestGroupsMCP_RootElevationRegistersUngranted(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	// world/a/b is deliberately NOT a registered group and holds no grants, so this
 	// test isolates the elevation containment cleanly.
 	groupsDir := t.TempDir()
@@ -217,11 +205,7 @@ func TestGroupsMCP_RootElevationRegistersUngranted(t *testing.T) {
 // so register_group 403'd for almost every group); with the cap gone, a grant-holder
 // with an existing child registers a second. Replaces TestGroupsMCP_SpawnCapFires.
 func TestGroupsMCP_NoSpawnCap(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world/team"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/team/existing"})
 	grantMCPTools(t, db, "world/team", "register_group")
@@ -272,11 +256,7 @@ func TestGroupsMCP_RegisterThenDelegate(t *testing.T) {
 // registered group (unscoped, matching the deleted body). Driven over the socket so
 // the list handler + forwarder read path are exercised.
 func TestGroupsMCP_RefreshGroupsLists(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	_ = db.PutGroupRow(core.Group{Folder: "solo/inbox"})
@@ -309,11 +289,7 @@ func TestGroupsMCP_RefreshGroupsLists(t *testing.T) {
 // floor, so a folder sees each one only when it was delegated it — and a folder with
 // no delegation (any depth) sees neither.
 func TestGroupsMCP_Visibility(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"})
@@ -349,11 +325,7 @@ func TestGroupsMCP_Visibility(t *testing.T) {
 // deleted emitSys — resreg writes no audit_log row for a forwarder). The event
 // targets the CHILD folder and carries outcome ok.
 func TestGroupsMCP_AuditRowLands(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	auditDir := t.TempDir()
 	grantMCPTools(t, db, "world/team", "register_group")
 	srv := NewServer(db, nil, nil, nil, 0, "")
@@ -421,11 +393,7 @@ func trimLastLine(b []byte) []byte {
 // (BUGS L78). The grant is deliberately wide here — this must be refused by
 // validation, not by containment.
 func TestGroupsMCP_RegisterRejectsInvalidFolder(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	groupsDir := t.TempDir()
 	grantMCPTools(t, db, "world", "register_group")
 	sock := serveGroupsMCP(t, db, "world", "folder:world", groupsDir)

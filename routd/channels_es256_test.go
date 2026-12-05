@@ -138,11 +138,7 @@ func TestChannelRegisterES256OriginPinSurvivesRotation(t *testing.T) {
 		}
 		return tok
 	}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, es256Verifier{ks}, 0, "")
 	srv.SetChannelRegistry(chanreg.New())
 	h := srv.Handler()
@@ -174,11 +170,7 @@ func TestChannelRegisterES256OriginPinSurvivesRotation(t *testing.T) {
 // slack:, so a slack: inbound from teled is denied.
 func TestIngressJIDOwnershipES256(t *testing.T) {
 	tok, ks := mintFor(t, "service:teled", "service")
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, es256Verifier{ks}, 0, "")
 	srv.SetChannelRegistry(chanreg.New())
 	h := srv.Handler()
@@ -287,11 +279,7 @@ func doJSONWithBearer(t *testing.T, h http.Handler, method, path, bearer, idemKe
 // that branch entirely, so nesting it there would leave the hole open.
 func TestIngressSenderSchemeES256(t *testing.T) {
 	tok, ks := mintFor(t, "service:teled", "service")
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, es256Verifier{ks}, 0, "")
 	srv.SetChannelRegistry(chanreg.New())
 	h := srv.Handler()

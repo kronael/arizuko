@@ -24,11 +24,7 @@ func (l *Loop) buildAgentPrompt(folder, topic string, trigger, ambient []core.Me
 // triggers stay clean. The pane row lives in routd's OWN routd.db — routd OWNS
 // pane_sessions (migration 0010); it opens NO sibling messages.db.
 func TestBuildAgentPrompt_PaneHints(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
@@ -79,11 +75,7 @@ func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 // prompt renders one <link-context> tag. A message without it → no tag.
 // Newest trigger wins when a batch mixes tokens.
 func TestBuildAgentPrompt_LinkContext(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
@@ -135,11 +127,7 @@ func TestBuildAgentPrompt_LinkContext(t *testing.T) {
 // TestEmitSystemEvents_NewDay: a chat whose cursor crossed midnight enqueues a
 // new_day system message that the next prompt flush renders.
 func TestEmitSystemEvents_NewDay(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "grp1"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
@@ -178,11 +166,7 @@ func (s *stubSessions) RecentSessions(folder string, n int) []core.SessionRecord
 // The tail is FEDERATED from runed's GET /v1/spawn_sessions/recent (here a
 // SessionResolver stub bound via the Server) — NOT a cross-DB runed.db read.
 func TestEmitSystemEvents_NewSession(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "grp2"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
@@ -228,11 +212,7 @@ func TestPreviousSessionXML_Empty(t *testing.T) {
 // only its own (port of store.ListTasks owner-filter semantics). routd OWNS
 // scheduled_tasks, so the rows seed into routd's OWN db.
 func TestSiblingTasks_RootVsChild(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	for _, r := range [][2]string{{"t-main", "main"}, {"t-sub", "main/sub"}} {
 		seedTask(t, db, r[0], r[1], "jid", "do it")
 	}
@@ -249,11 +229,7 @@ func TestSiblingTasks_RootVsChild(t *testing.T) {
 // finds the folder's ipc dir without a file: no guest reads a task or group
 // snapshot, so the dispatch reads neither table.
 func TestRunTurnLeavesNoSnapshotFiles(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	seedTask(t, db, "t1", "demo", "jid", "do it")
 
@@ -285,11 +261,7 @@ func TestRunTurnLeavesNoSnapshotFiles(t *testing.T) {
 // db yields no tasks; a task seeded in routd.db DOES surface. routd opens NO
 // sibling messages.db. Mirrors TestACLReadsOwnDB.
 func TestTasksReadOwnDB(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	// Empty routd.db → no tasks (no cross-DB read to leak a sibling task).
 	if got := db.ListTasks("main", true); len(got) != 0 {
@@ -308,11 +280,7 @@ func TestTasksReadOwnDB(t *testing.T) {
 // empty result for every federation accessor, never panics. routd opens NO
 // sibling DB; the tables are its own and just empty.
 func TestSiblings_EmptyOwnDB(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if got := db.ListTasks("main", true); got != nil {
 		t.Errorf("empty routd.db: want nil tasks, got %+v", got)
 	}
@@ -331,11 +299,7 @@ func TestSiblings_EmptyOwnDB(t *testing.T) {
 // watermark and writes nothing. Rendering twice must show the same context both
 // times, which is exactly what a re-fed turn does.
 func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
@@ -398,11 +362,7 @@ func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
 // sloth's #trading the observed block was dominated by 8-a-day "silent cron"
 // prompts, which is the same hole through a second door.
 func TestObservedSinceExcludesIsolatedCronRuns(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	defer db.Close()
+	db := memDB(t)
 
 	now := time.Now().UTC()
 	put := func(i int, id, sender, content string) {
@@ -453,11 +413,7 @@ func TestObservedSinceExcludesIsolatedCronRuns(t *testing.T) {
 // the join ask for opposite values of the same flag, and routd is what resolves
 // the watched set before the read.
 func TestObservedSince_WatchedSources(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "child"} {
 		if err := db.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
@@ -497,11 +453,7 @@ func TestObservedSince_WatchedSources(t *testing.T) {
 // to bind their arguments in the wrong order and the watched-source rows
 // vanished. A cursor below the message's instant must still surface it.
 func TestObservedSince_WatchedSourcesWithCursor(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "child"} {
 		if err := db.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
@@ -528,11 +480,7 @@ func TestObservedSince_WatchedSourcesWithCursor(t *testing.T) {
 // BUGS L521: on krons a turn's own message also stood in its observed window,
 // so the prompt carried it as <message> and again as <observed>.
 func TestBuildAgentPrompt_TriggerNotRepeatedAsObserved(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
@@ -567,11 +515,7 @@ func TestBuildAgentPrompt_TriggerNotRepeatedAsObserved(t *testing.T) {
 // bot="true" so the agent reads it as its own answer, under the rule that says
 // observed rows are context.
 func TestBuildAgentPrompt_SiblingTopicReplyIsObservedBotRow(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "nemo"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,

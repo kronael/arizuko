@@ -50,11 +50,7 @@ func callTurnMethod(t *testing.T, sock, method, turnID string) string {
 func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 	for _, method := range []string{"check_turn", "submit_status", "submit_turn"} {
 		t.Run(method, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer db.Close()
+			db := memDB(t)
 			for _, folder := range []string{"demo", "other"} {
 				if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)

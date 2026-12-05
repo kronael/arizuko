@@ -10,11 +10,7 @@ import (
 )
 
 func TestMentionRouteReadAccess(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const parent = "discord:123/456"
 	const topic = "789"
 	const folder = "atlas/support"

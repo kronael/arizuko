@@ -60,11 +60,7 @@ func TestUserScopesEndpointReportsAReadFailure(t *testing.T) {
 // The same rule for the acl LIST: an empty `acl` array is a claim about the
 // folder, not about the store.
 func TestListACLToolReportsAReadFailure(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	dropACL(t, db)
 
 	if _, err := db.ListACL(""); err == nil {

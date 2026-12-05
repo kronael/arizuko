@@ -80,11 +80,7 @@ func serveTasksMCPElevated(t *testing.T, db *DB, folder string) string {
 // expr. A one-shot stores an EMPTY cron (so the scheduler completes it after one firing);
 // a broken parser that stored the RFC3339 string as cron is caught here.
 func TestScheduledTasksMCP_ScheduleParsesCron(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	const jid = "slack:team/channel/c1"
@@ -143,11 +139,7 @@ func TestScheduledTasksMCP_ScheduleParsesCron(t *testing.T) {
 // TestScheduledTasksMCP_ScheduleDedup: an active task with the same cron + prompt
 // is returned as-is, never duplicated — the deleted body's dedup guard.
 func TestScheduledTasksMCP_ScheduleDedup(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	const jid = "slack:team/channel/c1"
@@ -176,11 +168,7 @@ func TestScheduledTasksMCP_ScheduleDedup(t *testing.T) {
 // list_tasks does not show it, so the answer must name the owner — on a new
 // task and on a dedup hit alike.
 func TestScheduledTasksMCP_ScheduleNamesTheOwner(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const parent, child = "world", "world/child"
 	for _, folder := range []string{parent, child} {
 		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
@@ -209,11 +197,7 @@ func TestScheduledTasksMCP_ScheduleNamesTheOwner(t *testing.T) {
 // TestScheduledTasksMCP_ListOwnFolderOnly: a non-root folder's list_tasks returns
 // only its own tasks, never another folder's — the ownership filter.
 func TestScheduledTasksMCP_ListOwnFolderOnly(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -237,11 +221,7 @@ func TestScheduledTasksMCP_ListOwnFolderOnly(t *testing.T) {
 // TestScheduledTasksMCP_PauseResumeCancelOwn: pause/resume/cancel on the caller's
 // OWN task work end-to-end for a folder delegated the task tools.
 func TestScheduledTasksMCP_PauseResumeCancelOwn(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	seedTask(t, db, "task-a", "world/a", "slack:a", "mine")
@@ -273,11 +253,7 @@ func TestScheduledTasksMCP_PauseResumeCancelOwn(t *testing.T) {
 // own turn writes AFTER that re-arm and its next_run stands. The next poll
 // leaves it alone; a refused call (cross-folder, bad time) writes nothing.
 func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/b"})
@@ -336,11 +312,7 @@ func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
 // GetTask(id) and auth.Authorize denies the out-of-scope target. Fails on a
 // migration that drops the contain seam (the sibling task would be deleted).
 func TestScheduledTasksMCP_CrossFolderTaskDenied(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // caller
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/c"}) // sibling
 	// The operator delegates cancel_task scoped EXACTLY to the caller's own folder —
@@ -380,11 +352,7 @@ func TestScheduledTasksMCP_CrossFolderTaskDenied(t *testing.T) {
 // turn from that SAME folder can — elevation swaps in the allow-all authorize.
 // Regression guard for the class of bug d452d6ef fixed.
 func TestScheduledTasksMCP_RootElevationCancelsCrossFolder(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"}) // caller
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/c"}) // sibling
 	seedTask(t, db, "sibling", "world/a/c", "slack:sib", "theirs")
@@ -402,11 +370,7 @@ func TestScheduledTasksMCP_RootElevationCancelsCrossFolder(t *testing.T) {
 // keeps tools/list gating — a delegated folder sees the six tools; an ungranted
 // folder sees none (no task tool is in the role:member floor).
 func TestScheduledTasksMCP_Visibility(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a/b"})
 	grantMCPTools(t, db, "hq", taskToolNames...)
@@ -431,11 +395,7 @@ func TestScheduledTasksMCP_Visibility(t *testing.T) {
 // target folder RESOLVES — otherwise the handler's "target group not registered"
 // 400 would mask the authz decision.
 func TestScheduledTasksMCP_GateDenies(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	grantMCPTools(t, db, "hq", "schedule_task")
@@ -464,11 +424,7 @@ func TestScheduledTasksMCP_GateDenies(t *testing.T) {
 // in routd.db via resreg's tx-bound EmitInTx (was emitSys/store.CreateTask's own
 // task.create row). The action is scheduled_tasks:schedule, surface mcp.
 func TestScheduledTasksMCP_AuditRowLands(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "hq"}})
 	grantMCPTools(t, db, "hq", taskToolNames...)
@@ -491,11 +447,7 @@ func TestScheduledTasksMCP_AuditRowLands(t *testing.T) {
 }
 
 func TestScheduledTasksMCP_InternalFolderTarget(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const owner = "world/a"
 	const foreign = "world/b"
 	for _, folder := range []string{owner, foreign} {
@@ -560,11 +512,7 @@ func seedTaskAt(t *testing.T, db *DB, id, status, cron string, next *time.Time) 
 // one-shot with the job's new time; a next_run written while the task is still
 // firing survives the scheduler re-arm; schedule_task refuses an empty cron.
 func TestScheduledTasksMCP_ResumeAndRescheduleStates(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "world/a"}})

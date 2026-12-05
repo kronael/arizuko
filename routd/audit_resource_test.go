@@ -31,11 +31,7 @@ import (
 // seedAuditRows once the grants are in.
 func auditFixture(t *testing.T) *DB {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"hq", "hq/support", "rival"} {
 		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)

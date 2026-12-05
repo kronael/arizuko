@@ -15,11 +15,7 @@ import (
 // absent → put → get roundtrip (incl. JSON manifest + hashes) → upsert/upgrade
 // → list → delete. This is the lock P1+ install/upgrade/remove build on.
 func TestInstalledPackageCRUD(t *testing.T) {
-	d, err := OpenMem()
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer d.Close()
+	d := memDB(t)
 
 	if _, ok, err := d.InstalledPackage(InstanceWide, "slakd"); err != nil || ok {
 		t.Fatalf("absent lookup: ok=%v err=%v", ok, err)
@@ -81,11 +77,7 @@ func TestInstalledPackageCRUD(t *testing.T) {
 // overwrites, len(list) is 1 not 3, and the per-folder gets return each other's
 // revision.
 func TestInstalledPackageFolderIsPartOfKey(t *testing.T) {
-	d, err := OpenMem()
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	defer d.Close()
+	d := memDB(t)
 
 	put := func(folder, rev string) {
 		t.Helper()
@@ -141,11 +133,7 @@ func TestInstalledPackageFolderIsPartOfKey(t *testing.T) {
 
 // Nil documents store as objects, empty optional fields stay absent, and CRUD preserves folder coordinates.
 func TestInstalledPackageStoreDocuments(t *testing.T) {
-	database, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer database.Close()
+	database := memDB(t)
 	for _, folder := range []string{"", "main"} {
 		if err := database.PutInstalledPackage(InstalledPackage{Folder: folder, Name: "tools"}); err != nil {
 			t.Fatal(err)
@@ -196,11 +184,7 @@ func TestInstalledPackageStoreDocuments(t *testing.T) {
 func TestInstalledPackageStoreReadErrors(t *testing.T) {
 	for _, attribute := range []string{store.AttrPkgManifest, store.AttrPkgAssetHashes} {
 		t.Run(attribute, func(t *testing.T) {
-			database, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer database.Close()
+			database := memDB(t)
 			key, err := store.InstalledPackageKey("main", "tools")
 			if err != nil {
 				t.Fatal(err)
@@ -252,11 +236,7 @@ func (database installedPackageFailure) GuardedBatch(context.Context,
 // Invalid coordinates fail before storage, and every storage error reaches the caller unchanged.
 func TestInstalledPackageStoreFailures(t *testing.T) {
 	injected := errors.New("injected storage failure")
-	base, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer base.Close()
+	base := memDB(t)
 	database := OpenOver(installedPackageFailure{Store: base.Obj(), failure: injected})
 	for _, err := range []error{
 		database.PutInstalledPackage(InstalledPackage{Name: "tools"}),

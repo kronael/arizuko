@@ -200,11 +200,7 @@ func TestDefaultEngagementTTL(t *testing.T) {
 			DefaultEngagementTTL)
 	}
 
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	t.Setenv("ENGAGEMENT_TTL", "")
 	ttl := core.DurOr("ENGAGEMENT_TTL", DefaultEngagementTTL)

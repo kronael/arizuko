@@ -59,11 +59,7 @@ func onlyRow(t *testing.T, db *DB) socialRow {
 // turn in folder "demo".
 func socialSrv(t *testing.T) (*DB, *recDeliverer, *Server) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	dl := &recDeliverer{pid: "pid-1"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.SeedItem(t.Context(), store.Groups, []string{"demo"}, map[string]string{}); err != nil {

@@ -13,11 +13,7 @@ import (
 )
 
 func TestACLWriteProvesDoorVersion(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	grantMCPTools(t, db, "a", "add_acl")
 	grantWithOption(t, db, "folder:a", "mcp:send", "a", "")
 	s := &Server{db: db}

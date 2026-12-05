@@ -20,11 +20,7 @@ import (
 func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 	for _, recovery := range []string{"earlier reply", "same chat send", "queued transient"} {
 		t.Run(recovery, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer db.Close()
+			db := memDB(t)
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}

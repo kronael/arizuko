@@ -17,11 +17,7 @@ import (
 
 func shellEnvDB(t *testing.T) (*DB, *store.Store) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	s := seedSecretsStore(t, db, "shell-env-key")
 	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "NPM_TOKEN", "npm_folder"); err != nil {
 		t.Fatal(err)

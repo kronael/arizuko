@@ -17,11 +17,7 @@ import (
 // db round-trip assertions.
 func targetLoop(t *testing.T) (*DB, *Loop) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	l := NewLoop(db, &recRunner{}, LoopConfig{})
 	l.StopQueue()
 	return db, l

@@ -32,11 +32,7 @@ func TestHarnessCarry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	manifest, skills, err := container.InstallPackage(root, "../ant", false)
 	if err != nil {
 		t.Fatal(err)

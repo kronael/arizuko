@@ -57,11 +57,7 @@ func (r *sidRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunO
 // TestSpawnResetsStaleSession: a 3-day-old cursor with a stored session gets the
 // session cleared before the spawn reads it, so the run starts under a fresh id.
 func TestSpawnResetsStaleSession(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	rr := &sidRunner{}
 	loop := NewLoop(db, rr, LoopConfig{})
 	loop.StopQueue()
@@ -88,11 +84,7 @@ func TestSpawnResetsStaleSession(t *testing.T) {
 
 // TestSpawnKeepsFreshSession: an active chat resumes its stored session.
 func TestSpawnKeepsFreshSession(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	rr := &sidRunner{}
 	loop := NewLoop(db, rr, LoopConfig{})
 	loop.StopQueue()

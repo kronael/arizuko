@@ -85,11 +85,7 @@ func listToolNames(t *testing.T, sock string) map[string]bool {
 // TestWebRoutesMCP_CreateListDelete: happy path for a delegated folder — set
 // upserts into its own slot, list returns the row, delete removes it.
 func TestWebRoutesMCP_CreateListDelete(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 	sock := serveWebRoutesMCP(t, db, "hq", "folder:hq")
@@ -124,11 +120,7 @@ func TestWebRoutesMCP_CreateListDelete(t *testing.T) {
 // redirect must stay in the caller's own slot; a top-level prefix already owned
 // by another folder can't be hijacked; the caller's own slot is always allowed.
 func TestWebRoutesMCP_SelfSlotAndPathClaim(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	_ = db.PutGroupRow(core.Group{Folder: "other"})
 	// other already owns a top-level prefix.
@@ -163,11 +155,7 @@ func TestWebRoutesMCP_SelfSlotAndPathClaim(t *testing.T) {
 // only its OWN routes — a cross-folder delete returns not-found. The route folder is
 // the socket folder, never a client arg.
 func TestWebRoutesMCP_DeleteFolderBound(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "world/eng"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/ops"})
 	// Delegate world/eng the delete tool, scoped exactly to itself.
@@ -204,11 +192,7 @@ func TestWebRoutesMCP_DeleteFolderBound(t *testing.T) {
 // caller widened the delete scope to "" and removed any folder's route (then
 // set_web_route could re-claim it — cross-tenant DoS + hijack).
 func TestWebRoutesMCP_DeleteTenantNoCrossTenant(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 	_ = db.PutGroupRow(core.Group{Folder: "globex"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/globex/landing", Access: "public", Folder: "globex"})
@@ -229,11 +213,7 @@ func TestWebRoutesMCP_DeleteTenantNoCrossTenant(t *testing.T) {
 // preserves tools/list gating — a delegated folder sees the three tools; an
 // ungranted folder sees none (no web_route tool is in the role:member floor).
 func TestWebRoutesMCP_Visibility(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	_ = db.PutGroupRow(core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
@@ -256,11 +236,7 @@ func TestWebRoutesMCP_Visibility(t *testing.T) {
 // overridden by a DENY row is rejected at call time by the injected Gate
 // (auth.Authorize is deny-wins), not by resreg's operator default.
 func TestWebRoutesMCP_GateDenies(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
@@ -289,11 +265,7 @@ func TestWebRoutesMCP_GateDenies(t *testing.T) {
 // the audit ROW still lands; note the shape change (action web_routes:create,
 // resource web_routes, surface mcp) in the migration report.
 func TestWebRoutesMCP_AuditRowLands(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 	sock := serveWebRoutesMCP(t, db, "hq", "folder:hq")
@@ -318,11 +290,7 @@ func TestWebRoutesMCP_AuditRowLands(t *testing.T) {
 // guard: set_web_route is delegable, so one call from one folder could take the
 // publish path of every other folder on the instance. The refusal names them.
 func TestWebRoutesMCP_RedirectShadowsAnotherSlot(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"atlas", "coach", "eval"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}

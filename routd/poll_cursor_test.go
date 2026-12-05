@@ -61,11 +61,7 @@ func fedIDs(t *testing.T, db *DB, jid string) []string {
 // every message that arrived after the batch was read, and this goes red saying
 // the arrival was consumed without ever being fed.
 func TestAdvanceRecordsTheBatchItFedAndNotTheClock(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	l := NewLoop(db, nopRunner{}, LoopConfig{})
 	l.StopQueue()
 	const jid = "slack:T/C/U"
@@ -103,11 +99,7 @@ func TestAdvanceRecordsTheBatchItFedAndNotTheClock(t *testing.T) {
 // first assertion goes red; drop requireMessageCursor as well and the second
 // does, with the sibling message silently consumed.
 func TestAdvanceLeavesAMessageOfTheCursorsOwnInstantUnfed(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	l := NewLoop(db, nopRunner{}, LoopConfig{})
 	l.StopQueue()
 	const jid = "slack:T/C/U"

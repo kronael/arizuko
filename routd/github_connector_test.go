@@ -111,11 +111,7 @@ func TestGitHubConnectorTrustedRepository(t *testing.T) {
 		{name: "invalid credentials", jid: "github:acme/project", invalidKey: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			st := seedSecretsStore(t, db, "github-connector-test-key")
 			for _, scope := range []store.SecretScope{store.ScopeFolder, store.ScopeUser} {
 				id := "eng"

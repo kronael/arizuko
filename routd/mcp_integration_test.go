@@ -44,11 +44,7 @@ func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 // bot row is persisted AND the Deliverer is invoked. No docker, no federation —
 // the same path a spawned agent drives, minus the container.
 func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	// PutGroup binds demo to role:member (5/33-paths-roles messaging floor) so reply is visible.
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -157,11 +153,7 @@ func callToolOverSock(t *testing.T, sock, name string, args map[string]any) (map
 // The sweep sends under the row id, so this drives a failing reply over the
 // real socket, then sweeps the row it left behind and compares the two keys.
 func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -223,11 +215,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 }
 
 func TestMCPFirstFailureKeepsThreadAndDue(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}

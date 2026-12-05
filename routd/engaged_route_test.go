@@ -107,11 +107,7 @@ func TestEngagedRoute_TheWorkerFiresOnlyWhileEngaged(t *testing.T) {
 		turns   int
 	}{{"engaged", true, 1}, {"unengaged", false, 0}} {
 		t.Run(c.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 				t.Fatal(err)
 			}
@@ -144,11 +140,7 @@ func TestEngagedRoute_TheWorkerFiresOnlyWhileEngaged(t *testing.T) {
 // mention and another sender's CI row run as two turns, and only the mention's
 // turn is owed an answer.
 func TestEngagedRoute_TheCITurnOfAMixedBatchIsNotAddressed(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}

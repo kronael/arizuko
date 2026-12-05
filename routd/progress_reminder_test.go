@@ -96,11 +96,7 @@ func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testi
 
 func TestProgress_ReminderSurvivesFallbackEditFailure(t *testing.T) {
 	dl := &recDeliverer{}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := store.NewOver(db.Obj()).SeedItem(t.Context(), store.TurnContexts, []string{"t1"}, map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute)), "addressed": "1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -123,11 +119,7 @@ func TestProgress_ReminderSurvivesFallbackEditFailure(t *testing.T) {
 }
 
 func TestProgress_ReminderTimeAndCallRace(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := store.NewOver(db.Obj()).SeedItem(t.Context(), store.TurnContexts, []string{"t1"}, map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute))}); err != nil {
 		t.Fatal(err)
 	}

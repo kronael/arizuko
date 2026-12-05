@@ -14,11 +14,7 @@ import (
 // ACL/secret writes persisted with zero audit trail). One mutation → exactly
 // one row.
 func TestRoutdMutationsAudit(t *testing.T) {
-	d, err := OpenMem()
-	if err != nil {
-		t.Fatalf("OpenMem: %v", err)
-	}
-	defer d.Close()
+	d := memDB(t)
 	d.SetSecretKeys([]byte("audit-test-key")) // the store refuses unsealed writes (BUGS S2)
 	// Init only stamps the instance column — the row rides the mutation's own
 	// batch either way — so set it and the row carries the stamp.

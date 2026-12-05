@@ -216,11 +216,7 @@ func (e errSendT) HTTPStatusCode() int { return 503 }
 // notice and leaves the turn open — the turn ends only on submit_turn. So the
 // user sees progress during a long turn instead of nothing until the end.
 func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -259,11 +255,7 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 // turn sends one "⏳ …" message; each later status EDITS that same message
 // instead of appending a new notice — a live checklist that updates in place.
 func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -293,11 +285,7 @@ func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 // TestSubmitStatusHardEditErrorSurfaces: a real edit failure (401/500/timeout,
 // not ErrUnsupported) is returned, NOT silently re-posted as a duplicate.
 func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{editErr: errSend}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -324,11 +312,7 @@ func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 // delivering the real answer (every multi-step turn since the auto-TodoWrite
 // status would lose its prose). A genuine reply row still counts.
 func TestStatusRowDoesNotSuppressReply(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -359,11 +343,7 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 // Regression guard: if dispatchRun ever resolved the timed sender as a user
 // JID, alice's BYOA key would silently leak into every cron turn.
 func TestDispatchTimedTriggerNoUserSecrets(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	db.SetSecretKeys([]byte("byoa-timed-key"))
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	_ = db.SetSecret(store.ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "alice-key")
@@ -394,11 +374,7 @@ func TestDispatchTimedTriggerNoUserSecrets(t *testing.T) {
 // RunRequest.Secrets so runed injects it as container env. The web sender IS the
 // user's canonical sub, so caller==scope_id and the override resolves.
 func TestDispatchShipsUserSecrets(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	db.SetSecretKeys([]byte("byoa-dispatch-key"))
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	// folder default (capability credential, allowed at folder scope) + user's BYOA override.
@@ -428,11 +404,7 @@ func TestDispatchShipsUserSecrets(t *testing.T) {
 // outcome:error advances past the batch, marks the chat errored, and sends a
 // failure notice — not a silent success (routd/README.md).
 func TestRunErrorMarksAndNotifies(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
@@ -469,11 +441,7 @@ func TestRunErrorMarksAndNotifies(t *testing.T) {
 // TestTurnRetry_SchedulesRetryOnError verifies that a failed turn without a
 // reply schedules a retry (routd/README.md).
 func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	var attempts int
@@ -530,11 +498,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 // TestTurnRetry_SchedulesRetryOnError: the same OutcomeError WITHOUT
 // Terminal still schedules a retry — the zero value must stay retryable.
 func TestTurnRetry_TerminalNotRetried(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	const cause = "Container exited with code 125: pull access denied for arizuko-ant"
@@ -574,11 +538,7 @@ func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 // TestTurnRetry_ExhaustsAndNotifies verifies that after ten failures
 // without a reply, the user gets the exhausted notice (routd/README.md).
 func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
@@ -612,11 +572,7 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 // row is refused loud + notified, never dispatched (GB1 L4a). This is the
 // krons/content class: routed but unregistered → config-less spawn → silence.
 func TestGhostGroup_RefusesUnregistered(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	// No PutGroup: "ghost" is routed but unregistered.
 	dl := &recDeliverer{}
 	spawned := false
@@ -645,11 +601,7 @@ func TestGhostGroup_RefusesUnregistered(t *testing.T) {
 // folder's — while a SIBLING whose name merely starts with the same characters
 // keeps its own.
 func TestDeleteGroup_CascadesRoutes(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "atlas"})
 	_ = db.PutGroupRow(core.Group{Folder: "atlaswhatever"})
 	doSetRoutes(t, db, []core.Route{
@@ -676,11 +628,7 @@ func TestDeleteGroup_CascadesRoutes(t *testing.T) {
 // X-Idempotency-Key is ambiguous (400); a key with no id mints
 // <adapter>-<key> (routd/README.md /v1/messages key rules).
 func TestIngressIdempotencyKey(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	h := srv.Handler()
 
@@ -717,11 +665,7 @@ func TestIngressIdempotencyKey(t *testing.T) {
 // reaction/reply with no topic inherits the parent's topic so it routes to the
 // parent's thread (routd/README.md ingress).
 func TestReactionTopicInheritance(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	h := srv.Handler()
 
@@ -749,11 +693,7 @@ func TestReactionTopicInheritance(t *testing.T) {
 // never refused. The attempt cap is the only bound (ROUTING.md is
 // poll-reconciled).
 func TestOutboundRetryRedispatchesAndFails(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	dl := &recDeliverer{pid: "pid-x"}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
 
@@ -797,11 +737,7 @@ func TestOutboundRetryRedispatchesAndFails(t *testing.T) {
 // carrier. A send that fails must leave its row `pending` for the next sweep,
 // and must not stop the sweep from attempting the rows behind it.
 func TestOutboundRetryFailureKeepsRowPendingAndContinues(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	// PendingOutbound orders by timestamp ASC, so the older 'dead' row is the
 	// head of the batch — exactly the position that used to block the rest.
 	dl := &recDeliverer{failIdem: "dead"}
@@ -841,11 +777,7 @@ func TestOutboundRetryFailureKeepsRowPendingAndContinues(t *testing.T) {
 // 'done'), so it stops being re-fed by crash recovery yet does not trip the
 // done-guard against a legitimate re-dispatch (routd/README.md lifecycle).
 func TestSweepExpiredRunning(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	// A turn started 2h ago, still running. Only SeedItem can place a turn in
 	// the past, because the live writer stamps the instant itself, and that is
 	// the point: `started_at` is written once.
@@ -892,11 +824,7 @@ func TestSweepExpiredRunning(t *testing.T) {
 // subscribes), never "bob" — else the web form hangs waiting for a notice that
 // landed on the wrong key.
 func TestRoundDoneKeysOnChatJID(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "bob"})
 	// A routing rule maps the web submission JID to a DIFFERENT target group.
 	doSetRoutes(t, db, []core.Route{{Match: "platform=web", Target: "bob"}})
@@ -927,11 +855,7 @@ func TestRoundDoneKeysOnChatJID(t *testing.T) {
 // proved the derivation had no owner (BUGS L30). The notice must carry the
 // hook JID verbatim so webd's hub key matches its subscribers.
 func TestRoundDoneHookJIDVerbatim(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "acme"})
 
 	dl := &recDeliverer{}
@@ -1062,11 +986,7 @@ func TestRoutesListScopedToSubtree(t *testing.T) {
 // the item does not carry — so what has to hold is that such a message is still
 // FED, with those fields reading as empty rather than failing the read.
 func TestUnsetTextFieldsReadAsEmpty(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const jid = "slack:T/C/U"
 	// No Name and no ReplyToID: absent is the only null this model has.
 	if err := db.PutMessage(core.Message{
@@ -1105,11 +1025,7 @@ func TestUnsetTextFieldsReadAsEmpty(t *testing.T) {
 // deliver_test MOCKED lookupSource, so it never caught that production never
 // wrote source — this exercises the real persist→read chain.
 func TestInboundSourcePersistedForReplyRouting(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	row := buildMessageRow(apiv1.Message{
 		ID: "in1", ChatJID: "telegram:user/42", Sender: "telegram:user/42",
 		Content: "hi", Source: "telegram-rhias",
@@ -1171,11 +1087,7 @@ func TestWhapdFlatAttachmentFolded(t *testing.T) {
 // executing. A child folder's tasks are its own and must survive, exactly as
 // its routes do.
 func TestDeleteGroup_CascadesTasks(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	_ = db.PutGroupRow(core.Group{Folder: "atlas"})
 	_ = db.PutGroupRow(core.Group{Folder: "atlas/support"})
 	_ = db.PutGroupRow(core.Group{Folder: "atlaswhatever"})
@@ -1216,11 +1128,7 @@ func TestDeleteGroup_CascadesTasks(t *testing.T) {
 // is_observed=1 rows that never ran one, so a new Discord thread opened blind to
 // everything said before it existed (BUGS L87).
 func TestEnsureTopicLineage_InheritsParentObservedCursor(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	parentCursor := core.TS(time.Date(2026, 8, 23, 15, 10, 44, 0, time.UTC))
 	if err := db.SetSession("main/trading", "", "root-uuid"); err != nil {

@@ -13,11 +13,7 @@ import (
 )
 
 func TestFailureNoticePerChat(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -89,11 +85,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 }
 
 func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,11 +122,7 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 // after a retryable one it waits for the older input, as input order says.
 func TestFailedRunHoldsNoFolder(t *testing.T) {
 	for _, terminal := range []bool{false, true} {
-		db, err := OpenMem()
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { db.Close() })
+		db := memDB(t)
 		if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}

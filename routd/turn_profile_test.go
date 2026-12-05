@@ -121,7 +121,7 @@ var turnCallBounds = map[string][2]int{
 // and holds each phase to its bound, so a read that comes back is a failure
 // and not a slower instance.
 func TestTurnStoreProfile(t *testing.T) {
-	base := memDBOrSkip(t)
+	base := memDB(t)
 	p := &profileStore{Store: base.raw(), reads: map[string]int{}, callers: map[string]int{},
 		counts: map[string][2]int{}}
 	db := OpenOver(p)

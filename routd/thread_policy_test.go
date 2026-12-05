@@ -12,11 +12,7 @@ func TestThreadMentionRequiresBotOrMentionRoot(t *testing.T) {
 	for _, platform := range []string{"slack", "discord"} {
 		for _, root := range []string{"bot", "mention", "human", "missing"} {
 			t.Run(platform+"/"+root, func(t *testing.T) {
-				db, err := OpenMem()
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { db.Close() })
+				db := memDB(t)
 				jid := platform + ":T/C"
 				srv := NewServer(db, nil, nil, nil, time.Hour, "")
 				rootVerb := "message"

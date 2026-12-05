@@ -44,11 +44,7 @@ func grantWithOption(t *testing.T, db *DB, principal, action, scope, params stri
 // otherwise: an operator who asked for `mcp:t(repo=mine/*)` and got `mcp:t`
 // granted the tool over every repository.
 func TestACLMCP_AddWritesParams(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -89,11 +85,7 @@ func TestACLMCP_AddWritesParams(t *testing.T) {
 // candidate row the Gate builds carries the caller's params unshaved — the
 // same drift BUGS L93 had on `effect`.
 func TestACLMCP_DelegateJudgesTheShapedRow(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}
@@ -131,11 +123,7 @@ func TestACLMCP_DelegateJudgesTheShapedRow(t *testing.T) {
 // constrains a few arguments into a role that constrains none — the shape of
 // the action-discarding bug aclOperatorShape already guards.
 func TestGrantACLTx_NarrowedTreeScopeIsNotOperator(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	if err := grantACL(db, core.ACLRow{
 		Principal: "user:p", Scope: "**", Params: "jid=telegram:*", GrantedBy: "test",
 	}); err != nil {
@@ -158,11 +146,7 @@ func TestGrantACLTx_NarrowedTreeScopeIsNotOperator(t *testing.T) {
 // right for evaluation and wrong for a writer: the stored string is also the
 // revoke key, and a duplicated name ANDs into a row that can never match.
 func TestACLMCP_AddRefusesUnreadableParams(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
 		_ = db.PutGroupRow(core.Group{Folder: f})
 	}

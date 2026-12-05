@@ -23,11 +23,7 @@ const testChanSecret = "test-channel-secret"
 // tests below drive the real /v1/channels register and deregister handlers.
 func newChannelRoutd(t *testing.T) (*Server, *chanreg.Registry) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	reg := chanreg.New()
 	srv.SetChannelRegistry(reg)
@@ -166,11 +162,7 @@ func TestChannelRegisterListDeregister(t *testing.T) {
 // registry (pure REST tests) doesn't expose the channel surface — the route
 // is absent, so the mux 405s the method or 404s the path.
 func TestChannelEndpointsUnmountedWithoutRegistry(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	h := srv.Handler()
 	rec := httptest.NewRecorder()

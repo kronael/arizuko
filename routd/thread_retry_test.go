@@ -83,11 +83,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 		{name: "different-destination", tool: "reply", destination: "discord:g1/ch-2"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			db, err := OpenMem()
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { db.Close() })
+			db := memDB(t)
 			dl := &recDeliverer{canThread: true}
 			srv := NewServer(db, nil, dl, nil, 0, "")
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -97,7 +93,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 			if err := db.SetChatIsGroup(jid, true); err != nil {
 				t.Fatal(err)
 			}
-			_, err = db.OpenTurnContext("t1", "demo", test.topic, jid, "u1", "", nil)
+			_, err := db.OpenTurnContext("t1", "demo", test.topic, jid, "u1", "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

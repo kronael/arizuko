@@ -21,11 +21,7 @@ func TestCheckpointContinuation(t *testing.T) {
 	for _, mode := range []string{"checkpoint", "checkpoint_transport", "guest_ceiling", "transport_ceiling", "busy", "normal"} {
 		for _, harness := range []string{"claude", "codex", "pi", "isolated"} {
 			t.Run(mode+"/"+harness, func(t *testing.T) {
-				db, err := OpenMem()
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { db.Close() })
+				db := memDB(t)
 				if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 					t.Fatal(err)
 				}

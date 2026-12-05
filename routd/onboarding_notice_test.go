@@ -13,11 +13,7 @@ import (
 // A new onboarding request queues one notice to the `?issues` chats; a later
 // message of the same request queues none; no `?issues` route is no error.
 func TestRouteMissOnboardingNotice(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
 	loop.SetOnbodClient(&fakeOnbod{})

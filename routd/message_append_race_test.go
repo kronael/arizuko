@@ -10,11 +10,7 @@ import (
 )
 
 func TestConcurrentMessagesOneChat(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
+	db := memDB(t)
 
 	const count = 100
 	const jid = "web:burst"

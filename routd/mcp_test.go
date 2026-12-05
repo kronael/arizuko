@@ -17,11 +17,7 @@ import (
 // invoked when the closure is called directly). The full socket path including
 // the persist is covered by TestServeTurnMCP_ReplyOverSocket.
 func TestBuildRoutdFnsSendReply(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	deliver := &recDeliverer{pid: "pid-9"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
@@ -50,11 +46,7 @@ func TestBuildRoutdFnsSendReply(t *testing.T) {
 // gateway.registerGroupIPC). Without the route the group is an unreachable
 // orphan — the bug this closes.
 func TestRegisterGroupAddsRoute(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	groupsDir := t.TempDir()
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	srv.SetDirs(groupsDir, "")
@@ -87,11 +79,7 @@ func TestRegisterGroupAddsRoute(t *testing.T) {
 // TestRegisterGroupKeepsContainerConfig: registering a folder that exists adds
 // the route and leaves the operator's container_config alone (BUGS L656).
 func TestRegisterGroupKeepsContainerConfig(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	srv.SetDirs(t.TempDir(), "")
 	cfg := core.GroupConfig{Mounts: []core.Mount{{Host: "/srv/x", Container: "x"}}}
@@ -110,11 +98,7 @@ func TestRegisterGroupKeepsContainerConfig(t *testing.T) {
 // TestServeTurnMCPSocketLifecycle: ServeTurnMCP binds the group MCP socket in a
 // temp ipc dir; the returned stop removes it.
 func TestServeTurnMCPSocketLifecycle(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
 
 	// Non-existent nested dir: routd serves before runed mkdirs, so ServeTurnMCP

@@ -17,11 +17,7 @@ import (
 )
 
 func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const jid = "discord:g/a"
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: "demo"}})
 	if err := db.SetChatIsGroup(jid, true); err != nil {
@@ -102,11 +98,7 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 }
 
 func TestChatSettingsAgentTargetScope(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	const own, other = "discord:g/a", "discord:g/b"
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + own, Target: "world/a"}, {Match: "chat_jid=" + other, Target: "world/b"}})
 	grantMCPTools(t, db, "world/a", "get_chat", "set_chat")

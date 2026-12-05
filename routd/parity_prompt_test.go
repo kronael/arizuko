@@ -16,11 +16,7 @@ import (
 // promptLoop builds a Loop with a groups dir for persona/prompt assertions.
 func promptLoop(t *testing.T) (*DB, *Loop, string) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 	groups := t.TempDir()
 	l := NewLoop(db, &recRunner{}, LoopConfig{GroupsDir: groups})
 	l.StopQueue()

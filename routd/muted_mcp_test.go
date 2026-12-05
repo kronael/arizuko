@@ -12,11 +12,7 @@ import (
 )
 
 func TestMutedFolderMCPText(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -104,11 +100,7 @@ func (d *muteDeliverer) Quote(_, _, _ string) (string, error)   { d.quote++; ret
 func (d *muteDeliverer) Repost(_, _ string) (string, error)     { d.repost++; return "pid", nil }
 
 func TestMutedCreationPaths(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -174,11 +166,7 @@ func TestMutedCreationPaths(t *testing.T) {
 }
 
 func TestMutedOutboundReplay(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	d := &recDeliverer{failSend: true}
 	s := NewServer(db, nil, d, nil, 0, "")
 	m := core.Message{ID: "muted-replay", ChatJID: "slack:foreign", Sender: "demo", RoutedTo: "demo", Content: "x", Timestamp: time.Now().UTC(), BotMsg: true}

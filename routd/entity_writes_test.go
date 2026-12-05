@@ -26,11 +26,7 @@ import (
 // back through FolderCap alone cannot tell "0" from an absent attribute, because
 // costCapOf answers 0 for both.
 func TestFolderCap_ClearedCapLeavesTheSettingsAlone(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
@@ -67,11 +63,7 @@ func TestFolderCap_ClearedCapLeavesTheSettingsAlone(t *testing.T) {
 // model has, and an Update that left it alone would keep the target of a rule
 // the operator has since pointed elsewhere.
 func TestWebRoute_UpsertKeepsTheFirstClaimsInstant(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	putWebRoute(t, db, WebRouteRow{
 		PathPrefix: "/p/", Access: "redirect", Folder: "acme", RedirectTo: "/pub/acme/x",
 	})
@@ -98,11 +90,7 @@ func TestWebRoute_UpsertKeepsTheFirstClaimsInstant(t *testing.T) {
 // folder names an item it may not remove, and the answer is the same "no such
 // route" an absent one gets — never somebody else's rule.
 func TestWebRoute_CrossFolderDeleteRemovesNothing(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/p/", Access: "public", Folder: "acme"})
 	notMine := errors.New("no such route of this folder")
 	ws := &store.WriteSet{}
@@ -118,11 +106,7 @@ func TestWebRoute_CrossFolderDeleteRemovesNothing(t *testing.T) {
 // answers false the second time: a delete that reported success on an install
 // nobody made would claim to have reversed identities another package owns.
 func TestInstalledPackage_RoundTripAndSingleRemoval(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := memDB(t)
 	if err := db.PutInstalledPackage(InstalledPackage{
 		Folder: InstanceWide, Name: "ttsd", Source: "gh", Revision: "a1",
 		Manifest:    map[string][]string{"skills": {"x"}},

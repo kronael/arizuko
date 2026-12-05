@@ -50,11 +50,7 @@ func ttsStub(t *testing.T) (*httptest.Server, *[]map[string]any) {
 }
 
 func TestSendVoice_SynthesizesAndDelivers(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := memDB(t)
 
 	tts, reqs := ttsStub(t)
 	cache := t.TempDir()
@@ -110,7 +106,6 @@ func TestSendVoice_SynthesizesAndDelivers(t *testing.T) {
 // TTS service is hit exactly once (memoization parity with gated).
 func TestSendVoice_CachesSynthesis(t *testing.T) {
 	db := memDB(t)
-	t.Cleanup(func() { db.Close() })
 	tts, reqs := ttsStub(t)
 	dl := &recDeliverer{pid: "vp"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
@@ -130,7 +125,6 @@ func TestSendVoice_CachesSynthesis(t *testing.T) {
 // none and overrides the instance default (gated resolveVoice parity).
 func TestSendVoice_ResolvesPersonaVoice(t *testing.T) {
 	db := memDB(t)
-	t.Cleanup(func() { db.Close() })
 	tts, reqs := ttsStub(t)
 	groups := t.TempDir()
 	os.MkdirAll(filepath.Join(groups, "demo"), 0o755)
@@ -153,7 +147,6 @@ func TestSendVoice_ResolvesPersonaVoice(t *testing.T) {
 // the TTS service (faithful to gated with TTS_ENABLED=false).
 func TestSendVoice_SkipsWhenDisabled(t *testing.T) {
 	db := memDB(t)
-	t.Cleanup(func() { db.Close() })
 	var hit bool
 	tts := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit = true }))
 	defer tts.Close()
@@ -176,7 +169,6 @@ func TestSendVoice_SkipsWhenDisabled(t *testing.T) {
 // (mirror of gateway TestSendVoice_RejectsEmptyAndOversize).
 func TestSendVoice_RejectsEmptyAndOversize(t *testing.T) {
 	db := memDB(t)
-	t.Cleanup(func() { db.Close() })
 	var hit bool
 	tts := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit = true }))
 	defer tts.Close()
