@@ -1011,8 +1011,12 @@ func (d *dash) handleGroups(w http.ResponseWriter, r *http.Request) {
 	pageClose(w, r)
 }
 
+// routesPanelSize bounds the group panel: past this many the answer is a
+// routing table, not a panel.
+const routesPanelSize = 200
+
 func (d *dash) writeGroupRoutes(w http.ResponseWriter, folder string) {
-	routes, err := d.ds().RoutesIntoFolder(folder)
+	routes, err := d.routdStore().ListRoutes(folder, false)
 	if err != nil {
 		slog.Warn("groups: routes query", "err", err, "folder", folder)
 		_, _ = fmt.Fprint(w, htmlBanner("err", "routes error: "+err.Error()))
@@ -1023,7 +1027,7 @@ func (d *dash) writeGroupRoutes(w http.ResponseWriter, folder string) {
 		return
 	}
 	_, _ = fmt.Fprint(w, `<table><thead><tr><th>Seq</th><th>Match</th><th>Target</th></tr></thead><tbody>`)
-	for _, rt := range routes {
+	for _, rt := range routes[:min(len(routes), routesPanelSize)] {
 		_, _ = fmt.Fprintf(w, `<tr><td>%d</td><td><code>%s</code></td><td><code>%s</code></td></tr>`,
 			rt.Seq,
 			esc(rt.Match),

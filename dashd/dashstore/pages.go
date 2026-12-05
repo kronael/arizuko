@@ -3,9 +3,6 @@ package dashstore
 import (
 	"context"
 
-	"github.com/kronael/arizuko/core"
-
-	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 )
@@ -77,45 +74,6 @@ func (s *Store) HeldApprovalFolders(now string) ([]string, error) {
 	for _, it := range items {
 		if exp := it.Attrs[store.AttrPendExpiresAt]; exp == "" || exp > now {
 			out = append(out, it.Attrs[store.AttrPendGroupFolder])
-		}
-	}
-	return out, nil
-}
-
-// GroupRoute is one route on the group detail panel: enough to show where a
-// message lands, not the whole row.
-type GroupRoute struct {
-	Seq    int
-	Match  string
-	Target string
-}
-
-// routesPanelSize bounds the panel: a group detail page shows where messages
-// land, and past this many the answer is a routing table, not a panel.
-const routesPanelSize = 200
-
-// RoutesIntoFolder lists the routes that land in a folder or anywhere under it,
-// in dispatch order, up to the panel's page size.
-//
-// The target is the second field of the routes coordinate, so containment is a
-// comparison and not a key predicate: the read takes the table and filters on
-// groupfolder's predicate, with "/" as the separator, so the panel shows a
-// folder and its children and never a topic.
-// AllRoutes arrives in (seq, id) order, which is the order the router resolves
-// in and therefore which 200 the panel keeps.
-func (s *Store) RoutesIntoFolder(folder string) ([]GroupRoute, error) {
-	all, err := s.st().RouteTable()
-	if err != nil {
-		return nil, err
-	}
-	out := make([]GroupRoute, 0, len(all))
-	for _, r := range all {
-		if !groupfolder.ContainsSep(folder, core.ParseRouteTarget(r.Target).Folder, "/") {
-			continue
-		}
-		out = append(out, GroupRoute{Seq: r.Seq, Match: r.Match, Target: r.Target})
-		if len(out) == routesPanelSize {
-			break
 		}
 	}
 	return out, nil
