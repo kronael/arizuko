@@ -30,6 +30,13 @@
 
       <p>What shipped, dated, terse. Reverse chronological. The chat broadcast for each release lives at the top of every block; the bullets below expand it for operators.</p>
 
+      <h2>arizuko v0.75.40 <span class="dim">&mdash; 5 December 2026</span></h2>
+      <p>A background shell no longer holds the session open: when the turn ends, ant stops the CLI and any shell still running, so no extra turn runs and no tool is refused.</p>
+      <ul>
+        <li><strong>Turn end</strong> &mdash; leftover background shells stop with the turn; no extra model turn, no refused tools.</li>
+      </ul>
+      <p class="note">Full notes: <a href="https://github.com/kronael/arizuko/blob/main/CHANGELOG.md#v07540--2026-12-05">CHANGELOG &sect; v0.75.40</a>.</p>
+
       <h2>arizuko v0.75.39 <span class="dim">&mdash; 5 December 2026</span></h2>
       <p>When an agent ran a background shell or Monitor and its turn ended, the follow-up turn got every tool call refused; now the session stays open until the shell reports.</p>
       <ul>

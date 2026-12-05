@@ -13,6 +13,23 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.40] — 2026-12-05
+
+> arizuko v0.75.40 — a turn ends when the agent is done, and stops any leftover shell
+>
+> A background shell no longer holds the session open: when the turn ends, ant stops the CLI and any shell still running, so no extra turn runs and no tool is refused.
+>
+> • Turn end — leftover background shells stop with the turn; no extra model turn, no refused tools.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Fixed
+
+- **A turn ends at idle and stops leftover shells (L998).** ant leaves the SDK
+  message loop when the session ends; the SDK closes the CLI and the background
+  shell with it. The agent waits for a shell inside its turn, or runs it inside
+  an Agent.
+
 ## [v0.75.39] — 2026-12-05
 
 > arizuko v0.75.39 — a background shell no longer makes the agent's tools refuse
