@@ -13,6 +13,32 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L998 — a background shell's notification turn gets every tool refused with "STOP … wait" (2026-12-05, open)
+
+On sloth, `sloth/morha` (PR 623, session `a4ff9305-ec1d-4275-b59d-4aa457cff5f3`)
+three read-only Bash calls answered "The user doesn't want to take this action
+right now. STOP what you are doing and wait for the user to tell you how to
+proceed." (09:59:57, 10:08:09, 10:30:09 UTC). The agent stopped and posted
+"Paused". Each call was the first tool of a turn that a background shell's or
+Monitor's `<task-notification>` started, after the main turn had ended with
+only `local_bash` tasks running.
+
+**Cause.** `SessionEnd` (`ant/src/claude.ts`) ends the prompt stream at a
+result plus `session_state_changed: idle`. Claude Code reports `idle` with a
+background shell or Monitor still running: its running-task predicate skips
+`type === 'local_bash'`, and a Monitor is a `local_bash` task with
+`kind: 'monitor'`. The SDK then closes the CLI's stdin. The CLI waits for the
+shell anyway and runs its notification turn, but every SDK-callback hook
+request now throws "Stream closed". PreToolUse maps that to a stop with no
+reason, and the tool result is the CLI's cancel text. `tool-log-pre` has no
+matcher, so every tool in such a turn is refused.
+
+**Measured.** `ant/tmp/_probe/probe.ts` drives the real `runClaude` and the
+bundled CLI against a fake Messages API: `background_tasks_changed` lists
+`local_bash`, then `result`, `state idle` (ant ends the stream), then
+`background_tasks_changed []`, `task_notification`, `state running`, and the
+next Bash returns the cancel text.
+
 
 ## L988 — codex and pi never see a skill's `when_to_use` trigger words (2026-12-02, open — needs a decision)
 
