@@ -23,25 +23,17 @@ import (
 
 const stateTTL = 10 * time.Minute
 
-var googleTokenURL = "https://oauth2.googleapis.com/token"
-var googleUserinfoURL = "https://www.googleapis.com/oauth2/v3/userinfo"
-
 var httpClient = &http.Client{Timeout: 15 * time.Second}
 
-// PostForm exposes the low-level form POST (shared 15s httpClient) for the
-// surrogate engine's token/refresh/revoke calls (auth/surrogate, SECURITY.md).
-// accept sets the Accept header — surrogate wants "application/json" so GitHub
-// returns JSON; "" leaves it unset (login's private postForm shape). The login
-// exchange path is untouched; this is an additive exported primitive.
-func PostForm(ctx context.Context, endpoint string, data url.Values, accept string) (*http.Response, error) {
+// PostForm is the OAuth form POST on the shared 15s client, asking for a JSON
+// answer: GitHub answers form-encoded without the Accept header.
+func PostForm(ctx context.Context, endpoint string, data url.Values) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, "POST", endpoint, strings.NewReader(data.Encode()))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	if accept != "" {
-		req.Header.Set("Accept", accept)
-	}
+	req.Header.Set("Accept", "application/json")
 	return httpClient.Do(req)
 }
 
@@ -57,53 +49,63 @@ func ConsumePKCE(w http.ResponseWriter, r *http.Request, secure bool) string {
 	return c.Value
 }
 
-func ExchangeGoogle(ctx context.Context, cfg *core.Config, code, verifier string) (string, error) {
-	cb := AuthBaseURL(cfg) + "/auth/google/callback"
-	form := url.Values{
-		"code":          {code},
-		"client_id":     {cfg.GoogleClientID},
-		"client_secret": {cfg.GoogleSecret},
-		"redirect_uri":  {cb},
-		"grant_type":    {"authorization_code"},
-	}
+func exchangeCode(ctx context.Context, provider, endpoint string, form url.Values, verifier string) (string, error) {
 	if verifier != "" {
 		form.Set("code_verifier", verifier)
 	}
-	resp, err := PostForm(ctx, googleTokenURL, form, "")
+	resp, err := PostForm(ctx, endpoint, form)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var tok struct {
 		AccessToken string `json:"access_token"`
+		Error       string `json:"error"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&tok); err != nil {
-		return "", err
+		return "", fmt.Errorf("%s token: status %d: decode: %w", provider, resp.StatusCode, err)
 	}
-	if tok.AccessToken == "" {
-		return "", fmt.Errorf("empty access token")
+	if resp.StatusCode != 200 || tok.Error != "" || tok.AccessToken == "" {
+		return "", fmt.Errorf("%s token: status %d error %q", provider, resp.StatusCode, tok.Error)
 	}
 	return tok.AccessToken, nil
 }
 
-func FetchGoogleUser(ctx context.Context, token string) (sub, name, email string, verified bool, err error) {
-	req, _ := http.NewRequestWithContext(ctx, "GET", googleUserinfoURL, nil)
+func getUser(ctx context.Context, provider, endpoint, token string, out any) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
+	if err != nil {
+		return err
+	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := httpClient.Do(req)
 	if err != nil {
-		return "", "", "", false, err
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != 200 {
-		return "", "", "", false, fmt.Errorf("google userinfo: %s", resp.Status)
+		return fmt.Errorf("%s user: %s", provider, resp.Status)
 	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
+}
+
+func ExchangeGoogle(ctx context.Context, cfg *core.Config, code, verifier string) (string, error) {
+	return exchangeCode(ctx, "google", "https://oauth2.googleapis.com/token", url.Values{
+		"code":          {code},
+		"client_id":     {cfg.GoogleClientID},
+		"client_secret": {cfg.GoogleSecret},
+		"redirect_uri":  {AuthBaseURL(cfg) + "/auth/google/callback"},
+		"grant_type":    {"authorization_code"},
+	}, verifier)
+}
+
+func FetchGoogleUser(ctx context.Context, token string) (sub, name, email string, verified bool, err error) {
 	var u struct {
 		Sub           string `json:"sub"`
 		Name          string `json:"name"`
 		Email         string `json:"email"`
 		EmailVerified bool   `json:"email_verified"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&u); err != nil {
+	if err := getUser(ctx, "google", "https://www.googleapis.com/oauth2/v3/userinfo", token, &u); err != nil {
 		return "", "", "", false, err
 	}
 	if u.Sub == "" {
@@ -221,56 +223,19 @@ func AuthBaseURL(cfg *core.Config) string {
 }
 
 func ExchangeGitHub(ctx context.Context, cfg *core.Config, code, verifier string) (string, error) {
-	data := url.Values{
+	return exchangeCode(ctx, "github", "https://github.com/login/oauth/access_token", url.Values{
 		"client_id":     {cfg.GitHubClientID},
 		"client_secret": {cfg.GitHubSecret},
 		"code":          {code},
-	}
-	if verifier != "" {
-		data.Set("code_verifier", verifier)
-	}
-	req, _ := http.NewRequestWithContext(ctx, "POST",
-		"https://github.com/login/oauth/access_token",
-		strings.NewReader(data.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	var result struct {
-		AccessToken string `json:"access_token"`
-		Error       string `json:"error"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
-		return "", fmt.Errorf("github: decode token response: %w", err)
-	}
-	if result.Error != "" {
-		return "", fmt.Errorf("github: %s", result.Error)
-	}
-	if result.AccessToken == "" {
-		return "", fmt.Errorf("github: empty access token")
-	}
-	return result.AccessToken, nil
+	}, verifier)
 }
 
 func FetchGitHubUser(ctx context.Context, token string) (string, string, error) {
-	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/user", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return "", "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != 200 {
-		return "", "", fmt.Errorf("github user: %s", resp.Status)
-	}
 	var u struct {
 		Login string `json:"login"`
 		Name  string `json:"name"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&u); err != nil {
+	if err := getUser(ctx, "github", "https://api.github.com/user", token, &u); err != nil {
 		return "", "", err
 	}
 	if u.Login == "" {
@@ -284,56 +249,22 @@ func FetchGitHubUser(ctx context.Context, token string) (string, string, error) 
 }
 
 func ExchangeDiscord(ctx context.Context, cfg *core.Config, code, verifier string) (string, error) {
-	cb := AuthBaseURL(cfg) + "/auth/discord/callback"
-	data := url.Values{
+	return exchangeCode(ctx, "discord", "https://discord.com/api/oauth2/token", url.Values{
 		"client_id":     {cfg.DiscordClientID},
 		"client_secret": {cfg.DiscordSecret},
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
-		"redirect_uri":  {cb},
-	}
-	if verifier != "" {
-		data.Set("code_verifier", verifier)
-	}
-	resp, err := PostForm(ctx, "https://discord.com/api/oauth2/token", data, "")
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != 200 {
-		body, _ := io.ReadAll(resp.Body)
-		return "", fmt.Errorf("discord token: %s", body)
-	}
-	var result struct {
-		AccessToken string `json:"access_token"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result); err != nil {
-		return "", fmt.Errorf("discord: decode token response: %w", err)
-	}
-	if result.AccessToken == "" {
-		return "", fmt.Errorf("discord: empty access token")
-	}
-	return result.AccessToken, nil
+		"redirect_uri":  {AuthBaseURL(cfg) + "/auth/discord/callback"},
+	}, verifier)
 }
 
 func FetchDiscordUser(ctx context.Context, token string) (string, string, error) {
-	req, _ := http.NewRequestWithContext(ctx, "GET",
-		"https://discord.com/api/users/@me", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return "", "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != 200 {
-		return "", "", fmt.Errorf("discord user: %s", resp.Status)
-	}
 	var u struct {
 		ID       string `json:"id"`
 		Username string `json:"username"`
 		Global   string `json:"global_name"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&u); err != nil {
+	if err := getUser(ctx, "discord", "https://discord.com/api/users/@me", token, &u); err != nil {
 		return "", "", err
 	}
 	if u.ID == "" {

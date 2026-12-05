@@ -211,7 +211,7 @@ func (e *Engine) Refresh(ctx context.Context, provider, refresh string) (Tokens,
 		"client_id":     {c.ID},
 		"client_secret": {c.Secret},
 	}
-	resp, err := auth.PostForm(ctx, p.TokenURL, form, "application/json")
+	resp, err := auth.PostForm(ctx, p.TokenURL, form)
 	if err != nil {
 		return Tokens{}, fmt.Errorf("surrogate refresh: %w", err) // transient
 	}
@@ -259,7 +259,7 @@ func (e *Engine) Revoke(ctx context.Context, provider, token string) error {
 		return err
 	}
 	form := url.Values{"access_token": {token}, "token": {token}}
-	resp, err := auth.PostForm(ctx, endpoint, form, "application/json")
+	resp, err := auth.PostForm(ctx, endpoint, form)
 	if err != nil {
 		return err
 	}
@@ -268,7 +268,7 @@ func (e *Engine) Revoke(ctx context.Context, provider, token string) error {
 }
 
 func (e *Engine) postToken(ctx context.Context, endpoint string, form url.Values) (tokenResp, error) {
-	resp, err := auth.PostForm(ctx, endpoint, form, "application/json")
+	resp, err := auth.PostForm(ctx, endpoint, form)
 	if err != nil {
 		return tokenResp{}, err
 	}

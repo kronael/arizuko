@@ -394,29 +394,24 @@ func TestOAuthWrappersDelegate(t *testing.T) {
 	}
 }
 
-// PostForm is the exported primitive auth/surrogate uses for its token,
-// refresh and revoke calls. Its one behaviour beyond the private postForm is
-// the Accept header: surrogate passes "application/json" so GitHub answers
-// JSON instead of a urlencoded body, and "" must leave the header unset.
-func TestPostFormSetsAcceptOnlyWhenAsked(t *testing.T) {
-	for _, accept := range []string{"application/json", ""} {
-		got := stubProvider(t, 200, `{}`)
-		resp, err := PostForm(context.Background(), "https://provider/token",
-			url.Values{"grant_type": {"refresh_token"}}, accept)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
+// GitHub answers a urlencoded body unless the form POST asks for JSON.
+func TestPostFormAsksForJSON(t *testing.T) {
+	got := stubProvider(t, 200, `{}`)
+	resp, err := PostForm(context.Background(), "https://provider/token",
+		url.Values{"grant_type": {"refresh_token"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
 
-		if got.header.Get("Accept") != accept {
-			t.Errorf("Accept = %q, want %q", got.header.Get("Accept"), accept)
-		}
-		if ct := got.header.Get("Content-Type"); ct != "application/x-www-form-urlencoded" {
-			t.Errorf("Content-Type = %q; a form POST without it is rejected by every provider", ct)
-		}
-		if got.form.Get("grant_type") != "refresh_token" {
-			t.Errorf("body not form-encoded: %v", got.form)
-		}
+	if got.header.Get("Accept") != "application/json" {
+		t.Errorf("Accept = %q, want application/json", got.header.Get("Accept"))
+	}
+	if ct := got.header.Get("Content-Type"); ct != "application/x-www-form-urlencoded" {
+		t.Errorf("Content-Type = %q; a form POST without it is rejected by every provider", ct)
+	}
+	if got.form.Get("grant_type") != "refresh_token" {
+		t.Errorf("body not form-encoded: %v", got.form)
 	}
 }
 

@@ -199,74 +199,61 @@ func (o *oauth) callbackCode(w http.ResponseWriter, r *http.Request) (code, veri
 	return code, auth.ConsumePKCE(w, r, o.secure), intent, true
 }
 
-func (o *oauth) googleCallback(w http.ResponseWriter, r *http.Request) {
+func (o *oauth) providerLogin(w http.ResponseWriter, r *http.Request, provider string,
+	identify func(ctx context.Context, code, verifier string) (sub, name string, admitted bool, err error)) {
 	code, verifier, intent, ok := o.callbackCode(w, r)
 	if !ok {
 		return
 	}
-	tok, err := auth.ExchangeGoogle(r.Context(), o.cfg, code, verifier)
+	sub, name, admitted, err := identify(r.Context(), code, verifier)
 	if err != nil {
-		slog.Error("google token exchange", "err", err)
+		slog.Error("oauth login", "provider", provider, "err", err)
 		http.Error(w, "oauth failed", http.StatusBadGateway)
 		return
 	}
-	sub, name, email, verified, err := auth.FetchGoogleUser(r.Context(), tok)
-	if err != nil {
-		slog.Error("google user fetch", "err", err)
-		http.Error(w, "oauth failed", http.StatusBadGateway)
-		return
-	}
-	if allowed := o.cfg.GoogleAllowedEmails; allowed != "" {
-		if !verified || !auth.MatchEmailAllowlist(email, allowed) {
-			http.Redirect(w, r, "/auth/login?error=unauthorized", http.StatusTemporaryRedirect)
-			return
-		}
-	}
-	o.dispatch(w, r, "google", sub, name, intent)
-}
-
-func (o *oauth) githubCallback(w http.ResponseWriter, r *http.Request) {
-	code, verifier, intent, ok := o.callbackCode(w, r)
-	if !ok {
-		return
-	}
-	tok, err := auth.ExchangeGitHub(r.Context(), o.cfg, code, verifier)
-	if err != nil {
-		slog.Error("github token exchange", "err", err)
-		http.Error(w, "oauth failed", http.StatusBadGateway)
-		return
-	}
-	sub, name, err := auth.FetchGitHubUser(r.Context(), tok)
-	if err != nil {
-		slog.Error("github user fetch", "err", err)
-		http.Error(w, "oauth failed", http.StatusBadGateway)
-		return
-	}
-	if org := o.cfg.GitHubAllowedOrg; org != "" && !auth.CheckGitHubOrgMember(r.Context(), tok, org, sub) {
+	if !admitted {
 		http.Redirect(w, r, "/auth/login?error=unauthorized", http.StatusTemporaryRedirect)
 		return
 	}
-	o.dispatch(w, r, "github", sub, name, intent)
+	o.dispatch(w, r, provider, sub, name, intent)
+}
+
+func (o *oauth) googleCallback(w http.ResponseWriter, r *http.Request) {
+	o.providerLogin(w, r, "google", func(ctx context.Context, code, verifier string) (string, string, bool, error) {
+		tok, err := auth.ExchangeGoogle(ctx, o.cfg, code, verifier)
+		if err != nil {
+			return "", "", false, err
+		}
+		sub, name, email, verified, err := auth.FetchGoogleUser(ctx, tok)
+		allowed := o.cfg.GoogleAllowedEmails
+		return sub, name, allowed == "" || verified && auth.MatchEmailAllowlist(email, allowed), err
+	})
+}
+
+func (o *oauth) githubCallback(w http.ResponseWriter, r *http.Request) {
+	o.providerLogin(w, r, "github", func(ctx context.Context, code, verifier string) (string, string, bool, error) {
+		tok, err := auth.ExchangeGitHub(ctx, o.cfg, code, verifier)
+		if err != nil {
+			return "", "", false, err
+		}
+		sub, name, err := auth.FetchGitHubUser(ctx, tok)
+		if err != nil {
+			return "", "", false, err
+		}
+		org := o.cfg.GitHubAllowedOrg
+		return sub, name, org == "" || auth.CheckGitHubOrgMember(ctx, tok, org, sub), nil
+	})
 }
 
 func (o *oauth) discordCallback(w http.ResponseWriter, r *http.Request) {
-	code, verifier, intent, ok := o.callbackCode(w, r)
-	if !ok {
-		return
-	}
-	tok, err := auth.ExchangeDiscord(r.Context(), o.cfg, code, verifier)
-	if err != nil {
-		slog.Error("discord token exchange", "err", err)
-		http.Error(w, "oauth failed", http.StatusBadGateway)
-		return
-	}
-	sub, name, err := auth.FetchDiscordUser(r.Context(), tok)
-	if err != nil {
-		slog.Error("discord user fetch", "err", err)
-		http.Error(w, "oauth failed", http.StatusBadGateway)
-		return
-	}
-	o.dispatch(w, r, "discord", sub, name, intent)
+	o.providerLogin(w, r, "discord", func(ctx context.Context, code, verifier string) (string, string, bool, error) {
+		tok, err := auth.ExchangeDiscord(ctx, o.cfg, code, verifier)
+		if err != nil {
+			return "", "", false, err
+		}
+		sub, name, err := auth.FetchDiscordUser(ctx, tok)
+		return sub, name, true, err
+	})
 }
 
 // dispatch resolves the provider identity to a canonical authd user (creating

@@ -85,7 +85,7 @@ func (o *oauth) dexIdentity(ctx context.Context, code, verifier string) (provide
 	if verifier != "" {
 		data.Set("code_verifier", verifier)
 	}
-	resp, err := auth.PostForm(ctx, p.Endpoint().TokenURL, data, "application/json")
+	resp, err := auth.PostForm(ctx, p.Endpoint().TokenURL, data)
 	if err != nil {
 		return "", "", "", fmt.Errorf("dex token: %w", err)
 	}
