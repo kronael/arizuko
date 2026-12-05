@@ -17,7 +17,7 @@ import {
   type ProviderFailure,
 } from './backend.js';
 import { renderSkillsIndex, scanSkills } from './skills-scan.js';
-import { Binding, PolicyEvent, Verdict, bindings } from './policy.js';
+import { Binding, PolicyEvent, Verdict, bindings, hookOutput } from './policy.js';
 import { DEADLINE_TEXT, POLICY_LOG_SPOOL, drainLines } from './spool.js';
 import fs from 'fs';
 import path from 'path';
@@ -421,26 +421,8 @@ async function* runCodex(turn: Turn): AsyncGenerator<Frame> {
 // The image owns the policy code, outside the agent's writable home.
 const POLICY_CLI = '/app/src/policy-cli.ts';
 
-// verdictToCodexJson is the ONE place a Verdict becomes codex's wire shape.
-// codex reuses Claude Code's hook JSON verbatim for the two verdicts it supports.
 export function verdictToCodexJson(verdict: Verdict, event: PolicyEvent): string {
-  switch (verdict.kind) {
-    case 'deny':
-      if (event === 'Stop') return JSON.stringify({ decision: 'block', reason: verdict.reason });
-      return JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: 'PreToolUse',
-          permissionDecision: 'deny',
-          permissionDecisionReason: verdict.reason,
-        },
-      });
-    case 'inject':
-      return JSON.stringify({
-        hookSpecificOutput: { hookEventName: event, additionalContext: verdict.context },
-      });
-    case 'allow':
-      return '{}';
-  }
+  return JSON.stringify(hookOutput(verdict, event));
 }
 
 export function codexRows(rows: Binding[]): Binding[] {

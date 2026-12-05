@@ -13,7 +13,7 @@ import {
   Options,
   PreCompactHookInput,
 } from '@anthropic-ai/claude-agent-sdk';
-import { Binding, PolicyEvent, ToolEvent, bindings, renderSteering, runRow } from './policy.js';
+import { Binding, PolicyEvent, ToolEvent, bindings, hookOutput, renderSteering, runRow } from './policy.js';
 import { STEER_SPOOL, drainLines } from './spool.js';
 import type { ModelUsage } from './mcp.js';
 import { timeoutFrame, providerFailure, isBudgetRefusal, isProviderFailurePermanent, type ProviderFailure } from './backend.js';
@@ -303,26 +303,8 @@ export function claudeHooks(rows: Binding[]): Record<PolicyEvent, Array<{ matche
 function asHookCallback(b: Binding): HookCallback {
   return async (input, _toolUseId, _context) => {
     const verdict = await runRow(b, input as unknown as ToolEvent);
-    switch (verdict.kind) {
-      case 'allow':
-        return {};
-      case 'deny':
-        if (b.event === 'Stop') return { decision: 'block', reason: verdict.reason };
-        return {
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'deny',
-            permissionDecisionReason: verdict.reason,
-          },
-        };
-      case 'inject':
-        log(`policy ${b.id}: injecting context after a tool call`);
-        if (b.event === 'PostToolUseFailure')
-          return { hookSpecificOutput: { hookEventName: 'PostToolUseFailure', additionalContext: verdict.context } };
-        return {
-          hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: verdict.context },
-        };
-    }
+    if (verdict.kind === 'inject') log(`policy ${b.id}: injecting context after a tool call`);
+    return hookOutput(verdict, b.event);
   };
 }
 

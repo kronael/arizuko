@@ -42,6 +42,26 @@ export type Verdict =
 
 export const ALLOW: Verdict = { kind: 'allow' };
 
+// hookOutput is the ONE place a Verdict becomes Claude Code's hook JSON; codex
+// reuses that shape verbatim for the verdicts it supports.
+export function hookOutput(verdict: Verdict, event: PolicyEvent): Record<string, unknown> {
+  switch (verdict.kind) {
+    case 'allow':
+      return {};
+    case 'deny':
+      if (event === 'Stop') return { decision: 'block', reason: verdict.reason };
+      return {
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason: verdict.reason,
+        },
+      };
+    case 'inject':
+      return { hookSpecificOutput: { hookEventName: event, additionalContext: verdict.context } };
+  }
+}
+
 export interface Binding {
   id: string;
   event: PolicyEvent;
