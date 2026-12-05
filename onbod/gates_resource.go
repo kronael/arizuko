@@ -81,7 +81,7 @@ func (a *admin) readWriteGate(resource string) func(resreg.Execution, string, ma
 		if x.Action.Mutates() {
 			want = want[1:]
 		}
-		if !hasAnyScope(x.Caller.Scopes(), want...) {
+		if !auth.HasAnyScope(x.Caller.Scopes(), want) {
 			return resreg.Errorf(http.StatusForbidden, "missing scope %s", strings.Join(want, " or "))
 		}
 		return nil
@@ -146,16 +146,4 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 		return map[string]bool{"ok": true}, nil
 	}
 	return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)
-}
-
-// hasAnyScope reports whether held satisfies any of the "resource:verb" wants
-// (the retired handleGate* any-of scope check).
-func hasAnyScope(held []string, want ...string) bool {
-	for _, w := range want {
-		res, verb, ok := strings.Cut(w, ":")
-		if ok && auth.HasScope(held, res, verb) {
-			return true
-		}
-	}
-	return false
 }

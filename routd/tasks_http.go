@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 )
 
@@ -59,7 +60,7 @@ func (s *Server) scopedRESTGate(x resreg.Execution, resource, label string) erro
 	if x.Action.Mutates() {
 		want = []string{resource + ":write", resource + ":write:own_group"}
 	}
-	if !hasAnyScope(held, want) {
+	if !auth.HasAnyScope(held, want) {
 		return resreg.Errorf(http.StatusForbidden, "missing scope %s", strings.Join(want, " or "))
 	}
 	if !ownsFolder(x.Caller.Claims["jwt_folder"], x.Caller.Folder) {

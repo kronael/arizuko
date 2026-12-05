@@ -3,6 +3,7 @@ package routd
 import (
 	"net/http"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/resreg"
 )
@@ -36,7 +37,7 @@ func (s *Server) groupsRESTAuthz(c resreg.Caller, action resreg.Action, args res
 	if action == resreg.ActionUpdate {
 		scopes = []string{"routes:write", "routes:write:own_group"}
 	}
-	if !hasAnyScope(c.Scopes(), scopes) {
+	if !auth.HasAnyScope(c.Scopes(), scopes) {
 		return "", nil, resreg.Errorf(http.StatusForbidden, "missing read scope")
 	}
 	return target, params, nil

@@ -16,6 +16,7 @@ import (
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/resreg"
@@ -110,7 +111,7 @@ func (s *Server) mountGitHubSources(mux *http.ServeMux) {
 			return err
 		}
 		if s.verify != nil && x.Action == githubSourcesActionRegister &&
-			(x.Caller.Claims["jwt_folder"] != "" || !hasAnyScope(x.Caller.Scopes(), []string{"routes:write"})) {
+			(x.Caller.Claims["jwt_folder"] != "" || !auth.HasAnyScope(x.Caller.Scopes(), []string{"routes:write"})) {
 			return resreg.Errorf(http.StatusForbidden, "operator access required")
 		}
 		return nil

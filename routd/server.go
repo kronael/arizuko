@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -297,28 +296,11 @@ func (s *Server) authz(w http.ResponseWriter, r *http.Request, anyScope ...strin
 		writeErr(w, 401, "unauthorized", err.Error())
 		return "", "", false
 	}
-	if len(anyScope) > 0 && !hasAnyScope(scope, anyScope) {
+	if len(anyScope) > 0 && !auth.HasAnyScope(scope, anyScope) {
 		writeErr(w, 403, "forbidden", "missing scope "+strings.Join(anyScope, " or "))
 		return "", "", false
 	}
 	return sub, folder, true
-}
-
-// hasAnyScope reports whether held grants any wanted "resource:verb" scope. A
-// held "resource:*" covers any verb (auth.HasScope); an exact string also
-// matches, which covers the "resource:verb:own_group" form.
-func hasAnyScope(held, wanted []string) bool {
-	for _, w := range wanted {
-		if i := strings.IndexByte(w, ':'); i > 0 {
-			if auth.HasScope(held, w[:i], w[i+1:]) {
-				return true
-			}
-		}
-		if slices.Contains(held, w) {
-			return true
-		}
-	}
-	return false
 }
 
 // restCaller builds the REST Caller for a shared resource handler: identity

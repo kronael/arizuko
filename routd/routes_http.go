@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
@@ -85,14 +86,14 @@ func (s *Server) routesRESTGate(x resreg.Execution, _ string, _ map[string]strin
 	if x.Action.Mutates() {
 		want = []string{"routes:write", "routes:write:own_group"}
 	}
-	if !hasAnyScope(held, want) {
+	if !auth.HasAnyScope(held, want) {
 		return resreg.Errorf(http.StatusForbidden, "missing scope %s", strings.Join(want, " or "))
 	}
 	needed, err := s.routesNeedGitHubOperator(x)
 	if err != nil {
 		return err
 	}
-	if needed && (x.Caller.Claims["jwt_folder"] != "" || !hasAnyScope(held, []string{"routes:write"})) {
+	if needed && (x.Caller.Claims["jwt_folder"] != "" || !auth.HasAnyScope(held, []string{"routes:write"})) {
 		return resreg.Errorf(http.StatusForbidden, "operator access required")
 	}
 	return nil

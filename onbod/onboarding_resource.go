@@ -18,6 +18,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
@@ -48,7 +49,7 @@ func (a *admin) onboardingRESTGate(x resreg.Execution, _ string, _ map[string]st
 	if a.ks == nil {
 		return nil
 	}
-	if !hasAnyScope(x.Caller.Scopes(), "invites:write") {
+	if !auth.HasAnyScope(x.Caller.Scopes(), []string{"invites:write"}) {
 		return resreg.Errorf(http.StatusForbidden, "missing scope invites:write")
 	}
 	return nil

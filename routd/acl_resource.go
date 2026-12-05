@@ -58,7 +58,7 @@ func (s *Server) aclRESTGate(x resreg.Execution, _ string, _ map[string]string) 
 		}
 		return resreg.Errorf(http.StatusForbidden, "listing acl requires an operator")
 	}
-	if !hasAnyScope(x.Caller.Scopes(), []string{"acl:write"}) {
+	if !auth.HasAnyScope(x.Caller.Scopes(), []string{"acl:write"}) {
 		return resreg.Errorf(http.StatusForbidden, "missing scope acl:write")
 	}
 	if !ownsFolder(x.Caller.Folder, x.Args.Str("scope")) {

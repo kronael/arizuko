@@ -15,6 +15,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
@@ -44,7 +45,7 @@ func (s *Server) secretsAuthz(c resreg.Caller, _ resreg.Action, args resreg.Args
 	if s.verify == nil {
 		return "", nil, nil
 	}
-	if !hasAnyScope(c.Scopes(), []string{"secrets:write"}) {
+	if !auth.HasAnyScope(c.Scopes(), []string{"secrets:write"}) {
 		return "", nil, resreg.Errorf(http.StatusForbidden, "missing scope secrets:write")
 	}
 	scopeID := args.Str("scope_id")

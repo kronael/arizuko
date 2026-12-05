@@ -50,6 +50,16 @@ func HasScopeCoveredBy(parent []string, want string) bool {
 	return false
 }
 
+// HasAnyScope reports whether held grants any wanted "resource:verb" scope.
+func HasAnyScope(held, wanted []string) bool {
+	for _, w := range wanted {
+		if HasScopeCoveredBy(held, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // intersectScopes returns the requested scopes that are covered by grants,
 // preserving requested order and dropping duplicates.
 func intersectScopes(requested, grants []string) []string {
