@@ -65,14 +65,8 @@ func (s *Server) installedPackagesRESTGate(x resreg.Execution, _ string, _ map[s
 // reaches it.
 func (s *Server) installedPackagesPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.installedPackagesResource()
-	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := installedPackagesMCPNames[x.Action]
-		if !authorize(installedPackagesScope, "mcp:"+name, nil) {
-			return resreg.Errorf(http.StatusForbidden,
-				"%s reads instance-wide package state: not permitted", name)
-		}
-		return nil
-	}
+	res.Gate = agentScopeGate(installedPackagesMCPNames, installedPackagesScope, authorize,
+		" reads instance-wide package state: not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }
 

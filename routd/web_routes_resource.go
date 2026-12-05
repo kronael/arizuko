@@ -171,14 +171,8 @@ func (s *Server) shadowedFolders(pathPrefix, caller string) ([]string, error) {
 // db.Authorize Gate + the turn's visibility view.
 func (s *Server) webRoutesPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.webRoutesResource()
-	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := webRoutesMCPNames[x.Action]
-		// The tools act on the caller's OWN folder; one evaluator.
-		if !authorize(folder, "mcp:"+name, nil) {
-			return resreg.Errorf(http.StatusForbidden, "%s: not permitted", name)
-		}
-		return nil
-	}
+	// The tools act on the caller's OWN folder; one evaluator.
+	res.Gate = agentScopeGate(webRoutesMCPNames, folder, authorize, ": not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }
 

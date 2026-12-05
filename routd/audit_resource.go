@@ -58,13 +58,7 @@ func (s *Server) auditRESTGate(x resreg.Execution, _ string, _ map[string]string
 // row is folder-shaped.
 func (s *Server) auditPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.auditResource()
-	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := auditMCPNames[x.Action]
-		if !authorize(folder, "mcp:"+name, nil) {
-			return resreg.Errorf(http.StatusForbidden,
-				"%s reads this folder's audit trail: not permitted", name)
-		}
-		return nil
-	}
+	res.Gate = agentScopeGate(auditMCPNames, folder, authorize,
+		" reads this folder's audit trail: not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }

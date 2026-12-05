@@ -2,6 +2,7 @@ package routd
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
@@ -66,6 +67,19 @@ func (s *Server) turnVisible(t turnMCP) func(name string) bool {
 	held := auth.EffectiveActions(s.db.Store,
 		auth.Caller{Principal: turnCallerSub(t.trigger), Route: t.folder})
 	return func(name string) bool { return held("mcp:" + name) }
+}
+
+// agentScopeGate is the Gate of an agent resource whose tools act on one fixed
+// scope: the turn must hold `mcp:<tool>` there. The refusal reads
+// "<tool><denial>".
+func agentScopeGate(names map[resreg.Action]string, scope string, authorize authorizeFn, denial string) func(resreg.Execution, string, map[string]string) error {
+	return func(x resreg.Execution, _ string, _ map[string]string) error {
+		name := names[x.Action]
+		if !authorize(scope, "mcp:"+name, nil) {
+			return resreg.Errorf(http.StatusForbidden, "%s%s", name, denial)
+		}
+		return nil
+	}
 }
 
 // agentAllowGate is the no-op Gate the non-forwarder agent resources set so

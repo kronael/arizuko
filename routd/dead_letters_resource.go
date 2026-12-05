@@ -67,14 +67,8 @@ func (s *Server) deadLettersRESTGate(x resreg.Execution, _ string, _ map[string]
 // agent's OWN folder: replaying one re-sends its own message.
 func (s *Server) deadLettersPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool) func(*mcpserver.MCPServer) {
 	res := s.deadLettersResource()
-	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		name := deadLettersMCPNames[x.Action]
-		if !authorize(folder, "mcp:"+name, nil) {
-			return resreg.Errorf(http.StatusForbidden,
-				"%s acts on this folder's undelivered messages: not permitted", name)
-		}
-		return nil
-	}
+	res.Gate = agentScopeGate(deadLettersMCPNames, folder, authorize,
+		" acts on this folder's undelivered messages: not permitted")
 	return mountAgentResource(res, callerSub, folder, visible)
 }
 
