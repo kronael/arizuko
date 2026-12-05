@@ -25,10 +25,10 @@ func (b *bot) useMark(rc *chanlib.RouterClient, st *chanstore.Store) {
 // id prefix picks the path. A review, an issue body and a repo event carry no
 // reactable comment id: ok=false.
 func reactionsPath(j chanlib.GitHubJID, msgID string) (string, bool) {
-	if id, ok := reviewCommentID(msgID); ok {
+	if id, ok := prefixedID(reviewIDPrefix, msgID); ok {
 		return fmt.Sprintf("/repos/%s/%s/pulls/comments/%d/reactions", j.Owner, j.Repo, id), true
 	}
-	if id, ok := issueCommentID(msgID); ok {
+	if id, ok := prefixedID(issueIDPrefix, msgID); ok {
 		return fmt.Sprintf("/repos/%s/%s/issues/comments/%d/reactions", j.Owner, j.Repo, id), true
 	}
 	return "", false

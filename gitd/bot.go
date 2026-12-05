@@ -133,18 +133,6 @@ const reviewIDPrefix = "gh-rc"
 // issueIDPrefix namespaces an issue or PR conversation comment's id.
 const issueIDPrefix = "gh-c"
 
-// reviewCommentID answers the review comment a reply_to names, and ok=false
-// for an issue comment, a review, or no reply target at all.
-func reviewCommentID(replyTo string) (int64, bool) {
-	return prefixedID(reviewIDPrefix, replyTo)
-}
-
-// issueCommentID answers the conversation comment an inbound id names, and
-// ok=false for a review comment, a review, or any other id.
-func issueCommentID(msgID string) (int64, bool) {
-	return prefixedID(issueIDPrefix, msgID)
-}
-
 func prefixedID(prefix, id string) (int64, bool) {
 	rest, found := strings.CutPrefix(id, prefix)
 	if !found {
@@ -311,7 +299,7 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 	}
 	url := fmt.Sprintf("%s/repos/%s/%s/issues/%d/comments", b.cfg.APIBase, j.Owner, j.Repo, j.Number)
 	prefix := issueIDPrefix
-	if id, ok := reviewCommentID(req.ReplyTo); ok && j.Kind == "pr" {
+	if id, ok := prefixedID(reviewIDPrefix, req.ReplyTo); ok && j.Kind == "pr" {
 		root, err := b.threadRoot(j, id, token)
 		if err != nil {
 			return "", fmt.Errorf("%w: %w", chanlib.ErrNotDelivered, err)
@@ -350,10 +338,10 @@ func (b *bot) changeComment(method, jid, targetID string, body []byte, want []in
 	if !ok || j.Kind == "" {
 		return fmt.Errorf("%w: github comment thread required", chanlib.ErrInvalidRequest)
 	}
-	id, ok := issueCommentID(targetID)
+	id, ok := prefixedID(issueIDPrefix, targetID)
 	kind := "issues"
 	if !ok && j.Kind == "pr" {
-		id, ok = reviewCommentID(targetID)
+		id, ok = prefixedID(reviewIDPrefix, targetID)
 		kind = "pulls"
 	}
 	if !ok {
