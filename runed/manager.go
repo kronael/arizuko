@@ -324,8 +324,7 @@ func (m *Manager) Kill(ctx context.Context, runID string) error {
 	if err != nil {
 		return err
 	}
-	live := sp.State == "running" || sp.State == "queued"
-	if live {
+	if isLive(sp.State) {
 		exec, err := m.executor(sp.Kind)
 		if err != nil {
 			return err

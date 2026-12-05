@@ -238,7 +238,7 @@ func (s *Server) handleRunKill(w http.ResponseWriter, r *http.Request) {
 	}
 	// An already-terminal run is a no-op 200 that leaves the spawns row
 	// untouched, so killed=false is a fact only the audit row carries.
-	killed := sp.State == "running" || sp.State == "queued"
+	killed := isLive(sp.State)
 	err = s.mgr.Kill(r.Context(), runID)
 	s.auditRunSlot(r.Context(), sub, actionRunKill, sp.Folder, runID, killParams(killed && err == nil), err)
 	if err == ErrNotFound {
