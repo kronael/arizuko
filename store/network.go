@@ -113,23 +113,12 @@ func (s *Store) AddNetworkRule(folder, target, by string) error {
 			Op: objstore.Put, Entity: NetworkRules, Key: key, Attrs: attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}
-		actor := by
-		if actor == "" {
-			actor = "system"
+		ev := s.auditEvent(audit.CategoryNetwork, "egress.allow.add", "network_rules/"+folder+"/"+target, folder)
+		if by != "" {
+			ev.Actor, ev.ActorSub = by, by
 		}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryNetwork,
-			Action:   "egress.allow.add",
-			Actor:    actor,
-			ActorSub: by,
-			Surface:  audit.SurfaceGateway,
-			Resource: "network_rules/" + folder + "/" + target,
-			Folder:   folder,
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"target": target,
-			},
-		}, nil
+		ev.ParamsSummary = map[string]any{"target": target}
+		return []objstore.Write{w}, ev, nil
 	})
 	return err
 }
@@ -146,18 +135,9 @@ func (s *Store) RemoveNetworkRule(folder, target string) error {
 	}
 	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{Op: objstore.Delete, Entity: NetworkRules, Key: key}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryNetwork,
-			Action:   "egress.allow.remove",
-			Actor:    "system",
-			Surface:  audit.SurfaceGateway,
-			Resource: "network_rules/" + folder + "/" + target,
-			Folder:   folder,
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"target": target,
-			},
-		}, nil
+		ev := s.auditEvent(audit.CategoryNetwork, "egress.allow.remove", "network_rules/"+folder+"/"+target, folder)
+		ev.ParamsSummary = map[string]any{"target": target}
+		return []objstore.Write{w}, ev, nil
 	})
 }
 

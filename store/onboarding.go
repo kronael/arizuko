@@ -352,18 +352,9 @@ func (s *Store) PutGate(gate string, limitPerDay int) error {
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryMutation,
-			Action:   "gate.set",
-			Actor:    "system",
-			Surface:  audit.SurfaceGateway,
-			Resource: "onboarding_gates/" + gate,
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"gate":          gate,
-				"limit_per_day": limitPerDay,
-			},
-		}, nil
+		ev := s.auditEvent(audit.CategoryMutation, "gate.set", "onboarding_gates/"+gate, "")
+		ev.ParamsSummary = map[string]any{"gate": gate, "limit_per_day": limitPerDay}
+		return []objstore.Write{w}, ev, nil
 	})
 }
 
@@ -374,14 +365,7 @@ func (s *Store) DeleteGate(gate string) error {
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryMutation,
-			Action:   "gate.delete",
-			Actor:    "system",
-			Surface:  audit.SurfaceGateway,
-			Resource: "onboarding_gates/" + gate,
-			Outcome:  audit.OutcomeOK,
-		}, nil
+		return []objstore.Write{w}, s.auditEvent(audit.CategoryMutation, "gate.delete", "onboarding_gates/"+gate, ""), nil
 	})
 }
 
@@ -392,17 +376,9 @@ func (s *Store) EnableGate(gate string, enabled bool) error {
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		return []objstore.Write{w}, audit.Event{
-			Category: audit.CategoryMutation,
-			Action:   "gate.set",
-			Actor:    "system",
-			Surface:  audit.SurfaceGateway,
-			Resource: "onboarding_gates/" + gate,
-			Outcome:  audit.OutcomeOK,
-			ParamsSummary: map[string]any{
-				"enabled": enabled,
-			},
-		}, nil
+		ev := s.auditEvent(audit.CategoryMutation, "gate.set", "onboarding_gates/"+gate, "")
+		ev.ParamsSummary = map[string]any{"enabled": enabled}
+		return []objstore.Write{w}, ev, nil
 	})
 }
 
