@@ -177,9 +177,6 @@ func VerifyState(secret []byte, r *http.Request) (StateIntent, bool) {
 	parts := strings.Split(state, ".")
 	var ts, signed, sig, payload string
 	switch len(parts) {
-	case 2:
-		ts, sig = parts[0], parts[1]
-		signed = ts
 	case 3:
 		ts, sig = parts[0], parts[2]
 		signed = ts + "." + parts[1]
