@@ -12,12 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 )
 
@@ -554,17 +552,7 @@ func TestExtTool_Granted_IsListedBesideTheOtherTools(t *testing.T) {
 
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	srv.SetExtTools(tools)
-	sock := groupfolder.IpcSocket(t.TempDir())
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: "main"}),
-		srv.buildStoreFns(turnMCP{folder: "main"}), "main", false, 0, "")
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	sock := serveAgentSocket(t, srv, "main", "", false, nil)
 
 	names := listToolNames(t, sock)
 	if !names["cloudflare_dns_list"] {

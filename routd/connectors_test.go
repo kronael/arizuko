@@ -274,19 +274,7 @@ func TestConnectorCall_ReceivesResolvedSecret(t *testing.T) {
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	srv.SetConnectors(specs)
 
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: "main"}),
-		srv.buildStoreFns(turnMCP{folder: "main"}), "main", false, 0, "")
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	defer stop()
-
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	sock := serveAgentSocket(t, srv, "main", "", false, nil)
 	text, errText := callToolText(t, sock, "fake_echo_auth", map[string]any{})
 	if errText != "" {
 		t.Fatalf("tool error: %s", errText)
@@ -328,6 +316,22 @@ func TestConnectorSecrets_GracefulWhenUnset(t *testing.T) {
 	if v, ok := got["GITHUB_TOKEN"]; ok && !strings.HasPrefix(v, "v2:") {
 		t.Errorf("expected ciphertext passthrough, got %q", v)
 	}
+}
+
+func serveAgentSocket(t *testing.T, srv *Server, folder, callerSub string, elevated bool, pb func(*server.MCPServer)) string {
+	t.Helper()
+	sock := groupfolder.IpcSocket(t.TempDir())
+	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
+		srv.buildStoreFns(turnMCP{folder: folder}), folder, elevated, 0, callerSub, pb)
+	if err != nil {
+		t.Fatalf("ServeMCP: %v", err)
+	}
+	t.Cleanup(stop)
+	deadline := time.Now().Add(2 * time.Second)
+	for !fileExists(sock) && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return sock
 }
 
 func fileExists(p string) bool {

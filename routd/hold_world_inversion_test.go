@@ -4,11 +4,9 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
 )
@@ -127,17 +125,7 @@ func TestWorld_HoldsOnlyWhatAPersonShouldSee(t *testing.T) {
 	d := memDB(t)
 	worldFolder(t, d, "atlas")
 	srv := NewServer(d, nil, nil, nil, 0, "")
-	sock := groupfolder.IpcSocket(t.TempDir())
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: "atlas"}),
-		srv.buildStoreFns(turnMCP{folder: "atlas"}), "atlas", false, 0, "")
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	sock := serveAgentSocket(t, srv, "atlas", "", false, nil)
 
 	// Reads, messages, and stopping the turn's own conversation.
 	free := map[string]bool{}

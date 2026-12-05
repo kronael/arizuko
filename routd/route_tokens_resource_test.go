@@ -13,11 +13,9 @@ package routd
 import (
 	"encoding/json"
 	"testing"
-	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/ipc"
 )
 
 // serveRouteTokensMCP stands up the agent socket for folder + the route_tokens
@@ -26,21 +24,9 @@ import (
 func serveRouteTokensMCP(t *testing.T, db *DB, folder, callerSub, webHost string) string {
 	t.Helper()
 	srv := NewServer(db, nil, nil, nil, 0, webHost)
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
 	pb := srv.routeTokensPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder}),
 		srv.turnVisible(turnMCP{folder: folder}))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, false, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, false, pb)
 }
 
 // issueToken drives an issue tool and returns the parsed {token, jid, url}.

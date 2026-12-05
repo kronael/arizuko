@@ -67,21 +67,9 @@ func serveGroupsMCP(t *testing.T, db *DB, folder, callerSub, groupsDir string) s
 	registrationCoreSource(t, groupsDir)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	srv.SetDirs(groupsDir, "")
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
 	pb := srv.groupsPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder}),
 		srv.turnVisible(turnMCP{folder: folder}), auth.Resolve(folder))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, false, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, false, pb)
 }
 
 // serveGroupsMCPElevated stands up the agent socket as an operator /root turn
@@ -93,22 +81,10 @@ func serveGroupsMCPElevated(t *testing.T, db *DB, folder, groupsDir string) stri
 	registrationCoreSource(t, groupsDir)
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	srv.SetDirs(groupsDir, "")
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
 	callerSub := "folder:" + folder
 	pb := srv.groupsPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder, elevated: true}),
 		srv.turnVisible(turnMCP{folder: folder, elevated: true}), turnIdentity(folder, true))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, true, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, true, pb)
 }
 
 // TestGroupsMCP_RegisterCreatesChild: a folder delegated register_group over its own

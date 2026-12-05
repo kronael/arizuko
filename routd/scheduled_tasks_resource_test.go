@@ -20,8 +20,6 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -33,21 +31,9 @@ var taskToolNames = []string{"schedule_task", "pause_task", "resume_task", "canc
 func serveTasksMCP(t *testing.T, db *DB, folder, callerSub string) string {
 	t.Helper()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
 	pb := srv.scheduledTasksPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder}),
 		srv.turnVisible(turnMCP{folder: folder}), auth.Resolve(folder))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, false, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, false, pb)
 }
 
 // serveTasksMCPElevated stands up the agent socket as an operator /root turn would:
@@ -57,22 +43,10 @@ func serveTasksMCP(t *testing.T, db *DB, folder, callerSub string) string {
 func serveTasksMCPElevated(t *testing.T, db *DB, folder string) string {
 	t.Helper()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
 	callerSub := "folder:" + folder
 	pb := srv.scheduledTasksPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder, elevated: true}),
 		srv.turnVisible(turnMCP{folder: folder, elevated: true}), turnIdentity(folder, true))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, true, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, true, pb)
 }
 
 // TestScheduledTasksMCP_ScheduleParsesCron: schedule_task folds in the three

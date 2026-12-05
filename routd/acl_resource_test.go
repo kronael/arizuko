@@ -28,20 +28,9 @@ import (
 func serveACLMCP(t *testing.T, db *DB, folder, callerSub string) string {
 	t.Helper()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	sock := groupfolder.IpcSocket(t.TempDir())
 	pb := srv.aclPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder}),
 		srv.turnVisible(turnMCP{folder: folder}), turnMCP{folder: folder})
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, false, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, false, pb)
 }
 
 // serveACLMCPElevated stands up the agent socket as an operator /root turn would:
@@ -54,21 +43,10 @@ func serveACLMCPElevated(t *testing.T, db *DB, folder string) string {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	sock := groupfolder.IpcSocket(t.TempDir())
 	callerSub := "folder:" + folder
 	pb := srv.aclPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder, trigger: "google:operator", elevated: true}),
 		srv.turnVisible(turnMCP{folder: folder, trigger: "google:operator", elevated: true}), turnMCP{folder: folder, trigger: "google:operator", elevated: true})
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, true, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, true, pb)
 }
 
 func aclRowCount(t *testing.T, db *DB, scope string) int {

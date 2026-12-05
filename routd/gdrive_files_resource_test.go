@@ -4,11 +4,9 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/ipc"
 )
 
 func TestGDriveFiles_RESTRoundTrip(t *testing.T) {
@@ -137,21 +135,10 @@ func TestGDriveFiles_RESTOwnerOutsideTokenFolderIs403(t *testing.T) {
 func serveGDriveFilesMCP(t *testing.T, db *DB, folder string) string {
 	t.Helper()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	sock := groupfolder.IpcSocket(t.TempDir())
 	callerSub := "folder:" + folder
 	pb := srv.gdriveFilesPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder}),
 		srv.turnVisible(turnMCP{folder: folder}))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, false, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, false, pb)
 }
 
 func TestGDriveFilesMCP_RegisterListRevoke(t *testing.T) {

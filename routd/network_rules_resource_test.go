@@ -11,11 +11,8 @@ package routd
 
 import (
 	"testing"
-	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/ipc"
 )
 
 // grantMCPTools delegates folder's agent-socket principal (folder:<folder>) the
@@ -40,20 +37,8 @@ func grantMCPTools(t *testing.T, db *DB, folder string, tools ...string) {
 func serveNetworkMCP(t *testing.T, db *DB, folder, callerSub string) string {
 	t.Helper()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
 	pb := srv.networkRulesPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder}), srv.turnVisible(turnMCP{folder: folder}))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, false, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, false, pb)
 }
 
 // TestNetworkRulesMCP_AllowListDeny: happy path for a tier-0 folder — allow
@@ -277,21 +262,9 @@ func TestNetworkRulesMCP_ScopedGrantAllowsInScope(t *testing.T) {
 func serveNetworkMCPElevated(t *testing.T, db *DB, folder string) string {
 	t.Helper()
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	ipcDir := t.TempDir()
-	sock := groupfolder.IpcSocket(ipcDir)
 	callerSub := "folder:" + folder
 	pb := srv.networkRulesPostBuild(folder, callerSub, srv.turnAuthorize(turnMCP{folder: folder, elevated: true}), srv.turnVisible(turnMCP{folder: folder, elevated: true}))
-	stop, err := ipc.ServeMCP(sock, srv.buildRoutdFns(turnMCP{folder: folder}),
-		srv.buildStoreFns(turnMCP{folder: folder}), folder, true, 0, callerSub, pb)
-	if err != nil {
-		t.Fatalf("ServeMCP: %v", err)
-	}
-	t.Cleanup(stop)
-	deadline := time.Now().Add(2 * time.Second)
-	for !fileExists(sock) && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock
+	return serveAgentSocket(t, srv, folder, callerSub, true, pb)
 }
 
 // TestNetworkRulesMCP_RootElevationManagesEgress: the counterpart to the tier-2
