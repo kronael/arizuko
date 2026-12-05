@@ -62,12 +62,12 @@ session state are all the harness's, never ant's.
 
 A claude run is one session, and the session ends when Claude Code says so,
 not at the first `result`. The prompt stream stays open until Claude Code
-reports `session_state_changed: idle` after a result and the last
-`background_tasks_changed` lists no live task. Its `idle` waits for a
-background Agent and a pending notification but not for a background shell or
-Monitor, so ant reads the task set too. A `task-notification` that arrives
-after the main turn is then handled with working tools: the tools' SDK hooks
-need the open stream. ant asks for the state
+reports `session_state_changed: idle` after a result. It reports `idle` only
+when no background Agent runs and no notification waits, so a
+`task-notification` that arrives after the main turn is handled with working
+tools. A background shell or Monitor does not hold `idle`: at the session end
+ant closes the query and the SDK stops the CLI and the shell, so no notification
+turn runs without the stream its tools' hooks need. ant asks for the state
 events with `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS`; a Claude Code that
 sends none ends the session at its first result. ant holds each `result`
 frame and delivers the last one, so `submit_turn` runs once per run, at the

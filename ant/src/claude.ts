@@ -504,19 +504,17 @@ export function claudeAPIError(text: string | undefined) {
 }
 
 // SessionEnd decides when the prompt stream may close. The session is over when
-// Claude Code has sent a result AND reported `idle` with no live background
-// task, in either order. Its `idle` waits for a background Agent and a pending
-// notification but not for a background shell or Monitor (BUGS L998), so the
-// task set comes from the last `background_tasks_changed`. A notification turn
-// then still has working tools: its SDK hooks need the open stream.
-// prompted() marks a new prompt in flight and clears both facts.
+// Claude Code has sent a result AND reported `idle`, in either order: it reports
+// idle only once no background Agent runs and no notification waits, so a
+// task-notification that arrives after the first result is still handled with
+// working tools. A background shell or Monitor does not hold idle. prompted()
+// marks a new prompt in flight and clears both facts.
 // A CLI that sent no state event before a result is not reporting, so that
 // result ends the session.
 export class SessionEnd {
   private resulted = false;
   private idle = false;
   private reporting = false;
-  private tasks = 0;
 
   get sawState(): boolean {
     return this.reporting;
@@ -534,12 +532,10 @@ export class SessionEnd {
   }
 
   push(message: unknown): boolean {
-    const m = message as { type?: string; subtype?: string; state?: string; tasks?: { ambient?: boolean }[] };
-    if (m.type === 'system' && m.subtype === 'background_tasks_changed') {
-      this.tasks = (m.tasks ?? []).filter((t) => !t.ambient).length;
-    } else if (m.type === 'system' && m.subtype === 'session_state_changed') {
+    const m = message as { type?: string; subtype?: string; state?: string };
+    if (m.type === 'system' && m.subtype === 'session_state_changed') {
       this.reporting = true;
-      this.idle = m.state === 'idle' && this.tasks === 0;
+      this.idle = m.state === 'idle';
     } else if (m.type === 'result') {
       this.resulted = true;
       if (!this.reporting) return true;
@@ -556,7 +552,9 @@ type QueryFn = (params: {
 // runClaude is one run: unpack the continuity token, drive the query, reduce
 // the SDK stream to frames. The prompt stream stays open until SessionEnd says
 // the session is over, and result frames are held so the chassis sees exactly
-// one, the last: submit_turn runs once, at the real end.
+// one, the last: submit_turn runs once, at the real end. Leaving the loop then
+// closes the query: the SDK stops the CLI and any background shell with it, so
+// no notification turn runs after its hooks lost the stream.
 export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerator<Frame> {
   const { sessionId, resumeAt } = unpackContinuity(turn.continuity);
   // A lineage placeholder or a pruned transcript starts fresh silently.
@@ -653,6 +651,7 @@ export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerat
           log('ERROR: Claude Code sent no session_state_changed before its first result; ending the session at that result');
         }
         stream.end();
+        break;
       }
     }
   } catch (err) {
