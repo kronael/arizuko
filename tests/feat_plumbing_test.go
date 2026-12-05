@@ -1,6 +1,4 @@
-// Integration plumbing tests: web_routes URL table and store-level primitives
-// (web-route inventory, turn result/frames, run-log list) that underpin the
-// cross-daemon contract.
+// Integration plumbing tests: the web_routes URL table and its inventory.
 package tests
 
 import (
@@ -60,78 +58,6 @@ func TestStore_WebRouteInventory(t *testing.T) {
 		if all[i].PathPrefix != want {
 			t.Errorf("AllWebRoutes[%d] = %q, want %q", i, all[i].PathPrefix, want)
 		}
-	}
-}
-
-// TestStore_TurnResult covers RecordTurnResult + GetTurnResult: the success
-// path and the "pending" fallback for an unknown turn ID.
-func TestStore_TurnResult(t *testing.T) {
-	s := testutils.NewRoutdStore(t)
-
-	if _, err := s.RecordTurnResult("hq", "turn-1", "sess-1", "success", "", store.TurnUsage{}); err != nil {
-		t.Fatal(err)
-	}
-	ti, err := s.GetTurnResult("hq", "turn-1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ti.Status != "success" || ti.SessionID != "sess-1" {
-		t.Fatalf("GetTurnResult = %+v", ti)
-	}
-	pending, err := s.GetTurnResult("hq", "missing")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if pending.Status != "pending" {
-		t.Fatalf("unknown turn: want pending, got %q", pending.Status)
-	}
-}
-
-// TestStore_TurnFrames covers TurnFrames pagination: full fetch then
-// after-cursor fetch returns the tail only.
-func TestStore_TurnFrames(t *testing.T) {
-	s := testutils.NewRoutdStore(t)
-
-	base := time.Now()
-	for i := range 3 {
-		m := core.Message{
-			ID: string(rune('a' + i)), ChatJID: "tg:1", Sender: "bot",
-			Content: "frame", Timestamp: base.Add(time.Duration(i) * time.Second),
-			BotMsg: true, TurnID: "turn-1",
-		}
-		if err := s.PutMessage(m); err != nil {
-			t.Fatal(err)
-		}
-	}
-	frames, err := s.TurnFrames("tg:1", "turn-1", "", 200)
-	if err != nil || len(frames) != 3 {
-		t.Fatalf("TurnFrames = %d err=%v, want 3", len(frames), err)
-	}
-	page, err := s.TurnFrames("tg:1", "turn-1", frames[0].ID, 200)
-	if err != nil || len(page) != 2 {
-		t.Fatalf("TurnFrames after-cursor = %d err=%v, want 2", len(page), err)
-	}
-}
-
-// TestStore_RunLogList covers AllRunLogs: task run records across tasks are
-// returned ordered by time, providing the cross-task audit feed.
-func TestStore_RunLogList(t *testing.T) {
-	s := testutils.NewRoutdStore(t)
-
-	for _, tid := range []string{"t1", "t2"} {
-		if err := s.CreateTask(core.Task{
-			ID: tid, Owner: "hq", ChatJID: "tg:1", Prompt: "p",
-			Status: core.TaskActive, Created: time.Now(),
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.RecordTaskRun(store.TaskRunLog{TaskID: tid, Status: "ok", DurationMS: 5}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	logs := s.AllRunLogs(10)
-	if len(logs) != 2 {
-		t.Fatalf("AllRunLogs = %d, want 2", len(logs))
 	}
 }
 

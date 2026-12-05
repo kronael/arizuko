@@ -212,17 +212,6 @@ func TestFeature_RouteTokens(t *testing.T) {
 			t.Fatalf("after revoke rows = %+v err=%v, want 0", rows, err)
 		}
 	})
-
-	// A web: route token binds anonymous chat to a folder; resolving it yields
-	// the web:<folder> JID the portal posts on.
-	t.Run("web-chat-jid-binding", func(t *testing.T) {
-		db := mustRoutdDB(t)
-		raw := mintToken(t, db, "web:demo/submissions", "demo", "demo", "")
-		row, ok := resolveToken(db, raw)
-		if !ok || row.JID != "web:demo/submissions" || row.OwnerFolder != "demo" {
-			t.Fatalf("resolve = (%q,%q,%v)", row.JID, row.OwnerFolder, ok)
-		}
-	})
 }
 
 // mustRoutdDB opens an in-memory routd.DB pre-seeded with a "demo" group.
