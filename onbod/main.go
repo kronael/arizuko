@@ -476,7 +476,7 @@ func handleOnboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	handleDashboard(w, r, db, obdb, userSub, ensureCSRFToken(w, r, cfg))
+	handleDashboard(w, r, db, obdb, userSub, auth.EnsureCSRF(w, r, csrfCookieName, cfg.secureCookie))
 }
 
 func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, userSub, csrf string) {
@@ -540,21 +540,13 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 
 const csrfCookieName = "onbod_csrf"
 
-func ensureCSRFToken(w http.ResponseWriter, r *http.Request, cfg config) string {
-	return auth.EnsureCSRF(w, r, csrfCookieName, cfg.secureCookie)
-}
-
-func checkCSRF(r *http.Request) bool {
-	return auth.CheckCSRF(r, csrfCookieName)
-}
-
 func handleOnboardPost(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, cfg config) {
 	userSub := r.Header.Get("X-User-Sub")
 	if userSub == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if !checkCSRF(r) {
+	if !auth.CheckCSRF(r, csrfCookieName) {
 		http.Error(w, "csrf token invalid", http.StatusForbidden)
 		return
 	}
@@ -997,7 +989,6 @@ func renderUsernamePicker(w http.ResponseWriter, currentUsername, csrf string) {
 }
 
 func renderWorldPicker(w http.ResponseWriter, jid string, folders []string, csrf string) {
-	esc := html.EscapeString
 	var opts strings.Builder
 	for i, f := range folders {
 		checked := ""
@@ -1028,7 +1019,6 @@ func renderNoWorld(w http.ResponseWriter, jid string) {
 }
 
 func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, username string) {
-	esc := html.EscapeString
 
 	var jidsHTML string
 	if edges, err := db.MemberEdges(userSub); err == nil {

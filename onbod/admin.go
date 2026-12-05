@@ -40,7 +40,3 @@ func toInviteJSON(inv store.Invite) resources.InvitesRow {
 	}
 	return out
 }
-
-func toInviteCreatedJSON(inv store.Invite, rawToken string) inviteCreatedJSON {
-	return inviteCreatedJSON{InvitesRow: toInviteJSON(inv), Token: rawToken}
-}

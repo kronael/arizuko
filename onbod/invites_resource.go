@@ -64,7 +64,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 		if err != nil {
 			return nil, err
 		}
-		return toInviteCreatedJSON(inv, rawToken), nil
+		return inviteCreatedJSON{InvitesRow: toInviteJSON(inv), Token: rawToken}, nil
 
 	case resreg.ActionDelete:
 		ref := x.Args.Str("ref")

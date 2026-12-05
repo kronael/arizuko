@@ -1737,20 +1737,6 @@ func TestPromptUnpromptedSendsGreeting(t *testing.T) {
 	}
 }
 
-// ensureCSRFToken is idempotent: an incoming request that already carries the
-// cookie must not receive a new Set-Cookie header.
-func TestEnsureCSRFIdempotent(t *testing.T) {
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/onboard", nil)
-	req.AddCookie(&http.Cookie{Name: csrfCookieName, Value: "existing"})
-	ensureCSRFToken(w, req, config{})
-	for _, sc := range w.Result().Cookies() {
-		if sc.Name == csrfCookieName {
-			t.Errorf("unexpected re-set of csrf cookie when one already present")
-		}
-	}
-}
-
 // handleInvite with empty path value (defensive — router should never route
 // empty, but guard in handler must still return a friendly page).
 func TestInviteEmptyToken(t *testing.T) {
