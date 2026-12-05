@@ -92,20 +92,9 @@ func (b *bot) start(ctx context.Context) error {
 		}
 		return nil
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", b.cfg.APIBase+"/user", nil)
+	raw, err := b.callToken(ctx, http.MethodGet, b.cfg.APIBase+"/user", nil, []int{http.StatusOK}, b.cfg.Token)
 	if err != nil {
 		return err
-	}
-	b.decorate(req)
-	resp, err := b.http.Do(req)
-	if err != nil {
-		return err
-	}
-	// body read below
-	defer resp.Body.Close() //nolint:errcheck
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if resp.StatusCode != http.StatusOK {
-		return statusErr(resp, raw)
 	}
 	var u struct {
 		Login string `json:"login"`
@@ -134,12 +123,6 @@ func (b *bot) stop() {
 	if b.mark != nil {
 		b.mark.Stop()
 	}
-}
-
-func (b *bot) decorate(req *http.Request) {
-	req.Header.Set("Authorization", "Bearer "+b.cfg.Token)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", chanlib.UserAgent)
 }
 
 // reviewIDPrefix namespaces an inline review comment's id. GitHub keeps review
@@ -221,8 +204,9 @@ func (b *bot) callToken(ctx context.Context, method, url string, body []byte, wa
 	if err != nil {
 		return nil, err
 	}
-	b.decorate(hreq)
 	hreq.Header.Set("Authorization", "Bearer "+token)
+	hreq.Header.Set("Accept", "application/vnd.github+json")
+	hreq.Header.Set("User-Agent", chanlib.UserAgent)
 	if body != nil {
 		hreq.Header.Set("Content-Type", "application/json")
 	}
