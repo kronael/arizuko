@@ -7,7 +7,7 @@ import os from 'os';
 import fs from 'fs';
 import { createEditToolDefinition, createWriteToolDefinition } from '@earendil-works/pi-coding-agent';
 import path from 'path';
-import { PolicyContext, ToolEvent, bindings, matches, runRow, runRows } from './policy.js';
+import { PolicyContext, ToolEvent, bindings, runRow, runRows } from './policy.js';
 import { GATEWAY_KEY_ENV, modelGateway } from './gateway.js';
 
 // The two pi events the table binds to, in pi's own shape (docs/extensions.md,
@@ -103,15 +103,10 @@ export function registerWith(pi: PiApi, ctx: PolicyContext): void {
   } }));
 
   pi.on('tool_call', async (ev) => {
-    const event = toToolEvent(ev, 'PreToolUse');
-    let denial: string | undefined;
-    for (const row of rows) {
-      if (row.event !== 'PreToolUse' || !matches(row, event.tool_name)) continue;
-      if (row.id === 'skill-guard' && (ev.toolName === 'edit' || ev.toolName === 'write')) continue;
-      const verdict = await runRow(row, event);
-      if (verdict.kind === 'deny') denial ??= verdict.reason;
-    }
-    if (denial) return { block: true, reason: denial };
+    const guarded = ev.toolName === 'edit' || ev.toolName === 'write';
+    const run = guarded ? rows.filter((row) => row.id !== 'skill-guard') : rows;
+    const verdict = await runRows(run, 'PreToolUse', toToolEvent(ev, 'PreToolUse'));
+    if (verdict.kind === 'deny') return { block: true, reason: verdict.reason };
     return undefined;
   });
 
