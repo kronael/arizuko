@@ -16,7 +16,6 @@ package store
 // TestAdvancingToACursorAlreadyHeldIsANoOpAndNotAnError drives that window.
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -230,15 +229,10 @@ func TestBumpEngagementWithNoFolderUnclaimsTheWindow(t *testing.T) {
 // has never seen must still end up with a row.
 func TestRecordingADirectChatOpensItsRow(t *testing.T) {
 	s := openEntities(t)
-	ctx := context.Background()
 	if err := s.SetChatIsGroup("slack:NEW", false); err != nil {
 		t.Fatal(err)
 	}
-	n, err := s.CountChats(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
+	if n := countItems(t, s, Chats, OwnerRoutd); n != 1 {
 		t.Fatalf("the partition holds %d chats, want 1: recording a direct chat left no row, "+
 			"so the instance has no record it saw the chat", n)
 	}

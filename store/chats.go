@@ -175,12 +175,6 @@ func (s *Store) InputCursorsBefore(ctx context.Context, before string) (map[stri
 	return out, nil
 }
 
-// CountChats answers how many chats the partition holds.
-func (s *Store) CountChats(ctx context.Context) (int, error) {
-	items, err := s.allChats(ctx)
-	return len(items), err
-}
-
 // MarkChatErrored records that a run on this chat failed outright. The flag
 // surfaces in inspection; it does not block a re-feed, because the cursor
 // advancing past the failed batch is the starvation guard.

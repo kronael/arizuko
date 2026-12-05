@@ -118,8 +118,8 @@ func TestAZeroRedemptionSpendsNothing(t *testing.T) {
 	if _, err := s.SpendRedemption(ctx, "github:bob", Redemption{}); err == nil {
 		t.Fatal("a redemption nobody read was accepted for spending")
 	}
-	if n, err := s.CountRedemptions(ctx, "github:bob"); err != nil || n != 1 {
-		t.Fatalf("%d redemptions left (err=%v), want the one that was never spent", n, err)
+	if n := countItems(t, s, InviteRedemptions, "github:bob"); n != 1 {
+		t.Fatalf("%d redemptions left, want the one that was never spent", n)
 	}
 }
 

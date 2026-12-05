@@ -383,15 +383,6 @@ func (s *Store) ReplayDeadLetter(ctx context.Context, m core.Message) (bool, err
 			Attrs: attrs})
 }
 
-// CountPendingOutbound answers how many rows still owe a delivery: the /status
-// surface's number.
-func (s *Store) CountPendingOutbound(ctx context.Context) (int, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageDelivery, Partition: core.MessageStatusPending, Project: []string{},
-	})
-	return len(items), err
-}
-
 func statusDeliveryAttrs(m core.Message) map[string]string {
 	attrs := map[string]string{attrDelChatJID: m.ChatJID, "next_attempt_at": core.TS(retry.Next(0, retry.Failure{Kind: "transient"}, m.Timestamp, time.Time{}).NextAt)}
 	if m.StatusRevision > 0 {

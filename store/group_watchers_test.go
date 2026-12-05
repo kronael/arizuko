@@ -1,7 +1,6 @@
 package store
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -94,8 +93,8 @@ func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
 			"folder as its SOURCE survived, so its messages reach whoever takes that path — "+
 			"or the surviving pair went with it", watched)
 	}
-	if n, err := s.CountGroupWatchers(context.Background()); err != nil || n != 1 {
-		t.Fatalf("%d subscriptions left (err=%v), want the one naming neither end", n, err)
+	if n := countItems(t, s, GroupWatchers, OwnerRoutd); n != 1 {
+		t.Fatalf("%d subscriptions left, want the one naming neither end", n)
 	}
 }
 
@@ -109,7 +108,7 @@ func TestAWatcherCoordinateCarryingTheSeparatorIsRefused(t *testing.T) {
 	if err := s.AddGroupWatcher("root", "child"+KeySep+"y"); err == nil {
 		t.Error("a source carrying the coordinate separator was accepted")
 	}
-	if n, err := s.CountGroupWatchers(context.Background()); err != nil || n != 0 {
-		t.Fatalf("%d items landed (err=%v); a refused coordinate wrote one anyway", n, err)
+	if n := countItems(t, s, GroupWatchers, OwnerRoutd); n != 0 {
+		t.Fatalf("%d items landed; a refused coordinate wrote one anyway", n)
 	}
 }

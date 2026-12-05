@@ -111,14 +111,3 @@ func (s *Store) watchedSources(ctx context.Context, observer string) ([]string, 
 	}
 	return out, nil
 }
-
-// CountGroupWatchers answers how many subscriptions exist.
-func (s *Store) CountGroupWatchers(ctx context.Context) (int, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: GroupWatchers, Partition: OwnerRoutd,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("read the group watchers: %w", err)
-	}
-	return len(items), nil
-}

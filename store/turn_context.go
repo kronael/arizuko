@@ -559,14 +559,3 @@ func (s *Store) SweepExpiredRunning(timeout time.Duration) (int64, error) {
 	}
 	return swept, nil
 }
-
-// CountTurnContexts answers how many turns are live.
-func (s *Store) CountTurnContexts(ctx context.Context) (int, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: TurnContexts, Partition: OwnerRoutd,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("read the turn contexts: %w", err)
-	}
-	return len(items), nil
-}

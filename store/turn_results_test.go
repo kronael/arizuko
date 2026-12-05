@@ -122,8 +122,8 @@ func TestACoordinateFieldCarryingTheSeparatorIsRefused(t *testing.T) {
 	if _, err := s.RecordTurnResult("g1", "msg"+KeySep+"1", "", "ok", "", TurnUsage{}); err == nil {
 		t.Error("a turn id carrying the coordinate separator was accepted")
 	}
-	if n, err := s.CountTurnResults(context.Background()); err != nil || n != 0 {
-		t.Fatalf("%d items landed (err=%v); a refused coordinate wrote one anyway", n, err)
+	if n := countItems(t, s, TurnResults, OwnerRoutd); n != 0 {
+		t.Fatalf("%d items landed; a refused coordinate wrote one anyway", n)
 	}
 }
 

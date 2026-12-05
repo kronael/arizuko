@@ -120,17 +120,6 @@ func (s *Store) SpendRedemption(ctx context.Context, userSub string, r Redemptio
 	return spent, nil
 }
 
-// CountRedemptions answers how many unspent redemptions one person holds.
-func (s *Store) CountRedemptions(ctx context.Context, userSub string) (int, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: InviteRedemptions, Partition: userSub,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("read %s's invite redemptions: %w", userSub, err)
-	}
-	return len(items), nil
-}
-
 // redemptionWrite renders the item a consumed subgroup invite records, so the
 // live path and the move build one shape.
 func redemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, error) {

@@ -879,25 +879,6 @@ func (s *Store) LatestSource(ctx context.Context, jid string) string {
 	return items[0].Attrs[attrMsgSource]
 }
 
-// CountMessages answers how many messages every chat holds.
-func (s *Store) CountMessages(ctx context.Context) (int, error) {
-	jids, err := s.ChatJIDs(ctx)
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, jid := range jids {
-		items, err := s.Obj().Query(ctx, objstore.Query{
-			Entity: Messages, Partition: jid, Project: []string{},
-		})
-		if err != nil {
-			return 0, fmt.Errorf("count %s's messages: %w", jid, err)
-		}
-		n += len(items)
-	}
-	return n, nil
-}
-
 // ChatActivity answers how many inbound rows a chat holds and when its newest
 // row of any kind landed: the two numbers an errored-chat listing shows beside
 // each chat.

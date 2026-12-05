@@ -222,10 +222,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 
 	// Messages present, full field fidelity (link_context survived).
 	dstMsgs := dstRoutd
-	n, err := dstMsgs.CountMessages(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
+	n := countMessages(t, dstMsgs, "web:atlas")
 	if n != 2 {
 		t.Errorf("messages after restore = %d, want 2", n)
 	}

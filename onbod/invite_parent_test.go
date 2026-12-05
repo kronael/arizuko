@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -70,11 +71,11 @@ func aclScopes(t *testing.T, db *store.Store, principal string) []string {
 
 func redemptionCount(t *testing.T, db *store.Store, sub string) int {
 	t.Helper()
-	n, err := db.CountRedemptions(t.Context(), sub)
+	items, err := db.Obj().Query(t.Context(), objstore.Query{Entity: store.InviteRedemptions, Partition: sub})
 	if err != nil {
 		t.Fatalf("invite_redemptions count: %v", err)
 	}
-	return n
+	return len(items)
 }
 
 // seedTenant creates a world that already belongs to someone else — the subtree

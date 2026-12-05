@@ -186,17 +186,6 @@ func (s *Store) ListTurnUsage(ctx context.Context, since string) ([]TurnUsage, e
 	return out, nil
 }
 
-// CountTurnResults answers how many turns hold an outcome.
-func (s *Store) CountTurnResults(ctx context.Context) (int, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: TurnResults, Partition: OwnerRoutd,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("read the turn results: %w", err)
-	}
-	return len(items), nil
-}
-
 // TurnFailure answers the agent's own report of why a turn failed, or "" when
 // it reported none. routd prefers it over the container's stderr tail when it
 // tells the user a turn died.

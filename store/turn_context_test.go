@@ -288,8 +288,8 @@ func TestATurnWithNoIdIsRefused(t *testing.T) {
 	if _, err := s.OpenTurnContext("", "demo", "", "tg:1", "u1", "", nil); err == nil {
 		t.Error("a turn with no id was bound")
 	}
-	if n, err := s.CountTurnContexts(context.Background()); err != nil || n != 0 {
-		t.Fatalf("%d turns landed (err=%v)", n, err)
+	if n := countItems(t, s, TurnContexts, OwnerRoutd); n != 0 {
+		t.Fatalf("%d turns landed", n)
 	}
 }
 

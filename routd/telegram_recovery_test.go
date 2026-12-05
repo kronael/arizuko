@@ -13,6 +13,8 @@ import (
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
@@ -87,10 +89,11 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			pending, err := db.CountPendingOutbound(t.Context())
+			owed, err := db.Obj().Query(t.Context(), objstore.Query{Entity: store.MessageDelivery, Partition: core.MessageStatusPending})
 			if err != nil {
 				t.Fatal(err)
 			}
+			pending := len(owed)
 			if recovery == "queued transient" {
 				if !strings.Contains(errText, "Retry scheduled") || !strings.Contains(errText, "do not send it again") || !check.Delivered || pending != 1 || len(sent()) != 1 {
 					t.Fatalf("router-owned retry lost: error=%q check=%+v pending=%d requests=%+v", errText, check, pending, sent())

@@ -204,7 +204,7 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 					queued[i].Body, want)
 			}
 		}
-		if n, _ := s.CountSystemMessages(ctx); n != 4 {
+		if n := countItems(t, s, SystemMessages, OwnerRoutd); n != 4 {
 			t.Errorf("the entity holds %d events, want 4", n)
 		}
 	})

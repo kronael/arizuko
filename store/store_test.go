@@ -495,11 +495,7 @@ func TestPutMessage_OwesNoDelivery(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := s.CountPendingOutbound(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n != 0 {
+	if n := countItems(t, s, MessageDelivery, core.MessageStatusPending); n != 0 {
 		t.Errorf("pending after a plain append = %d, want 0 (sent is the absence)", n)
 	}
 	dead, err := s.DeadLetters(ctx, "", 10)

@@ -116,17 +116,6 @@ func (s *Store) EnqueueSystemMessage(folder, source, kind, body string) error {
 	return nil
 }
 
-// CountSystemMessages answers how many events are queued across every folder.
-func (s *Store) CountSystemMessages(ctx context.Context) (int, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: SystemMessages, Partition: OwnerRoutd,
-	})
-	if err != nil {
-		return 0, fmt.Errorf("read the queued system events: %w", err)
-	}
-	return len(items), nil
-}
-
 // QueuedSystemMessages reads a folder's queue in the order it was written.
 func (s *Store) QueuedSystemMessages(ctx context.Context, folder string) ([]SystemMessage, error) {
 	if folder == "" {
