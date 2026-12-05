@@ -266,7 +266,7 @@ func (d *fakeDeliverer) FetchHistory(_ string, _ time.Time, _ int) ([]byte, erro
 // through the chat partition that holds it.
 func countBots(t *testing.T, db *DB, jid string) int {
 	t.Helper()
-	msgs, err := db.Store.MessagesSince(jid, time.Time{})
+	msgs, err := db.MessagesSince(jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

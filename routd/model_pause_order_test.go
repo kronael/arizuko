@@ -22,7 +22,7 @@ func TestModelPauseDueProbeDoesNotPostForWaitingInput(t *testing.T) {
 	for range 2 {
 		processPauseChat(t, l, "web:b")
 	}
-	rows, err := db.Store.MessagesSince("web:b", time.Time{})
+	rows, err := db.MessagesSince("web:b", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestModelPauseOrderedRootKeepsElevation(t *testing.T) {
 	}
 	pauseInput(t, db, "web:b", "older", "v", "first", time.Now().Add(-time.Second))
 	l.cmdRoot("web:a", "a", "root work", "u")
-	rows, err := db.Store.NewMessagesForChat(context.Background(), "web:a", "", 0)
+	rows, err := db.NewMessagesForChat(context.Background(), "web:a", "", 0)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("root input: %v %v", rows, err)
 	}

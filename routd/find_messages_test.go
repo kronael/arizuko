@@ -45,9 +45,9 @@ func TestOutboundMessagesAreSearchableAtStoredTimestamp(t *testing.T) {
 				Timestamp: now.Add(-time.Hour), BotMsg: true}
 			var err error
 			if failure {
-				_, err = db.Store.PutOutboundFailure(context.Background(), msg, retry.Failure{Kind: "transient"})
+				_, err = db.PutOutboundFailure(context.Background(), msg, retry.Failure{Kind: "transient"})
 			} else {
-				err = db.Store.PutOutbound(context.Background(), msg, core.MessageStatusSent)
+				err = db.PutOutbound(context.Background(), msg, core.MessageStatusSent)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -148,7 +148,7 @@ func TestObservingPutsTheMessageInTheFolderScope(t *testing.T) {
 	if hits := searched(t, db, "budget", "", "", "", 10); len(hits) != 0 {
 		t.Fatalf("an unrouted message answered the scope of every folder: %+v", hits)
 	}
-	if err := db.Store.MarkMessagesObserved(context.Background(), "atlas/eng", []core.Message{m}); err != nil {
+	if err := db.MarkMessagesObserved(context.Background(), "atlas/eng", []core.Message{m}); err != nil {
 		t.Fatal(err)
 	}
 	if hits := searched(t, db, "budget", "atlas", "", "", 10); len(hits) != 1 {

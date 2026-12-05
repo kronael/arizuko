@@ -50,13 +50,13 @@ func (l *Loop) WaitingChats(since time.Time) ([]WaitingChat, error) {
 	if _, err := l.db.Routes(); err != nil {
 		return nil, err
 	}
-	jids, err := l.db.Store.ChatJIDs(context.Background())
+	jids, err := l.db.ChatJIDs(context.Background())
 	if err != nil {
 		return nil, err
 	}
 	var out []WaitingChat
 	for _, jid := range jids {
-		human, asked, err := l.db.Store.LastHumanMessage(context.Background(), jid)
+		human, asked, err := l.db.LastHumanMessage(context.Background(), jid)
 		if err != nil {
 			return nil, err
 		}
@@ -64,7 +64,7 @@ func (l *Loop) WaitingChats(since time.Time) ([]WaitingChat, error) {
 		if !asked || human.Timestamp.Before(since) {
 			continue
 		}
-		reply, answered, err := l.db.Store.LastBotMessage(context.Background(), jid)
+		reply, answered, err := l.db.LastBotMessage(context.Background(), jid)
 		if err != nil {
 			return nil, err
 		}

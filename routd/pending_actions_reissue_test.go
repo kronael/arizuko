@@ -54,7 +54,7 @@ func TestRowInTheCursorSecondReachesTheDispatchFeed(t *testing.T) {
 
 	row := cursorSecondRow(t, db, chatJID)
 
-	msgs, err := db.Store.NewMessagesForChat(context.Background(), chatJID, db.GetAgentCursor(chatJID), 100)
+	msgs, err := db.NewMessagesForChat(context.Background(), chatJID, db.GetAgentCursor(chatJID), 100)
 	if err != nil {
 		t.Fatalf("messages since cursor: %v", err)
 	}

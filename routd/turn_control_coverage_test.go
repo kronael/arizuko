@@ -116,7 +116,7 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 	pauseInput(t, db, "web:b", "later", "v", "other backend", now.Add(time.Second))
 	processPauseChat(t, l, "web:b")
 	for _, jid := range []string{"slack:origin", "web:b"} {
-		msgs, err := db.Store.MessagesSince(jid, time.Time{})
+		msgs, err := db.MessagesSince(jid, time.Time{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,7 +140,7 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 			t.Fatalf("notice/typing destination %s: notices=%d stopped=%v", jid, n, stopped)
 		}
 	}
-	pending, err := db.Store.NewMessagesForChat(context.Background(), "web:b", db.GetAgentCursor("web:b"), 10)
+	pending, err := db.NewMessagesForChat(context.Background(), "web:b", db.GetAgentCursor("web:b"), 10)
 	if err != nil || len(pending) != 1 || pending[0].ID != "later" || db.GetAgentCursor("web:b") != "" || len(provider.runs) != 1 {
 		t.Fatalf("blocked input: pending=%+v runs=%d cursor=%q err=%v", pending, len(provider.runs), db.GetAgentCursor("web:b"), err)
 	}

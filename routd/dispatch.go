@@ -703,7 +703,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 
 		slog.Warn("run outcome error", "folder", folder, "turn_id", turnID, "err", out.Error,
 			"retry_count", tc.RetryCount)
-		_ = l.db.Store.MarkMessagesErrored(context.Background(), trigger)
+		_ = l.db.MarkMessagesErrored(context.Background(), trigger)
 		if err := l.db.MarkChatErrored(replyJID); err != nil {
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}

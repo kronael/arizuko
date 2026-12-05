@@ -293,7 +293,7 @@ func TestEnrich_TranscribesVoiceAttachment(t *testing.T) {
 		t.Errorf("downloaded file=%q want fake-ogg-audio", data)
 	}
 	// ...and the rewrite was persisted (later turns' observed context sees it).
-	got, _ := db.Store.MessagesSince("tg:1", time.Time{})
+	got, _ := db.MessagesSince("tg:1", time.Time{})
 	if len(got) != 1 || !strings.Contains(got[0].Content, "transcript=") {
 		t.Errorf("persisted row not enriched: %+v", got)
 	}
@@ -380,7 +380,7 @@ func TestObservedMessages_GetEnriched(t *testing.T) {
 	processChats(t, l)
 
 	// Verify: message should be enriched (attachment downloaded, content rewritten)
-	rows, _ := db.Store.MessagesSince("tg:123", time.Time{})
+	rows, _ := db.MessagesSince("tg:123", time.Time{})
 	if len(rows) == 0 {
 		t.Fatal("message not found")
 	}

@@ -54,7 +54,7 @@ func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
 	if !ok || row.PlatformID == "" {
 		t.Fatalf("delivered row: %+v", row)
 	}
-	pending, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(2*time.Hour), 100)
+	pending, err := db.PendingOutbound(context.Background(), time.Now().Add(2*time.Hour), 100)
 	if err != nil || len(pending) != 0 {
 		t.Fatalf("pending: %+v %v", pending, err)
 	}
@@ -125,7 +125,7 @@ func TestProgress_StaleSweepAfterEndDoesNotSend(t *testing.T) {
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+	rows, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("pending: %+v %v", rows, err)
 	}

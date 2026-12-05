@@ -26,7 +26,7 @@ func TestReplyExcerptReadsBack(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	msgs, err := db.Store.MessagesSince("telegram:user/1", time.Time{})
+	msgs, err := db.MessagesSince("telegram:user/1", time.Time{})
 	if err != nil || len(msgs) != 1 {
 		t.Fatalf("msgs=%v err=%v", msgs, err)
 	}

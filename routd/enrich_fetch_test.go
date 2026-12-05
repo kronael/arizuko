@@ -220,7 +220,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 		t.Fatalf("cursor advanced past the deferred message: %q", got)
 	}
 
-	rows, err := db.Store.NewMessagesForChat(context.Background(), "telegram:group/1", "", 10)
+	rows, err := db.NewMessagesForChat(context.Background(), "telegram:group/1", "", 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("read input: %v %v", rows, err)
 	}

@@ -27,7 +27,7 @@ func (nopRunner) Run(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, e
 // a harness whose queue is stopped.
 func processChats(t *testing.T, l *Loop) {
 	t.Helper()
-	jids, err := l.db.Store.ChatJIDs(context.Background())
+	jids, err := l.db.ChatJIDs(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

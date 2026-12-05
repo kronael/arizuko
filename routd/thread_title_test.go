@@ -98,12 +98,12 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	if _, message := callToolOverSock(t, sock, "reply", args); !strings.Contains(message, "do not send it again") {
 		t.Fatalf("transient failure not queued: %q", message)
 	}
-	pending, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+	pending, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
 	if err != nil || len(pending) != 1 || pending[0].Title != args["title"] || pending[0].Topic != "root-1" {
 		t.Fatalf("pending title and placement: %+v %v", pending, err)
 	}
 	loop.retryOutbound(time.Now().Add(time.Hour), pending[0])
-	if pending, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(2*time.Hour), 100); err != nil || len(pending) != 0 {
+	if pending, err := db.PendingOutbound(context.Background(), time.Now().Add(2*time.Hour), 100); err != nil || len(pending) != 0 {
 		t.Fatalf("retry did not finish: %+v %v", pending, err)
 	}
 	mu.Lock()

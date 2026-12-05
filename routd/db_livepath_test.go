@@ -46,7 +46,7 @@ func msgByID(t *testing.T, d *DB, chatJID, id string) core.Message {
 // chatMessages reads a chat's whole history, oldest first.
 func chatMessages(t *testing.T, d *DB, chatJID string) []core.Message {
 	t.Helper()
-	msgs, err := d.Store.MessagesSince(chatJID, time.Time{})
+	msgs, err := d.MessagesSince(chatJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

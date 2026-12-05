@@ -86,7 +86,7 @@ func TestCronFireOpensAnUnclassifiedChat(t *testing.T) {
 		t.Fatalf("cron fire: status %d: %s", rec.Code, rec.Body.String())
 	}
 	appendAccepted(t, srv, jid)
-	jids, err := db.Store.ChatJIDs(context.Background())
+	jids, err := db.ChatJIDs(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,7 +40,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 		t.Run(status, func(t *testing.T) {
 			db, l, p, _ := pauseFixture(t)
 			pauseInput(t, db, "web:a", "held", "u", "saved", time.Now())
-			msgs, err := db.Store.NewMessagesForChat(context.Background(), "web:a", "", 0)
+			msgs, err := db.NewMessagesForChat(context.Background(), "web:a", "", 0)
 			if err != nil {
 				t.Fatal(err)
 			}

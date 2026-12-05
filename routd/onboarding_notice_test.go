@@ -26,7 +26,7 @@ func TestRouteMissOnboardingNotice(t *testing.T) {
 		loop.routeMiss(chat, []core.Message{{ID: id, ChatJID: chat, Sender: "telegram:user/7", Timestamp: time.Now()}}, resolution{})
 	}
 	pending := func() []store.PendingMessage {
-		rows, err := db.Store.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+		rows, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
 		if err != nil {
 			t.Fatal(err)
 		}

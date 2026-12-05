@@ -528,7 +528,7 @@ func (s *Server) handleOutbound(w http.ResponseWriter, r *http.Request) {
 	}
 	pid, sendErr := s.deliver.SendVia(req.Channel, req.JID, req.Text)
 	if sendErr != nil {
-		decision, err := s.db.Store.PutOutboundFailure(context.Background(), row, retry.Failure{Kind: "permanent"})
+		decision, err := s.db.PutOutboundFailure(context.Background(), row, retry.Failure{Kind: "permanent"})
 		if err != nil {
 			writeErr(w, 400, "delivery_failed", fmt.Sprintf("%v; recording delivery failure: %v", sendErr, err))
 			return
@@ -537,7 +537,7 @@ func (s *Server) handleOutbound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row.PlatformID = pid
-	if err := s.db.Store.PutOutbound(context.Background(), row, core.MessageStatusSent); err != nil {
+	if err := s.db.PutOutbound(context.Background(), row, core.MessageStatusSent); err != nil {
 		slog.Error("outbound row not stored", "jid", req.JID, "sender", sub, "err", err)
 	}
 	writeJSON(w, 200, apiv1.OK{OK: true})

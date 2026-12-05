@@ -32,7 +32,7 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 	if strings.Contains(dl.sends[0].text, "🤖") {
 		t.Fatalf("an opener was posted: %+v", dl.sends)
 	}
-	rows, err := db.Store.MessagesSince(progressJID, time.Time{})
+	rows, err := db.MessagesSince(progressJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

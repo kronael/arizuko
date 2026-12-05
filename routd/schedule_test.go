@@ -187,7 +187,7 @@ func TestScheduleRestartRefiresClaimedTask(t *testing.T) {
 	if state := restart(); state.Fired != 1 || state.Err != "" {
 		t.Fatalf("first restart = %+v", state)
 	}
-	msgs, err := db.Store.MessagesSince("main", time.Time{})
+	msgs, err := db.MessagesSince("main", time.Time{})
 	if err != nil || len(msgs) != 1 || msgs[0].ID != id || msgs[0].Content != "first" {
 		t.Fatalf("messages = %+v, %v", msgs, err)
 	}

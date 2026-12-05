@@ -147,7 +147,7 @@ func TestModelPauseNoticeDurableBeyondAppendWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	msgs, err := db.Store.MessagesSince("web:a", time.Time{})
+	msgs, err := db.MessagesSince("web:a", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,14 +157,14 @@ func TestModelPauseNoticeDurableBeyondAppendWindow(t *testing.T) {
 			n++
 		}
 	}
-	pending, err := db.Store.PendingOutbound(t.Context(), time.Now().Add(time.Hour), 500)
+	pending, err := db.PendingOutbound(t.Context(), time.Now().Add(time.Hour), 500)
 	if err != nil || n != 1 || len(pending) != 1 {
 		t.Fatalf("notices=%d pending=%d %v", n, len(pending), err)
 	}
 	dl.failSend = false
 	l.nextRetryAt = time.Time{}
 	l.maybeRetryOutbound(time.Now().Add(time.Hour))
-	if pending, err := db.Store.PendingOutbound(t.Context(), time.Now().Add(2*time.Hour), 500); err != nil || len(pending) != 0 {
+	if pending, err := db.PendingOutbound(t.Context(), time.Now().Add(2*time.Hour), 500); err != nil || len(pending) != 0 {
 		t.Fatalf("notice did not retry: %+v %v", pending, err)
 	}
 }

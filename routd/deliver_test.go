@@ -378,7 +378,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 	if status != core.MessageStatusFailed {
 		t.Fatalf("refused outbound row status=%q, want failed", status)
 	}
-	if rows, _ := db.Store.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 10); len(rows) != 0 {
+	if rows, _ := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 10); len(rows) != 0 {
 		t.Fatalf("dead-lettered outbound row is in the retry feed: %+v", rows)
 	}
 	rec = doJSON(t, h, "POST", "/v1/outbound", "", apiv1.OutboundRequest{JID: "atlas", Text: "no channel"})
@@ -405,7 +405,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 // appended.
 func outboundRowOf(t *testing.T, db *DB, jid string) core.Message {
 	t.Helper()
-	msgs, err := db.Store.MessagesSince(jid, time.Time{})
+	msgs, err := db.MessagesSince(jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

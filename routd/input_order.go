@@ -71,7 +71,7 @@ func modelInputBefore(a, b core.Message) bool {
 }
 
 func (l *Loop) pendingBatch(jid, cursor string, limit int) ([]core.Message, batchResolution, error) {
-	msgs, err := l.db.Store.NewMessagesForChat(context.Background(), jid, cursor, limit)
+	msgs, err := l.db.NewMessagesForChat(context.Background(), jid, cursor, limit)
 	if err != nil || newestUserIdx(msgs) < 0 {
 		return msgs, batchResolution{}, err
 	}

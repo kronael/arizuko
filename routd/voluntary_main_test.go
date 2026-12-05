@@ -238,7 +238,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	if !db.TurnResultRecorded("demo", "first") || db.TurnResultRecorded("demo", "second") {
 		t.Fatalf("follow-up completed before refeed\n%s", outputs)
 	}
-	pending, err := db.Store.NewMessagesForChat(context.Background(), "telegram:1", db.GetAgentCursor("telegram:1"), pollBatch)
+	pending, err := db.NewMessagesForChat(context.Background(), "telegram:1", db.GetAgentCursor("telegram:1"), pollBatch)
 	latest := newestUserIdx(pending)
 	if err != nil || latest < 0 || pending[latest].ID != "second" {
 		t.Fatalf("follow-up not retained above the cursor: pending=%+v err=%v", pending, err)

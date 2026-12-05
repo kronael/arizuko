@@ -75,7 +75,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 	if len(deliver.sends)+len(deliver.docs)+len(deliver.voices)+deliver.posts+deliver.forward+deliver.quote+deliver.repost != 0 {
 		t.Fatal("muted creation reached deliverer")
 	}
-	rows, err := db.Store.MessagesSince(jid, time.Time{})
+	rows, err := db.MessagesSince(jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestMutedOutboundReplay(t *testing.T) {
 	d := &recDeliverer{failSend: true}
 	s := NewServer(db, nil, d, nil, 0, "")
 	m := core.Message{ID: "muted-replay", ChatJID: "slack:foreign", Sender: "demo", RoutedTo: "demo", Content: "x", Timestamp: time.Now().UTC(), BotMsg: true}
-	if err := db.Store.PutOutbound(context.Background(), m, core.MessageStatusPending); err != nil {
+	if err := db.PutOutbound(context.Background(), m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	pending := pendingDeliveryForTest(t, db, m)

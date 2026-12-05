@@ -257,7 +257,7 @@ func TestTopicPrefix(t *testing.T) {
 		t.Fatalf("topic row sender = %q (%q), want the original sender u (Una)",
 			topicRow.Sender, topicRow.Name)
 	}
-	pending, err := db.Store.NewMessagesForChat(context.Background(), chat, db.GetAgentCursor(chat), 10)
+	pending, err := db.NewMessagesForChat(context.Background(), chat, db.GetAgentCursor(chat), 10)
 	if err != nil {
 		t.Fatalf("read pending: %v", err)
 	}
@@ -477,7 +477,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 		t.Fatal("/new did not clear session")
 	}
 	// the synthetic followup landed as a fresh inbound.
-	msgs, err := db.Store.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
+	msgs, err := db.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
 	if err != nil {
 		t.Fatal(err)
 	}

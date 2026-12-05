@@ -616,10 +616,10 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		},
 		PutMessage: func(m core.Message) error { return s.putAgentMessage(t, m) },
 		PutOutbound: func(m core.Message, status string) error {
-			return s.db.Store.PutOutbound(context.Background(), m, status)
+			return s.db.PutOutbound(context.Background(), m, status)
 		},
 		PutOutboundFailure: func(m core.Message, failure retry.Failure) (retry.Decision, error) {
-			return s.db.Store.PutOutboundFailure(context.Background(), m, failure)
+			return s.db.PutOutboundFailure(context.Background(), m, failure)
 		},
 		GetLastReplyID: s.db.LastReplyID,
 		SetLastReply:   s.db.SetLastReply,
