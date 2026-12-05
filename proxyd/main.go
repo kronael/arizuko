@@ -853,10 +853,8 @@ func (s *server) tryAuth(r *http.Request) *http.Request {
 	if s.ks == nil {
 		return nil
 	}
-	if hdr := r.Header.Get("Authorization"); strings.HasPrefix(hdr, "Bearer ") {
-		if sub, err := auth.VerifyHTTP(r, s.ks); err == nil {
-			return s.setUserHeaders(r, sub.Sub, sub.Extra["name"], s.groupsForSub(sub.Sub))
-		}
+	if sub, err := auth.VerifyHTTP(r, s.ks); err == nil {
+		return s.setUserHeaders(r, sub.Sub, sub.Extra["name"], s.groupsForSub(sub.Sub))
 	}
 	return nil
 }
