@@ -77,8 +77,9 @@ sends none ends the session at its first result. ant holds each `result`
 frame and delivers the last one, so `submit_turn` runs once per run, at the
 end of the session. While the session waits on a task, ant moves the steer
 spool into the prompt stream as `<user-steering>`, because no tool hook runs
-then. A Stop that lists background tasks skips `check_turn`; the reply-owed
-check runs on the Stop that lists none.
+then. A Stop that lists a running background Agent skips `check_turn`, because
+the session stays open and a later Stop runs it; every other Stop runs the
+reply-owed check, a Stop with only a shell or Monitor running included.
 
 Harness independence lives at the **process boundary**: the agent tool
 surface + `submit_turn` on the unix socket routd serves is a wire

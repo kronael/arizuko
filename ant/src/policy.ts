@@ -27,7 +27,7 @@ export interface ToolEvent {
   tool_response?: unknown;
   stop_hook_active?: boolean;
   // claude's Stop input lists the tasks still running; codex and pi never send it.
-  background_tasks?: unknown[];
+  background_tasks?: { type?: string }[];
   // claude fires its hooks for a subagent's tool calls too and names the subagent here.
   agent_id?: string;
 }

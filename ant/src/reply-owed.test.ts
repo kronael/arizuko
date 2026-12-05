@@ -17,8 +17,8 @@ test('reply owed skips recursive Stop and unbound turns', async () => {
   expect(calls).toBe(0);
 });
 
-/** A Stop while background tasks run is a pause, not the end: allowed, no check. An empty list or an absent field (codex) checks. */
-test('reply owed allows a Stop while background tasks run', async () => {
+/** A Stop while a background Agent runs is a pause, not the end: allowed, no check. An empty list or an absent field (codex) checks. */
+test('reply owed allows a Stop while a background Agent runs', async () => {
   let calls = 0;
   const check = async () => { calls++; return { nudge: 'deliver' }; };
   const policy = replyOwed('t1', check);
@@ -30,13 +30,23 @@ test('reply owed allows a Stop while background tasks run', async () => {
   expect(calls).toBe(2);
 });
 
-/** The Stop hook input's background_tasks reaches the policy through claudeHooks: tasks running -> no block, none -> block. */
+/** A background shell or Monitor does not hold the session, so its Stop can be the last one: the check runs (L999). */
+test('reply owed checks a Stop while a background shell or Monitor runs', async () => {
+  const policy = replyOwed('t1', async () => ({ nudge: 'deliver' }));
+  for (const type of ['shell', 'monitor']) {
+    const tasks = [{ id: 'b1', type, status: 'running', description: 'sleep 600' }];
+    expect(await policy({ ...event, background_tasks: tasks })).toEqual({ kind: 'deny', reason: 'deliver' });
+  }
+});
+
+/** The Stop hook input's background_tasks reaches the policy through claudeHooks: an Agent running -> no block, a shell or none -> block. */
 test('claudeHooks hands background_tasks from the Stop input to reply-owed', async () => {
   const row = { id: 'reply-owed', event: 'Stop' as const, run: replyOwed('t1', async () => ({ nudge: 'deliver' })) };
   const hook = claudeHooks([row]).Stop[0].hooks[0];
   const stop = { hook_event_name: 'Stop', session_id: 's', cwd: '/tmp', transcript_path: '/tmp/fixture', stop_hook_active: false };
   const ctx = { signal: new AbortController().signal };
-  expect(await hook({ ...stop, background_tasks: [{ id: 'a1' }] } as never, undefined, ctx)).toEqual({});
+  expect(await hook({ ...stop, background_tasks: [{ id: 'a1', type: 'subagent' }] } as never, undefined, ctx)).toEqual({});
+  expect(await hook({ ...stop, background_tasks: [{ id: 'b1', type: 'shell' }] } as never, undefined, ctx)).toEqual({ decision: 'block', reason: 'deliver' });
   expect(await hook({ ...stop, background_tasks: [] } as never, undefined, ctx)).toEqual({ decision: 'block', reason: 'deliver' });
 });
 
