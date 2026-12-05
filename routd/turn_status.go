@@ -28,44 +28,19 @@ const (
 	progressInterval = 5 * time.Second
 )
 
+var progressMarkup = strings.NewReplacer("@", "＠", "*", "∗", "_", "＿", "`", "｀", "~", "～",
+	"[", "［", "]", "］", "(", "（", ")", "）", "<", "＜", ">", "＞", "#", "＃", `\`, "＼")
+
 func safeProgressText(text string) string {
-	return strings.Map(func(r rune) rune {
+	return progressMarkup.Replace(strings.Map(func(r rune) rune {
 		if unicode.Is(unicode.Cf, r) {
 			return -1
 		}
 		if unicode.IsControl(r) || unicode.IsSpace(r) {
 			return ' '
 		}
-		switch r {
-		case '@':
-			return '＠'
-		case '*':
-			return '∗'
-		case '_':
-			return '＿'
-		case '`':
-			return '｀'
-		case '~':
-			return '～'
-		case '[':
-			return '［'
-		case ']':
-			return '］'
-		case '(':
-			return '（'
-		case ')':
-			return '）'
-		case '<':
-			return '＜'
-		case '>':
-			return '＞'
-		case '#':
-			return '＃'
-		case '\\':
-			return '＼'
-		}
 		return r
-	}, text)
+	}, text))
 }
 
 func cutProgress(text string, budget int) string {
