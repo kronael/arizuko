@@ -71,7 +71,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		return map[string]any{"tokens": out}, nil
 
 	case routeTokensActionIssueChat, routeTokensActionIssueHook:
-		target := strings.TrimSpace(argString(x.Args, "target_folder"))
+		target := strings.TrimSpace(x.Args.Str("target_folder"))
 		if target == "" {
 			target = folder
 		}
@@ -81,11 +81,11 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if x.Surface == audit.SurfaceREST && !groupfolder.Contains(folder, target) {
 			return nil, resreg.Errorf(http.StatusForbidden, "target_folder must equal or descend from owner_folder")
 		}
-		suffix := strings.TrimSpace(argString(x.Args, "jid_suffix"))
+		suffix := strings.TrimSpace(x.Args.Str("jid_suffix"))
 		kind, source := "chat", ""
 		if x.Action == routeTokensActionIssueHook {
 			kind = "hook"
-			source = strings.TrimSpace(argString(x.Args, "source_label"))
+			source = strings.TrimSpace(x.Args.Str("source_label"))
 			if source == "" {
 				return nil, resreg.Errorf(http.StatusBadRequest, "source_label required")
 			}
@@ -95,7 +95,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		raw, err := s.db.MintRouteTokenInto(ctx, x.Writes, jid, folder, target,
-			strings.TrimSpace(argString(x.Args, "context")))
+			strings.TrimSpace(x.Args.Str("context")))
 		if errors.Is(err, store.ErrRouteTokenTargetTaken) {
 			return nil, resreg.Errorf(http.StatusConflict, "%v", err)
 		}
@@ -115,7 +115,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 	case routeTokensActionIssuePair:
 		// owner_folder is the folder the JID ROUTES to — the same value the
 		// Gate authorized the caller against, so the two cannot disagree.
-		jid := strings.TrimSpace(argString(x.Args, "jid"))
+		jid := strings.TrimSpace(x.Args.Str("jid"))
 		target, err := pairingTargetFolder(s.db, jid)
 		if err != nil {
 			return nil, err
@@ -126,7 +126,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 				"cannot mint a pairing link: WEB_HOST is unset, so there is no URL to hand out")
 		}
 		sender, err := pairingSender(ctx, s.db, jid,
-			strings.TrimSpace(argString(x.Args, "sender")))
+			strings.TrimSpace(x.Args.Str("sender")))
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		return map[string]any{"url": base + "/pair/" + raw, "jid": jid}, nil
 
 	case routeTokensActionRevoke:
-		jid := strings.TrimSpace(argString(x.Args, "jid"))
+		jid := strings.TrimSpace(x.Args.Str("jid"))
 		if jid == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "jid required")
 		}
@@ -168,14 +168,14 @@ func (s *Server) routeTokensPostBuild(folder, callerSub string, authorize author
 		target := folder
 		switch x.Action {
 		case routeTokensActionIssueChat, routeTokensActionIssueHook:
-			if t := strings.TrimSpace(argString(x.Args, "target_folder")); t != "" {
+			if t := strings.TrimSpace(x.Args.Str("target_folder")); t != "" {
 				target = t
 			}
 		case routeTokensActionIssuePair:
 			// A pairing names an EXISTING chat, so its target is where that chat
 			// routes — the containment outbound `send` applies (ipc.authorizeJID).
 			var err error
-			if target, err = pairingTargetFolder(s.db, strings.TrimSpace(argString(x.Args, "jid"))); err != nil {
+			if target, err = pairingTargetFolder(s.db, strings.TrimSpace(x.Args.Str("jid"))); err != nil {
 				return err
 			}
 		}

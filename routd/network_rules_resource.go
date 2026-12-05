@@ -61,7 +61,7 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 		// One rule grammar for every write path (match.ValidEntry, egress/README.md § Validation).
 		// Bare * is rejected BEFORE the shared grammar: opening all egress is an
 		// operator decision, not an agent grant.
-		raw := argString(x.Args, "host")
+		raw := x.Args.Str("host")
 		if raw == "*" {
 			return nil, resreg.Errorf(http.StatusBadRequest,
 				"opening all egress is an operator decision, not an agent grant")
@@ -80,7 +80,7 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 	case networkActionDeny:
 		folder := networkTargetFolder(x.Args, x.Caller.Folder)
 		// Normalized as allow stores it, so the same syntax removes it.
-		host := match.NormalizeEntry(argString(x.Args, "host"))
+		host := match.NormalizeEntry(x.Args.Str("host"))
 		if host == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "host required")
 		}
@@ -97,7 +97,7 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 // else the socket folder. Shared by the Gate and the handler so they cannot
 // drift; list declares no `folder` arg.
 func networkTargetFolder(args resreg.Args, socketFolder string) string {
-	if f := argString(args, "folder"); f != "" {
+	if f := args.Str("folder"); f != "" {
 		return f
 	}
 	return socketFolder

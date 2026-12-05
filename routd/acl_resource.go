@@ -65,7 +65,7 @@ func (s *Server) aclRESTGate(x resreg.Execution, _ string, _ map[string]string) 
 	if !hasAnyScope(x.Caller.Scopes(), []string{"acl:write"}) {
 		return resreg.Errorf(http.StatusForbidden, "missing scope acl:write")
 	}
-	if !ownsFolder(x.Caller.Folder, argString(x.Args, "scope")) {
+	if !ownsFolder(x.Caller.Folder, x.Args.Str("scope")) {
 		return resreg.Errorf(http.StatusForbidden, "scope outside caller subtree")
 	}
 	return nil
@@ -74,7 +74,7 @@ func (s *Server) aclRESTGate(x resreg.Execution, _ string, _ map[string]string) 
 func (s *Server) aclHandler(ctx context.Context, x resreg.Execution, check grantCheck) (any, error) {
 	switch x.Action {
 	case resreg.ActionList:
-		gf := argString(x.Args, "folder")
+		gf := x.Args.Str("folder")
 		if gf == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "folder required")
 		}
@@ -159,10 +159,10 @@ func proveACL(x resreg.Execution, check grantCheck, row core.ACLRow, remove bool
 // aclPostBuild mounts the ACL tools with the turn’s policy and visibility.
 func (s *Server) aclPostBuild(folder, callerSub string, authorize authorizeFn, visible func(string) bool, t turnMCP) func(*mcpserver.MCPServer) {
 	res := s.aclResource(func(x resreg.Execution, m auth.Mutation) (objstore.Version, error) {
-		return auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{Action: "mcp:" + aclMCPNames[x.Action], Scope: argString(x.Args, "scope")}, m)
+		return auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{Action: "mcp:" + aclMCPNames[x.Action], Scope: x.Args.Str("scope")}, m)
 	})
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
-		if x.Action == resreg.ActionList && !authorize(argString(x.Args, "folder"), "mcp:"+aclMCPNames[x.Action], nil) {
+		if x.Action == resreg.ActionList && !authorize(x.Args.Str("folder"), "mcp:"+aclMCPNames[x.Action], nil) {
 			return resreg.Errorf(http.StatusForbidden, "list_acl: not permitted")
 		}
 		return nil
@@ -217,11 +217,11 @@ func NonCanonicalWarning(ident IdentityResolver, principal string) string {
 // `predicate=""` to match.
 func aclArgsRow(args resreg.Args) core.ACLRow {
 	return core.ACLRow{
-		Principal:   argString(args, "principal"),
-		Action:      argString(args, "action"),
-		Scope:       argString(args, "scope"),
-		Effect:      argString(args, "effect"),
-		Params:      argString(args, "params"),
+		Principal:   args.Str("principal"),
+		Action:      args.Str("action"),
+		Scope:       args.Str("scope"),
+		Effect:      args.Str("effect"),
+		Params:      args.Str("params"),
 		GrantOption: args.Bool("grant_option"),
 	}
 }

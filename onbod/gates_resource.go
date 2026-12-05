@@ -109,7 +109,7 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 		return map[string]any{"gates": out}, nil
 
 	case resreg.ActionUpdate:
-		gate := argString(x.Args, "gate")
+		gate := x.Args.Str("gate")
 		if gate == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "gate required")
 		}
@@ -127,7 +127,7 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 		// "no such gate" this surface gets — declared here because it reaches the
 		// caller from the batch. Dropping it answered 200 {"ok":true} over zero
 		// rows (BUGS L268).
-		if err := st.SetGateInto(x.Writes, gate, argInt(x.Args, "limit_per_day"), enabled,
+		if err := st.SetGateInto(x.Writes, gate, int(x.Args.Int("limit_per_day")), enabled,
 			resreg.Errorf(http.StatusNotFound,
 				"no gate %q: send limit_per_day to open one", gate)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
@@ -136,7 +136,7 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 		return map[string]bool{"ok": true}, nil
 
 	case resreg.ActionDelete:
-		gate := argString(x.Args, "gate")
+		gate := x.Args.Str("gate")
 		if gate == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "gate required")
 		}
@@ -147,23 +147,6 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 		return map[string]bool{"ok": true}, nil
 	}
 	return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)
-}
-
-// argString reads a string arg (path values + string body fields land as string).
-func argString(args resreg.Args, key string) string {
-	s, _ := args[key].(string)
-	return s
-}
-
-// argInt reads an int arg (JSON numbers decode to float64 through resreg's Args).
-func argInt(args resreg.Args, key string) int {
-	switch v := args[key].(type) {
-	case float64:
-		return int(v)
-	case int:
-		return v
-	}
-	return 0
 }
 
 // hasAnyScope reports whether held satisfies any of the "resource:verb" wants

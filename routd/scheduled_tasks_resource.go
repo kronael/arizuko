@@ -58,7 +58,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 			return nil, err
 		}
 
-		if st := argString(x.Args, "status"); st != "" {
+		if st := x.Args.Str("status"); st != "" {
 			kept := tasks[:0]
 			for _, t := range tasks {
 				if t.Status == st {
@@ -70,8 +70,8 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		return tasks, nil
 
 	case tasksActionSchedule:
-		targetJid := argString(x.Args, "targetJid")
-		contextMode := argString(x.Args, "contextMode")
+		targetJid := x.Args.Str("targetJid")
+		contextMode := x.Args.Str("contextMode")
 		if contextMode != "isolated" {
 			contextMode = "group"
 		}
@@ -87,14 +87,14 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		if err := contain(x.Caller, tasksActionSchedule, targetFolder); err != nil {
 			return nil, err
 		}
-		if argString(x.Args, "cron") == "" {
+		if x.Args.Str("cron") == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "cron required: a cron expression, an interval in ms, or an RFC3339 time")
 		}
-		nextRun, cronStore, err := core.ParseTaskSchedule(argString(x.Args, "cron"))
+		nextRun, cronStore, err := core.ParseTaskSchedule(x.Args.Str("cron"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		prompt := argString(x.Args, "prompt")
+		prompt := x.Args.Str("prompt")
 
 		if cronStore != "" {
 			for _, t := range s.db.Tasks(targetFolder, false) {
@@ -114,7 +114,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		return map[string]any{"taskId": taskID, "owner": targetFolder}, nil
 
 	case tasksActionPause, tasksActionResume, tasksActionCancel:
-		taskID := argString(x.Args, "taskId")
+		taskID := x.Args.Str("taskId")
 		task, ok := s.db.GetTask(taskID)
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "task not found")
@@ -141,7 +141,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 
 	case resreg.ActionGet:
 
-		task, ok := s.db.GetTask(argString(x.Args, "taskId"))
+		task, ok := s.db.GetTask(x.Args.Str("taskId"))
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "task not found")
 		}
@@ -152,7 +152,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 
 	case tasksActionPatch:
 
-		taskID := argString(x.Args, "taskId")
+		taskID := x.Args.Str("taskId")
 		task, ok := s.db.GetTask(taskID)
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "task not found")
@@ -160,8 +160,8 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		if err := contain(x.Caller, tasksActionPatch, task.Owner); err != nil {
 			return nil, err
 		}
-		status := argString(x.Args, "status")
-		nextRun := argString(x.Args, "next_run")
+		status := x.Args.Str("status")
+		nextRun := x.Args.Str("next_run")
 		if status == "" && nextRun == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "status or next_run required")
 		}

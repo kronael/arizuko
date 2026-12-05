@@ -65,15 +65,15 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 	s := a.st
 	switch x.Action {
 	case resreg.ActionList:
-		rows, err := s.ListOnboarding(argString(x.Args, "status"))
+		rows, err := s.ListOnboarding(x.Args.Str("status"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		return map[string]any{"onboarding": rows}, nil
 
 	case resreg.ActionCreate:
-		jid := argString(x.Args, "jid")
-		sender := argString(x.Args, "sender")
+		jid := x.Args.Str("jid")
+		sender := x.Args.Str("sender")
 		if jid == "" || sender == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "jid and sender required")
 		}
@@ -84,7 +84,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		return map[string]bool{"ok": true, "created": created}, nil
 
 	case resreg.Action("approve"):
-		jid := argString(x.Args, "jid")
+		jid := x.Args.Str("jid")
 		if jid == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "jid required")
 		}
@@ -96,7 +96,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		return map[string]bool{"ok": true}, nil
 
 	case resreg.Action("reprompt"):
-		jid := argString(x.Args, "jid")
+		jid := x.Args.Str("jid")
 		if jid == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "jid required")
 		}
@@ -112,7 +112,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		return map[string]bool{"ok": true}, nil
 
 	case resreg.ActionDelete:
-		jid := argString(x.Args, "jid")
+		jid := x.Args.Str("jid")
 		if jid == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "jid required")
 		}

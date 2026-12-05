@@ -70,7 +70,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 	st := a.st
 	switch x.Action {
 	case resreg.ActionList:
-		invs, err := st.ListInvites(argString(x.Args, "issued_by"))
+		invs, err := st.ListInvites(x.Args.Str("issued_by"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -88,7 +88,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 		return toInviteCreatedJSON(inv, rawToken), nil
 
 	case resreg.ActionDelete:
-		ref := argString(x.Args, "ref")
+		ref := x.Args.Str("ref")
 		if ref == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "ref required")
 		}
@@ -118,20 +118,20 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 // inline.
 func bufferInvite(st *store.Store, ws *store.WriteSet,
 	args resreg.Args) (store.Invite, string, error) {
-	issuedBySub := argString(args, "issued_by_sub")
+	issuedBySub := args.Str("issued_by_sub")
 	if issuedBySub == "" {
 		issuedBySub = "onbod"
 	}
 	var expiresAt *time.Time
-	if s := argString(args, "expires_at"); s != "" {
+	if s := args.Str("expires_at"); s != "" {
 		t, err := time.Parse(time.RFC3339, s)
 		if err != nil {
 			return store.Invite{}, "", resreg.Errorf(http.StatusBadRequest, "expires_at: %v", err)
 		}
 		expiresAt = &t
 	}
-	inv, token, err := store.MintInvite(argString(args, "target_glob"), issuedBySub,
-		argInt(args, "max_uses"), expiresAt)
+	inv, token, err := store.MintInvite(args.Str("target_glob"), issuedBySub,
+		int(args.Int("max_uses")), expiresAt)
 	if err != nil {
 		return store.Invite{}, "", resreg.Errorf(http.StatusBadRequest, "%v", err)
 	}

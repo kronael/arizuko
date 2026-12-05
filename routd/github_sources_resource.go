@@ -57,12 +57,12 @@ func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (
 		if folder == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "owner_folder required")
 		}
-		key, err := store.GitHubSourceKey(strings.TrimSpace(argString(x.Args, "kind")),
-			strings.TrimSpace(argString(x.Args, "name")))
+		key, err := store.GitHubSourceKey(strings.TrimSpace(x.Args.Str("kind")),
+			strings.TrimSpace(x.Args.Str("name")))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		target := strings.TrimSpace(argString(x.Args, "target_folder"))
+		target := strings.TrimSpace(x.Args.Str("target_folder"))
 		if target == "" {
 			target = folder
 		}
@@ -89,7 +89,7 @@ func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (
 		return map[string]any{"source": key, "url": url, "secret": secret}, nil
 
 	case githubSourcesActionRevoke:
-		key := strings.TrimSpace(argString(x.Args, "source"))
+		key := strings.TrimSpace(x.Args.Str("source"))
 		if _, _, err := store.ParseGitHubSourceKey(key); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
@@ -131,7 +131,7 @@ func (s *Server) githubSourcesPostBuild(folder, callerSub string, authorize auth
 			if !authorize("**", "admin", nil) {
 				return resreg.Errorf(http.StatusForbidden, "operator access required")
 			}
-			if t := strings.TrimSpace(argString(x.Args, "target_folder")); t != "" {
+			if t := strings.TrimSpace(x.Args.Str("target_folder")); t != "" {
 				target = t
 			}
 		}

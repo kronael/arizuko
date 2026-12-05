@@ -47,8 +47,8 @@ func (s *Server) secretsAuthz(c resreg.Caller, _ resreg.Action, args resreg.Args
 	if !hasAnyScope(c.Scopes(), []string{"secrets:write"}) {
 		return "", nil, resreg.Errorf(http.StatusForbidden, "missing scope secrets:write")
 	}
-	scopeID := argString(args, "scope_id")
-	switch store.SecretScope(argString(args, "scope")) {
+	scopeID := args.Str("scope_id")
+	switch store.SecretScope(args.Str("scope")) {
 	case store.ScopeFolder:
 		if !ownsFolder(c.Claims["jwt_folder"], scopeID) {
 			return "", nil, resreg.Errorf(http.StatusForbidden, "secret scope outside caller subtree: %s", scopeID)
@@ -64,12 +64,12 @@ func (s *Server) secretsAuthz(c resreg.Caller, _ resreg.Action, args resreg.Args
 // secretsHandler runs the two writes through the audited, sealing store
 // methods: create seals + upserts; delete 404s when absent.
 func (s *Server) secretsHandler(_ context.Context, x resreg.Execution) (any, error) {
-	scope := store.SecretScope(argString(x.Args, "scope"))
-	scopeID := argString(x.Args, "scope_id")
-	key := argString(x.Args, "key")
+	scope := store.SecretScope(x.Args.Str("scope"))
+	scopeID := x.Args.Str("scope_id")
+	key := x.Args.Str("key")
 	switch x.Action {
 	case resreg.ActionCreate:
-		value := argString(x.Args, "value")
+		value := x.Args.Str("value")
 		if value == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "value required")
 		}

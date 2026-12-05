@@ -63,17 +63,17 @@ func (s *Server) webRoutesHandler(ctx context.Context, x resreg.Execution) (any,
 		return out, nil
 
 	case resreg.ActionCreate:
-		p := argString(x.Args, "path")
+		p := x.Args.Str("path")
 		if p == "" || p[0] != '/' {
 			return nil, resreg.Errorf(http.StatusBadRequest, "path must start with /")
 		}
-		access := argString(x.Args, "access")
+		access := x.Args.Str("access")
 		switch access {
 		case "public", "auth", "deny", "redirect":
 		default:
 			return nil, resreg.Errorf(http.StatusBadRequest, "access must be one of: public, auth, deny, redirect")
 		}
-		redirectTo := argString(x.Args, "redirect_to")
+		redirectTo := x.Args.Str("redirect_to")
 		if access == "redirect" {
 			if redirectTo == "" {
 				return nil, resreg.Errorf(http.StatusBadRequest, "redirect_to required when access=redirect")
@@ -117,7 +117,7 @@ func (s *Server) webRoutesHandler(ctx context.Context, x resreg.Execution) (any,
 		return apiv1.OK{OK: true}, nil
 
 	case resreg.ActionDelete:
-		p := argString(x.Args, "path")
+		p := x.Args.Str("path")
 		if p == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "path required")
 		}
@@ -180,12 +180,6 @@ func (s *Server) webRoutesPostBuild(folder, callerSub string, authorize authoriz
 		return nil
 	}
 	return mountAgentResource(res, callerSub, folder, visible)
-}
-
-// argString reads a string arg from a resreg.Args map; absent is "".
-func argString(args resreg.Args, key string) string {
-	s, _ := args[key].(string)
-	return s
 }
 
 // putWebRouteInto buffers one web_routes upsert on resreg's write set. It is

@@ -62,11 +62,11 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 		if folder == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "owner_folder required")
 		}
-		fileID := strings.TrimSpace(argString(x.Args, "file_id"))
+		fileID := strings.TrimSpace(x.Args.Str("file_id"))
 		if err := store.CheckGDriveFileID(fileID); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		target := strings.TrimSpace(argString(x.Args, "target_folder"))
+		target := strings.TrimSpace(x.Args.Str("target_folder"))
 		if target == "" {
 			target = folder
 		}
@@ -85,7 +85,7 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 		return gdriveFilesRow(bound), nil
 
 	case gdriveFilesActionRevoke:
-		fileID := strings.TrimSpace(argString(x.Args, "file_id"))
+		fileID := strings.TrimSpace(x.Args.Str("file_id"))
 		if err := store.CheckGDriveFileID(fileID); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
@@ -116,7 +116,7 @@ func (s *Server) gdriveFilesPostBuild(folder, callerSub string, authorize author
 		name := gdriveFilesMCPNames[x.Action]
 		target := folder
 		if x.Action == gdriveFilesActionRegister {
-			if t := strings.TrimSpace(argString(x.Args, "target_folder")); t != "" {
+			if t := strings.TrimSpace(x.Args.Str("target_folder")); t != "" {
 				target = t
 			}
 		}

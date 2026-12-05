@@ -92,12 +92,12 @@ func (s *Server) installedPackagesHandler(_ context.Context, x resreg.Execution)
 		return out, nil
 
 	case resreg.ActionGet:
-		name := strings.TrimSpace(argString(x.Args, "name"))
+		name := strings.TrimSpace(x.Args.Str("name"))
 		if name == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "name required")
 		}
 		// An omitted folder asks for the instance-wide row.
-		folder := strings.TrimSpace(argString(x.Args, "folder"))
+		folder := strings.TrimSpace(x.Args.Str("folder"))
 		rec, ok, err := s.db.InstalledPackage(folder, name)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)

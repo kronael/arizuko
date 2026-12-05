@@ -17,7 +17,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
@@ -73,7 +72,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 		}
 		return router.HasGitHubIngress(route.Match), nil
 	case routesActionDelete:
-		id := argInt64(x.Args, "id")
+		id := x.Args.Int("id")
 		if id == 0 {
 			return false, resreg.Errorf(http.StatusBadRequest, "id required")
 		}
@@ -229,7 +228,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		return map[string]any{"updated": true, "count": len(routes)}, nil
 
 	case routesActionDelete:
-		rid := argInt64(x.Args, "id")
+		rid := x.Args.Int("id")
 		if rid == 0 {
 			return nil, resreg.Errorf(http.StatusBadRequest, "id required")
 		}
@@ -293,24 +292,6 @@ func (s *Server) routesPostBuild(folder, callerSub string, authorize authorizeFn
 		return nil
 	}
 	return mountAgentResource(res, callerSub, folder, visible)
-}
-
-// argInt64 reads a numeric arg: MCP numbers decode to float64, the REST `{id}`
-// placeholder arrives as a string; absent/other is 0, the "id required"
-// sentinel the delete handler checks.
-func argInt64(args resreg.Args, key string) int64 {
-	switch v := args[key].(type) {
-	case float64:
-		return int64(v)
-	case int64:
-		return v
-	case int:
-		return int64(v)
-	case string:
-		n, _ := strconv.ParseInt(v, 10, 64)
-		return n
-	}
-	return 0
 }
 
 // argJSONString reads a route/routes arg that arrives as a JSON string (MCP)

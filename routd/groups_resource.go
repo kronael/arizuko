@@ -96,8 +96,8 @@ func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, erro
 		return group, nil
 
 	case groupsActionRegister:
-		jid := argString(x.Args, "jid")
-		gfld := argString(x.Args, "folder")
+		jid := x.Args.Str("jid")
+		gfld := x.Args.Str("folder")
 		if gfld == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "folder required")
 		}
@@ -165,7 +165,7 @@ func (s *Server) groupsPostBuild(folder, callerSub string, authorize authorizeFn
 			return "", nil, nil // refresh_groups: read, no runtime authz (visibility-gated only)
 		}
 		// An empty folder falls through to the handler's "folder required".
-		gfld := argString(args, "folder")
+		gfld := args.Str("folder")
 		if gfld == "" {
 			return "", nil, nil
 		}
@@ -178,7 +178,7 @@ func (s *Server) groupsPostBuild(folder, callerSub string, authorize authorizeFn
 		if !authorize(gfld, "mcp:register_group", nil) {
 			return "", nil, resreg.Errorf(http.StatusForbidden, "register_group on %s: not permitted", gfld)
 		}
-		if router.HasGitHubIngress(groupRouteMatch(argString(args, "jid"))) && !authorize("**", "admin", nil) {
+		if router.HasGitHubIngress(groupRouteMatch(args.Str("jid"))) && !authorize("**", "admin", nil) {
 			return "", nil, resreg.Errorf(http.StatusForbidden, "operator access required")
 		}
 		return "", nil, nil
