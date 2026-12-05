@@ -752,8 +752,8 @@ func TestGetResource_RoundTrip(t *testing.T) {
 }
 
 // BUGS Z2: an `omitempty` slice with no value is omitted from the export, so it
-// re-parses as nil, while the live row's AfterScan builds an empty slice from
-// the stored "[]". reflect.DeepEqual calls those different, so every such row
+// re-parses as nil, while the live row's codec builds an empty slice from the
+// stored "[]". reflect.DeepEqual calls those different, so every such row
 // reported a phantom `update` and `plan` on an unmodified export lied — 12 of
 // 12 proxyd_routes rows on krons. The engine normalizes, so the fix covers
 // every resource rather than the one that reported it.

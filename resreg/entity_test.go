@@ -425,17 +425,6 @@ func TestEntity_RegisterRefusesAMisdeclaredShape(t *testing.T) {
 			}},
 		{"a stamped coordinate", "invents addresses a new item",
 			func(r Resource) Resource { r.StampedFields = []string{"Key"}; return r }},
-		{"a column override", "declares AfterScan or ColumnOverride",
-			func(r Resource) Resource {
-				r.Hooks = Hooks{ColumnOverride: map[string]ColumnHook{
-					"Note": {Read: "COALESCE(note,'')"}}}
-				return r
-			}},
-		{"an after-scan hook", "declares AfterScan or ColumnOverride",
-			func(r Resource) Resource {
-				r.Hooks = Hooks{AfterScan: func(any) error { return nil }}
-				return r
-			}},
 		{"unrenderable attribute", "declares its encoding in the db: tag", func(r Resource) Resource {
 			r.RowType = reflect.TypeFor[badRow]()
 			r.PKFields = []string{"Key"}

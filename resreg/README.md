@@ -70,7 +70,6 @@ The object path refuses these declarations at `Register`, which is process start
 
 | declaration                                                                       | why it is refused                                                                                                                                 |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Hooks.AfterScan` or `Hooks.ColumnOverride`                                       | an override is a SQL expression with no column to name, and a declared codec decodes after a scan                                                 |
 | a `RowFilter` on a field of the coordinate                                        | a filter is a `Where` over attributes and the coordinate is the key; a key predicate reaches a leading fragment and never one field in the middle |
 | an attribute that is not a string, an int, or a field with a declared encoding    | every attribute value is text, so a bool, a slice or a map declares its encoding in the `db:` tag (`codec.go`)                                    |
 | `PKFields` that does not name every field of the coordinate                       | the manifest identity must be at least as fine as the coordinate, or `Diff` files two items under one identity                                    |

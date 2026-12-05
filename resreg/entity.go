@@ -8,9 +8,9 @@ package resreg
 // falls back, because two paths for one table drift. THE COORDINATE IS A
 // LIST joined by a declared separator, and a value carrying the separator is
 // refused at WRITE (resreg/README.md). An attribute an item does not carry is
-// ABSENT, the only null, so a nullable value needs no COALESCE and no
-// ColumnOverride. WHAT IT REFUSES it refuses at Register, so a misdeclared
-// resource stops the binary rather than answering a wrong row later.
+// ABSENT, the only null, so a nullable value needs no COALESCE. WHAT IT
+// REFUSES it refuses at Register, so a misdeclared resource stops the binary
+// rather than answering a wrong row later.
 
 import (
 	"context"
@@ -169,14 +169,6 @@ func (r *Resource) initEntity(m *resourceMeta, byField map[string]int) {
 				"omits %q; two items would share one manifest identity and Diff would "+
 				"report one of them", r.Name, r.EntitySortKey, r.PKFields, name))
 		}
-	}
-	if r.Hooks.AfterScan != nil || len(r.Hooks.ColumnOverride) > 0 {
-		// These two ask for something an item has not got: a read expression
-		// with no column to name, and a post-scan decode a declared codec does
-		// instead (codec.go). BeforeInsert and ValidateRows are fine.
-		panic(fmt.Sprintf("resreg: %s is entity-backed and declares AfterScan or "+
-			"ColumnOverride; an override is a SQL expression with no column to name, and a "+
-			"post-scan decode is a codec the db: tag declares", r.Name))
 	}
 	e := &entityMeta{sort: sortFields, sep: r.EntityKeySep, stamped: map[int]bool{},
 		filtered: map[int]bool{}}

@@ -39,25 +39,12 @@ type Hooks struct {
 	// applies is the writer's, as a stamp is (resreg/README.md).
 	BeforeInsert func(row any) error
 
-	// AfterScan mutates a row pointer after a read.
-	AfterScan func(row any) error
-
 	// ValidateRows refuses a manifest whose row SET an apply must not store; it
 	// takes the set, not a row. It runs BEFORE the delete that precedes the
 	// writes, so a refused manifest leaves the subsystem untouched: an apply
 	// has no pre-image and no rollback. The set it checks is the one the apply
 	// makes the resource EQUAL TO.
 	ValidateRows func(ctx context.Context, rows any) error
-
-	// ColumnOverride remaps a struct field to a custom read expression and/or
-	// write binder. An entity-backed resource refuses it (initEntity).
-	ColumnOverride map[string]ColumnHook
-}
-
-// ColumnHook is a per-field escape hatch. Either half may be empty.
-type ColumnHook struct {
-	Read  string
-	Write func(fieldVal any) (any, error)
 }
 
 // resourceMeta is the reflection-derived schema cached at Register-time.

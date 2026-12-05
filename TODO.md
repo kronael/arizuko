@@ -289,7 +289,7 @@ raw direction, not yet committed to.
 
 ## Audit every registered callback against its real callers
 
-**82 exported func-typed fields across 14 files** — `AfterScan`, `BeforeInsert`, `AllowlistFn`, `Authorize`, `Authz`,
+**82 exported func-typed fields across 14 files** — `BeforeInsert`, `AllowlistFn`, `Authorize`, `Authz`,
 `AddGroupWatcher`, `BumpEngagement` and the rest. Each one is an injection
 point a spec or an interface declares, and each is a place where the
 declaration and the use can drift apart without anything failing.
