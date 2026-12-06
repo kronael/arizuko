@@ -1073,7 +1073,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1005`, `L1006`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: twelve cross-tenant or cross-folder gaps (L1004 critical: runed follows agent symlinks); fixes in progress, L1005 and L1009 signed off.
+- `L1005`, `L1006`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
