@@ -63,7 +63,7 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 	if ok, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Put, Entity: ACL, Key: bad, Attrs: map[string]string{}}}); err != nil || !ok {
 		t.Fatalf("seed %v %v", ok, err)
 	}
-	if err := s.MigrateStateIndexes(ctx); err == nil {
+	if err := s.MigrateACLWildcard(ctx); err == nil {
 		t.Fatal("invalid legacy coordinate accepted")
 	}
 	marker := objstore.Key{Partition: "migrations", Sort: "acl-wildcard-v1"}
@@ -76,10 +76,10 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 		t.Fatalf("repair %v %v", ok, err)
 	}
 	fault := &aclMigrationFault{Store: s.Obj(), fail: true}
-	if err := NewOver(fault).MigrateStateIndexes(ctx); err == nil {
+	if err := NewOver(fault).MigrateACLWildcard(ctx); err == nil {
 		t.Fatal("marker failure hidden")
 	}
-	if err := NewOver(fault).MigrateStateIndexes(ctx); err != nil {
+	if err := NewOver(fault).MigrateACLWildcard(ctx); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := s.ACLWildcardRows()
@@ -87,7 +87,7 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 		t.Fatalf("migrated rows=%v err=%v", rows, err)
 	}
 	c := &stateReadCounter{Store: s.Obj()}
-	if err := NewOver(c).MigrateStateIndexes(ctx); err != nil || c.rows != 8 {
+	if err := NewOver(c).MigrateACLWildcard(ctx); err != nil || c.rows != 1 {
 		t.Fatalf("repeat reads=%d err=%v", c.rows, err)
 	}
 }

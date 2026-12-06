@@ -84,6 +84,9 @@ func Open() (*DB, error) {
 	if err := d.MigrateStateIndexes(ctx); err != nil {
 		return nil, err
 	}
+	if err := d.MigrateACLWildcard(ctx); err != nil {
+		return nil, err
+	}
 	return d, nil
 }
 

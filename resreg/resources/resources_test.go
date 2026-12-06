@@ -62,6 +62,9 @@ func openMem(t *testing.T) *dynstore.Store {
 	if err := store.NewOver(db).MigrateStateIndexes(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if err := store.NewOver(db).MigrateACLWildcard(ctx); err != nil {
+		t.Fatal(err)
+	}
 	return db
 }
 

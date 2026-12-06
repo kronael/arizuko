@@ -79,7 +79,7 @@ func OpenMem() (*Store, error) {
 	for _, owner := range []string{OwnerRoutd, OwnerOnbod} {
 		err = PrepareOwner(ctx, h, owner)
 		if err == nil && owner == OwnerRoutd {
-			err = NewOver(h).migrateACLWildcard(ctx)
+			err = markACLWildcard(ctx, h)
 		}
 		if err != nil {
 			if rerr := release(); rerr != nil {

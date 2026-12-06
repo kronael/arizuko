@@ -388,3 +388,22 @@ func (s *Store) RemoveACLRowInto(ws *WriteSet, row core.ACLRow, refused error) e
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }
+
+// MigrateACLWildcard indexes the wildcard ACL rows once, and refuses to mark
+// itself done while a row's coordinate does not parse. routd runs it after
+// MigrateStateIndexes.
+func (s *Store) MigrateACLWildcard(ctx context.Context) error {
+	marker := objstore.Key{Partition: "migrations", Sort: aclWildcardMigration}
+	if _, done, err := s.itemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
+		return err
+	}
+	q := objstore.Query{Entity: ACL, Partition: OwnerRoutd}
+	items, err := s.Obj().Query(ctx, q)
+	if err != nil {
+		return err
+	}
+	if _, err := aclRows("validate wildcard migration", items); err != nil {
+		return err
+	}
+	return objstore.Reindex(ctx, s.Obj(), marker.Sort, []objstore.Query{q})
+}

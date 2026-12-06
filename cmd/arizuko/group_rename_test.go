@@ -171,6 +171,9 @@ func renameFixture(t *testing.T) (renameInventory, map[string]objstore.Store) {
 				if err := store.NewOver(driver).MigrateStateIndexes(context.Background()); err != nil {
 					t.Fatal(err)
 				}
+				if err := store.NewOver(driver).MigrateACLWildcard(context.Background()); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 	}

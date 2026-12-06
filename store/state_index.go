@@ -112,9 +112,6 @@ func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 	if err := objstore.Reindex(ctx, s.Obj(), "approvals-v1", []objstore.Query{{Entity: PendingActions, Partition: OwnerRoutd}}); err != nil {
 		return err
 	}
-	if err := s.migrateACLWildcard(ctx); err != nil {
-		return err
-	}
 	marker := objstore.Key{Partition: "migrations", Sort: "messages-v1"}
 	if _, done, err := s.itemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
 		return err
@@ -166,20 +163,4 @@ func messageIndexes(it objstore.Item) []objstore.Key {
 		add("source")
 	}
 	return keys
-}
-
-func (s *Store) migrateACLWildcard(ctx context.Context) error {
-	marker := objstore.Key{Partition: "migrations", Sort: aclWildcardMigration}
-	if _, done, err := s.itemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
-		return err
-	}
-	q := objstore.Query{Entity: ACL, Partition: OwnerRoutd}
-	items, err := s.Obj().Query(ctx, q)
-	if err != nil {
-		return err
-	}
-	if _, err := aclRows("validate wildcard migration", items); err != nil {
-		return err
-	}
-	return objstore.Reindex(ctx, s.Obj(), marker.Sort, []objstore.Query{q})
 }
