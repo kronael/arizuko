@@ -30,8 +30,9 @@ func (r *catchUpRig) snapshot() (delivered, fetches []string) {
 	return append([]string(nil), r.delivered...), append([]string(nil), r.fetches...)
 }
 
-// newCatchUpRig serves `page` for any channel-history request and records the
-// ids routd accepts and the history queries discd made.
+// newCatchUpRig serves `page` for any channel-history request, answers a post
+// as message `sent`, and records the ids routd accepts and the history queries
+// discd made.
 func newCatchUpRig(t *testing.T, page string) *catchUpRig {
 	t.Helper()
 	r := &catchUpRig{}
@@ -49,10 +50,14 @@ func newCatchUpRig(t *testing.T, page string) *catchUpRig {
 	}))
 	t.Cleanup(router.Close)
 	discord := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if req.Method == http.MethodPost {
+			_, _ = w.Write([]byte(`{"id":"650","channel_id":"700","content":"bot"}`))
+			return
+		}
 		r.mu.Lock()
 		r.fetches = append(r.fetches, req.URL.Path+"?"+req.URL.RawQuery)
 		r.mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(page))
 	}))
 	t.Cleanup(discord.Close)
@@ -107,7 +112,7 @@ func TestCatchUp_DeliversMissedMessagesOnce(t *testing.T) {
 	}
 }
 
-// A channel discd never delivered from has no cursor, so a connect replays none
+// A channel discd never delivered from nor posted in has no cursor, so a connect replays none
 // of its history.
 func TestCatchUp_NoCursorReplaysNothing(t *testing.T) {
 	r := newCatchUpRig(t, `[
@@ -117,6 +122,30 @@ func TestCatchUp_NoCursorReplaysNothing(t *testing.T) {
 	r.b.onReady(r.s, &discordgo.Ready{})
 	if delivered, fetches := r.snapshot(); len(delivered) != 0 || len(fetches) != 0 {
 		t.Fatalf("delivered = %v, fetches = %v, want none", delivered, fetches)
+	}
+}
+
+// A thread where only the bot has posted holds the cursor of its own message,
+// so a person's reply while discd is down arrives on the next connect.
+func TestCatchUp_FetchesThreadOnlyTheBotPostedIn(t *testing.T) {
+	r := newCatchUpRig(t, `[
+		{"id":"701","channel_id":"700","content":"while down","timestamp":"2026-12-04T10:01:00Z","author":{"id":"u1","username":"alice"}}
+	]`)
+	if err := r.s.State.ChannelAdd(&discordgo.Channel{
+		ID: "700", GuildID: "g1", ParentID: "500", Type: discordgo.ChannelTypeGuildPublicThread,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.b.Send(chanlib.SendRequest{ChatJID: "discord:g1/500", ThreadID: "700", Content: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	r.b.onGuildCreate(r.s, &discordgo.GuildCreate{Guild: &discordgo.Guild{ID: "g1", Threads: []*discordgo.Channel{
+		{ID: "700", ParentID: "500", Type: discordgo.ChannelTypeGuildPublicThread, LastMessageID: "701"},
+	}}})
+	delivered, fetches := r.snapshot()
+	if strings.Join(delivered, ",") != "701" || len(fetches) != 1 ||
+		!strings.Contains(fetches[0], "/channels/700/messages?") || !strings.Contains(fetches[0], "after=650") {
+		t.Fatalf("delivered = %v, fetches = %v", delivered, fetches)
 	}
 }
 

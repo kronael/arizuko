@@ -40,7 +40,8 @@ func New(s objstore.Store) *Store { return &Store{s: s} }
 
 func cursorKey(jid string) objstore.Key { return objstore.Key{Partition: cursorPartition, Sort: jid} }
 
-// Advance records id as the newest message routd accepted from the channel jid.
+// Advance records id as the newest message in the channel jid that routd
+// accepted or discd posted.
 // It never moves a cursor back: gateway events arrive on concurrent handlers,
 // so an older id can land after a newer one.
 func (s *Store) Advance(ctx context.Context, jid string, id uint64) error {

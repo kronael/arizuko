@@ -238,7 +238,7 @@ func (b *bot) onMessage(_ *discordgo.Session, m *discordgo.MessageCreate) {
 }
 
 func (b *bot) advanceCursor(jid, messageID string) {
-	if b.cursors == nil {
+	if b.cursors == nil || jid == "" {
 		return
 	}
 	id, err := strconv.ParseUint(messageID, 10, 64)
@@ -249,6 +249,20 @@ func (b *bot) advanceCursor(jid, messageID string) {
 	if err := b.cursors.Advance(context.Background(), jid, id); err != nil {
 		slog.Error("cursor not advanced", "jid", jid, "message_id", messageID, "err", err)
 	}
+}
+
+// cursorJID names the cursor of channel chID under jid's guild: the key
+// onMessage advances for a message posted in chID. A legacy jid without a
+// guild names none.
+func cursorJID(jid, chID string) string {
+	guild, _, ok := strings.Cut(strings.TrimPrefix(jid, "discord:"), "/")
+	if !ok {
+		return ""
+	}
+	if guild == "dm" {
+		guild = ""
+	}
+	return chatJID(guild, chID)
 }
 
 // onReady starts the catch-up of a new gateway session: a resumed session
@@ -496,7 +510,7 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 	if req.ThreadID == "" && req.ThreadRoot != "" && replyTo == req.ThreadRoot && chID != chanID(req.ChatJID) {
 		replyTo = ""
 	}
-	var firstID string
+	var firstID, lastID string
 	chunks := chanlib.Chunk(req.Content, 2000)
 	for i, c := range chunks {
 		var msg *discordgo.Message
@@ -524,8 +538,10 @@ func (b *bot) Send(req chanlib.SendRequest) (string, error) {
 			if firstID == "" {
 				firstID = msg.ID
 			}
+			lastID = msg.ID
 		}
 	}
+	b.advanceCursor(cursorJID(req.ChatJID, chID), lastID)
 	slog.Debug("send", "chat_jid", req.ChatJID, "message_id", firstID, "source", "discord")
 	return firstID, nil
 }
@@ -592,6 +608,7 @@ func (b *bot) threadDestination(jid, threadID, threadRoot, title string) (string
 	if err != nil {
 		return "", classifySendErr(err, "")
 	}
+	b.advanceCursor(cursorJID(jid, thread), thread)
 	return thread, nil
 }
 
@@ -605,7 +622,7 @@ func (b *bot) SendVoice(jid, audioPath, caption, threadID, threadRoot, title str
 	if err != nil {
 		return "", err
 	}
-	return b.sendUpload(audioPath, filepath.Base(audioPath), chID, caption, "audio/ogg")
+	return b.sendUpload(jid, audioPath, filepath.Base(audioPath), chID, caption, "audio/ogg")
 }
 
 func (b *bot) SendFile(jid, path, name, caption, _, threadID, threadRoot, title string) (string, error) {
@@ -616,10 +633,10 @@ func (b *bot) SendFile(jid, path, name, caption, _, threadID, threadRoot, title 
 	if name == "" {
 		name = filepath.Base(path)
 	}
-	return b.sendUpload(path, name, chID, caption, discordMimeFor(name))
+	return b.sendUpload(jid, path, name, chID, caption, discordMimeFor(name))
 }
 
-func (b *bot) sendUpload(path, name, chID, caption, contentType string) (string, error) {
+func (b *bot) sendUpload(jid, path, name, chID, caption, contentType string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", fmt.Errorf("discord open file: %w", err)
@@ -637,6 +654,7 @@ func (b *bot) sendUpload(path, name, chID, caption, contentType string) (string,
 		return "", classifySendErr(err, "")
 	}
 	if msg != nil {
+		b.advanceCursor(cursorJID(jid, chID), msg.ID)
 		return msg.ID, nil
 	}
 	return "", nil
@@ -731,6 +749,7 @@ func (b *bot) Quote(req chanlib.QuoteRequest) (string, error) {
 	if msg == nil {
 		return "", nil
 	}
+	b.advanceCursor(cursorJID(req.ChatJID, chanID(req.ChatJID)), msg.ID)
 	return msg.ID, nil
 }
 
