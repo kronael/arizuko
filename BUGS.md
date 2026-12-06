@@ -13,6 +13,44 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1003 — minimization round 4: six cuts that change a recorded field, live files, an audit row or the auth vocabulary wait for sign-off (2026-12-05, open — needs sign-off)
+
+Each item is a second mechanism or a reader-less value. Each changes what an
+instance records or does, or a vocabulary the owner chose, so none was built.
+Line counts are production lines.
+
+1. auth re-declares store's ACL spellings: `HoldPrefix`, `EffectSkipApproval`,
+   `EffectHoldBlock`, `ShellEnvPrefix` and the test-only `ExtScopePrefix`
+   (`auth/authorize.go:603-650`). Cut: callers name `store.HoldPrefix`,
+   `store.EffectDeny`, `store.EffectAllow`, `store.ShellEnvPrefix`; the hold
+   note moves to `store/acl.go`. About 30 lines; 74 test sites in 16 files.
+   Owner call: the "skip approval" and "hold block" names were kept so the
+   operator wording and the wire spelling stay side by side.
+2. runed renames a group's `SOUL.md` to `PERSONA.md` on every prompt render
+   (`runed/render.go:182-189`). Cut: read `PERSONA.md` only. 7 lines. A live
+   folder that still holds only `SOUL.md` loses its persona.
+3. The turn result's `error` attribute (`store/turn_results.go:39-42`, written
+   by `RecordTurnResult`) has one reader, `TurnFailure`, which only tests call.
+   Cut: drop the attribute and `TurnFailure`. About 25 lines. A recorded field
+   goes; `turn_usage` does not show it today.
+4. dashd wraps its HTTP read of routd's `/v1/tasks` in a local
+   `objstore.ReadConsistent` over routd's scope (`dashd/tasks_admin.go:239-251`).
+   Cut: read the HTTP answer alone. About 12 lines. `dashd/state_test.go`
+   pins the refusal when routd's scope marker is missing.
+5. onbod builds the REST caller twice: `gatesRESTCaller`
+   (`onbod/gates_resource.go:57`, used by gates, invites and onboarding) and
+   `auditRESTCaller` (`onbod/audit_resource.go:48`), which adds
+   `Folder: sub.Extra["arz/folder"]`. Cut: one caller. About 17 lines. Gates,
+   invites and onboarding audit rows start to record the bearer's folder.
+6. Two CSRF mechanisms: the double-submit token of `auth/csrf.go`
+   (`onbod/main.go`, `webd/pair.go`) beside `auth.RequireWrite`'s same-origin
+   check (the dashboards of routd, runed, authd, proxyd, onbod). Cut: one
+   mechanism. About 50 lines, unmeasured. Auth policy change.
+
+**Measured:** read-only audits of the core packages and a read of each site on
+`23b4a5058b3cb493605a13bd2737a6fbd27da6a6`; item 6's count is an estimate.
+**Type:** design — no test — owner decisions, one per line.
+
 ## L1002 — minimization round 3: three cuts that change a REST path or a test seam wait for sign-off (2026-12-05, open — needs sign-off)
 
 Each item is a surface no code in the repository uses. Each changes a
@@ -893,6 +931,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
 - `L1001` — four minimization cuts (about 400 production lines) that change a test seam, a REST path or an operator setting; one decision per line.
 - `L1000` — six minimization cuts (about 400 production lines) that change a surface, a contract or a cross-daemon flow; one decision per line.
