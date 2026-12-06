@@ -189,9 +189,6 @@ func UserTag(sender string) string {
 }
 
 func IsAuthorizedRoutingTarget(source, target string) bool {
-	if strings.SplitN(source, "/", 2)[0] == "root" {
-		return true
-	}
 	return path.Dir(target) == source
 }
 

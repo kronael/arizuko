@@ -603,16 +603,14 @@ no turn. [ARCHITECTURE.md](ARCHITECTURE.md#message-flow) describes what
 
 ### A delegation target must be the direct child of the source
 
-`router.IsAuthorizedRoutingTarget(source, target)` enforces two rules:
-
-- A source in the `root` world can route to any target.
-- Any other source can route only to a direct child, one level deeper.
+`router.IsAuthorizedRoutingTarget(source, target)` lets a source route only to a
+direct child, one level deeper. No folder name confers more. `root` is a
+reserved folder name, as `share` is.
 
 ```
 source="atlas"       target="atlas/content"    → allowed (direct child)
 source="atlas"       target="atlas/content/x"  → denied (grandchild)
 source="atlas"       target="other/content"    → denied (different world)
-source="root"        target="atlas/content/x"  → allowed (root)
 ```
 
 A delegation to a folder that does not exist creates nothing. `routd` answers

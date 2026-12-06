@@ -557,6 +557,31 @@ func TestCreateWorldInvalidUsername(t *testing.T) {
 	}
 }
 
+func TestCreateWorldReservedUsername(t *testing.T) {
+	for _, name := range []string{"root", "share"} {
+		db := testDB(t)
+		if err := db.CreateUserProfile("github:new", "github:new", "New User"); err != nil {
+			t.Fatalf("seed user_profiles: %v", err)
+		}
+		seedRedemption(t, db, "github:new", "/")
+		form := url.Values{"action": {"create_world"}, "username": {name}}
+		form.Set("csrf", "c")
+		req := httptest.NewRequest("POST", "/onboard", bytes.NewReader([]byte(form.Encode())))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-User-Sub", "github:new")
+		req.AddCookie(&http.Cookie{Name: "onbod_csrf", Value: "c"})
+		w := httptest.NewRecorder()
+		handleOnboardPost(w, req, db, db, config{})
+
+		if !strings.Contains(w.Body.String(), "Invalid Username") {
+			t.Errorf("%q: want the Invalid Username page, got %q", name, w.Body.String())
+		}
+		if _, ok := db.GroupByFolder(name); ok {
+			t.Errorf("%q: group created", name)
+		}
+	}
+}
+
 func TestCreateWorldDuplicateUsername(t *testing.T) {
 	db := testDB(t)
 	seedFolder(t, db, "alice")
