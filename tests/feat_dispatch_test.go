@@ -7,8 +7,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -45,13 +45,13 @@ func TestFeature_AgentDispatch(t *testing.T) {
 	t.Run("context-mode", func(t *testing.T) {
 		s, _ := openSharedDB(t)
 		now := time.Now()
-		if err := store.CreateTask(s, core.Task{
+		if err := tasks.CreateTask(s, core.Task{
 			ID: "ctx-1", Owner: "main", ChatJID: "tg:1", Prompt: "p",
 			Status: "active", Created: now, ContextMode: "isolated",
 		}); err != nil {
 			t.Fatal(err)
 		}
-		got, ok := store.GetTask(s, "ctx-1")
+		got, ok := tasks.GetTask(s, "ctx-1")
 		if !ok || got.ContextMode != "isolated" {
 			t.Fatalf("task context mode = %q (ok=%v), want isolated", got.ContextMode, ok)
 		}

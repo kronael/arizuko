@@ -16,9 +16,9 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -249,7 +249,7 @@ func (l *Loop) Run(ctx context.Context) {
 	defer close(l.done)
 	l.sweepOrphanSocks()
 	l.recoverPending()
-	if n, err := store.RecoverFiringTasks(l.db.Store); err != nil {
+	if n, err := tasks.RecoverFiringTasks(l.db.Store); err != nil {
 		slog.Warn("recover firing tasks", "err", err)
 	} else if n > 0 {
 		slog.Info("re-armed scheduled tasks stranded in 'firing'", "count", n)

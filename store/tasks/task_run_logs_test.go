@@ -1,4 +1,4 @@
-package store
+package tasks
 
 // task_run_logs_test.go proves the two properties the instant-as-identity buys:
 // the three task-blind reads come back newest first WITHOUT a sort in the
@@ -11,12 +11,14 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // recordRuns appends n runs of one task and returns their positions, newest
 // last. It goes through the writer, so the positions are the ones a live run
 // would take.
-func recordRuns(t *testing.T, s *Store, taskID string, n int) {
+func recordRuns(t *testing.T, s *store.Store, taskID string, n int) {
 	t.Helper()
 	for i := range n {
 		if err := RecordTaskRun(s, TaskRunLog{
@@ -30,7 +32,7 @@ func recordRuns(t *testing.T, s *Store, taskID string, n int) {
 // The feed is newest first, and it is newest first STRUCTURALLY: the position is
 // the instant, the read is descending on it, and nothing sorts afterwards.
 func TestTheRunFeedIsNewestFirstWithoutASortInTheReader(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	recordRuns(t, s, "t1", 3)
 
 	all := AllRunLogs(s, 10)
@@ -59,7 +61,7 @@ func TestTheRunFeedIsNewestFirstWithoutASortInTheReader(t *testing.T) {
 // The per-task history filters on an attribute over the whole partition, which
 // is the cost this coordinate pays. It must still be exact and still be bounded.
 func TestThePerTaskHistoryNamesOneTaskAndHonoursItsLimit(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	recordRuns(t, s, "t1", 3)
 	recordRuns(t, s, "t2", 2)
 
@@ -84,7 +86,7 @@ func TestThePerTaskHistoryNamesOneTaskAndHonoursItsLimit(t *testing.T) {
 // The old run below is seeded: RecordTaskRun stamps the instant itself, so no
 // live writer can put a run in the past.
 func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	if err := RecordTaskRun(s, TaskRunLog{TaskID: "t1", Status: "error"}); err != nil {
 		t.Fatal(err)
@@ -97,7 +99,7 @@ func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seed(t, s, TaskRunLogs, key, map[string]string{"task_id": "t1", "status": "error"})
+	storetest.Seed(t, s, store.TaskRunLogs, key, map[string]string{"task_id": "t1", "status": "error"})
 
 	since := time.Now().Add(-24 * time.Hour)
 	got, err := FailedRunsSince(ctx, s, since, 1000)

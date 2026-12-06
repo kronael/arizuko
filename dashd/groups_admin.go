@@ -23,8 +23,8 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 var skillNameRe = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -138,7 +138,7 @@ func (d *dash) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "insert failed", http.StatusInternalServerError)
 		return
 	}
-	if err := store.SeedDefaultTasks(d.routdStore(), folder, folder); err != nil {
+	if err := tasks.SeedDefaultTasks(d.routdStore(), folder, folder); err != nil {
 		slog.Warn("group create: seed tasks", "folder", folder, "err", err)
 	}
 	slog.Info("group created", "folder", folder, "product", product, "sub", sub)

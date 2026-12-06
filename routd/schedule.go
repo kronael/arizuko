@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 type scheduleState struct {
@@ -31,7 +31,7 @@ func (s *Server) ScheduleLoop(ctx context.Context) {
 }
 
 func (s *Server) fireTasks() {
-	due, err := store.DueTasks(s.db.Store, time.Now())
+	due, err := tasks.DueTasks(s.db.Store, time.Now())
 	state := scheduleState{LastTick: time.Now(), Fired: len(due)}
 	if err != nil {
 		state.Err = err.Error()
@@ -59,7 +59,7 @@ func (s *Server) fireTasks() {
 		if status == "error" {
 			s.recordScheduleRun(task.ID, status, errorText, start, &state)
 		}
-		if err := store.RescheduleTask(s.db.Store, task.ID, retry); err != nil {
+		if err := tasks.RescheduleTask(s.db.Store, task.ID, retry); err != nil {
 			state.Err = err.Error()
 			if status == "error" {
 				slog.Error("task not restored to active; it stays claimed and no tick re-fires it", "task", task.ID, "jid", task.ChatJID, "err", err)
@@ -77,7 +77,7 @@ func (s *Server) fireTasks() {
 }
 
 func (s *Server) recordScheduleRun(id, status, errorText string, start time.Time, state *scheduleState) {
-	if err := store.RecordTaskRun(s.db.Store, store.TaskRunLog{TaskID: id, Status: status, Error: errorText, DurationMS: time.Since(start).Milliseconds()}); err != nil {
+	if err := tasks.RecordTaskRun(s.db.Store, tasks.TaskRunLog{TaskID: id, Status: status, Error: errorText, DurationMS: time.Since(start).Milliseconds()}); err != nil {
 		state.Err = err.Error()
 		slog.Error("task run log", "task", id, "err", err)
 	}

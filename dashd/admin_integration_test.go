@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -472,7 +473,7 @@ func TestDash_TaskDetail_RunLogs(t *testing.T) {
 		Cron: "0 8 * * *", Status: "active",
 	})
 	for i := range 3 {
-		if err := store.RecordTaskRun(store.NewOver(inst.Store.Obj()), store.TaskRunLog{
+		if err := tasks.RecordTaskRun(store.NewOver(inst.Store.Obj()), tasks.TaskRunLog{
 			TaskID: "t4", DurationMS: int64((i + 1) * 100), Status: "ok",
 		}); err != nil {
 			t.Fatal(err)

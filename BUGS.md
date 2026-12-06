@@ -246,7 +246,7 @@ These are three criteria from checks 11–13, measured on the active groups.
 - **Profiles:** rhias/nemo has two senders since 11-01 (365 and 20 messages).
   It has one profile, `kron.md`, without frontmatter.
 **Measured cause:** nothing runs the upkeep. The five default tasks
-(`store/tasks.go`) touch only compaction; facts refresh only when a turn
+(`store/tasks/tasks.go`) touch only compaction; facts refresh only when a turn
 recalls one (`ant/CLAUDE.md` § Memory stores). Core's hooks are the `/solve`
 nudge, `prompt_context.py`, `issues_notify.py` and PreCompact. kronael-tools'
 install keeps only `prompt_nudge` and `pretool_nudge`; krons does not install
@@ -257,7 +257,7 @@ transcripts carry `tg-1112184352` and `tg-8177590051`; the hook reads only
 group already runs: `episodes day` (02:00) adds a missing diary day `summary:`,
 and `episodes week` (Monday 03:00) runs `/users sweep` and `/find stale`. The
 skills reach existing groups through the release image.
-**Regression:** `store/tasks_test.go::TestDefaultTasksCarryMemoryUpkeep` reads
+**Regression:** `store/tasks/tasks_test.go::TestDefaultTasksCarryMemoryUpkeep` reads
 the seeded prompts and the skills. It fails without the § Upkeep section,
 without the diary step, without the `/find stale` step, and when the weekly
 steps sit on another level.
@@ -805,7 +805,7 @@ is unchanged from origin/main.
 `routd TestScheduleWaitsForRecovery` gates on a `ScheduledTasks` Query with
 `Where status=firing` / `status=active`; the candidate's `RecoverFiringTasks`
 and `DueTasks` read the `tasks/firing` and `tasks/due` index instead
-(`store/tasks.go`), so the gate never opens and the test blocks until the
+(`store/tasks/tasks.go`), so the gate never opens and the test blocks until the
 package timeout. `TestProgress_FailedEditWaitsBeforeRetry` injects a plain
 `errors.New("edit failed")`, which plan-09 classifies permanent, so the edit is
 not retried.
@@ -3351,7 +3351,7 @@ refresh froze at 2026-08-17 while its log stayed green.
 Measured in the code at `f506ed9b`: `timed/split.go:251` calls
 `r.runlog(ctx, t.ID, "success", "", …)` right after `r.enqueue` returns, and
 `timed/split.go:209` writes `error` only when the ENQUEUE fails. The run log
-(`store/task_run_logs.go` `RecordTaskRun`, behind `POST /v1/tasks/runlog`)
+(`store/tasks/task_run_logs.go` `RecordTaskRun`, behind `POST /v1/tasks/runlog`)
 therefore records that routd accepted the prompt, never what the turn did. A
 spend-cap abort, a model error, or an agent that answers "nothing to do" all
 log the same `success`.

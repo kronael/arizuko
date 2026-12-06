@@ -32,6 +32,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // The attributes a turn item carries. `turn_id` is the coordinate.
@@ -491,7 +492,7 @@ func SweepExpiredRunning(s *store.Store, timeout time.Duration) (int64, error) {
 		if err != nil {
 			return swept, err
 		}
-		moved, err := writeTurn(ctx, s, nil, nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: key, Attrs: map[string]string{store.AttrTurnState: store.TurnExpired}, Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: store.AttrTurnState, Op: objstore.Eq, Value: store.TurnRunning}, {Attr: store.AttrTurnStartedAt, Op: objstore.Lt, Value: core.TS(cutoff)}, store.AttrIs("provider_failure_attempt", tc.ProviderFailureAttempt)}}})
+		moved, err := writeTurn(ctx, s, nil, nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: key, Attrs: map[string]string{store.AttrTurnState: store.TurnExpired}, Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: store.AttrTurnState, Op: objstore.Eq, Value: store.TurnRunning}, {Attr: store.AttrTurnStartedAt, Op: objstore.Lt, Value: core.TS(cutoff)}, tasks.AttrIs("provider_failure_attempt", tc.ProviderFailureAttempt)}}})
 		if err != nil {
 			return swept, fmt.Errorf("expire turn %s: %w", tc.TurnID, err)
 		}

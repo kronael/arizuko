@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // FolderActivity answers how many messages one folder holds and when it last
@@ -61,7 +62,7 @@ func MarkMessagesObserved(ctx context.Context, s *store.Store, folder string,
 				Op: objstore.Update, Entity: store.Messages, Key: msgKey,
 				Attrs: map[string]string{messages.AttrMsgRoutedTo: folder, messages.AttrMsgObserved: store.FlagSet},
 				Cond: objstore.Cond{Where: []objstore.Cmp{
-					store.AttrIs(messages.AttrMsgRoutedTo, from),
+					tasks.AttrIs(messages.AttrMsgRoutedTo, from),
 				}},
 			}}
 			if from == folder {

@@ -33,6 +33,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -724,7 +725,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		return
 	}
 
-	if err := store.SeedDefaultTasks(db, folder, folder); err != nil {
+	if err := tasks.SeedDefaultTasks(db, folder, folder); err != nil {
 		slog.Warn("create world: seed default tasks", "folder", folder, "err", err)
 	}
 

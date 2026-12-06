@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // The attributes a group item carries. `folder` is NOT among them: it is the
@@ -348,7 +349,7 @@ func SetGroupOpen(s *store.Store, folder string, open bool) error {
 	err = s.WriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Update, Entity: store.Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
-		Cond:  objstore.Cond{Where: []objstore.Cmp{store.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+		Cond:  objstore.Cond{Where: []objstore.Cmp{tasks.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
 	return err
 }
@@ -406,7 +407,7 @@ func SetGroupObserveWindow(s *store.Store, folder string, msgs, chars int) error
 	err = s.WriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Update, Entity: store.Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
-		Cond:  objstore.Cond{Where: []objstore.Cmp{store.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+		Cond:  objstore.Cond{Where: []objstore.Cmp{tasks.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
 	return err
 }
@@ -457,7 +458,7 @@ func SetGroupSettings(s *store.Store, folder string, settings map[string]json.Ra
 		}
 		return []objstore.Write{{Op: objstore.Update, Entity: store.Groups, Key: it.Key,
 			Attrs: map[string]string{attrGrpConfig: string(raw)},
-			Cond:  objstore.Cond{Where: []objstore.Cmp{store.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+			Cond:  objstore.Cond{Where: []objstore.Cmp{tasks.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 		}}, s.AuditEvent(audit.CategoryMutation, "group.settings", "groups/"+folder, folder), nil
 	})
 }

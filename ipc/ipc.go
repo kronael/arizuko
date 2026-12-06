@@ -28,8 +28,8 @@ import (
 	"github.com/kronael/arizuko/retry"
 	routv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"golang.org/x/sys/unix"
@@ -207,7 +207,7 @@ type StoreFns struct {
 	JIDRoutedToFolder   func(jid, folder string) bool
 	JIDRoutableToFolder func(jid, folder string) bool
 	ErroredChats        func(folder string, isRoot bool) []ErroredChat
-	TaskRunLogs         func(taskID string, limit int) []store.TaskRunLog
+	TaskRunLogs         func(taskID string, limit int) []tasks.TaskRunLog
 	RecentSessions      func(folder string, n int) []core.SessionRecord
 	GetSession          func(folder, topic string) (string, bool)
 	GetIdentityForSub   func(sub string) (Identity, []string, bool)

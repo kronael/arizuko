@@ -84,7 +84,7 @@ episodes day` run, so the day level reaches `<memory>`.
 ## Compaction
 
 Five tasks per group compact the memory, seeded at group creation
-(`store.SeedDefaultTasks`, `store/tasks.go`): `/compact-memories
+(`store.SeedDefaultTasks`, `store/tasks/tasks.go`): `/compact-memories
 episodes day`, `episodes week`, `episodes month`, `diary week` and `diary
 month`. Two of them also keep the layers no task of their own keeps
 (compact-memories § Upkeep): `episodes day` (02:00) adds a missing diary day

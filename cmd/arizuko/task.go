@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func cmdTask(args []string) {
@@ -24,7 +25,7 @@ func cmdTask(args []string) {
 }
 
 func scheduleTaskNow(s *store.Store, id string) error {
-	task, ok, err := store.TaskByID(s, id)
+	task, ok, err := tasks.TaskByID(s, id)
 	if err != nil {
 		return err
 	}
@@ -36,7 +37,7 @@ func scheduleTaskNow(s *store.Store, id string) error {
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	var ws store.WriteSet
-	if err := store.MoveTaskInto(s, &ws, task, task.Status, &now, fmt.Errorf("task %q changed; retry", id)); err != nil {
+	if err := tasks.MoveTaskInto(s, &ws, task, task.Status, &now, fmt.Errorf("task %q changed; retry", id)); err != nil {
 		return err
 	}
 	return s.Apply(context.Background(), &ws)

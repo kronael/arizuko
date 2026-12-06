@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // --- data-path tests for row-rendering functions ---
@@ -535,7 +536,7 @@ func TestPortalFailedTasksDot(t *testing.T) {
 		ID: "t", Owner: "op", ChatJID: "web:a", Prompt: "p",
 	})
 	for range 3 {
-		if err := store.RecordTaskRun(store.NewOver(db), store.TaskRunLog{
+		if err := tasks.RecordTaskRun(store.NewOver(db), tasks.TaskRunLog{
 			TaskID: "t", Status: "error",
 		}); err != nil {
 			t.Fatal(err)

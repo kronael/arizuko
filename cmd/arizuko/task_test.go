@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func TestTaskRunCLI(t *testing.T) {
@@ -26,7 +26,7 @@ func TestTaskRunCLI(t *testing.T) {
 	s := instanceStore(t)
 	future := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
 	for _, status := range []string{core.TaskActive, core.TaskPaused, core.TaskCompleted, core.TaskError} {
-		if err := store.CreateTask(s, core.Task{ID: status, Status: status, Cron: "0 9 * * *", NextRun: &future}); err != nil {
+		if err := tasks.CreateTask(s, core.Task{ID: status, Status: status, Cron: "0 9 * * *", NextRun: &future}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -40,7 +40,7 @@ func TestTaskRunCLI(t *testing.T) {
 				t.Fatalf("%s: error %v, output %q", id, err, out)
 			}
 			if id != "missing" {
-				task, _ := store.GetTask(s, id)
+				task, _ := tasks.GetTask(s, id)
 				if task.Status != id || task.NextRun == nil || !task.NextRun.Equal(future) {
 					t.Fatalf("%s changed: %+v", id, task)
 				}
@@ -50,11 +50,11 @@ func TestTaskRunCLI(t *testing.T) {
 		if err != nil {
 			t.Fatalf("run: %v, %s", err, out)
 		}
-		task, ok := store.GetTask(s, id)
+		task, ok := tasks.GetTask(s, id)
 		if !ok || task.Status != core.TaskActive || task.Cron != "0 9 * * *" || task.NextRun == nil || task.NextRun.Before(before) || task.NextRun.After(time.Now()) {
 			t.Fatalf("task after run: %+v", task)
 		}
-		due, err := store.DueTasks(s, time.Now())
+		due, err := tasks.DueTasks(s, time.Now())
 		if err != nil || len(due) != 1 || due[0].ID != id {
 			t.Fatalf("due tasks = %+v, error %v", due, err)
 		}

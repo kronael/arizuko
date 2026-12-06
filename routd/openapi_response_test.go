@@ -26,8 +26,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg/resregtest"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // documentedBodyFixture seeds one row per read under test and returns routd's
@@ -43,7 +43,7 @@ func documentedBodyFixture(t *testing.T) *http.ServeMux {
 		t.Fatal(err)
 	}
 	next := time.Now().Add(time.Hour)
-	if err := store.CreateTask(db.Store, core.Task{
+	if err := tasks.CreateTask(db.Store, core.Task{
 		ID: "task-doc-1", Owner: "hq", ChatJID: "slack:T/C/U", Prompt: "standup",
 		Cron: "0 9 * * *", NextRun: &next, Status: core.TaskActive,
 		Created: time.Now(), ContextMode: "group",

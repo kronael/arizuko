@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // doGet issues a GET against h (no body) and returns the recorder.
@@ -29,7 +30,7 @@ func TestTaskRunLogEndpoint(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("POST /v1/tasks/runlog = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
-	logs := store.ReadTaskRunLogs(store.NewOver(db.Obj()), "rl-1", 10)
+	logs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "rl-1", 10)
 	if len(logs) != 1 || logs[0].Status != "ok" || logs[0].DurationMS != 42 {
 		t.Fatalf("task_run_logs = %+v, want one ok/42 row", logs)
 	}
@@ -43,7 +44,7 @@ func TestTaskRescheduleRecurring(t *testing.T) {
 	// Seed a 'firing' task (the state after GET /v1/tasks/due claimed it).
 	s := store.NewOver(db.Obj())
 	now := time.Now()
-	if err := store.CreateTask(s, core.Task{
+	if err := tasks.CreateTask(s, core.Task{
 		ID: "rs-1", Owner: "main", ChatJID: "web:main", Prompt: "tick",
 		Cron: "0 9 * * *", NextRun: &now, Status: "firing", Created: now,
 	}); err != nil {
@@ -56,7 +57,7 @@ func TestTaskRescheduleRecurring(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("reschedule = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
-	got, _ := store.GetTask(db.Store, "rs-1")
+	got, _ := tasks.GetTask(db.Store, "rs-1")
 	if got.Status != "active" {
 		t.Errorf("status = %q want active", got.Status)
 	}
@@ -71,7 +72,7 @@ func TestTaskRescheduleOneShot(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "service:routd", scope: []string{"tasks:write"}})
 	s := store.NewOver(db.Obj())
 	now := time.Now()
-	if err := store.CreateTask(s, core.Task{
+	if err := tasks.CreateTask(s, core.Task{
 		ID: "rs-once", Owner: "main", ChatJID: "web:main", Prompt: "once",
 		NextRun: &now, Status: "firing", Created: now,
 	}); err != nil {
@@ -83,7 +84,7 @@ func TestTaskRescheduleOneShot(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("reschedule = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
-	got, _ := store.GetTask(db.Store, "rs-once")
+	got, _ := tasks.GetTask(db.Store, "rs-once")
 	if got.Status != "completed" {
 		t.Errorf("status = %q want completed", got.Status)
 	}
@@ -110,7 +111,7 @@ func TestTaskRescheduleReadsTheCron(t *testing.T) {
 	s := store.NewOver(db.Obj())
 	now := time.Now()
 	for id, cron := range map[string]string{"rs-cron": "0 9 * * *", "rs-bad": "not a cron"} {
-		if err := store.CreateTask(s, core.Task{
+		if err := tasks.CreateTask(s, core.Task{
 			ID: id, Owner: "main", ChatJID: "web:main", Prompt: "tick",
 			Cron: cron, NextRun: &now, Status: "firing", Created: now,
 		}); err != nil {
@@ -120,12 +121,12 @@ func TestTaskRescheduleReadsTheCron(t *testing.T) {
 			t.Fatalf("reschedule %s = %d want 200 body=%s", id, rec.Code, rec.Body.String())
 		}
 	}
-	got, _ := store.GetTask(db.Store, "rs-cron")
+	got, _ := tasks.GetTask(db.Store, "rs-cron")
 	if got.Status != "active" || got.NextRun == nil || !got.NextRun.After(now) ||
 		got.NextRun.Hour() != 9 || got.NextRun.Minute() != 0 {
 		t.Errorf("recurring: status %q next_run %v, want active at the next 09:00", got.Status, got.NextRun)
 	}
-	got, _ = store.GetTask(db.Store, "rs-bad")
+	got, _ = tasks.GetTask(db.Store, "rs-bad")
 	if got.Status != "error" || got.NextRun != nil {
 		t.Errorf("bad cron: status %q next_run %v, want error with no next_run", got.Status, got.NextRun)
 	}
@@ -146,7 +147,7 @@ func TestTaskListEndpoint(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "service:dashd", scope: []string{"tasks:read"}})
 	seedTask(t, db, "tl-active", "main", "web:main", "live")
 	s := store.NewOver(db.Obj())
-	if err := store.CreateTask(s, core.Task{
+	if err := tasks.CreateTask(s, core.Task{
 		ID: "tl-paused", Owner: "main", ChatJID: "web:main", Prompt: "off",
 		Status: core.TaskPaused, Created: time.Now(),
 	}); err != nil {
@@ -217,7 +218,7 @@ func TestTaskRunLogsEndpoint(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "service:dashd", scope: []string{"tasks:read"}})
 	seedTask(t, db, "trl-1", "main", "web:main", "logged")
 	s := store.NewOver(db.Obj())
-	if err := store.RecordTaskRun(s, store.TaskRunLog{TaskID: "trl-1", Status: "ok", DurationMS: 7}); err != nil {
+	if err := tasks.RecordTaskRun(s, tasks.TaskRunLog{TaskID: "trl-1", Status: "ok", DurationMS: 7}); err != nil {
 		t.Fatalf("record run: %v", err)
 	}
 
@@ -226,7 +227,7 @@ func TestTaskRunLogsEndpoint(t *testing.T) {
 		t.Fatalf("GET /v1/tasks/trl-1/runs = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
 	var resp struct {
-		Runs []store.TaskRunLog `json:"runs"`
+		Runs []tasks.TaskRunLog `json:"runs"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -248,10 +249,10 @@ func TestAllRunLogsEndpoint(t *testing.T) {
 	seedTask(t, db, "arl-a", "main", "web:main", "a")
 	seedTask(t, db, "arl-b", "other", "web:other", "b")
 	s := store.NewOver(db.Obj())
-	if err := store.RecordTaskRun(s, store.TaskRunLog{TaskID: "arl-a", Status: "ok"}); err != nil {
+	if err := tasks.RecordTaskRun(s, tasks.TaskRunLog{TaskID: "arl-a", Status: "ok"}); err != nil {
 		t.Fatalf("record a: %v", err)
 	}
-	if err := store.RecordTaskRun(s, store.TaskRunLog{TaskID: "arl-b", Status: "error", Error: "boom"}); err != nil {
+	if err := tasks.RecordTaskRun(s, tasks.TaskRunLog{TaskID: "arl-b", Status: "error", Error: "boom"}); err != nil {
 		t.Fatalf("record b: %v", err)
 	}
 
@@ -260,7 +261,7 @@ func TestAllRunLogsEndpoint(t *testing.T) {
 		t.Fatalf("GET /v1/tasks/runs = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
 	var resp struct {
-		Runs []store.TaskRunLog `json:"runs"`
+		Runs []tasks.TaskRunLog `json:"runs"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("decode: %v", err)
@@ -298,7 +299,7 @@ func TestTaskPatchEndpoint(t *testing.T) {
 	if got.Status != core.TaskPaused {
 		t.Errorf("response status = %q want paused", got.Status)
 	}
-	if stored, _ := store.GetTask(db.Store, "tp-1"); stored.Status != core.TaskPaused {
+	if stored, _ := tasks.GetTask(db.Store, "tp-1"); stored.Status != core.TaskPaused {
 		t.Errorf("stored status = %q want paused", stored.Status)
 	}
 
@@ -309,7 +310,7 @@ func TestTaskPatchEndpoint(t *testing.T) {
 	if rec2.Code != 200 {
 		t.Fatalf("PATCH next_run = %d want 200 body=%s", rec2.Code, rec2.Body.String())
 	}
-	stored, _ := store.GetTask(db.Store, "tp-1")
+	stored, _ := tasks.GetTask(db.Store, "tp-1")
 	if stored.NextRun == nil || stored.NextRun.Format(time.RFC3339) != next {
 		t.Errorf("stored next_run = %v want %s", stored.NextRun, next)
 	}
@@ -340,7 +341,7 @@ func TestTaskDeleteEndpoint(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("DELETE /v1/tasks/td-1 = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
-	if _, ok := store.GetTask(db.Store, "td-1"); ok {
+	if _, ok := tasks.GetTask(db.Store, "td-1"); ok {
 		t.Fatal("task still present after DELETE")
 	}
 
@@ -353,7 +354,7 @@ func TestTaskDeleteEndpoint(t *testing.T) {
 	if rec2.Code != 403 {
 		t.Fatalf("DELETE without tasks:write = %d want 403", rec2.Code)
 	}
-	if _, ok := store.GetTask(db2.Store, "td-2"); !ok {
+	if _, ok := tasks.GetTask(db2.Store, "td-2"); !ok {
 		t.Fatal("task removed despite 403")
 	}
 }
@@ -363,7 +364,7 @@ func TestTaskDeleteEndpoint(t *testing.T) {
 func TestTaskPatchResumeClearsNextRun(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "service:dashd", scope: []string{"tasks:write"}})
 	stale := time.Now().Add(-48 * time.Hour)
-	if err := store.CreateTask(store.NewOver(db.Obj()), core.Task{
+	if err := tasks.CreateTask(store.NewOver(db.Obj()), core.Task{
 		ID: "tp-resume", Owner: "main", ChatJID: "web:main", Prompt: "p",
 		Cron: "0 9 * * *", NextRun: &stale, Status: core.TaskPaused, Created: time.Now(),
 	}); err != nil {
@@ -373,7 +374,7 @@ func TestTaskPatchResumeClearsNextRun(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("PATCH = %d body=%s", rec.Code, rec.Body.String())
 	}
-	if got, _ := store.GetTask(db.Store, "tp-resume"); got.Status != core.TaskActive || got.NextRun != nil {
+	if got, _ := tasks.GetTask(db.Store, "tp-resume"); got.Status != core.TaskActive || got.NextRun != nil {
 		t.Errorf("status %q next_run %v, want active with no next_run", got.Status, got.NextRun)
 	}
 }
@@ -383,7 +384,7 @@ func TestTaskAuxFolderBoundary(t *testing.T) {
 	for _, task := range []struct{ id, owner string }{{"own", "alice"}, {"child", "alice/team"}, {"other", "bob"}} {
 		seedTask(t, db, task.id, task.owner, "web:"+task.owner, task.id)
 	}
-	if err := store.SetTaskStatus(store.NewOver(db.Obj()), "other", store.TaskStatusFiring); err != nil {
+	if err := tasks.SetTaskStatus(store.NewOver(db.Obj()), "other", store.TaskStatusFiring); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -403,10 +404,10 @@ func TestTaskAuxFolderBoundary(t *testing.T) {
 			}
 		})
 	}
-	if got := store.ReadTaskRunLogs(db.Store, "other", 10); len(got) != 0 {
+	if got := tasks.ReadTaskRunLogs(db.Store, "other", 10); len(got) != 0 {
 		t.Errorf("denied runlog wrote %d rows", len(got))
 	}
-	if task, _ := store.GetTask(db.Store, "other"); task.Status != store.TaskStatusFiring || task.NextRun != nil {
+	if task, _ := tasks.GetTask(db.Store, "other"); task.Status != store.TaskStatusFiring || task.NextRun != nil {
 		t.Errorf("denied reschedule changed task: %+v", task)
 	}
 	if r := doGet(t, h, "/v1/tasks/runs"); r.Code != 403 {

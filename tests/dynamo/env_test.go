@@ -31,6 +31,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/secrets"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // servedEnv points this process's environment at the endpoint, exactly as
@@ -417,7 +418,7 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 	// routd's boot seeds `main`'s default tasks, so the one just created is
 	// among them rather than alone (store.SeedDefaultGroup).
 	var found bool
-	tasks := store.ListTasks(st, "", true)
+	tasks := tasks.ListTasks(st, "", true)
 	for _, task := range tasks {
 		if task.ID == id {
 			found = true

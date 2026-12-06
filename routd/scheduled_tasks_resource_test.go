@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // taskToolNames is the six task tools — the set every task test delegates.
@@ -69,7 +70,7 @@ func TestScheduledTasksMCP_ScheduleParsesCron(t *testing.T) {
 	if e != "" {
 		t.Fatalf("schedule_task (cron) errored: %s", e)
 	}
-	tk, _ := store.GetTask(db.Store, res["taskId"].(string))
+	tk, _ := tasks.GetTask(db.Store, res["taskId"].(string))
 	if tk.Cron != "0 9 * * *" || tk.NextRun != nil {
 		t.Fatalf("cron form: cron=%q next_run=%v, want cron kept + next_run empty", tk.Cron, tk.NextRun)
 	}
@@ -81,7 +82,7 @@ func TestScheduledTasksMCP_ScheduleParsesCron(t *testing.T) {
 	if e != "" {
 		t.Fatalf("schedule_task (interval) errored: %s", e)
 	}
-	tk, _ = store.GetTask(db.Store, res["taskId"].(string))
+	tk, _ = tasks.GetTask(db.Store, res["taskId"].(string))
 	if tk.Cron != "60000" || tk.NextRun != nil {
 		t.Fatalf("interval form: cron=%q next_run=%v, want interval kept + next_run empty", tk.Cron, tk.NextRun)
 	}
@@ -94,19 +95,19 @@ func TestScheduledTasksMCP_ScheduleParsesCron(t *testing.T) {
 	if e != "" {
 		t.Fatalf("schedule_task (one-shot) errored: %s", e)
 	}
-	tk, _ = store.GetTask(db.Store, res["taskId"].(string))
+	tk, _ = tasks.GetTask(db.Store, res["taskId"].(string))
 	if tk.Cron != "" || tk.NextRun == nil {
 		t.Fatalf("one-shot form: cron=%q next_run=%v, want EMPTY cron + next_run set", tk.Cron, tk.NextRun)
 	}
 
 	// Invalid cron: rejected, nothing persisted.
-	before := len(store.ListTasks(db.Store, "hq", true))
+	before := len(tasks.ListTasks(db.Store, "hq", true))
 	if _, e := callToolOverSock(t, sock, "schedule_task", map[string]any{
 		"targetJid": jid, "prompt": "bad", "cron": "not-a-cron-expr",
 	}); !strings.Contains(e, "invalid cron") {
 		t.Fatalf("invalid cron: got %q, want 'invalid cron'", e)
 	}
-	if got := len(store.ListTasks(db.Store, "hq", true)); got != before {
+	if got := len(tasks.ListTasks(db.Store, "hq", true)); got != before {
 		t.Fatalf("invalid cron persisted a task: %d → %d", before, got)
 	}
 }
@@ -133,7 +134,7 @@ func TestScheduledTasksMCP_ScheduleDedup(t *testing.T) {
 	if first["taskId"] != second["taskId"] {
 		t.Fatalf("dedup: second id %v != first %v", second["taskId"], first["taskId"])
 	}
-	if got := len(store.ListTasks(db.Store, "hq", true)); got != 1 {
+	if got := len(tasks.ListTasks(db.Store, "hq", true)); got != 1 {
 		t.Fatalf("dedup: %d tasks, want 1", got)
 	}
 }
@@ -164,7 +165,7 @@ func TestScheduledTasksMCP_ScheduleNamesTheOwner(t *testing.T) {
 			t.Fatalf("%s: owner = %v, want %q (answer %v)", pass, res["owner"], child, res)
 		}
 	}
-	if got := len(store.ListTasks(db.Store, parent, false)); got != 0 {
+	if got := len(tasks.ListTasks(db.Store, parent, false)); got != 0 {
 		t.Fatalf("caller folder holds %d tasks, want 0", got)
 	}
 }
@@ -206,19 +207,19 @@ func TestScheduledTasksMCP_PauseResumeCancelOwn(t *testing.T) {
 	if _, e := callToolOverSock(t, sock, "pause_task", map[string]any{"taskId": "task-a"}); e != "" {
 		t.Fatalf("pause_task errored: %s", e)
 	}
-	if got, _ := store.GetTask(db.Store, "task-a"); got.Status != core.TaskPaused {
+	if got, _ := tasks.GetTask(db.Store, "task-a"); got.Status != core.TaskPaused {
 		t.Fatalf("pause_task: status=%q want paused", got.Status)
 	}
 	if _, e := callToolOverSock(t, sock, "resume_task", map[string]any{"taskId": "task-a"}); e != "" {
 		t.Fatalf("resume_task errored: %s", e)
 	}
-	if got, _ := store.GetTask(db.Store, "task-a"); got.Status != core.TaskActive {
+	if got, _ := tasks.GetTask(db.Store, "task-a"); got.Status != core.TaskActive {
 		t.Fatalf("resume_task: status=%q want active", got.Status)
 	}
 	if _, e := callToolOverSock(t, sock, "cancel_task", map[string]any{"taskId": "task-a"}); e != "" {
 		t.Fatalf("cancel_task errored: %s", e)
 	}
-	if _, ok := store.GetTask(db.Store, "task-a"); ok {
+	if _, ok := tasks.GetTask(db.Store, "task-a"); ok {
 		t.Fatal("cancel_task: task-a still present")
 	}
 }
@@ -238,16 +239,16 @@ func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
 	sock := serveTasksMCP(t, db, "world/a", "folder:world/a")
 
 	// The scheduler fills each seeded task's first run; two days on, both are due.
-	if filled, err := store.DueTasks(db.Store, time.Now()); err != nil || len(filled) != 0 {
+	if filled, err := tasks.DueTasks(db.Store, time.Now()); err != nil || len(filled) != 0 {
 		t.Fatalf("first poll claimed %d tasks, err %v; it only fills next_run", len(filled), err)
 	}
 	later := time.Now().Add(48 * time.Hour)
 
 	// The fire: the scheduler claims the due task, enqueues, and asks routd to re-arm.
-	if due, err := store.DueTasks(db.Store, later); err != nil || len(due) != 2 {
+	if due, err := tasks.DueTasks(db.Store, later); err != nil || len(due) != 2 {
 		t.Fatalf("DueTasks = %d tasks, err %v; want both seeded tasks", len(due), err)
 	}
-	if err := store.RescheduleTask(db.Store, "task-a", ""); err != nil {
+	if err := tasks.RescheduleTask(db.Store, "task-a", ""); err != nil {
 		t.Fatalf("RescheduleTask: %v", err)
 	}
 
@@ -258,14 +259,14 @@ func TestScheduledTasksMCP_RescheduleOverrideSurvivesTheFire(t *testing.T) {
 	}); e != "" {
 		t.Fatalf("reschedule_task errored: %s", e)
 	}
-	got, _ := store.GetTask(db.Store, "task-a")
+	got, _ := tasks.GetTask(db.Store, "task-a")
 	if got.NextRun == nil || !got.NextRun.Equal(moved) {
 		t.Fatalf("next_run = %v, want the job's %v", got.NextRun, moved)
 	}
-	if again, err := store.DueTasks(db.Store, later); err != nil || len(again) != 0 {
+	if again, err := tasks.DueTasks(db.Store, later); err != nil || len(again) != 0 {
 		t.Fatalf("next poll claimed %d tasks, err %v; the override must stand", len(again), err)
 	}
-	if got, _ := store.GetTask(db.Store, "task-a"); got.NextRun == nil || !got.NextRun.Equal(moved) {
+	if got, _ := tasks.GetTask(db.Store, "task-a"); got.NextRun == nil || !got.NextRun.Equal(moved) {
 		t.Fatalf("next_run after the poll = %v, want %v", got.NextRun, moved)
 	}
 
@@ -309,14 +310,14 @@ func TestScheduledTasksMCP_CrossFolderTaskDenied(t *testing.T) {
 	if _, e := callToolOverSock(t, sock, "cancel_task", map[string]any{"taskId": "sibling"}); e == "" {
 		t.Fatal("cancel of a SIBLING folder's task must be denied")
 	}
-	if _, ok := store.GetTask(db.Store, "sibling"); !ok {
+	if _, ok := tasks.GetTask(db.Store, "sibling"); !ok {
 		t.Fatal("denied cross-folder cancel still deleted the sibling task")
 	}
 	// Own task: allowed — proves the gate isn't blanket-denying.
 	if _, e := callToolOverSock(t, sock, "cancel_task", map[string]any{"taskId": "own"}); e != "" {
 		t.Fatalf("cancel of own task errored: %s", e)
 	}
-	if _, ok := store.GetTask(db.Store, "own"); ok {
+	if _, ok := tasks.GetTask(db.Store, "own"); ok {
 		t.Fatal("own task not cancelled")
 	}
 }
@@ -336,7 +337,7 @@ func TestScheduledTasksMCP_RootElevationCancelsCrossFolder(t *testing.T) {
 	if _, e := callToolOverSock(t, sock, "cancel_task", map[string]any{"taskId": "sibling"}); e != "" {
 		t.Fatalf("/root cancel of a sibling folder's task should be allowed: %s", e)
 	}
-	if _, ok := store.GetTask(db.Store, "sibling"); ok {
+	if _, ok := tasks.GetTask(db.Store, "sibling"); ok {
 		t.Fatal("/root cancel_task did not delete the sibling task")
 	}
 }
@@ -390,7 +391,7 @@ func TestScheduledTasksMCP_GateDenies(t *testing.T) {
 	}); e == "" {
 		t.Fatal("schedule_task should be denied by the deny row")
 	}
-	if got := len(store.ListTasks(db.Store, "hq", true)); got != 0 {
+	if got := len(tasks.ListTasks(db.Store, "hq", true)); got != 0 {
 		t.Fatalf("denied schedule still wrote a task: %d", got)
 	}
 }
@@ -441,7 +442,7 @@ func TestScheduledTasksMCP_InternalFolderTarget(t *testing.T) {
 	if e != "" {
 		t.Fatalf("registered owner folder without external routes: %s", e)
 	}
-	task, ok := store.GetTask(db.Store, res["taskId"].(string))
+	task, ok := tasks.GetTask(db.Store, res["taskId"].(string))
 	if !ok || task.Owner != owner || task.ChatJID != owner || task.ContextMode != "isolated" {
 		t.Fatalf("internal task: %+v", task)
 	}
@@ -456,7 +457,7 @@ func TestScheduledTasksMCP_InternalFolderTarget(t *testing.T) {
 			t.Fatalf("target %s accepted through caller's catch-all route", target)
 		}
 	}
-	if got := len(store.ListTasks(db.Store, owner, false)); got != 1 {
+	if got := len(tasks.ListTasks(db.Store, owner, false)); got != 1 {
 		t.Fatalf("denied targets wrote tasks: %d", got)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: owner}})
@@ -465,7 +466,7 @@ func TestScheduledTasksMCP_InternalFolderTarget(t *testing.T) {
 	if e != "" {
 		t.Fatalf("external chat route rejected: %s", e)
 	}
-	task, ok = store.GetTask(db.Store, res["taskId"].(string))
+	task, ok = tasks.GetTask(db.Store, res["taskId"].(string))
 	if !ok || task.Owner != owner || task.ChatJID != external {
 		t.Fatalf("external target changed: %+v", task)
 	}
@@ -474,7 +475,7 @@ func TestScheduledTasksMCP_InternalFolderTarget(t *testing.T) {
 // seedTaskAt writes a task with an explicit status, cron and next_run.
 func seedTaskAt(t *testing.T, db *DB, id, status, cron string, next *time.Time) {
 	t.Helper()
-	if err := store.CreateTask(store.NewOver(db.Obj()), core.Task{
+	if err := tasks.CreateTask(store.NewOver(db.Obj()), core.Task{
 		ID: id, Owner: "world/a", ChatJID: "slack:a", Prompt: "p", Cron: cron,
 		NextRun: next, Status: status, Created: time.Now(),
 	}); err != nil {
@@ -502,10 +503,10 @@ func TestScheduledTasksMCP_ResumeAndRescheduleStates(t *testing.T) {
 			t.Fatalf("resume_task %s: %s", id, e)
 		}
 	}
-	if got, _ := store.GetTask(db.Store, "cr"); got.Status != core.TaskActive || got.NextRun != nil {
+	if got, _ := tasks.GetTask(db.Store, "cr"); got.Status != core.TaskActive || got.NextRun != nil {
 		t.Errorf("resumed cron task: status %q next_run %v, want active with none", got.Status, got.NextRun)
 	}
-	if got, _ := store.GetTask(db.Store, "shot"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(stale) {
+	if got, _ := tasks.GetTask(db.Store, "shot"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(stale) {
 		t.Errorf("resumed one-shot: status %q next_run %v, want active keeping %v", got.Status, got.NextRun, stale)
 	}
 
@@ -516,7 +517,7 @@ func TestScheduledTasksMCP_ResumeAndRescheduleStates(t *testing.T) {
 	}); e != "" {
 		t.Fatalf("reschedule_task done: %s", e)
 	}
-	if got, _ := store.GetTask(db.Store, "done"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(later) {
+	if got, _ := tasks.GetTask(db.Store, "done"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(later) {
 		t.Errorf("revived one-shot: status %q next_run %v, want active at %v", got.Status, got.NextRun, later)
 	}
 
@@ -526,10 +527,10 @@ func TestScheduledTasksMCP_ResumeAndRescheduleStates(t *testing.T) {
 	}); e != "" {
 		t.Fatalf("reschedule_task win: %s", e)
 	}
-	if err := store.RescheduleTask(db.Store, "win", ""); err != nil {
+	if err := tasks.RescheduleTask(db.Store, "win", ""); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.GetTask(db.Store, "win"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(later) {
+	if got, _ := tasks.GetTask(db.Store, "win"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(later) {
 		t.Errorf("job moved the run while firing: status %q next_run %v, want the job's %v",
 			got.Status, got.NextRun, later)
 	}

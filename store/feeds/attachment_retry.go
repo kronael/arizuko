@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -88,7 +89,7 @@ func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]messa
 				}
 			}
 			if !owned {
-				witness := objstore.Check{Entity: store.Chats, Key: chat.Key, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{store.AttrIs(objstore.IndexRevision, chat.Attrs[objstore.IndexRevision])}}}
+				witness := objstore.Check{Entity: store.Chats, Key: chat.Key, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, chat.Attrs[objstore.IndexRevision])}}}
 				// A refusal means the chat or the message changed since it was read;
 				// the next discovery rereads both and decides again.
 				_, err = s.TryWriteEntities(ctx, []objstore.Check{witness}, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: it.Key, Remove: messages.AttachmentAttrs, Cond: attachmentGuard(it)})

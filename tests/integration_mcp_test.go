@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 type socialCall struct {
@@ -121,8 +122,8 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 	db := ipc.StoreFns{
 		PutMessage:          func(m core.Message) error { return messages.PutMessage(s, m) },
 		DefaultFolderForJID: defaultFolder,
-		GetTask:             func(id string) (core.Task, bool) { return store.GetTask(s, id) },
-		ListTasks:           func(folder string, isRoot bool) []core.Task { return store.ListTasks(s, folder, isRoot) },
+		GetTask:             func(id string) (core.Task, bool) { return tasks.GetTask(s, id) },
+		ListTasks:           func(folder string, isRoot bool) []core.Task { return tasks.ListTasks(s, folder, isRoot) },
 		MessagesBefore: func(jid string, before time.Time, limit int) ([]core.Message, error) {
 			return messages.MessagesBefore(s, jid, before, limit)
 		},

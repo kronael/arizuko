@@ -25,10 +25,10 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // Deliverer is the egress half: routd writes the messages row first, then the
@@ -635,7 +635,7 @@ func (s *Server) handleTaskRunLog(w http.ResponseWriter, r *http.Request) {
 	if !s.canAccessTask(w, folder, body.TaskID) {
 		return
 	}
-	if err := store.RecordTaskRun(s.db.Store, store.TaskRunLog{
+	if err := tasks.RecordTaskRun(s.db.Store, tasks.TaskRunLog{
 		TaskID: body.TaskID, Status: body.Status, Error: body.Error, DurationMS: body.DurationMS,
 	}); err != nil {
 		writeErr(w, 500, "db_error", err.Error())
@@ -671,7 +671,7 @@ func (s *Server) handleTaskReschedule(w http.ResponseWriter, r *http.Request) {
 	if !s.canAccessTask(w, folder, id) {
 		return
 	}
-	if err := store.RescheduleTask(s.db.Store, id, body.NextRun); err != nil {
+	if err := tasks.RescheduleTask(s.db.Store, id, body.NextRun); err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return
 	}

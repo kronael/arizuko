@@ -1,4 +1,4 @@
-package store
+package tasks
 
 // task_run_logs.go holds every read and write of `task_run_logs`: one item per
 // execution of a scheduled task, appended when the scheduler reports a run.
@@ -25,6 +25,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a run log carries. The instant is the coordinate.
@@ -55,7 +56,7 @@ func RunStamp(ts, suffix string) string { return ts + "-" + suffix }
 
 // runNowStamp is the position a run recorded now takes.
 func runNowStamp() (string, error) {
-	raw := make([]byte, RunSuffixHex/2)
+	raw := make([]byte, store.RunSuffixHex/2)
 	if _, err := rand.Read(raw); err != nil {
 		return "", fmt.Errorf("run log position: %w", err)
 	}
@@ -64,12 +65,12 @@ func runNowStamp() (string, error) {
 
 // runLogKey is the coordinate of one recorded run.
 func runLogKey(at string) (objstore.Key, error) {
-	if len(at) != RunStampWidth {
+	if len(at) != store.RunStampWidth {
 		return objstore.Key{}, fmt.Errorf("run log position %q is %d bytes and a position is "+
 			"%d; the feed is read in position order, so a short one sorts into the wrong "+
-			"place instead of failing (BUGS L97)", at, len(at), RunStampWidth)
+			"place instead of failing (BUGS L97)", at, len(at), store.RunStampWidth)
 	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: at}, nil
+	return objstore.Key{Partition: store.OwnerRoutd, Sort: at}, nil
 }
 
 // runLogFrom reads one item back into the shape the operator surfaces render.
@@ -95,16 +96,16 @@ func runLogFrom(it objstore.Item) TaskRunLog {
 
 // runInstant is the instant half of a position.
 func runInstant(at string) string {
-	if len(at) < TsWidth {
+	if len(at) < store.TsWidth {
 		return ""
 	}
-	return at[:TsWidth]
+	return at[:store.TsWidth]
 }
 
 // RecordTaskRun appends one execution; the scheduler is the producer,
 // behind POST /v1/tasks/runlog. The create REFUSES a collision, so two runs
 // stamped at one nanosecond with one suffix are loud rather than one lost run.
-func RecordTaskRun(s *Store, l TaskRunLog) error {
+func RecordTaskRun(s *store.Store, l TaskRunLog) error {
 	at, err := runNowStamp()
 	if err != nil {
 		return err
@@ -114,15 +115,15 @@ func RecordTaskRun(s *Store, l TaskRunLog) error {
 		return err
 	}
 	attrs := map[string]string{}
-	SetAttr(attrs, attrRunTask, l.TaskID)
-	SetAttr(attrs, attrRunStatus, l.Status)
-	SetAttr(attrs, attrRunResult, l.Result)
-	SetAttr(attrs, attrRunError, l.Error)
+	store.SetAttr(attrs, attrRunTask, l.TaskID)
+	store.SetAttr(attrs, attrRunStatus, l.Status)
+	store.SetAttr(attrs, attrRunResult, l.Result)
+	store.SetAttr(attrs, attrRunError, l.Error)
 	if l.DurationMS != 0 {
 		attrs[attrRunDurationMS] = strconv.FormatInt(l.DurationMS, 10)
 	}
 	recorded, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: TaskRunLogs, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.TaskRunLogs, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -145,9 +146,9 @@ func runLogLimit(limit int) int {
 
 // ReadTaskRunLogs answers one task's most recent runs, newest first: the read that
 // names a task, so it filters on an attribute over the whole partition.
-func ReadTaskRunLogs(s *Store, taskID string, limit int) []TaskRunLog {
+func ReadTaskRunLogs(s *store.Store, taskID string, limit int) []TaskRunLog {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: TaskRunLogs, Partition: OwnerRoutd,
+		Entity: store.TaskRunLogs, Partition: store.OwnerRoutd,
 		Where:      []objstore.Cmp{{Attr: attrRunTask, Op: objstore.Eq, Value: taskID}},
 		Descending: true, Limit: runLogLimit(limit),
 	})
@@ -159,9 +160,9 @@ func ReadTaskRunLogs(s *Store, taskID string, limit int) []TaskRunLog {
 
 // AllRunLogs answers the most recent runs across every task, newest first: the
 // dashboard's cross-task feed, an ordered range on the sort key.
-func AllRunLogs(s *Store, limit int) []TaskRunLog {
+func AllRunLogs(s *store.Store, limit int) []TaskRunLog {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: TaskRunLogs, Partition: OwnerRoutd,
+		Entity: store.TaskRunLogs, Partition: store.OwnerRoutd,
 		Descending: true, Limit: runLogLimit(limit),
 	})
 	if err != nil {
@@ -175,9 +176,9 @@ func AllRunLogs(s *Store, limit int) []TaskRunLog {
 // failed-run dot, so they cannot disagree. The window is a sort-key range; a
 // 19-byte `datetime('now')` cutoff, with a space where the T is, put every run
 // of the cutoff's own DAY inside the window whatever its time.
-func FailedRunsSince(ctx context.Context, s *Store, since time.Time, limit int) ([]TaskRunLog, error) {
+func FailedRunsSince(ctx context.Context, s *store.Store, since time.Time, limit int) ([]TaskRunLog, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: TaskRunLogs, Partition: OwnerRoutd,
+		Entity: store.TaskRunLogs, Partition: store.OwnerRoutd,
 		Key:        objstore.KeyPredicate{Op: objstore.GeKey, Value: runFloor(since)},
 		Where:      []objstore.Cmp{{Attr: attrRunStatus, Op: objstore.Eq, Value: "error"}},
 		Descending: true, Limit: limit,
@@ -192,7 +193,7 @@ func FailedRunsSince(ctx context.Context, s *Store, since time.Time, limit int) 
 // a suffix of zeros. The bound has to be a whole position, because an ordered
 // key is compared at its declared width and a short one is refused.
 func runFloor(at time.Time) string {
-	return RunStamp(core.TS(at), strings.Repeat("0", RunSuffixHex))
+	return RunStamp(core.TS(at), strings.Repeat("0", store.RunSuffixHex))
 }
 
 // runLogsFrom renders a read's items: ONE renderer for all four reads.

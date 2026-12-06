@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -366,7 +367,7 @@ func TestIso_PortalCounts_Scoped(t *testing.T) {
 		{"ft-eng", folderEng}, {"ft-sre", folderSre}, {"ft-sales", folderSales},
 	} {
 		seedTask(t, inst, ft.taskID, ft.owner)
-		if err := store.RecordTaskRun(store.NewOver(inst.Store.Obj()), store.TaskRunLog{
+		if err := tasks.RecordTaskRun(store.NewOver(inst.Store.Obj()), tasks.TaskRunLog{
 			TaskID: ft.taskID, Status: "error",
 		}); err != nil {
 			t.Fatal(err)

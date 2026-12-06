@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func aclAtScope(s *store.Store, scope string) ([]core.ACLRow, error) {
@@ -297,7 +298,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	})
 
 	mux.HandleFunc("GET /v1/tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
-		t, ok, err := store.TaskByID(store.NewOver(db), r.PathValue("id"))
+		t, ok, err := tasks.TaskByID(store.NewOver(db), r.PathValue("id"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

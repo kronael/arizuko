@@ -74,7 +74,7 @@ The Go source inventory searches `time.NewTicker`, `NewTimer`, `AfterFunc`,
 also includes `setInterval` and `setTimeout`.
 
 Sources: `routd/loop.go`, `routd/turn_control.go`, `routd/turn_status.go`,
-`routd/schedule.go`, `store/tasks.go`, `store/feeds/message_delivery.go`,
+`routd/schedule.go`, `store/tasks/tasks.go`, `store/feeds/message_delivery.go`,
 `onbod/main.go`, `chanlib/chanstore/inbound_pending.go`, `runed/runstore/spawns.go`,
 `googd/main.go`, `proxyd/main.go`, `webd/hub.go`, `webd/turn.go`.
 
@@ -562,7 +562,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: give every writer the same index-maintaining storage handle
   names: [NewOver, Obj]
   never: derives runtime identity from a path
-- path: store/tasks.go (changed)
+- path: store/tasks/tasks.go (changed)
   job: claim due schedules and acknowledge their next transition
   names: [DueTasks, RecoverFiringTasks, RescheduleTask]
   never: discovers due tasks by an attribute filter

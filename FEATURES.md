@@ -117,17 +117,17 @@ The verbs each adapter supports are in [EXTENDING.md § Verb support matrix](EXT
 
 ## routd fires scheduled tasks
 
-| Feature               | Behaviour today                                                                                       | Evidence                                                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Task create           | `schedule_task` stores a cron, interval or one-time task with its `next_run`, and refuses a bad cron. | `routd/scheduled_tasks_resource_test.go::TestScheduledTasksMCP_ScheduleParsesCron`   |
-| Next run              | `NextRun` gives the next match of a cron, or now plus N ms for an interval.                           | `core/cron_test.go::TestNextRunBasic`                                                |
-| Pause, resume, cancel | The agent tools change the status of a task, and cancel deletes it.                                   | `routd/scheduled_tasks_resource_test.go::TestScheduledTasksMCP_PauseResumeCancelOwn` |
-| Reschedule            | routd writes the next run of a cron task, and marks a one-time task `completed`.                      | `routd/schedule_test.go::TestScheduleTasks`                                          |
-| Recovery              | At start, the store sets tasks left in `firing` back to active.                                       | `store/tasks_test.go::TestRecoverFiringTasks`                                        |
-| Due claim             | `DueTasks` claims each due task once and marks it `firing`.                                           | `store/tasks_test.go::TestDueTasks_ClaimsOnce`                                       |
-| Fire                  | A tick claims a due task, queues its prompt, logs the run and reschedules.                            | `routd/schedule_test.go::TestScheduleTasks`                                          |
-| Run log               | routd lists the runs of a task, newest first.                                                         | `store/task_run_logs_test.go::TestThePerTaskHistoryNamesOneTaskAndHonoursItsLimit`   |
-| Run now               | `PATCH /v1/tasks/{id}` with `next_run` sets the run time, and the task fires on the next tick.        | `routd/tasks_test.go::TestTaskPatchEndpoint`                                         |
+| Feature               | Behaviour today                                                                                       | Evidence                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Task create           | `schedule_task` stores a cron, interval or one-time task with its `next_run`, and refuses a bad cron. | `routd/scheduled_tasks_resource_test.go::TestScheduledTasksMCP_ScheduleParsesCron`       |
+| Next run              | `NextRun` gives the next match of a cron, or now plus N ms for an interval.                           | `core/cron_test.go::TestNextRunBasic`                                                    |
+| Pause, resume, cancel | The agent tools change the status of a task, and cancel deletes it.                                   | `routd/scheduled_tasks_resource_test.go::TestScheduledTasksMCP_PauseResumeCancelOwn`     |
+| Reschedule            | routd writes the next run of a cron task, and marks a one-time task `completed`.                      | `routd/schedule_test.go::TestScheduleTasks`                                              |
+| Recovery              | At start, the store sets tasks left in `firing` back to active.                                       | `store/tasks/tasks_test.go::TestRecoverFiringTasks`                                      |
+| Due claim             | `DueTasks` claims each due task once and marks it `firing`.                                           | `store/tasks/tasks_test.go::TestDueTasks_ClaimsOnce`                                     |
+| Fire                  | A tick claims a due task, queues its prompt, logs the run and reschedules.                            | `routd/schedule_test.go::TestScheduleTasks`                                              |
+| Run log               | routd lists the runs of a task, newest first.                                                         | `store/tasks/task_run_logs_test.go::TestThePerTaskHistoryNamesOneTaskAndHonoursItsLimit` |
+| Run now               | `PATCH /v1/tasks/{id}` with `next_run` sets the run time, and the task fires on the next tick.        | `routd/tasks_test.go::TestTaskPatchEndpoint`                                             |
 
 ## A route token maps a URL to one folder
 

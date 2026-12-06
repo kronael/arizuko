@@ -36,6 +36,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // The attributes a message item carries. The chat, the instant and the id are
@@ -305,7 +306,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 	}}
 	if !m.BotMsg {
 		writes[0].Op = objstore.Update
-		writes[0].Cond = objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{store.AttrIs(objstore.IndexRevision, chat.Attrs[objstore.IndexRevision])}}
+		writes[0].Cond = objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, chat.Attrs[objstore.IndexRevision])}}
 		if !chatExists {
 			writes[0].Op = objstore.Put
 			writes[0].Cond = objstore.Cond{Item: objstore.ItemAbsent}

@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // PendingMessage is one row the retry sweep is deciding about: the message, and
@@ -193,7 +194,7 @@ func transitionDelivery(ctx context.Context, s *store.Store, pending PendingMess
 	} else {
 		delete(attrs, "last_error")
 	}
-	cond := objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{store.AttrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision])}}
+	cond := objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision])}}
 	write := objstore.Write{Op: objstore.Update, Entity: store.MessageDelivery, Key: it.Key, Attrs: attrs, Remove: []string{"last_error"}, Cond: cond}
 	writes := []objstore.Write{write}
 	if decision.Stop {
@@ -322,7 +323,7 @@ func ReplayDeadLetter(ctx context.Context, s *store.Store, m core.Message) (bool
 		objstore.Write{Op: objstore.Delete, Entity: store.MessageDelivery,
 			Key: messages.DeliveryKey(core.MessageStatusFailed, key),
 			Cond: objstore.Cond{Item: objstore.ItemPresent,
-				Where: []objstore.Cmp{store.AttrIs(objstore.IndexRevision, failed.Attrs[objstore.IndexRevision])}}},
+				Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, failed.Attrs[objstore.IndexRevision])}}},
 		objstore.Write{Op: objstore.Put, Entity: store.MessageDelivery,
 			Key:   messages.DeliveryKey(core.MessageStatusPending, key),
 			Attrs: attrs})

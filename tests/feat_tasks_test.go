@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func TestFeature_Tasks(t *testing.T) {
@@ -16,13 +17,13 @@ func TestFeature_Tasks(t *testing.T) {
 		s, _ := openSharedDB(t)
 		now := time.Now()
 		next := now.Add(time.Hour)
-		if err := store.CreateTask(s, core.Task{
+		if err := tasks.CreateTask(s, core.Task{
 			ID: "t-create", Owner: "main", ChatJID: "tg:1", Prompt: "standup",
 			Cron: "0 9 * * *", NextRun: &next, Status: "active", Created: now,
 		}); err != nil {
 			t.Fatal(err)
 		}
-		got, ok := store.GetTask(s, "t-create")
+		got, ok := tasks.GetTask(s, "t-create")
 		if !ok || got.Prompt != "standup" || got.Cron != "0 9 * * *" {
 			t.Fatalf("task = %+v ok=%v", got, ok)
 		}
@@ -36,18 +37,18 @@ func TestFeature_Tasks(t *testing.T) {
 		s, _ := openSharedDB(t)
 		now := time.Now()
 		past := now.Add(-time.Minute)
-		store.CreateTask(s, core.Task{ID: "t-sm", Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "* * * * *", NextRun: &past, Status: "active", Created: now})
+		tasks.CreateTask(s, core.Task{ID: "t-sm", Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "* * * * *", NextRun: &past, Status: "active", Created: now})
 
 		if n := dueCount(t, s); n != 1 {
 			t.Fatalf("active due = %d, want 1", n)
 		}
-		if err := store.SetTaskStatus(s, "t-sm", "paused"); err != nil {
+		if err := tasks.SetTaskStatus(s, "t-sm", "paused"); err != nil {
 			t.Fatal(err)
 		}
 		if n := dueCount(t, s); n != 0 {
 			t.Fatalf("paused due = %d, want 0", n)
 		}
-		if err := store.SetTaskStatus(s, "t-sm", "active"); err != nil {
+		if err := tasks.SetTaskStatus(s, "t-sm", "active"); err != nil {
 			t.Fatal(err)
 		}
 		if n := dueCount(t, s); n != 1 {
@@ -62,15 +63,15 @@ func TestFeature_Tasks(t *testing.T) {
 		s, _ := openSharedDB(t)
 		now := time.Now()
 		past := now.Add(-time.Minute)
-		store.CreateTask(s, core.Task{ID: "t-resched", Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "0 9 * * *", NextRun: &past, Status: "active", Created: now})
+		tasks.CreateTask(s, core.Task{ID: "t-resched", Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "0 9 * * *", NextRun: &past, Status: "active", Created: now})
 		future := now.Add(24 * time.Hour).Format(time.RFC3339)
-		if err := store.SetTaskStatus(s, "t-resched", store.TaskStatusFiring); err != nil {
+		if err := tasks.SetTaskStatus(s, "t-resched", store.TaskStatusFiring); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.RescheduleTask(s, "t-resched", future); err != nil {
+		if err := tasks.RescheduleTask(s, "t-resched", future); err != nil {
 			t.Fatal(err)
 		}
-		got, _ := store.GetTask(s, "t-resched")
+		got, _ := tasks.GetTask(s, "t-resched")
 		if got.NextRun == nil || !got.NextRun.After(now) {
 			t.Fatalf("next_run %v should be future", got.NextRun)
 		}
@@ -85,14 +86,14 @@ func TestFeature_Tasks(t *testing.T) {
 		s, _ := openSharedDB(t)
 		now := time.Now()
 		past := now.Add(-time.Minute)
-		store.CreateTask(s, core.Task{ID: "t-fire", Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "* * * * *", NextRun: &past, Status: "active", Created: now})
-		if err := store.SetTaskStatus(s, "t-fire", store.TaskStatusFiring); err != nil {
+		tasks.CreateTask(s, core.Task{ID: "t-fire", Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "* * * * *", NextRun: &past, Status: "active", Created: now})
+		if err := tasks.SetTaskStatus(s, "t-fire", store.TaskStatusFiring); err != nil {
 			t.Fatal(err)
 		}
-		if n, err := store.RecoverFiringTasks(s); err != nil || n != 1 {
+		if n, err := tasks.RecoverFiringTasks(s); err != nil || n != 1 {
 			t.Fatalf("recovered = %d err=%v, want 1", n, err)
 		}
-		got, _ := store.GetTask(s, "t-fire")
+		got, _ := tasks.GetTask(s, "t-fire")
 		if got.Status != "active" {
 			t.Fatalf("status after recovery = %q, want active", got.Status)
 		}
@@ -105,17 +106,17 @@ func TestFeature_Tasks(t *testing.T) {
 		s, _ := openSharedDB(t)
 		now := time.Now()
 		past := now.Add(-time.Second)
-		store.CreateTask(s, core.Task{ID: "t-oneshot", Owner: "main", ChatJID: "tg:1", Prompt: "once", Cron: "", NextRun: &past, Status: "active", Created: now})
-		if err := store.SetTaskStatus(s, "t-oneshot", store.TaskStatusFiring); err != nil {
+		tasks.CreateTask(s, core.Task{ID: "t-oneshot", Owner: "main", ChatJID: "tg:1", Prompt: "once", Cron: "", NextRun: &past, Status: "active", Created: now})
+		if err := tasks.SetTaskStatus(s, "t-oneshot", store.TaskStatusFiring); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.RescheduleTask(s, "t-oneshot", ""); err != nil {
+		if err := tasks.RescheduleTask(s, "t-oneshot", ""); err != nil {
 			t.Fatal(err)
 		}
 		if n := dueCount(t, s); n != 0 {
 			t.Fatalf("completed task appeared due: %d", n)
 		}
-		got, _ := store.GetTask(s, "t-oneshot")
+		got, _ := tasks.GetTask(s, "t-oneshot")
 		if got.Status != "completed" {
 			t.Fatalf("status = %q, want completed", got.Status)
 		}
@@ -127,7 +128,7 @@ func TestFeature_Tasks(t *testing.T) {
 		now := time.Now()
 		past := now.Add(-time.Minute)
 		for _, id := range []string{"bulk-1", "bulk-2", "bulk-3"} {
-			store.CreateTask(s, core.Task{ID: id, Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "* * * * *", NextRun: &past, Status: "active", Created: now})
+			tasks.CreateTask(s, core.Task{ID: id, Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "* * * * *", NextRun: &past, Status: "active", Created: now})
 		}
 		if n := dueCount(t, s); n != 3 {
 			t.Fatalf("due count = %d, want 3", n)
@@ -143,7 +144,7 @@ func dueCount(t *testing.T, s *store.Store) int {
 	t.Helper()
 	now := time.Now()
 	n := 0
-	for _, task := range store.ListTasks(s, "", true) {
+	for _, task := range tasks.ListTasks(s, "", true) {
 		if task.Status != core.TaskActive || task.NextRun == nil {
 			continue
 		}

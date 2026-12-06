@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // ErrTaskMissing reports that no scheduled task carries that id.
@@ -30,7 +31,7 @@ func (s *Store) PauseTask(ctx context.Context, id string, ev audit.Event) error 
 		if err != nil {
 			return err
 		}
-		return store.MoveTaskInto(s.st(), ws, t, core.TaskPaused, nil, ErrTaskState)
+		return tasks.MoveTaskInto(s.st(), ws, t, core.TaskPaused, nil, ErrTaskState)
 	})
 }
 
@@ -41,7 +42,7 @@ func (s *Store) CancelTask(ctx context.Context, id string, ev audit.Event) error
 		if err != nil {
 			return err
 		}
-		return store.MoveTaskInto(s.st(), ws, t, "cancelled", nil, ErrTaskState)
+		return tasks.MoveTaskInto(s.st(), ws, t, "cancelled", nil, ErrTaskState)
 	})
 }
 
@@ -49,7 +50,7 @@ func (s *Store) CancelTask(ctx context.Context, id string, ev audit.Event) error
 // what happens to its next fire time. ErrTaskMissing means no such task.
 func (s *Store) ResumeTask(ctx context.Context, id string, ev audit.Event) error {
 	return s.taskTransition(ctx, ev, func(ws *store.WriteSet) error {
-		t, ok, err := store.TaskByID(s.st(), id)
+		t, ok, err := tasks.TaskByID(s.st(), id)
 		if err != nil {
 			return err
 		}
@@ -59,7 +60,7 @@ func (s *Store) ResumeTask(ctx context.Context, id string, ev audit.Event) error
 		if t.Status != core.TaskPaused {
 			return ErrTaskState
 		}
-		return store.ResumeTaskInto(s.st(), ws, t, ErrTaskState)
+		return tasks.ResumeTaskInto(s.st(), ws, t, ErrTaskState)
 	})
 }
 
@@ -67,7 +68,7 @@ func (s *Store) ResumeTask(ctx context.Context, id string, ev audit.Event) error
 // not in a state the transition leaves. A task that is not there is the same
 // answer as one in the wrong state.
 func (s *Store) taskInState(id string, from ...string) (core.Task, error) {
-	t, ok, err := store.TaskByID(s.st(), id)
+	t, ok, err := tasks.TaskByID(s.st(), id)
 	if err != nil {
 		return core.Task{}, err
 	}
@@ -128,7 +129,7 @@ func (s *Store) CreateTask(ctx context.Context, t NewTask, ev audit.Event) error
 	}
 
 	ws := &store.WriteSet{}
-	if err := store.CreateTaskInto(s.st(), ws, task, fmt.Errorf("scheduled task %q already exists", t.ID)); err != nil {
+	if err := tasks.CreateTaskInto(s.st(), ws, task, fmt.Errorf("scheduled task %q already exists", t.ID)); err != nil {
 		return err
 	}
 	_, rec := audit.WriteFor(ev)

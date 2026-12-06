@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/secrets"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -529,10 +530,10 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		// own call for their own approval is a deadlock (template/web/pub/arizuko/reference/grants.html).
 		CheckHold: s.holdGate(t),
 		// The task write tools live on the scheduled_tasks resreg seam (resreg/README.md).
-		ListTasks: func(folder string, isRoot bool) []core.Task { return store.ListTasks(s.db.Store, folder, isRoot) },
-		GetTask:   func(id string) (core.Task, bool) { return store.GetTask(s.db.Store, id) },
-		TaskRunLogs: func(taskID string, limit int) []store.TaskRunLog {
-			return store.ReadTaskRunLogs(s.db.Store, taskID, limit)
+		ListTasks: func(folder string, isRoot bool) []core.Task { return tasks.ListTasks(s.db.Store, folder, isRoot) },
+		GetTask:   func(id string) (core.Task, bool) { return tasks.GetTask(s.db.Store, id) },
+		TaskRunLogs: func(taskID string, limit int) []tasks.TaskRunLog {
+			return tasks.ReadTaskRunLogs(s.db.Store, taskID, limit)
 		},
 		GetSession:        s.db.GetSession,
 		RecentSessions:    s.recentSessions,

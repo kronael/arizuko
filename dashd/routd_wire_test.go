@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // realRoutd serves routd's own handler over the store the test seeds, so a
@@ -36,7 +37,7 @@ func TestReadersDecodeRoutdsOwnAnswer(t *testing.T) {
 	seedRouteToken(t, db, store.RouteToken{JID: "web:other", OwnerFolder: "other", TargetFolder: "other"})
 	seedScheduledTask(t, db, core.Task{ID: "t-1", Owner: "team", ChatJID: "web:team",
 		Prompt: "p", Cron: "0 9 * * *", Status: core.TaskActive})
-	if err := store.RecordTaskRun(store.NewOver(db), store.TaskRunLog{
+	if err := tasks.RecordTaskRun(store.NewOver(db), tasks.TaskRunLog{
 		TaskID: "t-1", RunAt: time.Now().UTC(), DurationMS: 12, Status: "ok",
 	}); err != nil {
 		t.Fatalf("seed run log: %v", err)

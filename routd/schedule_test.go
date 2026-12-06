@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func TestScheduleTasks(t *testing.T) {
@@ -19,7 +20,7 @@ func TestScheduleTasks(t *testing.T) {
 		{ID: "retry", Owner: "main", ChatJID: "web:main", NextRun: &past, Status: core.TaskActive},
 		{ID: "cron", Owner: "main", ChatJID: "web:main", Cron: "0 9 * * *", NextRun: &past, Status: core.TaskActive},
 	} {
-		if err := store.CreateTask(store.NewOver(db.Obj()), task); err != nil {
+		if err := tasks.CreateTask(store.NewOver(db.Obj()), task); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -30,27 +31,27 @@ func TestScheduleTasks(t *testing.T) {
 	if !ok || msg.Sender != "timed-isolated:once" || msg.ForwardedFrom != "web:main" {
 		t.Fatalf("message = %+v, found %v", msg, ok)
 	}
-	once, _ := store.GetTask(db.Store, "once")
+	once, _ := tasks.GetTask(db.Store, "once")
 	if once.Status != core.TaskCompleted {
 		t.Fatalf("once = %+v", once)
 	}
-	retry, _ := store.GetTask(db.Store, "retry")
+	retry, _ := tasks.GetTask(db.Store, "retry")
 	if retry.Status != core.TaskActive || retry.NextRun == nil || !retry.NextRun.Equal(past) {
 		t.Fatalf("retry = %+v", retry)
 	}
-	cron, _ := store.GetTask(db.Store, "cron")
+	cron, _ := tasks.GetTask(db.Store, "cron")
 	if cron.Status != core.TaskActive || cron.NextRun == nil || !cron.NextRun.After(time.Now()) {
 		t.Fatalf("cron = %+v", cron)
 	}
-	cronLogs := store.ReadTaskRunLogs(store.NewOver(db.Obj()), "cron", 10)
+	cronLogs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "cron", 10)
 	if len(cronLogs) != 1 || cronLogs[0].Status != "error" {
 		t.Fatalf("cron failure logs = %+v", cronLogs)
 	}
-	onceLogs := store.ReadTaskRunLogs(store.NewOver(db.Obj()), "once", 10)
+	onceLogs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "once", 10)
 	if len(onceLogs) != 1 || onceLogs[0].Status != "success" {
 		t.Fatalf("one-shot logs = %+v", onceLogs)
 	}
-	logs := store.ReadTaskRunLogs(store.NewOver(db.Obj()), "retry", 10)
+	logs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "retry", 10)
 	if len(logs) != 1 || logs[0].Status != "error" || logs[0].Error == "" {
 		t.Fatalf("logs = %+v", logs)
 	}
@@ -73,7 +74,7 @@ func TestScheduleRetryKeepsMessageIdentity(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
 	task := core.Task{ID: "retry-id", Owner: "main", ChatJID: "web:main", Prompt: "retry", NextRun: &past, Status: core.TaskActive}
-	if err := store.CreateTask(store.NewOver(db.Obj()), task); err != nil {
+	if err := tasks.CreateTask(store.NewOver(db.Obj()), task); err != nil {
 		t.Fatal(err)
 	}
 	id := "sched-retry-id@" + past.Format(time.RFC3339)
@@ -86,7 +87,7 @@ func TestScheduleRetryKeepsMessageIdentity(t *testing.T) {
 	if !ok || msg.Content != "first" {
 		t.Fatalf("retry replaced original: %+v, found %v", msg, ok)
 	}
-	task, _ = store.GetTask(db.Store, task.ID)
+	task, _ = tasks.GetTask(db.Store, task.ID)
 	if task.Status != core.TaskCompleted {
 		t.Fatalf("task = %+v", task)
 	}
@@ -151,10 +152,10 @@ func TestScheduleRestartRefiresClaimedTask(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	past := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
 	task := core.Task{ID: "crash", Owner: "main", ChatJID: "web:main", Prompt: "again", NextRun: &past, Status: core.TaskActive}
-	if err := store.CreateTask(store.NewOver(db.Obj()), task); err != nil {
+	if err := tasks.CreateTask(store.NewOver(db.Obj()), task); err != nil {
 		t.Fatal(err)
 	}
-	claimed, err := store.DueTasks(db.Store, time.Now())
+	claimed, err := tasks.DueTasks(db.Store, time.Now())
 	if err != nil || len(claimed) != 1 {
 		t.Fatalf("claim = %+v, %v", claimed, err)
 	}
@@ -192,7 +193,7 @@ func TestScheduleRestartRefiresClaimedTask(t *testing.T) {
 	if err != nil || len(msgs) != 1 || msgs[0].ID != id || msgs[0].Content != "first" {
 		t.Fatalf("messages = %+v, %v", msgs, err)
 	}
-	got, _ := store.GetTask(db.Store, task.ID)
+	got, _ := tasks.GetTask(db.Store, task.ID)
 	if got.Status != core.TaskCompleted {
 		t.Fatalf("task = %+v", got)
 	}

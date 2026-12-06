@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
@@ -266,9 +267,9 @@ func (d *dash) getTask(ctx context.Context, id string) (core.Task, bool, error) 
 	return t, err == nil, err
 }
 
-func (d *dash) taskRuns(ctx context.Context, id string) ([]store.TaskRunLog, error) {
+func (d *dash) taskRuns(ctx context.Context, id string) ([]tasks.TaskRunLog, error) {
 	var out struct {
-		Runs []store.TaskRunLog `json:"runs"`
+		Runs []tasks.TaskRunLog `json:"runs"`
 	}
 	err := d.readRoutd(ctx, "/v1/tasks/"+url.PathEscape(id)+"/runs", &out)
 	return out.Runs, err

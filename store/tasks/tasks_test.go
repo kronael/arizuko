@@ -1,4 +1,4 @@
-package store
+package tasks
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // The memory upkeep BUGS L974 measured as missing (a diary day with no
@@ -25,7 +27,7 @@ func TestDefaultTasksCarryMemoryUpkeep(t *testing.T) {
 		}
 		return string(b)
 	}
-	compact := read("../ant/skills/compact-memories/SKILL.md")
+	compact := read("../../ant/skills/compact-memories/SKILL.md")
 	_, upkeep, found := strings.Cut(compact, "\n## Upkeep\n")
 	if !found {
 		t.Fatal("compact-memories has no ## Upkeep section")
@@ -51,16 +53,16 @@ func TestDefaultTasksCarryMemoryUpkeep(t *testing.T) {
 			t.Errorf("compact-memories § Upkeep gives %s no %s step", level, c.step)
 		}
 	}
-	if !strings.Contains(read("../ant/skills/users/SKILL.md"), "\n## Sweep\n") {
+	if !strings.Contains(read("../../ant/skills/users/SKILL.md"), "\n## Sweep\n") {
 		t.Error("users has no ## Sweep section for /users sweep")
 	}
-	if !strings.Contains(read("../ant/skills/find/SKILL.md"), "\n## Stale\n") {
+	if !strings.Contains(read("../../ant/skills/find/SKILL.md"), "\n## Stale\n") {
 		t.Error("find has no ## Stale section for /find stale")
 	}
 }
 
 func TestSeedDefaultTasks(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +133,7 @@ func TestSeedDefaultTasks_FirstRunFollowsItsCron(t *testing.T) {
 		"0 4 1 * *": func(r time.Time) bool { return r.Hour() == 4 && r.Minute() == 0 && r.Day() == 1 },
 	}
 
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +191,7 @@ func TestSeedDefaultTasks_FirstRunFollowsItsCron(t *testing.T) {
 // the cron's first instant, is not fired by the poll that filled it, and keeps
 // that instant on the next poll.
 func TestDueTasks_FillsAMissingNextRun(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +229,7 @@ func TestDueTasks_FillsAMissingNextRun(t *testing.T) {
 // A task whose next_run an operator or the job itself set keeps it: the fill
 // never overwrites one.
 func TestDueTasks_FillKeepsAnExplicitNextRun(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +254,7 @@ func TestDueTasks_FillKeepsAnExplicitNextRun(t *testing.T) {
 // (BUGS L74). An active task with no cron and no next_run can never fire, so it
 // stops with 'error' too.
 func TestDueTasks_BadCronIsAnError(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +284,7 @@ func TestDueTasks_BadCronIsAnError(t *testing.T) {
 // not parse. An explicit next_run is stored as given, and a task deleted since
 // the claim stays deleted.
 func TestRescheduleTask_ReadsTheCron(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +293,7 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 	for id, cron := range map[string]string{"rec": "0 9 * * *", "once": "", "bad": "not a cron"} {
 		if err := CreateTask(s, core.Task{
 			ID: id, Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: cron,
-			NextRun: &now, Status: TaskStatusFiring, Created: now,
+			NextRun: &now, Status: store.TaskStatusFiring, Created: now,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -314,7 +316,7 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 	}
 
 	explicit := now.Add(time.Hour).Truncate(time.Second)
-	if err := SetTaskStatus(s, "rec", TaskStatusFiring); err != nil {
+	if err := SetTaskStatus(s, "rec", store.TaskStatusFiring); err != nil {
 		t.Fatal(err)
 	}
 	if err := RescheduleTask(s, "rec", explicit.Format(time.RFC3339)); err != nil {
@@ -335,7 +337,7 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 // flips status='active'→'firing' atomically, so a second poll over the same
 // due set returns nothing (no two pollers fire the same task).
 func TestDueTasks_ClaimsOnce(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +376,7 @@ func TestDueTasks_ClaimsOnce(t *testing.T) {
 // A task stranded in 'firing' by a mid-fire crash is re-armed by startup
 // recovery; an 'active' task is left untouched.
 func TestRecoverFiringTasks(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +412,7 @@ func TestRecoverFiringTasks(t *testing.T) {
 // A next_run written between the poll's read and its fill stands: the fill is
 // conditional on the attribute still being absent.
 func TestFillNextRun_LosesToAWriteAfterTheRead(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +430,7 @@ func TestFillNextRun_LosesToAWriteAfterTheRead(t *testing.T) {
 	stale := items[0]
 
 	explicit := time.Now().Add(100 * time.Hour).Truncate(time.Second)
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	if err := PatchTaskInto(s, ws, "race", "", explicit.Format(time.RFC3339), errors.New("gone")); err != nil {
 		t.Fatal(err)
 	}
@@ -448,7 +450,7 @@ func TestFillNextRun_LosesToAWriteAfterTheRead(t *testing.T) {
 // RescheduleTask is the re-arm of a CLAIMED task: a task that is no longer
 // firing (paused or moved by the job in the window) is not touched.
 func TestRescheduleTask_OnlyReArmsAFiringTask(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -478,7 +480,7 @@ func TestRescheduleTask_OnlyReArmsAFiringTask(t *testing.T) {
 // instant, keeps a one-shot's (it has no cron to fill from), and leaves a task
 // that is not paused alone.
 func TestResumeTaskInto(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,7 +498,7 @@ func TestResumeTaskInto(t *testing.T) {
 			t.Fatal(err)
 		}
 		cur, _ := GetTask(s, id)
-		ws := &WriteSet{}
+		ws := &store.WriteSet{}
 		if err := ResumeTaskInto(s, ws, cur, errors.New("refused")); err != nil {
 			t.Fatal(err)
 		}
@@ -516,7 +518,7 @@ func TestResumeTaskInto(t *testing.T) {
 }
 
 func TestTaskCRUD(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -556,7 +558,7 @@ func TestTaskCRUD(t *testing.T) {
 	}
 
 	past := now.Add(-time.Hour)
-	if err := SetTaskStatus(s, "t1", TaskStatusFiring); err != nil {
+	if err := SetTaskStatus(s, "t1", store.TaskStatusFiring); err != nil {
 		t.Fatal(err)
 	}
 	if err := RescheduleTask(s, "t1", past.Format(time.RFC3339)); err != nil {
@@ -572,7 +574,7 @@ func TestTaskCRUD(t *testing.T) {
 }
 
 func TestTaskGetNonexistent(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	_, ok := GetTask(s, "does-not-exist")
@@ -582,7 +584,7 @@ func TestTaskGetNonexistent(t *testing.T) {
 }
 
 func TestTaskDuplicateID(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -601,7 +603,7 @@ func TestTaskDuplicateID(t *testing.T) {
 }
 
 func TestTaskListByFolder(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -637,7 +639,7 @@ func TestTaskListByFolder(t *testing.T) {
 }
 
 func TestTaskListEmpty(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	tasks := ListTasks(s, "main", false)
@@ -652,7 +654,7 @@ func TestTaskListEmpty(t *testing.T) {
 }
 
 func TestTaskOneShotNoCron(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()

@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 const retryRounds = 8
@@ -71,7 +72,7 @@ func writeTurn(ctx context.Context, s *store.Store, checks []objstore.Check, oth
 		guarded := w
 		guarded.Entity = from
 		guarded.Cond.Where = slices.Clone(w.Cond.Where)
-		guarded.Cond.Where = append(guarded.Cond.Where, store.AttrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision]))
+		guarded.Cond.Where = append(guarded.Cond.Where, tasks.AttrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision]))
 		writes := append(slices.Clone(others), guarded)
 		if to != from {
 			writes = append(slices.Clone(others), moveWrites(from, to, w.Key, guarded.Cond, next)...)

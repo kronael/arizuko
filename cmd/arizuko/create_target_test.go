@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func TestOwnerReadableEnrollment(t *testing.T) {
@@ -247,7 +248,7 @@ func TestAFreshInstanceIsBornWithMain(t *testing.T) {
 	if _, ok := groups.AllGroups(s)["main"]; !ok {
 		t.Errorf("default group `main` missing; got %v", keysOf(groups.AllGroups(s)))
 	}
-	if n := len(store.ListTasks(s, "main", false)); n == 0 {
+	if n := len(tasks.ListTasks(s, "main", false)); n == 0 {
 		t.Error("scheduled_tasks for `main` = 0, want the seeded defaults")
 	}
 }

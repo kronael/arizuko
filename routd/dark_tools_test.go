@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -87,7 +88,7 @@ func callToolArray(t *testing.T, sock, name string, args map[string]any) ([]any,
 // the audit-free PutTaskRow: this is test seeding, not an act to record.
 func seedTask(t *testing.T, d *DB, id, owner, jid, prompt string) {
 	t.Helper()
-	if err := store.CreateTask(store.NewOver(d.Obj()), core.Task{
+	if err := tasks.CreateTask(store.NewOver(d.Obj()), core.Task{
 		ID: id, Owner: owner, ChatJID: jid, Prompt: prompt,
 		Cron: "0 9 * * *", Status: core.TaskActive, Created: time.Now(),
 	}); err != nil {
@@ -284,7 +285,7 @@ func TestListTasks_OwnDB(t *testing.T) {
 	}
 
 	// inspect_tasks also reads tasks + per-task run logs from routd's own db.
-	if err := store.RecordTaskRun(store.NewOver(db.Obj()), store.TaskRunLog{
+	if err := tasks.RecordTaskRun(store.NewOver(db.Obj()), tasks.TaskRunLog{
 		TaskID: "task-1", DurationMS: 12, Status: "ok",
 	}); err != nil {
 		t.Fatalf("seed task_run_logs: %v", err)
@@ -463,7 +464,7 @@ func TestTaskWriteTools_WriteOwnDB(t *testing.T) {
 	if _, errText := callToolOverSock(t, sock, "pause_task", map[string]any{"taskId": "task-1"}); errText != "" {
 		t.Fatalf("pause_task error: %s", errText)
 	}
-	if got, _ := store.GetTask(db.Store, "task-1"); got.Status != core.TaskPaused {
+	if got, _ := tasks.GetTask(db.Store, "task-1"); got.Status != core.TaskPaused {
 		t.Fatalf("pause_task: status=%q want paused", got.Status)
 	}
 
@@ -471,10 +472,10 @@ func TestTaskWriteTools_WriteOwnDB(t *testing.T) {
 	if _, errText := callToolOverSock(t, sock, "cancel_task", map[string]any{"taskId": "task-1"}); errText != "" {
 		t.Fatalf("cancel_task error: %s", errText)
 	}
-	if _, ok := store.GetTask(db.Store, "task-1"); ok {
+	if _, ok := tasks.GetTask(db.Store, "task-1"); ok {
 		t.Fatal("cancel_task: task-1 still present after cancel")
 	}
-	if tasks := store.ListTasks(db.Store, "demo", true); len(tasks) != 1 || tasks[0].ID != newID {
+	if tasks := tasks.ListTasks(db.Store, "demo", true); len(tasks) != 1 || tasks[0].ID != newID {
 		t.Fatalf("after cancel, want only the scheduled task %q, got %+v", newID, tasks)
 	}
 }

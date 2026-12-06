@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 func TestPackageSyncStopsOnGroupReadFailure(t *testing.T) {
@@ -142,7 +143,7 @@ func seedPackageInstance(t *testing.T, name string, sources map[string]string) (
 }
 
 func taskCount(st *store.Store, id string) int {
-	if _, ok := store.GetTask(st, id); ok {
+	if _, ok := tasks.GetTask(st, id); ok {
 		return 1
 	}
 	return 0

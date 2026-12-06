@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // RoleOperator is the delegation root (spec 5/33-paths-roles): it holds (*, **) WITH
@@ -69,7 +70,7 @@ func SeedDefaultGroup(ctx context.Context, d objstore.Store, product string) err
 	}); err != nil {
 		return fmt.Errorf("seed the %s group: %w", DefaultFolder, err)
 	}
-	if err := store.SeedDefaultTasks(s, DefaultFolder, DefaultFolder); err != nil {
+	if err := tasks.SeedDefaultTasks(s, DefaultFolder, DefaultFolder); err != nil {
 		return fmt.Errorf("seed %s's default tasks: %w", DefaultFolder, err)
 	}
 	return nil
