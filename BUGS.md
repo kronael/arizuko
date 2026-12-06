@@ -28,19 +28,6 @@ any folder a matching route names, at `routd/server.go:374`, `ipc/ipc.go:941`,
   subtree is refused; operator (`**`) callers unchanged.
 - **Status:** open — signed off
 
-## L1006 — `/auth/forward` echoes client `X-User-*` headers with proxyd's transit bearer (2026-12-06, open)
-
-`proxyd/main.go:297` mounts it outside `route()`, so `stripClientHeaders`
-(`:430`) never runs. On an `optional` route `attachTransit`
-(`proxyd/main.go:816-826`) clones the forged headers and adds the bearer;
-`forward_auth.go:39-43` copies `auth.TransitHeaders` to the response. Behind the
-generated Caddyfile (`proxycfg/caddy.go:93-97` `copy_headers`) an anonymous
-`/chat/<token>` poster picks its own `X-User-Sub` (inferred end to end).
-
-- **Fix:** `stripClientHeaders` first in `handleForwardAuth`; answer only
-  `TRUSTED_PROXIES` peers.
-- **Status:** open
-
 ## L1007 — `POST /v1/messages` ignores the bearer's folder claim and takes any sender (2026-12-06, open)
 
 `routd/server.go:384` discards the folder; the adapter checks (`:436`, `:451`)
@@ -1073,7 +1060,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1005`, `L1006`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
+- `L1005`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
