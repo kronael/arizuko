@@ -160,7 +160,13 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		GroupObserveWindow:    s.db.GroupObserveWindow,
 		AddGroupWatcher:       s.db.AddGroupWatcher,
 		RemoveGroupWatcher:    s.db.RemoveGroupWatcher,
-		InjectMessage: func(jid, content, sender, senderName string) (string, error) {
+		InjectMessage: func(jid, content, senderName string) (string, error) {
+			// The sender is the turn's attested one, never an agent argument: it
+			// authorizes /approve and the other chat commands (BUGS L431).
+			sender := t.trigger
+			if sender == "" {
+				sender = "system"
+			}
 			id := "in-" + randHex(8)
 			err := s.putAgentMessage(t, core.Message{
 				ID: id, ChatJID: jid, Sender: sender, Name: senderName,

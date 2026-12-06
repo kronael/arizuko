@@ -58,7 +58,7 @@ func TestAllToolsRegistered(t *testing.T) {
 			return "", "", nil
 		},
 		ClearSession:  func(f string) {},
-		InjectMessage: func(j, c, s, n string) (string, error) { return "", nil },
+		InjectMessage: func(j, c, n string) (string, error) { return "", nil },
 		GroupsDir:     "/tmp/groups",
 	}
 	db := StoreFns{
