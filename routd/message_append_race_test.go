@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestConcurrentMessagesOneChat(t *testing.T) {
@@ -36,7 +37,7 @@ func TestConcurrentMessagesOneChat(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	msgs, err := db.MessagesSince(jid, time.Time{})
+	msgs, err := store.MessagesSince(db.Store, jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

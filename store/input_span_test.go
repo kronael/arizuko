@@ -11,7 +11,7 @@ import (
 func putInput(t *testing.T, s *Store, jid, id string, at time.Time, bot bool) core.Message {
 	t.Helper()
 	m := core.Message{ID: id, ChatJID: jid, Sender: "u", Content: "q", Timestamp: at, BotMsg: bot}
-	if err := s.PutMessage(m); err != nil {
+	if err := PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	return m

@@ -46,7 +46,7 @@ func (s *failObservation) GuardedBatch(ctx context.Context, checks []objstore.Ch
 
 func TestObserveMoveRetryIsAtomic(t *testing.T) {
 	base := routdMessages(t)
-	m, err := base.AppendMessage(core.Message{
+	m, err := store.AppendMessage(base, core.Message{
 		ID: "move", ChatJID: "web:world", RoutedTo: "old", BotMsg: true,
 		Content: "body", Timestamp: time.Unix(100, 0),
 	})
@@ -96,11 +96,11 @@ func TestImportMessagesRetryAfterFeedFailure(t *testing.T) {
 		}
 	}
 	data := buf.Bytes()
-	n, _, _, err := st.ImportMessagesJSONL(t.Context(), bytes.NewReader(data), 500)
+	n, _, _, err := store.ImportMessagesJSONL(t.Context(), st, bytes.NewReader(data), 500)
 	if err == nil || !fault.fired || n != 2 {
 		t.Fatalf("first import = %d, error = %v, fault fired = %v; want 2 and an error", n, err, fault.fired)
 	}
-	n, _, _, err = st.ImportMessagesJSONL(t.Context(), bytes.NewReader(data), 500)
+	n, _, _, err = store.ImportMessagesJSONL(t.Context(), st, bytes.NewReader(data), 500)
 	if err != nil || n != 1 {
 		t.Fatalf("retry = %d, error = %v; want 1", n, err)
 	}
@@ -129,11 +129,11 @@ func TestImportDuplicateMessageCoordinates(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			n, _, refused, err := st.ImportMessagesJSONL(t.Context(), &buf, batchSize)
+			n, _, refused, err := store.ImportMessagesJSONL(t.Context(), st, &buf, batchSize)
 			if err != nil || n != 1 || len(refused) != 0 {
 				t.Fatalf("imported = %d, refused = %v, error = %v", n, refused, err)
 			}
-			msg, ok := st.MessageByID(row.ChatJID, row.ID)
+			msg, ok := store.MessageByID(st, row.ChatJID, row.ID)
 			if !ok || msg.Content != "first" {
 				t.Fatalf("message = %+v, found = %v; want first row", msg, ok)
 			}
@@ -152,7 +152,7 @@ func TestImportRejectsUnknownDeliveryStatus(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	n, _, refused, err := st.ImportMessagesJSONL(t.Context(), &buf, 500)
+	n, _, refused, err := store.ImportMessagesJSONL(t.Context(), st, &buf, 500)
 	if err == nil || n != 0 || len(refused) != 0 {
 		t.Fatalf("imported = %d, refused = %v, error = %v", n, refused, err)
 	}
@@ -172,7 +172,7 @@ func TestImportRejectsMalformedDeliveryTimestamps(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			n, _, refused, err := st.ImportMessagesJSONL(t.Context(), &buf, 500)
+			n, _, refused, err := store.ImportMessagesJSONL(t.Context(), st, &buf, 500)
 			if err == nil || !strings.Contains(err.Error(), name) || n != 0 || len(refused) != 0 {
 				t.Fatalf("imported=%d refused=%v error=%v", n, refused, err)
 			}
@@ -259,7 +259,7 @@ func insertMsg(t *testing.T, st *store.Store, m store.ArchiveMessageRow) {
 // is a partition read rather than a column query.
 func countMessages(t *testing.T, st *store.Store, chatJID string) int {
 	t.Helper()
-	msgs, err := st.MessagesSince(chatJID, time.Time{})
+	msgs, err := store.MessagesSince(st, chatJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestMessagesRoundTripEveryColumn(t *testing.T) {
 	}
 
 	var buf bytes.Buffer
-	n, err := srcSt.ExportMessagesJSONL(context.Background(), &buf)
+	n, err := store.ExportMessagesJSONL(context.Background(), srcSt, &buf)
 	if err != nil {
 		t.Fatalf("export: %v", err)
 	}
@@ -321,7 +321,7 @@ func TestMessagesRoundTripEveryColumn(t *testing.T) {
 	}
 
 	dstSt := routdMessages(t)
-	imported, touched, refused, err := dstSt.ImportMessagesJSONL(context.Background(), bytes.NewReader(buf.Bytes()), 0)
+	imported, touched, refused, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(buf.Bytes()), 0)
 	if err != nil {
 		t.Fatalf("import: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestMessagesRoundTripEveryColumn(t *testing.T) {
 	}
 
 	var back bytes.Buffer
-	if _, err := dstSt.ExportMessagesJSONL(context.Background(), &back); err != nil {
+	if _, err := store.ExportMessagesJSONL(context.Background(), dstSt, &back); err != nil {
 		t.Fatalf("re-export: %v", err)
 	}
 	if back.String() != buf.String() {
@@ -378,7 +378,7 @@ func TestMessagesImportIsIdempotentAndAppends(t *testing.T) {
 	insertMsg(t, srcSt, store.ArchiveMessageRow{ID: "m2", ChatJID: "slack:C1", Sender: "u1", Content: "b", Timestamp: ts(t, "10:01")})
 
 	var buf bytes.Buffer
-	if _, err := srcSt.ExportMessagesJSONL(context.Background(), &buf); err != nil {
+	if _, err := store.ExportMessagesJSONL(context.Background(), srcSt, &buf); err != nil {
 		t.Fatal(err)
 	}
 
@@ -388,7 +388,7 @@ func TestMessagesImportIsIdempotentAndAppends(t *testing.T) {
 	insertMsg(t, dstSt, store.ArchiveMessageRow{ID: "m1", ChatJID: "slack:C1", Sender: "u1", Content: "LIVE", Timestamp: ts(t, "10:00")})
 
 	for pass := 1; pass <= 2; pass++ {
-		if _, _, _, err := dstSt.ImportMessagesJSONL(context.Background(), bytes.NewReader(buf.Bytes()), 0); err != nil {
+		if _, _, _, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(buf.Bytes()), 0); err != nil {
 			t.Fatalf("import pass %d: %v", pass, err)
 		}
 		if got := countMessages(t, dstSt, "slack:C1"); got != 2 {
@@ -396,7 +396,7 @@ func TestMessagesImportIsIdempotentAndAppends(t *testing.T) {
 		}
 	}
 
-	live, ok := dstSt.MessageByID("slack:C1", "m1")
+	live, ok := store.MessageByID(dstSt, "slack:C1", "m1")
 	if !ok {
 		t.Fatal("the live row is gone")
 	}
@@ -418,7 +418,7 @@ func TestMessagesImportBatchSizeDoesNotChangeTheResult(t *testing.T) {
 		})
 	}
 	var buf bytes.Buffer
-	if _, err := srcSt.ExportMessagesJSONL(context.Background(), &buf); err != nil {
+	if _, err := store.ExportMessagesJSONL(context.Background(), srcSt, &buf); err != nil {
 		t.Fatal(err)
 	}
 
@@ -426,7 +426,7 @@ func TestMessagesImportBatchSizeDoesNotChangeTheResult(t *testing.T) {
 	// that only fires on a full batch would drop.
 	for _, batch := range []int{1, 3, 500, 0, -1} {
 		dstSt := routdMessages(t)
-		n, _, _, err := dstSt.ImportMessagesJSONL(context.Background(), bytes.NewReader(buf.Bytes()), batch)
+		n, _, _, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(buf.Bytes()), batch)
 		if err != nil {
 			t.Fatalf("batch %d: %v", batch, err)
 		}
@@ -443,7 +443,7 @@ func TestMessagesImportRejectsMalformedJSONL(t *testing.T) {
 	bad := `{"id":"m1","chat_jid":"slack:C1","sender":"u","content":"a","timestamp":"` + ts(t, "10:00") + `"}
 {"id":"m2","chat_jid":
 `
-	if _, _, _, err := dstSt.ImportMessagesJSONL(context.Background(), strings.NewReader(bad), 0); err == nil {
+	if _, _, _, err := store.ImportMessagesJSONL(context.Background(), dstSt, strings.NewReader(bad), 0); err == nil {
 		t.Fatal("a truncated archive imported without an error")
 	}
 }
@@ -543,8 +543,7 @@ func TestDeriveAgentCursorsDerivesEveryChatItCanAndSkipsTheRest(t *testing.T) {
 		{ID: "z1", ChatJID: "slack:Z", Sender: "u", Content: "ordinary",
 			Timestamp: ts(t, "12:00")},
 	})
-	_, touched, refused, err := dbSt.ImportMessagesJSONL(context.Background(),
-		bytes.NewReader(doc), 0)
+	_, touched, refused, err := store.ImportMessagesJSONL(context.Background(), dbSt, bytes.NewReader(doc), 0)
 	if err != nil {
 		t.Fatalf("import: %v", err)
 	}
@@ -584,8 +583,7 @@ func TestDeriveAgentCursorsParksAtTheRenderedInstant(t *testing.T) {
 		{ID: "h1", ChatJID: "slack:H", Sender: "u", Content: "poked in by hand",
 			Timestamp: handWritten},
 	})
-	if _, touched, _, err := dbSt.ImportMessagesJSONL(context.Background(),
-		bytes.NewReader(doc), 0); err != nil {
+	if _, touched, _, err := store.ImportMessagesJSONL(context.Background(), dbSt, bytes.NewReader(doc), 0); err != nil {
 		t.Fatalf("import: %v", err)
 	} else if _, err := dbSt.DeriveAgentCursors(context.Background(), touched); err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)

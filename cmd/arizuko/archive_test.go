@@ -129,7 +129,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 		{ID: "m2", ChatJID: "web:atlas", Sender: "user1", Content: "world",
 			Timestamp: msgAt(t, "2026-01-02"), Topic: "general", RoutedTo: "atlas"},
 	} {
-		if err := srcMsgs.PutMessage(m); err != nil {
+		if err := store.PutMessage(srcMsgs, m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -229,7 +229,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	if n != 2 {
 		t.Errorf("messages after restore = %d, want 2", n)
 	}
-	restoredMsg, ok := dstMsgs.MessageByID("web:atlas", "m1")
+	restoredMsg, ok := store.MessageByID(dstMsgs, "web:atlas", "m1")
 	if !ok {
 		t.Fatal("the restored message is gone")
 	}

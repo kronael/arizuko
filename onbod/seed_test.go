@@ -51,7 +51,7 @@ func seedMembership(t *testing.T, db *store.Store, child, parent, addedBy string
 
 func seedInbound(t *testing.T, db *store.Store, chat, sender string) {
 	t.Helper()
-	if err := db.PutMessage(core.Message{
+	if err := store.PutMessage(db, core.Message{
 		ID: "inbound", ChatJID: chat, Sender: sender, Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)

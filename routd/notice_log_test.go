@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 // noticeFailingDeliverer refuses every notice a turn owes and delivers the rest.
@@ -95,7 +96,7 @@ func TestNoticeSend_FailureIsLogged(t *testing.T) {
 			for _, m := range dl.sentMsgs() {
 				tried = tried || m.text == tc.notice
 			}
-			row, ok := db.LastStatusRow(jid, "tm1")
+			row, ok := store.LastStatusRow(db.Store, jid, "tm1")
 			if !tried && (!ok || row.Content != tc.notice) {
 				t.Fatalf("sends=%+v status=%+v, want the %s notice owed", dl.sentMsgs(), row, tc.mode)
 			}

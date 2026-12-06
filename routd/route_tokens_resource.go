@@ -212,7 +212,7 @@ func pairingSender(ctx context.Context, db *DB, jid, sender string) (string, err
 		return "", resreg.Errorf(http.StatusBadRequest,
 			"chat %s: sender %q required", jid, sender)
 	}
-	found, err := db.HasInboundSender(ctx, jid, sender)
+	found, err := store.HasInboundSender(ctx, db.Store, jid, sender)
 	if err != nil {
 		return "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
 	}

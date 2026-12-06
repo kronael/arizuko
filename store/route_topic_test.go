@@ -25,7 +25,7 @@ func TestRouteTopicUsesNativeThreadBeforeSticky(t *testing.T) {
 			if _, err := s.PutRouteRow(core.Route{Match: "platform=slack", Target: tc.target}); err != nil {
 				t.Fatal(err)
 			}
-			m, err := s.AppendMessage(core.Message{ID: "in", ChatJID: "slack:channel", Sender: "user", Topic: tc.native, Timestamp: time.Now()})
+			m, err := AppendMessage(s, core.Message{ID: "in", ChatJID: "slack:channel", Sender: "user", Topic: tc.native, Timestamp: time.Now()})
 			if err != nil || m.Topic != tc.want {
 				t.Fatalf("topic = %q, error = %v; want %q", m.Topic, err, tc.want)
 			}

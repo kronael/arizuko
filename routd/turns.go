@@ -56,10 +56,10 @@ const deliverNudge = "[deliver] You were addressed and delivered nothing. Call r
 
 func (s *Server) turnDelivered(tc TurnContext) (bool, error) {
 	target := returnTarget(tc, tc.ChatJID)
-	if s.db.TurnHasBotReply(target, tc.TurnID) {
+	if store.TurnHasBotReply(s.db.Store, target, tc.TurnID) {
 		return true, nil
 	}
-	if tj := discordThreadJID(target, tc.Topic); tj != "" && s.db.TurnHasBotReply(tj, tc.TurnID) {
+	if tj := discordThreadJID(target, tc.Topic); tj != "" && store.TurnHasBotReply(s.db.Store, tj, tc.TurnID) {
 		return true, nil
 	}
 	return audit.HasSuccessfulTurnAction(context.Background(), s.db.Obj(), tc.TurnID, tc.Folder, tc.StartedAt,

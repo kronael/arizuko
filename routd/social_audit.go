@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/store"
 )
 
 // The audit trail for message actions (audit/README.md): like, dislike, edit,
@@ -22,7 +23,7 @@ func (s *Server) socialTool(t turnMCP, action, jid, targetID string, params map[
 // is what the adapter needs to address a message inside a thread. A message
 // with no stored row has no thread.
 func (s *Server) threadOf(jid, target string) string {
-	m, _ := s.db.MessageByID(jid, target)
+	m, _ := store.MessageByID(s.db.Store, jid, target)
 	return m.Topic
 }
 

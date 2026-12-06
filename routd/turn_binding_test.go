@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -82,7 +83,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 				t.Error("foreign existing turn accepted")
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "foreign")
-			_, status := db.LastStatusRow("tg:2", "foreign")
+			_, status := store.LastStatusRow(db.Store, "tg:2", "foreign")
 			if tc.State != "running" || tc.Nudged != 0 || status || db.TurnResultRecorded("other", "foreign") || db.SessionID("other", "") != "" || len(dl.sends) != 0 {
 				t.Errorf("foreign context mutated: context=%+v status=%v sends=%+v", tc, status, dl.sends)
 			}
@@ -94,7 +95,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 				t.Error("valid nudge lost")
 			}
 			if method == "submit_status" {
-				if _, ok := db.LastStatusRow("tg:1", "bound"); !ok {
+				if _, ok := store.LastStatusRow(db.Store, "tg:1", "bound"); !ok {
 					t.Error("valid status lost")
 				}
 			}

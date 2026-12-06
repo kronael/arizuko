@@ -103,7 +103,7 @@ func TestOutboundFailureRespectsRetryAtAndExpiry(t *testing.T) {
 	retryAt := now.Add(2 * time.Hour).Truncate(time.Millisecond)
 	for _, expiry := range []time.Time{retryAt.Add(time.Hour), retryAt} {
 		m := core.Message{ID: expiry.String(), ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now}
-		if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
+		if _, err := store.AppendMessageWith(t.Context(), s, m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
 			t.Fatal(err)
 		}
 		n, dead, err := RecordDeliveryFailure(t.Context(), s, pendingForTest(t, s, m), retry.Failure{Kind: "transient", RetryAt: retryAt})
@@ -213,7 +213,7 @@ func TestStatusAcknowledgementClearsConcurrentFailure(t *testing.T) {
 	if err := QueueStatus(t.Context(), s, m, "waiting", "waiting"); err != nil {
 		t.Fatal(err)
 	}
-	m, _ = s.MessageByID(m.ChatJID, m.ID)
+	m, _ = store.MessageByID(s, m.ChatJID, m.ID)
 	p, ok, err := PendingDelivery(t.Context(), s, m)
 	if err != nil || !ok {
 		t.Fatalf("pending: %v %v", ok, err)
@@ -290,7 +290,7 @@ func TestPutMessage_OwesNoDelivery(t *testing.T) {
 
 	ctx := context.Background()
 	now := time.Now()
-	if err := s.PutMessage(core.Message{
+	if err := store.PutMessage(s, core.Message{
 		ID: "m1", ChatJID: "tg:1", Sender: "user",
 		Content: "hi", Timestamp: now,
 	}); err != nil {

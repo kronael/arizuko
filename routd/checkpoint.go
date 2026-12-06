@@ -21,12 +21,12 @@ func (l *Loop) continuationCount(tc TurnContext) (int, error) {
 	count := 0
 	before := l.q.now().Add(time.Nanosecond)
 	for {
-		messages, err := l.db.MessagesBefore(tc.ChatJID, core.TS(before), 100)
+		msgs, err := l.db.MessagesBefore(tc.ChatJID, core.TS(before), 100)
 		if err != nil {
 			return 0, err
 		}
-		for i := len(messages) - 1; i >= 0; i-- {
-			message := messages[i]
+		for i := len(msgs) - 1; i >= 0; i-- {
+			message := msgs[i]
 			if message.Topic != tc.Topic {
 				continue
 			}
@@ -36,10 +36,10 @@ func (l *Loop) continuationCount(tc TurnContext) (int, error) {
 				return count, nil
 			}
 		}
-		if len(messages) < 100 {
+		if len(msgs) < 100 {
 			return count, nil
 		}
-		before = messages[0].Timestamp
+		before = msgs[0].Timestamp
 	}
 }
 
@@ -70,7 +70,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 		finishTurnLocked(l.db, l.deliver, tc.TurnID, endDone)
 		return nil
 	}
-	message, exists := l.db.MessageByID(tc.ChatJID, id)
+	message, exists := store.MessageByID(l.db.Store, tc.ChatJID, id)
 	if !exists {
 		input, err := turns.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
 		if err != nil {
@@ -87,7 +87,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 		if err := l.db.PutMessage(message); err != nil {
 			return err
 		}
-		message, exists = l.db.MessageByID(tc.ChatJID, id)
+		message, exists = store.MessageByID(l.db.Store, tc.ChatJID, id)
 		if !exists {
 			return fmt.Errorf("checkpoint input %s disappeared", id)
 		}

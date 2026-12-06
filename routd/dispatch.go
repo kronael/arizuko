@@ -704,7 +704,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 
 		slog.Warn("run outcome error", "folder", folder, "turn_id", turnID, "err", out.Error,
 			"retry_count", tc.RetryCount)
-		_ = l.db.MarkMessagesErrored(context.Background(), trigger)
+		_ = store.MarkMessagesErrored(context.Background(), l.db.Store, trigger)
 		if err := l.db.MarkChatErrored(replyJID); err != nil {
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
@@ -726,7 +726,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	recorded := result.Status != "pending"
 
-	if out.Outcome == runedv1.OutcomeOK && !recorded && !l.db.TurnHasBotReply(chatJID, turnID) {
+	if out.Outcome == runedv1.OutcomeOK && !recorded && !store.TurnHasBotReply(l.db.Store, chatJID, turnID) {
 		slog.Error("silent turn: clean run delivered nothing",
 			"folder", folder, "turn_id", turnID, "jid", chatJID)
 		obs.RecordSilentTurn(folder)
@@ -740,9 +740,9 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	return observedMark, nil
 }
 
-func turnMessageKeys(messages []core.Message) ([]objstore.Key, error) {
-	keys := make([]objstore.Key, 0, len(messages))
-	for _, message := range messages {
+func turnMessageKeys(msgs []core.Message) ([]objstore.Key, error) {
+	keys := make([]objstore.Key, 0, len(msgs))
+	for _, message := range msgs {
 		key, err := store.MessageKey(message.ChatJID, core.TS(message.Timestamp), message.ID)
 		if err != nil {
 			return nil, err

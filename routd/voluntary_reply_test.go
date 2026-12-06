@@ -268,7 +268,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 				t.Fatalf("not completed: %+v", tc)
 			}
 			if tt.progress {
-				row, ok := db.LastStatusRow("tg:1", "t1")
+				row, ok := store.LastStatusRow(db.Store, "tg:1", "t1")
 				if !ok || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"}) {
 					t.Fatalf("progress=%+v exists=%v", row, ok)
 				}

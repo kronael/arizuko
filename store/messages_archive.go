@@ -85,7 +85,7 @@ type undelivered struct {
 	work     map[string]string
 }
 
-func (s *Store) undeliveredStatus(ctx context.Context) (map[string]undelivered, error) {
+func undeliveredStatus(ctx context.Context, s *Store) (map[string]undelivered, error) {
 	out := map[string]undelivered{}
 	for _, status := range []string{core.MessageStatusPending, core.MessageStatusFailed} {
 		items, err := s.Obj().Query(ctx, objstore.Query{
@@ -112,8 +112,8 @@ func (s *Store) undeliveredStatus(ctx context.Context) (map[string]undelivered, 
 // ExportMessagesJSONL streams every message to w as JSONL (repo convention:
 // .jl), chat by chat and in position order inside each, so an unchanged
 // database exports the same bytes twice. It answers the row count.
-func (s *Store) ExportMessagesJSONL(ctx context.Context, w io.Writer) (int, error) {
-	status, err := s.undeliveredStatus(ctx)
+func ExportMessagesJSONL(ctx context.Context, s *Store, w io.Writer) (int, error) {
+	status, err := undeliveredStatus(ctx, s)
 	if err != nil {
 		return 0, err
 	}
@@ -170,11 +170,11 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 		Topic:           it.Attrs[attrMsgTopic],
 		Title:           it.Attrs[attrMsgTitle],
 		RoutedTo:        it.Attrs[AttrMsgRoutedTo],
-		Verb:            it.Attrs[attrMsgVerb],
+		Verb:            it.Attrs[AttrMsgVerb],
 		Attachments:     it.Attrs[AttrMsgAttachments],
-		Source:          it.Attrs[attrMsgSource],
+		Source:          it.Attrs[AttrMsgSource],
 		IsObserved:      it.Attrs[AttrMsgObserved] == FlagSet,
-		TurnID:          it.Attrs[attrMsgTurnID],
+		TurnID:          it.Attrs[AttrMsgTurnID],
 		PlatformID:      it.Attrs[AttrMsgPlatformID],
 		ChatName:        it.Attrs[attrMsgChatName],
 		Errored:         it.Attrs[attrMsgErrored] == FlagSet,
@@ -194,7 +194,7 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 // streaming tar, so failing here can neither roll back the config already
 // applied nor check the stream up front. Correcting a named row and re-running
 // completes the archive without duplicates.
-func (s *Store) ImportMessagesJSONL(ctx context.Context, r io.Reader, batchSize int) (
+func ImportMessagesJSONL(ctx context.Context, s *Store, r io.Reader, batchSize int) (
 	imported int, chatJIDs map[string]bool, refused []UnorderableMessage, err error) {
 	if batchSize <= 0 {
 		batchSize = defaultImportBatch
@@ -221,19 +221,19 @@ func (s *Store) ImportMessagesJSONL(ctx context.Context, r io.Reader, batchSize 
 		if len(batch) < batchSize {
 			continue
 		}
-		n, bad, berr := s.importMessageBatch(ctx, batch)
+		n, bad, berr := importMessageBatch(ctx, s, batch)
 		imported, refused = imported+n, append(refused, bad...)
 		if berr != nil {
 			return imported, chatJIDs, refused, berr
 		}
 		batch = batch[:0]
 	}
-	n, bad, berr := s.importMessageBatch(ctx, batch)
+	n, bad, berr := importMessageBatch(ctx, s, batch)
 	imported, refused = imported+n, append(refused, bad...)
 	return imported, chatJIDs, refused, berr
 }
 
-func (s *Store) importMessageBatch(ctx context.Context, rows []ArchiveMessageRow) (
+func importMessageBatch(ctx context.Context, s *Store, rows []ArchiveMessageRow) (
 	int, []UnorderableMessage, error) {
 	var refused []UnorderableMessage
 	rendered := make([][]objstore.Write, 0, len(rows))
@@ -254,7 +254,7 @@ func (s *Store) importMessageBatch(ctx context.Context, rows []ArchiveMessageRow
 		return 0, refused, nil
 	}
 
-	held, err := s.openChatsFor(ctx, chats)
+	held, err := openChatsFor(ctx, s, chats)
 	if err != nil {
 		return 0, refused, err
 	}
@@ -277,7 +277,7 @@ func (s *Store) importMessageBatch(ctx context.Context, rows []ArchiveMessageRow
 	return staged, refused, nil
 }
 
-func (s *Store) openChatsFor(ctx context.Context, chats map[string]bool) (
+func openChatsFor(ctx context.Context, s *Store, chats map[string]bool) (
 	map[string]map[string]bool, error) {
 	held := make(map[string]map[string]bool, len(chats))
 	jids := make([]string, 0, len(chats))

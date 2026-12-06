@@ -116,13 +116,17 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 	}
 
 	db := ipc.StoreFns{
-		PutMessage:          s.PutMessage,
+		PutMessage:          func(m core.Message) error { return store.PutMessage(s, m) },
 		DefaultFolderForJID: defaultFolder,
 		GetTask:             s.GetTask,
 		ListTasks:           s.ListTasks,
-		MessagesBefore:      s.MessagesBefore,
-		MessagesByThread:    s.MessagesByThread,
-		FindMessages:        routd.OpenOver(s.Obj()).FindMessages,
+		MessagesBefore: func(jid string, before time.Time, limit int) ([]core.Message, error) {
+			return store.MessagesBefore(s, jid, before, limit)
+		},
+		MessagesByThread: func(jid, topic string, before time.Time, limit int) ([]core.Message, error) {
+			return store.MessagesByThread(s, jid, topic, before, limit)
+		},
+		FindMessages: routd.OpenOver(s.Obj()).FindMessages,
 	}
 
 	sock := filepath.Join(tmp, "mcp.sock")
@@ -300,7 +304,7 @@ func TestMCP_FindMessagesEmpty(t *testing.T) {
 
 func TestMCP_MessageInspection(t *testing.T) {
 	h := newFullMCPHarness(t, "hq")
-	if err := h.S.PutMessage(core.Message{
+	if err := store.PutMessage(h.S, core.Message{
 		ID: "m1", ChatJID: "telegram:42", Sender: "u1", Name: "U1",
 		Content: "hello world", Timestamp: time.Now(),
 	}); err != nil {

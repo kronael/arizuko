@@ -219,3 +219,12 @@ func TestIndexUpdatePreservesUntouchedLegacyData(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func openTurnEntities(t *testing.T) *Store {
+	t.Helper()
+	s := openEntities(t)
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}

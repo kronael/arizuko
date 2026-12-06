@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 )
 
 // meShell writes the three-pane shell open tags; caller writes main content then meShellClose.
@@ -155,7 +156,7 @@ func (s *server) handleMeXChats(w http.ResponseWriter, r *http.Request) {
 		if filterFolder != "" && folder != filterFolder && !strings.HasPrefix(folder, filterFolder+"/") {
 			continue
 		}
-		topics, err := s.stRoutd.Topics(folder)
+		topics, err := store.Topics(s.stRoutd, folder)
 		if err != nil {
 			continue
 		}
@@ -208,7 +209,7 @@ func (s *server) handleMeXThread(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// messages lives in routd.db (stRoutd) — split ownership
-	msgs, err := s.stRoutd.MessagesByTopic(folder, topic, before, 50)
+	msgs, err := store.MessagesByTopic(s.stRoutd, folder, topic, before, 50)
 	if err != nil {
 		slog.Error("me: thread read failed", "folder", folder, "topic", topic, "err", err)
 		http.Error(w, "read failed", http.StatusInternalServerError)
@@ -240,7 +241,7 @@ func (s *server) handleMeThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	msgs, err := s.stRoutd.MessagesByTopic(folder, topic, time.Now(), 50)
+	msgs, err := store.MessagesByTopic(s.stRoutd, folder, topic, time.Now(), 50)
 	if err != nil {
 		slog.Error("me: thread read failed", "folder", folder, "topic", topic, "err", err)
 		http.Error(w, "read failed", http.StatusInternalServerError)
@@ -397,7 +398,7 @@ func (s *server) handleMeFolder(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	topics, err := s.stRoutd.Topics(folder)
+	topics, err := store.Topics(s.stRoutd, folder)
 	if err != nil {
 		slog.Error("me: topic list read failed", "folder", folder, "err", err)
 		http.Error(w, "read failed", http.StatusInternalServerError)

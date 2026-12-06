@@ -113,7 +113,7 @@ func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutMessage(core.Message{
+	if err := store.PutMessage(s, core.Message{
 		ID: "m1", ChatJID: "acme", Sender: "u", Content: "hi", Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	// History strands by spec.
-	msgs, err := s.MessagesSince("acme", time.Time{})
+	msgs, err := store.MessagesSince(s, "acme", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

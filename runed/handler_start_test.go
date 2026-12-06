@@ -68,7 +68,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	if tc.RetryCount != 0 || launches.Load() != 1 || agent.Load() != "missing" {
 		t.Fatalf("turn=%+v launches=%d agent=%v, want one run of agent missing and no retry", tc, launches.Load(), agent.Load())
 	}
-	msgs, err := db.MessagesSince("web:demo", time.Time{})
+	msgs, err := store.MessagesSince(db.Store, "web:demo", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

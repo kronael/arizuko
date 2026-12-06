@@ -234,7 +234,7 @@ func (p *FakePlatform) handle(w http.ResponseWriter, r *http.Request) {
 // containing substr.
 func AssertMessage(t *testing.T, s *store.Store, jid, substr string) {
 	t.Helper()
-	msgs, err := s.MessagesSince(jid, time.Time{})
+	msgs, err := store.MessagesSince(s, jid, time.Time{})
 	if err != nil {
 		t.Fatalf("read %s: %v", jid, err)
 	}
@@ -269,7 +269,7 @@ func WaitFor(t *testing.T, what string, timeout time.Duration, holds func() bool
 // reader answers it for every fixture that used to write its own SELECT.
 func BotRows(t *testing.T, s *store.Store, chatJID string) int {
 	t.Helper()
-	msgs, err := s.MessagesSince(chatJID, time.Time{})
+	msgs, err := store.MessagesSince(s, chatJID, time.Time{})
 	if err != nil {
 		t.Fatalf("read %s: %v", chatJID, err)
 	}
@@ -286,7 +286,7 @@ func BotRows(t *testing.T, s *store.Store, chatJID string) int {
 func WaitForBotRow(t *testing.T, s *store.Store, chatJID string, timeout time.Duration) {
 	t.Helper()
 	WaitFor(t, "a bot row in "+chatJID, timeout, func() bool {
-		msgs, err := s.MessagesSince(chatJID, time.Time{})
+		msgs, err := store.MessagesSince(s, chatJID, time.Time{})
 		if err != nil {
 			return false
 		}

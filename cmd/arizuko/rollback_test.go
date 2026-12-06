@@ -193,7 +193,7 @@ func TestRollback_MessagesSurviveTheRollback(t *testing.T) {
 	seedRoutdConfig(t, routdDB)
 
 	msgs := routdDB
-	if err := msgs.PutMessage(core.Message{
+	if err := store.PutMessage(msgs, core.Message{
 		ID: "m1", ChatJID: "web:corp/eng", Sender: "u", Content: "hello",
 		Timestamp: time.Date(2026, 8, 6, 0, 0, 1, 0, time.UTC),
 	}); err != nil {
@@ -206,7 +206,7 @@ func TestRollback_MessagesSurviveTheRollback(t *testing.T) {
 	if _, err := applyDocs(context.Background(), stores, forwardDocs(t, stores), applyRun{actor: "test"}); err == nil {
 		t.Fatal("applyDocs must fail")
 	}
-	m, ok := msgs.MessageByID("web:corp/eng", "m1")
+	m, ok := store.MessageByID(msgs, "web:corp/eng", "m1")
 	if !ok || m.Content != "hello" {
 		t.Errorf("the rollback ate a message that was never part of the config projection (%+v)", m)
 	}

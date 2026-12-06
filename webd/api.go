@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 )
 
 func newTopicID() string {
@@ -27,7 +28,7 @@ func (s *server) handleAPIGroups(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
-	topics, err := s.stRoutd.Topics(folder)
+	topics, err := store.Topics(s.stRoutd, folder)
 	if err != nil {
 		chanlib.WriteErr(w, 500, "query failed")
 		return
@@ -54,7 +55,7 @@ func (s *server) handleAPIMessages(w http.ResponseWriter, r *http.Request) {
 			before = t
 		}
 	}
-	msgs, err := s.stRoutd.MessagesByTopic(folder, topic, before, 50)
+	msgs, err := store.MessagesByTopic(s.stRoutd, folder, topic, before, 50)
 	if err != nil {
 		chanlib.WriteErr(w, 500, "query failed")
 		return

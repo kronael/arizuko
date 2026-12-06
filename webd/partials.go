@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 )
 
 func (s *server) handleXGroups(w http.ResponseWriter, r *http.Request) {
@@ -26,7 +27,7 @@ func (s *server) handleXGroups(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleXTopics(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
-	topics, err := s.stRoutd.Topics(folder)
+	topics, err := store.Topics(s.stRoutd, folder)
 	if err != nil {
 		slog.Error("partials: topic list read failed", "folder", folder, "err", err)
 		http.Error(w, "read failed", http.StatusInternalServerError)
@@ -57,7 +58,7 @@ func (s *server) handleXMessages(w http.ResponseWriter, r *http.Request) {
 			before = t
 		}
 	}
-	msgs, err := s.stRoutd.MessagesByTopic(folder, topic, before, 50)
+	msgs, err := store.MessagesByTopic(s.stRoutd, folder, topic, before, 50)
 	if err != nil {
 		slog.Error("partials: thread read failed", "folder", folder, "topic", topic, "err", err)
 		http.Error(w, "read failed", http.StatusInternalServerError)

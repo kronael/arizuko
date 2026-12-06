@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 // TestReplyExcerptReadsBack: reply_to_text / reply_to_sender were written by
@@ -22,7 +23,7 @@ func TestReplyExcerptReadsBack(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	msgs, err := db.MessagesSince("telegram:user/1", time.Time{})
+	msgs, err := store.MessagesSince(db.Store, "telegram:user/1", time.Time{})
 	if err != nil || len(msgs) != 1 {
 		t.Fatalf("msgs=%v err=%v", msgs, err)
 	}
@@ -127,17 +128,17 @@ func TestPrefixedReferenceResolvesABotRow(t *testing.T) {
 			}
 		}
 	}
-	if _, ok := db.MessageByID("telegram:group/other", jid+"/4242"); ok {
+	if _, ok := store.MessageByID(db.Store, "telegram:group/other", jid+"/4242"); ok {
 		t.Fatal("reference resolved a parent from another chat")
 	}
-	if _, ok := db.MessageByID(jid, "telegram:group/other/4242"); ok {
+	if _, ok := store.MessageByID(db.Store, jid, "telegram:group/other/4242"); ok {
 		t.Fatal("foreign chat prefix resolved the local platform id")
 	}
 	if err := db.PutMessage(core.Message{ID: jid + "/4242", ChatJID: jid,
 		Content: "own id wins", Timestamp: time.Now().UTC().Add(time.Second)}); err != nil {
 		t.Fatal(err)
 	}
-	if m, ok := db.MessageByID(jid, jid+"/4242"); !ok || m.Content != "own id wins" {
+	if m, ok := store.MessageByID(db.Store, jid, jid+"/4242"); !ok || m.Content != "own id wins" {
 		t.Fatalf("own id did not take precedence: %+v, found=%v", m, ok)
 	}
 }

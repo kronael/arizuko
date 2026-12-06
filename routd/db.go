@@ -128,7 +128,7 @@ func (d *DB) GroupExists(folder string) bool {
 // PutMessage appends one message row; routd is the only writer.
 func (d *DB) PutMessage(m core.Message) error {
 	unlock := lockTurn("\x00append:" + m.ChatJID)
-	_, err := d.AppendMessage(m)
+	_, err := store.AppendMessage(d.Store, m)
 	unlock()
 	return err
 }
@@ -151,7 +151,7 @@ func readStoredInstant(v string) (time.Time, error) {
 // stored as "<chat jid>/<id>" reads as the bare id; the writer stores the bare
 // id, the other spelling is only in rows written before.
 func (d *DB) TopicByID(chatJID, id string) string {
-	m, _ := d.MessageByID(chatJID, id)
+	m, _ := store.MessageByID(d.Store, chatJID, id)
 	return strings.TrimPrefix(m.Topic, chatJID+"/")
 }
 
@@ -252,7 +252,7 @@ func (d *DB) SessionID(folder, topic string) string {
 // on a chat, so the Deliverer routes an outbound back the way it came; empty
 // when the chat has no sourced inbound.
 func (d *DB) LatestSource(jid string) string {
-	return d.Store.LatestSource(context.Background(), jid)
+	return store.LatestSource(context.Background(), d.Store, jid)
 }
 
 // OpenOver serves routd from a handle the caller owns and has made the entities

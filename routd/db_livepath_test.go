@@ -26,7 +26,7 @@ func addMembership(d *DB, child, parent, addedBy string) error {
 }
 
 func messageExists(d *DB, chatJID, id string) bool {
-	_, ok := store.NewOver(d.Obj()).MessageByID(chatJID, id)
+	_, ok := store.MessageByID(store.NewOver(d.Obj()), chatJID, id)
 	return ok
 }
 
@@ -36,7 +36,7 @@ func messageExists(d *DB, chatJID, id string) bool {
 // partition.
 func msgByID(t *testing.T, d *DB, chatJID, id string) core.Message {
 	t.Helper()
-	m, ok := store.NewOver(d.Obj()).MessageByID(chatJID, id)
+	m, ok := store.MessageByID(store.NewOver(d.Obj()), chatJID, id)
 	if !ok {
 		t.Fatalf("no message %s in %s", id, chatJID)
 	}
@@ -46,7 +46,7 @@ func msgByID(t *testing.T, d *DB, chatJID, id string) core.Message {
 // chatMessages reads a chat's whole history, oldest first.
 func chatMessages(t *testing.T, d *DB, chatJID string) []core.Message {
 	t.Helper()
-	msgs, err := d.MessagesSince(chatJID, time.Time{})
+	msgs, err := store.MessagesSince(d.Store, chatJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func chatMessages(t *testing.T, d *DB, chatJID string) []core.Message {
 // turnBotRow reads the one bot row a turn stamped in a chat.
 func turnBotRow(t *testing.T, d *DB, chatJID, turnID string) core.Message {
 	t.Helper()
-	frames, err := store.NewOver(d.Obj()).TurnFrames(chatJID, turnID, "", 50)
+	frames, err := store.TurnFrames(store.NewOver(d.Obj()), chatJID, turnID, "", 50)
 	if err != nil {
 		t.Fatal(err)
 	}

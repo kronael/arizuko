@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // gitd opens every message with a location header, and an inline comment also
@@ -90,7 +91,7 @@ func TestSteer_ABracketTagOutsideGitHubIsTypedText(t *testing.T) {
 			if _, topic := db.StickyState("web:eng"); topic != "" {
 				t.Fatalf("sticky topic=%q want none", topic)
 			}
-			if msgs, _ := db.MessagesSince("eng/child", time.Time{}); len(msgs) != 0 {
+			if msgs, _ := store.MessagesSince(db.Store, "eng/child", time.Time{}); len(msgs) != 0 {
 				t.Fatalf("delegation rows on the child=%d want 0", len(msgs))
 			}
 			if len(rr.runs) != 1 || !strings.Contains(rr.runs[0].batch, tc.content) {

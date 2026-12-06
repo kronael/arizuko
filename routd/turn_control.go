@@ -227,7 +227,7 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 	if tc.State == store.TurnDone && tc.RunReturned && result.Status == "pending" {
 		return false, nil
 	}
-	replied := l.db.TurnHasBotReply(returnTarget(tc, tc.ChatJID), tc.TurnID)
+	replied := store.TurnHasBotReply(l.db.Store, returnTarget(tc, tc.ChatJID), tc.TurnID)
 	providerOut := out
 	if provider {
 		providerOut.Outcome = runedv1.OutcomeError

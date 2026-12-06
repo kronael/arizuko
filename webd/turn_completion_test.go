@@ -23,7 +23,7 @@ type completingReplayStore struct {
 func (s *completingReplayStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	if !s.fired && strings.HasPrefix(q.Partition, "message/status/") {
 		s.fired = true
-		err := s.st.PutMessage(core.Message{ID: "late-reply", ChatJID: "web:main",
+		err := store.PutMessage(s.st, core.Message{ID: "late-reply", ChatJID: "web:main",
 			Content: "answer", Timestamp: time.Now(), Topic: "tt", TurnID: "turn", BotMsg: true})
 		if err != nil {
 			return nil, err
@@ -41,7 +41,7 @@ func TestTurnSSECompletionDuringReplay(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	token := seedChatToken(t, st, "main")
-	err := st.PutMessage(core.Message{ID: "turn", ChatJID: "web:main", Content: "q",
+	err := store.PutMessage(st, core.Message{ID: "turn", ChatJID: "web:main", Content: "q",
 		Timestamp: time.Now().Add(-time.Second), Topic: "tt", TurnID: "turn"})
 	if err != nil {
 		t.Fatal(err)

@@ -35,7 +35,7 @@ func PutOutbound(ctx context.Context, s *store.Store, m core.Message, status str
 	if err := store.ValidateDeliveryStatus(m.ID, status); err != nil {
 		return err
 	}
-	_, err := s.AppendMessageWith(ctx, m, status, store.MessageOptions{})
+	_, err := store.AppendMessageWith(ctx, s, m, status, store.MessageOptions{})
 	return err
 }
 
@@ -46,7 +46,7 @@ func PutOutboundFailure(ctx context.Context, s *store.Store, m core.Message, fai
 	if decision.Stop {
 		status = core.MessageStatusFailed
 	}
-	stored, err := s.AppendMessageWith(ctx, m, status, store.MessageOptions{Delivery: deliveryRetryAttrs(decision)})
+	stored, err := store.AppendMessageWith(ctx, s, m, status, store.MessageOptions{Delivery: deliveryRetryAttrs(decision)})
 	if err != nil {
 		return retry.Decision{}, err
 	}
@@ -87,11 +87,11 @@ func deliveryRetryAttrs(decision retry.Decision) map[string]string {
 
 // PutOutboundOnce keeps an exact, deterministic coordinate across delivery retries.
 func PutOutboundOnce(ctx context.Context, s *store.Store, m core.Message) (bool, error) {
-	_, exists, err := s.MessageAt(ctx, m.ChatJID, m.ID)
+	_, exists, err := store.MessageAt(ctx, s, m.ChatJID, m.ID)
 	if err != nil || exists {
 		return false, err
 	}
-	_, err = s.AppendMessageWith(ctx, m, core.MessageStatusPending, store.MessageOptions{Exact: true})
+	_, err = store.AppendMessageWith(ctx, s, m, core.MessageStatusPending, store.MessageOptions{Exact: true})
 	return err == nil, err
 }
 
@@ -111,7 +111,7 @@ func PendingOutbound(ctx context.Context, s *store.Store, now time.Time,
 func pendingFrom(ctx context.Context, s *store.Store, items []objstore.Item) ([]PendingMessage, error) {
 	out := make([]PendingMessage, 0, len(items))
 	for _, it := range items {
-		m, ok, err := s.MessageBehind(ctx, it, store.AttrDelChatJID)
+		m, ok, err := store.MessageBehind(ctx, s, it, store.AttrDelChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -228,7 +228,7 @@ func DeadLetters(ctx context.Context, s *store.Store, folder string, limit int) 
 		if len(out) >= limit {
 			break
 		}
-		m, ok, err := s.MessageBehind(ctx, it, store.AttrDelChatJID)
+		m, ok, err := store.MessageBehind(ctx, s, it, store.AttrDelChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -279,7 +279,7 @@ func DeadLetterByID(ctx context.Context, s *store.Store, id string) (core.Messag
 		if _, got, ok := store.MsgCoord(it.Key.Sort); !ok || got != id {
 			continue
 		}
-		m, found, err := s.MessageBehind(ctx, it, store.AttrDelChatJID)
+		m, found, err := store.MessageBehind(ctx, s, it, store.AttrDelChatJID)
 		if err != nil || !found {
 			return core.Message{}, false
 		}
@@ -339,9 +339,9 @@ func statusRevisionGuard(m core.Message) objstore.Cond {
 // The caller serializes updates for the turn. An absent row is appended once.
 func QueueStatus(ctx context.Context, s *store.Store, m core.Message, content, phase string) error {
 	if m.StatusRevision == 0 {
-		if _, exists := s.MessageByID(m.ChatJID, m.ID); !exists {
+		if _, exists := store.MessageByID(s, m.ChatJID, m.ID); !exists {
 			m.Content, m.StatusPhase, m.StatusRevision = content, phase, 1
-			_, err := s.AppendMessageWith(ctx, m, core.MessageStatusPending, store.MessageOptions{Exact: true})
+			_, err := store.AppendMessageWith(ctx, s, m, core.MessageStatusPending, store.MessageOptions{Exact: true})
 			return err
 		}
 	}
@@ -439,7 +439,7 @@ func PendingDelivery(ctx context.Context, s *store.Store, m core.Message) (Pendi
 }
 
 func DeliveryMessageKey(ctx context.Context, s *store.Store, m core.Message) (objstore.Key, error) {
-	it, exists, err := s.MessageAt(ctx, m.ChatJID, m.ID)
+	it, exists, err := store.MessageAt(ctx, s, m.ChatJID, m.ID)
 	if err != nil {
 		return objstore.Key{}, err
 	}

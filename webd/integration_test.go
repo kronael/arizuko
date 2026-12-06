@@ -225,7 +225,7 @@ func TestE2ESlinkMCPBridge(t *testing.T) {
 // the chat's partition rather than a query naming columns.
 func inboundID(t *testing.T, st *store.Store, chatJID, content string) string {
 	t.Helper()
-	msgs, err := st.MessagesSince(chatJID, time.Time{})
+	msgs, err := store.MessagesSince(st, chatJID, time.Time{})
 	if err != nil {
 		return ""
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -246,7 +247,7 @@ func TestCmdRootDeniedNonOperator(t *testing.T) {
 		t.Fatalf("non-operator /root ack=%q want operator-denial", got)
 	}
 	// No message was re-injected — the turn was refused, not downgraded.
-	if msgs, _ := db.MessagesSince("web:demo", time.Time{}); len(msgs) != 0 {
+	if msgs, _ := store.MessagesSince(db.Store, "web:demo", time.Time{}); len(msgs) != 0 {
 		t.Fatalf("non-operator /root re-injected %d messages, want 0", len(msgs))
 	}
 }
@@ -286,7 +287,7 @@ func TestOperatorDenialNamesTheSender(t *testing.T) {
 	if !steerAs(loop, chat, "demo", "telegram:user/1183985669", "/root do a thing") {
 		t.Fatal("granted /root not consumed")
 	}
-	msgs, _ := db.MessagesSince(chat, time.Time{})
+	msgs, _ := store.MessagesSince(db.Store, chat, time.Time{})
 	if len(msgs) != 1 || msgs[0].Content != "do a thing" {
 		t.Fatalf("granted /root re-injected %+v, want one row content=do a thing", msgs)
 	}
@@ -303,7 +304,7 @@ func TestCmdRootElevates(t *testing.T) {
 	if !steerOne(loop, "web:demo", "demo", "/root escalate this") {
 		t.Fatal("/root not consumed")
 	}
-	msgs, _ := db.MessagesSince("web:demo", time.Time{})
+	msgs, _ := store.MessagesSince(db.Store, "web:demo", time.Time{})
 	if len(msgs) != 1 {
 		t.Fatalf("re-injected rows=%d want 1", len(msgs))
 	}
@@ -337,7 +338,7 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 	if len(rr.runs) != 0 {
 		t.Fatalf("raw /root reached a turn unsteered: %+v", rr.runs)
 	}
-	msgs, err := db.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
+	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, "web:demo", db.GetAgentCursor("web:demo"), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,7 +631,7 @@ func TestDelegateToMissingFolderFailsLoudly(t *testing.T) {
 	if routes, _ := db.RouteTable(); len(routes) != 0 {
 		t.Fatalf("delegation added routes for a missing folder: %+v", routes)
 	}
-	if msgs, _ := db.MessagesSince("root/ghost", time.Time{}); len(msgs) != 0 {
+	if msgs, _ := store.MessagesSince(db.Store, "root/ghost", time.Time{}); len(msgs) != 0 {
 		t.Fatalf("delegation row landed on a non-existent folder: %+v", msgs)
 	}
 	got := lastAck(t, dl)
@@ -656,7 +657,7 @@ func TestDelegateToExistingChildStillWorks(t *testing.T) {
 
 	loop.delegate("rhias/nemo", "do the thing", "tg:555")
 
-	msgs, _ := db.MessagesSince("rhias/nemo", time.Time{})
+	msgs, _ := store.MessagesSince(db.Store, "rhias/nemo", time.Time{})
 	if len(msgs) != 1 || msgs[0].Content != "do the thing" || msgs[0].ForwardedFrom != "tg:555" {
 		t.Fatalf("delegation row=%+v want content=do the thing from tg:555", msgs)
 	}
@@ -834,7 +835,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 	if cursor := db.GetAgentCursor("tg:1"); !strings.HasSuffix(cursor, "\x1fs1") {
 		t.Fatalf("command cursor=%q", cursor)
 	}
-	pending, err := db.NewMessagesForChat(context.Background(), "tg:1", "", 100)
+	pending, err := store.NewMessagesForChat(context.Background(), db.Store, "tg:1", "", 100)
 	if err != nil {
 		t.Fatal(err)
 	}

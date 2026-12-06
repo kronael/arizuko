@@ -135,10 +135,10 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 			t.Errorf("the worker did not append %s", id)
 		}
 	}
-	if m, _ := db.MessageByID(jid, "a2"); m.Content != "two" {
+	if m, _ := store.MessageByID(db.Store, jid, "a2"); m.Content != "two" {
 		t.Errorf("a repeated id replaced the stored row: content %q", m.Content)
 	}
-	rows, err := db.InboundRows(context.Background(), jid)
+	rows, err := store.InboundRows(context.Background(), db.Store, jid)
 	if err != nil || len(rows) != 0 {
 		t.Errorf("accepted rows left after the pass: %d, err %v", len(rows), err)
 	}
@@ -151,7 +151,7 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 	if n := countUserRows(t, db, jid); n != 5 {
 		t.Errorf("the chat holds %d user rows after a redelivery, want 5", n)
 	}
-	rows, err = db.InboundRows(context.Background(), jid)
+	rows, err = store.InboundRows(context.Background(), db.Store, jid)
 	if err != nil || len(rows) != 0 {
 		t.Errorf("a redelivered row stayed accepted: %d, err %v", len(rows), err)
 	}
@@ -159,7 +159,7 @@ func TestAcceptIsOneStoreWrite(t *testing.T) {
 
 func countUserRows(t *testing.T, db *DB, jid string) int {
 	t.Helper()
-	msgs, err := db.NewMessagesForChat(context.Background(), jid, "", 1000)
+	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, jid, "", 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestTickAppendsAnAcceptedRowNobodyWoke(t *testing.T) {
 	defer l.StopQueue()
 	const jid = "github:o/r"
 	body := `{"id":"m1","chat_jid":"github:o/r","sender":"github:u","content":"left behind"}`
-	accepted, err := db.PutInbound(context.Background(), store.InboundRow{
+	accepted, err := store.PutInbound(context.Background(), db.Store, store.InboundRow{
 		ChatJID: jid, ID: "m1", ReceivedAt: time.Now().UTC(), Body: body})
 	if err != nil || !accepted {
 		t.Fatalf("accept: %v, %v", accepted, err)

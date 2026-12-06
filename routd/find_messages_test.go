@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -53,7 +54,7 @@ func TestOutboundMessagesAreSearchableAtStoredTimestamp(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			stored, ok := db.MessageByID(msg.ChatJID, msg.ID)
+			stored, ok := store.MessageByID(db.Store, msg.ChatJID, msg.ID)
 			if !ok || !stored.Timestamp.After(msg.Timestamp) {
 				t.Fatalf("stored row = %+v, found = %t", stored, ok)
 			}

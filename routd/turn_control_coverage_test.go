@@ -41,7 +41,7 @@ func TestTurnControlBusyProbeSpendsRetry(t *testing.T) {
 func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	pauseInput(t, db, "web:a", "running", "u", "private input", time.Now())
-	msg, _ := db.MessageByID("web:a", "running")
+	msg, _ := store.MessageByID(db.Store, "web:a", "running")
 	ok, err := turns.OpenTurnContext(db.Store, "running", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
@@ -65,7 +65,7 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 	if after.State != store.TurnDone || !after.RunReturned || db.GetAgentCursor(tc.ChatJID) != tc.InputLast {
 		t.Fatalf("retired input survived recreation: %+v", after)
 	}
-	if history, ok := db.MessageByID(tc.ChatJID, "running"); !ok || history.Content != "private input" {
+	if history, ok := store.MessageByID(db.Store, tc.ChatJID, "running"); !ok || history.Content != "private input" {
 		t.Fatalf("deletion lost message history: %+v", history)
 	}
 	pauseChatInFolder(t, db, "web:a", "a")
@@ -117,7 +117,7 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 	pauseInput(t, db, "web:b", "later", "v", "other backend", now.Add(time.Second))
 	processPauseChat(t, l, "web:b")
 	for _, jid := range []string{"slack:origin", "web:b"} {
-		msgs, err := db.MessagesSince(jid, time.Time{})
+		msgs, err := store.MessagesSince(db.Store, jid, time.Time{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -141,7 +141,7 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 			t.Fatalf("notice/typing destination %s: notices=%d stopped=%v", jid, n, stopped)
 		}
 	}
-	pending, err := db.NewMessagesForChat(context.Background(), "web:b", db.GetAgentCursor("web:b"), 10)
+	pending, err := store.NewMessagesForChat(context.Background(), db.Store, "web:b", db.GetAgentCursor("web:b"), 10)
 	if err != nil || len(pending) != 1 || pending[0].ID != "later" || db.GetAgentCursor("web:b") != "" || len(provider.runs) != 1 {
 		t.Fatalf("blocked input: pending=%+v runs=%d cursor=%q err=%v", pending, len(provider.runs), db.GetAgentCursor("web:b"), err)
 	}

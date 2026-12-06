@@ -1,23 +1,25 @@
-package store
+package store_test
 
 import (
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // The errored flag is a claim about NOW, so a clean turn has to take it away.
 // Without the dual the flag is monotonic for the life of an instance and the
 // count only ever grows (BUGS L304).
 func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	const jid = "telegram:user/7"
 	m := core.Message{
 		ID: "m1", ChatJID: jid, Sender: "alice", Content: "hello",
 		Timestamp: time.Now().UTC(),
 	}
-	if err := s.PutMessage(m); err != nil {
+	if err := store.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.MarkChatErrored(jid); err != nil {
@@ -32,7 +34,7 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 	}
 
 	// The cursor advance is NOT the clear: the failure path takes it too.
-	if err := s.SetAgentCursor(jid, MessageCursor(m)); err != nil {
+	if err := s.SetAgentCursor(jid, store.MessageCursor(m)); err != nil {
 		t.Fatalf("SetAgentCursor: %v", err)
 	}
 	if flagged, _ := s.ErroredChatJIDs(); len(flagged) != 1 {
@@ -52,7 +54,7 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 	}
 	// The clear must not take the cursor with it.
 	got, err := s.AgentCursor(jid)
-	if err != nil || got != MessageCursor(m) {
-		t.Errorf("agent cursor = %q (err=%v), want %q", got, err, MessageCursor(m))
+	if err != nil || got != store.MessageCursor(m) {
+		t.Errorf("agent cursor = %q (err=%v), want %q", got, err, store.MessageCursor(m))
 	}
 }

@@ -618,7 +618,7 @@ func (l *Loop) findNamedGroup(folder, name string) string {
 // table. "" when the target is self or none applies.
 func (l *Loop) resolveTarget(chatJID string, msg core.Message, selfFolder string) string {
 	if msg.ReplyToID != "" {
-		if routed := l.db.RoutedToByMessageID(chatJID, msg.ReplyToID); routed != "" {
+		if routed := store.RoutedToByMessageID(l.db.Store, chatJID, msg.ReplyToID); routed != "" {
 			if routed != selfFolder {
 				return routed
 			}

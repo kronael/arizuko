@@ -585,7 +585,7 @@ func TestGroupRenameHumanSenderAndBotAttestation(t *testing.T) {
 			id = "bot"
 		}
 		message := core.Message{ID: id, Timestamp: now, ChatJID: "web:main", Sender: "main", Name: "main", Content: "main/main", RoutedTo: "main/main", BotMsg: bot, ReplyToSender: "main"}
-		if err := db.PutMessage(message); err != nil {
+		if err := store.PutMessage(db, message); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1319,7 +1319,7 @@ func TestGroupRenameMessageIndexes(t *testing.T) {
 	ctx := t.Context()
 	jid := "web:main/main"
 	m := core.Message{ID: "indexed", ChatJID: jid, Timestamp: time.Now(), BotMsg: true, TurnID: "turn", Verb: "status"}
-	if err := db.PutMessage(m); err != nil {
+	if err := store.PutMessage(db, m); err != nil {
 		t.Fatal(err)
 	}
 	items, err := db.Obj().Query(ctx, objstore.Query{Entity: store.Messages, Partition: jid})
@@ -1340,13 +1340,13 @@ func TestGroupRenameMessageIndexes(t *testing.T) {
 		if rollback {
 			present, absent = absent, present
 		}
-		if got, ok := db.MessageByID(present, m.ID); !ok || got.ChatJID != present {
+		if got, ok := store.MessageByID(db, present, m.ID); !ok || got.ChatJID != present {
 			t.Fatalf("renamed identity missing: %+v %v", got, ok)
 		}
-		if _, ok := db.MessageByID(absent, m.ID); ok {
+		if _, ok := store.MessageByID(db, absent, m.ID); ok {
 			t.Fatal("old identity remains")
 		}
-		if _, ok := db.LastStatusRow(present, "turn"); !ok {
+		if _, ok := store.LastStatusRow(db, present, "turn"); !ok {
 			t.Fatal("status lookup lost")
 		}
 	}

@@ -23,7 +23,7 @@ func TestModelPauseDueProbeDoesNotPostForWaitingInput(t *testing.T) {
 	for range 2 {
 		processPauseChat(t, l, "web:b")
 	}
-	rows, err := db.MessagesSince("web:b", time.Time{})
+	rows, err := store.MessagesSince(db.Store, "web:b", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestModelPauseOrderedRootKeepsElevation(t *testing.T) {
 	}
 	pauseInput(t, db, "web:b", "older", "v", "first", time.Now().Add(-time.Second))
 	l.cmdRoot("web:a", "a", "root work", "u")
-	rows, err := db.NewMessagesForChat(context.Background(), "web:a", "", 0)
+	rows, err := store.NewMessagesForChat(context.Background(), db.Store, "web:a", "", 0)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("root input: %v %v", rows, err)
 	}
@@ -222,7 +222,7 @@ func TestInputOrderKeepsAdmissionAcrossRouteChange(t *testing.T) {
 	db, l, _, _ := pauseFixture(t)
 	now := time.Now()
 	pauseInput(t, db, "web:a", "old", "u", "first", now)
-	msg, _ := db.MessageByID("web:a", "old")
+	msg, _ := store.MessageByID(db.Store, "web:a", "old")
 	ok, err := turns.OpenTurnContext(db.Store, "old", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
 	if err != nil || !ok {
 		t.Fatalf("admit: %v %v", ok, err)

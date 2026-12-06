@@ -23,7 +23,7 @@ import (
 // is a partition read rather than a column query.
 func countMessages(t *testing.T, st *store.Store, chatJID string) int {
 	t.Helper()
-	msgs, err := st.MessagesSince(chatJID, time.Time{})
+	msgs, err := store.MessagesSince(st, chatJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestImportedHistoryLeavesNoRowBehindTheCursorItDerives(t *testing.T) {
 	})
 
 	dstSt := routdMessages(t)
-	if _, touched, _, err := dstSt.ImportMessagesJSONL(context.Background(), bytes.NewReader(doc), 0); err != nil {
+	if _, touched, _, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(doc), 0); err != nil {
 		t.Fatalf("import: %v", err)
 	} else if _, err := dstSt.DeriveAgentCursors(context.Background(), touched); err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)
@@ -180,7 +180,7 @@ func TestImportRendersEveryArchivedWidthThroughTheOneRenderer(t *testing.T) {
 	}
 
 	dstSt := routdMessages(t)
-	if _, _, _, err := dstSt.ImportMessagesJSONL(context.Background(), bytes.NewReader(archiveOf(t, rows)), 0); err != nil {
+	if _, _, _, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(archiveOf(t, rows)), 0); err != nil {
 		t.Fatalf("import: %v", err)
 	}
 	for _, c := range cases {
@@ -215,7 +215,7 @@ func TestImportRefusesTheUnorderableRowAndNamesIt(t *testing.T) {
 	})
 
 	dstSt := routdMessages(t)
-	imported, touched, refused, err := dstSt.ImportMessagesJSONL(context.Background(), bytes.NewReader(doc), 0)
+	imported, touched, refused, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(doc), 0)
 	if err != nil {
 		t.Fatalf("one unorderable row failed the whole restore: %v", err)
 	}
@@ -228,7 +228,7 @@ func TestImportRefusesTheUnorderableRowAndNamesIt(t *testing.T) {
 	if refused[0].ID != "hand-edited" || refused[0].Timestamp != handEdited {
 		t.Errorf("refused[0] = %+v, want the id and the value the archive carried", refused[0])
 	}
-	if _, ok := dstSt.MessageByID("slack:C1", "hand-edited"); ok {
+	if _, ok := store.MessageByID(dstSt, "slack:C1", "hand-edited"); ok {
 		t.Error("the unorderable row was written; it sorts below every T-form row and hides behind any cursor")
 	}
 
@@ -239,7 +239,7 @@ func TestImportRefusesTheUnorderableRowAndNamesIt(t *testing.T) {
 		{ID: "hand-edited", ChatJID: "slack:C1", Sender: "u", Content: "b", Timestamp: ts(t, "10:01")},
 		{ID: "good-2", ChatJID: "slack:C1", Sender: "u", Content: "c", Timestamp: ts(t, "10:02")},
 	})
-	if _, _, refused, err := dstSt.ImportMessagesJSONL(context.Background(), bytes.NewReader(fixed), 0); err != nil {
+	if _, _, refused, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(fixed), 0); err != nil {
 		t.Fatalf("re-run: %v", err)
 	} else if len(refused) != 0 {
 		t.Errorf("re-run refused %v", refused)

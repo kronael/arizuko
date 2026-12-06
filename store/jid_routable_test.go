@@ -14,12 +14,12 @@ import (
 func TestPutMessage_KeepsThePlatformID(t *testing.T) {
 	s := openMem(t)
 	ts := "1780300379.765170"
-	if err := s.PutMessage(core.Message{
+	if err := PutMessage(s, core.Message{
 		ID: "mcp-test1", ChatJID: "slack:T/channel/C0B4", Sender: "atlas/support",
 		Content: "hi", FromMe: true, BotMsg: true, PlatformID: ts, Timestamp: time.Now()}); err != nil {
 		t.Fatalf("PutMessage: %v", err)
 	}
-	m, ok := s.MessageByID("slack:T/channel/C0B4", "mcp-test1")
+	m, ok := MessageByID(s, "slack:T/channel/C0B4", "mcp-test1")
 	if !ok {
 		t.Fatal("the row did not land")
 	}

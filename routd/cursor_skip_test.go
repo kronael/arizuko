@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // TestSteerReinjectionOutrunsAPlatformSecond is BUGS L102. An adapter stamps an
@@ -39,7 +40,7 @@ func TestSteerReinjectionOutrunsAPlatformSecond(t *testing.T) {
 	}
 
 	// The re-injection has to be READABLE from the cursor the steer just set.
-	pending, err := db.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
+	pending, err := store.NewMessagesForChat(context.Background(), db.Store, "web:demo", db.GetAgentCursor("web:demo"), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestSameSecondArrivalDuringATurnIsNotSkipped(t *testing.T) {
 	}
 	rr.during = nil
 
-	left, err := db.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
+	left, err := store.NewMessagesForChat(context.Background(), db.Store, "web:demo", db.GetAgentCursor("web:demo"), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestSteerLeavesOlderMessagesTheirTurn(t *testing.T) {
 		t.Fatalf("batch=%q; the steered command leaked into the turn", rr.runs[0].batch)
 	}
 	// Both rows are consumed: nothing is re-fed and nothing is left behind.
-	left, err := db.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
+	left, err := store.NewMessagesForChat(context.Background(), db.Store, "web:demo", db.GetAgentCursor("web:demo"), 100)
 	if err != nil {
 		t.Fatal(err)
 	}

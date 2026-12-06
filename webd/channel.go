@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // webCaps is what webd registers: it posts messages, replaces a frame it posted
@@ -30,12 +31,12 @@ func (s *server) handleSend(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// messages lives in routd.db (stRoutd) — split ownership
-	topic := s.stRoutd.TopicByMessageID(req.ReplyTo, req.ChatJID)
+	topic := store.TopicByMessageID(s.stRoutd, req.ReplyTo, req.ChatJID)
 
 	id := core.MsgID("bot")
 	ts := time.Now()
 	kind, turnID := "message", req.TurnID
-	if m, ok := s.stRoutd.MessageByID(req.ChatJID, req.IdempotencyKey); ok && m.BotMsg && m.Verb == verbStatus {
+	if m, ok := store.MessageByID(s.stRoutd, req.ChatJID, req.IdempotencyKey); ok && m.BotMsg && m.Verb == verbStatus {
 		id, topic, ts, kind, turnID = m.ID, m.Topic, m.Timestamp, frameKind(m), m.TurnID
 	}
 
@@ -68,7 +69,7 @@ func (s *server) handleRoundDone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// messages lives in routd.db (stRoutd) — split ownership
-	topic := s.stRoutd.TopicByMessageID(req.TurnID, req.ChatJID)
+	topic := store.TopicByMessageID(s.stRoutd, req.TurnID, req.ChatJID)
 	payload, _ := json.Marshal(map[string]any{
 		"turn_id": req.TurnID,
 		"status":  req.Status,
@@ -100,7 +101,7 @@ func (s *server) handleEdit(w http.ResponseWriter, r *http.Request) {
 	}
 	// messages lives in routd.db (stRoutd) — split ownership. The lookup is
 	// bound to the chat, so a target id in another chat does not resolve.
-	m, ok := s.stRoutd.MessageByID(req.ChatJID, req.TargetID)
+	m, ok := store.MessageByID(s.stRoutd, req.ChatJID, req.TargetID)
 	if !ok {
 		chanlib.WriteErr(w, 404, "message not found")
 		return
@@ -134,7 +135,7 @@ func (s *server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		chanlib.WriteErr(w, 400, "chat_jid and target_id required")
 		return
 	}
-	m, ok := s.stRoutd.MessageByID(req.ChatJID, req.TargetID)
+	m, ok := store.MessageByID(s.stRoutd, req.ChatJID, req.TargetID)
 	if !ok {
 		chanlib.WriteErr(w, 404, "message not found")
 		return

@@ -192,48 +192,6 @@ func TestADisengageTakesBothAttributesAwayInOneWrite(t *testing.T) {
 	}
 }
 
-// TestAMergeOpensTheChatWithoutRefusingTheBatch is putMessage's chat-open.
-//
-// `chats` is the partition list the poll loop and the archive both walk, so a
-// message in a chat it does not name is a message nothing ever feeds and nothing
-// ever exports. The open used to sit OUTSIDE the message's batch because a
-// create-if-absent refuses on the chat's second message and a refusal takes the
-// whole batch with it; a Merge has nothing to refuse, so the chat and the
-// message now land together.
-func TestAMergeOpensTheChatWithoutRefusingTheBatch(t *testing.T) {
-	s := openEntities(t)
-	ctx := context.Background()
-	for i, m := range []core.Message{
-		{ID: "m-1", ChatJID: "slack:T/C", Sender: "alice", Timestamp: time.Now(), Verb: "message"},
-		{ID: "m-2", ChatJID: "slack:T/C", Sender: "alice", Timestamp: time.Now().Add(time.Second), Verb: "message"},
-	} {
-		if err := s.PutMessage(m); err != nil {
-			t.Fatalf("append message %d: %v", i, err)
-		}
-	}
-	jids, err := s.ChatJIDs(ctx)
-	if err != nil {
-		t.Fatalf("read the chat list: %v", err)
-	}
-	if len(jids) != 1 || jids[0] != "slack:T/C" {
-		t.Fatalf("the chat list is %v, want one slack:T/C", jids)
-	}
-	// A bot row opens the chat.
-	if err := s.PutMessage(core.Message{
-		ID: "m-3", ChatJID: "slack:T/D", Sender: "agent", BotMsg: true,
-		Timestamp: time.Now(), Verb: "message",
-	}); err != nil {
-		t.Fatalf("append the bot row: %v", err)
-	}
-	jids, err = s.ChatJIDs(ctx)
-	if err != nil {
-		t.Fatalf("read the chat list: %v", err)
-	}
-	if len(jids) != 2 {
-		t.Errorf("the chat list is %v, want both chats: the open is unconditional", jids)
-	}
-}
-
 // TestACreateOnlyMergeIsIdempotentOnTheEdgeItDraws is membershipPut's shape:
 // the write lands an edge and leaves an existing one exactly as it was, without
 // making its row count an answer — which is what lets it ride in a batch some

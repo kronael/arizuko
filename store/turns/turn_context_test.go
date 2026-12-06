@@ -95,7 +95,7 @@ func deferTurnForTest(t *testing.T, s *store.Store, turnID string) TurnContext {
 	tc, _ := TurnContextOf(s, turnID)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if len(tc.InputKeys) == 0 {
-		msg, err := s.AppendMessage(core.Message{ID: turnID, ChatJID: tc.ChatJID, Timestamp: now})
+		msg, err := store.AppendMessage(s, core.Message{ID: turnID, ChatJID: tc.ChatJID, Timestamp: now})
 		if err != nil {
 			t.Fatal(err)
 		}

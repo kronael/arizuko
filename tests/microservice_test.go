@@ -15,7 +15,7 @@ import (
 // /v1/messages: a trigger from the scheduler, with the sender that names it.
 func timedMessage(t *testing.T, s *store.Store, id, jid, content string, at time.Time) {
 	t.Helper()
-	if err := s.PutMessage(core.Message{
+	if err := store.PutMessage(s, core.Message{
 		ID: id, ChatJID: jid, Sender: "timed", Content: content,
 		Timestamp: at, Verb: "message",
 	}); err != nil {
@@ -40,14 +40,14 @@ func TestTimedMessagesAreNotTheAgentsOwnOutput(t *testing.T) {
 
 	now := time.Now()
 	timedMessage(t, s, "sched-f1", "tg:300", "scheduled msg", now)
-	if err := s.PutMessage(core.Message{
+	if err := store.PutMessage(s, core.Message{
 		ID: "sched-f2", ChatJID: "tg:300", Sender: "timed-bot", Content: "also a trigger",
 		Timestamp: now.Add(time.Second), Verb: "message",
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	msgs, err := s.NewMessagesForChat(t.Context(), "tg:300", "", 10)
+	msgs, err := store.NewMessagesForChat(t.Context(), s, "tg:300", "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestTimedMultipleMessagesOrdered(t *testing.T) {
 			fmt.Sprintf("msg-%d", i), base.Add(time.Duration(i)*time.Second))
 	}
 
-	msgs, err := s.NewMessagesForChat(t.Context(), "tg:400", "", 10)
+	msgs, err := store.NewMessagesForChat(t.Context(), s, "tg:400", "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}

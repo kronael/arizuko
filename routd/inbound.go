@@ -15,7 +15,7 @@ import (
 // received them. The caller holds the chat lock.
 func (l *Loop) drainInbound(chatJID string) error {
 	ctx := context.Background()
-	rows, err := l.db.InboundRows(ctx, chatJID)
+	rows, err := store.InboundRows(ctx, l.db.Store, chatJID)
 	if err != nil || len(rows) == 0 {
 		return err
 	}
@@ -51,7 +51,7 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 	var parent core.Message
 	hasParent := false
 	if m.ReplyTo != "" {
-		parent, hasParent = l.db.MessageByID(m.ChatJID, m.ReplyTo)
+		parent, hasParent = store.MessageByID(l.db.Store, m.ChatJID, m.ReplyTo)
 	}
 	if m.Topic == "" && hasParent {
 		m.Topic = parent.Topic
@@ -77,7 +77,7 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 		if err != nil {
 			return err
 		}
-		root, exists := l.db.MessageByID(m.ChatJID, m.Topic)
+		root, exists := store.MessageByID(l.db.Store, m.ChatJID, m.Topic)
 		threadMention = !stopped && exists && addressesBot(root)
 	}
 	if verb != "untrusted" && (directReply || threadMention) {
@@ -93,10 +93,10 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 	message := buildMessageRow(m, ts, verb)
 	// A held tool blocks the agent worker. Its verdict must not queue behind it.
 	if l.handleVerdictCommand(m.ChatJID, message) {
-		return l.db.DropInbound(ctx, row.ChatJID, row.ID)
+		return store.DropInbound(ctx, l.db.Store, row.ChatJID, row.ID)
 	}
 	// Engagement is NOT committed here: the folder is unknown until route
 	// resolution. A claim with an empty folder would make Engaged return
 	// ("", true) and misroute.
-	return l.db.AppendInbound(ctx, message, m.IsGroup, routes)
+	return store.AppendInbound(ctx, l.db.Store, message, m.IsGroup, routes)
 }

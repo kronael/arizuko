@@ -86,10 +86,10 @@ func TestOnboardingArchiveKeepsCredentialExpiry(t *testing.T) {
 				}
 			}
 			var archive bytes.Buffer
-			if _, err := s.ExportMessagesJSONL(t.Context(), &archive); err != nil {
+			if _, err := store.ExportMessagesJSONL(t.Context(), s, &archive); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, bad, err := dst.ImportMessagesJSONL(t.Context(), &archive, 1); err != nil || len(bad) != 0 {
+			if _, _, bad, err := store.ImportMessagesJSONL(t.Context(), dst, &archive, 1); err != nil || len(bad) != 0 {
 				t.Fatalf("restore: %v %v", bad, err)
 			}
 			var restored []feeds.PendingMessage
@@ -112,7 +112,7 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 			if err := QueuePairingGreeting(t.Context(), s, "pair", "chat", "sender", time.Now(), "https://example.com", ""); err != nil {
 				t.Fatal(err)
 			}
-			m, ok := s.MessageByID("chat", "pair")
+			m, ok := store.MessageByID(s, "chat", "pair")
 			if !ok {
 				t.Fatal("message missing")
 			}
@@ -204,7 +204,7 @@ func TestOnboardingGreetingGenerationAndAtomicQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	messages, err := s.MessagesSince("chat", time.Time{})
+	messages, err := store.MessagesSince(s, "chat", time.Time{})
 	if err != nil || len(messages) != 1 {
 		t.Fatalf("greetings: %v %v", messages, err)
 	}
@@ -355,7 +355,7 @@ func TestPairingAcknowledgementKeepsNewEdge(t *testing.T) {
 func TestExpiredCredentialCannotBeReplayed(t *testing.T) {
 	s := storetest.OpenMem(t)
 	m := core.Message{ID: "expired", ChatJID: "chat", Timestamp: time.Now().Add(-time.Hour), BotMsg: true}
-	if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(time.Now().Add(-time.Minute)), "next_attempt_at": core.TS(time.Now().Add(time.Hour))}}); err != nil {
+	if _, err := store.AppendMessageWith(t.Context(), s, m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(time.Now().Add(-time.Minute)), "next_attempt_at": core.TS(time.Now().Add(time.Hour))}}); err != nil {
 		t.Fatal(err)
 	}
 	due, err := feeds.PendingOutbound(t.Context(), s, time.Now(), 10)

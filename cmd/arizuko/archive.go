@@ -219,7 +219,7 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 	fmt.Fprintf(&report, "secrets: %d rows, route_tokens: %d, invites: %d\n", len(secretRows), len(tokenRows), len(inviteRows))
 
 	var msgBuf bytes.Buffer
-	nMsg, err := stores[resreg.SubsystemRoutd].ExportMessagesJSONL(ctx, &msgBuf)
+	nMsg, err := store.ExportMessagesJSONL(ctx, stores[resreg.SubsystemRoutd], &msgBuf)
 	if err != nil {
 		return "", fmt.Errorf("export messages: %w", err)
 	}
@@ -428,7 +428,7 @@ func applyArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 
 		case archiveMessagesEntry:
 			routdSt := stores[resreg.SubsystemRoutd]
-			imported, chatJIDs, refused, ierr := routdSt.ImportMessagesJSONL(ctx, tr, 0)
+			imported, chatJIDs, refused, ierr := store.ImportMessagesJSONL(ctx, routdSt, tr, 0)
 			if ierr != nil {
 				return report.String(), fmt.Errorf("messages: %w", ierr)
 			}

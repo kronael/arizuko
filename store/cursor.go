@@ -103,7 +103,7 @@ func (s *Store) ChatJIDs(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
-func (s *Store) newestMessageKey(ctx context.Context, jid string) (string, error) {
+func (s *Store) NewestMessageKey(ctx context.Context, jid string) (string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: Messages, Partition: jid, Descending: true, Limit: 1, Project: []string{},
 	})

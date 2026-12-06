@@ -47,12 +47,12 @@ func TestMessageQueries_WithRoutedTo(t *testing.T) {
 	}
 
 	for _, m := range msgs {
-		if err := s.PutMessage(m); err != nil {
+		if err := PutMessage(s, m); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	retrieved, err := s.MessagesSince("tg:123", time.Now().Add(-3*time.Minute))
+	retrieved, err := MessagesSince(s, "tg:123", time.Now().Add(-3*time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,12 +114,12 @@ func TestMessageQueries_WithTopic(t *testing.T) {
 	}
 
 	for _, m := range msgs {
-		if err := s.PutMessage(m); err != nil {
+		if err := PutMessage(s, m); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	retrieved, err := s.MessagesSince("tg:123", time.Now().Add(-3*time.Minute))
+	retrieved, err := MessagesSince(s, "tg:123", time.Now().Add(-3*time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,11 +157,11 @@ func TestTopicByMessageID(t *testing.T) {
 		Topic:     "forum-topic-42",
 	}
 
-	if err := s.PutMessage(msg); err != nil {
+	if err := PutMessage(s, msg); err != nil {
 		t.Fatal(err)
 	}
 
-	topic := s.TopicByMessageID("msg-1", "tg:123")
+	topic := TopicByMessageID(s, "msg-1", "tg:123")
 	if topic != "forum-topic-42" {
 		t.Errorf("TopicByMessageID = %q, want %q", topic, "forum-topic-42")
 	}
@@ -183,11 +183,11 @@ func TestTopicByMessageID_NoTopic(t *testing.T) {
 		Topic:     "",
 	}
 
-	if err := s.PutMessage(msg); err != nil {
+	if err := PutMessage(s, msg); err != nil {
 		t.Fatal(err)
 	}
 
-	topic := s.TopicByMessageID("msg-1", "tg:123")
+	topic := TopicByMessageID(s, "msg-1", "tg:123")
 	if topic != "" {
 		t.Errorf("TopicByMessageID = %q, want empty", topic)
 	}
@@ -200,7 +200,7 @@ func TestTopicByMessageID_NotFound(t *testing.T) {
 	}
 	defer s.Close()
 
-	topic := s.TopicByMessageID("non-existent", "tg:123")
+	topic := TopicByMessageID(s, "non-existent", "tg:123")
 	if topic != "" {
 		t.Errorf("TopicByMessageID = %q, want empty for non-existent", topic)
 	}
@@ -223,11 +223,11 @@ func TestRoutedToByMessageID_Found(t *testing.T) {
 		RoutedTo:  "target-folder",
 	}
 
-	if err := s.PutMessage(msg); err != nil {
+	if err := PutMessage(s, msg); err != nil {
 		t.Fatal(err)
 	}
 
-	routedTo := s.RoutedToByMessageID("tg:123", "msg-1")
+	routedTo := RoutedToByMessageID(s, "tg:123", "msg-1")
 	if routedTo != "target-folder" {
 		t.Errorf("RoutedToByMessageID = %q, want %q", routedTo, "target-folder")
 	}
@@ -249,11 +249,11 @@ func TestRoutedToByMessageID_Empty(t *testing.T) {
 		RoutedTo:  "",
 	}
 
-	if err := s.PutMessage(msg); err != nil {
+	if err := PutMessage(s, msg); err != nil {
 		t.Fatal(err)
 	}
 
-	routedTo := s.RoutedToByMessageID("tg:123", "msg-1")
+	routedTo := RoutedToByMessageID(s, "tg:123", "msg-1")
 	if routedTo != "" {
 		t.Errorf("RoutedToByMessageID = %q, want empty", routedTo)
 	}
@@ -266,20 +266,20 @@ func TestRoutedToByMessageID_NotFound(t *testing.T) {
 	}
 	defer s.Close()
 
-	routedTo := s.RoutedToByMessageID("tg:123", "non-existent")
+	routedTo := RoutedToByMessageID(s, "tg:123", "non-existent")
 	if routedTo != "" {
 		t.Errorf("RoutedToByMessageID = %q, want empty for non-existent", routedTo)
 	}
 	// The chat bounds the lookup: a message in another chat is another
 	// partition and resolving one there is the cross-folder read the bound
 	// exists to make impossible.
-	if err := s.PutMessage(core.Message{
+	if err := PutMessage(s, core.Message{
 		ID: "elsewhere", ChatJID: "tg:456", Sender: "user1", Content: "test",
 		Timestamp: time.Now(), RoutedTo: "other-folder",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.RoutedToByMessageID("tg:123", "elsewhere"); got != "" {
+	if got := RoutedToByMessageID(s, "tg:123", "elsewhere"); got != "" {
 		t.Errorf("RoutedToByMessageID(tg:123, elsewhere) = %q, want empty", got)
 	}
 }
@@ -313,7 +313,7 @@ func TestNewMessagesForChat_PreservesRoutedToAndTopic(t *testing.T) {
 	}
 
 	for _, m := range msgs {
-		if err := s.PutMessage(m); err != nil {
+		if err := PutMessage(s, m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -327,7 +327,7 @@ func TestNewMessagesForChat_PreservesRoutedToAndTopic(t *testing.T) {
 	}
 	var retrieved []core.Message
 	for _, jid := range jids {
-		got, err := s.NewMessagesForChat(ctx, jid, "", 10)
+		got, err := NewMessagesForChat(ctx, s, jid, "", 10)
 		if err != nil {
 			t.Fatal(err)
 		}

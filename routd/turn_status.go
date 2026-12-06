@@ -121,7 +121,7 @@ func (s *Server) publishProgress(tc TurnContext, progress *turnProgress, now tim
 		slog.Debug("progress update dropped: no line can live here", "turn_id", tc.TurnID, "jid", jid)
 		return nil
 	}
-	row, exists := s.db.LastStatusRow(jid, tc.TurnID)
+	row, exists := store.LastStatusRow(s.db.Store, jid, tc.TurnID)
 	if exists && row.PlatformID != "" && row.Content == progressMark+progress.pendingText {
 		if progress.lastPublished.IsZero() {
 			progress.lastPublished = now
@@ -142,7 +142,7 @@ func (s *Server) publishProgress(tc TurnContext, progress *turnProgress, now tim
 		}
 		return err
 	}
-	row, exists = s.db.LastStatusRow(jid, tc.TurnID)
+	row, exists = store.LastStatusRow(s.db.Store, jid, tc.TurnID)
 	if exists && row.PlatformID != "" && row.Content == progressMark+progress.pendingText {
 		progress.lastPublished = now
 		progress.pendingText = ""
@@ -282,7 +282,7 @@ func (l *Loop) retryProgress(now time.Time, pending feeds.PendingMessage) bool {
 		return true
 	}
 	if current.StatusRevision == 0 {
-		active, err := l.db.ActiveProgress(current.ChatJID, current.Topic, current.TurnID)
+		active, err := store.ActiveProgress(l.db.Store, current.ChatJID, current.Topic, current.TurnID)
 		if err != nil {
 			slog.Error("read active status", "err", err)
 			return true
@@ -314,7 +314,7 @@ func endProgress(db *DB, dl Deliverer, turnID string, end turnEnd) error {
 	if dl != nil {
 		clearPresence(dl, tc.Topic, []string{jid})
 	}
-	row, ok := db.LastStatusRow(jid, turnID)
+	row, ok := store.LastStatusRow(db.Store, jid, turnID)
 	if !ok {
 		return nil
 	}
@@ -399,7 +399,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 	if err != nil {
 		return err
 	}
-	row, exists := db.LastStatusRow(place.jid, tc.TurnID)
+	row, exists := store.LastStatusRow(db.Store, place.jid, tc.TurnID)
 	if exists && row.StatusPhase == "final" {
 		return nil
 	}
@@ -590,7 +590,7 @@ func (l *Loop) recoverStatuses() {
 
 func hasStoppedStatus(db *DB, jid string, turnIDs []string) bool {
 	for _, id := range turnIDs {
-		row, ok := db.LastStatusRow(jid, id)
+		row, ok := store.LastStatusRow(db.Store, jid, id)
 		if ok && row.StatusPhase == "final" && row.Content == renderTurnStatus(turnStatus{phase: "stopped"}) {
 			return true
 		}

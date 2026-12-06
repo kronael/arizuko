@@ -267,7 +267,7 @@ func DeferredTurns(ctx context.Context, s *store.Store, now time.Time) ([]TurnCo
 }
 
 func DeferredMessages(ctx context.Context, s *store.Store, keys []objstore.Key) ([]core.Message, error) {
-	messages := make([]core.Message, 0, len(keys))
+	msgs := make([]core.Message, 0, len(keys))
 	for _, key := range keys {
 		item, ok, err := s.ItemAt(ctx, store.Messages, key)
 		if err != nil {
@@ -276,9 +276,9 @@ func DeferredMessages(ctx context.Context, s *store.Store, keys []objstore.Key) 
 		if !ok {
 			return nil, fmt.Errorf("deferred message %q/%q is missing", key.Partition, key.Sort)
 		}
-		messages = append(messages, store.MessageFrom(item))
+		msgs = append(msgs, store.MessageFrom(item))
 	}
-	return messages, nil
+	return msgs, nil
 }
 
 func DeferTurn(ctx context.Context, s *store.Store, d DeferredTurn) (bool, error) {

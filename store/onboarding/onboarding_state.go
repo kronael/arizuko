@@ -186,7 +186,7 @@ func completeOnboardingOutput(ctx context.Context, s *store.Store, jid, kind, id
 // QueuePairingGreeting commits the credential hash and its single outbound
 // message together. Repeating a generation does not mint another credential.
 func QueuePairingGreeting(ctx context.Context, s *store.Store, id, jid, sender string, at time.Time, base, greeting string) error {
-	if _, exists, err := s.MessageAt(ctx, jid, id); err != nil || exists {
+	if _, exists, err := store.MessageAt(ctx, s, jid, id); err != nil || exists {
 		return err
 	}
 	token, credential, err := pairingMint(sender, "")
@@ -202,12 +202,12 @@ func QueuePairingGreeting(ctx context.Context, s *store.Store, id, jid, sender s
 		content = greeting + "\n" + content
 	}
 	m := core.Message{ID: id, ChatJID: jid, Timestamp: at, Sender: store.SystemSender, BotMsg: true, Content: content}
-	_, err = s.AppendMessageWith(ctx, m, core.MessageStatusPending, store.MessageOptions{Exact: true,
+	_, err = store.AppendMessageWith(ctx, s, m, core.MessageStatusPending, store.MessageOptions{Exact: true,
 		Delivery: map[string]string{"next_attempt_at": core.NowTS(), "expires_at": core.TS(minted.Add(PairingTTL))}, Also: []objstore.Write{credential}})
 	if err != nil {
 		return err
 	}
-	_, exists, err := s.MessageAt(ctx, jid, id)
+	_, exists, err := store.MessageAt(ctx, s, jid, id)
 	if err != nil {
 		return err
 	}

@@ -19,6 +19,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -231,7 +232,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	if !db.TurnResultRecorded("demo", "first") || db.TurnResultRecorded("demo", "second") {
 		t.Fatalf("follow-up completed before refeed\n%s", outputs)
 	}
-	pending, err := db.NewMessagesForChat(context.Background(), "telegram:1", db.GetAgentCursor("telegram:1"), pollBatch)
+	pending, err := store.NewMessagesForChat(context.Background(), db.Store, "telegram:1", db.GetAgentCursor("telegram:1"), pollBatch)
 	latest := newestUserIdx(pending)
 	if err != nil || latest < 0 || pending[latest].ID != "second" {
 		t.Fatalf("follow-up not retained above the cursor: pending=%+v err=%v", pending, err)

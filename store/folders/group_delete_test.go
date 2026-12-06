@@ -189,7 +189,7 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := s.AppendMessage(core.Message{ID: "input", ChatJID: "web:retire", Timestamp: now})
+	msg, err := store.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:retire", Timestamp: now})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -25,7 +25,7 @@ func setRunID(db *DB, turnID, runID string) error {
 func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	t.Helper()
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
-	msg, _ := db.MessageByID("web:a", "refused")
+	msg, _ := store.MessageByID(db.Store, "web:a", "refused")
 	keys, _ := turnMessageKeys([]core.Message{msg})
 	ok, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys})
 	if err != nil || !ok {

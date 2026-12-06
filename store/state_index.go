@@ -151,15 +151,15 @@ func messageIndexes(it objstore.Item) []objstore.Key {
 	if v := a["status_send_key"]; v != "" {
 		add("send", v)
 	}
-	if a[attrMsgVerb] == VerbStatus {
-		add("status", a[attrMsgTurnID])
+	if a[AttrMsgVerb] == VerbStatus {
+		add("status", a[AttrMsgTurnID])
 	}
 	if _, bot := a[AttrMsgBot]; bot {
 		add("bot")
-		if a[attrMsgVerb] != VerbStatus {
-			add("reply", a[attrMsgTurnID])
+		if a[AttrMsgVerb] != VerbStatus {
+			add("reply", a[AttrMsgTurnID])
 		}
-	} else if _, source := a[attrMsgSource]; source {
+	} else if _, source := a[AttrMsgSource]; source {
 		add("source")
 	}
 	return keys

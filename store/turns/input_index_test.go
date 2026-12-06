@@ -132,12 +132,12 @@ func TestInputSpanKeepsConcurrentAppend(t *testing.T) {
 	var earlier core.Message
 	race := &inputAppendRace{Store: s.Obj(), hook: func() {
 		var err error
-		earlier, err = s.AppendMessage(core.Message{ID: "earlier", ChatJID: old.ChatJID, Sender: "u", Content: "earlier", Timestamp: now.Add(time.Second)})
+		earlier, err = store.AppendMessage(s, core.Message{ID: "earlier", ChatJID: old.ChatJID, Sender: "u", Content: "earlier", Timestamp: now.Add(time.Second)})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}}
-	later, err := store.NewOver(race).AppendMessage(core.Message{ID: "later", ChatJID: old.ChatJID, Sender: "u", Content: "later", Timestamp: now.Add(time.Second)})
+	later, err := store.AppendMessage(store.NewOver(race), core.Message{ID: "later", ChatJID: old.ChatJID, Sender: "u", Content: "later", Timestamp: now.Add(time.Second)})
 	if err != nil {
 		t.Fatal(err)
 	}

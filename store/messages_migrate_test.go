@@ -34,7 +34,7 @@ func seedChat(t *testing.T, s *Store, jid string, n int) []core.Message {
 			ID: fmt.Sprintf("m%02d", i), ChatJID: jid, Sender: "u",
 			Content: fmt.Sprintf("body %d", i), Timestamp: base.Add(time.Duration(i) * time.Second),
 		}
-		if err := s.PutMessage(m); err != nil {
+		if err := PutMessage(s, m); err != nil {
 			t.Fatalf("seed %s: %v", m.ID, err)
 		}
 		out = append(out, m)
@@ -45,7 +45,7 @@ func seedChat(t *testing.T, s *Store, jid string, n int) []core.Message {
 // unfedIDs answers which of a chat's messages sit after a cursor.
 func unfedIDs(t *testing.T, s *Store, jid, cursor string) []string {
 	t.Helper()
-	msgs, err := s.NewMessagesForChat(context.Background(), jid, cursor, 0)
+	msgs, err := NewMessagesForChat(context.Background(), s, jid, cursor, 0)
 	if err != nil {
 		t.Fatalf("read %s from %q: %v", jid, cursor, err)
 	}
@@ -71,7 +71,7 @@ func TestTwoMessagesInOneInstantAreConsumedOnceEach(t *testing.T) {
 	const jid = "slack:T/C/U"
 	at := time.Date(2026, 9, 12, 10, 0, 0, 500, time.UTC)
 	for _, id := range []string{"aaa", "bbb"} {
-		if err := s.PutMessage(core.Message{
+		if err := PutMessage(s, core.Message{
 			ID: id, ChatJID: jid, Sender: "u", Content: id, Timestamp: at,
 		}); err != nil {
 			t.Fatalf("seed %s: %v", id, err)
@@ -120,7 +120,7 @@ func TestAMessageArrivingUnderThePollIsFedByTheNextOne(t *testing.T) {
 	fired := 0
 	slipped := conformance.SlipAt(s.Obj(), Messages, 1, func() {
 		fired++
-		arriveErr = s.PutMessage(late)
+		arriveErr = PutMessage(s, late)
 	})
 	batch, err := slipped.Query(ctx, objstore.Query{
 		Entity: Messages, Partition: jid, Limit: pollBatchForTest,

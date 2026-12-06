@@ -10,7 +10,7 @@ import (
 
 func acceptRow(t *testing.T, s *Store, jid, id string, at time.Time) bool {
 	t.Helper()
-	ok, err := s.PutInbound(context.Background(), InboundRow{ChatJID: jid, ID: id, ReceivedAt: at, Body: id})
+	ok, err := PutInbound(context.Background(), s, InboundRow{ChatJID: jid, ID: id, ReceivedAt: at, Body: id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ func acceptRow(t *testing.T, s *Store, jid, id string, at time.Time) bool {
 
 func inboundIDs(t *testing.T, s *Store, jid string) []string {
 	t.Helper()
-	rows, err := s.InboundRows(context.Background(), jid)
+	rows, err := InboundRows(context.Background(), s, jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestInboundRefusesARepeatedID(t *testing.T) {
 	if acceptRow(t, s, "web:a", "m1", now.Add(time.Second)) {
 		t.Fatal("a repeated id was stored twice")
 	}
-	rows, err := s.InboundRows(context.Background(), "web:a")
+	rows, err := InboundRows(context.Background(), s, "web:a")
 	if err != nil || len(rows) != 1 || !rows[0].ReceivedAt.Equal(now) {
 		t.Fatalf("rows = %+v, err %v; want the first row only", rows, err)
 	}
@@ -74,7 +74,7 @@ func TestAppendInboundRemovesTheAcceptedRow(t *testing.T) {
 	const jid = "web:a"
 	acceptRow(t, s, jid, "m1", now)
 	m := core.Message{ID: "m1", ChatJID: jid, Sender: "u", Content: "first", Timestamp: now}
-	if err := s.AppendInbound(ctx, m, nil, nil); err != nil {
+	if err := AppendInbound(ctx, s, m, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := inboundIDs(t, s, jid); len(got) != 0 {
@@ -82,13 +82,13 @@ func TestAppendInboundRemovesTheAcceptedRow(t *testing.T) {
 	}
 	acceptRow(t, s, jid, "m1", now.Add(time.Second))
 	m.Content = "second"
-	if err := s.AppendInbound(ctx, m, nil, nil); err != nil {
+	if err := AppendInbound(ctx, s, m, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := inboundIDs(t, s, jid); len(got) != 0 {
 		t.Fatalf("a repeated id left its accepted row: %v", got)
 	}
-	stored, ok := s.MessageByID(jid, "m1")
+	stored, ok := MessageByID(s, jid, "m1")
 	if !ok || stored.Content != "first" {
 		t.Fatalf("stored = %+v, ok %v; the first row is authoritative", stored, ok)
 	}
@@ -110,7 +110,7 @@ func TestAppendInboundWritesTheStatedChatFlag(t *testing.T) {
 	for i, step := range steps {
 		m := core.Message{ID: step.id, ChatJID: jid, Sender: "u", Content: "x",
 			Timestamp: now.Add(time.Duration(i) * time.Second)}
-		if err := s.AppendInbound(ctx, m, step.state, nil); err != nil {
+		if err := AppendInbound(ctx, s, m, step.state, nil); err != nil {
 			t.Fatal(err)
 		}
 		got, err := s.ChatIsGroup(jid)

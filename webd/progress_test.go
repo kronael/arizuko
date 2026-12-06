@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -63,14 +64,14 @@ func TestProgress_TurnSnapshotKeepsNormalCursor(t *testing.T) {
 		{ID: "answer", ChatJID: "web:main", Topic: "tt", TurnID: "turn", BotMsg: true, Content: "answer", Timestamp: base.Add(3 * time.Second)},
 	}
 	for _, row := range rows {
-		if err := st.PutMessage(row); err != nil {
+		if err := store.PutMessage(st, row); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	progress, ok := st.MessageByID("web:main", "progress")
+	progress, ok := store.MessageByID(st, "web:main", "progress")
 	if !ok {
 		t.Fatal("missing progress")
 	}
@@ -128,7 +129,7 @@ func TestProgress_TurnSSEReplaysStatusWithoutCursor(t *testing.T) {
 		{ID: "turn", ChatJID: "web:main", Topic: "tt", Content: "question", Timestamp: base},
 		{ID: "progress", ChatJID: "web:main", Topic: "tt", TurnID: "turn", BotMsg: true, Verb: "status", Content: "working", Timestamp: base.Add(time.Second)},
 	} {
-		if err := st.PutMessage(row); err != nil {
+		if err := store.PutMessage(st, row); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -170,7 +171,7 @@ func TestProgress_RecheckUsesLatestAndDropsEndedEvents(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := core.Message{ID: "progress", ChatJID: "web:main", Topic: "tt", TurnID: "turn", BotMsg: true, Verb: "status", Content: "latest", Timestamp: time.Now()}
-	if err := st.PutMessage(row); err != nil {
+	if err := store.PutMessage(st, row); err != nil {
 		t.Fatal(err)
 	}
 	frames, err := s.currentProgress("web:main", "tt", "", []frame{{ID: "progress", TurnID: "turn", Content: "old"}})
@@ -198,7 +199,7 @@ func TestProgress_TopicHistoryAndReconnect(t *testing.T) {
 		{ID: "progress", ChatJID: "web:main", Topic: "tt", TurnID: "turn", BotMsg: true, Verb: "status", Content: "working", Timestamp: base},
 		{ID: "cursor", ChatJID: "web:main", Topic: "tt", Content: "later", Timestamp: base.Add(time.Second)},
 	} {
-		if err := st.PutMessage(row); err != nil {
+		if err := store.PutMessage(st, row); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -253,7 +254,7 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.PutMessage(core.Message{ID: "turn", ChatJID: "web:main", Topic: "tt", Content: "question", Timestamp: time.Now().Add(-time.Minute)}); err != nil {
+	if err := store.PutMessage(st, core.Message{ID: "turn", ChatJID: "web:main", Topic: "tt", Content: "question", Timestamp: time.Now().Add(-time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	row := core.Message{ID: "status", ChatJID: "web:main", Topic: "tt", TurnID: "turn", Verb: "status", BotMsg: true, Timestamp: time.Now()}
@@ -273,7 +274,7 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 	}
 	ch := make(chan string, 1)
 	ch <- "event: round_done\ndata: {\"turn_id\":\"turn\"}\n\n"
-	rows, err := st.ActiveProgress("web:main", "tt", "turn")
+	rows, err := store.ActiveProgress(st, "web:main", "tt", "turn")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,11 +282,11 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 	if len(frames) != 1 {
 		t.Fatalf("buffered completion removed final: %+v", frames)
 	}
-	row, _ = st.MessageByID(row.ChatJID, row.ID)
+	row, _ = store.MessageByID(st, row.ChatJID, row.ID)
 	if err := feeds.QueueStatus(t.Context(), st, row, "completed", "cleared"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err = st.ActiveProgress("web:main", "tt", "turn")
+	rows, err = store.ActiveProgress(st, "web:main", "tt", "turn")
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("pending delete still visible: %+v %v", rows, err)
 	}

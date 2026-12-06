@@ -329,14 +329,14 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
 	}
-	if db.TurnHasBotReply("slack:T/C/U", "t1") {
+	if store.TurnHasBotReply(db.Store, "slack:T/C/U", "t1") {
 		t.Fatal("a ⏳ status row counted as the reply — the agent's answer would be swallowed")
 	}
 	// A genuine reply row DOES count.
 	_ = feeds.PutOutbound(context.Background(), db.Store, core.Message{
 		ID: "r1", ChatJID: "slack:T/C/U", Sender: "demo", Content: "the answer",
 		BotMsg: true, FromMe: true, Verb: "reply", TurnID: "t1", Timestamp: time.Now()}, core.MessageStatusSent)
-	if !db.TurnHasBotReply("slack:T/C/U", "t1") {
+	if !store.TurnHasBotReply(db.Store, "slack:T/C/U", "t1") {
 		t.Fatal("a real reply row must count as the bot reply")
 	}
 }
@@ -561,7 +561,7 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	row, _ := db.LastStatusRow("slack:T/C/U", "r2")
+	row, _ := store.LastStatusRow(db.Store, "slack:T/C/U", "r2")
 	if len(dl.sends) != 1 || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request", retry: 9}) {
 		t.Fatalf("expected retry exhausted notice, got %+v", dl.sends)
 	}
@@ -682,7 +682,7 @@ func TestReactionTopicInheritance(t *testing.T) {
 	appendAccepted(t, srv, "slack:T/C/U")
 
 	var topic string
-	react, _ := db.MessageByID("slack:T/C/U", "react")
+	react, _ := store.MessageByID(db.Store, "slack:T/C/U", "react")
 	topic = react.Topic
 	if topic != "deploy" {
 		t.Fatalf("reaction topic=%q want deploy (inherited from parent)", topic)
@@ -993,7 +993,7 @@ func TestUnsetTextFieldsReadAsEmpty(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	msgs, err := db.NewMessagesForChat(context.Background(), jid, "", 200)
+	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, jid, "", 200)
 	if err != nil {
 		t.Fatalf("an unset field aborted the read (the poll-killer): %v", err)
 	}
@@ -1006,7 +1006,7 @@ func TestUnsetTextFieldsReadAsEmpty(t *testing.T) {
 	if err := db.SetAgentCursor(jid, cursor); err != nil {
 		t.Fatalf("the row produced no cursor the loop could record: %v", err)
 	}
-	again, err := db.NewMessagesForChat(context.Background(), jid, cursor, 200)
+	again, err := store.NewMessagesForChat(context.Background(), db.Store, jid, cursor, 200)
 	if err != nil {
 		t.Fatal(err)
 	}

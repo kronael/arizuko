@@ -14,7 +14,7 @@ import (
 )
 
 func ReadAttachmentRetry(ctx context.Context, s *store.Store, m core.Message) (store.AttachmentRetry, bool, error) {
-	it, found, err := s.MessageAt(ctx, m.ChatJID, m.ID)
+	it, found, err := store.MessageAt(ctx, s, m.ChatJID, m.ID)
 	if err != nil || !found {
 		return store.AttachmentRetry{}, found, err
 	}

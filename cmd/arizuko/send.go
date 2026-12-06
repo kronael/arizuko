@@ -152,7 +152,7 @@ func operatorInject(st *store.Store, dataDir, folder, sender, msg, topic string,
 	lastPrinted := ""
 	for {
 		time.Sleep(tick)
-		replies, err := st.BotRepliesSince(jid, cursor, 0)
+		replies, err := store.BotRepliesSince(st, jid, cursor, 0)
 		if err != nil {
 			die("Failed: poll replies: %v", err)
 		}

@@ -80,7 +80,7 @@ func TestMarkMessagesObservedMarksEveryIDInTheBatch(t *testing.T) {
 		t.Fatalf("MarkMessagesObserved: %v", err)
 	}
 	for _, m := range batch {
-		got, ok := st.MessageByID(jid, m.ID)
+		got, ok := store.MessageByID(st, jid, m.ID)
 		if !ok {
 			t.Fatalf("id %q is gone", m.ID)
 		}
@@ -98,7 +98,7 @@ func TestMarkMessagesObservedMarksEveryIDInTheBatch(t *testing.T) {
 	if !reflect.DeepEqual(seen, []string{"a", "b", "c"}) {
 		t.Errorf("ambient window = %v, want the whole batch and only it", seen)
 	}
-	outside, ok := st.MessageByID(jid, "d")
+	outside, ok := store.MessageByID(st, jid, "d")
 	if !ok {
 		t.Fatal("the row outside the batch is gone")
 	}

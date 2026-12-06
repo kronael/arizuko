@@ -395,7 +395,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 // appended.
 func outboundRowOf(t *testing.T, db *DB, jid string) core.Message {
 	t.Helper()
-	msgs, err := db.MessagesSince(jid, time.Time{})
+	msgs, err := store.MessagesSince(db.Store, jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

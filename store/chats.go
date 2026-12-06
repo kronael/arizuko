@@ -37,7 +37,7 @@ import (
 // coordinate.
 const (
 	attrChatErrored       = "errored"
-	attrChatIsGroup       = "is_group"
+	AttrChatIsGroup       = "is_group"
 	attrChatThreadReplies = "thread_replies"
 	// Exported: the move that carries these rows names the cursor it must NOT
 	// re-render, and folder_scope.go reads the group pin and clears both.
@@ -202,9 +202,9 @@ func (s *Store) SetChatIsGroup(jid string, isGroup bool) error {
 	}
 	write := objstore.Write{Op: objstore.Merge, Entity: Chats, Key: key}
 	if isGroup {
-		write.Attrs = map[string]string{attrChatIsGroup: FlagSet}
+		write.Attrs = map[string]string{AttrChatIsGroup: FlagSet}
 	} else {
-		write.Remove = []string{attrChatIsGroup}
+		write.Remove = []string{AttrChatIsGroup}
 	}
 	if err := s.WriteEntities(context.Background(), nil, write); err != nil {
 		return fmt.Errorf("record %s's group chat flag: %w", jid, err)
@@ -218,7 +218,7 @@ func (s *Store) ChatIsGroup(jid string) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	return it.Attrs[attrChatIsGroup] == FlagSet, nil
+	return it.Attrs[AttrChatIsGroup] == FlagSet, nil
 }
 
 // ChatThreadReplies returns the chat's preference or its group-chat default.
@@ -237,7 +237,7 @@ func (s *Store) ChatThreadReplies(jid string) (bool, error) {
 			return false, fmt.Errorf("chat %s has invalid thread_replies %q", jid, value)
 		}
 	}
-	return it.Attrs[attrChatIsGroup] == FlagSet, nil
+	return it.Attrs[AttrChatIsGroup] == FlagSet, nil
 }
 
 // SetChatThreadRepliesInto buffers a preference or clears it to use the default.
@@ -326,7 +326,7 @@ func (s *Store) DeriveAgentCursors(ctx context.Context, touched map[string]bool)
 	moved := 0
 	var failed []string
 	for _, jid := range jids {
-		newest, err := s.newestMessageKey(ctx, jid)
+		newest, err := s.NewestMessageKey(ctx, jid)
 		if err != nil {
 			return moved, err
 		}

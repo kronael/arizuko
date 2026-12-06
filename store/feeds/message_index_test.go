@@ -28,21 +28,21 @@ func TestMessageWorkReadsOnlyItsKeys(t *testing.T) {
 		if i == 2 {
 			m.BotMsg, m.TurnID = true, "turn"
 		}
-		if err := s.PutMessage(m); err != nil {
+		if err := store.PutMessage(s, m); err != nil {
 			t.Fatal(err)
 		}
 	}
 	c := &storetest.ReadCounter{Store: raw}
 	r := store.NewOver(c)
 	checks := map[string]func() bool{
-		"identity": func() bool { m, ok := r.MessageByID("chat", "1"); return ok && m.ID == "1" },
-		"status":   func() bool { m, ok := r.LastStatusRow("chat", "turn"); return ok && m.ID == "1" },
-		"progress": func() bool { ms, err := r.ActiveProgress("chat", "", "turn"); return err == nil && len(ms) == 1 },
-		"source":   func() bool { return r.LatestSource(t.Context(), "chat") == "adapter" },
-		"reply":    func() bool { return r.TurnHasBotReply("chat", "turn") },
-		"frames":   func() bool { ms, err := r.TurnFrames("chat", "turn", "", 10); return err == nil && len(ms) == 1 },
+		"identity": func() bool { m, ok := store.MessageByID(r, "chat", "1"); return ok && m.ID == "1" },
+		"status":   func() bool { m, ok := store.LastStatusRow(r, "chat", "turn"); return ok && m.ID == "1" },
+		"progress": func() bool { ms, err := store.ActiveProgress(r, "chat", "", "turn"); return err == nil && len(ms) == 1 },
+		"source":   func() bool { return store.LatestSource(t.Context(), r, "chat") == "adapter" },
+		"reply":    func() bool { return store.TurnHasBotReply(r, "chat", "turn") },
+		"frames":   func() bool { ms, err := store.TurnFrames(r, "chat", "turn", "", 10); return err == nil && len(ms) == 1 },
 		"poll": func() bool {
-			ms, err := r.BotRepliesSince("chat", now.Add(time.Second), 10)
+			ms, err := store.BotRepliesSince(r, "chat", now.Add(time.Second), 10)
 			return err == nil && len(ms) == 1
 		},
 	}
@@ -60,7 +60,7 @@ func TestDeliveryUsesClampedMessageCoordinate(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 	m := core.Message{ID: "z", ChatJID: "chat", Timestamp: time.Now().Add(-time.Hour), BotMsg: true}
-	if err := s.PutMessage(m); err != nil {
+	if err := store.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	m.ID = "a"
@@ -76,7 +76,7 @@ func TestDeliveryUsesClampedMessageCoordinate(t *testing.T) {
 	if due, err := PendingOutbound(t.Context(), s, time.Now().Add(time.Hour), 10); err != nil || len(due) != 0 {
 		t.Fatalf("clamped delivery not acknowledged: %v %v", due, err)
 	}
-	got, ok := s.MessageByID("chat", "accepted")
+	got, ok := store.MessageByID(s, "chat", "accepted")
 	if !ok || got.ID != m.ID {
 		t.Fatalf("platform identity lost: %v", got)
 	}
@@ -101,7 +101,7 @@ func TestMessageIndexMigrationPreservesLegacyRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{m.ID, m.PlatformID} {
-		if got, ok := s.MessageByID(m.ChatJID, id); !ok || got.ID != m.ID {
+		if got, ok := store.MessageByID(s, m.ChatJID, id); !ok || got.ID != m.ID {
 			t.Fatalf("legacy identity %s lost: %v", id, got)
 		}
 	}
@@ -121,7 +121,7 @@ func TestMessageIndexKeepsKeyBudgetAndCursor(t *testing.T) {
 			t.Fatalf("append id length %d: %v %v", len(id), ok, err)
 		}
 	}
-	rows, err := s.TurnFrames("chat", "turn", "a", 10)
+	rows, err := store.TurnFrames(s, "chat", "turn", "a", 10)
 	if err != nil || len(rows) != 2 || rows[0].ID != "a1" {
 		t.Fatalf("frames after prefix ID: %v %v", rows, err)
 	}
@@ -130,15 +130,15 @@ func TestMessageIndexKeepsKeyBudgetAndCursor(t *testing.T) {
 func TestMessageObservationRespectsIndexedBatchLimit(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
-	var messages []core.Message
+	var msgs []core.Message
 	for i := range 49 {
-		m, err := s.AppendMessage(core.Message{ID: fmt.Sprint(i), ChatJID: "chat", Timestamp: time.Now(), Sender: "user"})
+		m, err := store.AppendMessage(s, core.Message{ID: fmt.Sprint(i), ChatJID: "chat", Timestamp: time.Now(), Sender: "user"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		messages = append(messages, m)
+		msgs = append(msgs, m)
 	}
-	if err := MarkMessagesObserved(t.Context(), s, "folder", messages); err != nil {
+	if err := MarkMessagesObserved(t.Context(), s, "folder", msgs); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -152,7 +152,7 @@ func TestMessageIndexKeepsPrefixCursor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rows, err := s.TurnFrames("chat", "turn", "a", 10)
+	rows, err := store.TurnFrames(s, "chat", "turn", "a", 10)
 	if err != nil || len(rows) != 1 || rows[0].ID != "a1" {
 		t.Fatalf("frames after prefix ID: %v %v", rows, err)
 	}
@@ -165,7 +165,7 @@ func TestMessageIndexAcceptsFullWidthKeys(t *testing.T) {
 	if ok, err := PutOutboundOnce(t.Context(), s, m); err != nil || !ok {
 		t.Fatalf("full-width message: %v %v", ok, err)
 	}
-	if got, ok := s.MessageByID(m.ChatJID, m.ID); !ok || got.ID != m.ID {
+	if got, ok := store.MessageByID(s, m.ChatJID, m.ID); !ok || got.ID != m.ID {
 		t.Fatal("full-width identity missing")
 	}
 	if err := s.MigrateStateIndexes(t.Context()); err != nil {

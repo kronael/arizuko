@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 )
 
 // chatPin fixes the ONE chat an anonymous route-token principal addresses.
@@ -188,7 +189,7 @@ func (s *server) buildWebMCP(sub, name string, grants []string, pin *chatPin) *m
 		}
 		// messages lives in routd.db (stRoutd) — split ownership. Reads the same
 		// chat send wrote to, so a pinned token reads back its own suffixed JID.
-		msgs, err := s.stRoutd.MessagesByThread(chatJID(g.Folder), topic, time.Now(), limit)
+		msgs, err := store.MessagesByThread(s.stRoutd, chatJID(g.Folder), topic, time.Now(), limit)
 		if err != nil {
 			return mcp.NewToolResultErrorf("query failed: %v", err), nil
 		}

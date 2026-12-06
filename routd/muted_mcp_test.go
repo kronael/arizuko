@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -73,7 +74,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 	if len(deliver.sends)+len(deliver.docs)+len(deliver.voices)+deliver.posts+deliver.forward+deliver.quote+deliver.repost != 0 {
 		t.Fatal("muted creation reached deliverer")
 	}
-	rows, err := db.MessagesSince(jid, time.Time{})
+	rows, err := store.MessagesSince(db.Store, jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +193,7 @@ func TestMutedStatusReplay(t *testing.T) {
 	if err := s.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
 	}
-	row, ok := db.LastStatusRow(progressJID, "t1")
+	row, ok := store.LastStatusRow(db.Store, progressJID, "t1")
 	if !ok {
 		t.Fatal("missing status row")
 	}

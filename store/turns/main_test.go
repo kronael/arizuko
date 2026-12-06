@@ -31,7 +31,7 @@ func openTurnRaw(t *testing.T) (*store.Store, objstore.Store) {
 func putInput(t *testing.T, s *store.Store, jid, id string, at time.Time, bot bool) core.Message {
 	t.Helper()
 	m := core.Message{ID: id, ChatJID: jid, Sender: "u", Content: "q", Timestamp: at, BotMsg: bot}
-	if err := s.PutMessage(m); err != nil {
+	if err := store.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	return m

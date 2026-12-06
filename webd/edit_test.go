@@ -19,7 +19,7 @@ import (
 // id, the id webd handed back as platform_id, and the turn and topic.
 func putBotRow(t *testing.T, st *store.Store, chat, id, platformID, verb, topic, turn string) {
 	t.Helper()
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: id, ChatJID: chat, Content: "⏳ first", Timestamp: time.Now(),
 		Topic: topic, TurnID: turn, BotMsg: true, Verb: verb, PlatformID: platformID,
 	}); err != nil {
@@ -107,7 +107,7 @@ func TestEdit_SuffixedChatReachesTurnSSE(t *testing.T) {
 	if err := st.InsertRouteToken(raw, store.RouteToken{JID: jid, OwnerFolder: "main", TargetFolder: "main"}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "turnS", ChatJID: jid, Content: "q", Timestamp: time.Now(), Topic: "tt", TurnID: "turnS",
 	}); err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestEdit_Refusals(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	putBotRow(t, st, "web:other", "out-o", "bot-o", "status", "tt", "turnO")
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "u-1", ChatJID: "web:main", Content: "hi", Timestamp: time.Now(), Topic: "tt", TurnID: "u-1",
 	}); err != nil {
 		t.Fatal(err)
@@ -257,7 +257,7 @@ func TestDelete_Refusals(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	putBotRow(t, st, "web:other", "out-o", "bot-o", "status", "tt", "turnO")
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "u-1", ChatJID: "web:main", Content: "hi", Timestamp: time.Now(), Topic: "tt", TurnID: "u-1",
 	}); err != nil {
 		t.Fatal(err)

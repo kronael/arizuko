@@ -62,7 +62,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
-			row, ok := db.LastStatusRow(jid, "turn")
+			row, ok := store.LastStatusRow(db.Store, jid, "turn")
 			if !ok || len(dl.sends) != 1 || row.Content != "Server storage is full. Retry scheduled. Retry 1 at 03:00:30 UTC." {
 				t.Fatalf("first failure row=%+v sends=%+v", row, dl.sends)
 			}
@@ -78,7 +78,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 			if _, err := srv.submitStatus(ipc.TurnStatus{TurnID: "turn", Text: "late old attempt"}); err != nil {
 				t.Fatal(err)
 			}
-			afterLate, _ := db.LastStatusRow(jid, "turn")
+			afterLate, _ := store.LastStatusRow(db.Store, jid, "turn")
 			if afterLate.Content != row.Content || len(dl.edits) != beforeLate {
 				t.Fatal("late progress replaced waiting status")
 			}
@@ -130,7 +130,7 @@ func TestTurnStatusFinalRetained(t *testing.T) {
 		t.Fatal(err)
 	}
 	finishTurn(db, dl, "other", endDone)
-	row, _ := db.LastStatusRow(progressJID, "t1")
+	row, _ := store.LastStatusRow(db.Store, progressJID, "t1")
 	if row.StatusPhase != "final" || row.Content != "Server storage is full. Automatic retries stopped." || len(dl.deletes) != 0 {
 		t.Fatalf("final deleted: %+v deletes=%+v", row, dl.deletes)
 	}
@@ -147,7 +147,7 @@ func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "The model refused this request (provider safety filter). Automatic retries stopped."
-	row, _ := db.LastStatusRow(progressJID, "t1")
+	row, _ := store.LastStatusRow(db.Store, progressJID, "t1")
 	if row.StatusPhase != "final" || row.Content != want {
 		t.Fatalf("notice %+v, want final %q", row, want)
 	}
@@ -196,7 +196,7 @@ func TestTurnStatusForwardedCron(t *testing.T) {
 	if len(dl.sends) != 1 || dl.sends[0].jid != progressJID || dl.sends[0].threadID != "thread" {
 		t.Fatalf("cron destination=%+v", dl.sends)
 	}
-	if _, ok := db.LastStatusRow(progressJID, tc.TurnID); !ok {
+	if _, ok := store.LastStatusRow(db.Store, progressJID, tc.TurnID); !ok {
 		t.Fatal("cron status stored in owner partition")
 	}
 	if _, err := srv.submitStatus(ipc.TurnStatus{TurnID: "cron", Text: "late"}); err != nil {
@@ -216,7 +216,7 @@ func TestTurnStatusRestartOperations(t *testing.T) {
 	restarted := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	restarted.StopQueue()
 	restarted.maybeRetryOutbound(time.Now().Add(time.Hour))
-	row, _ := db.LastStatusRow(progressJID, "t1")
+	row, _ := store.LastStatusRow(db.Store, progressJID, "t1")
 	if len(dl.edits) != 2 || dl.edits[1].platformID != row.PlatformID {
 		t.Fatalf("restart lost edit: %+v", dl.edits)
 	}
@@ -357,7 +357,7 @@ func TestTurnStatusFinalIntentWinsCompletion(t *testing.T) {
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	loop.recoverStatuses()
-	row, _ := db.LastStatusRow(progressJID, "t1")
+	row, _ := store.LastStatusRow(db.Store, progressJID, "t1")
 	if row.StatusPhase != "final" || row.Content != "Agent stopped unexpectedly. Automatic retries stopped." || len(dl.deletes) != 0 {
 		t.Fatalf("completion lost final: row=%+v deletes=%+v", row, dl.deletes)
 	}
@@ -374,7 +374,7 @@ func TestTurnStatusDuplicateResultKeepsSuccess(t *testing.T) {
 	if _, err := srv.recordTurnResult("t1", apiv1.TurnResult{TurnID: "t1", Status: "error", Error: "private diagnostic"}); err != nil {
 		t.Fatal(err)
 	}
-	row, _ := db.LastStatusRow(progressJID, "t1")
+	row, _ := store.LastStatusRow(db.Store, progressJID, "t1")
 	if row.StatusPhase != "cleared" || len(dl.sends) != before || len(dl.edits) != 0 {
 		t.Fatalf("duplicate result changed success: %+v sends=%+v edits=%+v", row, dl.sends, dl.edits)
 	}
@@ -448,7 +448,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			row, ok := db.LastStatusRow(progressJID, "t1")
+			row, ok := store.LastStatusRow(db.Store, progressJID, "t1")
 			want := "Agent unavailable. Retry scheduled. Retry 2 at 12:30:00 UTC."
 			if !ok || row.StatusPhase != "waiting" || row.Content != want {
 				t.Fatalf("legacy status: %+v", row)
@@ -469,7 +469,7 @@ func TestTurnStatusRetiredIntentDoesNotRetry(t *testing.T) {
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	loop.recoverStatuses()
-	row, _ := db.LastStatusRow(progressJID, "t1")
+	row, _ := store.LastStatusRow(db.Store, progressJID, "t1")
 	if row.StatusPhase != "cleared" || len(dl.edits) != 0 || len(dl.deletes) != 1 {
 		t.Fatalf("retired turn advertised retry: %+v edits=%+v", row, dl.edits)
 	}

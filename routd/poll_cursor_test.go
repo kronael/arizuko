@@ -42,7 +42,7 @@ func seedPollChat(t *testing.T, db *DB, jid string, n int) []core.Message {
 // fedIDs answers which of a chat's messages the next poll would take.
 func fedIDs(t *testing.T, db *DB, jid string) []string {
 	t.Helper()
-	msgs, err := db.NewMessagesForChat(context.Background(), jid, db.GetAgentCursor(jid), pollBatch)
+	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, jid, db.GetAgentCursor(jid), pollBatch)
 	if err != nil {
 		t.Fatalf("read the feed: %v", err)
 	}

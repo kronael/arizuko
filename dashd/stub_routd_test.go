@@ -207,14 +207,14 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 		// row — the same pair, so the stub cannot list a chat the real reader
 		// would not.
 		st := store.NewOver(db)
-		summary, err := st.InboundChatSummary(r.Context())
+		summary, err := store.InboundChatSummary(r.Context(), st)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		out := apiv1.UnroutedChatsResponse{Chats: []apiv1.UnroutedChat{}}
 		for _, s := range summary {
-			last, ok, err := st.LastInboundMessage(r.Context(), s.ChatJID)
+			last, ok, err := store.LastInboundMessage(r.Context(), st, s.ChatJID)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

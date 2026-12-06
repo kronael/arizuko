@@ -109,7 +109,7 @@ func dropInstance(t *testing.T) {
 // the row came back as the row the caller wrote.
 func countMessages(t *testing.T, s *store.Store, chatJID string) int {
 	t.Helper()
-	msgs, err := s.MessagesSince(chatJID, time.Time{})
+	msgs, err := store.MessagesSince(s, chatJID, time.Time{})
 	if err != nil {
 		t.Fatalf("read %s: %v", chatJID, err)
 	}

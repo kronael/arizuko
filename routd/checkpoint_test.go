@@ -137,7 +137,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				if len(requests) != wantRuns || requests[len(requests)-1].SessionID != native {
 					t.Fatalf("resumed requests = %+v", requests)
 				}
-				unread, _ := db.MessageByID(jid, "unread")
+				unread, _ := store.MessageByID(db.Store, jid, "unread")
 				if db.GetAgentCursor(jid) >= store.MessageCursor(unread) {
 					t.Fatal("continuation consumed unread input")
 				}
@@ -176,7 +176,7 @@ func TestCheckpointGuard(t *testing.T) {
 		}
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	start, _ := db.MessageByID(progressJID, "start")
+	start, _ := store.MessageByID(db.Store, progressJID, "start")
 	tc.InputLast = store.MessageCursor(start)
 	if count, err := loop.continuationCount(tc); err != nil || count != 8 {
 		messages, _ := db.MessagesBefore(progressJID, "", 100)
@@ -204,7 +204,7 @@ func TestCheckpointGuard(t *testing.T) {
 	}
 	tc.InputLast = db.GetAgentCursor(progressJID)
 	if tc.InputLast == "" {
-		message, _ := db.MessageByID(progressJID, "resume")
+		message, _ := store.MessageByID(db.Store, progressJID, "resume")
 		tc.InputLast = store.MessageCursor(message)
 	}
 	if err := loop.continueTurn(tc); err != nil {
@@ -297,7 +297,7 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	if err := loop.continueTurn(tc); err != nil {
 		t.Fatal(err)
 	}
-	input, ok := db.MessageByID(progressJID, checkpointTurnID(tc.TurnID))
+	input, ok := store.MessageByID(db.Store, progressJID, checkpointTurnID(tc.TurnID))
 	if !ok || input.Topic != "" {
 		t.Fatalf("continuation inherited the sticky topic: %+v", input)
 	}

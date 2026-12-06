@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // POST /v1/round_done resolves turn_id→topic and publishes round_done to the
@@ -24,7 +25,7 @@ func TestHandleRoundDone(t *testing.T) {
 	// Seed the turn message so turn_id→topic resolves, then assert publish lands
 	// on the matching chatJID/topic key.
 	turnID := "turn-rd"
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: turnID, ChatJID: "web:main", Content: "q",
 		Timestamp: time.Now(), Topic: "tt", TurnID: turnID,
 	}); err != nil {
@@ -60,7 +61,7 @@ func TestHandleRoundDone_HookJID(t *testing.T) {
 	seedGroup(t, st, "acme", "Acme")
 
 	turnID := "turn-hook"
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: turnID, ChatJID: "hook:acme/stripe", Content: "q",
 		Timestamp: time.Now(), Topic: "tt", TurnID: turnID,
 	}); err != nil {
@@ -118,7 +119,7 @@ func TestAPITopics(t *testing.T) {
 	seedGroup(t, st, "main", "Main")
 
 	now := time.Now()
-	_ = st.PutMessage(core.Message{
+	_ = store.PutMessage(st, core.Message{
 		ID: "m1", ChatJID: "web:main", Content: "hello",
 		Timestamp: now, Topic: "ta",
 	})
@@ -143,11 +144,11 @@ func TestAPIMessages(t *testing.T) {
 	seedGroup(t, st, "main", "Main")
 
 	now := time.Now()
-	_ = st.PutMessage(core.Message{
+	_ = store.PutMessage(st, core.Message{
 		ID: "u1", ChatJID: "web:main", Content: "ping",
 		Timestamp: now.Add(-time.Second), Topic: "t1", Name: "Alice",
 	})
-	_ = st.PutMessage(core.Message{
+	_ = store.PutMessage(st, core.Message{
 		ID: "b1", ChatJID: "web:main", Content: "pong",
 		Timestamp: now, Topic: "t1", BotMsg: true,
 	})
@@ -174,7 +175,7 @@ func TestAPIMessages(t *testing.T) {
 func TestAPIMessages_InvalidBefore(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	_ = st.PutMessage(core.Message{
+	_ = store.PutMessage(st, core.Message{
 		ID: "x1", ChatJID: "web:main", Content: "x",
 		Timestamp: time.Now(), Topic: "t1",
 	})

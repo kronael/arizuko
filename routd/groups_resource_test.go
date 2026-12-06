@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 )
 
 func registrationCoreSource(t *testing.T, groupsDir string) {
@@ -209,7 +210,7 @@ func TestGroupsMCP_RegisterThenDelegate(t *testing.T) {
 	sock := serveGroupsMCP(t, db, "world/team", "folder:world/team", t.TempDir())
 
 	loop.delegate("world/team/support", "handle this", "tg:9")
-	if msgs, _ := db.MessagesSince("world/team/support", time.Time{}); len(msgs) != 0 {
+	if msgs, _ := store.MessagesSince(db.Store, "world/team/support", time.Time{}); len(msgs) != 0 {
 		t.Fatalf("delegation landed before the group existed: %+v", msgs)
 	}
 	if got := lastAck(t, dl); !strings.Contains(got, "register_group") {
@@ -222,7 +223,7 @@ func TestGroupsMCP_RegisterThenDelegate(t *testing.T) {
 	}
 
 	loop.delegate("world/team/support", "handle this", "tg:9")
-	msgs, _ := db.MessagesSince("world/team/support", time.Time{})
+	msgs, _ := store.MessagesSince(db.Store, "world/team/support", time.Time{})
 	if len(msgs) != 1 || msgs[0].Content != "handle this" || msgs[0].ForwardedFrom != "tg:9" {
 		t.Fatalf("delegation after register_group=%+v want content=handle this from tg:9", msgs)
 	}

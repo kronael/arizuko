@@ -163,7 +163,7 @@ func ObservedSince(ctx context.Context, s *store.Store, folder, cursor string, m
 		if core.IsScheduledSender(it.Attrs[store.AttrFeedSender]) {
 			continue
 		}
-		m, ok, err := s.MessageBehind(ctx, it, store.AttrFeedChatJID)
+		m, ok, err := store.MessageBehind(ctx, s, it, store.AttrFeedChatJID)
 		if err != nil {
 			return nil, err
 		}

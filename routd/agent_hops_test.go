@@ -48,7 +48,7 @@ func TestAgentHopsBound(t *testing.T) {
 	if err := sent["a>b"]; err != nil {
 		t.Fatalf("person -> a -> b refused: %v", err)
 	}
-	inB, _ := db.MessagesSince("b", time.Time{})
+	inB, _ := store.MessagesSince(db.Store, "b", time.Time{})
 	if len(inB) != 1 || inB[0].Hops != 1 {
 		t.Fatalf("b input = %+v, want one row at hop 1", inB)
 	}
@@ -61,7 +61,7 @@ func TestAgentHopsBound(t *testing.T) {
 		}
 	}
 	for _, folder := range []string{"a", "c"} {
-		msgs, _ := db.MessagesSince(folder, time.Time{})
+		msgs, _ := store.MessagesSince(db.Store, folder, time.Time{})
 		for _, m := range msgs {
 			if !m.BotMsg {
 				t.Fatalf("refused send still landed in %s: %+v", folder, m)

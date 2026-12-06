@@ -764,11 +764,11 @@ func TestHandleChatTokenHistory_WithMessages(t *testing.T) {
 	tok := seedChatToken(t, st, "main")
 
 	now := time.Now()
-	st.PutMessage(core.Message{
+	store.PutMessage(st, core.Message{
 		ID: "m1", ChatJID: "web:main", Content: "first",
 		Timestamp: now.Add(-2 * time.Second), Topic: "mytopic",
 	})
-	st.PutMessage(core.Message{
+	store.PutMessage(st, core.Message{
 		ID: "m2", ChatJID: "web:main", Content: "second",
 		Timestamp: now.Add(-time.Second), Topic: "mytopic", BotMsg: true,
 	})

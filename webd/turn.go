@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -99,7 +100,7 @@ func progressEvent(frames []frame) string {
 }
 
 func (s *server) currentProgress(chatJID, topic, turnID string, frames []frame) ([]frame, error) {
-	rows, err := s.stRoutd.ActiveProgress(chatJID, topic, turnID)
+	rows, err := store.ActiveProgress(s.stRoutd, chatJID, topic, turnID)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +133,7 @@ func (s *server) activeProgressEvent(chatJID, topic, msg string) bool {
 	if p.Kind != "status" && event != "status" {
 		return true
 	}
-	rows, err := s.stRoutd.ActiveProgress(chatJID, topic, p.TurnID)
+	rows, err := store.ActiveProgress(s.stRoutd, chatJID, topic, p.TurnID)
 	if err != nil {
 		slog.Error("live progress query", "err", err)
 		return false
@@ -154,7 +155,7 @@ func (s *server) authorizeTurn(w http.ResponseWriter, r *http.Request) (folder, 
 		return "", "", ""
 	}
 	folder = row.Folder()
-	if _, ok := s.stRoutd.MessageTimestampByID(turnID, row.JID); !ok {
+	if _, ok := store.MessageTimestampByID(s.stRoutd, turnID, row.JID); !ok {
 		http.Error(w, "turn not found", http.StatusNotFound)
 		return "", "", ""
 	}
@@ -167,7 +168,7 @@ func (s *server) handleTurnSnapshot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	after := r.URL.Query().Get("after")
-	msgs, err := s.stRoutd.TurnFrames(chatJID, turnID, after, 200)
+	msgs, err := store.TurnFrames(s.stRoutd, chatJID, turnID, after, 200)
 	if err != nil {
 		slog.Error("turn frames query", "folder", folder, "turn", turnID, "err", err)
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
@@ -184,7 +185,7 @@ func (s *server) handleTurnSnapshot(w http.ResponseWriter, r *http.Request) {
 	if len(frames) > 0 {
 		last = frames[len(frames)-1].ID
 	}
-	active, err := s.stRoutd.ActiveProgress(chatJID, "", turnID)
+	active, err := store.ActiveProgress(s.stRoutd, chatJID, "", turnID)
 	if err != nil {
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
 		return
@@ -208,7 +209,7 @@ func (s *server) handleTurnStatus(w http.ResponseWriter, r *http.Request) {
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
 		return
 	}
-	msgs, err := s.stRoutd.TurnFrames(chatJID, turnID, "", 200)
+	msgs, err := store.TurnFrames(s.stRoutd, chatJID, turnID, "", 200)
 	if err != nil {
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
 		return
@@ -230,7 +231,7 @@ func (s *server) handleTurnSSE(w http.ResponseWriter, r *http.Request) {
 	if folder == "" {
 		return
 	}
-	topic := s.stRoutd.TopicByMessageID(turnID, chatJID)
+	topic := store.TopicByMessageID(s.stRoutd, turnID, chatJID)
 	if topic == "" {
 		http.Error(w, "turn topic missing", http.StatusInternalServerError)
 		return
@@ -252,7 +253,7 @@ func (s *server) handleTurnSSE(w http.ResponseWriter, r *http.Request) {
 	}
 
 	after := r.Header.Get("Last-Event-Id")
-	msgs, err := s.stRoutd.TurnFrames(chatJID, turnID, after, 200)
+	msgs, err := store.TurnFrames(s.stRoutd, chatJID, turnID, after, 200)
 	if err != nil {
 		slog.Error("turn SSE: replay query failed", "chat_jid", chatJID, "turn_id", turnID, "after", after, "err", err)
 		http.Error(w, "query failed", http.StatusInternalServerError)
@@ -276,13 +277,13 @@ func (s *server) handleTurnSSE(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		after = msgs[len(msgs)-1].ID
-		msgs, err = s.stRoutd.TurnFrames(chatJID, turnID, after, 200)
+		msgs, err = store.TurnFrames(s.stRoutd, chatJID, turnID, after, 200)
 		if err != nil {
 			slog.Error("turn SSE: replay query failed", "turn_id", turnID, "after", after, "err", err)
 			return
 		}
 	}
-	active, err := s.stRoutd.ActiveProgress(chatJID, topic, turnID)
+	active, err := store.ActiveProgress(s.stRoutd, chatJID, topic, turnID)
 	if err != nil {
 		slog.Error("turn SSE: active progress query", "err", err)
 		return

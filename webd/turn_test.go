@@ -28,7 +28,7 @@ func TestTurnSnapshot_CrossTokenIsolation(t *testing.T) {
 	tokB := seedChatToken(t, st, "bravo")
 
 	// A turn that belongs to alpha's JID only.
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "turnA", ChatJID: "web:alpha", Content: "secret",
 		Timestamp: time.Now(), Topic: "tt", TurnID: "turnA",
 	}); err != nil {
@@ -86,13 +86,13 @@ func TestTurnSSE_JidSuffixToken(t *testing.T) {
 	}
 
 	now := time.Now()
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "turnS", ChatJID: "web:main/widget", Content: "q",
 		Timestamp: now, Topic: "tt", TurnID: "turnS",
 	}); err != nil {
 		t.Fatalf("put turnS: %v", err)
 	}
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "turnS-bot1", ChatJID: "web:main/widget", Content: "hi",
 		Timestamp: now.Add(time.Millisecond), Topic: "tt", TurnID: "turnS", BotMsg: true,
 	}); err != nil {
@@ -143,7 +143,7 @@ func TestTurnSSE_RoundDoneFilteredByTurnID(t *testing.T) {
 
 	// Two pending turns sharing topic "tt" on the same chat JID.
 	now := time.Now()
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "turnA", ChatJID: "web:main", Content: "a",
 		Timestamp: now, Topic: "tt", TurnID: "turnA",
 	}); err != nil {
@@ -151,7 +151,7 @@ func TestTurnSSE_RoundDoneFilteredByTurnID(t *testing.T) {
 	}
 	// One bot frame for turnA so the snapshot flushes headers immediately
 	// (Do() returns once the response head is written).
-	if err := st.PutMessage(core.Message{
+	if err := store.PutMessage(st, core.Message{
 		ID: "turnA-bot1", ChatJID: "web:main", Content: "hi",
 		Timestamp: now.Add(time.Millisecond), Topic: "tt", TurnID: "turnA", BotMsg: true,
 	}); err != nil {
@@ -217,7 +217,7 @@ func TestTurnSSEReportsReplayFailure(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	token := seedChatToken(t, st, "main")
-	if err := st.PutMessage(core.Message{ID: "turn", ChatJID: "web:main", Content: "q", Timestamp: time.Now(), Topic: "tt", TurnID: "turn"}); err != nil {
+	if err := store.PutMessage(st, core.Message{ID: "turn", ChatJID: "web:main", Content: "q", Timestamp: time.Now(), Topic: "tt", TurnID: "turn"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.RecordTurnResult(st, "main", "turn", "", "success", "", turns.TurnUsage{}); err != nil {

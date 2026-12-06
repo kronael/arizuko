@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -16,13 +17,13 @@ func TestTurnSSEReplaysEveryPage(t *testing.T) {
 	seedGroup(t, st, "main", "Main")
 	token := seedChatToken(t, st, "main")
 	now := time.Now().Add(-time.Hour)
-	err := st.PutMessage(core.Message{ID: "turn", ChatJID: "web:main", Content: "q",
+	err := store.PutMessage(st, core.Message{ID: "turn", ChatJID: "web:main", Content: "q",
 		Timestamp: now, Topic: "tt", TurnID: "turn"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := range 201 {
-		err := st.PutMessage(core.Message{ID: fmt.Sprintf("reply-%03d", i), ChatJID: "web:main",
+		err := store.PutMessage(st, core.Message{ID: fmt.Sprintf("reply-%03d", i), ChatJID: "web:main",
 			Content: fmt.Sprint(i), Timestamp: now.Add(time.Duration(i+1) * time.Millisecond),
 			Topic: "tt", TurnID: "turn", BotMsg: true})
 		if err != nil {

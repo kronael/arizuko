@@ -170,7 +170,7 @@ func TestReplyStartsThreadSetsTopic(t *testing.T) {
 
 	srv.replyForTest(t, "t1", jid, "answer")
 	// The bot message row must have Topic = threadRoot.
-	frames, err := db.TurnFrames(jid, "t1", "", 10)
+	frames, err := store.TurnFrames(db.Store, jid, "t1", "", 10)
 	if err != nil || len(frames) == 0 {
 		t.Fatalf("the bot row did not land: %d frames, %v", len(frames), err)
 	}
@@ -253,7 +253,7 @@ func TestHumanThreadParticipationDoesNotPromote(t *testing.T) {
 	}
 	appendAccepted(t, srv, jid)
 
-	seen, _ := db.MessageByID(jid, "user-msg-1")
+	seen, _ := store.MessageByID(db.Store, jid, "user-msg-1")
 	verb := seen.Verb
 	if verb != "message" {
 		t.Errorf("verb = %q, want message (human thread participation)", verb)

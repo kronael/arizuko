@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/theme"
 )
@@ -113,7 +114,7 @@ func (s *Server) handleDashRetry(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "chat_jid required", http.StatusBadRequest)
 		return
 	}
-	n, err := s.db.ClearErrored(context.Background(), chatJID)
+	n, err := store.ClearErrored(context.Background(), s.db.Store, chatJID)
 	if err != nil {
 		slog.Error("dash retry", "chat_jid", chatJID, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)

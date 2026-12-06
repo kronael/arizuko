@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -250,7 +251,7 @@ func TestTopicPrefix(t *testing.T) {
 		t.Fatalf("topic row sender = %q (%q), want the original sender u (Una)",
 			topicRow.Sender, topicRow.Name)
 	}
-	pending, err := db.NewMessagesForChat(context.Background(), chat, db.GetAgentCursor(chat), 10)
+	pending, err := store.NewMessagesForChat(context.Background(), db.Store, chat, db.GetAgentCursor(chat), 10)
 	if err != nil {
 		t.Fatalf("read pending: %v", err)
 	}
@@ -470,7 +471,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 		t.Fatal("/new did not clear session")
 	}
 	// the synthetic followup landed as a fresh inbound.
-	msgs, err := db.NewMessagesForChat(context.Background(), "web:demo", db.GetAgentCursor("web:demo"), 100)
+	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, "web:demo", db.GetAgentCursor("web:demo"), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
