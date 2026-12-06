@@ -9,7 +9,6 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
-	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -20,126 +19,6 @@ func doGet(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	return rec
-}
-
-func TestTaskRunLogEndpoint(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "service:routd", scope: []string{"tasks:write"}})
-	seedTask(t, db, "rl-1", "main", "web:main", "do it")
-
-	rec := doJSON(t, h, "POST", "/v1/tasks/runlog", "", taskRunLogBody{
-		TaskID: "rl-1", Status: "ok", DurationMS: 42})
-	if rec.Code != 200 {
-		t.Fatalf("POST /v1/tasks/runlog = %d want 200 body=%s", rec.Code, rec.Body.String())
-	}
-	logs := tasks.ReadTaskRunLogs(store.NewOver(db.Obj()), "rl-1", 10)
-	if len(logs) != 1 || logs[0].Status != "ok" || logs[0].DurationMS != 42 {
-		t.Fatalf("task_run_logs = %+v, want one ok/42 row", logs)
-	}
-}
-
-// TestTaskRescheduleRecurring: POST /v1/tasks/{id}/reschedule (tasks:write)
-// with a non-empty next_run stores it and flips the task back to active — the
-// retry of the same fire.
-func TestTaskRescheduleRecurring(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "service:routd", scope: []string{"tasks:write"}})
-	// Seed a 'firing' task (the state after GET /v1/tasks/due claimed it).
-	s := store.NewOver(db.Obj())
-	now := time.Now()
-	if err := tasks.CreateTask(s, core.Task{
-		ID: "rs-1", Owner: "main", ChatJID: "web:main", Prompt: "tick",
-		Cron: "0 9 * * *", NextRun: &now, Status: "firing", Created: now,
-	}); err != nil {
-		t.Fatalf("seed task: %v", err)
-	}
-
-	next := now.Add(24 * time.Hour).Format(time.RFC3339)
-	rec := doJSON(t, h, "POST", "/v1/tasks/rs-1/reschedule", "",
-		rescheduleBody{NextRun: next})
-	if rec.Code != 200 {
-		t.Fatalf("reschedule = %d want 200 body=%s", rec.Code, rec.Body.String())
-	}
-	got, _ := tasks.GetTask(db.Store, "rs-1")
-	if got.Status != "active" {
-		t.Errorf("status = %q want active", got.Status)
-	}
-	if got.NextRun == nil || got.NextRun.Format(time.RFC3339) != next {
-		t.Errorf("next_run = %v want %s", got.NextRun, next)
-	}
-}
-
-// TestTaskRescheduleOneShot: an empty next_run on a task with no cron clears
-// next_run (NULL) and marks the one-shot task completed.
-func TestTaskRescheduleOneShot(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "service:routd", scope: []string{"tasks:write"}})
-	s := store.NewOver(db.Obj())
-	now := time.Now()
-	if err := tasks.CreateTask(s, core.Task{
-		ID: "rs-once", Owner: "main", ChatJID: "web:main", Prompt: "once",
-		NextRun: &now, Status: "firing", Created: now,
-	}); err != nil {
-		t.Fatalf("seed task: %v", err)
-	}
-
-	rec := doJSON(t, h, "POST", "/v1/tasks/rs-once/reschedule", "",
-		rescheduleBody{})
-	if rec.Code != 200 {
-		t.Fatalf("reschedule = %d want 200 body=%s", rec.Code, rec.Body.String())
-	}
-	got, _ := tasks.GetTask(db.Store, "rs-once")
-	if got.Status != "completed" {
-		t.Errorf("status = %q want completed", got.Status)
-	}
-	if got.NextRun != nil {
-		t.Errorf("next_run = %v want nil (NULL)", got.NextRun)
-	}
-}
-
-// TestTaskRescheduleRequiresWriteScope: a token without tasks:write is 403.
-func TestTaskRescheduleRequiresWriteScope(t *testing.T) {
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"tasks:read"}})
-	rec := doJSON(t, h, "POST", "/v1/tasks/x/reschedule", "",
-		rescheduleBody{})
-	if rec.Code != 403 {
-		t.Fatalf("reschedule without tasks:write = %d want 403", rec.Code)
-	}
-}
-
-// TestTaskRescheduleReadsTheCron: an empty next_run on a recurring task is the
-// next instant its cron names, computed by routd; a cron that will not parse
-// moves the task to error and leaves no next_run.
-func TestTaskRescheduleReadsTheCron(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "service:routd", scope: []string{"tasks:write"}})
-	s := store.NewOver(db.Obj())
-	now := time.Now()
-	for id, cron := range map[string]string{"rs-cron": "0 9 * * *", "rs-bad": "not a cron"} {
-		if err := tasks.CreateTask(s, core.Task{
-			ID: id, Owner: "main", ChatJID: "web:main", Prompt: "tick",
-			Cron: cron, NextRun: &now, Status: "firing", Created: now,
-		}); err != nil {
-			t.Fatalf("seed task: %v", err)
-		}
-		if rec := doJSON(t, h, "POST", "/v1/tasks/"+id+"/reschedule", "", rescheduleBody{}); rec.Code != 200 {
-			t.Fatalf("reschedule %s = %d want 200 body=%s", id, rec.Code, rec.Body.String())
-		}
-	}
-	got, _ := tasks.GetTask(db.Store, "rs-cron")
-	if got.Status != "active" || got.NextRun == nil || !got.NextRun.After(now) ||
-		got.NextRun.Hour() != 9 || got.NextRun.Minute() != 0 {
-		t.Errorf("recurring: status %q next_run %v, want active at the next 09:00", got.Status, got.NextRun)
-	}
-	got, _ = tasks.GetTask(db.Store, "rs-bad")
-	if got.Status != "error" || got.NextRun != nil {
-		t.Errorf("bad cron: status %q next_run %v, want error with no next_run", got.Status, got.NextRun)
-	}
-}
-
-// TestTaskRunLogRequiresWriteScope: a token without tasks:write is 403.
-func TestTaskRunLogRequiresWriteScope(t *testing.T) {
-	_, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"tasks:read"}})
-	rec := doJSON(t, h, "POST", "/v1/tasks/runlog", "", taskRunLogBody{TaskID: "x", Status: "ok"})
-	if rec.Code != 403 {
-		t.Fatalf("POST /v1/tasks/runlog without tasks:write = %d want 403", rec.Code)
-	}
 }
 
 // TestTaskListEndpoint: GET /v1/tasks (tasks:read) returns every task; the
@@ -240,44 +119,6 @@ func TestTaskRunLogsEndpoint(t *testing.T) {
 	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
 	if rec := doGet(t, h2, "/v1/tasks/trl-1/runs"); rec.Code != 403 {
 		t.Fatalf("GET runs without tasks:read = %d want 403", rec.Code)
-	}
-}
-
-// TestAllRunLogsEndpoint: GET /v1/tasks/runs (tasks:read) returns the
-// cross-task run feed — rows from every task, newest first.
-func TestAllRunLogsEndpoint(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "service:dashd", scope: []string{"tasks:read"}})
-	seedTask(t, db, "arl-a", "main", "web:main", "a")
-	seedTask(t, db, "arl-b", "other", "web:other", "b")
-	s := store.NewOver(db.Obj())
-	if err := tasks.RecordTaskRun(s, tasks.TaskRunLog{TaskID: "arl-a", Status: "ok"}); err != nil {
-		t.Fatalf("record a: %v", err)
-	}
-	if err := tasks.RecordTaskRun(s, tasks.TaskRunLog{TaskID: "arl-b", Status: "error", Error: "boom"}); err != nil {
-		t.Fatalf("record b: %v", err)
-	}
-
-	rec := doGet(t, h, "/v1/tasks/runs")
-	if rec.Code != 200 {
-		t.Fatalf("GET /v1/tasks/runs = %d want 200 body=%s", rec.Code, rec.Body.String())
-	}
-	var resp struct {
-		Runs []tasks.TaskRunLog `json:"runs"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(resp.Runs) != 2 {
-		t.Fatalf("runs = %d want 2 (cross-task) %+v", len(resp.Runs), resp.Runs)
-	}
-	// Newest first (id DESC): arl-b was recorded last.
-	if resp.Runs[0].TaskID != "arl-b" {
-		t.Errorf("first run = %q want arl-b (newest)", resp.Runs[0].TaskID)
-	}
-
-	_, h2 := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})
-	if rec := doGet(t, h2, "/v1/tasks/runs"); rec.Code != 403 {
-		t.Fatalf("GET /v1/tasks/runs without tasks:read = %d want 403", rec.Code)
 	}
 }
 
@@ -385,9 +226,6 @@ func TestTaskAuxFolderBoundary(t *testing.T) {
 	for _, task := range []struct{ id, owner string }{{"own", "alice"}, {"child", "alice/team"}, {"other", "bob"}} {
 		seedTask(t, db, task.id, task.owner, "web:"+task.owner, task.id)
 	}
-	if err := tasks.SetTaskStatus(store.NewOver(db.Obj()), "other", schema.TaskStatusFiring); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		id   string
 		want int
@@ -396,34 +234,11 @@ func TestTaskAuxFolderBoundary(t *testing.T) {
 			if r := doGet(t, h, "/v1/tasks/"+tc.id+"/runs"); r.Code != tc.want {
 				t.Errorf("read: %d, want %d", r.Code, tc.want)
 			}
-			body := taskRunLogBody{TaskID: tc.id, Status: "ok"}
-			if r := doJSON(t, h, "POST", "/v1/tasks/runlog", "", body); r.Code != tc.want {
-				t.Errorf("runlog: %d, want %d", r.Code, tc.want)
-			}
-			if r := doJSON(t, h, "POST", "/v1/tasks/"+tc.id+"/reschedule", "", rescheduleBody{}); r.Code != tc.want {
-				t.Errorf("reschedule: %d, want %d", r.Code, tc.want)
-			}
 		})
 	}
-	if got := tasks.ReadTaskRunLogs(db.Store, "other", 10); len(got) != 0 {
-		t.Errorf("denied runlog wrote %d rows", len(got))
-	}
-	if task, _ := tasks.GetTask(db.Store, "other"); task.Status != schema.TaskStatusFiring || task.NextRun != nil {
-		t.Errorf("denied reschedule changed task: %+v", task)
-	}
-	if r := doGet(t, h, "/v1/tasks/runs"); r.Code != 403 {
-		t.Errorf("aggregate: %d, want 403", r.Code)
-	}
-	verifier := fakeVerifier{sub: "service:routd", scope: []string{"tasks:read", "tasks:write"}}
+	verifier := fakeVerifier{sub: "service:routd", scope: []string{"tasks:read"}}
 	open := NewServer(db, nil, nil, verifier, 0, "").Handler()
-	if r := doGet(t, open, "/v1/tasks/runs"); r.Code != 200 {
-		t.Errorf("unrestricted aggregate: %d", r.Code)
-	}
-	body := taskRunLogBody{TaskID: "missing", Status: "ok"}
-	if r := doJSON(t, open, "POST", "/v1/tasks/runlog", "", body); r.Code != 200 {
-		t.Errorf("unrestricted missing runlog: %d", r.Code)
-	}
-	if r := doJSON(t, open, "POST", "/v1/tasks/missing/reschedule", "", rescheduleBody{}); r.Code != 200 {
-		t.Errorf("unrestricted missing reschedule: %d", r.Code)
+	if r := doGet(t, open, "/v1/tasks/missing/runs"); r.Code != 200 {
+		t.Errorf("unrestricted missing read: %d", r.Code)
 	}
 }

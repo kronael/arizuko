@@ -392,41 +392,37 @@ These additional mux patterns serve ingress, runtime state, and operator pages:
 automatic replay is unsafe. An accepted send returns HTTP 200 even if recording
 the message fails.
 
-| Method and path                  | Handler owner |
-| -------------------------------- | ------------- |
-| `GET /health`                    | routd         |
-| `POST /v1/messages`              | routd         |
-| `POST /v1/outbound`              | routd         |
-| `GET /v1/messages/inspect`       | routd         |
-| `GET /v1/messages/thread`        | routd         |
-| `GET /v1/messages/find`          | routd         |
-| `GET /v1/routing/resolve`        | routd         |
-| `GET /v1/routing/errored`        | routd         |
-| `GET /v1/routing/unrouted`       | routd         |
-| `GET /v1/routing/answering`      | routd         |
-| `GET /v1/engagement`             | routd         |
-| `POST /v1/engagement`            | routd         |
-| `GET /v1/topic_sessions`         | routd         |
-| `GET /v1/sessions/counts`        | routd         |
-| `GET /v1/messages/volume`        | routd         |
-| `GET /v1/messages/activity`      | routd         |
-| `GET /v1/principals`             | routd         |
-| `GET /v1/users/{sub}/scopes`     | routd         |
-| `POST /v1/pane`                  | routd         |
-| `GET /v1/tasks/runs`             | routd         |
-| `POST /v1/tasks/runlog`          | routd         |
-| `GET /v1/tasks/{id}/runs`        | routd         |
-| `POST /v1/tasks/{id}/reschedule` | routd         |
-| `GET /v1/cost`                   | routd         |
-| `GET /v1/cost/summary`           | routd         |
-| `GET /dash/routd/`               | routd         |
-| `POST /dash/routd/retry`         | routd         |
-| `POST /dash/routd/replay`        | routd         |
-| `POST /v1/channels/register`     | routd         |
-| `POST /v1/channels/deregister`   | routd         |
-| `GET /v1/channels`               | routd         |
-| `GET /v1/web_routes/owner`       | routd         |
-| `GET /v1/web_presence`           | routd         |
+| Method and path                | Handler owner |
+| ------------------------------ | ------------- |
+| `GET /health`                  | routd         |
+| `POST /v1/messages`            | routd         |
+| `POST /v1/outbound`            | routd         |
+| `GET /v1/messages/inspect`     | routd         |
+| `GET /v1/messages/thread`      | routd         |
+| `GET /v1/messages/find`        | routd         |
+| `GET /v1/routing/resolve`      | routd         |
+| `GET /v1/routing/errored`      | routd         |
+| `GET /v1/routing/unrouted`     | routd         |
+| `GET /v1/routing/answering`    | routd         |
+| `GET /v1/engagement`           | routd         |
+| `POST /v1/engagement`          | routd         |
+| `GET /v1/topic_sessions`       | routd         |
+| `GET /v1/sessions/counts`      | routd         |
+| `GET /v1/messages/volume`      | routd         |
+| `GET /v1/messages/activity`    | routd         |
+| `GET /v1/principals`           | routd         |
+| `GET /v1/users/{sub}/scopes`   | routd         |
+| `POST /v1/pane`                | routd         |
+| `GET /v1/tasks/{id}/runs`      | routd         |
+| `GET /v1/cost`                 | routd         |
+| `GET /v1/cost/summary`         | routd         |
+| `GET /dash/routd/`             | routd         |
+| `POST /dash/routd/retry`       | routd         |
+| `POST /dash/routd/replay`      | routd         |
+| `POST /v1/channels/register`   | routd         |
+| `POST /v1/channels/deregister` | routd         |
+| `GET /v1/channels`             | routd         |
+| `GET /v1/web_presence`         | routd         |
 
 Bearer gates bind the required operation scope and target folder. Channel registration admits seeded service principals.
 The operator dashboard requires the proxyd-attested operator identity.
@@ -437,7 +433,7 @@ Providing both id and the header returns 400 ambiguous_idempotency.
 `GET /v1/routing/answering` defaults to a seven-day window and returns metadata without message bodies.
 `GET /v1/engagement?jid=&topic=` answers one pair with `folder`, `engaged_until` and `last_reply_id`; `last_reply_id` outlives the window. Without `jid` it lists the live windows the caller may see, newest deadline first: all of them for an empty folder claim, otherwise the windows held by the caller's folder or below it. `POST /v1/engagement` binds changes to the current window's folder, so a body folder cannot widen access; `ttl_seconds` of zero or less ends the window, and the write puts an `engagement.set` or `engagement.clear` audit row in the same batch.
 `POST /v1/pane` stores Slack pane context.
-Task runlog and reschedule writes require tasks:write; runlog reads require tasks:read.
+Run-log reads require tasks:read.
 `GET /v1/cost/summary` requires a since window and reads the model gateway's meter.
 Pending-action approval stays off the held agent's MCP socket.
 Verdict writes schedule durable work in the same transaction. One consumer

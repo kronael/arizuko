@@ -1,8 +1,8 @@
 package routd
 
 // Web-route REST operations share webRoutesHandler with MCP and inject
-// REST-specific identity, scope, and folder containment. Owner lookup and
-// presence remain hand-rolled endpoints.
+// REST-specific identity, scope, and folder containment. Presence remains a
+// hand-rolled endpoint.
 
 import (
 	"bytes"
@@ -13,12 +13,11 @@ import (
 	"github.com/kronael/arizuko/resreg"
 )
 
-// mountWebRoutes wires shared web-route CRUD and the hand-rolled readers.
+// mountWebRoutes wires shared web-route CRUD and the hand-rolled presence reader.
 func (s *Server) mountWebRoutes(mux *http.ServeMux) {
 	res := s.webRoutesResource()
 	res.Gate = s.webRoutesRESTGate
 	resreg.RegisterREST(mux, res, s.restCaller(webRoutesTarget))
-	mux.HandleFunc("GET /v1/web_routes/owner", s.handleWebRouteOwner)
 	mux.HandleFunc("GET /v1/web_presence", s.handleWebPresence)
 }
 
@@ -59,15 +58,6 @@ func peekBodyFolder(r *http.Request) string {
 // JWT folder is unrestricted.
 func (s *Server) webRoutesRESTGate(x resreg.Execution, _ string, _ map[string]string) error {
 	return s.scopedRESTGate(x, "routes", "folder")
-}
-
-// handleWebRouteOwner reports the folder owning an exact path prefix.
-func (s *Server) handleWebRouteOwner(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r, "routes:read", "routes:read:own_group") {
-		return
-	}
-	owner, _ := s.db.WebRouteOwner(r.URL.Query().Get("path_prefix"))
-	writeJSON(w, 200, map[string]string{"owner": owner})
 }
 
 // handleWebPresence is the REST twin of the get_web_presence MCP tool: it

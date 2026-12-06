@@ -269,7 +269,7 @@ Entity functions, by package (each takes the `*Store`):
 - ACL (`acl`): `AddACLRow`, `RemoveACLRow`, `ListACL`, `ACLRowsFor`, `ACLWildcardRows` (scope listing is `auth.UserScopes` — a projection of these, not a second query)
 - Membership (`acl`): `AddMembership`, `RemoveMembership`, `Members`, `Ancestors` — roles + JID→sub claims (`acl_membership` table)
 - Tasks (`tasks`): `CreateTask`, `GetTask`, `ListTasks`
-- Task runs (`tasks`): `RecordTaskRun`, `ReadTaskRunLogs`, `AllRunLogs`, `FailedRunsSince`
+- Task runs (`tasks`): `RecordTaskRun`, `ReadTaskRunLogs`, `FailedRunsSince`
 - Turn control (`turns`): `ReadTurnControl`, `RecordControlledProviderFailure`, `RetryNow` — guarded batches control turn admission and episode changes.
 - Turns (`turns`): `OpenTurnContext`, `TurnContextOf`, `DeferTurn`, `ClaimControlledTurn`, `SweepExpiredRunning`, `RunningTurns`, `TurnGatewayKey`, `RecordTurnResult`, `GetTurnResult`
   — `pending_retry` is the sole deferred state. Busy shares the execution retry

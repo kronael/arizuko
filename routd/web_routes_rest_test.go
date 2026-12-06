@@ -167,37 +167,6 @@ func TestRESTWebRouteScopedListNoLeak(t *testing.T) {
 	}
 }
 
-// TestRESTWebRouteOwnerLookup: the first-claim owner lookup, relocated off GET
-// /v1/web_routes to GET /v1/web_routes/owner, still resolves an exact path_prefix
-// to its owning folder (or "" when unclaimed).
-func TestRESTWebRouteOwnerLookup(t *testing.T) {
-	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read:own_group"}, folder: "hq"})
-	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
-	putWebRoute(t, db, WebRouteRow{PathPrefix: "/shared", Access: "public", Folder: "hq"})
-
-	r := doJSON(t, h, "GET", "/v1/web_routes/owner?path_prefix=/shared", "", nil)
-	if r.Code != 200 {
-		t.Fatalf("owner lookup = %d want 200 body=%s", r.Code, r.Body.String())
-	}
-	var out struct {
-		Owner string `json:"owner"`
-	}
-	if err := json.Unmarshal(r.Body.Bytes(), &out); err != nil || out.Owner != "hq" {
-		t.Fatalf("owner = %q want hq (body=%s)", out.Owner, r.Body.String())
-	}
-	r2 := doJSON(t, h, "GET", "/v1/web_routes/owner?path_prefix=/nope", "", nil)
-	if r2.Code != 200 {
-		t.Fatalf("unclaimed owner lookup = %d want 200", r2.Code)
-	}
-	var out2 struct {
-		Owner string `json:"owner"`
-	}
-	_ = json.Unmarshal(r2.Body.Bytes(), &out2)
-	if out2.Owner != "" {
-		t.Fatalf("unclaimed owner = %q want empty", out2.Owner)
-	}
-}
-
 // TestRESTWebRouteRedirectShadowRefused is the REST half of the L314 guard. The
 // path-claim answers per EXACT row while proxyd matches the longest prefix, so a
 // prefix nobody has claimed still takes the publishing of every folder under it:

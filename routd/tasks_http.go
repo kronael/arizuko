@@ -81,22 +81,6 @@ func (s *Server) handleTaskRunLogs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"runs": logs})
 }
 
-// handleAllRunLogs serves GET /v1/tasks/runs?limit= (tasks:read).
-// Cross-task recent run feed for the dashboard /runs page.
-func (s *Server) handleAllRunLogs(w http.ResponseWriter, r *http.Request) {
-	_, folder, ok := s.authz(w, r, "tasks:read")
-	if !ok {
-		return
-	}
-	if folder != "" {
-		writeErr(w, 403, "forbidden", "aggregate requires unrestricted folder")
-		return
-	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	logs := tasks.AllRunLogs(s.db.Store, limit)
-	writeJSON(w, 200, map[string]any{"runs": logs})
-}
-
 func (s *Server) canAccessTask(w http.ResponseWriter, folder, id string) bool {
 	if folder == "" {
 		return true

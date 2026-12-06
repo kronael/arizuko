@@ -103,8 +103,8 @@ func runInstant(at string) string {
 	return at[:schema.TsWidth]
 }
 
-// RecordTaskRun appends one execution; the scheduler is the producer,
-// behind POST /v1/tasks/runlog. The create REFUSES a collision, so two runs
+// RecordTaskRun appends one execution; the scheduler is the producer. The
+// create REFUSES a collision, so two runs
 // stamped at one nanosecond with one suffix are loud rather than one lost run.
 func RecordTaskRun(s *store.Store, l TaskRunLog) error {
 	at, err := runNowStamp()
@@ -151,19 +151,6 @@ func ReadTaskRunLogs(s *store.Store, taskID string, limit int) []TaskRunLog {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: schema.TaskRunLogs, Partition: schema.OwnerRoutd,
 		Where:      []objstore.Cmp{{Attr: attrRunTask, Op: objstore.Eq, Value: taskID}},
-		Descending: true, Limit: runLogLimit(limit),
-	})
-	if err != nil {
-		return nil
-	}
-	return runLogsFrom(items)
-}
-
-// AllRunLogs answers the most recent runs across every task, newest first: the
-// dashboard's cross-task feed, an ordered range on the sort key.
-func AllRunLogs(s *store.Store, limit int) []TaskRunLog {
-	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: schema.TaskRunLogs, Partition: schema.OwnerRoutd,
 		Descending: true, Limit: runLogLimit(limit),
 	})
 	if err != nil {

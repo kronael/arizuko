@@ -1,9 +1,8 @@
 package tasks
 
 // task_run_logs_test.go proves the two properties the instant-as-identity buys:
-// the three task-blind reads come back newest first WITHOUT a sort in the
-// reader, and the failed-run window is a range on the key rather than a filter
-// over everything.
+// the reads come back newest first WITHOUT a sort in the reader, and the
+// failed-run window is a range on the key rather than a filter over everything.
 
 import (
 	"context"
@@ -36,9 +35,9 @@ func TestTheRunFeedIsNewestFirstWithoutASortInTheReader(t *testing.T) {
 	s := storetest.OpenMem(t)
 	recordRuns(t, s, "t1", 3)
 
-	all := AllRunLogs(s, 10)
+	all := ReadTaskRunLogs(s, "t1", 10)
 	if len(all) != 3 {
-		t.Fatalf("AllRunLogs = %d runs, want 3", len(all))
+		t.Fatalf("ReadTaskRunLogs = %d runs, want 3", len(all))
 	}
 	if all[0].DurationMS != 102 {
 		t.Errorf("the newest run has duration %d, want 102: the feed is not newest first",

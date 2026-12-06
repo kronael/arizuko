@@ -29,7 +29,6 @@ import (
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
-	"github.com/kronael/arizuko/store/tasks"
 )
 
 // Deliverer is the egress half: routd writes the messages row first, then the
@@ -270,13 +269,9 @@ func (s *Server) Handler() http.Handler {
 	// write. NO read twin — a sealed value must never appear in any read surface.
 	s.mountSecrets(mux)
 	mux.HandleFunc("POST /v1/pane", s.handlePaneSet)
-	// The fire-loop control plane (due/runlog/reschedule) + run-log readers
-	// stay hand-rolled alongside resource CRUD.
+	// The run-log reader stays hand-rolled beside resource CRUD.
 	s.mountTasks(mux)
-	mux.HandleFunc("GET /v1/tasks/runs", s.handleAllRunLogs)
-	mux.HandleFunc("POST /v1/tasks/runlog", s.handleTaskRunLog)
 	mux.HandleFunc("GET /v1/tasks/{id}/runs", s.handleTaskRunLogs)
-	mux.HandleFunc("POST /v1/tasks/{id}/reschedule", s.handleTaskReschedule)
 	mux.HandleFunc("GET /v1/cost", s.handleCostGet)
 	mux.HandleFunc("GET /v1/cost/summary", s.handleCostSummary)
 	s.mountChannels(mux)
@@ -602,77 +597,6 @@ func (s *Server) handlePaneSet(w http.ResponseWriter, r *http.Request) {
 		err = ingress.SetPaneContextByChannel(s.db.Store, body.ChannelID, body.JID)
 	}
 	if err != nil {
-		writeErr(w, 500, "db_error", err.Error())
-		return
-	}
-	writeJSON(w, 200, apiv1.OK{OK: true})
-}
-
-// taskRunLogBody is the POST /v1/tasks/runlog payload; duration_ms is the fire
-// latency.
-type taskRunLogBody struct {
-	TaskID     string `json:"task_id"`
-	Status     string `json:"status"`
-	Error      string `json:"error"`
-	DurationMS int64  `json:"duration_ms"`
-}
-
-// handleTaskRunLog appends one task_run_logs row — the write half of the scheduler
-// fire loop.
-func (s *Server) handleTaskRunLog(w http.ResponseWriter, r *http.Request) {
-	_, folder, ok := s.authz(w, r, "tasks:write")
-	if !ok {
-		return
-	}
-	var body taskRunLogBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeErr(w, 400, "bad_request", err.Error())
-		return
-	}
-	if body.TaskID == "" || body.Status == "" {
-		writeErr(w, 400, "missing_field", "task_id and status required")
-		return
-	}
-	if !s.canAccessTask(w, folder, body.TaskID) {
-		return
-	}
-	if err := tasks.RecordTaskRun(s.db.Store, tasks.TaskRunLog{
-		TaskID: body.TaskID, Status: body.Status, Error: body.Error, DurationMS: body.DurationMS,
-	}); err != nil {
-		writeErr(w, 500, "db_error", err.Error())
-		return
-	}
-	writeJSON(w, 200, apiv1.OK{OK: true})
-}
-
-// rescheduleBody is the POST /v1/tasks/{id}/reschedule payload. An empty
-// next_run asks routd to read the task's own cron forward; a non-empty one
-// retries the same fire and is stored as given.
-type rescheduleBody struct {
-	NextRun string `json:"next_run"`
-}
-
-// handleTaskReschedule re-arms a fired task. routd computes the next run from
-// the task's cron: recurring → active, one-shot → completed, bad cron → error.
-func (s *Server) handleTaskReschedule(w http.ResponseWriter, r *http.Request) {
-	_, folder, ok := s.authz(w, r, "tasks:write")
-	if !ok {
-		return
-	}
-	id := r.PathValue("id")
-	if id == "" {
-		writeErr(w, 400, "missing_field", "id required")
-		return
-	}
-	var body rescheduleBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeErr(w, 400, "bad_request", err.Error())
-		return
-	}
-	if !s.canAccessTask(w, folder, id) {
-		return
-	}
-	if err := tasks.RescheduleTask(s.db.Store, id, body.NextRun); err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return
 	}

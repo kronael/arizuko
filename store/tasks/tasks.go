@@ -150,7 +150,7 @@ func SetTaskStatus(s *store.Store, id, status string) error {
 }
 
 // RescheduleTask re-arms a fired task WITHOUT an audit_log row: the write half
-// of the scheduler, behind POST /v1/tasks/{id}/reschedule. A non-empty
+// of the scheduler. A non-empty
 // nextRun is stored verbatim (a retry of the same fire). An empty one is the
 // task's own cron read forward: the next instant for a recurring task, no
 // further run and status 'completed' for a one-shot, status 'error' for a cron
