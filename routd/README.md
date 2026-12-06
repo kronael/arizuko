@@ -552,6 +552,15 @@ The audit source of truth is the `audit_log` entity in the tables of routd. Ever
 - `surrogate_refresh.go` refreshes surrogate OAuth credentials near expiry.
 - `sibling_db.go`, `ext.go`, `network.go` and `tokens.go` are helpers.
 
+## Coverage
+
+Statement coverage of `routd/turn`, measured 2026-12-06: 36.3% with its own
+tests (`go test -cover ./routd/turn/`) and 82.9% under the routd suite
+(`go test -short -coverpkg=./routd/turn/ ./routd/`). The routd tests drive
+the scheduler, the state machine and the status line through a real Loop and
+Server; `routd/turn`'s own tests cover the pure scheduler, the checklist
+reducer, the progress flush and the failure causes.
+
 ## Persistent state and maintenance
 
 `StoreReach["routd"]` reaches only `routd`. routd prepares these entities at boot:
