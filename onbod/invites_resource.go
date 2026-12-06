@@ -43,7 +43,7 @@ func (a *admin) invitesResource() resreg.Resource {
 // invitesHandler runs create/list/revoke against onbod.db. The mutating verbs
 // BUFFER their write on resreg's set (x.Writes) via the store's *Into methods —
 // NOT its audited ones — so the mutation and its single audit_log row ride
-// resreg.invoke's one batch (calling store.CreateInvite/RevokeInviteByRef here
+// resreg.invoke's one batch (calling invites.CreateInvite/RevokeInviteByRef here
 // would send a batch of its own and double-audit). list is read-only and buffers
 // nothing.
 func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, error) {
@@ -85,7 +85,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 }
 
 // bufferInvite mints an invite onto resreg's write set. The mint's RULES are
-// store.MintInvite's — target_glob required and folder-validated (trailing
+// invites.MintInvite's — target_glob required and folder-validated (trailing
 // slash = subworld-create mode, which skips folder validation), max_uses
 // floored at 1, the token server-generated and only its hash persisted (I1) —
 // so this face and the CLI's cannot disagree about what a valid invite is.

@@ -4,7 +4,7 @@ package groups
 // allowlist entry, addressed by (folder, target).
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd); a second spelling selects
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd); a second spelling selects
 // nothing, silently. The folder leads the coordinate: it is also the purge
 // scope, and every one-folder read is a begins_with on `folder + KeySep`.
 // `created_at` is core.TS at 30 bytes, the width resreg's entity path stamps

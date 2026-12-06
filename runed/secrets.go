@@ -12,7 +12,7 @@ import (
 
 // readSecrets is the operator platform fallback: every env-profile model
 // key set in the host .env is passed through to the guest. Iterating
-// store.EnvProfileKeys (the canonical set) instead of a local literal keeps
+// secrets.EnvProfileKeys (the canonical set) instead of a local literal keeps
 // it from drifting — the list previously carried only 2 of the 4 keys, so a
 // platform OPENAI_API_KEY / CODEX_API_KEY in .env never reached the agent.
 func readSecrets() map[string]string {
@@ -76,7 +76,7 @@ func SpawnHoldsModelCredential(cfg *core.Config) bool {
 // the combined env map. base is the operator anchors (floor); override is the
 // trigger user's own env-profile keys (BYOA) — so a user's own ANTHROPIC_API_KEY
 // shadows the operator anchor, while a user with no BYOA key keeps the anchor.
-// Both sides hold store.EnvProfileKeys only; capability credentials are brokered.
+// Both sides hold secrets.EnvProfileKeys only; capability credentials are brokered.
 func mergeSecrets(base, override map[string]string) map[string]string {
 	if base == nil {
 		base = make(map[string]string, len(override))

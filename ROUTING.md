@@ -41,7 +41,7 @@ returns `dm/abc`. Use `platform=` predicates to match a whole platform. Use
 not apply to web JIDs. `routd` resolves them with `GroupByFolder` and does not
 read `routes`. To split a chat surface into flows, such as intake threads or
 separate report channels, create sub-groups named `<parent>/<sub>`. Each
-sub-group gets its own JID `web:<parent>/<sub>`. `store.AddRoute` rejects a
+sub-group gets its own JID `web:<parent>/<sub>`. `routes.AddRoute` rejects a
 predicate that begins with `web:` when you insert the rule, so the mistake
 fails at once. A web JID has no session segment: `groupfolder.JidFolder`
 reads the whole text after `web:` as the folder, because a folder name can
@@ -708,9 +708,9 @@ own Claude session, reply chain and message history.
 ### A topic affects five parts of processing
 
 - **Session isolation.** Each `(folder, topic)` pair has its own session id,
-  from `store.GetSession(folder, topic)`. Resetting one topic leaves the others
+  from `chats.GetSession(folder, topic)`. Resetting one topic leaves the others
   untouched. `/new #support` resets only the `#support` session.
-- **Reply chain isolation.** `store.LastReplyID(jid, topic)` stores the last
+- **Reply chain isolation.** `chats.LastReplyID(jid, topic)` stores the last
   sent message id of each topic, for reply threading.
 - **Batching by topic.** A web chat dispatches one turn for each run of
   consecutive messages with the same topic. Other chats dispatch one turn for
@@ -764,7 +764,7 @@ up `routed_to` for that message.
 3. **The route table.**
 
 `forwarded_from` on a row records a return address. Agent `send` calls and
-routd's routing hand-offs write through `store.PostGroup`. A group `send`
+routd's routing hand-offs write through `messages.PostGroup`. A group `send`
 sets the return address to the calling folder. A routing hand-off sets it to
 the originating chat. Agents use `send` with a full folder as `chatJid` to
 answer another group. A platform reply to a routing hand-off returns to the
@@ -814,7 +814,7 @@ Bot:  "Sure, what's up?"       (reply_to=100, sent_id=201)
 Bot:  "I can help with..."     (reply_to=201, sent_id=202)
 ```
 
-`store.LastReplyID(jid, topic)` gives the anchor for the next reply. Two
+`chats.LastReplyID(jid, topic)` gives the anchor for the next reply. Two
 events update it:
 
 1. **The bot sends a chunk.** `SetLastReply` stores the sent message id.

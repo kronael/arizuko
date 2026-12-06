@@ -45,7 +45,7 @@ func TestReadSecrets_OmitsUnsetVars(t *testing.T) {
 // mergeSecrets: override (the caller's own env-profile keys, narrowed by
 // routd.DB.EnvProfileSecrets) wins over base (operator anchors); anchors with no
 // override survive; nil base/override are handled. Both sides carry
-// store.EnvProfileKeys only — a capability credential never reaches this merge.
+// secrets.EnvProfileKeys only — a capability credential never reaches this merge.
 func TestMergeSecrets(t *testing.T) {
 	base := map[string]string{
 		"ANTHROPIC_API_KEY":       "operator-anchor",

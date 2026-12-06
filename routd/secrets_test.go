@@ -266,7 +266,7 @@ func TestSecretRESTNoLeakOnSuccess(t *testing.T) {
 
 // TestSecretRESTNoLeakOnDeny: even a DENIED POST (wrong scope) must not write the
 // plaintext into audit_log — the forwarder short-circuits resreg's audit before
-// any row is written, and store.SetSecret is never reached.
+// any row is written, and secrets.SetSecret is never reached.
 func TestSecretRESTNoLeakOnDeny(t *testing.T) {
 	const canary = "DENY_LEAK_CANARY_71bc"
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read"}})

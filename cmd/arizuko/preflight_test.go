@@ -97,7 +97,7 @@ func TestPreflightFolders_AcceptsFolderDeclaredInAnotherDocument(t *testing.T) {
 }
 
 // TestPreflightFolders_ExportRoundTripPasses is the regression this rule is
-// most likely to break: store.SeedRoutdFloor writes two folder=” instance-global
+// most likely to break: folders.SeedRoutdFloor writes two folder=” instance-global
 // network_rules into every routd.db born empty, so a plain export of a FRESH instance
 // carries them. If the rule did not exempt the empty folder, `arizuko dump`
 // then `arizuko apply` would refuse on a stock instance.

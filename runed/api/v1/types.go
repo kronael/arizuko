@@ -62,7 +62,7 @@ type RunRequest struct {
 	// The gate is defence in depth either way: the token's own scope is the lock.
 	GHWrite         bool     `json:"gh_write,omitempty"`
 	EgressAllowlist []string `json:"egress_allowlist,omitempty"`
-	// Secrets is the trigger user's own MODEL credentials (store.EnvProfileKeys),
+	// Secrets is the trigger user's own MODEL credentials (secrets.EnvProfileKeys),
 	// resolved + DECRYPTED by routd (it holds SECRETS_KEY; runed has no store).
 	// runed injects them as container env at spawn so the agent's own LLM calls use
 	// the user's key. A capability credential rides along ONLY when an explicit

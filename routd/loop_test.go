@@ -522,7 +522,7 @@ func TestSweepChatsGatesCurrentChat(t *testing.T) {
 }
 
 // doSetRoutes replaces the whole route table through
-// store.ReplaceFolderRoutesInto, the writer the routes resource uses. routd.DB's
+// routes.ReplaceFolderRoutesInto, the writer the routes resource uses. routd.DB's
 // SetRoutes twin had no production caller and is gone (BUGS L14).
 func doSetRoutes(t *testing.T, db *DB, rows []core.Route) {
 	t.Helper()

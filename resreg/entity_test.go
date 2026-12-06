@@ -1412,7 +1412,7 @@ func TestCodec_ItemsHoldTheRenderedText(t *testing.T) {
 
 	// The stored text, read past the engine rather than through it. /c carries a
 	// NIL list, and it is stored as the EMPTY DOCUMENT rather than as JSON null:
-	// proxyd_routes' value is json.Unmarshalled by store.ProxydRoutes on every
+	// proxyd_routes' value is json.Unmarshalled by schema.ProxydRoutes on every
 	// proxyd start, so `null` is a value a second reader cannot use.
 	items, err := s.Query(t.Context(), objstore.Query{
 		Entity: "codecitems", Partition: codecEntitySubsystem})

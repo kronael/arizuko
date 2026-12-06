@@ -4,7 +4,7 @@ package ingress
 // its path prefix.
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd); a second spelling selects
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd); a second spelling selects
 // nothing, silently. The path prefix is the coordinate, so the read comes back
 // in `ORDER BY path_prefix`; proxyd snapshots it and longest-prefix-matches in
 // Go.

@@ -62,7 +62,7 @@ func renderTurn(
 
 	p := preparePayload(cfg, req, groupDir)
 	// The payload carries MODEL CREDENTIALS ONLY: the operator anchors from the
-	// host .env (store.EnvProfileKeys) as the base, with the trigger user's own
+	// host .env (secrets.EnvProfileKeys) as the base, with the trigger user's own
 	// env-profile keys overlaid, so a web-chat user's BYOA key shadows the anchor
 	// for that spawn. Anchors stay as the floor so a user without one still
 	// reaches the LLM.

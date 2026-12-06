@@ -944,7 +944,7 @@ bytes, including legacy timestamp widths; pointer derivation uses the full
 next state without rewriting that full state. Replace/import uses the same handle.
 Batch packing includes derived writes; no atomic transaction is split.
 
-`store.DueTasks` selects the `tasks/due` key range through
+`tasks.DueTasks` selects the `tasks/due` key range through
 `objstore.IndexItems`. The primary remains the schedule authority.
 
 Active schedules enter a due-time index. Claim moves them to `firing` and

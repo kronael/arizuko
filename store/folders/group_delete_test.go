@@ -139,7 +139,7 @@ func TestResolveAllowlistAncestry(t *testing.T) {
 		t.Fatalf("OpenMem: %v", err)
 	}
 	defer s.Close()
-	// The instance-wide floor a routd.db is born with (store.SeedRoutdFloor,
+	// The instance-wide floor a routd.db is born with (folders.SeedRoutdFloor,
 	// which routd's opener calls): anthropic.com, api.anthropic.com.
 	if err := SeedRoutdFloor(context.Background(), s.Obj()); err != nil {
 		t.Fatalf("SeedRoutdFloor: %v", err)

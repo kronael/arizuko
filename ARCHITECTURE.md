@@ -35,17 +35,17 @@ in the next section. Imports between daemons use their `api/v1/` contracts.
 The component import test enforces the separate dependency boundary around
 `egress/`, `substrate/` and `mcpfw/`.
 
-| Path                                                      | Responsibility                                                              |
-| --------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `types/`, `core/`, `obs/`                                 | Shared identifiers, row/config types, logs, metrics and traces.             |
-| `objstore/`, `objstore/dynstore/`, `store/`, `audit/`     | Storage port, DynamoDB driver, domain operations and audit writes.          |
-| `auth/`, `auth/surrogate/`                                | Token verification, ACL evaluation and credential brokerage.                |
-| `resreg/`, `resreg/resources/`                            | Resource handlers, schemas, MCP projections and OpenAPI.                    |
-| `router/`, `chanlib/`, `chanreg/`, `ipc/`                 | Prompt formatting, adapter protocol, delivery registry and agent MCP.       |
-| `container/`, `groupfolder/`, `mountsec/`, `diary/`       | Package assets, folder resolution, mount checks and memory input.           |
-| `kernel/`, `substrate/`, `egress/`                        | Guest kernel/init, substrate capability checks and outbound proxy.          |
-| `compose/`, `template/services/`, `packages/`             | Deployment generator, bundled service packages and product package sources. |
-| `ant/`, `anteval/`, `tests/`, `template/web/pub/arizuko/` | Harness runtime, capability checks, cross-package tests and operator docs.  |
+| Path                                                      | Responsibility                                                                                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `types/`, `core/`, `obs/`                                 | Shared identifiers, row/config types, logs, metrics and traces.                                       |
+| `objstore/`, `objstore/dynstore/`, `store/...`, `audit/`  | Storage port, DynamoDB driver, domain operations ([layout](store/README.md#layout)) and audit writes. |
+| `auth/`, `auth/surrogate/`                                | Token verification, ACL evaluation and credential brokerage.                                          |
+| `resreg/`, `resreg/resources/`                            | Resource handlers, schemas, MCP projections and OpenAPI.                                              |
+| `router/`, `chanlib/`, `chanreg/`, `ipc/`                 | Prompt formatting, adapter protocol, delivery registry and agent MCP.                                 |
+| `container/`, `groupfolder/`, `mountsec/`, `diary/`       | Package assets, folder resolution, mount checks and memory input.                                     |
+| `kernel/`, `substrate/`, `egress/`                        | Guest kernel/init, substrate capability checks and outbound proxy.                                    |
+| `compose/`, `template/services/`, `packages/`             | Deployment generator, bundled service packages and product package sources.                           |
+| `ant/`, `anteval/`, `tests/`, `template/web/pub/arizuko/` | Harness runtime, capability checks, cross-package tests and operator docs.                            |
 
 Sources: [component import rules](tests/components/imports_test.go#L1),
 [run request](runed/api/v1/types.go#L1), [shared rows](core/types.go#L1),

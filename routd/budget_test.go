@@ -38,7 +38,7 @@ func TestReconcileCapsReadFailure(t *testing.T) {
 }
 
 // seedUser inserts a user_profiles row + per-user cap into routd's OWN routd.db
-// (migration 0011) by reusing the store writers — proving store.CreateUserProfile/
+// (migration 0011) by reusing the store writers — proving acl.CreateUserProfile/
 // SetUserCap run verbatim against routd.db, the SAME source gated reads.
 func seedUser(t *testing.T, db *DB, sub string, capCents int) {
 	t.Helper()

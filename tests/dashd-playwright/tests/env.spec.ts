@@ -9,7 +9,7 @@ import { test, expect, asUser } from './_helpers';
 // refuses to write rather than storing a key in plaintext, which is the right
 // behaviour and the reason the harness now sets one.
 
-// The key name is not free-form: dashd accepts only store.EnvProfileKeys, the
+// The key name is not free-form: dashd accepts only secrets.EnvProfileKeys, the
 // canonical model-credential names, and rejects anything else with 400. A test
 // that invents a name is testing the allow-list, not the CRUD.
 const KEY = 'OPENAI_API_KEY';

@@ -241,7 +241,7 @@ func TestRefusedStrangerGetsTheHonestPage(t *testing.T) {
 // It posts nothing, deliberately: the handler has a TOCTOU fast path that
 // answers "username taken" before it ever writes, so a form post proves that
 // check and not this ordering. writeWorld is the unit that owns the guarantee,
-// and moving store.SetUsername back above its batch turns this red.
+// and moving acl.SetUsername back above its batch turns this red.
 func TestALostRaceForAFolderLeavesTheCallerUnnamed(t *testing.T) {
 	db := testDB(t)
 	seedStranger(t, db, "github:new", "approved")

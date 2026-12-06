@@ -46,7 +46,7 @@ func (s *Store) CancelTask(ctx context.Context, id string, ev audit.Event) error
 	})
 }
 
-// ResumeTask moves a paused task back to active; store.ResumeTaskInto decides
+// ResumeTask moves a paused task back to active; tasks.ResumeTaskInto decides
 // what happens to its next fire time. ErrTaskMissing means no such task.
 func (s *Store) ResumeTask(ctx context.Context, id string, ev audit.Event) error {
 	return s.taskTransition(ctx, ev, func(ws *store.WriteSet) error {

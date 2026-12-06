@@ -17,7 +17,7 @@
 # including surrogate OAuth (EXTENDING.md). Neither mode exposes tokens to the agent.
 #
 # THE TOKEN DOES NOT GO IN THE HOST .env. `readSecrets` passes only
-# `store.EnvProfileKeys` (the model credentials) into a container, so a
+# `secrets.EnvProfileKeys` (the model credentials) into a container, so a
 # GH_TOKEN there reaches nothing.
 #
 # SCOPE THE PAT. An `acl` row refuses a tool; only the token bounds what that

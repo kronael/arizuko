@@ -8,9 +8,9 @@ import (
 
 // SecretKey names a stored secret without its value. The /dash/me surfaces
 // mirror GitHub SSH keys — names visible, secrets opaque — so these reads take
-// the key and the date and never touch the value attribute. store.ListSecrets
+// the key and the date and never touch the value attribute. secrets.ListSecrets
 // answers the same question but decrypts every row on the way out, which is
-// authority this page has no use for; store.SecretKeysIn leaves the sealed blob
+// authority this page has no use for; secrets.SecretKeysIn leaves the sealed blob
 // in the engine by projecting it away.
 type SecretKey struct {
 	Key       string `json:"key"`

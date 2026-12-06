@@ -21,7 +21,7 @@ type RouteView struct {
 	ShadowedBy int64  `json:"shadowed_by,omitempty"` // id of an earlier rule that intercepts this one (first-match-wins)
 }
 
-// Describe annotates routes (assumed in seq order, as store.ListRoutes returns)
+// Describe annotates routes (assumed in seq order, as routes.ListRoutes returns)
 // with derived fields. Shadow detection simulates each rule's representative
 // message against the earlier rules: if an earlier rule already matches it,
 // this rule is unreachable for that traffic and would never fire — verify

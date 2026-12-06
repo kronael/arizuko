@@ -24,7 +24,7 @@ type admin struct {
 // inviteCreatedJSON is the CREATE-only shape: the read shape
 // (resources.InvitesRow, which has no token field) plus the raw bearer,
 // returned exactly once (mirrors route_tokens' issue verbs). The bearer never
-// lives on store.Invite (I1) — the caller that just minted it passes it in
+// lives on invites.Invite (I1) — the caller that just minted it passes it in
 // separately.
 type inviteCreatedJSON struct {
 	resources.InvitesRow

@@ -124,7 +124,7 @@ func TestMembership_TransitiveCycleIsRefused(t *testing.T) {
 }
 
 // putEdge writes one edge the way routd's agent-facing grant does: through
-// store.PutMembershipInto on a batch of its own. One edge per batch is what
+// acl.PutMembershipInto on a batch of its own. One edge per batch is what
 // production issues — the walk that refuses a cycle reads landed edges, so a ring
 // built inside ONE batch is a shape no caller produces and no walk can see.
 func putEdge(t *testing.T, db *DB, child, parent, addedBy string) error {

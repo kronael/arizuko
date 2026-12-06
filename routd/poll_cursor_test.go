@@ -57,7 +57,7 @@ func fedIDs(t *testing.T, db *DB, jid string) []string {
 // advance may name.
 //
 // MUTATION TARGET: in routd/loop.go's advance, record core.NowTS() — or the
-// chat's newest message — instead of store.MessageCursor(last). Both step over
+// chat's newest message — instead of messages.MessageCursor(last). Both step over
 // every message that arrived after the batch was read, and this goes red saying
 // the arrival was consumed without ever being fed.
 func TestAdvanceRecordsTheBatchItFedAndNotTheClock(t *testing.T) {
@@ -94,7 +94,7 @@ func TestAdvanceRecordsTheBatchItFedAndNotTheClock(t *testing.T) {
 // chat on krons. A cursor that named only the instant would skip the second of
 // every such pair, because the loop compares `> cursor`.
 //
-// MUTATION TARGET: make store.MessageCursor answer core.TS(m.Timestamp) alone.
+// MUTATION TARGET: make messages.MessageCursor answer core.TS(m.Timestamp) alone.
 // SetAgentCursor refuses a bare instant outright, so the advance fails and the
 // first assertion goes red; drop RequireMessageCursor as well and the second
 // does, with the sibling message silently consumed.

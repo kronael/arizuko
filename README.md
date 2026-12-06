@@ -154,7 +154,7 @@ folder answers. `runed` boots one KVM guest per turn. `authd` owns signing
 keys and serves tokens. The operator CLI can also sign a folder-scoped bearer.
 Adapters and web chat call `routd` over HTTP. The scheduler calls
 routd's ingest function in-process. Store clients use separate keys on one
-server. Each key reaches the owner prefixes declared in `store.StoreReach`.
+server. Each key reaches the owner prefixes declared in `schema.StoreReach`.
 [ARCHITECTURE.md](ARCHITECTURE.md#where-a-change-lands) draws the repository
 map, the table owners and the turn from start to end. Each chat platform has
 its own adapter daemon: [EXTENDING.md](EXTENDING.md#verb-support-matrix) lists

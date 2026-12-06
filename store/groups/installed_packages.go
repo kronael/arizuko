@@ -7,7 +7,7 @@ package groups
 // (folder_scope.go).
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd). The folder leads the
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd). The folder leads the
 // coordinate so a group's installs are a subtree (BUGS F30); folder "" is
 // instance-wide and a legal coordinate.
 //

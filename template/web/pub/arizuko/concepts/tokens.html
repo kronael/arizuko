@@ -100,7 +100,7 @@
       <dt>An operator over REST or the CLI</dt>
       <dd><code>arizuko token issue</code>, the REST route behind OAuth, or a <code>dashd</code> button creates the same token for a folder. <a href="../reference/tokens.html">reference / tokens</a> has the exact signatures.</dd>
     </dl>
-    <p>Both paths use the same writer, <code>store.InsertRouteToken</code>, with the same row shape and the same audit trail. The raw token is returned exactly once, and the store keeps only its sha256. If you lose the token, issue a new one.</p>
+    <p>Both paths use the same writer, <code>routes.InsertRouteToken</code>, with the same row shape and the same audit trail. The raw token is returned exactly once, and the store keeps only its sha256. If you lose the token, issue a new one.</p>
     <p>A new folder gets no chat token automatically. A folder gets a token when someone calls <code>issue_chat_link</code> for it. So unused folders do not collect live URLs.</p>
     <p>Both ways of creating a token take an optional <code>context</code>, the instructions per link described above. <a href="../reference/tokens.html#link-context">reference / tokens</a> has the column shapes and the <code>&lt;link-context&gt;</code> contract.</p>
 
@@ -130,7 +130,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/tokens.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-10-28">2026-10-28</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-13">2026-11-13</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

@@ -279,7 +279,7 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("GroupFolders through the reader: %v", err)
 	}
 	// routd's own boot seeds the group a new instance is born with, so a fresh
-	// endpoint holds `main` before this test adds anything (store.SeedDefaultGroup).
+	// endpoint holds `main` before this test adds anything (folders.SeedDefaultGroup).
 	if len(groupFolders) != 2 || groupFolders[0] != "acme" || groupFolders[1] != folders.DefaultFolder {
 		t.Fatalf("the reader answers %v, want [acme %s]", groupFolders, folders.DefaultFolder)
 	}
@@ -397,7 +397,7 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 		t.Fatal("dashd's storage layer is nil over the endpoint; every page would banner")
 	}
 	// `acme` above plus `main`, which routd's own boot seeds into an empty
-	// groups table (store.SeedDefaultGroup).
+	// groups table (folders.SeedDefaultGroup).
 	if folders, err := ds.GroupFolders(); err != nil || len(folders) != 2 {
 		t.Fatalf("GroupFolders = %v (err=%v), want the two groups routd holds", folders, err)
 	}
@@ -419,7 +419,7 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("CreateTask through the layer: %v", err)
 	}
 	// routd's boot seeds `main`'s default tasks, so the one just created is
-	// among them rather than alone (store.SeedDefaultGroup).
+	// among them rather than alone (folders.SeedDefaultGroup).
 	var found bool
 	tasks := tasks.ListTasks(st, "", true)
 	for _, task := range tasks {

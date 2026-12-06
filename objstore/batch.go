@@ -55,7 +55,7 @@ const (
 )
 
 // Write is one mutation, with the condition it must satisfy. Attrs and Remove
-// are one statement on every engine; store.RepromptOnboarding clears five
+// are one statement on every engine; onboarding.RepromptOnboarding clears five
 // attributes together because a reset that left one behind would re-greet the
 // chat forever (BUGS O1).
 type Write struct {

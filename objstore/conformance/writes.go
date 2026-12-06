@@ -14,7 +14,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// onboarding is the entity the removal body writes: store.RepromptOnboarding's
+// onboarding is the entity the removal body writes: onboarding.RepromptOnboarding's
 // row, whose five-attribute reset is the reason Update has a REMOVE half.
 const onboarding = "onboarding"
 
@@ -46,7 +46,7 @@ func init() {
 }
 
 // RemovalTakesTheAttributeAwayRatherThanEmptyingIt is
-// store.RepromptOnboarding, whose comment says what a partial reset costs:
+// onboarding.RepromptOnboarding, whose comment says what a partial reset costs:
 // after the fold the observer only advances a row with `user_sub IS NULL`, so a
 // reset that left one of the five attributes behind would re-greet the chat and
 // then never admit it (BUGS O1).
@@ -241,7 +241,7 @@ func CountersAreACompareAndSwapProtocol(t *testing.T, newStore Factory) {
 // store/invites/invites.go:265 increments `used_count` and writes the redemption, ACL
 // and audit state in the SAME transaction. A counter helper that committed only
 // the counter would burn an invite with no grant — the failure
-// store.RestoreInvite exists to compensate for across two databases, by
+// invites.RestoreInvite exists to compensate for across two databases, by
 // decrementing after the fact. Inside one store the compensation is
 // unnecessary: the companions ride in the protocol's own batch.
 //
@@ -386,7 +386,7 @@ func OrderedWidthsAreRefusedRatherThanMisSorted(t *testing.T, newStore Factory) 
 		map[string]string{"at": short})
 }
 
-// AMergeKeepsWhatTheWriterDidNotName is store.SetSecret, and it is the body that
+// AMergeKeepsWhatTheWriterDidNotName is secrets.SetSecret, and it is the body that
 // goes red for the shortcut a review nearly shipped.
 //
 // A secrets item carries six attributes and has TWO writers. The metadata upsert
@@ -490,7 +490,7 @@ func AMergeKeepsWhatTheWriterDidNotName(t *testing.T, newStore Factory) {
 	}
 
 	// The REMOVE half travels with the merge, so a window that ends and the
-	// folder that held it land together (store.BumpEngagement).
+	// folder that held it land together (chats.BumpEngagement).
 	if !commit(t, s, ctx, objstore.Write{
 		Op: objstore.Merge, Entity: secrets, Key: fresh,
 		Attrs:  map[string]string{"value": "v2:fourth"},
@@ -526,7 +526,7 @@ func AMergeKeepsWhatTheWriterDidNotName(t *testing.T, newStore Factory) {
 
 // AnOpenWithNothingToChangeCreatesTheItem is the write whose whole content is
 // the item's existence: a Merge that names no attribute, no initial value and
-// no removal. `store.PutMessage` sends one per message — a chat that carries no
+// no removal. `messages.PutMessage` sends one per message — a chat that carries no
 // real inbound is OPENED and nothing more (`store/messages/messages.go`) — and it rides
 // in the batch that writes the message, so a driver that refuses it takes every
 // reply with it.

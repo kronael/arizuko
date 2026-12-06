@@ -966,7 +966,7 @@ inside itself, and a human answers for every call it makes. Approval is what a
 person controls there, and the grant is not. `role:member` carries the other
 half: a skip-approval row, which is `hold:mcp:<tool>` at `deny`, for each messaging verb
 and for the reads that every turn mounts. The agent therefore still answers a
-message and reads its own notes without asking anyone. `store.SeedRoutdFloor`
+message and reads its own notes without asking anyone. `folders.SeedRoutdFloor`
 writes both halves. The test `TestWorld_HoldsOnlyWhatAPersonShouldSee` in
 `routd` fails if a new tool lands on the wrong side of that line.
 

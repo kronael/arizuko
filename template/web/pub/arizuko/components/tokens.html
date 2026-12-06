@@ -83,7 +83,7 @@ POST /hook/&lt;token&gt;             &rarr; one inbound at the JID; 204; no repl
       routd      (route + spawn the agent; SSE replies only for /chat/)</code></pre>
     </div>
 
-    <p>routd handles issuance. The MCP tools <code>issue_chat_link</code> and <code>issue_webhook</code> and the REST endpoints <code>POST /v1/route_tokens/chat</code> and <code>POST /v1/route_tokens/hook</code> all call one writer, <code>store.InsertRouteToken</code>. webd never writes the table, and routd never serves the <code>/chat/</code> or <code>/hook/</code> URLs.</p>
+    <p>routd handles issuance. The MCP tools <code>issue_chat_link</code> and <code>issue_webhook</code> and the REST endpoints <code>POST /v1/route_tokens/chat</code> and <code>POST /v1/route_tokens/hook</code> all call one writer, <code>routes.InsertRouteToken</code>. webd never writes the table, and routd never serves the <code>/chat/</code> or <code>/hook/</code> URLs.</p>
 
     <h2>Grants decide who can create a token</h2>
     <p>The <a href="../concepts/grants.html">grants</a> of the caller limit the folders it can create tokens for. The default role cannot create a public endpoint, so a plain folder cannot create one at all. It needs <code>/root</code> or a delegated <code>mcp:issue_*</code> row, and the scope glob of the row decides the reachable folders. Over REST, the target must equal <code>owner_folder</code> or be below it. The <code>owner_folder</code> of the row records the folder of the issuer, not the JID target, and a revoke requires admin on <code>owner_folder</code>.</p>

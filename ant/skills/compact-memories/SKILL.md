@@ -109,7 +109,7 @@ own keeps. ALWAYS run the step after the compaction, whatever its outcome.
 
 ## Cron
 
-Five tasks per group, seeded at creation (`store.SeedDefaultTasks`), each
+Five tasks per group, seeded at creation (`tasks.SeedDefaultTasks`), each
 `context_mode: isolated` with `owner` and `chat_jid` the folder itself. Check
 the existing tasks before adding one.
 

@@ -49,7 +49,7 @@ type turnMCP struct {
 // putAgentMessage is the one write by which an agent turn starts another turn:
 // `send` to a group and `inject_message`. The row is one hop further from a
 // person than the turn's furthest input, read from the turn's saved input so a
-// retry or a restart counts the same; a row that reaches store.MaxHops is
+// retry or a restart counts the same; a row that reaches messages.MaxHops is
 // refused (BUGS L807).
 func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 	hops := 0

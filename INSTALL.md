@@ -674,7 +674,7 @@ RUNED_ROOTFS_DIR=/srv/data/arizuko_<name>/images/rootfs-<hash>
 
 The model keys that arizuko accepts are `ANTHROPIC_API_KEY`,
 `ANTHROPIC_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `OPENAI_API_KEY` and
-`CODEX_API_KEY`, see `store.EnvProfileKeys`. The default agent harness is Claude
+`CODEX_API_KEY`, see `secrets.EnvProfileKeys`. The default agent harness is Claude
 Code. `ARIZUKO_BACKEND=codex` or `pi` selects another supported backend.
 All three use the same arizuko tools and explicit delivery. The agent image
 includes their CLIs.

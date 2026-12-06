@@ -6,7 +6,7 @@ depends: [../5/33-paths-roles]
 # specs/15/h — the authorization cache: resolve at mint, revoke from the issued set
 
 `auth.Authorize` re-derives a principal's grants on every call, walking the
-membership graph through `store.Ancestors` (`auth/authorize.go:134`, `:308`),
+membership graph through `acl.Ancestors` (`auth/authorize.go:134`, `:308`),
 and `routd/sibling_db.go:312` walks it again to ask whether a caller is an
 operator. This spec records the optimisation that moves that work to token-mint
 time, and the reason it is not scheduled.

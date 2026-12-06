@@ -51,7 +51,7 @@ func (d *DB) EnvProfileSecrets(userSub string) map[string]string {
 // grant marks readable from the agent's own shell — ONLY granted keys, never
 // the whole set, the EnvProfileSecrets discipline. Env-profile keys are dropped
 // even when granted: they already have a path, and the store rejects folder
-// scope for them. A store.SharedShellKeys key is only the `.env` value its daemon
+// scope for them. A secrets.SharedShellKeys key is only the `.env` value its daemon
 // uses; a user or folder row of that name is ignored. policy is the folder's
 // own, from FolderPolicy.
 func (d *DB) ShellEnvSecrets(policy auth.Policy, folder, userSub string) (map[string]string, error) {

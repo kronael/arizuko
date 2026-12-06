@@ -67,7 +67,7 @@ MCP-driven control, one-shot per outbound message:
 
 routd reaches both endpoints through `SetSuggestions` and `SetName` of `chanreg.HTTPChannel`. slakd is the only adapter that implements them.
 
-Pane reads open the owner of routd (`store.OpenOwner(store.OwnerRoutd)`) for `pane_sessions`. routd owns that table, and pane writes go over HTTP (`POST /v1/pane`). The store server is the target, and no path is configured.
+Pane reads open the owner of routd (`store.OpenOwner(schema.OwnerRoutd)`) for `pane_sessions`. routd owns that table, and pane writes go over HTTP (`POST /v1/pane`). The store server is the target, and no path is configured.
 
 ## Dependencies
 

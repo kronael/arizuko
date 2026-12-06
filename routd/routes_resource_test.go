@@ -572,7 +572,7 @@ func TestRouteContainment_OwnObserveFragment(t *testing.T) {
 }
 
 // A chat_jid=web:* rule can never fire — the gateway addresses a web JID
-// directly, so resolve() never consults the table for one. store.AddRoute has
+// directly, so resolve() never consults the table for one. routes.AddRoute has
 // refused it since the rule existed, but the resreg face wrote `routes` on its
 // own tx and carried no guard, so the agent's add_route and set_routes accepted
 // a rule that did nothing while inspect_routing annotated it as governing

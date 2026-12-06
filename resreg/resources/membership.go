@@ -82,7 +82,7 @@ func init() {
 }
 
 // noMembershipCycle refuses a manifest whose edges make a principal its own
-// ancestor: the same walk store.AddMembership runs (objstore.Reachable), over
+// ancestor: the same walk acl.AddMembership runs (objstore.Reachable), over
 // the MANIFEST's graph alone, since an apply wipes the projection before it
 // writes. The pairing edges the RowFilter excludes are outside this graph by
 // the same declaration (resreg/README.md). It runs BEFORE the wipe; an apply has no

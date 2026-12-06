@@ -8,7 +8,7 @@ package schema
 // folder_scope.go's purge does not look.
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd). The id is the coordinate;
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd). The id is the coordinate;
 // every other selection is a partition read with a filter. There is no
 // item→struct reader here: the struct is routd's PendingAction, with three
 // fields derived from `args` that no item carries.

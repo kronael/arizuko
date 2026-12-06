@@ -271,7 +271,7 @@ Installation is an operator action that approves service scopes, store reach
 and host mounts. A group-scoped selection cannot provision an instance service
 or acquire instance credentials. Packages cannot install ACL rows.
 Generated env files contain only approved keys and enrolled credentials.
-Preserve runed's `store.EnvProfileKeys` projection and exclusion of `SECRETS_KEY`.
+Preserve runed's `secrets.EnvProfileKeys` projection and exclusion of `SECRETS_KEY`.
 Multi-account adapters retain explicit identities and scoped env files.
 
 `installed_packages` remains the selection and ownership record.
@@ -306,11 +306,11 @@ optional rows ◄── existing resource writers ◄─────────
 Current enrollment at `cmd/arizuko/store.go:177-178`:
 
 ```go
-for _, daemon := range slices.Sorted(maps.Keys(store.StoreReach)) {
-    prefixes := store.StoreReach[daemon]
+for _, daemon := range slices.Sorted(maps.Keys(schema.StoreReach)) {
+    prefixes := schema.StoreReach[daemon]
 ```
 
-Proposed: generation derives `store.StoreReach` from approved installed
+Proposed: generation derives `schema.StoreReach` from approved installed
 manifests before this loop. The declaration parser stays outside `store` to
 avoid an import cycle: resreg already imports store.
 Keep the policy and key writer at `cmd/arizuko/store.go:126` and

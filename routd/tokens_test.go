@@ -37,7 +37,7 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 	}
 
 	// A delivery token still resolves. The two kinds have one minter each
-	// (store.IssuePairingLink / store.MintRouteTokenInto) so a pairing can be
+	// (onboarding.IssuePairingLink / routes.MintRouteTokenInto) so a pairing can be
 	// minted from onbod's process too; kind-scoping is what keeps them apart.
 	ctx := context.Background()
 	ws := &store.WriteSet{}

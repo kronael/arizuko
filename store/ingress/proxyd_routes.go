@@ -4,7 +4,7 @@ package ingress
 // reverse-proxy route, addressed by its path.
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd); a second spelling selects
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd); a second spelling selects
 // nothing, silently. The path is the coordinate, so the whole read comes back
 // in `ORDER BY path`; proxyd snapshots it and longest-prefix-matches in Go.
 //

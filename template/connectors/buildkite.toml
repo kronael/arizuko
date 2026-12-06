@@ -7,7 +7,7 @@
 # could never run for exactly that reason (BUGS L132).
 #
 # THE TOKEN DOES NOT GO IN THE HOST .env. `readSecrets` passes only
-# `store.EnvProfileKeys` (the model credentials) into a container, so a
+# `secrets.EnvProfileKeys` (the model credentials) into a container, so a
 # BK_TOKEN in .env reaches nothing. A capability credential lives in the
 # `secrets` table and reaches a connector through the broker, per call:
 #

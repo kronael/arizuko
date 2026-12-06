@@ -60,7 +60,7 @@ func aclRowCount(t *testing.T, db *DB, scope string) int {
 	}
 	for _, r := range allRows {
 		// Exclude the seeded role:* infrastructure — role:operator's root grant
-		// and role:member's messaging floor, both from store.SeedRoutdFloor.
+		// and role:member's messaging floor, both from folders.SeedRoutdFloor.
 		// These helpers assert what a REST/MCP WRITE produced, not the floor.
 		if strings.HasPrefix(r.Principal, "role:") {
 			continue

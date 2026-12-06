@@ -32,7 +32,7 @@ func TestFeature_IntegrationPlumbing(t *testing.T) {
 	})
 }
 
-// TestStore_WebRouteInventory covers store.AllWebRoutes — the whole-table
+// TestStore_WebRouteInventory covers ingress.AllWebRoutes — the whole-table
 // snapshot proxyd reads before matching a request. proxyd does the
 // longest-prefix match itself, in Go, over that snapshot (proxyd/main.go:159),
 // so the ordering this asserts is the contract and there is no SQL matcher.

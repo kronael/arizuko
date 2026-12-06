@@ -21,8 +21,8 @@ Line counts are production lines.
 
 1. auth re-declares store's ACL spellings: `HoldPrefix`, `EffectSkipApproval`,
    `EffectHoldBlock`, `ShellEnvPrefix` and the test-only `ExtScopePrefix`
-   (`auth/authorize.go:603-650`). Cut: callers name `store.HoldPrefix`,
-   `store.EffectDeny`, `store.EffectAllow`, `store.ShellEnvPrefix`; the hold
+   (`auth/authorize.go:603-650`). Cut: callers name `acl.HoldPrefix`,
+   `acl.EffectDeny`, `acl.EffectAllow`, `acl.ShellEnvPrefix`; the hold
    note moves to `store/acl/acl.go`. About 30 lines; 74 test sites in 16 files.
    Owner call: the "skip approval" and "hold block" names were kept so the
    operator wording and the wire spelling stay side by side.
@@ -61,12 +61,12 @@ Line counts are production lines.
    `POST /v1/tasks/runlog` (`routd/server.go` `handleTaskRunLog`,
    `taskRunLogBody`), `POST /v1/tasks/{id}/reschedule` (`handleTaskReschedule`,
    `rescheduleBody`) and `GET /v1/tasks/runs` (`routd/tasks_http.go`
-   `handleAllRunLogs`, `store.AllRunLogs`). The scheduler runs inside routd
+   `handleAllRunLogs`, `tasks.AllRunLogs`). The scheduler runs inside routd
    (`routd/schedule.go` `ScheduleLoop` calls `RecordTaskRun` and
    `RescheduleTask` in-process), and `git grep` finds no client of any of the
    three paths outside `routd/server.go` and `routd/tasks_test.go`. dashd reads
    `GET /v1/tasks/{id}/runs` only. Cut: drop the three paths and
-   `store.AllRunLogs`. About 95 lines; `routd/tasks_test.go` loses its tests of
+   `tasks.AllRunLogs`. About 95 lines; `routd/tasks_test.go` loses its tests of
    them; three rows of `routd/README.md`.
 2. routd serves `GET /v1/web_routes/owner` (`routd/web_routes_http.go`
    `handleWebRouteOwner`). No caller in the repository; `WebRouteOwner` stays
@@ -135,8 +135,8 @@ so none was built. Line counts are production lines the cut removes.
    Cut: dashd calls the resource. About 100 lines. Contract change: dashd's
    cancel keeps the row as `cancelled`, the resource's cancel deletes it.
 2. proxyd's dashboard creates and deletes routes through its own forms
-   (`proxyd/dash.go:39-104,139-150`, `store.CreateProxydRoute`,
-   `store.DeleteProxydRoute`) beside the `proxyd_routes` resource, and the create
+   (`proxyd/dash.go:39-104,139-150`, `ingress.CreateProxydRoute`,
+   `ingress.DeleteProxydRoute`) beside the `proxyd_routes` resource, and the create
    path skips `validateRoute`. This is `L917` item 12. Cut: drop the write half
    of the page; the resource and `arizuko` CLI stay. About 100 lines.
 3. onbod's onboarding page adds and deletes `routes` rows directly
@@ -218,7 +218,7 @@ Deleting a file in a live share is the operator's step.
 ## L978 — routd refuses to save a pending turn and names no error (2026-11-29, open — cause unmeasured)
 
 `routd/turn_control.go` `savePending` returns
-`save pending turn <id> refused: <nil>` when `store.SavePendingTurn` answers
+`save pending turn <id> refused: <nil>` when `turns.SavePendingTurn` answers
 `ok=false, err=nil`. That is a refused guarded write, and the line does not say
 which guard refused it. The batch has three: the group item is present, no
 `turn_contexts` item exists for the turn id, and the chat's agent cursor equals
@@ -1365,7 +1365,7 @@ table only grows: no row expires. `warnStrandedRows` only logs.
 ## ✅ FIXED 2026-11-13 32a25d5c0 L830 — every web chat view and SSE connect reads one `turn_context` per past turn (2026-11-13)
 
 MEASURED 2026-11-13 by source at v0.75.11 (`cf4d6b62c`): `webd/route_token.go:142`
-(chat JSON view) and `:470` (topic SSE connect) call `store.ActiveProgress`
+(chat JSON view) and `:470` (topic SSE connect) call `messages.ActiveProgress`
 (`store/messages/messages.go:551`). It reads the chat's status rows, then does one keyed
 `turn_context` read for every distinct turn among them before it looks at the
 row's phase. A turn that ended left its row `cleared` (or `final`), and the
@@ -1706,9 +1706,9 @@ MEASURED on sloth 2026-11-10: `arizuko group -i sloth ungrant folder:coach coach
 answered `Failed: ungrant: unknown action "codex" — one of admin, *, ...`.
 Eleven rows `folder:<f> codex <f> allow` (written 2026-11-08) were in the
 store; no code reads action `codex`, and the operator CLI could not remove
-them. They were deleted with a scratch program calling `store.RemoveACLRow`.
+them. They were deleted with a scratch program calling `acl.RemoveACLRow`.
 `cmd/arizuko/main.go` `runUngrant` calls `checkGrantRow`, which validates the
-action vocabulary through `store.ValidateACLAction`. That check is right for a
+action vocabulary through `acl.ValidateACLAction`. That check is right for a
 grant (never write a row the evaluator cannot use) and wrong for a revoke: a
 row that exists must always be removable.
 
@@ -2247,7 +2247,7 @@ The fixture values and case comments do not describe the current deployment.
 Source check at `02b6f19a91647ed69669a891ac353bb868a16fc6`:
 `handleGroupCreate` checks `requireAdmin` on the new folder at
 `dashd/groups_admin.go:91`. It calls `CreateGroupWithAdmin` at
-`dashd/groups_admin.go:136`. That writer calls `store.AdminGrantWrite` at
+`dashd/groups_admin.go:136`. That writer calls `acl.AdminGrantWrite` at
 `dashd/dashstore/groups.go:64` and writes through `SeedMemberRole` without a
 policy version. `AdminGrantWrite` grants `admin` on `<folder>/**`.
 A caller holding `admin` on `a/*` without the grant option can create `a/x`
@@ -2638,7 +2638,7 @@ issue") is stored with `verb=message`, `is_observed=1`, `routed_to=sloth/morha`,
 and no turn ran. gitd's login `sloth-goth` was verified at 21:48:52 and the
 mention regex matches the body. `gitd/event.go:477-479` turns every `mention`
 outside a PR into `message` (from `cf04b1c1e`), and
-`store.GitHubSourceRoutes` (`store/ingress/github_sources.go:143`) seeds a mention
+`ingress.GitHubSourceRoutes` (`store/ingress/github_sources.go:143`) seeds a mention
 trigger for `pr/*` only. Owner ruling 2026-11-04: every mention counts — issues,
 projects, tasks, CI text — anywhere a person writes `@<login>`.
 
@@ -2710,7 +2710,7 @@ W43 ran both.
 
 MEASURED 2026-11-03 on sloth: `routd.scheduled_tasks` item `macrohype-monitor`
 (package `terminal-agent`, folder `sloth/trading`, cron `0 */3 * * *`, written
-2026-10-28 by `arizuko package sync`) carried no `next_run`. `store.DueTasks`
+2026-10-28 by `arizuko package sync`) carried no `next_run`. `tasks.DueTasks`
 skips an item whose `next_run` is absent, so the task sat `active` for six days
 and never fired. Every other active cron row on sloth and krons had one.
 The resreg entity path (`resreg/entity.go` `itemFor`, the one writer package
@@ -2718,7 +2718,7 @@ sync and `rows apply` share) stores the row as the manifest states it, and the
 manifest states no `next_run`.
 
 **Fix:** the `scheduled_tasks` `BeforeInsert` hook seeds `next_run` from `cron`
-through `core.NextRun`. Live row repaired through `store.RescheduleTask`:
+through `core.NextRun`. Live row repaired through `tasks.RescheduleTask`:
 `macrohype-monitor` now holds `2026-11-03T21:00:00Z`; krons had none to repair.
 Measured: `resreg/resources/scheduled_tasks_test.go::TestApplySeedsNextRunFromCron`
 fails without the hook (`next_run = <nil>`).
@@ -4755,7 +4755,7 @@ that skips the sender reports a healthy chat.
   2. **The first group reply can leave through the wrong bot.** Three adapters
      share `telegram:group/` (`telegram`, `jynx`, `atlas`). `chanDeliverer.resolveEntry`
      picks the one named by `messages.source` of the latest non-bot inbound
-     (`store.LatestSource`), else `chanreg.ForJID`. Measured on the live store:
+     (`messages.LatestSource`), else `chanreg.ForJID`. Measured on the live store:
      `LatestSource("telegram:group/5012430759")` is `"telegram"` — the main bot,
      stamped before the consolidation — and every newer row is a cron row with an
      empty `source`, which the query skips. So a send into that chat before the
@@ -4847,7 +4847,7 @@ enough to meet a container restart, a timeout, or an OOM.
 `6/23` §"Tier placement": *"Env-profile rows remain for the BYOC case, but they resolve
 INTO a gateway virtual key rather than into container env."*
 
-`runed/secrets.go` `spawnSecrets` deletes every `store.EnvProfileKeys` entry the moment
+`runed/secrets.go` `spawnSecrets` deletes every `secrets.EnvProfileKeys` entry the moment
 `MODEL_GATEWAY_URL` is set. Nothing builds the translation — `routd/gateway.go` `mint`
 carries no provider credential, and a grep for a BYOC path into the gateway finds none.
 
@@ -5677,7 +5677,7 @@ frame wide.
 
 **Resolution is only for namespaces arizuko does not own — and this is ALREADY
 enforced.** `ROUTING.md:29-38`: web JIDs bypass the route table entirely
-(`web:<folder>` resolves through `GroupByFolder`), and `store.AddRoute` REJECTS a
+(`web:<folder>` resolves through `GroupByFolder`), and `routes.AddRoute` REJECTS a
 `chat_jid=web:*` predicate at insert time so the mistake fails loudly. The
 surfaces arizuko controls — web chat, `POST /mcp`, `arizuko talk` — state their
 destination and are authorized by grant, which is what `L139` shipped.
@@ -6053,7 +6053,7 @@ Both are behaviour changes on every turn on every instance, so neither ships
 inline. `5/B` and `5/F` are the specs to amend.
 
 - **RE-MEASURED 2026-09-21 at `b3b973e2`: the defect is CONFIRMED and proposal 1
-  is MIS-SCOPED in both directions.** `store.ObservedSince`
+  is MIS-SCOPED in both directions.** `feeds.ObservedSince`
   (`store/feeds/message_folders.go:337-356`) reads the observer's own folder with
   `is_observed` **Present** and each watched folder with **Absent**. There is no
   intra-folder primary read, so the hole is real.
@@ -6622,7 +6622,7 @@ The audit representation is readable through REST and MCP.
 An agent that expects a response can wait for a turn that never starts.
 
 To request another agent's work, call `send` with its bare group folder as
-`chatJid`. That path uses `store.PostGroup` and writes an inbound non-bot row.
+`chatJid`. That path uses `messages.PostGroup` and writes an inbound non-bot row.
 
 - **Severity:** medium — a successful platform delivery does not confirm an agent turn.
 - **Scope:** caller feedback for platform-chat sends.
@@ -6639,13 +6639,13 @@ To request another agent's work, call `send` with its bare group folder as
 
 Shipped with the `5/31` fold and named in the spec rather than hidden. A chat
 that (a) keeps messaging, (b) still routes nowhere, and (c) never redeems its
-pairing link is offered a fresh one every `store.PairingTTL` (10 min) — 144/day
+pairing link is offered a fresh one every `onboarding.PairingTTL` (10 min) — 144/day
 in the worst case. Before the fold it was greeted exactly once, ever, which was
 the permanent lockout `P1b` blocker 2 existed to remove; the trade is a live
 link the user can always get for a message the user cannot switch off.
 
 Two bounds already hold and are what make this a rate rather than a flood: the
-re-arm sits in `store.InsertOnboarding`, which only routd's route-MISS branch
+re-arm sits in `onboarding.InsertOnboarding`, which only routd's route-MISS branch
 calls, so a since-routed chat and a silent chat are BOTH never greeted again
 (this is what stopped the timer-only design from re-greeting three live krons
 group chats every ten minutes — see `5/31`).
@@ -6663,7 +6663,7 @@ matches it; what is open is a future policy choice, which is a backlog item.
 
 **Re-verified 2026-09-21 at `a388cad7` — the mechanism survived the DynamoDB
 move intact, and the question is still unanswered because nothing has asked
-it.** `store.InsertOnboarding` (`store/onboarding/onboarding.go:138`) is now two conditional
+it.** `onboarding.InsertOnboarding` (`store/onboarding/onboarding.go:138`) is now two conditional
 writes rather than SQL, but it re-arms on exactly the two bounds the entry
 credits: a create-if-absent (`Cond: ItemAbsent`), and on refusal an update that
 removes `prompted_at` only when `status = awaiting_message` AND
@@ -6787,7 +6787,7 @@ file in the tree (`audit/audit_log_test.go`) and no SQLite driver is linked at
 all. `dbRoutd`, `dbOnbod` and `dbRuned` do not exist: dashd holds an
 `objstore.Store` over routd's owner partition and reads it through
 `dashd/dashstore` (`6/37` step 1). The `runed.db` read the entry named is gone
-outright — `openSiblingOwner` is called once, for `store.OwnerOnbod`
+outright — `openSiblingOwner` is called once, for `schema.OwnerOnbod`
 (`dashd/main.go:263`).
 
 **Most of the pages it named already moved.** Routes, tasks and groups render
@@ -6992,7 +6992,7 @@ gap", and it is no longer blocked by anything.** `6/29`'s retained-page table
 promises "grants / ACL (rows, **edges, roles, principal-effective**)".
 `dashd/grants_admin.go` renders `acl` rows and consumes `acl_membership` as
 autocomplete only — the same two sites this entry named in August. Measured
-across the tree: `store.MemberEdges` and `store.ParentEdges` exist and are
+across the tree: `acl.MemberEdges` and `acl.ParentEdges` exist and are
 called by `onbod/main.go` (the person's own linked-accounts list) and by tests.
 No dashd handler calls either. So an operator still cannot answer "why does
 this Telegram account carry Alice's authority?", and the shipped spec says they
@@ -7006,7 +7006,7 @@ can.
 **MEASURED 2026-09-22: "not a redesign" was wrong, and the blocker is
 specific.** The store reads do exist. What does not is a way for dashd to make
 them, because `6/28` puts dashd's grants page on routd's `/v1` — reading
-`store.MemberEdges` from dashd would re-introduce exactly the cross-owner read
+`acl.MemberEdges` from dashd would re-introduce exactly the cross-owner read
 just removed from `dashd/invites.go`.
 
 routd's `acl_membership` resource declares **one action, delete**, and its
@@ -7164,7 +7164,7 @@ planted in one process's env, read from a sibling —
 So `cat /proc/1/environ` shows the credential on claude (`bash-scrub`), codex
 (`shell_environment_policy`) and pi (`{...process.env}` verbatim) alike. The
 one fix that holds is upstream of every harness: with `MODEL_GATEWAY_URL` set,
-`container.spawnSecrets` deletes every `store.EnvProfileKeys` entry, so no
+`container.spawnSecrets` deletes every `secrets.EnvProfileKeys` entry, so no
 model credential enters the container and `/proc` holds nothing (spec 6/23).
 
 **The fleet runs without it (measured 2026-09-21).** No live instance has a
@@ -7188,7 +7188,7 @@ the whole fleet, not an edge case.
   `OPENAI_API_KEY` / `CODEX_API_KEY` are deliberately not — the agent's own
   `/oracle` skill shells out to `codex` and probes exactly those two.
   `container/secret_scrub_test.go` pins the partition against
-  `store.EnvProfileKeys` across the language boundary. Echo defence only.
+  `secrets.EnvProfileKeys` across the language boundary. Echo defence only.
 - gateway withholding (`container.spawnSecrets`, 2026-09-05): the boundary,
   wherever a gateway is configured.
 - startup warning (2026-09-21, `b7d3b253`): `container.SpawnHoldsModelCredential`
@@ -8072,7 +8072,7 @@ one; two of the facts are gone and one table was missed.
 | fact                                  | tables today                                   | one-declaration shape                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "I post inbound as `service:<name>`"  | `compose.adapterDaemons`, `authd.serviceGrants` | a manifest key (`service: {scopes: [messages:write]}`); generate wires the key AND emits the scopes beside `AUTHD_SERVICE_KEYS` in authd's env, so authd becomes a reader of generate's output — the second reader at a different time and shape the CLAUDE.md rule allows — and `serviceGrants` keeps only authd's own row                                                                                                                  |
-| "these `.env` keys reach my env file" | `compose.daemonKeys`, `compose.foreignImages`  | a manifest key naming the keys (`env_file: [KEYS…]`), distinct from `env`, which provisions; `foreignImages` is the same key with `commonKeys` off. The redesign MUST keep two special cases or reopen closed bugs: runed's `store.EnvProfileKeys` (`M1`, the `/login` outage) and runed's NO `SECRETS_KEY` (`X3`) — a per-daemon list that a comment no longer guards is exactly how M1 happened. A daemon outside the declaration is refused, never handed `.env` |
+| "these `.env` keys reach my env file" | `compose.daemonKeys`, `compose.foreignImages`  | a manifest key naming the keys (`env_file: [KEYS…]`), distinct from `env`, which provisions; `foreignImages` is the same key with `commonKeys` off. The redesign MUST keep two special cases or reopen closed bugs: runed's `secrets.EnvProfileKeys` (`M1`, the `/login` outage) and runed's NO `SECRETS_KEY` (`X3`) — a per-daemon list that a comment no longer guards is exactly how M1 happened. A daemon outside the declaration is refused, never handed `.env` |
 | "show a hub tile"                     | `dashd/services.go`                            | derived from the `/dash/<name>/` rows in `proxyd_routes` (spec `6/28`: route entry IS registration), with the static list kept for core daemons only                                                                                                                                                                                                                                                                                       |
 
 `baseDaemons` (`cmd/arizuko/packages.go`) is the sixth copy. **The deferral is

@@ -4,7 +4,7 @@ package ingress
 // webhook delivery source, addressed by its source key.
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd). The source key,
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd). The source key,
 // "<kind>/<name>", is the string gitd resolves an inbound delivery by, so the
 // verification read is one exact key. ListGitHubSources scans the partition:
 // `owner_folder` is an attribute. Coordinate order IS `ORDER BY source`.

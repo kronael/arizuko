@@ -4,8 +4,8 @@ package onboarding
 // `onboarding_gates`: one item per unrouted chat waiting to be let in, and one
 // item per admission gate.
 //
-// The partition is store.OwnerOnbod because both tables are registered resreg
-// resources and resreg.SubsystemOnbod IS store.OwnerOnbod; a second spelling
+// The partition is schema.OwnerOnbod because both tables are registered resreg
+// resources and resreg.SubsystemOnbod IS schema.OwnerOnbod; a second spelling
 // would empty `arizuko dump` without any read failing. Every read examines
 // the whole collection (45 admission rows fleet-wide, 2026-09-07; no drainage
 // but DenyOnboarding), because eight of the ten reads select by an attribute.

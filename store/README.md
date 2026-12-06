@@ -6,7 +6,7 @@ The access layer for the tables the split topology shares.
 
 `store` is a library, not a daemon: the door onto one owner's tables plus the
 typed accessors over them. `served.go` is the only place that dials the
-instance's store server, and every other file here reads and writes through the
+instance's store server, and every package below reads and writes through the
 handle it answers.
 
 `ActiveProgress` reads the latest status of running or pending-retry turns.
@@ -15,11 +15,63 @@ limits. Web readers add active snapshots independently of those cursors.
 
 A provider refusal atomically stores its attempt, classification and reset with the pause and breaker state. Missing classifications remain unknown; invalid stored classifications return an error.
 
+## Layout
+
+| Package                                         | Holds                                                                                                                                                                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `store`                                         | the `*Store` handle and its doors: opening and preparing an owner, the write funnel, `WriteSet`, the audit glue, the keyring, the cursor transition, the work queue, the index migrations                     |
+| `store/schema`                                  | what is stored, with no I/O: entity names and owners, `KeySep` and the key builders other packages share, the ordered widths, the state indexes and their companion writes, the scope and folder-scope tables |
+| `store/acl`                                     | grants, membership edges, user profiles                                                                                                                                                                       |
+| `store/routes`                                  | routing rules, route tokens                                                                                                                                                                                   |
+| `store/chats`                                   | chats, sessions, reply state, system messages                                                                                                                                                                 |
+| `store/groups`                                  | groups, watchers, network rules, installed packages                                                                                                                                                           |
+| `store/tasks`, `store/secrets`, `store/invites` | scheduled tasks and their runs; sealed secrets, OAuth halves and the use log; invites and redemptions                                                                                                         |
+| `store/messages`                                | messages, the inbound queue, the archive import; the append batch                                                                                                                                             |
+| `store/turns`                                   | turn context, archive, control and results                                                                                                                                                                    |
+| `store/feeds`                                   | the projections of `messages` (folder feed, activity, delivery queue, attachment retry) and the scans over them                                                                                               |
+| `store/ingress`                                 | the tables satellite daemons read to accept outside traffic: gitd sources, googd Drive files, slakd panes, web and proxyd routes                                                                              |
+| `store/onboarding`                              | onboarding, gates, pairing                                                                                                                                                                                    |
+| `store/folders`                                 | the two operations that write every folder-scoped entity: seeding a folder and purging one                                                                                                                    |
+| `store/storetest`                               | the test openers and fixtures the entity packages' tests share; no production importer                                                                                                                        |
+
+Where a symbol goes:
+
+- **Every state index and every ordered width is declared in `store/schema`.**
+  `Store.Obj` wraps every handle with `schema.StateIndexes`, and writers in a
+  dozen packages write through `Obj` directly (`resreg.Apply`, `arizuko apply`,
+  onbod `writeWorld`). An index or a width declared in an entity package would
+  apply only in a process that links that package: a lost index on a live
+  write, with no error. So an attribute an index or a companion reads is a
+  `schema` constant.
+- **An attribute or key only one entity package uses stays unexported in it.**
+- **The root holds no entity logic**, and nothing in `store/schema` imports it.
+
+Each package imports only the ones above it, measured acyclic:
+
+```
+schema     <- core, objstore, retry
+store      -> schema
+chats, routes, acl, tasks, secrets, invites -> store, schema
+groups     -> acl, tasks
+messages   -> chats, routes, tasks
+turns      -> chats, groups, messages, tasks
+ingress    -> routes
+onboarding -> acl, messages, routes
+feeds      -> chats, messages, tasks, turns
+folders    -> groups, tasks, turns
+```
+
+An entity function takes the store as a parameter, after the context where it
+takes one: `messages.PutMessage(s, m)`, `chats.ChatItem(ctx, s, jid)`. A
+multi-table batch stays whole in one function in one package (§ Multi-table
+writes); the packages split its write builders and attribute names, never the
+batch.
+
 ## Every table is an entity
 
-`entities.go` names every table this package holds as an objstore entity,
+`schema/entities.go` names every table this package holds as an objstore entity,
 read and written through objstore's two primitives, so the package issues no
-statement of its own. Message search is not a table: `messages_scan.go` reads
+statement of its own. Message search is not a table: `feeds/messages_scan.go` reads
 `messages` and `message_folders` newest first, a page at a time, and routd
 matches each row (`routd/README.md` § Message search).
 
@@ -93,14 +145,14 @@ A write that spans two entities carries a security property, not tidiness.
 Each site below writes its parts in one guarded batch, or orders them so a
 partial run is safe, because a partial write escalates.
 
-| Site                                  | What a partial write would cost                                                                                                          |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| group delete, `DeleteGroup`           | a re-created folder inherits the last tenant's admin row                                                                                 |
-| invite redeem, `invites.go`           | without the conditional increment on `used_count`, redemption past `max_uses`                                                            |
-| world creation, onbod `writeWorld`    | admin on someone else's world; the group, edge and grant go in one batch whose create-if-absent on `groups` refuses a concurrent creator |
-| pairing, `RedeemPairing`              | two parents for one JID; the edge and the token delete go in one batch                                                                   |
-| `/always`, `routd/pending_actions.go` | an approved call with no rule, or a standing skip-approval rule with no approved call                                                    |
-| engagement, `SetEngagementAudited`    | a window with no audit row                                                                                                               |
+| Site                                             | What a partial write would cost                                                                                                          |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| group delete, `folders.DeleteGroup`              | a re-created folder inherits the last tenant's admin row                                                                                 |
+| invite redeem, `invites` `consumeInvite`         | without the conditional increment on `used_count`, redemption past `max_uses`                                                            |
+| world creation, onbod `writeWorld`               | admin on someone else's world; the group, edge and grant go in one batch whose create-if-absent on `groups` refuses a concurrent creator |
+| pairing, `onboarding.RedeemPairing`              | two parents for one JID; the edge and the token delete go in one batch                                                                   |
+| `/always`, `routd/pending_actions.go`            | an approved call with no rule, or a standing skip-approval rule with no approved call                                                    |
+| engagement, `routd/db.go` `SetEngagementAudited` | a window with no audit row                                                                                                               |
 
 **A batch stays inside one owner.** The driver names tables by owner, and one
 `TransactWriteItems` reaches one owner's tables. So invite redemption cannot
@@ -110,11 +162,11 @@ race cannot become a lost decrement.
 
 **A group delete is a purge.** `groups` goes first, which makes the folder
 unreachable. A failure part-way leaves rows nothing can find, and the next run
-collects them. `folder_scope.go` lists every scope that confers on a folder or
+collects them. `schema/folder_scope.go` lists every scope that confers on a folder or
 routes into it once, a completeness test walks the schema, and nothing relies
 on a cascade. A purge keeps history: `messages`, `audit_log`, `secret_use_log`,
 `session_log`, `task_run_logs` and `turn_archive` keep the old folder name for
-forensics, and `folderScopeKeep` names the reason for each.
+forensics, and `FolderScopeKeep` names the reason for each.
 
 **Membership is a graph, not a tree.** `acl_membership` edges form a DAG; a
 parent need not be a path prefix of its child.
@@ -202,27 +254,27 @@ policy is written:
 - `OwnerDriver(owner) (Driver, func() error, error)` — the driver plus the close
 - `PrepareOwner(ctx, d, owner, extra…)` — makes what one owner serves; the
   OWNER daemon calls it at boot, a reader never does
-- `EnsureEntities(ctx, d, owner)` — the entity set that owner holds
+- `EnsureEntitySet(ctx, d, owner, entities…)` — exactly the entities named, plus the owner's counters and version marker
 - `TestNamespace()`, `TestOwner(owner, extra...)` — one test's own private table
   namespace, and the release that drops it
 - `NewOver(obj objstore.Store) *Store` — wrap a handle
 
-Primary methods (by domain):
+Entity functions, by package (each takes the `*Store`):
 
-- Messages: `PutMessage`, `NewMessagesForChat`, `MessagesSince`, `CompleteAttachments`, `MarkMessagesErrored`, `LatestSource`
-- Groups: `PutGroupRow`, `DeleteGroup`, `AllGroups`, `GroupByFolder`, `SetGroupSettings`
-- Sessions: `GetSession`, `SetSession`, `EnsureTopicLineage`, `ForkTopic`, `TopicLineage` — the run history is runed's, over its own `/v1`
-- Sticky: `StickyPins` (both at once), `SetStickyGroup`, `SetStickyTopic`
-- People: `CreateUserProfile`, `Username`, `SetUsername`, `ProfileNames`, `UserCap`, `SetUserCap` — one item per sub in `user_profiles`. Account linking lives in authd (`auth_users` + `oauth_identities`), not here.
-- ACL: `AddACLRow`, `RemoveACLRow`, `ListACL`, `ACLRowsFor`, `ACLWildcardRows` (scope listing is `auth.UserScopes` — a projection of these, not a second query)
-- Membership: `AddMembership`, `RemoveMembership`, `Members`, `Ancestors` — roles + JID→sub claims (`acl_membership` table)
-- Tasks: `CreateTask`, `GetTask`, `ListTasks`
-- Task runs: `RecordTaskRun`, `TaskRunLogs`, `AllRunLogs`, `FailedRunsSince`
-- Turn control: `ReadTurnControl`, `RecordControlledProviderFailure`, `RetryNow` — guarded batches control turn admission and episode changes.
-- Turns: `OpenTurnContext`, `TurnContextOf`, `DeferTurn`, `ClaimControlledTurn`, `SweepExpiredRunning`, `RunningTurns`, `TurnGatewayKey`, `RecordTurnResult`, `GetTurnResult`
+- Messages (`messages`): `PutMessage`, `NewMessagesForChat`, `MessagesSince`, `MarkMessagesErrored`, `LatestSource`; attachment retry is `feeds.CompleteAttachments`
+- Groups (`groups`): `PutGroupRow`, `AllGroups`, `GroupByFolder`, `SetGroupSettings`; the delete is `folders.DeleteGroup`
+- Sessions (`chats`): `GetSession`, `SetSession`, `EnsureTopicLineage`, `ForkTopic`, `TopicLineage` — the run history is runed's, over its own `/v1`
+- Sticky (`chats`): `StickyPins` (both at once), `SetStickyGroup`, `SetStickyTopic`
+- People (`acl`): `CreateUserProfile`, `Username`, `SetUsername`, `ProfileNames`, `UserCap`, `SetUserCap` — one item per sub in `user_profiles`. Account linking lives in authd (`auth_users` + `oauth_identities`), not here.
+- ACL (`acl`): `AddACLRow`, `RemoveACLRow`, `ListACL`, `ACLRowsFor`, `ACLWildcardRows` (scope listing is `auth.UserScopes` — a projection of these, not a second query)
+- Membership (`acl`): `AddMembership`, `RemoveMembership`, `Members`, `Ancestors` — roles + JID→sub claims (`acl_membership` table)
+- Tasks (`tasks`): `CreateTask`, `GetTask`, `ListTasks`
+- Task runs (`tasks`): `RecordTaskRun`, `ReadTaskRunLogs`, `AllRunLogs`, `FailedRunsSince`
+- Turn control (`turns`): `ReadTurnControl`, `RecordControlledProviderFailure`, `RetryNow` — guarded batches control turn admission and episode changes.
+- Turns (`turns`): `OpenTurnContext`, `TurnContextOf`, `DeferTurn`, `ClaimControlledTurn`, `SweepExpiredRunning`, `RunningTurns`, `TurnGatewayKey`, `RecordTurnResult`, `GetTurnResult`
   — `pending_retry` is the sole deferred state. Busy shares the execution retry
   budget.
-- Secrets: `SetSecret`, `GetSecret`, `ListSecrets`, `SecretKeysIn`,
+- Secrets (`secrets`): `SetSecret`, `GetSecret`, `ListSecrets`, `SecretKeysIn`,
   `DeleteSecret`, `FolderSecretsResolved` (walk parents → root),
   `CountPlaintextSecrets` + `EncryptPlaintextSecrets`
   (seal unprefixed rows in place through the explicit CLI command).
@@ -230,7 +282,7 @@ Primary methods (by domain):
   from the `SECRETS_KEY` env var, which is REQUIRED — every write path refuses
   without it rather than storing plaintext (BUGS S2). A legacy un-prefixed row
   still reads correctly until it is sealed.
-- Routes, onboarding, topics — see source
+- Routes (`routes`), onboarding (`onboarding`), ingress tables (`ingress`) — see source
 
 `messages.is_observed` marks rows stored under a
 folder via a `?observe` route target — they do not fire a turn but are
@@ -247,6 +299,25 @@ inline injection. `ObservedSince` feeds the `<observed>` block, and
 `AdvanceObservedCursor` moves each topic's cursor independently and forward
 only (`ROUTING.md` § Topic Routing).
 
+## Coverage
+
+Statement coverage of the packages under 70%, measured 2026-12-06 with
+`go test -short -cover ./store/...` (own tests) and with
+`-coverpkg=./store/...` over the same run (whole store suite). A package's
+own number is low where its rows are written by a sibling package's tests.
+
+| Package           | Own tests | Store suite | Where the rest is                                                                                                                     |
+| ----------------- | --------: | ----------: | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `store`           |     30.8% |       72.5% | the entity packages' tests drive the handle, the funnel and the cursor                                                                |
+| `store/schema`    |      9.3% |       89.1% | every write through `Obj` runs the state indexes and companions                                                                       |
+| `store/chats`     |     45.9% |       74.0% | the messages, turns and feeds tests write chats                                                                                       |
+| `store/messages`  |     46.9% |       77.7% | the feeds and turns tests append messages                                                                                             |
+| `store/invites`   |     58.4% |       76.1% | the onboarding archive and import tests                                                                                               |
+| `store/routes`    |     62.0% |       75.5% | the ingress and onboarding tests mint route rows                                                                                      |
+| `store/folders`   |     66.9% |       66.9% | `PurgeFolderInvites` and `SeedDefaultGroup` have no store test; cmd/arizuko and routd call them                                       |
+| `store/groups`    |     68.1% |       69.8% | `GroupConfig`, `FolderCap`, `SetFolderCap` and the network-rule `...Into` writers have no store test; routd and cmd/arizuko call them |
+| `store/storetest` |      0.0% |       80.0% | test support; every entity package's tests run it                                                                                     |
+
 ## Verification limits
 
 Store tests exercise schema, guarded transitions, indexes, containment, and fault paths against a DynamoDB endpoint.
@@ -262,10 +333,11 @@ Local documentation checks do not exercise the store suite or prove live server 
 
 - `served.go` — the doors onto an owner: `Handle`, `OpenOwner`, `OwnerDriver`, `PrepareOwner`, `TestNamespace`
 - `store.go` — the `*Store` itself, the secret keyring, `OpenMem`
-- `messages.go`, `groups.go`, `tasks.go`, `acl.go`, `membership.go`, `routes.go`, `onboarding.go`, `invites.go`, `secrets.go`
-- `chats.go`, `sessions.go`, `chat_reply_state.go`, `system_messages.go`, `user_profiles.go`, `turn_results.go`, `group_watchers.go`, `task_run_logs.go`, `turn_context.go`, `turn_archive.go`, `turn_control.go`, `invite_redemptions.go` — the hot tier, one file per entity
+- `entities.go` — `EnsureEntitySet`, the counters, `ApplyInChunks`
+- `scopes.go`, `writeset.go`, `audit_helpers.go` — the write funnel that moves the version marker, `WriteSet`, the audited writes
 - `cursor.go` — the forward-only guarded transition the two cursors share
-- `inspect.go`, `turn_frames.go` — the two `messages` reads an operator page and a browser stream ask for
+- `state_index.go`, `routd_work.go` — the index migrations and the routd work queue
+- one file per entity in each package of § Layout; `schema/<package>.go` holds that package's shared attributes
 
 ## Related docs
 
@@ -285,7 +357,7 @@ Local documentation checks do not exercise the store suite or prove live server 
 | ttsd                | Opens no store.                                                                                                       |
 | cmd/arizuko         | Ordinary reach is authd, onbod, routd; offline operations can use explicit owner credentials.                         |
 
-[StoreReach](owner_reach.go) declares daemon access, not table ownership. [EntitiesByOwner](entities.go) declares the store package's owned entities.
+[StoreReach](schema/owner_reach.go) declares daemon access, not table ownership. [EntitiesByOwner](schema/entities.go) declares the store package's owned entities.
 The driver renders tables as `<owner>.<entity>`. Libraries carry no runtime identity or path-derived owner selection.
 
 | Variable                                     | Default   | Meaning                                                                  |
@@ -304,5 +376,5 @@ A guarded refusal returns false/nil at objstore; WriteEntities converts an unexp
 TryWriteEntities preserves a normal conditional refusal. Always distinguish refusal from transport failure.
 No local database takes over after a server fault. Caller logs identify the failed entity or operation.
 
-Sources: [opening and preparation](served.go), [entity sets](entities.go), [version markers](scopes.go),
+Sources: [opening and preparation](served.go), [entity sets](schema/entities.go), [version markers](schema/scopes.go),
 [driver environment](../objstore/dynstore/env.go), [driver timeouts](../objstore/dynstore/dynstore.go).

@@ -487,7 +487,7 @@ needs from a remote engine.
   `ConsistentRead`. The counter stays a string; nothing here uses `ADD` or
   `SET … + :n`, which the reference restricts to `Number`.
 
-One thing changes in arizuko's favour. `store.RestoreInvite`
+One thing changes in arizuko's favour. `invites.RestoreInvite`
 (`store/invites/invites.go`) exists because an invite's counter lives in `onbod.db` and
 its ACL grant in `routd.db`, "a separate DB so the two can't share a tx". Under
 one server they can. This spec keeps the compensation — a batch stays inside
@@ -618,8 +618,8 @@ find_messages / GET /v1/messages/find
 routd.DB.FindMessages ──► msgsearch.Search(pages, query, sender, since, limit)
         │                          ▲ rows, newest first
         ▼                          │
-scope holds ':'   ──► store.ScanChat      messages[chat], `< cursor`, descending, 1,000 rows
-scope is a folder ──► store.ScanFolders   message_folders[folder] for each folder of the
+scope holds ':'   ──► feeds.ScanChat      messages[chat], `< cursor`, descending, 1,000 rows
+scope is a folder ──► feeds.ScanFolders   message_folders[folder] for each folder of the
                                           subtree, merged newest first; then messages[chat]
                                           between the newest and the oldest pointer of a page
 ```

@@ -55,7 +55,7 @@ func TestMissingGroup_NetworkRulesOrphanIsRealToday(t *testing.T) {
 	db := openMem(t)
 	seedGroup(t, db, "corp/eng")
 
-	// store.SeedRoutdFloor lands two folder='' instance-global rows, so scope
+	// folders.SeedRoutdFloor lands two folder='' instance-global rows, so scope
 	// the before/after counts to the folder under test rather than the entity.
 	if before := folderRules(t, db, "corp/typo"); before != 0 {
 		t.Fatalf("corp/typo must start with no rules, got %d", before)

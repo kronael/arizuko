@@ -93,7 +93,7 @@ The path prefix is the coordinate of the row. The attributes are:
 
 `public` and no match serve local files. `auth` runs `requireAuth` of proxyd first. `deny` answers 403. `redirect` answers 302 with the matched prefix replaced by `redirect_to`.
 
-Agents add and remove rows with the MCP tools `set_web_route`, `del_web_route` and `list_web_routes` (`routd/web_routes_resource.go`). routd makes every write. proxyd reads `store.AllWebRoutes` for each `/pub/*` request, under the same consistent read as `proxyd_routes`. `matchWebRoute` selects the longest prefix from that read.
+Agents add and remove rows with the MCP tools `set_web_route`, `del_web_route` and `list_web_routes` (`routd/web_routes_resource.go`). routd makes every write. proxyd reads `ingress.AllWebRoutes` for each `/pub/*` request, under the same consistent read as `proxyd_routes`. `matchWebRoute` selects the longest prefix from that read.
 
 One URL has one backing store. The slot of a group is `/pub/<folder>/`, and these rules keep every other path from becoming a second copy of it.
 
@@ -168,7 +168,7 @@ proxyd never caches the decision, because a cached answer is a revocation that d
 
 ## Why proxyd reads routd's tables directly
 
-routd owns `acl`, and the standing rule is that another daemon reaches the rows of an owner over the HTTP face of the owner. proxyd uses the hot-path exception. **It holds a reader on the tables of the owner and reads them on the per-request hot path.** `store.OpenOwner(store.OwnerRoutd, …)` opens the endpoint that `DYNAMODB_URL` names. proxyd declares none of the tables that it reads.
+routd owns `acl`, and the standing rule is that another daemon reaches the rows of an owner over the HTTP face of the owner. proxyd uses the hot-path exception. **It holds a reader on the tables of the owner and reads them on the per-request hot path.** `store.OpenOwner(schema.OwnerRoutd, …)` opens the endpoint that `DYNAMODB_URL` names. proxyd declares none of the tables that it reads.
 
 proxyd verifies settled owner versions per request and reloads `proxyd_routes` and `/pub/*` web-rule snapshots only after a version change. It reads current `acl` through `auth.UserScopes` in `groupsForSub` for every ES256-authenticated caller. webd resolves route tokens, so that row has one reader. The alternative to the `acl` read is to trust the `Scope` snapshot in the JWT from login time. A revoked grant would then keep working until the next token refresh of the caller, up to 15 minutes (`accessTTL` in `authd/main.go`). Reading `acl` per request makes a revocation take effect on the next request. `proxyd/hotpath_read_test.go` pins both halves.
 
@@ -265,7 +265,7 @@ proxyd emits the two HTTP metrics that every daemon emits, at `GET /metrics` whe
 ## Files
 
 - `main.go` holds the config, the path routing, the auth gate, the identity stamping and the host derivation.
-- `routes.go` matches `store.ProxydRoute` rows.
+- `routes.go` matches `ingress.ProxydRoute` rows.
 - `resource.go` holds the `/v1/proxyd_routes` REST and MCP resource, with the store-backed route CRUD.
 - `dash.go` serves `/dash/proxyd/`: the route table and its create and delete forms.
 - `forward_auth.go` holds `decideForwardAuth`, the verdict for the subrequest.

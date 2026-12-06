@@ -12,7 +12,7 @@ Other settings survive. Store writes audit the replacement atomically.
 routd carries the value to runed without interpreting backend, model or effort.
 `{"agent":"<name>"}` names the command that runs each turn of the group, `ant`
 when absent; routd sends it as the run request's `agent` and refuses every
-value that is not a name (`store.ParseGroupAgent`,
+value that is not a name (`groups.ParseGroupAgent`,
 [EXTENDING.md](../EXTENDING.md#swapping-the-agent-harness)).
 The dashboard writes group settings directly as the operator through the
 shared store writer ([dashd](../dashd/README.md#which-door-each-page-reads-through)). REST requires write scope and folder containment; MCP authorizes

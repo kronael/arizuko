@@ -647,7 +647,7 @@ Keep credentials out of logs, argv, and MCP config. Pi refreshes its temporary c
 The existing Go/TypeScript contract test at `runed/env_contract_test.go:95` checks only `turnEnv` emissions.
 Ant's credential aliases also read keys carried in stdin, through `spawnSecrets` at `runed/render.go:75`.
 Extend the same source-reading contract to verify the union of both existing producer paths.
-Seed the fixture from `store.EnvProfileKeys`, not a second key list. Check user overrides and gateway withholding separately.
+Seed the fixture from `secrets.EnvProfileKeys`, not a second key list. Check user overrides and gateway withholding separately.
 Do not exempt pi reads or introduce a production Go reader. The only non-ant executable edit is this shared contract test.
 
 `container/egress.go:62` keeps its gateway exception.

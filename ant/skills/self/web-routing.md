@@ -95,7 +95,7 @@ Web chats use a **direct addressing** model: `web:<folder>` always
 addresses group `<folder>`. The gateway resolves the JID via
 `GroupByFolder` and **never** consults the `routes` table for web
 JIDs. This is enforced at insertion time: `add_route` /
-`store.AddRoute` rejects any rule whose match contains
+`routes.AddRoute` rejects any rule whose match contains
 `chat_jid=web:*` with `ErrWebJIDRouted`.
 
 ### Implications

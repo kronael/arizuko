@@ -52,7 +52,7 @@ a sub in the URL (`webd/me.go`).
 ## Tables owned
 
 None, and webd runs no migration. It holds ONE reader on routd's owner
-(`store.OpenOwner(store.OwnerRoutd, …)` — the endpoint when `DYNAMODB_URL`
+(`store.OpenOwner(schema.OwnerRoutd, …)` — the endpoint when `DYNAMODB_URL`
 names one) for `route_tokens`, `groups`, `messages` and `turn_results`, and
 writes `audit_log` through the same handle: one owner, one reader.
 
@@ -237,7 +237,7 @@ The shared loader parses [core/config.go](../core/config.go); webd selects the f
 ## Health signal
 
 `GET /health` returns 200 unconditionally once HTTP starts. It does not recheck registration, the store, or routd.
-`store.LatestSource(jid)` identifies which adapter accepted a stored message; it is not a process health probe.
+`messages.LatestSource(jid)` identifies which adapter accepted a stored message; it is not a process health probe.
 
 ## Files
 

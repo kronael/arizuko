@@ -62,7 +62,7 @@ faces supply different callers and target bounds.
   hierarchy and the pairing edges that let a channel JID act as an account.
   The caller expands to its sender JID and room JID, transitively. A write
   that would make a principal its own ancestor is refused
-  (`store.MembershipWouldCycle`), and a manifest apply runs the same walk.
+  (`acl.MembershipWouldCycle`), and a manifest apply runs the same walk.
 - **The agent socket has two axes** (`AuthorizeTurn`). The route,
   `folder:<turn folder>`, confers in full. The sender adds an allow only
   inside the turn folder's subtree, on the exact action or its namespace
@@ -96,7 +96,7 @@ faces supply different callers and target bounds.
   merged, because a leaked token must carry less than its owner.
 - **Elevation is explicit.** `IsOperator` checks admin on `**` before `/root`.
   The operator shortcut is one raw row shape: scope `**`, no action, no
-  params, no predicate, effect allow (`store.OperatorShape`). An explicit
+  params, no predicate, effect allow (`acl.OperatorShape`). An explicit
   `admin` or `*` row is an ordinary ACL row.
   An elevated turn bypasses ordinary tool gates for one turn. Rule mutations
   still pass `CheckGrant` with the issuer's authority.

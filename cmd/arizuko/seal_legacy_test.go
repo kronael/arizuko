@@ -41,7 +41,7 @@ func sealTestStore(t *testing.T) *store.Store {
 	return s
 }
 
-// BUGS L16: store.EncryptPlaintextSecrets was correct code with nowhere to run
+// BUGS L16: secrets.EncryptPlaintextSecrets was correct code with nowhere to run
 // — two callers, both in its own test file, no daemon boot path, no CLI verb.
 // Rows dashd wrote before encryption-at-rest landed stayed plaintext on disk,
 // which is exactly what 5/14 promises they are not.

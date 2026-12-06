@@ -14,7 +14,7 @@ import (
 // schemeLiteralKeepers names every declaration outside this package that may
 // spell "web:" or "hook:" itself, with the reason it is not a JID⇄folder
 // conversion. A conversion goes through WebJID, HookJID, JidFolder or
-// store.RouteToken.Folder (BUGS L148); an entry here records that the site
+// routes.RouteToken.Folder (BUGS L148); an entry here records that the site
 // asks a different question. The key is <file>:<declaration>.
 var schemeLiteralKeepers = map[string]string{
 	// scheme tests: "which surface is this JID?", never "which folder?"

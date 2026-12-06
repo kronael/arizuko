@@ -165,7 +165,7 @@ func TestResultRecordsOutcome(t *testing.T) {
 
 // TestRouteTokenRoundTrip checks a REST-minted token resolves. Resolution is
 // deliberately NOT an HTTP leg: webd and proxyd are FS-mounted on routd.db and
-// call store.LookupRouteToken in-process, so that is what the round trip
+// call routes.LookupRouteToken in-process, so that is what the round trip
 // exercises (ROUTING.md).
 func TestRouteTokenRoundTrip(t *testing.T) {
 	db := memDB(t)

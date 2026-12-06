@@ -26,7 +26,7 @@ objstore implements the object store interface that every arizuko daemon address
                                ▼
 ┌──────────────────────────────────────────────────────────────┐
 │ ExtendDB: one account per instance; one IAM user per daemon, │
-│ its policy bounded to the owners store.StoreReach lists      │
+│ its policy bounded to the owners schema.StoreReach lists      │
 └───────────────┬──────────────────────────────┬───────────────┘
                 ▼                              ▼
 ┌──────────────────────────────┐ ┌─────────────────────────────┐
@@ -71,7 +71,7 @@ That is the whole interface. What arizuko needs beyond it is a protocol: a packa
 
 **The guarded transition is the pattern that the two primitives exist for.** Read the row and decide. Then write under a condition on the row that the decision came from. Invite redemption conditions on the `used_count` that it read, and a hold resolution conditions on `status`. The shape is a guarded batch: one condition plus a bounded set of writes. So the write that acts on the decision and the writes that it implies land together or not at all.
 
-**The claim-and-return is not on the interface.** `store.DueTasks` is the one shape that would ask for it. It reads every active task and then writes a status per row, conditioned on the status that the read saw. The caller writes it out of the two primitives, and nothing here needs a third.
+**The claim-and-return is not on the interface.** `tasks.DueTasks` is the one shape that would ask for it. It reads every active task and then writes a status per row, conditioned on the status that the read saw. The caller writes it out of the two primitives, and nothing here needs a third.
 
 ## The version marker
 

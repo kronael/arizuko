@@ -177,7 +177,7 @@ var daemonKeys = map[string][]string{
 		// NO SECRETS_KEY: runed injects the credentials routd already decrypted
 		// and opens no secrets table, so the key had no reader here, only a
 		// wider blast radius (BUGS X3). The credentials runed does need come
-		// from store.EnvProfileKeys in writeEnvFiles (BUGS M1).
+		// from secrets.EnvProfileKeys in writeEnvFiles (BUGS M1).
 	},
 	// onbod reads AUTH_BASE_URL (redirect base + cookie Secure flag) and
 	// nothing else from the auth block.

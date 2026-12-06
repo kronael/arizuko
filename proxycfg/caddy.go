@@ -2,7 +2,7 @@
 // proxy's configuration (proxycfg/README.md).
 //
 // It is a second READER of one declaration, never a second format: the rows are
-// written by `arizuko generate` (store.SyncProxydRoutes) and read by proxyd's
+// written by `arizuko generate` (ingress.SyncProxydRoutes) and read by proxyd's
 // boot path. This package adds a third reader for the same rows, which is what
 // makes "cut proxyd to its irreplaceable half" a config question rather than a
 // rewrite — the routing table already lives somewhere both can read.

@@ -30,7 +30,7 @@ The backend has no arizuko identity checks. Keep access behind proxyd.
 ## State and configuration
 
 Compose mounts the instance's `groups` directory read/write at `/data`.
-Workspace files are davd's only persistent state. `store.StoreReach` has no davd entry because davd never opens a store.
+Workspace files are davd's only persistent state. `schema.StoreReach` has no davd entry because davd never opens a store.
 
 | Setting          | Default                         | Meaning                                                                   |
 | ---------------- | ------------------------------- | ------------------------------------------------------------------------- |

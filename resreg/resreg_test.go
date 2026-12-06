@@ -30,7 +30,7 @@ import (
 //
 // The operator's grant is seeded through the SAME door a handler writes one
 // through — buffered on a write set and applied — rather than through
-// `store.AddACLRow`, which records an audit row of its own. The trail the tests
+// `acl.AddACLRow`, which records an audit row of its own. The trail the tests
 // read then holds only what resreg recorded.
 func withAuditDB(t *testing.T) *store.Store {
 	t.Helper()

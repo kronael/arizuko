@@ -78,7 +78,7 @@ func Open() (*DB, error) {
 	// The floor writes only into an EMPTY acl, so an operator's manifest is
 	// never fought; without it the instance denies everything and comes up
 	// healthy (store/folders/seed.go). Folders bind to role:member at group creation
-	// (store.PutGroupRow, BUGS L119); there is no open-time backfill.
+	// (groups.PutGroupRow, BUGS L119); there is no open-time backfill.
 	if err := folders.SeedRoutdFloor(ctx, h); err != nil {
 		return nil, err
 	}

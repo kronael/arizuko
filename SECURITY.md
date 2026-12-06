@@ -432,7 +432,7 @@ has its own spender.
 
 <!-- /twin -->
 
-- **Env-profile keys** are the five model keys in `store.EnvProfileKeys`:
+- **Env-profile keys** are the five model keys in `secrets.EnvProfileKeys`:
   `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`,
   `OPENAI_API_KEY` and `CODEX_API_KEY`. The harness subprocess spends them,
   and no tool call exists to attach a broker to. They are therefore a credential
@@ -473,7 +473,7 @@ rows of the caller and keeps the model keys only. The reader does the
 narrowing and not the call site, so a later caller cannot widen it with one
 line. `mergeSecrets` in `runed/secrets.go` lays that map over the operator
 anchors that `runed` reads from its own environment. `arizuko generate` writes
-every key of `store.EnvProfileKeys` into `env/runed.env`, see `writeEnvFiles` in `compose/compose.go`. A key that is absent there reaches no guest.
+every key of `secrets.EnvProfileKeys` into `env/runed.env`, see `writeEnvFiles` in `compose/compose.go`. A key that is absent there reaches no guest.
 
 Codex and pi shell tools inherit the turn's model credentials, so nested
 `claude` and `codex` commands can use the same login. Claude Code deletes

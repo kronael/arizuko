@@ -602,7 +602,7 @@ func requireEntities(subsystem string) error {
 
 // --- the version marker one subsystem's projection is replaced under ----
 
-// The scope this engine claims and compares is store.OwnerScope, declared
+// The scope this engine claims and compares is schema.OwnerScope, declared
 // THERE: store holds the writers whose every mutation has to move that
 // subsystem's marker, and store cannot import this package (BUGS L264).
 

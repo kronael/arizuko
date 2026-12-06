@@ -4,7 +4,7 @@ package routes
 // addressed by (seq, target, match).
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd). `seq` leads the coordinate
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd). `seq` leads the coordinate
 // and is PADDED: a sort key is compared as TEXT, and an unpadded 10 sorts
 // before 2. The padding is resreg's own rendering of the field
 // (resreg/codec.go).
@@ -16,7 +16,7 @@ package routes
 // `id` IS MINTED, because an entity has no AUTOINCREMENT. It is the handle
 // delete_route(id) addresses, a live agent wire contract, and two concurrent
 // add_route calls reading `max(id) + 1` would hand one handle to two rules.
-// store.Counters is the compare-and-swap that makes the mint one winner
+// schema.Counters is the compare-and-swap that makes the mint one winner
 // (entities.go).
 
 import (

@@ -4,7 +4,7 @@ package secrets
 // value, addressed by (scope_kind, scope_id, key).
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd); a second spelling selects
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd); a second spelling selects
 // nothing, silently. The scope leads the coordinate, so one scope's secrets are
 // a begins_with; `key` is the last field, so that read IS `ORDER BY key`.
 //

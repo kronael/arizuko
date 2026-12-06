@@ -10,7 +10,7 @@ package tests
 //
 // Rides bootFederation: real authd JWKS + adapter tokens, routd's real ingest →
 // queue → dispatch path, real runed over HTTP, FakeRuntime as the agent. The
-// onbod surface is its real handler body (store.InsertOnboarding on a migrated
+// onbod surface is its real handler body (onboarding.InsertOnboarding on a migrated
 // schema) behind httptest — onbod is package main, so its mux can't be imported;
 // the store layer it calls IS the imported real code.
 

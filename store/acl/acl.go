@@ -4,7 +4,7 @@ package acl
 // the six fields that ARE the grant.
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd); a second spelling selects
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd); a second spelling selects
 // nothing, silently. All six fields are in the coordinate because each changes
 // what the row PERMITS. The principal leads, because the evaluator's hot read
 // is one begins_with per principal. ListACLByScope and ACLWildcardRows read the

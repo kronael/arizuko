@@ -74,7 +74,7 @@ var ErrNoRoute = errors.New("routd: no such route")
 
 // GetRoute returns one route by id: ErrNoRoute when absent (404) vs a real
 // store error (500) — callers MUST distinguish them with errors.Is, and
-// store.ErrRouteIDAmbiguous is a third answer they owe a 409.
+// routes.ErrRouteIDAmbiguous is a third answer they owe a 409.
 func (d *DB) GetRoute(id int64) (core.Route, error) {
 	r, ok, err := routes.RouteByID(d.Store, id)
 	if err != nil {

@@ -572,7 +572,7 @@ func AConsistentMultiReadRetriesWhenTheScopeMovesUnderIt(t *testing.T, newStore 
 	}
 }
 
-// AnEdgeThatWouldCloseACycleIsRefusedFromBothEnds is store.AddMembership's
+// AnEdgeThatWouldCloseACycleIsRefusedFromBothEnds is acl.AddMembership's
 // invariant, and BUGS L256 is why it is a protocol rather than a Check.
 //
 // The walk is a graph reachability test decided by an unbounded read.

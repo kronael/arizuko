@@ -232,7 +232,7 @@ func (d *DB) grantACLInto(ctx context.Context, ws *store.WriteSet, row core.ACLR
 	}
 	if acl.OperatorShape(row) {
 		// The edge is the operator role itself, so the cycle walk runs here too
-		// (store.PutMembershipInto).
+		// (acl.PutMembershipInto).
 		return acl.PutMembershipInto(ctx, d.Store, ws, row.Principal, "role:operator", grantedBy)
 	}
 	row = acl.GrantDefaults(row)

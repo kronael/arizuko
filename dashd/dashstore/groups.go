@@ -43,7 +43,7 @@ func (s *Store) GroupExists(folder string) (bool, error) {
 // group row with no admin grant is a folder nobody can open; and an audit row
 // that outlived a refused create would record a folder nobody got.
 //
-// The batch runs through store.SeedMemberRole, which is objstore.AddEdge: the
+// The batch runs through acl.SeedMemberRole, which is objstore.AddEdge: the
 // cycle walk decides the edge and compare-and-swaps routd's marker in the same
 // write, so the edge cannot land on a graph that moved under it.
 //

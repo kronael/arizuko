@@ -92,7 +92,7 @@ func (a *admin) readWriteGate(resource string) func(resreg.Execution, string, ma
 // gatesHandler runs list/update(upsert)/delete against onbod.db. The mutating
 // verbs BUFFER their write on resreg's set (x.Writes) via the store's *Into
 // methods — NOT its audited ones — so the mutation and its single audit_log row
-// ride resreg.invoke's one batch (calling store.PutGate/EnableGate/DeleteGate
+// ride resreg.invoke's one batch (calling onboarding.PutGate/EnableGate/DeleteGate
 // here would send a batch of its own and double-audit).
 func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, error) {
 	st := a.st

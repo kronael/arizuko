@@ -61,7 +61,7 @@ Copy the enrolled values into the chart:
 | `.env` `AWS_REGION`         | `store.region`, the explicit signing region              |
 | `env/<daemon>.env` key pair | `secrets.daemons.<daemon>.storeKeyId` and `.storeSecret` |
 
-`store.StoreReach` in `store/schema/owner_reach.go` declares each daemon's table scope.
+`schema.StoreReach` in `store/schema/owner_reach.go` declares each daemon's table scope.
 Keep the operator pair in `env/operator.env` for host commands.
 Back up the external server independently of the data volume.
 `davd` runs dufs and holds no store key.
@@ -117,7 +117,7 @@ compose scopes into that daemon's env file (`compose/compose.go`
 | ------------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------- |
 | `AUTHD_SERVICE_KEY`                              | every daemon but authd                                   | `secrets.daemons.<d>.serviceKey`                   |
 | `AUTHD_SERVICE_KEYS`                             | authd — `service:<d>=<key>,…` built from the same values | derived                                            |
-| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`     | every daemon in `store.StoreReach`                       | `secrets.daemons.<d>.storeKeyId/Secret`            |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`     | every daemon in `schema.StoreReach`                      | `secrets.daemons.<d>.storeKeyId/Secret`            |
 | `AUTH_SECRET`                                    | authd, proxyd, dashd                                     | `secrets.authSecret`                               |
 | `SECRETS_KEY`                                    | routd, dashd                                             | `secrets.secretsKey`                               |
 | `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` | runed                                                    | `secrets.claudeCodeOauthToken` / `anthropicApiKey` |

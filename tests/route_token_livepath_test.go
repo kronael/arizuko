@@ -37,7 +37,7 @@ func resolveToken(d *routd.DB, raw string) (routes.RouteToken, bool) {
 }
 
 // revokeTokens drops every delivery token for jid under owner and reports how
-// many rows went. store.RevokeRouteToken deletes them all in one statement and
+// many rows went. routes.RevokeRouteToken deletes them all in one statement and
 // reports only whether it hit, so the count comes from a pre-count.
 func revokeTokens(t *testing.T, d *routd.DB, jid, owner string) int {
 	t.Helper()
@@ -57,7 +57,7 @@ func revokeTokens(t *testing.T, d *routd.DB, jid, owner string) int {
 	return want
 }
 
-// messageExists asks store.MessageByID, the live reader. routd.DB's
+// messageExists asks messages.MessageByID, the live reader. routd.DB's
 // MessageExists twin had no production caller and is gone (BUGS L14).
 func messageExists(d *routd.DB, chatJID, id string) bool {
 	_, ok := messages.MessageByID(liveStore(d), chatJID, id)

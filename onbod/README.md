@@ -133,7 +133,7 @@ gate or holding an invite to `/`. A world has no grant root of its own:
 
 An invite is a bearer link to `/invite/<token>` that grants a place in the
 tree. onbod stores `hex(sha256(token))` as the invite's key, never the raw
-token. `target_glob` decides the mode (`store.MintInvite`,
+token. `target_glob` decides the mode (`invites.MintInvite`,
 `store/invites/invites.go`):
 
 - **No trailing slash is a join.** Redemption writes an `admin` row on that
@@ -182,8 +182,8 @@ not in the redemption path.
 
 **Greeting cadence.** A due prompt starts one delivery generation. `prompted_at`
 records that start; pending delivery remains durable until acknowledged or expired. The re-arm
-lives in `store.InsertOnboarding`, which routd calls once per route MISS: a
-chat that messages again after `store.PairingTTL` gets a fresh link, while a
+lives in `onboarding.InsertOnboarding`, which routd calls once per route MISS: a
+chat that messages again after `onboarding.PairingTTL` gets a fresh link, while a
 since-routed or silent chat is never greeted again. The dashboard reprompt
 button is the operator's bypass for a chat that has gone quiet, and it fully
 resets the row (verdict included) so the observer can advance it.

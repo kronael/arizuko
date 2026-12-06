@@ -4,7 +4,7 @@ package acl
 // edge, addressed by (child, parent).
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd). The child leads the
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd). The child leads the
 // coordinate because that is the direction the graph is walked: "which nodes
 // sit directly above this one" is a begins_with on `child + KeySep`.
 // Members(parent) is a partition read with a filter (58 edges on krons).
@@ -195,7 +195,7 @@ func RemoveMembership(s *store.Store, child, parent string) error {
 	})
 }
 
-// RoleMember is the seeded floor role (the messaging verbs, store.SeedRoutdFloor).
+// RoleMember is the seeded floor role (the messaging verbs, folders.SeedRoutdFloor).
 // Every group is born a member of it (5/33-paths-roles): power above the floor is explicit
 // delegation, never derived from path depth.
 const RoleMember = "role:member"

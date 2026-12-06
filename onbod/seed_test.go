@@ -291,7 +291,7 @@ func edgeAddedBy(t *testing.T, db *store.Store, child string) string {
 
 // seedACLScar writes one grant item WITHOUT going through store's writer, for
 // the reader defences whose input no writer here can produce. The coordinate is
-// acl's own — the six fields of the grant, joined by store.KeySep.
+// acl's own — the six fields of the grant, joined by schema.KeySep.
 func seedACLScar(t *testing.T, db *store.Store, row core.ACLRow) {
 	t.Helper()
 	sort := strings.Join([]string{

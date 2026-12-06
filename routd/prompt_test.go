@@ -215,7 +215,7 @@ func TestPreviousSessionXML_Empty(t *testing.T) {
 }
 
 // TestSiblingTasks_RootVsChild: a root group sees every task; a child sees
-// only its own (port of store.ListTasks owner-filter semantics). routd OWNS
+// only its own (port of tasks.ListTasks owner-filter semantics). routd OWNS
 // scheduled_tasks, so the rows seed into routd's OWN db.
 func TestSiblingTasks_RootVsChild(t *testing.T) {
 	db := memDB(t)

@@ -33,7 +33,7 @@ type Caller struct {
 }
 
 // FolderPrincipal is the acl principal a folder holds its grants as. One spelling:
-// store.SeedMemberRole seeds `folder:<f>` into role:member, routd.turnPrincipal
+// acl.SeedMemberRole seeds `folder:<f>` into role:member, routd.turnPrincipal
 // reads it back, and Caller.Route expands through it.
 func FolderPrincipal(folder string) string { return "folder:" + folder }
 

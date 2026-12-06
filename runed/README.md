@@ -202,7 +202,7 @@ The group's `agent` setting selects this name; see
 The command gets the same stdin frame, environment, mounts and MCP socket as
 ant, whatever its name.
 
-The stdin frame of the guest carries model credentials only. They come from two sources. The first is the operator anchors in the host `.env`, the keys of `store.EnvProfileKeys`: `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_OAUTH_TOKEN`, `OPENAI_API_KEY` and `CODEX_API_KEY`. The second is the own rows of the triggering user for the same keys, which let a user bring an own account (`routd.DB.EnvProfileSecrets`). The user rows overlay the anchors.
+The stdin frame of the guest carries model credentials only. They come from two sources. The first is the operator anchors in the host `.env`, the keys of `secrets.EnvProfileKeys`: `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_OAUTH_TOKEN`, `OPENAI_API_KEY` and `CODEX_API_KEY`. The second is the own rows of the triggering user for the same keys, which let a user bring an own account (`routd.DB.EnvProfileSecrets`). The user rows overlay the anchors.
 
 When `MODEL_GATEWAY_URL` configures a model gateway, `spawnSecrets` withholds those keys from both sources. The guest then holds only `MODEL_GATEWAY_KEY`, the virtual key of the gateway. A run that arrives with no `ModelGatewayKey` on such an instance is refused before anything starts, because the guest would reach no model and the 401 answers would look like a harness fault. Only a routd that did not mint can send such a run. routd resolves capability credentials for a folder or user through the broker on the host at tool-call time. These credentials enter the guest only through an explicit `shell:env:<KEY>` grant.
 

@@ -51,7 +51,7 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 // the JID restarts onboarding on its next message). All HTML form POSTs — no JS.
 //
 // Reprompt is the operator's BYPASS of the greeting cooldown, not the only way
-// to re-greet: a chat that messages again past store.PairingTTL gets a fresh
+// to re-greet: a chat that messages again past onboarding.PairingTTL gets a fresh
 // link on its own (onbod/README.md). It resets the row completely, admission verdict
 // included, so this row goes back to the start of the queue.
 func actionForms(jid string) string {

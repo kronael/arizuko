@@ -186,8 +186,8 @@ system:
   config.load            .env parsed (instance start)
 
 network:
-  egress.allow.add       store.AddNetworkRule
-  egress.allow.remove    store.RemoveNetworkRule
+  egress.allow.add       groups.AddNetworkRule
+  egress.allow.remove    groups.RemoveNetworkRule
   egress.connect         egress proxy: outbound TCP allowed (not built)
   egress.block           egress proxy: outbound TCP refused (not built)
 
@@ -195,8 +195,8 @@ channel:
   channel.register       chanreg.Register row inserted or changed; a heartbeat that changes nothing writes no event
   channel.deregister     chanreg.Register row removed
   channel.bot_join       inbound: bot acknowledged invite to a chat
-  route_token.mint       store.InsertRouteToken
-  route_token.revoke     store.RevokeRouteToken
+  route_token.mint       routes.InsertRouteToken
+  route_token.revoke     routes.RevokeRouteToken
 
 agent:
   run.hold               runed POST /v1/holds claims a folder's run slot
@@ -206,14 +206,14 @@ agent:
   mcp.tool.invoke        MCP tool call processed (one row per state-change call)
 
 secret:
-  secret.set             store.SetSecret
-  secret.delete          store.DeleteSecret
+  secret.set             secrets.SetSecret
+  secret.delete          secrets.DeleteSecret
   secret.read            broker resolved secret for a tool invocation
   secret.rotate          (future) — explicit rotation, separate from set
 
 scheduler:
-  task.fire              store.DueTasks scheduled_tasks → 'firing'
-  task.complete          store.RescheduleTask set status='completed' or 'active' (recurring)
+  task.fire              tasks.DueTasks scheduled_tasks → 'firing'
+  task.complete          tasks.RescheduleTask set status='completed' or 'active' (recurring)
   task.error             routd.fireTasks enqueue error
 ```
 
@@ -223,68 +223,68 @@ Every event below MUST emit exactly one `audit_log` row. Pseudo-keyed
 by `category.action`. Trigger sites are file references (line numbers
 will drift; the function name is the anchor).
 
-| Cat       | Action              | Trigger site                                                                                      | Resource shape          | Who          | Rationale                                                |
-| --------- | ------------------- | ------------------------------------------------------------------------------------------------- | ----------------------- | ------------ | -------------------------------------------------------- |
-| authn     | login               | `onbod/main.go` magic-link consume / OAuth callback                                               | `identities/<sub>`      | user         | OWASP V8.2: every authentication                         |
-| authn     | logout              | `store.DeleteAuthSession` callers                                                                 | `sessions/<hash>`       | user         | session destruction                                      |
-| authn     | token.mint          | `store.CreateAuthSession`                                                                         | `sessions/<hash>`       | user         | every credential issuance                                |
-| authn     | token.expire        | scheduled prune of expired sessions                                                               | `sessions/<hash>`       | system       | distinguish revoke vs expiry                             |
-| authn     | identity.link       | `store.LinkSub` / `LinkSubToCanonical`                                                            | `identities/<id>`       | system/user  | identity drift forensics                                 |
-| authn     | identity.unlink     | `store.UnlinkSub`                                                                                 | `identities/<id>`       | operator     | inverse of link                                          |
-| authn     | invite.create       | `store.CreateInvite`                                                                              | `invites/<token-hash>`  | operator     | onboarding chain of custody                              |
-| authn     | invite.consume      | `store.ConsumeInvite`                                                                             | `invites/<token-hash>`  | user         | who used which invite                                    |
-| authn     | invite.revoke       | `store.RevokeInvite`                                                                              | `invites/<token-hash>`  | operator     | revocation trail                                         |
-| authn     | link_code.mint      | `store.MintLinkCode`                                                                              | `link_codes/<code>`     | user         | identity linking                                         |
-| authn     | link_code.consume   | `store.ConsumeLinkCode`                                                                           | `link_codes/<code>`     | user         | identity linking                                         |
-| authz     | authz.deny          | `auth.Authorize` failure; `resreg.audit … denied`; `ipc.emitAuthzDenied`                          | n/a                     | any          | every refused call (CloudTrail `errorCode=AccessDenied`) |
-| authz     | acl.add             | `store.AddACLRow`                                                                                 | `acl/<row>`             | operator     | every grant change                                       |
-| authz     | acl.remove          | `store.RemoveACLRow`                                                                              | `acl/<row>`             | operator     | grant change                                             |
-| authz     | membership.add      | `store.AddMembership`                                                                             | `acl_membership/<row>`  | operator     | role nesting change                                      |
-| authz     | membership.remove   | `store.RemoveMembership`                                                                          | `acl_membership/<row>`  | operator     | role nesting change                                      |
-| access    | secret.read         | routd broker resolve (`store.LogSecretUse`, surface `mcp`); `store.LookupSecret` from `dashd /me` | `secrets/<scope>/<key>` | agent/user   | forensic — who saw which secret when                     |
-| mutation  | route.create        | `store.AddRoute` / `store.SetRoutes`                                                              | `routes/<id>`           | operator/MCP | route table mutation                                     |
-| mutation  | route.update        | `proxyd updateProxydRouteTx`                                                                      | `proxyd_routes/<path>`  | operator     | proxyd-route mutation                                    |
-| mutation  | route.delete        | `store.DeleteRoute` / `proxyd deleteProxydRouteTx`                                                | `routes/<id>`           | operator/MCP | route removal                                            |
-| mutation  | web_route.set       | `routd putWebRouteTx`                                                                             | `web_routes/<prefix>`   | operator     | webd routing change                                      |
-| mutation  | web_route.delete    | `routd web_routes_resource`                                                                       | `web_routes/<prefix>`   | operator     | webd routing change                                      |
-| mutation  | task.create         | `store.CreateTask`                                                                                | `scheduled_tasks/<id>`  | operator/MCP | crontab mutation                                         |
-| mutation  | task.update         | `dashd tasks_admin` (pause, resume, cancel)                                                       | `scheduled_tasks/<id>`  | operator/MCP | crontab mutation                                         |
-| mutation  | task.delete         | none: no production code emits it                                                                 | `scheduled_tasks/<id>`  | operator/MCP | crontab mutation                                         |
-| mutation  | group.create        | `store.PutGroupRow` (insert path) / `onbod.SetupGroup`                                            | `groups/<folder>`       | operator     | group lifecycle                                          |
-| mutation  | group.update        | `store.PutGroupRow` (update path), `SetGroupOpen`, `SetGroupSettings`                             | `groups/<folder>`       | operator     | per-group toggle                                         |
-| mutation  | group.delete        | `store.DeleteGroup`                                                                               | `groups/<folder>`       | operator     | group teardown                                           |
-| mutation  | watcher.add         | `store.AddGroupWatcher`                                                                           | `group_watchers/<row>`  | operator     | cross-folder visibility                                  |
-| mutation  | watcher.remove      | `store.RemoveGroupWatcher`                                                                        | `group_watchers/<row>`  | operator     | cross-folder visibility                                  |
-| mutation  | pane.create         | `store.InsertPaneSession`                                                                         | `pane_sessions/<id>`    | user         | dashd session                                            |
-| mutation  | pane.update         | `store.UpdatePaneSession`                                                                         | `pane_sessions/<id>`    | user         | dashd session                                            |
-| mutation  | gate.set            | `store.PutGate` / `EnableGate`                                                                    | `onboarding_gates/<g>`  | operator     | onboarding-tier change                                   |
-| mutation  | gate.delete         | `store.DeleteGate`                                                                                | `onboarding_gates/<g>`  | operator     | onboarding-tier change                                   |
-| mutation  | onboarding.queue    | `onbod/main.go` UPDATE onboarding SET status=...                                                  | `onboarding/<jid>`      | system       | who joined when                                          |
-| mutation  | user.cost_cap.set   | `store.SetUserCostCap`                                                                            | `auth_users/<sub>`      | operator     | budget gate change                                       |
-| mutation  | group.cost_cap.set  | `store.SetGroupCostCap`                                                                           | `groups/<folder>`       | operator     | budget gate change                                       |
-| system    | daemon.start        | each daemon's `main()`                                                                            | `daemons/<name>`        | system       | startup signal                                           |
-| system    | daemon.stop         | signal handler                                                                                    | `daemons/<name>`        | system       | shutdown signal                                          |
-| system    | migration.apply     | `db_utils.Migrate` per applied file                                                               | `migrations/<file>`     | system       | schema-evolution trail                                   |
-| system    | config.load         | `core.LoadConfig`                                                                                 | `config`                | system       | what config was active when                              |
-| network   | egress.allow.add    | `store.AddNetworkRule`                                                                            | `network_rules/<row>`   | operator     | network policy change                                    |
-| network   | egress.allow.remove | `store.RemoveNetworkRule`                                                                         | `network_rules/<row>`   | operator     | network policy change                                    |
-| network   | egress.connect      | egress proxy `(allowed=true)`, not built                                                          | `egress/<host>`         | container    | per-connection log                                       |
-| network   | egress.block        | egress proxy `(allowed=false)`, not built                                                         | `egress/<host>`         | container    | denied connections (highest forensic value)              |
-| channel   | channel.register    | `chanreg.Register`                                                                                | `channels/<jid>`        | operator     | adapter binding                                          |
-| channel   | channel.deregister  | inverse                                                                                           | `channels/<jid>`        | operator     | adapter binding                                          |
-| channel   | route_token.mint    | `store.InsertRouteToken`                                                                          | `route_tokens/<hash>`   | operator     | public chat link issuance                                |
-| channel   | route_token.revoke  | `store.RevokeRouteToken`                                                                          | `route_tokens/<hash>`   | operator     | revocation                                               |
-| agent     | run.hold            | `runed.Server.handleHold`                                                                         | `runs/<run_id>`         | operator     | who paused a folder, and why                             |
-| agent     | run.kill            | `runed.Server.handleRunKill` / `handleRunStop`                                                    | `runs/<run_id>`         | operator     | who stopped a run (spawns records neither)               |
-| agent     | turn.start          | `store.LogSession`                                                                                | `sessions/<id>`         | gateway      | conversational turn boundary                             |
-| agent     | turn.end            | `store.LogTurnResult`                                                                             | `sessions/<id>`         | gateway      | conversational turn boundary                             |
-| agent     | mcp.tool.invoke     | `ipc.ServeMCP` emitSys (every state-change tool)                                                  | `mcp/<tool>`            | agent        | every state-change MCP call                              |
-| secret    | secret.set          | `store.SetSecret`                                                                                 | `secrets/<scope>/<key>` | operator     | secret CRUD                                              |
-| secret    | secret.delete       | `store.DeleteSecret`                                                                              | `secrets/<scope>/<key>` | operator     | secret CRUD                                              |
-| secret    | secret.read         | routd broker resolve (`store.LogSecretUse`) / `dashd/me_secrets.go`                               | `secrets/<scope>/<key>` | agent/user   | high-frequency, high-value                               |
-| scheduler | task.fire           | `store.DueTasks` claims due tasks                                                                 | `scheduled_tasks/<id>`  | cron         | per-fire row                                             |
-| scheduler | task.complete       | `store.RescheduleTask` advances task state                                                        | `scheduled_tasks/<id>`  | cron         | per-fire result                                          |
-| scheduler | task.error          | `routd.fireTasks` enqueue error path                                                              | `scheduled_tasks/<id>`  | cron         | failed fires                                             |
+| Cat       | Action              | Trigger site                                                                                        | Resource shape          | Who          | Rationale                                                |
+| --------- | ------------------- | --------------------------------------------------------------------------------------------------- | ----------------------- | ------------ | -------------------------------------------------------- |
+| authn     | login               | `onbod/main.go` magic-link consume / OAuth callback                                                 | `identities/<sub>`      | user         | OWASP V8.2: every authentication                         |
+| authn     | logout              | `store.DeleteAuthSession` callers                                                                   | `sessions/<hash>`       | user         | session destruction                                      |
+| authn     | token.mint          | `store.CreateAuthSession`                                                                           | `sessions/<hash>`       | user         | every credential issuance                                |
+| authn     | token.expire        | scheduled prune of expired sessions                                                                 | `sessions/<hash>`       | system       | distinguish revoke vs expiry                             |
+| authn     | identity.link       | `store.LinkSub` / `LinkSubToCanonical`                                                              | `identities/<id>`       | system/user  | identity drift forensics                                 |
+| authn     | identity.unlink     | `store.UnlinkSub`                                                                                   | `identities/<id>`       | operator     | inverse of link                                          |
+| authn     | invite.create       | `invites.CreateInvite`                                                                              | `invites/<token-hash>`  | operator     | onboarding chain of custody                              |
+| authn     | invite.consume      | `store.ConsumeInvite`                                                                               | `invites/<token-hash>`  | user         | who used which invite                                    |
+| authn     | invite.revoke       | `store.RevokeInvite`                                                                                | `invites/<token-hash>`  | operator     | revocation trail                                         |
+| authn     | link_code.mint      | `store.MintLinkCode`                                                                                | `link_codes/<code>`     | user         | identity linking                                         |
+| authn     | link_code.consume   | `store.ConsumeLinkCode`                                                                             | `link_codes/<code>`     | user         | identity linking                                         |
+| authz     | authz.deny          | `auth.Authorize` failure; `resreg.audit … denied`; `ipc.emitAuthzDenied`                            | n/a                     | any          | every refused call (CloudTrail `errorCode=AccessDenied`) |
+| authz     | acl.add             | `acl.AddACLRow`                                                                                     | `acl/<row>`             | operator     | every grant change                                       |
+| authz     | acl.remove          | `acl.RemoveACLRow`                                                                                  | `acl/<row>`             | operator     | grant change                                             |
+| authz     | membership.add      | `acl.AddMembership`                                                                                 | `acl_membership/<row>`  | operator     | role nesting change                                      |
+| authz     | membership.remove   | `acl.RemoveMembership`                                                                              | `acl_membership/<row>`  | operator     | role nesting change                                      |
+| access    | secret.read         | routd broker resolve (`secrets.LogSecretUse`, surface `mcp`); `store.LookupSecret` from `dashd /me` | `secrets/<scope>/<key>` | agent/user   | forensic — who saw which secret when                     |
+| mutation  | route.create        | `routes.AddRoute` / `store.SetRoutes`                                                               | `routes/<id>`           | operator/MCP | route table mutation                                     |
+| mutation  | route.update        | `proxyd updateProxydRouteTx`                                                                        | `proxyd_routes/<path>`  | operator     | proxyd-route mutation                                    |
+| mutation  | route.delete        | `routes.DeleteRoute` / `proxyd deleteProxydRouteTx`                                                 | `routes/<id>`           | operator/MCP | route removal                                            |
+| mutation  | web_route.set       | `routd putWebRouteTx`                                                                               | `web_routes/<prefix>`   | operator     | webd routing change                                      |
+| mutation  | web_route.delete    | `routd web_routes_resource`                                                                         | `web_routes/<prefix>`   | operator     | webd routing change                                      |
+| mutation  | task.create         | `tasks.CreateTask`                                                                                  | `scheduled_tasks/<id>`  | operator/MCP | crontab mutation                                         |
+| mutation  | task.update         | `dashd tasks_admin` (pause, resume, cancel)                                                         | `scheduled_tasks/<id>`  | operator/MCP | crontab mutation                                         |
+| mutation  | task.delete         | none: no production code emits it                                                                   | `scheduled_tasks/<id>`  | operator/MCP | crontab mutation                                         |
+| mutation  | group.create        | `groups.PutGroupRow` (insert path) / `onbod.SetupGroup`                                             | `groups/<folder>`       | operator     | group lifecycle                                          |
+| mutation  | group.update        | `groups.PutGroupRow` (update path), `SetGroupOpen`, `SetGroupSettings`                              | `groups/<folder>`       | operator     | per-group toggle                                         |
+| mutation  | group.delete        | `folders.DeleteGroup`                                                                               | `groups/<folder>`       | operator     | group teardown                                           |
+| mutation  | watcher.add         | `groups.AddGroupWatcher`                                                                            | `group_watchers/<row>`  | operator     | cross-folder visibility                                  |
+| mutation  | watcher.remove      | `groups.RemoveGroupWatcher`                                                                         | `group_watchers/<row>`  | operator     | cross-folder visibility                                  |
+| mutation  | pane.create         | `store.InsertPaneSession`                                                                           | `pane_sessions/<id>`    | user         | dashd session                                            |
+| mutation  | pane.update         | `store.UpdatePaneSession`                                                                           | `pane_sessions/<id>`    | user         | dashd session                                            |
+| mutation  | gate.set            | `onboarding.PutGate` / `EnableGate`                                                                 | `onboarding_gates/<g>`  | operator     | onboarding-tier change                                   |
+| mutation  | gate.delete         | `onboarding.DeleteGate`                                                                             | `onboarding_gates/<g>`  | operator     | onboarding-tier change                                   |
+| mutation  | onboarding.queue    | `onbod/main.go` UPDATE onboarding SET status=...                                                    | `onboarding/<jid>`      | system       | who joined when                                          |
+| mutation  | user.cost_cap.set   | `store.SetUserCostCap`                                                                              | `auth_users/<sub>`      | operator     | budget gate change                                       |
+| mutation  | group.cost_cap.set  | `store.SetGroupCostCap`                                                                             | `groups/<folder>`       | operator     | budget gate change                                       |
+| system    | daemon.start        | each daemon's `main()`                                                                              | `daemons/<name>`        | system       | startup signal                                           |
+| system    | daemon.stop         | signal handler                                                                                      | `daemons/<name>`        | system       | shutdown signal                                          |
+| system    | migration.apply     | `db_utils.Migrate` per applied file                                                                 | `migrations/<file>`     | system       | schema-evolution trail                                   |
+| system    | config.load         | `core.LoadConfig`                                                                                   | `config`                | system       | what config was active when                              |
+| network   | egress.allow.add    | `groups.AddNetworkRule`                                                                             | `network_rules/<row>`   | operator     | network policy change                                    |
+| network   | egress.allow.remove | `groups.RemoveNetworkRule`                                                                          | `network_rules/<row>`   | operator     | network policy change                                    |
+| network   | egress.connect      | egress proxy `(allowed=true)`, not built                                                            | `egress/<host>`         | container    | per-connection log                                       |
+| network   | egress.block        | egress proxy `(allowed=false)`, not built                                                           | `egress/<host>`         | container    | denied connections (highest forensic value)              |
+| channel   | channel.register    | `chanreg.Register`                                                                                  | `channels/<jid>`        | operator     | adapter binding                                          |
+| channel   | channel.deregister  | inverse                                                                                             | `channels/<jid>`        | operator     | adapter binding                                          |
+| channel   | route_token.mint    | `routes.InsertRouteToken`                                                                           | `route_tokens/<hash>`   | operator     | public chat link issuance                                |
+| channel   | route_token.revoke  | `routes.RevokeRouteToken`                                                                           | `route_tokens/<hash>`   | operator     | revocation                                               |
+| agent     | run.hold            | `runed.Server.handleHold`                                                                           | `runs/<run_id>`         | operator     | who paused a folder, and why                             |
+| agent     | run.kill            | `runed.Server.handleRunKill` / `handleRunStop`                                                      | `runs/<run_id>`         | operator     | who stopped a run (spawns records neither)               |
+| agent     | turn.start          | `store.LogSession`                                                                                  | `sessions/<id>`         | gateway      | conversational turn boundary                             |
+| agent     | turn.end            | `store.LogTurnResult`                                                                               | `sessions/<id>`         | gateway      | conversational turn boundary                             |
+| agent     | mcp.tool.invoke     | `ipc.ServeMCP` emitSys (every state-change tool)                                                    | `mcp/<tool>`            | agent        | every state-change MCP call                              |
+| secret    | secret.set          | `secrets.SetSecret`                                                                                 | `secrets/<scope>/<key>` | operator     | secret CRUD                                              |
+| secret    | secret.delete       | `secrets.DeleteSecret`                                                                              | `secrets/<scope>/<key>` | operator     | secret CRUD                                              |
+| secret    | secret.read         | routd broker resolve (`secrets.LogSecretUse`) / `dashd/me_secrets.go`                               | `secrets/<scope>/<key>` | agent/user   | high-frequency, high-value                               |
+| scheduler | task.fire           | `tasks.DueTasks` claims due tasks                                                                   | `scheduled_tasks/<id>`  | cron         | per-fire row                                             |
+| scheduler | task.complete       | `tasks.RescheduleTask` advances task state                                                          | `scheduled_tasks/<id>`  | cron         | per-fire result                                          |
+| scheduler | task.error          | `routd.fireTasks` enqueue error path                                                                | `scheduled_tasks/<id>`  | cron         | failed fires                                             |
 
 **Count: 60 distinct events** (covers the ≥40 floor). Counted from the
 table above, which had drifted past the stated 53 before runed's rows

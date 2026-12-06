@@ -199,7 +199,7 @@ func tokenRevoke(st *store.Store, args []string) {
 	jid := args[0]
 	// owner_folder bounds revocation and may diverge from the JID's folder
 	// (a higher-tier folder can mint on behalf of a descendant — see
-	// store.RouteToken). Take it explicitly when given; otherwise READ it off
+	// routes.RouteToken). Take it explicitly when given; otherwise READ it off
 	// the row. Parsing it out of the JID made every suffixed chat token
 	// unrevokable by its own command: `web:<folder>/<suffix>` parses to
 	// `<folder>/<suffix>`, which is not a folder (BUGS L52).

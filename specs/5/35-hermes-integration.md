@@ -115,7 +115,7 @@ Both must close before Mode A ships to a tenant that isn't the operator.
   beyond it.**
 - **Containment is per-handler, not per-store.** `BUGS.md` T1: the
   chat-token MCP `get_round` reads any turn in the instance because
-  `store.TurnFrames` has no JID predicate while its HTTP twin checks one.
+  `messages.TurnFrames` has no JID predicate while its HTTP twin checks one.
   Adding a second consumer of that surface multiplies the class.
 
 **The turn is socket-credentialed, not token-credentialed.** The

@@ -4,7 +4,7 @@ package groups
 // addressed by its folder.
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd). The folder is the
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd). The folder is the
 // coordinate, so a subtree is one begins_with (`objstore.PrefixKey` with the
 // separator): an exact, case-sensitive prefix with no wildcard characters.
 //

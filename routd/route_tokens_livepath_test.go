@@ -38,7 +38,7 @@ func resolveToken(d *DB, raw string) (routes.RouteToken, bool) {
 }
 
 // revokeTokens drops every delivery token for jid under owner and reports how
-// many rows went. store.RevokeRouteToken deletes them all in one statement and
+// many rows went. routes.RevokeRouteToken deletes them all in one statement and
 // reports only whether it hit, so the count comes from a pre-count.
 func revokeTokens(t *testing.T, d *DB, jid, owner string) int {
 	t.Helper()

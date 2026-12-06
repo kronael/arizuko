@@ -110,7 +110,7 @@ func TestExport_FreshDB(t *testing.T) {
 	if !ok {
 		t.Fatalf("Export missing network_rules key")
 	}
-	// The floor: two instance-wide egress rules (store.SeedRoutdFloor).
+	// The floor: two instance-wide egress rules (folders.SeedRoutdFloor).
 	if len(nr) != 2 {
 		t.Errorf("network_rules = %d rows, want 2 (the seeded floor)", len(nr))
 	}
@@ -800,7 +800,7 @@ func TestFacadeMCP_RegistrySingleSource(t *testing.T) {
 // returns the WOULD-BE bearer — never itself persisted — so callers can assert
 // it never appears anywhere it shouldn't. It writes through the owner's own
 // importer rather than a fixture of its own, so the item shape this engine
-// reads is the one store.ImportInvites writes.
+// reads is the one invites.ImportInvites writes.
 func seedInvite(t *testing.T, db *dynstore.Store) string {
 	t.Helper()
 	const token = "live-bearer-do-not-export"

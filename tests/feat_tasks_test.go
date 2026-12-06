@@ -138,7 +138,7 @@ func TestFeature_Tasks(t *testing.T) {
 }
 
 // dueCount counts what the fire read WOULD claim, without claiming it:
-// store.DueTasks marks every task it answers 'firing', so a caller that only
+// tasks.DueTasks marks every task it answers 'firing', so a caller that only
 // wants the number cannot use it twice. The predicate is the same one — active,
 // with a next_run that has passed.
 func dueCount(t *testing.T, s *store.Store) int {

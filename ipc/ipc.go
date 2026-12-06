@@ -107,7 +107,7 @@ type RoutdFns struct {
 	Audit *audit.Audit
 }
 
-// RouteTokenInfo mirrors store.RouteToken plus the raw token (returned
+// RouteTokenInfo mirrors routes.RouteToken plus the raw token (returned
 // only at issue time; List/Revoke return RawToken="").
 type RouteTokenInfo struct {
 	RawToken    string    `json:"token,omitempty"`
@@ -154,8 +154,8 @@ type TurnCheck struct {
 	Nudge     string `json:"nudge"`
 }
 
-// InviteInfo mirrors store.Invite for the ipc layer (ipc must not import store).
-// Ref is the non-secret handle (store.TokenRef) every read surface uses; Token
+// InviteInfo mirrors invites.Invite for the ipc layer (ipc must not import store).
+// Ref is the non-secret handle (schema.TokenRef) every read surface uses; Token
 // is the live bearer and is populated ONLY on the create path.
 type InviteInfo struct {
 	Ref         string     `json:"ref"`
@@ -198,7 +198,7 @@ type StoreFns struct {
 	// topic). Always called on outbound; BumpEngagement is the separate
 	// timed-aware bump. ROUTING.md.
 	SetLastReply func(jid, topic, replyID, folder string) error
-	// BumpEngagement renews the active turn through store.RenewEngagement.
+	// BumpEngagement renews the active turn through chats.RenewEngagement.
 	// Explicit disengage takes precedence over that turn's later answers.
 	BumpEngagement      func(jid, topic, folder string, until time.Time) error
 	MessagesBefore      func(jid string, before time.Time, limit int) ([]core.Message, error)
@@ -297,7 +297,7 @@ type StoreFns struct {
 	LogIPCAudit func(folder, sub, tool, params, outcome string) error
 }
 
-// WebRoute mirrors store.WebRoute for the ipc layer.
+// WebRoute mirrors ingress.WebRoute for the ipc layer.
 type WebRoute struct {
 	PathPrefix string `json:"path_prefix"`
 	Access     string `json:"access"`

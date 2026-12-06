@@ -23,7 +23,7 @@ type InstalledPackage struct {
 
 // InstalledPackages lists the instance's packages, instance-wide rows first.
 //
-// The coordinate is (folder, name) joined by store.KeySep, and the read arrives
+// The coordinate is (folder, name) joined by schema.KeySep, and the read arrives
 // in coordinate order, which IS `ORDER BY folder, name`: the separator sorts
 // below every byte a folder or a package name carries, so a shorter folder
 // always precedes a longer one that extends it. Instance-wide rows carry the

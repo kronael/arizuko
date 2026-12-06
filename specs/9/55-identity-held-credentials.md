@@ -68,7 +68,7 @@ contracts differ from the filing in these places:
   deletes every env-profile key and leaves the gateway credential active.
   `routd/gateway.go:84` attributes a virtual key to `user_id`; it does not bind
   that key to the user's upstream token. Attribution does not select billing.
-- `store.EnvProfileKeys` at `store/secrets/secrets.go:248` includes
+- `secrets.EnvProfileKeys` at `store/secrets/secrets.go:248` includes
   `ANTHROPIC_OAUTH_TOKEN` as well as the Claude and API-key names.
   It has no Codex subscription-cache or OpenRouter key entry.
   `runed/mounts.go:176` lends configured operator Codex login files when no
@@ -434,7 +434,7 @@ The batch's last triggering row remains the initiating row. Ambient and bot
 rows never select the payer. Two senders in one web topic get separate turns.
 A forwarded row with an attested human sender uses that sender.
 `ReturnTo` selects reply delivery only. The delegation writer at
-`routd/steer.go:656` emits `store.DelegateSender`, not the original human.
+`routd/steer.go:656` emits `messages.DelegateSender`, not the original human.
 That synthetic turn uses operator credentials; it cannot borrow the parent's
 subscription without a separate delegation contract.
 Elevation changes authorization, not the payer.
@@ -484,7 +484,7 @@ each new process. Never store a token in the turn row.
 
 Reject anonymous web and hook sources before classifying internal triggers.
 Operator model credentials apply only to `core.IsScheduledSender` and the
-existing `store.SyntheticSenders` declarations at `store/messages/messages.go:379`.
+existing `messages.SyntheticSenders` declarations at `store/messages/messages.go:379`.
 Do not reuse `isSystemTrigger`'s broad prefix match as billing consent. These
 internal turns carry an empty `ModelUserSub` and cannot read personal model
 rows. A timer or agent delegation does not inherit a human's plan.
@@ -847,7 +847,7 @@ from a passing Markdown or spec-reference check.
    approval cannot authorize collection. Provider scope and separation from tool
    authority are already settled.
 3. Approve operator-paid timers, system turns and delegation, with anonymous
-   and hook execution refused? `routd/steer.go:656` emits `store.DelegateSender`;
+   and hook execution refused? `routd/steer.go:656` emits `messages.DelegateSender`;
    `webd/route_token.go:300` accepts a hook source label, not a human payer.
    **Recommend this funding and ingress policy** because internal automation
    has no initiating human subscription. **Caveat:** the operator pays internal

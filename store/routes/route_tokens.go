@@ -4,7 +4,7 @@ package routes
 // ingress credential, addressed by hex(sha256(token)).
 //
 // The partition is OwnerRoutd because resreg's entity path writes these items
-// too (resreg.SubsystemRoutd IS store.OwnerRoutd). The digest is the only
+// too (resreg.SubsystemRoutd IS schema.OwnerRoutd). The digest is the only
 // field that can be the coordinate: krons carries 43 rows over 27 distinct
 // jids, so a key on the jid would collide 16 live credentials onto one item
 // (BUGS L260). Every read that is not a resolution scans the partition (43

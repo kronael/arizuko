@@ -243,7 +243,7 @@ arizuko group -i demo add discord:123456789/987654321 eng -p github.com/kronael/
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/group_rename.go"><code>cmd/arizuko/group_rename.go</code></a></p>
 
     <h3 id="group-rm"><span class="sig">arizuko group [-i NAME] rm [-f|--force] &lt;folder&gt;</span></h3>
-    <p>Delete the group and every group under it with <code>store.DeleteGroup</code>, and sweep the rows of those folders: <code>acl</code>, routes, secrets, tasks and the other folder rows. A folder without a group row still has its orphan rows swept. The command first stops the live run of each removed folder at <code>runed</code>, using <code>RUNED_URL</code> and <code>RUNED_TOKEN</code> from the instance <code>.env</code>. When <code>runed</code> is unreachable, it removes nothing and exits non-zero. After every stop succeeds, it deletes the <code>groups/</code>, <code>web/pub/</code> and <code>web/priv/</code> directories of those folders and prints each deleted path. <code>-f</code> removes rows and directories without contacting <code>runed</code>: use it only when no run is live.</p>
+    <p>Delete the group and every group under it with <code>folders.DeleteGroup</code>, and sweep the rows of those folders: <code>acl</code>, routes, secrets, tasks and the other folder rows. A folder without a group row still has its orphan rows swept. The command first stops the live run of each removed folder at <code>runed</code>, using <code>RUNED_URL</code> and <code>RUNED_TOKEN</code> from the instance <code>.env</code>. When <code>runed</code> is unreachable, it removes nothing and exits non-zero. After every stop succeeds, it deletes the <code>groups/</code>, <code>web/pub/</code> and <code>web/priv/</code> directories of those folders and prints each deleted path. <code>-f</code> removes rows and directories without contacting <code>runed</code>: use it only when no run is live.</p>
     <p><strong>State touched:</strong> <code>groups</code>, the folder rows of the subtree and the three directories of each folder.</p>
     <pre><code>arizuko group -i demo rm standup</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
@@ -361,14 +361,14 @@ arizuko budget -i demo show user google:alice@example.com</code></pre>
     <p>Per-folder egress rules. Each spawn&rsquo;s own <a href="../components/egress.html">egress</a> proxy is started with the resolved list baked in. Walks the folder ancestry on resolve. Dispatcher at <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/network.go"><code>network.go</code></a>.</p>
 
     <h3 id="network-allow"><span class="sig">arizuko network [-i NAME] allow &lt;folder&gt; &lt;target&gt;</span></h3>
-    <p>Add an allow rule binding a folder to a hostname (or other target form supported by <code>store.AddNetworkRule</code>). <code>created_by</code> is set to the literal <code>"cli"</code>.</p>
+    <p>Add an allow rule binding a folder to a hostname (or other target form supported by <code>groups.AddNetworkRule</code>). <code>created_by</code> is set to the literal <code>"cli"</code>.</p>
     <p><strong>State touched:</strong> <code>network_rules</code> table.</p>
     <pre><code>arizuko network -i demo allow main api.github.com
 arizuko network -i demo allow corp/eng api.openai.com</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/network.go"><code>cmd/arizuko/network.go</code></a></p>
 
     <h3 id="network-deny"><span class="sig">arizuko network [-i NAME] deny &lt;folder&gt; &lt;target&gt;</span></h3>
-    <p>Remove an allow rule. <code>allow</code> and <code>deny</code> are a pair of verbs; <code>deny</code> deletes the row with <code>store.RemoveNetworkRule</code>.</p>
+    <p>Remove an allow rule. <code>allow</code> and <code>deny</code> are a pair of verbs; <code>deny</code> deletes the row with <code>groups.RemoveNetworkRule</code>.</p>
     <p><strong>State touched:</strong> <code>network_rules</code> table.</p>
     <pre><code>arizuko network -i demo deny main api.github.com</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/network.go"><code>cmd/arizuko/network.go</code></a></p>
@@ -414,7 +414,7 @@ arizuko route -i demo add 'chat_jid=hook:*/sentry/*' corp/eng/sre --seq -10</cod
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/route.go"><code>cmd/arizuko/route.go</code></a></p>
 
     <h2 id="secret" class="group-h2">Secrets (folder &amp; user)</h2>
-    <p>Folder-scoped and user-scoped secrets backing the secret-broker model (see <a href="../concepts/secrets.html">secrets</a>). Keys must match <code>^[A-Z][A-Z0-9_]*$</code> (validated by <code>store.ValidSecretKey</code> in <a href="https://github.com/kronael/arizuko/blob/main/store/secrets/secrets.go"><code>store/secrets/secrets.go</code></a>).</p>
+    <p>Folder-scoped and user-scoped secrets backing the secret-broker model (see <a href="../concepts/secrets.html">secrets</a>). Keys must match <code>^[A-Z][A-Z0-9_]*$</code> (validated by <code>secrets.ValidSecretKey</code> in <a href="https://github.com/kronael/arizuko/blob/main/store/secrets/secrets.go"><code>store/secrets/secrets.go</code></a>).</p>
 
     <div class="callout"><strong>One table holds both scopes.</strong> Folder secrets and user secrets share the <code>secrets</code> table, split by <code>scope_kind</code> (<code>folder</code> or <code>user</code>). The same rows back the REST secret surface and the tool-call broker. Values are encrypted at rest; <code>list</code> shows keys, never values.</div>
 

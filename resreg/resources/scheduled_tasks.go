@@ -9,7 +9,7 @@ import (
 
 // ScheduledTasksRow mirrors scheduled_tasks; BeforeInsert defaults status and
 // context_mode. next_run is the scheduler's: a row with a cron and no next_run
-// is filled by store.DueTasks.
+// is filled by tasks.DueTasks.
 type ScheduledTasksRow struct {
 	ID          string `db:"id"           yaml:"id"           json:"id"`
 	Owner       string `db:"owner"        yaml:"owner"        json:"owner"`
