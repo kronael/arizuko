@@ -37,6 +37,7 @@ func TestSanitizeFolder(t *testing.T) {
 func TestWriteGatewayCaps(t *testing.T) {
 	d := t.TempDir()
 	cfg := &core.Config{
+		GroupsDir:     d,
 		VoiceEnabled:  true,
 		WhisperModel:  "turbo",
 		VideoEnabled:  false,
@@ -72,7 +73,7 @@ func TestWriteGatewayCaps(t *testing.T) {
 
 func TestWriteGatewayCapsNoWeb(t *testing.T) {
 	d := t.TempDir()
-	cfg := &core.Config{}
+	cfg := &core.Config{GroupsDir: d}
 
 	WriteGatewayCaps(d, cfg)
 
@@ -87,7 +88,7 @@ func TestSeedSkillsClaudeJSON(t *testing.T) {
 	claudeDir := t.TempDir()
 	appDir := t.TempDir()
 	os.MkdirAll(filepath.Join(appDir, "ant", "skills"), 0o755)
-	cfg := &core.Config{HostAppDir: appDir}
+	cfg := &core.Config{HostAppDir: appDir, GroupsDir: claudeDir}
 
 	seedSkills(cfg, claudeDir, "mygroup")
 
@@ -114,7 +115,7 @@ func TestSeedSkillsClaudeJSON_Idempotent(t *testing.T) {
 	claudeDir := t.TempDir()
 	appDir := t.TempDir()
 	os.MkdirAll(filepath.Join(appDir, "ant", "skills"), 0o755)
-	cfg := &core.Config{HostAppDir: appDir}
+	cfg := &core.Config{HostAppDir: appDir, GroupsDir: claudeDir}
 
 	seedSkills(cfg, claudeDir, "mygroup")
 
@@ -132,10 +133,9 @@ func TestSeedSkillsClaudeJSON_Idempotent(t *testing.T) {
 func TestSeedSkillsClaudeJSON_UserIDDerivedFromFolder(t *testing.T) {
 	appDir := t.TempDir()
 	os.MkdirAll(filepath.Join(appDir, "ant", "skills"), 0o755)
-	cfg := &core.Config{HostAppDir: appDir}
-
 	d1 := t.TempDir()
 	d2 := t.TempDir()
+	cfg := &core.Config{HostAppDir: appDir, GroupsDir: filepath.Dir(d1)}
 	seedSkills(cfg, d1, "folderA")
 	seedSkills(cfg, d2, "folderB")
 
@@ -148,5 +148,48 @@ func TestSeedSkillsClaudeJSON_UserIDDerivedFromFolder(t *testing.T) {
 
 	if m1["userID"] == m2["userID"] {
 		t.Error("different folders should produce different userIDs")
+	}
+}
+
+// A turn that links .gateway-caps at a victim file must not make the root
+// writer overwrite it (BUGS L1004).
+func TestWriteGatewayCapsReplacesALinkNeverWritesThrough(t *testing.T) {
+	groups := t.TempDir()
+	home := filepath.Join(groups, "a")
+	if err := os.Mkdir(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(groups, "victim")
+	if err := os.WriteFile(victim, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, filepath.Join(home, ".gateway-caps")); err != nil {
+		t.Fatal(err)
+	}
+
+	WriteGatewayCaps(home, &core.Config{GroupsDir: groups})
+
+	if data, _ := os.ReadFile(victim); string(data) != "keep" {
+		t.Errorf("victim overwritten through the link: %q", data)
+	}
+	if fi, err := os.Lstat(filepath.Join(home, ".gateway-caps")); err != nil || !fi.Mode().IsRegular() {
+		t.Errorf(".gateway-caps not replaced by a file: %v", err)
+	}
+}
+
+// The first-start marker is not written through a link at its name.
+func TestSeedSkillsClaudeJSONRefusesALink(t *testing.T) {
+	groups := t.TempDir()
+	claude := filepath.Join(groups, "a", ".claude")
+	if err := os.MkdirAll(claude, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(groups, "victim") // absent: a write through the link creates it
+	if err := os.Symlink(victim, filepath.Join(claude, ".claude.json")); err != nil {
+		t.Fatal(err)
+	}
+	seedSkills(&core.Config{GroupsDir: groups}, claude, "a")
+	if _, err := os.Stat(victim); err == nil {
+		t.Error("victim created through the link")
 	}
 }

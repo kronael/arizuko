@@ -10,10 +10,12 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/safefs"
 	"golang.org/x/sys/unix"
 )
 
@@ -103,6 +105,9 @@ type turnTree struct {
 	// turnDir is the tree's parent. teardown scans it rather than dir, so ONE
 	// mountinfo pass covers the tree's binds and the read-only rootfs beside it.
 	turnDir string
+	// guard are the tenant-writable roots (the groups dir, the web dir) that a
+	// mount source is resolved beneath with no symlink.
+	guard []string
 }
 
 // treeFor names a turn dir's tree without touching the disk, so the disk scan
@@ -163,29 +168,39 @@ func (t *turnTree) stageTargets(plan treeManifest) error {
 	if err := os.MkdirAll(t.dir, 0o755); err != nil {
 		return fmt.Errorf("staging tree: %w", err)
 	}
+	uid, _ := container.RunUID()
 	for i, e := range plan.Mounts {
-		target := t.stagePath(plan.Mounts, i)
-		fi, err := os.Stat(e.Host)
+		root, target, nested := t.stagePath(plan.Mounts, i)
+		src, err := t.pinSource(e.Host)
 		if err != nil {
 			// A source the renderer named and the host does not have: the
 			// Docker substrate would materialize it as root, which is the
 			// failure buildMounts' mkSlot exists to avoid. Refuse instead.
 			return fmt.Errorf("staging tree: mount source %s (guest %s): %w", e.Host, e.Path, err)
 		}
-		mkdir := os.MkdirAll
-		if target != t.target(e.Path) {
-			mkdir = mkdirForRunUID
+		fi, err := src.Stat()
+		_ = src.Close()
+		if err != nil {
+			return fmt.Errorf("staging tree: mount source %s (guest %s): %w", e.Host, e.Path, err)
+		}
+		// A mount point inside a bound source is inside a group's home, which the
+		// agent rearranges; each directory made there goes to the run uid, and
+		// none is made through a symlink the agent planted.
+		owner := -1
+		if nested {
+			owner = uid
+		}
+		dir := target
+		if !fi.IsDir() {
+			dir = filepath.Dir(target)
+		}
+		if err := safefs.MkdirAll(root, dir, 0o755, owner); err != nil {
+			return fmt.Errorf("staging tree: target %s: %w", target, err)
 		}
 		if fi.IsDir() {
-			if err := mkdir(target, 0o755); err != nil {
-				return fmt.Errorf("staging tree: target %s: %w", target, err)
-			}
 			continue
 		}
-		if err := mkdir(filepath.Dir(target), 0o755); err != nil {
-			return fmt.Errorf("staging tree: target parent %s: %w", target, err)
-		}
-		f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY, 0o644)
+		f, err := safefs.OpenFile(root, target, os.O_CREATE|os.O_WRONLY, 0o644)
 		if err != nil {
 			return fmt.Errorf("staging tree: file target %s: %w", target, err)
 		}
@@ -198,41 +213,38 @@ func (t *turnTree) stageTargets(plan treeManifest) error {
 	return os.WriteFile(filepath.Join(t.dir, treeManifestName), append(b, '\n'), 0o644)
 }
 
-// mkdirForRunUID is os.MkdirAll for a mount point inside a bound source, which
-// is a group's home: each directory it creates goes to the run uid. runed runs
-// as root, and the agent cannot add a skill to a root-owned `~/.claude/skills`.
-func mkdirForRunUID(dir string, mode os.FileMode) error {
-	var created []string
-	for p := dir; ; p = filepath.Dir(p) {
-		if _, err := os.Lstat(p); err == nil || p == filepath.Dir(p) {
-			break
-		}
-		created = append(created, p)
-	}
-	if err := os.MkdirAll(dir, mode); err != nil {
-		return err
-	}
-	uid, _ := container.RunUID()
-	for _, p := range created {
-		if err := os.Chown(p, uid, uid); err != nil {
-			return err
+// anchor is the trusted root that host is resolved beneath: the guard root that
+// holds it, or the path itself when no tenant-writable root does.
+func (t *turnTree) anchor(host string) string {
+	for _, r := range t.guard {
+		if _, ok := safefs.Under(r, host); ok {
+			return r
 		}
 	}
-	return nil
+	return host
 }
 
-// stagePath is where mount point i must exist when bindAll reaches it. Under an
-// earlier bind, that bind hides the tree, so the point is made in the earlier
-// bind's source. The plan is sorted by path, so the nearest earlier prefix is
-// the deepest one.
-func (t *turnTree) stagePath(mounts []treeEntry, i int) string {
+// pinSource opens a mount source as an O_PATH handle. Under a guard root no
+// component may be a symlink; elsewhere the path is the operator's own.
+func (t *turnTree) pinSource(host string) (*os.File, error) {
+	if root := t.anchor(host); root != host {
+		return safefs.Pin(root, host)
+	}
+	return os.OpenFile(host, unix.O_PATH|unix.O_CLOEXEC, 0)
+}
+
+// stagePath is where mount point i must exist when bindAll reaches it, with the
+// root it is resolved beneath. Under an earlier bind, that bind hides the tree,
+// so the point is made in the earlier bind's source. The plan is sorted by
+// path, so the nearest earlier prefix is the deepest one.
+func (t *turnTree) stagePath(mounts []treeEntry, i int) (root, path string, nested bool) {
 	p := mounts[i].Path
 	for j := i - 1; j >= 0; j-- {
 		if rel, ok := strings.CutPrefix(p, mounts[j].Path+"/"); ok {
-			return filepath.Join(mounts[j].Host, rel)
+			return t.anchor(mounts[j].Host), filepath.Join(mounts[j].Host, rel), true
 		}
 	}
-	return t.target(p)
+	return t.dir, t.target(p), false
 }
 
 // target is the tree path for a guest path.
@@ -250,19 +262,43 @@ func (t *turnTree) target(guestPath string) string {
 // writable while reading as protected.
 func (t *turnTree) bindAll(plan treeManifest) error {
 	for _, e := range plan.Mounts {
+		// Both ends are pinned with no symlink on the walk and bound through
+		// /proc/self/fd, so what was checked is what is mounted: a link the
+		// agent plants in its home cannot send a bind to another tenant's tree.
+		src, err := t.pinSource(e.Host)
+		if err != nil {
+			return fmt.Errorf("bind source %s: %w", e.Host, err)
+		}
 		target := t.target(e.Path)
-		if err := unix.Mount(e.Host, target, "", unix.MS_BIND|unix.MS_REC, ""); err != nil {
+		dst, err := safefs.Pin(t.dir, target)
+		if err != nil {
+			_ = src.Close()
+			return fmt.Errorf("bind target %s: %w", target, err)
+		}
+		err = unix.Mount(fdPath(src), fdPath(dst), "", unix.MS_BIND|unix.MS_REC, "")
+		_ = src.Close()
+		_ = dst.Close()
+		if err != nil {
 			return fmt.Errorf("bind %s -> %s: %w", e.Host, target, err)
 		}
 		if !e.RO {
 			continue
 		}
-		if err := unix.Mount("", target, "", unix.MS_REMOUNT|unix.MS_BIND|unix.MS_RDONLY, ""); err != nil {
+		// Pinned again: the handle above names the directory under the mount.
+		bound, err := safefs.Pin(t.dir, target)
+		if err != nil {
+			return fmt.Errorf("remount ro %s: %w", target, err)
+		}
+		err = unix.Mount("", fdPath(bound), "", unix.MS_REMOUNT|unix.MS_BIND|unix.MS_RDONLY, "")
+		_ = bound.Close()
+		if err != nil {
 			return fmt.Errorf("remount ro %s: %w", target, err)
 		}
 	}
 	return nil
 }
+
+func fdPath(f *os.File) string { return "/proc/self/fd/" + strconv.Itoa(int(f.Fd())) }
 
 // scanRoot is what teardown unmounts under: the TURN dir when the tree knows it,
 // so one pass covers the tree's own binds and the read-only rootfs beside them; the

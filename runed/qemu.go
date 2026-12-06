@@ -238,6 +238,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		return fail(allocErr)
 	}
 	tree := treeFor(rec.TurnDir)
+	tree.guard = []string{q.cfg.GroupsDir, q.cfg.WebDir}
 	// One teardown for every exit, in the order spec 8/41 §"The turn" step 9
 	// fixes. It removes the record only when every pid it names is gone.
 	defer func() {
