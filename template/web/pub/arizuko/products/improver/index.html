@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Improver &middot; arizuko</title>
+  <link rel="stylesheet" href="../../assets/hub.css">
+</head>
+<body>
+  <header class="docs-topbar">
+    <button class="docs-navtoggle" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
+    <a class="docs-wordmark" href="../../">arizuko</a>
+  </header>
+  <div class="docs-layout">
+    <nav class="docs-nav" aria-label="Products">
+      <ul>
+        <li><a class="nav-section" href="../../concepts/">Concepts</a></li>
+        <li><a class="nav-section" href="../../reference/">Reference</a></li>
+        <li><a class="nav-section" href="../../howto/">How-to</a></li>
+        <li><a class="nav-section" href="../../components/">Components</a></li>
+        <li><a class="nav-section" href="../">Products</a>
+          <ul class="nav-children">
+            <li><a href="../">Start here</a></li>
+            <li><a href="../helpdesk/">Helpdesk (reference)</a></li>
+            <li><a href="../trip-computer/">Trip computer</a></li>
+            <li><a href="../company-brain/">Company Brain</a></li>
+            <li><a href="../slack-team/">Slack team agent</a></li>
+            <li><a href="../github/">Repo worker (Atlas)</a></li>
+            <li><a href="../reality/">Reality agent</a></li>
+            <li><a href="../support/">Support desk (Atlas)</a></li>
+            <li><a href="../personal/">Personal assistant (Fiu)</a></li>
+            <li><a href="../pm/">PM agent (Sloth)</a></li>
+            <li><a href="../creator/">Content pipeline (Inari)</a></li>
+            <li><a href="../socials/">Social presence (Phosphene)</a></li>
+            <li><a href="../strategy/">Domain researcher (Prometheus)</a></li>
+            <li><a href="../cz-estate-agent/">CZ Estate Agent</a></li>
+            <li><a href="../macrohype/">MacroHype</a></li>
+            <li><a href="../improver/">Improver</a></li>
+            <li><a href="../learning-assistant/">Learning assistant (krons)</a></li>
+            <li><a href="../shapes.html">Shapes</a></li>
+          </ul>
+        </li>
+        <li><a class="nav-section" href="../../security/">Security</a></li>
+        <li><a class="nav-section" href="../../changelog/">Changelog</a></li>
+      </ul>
+    </nav>
+
+    <main class="docs-content">
+      <p class="docs-crumb"><a href="../../">arizuko</a> &rsaquo; <a href="../">products</a> &rsaquo; Improver</p>
+      <h1>Improver</h1>
+      <p class="lede">One pull request a day that makes one repository simpler, faster or better tested. Never a feature, never a merge.</p>
+      <p>Each morning the agent looks at one GitHub repository and picks one change in one aspect: code it can delete, a path it can make faster, or code that no test covers. It proves the change with a number, opens one pull request and posts the link in the chat.</p>
+      <table>
+        <tr><th>Aspect</th><th>Proof in the pull request</th></tr>
+        <tr><td>simplify</td><td>production lines removed, tests unchanged and green</td></tr>
+        <tr><td>speed</td><td>median of 5 runs before and after, on the same host</td></tr>
+        <tr><td>tests</td><td>a mutation of the code that the new test catches</td></tr>
+      </table>
+      <h2>One open pull request at a time</h2>
+      <p>While the last pull request is open, the agent answers its review comments and opens no new one. You review one change a day, or the agent waits. It never merges, approves or pushes to the default branch.</p>
+      <h2>A declined change does not come back</h2>
+      <p>The agent keeps one log line per run in the group. A change you close unmerged, or a day with nothing worth a pull request, is in the log, and later runs skip it. A day with nothing found posts nothing.</p>
+      <p>The package is one skill. It runs beside the <a href="../github/">repo worker</a> in the same group, which supplies the build commands and routes review comments back. Follow the <a href="setup.html">setup guide</a> to install it and schedule the daily run.</p>
+      <div class="docs-footer">
+        <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/products/improver/index.html">Edit this page</a>
+        &middot; updated <time class="docs-updated" datetime="2026-12-06">2026-12-06</time>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page"></aside>
+
+  </div>
+  <button class="theme-toggle">&#127769;</button>
+  <script src="../../assets/hub.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+name: improver
+brand: improver
+tagline: Improver — one pull request a day that makes one repository simpler, faster or better tested. Never a feature, never a merge.
+env:
+  GITHUB_TOKEN:
+    required: true
+    hint: Folder secret with contents and pull-request write on the repository; grant shell:env:GITHUB_TOKEN so gh and git push can read it

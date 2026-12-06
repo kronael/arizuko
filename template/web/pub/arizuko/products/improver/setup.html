@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Improver &mdash; setup &middot; arizuko</title>
+  <link rel="stylesheet" href="../../assets/hub.css">
+</head>
+<body>
+  <header class="docs-topbar">
+    <button class="docs-navtoggle" aria-label="Toggle navigation" aria-expanded="false">&#9776;</button>
+    <a class="docs-wordmark" href="../../">arizuko</a>
+  </header>
+  <div class="docs-layout">
+    <nav class="docs-nav" aria-label="Products">
+      <ul>
+        <li><a class="nav-section" href="../../concepts/">Concepts</a></li>
+        <li><a class="nav-section" href="../../reference/">Reference</a></li>
+        <li><a class="nav-section" href="../../howto/">How-to</a></li>
+        <li><a class="nav-section" href="../../components/">Components</a></li>
+        <li><a class="nav-section" href="../">Products</a>
+          <ul class="nav-children">
+            <li><a href="../">Start here</a></li>
+            <li><a href="../helpdesk/">Helpdesk (reference)</a></li>
+            <li><a href="../trip-computer/">Trip computer</a></li>
+            <li><a href="../company-brain/">Company Brain</a></li>
+            <li><a href="../slack-team/">Slack team agent</a></li>
+            <li><a href="../github/">Repo worker (Atlas)</a></li>
+            <li><a href="../reality/">Reality agent</a></li>
+            <li><a href="../support/">Support desk (Atlas)</a></li>
+            <li><a href="../personal/">Personal assistant (Fiu)</a></li>
+            <li><a href="../pm/">PM agent (Sloth)</a></li>
+            <li><a href="../creator/">Content pipeline (Inari)</a></li>
+            <li><a href="../socials/">Social presence (Phosphene)</a></li>
+            <li><a href="../strategy/">Domain researcher (Prometheus)</a></li>
+            <li><a href="../cz-estate-agent/">CZ Estate Agent</a></li>
+            <li><a href="../macrohype/">MacroHype</a></li>
+            <li><a href="../improver/">Improver</a></li>
+            <li><a href="../learning-assistant/">Learning assistant (krons)</a></li>
+            <li><a href="../shapes.html">Shapes</a></li>
+          </ul>
+        </li>
+        <li><a class="nav-section" href="../../security/">Security</a></li>
+        <li><a class="nav-section" href="../../changelog/">Changelog</a></li>
+      </ul>
+    </nav>
+
+    <main class="docs-content">
+      <p class="docs-crumb"><a href="../../">arizuko</a> &rsaquo; <a href="../">products</a> &rsaquo; Improver &mdash; setup</p>
+      <h1>Improver &mdash; setup</h1>
+      <p class="lede">Install the package in a repo worker group, give it a token, allow GitHub and schedule one run a day.</p>
+      <h2>Select the package</h2>
+      <p>Install it in a group that already runs the <a href="../github/">repo worker</a>.</p>
+      <pre><code>arizuko package add -g FOLDER github.com/kronael/arizuko/packages/improver</code></pre>
+      <h2>Give the shell a token</h2>
+      <p>The token needs contents and pull-request write on the repository. The grant puts it in the agent's shell, where <code>git push</code> and <code>gh</code> read it.</p>
+      <pre><code>arizuko secret set FOLDER GITHUB_TOKEN -v TOKEN
+arizuko group grant folder:FOLDER FOLDER shell:env:GITHUB_TOKEN</code></pre>
+      <h2>Allow GitHub</h2>
+      <pre><code>arizuko network allow FOLDER github.com
+arizuko network allow FOLDER api.github.com</code></pre>
+      <h2>Schedule one run a day</h2>
+      <p>Put the task row in a file and apply it. The prompt names the repository.</p>
+      <pre><code>scheduled_tasks:
+  - id: improver-daily
+    owner: FOLDER
+    chat_jid: CHAT_JID
+    prompt: /improver run OWNER/REPO
+    cron: 0 6 * * *
+    status: active
+    context_mode: isolated</code></pre>
+      <pre><code>arizuko apply improver-task.yml</code></pre>
+      <h2>Ask what it did</h2>
+      <p>Ask the agent for <code>/improver status</code>. It prints the last ten runs and the open pull request.</p>
+      <div class="docs-footer">
+        <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/products/improver/setup.html">Edit this page</a>
+        &middot; updated <time class="docs-updated" datetime="2026-12-06">2026-12-06</time>
+      </div>
+    </main>
+    <aside class="docs-toc" aria-label="On this page"></aside>
+
+  </div>
+  <button class="theme-toggle">&#127769;</button>
+  <script src="../../assets/hub.js"></script>
+</body>
+</html>

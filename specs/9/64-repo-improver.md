@@ -1,5 +1,5 @@
 ---
-status: planned
+status: partial
 ---
 
 # 9/64 — repo improver: one improvement patch a day
@@ -64,8 +64,8 @@ request back to the group. `improver` installs after it, in the same group.
 - path: packages/improver/skills/improver/SKILL.md (new)
   job: the daily run of an unattended agent on one repo
   names:
-    - "/improver run"
-    - "~/improver/repo/ (the clone), ~/improver/log.md (what was tried)"
+    - "/improver run <owner>/<repo>, /improver status"
+    - "~/improver/<owner>/<repo>/ (the clone), ~/improver/log.md (what was tried)"
   never: merges, force-pushes, opens a second pull request while its last
     one is open, or adds a feature
 - path: packages/improver/README.md (new)
@@ -128,11 +128,11 @@ mechanism for one job.
 ## The daily run
 
 ```
-/improver run
+/improver run <owner>/<repo>
    │
    ├─ own pull request open? ── yes ─► answer its review comments, stop
    │        │ no
-   ├─ git fetch, reset ~/improver/repo/ to origin's default head
+   ├─ git fetch, detach ~/improver/<owner>/<repo>/ at origin's default head
    ├─ aspect = next of simplify → speed → tests not tried in the last 3 runs
    ├─ improve find <aspect>, skipping what ~/improver/log.md records
    ├─ nothing found ─► log "nothing", stop silently
@@ -160,7 +160,7 @@ arizuko secret set FOLDER GITHUB_TOKEN -v <token with contents and pull-request 
 arizuko group grant folder:FOLDER FOLDER shell:env:GITHUB_TOKEN
 arizuko network allow FOLDER github.com
 arizuko network allow FOLDER api.github.com
-arizuko apply improver-task.yml   # cron 0 6 * * *, prompt /improver run, context_mode isolated
+arizuko apply improver-task.yml   # cron 0 6 * * *, prompt /improver run OWNER/REPO, context_mode isolated
 ```
 
 `git` and `gh` are in the guest image (`ant/Dockerfile:45`,
