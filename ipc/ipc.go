@@ -2267,7 +2267,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	if routd.FetchPlatformHistory != nil {
 		srv.AddTool(mcp.NewTool("fetch_history",
-			mcp.WithDescription("Pull authoritative conversation history from the channel adapter and cache it. Use to reconstruct context before replying, especially on first contact or after a reset_session. Falls back to local cache if the adapter is down. Not for DB/routing audits (inspect_messages) or single-thread slices (get_thread)."),
+			mcp.WithDescription("Read conversation history from the channel adapter; stores nothing. Use to reconstruct context before replying, especially on first contact or after a reset_session. Falls back to the local message log if the adapter is down. Not for DB/routing audits (inspect_messages) or single-thread slices (get_thread)."),
 			mcp.WithString("chat_jid", mcp.Required()),
 			mcp.WithNumber("limit"),
 			mcp.WithString("before"),

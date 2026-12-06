@@ -15,8 +15,8 @@ writes <run-dir>/main.xml            rows in window with no thread
            participants, root_found, root quote
        <run-dir>/members.json        per-human counts in window
        <run-dir>/channels.json       per-channel row counts
-Read-only: inspect_messages, get_thread, fetch_history (platform
-backfill into the local cache).
+Read-only: inspect_messages, get_thread, fetch_history (the platform's
+rows, added to the local rows a high-signal channel lacks, by message id).
 Resumable: a thread with <id>.ok is not fetched again.
 """
 import html
@@ -249,14 +249,25 @@ def fetch_pages(mcp, tool, stop_before, max_pages, **kw):
     return out
 
 
+def add_missing(rows, history):
+    ids = {
+        row.get(attr) for row in rows.values() for attr in ("id", "platform_id")
+    }
+    for row in history:
+        key = row.get("id")
+        if key and key not in ids:
+            rows[key] = row
+
+
 def gather_channels(mcp, channels, window, max_pages, backfill):
     allrows, chan_stats = {}, {}
     for jid, name, sig in channels:
-        if backfill and sig == "high":
-            mcp.call("fetch_history", chat_jid=jid, limit=200)
         rows = fetch_pages(
             mcp, "inspect_messages", window.start, max_pages, chat_jid=jid
         )
+        if backfill and sig == "high":
+            res = mcp.call("fetch_history", chat_jid=jid, limit=200)
+            add_missing(rows, parse_rows(res.get("messages", "")))
         for row in rows.values():
             row["_chan"] = jid
             row["_chan_name"] = name
