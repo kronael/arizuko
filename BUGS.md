@@ -1149,6 +1149,7 @@ line; none can be answered from the code.
 - `L430` — a verdict handled at ingress skips message-id dedup and the
   transcript and holds the inbound request on the ack's send: store the row
   first, ack asynchronously, or state the shape in `specs/5/E-routd.md`?
+**A contract or design decision, measured since.**
 - `L404` — a BYOC row is dropped under a gateway and `6/23` says it is translated. The
   silence is fixed; whether a user's own credential should fund a gateway key is yours.
 - `L398` — the suite's slowness is MEASURED and it is not a slow test: 783 routd tests,
