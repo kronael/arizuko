@@ -120,3 +120,23 @@ func TestHostPort(t *testing.T) {
 		t.Errorf("got %q, want the implicit 443", got)
 	}
 }
+
+// --deny-private refuses a name admitted only by --allow-all, and keeps a name
+// on the explicit allowlist (the model gateway) reachable.
+func TestResolveDest_DenyPrivateSparesNamedAllowlist(t *testing.T) {
+	p, err := New([]string{"litellm"}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.SetAllowAll(true)
+	p.SetDenyPrivate(true)
+	p.lookup = func(_ context.Context, host string) ([]net.IP, error) {
+		return ips("10.97.0.2"), nil
+	}
+	if _, err := p.resolveDest(context.Background(), "litellm"); err != nil {
+		t.Errorf("named allowlist host refused: %v", err)
+	}
+	if _, err := p.resolveDest(context.Background(), "routd"); err == nil {
+		t.Error("allow-all host resolving private was allowed")
+	}
+}

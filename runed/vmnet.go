@@ -229,6 +229,8 @@ func (q *qemuRuntime) tapDown(tap string) {
 
 // egressArgs binds the proxy to this turn's host and guest addresses.
 // container.EgressRules expands * to --allow-all and includes the model gateway.
+// --allow-all comes with --deny-private: a turn that may reach any name may not
+// reach the instance's own services, while a name on --allow (the gateway) may.
 func egressArgs(rec *vmRecord, allowlist []string, gatewayURL string) []string {
 	names, allowAll := container.EgressRules(allowlist, gatewayURL)
 	args := []string{
@@ -240,7 +242,7 @@ func egressArgs(rec *vmRecord, allowlist []string, gatewayURL string) []string {
 		"--allow", strings.Join(names, ","),
 	}
 	if allowAll {
-		args = append(args, "--allow-all")
+		args = append(args, "--allow-all", "--deny-private")
 	}
 	return args
 }

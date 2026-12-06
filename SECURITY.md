@@ -684,7 +684,8 @@ binary is absent.
 │ --client: the guest's address only                          │    any other
 │ --allow: network_rules of the folder and its ancestors,     │    peer, or a
 │ resolved by routd at dispatch, plus the gateway host        │    host off
-│ --allow-all: egress grant, /root turn or a `*` row          │    the list
+│ --allow-all: egress grant, /root turn or a `*` row, with    │    the list
+│ --deny-private: no private address unless named in --allow  │
 │ CONNECT spliced, never decrypted; dials the checked address │
 └──────────────┬──────────────────────────────────────────────┘
                ▼

@@ -370,7 +370,7 @@ func TestEgressArgsPinTheGuestAndTranslateStar(t *testing.T) {
 		"--listen", "10.97.0.6:3128",
 		"--client", "10.97.0.5",
 		"--allow", "api.github.com,gw.example",
-		"--allow-all",
+		"--allow-all", "--deny-private",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("egress args\ngot:  %v\nwant: %v", got, want)

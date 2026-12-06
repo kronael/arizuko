@@ -64,8 +64,8 @@ type Proxy struct {
 	// The proxy refuses other peers without an identity lookup or registry.
 	client string
 	// denyPrivate additionally refuses destinations that resolve into a
-	// private range. Off by default so allowed internal services remain
-	// reachable (see address.go).
+	// private range, except a name on the explicit allowlist. Off by default so
+	// allowed internal services remain reachable (see address.go).
 	denyPrivate bool
 	// allowLoopback permits destinations on this host. Off by default — a
 	// spawn's proxy has no business dialling its own container. On for local
