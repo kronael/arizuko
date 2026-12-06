@@ -90,7 +90,7 @@ func TestConnections_ConnectRoundTrip(t *testing.T) {
 	}
 
 	// 3. row persisted with provider + an expiry + a refresh credential.
-	conns, err := store.NewOver(db).UserOAuthSecrets("github:alice", []string{"GITHUB_TOKEN"})
+	conns, err := store.UserOAuthSecrets(store.NewOver(db), "github:alice", []string{"GITHUB_TOKEN"})
 	if err != nil || len(conns) != 1 {
 		t.Fatalf("no row persisted: %d rows, err=%v", len(conns), err)
 	}
@@ -144,8 +144,7 @@ func TestConnections_DeregisteredProviderStaysListableAndDeletable(t *testing.T)
 	seed := store.NewOver(db)
 	seed.SetSecretKeys([]byte("k"))
 	// "gitlab" is not in the engine's registry — the operator dropped its TOML.
-	if err := seed.PutOAuthSecret("github:alice", "GITLAB_TOKEN", "live-access", "gitlab",
-		"refresh-1", time.Now().Add(time.Hour), "api"); err != nil {
+	if err := store.PutOAuthSecret(seed, "github:alice", "GITLAB_TOKEN", "live-access", "gitlab", "refresh-1", time.Now().Add(time.Hour), "api"); err != nil {
 		t.Fatal(err)
 	}
 	mux := newMux(d)
@@ -169,7 +168,7 @@ func TestConnections_DeregisteredProviderStaysListableAndDeletable(t *testing.T)
 	if dw.Code != http.StatusNoContent {
 		t.Fatalf("delete = %d body=%q", dw.Code, dw.Body.String())
 	}
-	rows, err := seed.ListUserConnections("github:alice")
+	rows, err := store.ListUserConnections(seed, "github:alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +184,7 @@ func TestConnections_DeleteWithoutRowKeepsPastedPAT(t *testing.T) {
 	d, db := connectionsDash(t, func(w http.ResponseWriter, r *http.Request) {})
 	seed := store.NewOver(db)
 	seed.SetSecretKeys([]byte("k"))
-	if err := seed.PutSecretRow(store.ScopeUser, "github:alice", "GITHUB_TOKEN", "pasted-pat"); err != nil {
+	if err := store.PutSecretRow(seed, store.ScopeUser, "github:alice", "GITHUB_TOKEN", "pasted-pat"); err != nil {
 		t.Fatal(err)
 	}
 	mux := newMux(d)
@@ -197,7 +196,7 @@ func TestConnections_DeleteWithoutRowKeepsPastedPAT(t *testing.T) {
 	if dw.Code != http.StatusNotFound {
 		t.Fatalf("delete of an unconnected provider = %d body=%q", dw.Code, dw.Body.String())
 	}
-	got, err := seed.GetSecret(store.ScopeUser, "github:alice", "GITHUB_TOKEN")
+	got, err := store.GetSecret(seed, store.ScopeUser, "github:alice", "GITHUB_TOKEN")
 	if err != nil || got.Value != "pasted-pat" {
 		t.Errorf("the pasted PAT must survive a disconnect: %+v err=%v", got, err)
 	}

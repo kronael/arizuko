@@ -47,7 +47,7 @@ func TestSealLegacySealsPlaintextRows(t *testing.T) {
 	s := sealTestStore(t)
 	seedLegacyPlaintext(t, s, "atlas", "A", "aaa")
 	seedLegacyPlaintext(t, s, "atlas", "B", "bbb")
-	if err := s.SetSecret(store.ScopeFolder, "atlas", "C", "ccc"); err != nil {
+	if err := store.SetSecret(s, store.ScopeFolder, "atlas", "C", "ccc"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,7 +59,7 @@ func TestSealLegacySealsPlaintextRows(t *testing.T) {
 		t.Errorf("output must report the count, got: %q", out.String())
 	}
 
-	left, err := s.CountPlaintextSecrets(context.Background())
+	left, err := store.CountPlaintextSecrets(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestSealLegacySealsPlaintextRows(t *testing.T) {
 	// Sealing must not change what a reader sees — including the row that was
 	// already sealed and must not have been re-encrypted.
 	for key, want := range map[string]string{"A": "aaa", "B": "bbb", "C": "ccc"} {
-		got, err := s.GetSecret(store.ScopeFolder, "atlas", key)
+		got, err := store.GetSecret(s, store.ScopeFolder, "atlas", key)
 		if err != nil {
 			t.Fatalf("GetSecret(%s): %v", key, err)
 		}
@@ -98,7 +98,7 @@ func TestSealLegacyDryRunCountsAndChangesNothing(t *testing.T) {
 		t.Errorf("dry run must say it changed nothing, got: %q", out.String())
 	}
 
-	left, err := s.CountPlaintextSecrets(context.Background())
+	left, err := store.CountPlaintextSecrets(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestSealLegacyDryRunCountsAndChangesNothing(t *testing.T) {
 
 func TestSealLegacyOnACleanTableIsANoOp(t *testing.T) {
 	s := sealTestStore(t)
-	if err := s.SetSecret(store.ScopeFolder, "atlas", "C", "ccc"); err != nil {
+	if err := store.SetSecret(s, store.ScopeFolder, "atlas", "C", "ccc"); err != nil {
 		t.Fatal(err)
 	}
 	var out strings.Builder
@@ -127,7 +127,7 @@ func TestSealLegacyOnACleanTableIsANoOp(t *testing.T) {
 func TestSealLegacyWithoutAKeyRefuses(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 
-	if _, err := s.EncryptPlaintextSecrets(context.Background()); !errors.Is(err, store.ErrNoSecretsKey) {
+	if _, err := store.EncryptPlaintextSecrets(context.Background(), s); !errors.Is(err, store.ErrNoSecretsKey) {
 		t.Errorf("err = %v, want ErrNoSecretsKey", err)
 	}
 }

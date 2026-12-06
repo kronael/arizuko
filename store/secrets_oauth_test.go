@@ -20,7 +20,7 @@ func oauthStore(t *testing.T) *Store {
 func TestPutOAuthSecret_RoundTripSealed(t *testing.T) {
 	s := oauthStore(t)
 	exp := time.Now().Add(time.Hour).UTC()
-	if err := s.PutOAuthSecret("github:alice", "GITHUB_TOKEN", "acc-tok", "github", "ref-tok", exp, "repo,read:user"); err != nil {
+	if err := PutOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "acc-tok", "github", "ref-tok", exp, "repo,read:user"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -34,7 +34,7 @@ func TestPutOAuthSecret_RoundTripSealed(t *testing.T) {
 		t.Errorf("refresh_val not sealed: %q", rawRef)
 	}
 
-	rows, err := s.UserOAuthSecrets("github:alice", []string{"GITHUB_TOKEN"})
+	rows, err := UserOAuthSecrets(s, "github:alice", []string{"GITHUB_TOKEN"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestPutOAuthSecret_RoundTripSealed(t *testing.T) {
 	}
 
 	// The BYOA read path (FolderSecretsResolvedForUser) sees the fresh value too.
-	all, _, err := s.FolderSecretsResolvedForUser("main", "github:alice")
+	all, _, err := FolderSecretsResolvedForUser(s, "main", "github:alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,10 +62,10 @@ func TestPutOAuthSecret_RoundTripSealed(t *testing.T) {
 func TestUserOAuthSecrets_SkipsPAT(t *testing.T) {
 	s := oauthStore(t)
 	// A pasted PAT (no provider) at the same key kind must not surface as OAuth.
-	if err := s.PutSecretRow(ScopeUser, "github:bob", "OTHER_TOKEN", "pat-value"); err != nil {
+	if err := PutSecretRow(s, ScopeUser, "github:bob", "OTHER_TOKEN", "pat-value"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.UserOAuthSecrets("github:bob", []string{"OTHER_TOKEN"})
+	rows, err := UserOAuthSecrets(s, "github:bob", []string{"OTHER_TOKEN"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,10 +76,10 @@ func TestUserOAuthSecrets_SkipsPAT(t *testing.T) {
 
 func TestPutOAuthSecret_ReconnectClearsMetadata(t *testing.T) {
 	s := oauthStore(t)
-	if err := s.PutOAuthSecret("github:alice", "GITHUB_TOKEN", "old", "github", "refresh", time.Unix(100, 0), "repo"); err != nil {
+	if err := PutOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "old", "github", "refresh", time.Unix(100, 0), "repo"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutOAuthSecret("github:alice", "GITHUB_TOKEN", "new", "github", "", time.Time{}, ""); err != nil {
+	if err := PutOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "new", "github", "", time.Time{}, ""); err != nil {
 		t.Fatal(err)
 	}
 	at := secretItem(t, s, ScopeUser, "github:alice", "GITHUB_TOKEN")
@@ -88,7 +88,7 @@ func TestPutOAuthSecret_ReconnectClearsMetadata(t *testing.T) {
 			t.Errorf("reconnect retained %s=%q", name, value)
 		}
 	}
-	rows, err := s.UserOAuthSecrets("github:alice", []string{"GITHUB_TOKEN"})
+	rows, err := UserOAuthSecrets(s, "github:alice", []string{"GITHUB_TOKEN"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,14 +99,14 @@ func TestPutOAuthSecret_ReconnectClearsMetadata(t *testing.T) {
 
 func TestUpdateOAuthSecret_Reseals(t *testing.T) {
 	s := oauthStore(t)
-	if err := s.PutOAuthSecret("github:alice", "GITHUB_TOKEN", "v1", "github", "r1", time.Now().Add(30*time.Second), "repo"); err != nil {
+	if err := PutOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "v1", "github", "r1", time.Now().Add(30*time.Second), "repo"); err != nil {
 		t.Fatal(err)
 	}
 	newExp := time.Now().Add(2 * time.Hour).UTC()
-	if err := s.UpdateOAuthSecret("github:alice", "GITHUB_TOKEN", "v2", "r2", newExp, "repo"); err != nil {
+	if err := UpdateOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "v2", "r2", newExp, "repo"); err != nil {
 		t.Fatal(err)
 	}
-	rows, _ := s.UserOAuthSecrets("github:alice", []string{"GITHUB_TOKEN"})
+	rows, _ := UserOAuthSecrets(s, "github:alice", []string{"GITHUB_TOKEN"})
 	if len(rows) != 1 || rows[0].Value != "v2" || rows[0].Refresh != "r2" {
 		t.Fatalf("after update = %+v", rows)
 	}
@@ -115,17 +115,17 @@ func TestUpdateOAuthSecret_Reseals(t *testing.T) {
 	}
 
 	// Updating an absent row is a not-found, not a silent insert.
-	if err := s.UpdateOAuthSecret("github:alice", "MISSING", "x", "y", newExp, ""); err != ErrSecretNotFound {
+	if err := UpdateOAuthSecret(s, "github:alice", "MISSING", "x", "y", newExp, ""); err != ErrSecretNotFound {
 		t.Errorf("update missing row = %v, want ErrSecretNotFound", err)
 	}
 }
 
 func TestClearOAuthSecret_NullsExpiryAndRefresh(t *testing.T) {
 	s := oauthStore(t)
-	if err := s.PutOAuthSecret("github:alice", "GITHUB_TOKEN", "acc", "github", "ref", time.Now().Add(30*time.Second), "repo"); err != nil {
+	if err := PutOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "acc", "github", "ref", time.Now().Add(30*time.Second), "repo"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ClearOAuthSecret("github:alice", "GITHUB_TOKEN"); err != nil {
+	if err := ClearOAuthSecret(s, "github:alice", "GITHUB_TOKEN"); err != nil {
 		t.Fatal(err)
 	}
 	// Absent is the only null this model has: the clear TAKES both attributes
@@ -137,8 +137,58 @@ func TestClearOAuthSecret_NullsExpiryAndRefresh(t *testing.T) {
 		t.Errorf("expires_at/refresh_val not cleared: exp=%q ref=%q", exp, ref)
 	}
 	// The row (value+provider) survives so the UI can show a reconnect prompt.
-	conns, _ := s.ListUserConnections("github:alice")
+	conns, _ := ListUserConnections(s, "github:alice")
 	if len(conns) != 1 || conns[0].Provider != "github" {
 		t.Errorf("connection row should survive clear: %+v", conns)
+	}
+}
+
+// TestSetSecretKeepsTheOAuthHalfItDoesNotName is the trap a review nearly
+// shipped, at the call site rather than in the driver.
+//
+// A secrets item has TWO writers. secrets_oauth.go owns `provider`,
+// `refresh_val`, `expires_at` and `scope_list`; SetSecret owns `value` and
+// `created_at` and names neither of the other four. A Put here replaces the
+// whole item, so an operator pasting a PAT over a surrogate-OAuth credential
+// would silently strip the refresh token the broker renews with — and the
+// failure surfaces hours later as a login that cannot refresh, nowhere near the
+// write that caused it.
+func TestSetSecretKeepsTheOAuthHalfItDoesNotName(t *testing.T) {
+	s := oauthStore(t)
+	exp := time.Now().Add(time.Hour).UTC()
+	if err := PutOAuthSecret(s, "github:alice", "GITHUB_TOKEN", "acc-tok", "github", "ref-tok", exp, "repo,read:user"); err != nil {
+		t.Fatalf("seed the surrogate-OAuth half: %v", err)
+	}
+
+	if err := SetSecret(s, ScopeUser, "github:alice", "GITHUB_TOKEN", "pasted"); err != nil {
+		t.Fatalf("SetSecret over the OAuth row: %v", err)
+	}
+
+	rows, err := UserOAuthSecrets(s, "github:alice", []string{"GITHUB_TOKEN"})
+	if err != nil {
+		t.Fatalf("read the OAuth half back: %v", err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("the OAuth half reads back as %d rows, want 1: SetSecret named neither "+
+			"`provider` nor `refresh_val`, so a whole-item replace took the row out of its "+
+			"own projection", len(rows))
+	}
+	if rows[0].Refresh != "ref-tok" {
+		t.Errorf("refresh_val is %q, want ref-tok: the metadata writer does not own it, and "+
+			"the broker renews with it", rows[0].Refresh)
+	}
+	if rows[0].Scope != "repo,read:user" {
+		t.Errorf("scope_list is %q, want repo,read:user", rows[0].Scope)
+	}
+	if rows[0].ExpiresAt.Sub(exp).Abs() > time.Second {
+		t.Errorf("expires_at is %v, want %v", rows[0].ExpiresAt, exp)
+	}
+	// And the half SetSecret DOES own moved.
+	got, err := GetSecret(s, ScopeUser, "github:alice", "GITHUB_TOKEN")
+	if err != nil {
+		t.Fatalf("GetSecret: %v", err)
+	}
+	if got.Value != "pasted" {
+		t.Errorf("value is %q, want the pasted one", got.Value)
 	}
 }

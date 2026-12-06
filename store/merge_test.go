@@ -14,57 +14,6 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// TestSetSecretKeepsTheOAuthHalfItDoesNotName is the trap a review nearly
-// shipped, at the call site rather than in the driver.
-//
-// A secrets item has TWO writers. secrets_oauth.go owns `provider`,
-// `refresh_val`, `expires_at` and `scope_list`; SetSecret owns `value` and
-// `created_at` and names neither of the other four. A Put here replaces the
-// whole item, so an operator pasting a PAT over a surrogate-OAuth credential
-// would silently strip the refresh token the broker renews with — and the
-// failure surfaces hours later as a login that cannot refresh, nowhere near the
-// write that caused it.
-func TestSetSecretKeepsTheOAuthHalfItDoesNotName(t *testing.T) {
-	s := oauthStore(t)
-	exp := time.Now().Add(time.Hour).UTC()
-	if err := s.PutOAuthSecret("github:alice", "GITHUB_TOKEN", "acc-tok", "github",
-		"ref-tok", exp, "repo,read:user"); err != nil {
-		t.Fatalf("seed the surrogate-OAuth half: %v", err)
-	}
-
-	if err := s.SetSecret(ScopeUser, "github:alice", "GITHUB_TOKEN", "pasted"); err != nil {
-		t.Fatalf("SetSecret over the OAuth row: %v", err)
-	}
-
-	rows, err := s.UserOAuthSecrets("github:alice", []string{"GITHUB_TOKEN"})
-	if err != nil {
-		t.Fatalf("read the OAuth half back: %v", err)
-	}
-	if len(rows) != 1 {
-		t.Fatalf("the OAuth half reads back as %d rows, want 1: SetSecret named neither "+
-			"`provider` nor `refresh_val`, so a whole-item replace took the row out of its "+
-			"own projection", len(rows))
-	}
-	if rows[0].Refresh != "ref-tok" {
-		t.Errorf("refresh_val is %q, want ref-tok: the metadata writer does not own it, and "+
-			"the broker renews with it", rows[0].Refresh)
-	}
-	if rows[0].Scope != "repo,read:user" {
-		t.Errorf("scope_list is %q, want repo,read:user", rows[0].Scope)
-	}
-	if rows[0].ExpiresAt.Sub(exp).Abs() > time.Second {
-		t.Errorf("expires_at is %v, want %v", rows[0].ExpiresAt, exp)
-	}
-	// And the half SetSecret DOES own moved.
-	got, err := s.GetSecret(ScopeUser, "github:alice", "GITHUB_TOKEN")
-	if err != nil {
-		t.Fatalf("GetSecret: %v", err)
-	}
-	if got.Value != "pasted" {
-		t.Errorf("value is %q, want the pasted one", got.Value)
-	}
-}
-
 // TestSetLastReplyNeverMovesTheEngagedFolder is the reply anchor's Init half.
 //
 // The folder is written on the row this CREATES and never again: a broadcast

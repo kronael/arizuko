@@ -120,7 +120,7 @@ func TestGitHubConnectorTrustedRepository(t *testing.T) {
 					id = "github:alice"
 				}
 				for _, name := range []string{ipc.GitHubInstallationToken, "GITHUB_TOKEN"} {
-					if err := st.PutSecretRow(scope, id, name, "user-pat"); err != nil {
+					if err := store.PutSecretRow(st, scope, id, name, "user-pat"); err != nil {
 						t.Fatal(err)
 					}
 				}

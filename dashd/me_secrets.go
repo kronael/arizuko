@@ -252,7 +252,7 @@ func (d *dash) createUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 	// `v2:` ciphertext — the same encoding routd's broker reads back through
 	// ConnectorSecrets. A capability credential reaches a tool on the host and
 	// never the container env (SECURITY.md § "Door 2 spends the credential inside a tool call").
-	if err := ss.PutSecretRow(store.ScopeUser, sub, body.Key, body.Value); err != nil {
+	if err := store.PutSecretRow(ss, store.ScopeUser, sub, body.Key, body.Value); err != nil {
 		slog.Warn(p.label()+" create", "sub", sub, "key", body.Key, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -309,7 +309,7 @@ func (d *dash) updateUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 		http.Error(w, "query failed", http.StatusInternalServerError)
 		return
 	}
-	if err := ss.PutSecretRow(store.ScopeUser, sub, key, body.Value); err != nil {
+	if err := store.PutSecretRow(ss, store.ScopeUser, sub, key, body.Value); err != nil {
 		slog.Warn(p.label()+" update", "sub", sub, "key", key, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -330,7 +330,7 @@ func (d *dash) deleteUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 		return
 	}
 	// DeleteSecretRow answers ErrSecretNotFound for a key that was never set.
-	switch err := ss.DeleteSecretRow(store.ScopeUser, sub, key); {
+	switch err := store.DeleteSecretRow(ss, store.ScopeUser, sub, key); {
 	case errors.Is(err, store.ErrSecretNotFound):
 		http.Error(w, "not found", http.StatusNotFound)
 		return

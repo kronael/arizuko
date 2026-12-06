@@ -31,10 +31,10 @@ func TestUserSecretReadFailure(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "API_KEY", "folder-key"); err != nil {
+	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "API_KEY", "folder-key"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutSecretRow(store.ScopeUser, "telegram:user/7", "API_KEY", "user-key"); err != nil {
+	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "API_KEY", "user-key"); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ user, want string }{{"telegram:user/7", "user-key"}, {"telegram:user/9", "folder-key"}} {
@@ -70,7 +70,7 @@ func TestUserSecretReadFailure(t *testing.T) {
 }
 
 func (d *DB) folderSecrets(folder string) map[string]string {
-	out, err := d.FolderSecretsResolved(folder)
+	out, err := store.FolderSecretsResolved(d.Store, folder)
 	if err != nil {
 		return map[string]string{}
 	}
@@ -225,7 +225,7 @@ func TestSecretRESTContainmentDenied(t *testing.T) {
 		t.Fatal("denied cross-world POST still wrote a secret")
 	}
 	// Cross-world DELETE is denied too (containment on both write verbs).
-	if err := db.SetSecret("folder", "other/x", "K", "seed"); err != nil {
+	if err := store.SetSecret(db.Store, "folder", "other/x", "K", "seed"); err != nil {
 		t.Fatal(err)
 	}
 	if rec := doDelete(t, h, "/v1/secrets/K?scope=folder&scope_id=other/x"); rec.Code != 403 {

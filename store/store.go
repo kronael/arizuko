@@ -185,6 +185,10 @@ func (s *Store) gcm(key [32]byte) (cipher.AEAD, error) {
 // operator configured SECRETS_KEY.
 var ErrNoSecretsKey = errors.New("SECRETS_KEY is not configured: refusing to write a secret in plaintext")
 
+// HasSecretsKey reports whether an operator configured SECRETS_KEY, so a
+// write can seal.
+func (s *Store) HasSecretsKey() bool { return len(s.secretKeys) > 0 }
+
 // StoreValue returns the at-rest form of plaintext; every write path calls it.
 // It MUST NOT return the plaintext on an empty keyring: that fallback persisted
 // every secret readable on disk while healthchecks stayed green (BUGS S2).

@@ -34,11 +34,11 @@ type OAuthSecret struct {
 // audit-free, like PutSecretRow). A zero expiry writes NO `expires_at` and an
 // empty scope no `scope_list`. The upsert owns all six attributes, so a PAT
 // this call replaces becomes an OAuth row whole.
-func (s *Store) PutOAuthSecret(userSub, key, value, provider, refresh string, expiresAt time.Time, scope string) error {
+func PutOAuthSecret(s *Store, userSub, key, value, provider, refresh string, expiresAt time.Time, scope string) error {
 	if err := validateScope(ScopeUser, userSub, key); err != nil {
 		return err
 	}
-	owned, err := s.oauthAttrs(value, refresh, expiresAt, scope)
+	owned, err := oauthAttrs(s, value, refresh, expiresAt, scope)
 	if err != nil {
 		return err
 	}
@@ -57,12 +57,12 @@ func (s *Store) PutOAuthSecret(userSub, key, value, provider, refresh string, ex
 // ErrSecretNotFound when there is no such row. A zero expiry or an empty scope
 // TAKES THE ATTRIBUTE AWAY rather than writing an empty one. `created_at` is
 // NOT touched: a refresh is not a new connection.
-func (s *Store) UpdateOAuthSecret(userSub, key, value, refresh string, expiresAt time.Time, scope string) error {
+func UpdateOAuthSecret(s *Store, userSub, key, value, refresh string, expiresAt time.Time, scope string) error {
 	k, err := secretKey(ScopeUser, userSub, key)
 	if err != nil {
 		return err
 	}
-	attrs, err := s.oauthAttrs(value, refresh, expiresAt, scope)
+	attrs, err := oauthAttrs(s, value, refresh, expiresAt, scope)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func (s *Store) UpdateOAuthSecret(userSub, key, value, refresh string, expiresAt
 // connections page can show a stale link. ONE write: a reset that left one
 // behind is a row the broker still reads as refreshable. A row that is not
 // there is an ERROR: the refresh path read it a moment ago.
-func (s *Store) ClearOAuthSecret(userSub, key string) error {
+func ClearOAuthSecret(s *Store, userSub, key string) error {
 	k, err := secretKey(ScopeUser, userSub, key)
 	if err != nil {
 		return err
@@ -101,25 +101,25 @@ func (s *Store) ClearOAuthSecret(userSub, key string) error {
 
 // UserOAuthSecrets returns the user-scoped OAuth rows (provider set) among
 // `keys`; PAT rows carry no provider and are skipped. Value + Refresh decrypted.
-func (s *Store) UserOAuthSecrets(userSub string, keys []string) ([]OAuthSecret, error) {
+func UserOAuthSecrets(s *Store, userSub string, keys []string) ([]OAuthSecret, error) {
 	if len(keys) == 0 {
 		return nil, nil
 	}
-	return s.oauthSecrets(userSub, func(key string) bool { return slices.Contains(keys, key) })
+	return oauthSecrets(s, userSub, func(key string) bool { return slices.Contains(keys, key) })
 }
 
 // ListUserConnections returns every user-scoped OAuth row for the connections
 // page, in key order. Values decrypted; the page shows only key, provider and
 // expiry, never the token.
-func (s *Store) ListUserConnections(userSub string) ([]OAuthSecret, error) {
-	return s.oauthSecrets(userSub, func(string) bool { return true })
+func ListUserConnections(s *Store, userSub string) ([]OAuthSecret, error) {
+	return oauthSecrets(s, userSub, func(string) bool { return true })
 }
 
 // oauthSecrets is the ONE read both callers above share, so they cannot
 // disagree about which rows count as OAuth. A begins_with on the scope, in key
 // order.
-func (s *Store) oauthSecrets(userSub string, want func(key string) bool) ([]OAuthSecret, error) {
-	items, err := s.secretsIn(context.Background(), ScopeUser, userSub)
+func oauthSecrets(s *Store, userSub string, want func(key string) bool) ([]OAuthSecret, error) {
+	items, err := secretsIn(context.Background(), s, ScopeUser, userSub)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (s *Store) oauthSecrets(userSub string, want func(key string) bool) ([]OAut
 }
 
 // oauthAttrs seals the two credentials and renders the metadata beside them.
-func (s *Store) oauthAttrs(value, refresh string, expiresAt time.Time, scope string) (map[string]string, error) {
+func oauthAttrs(s *Store, value, refresh string, expiresAt time.Time, scope string) (map[string]string, error) {
 	sealedVal, err := s.StoreValue(value)
 	if err != nil {
 		return nil, err

@@ -74,12 +74,12 @@ func (s *Server) secretsHandler(_ context.Context, x resreg.Execution) (any, err
 		if value == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "value required")
 		}
-		if err := s.db.SetSecret(scope, scopeID, key, value); err != nil {
+		if err := store.SetSecret(s.db.Store, scope, scopeID, key, value); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		return apiv1.OK{OK: true}, nil
 	case resreg.ActionDelete:
-		err := s.db.DeleteSecret(scope, scopeID, key)
+		err := store.DeleteSecret(s.db.Store, scope, scopeID, key)
 		if errors.Is(err, store.ErrSecretNotFound) {
 			return nil, resreg.Errorf(http.StatusNotFound, "no such secret")
 		}

@@ -59,7 +59,7 @@ func secretItem(t *testing.T, s *Store, scope SecretScope, scopeID, key string) 
 func TestValidateAndImportSecrets_ValidatesAllBeforeWritingAny(t *testing.T) {
 	s := openMemSealed(t)
 
-	good, err := s.seal("plain-value")
+	good, err := s.StoreValue("plain-value")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestValidateAndImportSecrets_ValidatesAllBeforeWritingAny(t *testing.T) {
 		{ScopeKind: "folder", ScopeID: "atlas", Key: "GOOD", Value: good, CreatedAt: "2026-01-01T00:00:00Z"},
 		{ScopeKind: "folder", ScopeID: "atlas", Key: "BAD", Value: "v2:not-valid-base64-or-worse", CreatedAt: "2026-01-01T00:00:00Z"},
 	}
-	_, err = s.ValidateAndImportSecrets(context.Background(), rows)
+	_, err = ValidateAndImportSecrets(context.Background(), s, rows)
 	if err == nil {
 		t.Fatal("expected an error for the malformed row")
 	}
@@ -78,7 +78,7 @@ func TestValidateAndImportSecrets_ValidatesAllBeforeWritingAny(t *testing.T) {
 		t.Errorf("error must never echo a value, got: %v", err)
 	}
 	// Nothing written — including the row that validated fine.
-	if _, err := s.GetSecret(ScopeFolder, "atlas", "GOOD"); !errors.Is(err, ErrSecretNotFound) {
+	if _, err := GetSecret(s, ScopeFolder, "atlas", "GOOD"); !errors.Is(err, ErrSecretNotFound) {
 		t.Errorf("GOOD row must not be written when BAD fails validation, got err=%v", err)
 	}
 }
@@ -90,12 +90,12 @@ func TestValidateAndImportSecrets_ValidatesAllBeforeWritingAny(t *testing.T) {
 func TestValidateAndImportSecrets_DifferentRetiredKeys(t *testing.T) {
 	s := openMemSealed(t)
 	s.SetSecretKeys([]byte("key-old"))
-	sealedOld, err := s.seal("value-old")
+	sealedOld, err := s.StoreValue("value-old")
 	if err != nil {
 		t.Fatal(err)
 	}
 	s.SetSecretKeys([]byte("key-new"), []byte("key-old")) // rotate: new active, old retained
-	sealedNew, err := s.seal("value-new")
+	sealedNew, err := s.StoreValue("value-new")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,14 +104,14 @@ func TestValidateAndImportSecrets_DifferentRetiredKeys(t *testing.T) {
 		{ScopeKind: "folder", ScopeID: "atlas", Key: "OLD", Value: sealedOld, CreatedAt: "2026-01-01T00:00:00Z"},
 		{ScopeKind: "folder", ScopeID: "atlas", Key: "NEW", Value: sealedNew, CreatedAt: "2026-01-01T00:00:00Z"},
 	}
-	n, err := s.ValidateAndImportSecrets(context.Background(), rows)
+	n, err := ValidateAndImportSecrets(context.Background(), s, rows)
 	if err != nil {
 		t.Fatalf("ValidateAndImportSecrets: %v", err)
 	}
 	if n != 2 {
 		t.Errorf("imported = %d, want 2", n)
 	}
-	got, err := s.GetSecret(ScopeFolder, "atlas", "OLD")
+	got, err := GetSecret(s, ScopeFolder, "atlas", "OLD")
 	if err != nil || got.Value != "value-old" {
 		t.Errorf("OLD = %+v, err=%v", got, err)
 	}
@@ -124,27 +124,27 @@ func TestValidateAndImportSecrets_DifferentRetiredKeys(t *testing.T) {
 func TestValidateAndImportSecrets_UpsertNotRebuild(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "atlas", "UNTOUCHED", "stays"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "UNTOUCHED", "stays"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas", "OVERWRITE", "old-value"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "OVERWRITE", "old-value"); err != nil {
 		t.Fatal(err)
 	}
-	newVal, err := s.seal("new-value")
+	newVal, err := s.StoreValue("new-value")
 	if err != nil {
 		t.Fatal(err)
 	}
 	rows := []ArchiveSecretRow{
 		{ScopeKind: "folder", ScopeID: "atlas", Key: "OVERWRITE", Value: newVal, CreatedAt: "2026-02-01T00:00:00Z"},
 	}
-	if _, err := s.ValidateAndImportSecrets(context.Background(), rows); err != nil {
+	if _, err := ValidateAndImportSecrets(context.Background(), s, rows); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.GetSecret(ScopeFolder, "atlas", "OVERWRITE")
+	got, err := GetSecret(s, ScopeFolder, "atlas", "OVERWRITE")
 	if err != nil || got.Value != "new-value" {
 		t.Errorf("OVERWRITE = %+v, err=%v", got, err)
 	}
-	untouched, err := s.GetSecret(ScopeFolder, "atlas", "UNTOUCHED")
+	untouched, err := GetSecret(s, ScopeFolder, "atlas", "UNTOUCHED")
 	if err != nil || untouched.Value != "stays" {
 		t.Errorf("UNTOUCHED = %+v, err=%v", untouched, err)
 	}
@@ -155,10 +155,10 @@ func TestValidateAndImportSecrets_UpsertNotRebuild(t *testing.T) {
 // blobs travel as-is").
 func TestExportSecretRows_TravelsAsIs(t *testing.T) {
 	s := openMemSealed(t)
-	if err := s.SetSecret(ScopeFolder, "atlas", "TOKEN", "sk-secret-xyz"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "TOKEN", "sk-secret-xyz"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.ExportSecretRows(context.Background())
+	rows, err := ExportSecretRows(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestExportSecretRows_TravelsAsIs(t *testing.T) {
 func TestSecret_EncryptionAtRest_RoundTrip(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "atlas", "TOKEN", "sk-secret-xyz"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "TOKEN", "sk-secret-xyz"); err != nil {
 		t.Fatal(err)
 	}
 	raw := rawSecretValue(t, s, ScopeFolder, "atlas", "TOKEN")
@@ -186,7 +186,7 @@ func TestSecret_EncryptionAtRest_RoundTrip(t *testing.T) {
 	if strings.Contains(raw, "sk-secret-xyz") {
 		t.Error("plaintext leaked into stored value")
 	}
-	got, err := s.GetSecret(ScopeFolder, "atlas", "TOKEN")
+	got, err := GetSecret(s, ScopeFolder, "atlas", "TOKEN")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,10 +222,10 @@ func TestSecret_NoKey_RefusesToWrite(t *testing.T) {
 	defer s.Close()
 
 	writes := map[string]func() error{
-		"SetSecret":    func() error { return s.SetSecret(ScopeUser, "u1", "K", "plainval") },
-		"PutSecretRow": func() error { return s.PutSecretRow(ScopeUser, "u1", "K", "plainval") },
+		"SetSecret":    func() error { return SetSecret(s, ScopeUser, "u1", "K", "plainval") },
+		"PutSecretRow": func() error { return PutSecretRow(s, ScopeUser, "u1", "K", "plainval") },
 		"PutOAuthSecret": func() error {
-			return s.PutOAuthSecret("u1", "K", "plainval", "github", "refresh-val", time.Time{}, "repo")
+			return PutOAuthSecret(s, "u1", "K", "plainval", "github", "refresh-val", time.Time{}, "repo")
 		},
 	}
 	for name, write := range writes {
@@ -274,7 +274,7 @@ func TestSecret_LegacyPlaintext_ReadsThrough(t *testing.T) {
 	s := openMemSealed(t)
 	seedLegacyPlaintext(t, s, ScopeFolder, "atlas", "OLD", "legacy-plain")
 	s.SetSecretKeys([]byte("k")) // key configured AFTER the legacy row exists
-	got, err := s.GetSecret(ScopeFolder, "atlas", "OLD")
+	got, err := GetSecret(s, ScopeFolder, "atlas", "OLD")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestSecret_EncryptPlaintextMigrate_Idempotent(t *testing.T) {
 	seedLegacyPlaintext(t, s, ScopeFolder, "atlas", "A", "aaa")
 	seedLegacyPlaintext(t, s, ScopeUser, "u1", "B", "bbb")
 	s.SetSecretKeys([]byte("mig-key"))
-	sealed, err := s.EncryptPlaintextSecrets(context.Background())
+	sealed, err := EncryptPlaintextSecrets(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,10 +299,10 @@ func TestSecret_EncryptPlaintextMigrate_Idempotent(t *testing.T) {
 	if !strings.HasPrefix(rawSecretValue(t, s, ScopeFolder, "atlas", "A"), "v2:") || !strings.HasPrefix(rawB, "v2:") {
 		t.Error("rows not migrated to v2:")
 	}
-	if got, _ := s.GetSecret(ScopeFolder, "atlas", "A"); got.Value != "aaa" {
+	if got, _ := GetSecret(s, ScopeFolder, "atlas", "A"); got.Value != "aaa" {
 		t.Errorf("A reads = %q", got.Value)
 	}
-	again, err := s.EncryptPlaintextSecrets(context.Background()) // idempotent
+	again, err := EncryptPlaintextSecrets(context.Background(), s) // idempotent
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestSecret_EncryptPlaintextMigrate_Idempotent(t *testing.T) {
 	if rawSecretValue(t, s, ScopeUser, "u1", "B") != rawB {
 		t.Error("migrate not idempotent: a v2: row was re-encrypted")
 	}
-	if got, _ := s.GetSecret(ScopeUser, "u1", "B"); got.Value != "bbb" {
+	if got, _ := GetSecret(s, ScopeUser, "u1", "B"); got.Value != "bbb" {
 		t.Errorf("B reads = %q after 2nd migrate", got.Value)
 	}
 }
@@ -320,11 +320,11 @@ func TestSecret_EncryptPlaintextMigrate_Idempotent(t *testing.T) {
 func TestSecret_WrongKeyFails(t *testing.T) {
 	s := openMemSealed(t)
 	s.SetSecretKeys([]byte("key-A"))
-	if err := s.SetSecret(ScopeFolder, "atlas", "K", "secret"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "K", "secret"); err != nil {
 		t.Fatal(err)
 	}
 	s.SetSecretKeys([]byte("key-B")) // wrong key, no re-encrypt
-	if _, err := s.GetSecret(ScopeFolder, "atlas", "K"); err == nil {
+	if _, err := GetSecret(s, ScopeFolder, "atlas", "K"); err == nil {
 		t.Error("GetSecret under the wrong key should fail to decrypt")
 	}
 }
@@ -335,21 +335,21 @@ func TestSecret_WrongKeyFails(t *testing.T) {
 func TestSecret_KeyringRotation(t *testing.T) {
 	s := openMemSealed(t)
 	s.SetSecretKeys([]byte("key-old"))
-	if err := s.SetSecret(ScopeFolder, "atlas", "K", "sealed-under-old"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "K", "sealed-under-old"); err != nil {
 		t.Fatal(err)
 	}
 	s.SetSecretKeys([]byte("key-new"), []byte("key-old")) // rotate: new active, old retained
-	if got, err := s.GetSecret(ScopeFolder, "atlas", "K"); err != nil || got.Value != "sealed-under-old" {
+	if got, err := GetSecret(s, ScopeFolder, "atlas", "K"); err != nil || got.Value != "sealed-under-old" {
 		t.Fatalf("rotated read = %q, %v; want sealed-under-old via retired key", got.Value, err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas", "K2", "sealed-under-new"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "K2", "sealed-under-new"); err != nil {
 		t.Fatal(err)
 	}
 	s.SetSecretKeys([]byte("key-new")) // drop the retired key
-	if got, _ := s.GetSecret(ScopeFolder, "atlas", "K2"); got.Value != "sealed-under-new" {
+	if got, _ := GetSecret(s, ScopeFolder, "atlas", "K2"); got.Value != "sealed-under-new" {
 		t.Errorf("K2 under new-only = %q, want sealed-under-new", got.Value)
 	}
-	if _, err := s.GetSecret(ScopeFolder, "atlas", "K"); err == nil {
+	if _, err := GetSecret(s, ScopeFolder, "atlas", "K"); err == nil {
 		t.Error("old-sealed value should be unreadable once the retired key is dropped")
 	}
 }
@@ -357,13 +357,13 @@ func TestSecret_KeyringRotation(t *testing.T) {
 // FolderSecretsResolved must return DECRYPTED plaintext, not the v2: ciphertext.
 func TestFolderSecretsResolved_Decrypts(t *testing.T) {
 	s := openMemSealed(t)
-	if err := s.SetSecret(ScopeFolder, "atlas/eng", "TOKEN", "sk-plain"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas/eng", "TOKEN", "sk-plain"); err != nil {
 		t.Fatal(err)
 	}
 	if raw := rawSecretValue(t, s, ScopeFolder, "atlas/eng", "TOKEN"); !strings.HasPrefix(raw, "v2:") {
 		t.Fatalf("not encrypted at rest: %q", raw)
 	}
-	got, err := s.FolderSecretsResolved("atlas/eng")
+	got, err := FolderSecretsResolved(s, "atlas/eng")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,10 +375,10 @@ func TestFolderSecretsResolved_Decrypts(t *testing.T) {
 func TestSetGetSecret_RoundTrip(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "atlas/eng", "API_KEY", "sk-abc-123"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas/eng", "API_KEY", "sk-abc-123"); err != nil {
 		t.Fatalf("SetSecret: %v", err)
 	}
-	got, err := s.GetSecret(ScopeFolder, "atlas/eng", "API_KEY")
+	got, err := GetSecret(s, ScopeFolder, "atlas/eng", "API_KEY")
 	if err != nil {
 		t.Fatalf("GetSecret: %v", err)
 	}
@@ -396,13 +396,13 @@ func TestSetGetSecret_RoundTrip(t *testing.T) {
 func TestSetSecret_Overwrites(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "atlas", "K", "v1"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "K", "v1"); err != nil {
 		t.Fatalf("SetSecret v1: %v", err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas", "K", "v2"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "K", "v2"); err != nil {
 		t.Fatalf("SetSecret v2: %v", err)
 	}
-	got, err := s.GetSecret(ScopeFolder, "atlas", "K")
+	got, err := GetSecret(s, ScopeFolder, "atlas", "K")
 	if err != nil {
 		t.Fatalf("GetSecret: %v", err)
 	}
@@ -410,7 +410,7 @@ func TestSetSecret_Overwrites(t *testing.T) {
 		t.Errorf("Value = %q, want v2", got.Value)
 	}
 
-	keys, err := s.SecretKeysIn(ScopeFolder, "atlas")
+	keys, err := SecretKeysIn(s, ScopeFolder, "atlas")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -428,7 +428,7 @@ func TestSetSecret_Overwrites(t *testing.T) {
 func TestGetSecret_MissingFails(t *testing.T) {
 	s := openMemSealed(t)
 
-	_, err := s.GetSecret(ScopeFolder, "atlas", "MISSING")
+	_, err := GetSecret(s, ScopeFolder, "atlas", "MISSING")
 	if !errors.Is(err, ErrSecretNotFound) {
 		t.Errorf("want ErrSecretNotFound, got %v", err)
 	}
@@ -437,20 +437,20 @@ func TestGetSecret_MissingFails(t *testing.T) {
 func TestListSecrets_Scope(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "atlas", "A", "1"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "A", "1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas", "B", "2"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "B", "2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas/eng", "C", "3"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas/eng", "C", "3"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeUser, "github:alice", "U", "9"); err != nil {
+	if err := SetSecret(s, ScopeUser, "github:alice", "U", "9"); err != nil {
 		t.Fatal(err)
 	}
 
-	atlas, err := s.ListSecrets(ScopeFolder, "atlas")
+	atlas, err := ListSecrets(s, ScopeFolder, "atlas")
 	if err != nil {
 		t.Fatalf("ListSecrets atlas: %v", err)
 	}
@@ -463,7 +463,7 @@ func TestListSecrets_Scope(t *testing.T) {
 		}
 	}
 
-	eng, err := s.ListSecrets(ScopeFolder, "atlas/eng")
+	eng, err := ListSecrets(s, ScopeFolder, "atlas/eng")
 	if err != nil {
 		t.Fatalf("ListSecrets atlas/eng: %v", err)
 	}
@@ -471,7 +471,7 @@ func TestListSecrets_Scope(t *testing.T) {
 		t.Errorf("eng list = %+v, want one C=3", eng)
 	}
 
-	users, err := s.ListSecrets(ScopeUser, "github:alice")
+	users, err := ListSecrets(s, ScopeUser, "github:alice")
 	if err != nil {
 		t.Fatalf("ListSecrets user: %v", err)
 	}
@@ -483,18 +483,18 @@ func TestListSecrets_Scope(t *testing.T) {
 func TestDeleteSecret(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "atlas", "K", "v"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "K", "v"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteSecret(ScopeFolder, "atlas", "K"); err != nil {
+	if err := DeleteSecret(s, ScopeFolder, "atlas", "K"); err != nil {
 		t.Fatalf("DeleteSecret: %v", err)
 	}
-	if _, err := s.GetSecret(ScopeFolder, "atlas", "K"); !errors.Is(err, ErrSecretNotFound) {
+	if _, err := GetSecret(s, ScopeFolder, "atlas", "K"); !errors.Is(err, ErrSecretNotFound) {
 		t.Errorf("after delete: want ErrSecretNotFound, got %v", err)
 	}
 	// Missing key → ErrSecretNotFound (parity with DeleteSecretRow, so the HTTP
 	// layer 404s instead of reporting a phantom success + audit row).
-	if err := s.DeleteSecret(ScopeFolder, "atlas", "K"); !errors.Is(err, ErrSecretNotFound) {
+	if err := DeleteSecret(s, ScopeFolder, "atlas", "K"); !errors.Is(err, ErrSecretNotFound) {
 		t.Errorf("DeleteSecret on missing: want ErrSecretNotFound, got %v", err)
 	}
 }
@@ -502,17 +502,17 @@ func TestDeleteSecret(t *testing.T) {
 func TestFolderSecretsResolved_DeepestWins(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "atlas", "KEY", "v1"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "KEY", "v1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas/eng", "KEY", "v2"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas/eng", "KEY", "v2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas", "ONLY_SHALLOW", "shallow"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "ONLY_SHALLOW", "shallow"); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := s.FolderSecretsResolved("atlas/eng")
+	got, err := FolderSecretsResolved(s, "atlas/eng")
 	if err != nil {
 		t.Fatalf("FolderSecretsResolved: %v", err)
 	}
@@ -531,20 +531,20 @@ func TestFolderSecretsResolvedForUser_UserOverridesFolder(t *testing.T) {
 	s := openMemSealed(t)
 
 	// GITHUB_TOKEN: capability credential — allowed at folder scope (shared team key).
-	if err := s.SetSecret(ScopeFolder, "atlas", "GITHUB_TOKEN", "folder-gh"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "GITHUB_TOKEN", "folder-gh"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeFolder, "atlas", "FOLDER_ONLY", "shared"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "FOLDER_ONLY", "shared"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeUser, "github:alice", "GITHUB_TOKEN", "alice-gh"); err != nil {
+	if err := SetSecret(s, ScopeUser, "github:alice", "GITHUB_TOKEN", "alice-gh"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSecret(ScopeUser, "github:alice", "USER_ONLY", "alice-extra"); err != nil {
+	if err := SetSecret(s, ScopeUser, "github:alice", "USER_ONLY", "alice-extra"); err != nil {
 		t.Fatal(err)
 	}
 
-	got, _, err := s.FolderSecretsResolvedForUser("atlas", "github:alice")
+	got, _, err := FolderSecretsResolvedForUser(s, "atlas", "github:alice")
 	if err != nil {
 		t.Fatalf("FolderSecretsResolvedForUser: %v", err)
 	}
@@ -559,7 +559,7 @@ func TestFolderSecretsResolvedForUser_UserOverridesFolder(t *testing.T) {
 	}
 
 	// A different user does NOT see alice's override → folder default stands.
-	bob, _, err := s.FolderSecretsResolvedForUser("atlas", "github:bob")
+	bob, _, err := FolderSecretsResolvedForUser(s, "atlas", "github:bob")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -571,7 +571,7 @@ func TestFolderSecretsResolvedForUser_UserOverridesFolder(t *testing.T) {
 	}
 
 	// Empty userSub → the folder set unchanged.
-	none, _, err := s.FolderSecretsResolvedForUser("atlas", "")
+	none, _, err := FolderSecretsResolvedForUser(s, "atlas", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -586,19 +586,19 @@ func TestEnvProfileKeyFolderScopeRejected(t *testing.T) {
 	s := openMemSealed(t)
 
 	for _, k := range []string{"ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY"} {
-		if err := s.SetSecret(ScopeFolder, "atlas", k, "val"); err == nil {
+		if err := SetSecret(s, ScopeFolder, "atlas", k, "val"); err == nil {
 			t.Errorf("SetSecret(ScopeFolder, %s): expected error, got nil", k)
 		}
-		if err := s.PutSecretRow(ScopeFolder, "atlas", k, "val"); err == nil {
+		if err := PutSecretRow(s, ScopeFolder, "atlas", k, "val"); err == nil {
 			t.Errorf("PutSecretRow(ScopeFolder, %s): expected error, got nil", k)
 		}
 	}
 	// Capability keys at folder scope are fine.
-	if err := s.SetSecret(ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_val"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_val"); err != nil {
 		t.Errorf("SetSecret(ScopeFolder, GITHUB_TOKEN): unexpected error: %v", err)
 	}
 	// Env-profile keys at user scope are fine.
-	if err := s.SetSecret(ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "sk-key"); err != nil {
+	if err := SetSecret(s, ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "sk-key"); err != nil {
 		t.Errorf("SetSecret(ScopeUser, ANTHROPIC_API_KEY): unexpected error: %v", err)
 	}
 }
@@ -607,13 +607,13 @@ func TestEnvProfileKeyFolderScopeRejected(t *testing.T) {
 // never the v2: ciphertext.
 func TestFolderSecretsResolvedForUser_Decrypts(t *testing.T) {
 	s := openMemSealed(t)
-	if err := s.SetSecret(ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "sk-alice"); err != nil {
+	if err := SetSecret(s, ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "sk-alice"); err != nil {
 		t.Fatal(err)
 	}
 	if raw := rawSecretValue(t, s, ScopeUser, "github:alice", "ANTHROPIC_API_KEY"); !strings.HasPrefix(raw, "v2:") {
 		t.Fatalf("user secret not sealed: %q", raw)
 	}
-	got, _, err := s.FolderSecretsResolvedForUser("atlas", "github:alice")
+	got, _, err := FolderSecretsResolvedForUser(s, "atlas", "github:alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -625,11 +625,11 @@ func TestFolderSecretsResolvedForUser_Decrypts(t *testing.T) {
 func TestFolderSecretsResolved_RootFallback(t *testing.T) {
 	s := openMemSealed(t)
 
-	if err := s.SetSecret(ScopeFolder, "root", "KEY", "base"); err != nil {
+	if err := SetSecret(s, ScopeFolder, "root", "KEY", "base"); err != nil {
 		t.Fatal(err)
 	}
 
-	got, err := s.FolderSecretsResolved("atlas/eng")
+	got, err := FolderSecretsResolved(s, "atlas/eng")
 	if err != nil {
 		t.Fatalf("FolderSecretsResolved: %v", err)
 	}
@@ -638,7 +638,7 @@ func TestFolderSecretsResolved_RootFallback(t *testing.T) {
 	}
 
 	// Also: root resolves to root.
-	got, err = s.FolderSecretsResolved("root")
+	got, err = FolderSecretsResolved(s, "root")
 	if err != nil {
 		t.Fatalf("FolderSecretsResolved(root): %v", err)
 	}

@@ -612,7 +612,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 				if scope == "" {
 					scope = store.ScopeMissing
 				}
-				if lerr := st.LogSecretUse(store.SecretUseRow{
+				if lerr := store.LogSecretUse(st, store.SecretUseRow{
 					SpawnID: t.turnID, CallerSub: callerSub, Folder: folder,
 					Tool: tool, Key: k, Scope: string(scope), Status: status,
 				}); lerr != nil {

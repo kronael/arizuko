@@ -35,7 +35,7 @@ func (d *DB) EnvProfileSecrets(userSub string) map[string]string {
 	if userSub == "" {
 		return out
 	}
-	rows, err := d.ListSecrets(store.ScopeUser, userSub)
+	rows, err := store.ListSecrets(d.Store, store.ScopeUser, userSub)
 	if err != nil {
 		return out
 	}
@@ -59,7 +59,7 @@ func (d *DB) ShellEnvSecrets(policy auth.Policy, folder, userSub string) (map[st
 	if folder == "" {
 		return out, nil
 	}
-	vals, _, err := d.FolderSecretsResolvedForUser(folder, userSub)
+	vals, _, err := store.FolderSecretsResolvedForUser(d.Store, folder, userSub)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (d *DB) connectorSecrets(folder, callerSub string, required []string, force
 	if len(required) == 0 {
 		return map[string]string{}, map[string]store.SecretScope{}, nil
 	}
-	all, allScopes, err := d.FolderSecretsResolvedForUser(folder, callerSub)
+	all, allScopes, err := store.FolderSecretsResolvedForUser(d.Store, folder, callerSub)
 	if err != nil {
 		return nil, nil, err
 	}

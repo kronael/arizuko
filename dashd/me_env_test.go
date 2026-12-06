@@ -43,7 +43,7 @@ func envReq(t *testing.T, mux *http.ServeMux, method, path, sub, body string) *h
 // at-rest form is asserted by the SealsAtRest tests, which query the column raw.
 func secretValue(t *testing.T, d *dash, sub, key string) string {
 	t.Helper()
-	got, err := d.secretStore().GetSecret(store.ScopeUser, sub, key)
+	got, err := store.GetSecret(d.secretStore(), store.ScopeUser, sub, key)
 	if errors.Is(err, store.ErrSecretNotFound) {
 		return ""
 	}
@@ -251,10 +251,10 @@ func TestMeEnv_ScopeValidationRejectsBadScope(t *testing.T) {
 		{"empty key", store.ScopeUser, "github:alice", ""},
 	}
 	for _, c := range cases {
-		if err := ss.PutSecretRow(c.scope, c.scopeID, c.key, "sk-rejected"); err == nil {
+		if err := store.PutSecretRow(ss, c.scope, c.scopeID, c.key, "sk-rejected"); err == nil {
 			t.Errorf("%s: PutSecretRow accepted a bad scope", c.name)
 		}
-		if err := ss.DeleteSecretRow(c.scope, c.scopeID, c.key); err == nil {
+		if err := store.DeleteSecretRow(ss, c.scope, c.scopeID, c.key); err == nil {
 			t.Errorf("%s: DeleteSecretRow accepted a bad scope", c.name)
 		}
 	}

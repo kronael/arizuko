@@ -54,7 +54,7 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 		// wrong refusal.
 		sealed := storetest.OpenMem(t)
 		sealed.SetSecretKeys([]byte("coordinate-test-key"))
-		requireSeparatorRefusal(t, sealed.SetSecret(store.SecretScopeFolder, bad, "API_KEY", "v"))
+		requireSeparatorRefusal(t, store.SetSecret(sealed, store.SecretScopeFolder, bad, "API_KEY", "v"))
 	})
 
 	// The hot tier's three composite coordinates. A folder, a topic and a chat

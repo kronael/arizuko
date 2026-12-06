@@ -28,16 +28,6 @@ import (
 // secretUsePartition is the one partition every use lives in.
 const secretUsePartition = "secret_use"
 
-// SecretUseIDWidth is the width of one use's id, which is the sort key:
-// core.TS's thirty bytes, a separator, and eight hex digits.
-const SecretUseIDWidth = TsWidth + 1 + secretUseSuffixHex
-
-// secretUseSuffixHex is how many hex digits separate two uses that share an
-// instant. A turn resolves several keys in a loop (routd/mcp.go), so two
-// items in one nanosecond is the ordinary case; a Put that refuses rather than
-// overwrites makes a genuine collision loud instead of a lost row.
-const secretUseSuffixHex = 8
-
 // The attributes an item carries. `ts` is NOT among them: the id IS the
 // instant.
 const (
@@ -75,7 +65,7 @@ func secretUseKey(id string) objstore.Key {
 // at core.TS's fixed width, plus the suffix that makes two uses in one
 // nanosecond two items.
 func newSecretUseID(at time.Time) string {
-	var b [secretUseSuffixHex / 2]byte
+	var b [SecretUseSuffixHex / 2]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		panic("store: crypto/rand: " + err.Error())
 	}
@@ -108,7 +98,7 @@ func secretUseWrite(id string, r SecretUseRow) objstore.Write {
 // ids carry eight hex digits of randomness on top of the instant, and a secret
 // read that silently recorded nothing is the one outcome SECURITY.md exists to
 // prevent.
-func (s *Store) LogSecretUse(r SecretUseRow) error {
+func LogSecretUse(s *Store, r SecretUseRow) error {
 	if r.TS.IsZero() {
 		r.TS = time.Now().UTC()
 	}

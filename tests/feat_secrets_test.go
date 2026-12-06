@@ -48,10 +48,10 @@ func TestFeature_Secrets(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme", key, "folder-value"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "folder-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.SetSecret(store.ScopeUser, "google:alice", key, "alice-value"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", key, "alice-value"); err != nil {
 			t.Fatal(err)
 		}
 
@@ -78,7 +78,7 @@ func TestFeature_Secrets(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme", key, "acme-value"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "acme-value"); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme/eng/sre", "", key); got != "acme-value" {
@@ -99,10 +99,10 @@ func TestFeature_Secrets(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme", key, "acme-value"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "acme-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme/eng", key, "eng-value"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme/eng", key, "eng-value"); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme/eng", "", key); got != "eng-value" {
@@ -121,13 +121,13 @@ func TestFeature_Secrets(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme", key, "folder-value"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "folder-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.SetSecret(store.ScopeUser, "google:alice", key, "alice-value"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", key, "alice-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.DeleteSecret(store.ScopeUser, "google:alice", key); err != nil {
+		if err := store.DeleteSecret(f.routdDB.Store, store.ScopeUser, "google:alice", key); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme", "google:alice", key); got != "folder-value" {
@@ -146,7 +146,7 @@ func TestFeature_Secrets(t *testing.T) {
 			t.Fatal(err)
 		}
 		const plaintext = "sk-live-do-not-store-me"
-		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme", key, plaintext); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, plaintext); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme", "", key); got != plaintext {
@@ -155,7 +155,7 @@ func TestFeature_Secrets(t *testing.T) {
 
 		// The archive projection is the one read that hands back the blob AS IT
 		// IS AT REST; every other reader decrypts.
-		rows, err := store.NewOver(f.routdDB.Obj()).ExportSecretRows(t.Context())
+		rows, err := store.ExportSecretRows(t.Context(), store.NewOver(f.routdDB.Obj()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,13 +189,13 @@ func TestFeature_Secrets(t *testing.T) {
 		}
 		// A folder capability credential, a user capability credential, and the
 		// user's own model credential — only the last may be injected.
-		if err := f.routdDB.SetSecret(store.ScopeFolder, "vault", "GITHUB_TOKEN", "ghp_folder"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "vault", "GITHUB_TOKEN", "ghp_folder"); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.SetSecret(store.ScopeUser, "google:alice", "STRIPE_KEY", "sk_alice"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", "STRIPE_KEY", "sk_alice"); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.routdDB.SetSecret(store.ScopeUser, "google:alice", "ANTHROPIC_API_KEY", "sk-ant-alice"); err != nil {
+		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", "ANTHROPIC_API_KEY", "sk-ant-alice"); err != nil {
 			t.Fatal(err)
 		}
 

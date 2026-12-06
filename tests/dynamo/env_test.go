@@ -437,10 +437,10 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 	// same store, which is the half a handle with no keys refuses outright.
 	sec := store.NewOver(st.Obj())
 	sec.SetSecretKeys([]byte("dynamo-test-key"))
-	if err := sec.PutSecretRow(store.ScopeUser, "github:alice", "GITHUB_TOKEN", "ghp_served"); err != nil {
+	if err := store.PutSecretRow(sec, store.ScopeUser, "github:alice", "GITHUB_TOKEN", "ghp_served"); err != nil {
 		t.Fatalf("seal a user secret: %v", err)
 	}
-	got, err := sec.GetSecret(store.ScopeUser, "github:alice", "GITHUB_TOKEN")
+	got, err := store.GetSecret(sec, store.ScopeUser, "github:alice", "GITHUB_TOKEN")
 	if err != nil {
 		t.Fatalf("read the sealed secret: %v", err)
 	}

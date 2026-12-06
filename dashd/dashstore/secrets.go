@@ -53,7 +53,7 @@ func (s *Store) UserSecretExists(sub, key string) error {
 // `only` when the caller passes a list. The order is the coordinate's — `key` is
 // the last of the three fields secrets are addressed by — so nothing sorts here.
 func (s *Store) secretKeys(sub string, only []string) ([]SecretKey, error) {
-	rows, err := s.st().SecretKeysIn(store.ScopeUser, sub)
+	rows, err := store.SecretKeysIn(s.st(), store.ScopeUser, sub)
 	if err != nil {
 		return nil, err
 	}

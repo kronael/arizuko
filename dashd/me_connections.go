@@ -51,7 +51,7 @@ func (d *dash) listConnections(sub string) ([]connectionItem, error) {
 	if d.surrogate == nil {
 		return nil, errors.New("connections unavailable")
 	}
-	conns, err := d.secretStore().ListUserConnections(sub)
+	conns, err := store.ListUserConnections(d.secretStore(), sub)
 	if err != nil {
 		return nil, err
 	}
@@ -226,7 +226,7 @@ func (d *dash) handleMeConnectionCallback(w http.ResponseWriter, r *http.Request
 		http.Error(w, "exchange failed", http.StatusBadGateway)
 		return
 	}
-	if err := d.secretStore().PutOAuthSecret(sub, p.SecretKey, tok.Access, provider, tok.Refresh, tok.ExpiresAt, tok.Scope); err != nil {
+	if err := store.PutOAuthSecret(d.secretStore(), sub, p.SecretKey, tok.Access, provider, tok.Refresh, tok.ExpiresAt, tok.Scope); err != nil {
 		slog.Warn("me_connections persist", "sub", sub, "provider", provider, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -254,7 +254,7 @@ func (d *dash) handleMeConnectionDelete(w http.ResponseWriter, r *http.Request) 
 	}
 	ss := d.secretStore()
 	provider := r.PathValue("provider")
-	conns, err := ss.ListUserConnections(sub)
+	conns, err := store.ListUserConnections(ss, sub)
 	if err != nil {
 		slog.Warn("me_connections read", "sub", sub, "provider", provider, "err", err)
 		http.Error(w, "query failed", http.StatusInternalServerError)
@@ -278,7 +278,7 @@ func (d *dash) handleMeConnectionDelete(w http.ResponseWriter, r *http.Request) 
 			slog.Warn("me_connections revoke", "sub", sub, "provider", provider, "err", rerr)
 		}
 	}
-	switch err := ss.DeleteSecretRow(store.ScopeUser, sub, row.Key); {
+	switch err := store.DeleteSecretRow(ss, store.ScopeUser, sub, row.Key); {
 	case errors.Is(err, store.ErrSecretNotFound):
 		http.Error(w, "not connected", http.StatusNotFound)
 		return

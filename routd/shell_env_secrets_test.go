@@ -19,10 +19,10 @@ func shellEnvDB(t *testing.T) (*DB, *store.Store) {
 	t.Helper()
 	db := memDB(t)
 	s := seedSecretsStore(t, db, "shell-env-key")
-	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "NPM_TOKEN", "npm_folder"); err != nil {
+	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "NPM_TOKEN", "npm_folder"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "BUILDKITE_TOKEN", "bkua_folder"); err != nil {
+	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "BUILDKITE_TOKEN", "bkua_folder"); err != nil {
 		t.Fatal(err)
 	}
 	return db, s
@@ -64,7 +64,7 @@ func TestShellEnvSecrets_GrantedKeyOnly(t *testing.T) {
 // resolve through the same user-over-folder overlay rather than a second one.
 func TestShellEnvSecrets_UserKeyWinsOverFolder(t *testing.T) {
 	db, s := shellEnvDB(t)
-	if err := s.PutSecretRow(store.ScopeUser, "telegram:user/7", "NPM_TOKEN", "npm_user7"); err != nil {
+	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "NPM_TOKEN", "npm_user7"); err != nil {
 		t.Fatal(err)
 	}
 	if err := addACLRow(db, core.ACLRow{
@@ -88,7 +88,7 @@ func TestShellEnvSecrets_UserKeyWinsOverFolder(t *testing.T) {
 // shell the agent drives.
 func TestShellEnvSecrets_ModelCredentialNeverCrosses(t *testing.T) {
 	db, s := shellEnvDB(t)
-	if err := s.PutSecretRow(store.ScopeUser, "telegram:user/7", "ANTHROPIC_API_KEY", "sk-user7"); err != nil {
+	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "ANTHROPIC_API_KEY", "sk-user7"); err != nil {
 		t.Fatal(err)
 	}
 	if err := addACLRow(db, core.ACLRow{
@@ -110,7 +110,7 @@ func TestShellEnvSecrets_ModelCredentialNeverCrosses(t *testing.T) {
 func TestShellEnvSecrets_InstanceGitHubToken(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "ghp_instance")
 	db, s := shellEnvDB(t)
-	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
+	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
 		t.Fatal(err)
 	}
 	if got := shellEnv(t, db, "beta", "telegram:user/7"); len(got) != 0 {

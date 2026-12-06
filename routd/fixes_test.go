@@ -351,7 +351,7 @@ func TestDispatchTimedTriggerNoUserSecrets(t *testing.T) {
 	db := memDB(t)
 	db.SetSecretKeys([]byte("byoa-timed-key"))
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	_ = db.SetSecret(store.ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "alice-key")
+	_ = store.SetSecret(db.Store, store.ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "alice-key")
 
 	var got map[string]string
 	runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
@@ -383,8 +383,8 @@ func TestDispatchShipsUserSecrets(t *testing.T) {
 	db.SetSecretKeys([]byte("byoa-dispatch-key"))
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	// folder default (capability credential, allowed at folder scope) + user's BYOA override.
-	_ = db.SetSecret(store.ScopeFolder, "demo", "GITHUB_TOKEN", "ghp_folder")
-	_ = db.SetSecret(store.ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "alice-key")
+	_ = store.SetSecret(db.Store, store.ScopeFolder, "demo", "GITHUB_TOKEN", "ghp_folder")
+	_ = store.SetSecret(db.Store, store.ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "alice-key")
 
 	var got map[string]string
 	runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {

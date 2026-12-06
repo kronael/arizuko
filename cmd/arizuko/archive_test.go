@@ -90,7 +90,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	}
 	seedGroupFiles(t, srcDataDir, "atlas")
 
-	if err := srcRoutd.SetSecret(store.ScopeFolder, "atlas", "API_KEY", "sk-source-secret"); err != nil {
+	if err := store.SetSecret(srcRoutd, store.ScopeFolder, "atlas", "API_KEY", "sk-source-secret"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,7 +180,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	}
 
 	// Secret decrypts on the target.
-	got, err := dstRoutd.GetSecret(store.ScopeFolder, "atlas", "API_KEY")
+	got, err := store.GetSecret(dstRoutd, store.ScopeFolder, "atlas", "API_KEY")
 	if err != nil {
 		t.Fatalf("GetSecret on target: %v", err)
 	}

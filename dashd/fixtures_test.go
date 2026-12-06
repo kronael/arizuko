@@ -202,7 +202,7 @@ func hasFolder(t *testing.T, h objstore.Store, folder string) bool {
 // text, because every other reader decrypts.
 func secretRows(t *testing.T, h objstore.Store) []store.ArchiveSecretRow {
 	t.Helper()
-	rows, err := store.NewOver(h).ExportSecretRows(t.Context())
+	rows, err := store.ExportSecretRows(t.Context(), store.NewOver(h))
 	if err != nil {
 		t.Fatalf("read the stored secrets: %v", err)
 	}

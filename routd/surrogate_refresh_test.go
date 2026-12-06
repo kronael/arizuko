@@ -42,7 +42,7 @@ func seedOAuthRow(t *testing.T, db *DB, value, refresh string, expiresAt time.Ti
 	t.Helper()
 	seed := store.NewOver(db.Obj())
 	seed.SetSecretKeys([]byte("k"))
-	if err := seed.PutOAuthSecret("github:alice", "GITHUB_TOKEN", value, "github", refresh, expiresAt, "repo"); err != nil {
+	if err := store.PutOAuthSecret(seed, "github:alice", "GITHUB_TOKEN", value, "github", refresh, expiresAt, "repo"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -92,7 +92,7 @@ func TestBroker_RefreshNearExpiry(t *testing.T) {
 	// Row updated in place (value + refresh + expiry).
 	reader := store.NewOver(db.Obj())
 	reader.SetSecretKeys([]byte("k"))
-	rows, _ := reader.UserOAuthSecrets("github:alice", []string{"GITHUB_TOKEN"})
+	rows, _ := store.UserOAuthSecrets(reader, "github:alice", []string{"GITHUB_TOKEN"})
 	if len(rows) != 1 || rows[0].Value != "new-access" || rows[0].Refresh != "refresh-2" {
 		t.Fatalf("row after refresh = %+v", rows)
 	}
@@ -199,8 +199,7 @@ func TestBroker_MisconfiguredProviderIsErrorNotTransient(t *testing.T) {
 	// The row names a provider the registry does not carry.
 	seed := store.NewOver(db.Obj())
 	seed.SetSecretKeys([]byte("k"))
-	if err := seed.PutOAuthSecret("github:alice", "GITLAB_TOKEN", "old-access", "gitlab",
-		"refresh-1", time.Now().Add(30*time.Second), "api"); err != nil {
+	if err := store.PutOAuthSecret(seed, "github:alice", "GITLAB_TOKEN", "old-access", "gitlab", "refresh-1", time.Now().Add(30*time.Second), "api"); err != nil {
 		t.Fatal(err)
 	}
 

@@ -30,7 +30,7 @@ func TestRoutdMutationsAudit(t *testing.T) {
 		t.Errorf("acl.add audit rows = %d, want 1", n)
 	}
 
-	if err := d.SetSecret(store.ScopeFolder, "atlas/eng", "GITHUB_TOKEN", "ghp_x"); err != nil {
+	if err := store.SetSecret(d.Store, store.ScopeFolder, "atlas/eng", "GITHUB_TOKEN", "ghp_x"); err != nil {
 		t.Fatalf("SetSecret: %v", err)
 	}
 	if n := auditRows(t, d, "secret.set"); n != 1 {

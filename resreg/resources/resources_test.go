@@ -284,14 +284,14 @@ func seedSecret(t *testing.T, db *dynstore.Store, folder, key string) {
 	t.Helper()
 	s := store.NewOver(db)
 	s.SetSecretKeys([]byte("resources-test-key"))
-	if err := s.SetSecret(store.ScopeFolder, folder, key, "ciphertext"); err != nil {
+	if err := store.SetSecret(s, store.ScopeFolder, folder, key, "ciphertext"); err != nil {
 		t.Fatalf("seed secret %s/%s: %v", folder, key, err)
 	}
 }
 
 func countSecrets(t *testing.T, db *dynstore.Store, folder string) int {
 	t.Helper()
-	keys, err := store.NewOver(db).SecretKeysIn(store.ScopeFolder, folder)
+	keys, err := store.SecretKeysIn(store.NewOver(db), store.ScopeFolder, folder)
 	if err != nil {
 		t.Fatalf("SecretKeysIn(%q): %v", folder, err)
 	}

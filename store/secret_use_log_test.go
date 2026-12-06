@@ -40,7 +40,7 @@ func TestLogSecretUse_RoundTrip(t *testing.T) {
 		Status:    "ok",
 		LatencyMS: 42,
 	}
-	if err := s.LogSecretUse(row); err != nil {
+	if err := LogSecretUse(s, row); err != nil {
 		t.Fatalf("LogSecretUse: %v", err)
 	}
 
@@ -64,7 +64,7 @@ func TestLogSecretUse_TheIDCarriesTheInstant(t *testing.T) {
 	s := openEntities(t)
 
 	ts := time.Date(2026, 5, 13, 12, 0, 0, 0, time.UTC)
-	if err := s.LogSecretUse(SecretUseRow{
+	if err := LogSecretUse(s, SecretUseRow{
 		TS: ts, Tool: "t", Key: "K", Scope: "missing", Status: "ok",
 	}); err != nil {
 		t.Fatalf("LogSecretUse: %v", err)
@@ -96,7 +96,7 @@ func TestLogSecretUse_AuditPairAtomic(t *testing.T) {
 		SpawnID: "spawn-9", CallerSub: "github:bob", Folder: "atlas/eng",
 		Tool: "github_pr", Key: "GITHUB_TOKEN", Scope: "user", Status: "ok",
 	}
-	if err := s.LogSecretUse(row); err != nil {
+	if err := LogSecretUse(s, row); err != nil {
 		t.Fatalf("LogSecretUse: %v", err)
 	}
 
@@ -149,7 +149,7 @@ func TestLogSecretUse_ARefusedPairRecordsNeither(t *testing.T) {
 func TestLogSecretUse_AutoTimestamp(t *testing.T) {
 	s := openEntities(t)
 
-	if err := s.LogSecretUse(SecretUseRow{Tool: "t", Key: "K", Scope: "missing", Status: "ok"}); err != nil {
+	if err := LogSecretUse(s, SecretUseRow{Tool: "t", Key: "K", Scope: "missing", Status: "ok"}); err != nil {
 		t.Fatalf("LogSecretUse: %v", err)
 	}
 	items := secretUses(t, s)
@@ -183,7 +183,7 @@ func mustAuditWrite(t *testing.T) objstore.Write {
 // for `mcp` finds these rows.
 func TestSecretUseLogStampsTheMCPSurface(t *testing.T) {
 	s := openMem(t)
-	if err := s.LogSecretUse(SecretUseRow{
+	if err := LogSecretUse(s, SecretUseRow{
 		Tool: "t", Key: "K", Scope: "folder", Folder: "eng",
 		CallerSub: "github:bob", Status: "ok",
 	}); err != nil {
@@ -224,7 +224,7 @@ func TestSecretUseLogAuditTwinCarriesEveryField(t *testing.T) {
 		Tool: "gh_search", Key: "GH_TOKEN", Scope: "folder",
 		Status: "ok", LatencyMS: 42,
 	}
-	if err := s.LogSecretUse(use); err != nil {
+	if err := LogSecretUse(s, use); err != nil {
 		t.Fatalf("LogSecretUse: %v", err)
 	}
 

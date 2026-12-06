@@ -118,7 +118,7 @@ func parseSealLegacy(name string, args []string) (dryRun bool, err error) {
 // rewrites the column every credential lives in.
 func runSealLegacy(s *store.Store, dryRun bool, w io.Writer) error {
 	ctx := context.Background()
-	before, err := s.CountPlaintextSecrets(ctx)
+	before, err := store.CountPlaintextSecrets(ctx, s)
 	if err != nil {
 		return err
 	}
@@ -130,11 +130,11 @@ func runSealLegacy(s *store.Store, dryRun bool, w io.Writer) error {
 		_, _ = fmt.Fprintln(w, "no plaintext secret rows: nothing to seal")
 		return nil
 	}
-	sealed, err := s.EncryptPlaintextSecrets(ctx)
+	sealed, err := store.EncryptPlaintextSecrets(ctx, s)
 	if err != nil {
 		return err
 	}
-	after, err := s.CountPlaintextSecrets(ctx)
+	after, err := store.CountPlaintextSecrets(ctx, s)
 	if err != nil {
 		return err
 	}
@@ -173,7 +173,7 @@ func runSecretSet(s *store.Store, scope store.SecretScope, scopeID, key, value s
 	// Audited: routd.db HAS had audit_log since routd migration 0016, and routd's
 	// POST /v1/secrets writes through this same SetSecret. The row records the
 	// scope/id/key and whether it sealed — NEVER the value (store/secrets.go).
-	if err := s.SetSecret(scope, scopeID, key, value); err != nil {
+	if err := store.SetSecret(s, scope, scopeID, key, value); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(w, "set %s/%s/%s\n", scope, scopeID, key)
@@ -181,7 +181,7 @@ func runSecretSet(s *store.Store, scope store.SecretScope, scopeID, key, value s
 }
 
 func runSecretList(s *store.Store, scope store.SecretScope, scopeID string, w io.Writer) error {
-	rows, err := s.ListSecrets(scope, scopeID)
+	rows, err := store.ListSecrets(s, scope, scopeID)
 	if err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func runSecretList(s *store.Store, scope store.SecretScope, scopeID string, w io
 }
 
 func runSecretDelete(s *store.Store, scope store.SecretScope, scopeID, key string, w io.Writer) error {
-	if err := s.DeleteSecret(scope, scopeID, key); err != nil {
+	if err := store.DeleteSecret(s, scope, scopeID, key); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(w, "deleted %s/%s/%s\n", scope, scopeID, key)
