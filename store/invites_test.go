@@ -11,13 +11,14 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/objstore/conformance"
 )
 
 func TestInviteCRUD(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	inv, token, err := s.CreateInvite("alice/", "github:alice", 3, nil)
+	inv, token, err := CreateInvite(s, "alice/", "github:alice", 3, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
@@ -34,7 +35,7 @@ func TestInviteCRUD(t *testing.T) {
 		t.Error("IssuedAt should be set")
 	}
 
-	got, err := s.GetInvite(token)
+	got, err := GetInvite(s, token)
 	if err != nil {
 		t.Fatalf("GetInvite: %v", err)
 	}
@@ -42,13 +43,13 @@ func TestInviteCRUD(t *testing.T) {
 		t.Errorf("GetInvite mismatch: %+v", got)
 	}
 
-	if _, _, err := s.CreateInvite("bob", "github:alice", 1, nil); err != nil {
+	if _, _, err := CreateInvite(s, "bob", "github:alice", 1, nil); err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	if _, _, err := s.CreateInvite("eve", "github:eve", 1, nil); err != nil {
+	if _, _, err := CreateInvite(s, "eve", "github:eve", 1, nil); err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	all, err := s.ListInvites("")
+	all, err := ListInvites(s, "")
 	if err != nil {
 		t.Fatalf("ListInvites: %v", err)
 	}
@@ -56,7 +57,7 @@ func TestInviteCRUD(t *testing.T) {
 		t.Errorf("want 3 invites, got %d", len(all))
 	}
 
-	mine, err := s.ListInvites("github:alice")
+	mine, err := ListInvites(s, "github:alice")
 	if err != nil {
 		t.Fatalf("ListInvites(alice): %v", err)
 	}
@@ -64,10 +65,10 @@ func TestInviteCRUD(t *testing.T) {
 		t.Errorf("want 2 invites for alice, got %d", len(mine))
 	}
 
-	if err := s.RevokeInviteByRef(inv.Ref); err != nil {
+	if err := RevokeInviteByRef(s, inv.Ref); err != nil {
 		t.Fatalf("RevokeInvite: %v", err)
 	}
-	if _, err := s.GetInvite(token); err == nil {
+	if _, err := GetInvite(s, token); err == nil {
 		t.Error("expected GetInvite to fail after revoke")
 	}
 }
@@ -76,18 +77,18 @@ func TestInviteCRUD(t *testing.T) {
 // records "system".
 func TestRevokeInviteAuditNamesTheCaller(t *testing.T) {
 	s := openMem(t)
-	byUser, _, err := s.CreateInvite("alice", "github:alice", 1, nil)
+	byUser, _, err := CreateInvite(s, "alice", "github:alice", 1, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	bySystem, _, err := s.CreateInvite("bob", "github:alice", 1, nil)
+	bySystem, _, err := CreateInvite(s, "bob", "github:alice", 1, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	if err := s.AsUser("github:op").RevokeInviteByRef(byUser.Ref); err != nil {
+	if err := RevokeInviteByRef(s.AsUser("github:op"), byUser.Ref); err != nil {
 		t.Fatalf("revoke as user: %v", err)
 	}
-	if err := s.RevokeInviteByRef(bySystem.Ref); err != nil {
+	if err := RevokeInviteByRef(s, bySystem.Ref); err != nil {
 		t.Fatalf("revoke as system: %v", err)
 	}
 	rows, err := audit.Query(context.Background(), s.Obj(), audit.Filter{Limit: audit.MaxLimit})
@@ -114,11 +115,11 @@ func TestInviteCreateExpiresAt(t *testing.T) {
 	defer s.Close()
 
 	exp := time.Now().Add(24 * time.Hour)
-	_, token, err := s.CreateInvite("alice", "github:alice", 1, &exp)
+	_, token, err := CreateInvite(s, "alice", "github:alice", 1, &exp)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	got, err := s.GetInvite(token)
+	got, err := GetInvite(s, token)
 	if err != nil {
 		t.Fatalf("GetInvite: %v", err)
 	}
@@ -139,8 +140,8 @@ func TestConsumeInviteNoGrantSkipsACL(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	_, token, _ := s.CreateInvite("alice", "github:alice", 2, nil)
-	got, err := s.ConsumeInviteNoGrant(token, "github:bob")
+	_, token, _ := CreateInvite(s, "alice", "github:alice", 2, nil)
+	got, err := ConsumeInviteNoGrant(s, token, "github:bob")
 	if err != nil {
 		t.Fatalf("ConsumeInviteNoGrant: %v", err)
 	}
@@ -162,11 +163,11 @@ func TestConsumeInviteExhausted(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	_, token, _ := s.CreateInvite("alice", "github:alice", 1, nil)
-	if _, err := s.ConsumeInviteNoGrant(token, "github:bob"); err != nil {
+	_, token, _ := CreateInvite(s, "alice", "github:alice", 1, nil)
+	if _, err := ConsumeInviteNoGrant(s, token, "github:bob"); err != nil {
 		t.Fatalf("first consume: %v", err)
 	}
-	_, err := s.ConsumeInviteNoGrant(token, "github:eve")
+	_, err := ConsumeInviteNoGrant(s, token, "github:eve")
 	if !errors.Is(err, ErrInviteUnavailable) {
 		t.Errorf("second consume: want ErrInviteUnavailable, got %v", err)
 	}
@@ -177,8 +178,8 @@ func TestConsumeInviteExpired(t *testing.T) {
 	defer s.Close()
 
 	past := time.Now().Add(-time.Hour)
-	_, token, _ := s.CreateInvite("alice", "github:alice", 1, &past)
-	_, err := s.ConsumeInviteNoGrant(token, "github:bob")
+	_, token, _ := CreateInvite(s, "alice", "github:alice", 1, &past)
+	_, err := ConsumeInviteNoGrant(s, token, "github:bob")
 	if !errors.Is(err, ErrInviteUnavailable) {
 		t.Errorf("expired consume: want ErrInviteUnavailable, got %v", err)
 	}
@@ -188,7 +189,7 @@ func TestConsumeInviteUnknownToken(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	_, err := s.ConsumeInviteNoGrant("doesnotexist", "github:bob")
+	_, err := ConsumeInviteNoGrant(s, "doesnotexist", "github:bob")
 	if !errors.Is(err, ErrInviteUnavailable) {
 		t.Errorf("unknown token: want ErrInviteUnavailable, got %v", err)
 	}
@@ -201,7 +202,7 @@ func TestConsumeInviteAtomicConcurrent(t *testing.T) {
 
 	const maxUses = 5
 	const racers = 20
-	_, token, _ := s.CreateInvite("alice", "github:alice", maxUses, nil)
+	_, token, _ := CreateInvite(s, "alice", "github:alice", maxUses, nil)
 
 	var (
 		wg      sync.WaitGroup
@@ -216,7 +217,7 @@ func TestConsumeInviteAtomicConcurrent(t *testing.T) {
 			user := "user-" + string(rune('A'+i))
 			// A redemption that LOSES the race reports ErrInviteUnavailable
 			// rather than an error, so anything else here is a real fault.
-			_, err := s.ConsumeInviteNoGrant(token, user)
+			_, err := ConsumeInviteNoGrant(s, token, user)
 			if err != nil && !errors.Is(err, ErrInviteUnavailable) {
 				t.Errorf("ConsumeInvite: %v", err)
 			}
@@ -235,7 +236,7 @@ func TestConsumeInviteAtomicConcurrent(t *testing.T) {
 
 	// The recorded count must agree with the success count: no lost or extra
 	// increments.
-	got, _ := s.GetInvite(token)
+	got, _ := GetInvite(s, token)
 	if int64(got.UsedCount) != succeed {
 		t.Errorf("used_count = %d, succeed = %d", got.UsedCount, succeed)
 	}
@@ -246,23 +247,23 @@ func TestConsumeInviteAtomicConcurrent(t *testing.T) {
 // when the cross-DB acl grant fails, so an invite is never burned without a grant.
 func TestRestoreInviteRollsBackConsume(t *testing.T) {
 	s := openMem(t)
-	_, token, err := s.CreateInvite("acme", "github:alice", 1, nil)
+	_, token, err := CreateInvite(s, "acme", "github:alice", 1, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ConsumeInviteNoGrant(token, "github:bob"); err != nil {
+	if _, err := ConsumeInviteNoGrant(s, token, "github:bob"); err != nil {
 		t.Fatalf("first consume: %v", err)
 	}
 	// Exhausted now — a second consume must fail.
-	if _, err := s.ConsumeInviteNoGrant(token, "github:carol"); err == nil {
+	if _, err := ConsumeInviteNoGrant(s, token, "github:carol"); err == nil {
 		t.Fatal("expected exhausted invite to reject the second consume")
 	}
 	// Roll back the first consume (simulating a failed downstream grant).
-	if err := s.RestoreInvite(token); err != nil {
+	if err := RestoreInvite(s, token); err != nil {
 		t.Fatalf("RestoreInvite: %v", err)
 	}
 	// Redeemable again — not burned without a grant.
-	if _, err := s.ConsumeInviteNoGrant(token, "github:bob"); err != nil {
+	if _, err := ConsumeInviteNoGrant(s, token, "github:bob"); err != nil {
 		t.Fatalf("consume after restore should succeed: %v", err)
 	}
 }
@@ -276,17 +277,17 @@ func TestRestoreInviteRollsBackConsume(t *testing.T) {
 func TestUsedCountWriteRefusesAStaleCounter(t *testing.T) {
 	s := openEntities(t)
 
-	_, token, err := s.CreateInvite("alice", "github:alice", 5, nil)
+	_, token, err := CreateInvite(s, "alice", "github:alice", 5, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The value a redeemer read one round trip ago.
-	stale, err := s.GetInvite(token)
+	stale, err := GetInvite(s, token)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Somebody else redeems in the gap.
-	if _, err := s.ConsumeInviteNoGrant(token, "github:bob"); err != nil {
+	if _, err := ConsumeInviteNoGrant(s, token, "github:bob"); err != nil {
 		t.Fatalf("the competing redemption: %v", err)
 	}
 	key, err := inviteKey(stale.Ref)
@@ -302,7 +303,7 @@ func TestUsedCountWriteRefusesAStaleCounter(t *testing.T) {
 		t.Error("a write built from a counter value that has since moved was committed; " +
 			"two redeemers would take one use and the invite would over-issue")
 	}
-	after, err := s.GetInvite(token)
+	after, err := GetInvite(s, token)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +319,7 @@ func TestUsedCountWriteRefusesAStaleCounter(t *testing.T) {
 func TestInviteInstantsRefuseAnotherWidth(t *testing.T) {
 	s := openEntities(t)
 
-	_, token, err := s.CreateInvite("alice", "github:alice", 1, nil)
+	_, token, err := CreateInvite(s, "alice", "github:alice", 1, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +327,7 @@ func TestInviteInstantsRefuseAnotherWidth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, attr := range []string{attrInvIssuedAt, attrInvExpiresAt} {
+	for _, attr := range []string{AttrInvIssuedAt, AttrInvExpiresAt} {
 		_, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
 			Op: objstore.Update, Entity: Invites, Key: key,
 			Attrs: map[string]string{attr: "2026-01-01"},
@@ -338,5 +339,53 @@ func TestInviteInstantsRefuseAnotherWidth(t *testing.T) {
 		if !strings.Contains(err.Error(), "declared ordered width is 20") {
 			t.Errorf("%s refused with %v, want the ordered-width reason", attr, err)
 		}
+	}
+}
+
+// TestAConsistentReadSeesAnInviteMintedUnderIt is the regression itself.
+//
+// objstore.ReadConsistent reads a scope's marker, runs the caller's queries, and
+// reads the marker again; it detects EXACTLY the writers that moved the marker
+// in their own batch. resreg.ExportSnapshot reads onbod's three resources
+// through it, so a mint that commits between the two marker reads is either
+// seen on a second attempt or silently missing from an export that then calls
+// itself consistent.
+//
+// The interleave is FORCED rather than raced: conformance.SlipAt fires the mint
+// after the read's own query returns, which is the one window the protocol
+// compare-and-swaps across. Two concurrency tests in this project stayed green
+// against deliberately broken code because that collision usually does not land
+// by itself.
+func TestAConsistentReadSeesAnInviteMintedUnderIt(t *testing.T) {
+	s := openEntities(t)
+	ctx := context.Background()
+	if _, _, err := CreateInvite(s, "alpha", "operator", 1, nil); err != nil {
+		t.Fatalf("mint the invite the export starts from: %v", err)
+	}
+
+	var mintErr error
+	slipped := conformance.SlipAt(s.Obj(), Invites, 1, func() {
+		_, _, mintErr = CreateInvite(s, "beta", "operator", 1, nil)
+	})
+	seen := -1
+	if _, err := objstore.ReadConsistent(ctx, slipped, OwnerScope(OwnerOnbod),
+		func(ctx context.Context) error {
+			// A retry re-runs this, so what it accumulates it discards first.
+			items, err := slipped.Query(ctx, objstore.Query{Entity: Invites, Partition: OwnerOnbod})
+			if err != nil {
+				return err
+			}
+			seen = len(items)
+			return nil
+		}); err != nil {
+		t.Fatalf("the consistent read failed: %v", err)
+	}
+	if mintErr != nil {
+		t.Fatalf("mint an invite under the read: %v", mintErr)
+	}
+	if seen != 2 {
+		t.Errorf("the consistent read reported %d invites, want 2: a mint committed between "+
+			"the two marker reads, the marker did not move, and an export over this scope "+
+			"reports itself consistent over a state no writer ever saw (BUGS L264)", seen)
 	}
 }

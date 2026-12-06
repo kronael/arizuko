@@ -584,7 +584,7 @@ func mayCreateFirstWorld(db, obdb *store.Store, userSub string) bool {
 }
 
 func latestRedemption(obdb *store.Store, userSub string) (store.Redemption, bool) {
-	r, held, err := obdb.LatestRedemption(context.Background(), userSub)
+	r, held, err := store.LatestRedemption(context.Background(), obdb, userSub)
 	if err != nil {
 		slog.Error("invite redemption lookup", "user", userSub, "err", err)
 		return store.Redemption{}, false
@@ -677,7 +677,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	}
 
 	if invited {
-		spent, err := obdb.SpendRedemption(context.Background(), userSub, redemption)
+		spent, err := store.SpendRedemption(context.Background(), obdb, userSub, redemption)
 		if err != nil {
 			slog.Error("create world: spend invite redemption", "user", userSub, "err", err)
 			http.Error(w, "create world failed", http.StatusInternalServerError)
@@ -912,7 +912,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 		return
 	}
 
-	inv, err := obdb.GetInvite(token)
+	inv, err := store.GetInvite(obdb, token)
 	if err != nil {
 		slog.Warn("invite invalid", "reason", "not_found",
 			"token_hash", chanlib.ShortHash(token), "user", userSub)
@@ -939,7 +939,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 		renderPage(w, "Invitation Expired", template.HTML("<p>The invitation no longer grants access.</p>"))
 		return
 	}
-	consumed, err := obdb.ConsumeInviteNoGrant(token, userSub)
+	consumed, err := store.ConsumeInviteNoGrant(obdb, token, userSub)
 	if err != nil {
 		slog.Warn("invite invalid", "reason", "exhausted",
 			"token_hash", chanlib.ShortHash(token), "user", userSub, "err", err)
@@ -955,7 +955,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 
 			slog.Error("invite acl grant failed; rolling back consume",
 				"user", userSub, "scope", target, "err", perr)
-			if rerr := obdb.RestoreInvite(token); rerr != nil {
+			if rerr := store.RestoreInvite(obdb, token); rerr != nil {
 				slog.Error("invite rollback FAILED — invite burned without grant",
 					"token_hash", chanlib.ShortHash(token), "err", rerr)
 			}

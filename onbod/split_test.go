@@ -268,12 +268,12 @@ func TestWorldInviteWithoutIssuerStaysUnspent(t *testing.T) {
 	db := testDB(t)
 	seedFolder(t, db, "acme")
 	token := "issuerless-world-invite"
-	if _, err := db.ImportInvites(t.Context(), []store.ArchiveInviteRow{{
+	if _, err := store.ImportInvites(t.Context(), db, []store.ArchiveInviteRow{{
 		Ref: store.TokenRef(token), TargetGlob: "acme/", IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 1,
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ConsumeInviteNoGrant(token, "github:bob"); err != nil {
+	if _, err := store.ConsumeInviteNoGrant(db, token, "github:bob"); err != nil {
 		t.Fatal(err)
 	}
 	w := postCreateWorld(db, "github:bob", "bob", "")

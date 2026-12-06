@@ -119,10 +119,10 @@ func TestExportInvitesCarriesTheRefAndImportRestoresIt(t *testing.T) {
 		Ref: "ref1", TargetGlob: "atlas/*", IssuedBySub: "user:admin",
 		IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 5, UsedCount: 1,
 	}}
-	if _, err := src.ImportInvites(ctx, seed); err != nil {
+	if _, err := store.ImportInvites(ctx, src, seed); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := src.ExportInvites(ctx)
+	rows, err := store.ExportInvites(ctx, src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,14 +131,14 @@ func TestExportInvitesCarriesTheRefAndImportRestoresIt(t *testing.T) {
 	}
 
 	dstSt := archiveStore(t)
-	n, err := dstSt.ImportInvites(ctx, rows)
+	n, err := store.ImportInvites(ctx, dstSt, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 1 {
 		t.Fatalf("imported %d, want 1", n)
 	}
-	back, err := dstSt.ExportInvites(ctx)
+	back, err := store.ExportInvites(ctx, dstSt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestExportInvitesCarriesTheRefAndImportRestoresIt(t *testing.T) {
 	if err := invitesCarryNoExpiry(t, dstSt); err != nil {
 		t.Error(err)
 	}
-	count, err := dstSt.CountInvites(ctx)
+	count, err := store.CountInvites(ctx, dstSt)
 	if err != nil {
 		t.Fatal(err)
 	}

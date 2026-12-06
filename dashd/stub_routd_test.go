@@ -376,7 +376,7 @@ func stubOnbod(t *testing.T, db objstore.Store) string {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/invites", func(w http.ResponseWriter, _ *http.Request) {
-		invs, err := store.NewOver(db).ListInvites("")
+		invs, err := store.ListInvites(store.NewOver(db), "")
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

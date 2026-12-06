@@ -49,7 +49,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 	st := a.st
 	switch x.Action {
 	case resreg.ActionList:
-		invs, err := st.ListInvites(x.Args.Str("issued_by"))
+		invs, err := store.ListInvites(st, x.Args.Str("issued_by"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -75,8 +75,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 		// delete conditions on the invite being there, and that refusal is the
 		// only "no such ref" this surface gets — it reaches the caller from the
 		// batch, which is why the 404 is declared here rather than tested for.
-		if err := st.RevokeInviteByRefInto(x.Writes, ref,
-			resreg.Errorf(http.StatusNotFound, "no invite with ref %q", ref)); err != nil {
+		if err := store.RevokeInviteByRefInto(st, x.Writes, ref, resreg.Errorf(http.StatusNotFound, "no invite with ref %q", ref)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		return map[string]bool{"ok": true}, nil
@@ -117,7 +116,7 @@ func bufferInvite(st *store.Store, ws *store.WriteSet,
 	// A ref is 256 bits of hash, so a refused create is not a race to absorb: it
 	// means two callers minted the same bearer, and the batch refusing is what
 	// stops the second one revoking the first one's live invite.
-	if err := st.InsertInviteInto(ws, inv, resreg.Errorf(http.StatusInternalServerError,
+	if err := store.InsertInviteInto(st, ws, inv, resreg.Errorf(http.StatusInternalServerError,
 		"an invite already exists at ref %s", inv.Ref)); err != nil {
 		return store.Invite{}, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
 	}

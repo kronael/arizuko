@@ -28,10 +28,6 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// attrRedemptionGlob is the parent subtree the operator invited this person
-// into: the only attribute an item carries.
-const attrRedemptionGlob = "target_glob"
-
 // redemptionSuffixHex is how many hex digits separate two redemptions recorded
 // in the same nanosecond.
 const redemptionSuffixHex = 8
@@ -81,7 +77,7 @@ func redemptionKey(userSub, at string) (objstore.Key, error) {
 // redemption, and whether they hold one. Most recent, because a caller holding
 // two is answering the invite they just followed. It FAILS CLOSED: an
 // unreadable partition is no authority.
-func (s *Store) LatestRedemption(ctx context.Context, userSub string) (Redemption, bool, error) {
+func LatestRedemption(ctx context.Context, s *Store, userSub string) (Redemption, bool, error) {
 	if userSub == "" {
 		return Redemption{}, false, nil
 	}
@@ -96,7 +92,7 @@ func (s *Store) LatestRedemption(ctx context.Context, userSub string) (Redemptio
 		return Redemption{}, false, nil
 	}
 	return Redemption{
-		TargetGlob: items[0].Attrs[attrRedemptionGlob],
+		TargetGlob: items[0].Attrs[AttrRedemptionGlob],
 		IssuedBy:   items[0].Attrs["issued_by_sub"],
 		at:         items[0].Key.Sort,
 	}, true, nil
@@ -105,7 +101,7 @@ func (s *Store) LatestRedemption(ctx context.Context, userSub string) (Redemptio
 // SpendRedemption consumes the redemption a read produced, and answers whether
 // THIS call is the one that spent it: a replay (a resubmitted form, a second
 // tab) finds nothing to derive a parent from and creates no second world.
-func (s *Store) SpendRedemption(ctx context.Context, userSub string, r Redemption) (bool, error) {
+func SpendRedemption(ctx context.Context, s *Store, userSub string, r Redemption) (bool, error) {
 	key, err := redemptionKey(userSub, r.at)
 	if err != nil {
 		return false, err
@@ -128,7 +124,7 @@ func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, 
 		return objstore.Write{}, err
 	}
 	attrs := map[string]string{}
-	SetAttr(attrs, attrRedemptionGlob, targetGlob)
+	SetAttr(attrs, AttrRedemptionGlob, targetGlob)
 	SetAttr(attrs, "issued_by_sub", issuedBy)
 	return objstore.Write{
 		Op: objstore.Put, Entity: InviteRedemptions, Key: key, Attrs: attrs,

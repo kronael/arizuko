@@ -36,7 +36,7 @@ func TestARedemptionReadAnswersTheMostRecentOne(t *testing.T) {
 	seedRedemption(t, s, "github:bob", "second/")
 	seedRedemption(t, s, "github:alice", "other/")
 
-	r, held, err := s.LatestRedemption(ctx, "github:bob")
+	r, held, err := LatestRedemption(ctx, s, "github:bob")
 	if err != nil || !held {
 		t.Fatalf("held=%v err=%v", held, err)
 	}
@@ -45,11 +45,11 @@ func TestARedemptionReadAnswersTheMostRecentOne(t *testing.T) {
 			"parent this names", r.TargetGlob)
 	}
 	// The person is the PARTITION, so nobody else's redemption is reachable.
-	other, held, err := s.LatestRedemption(ctx, "github:alice")
+	other, held, err := LatestRedemption(ctx, s, "github:alice")
 	if err != nil || !held || other.TargetGlob != "other/" {
 		t.Fatalf("alice read %+v held=%v err=%v", other, held, err)
 	}
-	if _, held, err := s.LatestRedemption(ctx, "github:nobody"); err != nil || held {
+	if _, held, err := LatestRedemption(ctx, s, "github:nobody"); err != nil || held {
 		t.Fatalf("a person with no redemption answered held=%v err=%v", held, err)
 	}
 }
@@ -61,17 +61,17 @@ func TestARedemptionIsSpentExactlyOnce(t *testing.T) {
 	s := openEntities(t)
 	ctx := context.Background()
 	seedRedemption(t, s, "github:bob", "acme/")
-	r, held, err := s.LatestRedemption(ctx, "github:bob")
+	r, held, err := LatestRedemption(ctx, s, "github:bob")
 	if err != nil || !held {
 		t.Fatalf("held=%v err=%v", held, err)
 	}
 
-	spent, err := s.SpendRedemption(ctx, "github:bob", r)
+	spent, err := SpendRedemption(ctx, s, "github:bob", r)
 	if err != nil || !spent {
 		t.Fatalf("the first spend answered %v err=%v", spent, err)
 	}
 	// The SAME redemption, spent again — a resubmitted form, a second tab.
-	spent, err = s.SpendRedemption(ctx, "github:bob", r)
+	spent, err = SpendRedemption(ctx, s, "github:bob", r)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestARedemptionIsSpentExactlyOnce(t *testing.T) {
 		t.Fatal("one redemption was spent twice; a replay derives the same parent and " +
 			"creates a second world under it")
 	}
-	if _, held, err := s.LatestRedemption(ctx, "github:bob"); err != nil || held {
+	if _, held, err := LatestRedemption(ctx, s, "github:bob"); err != nil || held {
 		t.Fatalf("a spent redemption is still readable: held=%v err=%v", held, err)
 	}
 }
@@ -92,14 +92,14 @@ func TestSpendingOneRedemptionLeavesTheOther(t *testing.T) {
 	seedRedemption(t, s, "github:bob", "first/")
 	seedRedemption(t, s, "github:bob", "second/")
 
-	r, _, err := s.LatestRedemption(ctx, "github:bob")
+	r, _, err := LatestRedemption(ctx, s, "github:bob")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spent, err := s.SpendRedemption(ctx, "github:bob", r); err != nil || !spent {
+	if spent, err := SpendRedemption(ctx, s, "github:bob", r); err != nil || !spent {
 		t.Fatalf("spend=%v err=%v", spent, err)
 	}
-	next, held, err := s.LatestRedemption(ctx, "github:bob")
+	next, held, err := LatestRedemption(ctx, s, "github:bob")
 	if err != nil || !held {
 		t.Fatalf("the second redemption went with the first: held=%v err=%v", held, err)
 	}
@@ -115,7 +115,7 @@ func TestAZeroRedemptionSpendsNothing(t *testing.T) {
 	s := openEntities(t)
 	ctx := context.Background()
 	seedRedemption(t, s, "github:bob", "acme/")
-	if _, err := s.SpendRedemption(ctx, "github:bob", Redemption{}); err == nil {
+	if _, err := SpendRedemption(ctx, s, "github:bob", Redemption{}); err == nil {
 		t.Fatal("a redemption nobody read was accepted for spending")
 	}
 	if n := countItems(t, s, InviteRedemptions, "github:bob"); n != 1 {
@@ -125,14 +125,14 @@ func TestAZeroRedemptionSpendsNothing(t *testing.T) {
 
 func TestConsumedSubgroupInviteRecordsIssuer(t *testing.T) {
 	s := openEntities(t)
-	_, token, err := s.CreateInvite("acme/", "github:issuer", 1, nil)
+	_, token, err := CreateInvite(s, "acme/", "github:issuer", 1, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ConsumeInviteNoGrant(token, "github:bob"); err != nil {
+	if _, err := ConsumeInviteNoGrant(s, token, "github:bob"); err != nil {
 		t.Fatal(err)
 	}
-	r, held, err := s.LatestRedemption(context.Background(), "github:bob")
+	r, held, err := LatestRedemption(context.Background(), s, "github:bob")
 	if err != nil || !held || r.IssuedBy != "github:issuer" {
 		t.Fatalf("redemption=%+v held=%v err=%v", r, held, err)
 	}

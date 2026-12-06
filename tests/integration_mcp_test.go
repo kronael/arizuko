@@ -93,7 +93,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			return nil
 		},
 		CreateInvite: func(targetGlob string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
-			inv, rawToken, err := s.CreateInvite(targetGlob, "agent:"+folder, maxUses, expiresAt)
+			inv, rawToken, err := store.CreateInvite(s, targetGlob, "agent:"+folder, maxUses, expiresAt)
 			if err != nil {
 				return ipc.InviteInfo{}, err
 			}
@@ -102,7 +102,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			return info, nil
 		},
 		ListInvites: func(issuedBy string) ([]ipc.InviteInfo, error) {
-			invs, err := s.ListInvites(issuedBy)
+			invs, err := store.ListInvites(s, issuedBy)
 			if err != nil {
 				return nil, err
 			}
@@ -112,7 +112,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			}
 			return out, nil
 		},
-		RevokeInvite:       s.RevokeInviteByRef,
+		RevokeInvite:       func(ref string) error { return store.RevokeInviteByRef(s, ref) },
 		AddGroupWatcher:    func(observer, source string) error { return groups.AddGroupWatcher(s, observer, source) },
 		RemoveGroupWatcher: func(observer, source string) error { return groups.RemoveGroupWatcher(s, observer, source) },
 	}
@@ -266,7 +266,7 @@ func TestMCP_InviteTools(t *testing.T) {
 		if token == "" {
 			t.Fatalf("invite_create returned an empty token: %v", res.Content)
 		}
-		invs, err := h.S.ListInvites("agent:hq")
+		invs, err := store.ListInvites(h.S, "agent:hq")
 		if err != nil || len(invs) != 1 {
 			t.Fatalf("invite not persisted: invs=%+v err=%v", invs, err)
 		}
@@ -289,7 +289,7 @@ func TestMCP_InviteTools(t *testing.T) {
 
 	t.Run("invite_revoke", func(t *testing.T) {
 		h.call(t, "invite_revoke", map[string]any{"ref": store.TokenRef(token)})
-		invs, _ := h.S.ListInvites("agent:hq")
+		invs, _ := store.ListInvites(h.S, "agent:hq")
 		if len(invs) != 0 {
 			t.Fatalf("invite still present after revoke: %+v", invs)
 		}

@@ -161,8 +161,7 @@ func seedInviteRow(t *testing.T, db *store.Store, r store.ArchiveInviteRow) {
 	if r.IssuedAt == "" {
 		r.IssuedAt = fixtureTS
 	}
-	if _, err := db.ImportInvites(t.Context(),
-		[]store.ArchiveInviteRow{r}); err != nil {
+	if _, err := store.ImportInvites(t.Context(), db, []store.ArchiveInviteRow{r}); err != nil {
 		t.Fatalf("seed invite %s: %v", r.Ref, err)
 	}
 }
@@ -199,7 +198,7 @@ func allAdmissions(t *testing.T, db *store.Store) []onboarding.OnboardingRow {
 // invite reads one invite back by ref.
 func invite(t *testing.T, db *store.Store, ref string) store.ArchiveInviteRow {
 	t.Helper()
-	rows, err := db.ExportInvites(t.Context())
+	rows, err := store.ExportInvites(t.Context(), db)
 	if err != nil {
 		t.Fatalf("read invites: %v", err)
 	}
@@ -1103,7 +1102,7 @@ func TestNoGatesLegacyBehavior(t *testing.T) {
 // returning the raw bearer (I1: the DB stores only its hash).
 func createInvite(t *testing.T, db *store.Store, targetGlob, issuedBy string, maxUses int) string {
 	t.Helper()
-	_, token, err := db.CreateInvite(targetGlob, issuedBy, maxUses, nil)
+	_, token, err := store.CreateInvite(db, targetGlob, issuedBy, maxUses, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}

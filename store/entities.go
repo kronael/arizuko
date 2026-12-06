@@ -245,7 +245,7 @@ func ensureCounters(ctx context.Context, d Driver, owner string) error {
 // AUTOINCREMENT of a single imperative write; the apply path mints from the
 // whole row set instead (resreg/entity.go mintNumbers).
 func (s *Store) nextNumber(ctx context.Context, owner, name string) (int, error) {
-	n, committed, err := s.incrementEntity(ctx, Counters,
+	n, committed, err := s.IncrementEntity(ctx, Counters,
 		objstore.Key{Partition: owner, Sort: name}, counterAttr, 1, nil, nil)
 	if err != nil {
 		return 0, err
@@ -297,8 +297,8 @@ func (s *Store) ApplyInChunks(ctx context.Context, what string,
 func init() {
 	objstore.OrderedAttr(ChatReplyState, AttrReplyEngagedUntil, TsWidth)
 	objstore.OrderedLead(Chats, AttrChatAgentCursor, TsWidth)
-	objstore.OrderedAttr(Invites, attrInvIssuedAt, OnbodTSWidth)
-	objstore.OrderedAttr(Invites, attrInvExpiresAt, OnbodTSWidth)
+	objstore.OrderedAttr(Invites, AttrInvIssuedAt, OnbodTSWidth)
+	objstore.OrderedAttr(Invites, AttrInvExpiresAt, OnbodTSWidth)
 	objstore.OrderedLead(MessageActivity, "", TsWidth)
 	objstore.OrderedLead(MessageDelivery, "", TsWidth)
 	objstore.OrderedLead(MessageFolders, "", TsWidth)

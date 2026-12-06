@@ -145,10 +145,10 @@ func refusal(committed bool, err error, checks []objstore.Check, writes []objsto
 	return fmt.Errorf("%w: %s", ErrRefused, strings.Join(named, ", "))
 }
 
-// incrementEntity is objstore.Increment with the marker among its companion
+// IncrementEntity is objstore.Increment with the marker among its companion
 // writes. The version is rendered once and every retry re-sends it: a refused
 // attempt wrote nothing.
-func (s *Store) incrementEntity(ctx context.Context, entity string, key objstore.Key,
+func (s *Store) IncrementEntity(ctx context.Context, entity string, key objstore.Key,
 	attr string, delta int, cond []objstore.Cmp, also []objstore.Write) (int, bool, error) {
 	counted := append([]objstore.Write{{Entity: entity, Key: key}}, also...)
 	return objstore.Increment(ctx, s.Obj(), entity, key, attr, delta, cond,

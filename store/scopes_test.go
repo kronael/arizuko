@@ -5,7 +5,6 @@ package store
 // this package can leave the marker out.
 
 import (
-	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -15,56 +14,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/objstore/conformance"
 )
-
-// TestAConsistentReadSeesAnInviteMintedUnderIt is the regression itself.
-//
-// objstore.ReadConsistent reads a scope's marker, runs the caller's queries, and
-// reads the marker again; it detects EXACTLY the writers that moved the marker
-// in their own batch. resreg.ExportSnapshot reads onbod's three resources
-// through it, so a mint that commits between the two marker reads is either
-// seen on a second attempt or silently missing from an export that then calls
-// itself consistent.
-//
-// The interleave is FORCED rather than raced: conformance.SlipAt fires the mint
-// after the read's own query returns, which is the one window the protocol
-// compare-and-swaps across. Two concurrency tests in this project stayed green
-// against deliberately broken code because that collision usually does not land
-// by itself.
-func TestAConsistentReadSeesAnInviteMintedUnderIt(t *testing.T) {
-	s := openEntities(t)
-	ctx := context.Background()
-	if _, _, err := s.CreateInvite("alpha", "operator", 1, nil); err != nil {
-		t.Fatalf("mint the invite the export starts from: %v", err)
-	}
-
-	var mintErr error
-	slipped := conformance.SlipAt(s.Obj(), Invites, 1, func() {
-		_, _, mintErr = s.CreateInvite("beta", "operator", 1, nil)
-	})
-	seen := -1
-	if _, err := objstore.ReadConsistent(ctx, slipped, OwnerScope(OwnerOnbod),
-		func(ctx context.Context) error {
-			// A retry re-runs this, so what it accumulates it discards first.
-			items, err := slipped.Query(ctx, objstore.Query{Entity: Invites, Partition: OwnerOnbod})
-			if err != nil {
-				return err
-			}
-			seen = len(items)
-			return nil
-		}); err != nil {
-		t.Fatalf("the consistent read failed: %v", err)
-	}
-	if mintErr != nil {
-		t.Fatalf("mint an invite under the read: %v", mintErr)
-	}
-	if seen != 2 {
-		t.Errorf("the consistent read reported %d invites, want 2: a mint committed between "+
-			"the two marker reads, the marker did not move, and an export over this scope "+
-			"reports itself consistent over a state no writer ever saw (BUGS L264)", seen)
-	}
-}
 
 // TestTheMarkerMovesOnlyForAScopedEntity is the other side of that: a write to
 // an entity no resource projects must NOT move a marker, or a secret use — one

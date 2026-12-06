@@ -128,7 +128,7 @@ func countTokens(t *testing.T, s *store.Store) int {
 
 func countInvites(t *testing.T, s *store.Store) int {
 	t.Helper()
-	rows, err := s.ListInvites("")
+	rows, err := store.ListInvites(s, "")
 	if err != nil {
 		t.Fatalf("ListInvites: %v", err)
 	}

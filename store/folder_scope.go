@@ -163,6 +163,6 @@ var FolderScopeKeep = map[string]keepReason{
 var FolderScopeUnpurged = map[string]string{}
 
 var InviteScopePurge = []FolderScope{
-	{Entity: Invites, FolderOf: attrScope(attrInvTargetGlob)},
-	{Entity: InviteRedemptions, FolderOf: attrScope(attrRedemptionGlob)},
+	{Entity: Invites, FolderOf: attrScope(AttrInvTargetGlob)},
+	{Entity: InviteRedemptions, FolderOf: attrScope(AttrRedemptionGlob)},
 }

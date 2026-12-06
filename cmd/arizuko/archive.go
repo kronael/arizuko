@@ -204,7 +204,7 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 	if err != nil {
 		return report.String(), err
 	}
-	inviteRows, err := stores[resreg.SubsystemOnbod].ExportInvites(ctx)
+	inviteRows, err := store.ExportInvites(ctx, stores[resreg.SubsystemOnbod])
 	if err != nil {
 		return "", fmt.Errorf("export invites: %w", err)
 	}
@@ -484,8 +484,8 @@ func applySecretsDoc(ctx context.Context, stores map[string]*store.Store, doc ar
 		return err
 	}
 	if err := restoreGated(report, "invites", len(doc.Invites), force,
-		func() (int, error) { return onbodSt.CountInvites(ctx) },
-		func() (int, error) { return onbodSt.ImportInvites(ctx, doc.Invites) }); err != nil {
+		func() (int, error) { return store.CountInvites(ctx, onbodSt) },
+		func() (int, error) { return store.ImportInvites(ctx, onbodSt, doc.Invites) }); err != nil {
 		return err
 	}
 	if err := restoreGated(report, "onboarding", len(doc.Onboarding), force,

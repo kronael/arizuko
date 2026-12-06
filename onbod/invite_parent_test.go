@@ -309,7 +309,7 @@ func TestInviteRedemptionsEntityIsServedByARealOnbodDB(t *testing.T) {
 
 	st := db
 	seedRedemption(t, db, "github:bob", "acme/")
-	r, held, err := st.LatestRedemption(t.Context(), "github:bob")
+	r, held, err := store.LatestRedemption(t.Context(), st, "github:bob")
 	if err != nil || !held {
 		t.Fatalf("read back: held=%v err=%v", held, err)
 	}

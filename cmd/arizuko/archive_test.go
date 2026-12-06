@@ -112,7 +112,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 		}
 	}
 
-	if _, err := srcOnbod.ImportInvites(t.Context(), []store.ArchiveInviteRow{{
+	if _, err := store.ImportInvites(t.Context(), srcOnbod, []store.ArchiveInviteRow{{
 		Ref: "ref1", TargetGlob: "atlas/*", IssuedBySub: "user:admin",
 		IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 5,
 	}}); err != nil {
@@ -210,7 +210,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 		t.Errorf("apply report should report the restore:\n%s", applyReport)
 	}
 	dstOnbod := dstStores[resreg.SubsystemOnbod]
-	restored, err := dstOnbod.ListInvites("")
+	restored, err := store.ListInvites(dstOnbod, "")
 	if err != nil {
 		t.Fatalf("read the restored invites: %v", err)
 	}

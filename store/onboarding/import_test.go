@@ -74,7 +74,7 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 	if len(gates) != 1 || gates[0].LimitPerDay != 10 {
 		t.Errorf("gates = %+v", gates)
 	}
-	invs, err := s.ListInvites("")
+	invs, err := store.ListInvites(s, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestTheCarriedRedemptionsKeepTheirOrder(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("carry the redemptions: %v", err)
 	}
-	r, held, err := s.LatestRedemption(ctx, "github:bob")
+	r, held, err := store.LatestRedemption(ctx, s, "github:bob")
 	if err != nil || !held {
 		t.Fatalf("held=%v err=%v", held, err)
 	}

@@ -238,11 +238,11 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 	}
 
 	obst := store.NewOver(d)
-	inv, _, err := obst.CreateInvite("acme/", "cli", 3, nil)
+	inv, _, err := store.CreateInvite(obst, "acme/", "cli", 3, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	invites, err := obst.ListInvites("")
+	invites, err := store.ListInvites(obst, "")
 	if err != nil {
 		t.Fatalf("ListInvites: %v", err)
 	}
@@ -466,11 +466,11 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("dashd's door onto onbod over the endpoint: %v", err)
 	}
 	defer ost.Close() //nolint:errcheck // the test is ending
-	inv, _, err := ost.CreateInvite("acme/", "github:op", 3, nil)
+	inv, _, err := store.CreateInvite(ost, "acme/", "github:op", 3, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite through the invites page's store: %v", err)
 	}
-	invites, err := ost.ListInvites("")
+	invites, err := store.ListInvites(ost, "")
 	if err != nil {
 		t.Fatalf("ListInvites: %v", err)
 	}

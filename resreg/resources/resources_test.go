@@ -801,7 +801,7 @@ func seedInvite(t *testing.T, db *dynstore.Store) string {
 	t.Helper()
 	const token = "live-bearer-do-not-export"
 	now := time.Now().UTC()
-	if _, err := store.NewOver(db).ImportInvites(context.Background(), []store.ArchiveInviteRow{{
+	if _, err := store.ImportInvites(context.Background(), store.NewOver(db), []store.ArchiveInviteRow{{
 		Ref: store.TokenRef(token), TargetGlob: "atlas/**", IssuedBySub: "agent:atlas",
 		IssuedAt:  now.Format(time.RFC3339),
 		ExpiresAt: now.Add(24 * time.Hour).Format(time.RFC3339),
@@ -816,7 +816,7 @@ func seedInvite(t *testing.T, db *dynstore.Store) string {
 // survived an apply without reaching past the owner into the item shape.
 func liveInvites(t *testing.T, db *dynstore.Store) map[string]bool {
 	t.Helper()
-	rows, err := store.NewOver(db).ExportInvites(context.Background())
+	rows, err := store.ExportInvites(context.Background(), store.NewOver(db))
 	if err != nil {
 		t.Fatal(err)
 	}
