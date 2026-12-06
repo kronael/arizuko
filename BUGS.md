@@ -13,21 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1005 — a route's `match` is never bound to the caller: folder b routes folder a's chat to itself (2026-12-06, open — signed off 2026-12-06)
-
-`routd/routes_resource.go:150` contains only `route.Target`; `store/routes.go:557`
-refuses only `web:` matches; `routd/reads.go:50-66` `JIDRoutableToFolder` admits
-any folder a matching route names, at `routd/server.go:374`, `ipc/ipc.go:941`,
-`routd/mcp.go:543`. `register_group` writes a seq-0 route for any jid
-(`routd/groups_resource.go:178`).
-
-- **Input:** from `b`, add `{"seq":-1,"match":"room=<a's room>","target":"b"}`,
-  then `GET /v1/messages/inspect?jid=<a's chat>`, send to it, or take its inbound.
-- **Fix (owner, 2026-12-06: "Yes, refuse"):** a folder-bound route add/set or
-  `register_group` whose match covers a chat that resolves outside the caller's
-  subtree is refused; operator (`**`) callers unchanged.
-- **Status:** open — signed off
-
 ## L1009 — `web_routes` lets one folder open, gate or redirect paths inside another folder's `/pub` slot (2026-12-06, open — signed off 2026-12-06)
 
 `routd/web_routes_resource.go:86-103` runs the shadow check only for `redirect`
@@ -1014,7 +999,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
-- `L1005`, `L1009`, `L1010`, `L1011` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
+- `L1009`, `L1010`, `L1011` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
