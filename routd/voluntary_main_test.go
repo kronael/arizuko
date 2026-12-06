@@ -24,14 +24,14 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
-func runVoluntaryMainFixture(t *testing.T) (*DB, *recDeliverer, []string, string) {
+func runVoluntaryMainFixture(t *testing.T) (*DB, *recChannel, []string, string) {
 	t.Helper()
 	bun, err := exec.LookPath("bun")
 	if err != nil {
 		t.Skip("bun is required for the entrypoint fixture")
 	}
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -182,9 +182,9 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	manager := runed.NewManager(runDB, runtime, runed.ManagerConfig{
 		Instance: "fixture", Cfg: cfg, Folders: folders,
 	})
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	loop := NewLoop(db, manager, LoopConfig{
-		GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir, Deliver: dl,
+		GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir, Channels: dl,
 		RunTimeout: 60 * time.Second,
 	})
 	loop.StopQueue()

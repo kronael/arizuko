@@ -14,7 +14,7 @@ import (
 // sender's row runs unelevated.
 func TestRootTurnHoldsOnlyTheIssuersRow(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	loop.deliver = &recDeliverer{}
+	loop.channels = &recChannel{}
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatal(err)

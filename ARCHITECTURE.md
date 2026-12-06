@@ -227,7 +227,7 @@ a start and the 30 s tick read the keys of `inbound` and wake each chat in it.
      │                                             ▼
      │ POST <url>/send        ┌──────────────────────────────────────────┐
      │ the reply rows and     │ bridge ► routd socket: mcpDeliver ►      │
-     │ one edited status row  │ chanDeliverer.Send; submit_turn ►        │
+     │ one edited status row  │ Channel.SendOptionsCtx; submit_turn ►    │
      └────────────────────────┤ recordTurnResultAttempt (outcome only)   │
                               └──────────────────────────────────────────┘
 ```

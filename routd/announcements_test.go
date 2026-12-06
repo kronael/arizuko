@@ -79,8 +79,8 @@ func TestReleaseAnnouncements(t *testing.T) {
 	if err != nil || len(again) != 5 {
 		t.Fatalf("repeat=%v err=%v", again, err)
 	}
-	dl := &recDeliverer{failIdem: rows[0].ID}
-	retry := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	dl := &recChannel{failIdem: rows[0].ID}
+	retry := NewLoop(db, runner, LoopConfig{Channels: dl})
 	defer retry.StopQueue()
 	now := time.Now().Add(time.Hour)
 	retry.maybeRetryOutbound(now)
@@ -122,7 +122,7 @@ func TestReleaseAnnouncementAdapterRegistersAfterStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := chanreg.New()
-	loop := NewLoop(db, runner, LoopConfig{Deliver: NewChannelDeliverer(reg, nil, db.LatestSource)})
+	loop := NewLoop(db, runner, LoopConfig{Channels: NewChannels(reg, nil, db.LatestSource)})
 	defer loop.StopQueue()
 	now := time.Now().Add(time.Hour)
 	loop.maybeRetryOutbound(now)

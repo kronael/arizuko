@@ -254,7 +254,7 @@ func (d *DB) SessionID(folder, topic string) string {
 }
 
 // LatestSource returns the adapter that delivered the newest real inbound row
-// on a chat, so the Deliverer routes an outbound back the way it came; empty
+// on a chat, so Channels routes an outbound back the way it came; empty
 // when the chat has no sourced inbound.
 func (d *DB) LatestSource(jid string) string {
 	return messages.LatestSource(context.Background(), d.Store, jid)

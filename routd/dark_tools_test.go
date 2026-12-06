@@ -123,7 +123,7 @@ func (s stubIdentity) Resolve(sub string) (ipc.Identity, []string, bool, error) 
 func TestInspectIdentity_ViaAuthd(t *testing.T) {
 	db := memDB(t)
 
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	srv.SetIdentityResolver(stubIdentity{
 		idn:  ipc.Identity{ID: "idn-alice", Name: "alice"},
 		subs: []string{"tg:42", "discord:7"},
@@ -164,7 +164,7 @@ func TestInspectIdentity_ViaAuthd(t *testing.T) {
 // is unclaimed; the tool answers {identity:null, subs:[]} rather than erroring.
 func TestInspectIdentity_NoResolver(t *testing.T) {
 	db := memDB(t)
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
 	if err != nil {
@@ -188,7 +188,7 @@ func TestInspectIdentity_NoResolver(t *testing.T) {
 func TestInspectIdentity_NoResolverUnclaimed(t *testing.T) {
 	db := memDB(t)
 
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	// No resolver wired → the sub stays unclaimed.
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
@@ -213,7 +213,7 @@ func TestInspectIdentity_NoResolverUnclaimed(t *testing.T) {
 func TestInspectSession_Federated(t *testing.T) {
 	db := memDB(t)
 
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	srv.SetSessionResolver(&stubSessions{rows: []core.SessionRecord{{
 		ID: "log-1", Folder: "demo", SessionID: "sess-1",
 		StartedAt: time.Now(), Result: "ok", MsgCount: 5,
@@ -240,7 +240,7 @@ func TestInspectSession_Federated(t *testing.T) {
 // and answers.
 func TestInspectSession_NilResolver(t *testing.T) {
 	db := memDB(t)
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
 	if err != nil {
@@ -266,7 +266,7 @@ func TestListTasks_OwnDB(t *testing.T) {
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "list_tasks")
 
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	// folder "demo" holds list_tasks (delegated) → lists its own tasks (owner=demo).
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
@@ -303,7 +303,7 @@ func TestListTasks_OwnDB(t *testing.T) {
 }
 
 // TestFetchHistory_AdapterRows: fetch_history proxies to the owning adapter
-// (Deliverer.FetchHistory), decodes the HistoryResponse, and returns the rows.
+// (Channels.FetchHistory), decodes the HistoryResponse, and returns the rows.
 // RoutdFns.FetchPlatformHistory was nil in routd → the tool was dark.
 func TestFetchHistory_AdapterRows(t *testing.T) {
 	db := memDB(t)
@@ -320,7 +320,7 @@ func TestFetchHistory_AdapterRows(t *testing.T) {
 	history := []byte(`{"source":"platform","messages":[
 		{"id":"m1","chat_jid":"slack:team/channel/c1","sender":"u1","content":"hi","timestamp":1700000000},
 		{"id":"m2","chat_jid":"slack:team/channel/c1","sender":"u2","content":"yo","timestamp":1700000060}]}`)
-	deliver := &recDeliverer{pid: "pid-x", history: history}
+	deliver := &recChannel{pid: "pid-x", history: history}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(
@@ -370,7 +370,7 @@ func TestFetchHistory_AdapterFailFallsBackToCache(t *testing.T) {
 		t.Fatalf("seed cache row: %v", err)
 	}
 
-	deliver := &recDeliverer{historyErr: errSend}
+	deliver := &recChannel{historyErr: errSend}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(
@@ -403,7 +403,7 @@ func TestListTasks_NilSibling(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "list_tasks")
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
 	if err != nil {
@@ -432,7 +432,7 @@ func TestTaskWriteTools_WriteOwnDB(t *testing.T) {
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	grantMCPTools(t, db, "demo", "schedule_task", "pause_task", "cancel_task", "list_tasks")
 
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", turnID: "t1"}, ipcDir)
 	if err != nil {

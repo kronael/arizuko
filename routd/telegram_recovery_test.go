@@ -73,7 +73,7 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if _, err := reg.Register("telegram", adapter.URL, []string{"telegram:"}, map[string]bool{"send_text": true}); err != nil {
 				t.Fatal(err)
 			}
-			srv := NewServer(db, nil, NewChannelDeliverer(reg, nil, nil), nil, 0, "")
+			srv := NewServer(db, nil, NewChannels(reg, nil, nil), nil, 0, "")
 			dir := t.TempDir()
 			stop, err := srv.ServeTurnMCP(turnMCP{folder: "demo", chatJID: jid, turnID: "turn"}, dir)
 			if err != nil {

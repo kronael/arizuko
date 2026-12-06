@@ -18,12 +18,12 @@ import (
 
 // holdOnce stands up a gated turn with a bare hold rule on tool and returns the
 // server, DB, delivered notices and the id of one held call.
-func holdOnce(t *testing.T, tool string, args map[string]any) (*Server, *DB, *recDeliverer, string) {
+func holdOnce(t *testing.T, tool string, args map[string]any) (*Server, *DB, *recChannel, string) {
 	t.Helper()
 	waitForVerdict(t)
 	d := memDB(t)
-	dl := &recDeliverer{}
-	srv := &Server{db: d, deliver: dl}
+	dl := &recChannel{}
+	srv := &Server{db: d, channels: dl}
 	if err := addACLRow(d, core.ACLRow{
 		Principal: "folder:atlas", Action: auth.HoldPrefix + tool,
 		Scope: "atlas", Effect: "allow",
@@ -227,8 +227,8 @@ func TestNever_IsNotOffered(t *testing.T) {
 }
 
 // awaitNotice waits for the hold notice the gate delivers after it records the
-// row. sentMsgs takes the deliverer's lock, so the wait is also the safe read.
-func awaitNotice(t *testing.T, dl *recDeliverer) {
+// row. sentMsgs takes the channel's lock, so the wait is also the safe read.
+func awaitNotice(t *testing.T, dl *recChannel) {
 	t.Helper()
 	dl.waitSends(t, 1)
 }
@@ -251,8 +251,8 @@ func TestResolveHold_AcknowledgesInOneLine(t *testing.T) {
 	for _, c := range cases {
 		_, d, _, id := holdOnce(t, "like", map[string]any{
 			"chatJid": "tg:1", "targetId": "156", "reaction": "👀"})
-		dl := &recDeliverer{}
-		l := &Loop{db: d, deliver: dl}
+		dl := &recChannel{}
+		l := &Loop{db: d, channels: dl}
 		l.cmdResolveHold("tg:1", "atlas", id, "google:op", c.verdict, c.standing)
 		got := dl.sentMsgs()
 		if len(got) != 1 || got[0].text != c.want(id) {

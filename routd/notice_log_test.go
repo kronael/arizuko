@@ -7,22 +7,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/messages"
 )
 
-// noticeFailingDeliverer refuses every notice a turn owes and delivers the rest.
-type noticeFailingDeliverer struct{ *recDeliverer }
+// noticeFailingChannel refuses every notice a turn owes and delivers the rest.
+type noticeFailingChannel struct{ *recChannel }
 
-func (d *noticeFailingDeliverer) Send(jid, text, replyTo, threadID, threadRoot, idem string, _ string) (string, error) {
+func (d *noticeFailingChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+
+func (d *noticeFailingChannel) SendOptionsCtx(ctx context.Context, jid, text string, options []chanlib.Option,
+	replyTo, threadID, threadRoot, idem, title string) (string, error) {
 	for _, prefix := range []string{"status-"} {
 		if strings.HasPrefix(idem, prefix) {
-			_, _ = d.recDeliverer.Send(jid, text, replyTo, threadID, threadRoot, idem, "")
+			_, _ = d.recChannel.SendOptionsCtx(ctx, jid, text, options, replyTo, threadID, threadRoot, idem, title)
 			return "", errSend
 		}
 	}
-	return d.recDeliverer.Send(jid, text, replyTo, threadID, threadRoot, idem, "")
+	return d.recChannel.SendOptionsCtx(ctx, jid, text, options, replyTo, threadID, threadRoot, idem, title)
 }
 
 func captureWarnings(t *testing.T) *syncBuf {
@@ -59,10 +63,10 @@ func TestNoticeSend_FailureIsLogged(t *testing.T) {
 	t.Run("ghost group", func(t *testing.T) {
 		logs := captureWarnings(t)
 		db := memDB(t)
-		dl := &noticeFailingDeliverer{&recDeliverer{}}
+		dl := &noticeFailingChannel{&recChannel{}}
 		loop := NewLoop(db, runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 			return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
-		}), LoopConfig{Deliver: dl})
+		}), LoopConfig{Channels: dl})
 		loop.StopQueue()
 		doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "ghost"}})
 		_ = db.PutMessage(core.Message{ID: "g1", ChatJID: "slack:T/C/U", Sender: "u1",
@@ -82,7 +86,7 @@ func TestNoticeSend_FailureIsLogged(t *testing.T) {
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			logs := captureWarnings(t)
-			dl := &noticeFailingDeliverer{&recDeliverer{}}
+			dl := &noticeFailingChannel{&recChannel{}}
 			runner := &reportingRunner{mode: tc.mode}
 			db, srv := newTypingRoutd(t, runner, dl)
 			runner.srv = srv

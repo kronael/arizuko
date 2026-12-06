@@ -582,7 +582,7 @@ func (q *turnControl) recover(l *Loop, startup bool) error {
 			deferred, err := q.complete(l, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil,
 				turnWork{successor: isProbe && control.Successor})
 			if err == nil && !deferred {
-				finishTurn(l.db, l.deliver, tc.TurnID, endFailed)
+				finishTurn(l.db, l.channels, tc.TurnID, endFailed)
 			}
 			return err
 		})

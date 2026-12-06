@@ -15,7 +15,7 @@ func TestMentionRouteReadAccess(t *testing.T) {
 	const topic = "789"
 	const folder = "atlas/support"
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + parent + " verb=mention", Target: folder}, {Match: "chat_jid=" + parent, Target: "atlas"}})
-	srv := NewServer(db, nil, &recDeliverer{history: []byte(`{"source":"platform","messages":[]}`)}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{history: []byte(`{"source":"platform","messages":[]}`)}, nil, 0, "")
 	bound := turnMCP{folder: folder, chatJID: parent, topic: topic}
 	fns := srv.buildStoreFns(bound)
 	if !fns.JIDRoutedToFolder(parent, folder) {

@@ -23,7 +23,7 @@ const (
 func TestSteer_GitHubStickyTopicReadsPastTheHeader(t *testing.T) {
 	rr := &recRunner{}
 	db, loop := githubBatchLoop(t, rr)
-	loop.deliver = &recDeliverer{}
+	loop.channels = &recChannel{}
 	putPRRow(t, db, "gh-c1", "github:user/alice", "mention", ghHeader+"#deploy", time.Now().UTC())
 
 	if err := loop.processGroupMessages(prJID); err != nil {
@@ -76,7 +76,7 @@ func TestSteer_ABracketTagOutsideGitHubIsTypedText(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, loop, rr := recLoop(t)
-			loop.deliver = &recDeliverer{}
+			loop.channels = &recChannel{}
 			for _, f := range []string{"eng", "eng/child"} {
 				if err := groups.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 					t.Fatal(err)

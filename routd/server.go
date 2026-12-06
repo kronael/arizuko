@@ -16,7 +16,6 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/githubapp"
@@ -31,52 +30,6 @@ import (
 	"github.com/kronael/arizuko/store/routes"
 )
 
-// Deliverer is the egress half: routd writes the messages row first, then the
-// Deliverer fans out to the owning adapter's POST /v1/send. Tests inject a fake.
-type Deliverer interface {
-	// Send delivers text threaded under replyToID/threadID; idempotencyKey is
-	// the bot row's stable message_id so the adapter dedups. threadRoot, with
-	// threadID empty, roots a NEW thread on that message id.
-	Send(jid, text, replyToID, threadID, threadRoot, idempotencyKey, title string) (platformID string, err error)
-	// SendOptions is Send carrying pickable answers; chanreg folds them into
-	// the text for a channel without buttons.
-	SendOptions(jid, text string, options []chanlib.Option, threadID, idempotencyKey string) (platformID string, err error)
-	// SendVia is Send pinned to a named adapter — step 1 of the outbound
-	// resolution order (ROUTING.md). Only POST /v1/outbound carries a pin: a JID
-	// prefix can be owned by two adapter accounts, and ForJID's iteration order
-	// is non-deterministic. Empty channel is exactly Send with no threading.
-	SendVia(channel, jid, text string) (platformID string, err error)
-	React(jid, platformID, reaction string) error
-	Edit(jid, platformID, content, threadID string) error
-	HasCapability(jid, capability string) bool
-	Delete(jid, platformID, threadID string) error
-	Pin(jid, platformID string) error
-	Unpin(jid, platformID string, all bool) error
-	// Typing is best-effort; web / no-presence channels are no-ops.
-	Typing(jid, topic string, on bool) error
-	// Document delivers a file at path on the shared group volume both routd
-	// and the adapter mount.
-	Document(jid, path, name, caption, replyToID, threadID, idempotencyKey, threadRoot, title string) (platformID string, err error)
-	// SendVoice delivers a synthesized voice note (Opus/Ogg); routd synthesizes
-	// via TTS first (tts.go).
-	SendVoice(jid, audioPath, caption, threadID, threadRoot, title string) (platformID string, err error)
-	// The social/feed surface; SetSuggestions/SetName stage Slack assistant-pane
-	// controls.
-	Post(jid, content string, mediaPaths []string) (platformID string, err error)
-	Forward(sourceMsgID, targetJID, comment string) (platformID string, err error)
-	Quote(jid, sourceMsgID, comment string) (platformID string, err error)
-	Repost(jid, sourceMsgID string) (platformID string, err error)
-	Dislike(jid, platformID string) error
-	SetSuggestions(jid string, prompts []core.PanePrompt) error
-	SetName(jid, title string) error
-	// RoundDone tells the web SSE channel a turn closed. chatJID is the turn's
-	// chat JID VERBATIM — webd's hub keys on it as-is (BUGS L30).
-	RoundDone(chatJID, turnID, status, errMsg string) error
-	// FetchHistory proxies to the owning adapter's GET /v1/history; any error
-	// makes the caller fall back to the local DB.
-	FetchHistory(jid string, before time.Time, limit int) ([]byte, error)
-}
-
 // Verifier offline-verifies inbound bearer tokens against authd's keys. routd
 // is a verifier, not a signer.
 type Verifier interface {
@@ -90,7 +43,7 @@ type Server struct {
 	schedule    scheduleState
 	db          *DB
 	loop        *Loop
-	deliver     Deliverer
+	channels    Channels
 	verify      Verifier
 	engagementT time.Duration
 	webHost     string
@@ -139,8 +92,8 @@ type Server struct {
 const DefaultEngagementTTL = 30 * time.Minute
 
 // NewServer wires the HTTP server. loop may be nil for pure REST tests.
-func NewServer(db *DB, loop *Loop, deliver Deliverer, verify Verifier, engagementTTL time.Duration, webHost string) *Server {
-	s := &Server{db: db, loop: loop, deliver: deliver, verify: verify, engagementT: engagementTTL, webHost: webHost}
+func NewServer(db *DB, loop *Loop, channels Channels, verify Verifier, engagementTTL time.Duration, webHost string) *Server {
+	s := &Server{db: db, loop: loop, channels: channels, verify: verify, engagementT: engagementTTL, webHost: webHost}
 	s.githubApp, s.githubAppErr = newGitHubApp()
 	return s
 }
@@ -489,8 +442,8 @@ func (s *Server) handleOutbound(w http.ResponseWriter, r *http.Request) {
 		denyCrossFolder(w, req.JID)
 		return
 	}
-	if s.deliver == nil {
-		writeErr(w, 502, "no_channel", "no deliverer configured")
+	if s.channels == nil {
+		writeErr(w, 502, "no_channel", "no channels configured")
 		return
 	}
 	// Step 1 of the outbound resolution order (ROUTING.md): an explicit channel
@@ -508,7 +461,9 @@ func (s *Server) handleOutbound(w http.ResponseWriter, r *http.Request) {
 		ID: "out-" + randHex(8), ChatJID: req.JID, Sender: sub, Content: req.Text,
 		Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true,
 	}
-	pid, sendErr := s.deliver.SendVia(req.Channel, req.JID, req.Text)
+	pid, sendErr := sendOn(s.channels, req.Channel, req.JID, func(ch Channel) (string, error) {
+		return ch.SendOptionsCtx(context.Background(), req.JID, req.Text, nil, "", "", "", "", "")
+	})
 	if sendErr != nil {
 		decision, err := feeds.PutOutboundFailure(context.Background(), s.db.Store, row, retry.Failure{Kind: "permanent"})
 		if err != nil {

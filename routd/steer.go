@@ -54,10 +54,10 @@ func (l *Loop) canSteer(chatJID string, msg core.Message, folder string, at bool
 	return target != "" && router.IsAuthorizedRoutingTarget(folder, target)
 }
 
-// ack sends a steering acknowledgement to the chat; no-op without a Deliverer.
+// ack sends a steering acknowledgement to the chat; no-op without Channels.
 func (l *Loop) ack(chatJID, text string) {
-	if l.deliver != nil {
-		_, _ = l.deliver.Send(chatJID, text, "", "", "", "ack-"+core.MsgID(""), "")
+	if l.channels != nil {
+		_, _ = sendText(l.channels, chatJID, text, "", "", "", "ack-"+core.MsgID(""), "")
 	}
 }
 

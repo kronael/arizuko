@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"net"
 	"net/http/httptest"
@@ -49,14 +50,18 @@ func TestNativeTelegramMissingTargetReachesMCPAndAllowsRecovery(t *testing.T) {
 			if _, err := reg.Register("telegram", adapter.URL, prefixes, map[string]bool{"send_text": true}); err != nil {
 				t.Fatal(err)
 			}
-			deliver := routd.NewChannelDeliverer(reg, nil, nil)
+			channels := routd.NewChannels(reg, nil, nil)
+			send := func(jid, text, replyTo, id string) (string, error) {
+				ch, _ := channels.Channel("", jid)
+				return ch.SendOptionsCtx(context.Background(), jid, text, nil, replyTo, "", "", id, "")
+			}
 			gated := ipc.RoutdFns{
 				SendReply: func(jid, text, replyTo, id string, _ string) (string, string, error) {
-					pid, err := deliver.Send(jid, text, replyTo, "", "", id, "")
+					pid, err := send(jid, text, replyTo, id)
 					return pid, "", err
 				},
 				SendMessage: func(jid, text, id string, _ string) (string, string, error) {
-					pid, err := deliver.Send(jid, text, "", "", "", id, "")
+					pid, err := send(jid, text, "", id)
 					return pid, "", err
 				},
 			}

@@ -35,7 +35,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
-			dl := &recDeliverer{}
+			dl := &recChannel{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
 			attempts := 0
 			runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
@@ -53,7 +53,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 				}
 				return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "vm record: /private/token: no space left on device"}, nil
 			})
-			loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+			loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 			loop.StopQueue()
 			now := time.Date(2026, 11, 9, 3, 0, 0, 0, time.UTC)
 			loop.q.now = func() time.Time { return now }
@@ -118,10 +118,10 @@ func TestTurnStatusLifecycle(t *testing.T) {
 }
 
 func TestTurnStatusFinalRetained(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	if err := loop.publishStatus(tc, turnStatus{phase: "final", cause: "Server storage is full", retry: 3}); err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestTurnStatusFinalRetained(t *testing.T) {
 // breaker closed (BUGS L831).
 func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 	logs := captureWarnings(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := progressWithRow(t, dl)
 	if _, err := srv.recordTurnResult("t1", apiv1.TurnResult{TurnID: "t1", Status: "refused", Error: "API Error: safeguards flagged this message"}); err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 		t.Fatalf("no refusal log line; log:\n%s", logs.String())
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	if _, err := loop.q.complete(loop, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, turnWork{}); err != nil {
 		t.Fatal(err)
@@ -186,7 +186,7 @@ func TestTurnStatusNoRawError(t *testing.T) {
 }
 
 func TestTurnStatusForwardedCron(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, progressJID)
 	if _, err := turns.OpenTurnContext(db.Store, "cron", "demo", "thread", "demo", "timed-task", progressJID, nil); err != nil {
 		t.Fatal(err)
@@ -207,7 +207,7 @@ func TestTurnStatusForwardedCron(t *testing.T) {
 }
 
 func TestTurnStatusRestartOperations(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	dl.editErr = errSend
@@ -215,7 +215,7 @@ func TestTurnStatusRestartOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	dl.editErr = nil
-	restarted := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	restarted := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	restarted.StopQueue()
 	restarted.maybeRetryOutbound(time.Now().Add(time.Hour))
 	row, _ := messages.LastStatusRow(db.Store, progressJID, "t1")
@@ -225,7 +225,7 @@ func TestTurnStatusRestartOperations(t *testing.T) {
 	dl.deleteErr = errSend
 	finishTurn(db, dl, "t1", endDone)
 	dl.deleteErr = nil
-	restarted = NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	restarted = NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	restarted.StopQueue()
 	restarted.maybeRetryOutbound(time.Now().Add(2 * time.Hour))
 	if len(dl.sends) != 1 || len(dl.deletes) != 2 {
@@ -234,14 +234,14 @@ func TestTurnStatusRestartOperations(t *testing.T) {
 }
 
 func TestTurnStatusCompletionBeforeSend(t *testing.T) {
-	dl := &recDeliverer{failSend: true}
+	dl := &recChannel{failSend: true}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
 	}
 	finishTurn(db, dl, "t1", endDone)
 	dl.failSend = false
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.maybeRetryOutbound(time.Now().Add(time.Hour))
 	if len(dl.sends) != 1 {
@@ -250,7 +250,7 @@ func TestTurnStatusCompletionBeforeSend(t *testing.T) {
 }
 
 func TestTurnStatusEmail(t *testing.T) {
-	dl := &recDeliverer{noEdit: true, noDelete: true}
+	dl := &recChannel{noEdit: true, noDelete: true}
 	db, _ := newProgressTurn(t, dl, "")
 	if _, err := turns.OpenTurnContext(db.Store, "email-turn", "demo", "thread", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
@@ -267,14 +267,14 @@ func TestTurnStatusEmail(t *testing.T) {
 }
 
 func TestTurnStatusRecoversFinalIntent(t *testing.T) {
-	db, _ := newProgressTurn(t, &recDeliverer{}, "")
+	db, _ := newProgressTurn(t, &recChannel{}, "")
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	tc.FailureCause = "Server storage is full"
 	if ok, err := turns.FinishControlledTurn(t.Context(), db.Store, tc, nil, nil); err != nil || !ok {
 		t.Fatalf("finish %v %v", ok, err)
 	}
-	dl := &recDeliverer{}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	dl := &recChannel{}
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.recoverStatuses()
 	loop.recoverStatuses()
@@ -295,13 +295,13 @@ func (s refuseStatusClear) GuardedBatch(ctx context.Context, checks []objstore.C
 }
 
 func TestTurnStatusClearIntentSurvivesFailure(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	base := db.Obj()
 	db.setRaw(refuseStatusClear{base})
 	finishTurn(db, dl, "t1", endDone)
 	db.setRaw(base)
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.recoverStatuses()
 	if len(dl.deletes) != 1 {
@@ -310,12 +310,12 @@ func TestTurnStatusClearIntentSurvivesFailure(t *testing.T) {
 }
 
 func TestTurnStatusFailureAfterEarlySuccess(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	first := dl.sends[0]
 	finishTurn(db, dl, "t1", endDone)
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	if err := loop.publishStatus(tc, turnStatus{phase: "final", cause: "Agent stopped unexpectedly"}); err != nil {
 		t.Fatal(err)
@@ -326,7 +326,7 @@ func TestTurnStatusFailureAfterEarlySuccess(t *testing.T) {
 }
 
 func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
-	dl := &recDeliverer{failSend: true}
+	dl := &recChannel{failSend: true}
 	db, _ := newProgressTurn(t, dl, "")
 	if _, err := turns.OpenTurnContext(db.Store, "mail", "demo", "", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
@@ -339,7 +339,7 @@ func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
 	if err := applyStatus(db, dl, tc, tc.ChatJID, turnStatus{phase: "cleared"}); err != nil {
 		t.Fatal(err)
 	}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.maybeRetryOutbound(time.Now().Add(time.Hour))
 	if len(dl.sends) != 2 || dl.sends[1].text != "The request completed." {
@@ -348,7 +348,7 @@ func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
 }
 
 func TestTurnStatusFinalIntentWinsCompletion(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	tc.FailureCause = "Agent stopped unexpectedly"
@@ -356,7 +356,7 @@ func TestTurnStatusFinalIntentWinsCompletion(t *testing.T) {
 		t.Fatalf("final intent %v %v", ok, err)
 	}
 	finishTurn(db, dl, "t1", endDone)
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.recoverStatuses()
 	row, _ := messages.LastStatusRow(db.Store, progressJID, "t1")
@@ -366,7 +366,7 @@ func TestTurnStatusFinalIntentWinsCompletion(t *testing.T) {
 }
 
 func TestTurnStatusDuplicateResultKeepsSuccess(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := progressWithRow(t, dl)
 	srv.replyForTest(t, "t1", progressJID, "answer")
 	if _, err := srv.recordTurnResult("t1", apiv1.TurnResult{TurnID: "t1", Status: "success"}); err != nil {
@@ -410,9 +410,9 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 		{name: "invalid kind", kind: "invalid"},
 	} {
 		t.Run(sample.name, func(t *testing.T) {
-			dl := &recDeliverer{}
+			dl := &recChannel{}
 			db, _ := progressWithRow(t, dl)
-			loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+			loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 			loop.StopQueue()
 			tc, ok := turns.TurnContextOf(db.Store, "t1")
 			if !ok {
@@ -460,7 +460,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 }
 
 func TestTurnStatusRetiredIntentDoesNotRetry(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"status_owed": "waiting", "failure_cause": "Model unavailable"}}); err != nil {
 		t.Fatal(err)
@@ -468,7 +468,7 @@ func TestTurnStatusRetiredIntentDoesNotRetry(t *testing.T) {
 	if _, _, err := folders.DeleteGroup(db.Store, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.recoverStatuses()
 	row, _ := messages.LastStatusRow(db.Store, progressJID, "t1")
@@ -483,10 +483,10 @@ func TestTurnStatusStopPostsOnce(t *testing.T) {
 		killed         bool
 	}{{"active", "", true}, {"pending", "", false}, {"forwarded", "telegram:2", true}} {
 		t.Run(sample.name, func(t *testing.T) {
-			dl := &recDeliverer{}
+			dl := &recChannel{}
 			db, _ := newProgressTurn(t, dl, sample.returnTo)
 			runner := &stopRunner{resp: runedv1.StopRunResponse{Killed: sample.killed}}
-			loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+			loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 			loop.StopQueue()
 			loop.cmdStop(progressJID, "demo")
 			var messages []sentMsg
@@ -506,14 +506,14 @@ func TestTurnStatusStopPostsOnce(t *testing.T) {
 // first recovery pass; on krons 32 such turns were published again every 30 s
 // because the acknowledgement asked for attempt_id = "" (BUGS L825).
 func TestTurnStatusLegacyClearedIsAcknowledged(t *testing.T) {
-	db, _ := newProgressTurn(t, &recDeliverer{}, "")
+	db, _ := newProgressTurn(t, &recChannel{}, "")
 	key := objstore.Key{Partition: schema.OwnerRoutd, Sort: "t1"}
 	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update,
 		Entity: schema.TurnContexts, Key: key, Remove: []string{"attempt_id"},
 		Attrs: map[string]string{"state": schema.TurnDone, "status_owed": "cleared"}}); err != nil {
 		t.Fatal(err)
 	}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: &recDeliverer{}})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: &recChannel{}})
 	loop.StopQueue()
 	loop.recoverStatuses()
 	owed, err := turns.OwedTurnStatuses(t.Context(), db.Store)

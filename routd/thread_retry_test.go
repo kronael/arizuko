@@ -31,7 +31,7 @@ func TestDelegatedReplyRetryPreservesDestination(t *testing.T) {
 		{"reply-success", "reply", "th-9", progressJID, origin, "reply", false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			dl := &recDeliverer{}
+			dl := &recChannel{}
 			db, _, sock := progressBroker(t, dl)
 			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", test.topic, progressJID, "u1", origin, nil); err != nil {
 				t.Fatal(err)
@@ -62,7 +62,7 @@ func TestDelegatedReplyRetryPreservesDestination(t *testing.T) {
 				return
 			}
 			dl.failSend = false
-			NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl}).maybeRetryOutbound(time.Now().Add(time.Hour))
+			NewLoop(db, &recRunner{}, LoopConfig{Channels: dl}).maybeRetryOutbound(time.Now().Add(time.Hour))
 			calls := dl.sentMsgs()
 			if len(calls) != 2 || !reflect.DeepEqual(calls[1], first) {
 				t.Fatalf("retry changed delivery: first=%+v calls=%+v", first, calls)
@@ -89,7 +89,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			db := memDB(t)
-			dl := &recDeliverer{canThread: true}
+			dl := &recChannel{canThread: true}
 			srv := NewServer(db, nil, dl, nil, 0, "")
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
@@ -160,7 +160,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 				}
 			}
 			dl.failSend = false
-			loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+			loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 			loop.maybeRetryOutbound(now)
 			retried := dl.sentMsgs()
 			if len(retried) != len(calls)+1 || !reflect.DeepEqual(retried[len(retried)-1], first) {

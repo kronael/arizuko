@@ -399,7 +399,7 @@ func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
 	}
 	gated := &gatedStore{Store: base.raw(), gate: make(chan struct{})}
 	runner := &chanRunner{runs: make(chan string, 4)}
-	l := NewLoop(OpenOver(gated), runner, LoopConfig{Deliver: &recDeliverer{}})
+	l := NewLoop(OpenOver(gated), runner, LoopConfig{Channels: &recChannel{}})
 	ctx, cancel := context.WithCancel(context.Background())
 	go l.Run(ctx)
 	defer func() {

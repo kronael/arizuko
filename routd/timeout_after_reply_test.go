@@ -9,7 +9,7 @@ import (
 )
 
 func TestTimeoutAfterReplyRecordsFailureAndNotifiesOnce(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestTimeoutAfterReplyRecordsFailureAndNotifiesOnce(t *testing.T) {
 }
 
 func TestTimeoutAfterReplyKeepsRecordedCompletion(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	srv.replyForTest(t, "t1", progressJID, "finished")
 	for _, timedOut := range []bool{false, true} {

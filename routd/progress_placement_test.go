@@ -13,7 +13,7 @@ import (
 // thread. No agent-written opener exists: every bot row of the turn is a status
 // row, and no message starts with the opener mark.
 func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
-	dl := &recDeliverer{canThread: true}
+	dl := &recChannel{canThread: true}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := chats.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 // thread_replies roots both on the trigger message, so the line and the answer
 // share one thread and the line never starts a thread of its own.
 func TestProgress_LineAndReplyShareOneThreadRoot(t *testing.T) {
-	dl := &recDeliverer{canThread: true}
+	dl := &recChannel{canThread: true}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := chats.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestProgress_LineAndReplyShareOneThreadRoot(t *testing.T) {
 // the thread: it goes to the chat and stays there, while the titled reply
 // still roots the thread on the trigger.
 func TestProgress_LineNeverRootsAThreadThatNeedsATitle(t *testing.T) {
-	dl := &recDeliverer{canThread: true, titledThreads: true}
+	dl := &recChannel{canThread: true, titledThreads: true}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := chats.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)

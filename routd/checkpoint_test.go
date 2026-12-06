@@ -41,7 +41,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				}
 				var srv *Server
 				var requests []runedv1.RunRequest
-				deliver := &recDeliverer{}
+				deliver := &recChannel{}
 				native := harness + "-native-session"
 				runner := &recoveryRunner{run: runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 					requests = append(requests, req)
@@ -86,7 +86,7 @@ func TestCheckpointContinuation(t *testing.T) {
 					}
 					return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 				})}
-				loop := NewLoop(db, runner, LoopConfig{MaxAgents: 1, SessionIdle: time.Nanosecond, Deliver: deliver})
+				loop := NewLoop(db, runner, LoopConfig{MaxAgents: 1, SessionIdle: time.Nanosecond, Channels: deliver})
 				loop.StopQueue()
 				srv = NewServer(db, nil, deliver, nil, 0, "")
 				srv.loop = loop
@@ -154,9 +154,9 @@ func TestCheckpointContinuation(t *testing.T) {
 
 // The eighth continuation stops once; only a new non-bot message in the same topic resets the guard.
 func TestCheckpointGuard(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
-	loop := NewLoop(db, nil, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, nil, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	srv.loop = loop
 	base := time.Now().Add(-time.Minute)
@@ -220,9 +220,9 @@ func TestCheckpointGuard(t *testing.T) {
 
 // A delivered stop prevents a stale checkpoint callback from creating a successor.
 func TestCheckpointAfterStop(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := newProgressTurn(t, dl, "")
-	loop := NewLoop(db, &recoveryRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recoveryRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	if _, err := loop.q.cancel(loop, tc.Folder); err != nil {
@@ -269,7 +269,7 @@ func TestCheckpointRecovery(t *testing.T) {
 
 // A continuation in a root topic retains the real source message as its reply anchor.
 func TestCheckpointReplyAnchor(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := newProgressTurn(t, dl, "")
 	message := core.Message{ID: "real-source", ChatJID: progressJID, Sender: "slack:user", Timestamp: time.Now()}
 	if err := db.PutMessage(message); err != nil {

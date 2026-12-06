@@ -39,7 +39,7 @@ func threadTurn(t *testing.T, db *DB, turnID, folder, jid, trigger string) {
 // `send` verb rides the MCP path (TestMcpDeliverReplyThreadsSendDoesNot).
 func TestReplyThreadsOnTrigger(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
 	_ = chats.SetChatIsGroup(db.Store, jid, true)
@@ -59,7 +59,7 @@ func TestReplyThreadsOnTrigger(t *testing.T) {
 // chat's thread_replies preference is off.
 func TestReplyThreadRootSuppressed(t *testing.T) {
 	db := memDB(t)
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 
 	// In-thread turn: topic set.
 	jid := "discord:g1/ch-1"
@@ -133,7 +133,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 // The in-process MCP reply carries the thread root; send does not.
 func TestMcpDeliverReplyThreadsSendDoesNot(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
 	_ = chats.SetChatIsGroup(db.Store, jid, true)
@@ -162,7 +162,7 @@ func TestMcpDeliverReplyThreadsSendDoesNot(t *testing.T) {
 // A reply that starts a thread records the destination topic for thread reads.
 func TestReplyStartsThreadSetsTopic(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
 	_ = chats.SetChatIsGroup(db.Store, jid, true)
@@ -188,7 +188,7 @@ func TestReplyStartsThreadSetsTopic(t *testing.T) {
 // a thread must stay in that thread so the person who asked can see the answer.
 func TestReplyThreadPrefOffKeepsThreadID(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
 	_ = chats.SetChatIsGroup(db.Store, jid, true)
@@ -224,7 +224,7 @@ func TestReplyThreadPrefOffKeepsThreadID(t *testing.T) {
 // A bot answer in a human thread does not address later ambient messages.
 func TestHumanThreadParticipationDoesNotPromote(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	h := srv.Handler()
 	jid := "discord:guild1/channel1"
@@ -267,7 +267,7 @@ func TestHumanThreadParticipationDoesNotPromote(t *testing.T) {
 // files thread like text (Document used to hardcode "" and never threaded).
 func TestDocumentThreadsOnTopic(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
@@ -286,7 +286,7 @@ func TestDocumentThreadsOnTopic(t *testing.T) {
 
 func TestDocumentThreadsOnTrigger(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
 	if err := chats.SetChatIsGroup(db.Store, jid, true); err != nil {

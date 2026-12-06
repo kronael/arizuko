@@ -25,9 +25,9 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 	for _, mode := range []string{"continued silence", "timeout", "delivered", "social"} {
 		t.Run(mode, func(t *testing.T) {
 			db, srv, _ := newTestRoutd(t)
-			dl := &recDeliverer{}
-			srv.deliver = dl
-			srv.loop.deliver = dl
+			dl := &recChannel{}
+			srv.channels = dl
+			srv.loop.channels = dl
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
@@ -128,9 +128,9 @@ func TestCompletionReadFailureDoesNotFinishTurn(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	wantErr := errors.New("completion read unavailable")
 	db.setRaw(failedCompletionRead{Store: db.Obj(), err: wantErr})
-	dl := &recDeliverer{}
-	srv.deliver = dl
-	srv.loop.deliver = dl
+	dl := &recChannel{}
+	srv.channels = dl
+	srv.loop.channels = dl
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}

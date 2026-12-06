@@ -56,12 +56,12 @@ func onlyRow(t *testing.T, db *DB) socialRow {
 	return got[0]
 }
 
-// socialSrv stands up a routd server with a recording Deliverer and one open
+// socialSrv stands up a routd server with a recording Channels and one open
 // turn in folder "demo".
-func socialSrv(t *testing.T) (*DB, *recDeliverer, *Server) {
+func socialSrv(t *testing.T) (*DB, *recChannel, *Server) {
 	t.Helper()
 	db := memDB(t)
-	dl := &recDeliverer{pid: "pid-1"}
+	dl := &recChannel{pid: "pid-1"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)

@@ -102,7 +102,7 @@ func newVerifiedRoutd(t *testing.T, a *stubAuthd) (*DB, *Server, *stubRunner) {
 	runner := &stubRunner{t: t}
 	loop := NewLoop(db, runner, LoopConfig{})
 	loop.StopQueue()
-	srv := NewServer(db, loop, &fakeDeliverer{platformID: "1716.0042"}, verify, 0, "https://example.test")
+	srv := NewServer(db, loop, &fakeChannel{platformID: "1716.0042"}, verify, 0, "https://example.test")
 	runner.srv = srv
 	return db, srv, runner
 }

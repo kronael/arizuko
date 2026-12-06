@@ -119,7 +119,7 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 		Media: routd.MediaConfig(enabled, maxBytes, whisperURL,
 			whisperURL != "", false, func(context.Context) (string, error) { return "", nil }, nil),
 	})
-	routdSrv := routd.NewServer(rodb, loop, fedDeliverer{}, newFedVerifier(t, f.authd), 0, "https://media.test")
+	routdSrv := routd.NewServer(rodb, loop, fedChannel{}, newFedVerifier(t, f.authd), 0, "https://media.test")
 	loop.BindServer(routdSrv)
 	f.routdTS = httptest.NewServer(routdSrv.Handler())
 	t.Cleanup(f.routdTS.Close)
@@ -363,7 +363,7 @@ func TestMediaInbound_VoiceTranscribed(t *testing.T) {
 	}
 }
 
-// ---- outbound: agent tool → routd handler → Deliverer → adapter ----
+// ---- outbound: agent tool → routd handler → channel → adapter ----
 
 // outAdapter is a stub platform adapter receiving multipart /send-file and
 // /send-voice. It records the last upload's fields + body for assertion.
@@ -440,30 +440,31 @@ func readMultipartInto(b *strings.Builder, f multipart.File) {
 	}
 }
 
-// outboundDeliverer wires a chanreg.Registry with the stub adapter registered
-// under "telegram" (owning telegram:) and routd's real chanDeliverer over it.
-func outboundDeliverer(t *testing.T, a *outAdapter, caps map[string]bool) routd.Deliverer {
+// outboundChannel wires a chanreg.Registry with the stub adapter registered
+// under "telegram" (owning telegram:) and answers the channel routd's real
+// resolver picks for a telegram jid.
+func outboundChannel(t *testing.T, a *outAdapter, caps map[string]bool) routd.Channel {
 	t.Helper()
 	reg := chanreg.New()
 	if _, err := reg.Register("telegram", a.ts.URL, []string{"telegram:"}, caps); err != nil {
 		t.Fatalf("register stub adapter: %v", err)
 	}
-	d := routd.NewChannelDeliverer(reg, nil, func(string) string { return "telegram" })
-	return d
+	ch, _ := routd.NewChannels(reg, nil, func(string) string { return "telegram" }).Channel("", "telegram:user/9")
+	return ch
 }
 
-// TestOutboundDocument_AdapterReceivesMultipart: the Deliverer's Document
+// TestOutboundDocument_AdapterReceivesMultipart: the channel's SendFile
 // (what send_file forwards to) → the stub adapter receives the file with the
 // right filename, caption, jid, and bytes.
 func TestOutboundDocument_AdapterReceivesMultipart(t *testing.T) {
 	a := newOutAdapter(t)
-	dl := outboundDeliverer(t, a, map[string]bool{"send_text": true, "send_file": true})
+	dl := outboundChannel(t, a, map[string]bool{"send_text": true, "send_file": true})
 
 	tmp := filepath.Join(t.TempDir(), "report.md")
 	if err := os.WriteFile(tmp, []byte("# report body"), 0o644); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
-	if _, err := dl.Document("telegram:user/9", tmp, "report.md", "here you go", "", "", "doc-idem-1", "", ""); err != nil {
+	if _, err := dl.SendFile("telegram:user/9", tmp, "report.md", "here you go", "", "", "doc-idem-1", "", ""); err != nil {
 		t.Fatalf("document: %v", err)
 	}
 	a.mu.Lock()
@@ -479,13 +480,13 @@ func TestOutboundDocument_AdapterReceivesMultipart(t *testing.T) {
 	}
 }
 
-// TestOutboundSendVoice_AdapterReceivesMultipart: the Deliverer's SendVoice
+// TestOutboundSendVoice_AdapterReceivesMultipart: the channel's SendVoice
 // (what send_voice forwards to once routd has synthesized the audio — the
 // synthesis half is routd/voice_test.go) → the audio reaches the adapter's
 // /send-voice as multipart.
 func TestOutboundSendVoice_AdapterReceivesMultipart(t *testing.T) {
 	a := newOutAdapter(t)
-	dl := outboundDeliverer(t, a, map[string]bool{"send_text": true, "send_voice": true})
+	dl := outboundChannel(t, a, map[string]bool{"send_text": true, "send_voice": true})
 
 	tmp := filepath.Join(t.TempDir(), "note.ogg")
 	if err := os.WriteFile(tmp, []byte("OggS synthesized opus"), 0o644); err != nil {

@@ -26,7 +26,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	deliver := &muteDeliverer{recDeliverer: &recDeliverer{pid: "pid"}}
+	deliver := &muteChannel{recChannel: &recChannel{pid: "pid"}}
 	srv := NewServer(db, nil, deliver, nil, time.Hour, "")
 	srv.SetDisabledGroups([]string{"demo"})
 	dir := t.TempDir()
@@ -74,7 +74,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 		})
 	}
 	if len(deliver.sends)+len(deliver.docs)+len(deliver.voices)+deliver.posts+deliver.forward+deliver.quote+deliver.repost != 0 {
-		t.Fatal("muted creation reached deliverer")
+		t.Fatal("muted creation reached the channel")
 	}
 	rows, err := messages.MessagesSince(db.Store, jid, time.Time{})
 	if err != nil {
@@ -93,23 +93,34 @@ func TestMutedFolderMCPText(t *testing.T) {
 	}
 }
 
-type muteDeliverer struct {
-	*recDeliverer
+type muteChannel struct {
+	*recChannel
 	forward, quote, repost, panes int
 }
 
-func (d *muteDeliverer) SetName(_, _ string) error { d.panes++; return nil }
+func (d *muteChannel) Channel(_, _ string) (Channel, bool) { return d, false }
 
-func (d *muteDeliverer) Forward(_, _, _ string) (string, error) { d.forward++; return "pid", nil }
-func (d *muteDeliverer) Quote(_, _, _ string) (string, error)   { d.quote++; return "pid", nil }
-func (d *muteDeliverer) Repost(_, _ string) (string, error)     { d.repost++; return "pid", nil }
+func (d *muteChannel) SetName(_ context.Context, _, _ string) error { d.panes++; return nil }
+
+func (d *muteChannel) Forward(_ context.Context, _, _, _ string) (string, error) {
+	d.forward++
+	return "pid", nil
+}
+func (d *muteChannel) Quote(_ context.Context, _, _, _ string) (string, error) {
+	d.quote++
+	return "pid", nil
+}
+func (d *muteChannel) Repost(_ context.Context, _, _ string) (string, error) {
+	d.repost++
+	return "pid", nil
+}
 
 func TestMutedCreationPaths(t *testing.T) {
 	db := memDB(t)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	d := &muteDeliverer{recDeliverer: &recDeliverer{pid: "pid"}}
+	d := &muteChannel{recChannel: &recChannel{pid: "pid"}}
 	s := NewServer(db, nil, d, nil, 0, "")
 	s.SetDisabledGroups([]string{"DeMo"})
 	if _, err := turns.OpenTurnContext(db.Store, "t", "demo", "", "slack:foreign", "existing", "", nil); err != nil {
@@ -144,7 +155,7 @@ func TestMutedCreationPaths(t *testing.T) {
 		})
 	}
 	if len(d.sends)+len(d.docs)+len(d.voices)+d.posts+d.forward+d.quote+d.repost != 0 {
-		t.Fatal("muted creation reached deliverer")
+		t.Fatal("muted creation reached the channel")
 	}
 	if err := f.Like("slack:foreign", "existing", "👍"); err != nil {
 		t.Fatal(err)
@@ -156,7 +167,7 @@ func TestMutedCreationPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	if d.reacts != 1 || len(d.edits) != 1 || len(d.deletes) != 1 {
-		t.Fatal("muted social action did not reach deliverer")
+		t.Fatal("muted social action did not reach the channel")
 	}
 	if err := f.PaneSetTitle("slack:foreign", "title"); err != nil || d.panes != 1 {
 		t.Fatalf("pane calls=%d err=%v", d.panes, err)
@@ -172,7 +183,7 @@ func TestMutedCreationPaths(t *testing.T) {
 
 func TestMutedOutboundReplay(t *testing.T) {
 	db := memDB(t)
-	d := &recDeliverer{failSend: true}
+	d := &recChannel{failSend: true}
 	s := NewServer(db, nil, d, nil, 0, "")
 	m := core.Message{ID: "muted-replay", ChatJID: "slack:foreign", Sender: "demo", RoutedTo: "demo", Content: "x", Timestamp: time.Now().UTC(), BotMsg: true}
 	if err := feeds.PutOutbound(context.Background(), db.Store, m, core.MessageStatusPending); err != nil {
@@ -180,7 +191,7 @@ func TestMutedOutboundReplay(t *testing.T) {
 	}
 	pending := pendingDeliveryForTest(t, db, m)
 	s.SetDisabledGroups([]string{"demo"})
-	NewLoop(db, runnerFn(nil), LoopConfig{Deliver: d}).retryOutbound(time.Now().Add(time.Hour), pending)
+	NewLoop(db, runnerFn(nil), LoopConfig{Channels: d}).retryOutbound(time.Now().Add(time.Hour), pending)
 	if len(d.sends) != 0 || statusOf(t, db, m.ID) != core.MessageStatusSent {
 		t.Fatalf("sends=%v status=%s", d.sends, statusOf(t, db, m.ID))
 	}
@@ -190,7 +201,7 @@ func TestMutedOutboundReplay(t *testing.T) {
 }
 
 func TestMutedStatusReplay(t *testing.T) {
-	d := &recDeliverer{failSend: true}
+	d := &recChannel{failSend: true}
 	db, s := newProgressTurn(t, d, "")
 	if err := s.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)

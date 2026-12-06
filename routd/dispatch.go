@@ -620,7 +620,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	l.waiting.Delete(chatJID)
 	l.beginProgress(replyJID, topic)
 
-	progress := addressed && canShowProgress(l.deliver, replyJID)
+	progress := addressed && canShowProgress(l.channels, replyJID)
 	currentStatus, _ := turns.TurnContextOf(l.db.Store, turnID)
 	if err := l.publishOwedStatus(currentStatus); err != nil {
 		return "", err
@@ -630,7 +630,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	out, derr := l.dispatchRun(ctx, folder, topic, replyJID, turnID, last.Sender, rendered, elevated, progress, gwKey.Key)
 	closed, closedOK := turns.TurnContextOf(l.db.Store, turnID)
 	if closedOK && closed.State == schema.TurnDone && closed.RunReturned {
-		finishTurn(l.db, l.deliver, turnID, endClosed)
+		finishTurn(l.db, l.channels, turnID, endClosed)
 		return "", nil
 	}
 	tc.RunID = out.RunID
@@ -665,7 +665,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			return "", nil
 		}
 		if errors.Is(derr, context.Canceled) || errors.Is(derr, context.DeadlineExceeded) {
-			finishTurn(l.db, l.deliver, turnID, endFailed)
+			finishTurn(l.db, l.channels, turnID, endFailed)
 			return "", nil
 		}
 		slog.Warn("dispatch run transport failure", "folder", folder, "turn_id", turnID, "err", derr)
@@ -711,7 +711,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		if err := chats.MarkChatErrored(l.db.Store, replyJID); err != nil {
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
-		finishTurn(l.db, l.deliver, turnID, endFailed)
+		finishTurn(l.db, l.channels, turnID, endFailed)
 		return "", nil
 	}
 	end := endDone
@@ -739,7 +739,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			return "", err
 		}
 	}
-	finishTurn(l.db, l.deliver, turnID, end)
+	finishTurn(l.db, l.channels, turnID, end)
 	return observedMark, nil
 }
 

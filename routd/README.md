@@ -25,8 +25,8 @@ routd does these jobs:
 - It ingests inbound messages from channel adapters and appends them.
 - It resolves `routes` to a target folder. The route rules are topic, sticky and reply rules.
 - It runs the orchestration loop: claim a turn, dispatch it to runed, record the result.
-- It hosts the per-turn MCP socket. It reads the capabilities of the folder from `acl` and wires `ipc.ServeMCP` to its own DB and Deliverer. It serves the conversation tools, for example `reply`, `send` and `like`.
-- It sends channel egress through the `chanreg` Deliverer. Adapters register an egress URL and the JID prefixes they own.
+- It hosts the per-turn MCP socket. It reads the capabilities of the folder from `acl` and wires `ipc.ServeMCP` to its own DB and channels. It serves the conversation tools, for example `reply`, `send` and `like`.
+- It sends channel egress through `Channels`, which answers the `chanreg` channel that owns a JID. Adapters register an egress URL and the JID prefixes they own.
 - It answers message search, `find_messages` and `GET /v1/messages/find`.
 - It owns the turn's progress, as the next section shows.
 
@@ -442,7 +442,7 @@ polled; the waiter retains its deadline and conditional expiry.
 
 ## Dependencies
 
-- `auth` verifies tokens offline against the authd JWKS. `chanreg` is the channel registry and Deliverer. `ipc` provides `ServeMCP`. The others are `grants`, `groupfolder`, `obs`, `resreg` and `types`.
+- `auth` verifies tokens offline against the authd JWKS. `chanreg` is the channel registry and its HTTP channel. `ipc` provides `ServeMCP`. The others are `grants`, `groupfolder`, `obs`, `resreg` and `types`.
 - At run time routd calls `authd` for the JWKS, `runed` for `POST /v1/runs`, and the channel adapters for ingress and egress.
 
 ## Configuration
@@ -531,7 +531,7 @@ The audit source of truth is the `audit_log` entity in the tables of routd. Ever
 - `turns.go` handles the end of a turn: the check for an explicit delivery, the one shared nudge decision and `submit_turn` recording.
 - `turn_control.go` owns admission, agent limits, retry deferral, the instance breaker and provider refusals. `input_order.go` holds oldest-input selection and restart recovery. `turn_control_resource.go` serves the operator REST/MCP resource.
 - `turn_status.go` owns the turn's summary, progress message and `finishTurn`. `placement.go` places each delivery of the turn.
-- `deliver.go` is the channel Deliverer, the egress fan-out through `chanreg`.
+- `deliver.go` is `Channels`, the egress seam that answers the `chanreg` channel for a JID.
 - `mcp.go` is the in-process per-turn MCP socket (`ServeTurnMCP`, `buildRoutdFns`).
 - `prompt.go` and `prompt_db.go` build the message string of the turn, as "Prompt assembly" describes.
 - `steer.go` dispatches slash commands.

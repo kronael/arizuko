@@ -11,10 +11,13 @@ import (
 // The audit trail for message actions (audit/README.md): like, dislike, edit,
 // delete, pin, unpin. Every one of them calls auditSocial.
 
-// socialTool runs one Deliverer social verb on the agent socket and records
-// it: a new social tool cannot reach the Deliverer without writing the row.
-func (s *Server) socialTool(t turnMCP, action, jid, targetID string, params map[string]any, call func() error) error {
-	err := call()
+// socialTool runs one social verb on jid's channel from the agent socket and
+// records it: a new social tool cannot reach a channel without writing the row.
+func (s *Server) socialTool(t turnMCP, action, jid, targetID string, params map[string]any, call func(Channel) error) error {
+	ch, err := channelOf(s.channels, jid)
+	if err == nil {
+		err = call(ch)
+	}
 	s.auditSocial(action, t.folder, t.turnID, jid, targetID, audit.SurfaceMCP, params, err)
 	return err
 }
@@ -40,7 +43,7 @@ func turnPrincipal(folder string) string { return "folder:" + folder }
 // transaction exists. A failed write is logged, not returned: the platform
 // message is already changed, and a 500 would make the agent mutate it twice.
 func (s *Server) auditSocial(action, folder, turnID, jid, targetID, surface string, params map[string]any, err error) {
-	if s.deliver == nil {
+	if s.channels == nil {
 		return // no adapter wired: nothing was mutated, so there is nothing to record
 	}
 	resource := jid

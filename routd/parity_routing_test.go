@@ -241,7 +241,7 @@ func TestFolderForJid_WebStrict1to1(t *testing.T) {
 // #deploy) session, not the root session (gated TestCmdNew_WithTopic_ClearsTopicSession).
 func TestCmdNew_WithTopic_ClearsTopicSession(t *testing.T) {
 	db, l := targetLoop(t)
-	l.deliver = &recDeliverer{}
+	l.channels = &recChannel{}
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "grp"})
 	_ = chats.SetSession(db.Store, "grp", "#deploy", "topic-sess-1")
 	_ = chats.SetSession(db.Store, "grp", "", "root-sess-1")
@@ -285,7 +285,7 @@ func TestLookupCommand_BackslashAlias(t *testing.T) {
 // the steer layer exactly as /new (clears session, advances cursor, no turn).
 func TestBackslashNewDispatches(t *testing.T) {
 	db, l, rr := recLoop(t)
-	l.deliver = &recDeliverer{}
+	l.channels = &recChannel{}
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = chats.SetSession(db.Store, "demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",

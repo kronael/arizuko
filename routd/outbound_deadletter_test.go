@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/feeds"
@@ -15,17 +16,19 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
-type unknownDeliverer struct{ recDeliverer }
+type unknownChannel struct{ recChannel }
 
-func (d *unknownDeliverer) Send(jid, text, replyTo, threadID, threadRoot, idem string, _ string) (string, error) {
+func (d *unknownChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+
+func (d *unknownChannel) SendOptionsCtx(_ context.Context, jid, _ string, _ []chanlib.Option, _, _, _, idem, _ string) (string, error) {
 	d.sends = append(d.sends, sentMsg{jid: jid, idem: idem})
 	return "", errors.New("unknown delivery failure")
 }
 
 func TestOutboundUnknownFailureStops(t *testing.T) {
 	db := memDB(t)
-	deliver := &unknownDeliverer{}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: deliver})
+	deliver := &unknownChannel{}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: deliver})
 	now := time.Now().UTC()
 	if err := feeds.PutOutbound(context.Background(), db.Store, core.Message{ID: "unknown", ChatJID: "slack:T/C/U", Sender: "demo", Content: "hi", Timestamp: now, BotMsg: true}, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
@@ -71,8 +74,8 @@ func sweepNow(l *Loop, now time.Time) {
 
 func TestOutboundPermanentFailureDeadLettersOnFirstAttempt(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{permIdem: "refused"}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{permIdem: "refused"}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 
 	now := time.Now().UTC()
 	_ = feeds.PutOutbound(context.Background(), db.Store, core.Message{ID: "refused", ChatJID: "slack:T/C/U", Sender: "demo",
@@ -103,8 +106,8 @@ func TestOutboundPermanentFailureDeadLettersOnFirstAttempt(t *testing.T) {
 func TestOutboundTransientFailureDeadLettersAtCap(t *testing.T) {
 	db := memDB(t)
 	const maxAttempts = 10
-	dl := &recDeliverer{failSend: true}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{failSend: true}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 
 	now := time.Now().UTC()
 	_ = feeds.PutOutbound(context.Background(), db.Store, core.Message{ID: "flaky", ChatJID: "slack:T/C/U", Sender: "demo",
@@ -139,8 +142,8 @@ func TestOutboundTransientFailureDeadLettersAtCap(t *testing.T) {
 // recoverable outage into a lost message.
 func TestOutboundRetrySucceedsBeforeCap(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{failSend: true}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{failSend: true}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 
 	now := time.Now().UTC()
 	_ = feeds.PutOutbound(context.Background(), db.Store, core.Message{ID: "recovers", ChatJID: "slack:T/C/U", Sender: "demo",
@@ -182,8 +185,8 @@ func TestExistingPendingRowKeepsFullBudget(t *testing.T) {
 		t.Fatalf("a row that has never been retried reports %d attempts, want 0", n)
 	}
 
-	dl := &recDeliverer{failSend: true}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{failSend: true}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 	sweepNow(loop, time.Now().UTC())
 
 	if st := statusOf(t, db, "legacy"); st != core.MessageStatusPending {
@@ -210,7 +213,7 @@ func TestMCPSendFailureLeavesPendingRowForSweep(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deliver := &recDeliverer{failSend: true}
+	deliver := &recChannel{failSend: true}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(
@@ -238,7 +241,7 @@ func TestMCPSendFailureLeavesPendingRowForSweep(t *testing.T) {
 
 	// The sweep owns it from here: it delivers once the adapter recovers.
 	deliver.failSend = false
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: deliver})
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: deliver})
 	sweepNow(loop, time.Now().UTC().Add(time.Minute))
 
 	if st := statusOf(t, db, rows[0].ID); st != core.MessageStatusSent {
@@ -255,8 +258,8 @@ func TestExpiredPairingGreetingIsNeverDelivered(t *testing.T) {
 	if err := onboarding.QueuePairingGreeting(t.Context(), db.Store, "expired-pair", "chat", "sender", now, "https://example.com", ""); err != nil {
 		t.Fatal(err)
 	}
-	dl := &recDeliverer{}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 	sweepNow(loop, now.Add(onboarding.PairingTTL+time.Second))
 	if len(dl.sends) != 0 || statusOf(t, db, "expired-pair") != core.MessageStatusFailed {
 		t.Fatalf("expired greeting sent: %+v", dl.sends)

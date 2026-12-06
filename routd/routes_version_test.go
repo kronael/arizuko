@@ -82,7 +82,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 						if surface == "rest" {
 							verifier = fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"}
 						}
-						srv := NewServer(db, nil, &recDeliverer{}, verifier, 0, "")
+						srv := NewServer(db, nil, &recChannel{}, verifier, 0, "")
 						var status int
 						if action == "delete" {
 							status = doJSON(t, srv.Handler(), "DELETE", "/v1/routes/"+strconv.FormatInt(id, 10), "", nil).Code

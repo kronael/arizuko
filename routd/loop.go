@@ -48,7 +48,7 @@ type Loop struct {
 	db         *DB
 	q          *turnControl
 	runner     Runner
-	deliver    Deliverer
+	channels   Channels
 	pollEvery  time.Duration
 	runTimeout time.Duration
 
@@ -112,7 +112,7 @@ type LoopConfig struct {
 	ObserveWindowChars    int
 
 	// nil = no redelivery / no failure notice (pure REST tests).
-	Deliver Deliverer
+	Channels Channels
 
 	GroupsDir string
 
@@ -161,7 +161,7 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 		db:              db,
 		done:            make(chan struct{}),
 		runner:          runner,
-		deliver:         cfg.Deliver,
+		channels:        cfg.Channels,
 		pollEvery:       cfg.PollEvery,
 		runTimeout:      cfg.RunTimeout,
 		instanceName:    cfg.InstanceName,
@@ -239,10 +239,12 @@ func (l *Loop) Wait(timeout time.Duration) bool {
 }
 
 func (l *Loop) publishRoundDone(chatJID, turnID string) {
-	if l == nil || l.deliver == nil {
+	if l == nil || l.channels == nil {
 		return
 	}
-	_ = l.deliver.RoundDone(chatJID, turnID, "success", "")
+	if ch, _ := l.channels.Channel("", chatJID); ch != nil {
+		_ = ch.PostRoundDone(chatJID, turnID, "success", "")
+	}
 }
 
 // Run drives the maintenance loop until ctx is cancelled. On start it recovers
@@ -307,7 +309,7 @@ const (
 
 // maybeRetryOutbound retries due rows; adapters deduplicate on message ID.
 func (l *Loop) maybeRetryOutbound(now time.Time) {
-	if l.deliver == nil || now.Before(l.nextRetryAt) {
+	if l.channels == nil || now.Before(l.nextRetryAt) {
 		return
 	}
 	l.nextRetryAt = now.Add(outboundRetryEvery)
@@ -347,7 +349,7 @@ func (l *Loop) retryOutbound(now time.Time, p feeds.PendingMessage) {
 		}
 	}
 	pid, derr := l.db.sendOutbound(m.RoutedTo, func() (string, error) {
-		return l.deliver.Send(place.jid, m.Content, m.ReplyToID, place.threadID, place.threadRoot, m.ID, m.Title)
+		return sendText(l.channels, place.jid, m.Content, m.ReplyToID, place.threadID, place.threadRoot, m.ID, m.Title)
 	})
 	switch derr {
 	case nil:
@@ -487,8 +489,8 @@ func (l *Loop) routeMiss(chatJID string, msgs []core.Message, r resolution) {
 				if err != nil {
 
 					slog.Error("insert onboarding failed", "jid", chatJID, "err", err)
-					if l.deliver != nil {
-						_, _ = l.deliver.Send(chatJID, onboardingFailedNotice, "", "", "", "onboard-"+last.ID, "")
+					if l.channels != nil {
+						_, _ = sendText(l.channels, chatJID, onboardingFailedNotice, "", "", "", "onboard-"+last.ID, "")
 					}
 				}
 			}

@@ -97,6 +97,9 @@ func NewHTTPChannel(e *Entry, bearer func(context.Context) (string, error)) *HTT
 	}
 }
 
+// HasCap reports whether the adapter advertised capability at registration.
+func (h *HTTPChannel) HasCap(capability string) bool { return h.entry.HasCap(capability) }
+
 func (h *HTTPChannel) authHeader(ctx context.Context, req *http.Request) error {
 	tok, err := h.bearer(ctx)
 	if err != nil {

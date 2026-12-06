@@ -144,7 +144,7 @@ func TestModelPausePollHeldOrder(t *testing.T) {
 				t.Fatal(err)
 			}
 			pauseInput(t, db, "web:b", "c", "u", "fourth", now.Add(4*time.Second))
-			l := NewLoop(db, p, LoopConfig{Deliver: dl, MaxAgents: 1})
+			l := NewLoop(db, p, LoopConfig{Channels: dl, MaxAgents: 1})
 			p.srv = NewServer(db, l, dl, nil, 0, "")
 			t.Cleanup(l.StopQueue)
 			if due == "operator retry" {
@@ -188,7 +188,7 @@ func TestModelPausePollHeldOrder(t *testing.T) {
 func TestInputOrderDrainKeepsOlderInputFirst(t *testing.T) {
 	db, setup, p, dl := pauseFixture(t)
 	pauseChatInFolder(t, db, "web:z", "a")
-	l := NewLoop(db, p, LoopConfig{Deliver: dl, MaxAgents: 1})
+	l := NewLoop(db, p, LoopConfig{Channels: dl, MaxAgents: 1})
 	p.srv = NewServer(db, l, dl, nil, 0, "")
 	t.Cleanup(l.StopQueue)
 	setup.StopQueue()
@@ -267,7 +267,7 @@ func TestDeferredInputOrderWaitsForPeriodicReplay(t *testing.T) {
 	pauseInput(t, db, "web:a", "held", "u", "second", now.Add(time.Second))
 	pauseInput(t, db, "web:a", "command", "u", "/new", now.Add(2*time.Second))
 	processPauseChat(t, setup, "web:a")
-	l := NewLoop(db, p, LoopConfig{Deliver: dl, MaxAgents: 1})
+	l := NewLoop(db, p, LoopConfig{Channels: dl, MaxAgents: 1})
 	p.srv = NewServer(db, l, dl, nil, 0, "")
 	t.Cleanup(l.StopQueue)
 	for i := range 5 {

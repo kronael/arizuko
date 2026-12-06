@@ -25,10 +25,10 @@ func TestDispatch_ProgressFlagNeedsAnAddressedTurnAndAShowingSink(t *testing.T) 
 		{"sink without edit", "human", true, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dl := &recDeliverer{noEdit: tc.noEdit, noDelete: tc.noDelete}
+			dl := &recChannel{noEdit: tc.noEdit, noDelete: tc.noDelete}
 			db, srv, _ := newTestRoutd(t)
-			srv.deliver = dl
-			srv.loop.deliver = dl
+			srv.channels = dl
+			srv.loop.channels = dl
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}

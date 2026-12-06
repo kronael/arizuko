@@ -129,7 +129,7 @@ func TestTurnStoreProfile(t *testing.T) {
 	runner := &profileRunner{t: t, p: p}
 	loop := NewLoop(db, runner, LoopConfig{})
 	loop.StopQueue()
-	srv := NewServer(db, loop, &fakeDeliverer{platformID: "p1"}, nil, DefaultEngagementTTL, "https://example.test")
+	srv := NewServer(db, loop, &fakeChannel{platformID: "p1"}, nil, DefaultEngagementTTL, "https://example.test")
 	loop.BindServer(srv)
 	runner.srv = srv
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {

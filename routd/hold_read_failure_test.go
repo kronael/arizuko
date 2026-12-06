@@ -14,8 +14,8 @@ func TestHoldGateBlocksWhenThePolicyReadFails(t *testing.T) {
 	for _, entity := range []string{schema.ACL, schema.ACLMembership} {
 		t.Run(entity, func(t *testing.T) {
 			d := memDB(t)
-			dl := &recDeliverer{}
-			srv := &Server{db: d, deliver: dl}
+			dl := &recChannel{}
+			srv := &Server{db: d, channels: dl}
 			if err := addACLRow(d, core.ACLRow{
 				Principal: "folder:atlas", Action: auth.HoldPrefix + "like",
 				Scope: "atlas", Effect: "allow",

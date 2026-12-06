@@ -91,7 +91,7 @@ func TestTurnControlExpiredEngagementPollsSavedInput(t *testing.T) {
 	if err := db.SetEngagement(jid, "", "a", -time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	poller := NewLoop(db, p, LoopConfig{Deliver: dl, MaxAgents: 1})
+	poller := NewLoop(db, p, LoopConfig{Channels: dl, MaxAgents: 1})
 	t.Cleanup(poller.StopQueue)
 	p.srv = NewServer(db, poller, dl, nil, 0, "")
 	modelPauseDue(t, poller)
@@ -236,7 +236,7 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			}
 			p.stopErr = fmt.Errorf("kill: %w", &runedv1.APIError{Status: http.StatusNotFound, Code: "unknown_run"})
 			pauseInput(t, db, "web:b", "command", "u", "/ping", time.Now())
-			poller := NewLoop(db, p, LoopConfig{Deliver: dl})
+			poller := NewLoop(db, p, LoopConfig{Channels: dl})
 			t.Cleanup(poller.StopQueue)
 			poller.q.now = l.q.now
 			var polled atomic.Int32

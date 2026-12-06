@@ -41,7 +41,7 @@ func TestProgress_BoundedSafeChecklist(t *testing.T) {
 }
 
 func TestProgress_ChecklistSanitizesSendAndEdit(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	_, srv := newProgressTurn(t, dl, "")
 	if _, err := srv.submitStatus(snapshot("1", "@everyone *bold*\nnext")); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestProgress_ChecklistSanitizesSendAndEdit(t *testing.T) {
 }
 
 func TestProgress_CoalescesLatestAndRetries(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	for _, event := range []ipc.TurnStatus{snapshot("1", "A"), snapshot("2", "B"), snapshot("3", "A")} {
 		if _, err := srv.submitStatus(event); err != nil {
@@ -97,7 +97,7 @@ func TestProgress_CoalescesLatestAndRetries(t *testing.T) {
 }
 
 func TestProgress_FailedEditWaitsBeforeRetry(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	if _, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Text: "  @all *first*  "}); err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestProgress_FailedEditWaitsBeforeRetry(t *testing.T) {
 		t.Fatal("retried before interval")
 	}
 	dl.editErr = nil
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.maybeRetryOutbound(attempt.Add(time.Hour))
 	if len(dl.edits) != 2 || dl.edits[1].content != progressMark+"second" {
@@ -128,7 +128,7 @@ func TestProgress_FailedEditWaitsBeforeRetry(t *testing.T) {
 }
 
 func TestProgress_UnsentRowKeepsLatestText(t *testing.T) {
-	dl := &recDeliverer{failSend: true}
+	dl := &recChannel{failSend: true}
 	db, srv := newProgressTurn(t, dl, "")
 	if _, err := srv.submitStatus(snapshot("1", "old")); err != nil {
 		t.Fatal(err)
@@ -147,7 +147,7 @@ func TestProgress_UnsentRowKeepsLatestText(t *testing.T) {
 }
 
 func TestProgress_ChecklistActivationReplacesFallbackImmediately(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	_, srv := newProgressTurn(t, dl, "")
 	if _, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Text: "  preparing  "}); err != nil {
 		t.Fatal(err)
@@ -160,26 +160,28 @@ func TestProgress_ChecklistActivationReplacesFallbackImmediately(t *testing.T) {
 	}
 }
 
-type progressSignalDeliverer struct {
-	*recDeliverer
+type progressSignalChannel struct {
+	*recChannel
 	edited chan struct{}
 	block  chan struct{}
 }
 
-func (d *progressSignalDeliverer) Edit(jid, id, content, thread string) error {
+func (d *progressSignalChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+
+func (d *progressSignalChannel) Edit(ctx context.Context, jid, id, content, thread string) error {
 	if d.edited != nil {
 		d.edited <- struct{}{}
 	}
 	if d.block != nil {
 		<-d.block
 	}
-	return d.recDeliverer.Edit(jid, id, content, thread)
+	return d.recChannel.Edit(ctx, jid, id, content, thread)
 }
 
 func TestProgress_LoopFlushesAndEndCancels(t *testing.T) {
-	base := &recDeliverer{}
+	base := &recChannel{}
 	db, _ := newProgressTurn(t, base, "")
-	dl := &progressSignalDeliverer{recDeliverer: base, edited: make(chan struct{}, 1)}
+	dl := &progressSignalChannel{recChannel: base, edited: make(chan struct{}, 1)}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if _, err := srv.submitStatus(snapshot("1", "A")); err != nil {
 		t.Fatal(err)
@@ -190,7 +192,7 @@ func TestProgress_LoopFlushesAndEndCancels(t *testing.T) {
 	value, _ := db.progress.Load("t1")
 	value.(*turnProgress).lastPublished = time.Now().Add(-progressInterval)
 	value.(*turnProgress).lastAttempt = time.Now().Add(-progressInterval)
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl, PollEvery: 10 * time.Millisecond})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl, PollEvery: 10 * time.Millisecond})
 	loop.BindServer(srv)
 	ctx, cancel := context.WithCancel(context.Background())
 	go loop.Run(ctx)
@@ -214,9 +216,9 @@ func TestProgress_LoopFlushesAndEndCancels(t *testing.T) {
 }
 
 func TestProgress_EndWaitsForFlush(t *testing.T) {
-	base := &recDeliverer{}
+	base := &recChannel{}
 	db, _ := newProgressTurn(t, base, "")
-	dl := &progressSignalDeliverer{recDeliverer: base, edited: make(chan struct{}, 1), block: make(chan struct{})}
+	dl := &progressSignalChannel{recChannel: base, edited: make(chan struct{}, 1), block: make(chan struct{})}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if _, err := srv.submitStatus(snapshot("1", "A")); err != nil {
 		t.Fatal(err)

@@ -86,8 +86,8 @@ func (l *Loop) holdModelInput(chatJID, topic string, trigger []core.Message) err
 	l.q.mu.Lock()
 	l.q.getGroup(chatJID).refused = true
 	l.q.mu.Unlock()
-	if l.deliver != nil {
-		clearPresence(l.deliver, topic, []string{replyChat(chatJID, trigger[len(trigger)-1])})
+	if l.channels != nil {
+		clearPresence(l.channels, topic, []string{replyChat(chatJID, trigger[len(trigger)-1])})
 	}
 	return nil
 }

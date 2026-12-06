@@ -10,7 +10,7 @@ import (
 )
 
 func TestProgress_MergedSnapshots(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	claude := `{"hook_event_name":"PostToolUse","tool_name":"TodoWrite","session_id":"s1","tool_use_id":"c1","tool_input":{"todos":[{"content":"Build","status":"pending"}]}}`
 	codex := `{"hook_event_name":"PostToolUse","tool_name":"update_plan","session_id":"s2","tool_use_id":"c2","tool_input":{"plan":[{"step":"Test","status":"in_progress"}]},"tool_response":"Plan updated"}`
@@ -36,7 +36,7 @@ func TestProgress_MergedSnapshots(t *testing.T) {
 }
 
 func TestProgress_ReducerLifecycle(t *testing.T) {
-	db, _ := newProgressTurn(t, &recDeliverer{}, "")
+	db, _ := newProgressTurn(t, &recChannel{}, "")
 	progress := &turnProgress{sources: make(map[string][]progressItem), seen: make(map[string]bool), calls: make(map[string]bool)}
 	db.progress.Store("t1", progress)
 	apply := func(source, raw string) (string, bool) {

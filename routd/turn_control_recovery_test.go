@@ -52,7 +52,7 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	}
 	p.stopErr = context.DeadlineExceeded
 	pauseInput(t, db, "web:b", "command", "u", "/ping", time.Now())
-	poller := NewLoop(db, p, LoopConfig{Deliver: dl})
+	poller := NewLoop(db, p, LoopConfig{Channels: dl})
 	var polled atomic.Int32
 	poller.q.SetProcessMessagesFn(func(jid string) error {
 		if jid == "web:b" {

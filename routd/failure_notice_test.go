@@ -18,7 +18,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	cause := ""
 	runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		if cause == "" {
@@ -29,7 +29,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 		}
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: cause, Terminal: true}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	steps := []struct {
@@ -46,7 +46,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 	}
 	for i, step := range steps {
 		if i == 2 {
-			loop = NewLoop(db, runner, LoopConfig{Deliver: dl})
+			loop = NewLoop(db, runner, LoopConfig{Channels: dl})
 			loop.StopQueue()
 		}
 		cause = step.cause
@@ -90,12 +90,12 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	recorded := &recDeliverer{}
-	dl := &noticeFailingDeliverer{recorded}
+	recorded := &recChannel{}
+	dl := &noticeFailingChannel{recorded}
 	runner := runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "spend limit reached", Terminal: true}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	for i := range 2 {
@@ -132,7 +132,7 @@ func TestFailedRunHoldsNoFolder(t *testing.T) {
 			launches++
 			return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "boom", Terminal: terminal}, nil
 		})
-		loop := NewLoop(db, runner, LoopConfig{Deliver: &recDeliverer{}})
+		loop := NewLoop(db, runner, LoopConfig{Channels: &recChannel{}})
 		loop.StopQueue()
 		doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 		for i, jid := range []string{"slack:T/A/U", "slack:T/B/U"} {

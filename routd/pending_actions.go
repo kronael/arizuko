@@ -627,10 +627,12 @@ func (s *Server) notifyHoldFailed(t turnMCP, tool string, cause error) {
 }
 
 func (s *Server) notifyHold(t turnMCP, idem, text string, options []chanlib.Option) string {
-	if t.chatJID == "" || s.deliver == nil {
+	if t.chatJID == "" || s.channels == nil {
 		return ""
 	}
-	id, err := s.deliver.SendOptions(t.chatJID, text, options, t.topic, idem)
+	id, err := sendOn(s.channels, "", t.chatJID, func(ch Channel) (string, error) {
+		return ch.SendOptionsCtx(context.Background(), t.chatJID, text, options, "", t.topic, "", idem, "")
+	})
 	if err != nil {
 		slog.Error("hitl notice not delivered", "jid", t.chatJID, "idem", idem, "err", err)
 	}

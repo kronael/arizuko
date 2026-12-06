@@ -108,7 +108,7 @@
      │                                             ▼
      │ POST &lt;url&gt;/send        ┌──────────────────────────────────────────┐
      │ the reply rows and     │ bridge ► routd socket: mcpDeliver ►      │
-     │ one edited status row  │ chanDeliverer.Send; submit_turn ►        │
+     │ one edited status row  │ Channel.SendOptionsCtx; submit_turn ►    │
      └────────────────────────┤ recordTurnResultAttempt (outcome only)   │
                               └──────────────────────────────────────────┘
 </code></pre>
@@ -160,7 +160,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/concepts/turn.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-25">2026-11-25</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-30">2026-11-30</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

@@ -205,8 +205,8 @@ func TestGroupsMCP_NoSpawnCap(t *testing.T) {
 // survived the removal — only the implicitness went away.
 func TestGroupsMCP_RegisterThenDelegate(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/team"})
 	grantMCPTools(t, db, "world/team", "register_group")
 	sock := serveGroupsMCP(t, db, "world/team", "folder:world/team", t.TempDir())

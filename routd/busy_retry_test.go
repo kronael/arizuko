@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
@@ -98,27 +99,29 @@ func TestBusySharesExecutionRetryBudget(t *testing.T) {
 	}
 }
 
-type busyDeliverer struct {
-	typingDeliverer
+type busyChannel struct {
+	typingChannel
 	mu   sync.Mutex
 	sent []string
 }
 
-func (d *busyDeliverer) Send(_, text, _, _, _, _ string, _ string) (string, error) {
+func (d *busyChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+
+func (d *busyChannel) SendOptionsCtx(_ context.Context, _, text string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.sent = append(d.sent, text)
 	return "pid-1", nil
 }
 
-func (d *busyDeliverer) messages() []string {
+func (d *busyChannel) messages() []string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return append([]string(nil), d.sent...)
 }
 
 func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
-	dl := &busyDeliverer{}
+	dl := &busyChannel{}
 	runner := &stubRunner{t: t, busy: true}
 	db, srv := newTypingRoutd(t, runner, dl)
 	runner.srv = srv
@@ -148,14 +151,14 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 	if tc.State != schema.TurnDone || tc.RetryCount != 1 {
 		t.Errorf("replayed turn: %+v", tc)
 	}
-	assertTypingCleared(t, &dl.typingDeliverer)
+	assertTypingCleared(t, &dl.typingChannel)
 	if sent := dl.messages(); len(sent) != 1 || sent[0] != "hello back" {
 		t.Errorf("busy replay sent unexpected messages: %q", sent)
 	}
 }
 
 func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
-	dl := &busyDeliverer{}
+	dl := &busyChannel{}
 	runner := &stubRunner{t: t, busy: true}
 	db, srv := newTypingRoutd(t, runner, dl)
 	runner.srv = srv
@@ -184,5 +187,5 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 		sent[0] != "Execution capacity unavailable. Automatic retries stopped." || exists || err != nil {
 		t.Errorf("exhaustion: turn=%+v sent=%q control=%+v exists=%v err=%v", tc, sent, control, exists, err)
 	}
-	assertTypingCleared(t, &dl.typingDeliverer)
+	assertTypingCleared(t, &dl.typingChannel)
 }

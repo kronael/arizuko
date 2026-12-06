@@ -23,7 +23,7 @@ func TestProgress_GitdCapsPostNoProgress(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	srv := NewServer(db, nil, newChanDeliverer(reg, nil, nil), nil, 0, "")
+	srv := NewServer(db, nil, NewChannels(reg, nil, nil), nil, 0, "")
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}

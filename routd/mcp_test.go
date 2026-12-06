@@ -16,14 +16,14 @@ import (
 )
 
 // TestBuildRoutdFnsSendReply: SendReply is deliver-only — it fans the text out
-// to the Deliverer and returns the platform id, matching gated's SendReply. It
+// to the Channels and returns the platform id, matching gated's SendReply. It
 // does NOT persist the bot row; that is the ipc tool layer's recordOutbound (not
 // invoked when the closure is called directly). The full socket path including
 // the persist is covered by TestServeTurnMCP_ReplyOverSocket.
 func TestBuildRoutdFnsSendReply(t *testing.T) {
 	db := memDB(t)
 
-	deliver := &recDeliverer{pid: "pid-9"}
+	deliver := &recChannel{pid: "pid-9"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestRegisterGroupKeepsContainerConfig(t *testing.T) {
 // temp ipc dir; the returned stop removes it.
 func TestServeTurnMCPSocketLifecycle(t *testing.T) {
 	db := memDB(t)
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 
 	// Non-existent nested dir: routd serves before runed mkdirs, so ServeTurnMCP
 	// must create the parent itself (else net.Listen fails on a fresh folder).

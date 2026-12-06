@@ -163,39 +163,40 @@ func newFedVerifier(t *testing.T, a *fakeAuthd) fedVerifier {
 	return fedVerifier{ks: ks}
 }
 
-// fedDeliverer is a no-op egress (the loop's redelivery half). The flow under
+// fedChannel is a no-op egress (the loop's redelivery half). The flow under
 // test closes via the agent's reply callback, not adapter egress.
-type fedDeliverer struct{}
+type fedChannel struct{}
 
-func (fedDeliverer) Send(_, _, _, _, _, _ string, _ string) (string, error) {
+func (fedChannel) Channel(_, _ string) (routd.Channel, bool) { return fedChannel{}, false }
+func (fedChannel) SendOptionsCtx(_ context.Context, _, _ string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	return "platform-fed-1", nil
 }
-func (fedDeliverer) SendVia(_, _, _ string) (string, error) { return "platform-fed-1", nil }
-func (fedDeliverer) SendOptions(_, _ string, _ []chanlib.Option, _, _ string) (string, error) {
-	return "platform-fed-1", nil
-}
-func (fedDeliverer) React(_, _, _ string) error       { return nil }
-func (fedDeliverer) Edit(_, _, _, _ string) error     { return nil }
-func (fedDeliverer) Delete(_, _, _ string) error      { return nil }
-func (fedDeliverer) Pin(_, _ string) error            { return nil }
-func (fedDeliverer) Unpin(_, _ string, _ bool) error  { return nil }
-func (fedDeliverer) Typing(_, _ string, _ bool) error { return nil }
-func (fedDeliverer) Document(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
+func (fedChannel) Like(_ context.Context, _, _, _ string) error       { return nil }
+func (fedChannel) Edit(_ context.Context, _, _, _, _ string) error    { return nil }
+func (fedChannel) Delete(_ context.Context, _, _, _ string) error     { return nil }
+func (fedChannel) Pin(_ context.Context, _, _ string) error           { return nil }
+func (fedChannel) Unpin(_ context.Context, _, _ string, _ bool) error { return nil }
+func (fedChannel) Typing(_, _ string, _ bool) error                   { return nil }
+func (fedChannel) SendFile(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
 	return "platform-fed-doc", nil
 }
-func (fedDeliverer) SendVoice(_, _, _, _, _ string, _ string) (string, error) {
+func (fedChannel) SendVoice(_, _, _, _, _ string, _ string) (string, error) {
 	return "platform-fed-voice", nil
 }
-func (fedDeliverer) Post(_, _ string, _ []string) (string, error)       { return "platform-fed-post", nil }
-func (fedDeliverer) Forward(_, _, _ string) (string, error)             { return "", nil }
-func (fedDeliverer) Quote(_, _, _ string) (string, error)               { return "", nil }
-func (fedDeliverer) Repost(_, _ string) (string, error)                 { return "", nil }
-func (fedDeliverer) Dislike(_, _ string) error                          { return nil }
-func (fedDeliverer) SetSuggestions(_ string, _ []core.PanePrompt) error { return nil }
-func (fedDeliverer) SetName(_, _ string) error                          { return nil }
-func (fedDeliverer) HasCapability(_, _ string) bool                     { return false }
-func (fedDeliverer) RoundDone(_, _, _, _ string) error                  { return nil }
-func (fedDeliverer) FetchHistory(_ string, _ time.Time, _ int) ([]byte, error) {
+func (fedChannel) Post(_ context.Context, _, _ string, _ []string) (string, error) {
+	return "platform-fed-post", nil
+}
+func (fedChannel) Forward(_ context.Context, _, _, _ string) (string, error) { return "", nil }
+func (fedChannel) Quote(_ context.Context, _, _, _ string) (string, error)   { return "", nil }
+func (fedChannel) Repost(_ context.Context, _, _ string) (string, error)     { return "", nil }
+func (fedChannel) Dislike(_ context.Context, _, _ string) error              { return nil }
+func (fedChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePrompt) error {
+	return nil
+}
+func (fedChannel) SetName(_ context.Context, _, _ string) error { return nil }
+func (fedChannel) HasCap(string) bool                           { return false }
+func (fedChannel) PostRoundDone(_, _, _, _ string) error        { return nil }
+func (fedChannel) FetchHistory(_ context.Context, _ string, _ time.Time, _ int) ([]byte, error) {
 	return nil, nil
 }
 
@@ -221,7 +222,7 @@ type federation struct {
 }
 
 // fedOpts selects what stands in for the agent and for adapter egress. The zero
-// value is the FakeRuntime agent and the no-op deliverer.
+// value is the FakeRuntime agent and the no-op channel.
 type fedOpts struct {
 	// instance names the runed Manager; it prefixes every container name.
 	// "" → fedtest.
@@ -229,8 +230,8 @@ type fedOpts struct {
 	// runtime builds runed's Runtime once f (the observation sink) exists.
 	// nil → fakeAgentRuntime.
 	runtime func(f *federation) runed.Runtime
-	// deliver is routd's egress half. nil → fedDeliverer{}.
-	deliver routd.Deliverer
+	// channels is routd's egress half. nil → fedChannel{}.
+	channels routd.Channels
 	// runTTL bounds one run; zero keeps runed's default.
 	runTTL time.Duration
 	// cfg is what runed's Manager renders each turn's envelope from. nil → a
@@ -352,10 +353,10 @@ func bootFederationWith(t *testing.T, o fedOpts) *federation {
 	for _, mod := range o.loop {
 		mod(&lc)
 	}
-	var deliver routd.Deliverer = fedDeliverer{}
-	if o.deliver != nil {
-		deliver = o.deliver
-		lc.Deliver = deliver
+	var channels routd.Channels = fedChannel{}
+	if o.channels != nil {
+		channels = o.channels
+		lc.Channels = channels
 	}
 	loop := routd.NewLoop(rodb, runedClient, lc)
 	f.loop = loop
@@ -363,7 +364,7 @@ func bootFederationWith(t *testing.T, o fedOpts) *federation {
 	// authd's JWKS) gates /v1/messages on a service:<adapter> messages:write JWT.
 	// Adapters present a token from mintAdapter — see
 	// TestSplitFederation_InboundViaServiceToken.
-	f.routdSrv = routd.NewServer(rodb, loop, deliver, newFedVerifier(t, f.authd), 0, "https://fed.test")
+	f.routdSrv = routd.NewServer(rodb, loop, channels, newFedVerifier(t, f.authd), 0, "https://fed.test")
 	loop.BindServer(f.routdSrv)
 	f.routdTS = httptest.NewServer(f.routdSrv.Handler())
 	t.Cleanup(f.routdTS.Close)

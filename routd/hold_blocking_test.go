@@ -219,8 +219,8 @@ func TestResolveHold_WritesNoTrigger(t *testing.T) {
 // authorization path handed to every reader of the chat.
 func TestNotifyHeld_OffersTheVerdictsAsButtons(t *testing.T) {
 	d := memDB(t)
-	dl := &recDeliverer{}
-	srv := &Server{db: d, deliver: dl}
+	dl := &recChannel{}
+	srv := &Server{db: d, channels: dl}
 	holdRule(t, d, "like", auth.EffectHoldBlock)
 	gate := srv.holdGate(turnMCP{folder: "atlas", chatJID: "tg:1", turnID: "t9"})
 

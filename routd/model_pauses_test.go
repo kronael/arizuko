@@ -102,12 +102,12 @@ func (p *pauseProvider) StopFolder(context.Context, string, string) (runedv1.Sto
 	return runedv1.StopRunResponse{}, nil
 }
 
-func pauseFixture(t *testing.T, reasons ...string) (*DB, *Loop, *pauseProvider, *recDeliverer) {
+func pauseFixture(t *testing.T, reasons ...string) (*DB, *Loop, *pauseProvider, *recChannel) {
 	t.Helper()
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	provider := &pauseProvider{t: t, reasons: reasons}
-	loop.runner, loop.deliver = provider, dl
+	loop.runner, loop.channels = provider, dl
 	provider.srv = NewServer(db, loop, dl, nil, 0, "")
 	for _, folder := range []string{"a", "b"} {
 		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {

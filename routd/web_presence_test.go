@@ -19,7 +19,7 @@ func presenceSrv(t *testing.T, v Verifier) http.Handler {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	srv := NewServer(db, nil, &recDeliverer{}, v, 0, "krons.fiu.wtf")
+	srv := NewServer(db, nil, &recChannel{}, v, 0, "krons.fiu.wtf")
 	srv.SetVhosts("fiu.wtf", map[string]string{"fab.krons.cx": "atlas"})
 	return srv.Handler()
 }

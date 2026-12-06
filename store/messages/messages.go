@@ -826,7 +826,7 @@ func LastStatusRow(s *store.Store, chatJID, turnID string) (core.Message, bool) 
 }
 
 // LatestSource answers which adapter delivered the newest sourced inbound row
-// of a chat, so the Deliverer sends an outbound back the way the conversation
+// of a chat, so routd sends an outbound back the way the conversation
 // came in. Empty when the chat has none.
 func LatestSource(ctx context.Context, s *store.Store, jid string) string {
 	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: schema.IndexPartition("message/source", jid), Descending: true, Limit: 1})

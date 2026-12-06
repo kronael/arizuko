@@ -32,7 +32,7 @@ func (r *replyRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Ru
 // return address, so the turn runs in a/b and answers in the chat.
 func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	rr := &replyRunner{srv: NewServer(db, nil, dl, nil, 0, ""), t: t}
 	loop := NewLoop(db, rr, LoopConfig{})
 	t.Cleanup(loop.StopQueue)
@@ -81,7 +81,7 @@ func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 // failed-run retry must look there, not in the chat the run addressed.
 func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	db := memDB(t)
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			db := memDB(t)
-			srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+			srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)
 			}

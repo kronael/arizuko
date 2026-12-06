@@ -433,8 +433,8 @@ func TestRouteMissOnboardingFailureSurfaces(t *testing.T) {
 	loop := NewLoop(db, nopRunner{}, LoopConfig{OnboardingEnabled: true})
 	loop.StopQueue()
 	loop.SetOnbodClient(&fakeOnbod{insertErr: context.DeadlineExceeded})
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = db.PutMessage(core.Message{ID: "q2", ChatJID: "telegram:user/8", Sender: "u",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 

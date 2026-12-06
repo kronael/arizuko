@@ -59,7 +59,7 @@ func routdResources(s *Server) []resreg.Resource {
 func testServer(t *testing.T) *Server {
 	t.Helper()
 	db := memDB(t)
-	return NewServer(db, nil, &recDeliverer{}, fakeVerifier{}, 0, "")
+	return NewServer(db, nil, &recChannel{}, fakeVerifier{}, 0, "")
 }
 
 // TestResourceEndpoints_SingleSource pins the shared identity (resreg/README.md): every

@@ -752,7 +752,7 @@ func recordOutboundFailure(routd RoutdFns, db StoreFns, jid, text, folder, reply
 // putOutboundRow is the ONE writer of an MCP-originated outbound row. Both
 // outcomes go through it, so the delivered and undelivered shapes cannot drift.
 //
-// A verb whose Deliverer takes no idempotency key — voice, post and the social
+// A verb whose channel call takes no idempotency key — voice, post and the social
 // verbs — passes msgID="" and the row mints its own id: there is nothing for it
 // to have to match.
 func putOutboundRow(routd RoutdFns, db StoreFns, jid, text, platformID, folder, replyToID, threadRoot, msgID, status, verb, title string, failure *retry.Failure) (retry.Decision, error) {

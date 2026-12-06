@@ -172,7 +172,7 @@ func TestCheckTurnSocketBinding(t *testing.T) {
 // closes the same turn, and a duplicate submission sends nothing again.
 func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -223,7 +223,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db := memDB(t)
-			dl := &recDeliverer{}
+			dl := &recChannel{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)

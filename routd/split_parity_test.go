@@ -112,7 +112,7 @@ func TestSpawnKeepsFreshSession(t *testing.T) {
 // --- Behavior 5: self-routed dispatch cannot re-echo ----------------------
 // gated guarded a LocalChannel self-echo loop (sloth 2026-05-10). The split has
 // no LocalChannel: outbound is a bot row (stripped from triggers) delivered via
-// the Deliverer, and delegation (resolveTarget) refuses a self-target. This test
+// the Channels, and delegation (resolveTarget) refuses a self-target. This test
 // documents/guards that a folder cannot re-enqueue an inbound to itself.
 
 func TestSelfRoutedDispatchCannotReEcho(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 )
 
 func TestProgress_ReminderCountsParentCalls(t *testing.T) {
-	db, srv := newProgressTurn(t, &recDeliverer{}, "")
+	db, srv := newProgressTurn(t, &recChannel{}, "")
 	if err := turns.SetTurnAddressed(db.Store, "t1", false); err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestProgress_ReminderCountsParentCalls(t *testing.T) {
 	if send("0", "", "PostToolUse").Remind || send("child", "child", "PostToolUse").Remind {
 		t.Fatal("duplicate or child counted")
 	}
-	srv = NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv = NewServer(db, nil, &recChannel{}, nil, 0, "")
 	if !send("8", "", "PostToolUseFailure").Remind {
 		t.Fatal("eighth completion did not remind")
 	}
@@ -66,7 +66,7 @@ func TestProgress_ReminderTimeAndChecklist(t *testing.T) {
 }
 
 func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testing.T) {
-	db, srv := newProgressTurn(t, &recDeliverer{}, "")
+	db, srv := newProgressTurn(t, &recChannel{}, "")
 	for i := 0; i < 7; i++ {
 		raw := fmt.Sprintf(`{"hook_event_name":"PostToolUse","tool_name":"Read","session_id":"s","tool_use_id":%q,"tool_input":{}}`, fmt.Sprint(i))
 		ack, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Source: "claude", Snapshot: []byte(raw)})
@@ -74,7 +74,7 @@ func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testi
 			t.Fatalf("call %d: %+v %v", i, ack, err)
 		}
 	}
-	srv = NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv = NewServer(db, nil, &recChannel{}, nil, 0, "")
 	if _, err := srv.submitStatus(snapshot("list", "milestone")); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testi
 }
 
 func TestProgress_ReminderSurvivesFallbackEditFailure(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db := memDB(t)
 	seedTurn(t, db, "t1", map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute)), "addressed": "1"})
 	srv := NewServer(db, nil, dl, nil, 0, "")
@@ -120,7 +120,7 @@ func TestProgress_ReminderSurvivesFallbackEditFailure(t *testing.T) {
 func TestProgress_ReminderTimeAndCallRace(t *testing.T) {
 	db := memDB(t)
 	seedTurn(t, db, "t1", map[string]string{"folder": "demo", "chat_jid": progressJID, "state": "running", "started_at": core.TS(time.Now().Add(-4 * time.Minute))})
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	db.progress.Store("t1", &turnProgress{calls: map[string]bool{"1": true, "2": true, "3": true, "4": true, "5": true, "6": true, "7": true}, sources: make(map[string][]progressItem), seen: make(map[string]bool)})
 	raw := `{"hook_event_name":"PostToolUse","tool_name":"Read","session_id":"s","tool_use_id":"8","tool_input":{}}`
 	results := make(chan ipc.TurnStatusAck, 2)
@@ -150,7 +150,7 @@ func TestProgress_ReminderTimeAndCallRace(t *testing.T) {
 }
 
 func TestProgress_ExpiredTurnDropsStatusAndReminder(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := turns.SetTurnState(db.Store, "t1", schema.TurnExpired); err != nil {
 		t.Fatal(err)

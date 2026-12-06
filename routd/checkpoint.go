@@ -55,7 +55,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 	}
 	id := checkpointTurnID(tc.TurnID)
 	if _, exists := turns.TurnContextOf(l.db.Store, id); exists {
-		finishTurnLocked(l.db, l.deliver, tc.TurnID, endDone)
+		finishTurnLocked(l.db, l.channels, tc.TurnID, endDone)
 		return nil
 	}
 	count, err := l.continuationCount(tc)
@@ -67,7 +67,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 			cause: "Work stopped after eight continuations. Send a new message in this topic to resume."}); err != nil {
 			return err
 		}
-		finishTurnLocked(l.db, l.deliver, tc.TurnID, endDone)
+		finishTurnLocked(l.db, l.channels, tc.TurnID, endDone)
 		return nil
 	}
 	message, exists := messages.MessageByID(l.db.Store, tc.ChatJID, id)
@@ -116,6 +116,6 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 		l.q.waitingGroups = append(l.q.waitingGroups, key)
 	}
 	l.q.mu.Unlock()
-	finishTurnLocked(l.db, l.deliver, tc.TurnID, endDone)
+	finishTurnLocked(l.db, l.channels, tc.TurnID, endDone)
 	return nil
 }

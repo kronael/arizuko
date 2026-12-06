@@ -231,7 +231,7 @@ func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 	body := []byte(`{"type":"summary"}` + "\n")
 	projDir := seedParentSession(t, loop, db, folder, "", "main-uuid", body)
 
-	dl := &recDeliverer{pid: "152"}
+	dl := &recChannel{pid: "152"}
 	srv := NewServer(db, loop, dl, nil, 0, "")
 	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	threadTurn(t, db, "t1", folder, jid, jid+"/151")

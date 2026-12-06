@@ -26,7 +26,7 @@ func (r *holdRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 	return runedv1.RunOutcome{RunID: "run-hold", Outcome: runedv1.OutcomeOK}, nil
 }
 
-func hasTyping(dl *typingDeliverer, jid string, on bool) bool {
+func hasTyping(dl *typingChannel, jid string, on bool) bool {
 	for _, e := range dl.snapshot() {
 		if e.jid == jid && e.on == on {
 			return true
@@ -38,10 +38,10 @@ func hasTyping(dl *typingDeliverer, jid string, on bool) bool {
 // A message that waits behind another chat's run in the same folder shows
 // typing while it waits (BUGS L663), through the real queue.
 func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	runner := &holdRunner{started: make(chan string, 4), release: make(chan struct{})}
 	db := memDB(t)
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl, MaxAgents: 5})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl, MaxAgents: 5})
 	release := sync.OnceFunc(func() { close(runner.release) })
 	t.Cleanup(func() { release(); loop.StopQueue() })
 	srv := NewServer(db, loop, dl, nil, 0, "https://example.test")
@@ -83,7 +83,7 @@ func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
 // A chat that stops waiting without a run (its batch is dropped) must not
 // keep the indicator on.
 func TestTyping_ParkedChatDroppedClears(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	db, srv := newTypingRoutd(t, &stubRunner{t: t}, dl)
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
@@ -101,7 +101,7 @@ func TestTyping_ParkedChatDroppedClears(t *testing.T) {
 // no run follows until a probe passes. A hold on another folder does not
 // silence it.
 func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	db, srv := newTypingRoutd(t, &stubRunner{t: t}, dl)
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
@@ -135,7 +135,7 @@ func seedThreadMsg(t *testing.T, db *DB, srv *Server, jid, topic string) {
 	appendAccepted(t, srv, jid)
 }
 
-func hasTypingIn(dl *typingDeliverer, jid, topic string, on bool) bool {
+func hasTypingIn(dl *typingChannel, jid, topic string, on bool) bool {
 	for _, e := range dl.snapshot() {
 		if e.jid == jid && e.topic == topic && e.on == on {
 			return true
@@ -148,7 +148,7 @@ func hasTypingIn(dl *typingDeliverer, jid, topic string, on bool) bool {
 // types in the root, the waiting message in its thread, and the root turn's
 // stop leaves the thread's indicator on (BUGS L882).
 func TestTyping_WaitingThreadSurvivesRootTurnStop(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	db, srv := newTypingRoutd(t, &stubRunner{t: t}, dl)
 	const jid, thread = "slack:T/C/U1", "th-1"
 	seedThreadMsg(t, db, srv, jid, thread)
@@ -172,7 +172,7 @@ func TestTyping_WaitingThreadSurvivesRootTurnStop(t *testing.T) {
 
 // A thread turn types and stops in its thread, never in the chat root.
 func TestTyping_ThreadTurnTypesInItsThread(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	sr := &stubRunner{t: t}
 	db, srv := newTypingRoutd(t, sr, dl)
 	sr.srv = srv

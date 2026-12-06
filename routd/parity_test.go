@@ -138,8 +138,8 @@ func TestGroupBySenderBatching(t *testing.T) {
 // a subsequent bare message routes to the pinned group (gated handleStickyCommand).
 func TestStickyNavConsumed(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "child"})
 	// the chat routes to demo via the route table; sticky-nav runs post-resolve
@@ -171,8 +171,8 @@ func TestStickyNavConsumed(t *testing.T) {
 // consumed (no turn). /chatid acks the jid (gated handleCommand subset).
 func TestSlashNewClearsSession(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = chats.SetSession(db.Store, "demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u", Content: "/new", Timestamp: time.Now().UTC()})
@@ -459,8 +459,8 @@ func TestGroupByTopicConsecutiveRuns(t *testing.T) {
 // the cleared session (gated cmdNew followup parity). A bare /new only clears.
 func TestSlashNewReinjectsFollowup(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = chats.SetSession(db.Store, "demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
@@ -543,7 +543,7 @@ func TestEngagementNormalizedOffEffectiveTopic(t *testing.T) {
 // the child folder JID the run addresses (gated deliverTo override parity).
 func TestDelegatedReplyReturnsToOrigin(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root/eng"})
 	// a delegated turn: the run addresses the child folder JID; return_to is the origin.
@@ -565,7 +565,7 @@ func TestDelegatedReplyReturnsToOrigin(t *testing.T) {
 // origin chat engaged a folder that doesn't own it.
 func TestDelegatedReplyEngagesDispatchChat(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, time.Hour, "") // non-zero engagement TTL
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root/eng"})
 	// dispatch chat = web:root/eng; the run returns to a different origin JID.

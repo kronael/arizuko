@@ -45,7 +45,7 @@ func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 // routd stands up the per-turn agent MCP socket in-process, and a real MCP
 // tools/call("reply") over that unix socket flows through buildMCPServer (grants
 // filter + authz) → the in-process RoutdFns.SendReply → recordOutbound → the
-// bot row is persisted AND the Deliverer is invoked. No docker, no federation —
+// bot row is persisted AND the Channels is invoked. No docker, no federation —
 // the same path a spawned agent drives, minus the container.
 func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
 	db := memDB(t)
@@ -61,7 +61,7 @@ func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deliver := &recDeliverer{pid: "pid-x"}
+	deliver := &recChannel{pid: "pid-x"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 
 	// Non-existent nested dir → also exercises ServeTurnMCP's mkdir.
@@ -169,7 +169,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 
 	// failSend is the live failure: the adapter posted and the response was
 	// lost, or it never posted at all. Either way routd owes a retry.
-	deliver := &recDeliverer{pid: "pid-x", failSend: true}
+	deliver := &recChannel{pid: "pid-x", failSend: true}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(
@@ -181,7 +181,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 
 	if _, errText := callToolOverSock(t, groupfolder.IpcSocket(ipcDir), "reply",
 		map[string]any{"chatJid": jid, "text": "hello"}); errText == "" {
-		t.Fatal("reply reported success though the Deliverer failed")
+		t.Fatal("reply reported success though the Channels failed")
 	}
 	sends := deliver.sentMsgs()
 	if len(sends) != 1 {
@@ -205,7 +205,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 			pending[0].ID, firstKey)
 	}
 
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: deliver})
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: deliver})
 	sweepNow(loop, time.Now().Add(2*time.Minute))
 
 	sends = deliver.sentMsgs()
@@ -227,7 +227,7 @@ func TestMCPFirstFailureKeepsThreadAndDue(t *testing.T) {
 	const jid = "slack:team/channel/c1"
 	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	threadTurn(t, db, "t1", "demo", jid, "root-9")
-	dl := &fakeDeliverer{sendErr: &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: errors.New("unavailable")}}
+	dl := &fakeChannel{sendErr: &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: errors.New("unavailable")}}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	bound := turnMCP{folder: "demo", chatJID: jid, turnID: "t1", trigger: "u1"}
 	sock := t.TempDir() + "/mcp.sock"

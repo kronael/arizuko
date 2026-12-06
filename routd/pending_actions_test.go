@@ -320,8 +320,8 @@ func TestListPendingActions_ExpiryFilteredAfterTransform(t *testing.T) {
 // and no dashboard link, even when WEB_HOST is set.
 func TestNotifyHeld_LikeIsTwoLinesAndThreeButtons(t *testing.T) {
 	d := memDB(t)
-	dl := &recDeliverer{}
-	srv := &Server{db: d, deliver: dl, webHost: "krons.fiu.wtf"}
+	dl := &recChannel{}
+	srv := &Server{db: d, channels: dl, webHost: "krons.fiu.wtf"}
 	if err := addACLRow(d, core.ACLRow{
 		Principal: "folder:atlas", Action: auth.HoldPrefix + "like",
 		Scope: "atlas", Effect: "allow",

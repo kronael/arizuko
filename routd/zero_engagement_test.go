@@ -32,7 +32,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 				if _, err := turns.OpenTurnContext(db.Store, "turn", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
-				srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, 0, "")
+				srv := NewServer(db, nil, &recChannel{pid: "answer"}, nil, 0, "")
 				{
 					ipcDir := filepath.Join(t.TempDir(), "ipc")
 					stop, err := srv.ServeTurnMCP(turnMCP{folder: folder, chatJID: jid, topic: topic, turnID: "turn", trigger: "user"}, ipcDir)
@@ -78,7 +78,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 			if _, err := turns.OpenTurnContext(db.Store, "turn", folder, topic, jid, "user", "", nil); err != nil {
 				t.Fatal(err)
 			}
-			srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, 0, "")
+			srv := NewServer(db, nil, &recChannel{pid: "answer"}, nil, 0, "")
 			{
 				ipcDir := filepath.Join(t.TempDir(), "ipc")
 				stop, err := srv.ServeTurnMCP(turnMCP{folder: folder, chatJID: jid, topic: topic, turnID: "turn", trigger: "user"}, ipcDir)

@@ -22,6 +22,13 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
+// sendVia is POST /v1/outbound's send: text pinned to a named adapter.
+func sendVia(chs Channels, pin, jid, text string) (string, error) {
+	return sendOn(chs, pin, jid, func(ch Channel) (string, error) {
+		return ch.SendOptionsCtx(context.Background(), jid, text, nil, "", "", "", "", "")
+	})
+}
+
 // fakeAdapter is a minimal platform adapter: it records /send hits and returns
 // a platform id. Capabilities default to send_text so chanreg.Send proceeds.
 type fakeAdapter struct {
@@ -89,15 +96,15 @@ func registerAdapter(t *testing.T, reg *chanreg.Registry, name, url string, pref
 	}
 }
 
-// TestDelivererSendsToResolvedAdapter: a registered adapter owning the jid
+// TestChannelsSendsToResolvedAdapter: a registered adapter owning the jid
 // prefix receives the Send (ForJID resolution, no inbound source).
-func TestDelivererSendsToResolvedAdapter(t *testing.T) {
+func TestChannelsSendsToResolvedAdapter(t *testing.T) {
 	a := newFakeAdapter(t, "pid-1")
 	reg := chanreg.New()
 	registerAdapter(t, reg, "slakd", a.srv.URL, "slack:T1/")
-	d := newChanDeliverer(reg, nil, nil) // nil lookupSource → ForJID only
+	d := NewChannels(reg, nil, nil) // nil lookupSource → ForJID only
 
-	pid, err := d.Send("slack:T1/C/U", "hi", "", "", "", "out-1", "")
+	pid, err := sendText(d, "slack:T1/C/U", "hi", "", "", "", "out-1", "")
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -112,10 +119,10 @@ func TestDelivererSendsToResolvedAdapter(t *testing.T) {
 	}
 }
 
-// TestDelivererResolutionOrder: two adapters both own the prefix; the inbound
+// TestChannelsResolutionOrder: two adapters both own the prefix; the inbound
 // source (lookupSource) wins over the ForJID prefix scan, matching gated's
 // order (latest inbound source → registry Resolve/ForJID).
-func TestDelivererResolutionOrder(t *testing.T) {
+func TestChannelsResolutionOrder(t *testing.T) {
 	first := newFakeAdapter(t, "from-first")
 	source := newFakeAdapter(t, "from-source")
 	reg := chanreg.New()
@@ -125,8 +132,8 @@ func TestDelivererResolutionOrder(t *testing.T) {
 	registerAdapter(t, reg, "zzz", source.srv.URL, "slack:T1/")
 
 	// lookupSource pins the jid to the "zzz" adapter (latest inbound source).
-	d := newChanDeliverer(reg, nil, func(string) string { return "zzz" })
-	if _, err := d.Send("slack:T1/C/U", "hi", "", "", "", "k", ""); err != nil {
+	d := NewChannels(reg, nil, func(string) string { return "zzz" })
+	if _, err := sendText(d, "slack:T1/C/U", "hi", "", "", "", "k", ""); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	if source.count() != 1 || first.count() != 0 {
@@ -134,23 +141,23 @@ func TestDelivererResolutionOrder(t *testing.T) {
 	}
 }
 
-func TestDelivererNoChannel(t *testing.T) {
+func TestChannelsNoChannel(t *testing.T) {
 	reg := chanreg.New()
-	d := newChanDeliverer(reg, nil, nil)
-	if _, err := d.Send("telegram:42", "hi", "", "", "", "k", ""); err == nil {
+	d := NewChannels(reg, nil, nil)
+	if _, err := sendText(d, "telegram:42", "hi", "", "", "", "k", ""); err == nil {
 		t.Fatal("send to unowned jid returned nil error")
 	}
 }
 
-// TestDelivererDisabledChannel: a jid whose prefix is in SEND_DISABLED_CHANNELS
+// TestChannelsDisabledChannel: a jid whose prefix is in SEND_DISABLED_CHANNELS
 // is a silent no-op success — the adapter is never hit.
-func TestDelivererDisabledChannel(t *testing.T) {
+func TestChannelsDisabledChannel(t *testing.T) {
 	a := newFakeAdapter(t, "pid")
 	reg := chanreg.New()
 	registerAdapter(t, reg, "slakd", a.srv.URL, "slack:T1/")
-	d := newChanDeliverer(reg, []string{"slack"}, nil)
+	d := NewChannels(reg, []string{"slack"}, nil)
 
-	pid, err := d.Send("slack:T1/C/U", "hi", "", "", "", "k", "")
+	pid, err := sendText(d, "slack:T1/C/U", "hi", "", "", "", "k", "")
 	if err != nil || pid != "" {
 		t.Fatalf("disabled send pid=%q err=%v want \"\",nil", pid, err)
 	}
@@ -159,22 +166,24 @@ func TestDelivererDisabledChannel(t *testing.T) {
 	}
 }
 
-// TestDelivererDisabledAllowsReactions locks the "block messaging, allow
+// TestChannelsDisabledAllowsReactions locks the "block messaging, allow
 // reactions" contract: SEND_DISABLED_CHANNELS suppresses Send/Document/Post for a
 // channel but NOT React — reactions stay live. (Matches gated, where canSendToJID
 // gates messaging but socialDo/Like bypasses it; the operator policy is "reactions
 // I'll allow, just messaging".)
-func TestDelivererDisabledAllowsReactions(t *testing.T) {
+func TestChannelsDisabledAllowsReactions(t *testing.T) {
 	a := newFakeAdapter(t, "pid-1")
 	reg := chanreg.New()
 	registerAdapter(t, reg, "discd", a.srv.URL, "discord:")
-	d := newChanDeliverer(reg, []string{"discord"}, nil)
+	d := NewChannels(reg, []string{"discord"}, nil)
 
 	// messaging suppressed (silent no-op, adapter untouched)
-	if pid, err := d.Send("discord:g/c", "hi", "", "", "", "k1", ""); pid != "" || err != nil {
+	if pid, err := sendText(d, "discord:g/c", "hi", "", "", "", "k1", ""); pid != "" || err != nil {
 		t.Fatalf("disabled Send pid=%q err=%v want \"\",nil", pid, err)
 	}
-	if _, err := d.Post("discord:g/c", "post", nil); err != nil {
+	if _, err := sendOn(d, "", "discord:g/c", func(ch Channel) (string, error) {
+		return ch.Post(context.Background(), "discord:g/c", "post", nil)
+	}); err != nil {
 		t.Fatalf("disabled Post err=%v want nil (no-op)", err)
 	}
 	if n := a.count(); n != 0 {
@@ -182,7 +191,11 @@ func TestDelivererDisabledAllowsReactions(t *testing.T) {
 	}
 
 	// reactions allowed (adapter IS hit even though the channel is send-disabled)
-	if err := d.React("discord:g/c", "ts-1", "👍"); err != nil {
+	ch, err := channelOf(d, "discord:g/c")
+	if err == nil {
+		err = ch.Like(context.Background(), "discord:g/c", "ts-1", "👍")
+	}
+	if err != nil {
 		t.Fatalf("React on disabled channel errored: %v", err)
 	}
 	if n := a.reactCount(); n != 1 {
@@ -190,23 +203,23 @@ func TestDelivererDisabledAllowsReactions(t *testing.T) {
 	}
 }
 
-// TestDelivererResolvesCurrentEntry: the Deliverer caches no channel, so a
+// TestChannelsResolvesCurrentEntry: the Channels caches no channel, so a
 // re-registration that moves an adapter's URL takes effect on the very next
 // send. Registry.Register REPLACES the Entry value, so a cached channel would
 // have held the old URL and delivered to a dead address.
-func TestDelivererResolvesCurrentEntry(t *testing.T) {
+func TestChannelsResolvesCurrentEntry(t *testing.T) {
 	old := newFakeAdapter(t, "from-old")
 	moved := newFakeAdapter(t, "from-moved")
 	reg := chanreg.New()
 	registerAdapter(t, reg, "slakd", old.srv.URL, "slack:T1/")
-	d := newChanDeliverer(reg, nil, nil)
+	d := NewChannels(reg, nil, nil)
 
-	if _, err := d.Send("slack:T1/C/U", "first", "", "", "", "k1", ""); err != nil {
+	if _, err := sendText(d, "slack:T1/C/U", "first", "", "", "", "k1", ""); err != nil {
 		t.Fatalf("send before move: %v", err)
 	}
 	// The adapter re-registers at a new URL (a restart on a new host/port).
 	registerAdapter(t, reg, "slakd", moved.srv.URL, "slack:T1/")
-	if _, err := d.Send("slack:T1/C/U", "second", "", "", "", "k2", ""); err != nil {
+	if _, err := sendText(d, "slack:T1/C/U", "second", "", "", "", "k2", ""); err != nil {
 		t.Fatalf("send after move: %v", err)
 	}
 	if old.count() != 1 || moved.count() != 1 {
@@ -214,16 +227,16 @@ func TestDelivererResolvesCurrentEntry(t *testing.T) {
 	}
 }
 
-// TestServerWiresDelivererViaRegistry is the end-to-end channel→Deliverer path:
+// TestServerWiresChannelsViaRegistry is the end-to-end channel→Channels path:
 // register an adapter through the HTTP surface, then a turn reply resolves it
-// and delivers (the flip-blocker: production must wire a non-nil Deliverer).
-func TestServerWiresDelivererViaRegistry(t *testing.T) {
+// and delivers (the flip-blocker: production must wire a non-nil Channels).
+func TestServerWiresChannelsViaRegistry(t *testing.T) {
 	t.Setenv("CHANNEL_REGISTER_ALLOW_PUBLIC", "1")
 	a := newFakeAdapter(t, "1716.0042")
 	db := memDB(t)
 
 	reg := chanreg.New()
-	srv := NewServer(db, nil, NewChannelDeliverer(reg, nil, db.LatestSource), nil, 0, "")
+	srv := NewServer(db, nil, NewChannels(reg, nil, db.LatestSource), nil, 0, "")
 	srv.SetChannelRegistry(reg)
 	h := srv.Handler()
 
@@ -256,7 +269,7 @@ func TestServerWiresDelivererViaRegistry(t *testing.T) {
 // adapter accounts (primary `telegram` plus a second bot) — before this, the
 // field decoded fine and was dropped on the floor, so the caller was silently
 // overridden by exactly the fallback it named a channel to avoid.
-func TestDelivererPinBeatsInboundSourceAndForJID(t *testing.T) {
+func TestChannelsPinBeatsInboundSourceAndForJID(t *testing.T) {
 	pinned := newFakeAdapter(t, "from-pinned")
 	source := newFakeAdapter(t, "from-source")
 	reg := chanreg.New()
@@ -264,17 +277,17 @@ func TestDelivererPinBeatsInboundSourceAndForJID(t *testing.T) {
 	registerAdapter(t, reg, "zzz", source.srv.URL, "slack:T1/")
 
 	// lookupSource says "zzz" — the pin must still win.
-	d := newChanDeliverer(reg, nil, func(string) string { return "zzz" })
-	if _, err := d.SendVia("aaa", "slack:T1/C/U", "hi"); err != nil {
-		t.Fatalf("SendVia: %v", err)
+	d := NewChannels(reg, nil, func(string) string { return "zzz" })
+	if _, err := sendVia(d, "aaa", "slack:T1/C/U", "hi"); err != nil {
+		t.Fatalf("pinned send: %v", err)
 	}
 	if pinned.count() != 1 || source.count() != 0 {
 		t.Fatalf("pin ignored: pinned=%d source=%d want 1,0", pinned.count(), source.count())
 	}
 
 	// An empty pin falls back to the inbound source, unchanged.
-	if _, err := d.SendVia("", "slack:T1/C/U", "hi again"); err != nil {
-		t.Fatalf("SendVia unpinned: %v", err)
+	if _, err := sendVia(d, "", "slack:T1/C/U", "hi again"); err != nil {
+		t.Fatalf("unpinned send: %v", err)
 	}
 	if source.count() != 1 {
 		t.Fatalf("empty pin did not fall back to the inbound source (source=%d)", source.count())
@@ -294,7 +307,7 @@ func TestOutboundHonoursChannelPin(t *testing.T) {
 	// lookupSource pins the fallback to "telegram" so the unpinned resolution is
 	// DETERMINISTIC: without this the ForJID prefix scan picks either adapter by
 	// map order and the assertion below would pass by luck.
-	deliver := NewChannelDeliverer(reg, nil, func(string) string { return "telegram" })
+	deliver := NewChannels(reg, nil, func(string) string { return "telegram" })
 	registerAdapter(t, reg, "telegram", other.srv.URL, "telegram:")
 	registerAdapter(t, reg, "telegram-rhias", pinned.srv.URL, "telegram:")
 
@@ -334,7 +347,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 	reg := chanreg.New()
 	// The inbound-source fallback knows telegram only, so a slack: jid has no
 	// adapter to resolve to.
-	deliver := NewChannelDeliverer(reg, nil, func(jid string) string {
+	deliver := NewChannels(reg, nil, func(jid string) string {
 		if strings.HasPrefix(jid, "telegram:") {
 			return "telegram"
 		}
@@ -427,7 +440,7 @@ func (s failOutboundWrite) GuardedBatch(ctx context.Context, checks []objstore.C
 func TestOutboundAcceptedSendSurvivesStoreFailure(t *testing.T) {
 	db := memDB(t)
 	db.setRaw(failOutboundWrite{db.raw()})
-	deliver := &recDeliverer{pid: "accepted"}
+	deliver := &recChannel{pid: "accepted"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	rec := doJSON(t, srv.Handler(), "POST", "/v1/outbound", "", apiv1.OutboundRequest{JID: "slack:channel", Text: "hello"})
 	if rec.Code != 200 {

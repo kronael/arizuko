@@ -104,8 +104,8 @@ func TestNotifyHeld_RecordsTheNoticeID(t *testing.T) {
 	waitForVerdict(t)
 
 	d := memDB(t)
-	dl := &recDeliverer{pid: "platform-77"}
-	srv := &Server{db: d, deliver: dl}
+	dl := &recChannel{pid: "platform-77"}
+	srv := &Server{db: d, channels: dl}
 	holdRule(t, d, "mcp:like", auth.EffectHoldBlock)
 	gate := srv.holdGate(turnMCP{folder: "atlas", chatJID: "tg:1", turnID: "t1"})
 
@@ -127,7 +127,7 @@ func TestNotifyHeld_RecordsTheNoticeID(t *testing.T) {
 // operator gate a typed command meets. No second resolution path exists.
 func TestReactionVerdict_RunsTheOrdinaryCommandPath(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	loop.deliver = &recDeliverer{}
+	loop.channels = &recChannel{}
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestReactionVerdict_RunsTheOrdinaryCommandPath(t *testing.T) {
 // the gate asks whether that person holds admin on the held call's folder.
 func TestReactionVerdict_BystanderIsRefused(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	loop.deliver = &recDeliverer{}
+	loop.channels = &recChannel{}
 	putHeldWithNotice(t, db, "ab12", "m7")
 
 	cmd := db.VerdictForReaction("tg:1", "m7", "✅")

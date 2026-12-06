@@ -19,7 +19,7 @@ import (
 )
 
 // lastAck returns the text of the most recent ack/Send delivered to the chat.
-func lastAck(t *testing.T, dl *recDeliverer) string {
+func lastAck(t *testing.T, dl *recChannel) string {
 	t.Helper()
 	if len(dl.sends) == 0 {
 		t.Fatal("no ack delivered")
@@ -44,8 +44,8 @@ func steerAs(l *Loop, chatJID, folder, sender, content string) bool {
 // TestCmdChatID: /chatid acks the chat jid verbatim (gated cmdChatID).
 func TestCmdChatID(t *testing.T) {
 	_, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	if !steerOne(loop, "tg:42", "demo", "/chatid") {
 		t.Fatal("/chatid not consumed")
 	}
@@ -64,8 +64,8 @@ func TestRouteMissChatID(t *testing.T) {
 	loop.StopQueue()
 	fo := &fakeOnbod{}
 	loop.SetOnbodClient(fo)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = db.PutMessage(core.Message{ID: "c1", ChatJID: "telegram:group/999", Sender: "u",
 		Content: "/chatid", Timestamp: time.Now().UTC(), Verb: "message"})
 
@@ -87,8 +87,8 @@ func TestRouteMissChatID(t *testing.T) {
 // count in gated's exact format (gateway.cmdPing).
 func TestCmdPing(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = chats.SetSession(db.Store, "demo", "", "sessionABCDEF")
 	if !steerOne(loop, "web:demo", "demo", "/ping") {
@@ -103,8 +103,8 @@ func TestCmdPing(t *testing.T) {
 // TestCmdPingNoSession: a folder without a session reports "session: none".
 func TestCmdPingNoSession(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = steerOne(loop, "web:demo", "demo", "/ping")
 	if !strings.Contains(lastAck(t, dl), "session: none") {
@@ -117,8 +117,8 @@ func TestCmdPingNoSession(t *testing.T) {
 // identical to runed answering killed:false.
 func TestCmdStop(t *testing.T) {
 	_, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	if !steerOne(loop, "tg:1", "demo", "/stop") {
 		t.Fatal("/stop not consumed")
 	}
@@ -147,8 +147,8 @@ func TestCmdStopKillsViaRuned(t *testing.T) {
 	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true, RunID: "run_x"}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 
 	if !steerOne(loop, "tg:1", "demo", "/stop") {
 		t.Fatal("/stop not consumed")
@@ -168,8 +168,8 @@ func TestCmdStopNoActiveViaRuned(t *testing.T) {
 	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: false}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 
 	_ = steerOne(loop, "tg:1", "demo", "/stop")
 	if got := lastAck(t, dl); got != "No active turn for this chat." {
@@ -183,8 +183,8 @@ func TestCmdStopNoActiveViaRuned(t *testing.T) {
 // not a folder position.
 func TestCmdStatusOperatorOnly(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	if !steerOne(loop, "web:demo", "demo", "/status") {
@@ -199,8 +199,8 @@ func TestCmdStatusOperatorOnly(t *testing.T) {
 // TestCmdStatusErroredCount: a chat flagged errored shows in /status counts.
 func TestCmdStatusErroredCount(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	_ = chats.MarkChatErrored(db.Store, "tg:99")
@@ -214,8 +214,8 @@ func TestCmdStatusErroredCount(t *testing.T) {
 // tenant now, not root) is denied.
 func TestCmdStatusPermissionDenied(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root/child"})
 	_ = steerOne(loop, "web:root/child", "root/child", "/status")
 	if got := lastAck(t, dl); got != `Permission denied: /status requires an operator grant (**); "u" has none.` {
@@ -226,8 +226,8 @@ func TestCmdStatusPermissionDenied(t *testing.T) {
 // TestCmdRootUsage: an operator's bare /root prompts usage (gateway.cmdRoot).
 func TestCmdRootUsage(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root/eng"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	_ = steerOne(loop, "web:root/eng", "root/eng", "/root")
@@ -240,8 +240,8 @@ func TestCmdRootUsage(t *testing.T) {
 // NO silent downgrade. Root is obtainable only by a `**` holder.
 func TestCmdRootDeniedNonOperator(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	if !steerOne(loop, "web:demo", "demo", "/root do a thing") {
 		t.Fatal("/root not consumed")
@@ -264,8 +264,8 @@ func TestCmdRootDeniedNonOperator(t *testing.T) {
 // sees a steered command, published the opposite cause in the chat (BUGS L333).
 func TestOperatorDenialNamesTheSender(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	// The grant names the WRONG platform id — a real, live principal, just not
 	// the one that talks here. This is what an operator cannot see from the chat.
@@ -300,8 +300,8 @@ func TestOperatorDenialNamesTheSender(t *testing.T) {
 // and registers the message for elevation, so the ensuing turn spawns root.
 func TestCmdRootElevates(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	if !steerOne(loop, "web:demo", "demo", "/root escalate this") {
@@ -328,8 +328,8 @@ func TestCmdRootElevates(t *testing.T) {
 // elevated on the next worker pass.
 func TestWorkerSteersRootCommand(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: "web:demo", Sender: "u",
@@ -364,8 +364,8 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 // shape, then reports the onbod federation gap (routd cannot mint invites).
 func TestCmdInviteFederation(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root"})
 
 	// non-operator → denied.
@@ -390,8 +390,8 @@ func TestCmdInviteFederation(t *testing.T) {
 // shape, then reports the onbod federation gap.
 func TestCmdGateFederation(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root"})
 
 	_ = steerOne(loop, "web:root", "root", "/gate list")
@@ -463,8 +463,8 @@ func (f *fakeOnbod) EnableGate(gate string, enabled bool) error {
 // redeemer picks a username under root.
 func TestCmdInviteFederated(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	fo := &fakeOnbod{}
 	loop.SetOnbodClient(fo)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root"})
@@ -483,8 +483,8 @@ func TestCmdInviteFederated(t *testing.T) {
 // reach onbod and ack the real result (no stub text).
 func TestCmdGateFederated(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	fo := &fakeOnbod{gates: []GateRow{{Gate: "*", LimitPerDay: 10, Enabled: true}}}
 	loop.SetOnbodClient(fo)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root"})
@@ -518,8 +518,8 @@ func TestCmdGateFederated(t *testing.T) {
 // is still CONSUMED, so a denial never leaks to the agent as a user message.
 func TestCmdApproveReject(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	if err := db.PutPendingAction(PendingAction{
 		ID: "a1", GroupFolder: "demo", Tool: "mcp:delete",
 	}); err != nil {
@@ -543,8 +543,8 @@ func TestCmdApproveReject(t *testing.T) {
 // enqueues the folder, so the ORIGINAL agent re-issues the call in its own turn.
 func TestCmdApproveOperatorResolves(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -573,8 +573,8 @@ func TestCmdApproveOperatorResolves(t *testing.T) {
 // stayed asleep (BUGS J5); nothing can do that now because nothing is written.
 func TestCmdApproveFromAnotherChatWakesNobody(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -604,8 +604,8 @@ func TestCmdApproveFromAnotherChatWakesNobody(t *testing.T) {
 // reports the failure rather than acking success into the operator's chat.
 func TestCmdApproveUnknownIDFailsLoudly(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -622,8 +622,8 @@ func TestCmdApproveUnknownIDFailsLoudly(t *testing.T) {
 // auto-creates a group.
 func TestDelegateToMissingFolderFailsLoudly(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "root"})
 
 	loop.delegate("root/ghost", "do the thing", "tg:1")
@@ -650,8 +650,8 @@ func TestDelegateToMissingFolderFailsLoudly(t *testing.T) {
 // exactly as before the auto-spawn removal.
 func TestDelegateToExistingChildStillWorks(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "rhias"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "rhias/nemo"})
 	if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "room=" + core.JidRoom("tg:555"), Target: "rhias/nemo"}); err != nil {
@@ -753,7 +753,7 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 			sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true, RunID: "run_x"}}
 			loop := NewLoop(db, sr, LoopConfig{})
 			loop.StopQueue()
-			loop.deliver = &recDeliverer{}
+			loop.channels = &recChannel{}
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
@@ -803,7 +803,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 		return runedv1.RunOutcome{Busy: true}, nil
 	}), LoopConfig{})
 	loop.StopQueue()
-	loop.deliver = &recDeliverer{}
+	loop.channels = &recChannel{}
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}

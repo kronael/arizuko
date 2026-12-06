@@ -61,15 +61,15 @@ func (a *holdAdapter) await(t *testing.T) map[string]any {
 	return first
 }
 
-// holdE2E wires a DB, a real chanreg-backed Deliverer and a Loop that share it,
+// holdE2E wires a DB, a real chanreg-backed Channels and a Loop that share it,
 // with `hold:mcp:like` blocking on folder atlas and `u` an operator.
 func holdE2E(t *testing.T, caps map[string]bool) (*DB, *Server, *Loop, *holdAdapter) {
 	t.Helper()
 	db, loop, _ := recLoop(t)
 	a, reg := newHoldAdapter(t, caps)
-	deliver := NewChannelDeliverer(reg, nil, nil)
-	loop.deliver = deliver
-	srv := &Server{db: db, deliver: deliver}
+	deliver := NewChannels(reg, nil, nil)
+	loop.channels = deliver
+	srv := &Server{db: db, channels: deliver}
 
 	holdRule(t, db, "mcp:like", auth.EffectHoldBlock)
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {

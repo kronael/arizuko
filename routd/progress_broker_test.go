@@ -9,7 +9,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 )
 
-func progressBroker(t *testing.T, dl *recDeliverer) (*DB, *Server, string) {
+func progressBroker(t *testing.T, dl *recChannel) (*DB, *Server, string) {
 	t.Helper()
 	dl.canThread = true
 	db, srv := newProgressTurn(t, dl, "")

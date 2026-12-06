@@ -292,7 +292,7 @@ func TestACLListEndpointIsOperatorOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := func(v Verifier) *httptest.ResponseRecorder {
-		h := NewServer(db, nil, &recDeliverer{}, v, 0, "").Handler()
+		h := NewServer(db, nil, &recChannel{}, v, 0, "").Handler()
 		return doJSON(t, h, "GET", "/v1/acl?folder=team", "", nil)
 	}
 	for _, v := range []fakeVerifier{

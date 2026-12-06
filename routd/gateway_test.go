@@ -670,7 +670,7 @@ func TestCostSummaryNarrowsToTheCallersSubtree(t *testing.T) {
 		GroupsDir: t.TempDir(), GatewayURL: url, GatewayKey: "sk-master",
 	})
 	loop.StopQueue()
-	srv := NewServer(db, nil, &recDeliverer{},
+	srv := NewServer(db, nil, &recChannel{},
 		fakeVerifier{sub: "user:u", scope: []string{"cost:read:own_group"}, folder: "alice"}, 0, "")
 	srv.loop = loop
 	h := srv.Handler()

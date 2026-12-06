@@ -10,8 +10,8 @@ import "testing"
 // expired.
 func TestCmdApproveWorldOwnerResolvesOwnWorld(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	// Exactly the grant onbod.writeWorld writes for the creator of `atlas`.
 	addACL(t, db, "u", "admin", "atlas/**", "allow")
 	if err := db.PutPendingAction(PendingAction{
@@ -34,8 +34,8 @@ func TestCmdApproveWorldOwnerResolvesOwnWorld(t *testing.T) {
 // cannot answer a hold in a world they hold nothing on.
 func TestCmdApproveOutsideOwnWorldRefused(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	addACL(t, db, "u", "admin", "atlas/**", "allow")
 	if err := db.PutPendingAction(PendingAction{
 		ID: "a1", GroupFolder: "borg/desk", Tool: "mcp:delete", ChatJID: "tg:held",

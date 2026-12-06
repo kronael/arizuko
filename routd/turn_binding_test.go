@@ -59,7 +59,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			dl := &recDeliverer{}
+			dl := &recChannel{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
 			if _, err := turns.OpenTurnContext(db.Store, "bound", "demo", "", "tg:1", "u1", "", nil); err != nil {
 				t.Fatal(err)

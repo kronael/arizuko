@@ -27,8 +27,8 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
-// recDeliverer records every egress call and optionally fails Send.
-type recDeliverer struct {
+// recChannel records every egress call and optionally fails Send.
+type recChannel struct {
 	// mu guards sends. The hold fixture runs its gate on its own goroutine —
 	// that is what a hold IS — so the notice lands from there while the test
 	// reads it, and the read used to find an empty slice (index out of range on
@@ -58,7 +58,7 @@ type recDeliverer struct {
 	// chanlib.ErrPermanent error — the platform refuses the message for good.
 	permIdem string
 	pid      string
-	// viaChannels records the explicit adapter pin of every SendVia call
+	// viaChannels records every explicit adapter pin a resolve carried
 	// (ROUTING.md: the explicit pin comes first).
 	viaChannels []string
 	// roundDones records every RoundDone call's chat JID (the SSE subscriber
@@ -75,7 +75,7 @@ type recDeliverer struct {
 
 // sentMsgs is the safe read of what landed: the gate appends from another
 // goroutine, so a test that touched the slice directly would race it.
-func (d *recDeliverer) sentMsgs() []sentMsg {
+func (d *recChannel) sentMsgs() []sentMsg {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return append([]sentMsg(nil), d.sends...)
@@ -96,9 +96,21 @@ type sentEdit struct {
 	threadID                 string
 }
 
-func (d *recDeliverer) Send(jid, text, replyTo, threadID, threadRoot, idem string, _ string) (string, error) {
+// Channel answers this one fake for every jid; a pin is recorded so a test can
+// assert which adapter an explicit `channel` selected.
+func (d *recChannel) Channel(pin, _ string) (Channel, bool) {
+	if pin != "" {
+		d.mu.Lock()
+		d.viaChannels = append(d.viaChannels, pin)
+		d.mu.Unlock()
+	}
+	return d, false
+}
+
+func (d *recChannel) SendOptionsCtx(_ context.Context, jid, text string, options []chanlib.Option,
+	replyTo, threadID, threadRoot, idem, _ string) (string, error) {
 	d.mu.Lock()
-	d.sends = append(d.sends, sentMsg{jid, text, replyTo, threadID, threadRoot, idem, nil})
+	d.sends = append(d.sends, sentMsg{jid, text, replyTo, threadID, threadRoot, idem, options})
 	d.mu.Unlock()
 	if d.permIdem != "" && idem == d.permIdem {
 		return "", fmt.Errorf("%w: status 400", chanlib.ErrPermanent)
@@ -112,43 +124,19 @@ func (d *recDeliverer) Send(jid, text, replyTo, threadID, threadRoot, idem strin
 	return d.pid, nil
 }
 
-// SendOptions records the pickable answers alongside the text so a test can
-// assert what a reader is actually offered.
-func (d *recDeliverer) SendOptions(jid, text string, options []chanlib.Option, threadID, idem string) (string, error) {
-	id, err := d.Send(jid, text, "", threadID, "", idem, "")
-	// Send appends under the lock and releases it, so stamping the options back
-	// onto that row is a second write and needs the lock again. The hold notice
-	// is delivered through THIS method, and it is the one a waiting test reads.
-	// The index panics on an empty slice, and a panic between Lock and Unlock
-	// holds the mutex for good — every later Send then blocks and the package
-	// dies on the test timeout instead of failing this one test.
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.sends[len(d.sends)-1].options = options
-	return id, err
-}
-
-// SendVia records the pin alongside the send so a test can assert which adapter
-// an explicit `channel` selected.
-func (d *recDeliverer) SendVia(channel, jid, text string) (string, error) {
-	d.mu.Lock()
-	d.viaChannels = append(d.viaChannels, channel)
-	d.mu.Unlock()
-	return d.Send(jid, text, "", "", "", "", "")
-}
-func (d *recDeliverer) React(_, _, _ string) error {
+func (d *recChannel) Like(_ context.Context, _, _, _ string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.reacts++
 	return nil
 }
-func (d *recDeliverer) Edit(jid, platformID, content, threadID string) error {
+func (d *recChannel) Edit(_ context.Context, jid, platformID, content, threadID string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.edits = append(d.edits, sentEdit{jid, platformID, content, threadID})
 	return d.editErr
 }
-func (d *recDeliverer) HasCapability(_, capability string) bool {
+func (d *recChannel) HasCap(capability string) bool {
 	switch capability {
 	case "edit":
 		return !d.noEdit
@@ -160,56 +148,58 @@ func (d *recDeliverer) HasCapability(_, capability string) bool {
 	}
 	return d.canThread && (capability == "thread_root" || capability == "thread_id")
 }
-func (d *recDeliverer) Delete(jid, platformID, threadID string) error {
+func (d *recChannel) Delete(_ context.Context, jid, platformID, threadID string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.deletes = append(d.deletes, sentEdit{jid: jid, platformID: platformID, threadID: threadID})
 	return d.deleteErr
 }
-func (d *recDeliverer) Pin(_, _ string) error           { return nil }
-func (d *recDeliverer) Unpin(_, _ string, _ bool) error { return nil }
-func (d *recDeliverer) Typing(jid, topic string, on bool) error {
+func (d *recChannel) Pin(_ context.Context, _, _ string) error           { return nil }
+func (d *recChannel) Unpin(_ context.Context, _, _ string, _ bool) error { return nil }
+func (d *recChannel) Typing(jid, topic string, on bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.typings = append(d.typings, typingEvent{jid, topic, on})
 	return nil
 }
-func (d *recDeliverer) Document(jid, _, _, _, replyTo, threadID, idem, threadRoot string, _ string) (string, error) {
+func (d *recChannel) SendFile(jid, _, _, _, replyTo, threadID, idem, threadRoot string, _ string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.docs = append(d.docs, sentMsg{jid: jid, replyTo: replyTo, threadID: threadID, threadRoot: threadRoot, idem: idem})
 	return d.pid, nil
 }
-func (d *recDeliverer) SendVoice(jid, audioPath, caption, threadID, threadRoot string, _ string) (string, error) {
+func (d *recChannel) SendVoice(jid, audioPath, caption, threadID, threadRoot string, _ string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.voices = append(d.voices, sentVoice{jid, audioPath, caption, threadID, threadRoot})
 	return d.pid, nil
 }
-func (d *recDeliverer) Post(_, _ string, _ []string) (string, error) {
+func (d *recChannel) Post(_ context.Context, _, _ string, _ []string) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.posts++
 	return d.pid, nil
 }
-func (d *recDeliverer) Forward(_, _, _ string) (string, error) { return d.pid, nil }
-func (d *recDeliverer) Quote(_, _, _ string) (string, error)   { return d.pid, nil }
-func (d *recDeliverer) Repost(_, _ string) (string, error)     { return d.pid, nil }
-func (d *recDeliverer) Dislike(_, _ string) error {
+func (d *recChannel) Forward(_ context.Context, _, _, _ string) (string, error) { return d.pid, nil }
+func (d *recChannel) Quote(_ context.Context, _, _, _ string) (string, error)   { return d.pid, nil }
+func (d *recChannel) Repost(_ context.Context, _, _ string) (string, error)     { return d.pid, nil }
+func (d *recChannel) Dislike(_ context.Context, _, _ string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.dislikes++
 	return nil
 }
-func (d *recDeliverer) SetSuggestions(_ string, _ []core.PanePrompt) error { return nil }
-func (d *recDeliverer) SetName(_, _ string) error                          { return nil }
-func (d *recDeliverer) RoundDone(chatJID, _, _, _ string) error {
+func (d *recChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePrompt) error {
+	return nil
+}
+func (d *recChannel) SetName(_ context.Context, _, _ string) error { return nil }
+func (d *recChannel) PostRoundDone(chatJID, _, _, _ string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.roundDones = append(d.roundDones, chatJID)
 	return nil
 }
-func (d *recDeliverer) FetchHistory(_ string, _ time.Time, _ int) ([]byte, error) {
+func (d *recChannel) FetchHistory(_ context.Context, _ string, _ time.Time, _ int) ([]byte, error) {
 	return d.history, d.historyErr
 }
 
@@ -226,7 +216,7 @@ func (e errSendT) HTTPStatusCode() int { return 503 }
 // user sees progress during a long turn instead of nothing until the end.
 func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -265,7 +255,7 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 // instead of appending a new notice — a live checklist that updates in place.
 func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -295,7 +285,7 @@ func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 // not ErrUnsupported) is returned, NOT silently re-posted as a duplicate.
 func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{editErr: errSend}
+	dl := &recChannel{editErr: errSend}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -322,7 +312,7 @@ func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 // status would lose its prose). A genuine reply row still counts.
 func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -415,11 +405,11 @@ func TestDispatchShipsUserSecrets(t *testing.T) {
 func TestRunErrorMarksAndNotifies(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "boom", Terminal: true}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	_ = db.PutMessage(core.Message{ID: "e", ChatJID: "slack:T/C/U", Sender: "u1",
@@ -452,13 +442,13 @@ func TestRunErrorMarksAndNotifies(t *testing.T) {
 func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	var attempts int
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		attempts++
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "boom"}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	_ = db.PutMessage(core.Message{ID: "r1", ChatJID: "slack:T/C/U", Sender: "u1",
@@ -509,14 +499,14 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	const cause = "Container exited with code 125: pull access denied for arizuko-ant"
 	var attempts int
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		attempts++
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: cause, Terminal: true}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	_ = db.PutMessage(core.Message{ID: "tm1", ChatJID: "slack:T/C/U", Sender: "u1",
@@ -549,11 +539,11 @@ func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "boom"}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	_ = db.PutMessage(core.Message{ID: "r2", ChatJID: "slack:T/C/U", Sender: "u1",
@@ -583,13 +573,13 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 func TestGhostGroup_RefusesUnregistered(t *testing.T) {
 	db := memDB(t)
 	// No PutGroup: "ghost" is routed but unregistered.
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	spawned := false
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		spawned = true
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "ghost"}})
 	_ = db.PutMessage(core.Message{ID: "g1", ChatJID: "slack:T/C/U", Sender: "u1",
@@ -703,8 +693,8 @@ func TestReactionTopicInheritance(t *testing.T) {
 // poll-reconciled).
 func TestOutboundRetryRedispatchesAndFails(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{pid: "pid-x"}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{pid: "pid-x"}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 
 	now := time.Now().UTC()
 	// The rows are appended oldest first, because an append takes the chat's
@@ -749,8 +739,8 @@ func TestOutboundRetryFailureKeepsRowPendingAndContinues(t *testing.T) {
 	db := memDB(t)
 	// PendingOutbound orders by timestamp ASC, so the older 'dead' row is the
 	// head of the batch — exactly the position that used to block the rest.
-	dl := &recDeliverer{failIdem: "dead"}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{failIdem: "dead"}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 
 	now := time.Now().UTC()
 	_ = feeds.PutOutbound(context.Background(), db.Store, core.Message{ID: "dead", ChatJID: "slack:T/C/U", Sender: "demo",
@@ -833,8 +823,8 @@ func TestRoundDoneKeysOnChatJID(t *testing.T) {
 	// A routing rule maps the web submission JID to a DIFFERENT target group.
 	doSetRoutes(t, db, []core.Route{{Match: "platform=web", Target: "bob"}})
 
-	dl := &recDeliverer{}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 	loop.StopQueue()
 	srv := NewServer(db, loop, dl, nil, 0, "")
 	loop.BindServer(srv)
@@ -862,8 +852,8 @@ func TestRoundDoneHookJIDVerbatim(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
 
-	dl := &recDeliverer{}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 	loop.StopQueue()
 	srv := NewServer(db, loop, dl, nil, 0, "")
 	loop.BindServer(srv)
@@ -1184,14 +1174,14 @@ func TestCleanRunClearsTheErroredFlag(t *testing.T) {
 		t.Fatalf("precondition: errored chats = %+v (err=%v), want one", errored, err)
 	}
 
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		if _, err := turns.RecordTurnResult(db.Store, string(req.Folder), req.TurnID, "session", "success", "", turns.TurnUsage{}); err != nil {
 			t.Fatal(err)
 		}
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
@@ -1231,13 +1221,13 @@ func awaitCond(t *testing.T, what string, cond func() bool) {
 	t.Fatal(what)
 }
 
-// waitSends blocks until the deliverer has recorded at least n sends. It is the
+// waitSends blocks until the channel has recorded at least n sends. It is the
 // happens-before a test needs before it reads `sends` directly: a gate on its
 // own goroutine delivers after it records the held row, so waiting for the row
 // is not waiting for the notice.
-func (d *recDeliverer) waitSends(t *testing.T, n int) {
+func (d *recChannel) waitSends(t *testing.T, n int) {
 	t.Helper()
-	awaitCond(t, fmt.Sprintf("the deliverer never recorded %d sends", n), func() bool {
+	awaitCond(t, fmt.Sprintf("the channel never recorded %d sends", n), func() bool {
 		return len(d.sentMsgs()) >= n
 	})
 }
@@ -1263,13 +1253,13 @@ func invalidGroupAgentFailsOnce(t *testing.T, agent string) {
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"agent":` + agent + `}`}}); err != nil {
 		t.Fatal(err)
 	}
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	attempts := 0
 	runner := runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		attempts++
 		return runedv1.RunOutcome{}, nil
 	})
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	if err := db.PutMessage(core.Message{ID: "bad-agent", ChatJID: "slack:T/C/U", Sender: "u1", Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"}); err != nil {

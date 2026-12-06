@@ -12,7 +12,7 @@ import (
 )
 
 // The channel-registration surface: adapters register their egress URL +
-// owned jid prefixes, and routd's Deliverer resolves them on the way out. The
+// owned jid prefixes, and routd's Channels resolves them on the way out. The
 // registry is in-memory, so adapters re-register on routd restart (chanlib
 // retries on 401).
 

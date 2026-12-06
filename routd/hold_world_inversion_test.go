@@ -41,8 +41,8 @@ func TestWorld_HoldsWhatTheOwnerShouldSeeAndRunsTheRest(t *testing.T) {
 	waitForVerdict(t)
 
 	d := memDB(t)
-	dl := &recDeliverer{}
-	srv := &Server{db: d, deliver: dl}
+	dl := &recChannel{}
+	srv := &Server{db: d, channels: dl}
 	worldFolder(t, d, "atlas")
 	// The world's creator, exactly as onbod grants them.
 	addACL(t, d, "owner", "admin", "atlas/**", acl.EffectAllow)
@@ -56,7 +56,7 @@ func TestWorld_HoldsWhatTheOwnerShouldSeeAndRunsTheRest(t *testing.T) {
 	}()
 	id := awaitHeldID(t, d)
 	// The gate records the row and THEN delivers the notice, so waiting for the
-	// row is not waiting for the notice. awaitNotice takes the deliverer's lock,
+	// row is not waiting for the notice. awaitNotice takes the channel's lock,
 	// which is what makes the read below safe as well as non-empty.
 	awaitNotice(t, dl)
 	awaitNoticeRecorded(t, d, id)
@@ -69,7 +69,7 @@ func TestWorld_HoldsWhatTheOwnerShouldSeeAndRunsTheRest(t *testing.T) {
 	}
 
 	// The owner answers with the ordinary chat command.
-	loop := &Loop{db: d, deliver: dl}
+	loop := &Loop{db: d, channels: dl}
 	loop.cmdResolveHold("tg:1", "atlas", id, "owner", PendingApproved, false)
 
 	// held=false is the gate telling ipc to run the call.

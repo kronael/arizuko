@@ -12,8 +12,8 @@ import (
 
 func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
 	db := memDB(t)
-	dl := &recDeliverer{pid: "pid-x"}
-	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
+	dl := &recChannel{pid: "pid-x"}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
 
 	now := time.Now().UTC()
 	owed := core.Message{ID: "once-failed", ChatJID: "slack:T/C/U", Sender: "demo",

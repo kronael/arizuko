@@ -115,10 +115,10 @@ func TestContractRoundTrip(t *testing.T) {
 }
 
 // TestTurnReplyAppendsAndDelivers checks the sole appender writes the bot row
-// and delivers via the Deliverer, stamping the platform id on the row.
+// and delivers via the Channels, stamping the platform id on the row.
 func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 	db := memDB(t)
-	dl := &fakeDeliverer{platformID: "1716.0042"}
+	dl := &fakeChannel{platformID: "1716.0042"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 
 	srv.replyForTest(t, "t1", "slack:T/C/U", "answer")
 	if dl.sends != 1 {
-		t.Fatalf("deliverer sends=%d want 1", dl.sends)
+		t.Fatalf("channel sends=%d want 1", dl.sends)
 	}
 	if countBots(t, db, "slack:T/C/U") != 1 {
 		t.Fatal("want exactly one bot row")
@@ -196,7 +196,7 @@ func TestRouteTokenRoundTrip(t *testing.T) {
 
 // --- helpers ---
 
-type fakeDeliverer struct {
+type fakeChannel struct {
 	platformID string
 	sends      int
 	docErr     error
@@ -205,47 +205,50 @@ type fakeDeliverer struct {
 	sendErr error
 }
 
-func (d *fakeDeliverer) Send(_, _, _, _, _, _ string, _ string) (string, error) {
+func (d *fakeChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *fakeChannel) SendOptionsCtx(_ context.Context, _, _ string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	d.sends++
 	if d.sendErr != nil {
 		return "", d.sendErr
 	}
 	return d.platformID, nil
 }
-func (d *fakeDeliverer) SendVia(_, _, _ string) (string, error) {
-	d.sends++
-	return d.platformID, nil
-}
-func (d *fakeDeliverer) SendOptions(_, _ string, _ []chanlib.Option, _, _ string) (string, error) {
-	d.sends++
-	return d.platformID, nil
-}
-func (d *fakeDeliverer) React(_, _, _ string) error       { return nil }
-func (d *fakeDeliverer) Edit(_, _, _, _ string) error     { return nil }
-func (d *fakeDeliverer) HasCapability(_, _ string) bool   { return false }
-func (d *fakeDeliverer) Delete(_, _, _ string) error      { return nil }
-func (d *fakeDeliverer) Pin(_, _ string) error            { return nil }
-func (d *fakeDeliverer) Unpin(_, _ string, _ bool) error  { return nil }
-func (d *fakeDeliverer) Typing(_, _ string, _ bool) error { return nil }
-func (d *fakeDeliverer) Document(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
+func (d *fakeChannel) Like(_ context.Context, _, _, _ string) error       { return nil }
+func (d *fakeChannel) Edit(_ context.Context, _, _, _, _ string) error    { return nil }
+func (d *fakeChannel) HasCap(string) bool                                 { return false }
+func (d *fakeChannel) Delete(_ context.Context, _, _, _ string) error     { return nil }
+func (d *fakeChannel) Pin(_ context.Context, _, _ string) error           { return nil }
+func (d *fakeChannel) Unpin(_ context.Context, _, _ string, _ bool) error { return nil }
+func (d *fakeChannel) Typing(_, _ string, _ bool) error                   { return nil }
+func (d *fakeChannel) SendFile(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
 	if d.docErr != nil {
 		return "", d.docErr
 	}
 	return d.platformID, nil
 }
-func (d *fakeDeliverer) SendVoice(_, _, _, _, _ string, _ string) (string, error) {
+func (d *fakeChannel) SendVoice(_, _, _, _, _ string, _ string) (string, error) {
 	return d.platformID, nil
 }
 
-func (d *fakeDeliverer) Post(_, _ string, _ []string) (string, error)       { return d.platformID, nil }
-func (d *fakeDeliverer) Forward(_, _, _ string) (string, error)             { return d.platformID, nil }
-func (d *fakeDeliverer) Quote(_, _, _ string) (string, error)               { return d.platformID, nil }
-func (d *fakeDeliverer) Repost(_, _ string) (string, error)                 { return d.platformID, nil }
-func (d *fakeDeliverer) Dislike(_, _ string) error                          { return nil }
-func (d *fakeDeliverer) SetSuggestions(_ string, _ []core.PanePrompt) error { return nil }
-func (d *fakeDeliverer) SetName(_, _ string) error                          { return nil }
-func (d *fakeDeliverer) RoundDone(_, _, _, _ string) error                  { return nil }
-func (d *fakeDeliverer) FetchHistory(_ string, _ time.Time, _ int) ([]byte, error) {
+func (d *fakeChannel) Post(_ context.Context, _, _ string, _ []string) (string, error) {
+	return d.platformID, nil
+}
+func (d *fakeChannel) Forward(_ context.Context, _, _, _ string) (string, error) {
+	return d.platformID, nil
+}
+func (d *fakeChannel) Quote(_ context.Context, _, _, _ string) (string, error) {
+	return d.platformID, nil
+}
+func (d *fakeChannel) Repost(_ context.Context, _, _ string) (string, error) {
+	return d.platformID, nil
+}
+func (d *fakeChannel) Dislike(_ context.Context, _, _ string) error { return nil }
+func (d *fakeChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePrompt) error {
+	return nil
+}
+func (d *fakeChannel) SetName(_ context.Context, _, _ string) error { return nil }
+func (d *fakeChannel) PostRoundDone(_, _, _, _ string) error        { return nil }
+func (d *fakeChannel) FetchHistory(_ context.Context, _ string, _ time.Time, _ int) ([]byte, error) {
 	return nil, fmt.Errorf("no history")
 }
 

@@ -9,7 +9,7 @@ import (
 )
 
 func TestDelegationPreservesExplicitForeignTarget(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	if _, err := turns.OpenTurnContext(db.Store, "delegated", "demo", "42", progressJID, "u1", "slack:T/C/origin", nil); err != nil {
 		t.Fatal(err)
@@ -52,12 +52,12 @@ func TestDelegationPreservesExplicitForeignTarget(t *testing.T) {
 		t.Fatalf("muted file id=%q topic=%q err=%v", id, topic, err)
 	}
 	if len(dl.sends) != 3 || len(dl.docs) != 1 {
-		t.Fatal("muted delegated creation reached deliverer")
+		t.Fatal("muted delegated creation reached the channel")
 	}
 }
 
 func TestCrossChatReplyUsesTargetMessageThread(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	const jid = "discord:guild/channel"
 	if err := chats.SetChatIsGroup(db.Store, jid, true); err != nil {

@@ -22,7 +22,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 				if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)
 				}
-				srv := NewServer(db, nil, &recDeliverer{}, nil, time.Hour, "")
+				srv := NewServer(db, nil, &recChannel{}, nil, time.Hour, "")
 				if _, err := turns.OpenTurnContext(db.Store, "old", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
@@ -82,7 +82,7 @@ func TestMemberCanDisengageOwnConversation(t *testing.T) {
 	if err := chats.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
-	srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, time.Hour, "")
+	srv := NewServer(db, nil, &recChannel{pid: "answer"}, nil, time.Hour, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc")
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: folder, chatJID: jid, turnID: "turn", trigger: "user"}, ipcDir)
 	if err != nil {

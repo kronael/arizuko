@@ -60,7 +60,7 @@ func (s chatQueryFailure) Query(ctx context.Context, q objstore.Query) ([]objsto
 }
 
 func TestChatThreadRepliesReadFailureAndExistingTopic(t *testing.T) {
-	db, srv := newProgressTurn(t, &recDeliverer{canThread: true}, "")
+	db, srv := newProgressTurn(t, &recChannel{canThread: true}, "")
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: schema.Chats, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: progressJID}, Attrs: map[string]string{"thread_replies": "invalid"}}); err != nil {
 		t.Fatal(err)

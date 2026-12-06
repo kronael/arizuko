@@ -40,7 +40,7 @@ func TestServeTurnMCP_RevokeAppliesToNextCallInSameTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deliver := &recDeliverer{pid: "pid-x"}
+	deliver := &recChannel{pid: "pid-x"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", folder)
 	stop, err := srv.ServeTurnMCP(

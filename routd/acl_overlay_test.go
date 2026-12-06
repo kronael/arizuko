@@ -155,7 +155,7 @@ func TestServeTurnMCP_OperatorDenyBlocksTool(t *testing.T) {
 	}
 	addACL(t, db, "folder:"+folder, "mcp:reply", "**", "deny")
 
-	srv := NewServer(db, nil, &recDeliverer{pid: "pid-x"}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{pid: "pid-x"}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", folder)
 	stop, err := srv.ServeTurnMCP(
 		turnMCP{folder: folder, chatJID: jid, turnID: "t1", trigger: "u1"}, ipcDir)
@@ -195,7 +195,7 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 	}
 	addACL(t, db, "folder:"+folder, "mcp:send", folder, "allow")
 
-	deliver := &recDeliverer{pid: "pid-x"}
+	deliver := &recChannel{pid: "pid-x"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", folder)
 	stop, err := srv.ServeTurnMCP(
@@ -230,7 +230,7 @@ func TestServeTurnMCP_ListACL(t *testing.T) {
 	// A row in a different scope must NOT appear (tool filters on scope==folder).
 	addACL(t, db, "folder:other", "mcp:send", "other", "allow")
 
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", folder)
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: folder, turnID: "t1"}, ipcDir)
 	if err != nil {

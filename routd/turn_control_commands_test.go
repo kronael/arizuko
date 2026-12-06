@@ -34,8 +34,8 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 		close(done)
 		return err
 	})
-	dl := &recDeliverer{}
-	l.deliver = dl
+	dl := &recChannel{}
+	l.channels = dl
 	base := time.Now().Add(-time.Minute)
 	put := func(id, text string, offset time.Duration) {
 		t.Helper()

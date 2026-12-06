@@ -13,8 +13,8 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 )
 
-// typingDeliverer records Typing calls; all other Deliverer methods are no-ops.
-type typingDeliverer struct {
+// typingChannel records Typing calls; all other Channels methods are no-ops.
+type typingChannel struct {
 	mu     sync.Mutex
 	events []typingEvent
 }
@@ -25,42 +25,43 @@ type typingEvent struct {
 	on    bool
 }
 
-func (d *typingDeliverer) Send(_, _, _, _, _, _ string, _ string) (string, error) {
+func (d *typingChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *typingChannel) SendOptionsCtx(_ context.Context, _, _ string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	return "pid-1", nil
 }
-func (d *typingDeliverer) SendVia(_, _, _ string) (string, error) { return "pid-1", nil }
-func (d *typingDeliverer) SendOptions(_, _ string, _ []chanlib.Option, _, _ string) (string, error) {
-	return "pid-1", nil
-}
-func (d *typingDeliverer) React(_, _, _ string) error      { return nil }
-func (d *typingDeliverer) Edit(_, _, _, _ string) error    { return nil }
-func (d *typingDeliverer) HasCapability(_, _ string) bool  { return false }
-func (d *typingDeliverer) Delete(_, _, _ string) error     { return nil }
-func (d *typingDeliverer) Pin(_, _ string) error           { return nil }
-func (d *typingDeliverer) Unpin(_, _ string, _ bool) error { return nil }
-func (d *typingDeliverer) Document(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
+func (d *typingChannel) Like(_ context.Context, _, _, _ string) error       { return nil }
+func (d *typingChannel) Edit(_ context.Context, _, _, _, _ string) error    { return nil }
+func (d *typingChannel) HasCap(string) bool                                 { return false }
+func (d *typingChannel) Delete(_ context.Context, _, _, _ string) error     { return nil }
+func (d *typingChannel) Pin(_ context.Context, _, _ string) error           { return nil }
+func (d *typingChannel) Unpin(_ context.Context, _, _ string, _ bool) error { return nil }
+func (d *typingChannel) SendFile(_, _, _, _, _, _, _, _ string, _ string) (string, error) {
 	return "", nil
 }
-func (d *typingDeliverer) SendVoice(_, _, _, _, _ string, _ string) (string, error) { return "", nil }
-func (d *typingDeliverer) Post(_, _ string, _ []string) (string, error)             { return "", nil }
-func (d *typingDeliverer) Forward(_, _, _ string) (string, error)                   { return "", nil }
-func (d *typingDeliverer) Quote(_, _, _ string) (string, error)                     { return "", nil }
-func (d *typingDeliverer) Repost(_, _ string) (string, error)                       { return "", nil }
-func (d *typingDeliverer) Dislike(_, _ string) error                                { return nil }
-func (d *typingDeliverer) SetSuggestions(_ string, _ []core.PanePrompt) error       { return nil }
-func (d *typingDeliverer) SetName(_, _ string) error                                { return nil }
-func (d *typingDeliverer) RoundDone(_, _, _, _ string) error                        { return nil }
-func (d *typingDeliverer) FetchHistory(_ string, _ time.Time, _ int) ([]byte, error) {
+func (d *typingChannel) SendVoice(_, _, _, _, _ string, _ string) (string, error) { return "", nil }
+func (d *typingChannel) Post(_ context.Context, _, _ string, _ []string) (string, error) {
+	return "", nil
+}
+func (d *typingChannel) Forward(_ context.Context, _, _, _ string) (string, error) { return "", nil }
+func (d *typingChannel) Quote(_ context.Context, _, _, _ string) (string, error)   { return "", nil }
+func (d *typingChannel) Repost(_ context.Context, _, _ string) (string, error)     { return "", nil }
+func (d *typingChannel) Dislike(_ context.Context, _, _ string) error              { return nil }
+func (d *typingChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePrompt) error {
+	return nil
+}
+func (d *typingChannel) SetName(_ context.Context, _, _ string) error { return nil }
+func (d *typingChannel) PostRoundDone(_, _, _, _ string) error        { return nil }
+func (d *typingChannel) FetchHistory(_ context.Context, _ string, _ time.Time, _ int) ([]byte, error) {
 	return nil, nil
 }
-func (d *typingDeliverer) Typing(jid, topic string, on bool) error {
+func (d *typingChannel) Typing(jid, topic string, on bool) error {
 	d.mu.Lock()
 	d.events = append(d.events, typingEvent{jid, topic, on})
 	d.mu.Unlock()
 	return nil
 }
 
-func (d *typingDeliverer) snapshot() []typingEvent {
+func (d *typingChannel) snapshot() []typingEvent {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	out := make([]typingEvent, len(d.events))
@@ -68,7 +69,7 @@ func (d *typingDeliverer) snapshot() []typingEvent {
 	return out
 }
 
-func (d *typingDeliverer) offs() int {
+func (d *typingChannel) offs() int {
 	n := 0
 	for _, e := range d.snapshot() {
 		if !e.on {
@@ -78,14 +79,14 @@ func (d *typingDeliverer) offs() int {
 	return n
 }
 
-func newTypingRoutd(t *testing.T, runner Runner, dl Deliverer) (*DB, *Server) {
+func newTypingRoutd(t *testing.T, runner Runner, dl Channels) (*DB, *Server) {
 	t.Helper()
 	db, err := OpenMem()
 	if err != nil {
 		t.Fatalf("open mem db: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	srv := NewServer(db, loop, dl, nil, 0, "https://example.test")
 	return db, srv
@@ -94,7 +95,7 @@ func newTypingRoutd(t *testing.T, runner Runner, dl Deliverer) (*DB, *Server) {
 // assertTypingCleared verifies typing was turned on and then off on the same
 // jid, with the final recorded event being off — the indicator dies with the
 // turn, not at the 20-min backstop.
-func assertTypingCleared(t *testing.T, dl *typingDeliverer) {
+func assertTypingCleared(t *testing.T, dl *typingChannel) {
 	t.Helper()
 	evts := dl.snapshot()
 	if len(evts) == 0 {
@@ -131,7 +132,7 @@ func seedTypingMsg(t *testing.T, db *DB, srv *Server, jid string) {
 // TestTyping_Normal verifies that a non-steered run with content emits
 // Typing(true) before the run and Typing(false) once the turn ends.
 func TestTyping_Normal(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	sr := &stubRunner{t: t}
 	db, srv := newTypingRoutd(t, sr, dl)
 	sr.srv = srv
@@ -175,7 +176,7 @@ func (silentRunner) Run(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOut
 // the indicator dies with the turn, not at the 20-min backstop. maxRetry=-1
 // takes the final-error path (no reschedule).
 func TestTyping_NonSteeredError_Clears(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	db, srv := newTypingRoutd(t, erroringRunner{}, dl)
 	const jid = "slack:T/C/E1"
 	seedTypingMsg(t, db, srv, jid)
@@ -189,7 +190,7 @@ func TestTyping_NonSteeredError_Clears(t *testing.T) {
 // TestTyping_NonSteeredSilent_Clears proves a clean run that delivers nothing
 // (a 0-result silent turn) clears typing too — the other non-delivery exit.
 func TestTyping_NonSteeredSilent_Clears(t *testing.T) {
-	dl := &typingDeliverer{}
+	dl := &typingChannel{}
 	db, srv := newTypingRoutd(t, silentRunner{}, dl)
 	const jid = "slack:T/C/S1"
 	seedTypingMsg(t, db, srv, jid)

@@ -31,7 +31,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 	}
 
 	t.Run("alias warns and names the canonical", func(t *testing.T) {
-		srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+		srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 		srv.SetIdentityResolver(claimed)
 		got := srv.nonCanonicalWarning("github:Y")
 		if got == "" {
@@ -43,7 +43,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 	})
 
 	t.Run("canonical sub is silent", func(t *testing.T) {
-		srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+		srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 		srv.SetIdentityResolver(stubIdentity{
 			idn:  ipc.Identity{ID: "google:X", Name: "alice"},
 			subs: []string{"google:X"},
@@ -55,7 +55,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 	})
 
 	t.Run("unclaimed sub is silent", func(t *testing.T) {
-		srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+		srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 		srv.SetIdentityResolver(claimed)
 		// A sub in no link table resolves to itself — the fleet-wide state today.
 		if got := srv.nonCanonicalWarning("discord:user/811"); got != "" {
@@ -64,7 +64,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 	})
 
 	t.Run("a role principal is silent", func(t *testing.T) {
-		srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+		srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 		srv.SetIdentityResolver(claimed)
 		if got := srv.nonCanonicalWarning("role:member"); got != "" {
 			t.Errorf("role principal warned: %q", got)
@@ -75,7 +75,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 	// identity data is unavailable is worth less than it reads. Say so rather
 	// than implying the principal checked out.
 	t.Run("authd unreachable says so", func(t *testing.T) {
-		srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+		srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 		srv.SetIdentityResolver(stubIdentity{err: errors.New("authd: connection refused")})
 		got := srv.nonCanonicalWarning("github:Y")
 		if got == "" {
@@ -89,7 +89,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 	// No resolver at all (AUTHD_URL unset, local dev) must not warn on every
 	// grant — there is nothing to check against.
 	t.Run("no resolver is silent", func(t *testing.T) {
-		srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+		srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 		if got := srv.nonCanonicalWarning("github:Y"); got != "" {
 			t.Errorf("warned with no resolver wired: %q", got)
 		}
@@ -102,7 +102,7 @@ func TestNonCanonicalWarning(t *testing.T) {
 func TestAddACLToAnAliasStillWritesTheRowAsAsked(t *testing.T) {
 	db := memDB(t)
 
-	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, nil, 0, "")
 	srv.SetIdentityResolver(stubIdentity{
 		idn:  ipc.Identity{ID: "google:X", Name: "alice"},
 		subs: []string{"google:X", "github:Y"},

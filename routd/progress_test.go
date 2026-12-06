@@ -38,7 +38,7 @@ func (s *Server) mcpSubmitStatus(turnID, text string) error {
 	return err
 }
 
-func newProgressTurn(t *testing.T, dl *recDeliverer, returnTo string) (*DB, *Server) {
+func newProgressTurn(t *testing.T, dl *recChannel, returnTo string) (*DB, *Server) {
 	t.Helper()
 	db, err := OpenMem()
 	if err != nil {
@@ -59,7 +59,7 @@ func newProgressTurn(t *testing.T, dl *recDeliverer, returnTo string) (*DB, *Ser
 }
 
 func TestProgress_UnaddressedTurnDoesNotPublish(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := turns.SetTurnAddressed(db.Store, "t1", false); err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func statusRows(t *testing.T, db *DB, jid string) []core.Message {
 }
 
 func TestProgress_EqualTextIsNoOp(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 
 	for range 2 {
@@ -111,7 +111,7 @@ func TestProgress_NoEditNoMessage(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	dl := &recDeliverer{noEdit: true}
+	dl := &recChannel{noEdit: true}
 	db, srv := newProgressTurn(t, dl, "")
 
 	if err := srv.mcpSubmitStatus("t1", "a"); err != nil {
@@ -132,7 +132,7 @@ func TestProgress_NoEditNoMessage(t *testing.T) {
 }
 
 func TestProgress_SecondUpdateEditsAndRewritesRow(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 
 	for _, s := range []string{"first", "second"} {
@@ -150,7 +150,7 @@ func TestProgress_SecondUpdateEditsAndRewritesRow(t *testing.T) {
 }
 
 func TestProgress_HardEditErrorSurfaces(t *testing.T) {
-	dl := &recDeliverer{editErr: errSend}
+	dl := &recChannel{editErr: errSend}
 	db, srv := newProgressTurn(t, dl, "")
 
 	if err := srv.mcpSubmitStatus("t1", "a"); err != nil {
@@ -168,7 +168,7 @@ func TestProgress_HardEditErrorSurfaces(t *testing.T) {
 }
 
 func TestProgress_ThreadContextReachesUpdatesAndCompletion(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	if _, err := turns.OpenTurnContext(db.Store, "threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestProgress_ThreadContextReachesUpdatesAndCompletion(t *testing.T) {
 }
 
 func TestProgress_RefusedEditPostsNothing(t *testing.T) {
-	dl := &recDeliverer{editErr: chanlib.ErrUnsupported}
+	dl := &recChannel{editErr: chanlib.ErrUnsupported}
 	db, srv := newProgressTurn(t, dl, "")
 
 	if err := srv.mcpSubmitStatus("t1", "a"); err != nil {
@@ -211,7 +211,7 @@ func TestProgress_RefusedEditPostsNothing(t *testing.T) {
 }
 
 func TestProgress_ResultStatusAlreadyStreamedPostsOnce(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 
 	if err := srv.mcpSubmitStatus("t1", "verified; writing review"); err != nil {
@@ -242,7 +242,7 @@ func TestProgress_ResultStatusAlreadyStreamedPostsOnce(t *testing.T) {
 }
 
 func TestProgress_FailedResultUpdateStillDeliversReply(t *testing.T) {
-	dl := &recDeliverer{editErr: errSend}
+	dl := &recChannel{editErr: errSend}
 	_, srv := newProgressTurn(t, dl, "")
 
 	if err := srv.mcpSubmitStatus("t1", "a"); err != nil {
@@ -256,7 +256,7 @@ func TestProgress_FailedResultUpdateStillDeliversReply(t *testing.T) {
 }
 
 func TestProgress_FirstSendOwedThenRewrittenNotDuplicated(t *testing.T) {
-	dl := &recDeliverer{failSend: true}
+	dl := &recChannel{failSend: true}
 	db, srv := newProgressTurn(t, dl, "")
 
 	for _, s := range []string{"first", "second"} {
@@ -274,7 +274,7 @@ func TestProgress_FirstSendOwedThenRewrittenNotDuplicated(t *testing.T) {
 }
 
 func TestProgress_DelegatedTurnEditsAtTheReturnTarget(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	const origin = "slack:T/ORIGIN/U"
 	db, srv := newProgressTurn(t, dl, origin)
 
@@ -315,7 +315,7 @@ func TestProgress_IsTheOnlyProgressWriter(t *testing.T) {
 	}
 }
 
-func TestChanDeliverer_HasCapabilityReadsTheCapabilityMap(t *testing.T) {
+func TestChannels_HasCapReadsTheCapabilityMap(t *testing.T) {
 	t.Setenv("CHANNEL_REGISTER_ALLOW_PUBLIC", "1")
 	a := newFakeAdapter(t, "pid")
 	reg := chanreg.New()
@@ -328,7 +328,7 @@ func TestChanDeliverer_HasCapabilityReadsTheCapabilityMap(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	d := newChanDeliverer(reg, []string{"muted"}, nil)
+	d := NewChannels(reg, []string{"muted"}, nil)
 
 	for jid, want := range map[string]bool{
 		"editd:1":  true,
@@ -337,18 +337,18 @@ func TestChanDeliverer_HasCapabilityReadsTheCapabilityMap(t *testing.T) {
 		"muted:1":  false,
 	} {
 		for _, capability := range []string{"edit", "thread_root"} {
-			if got := d.HasCapability(jid, capability); got != want {
-				t.Errorf("HasCapability(%s, %s) = %v, want %v", jid, capability, got, want)
+			if got := hasCap(d, jid, capability); got != want {
+				t.Errorf("hasCap(%s, %s) = %v, want %v", jid, capability, got, want)
 			}
 		}
-		if d.HasCapability(jid, "thread_id") {
+		if hasCap(d, jid, "thread_id") {
 			t.Errorf("undeclared capability accepted for %s", jid)
 		}
 	}
 }
 
 // progressWithRow opens a turn, streams one status and returns the row it made.
-func progressWithRow(t *testing.T, dl *recDeliverer) (*DB, *Server) {
+func progressWithRow(t *testing.T, dl *recChannel) (*DB, *Server) {
 	t.Helper()
 	db, srv := newProgressTurn(t, dl, "")
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
@@ -361,7 +361,7 @@ func progressWithRow(t *testing.T, dl *recDeliverer) (*DB, *Server) {
 }
 
 func TestProgress_EndDeletesTheLine(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := progressWithRow(t, dl)
 
 	platformID := statusRows(t, db, progressJID)[0].PlatformID
@@ -385,7 +385,7 @@ func TestProgress_EndDeletesTheLine(t *testing.T) {
 }
 
 func TestProgress_EndDeletesTheLineOfAFailedTurn(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 
 	finishTurn(db, dl, "t1", endFailed)
@@ -398,7 +398,7 @@ func TestProgress_EndDeletesTheLineOfAFailedTurn(t *testing.T) {
 }
 
 func TestProgress_EndWithoutRowDeletesNothing(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := newProgressTurn(t, dl, "")
 
 	finishTurn(db, dl, "t1", endDone)
@@ -411,7 +411,7 @@ func TestProgress_EndWithoutRowDeletesNothing(t *testing.T) {
 }
 
 func TestProgress_SecondEndDeletesOnce(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 
 	finishTurn(db, dl, "t1", endDone)
@@ -422,7 +422,7 @@ func TestProgress_SecondEndDeletesOnce(t *testing.T) {
 }
 
 func TestProgress_ClosedEndOnlyMarksTheTurnDone(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 
 	finishTurn(db, dl, "t1", endClosed)
@@ -440,7 +440,7 @@ func TestProgress_FailedDeleteStillFinishesTheTurn(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	dl.deleteErr = errSend
 
@@ -457,7 +457,7 @@ func TestProgress_FailedDeleteStillFinishesTheTurn(t *testing.T) {
 }
 
 func TestProgress_UpdateAfterEndIsDropped(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := progressWithRow(t, dl)
 	finishTurn(db, dl, "t1", endDone)
 
@@ -504,7 +504,7 @@ func TestProgress_DispatchEndsTheLineByOutcome(t *testing.T) {
 		{"error", renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"}), renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"})},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
-			dl := &recDeliverer{}
+			dl := &recChannel{}
 			runner := &reportingRunner{mode: tc.mode}
 			db, srv := newTypingRoutd(t, runner, dl)
 			runner.srv = srv
@@ -540,7 +540,7 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	before := &recDeliverer{}
+	before := &recChannel{}
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -551,8 +551,8 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	after := &recDeliverer{}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: after})
+	after := &recChannel{}
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: after})
 	var mu sync.Mutex
 	var recovered []string
 	loop.q.SetProcessMessagesFn(func(jid string) error {
@@ -620,7 +620,7 @@ func TestFinishTurn_IsTheOnlyDoneWriter(t *testing.T) {
 }
 
 func TestProgress_EndDeleteCarriesTheStatusThread(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, srv := newProgressTurn(t, dl, "")
 	if _, err := turns.OpenTurnContext(db.Store, "threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
@@ -654,7 +654,7 @@ func TestProgress_NeedsEditAndDelete(t *testing.T) {
 		{"neither", true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dl := &recDeliverer{noEdit: tc.noEdit, noDelete: tc.noDe}
+			dl := &recChannel{noEdit: tc.noEdit, noDelete: tc.noDe}
 			db, srv := newProgressTurn(t, dl, "")
 			if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 				t.Fatal(err)
@@ -675,7 +675,7 @@ func TestProgress_NeedsEditAndDelete(t *testing.T) {
 
 // A refused delete is logged and leaves the row as the user still sees it.
 func TestProgress_RefusedDeleteIsNotRetriedAsAnEdit(t *testing.T) {
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	db, _ := progressWithRow(t, dl)
 	dl.deleteErr = chanlib.ErrUnsupported
 
@@ -691,7 +691,7 @@ func TestProgress_RefusedDeleteIsNotRetriedAsAnEdit(t *testing.T) {
 // A line whose first send never landed has nothing to delete, and the outbound
 // sweep must not post it after the turn.
 func TestProgress_EndCancelsAnOwedFirstSend(t *testing.T) {
-	dl := &recDeliverer{failSend: true}
+	dl := &recChannel{failSend: true}
 	db, srv := newProgressTurn(t, dl, "")
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
@@ -699,7 +699,7 @@ func TestProgress_EndCancelsAnOwedFirstSend(t *testing.T) {
 
 	finishTurn(db, dl, "t1", endDone)
 	dl.failSend = false
-	NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl}).maybeRetryOutbound(time.Now().Add(time.Hour))
+	NewLoop(db, &recRunner{}, LoopConfig{Channels: dl}).maybeRetryOutbound(time.Now().Add(time.Hour))
 	if len(dl.deletes) != 0 || len(dl.sends) != 1 {
 		t.Fatalf("sends=%+v deletes=%+v, want the one failed send and nothing after the end", dl.sends, dl.deletes)
 	}

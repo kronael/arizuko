@@ -5,47 +5,54 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
-type progressInspectDeliverer struct {
-	*recDeliverer
+type progressInspectChannel struct {
+	*recChannel
 	db  *DB
 	row core.Message
 }
 
-type progressRetryDeliverer struct {
-	*recDeliverer
+type progressRetryChannel struct {
+	*recChannel
 	started chan struct{}
 	release chan struct{}
 }
 
-func (d *progressRetryDeliverer) Send(jid, text, replyTo, threadID, root, id string, _ string) (string, error) {
+func (d *progressRetryChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+
+func (d *progressRetryChannel) SendOptionsCtx(ctx context.Context, jid, text string, options []chanlib.Option,
+	replyTo, threadID, root, id, title string) (string, error) {
 	select {
 	case d.started <- struct{}{}:
 	default:
 	}
 	<-d.release
-	return d.recDeliverer.Send(jid, text, replyTo, threadID, root, id, "")
+	return d.recChannel.SendOptionsCtx(ctx, jid, text, options, replyTo, threadID, root, id, title)
 }
 
-func (d *progressInspectDeliverer) Send(jid, text, replyTo, threadID, root, id string, _ string) (string, error) {
+func (d *progressInspectChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+
+func (d *progressInspectChannel) SendOptionsCtx(ctx context.Context, jid, text string, options []chanlib.Option,
+	replyTo, threadID, root, id, title string) (string, error) {
 	d.row, _ = messages.MessageByID(d.db.Store, jid, id)
-	return d.recDeliverer.Send(jid, text, replyTo, threadID, root, id, "")
+	return d.recChannel.SendOptionsCtx(ctx, jid, text, options, replyTo, threadID, root, id, title)
 }
 
 func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
-	db, _ := newProgressTurn(t, &recDeliverer{}, "")
+	db, _ := newProgressTurn(t, &recChannel{}, "")
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "tt", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := messages.PutMessage(db.Store, core.Message{ID: "future", ChatJID: progressJID, Content: "future", Timestamp: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	dl := &progressInspectDeliverer{recDeliverer: &recDeliverer{}, db: db}
+	dl := &progressInspectChannel{recChannel: &recChannel{}, db: db}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
@@ -64,14 +71,14 @@ func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
 }
 
 func TestProgress_RetryFinishesBeforeEnd(t *testing.T) {
-	base := &recDeliverer{failSend: true}
+	base := &recChannel{failSend: true}
 	db, srv := newProgressTurn(t, base, "")
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
 	}
 	base.failSend = false
-	dl := &progressRetryDeliverer{recDeliverer: base, started: make(chan struct{}, 2), release: make(chan struct{})}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	dl := &progressRetryChannel{recChannel: base, started: make(chan struct{}, 2), release: make(chan struct{})}
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	done := make(chan struct{})
 	go func() { loop.maybeRetryOutbound(time.Now().Add(time.Hour)); close(done) }()
 	<-dl.started
@@ -97,14 +104,14 @@ func TestProgress_RetryFinishesBeforeEnd(t *testing.T) {
 }
 
 func TestProgress_FirstSendSerializesRetrySweep(t *testing.T) {
-	base := &recDeliverer{}
+	base := &recChannel{}
 	db, _ := newProgressTurn(t, base, "")
-	dl := &progressRetryDeliverer{recDeliverer: base, started: make(chan struct{}, 2), release: make(chan struct{})}
+	dl := &progressRetryChannel{recChannel: base, started: make(chan struct{}, 2), release: make(chan struct{})}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	sent := make(chan struct{})
 	go func() { _, _ = srv.submitStatus(snapshot("1", "working")); close(sent) }()
 	<-dl.started
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	swept := make(chan struct{})
 	go func() { loop.maybeRetryOutbound(time.Now().Add(time.Hour)); close(swept) }()
 	select {
@@ -123,7 +130,7 @@ func TestProgress_FirstSendSerializesRetrySweep(t *testing.T) {
 }
 
 func TestProgress_StaleSweepAfterEndDoesNotSend(t *testing.T) {
-	base := &recDeliverer{failSend: true}
+	base := &recChannel{failSend: true}
 	db, srv := newProgressTurn(t, base, "")
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
@@ -134,7 +141,7 @@ func TestProgress_StaleSweepAfterEndDoesNotSend(t *testing.T) {
 	}
 	finishTurn(db, base, "t1", endDone)
 	base.failSend = false
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: base})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: base})
 	if !loop.retryProgress(time.Now().Add(time.Hour), rows[0]) {
 		t.Fatal("status not handled")
 	}

@@ -26,7 +26,7 @@ func authSrv(t *testing.T, v Verifier) (*DB, http.Handler) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	srv := NewServer(db, nil, &recDeliverer{}, v, 0, "")
+	srv := NewServer(db, nil, &recChannel{}, v, 0, "")
 	return db, srv.Handler()
 }
 
@@ -76,7 +76,7 @@ func TestRESTRouteTokensRejectCrossFolder(t *testing.T) {
 
 func TestOutboundFolderBoundary(t *testing.T) {
 	db := memDB(t)
-	deliver := &recDeliverer{pid: "sent"}
+	deliver := &recChannel{pid: "sent"}
 	for _, tc := range []struct {
 		folder string
 		jid    string

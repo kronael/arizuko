@@ -51,7 +51,7 @@ func documentedBodyFixture(t *testing.T) *http.ServeMux {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	mux, ok := NewServer(db, nil, &recDeliverer{}, nil, 0, "").Handler().(*http.ServeMux)
+	mux, ok := NewServer(db, nil, &recChannel{}, nil, 0, "").Handler().(*http.ServeMux)
 	if !ok {
 		t.Fatal("Server.Handler() is not *http.ServeMux — this guard cannot read its patterns")
 	}

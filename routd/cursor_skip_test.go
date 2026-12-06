@@ -20,7 +20,7 @@ import (
 // pendingElevation entry. Same for `/new <text>` and `#topic <text>`.
 func TestSteerReinjectionOutrunsAPlatformSecond(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	loop.deliver = &recDeliverer{}
+	loop.channels = &recChannel{}
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatalf("membership: %v", err)
@@ -84,7 +84,7 @@ func TestSameSecondArrivalDuringATurnIsNotSkipped(t *testing.T) {
 	}
 	// The second document of the same upload lands while the first one's turn
 	// is in flight. Its id sorts BELOW the tail's — half of every such pair does.
-	loop.deliver = &recDeliverer{}
+	loop.channels = &recChannel{}
 	rr.during = func() {
 		if err := db.PutMessage(core.Message{ID: "doc-a", ChatJID: "web:demo", Sender: "u",
 			Content: "[Document: two.pdf]", Timestamp: sec}); err != nil {
@@ -123,8 +123,8 @@ func TestSameSecondArrivalDuringATurnIsNotSkipped(t *testing.T) {
 // batching window to minutes, so the ordering is common.
 func TestSteerLeavesOlderMessagesTheirTurn(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	dl := &recDeliverer{}
-	loop.deliver = dl
+	dl := &recChannel{}
+	loop.channels = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 
 	base := time.Now().UTC().Truncate(time.Second)

@@ -58,7 +58,7 @@ func TestSendVoice_SynthesizesAndDelivers(t *testing.T) {
 
 	tts, reqs := ttsStub(t)
 	cache := t.TempDir()
-	dl := &recDeliverer{pid: "vp-1"}
+	dl := &recChannel{pid: "vp-1"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	srv.SetTTS(TTSConfig(true, tts.URL, "af_bella", "kokoro", 5*time.Second, cache))
 
@@ -89,7 +89,7 @@ func TestSendVoice_SynthesizesAndDelivers(t *testing.T) {
 		t.Errorf("voice threadID=%q want #deploy (turn topic)", v.threadID)
 	}
 	// The synthesized Opus was cached to a .ogg under the cache dir and handed
-	// to the Deliverer as a path on disk.
+	// to the Channels as a path on disk.
 	if !strings.HasPrefix(v.audioPath, cache) || !strings.HasSuffix(v.audioPath, ".ogg") {
 		t.Errorf("voice audioPath=%q want %s/*.ogg", v.audioPath, cache)
 	}
@@ -111,7 +111,7 @@ func TestSendVoice_SynthesizesAndDelivers(t *testing.T) {
 func TestSendVoice_CachesSynthesis(t *testing.T) {
 	db := memDB(t)
 	tts, reqs := ttsStub(t)
-	dl := &recDeliverer{pid: "vp"}
+	dl := &recChannel{pid: "vp"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	srv.SetTTS(TTSConfig(true, tts.URL, "v", "m", 5*time.Second, t.TempDir()))
 
@@ -135,7 +135,7 @@ func TestSendVoice_ResolvesPersonaVoice(t *testing.T) {
 	os.WriteFile(filepath.Join(groups, "demo", "PERSONA.md"),
 		[]byte("---\nvoice: bf_emma\n---\nbody\n"), 0o644)
 
-	srv := NewServer(db, nil, &recDeliverer{pid: "vp"}, nil, 0, "")
+	srv := NewServer(db, nil, &recChannel{pid: "vp"}, nil, 0, "")
 	srv.SetDirs(groups, "")
 	srv.SetTTS(TTSConfig(true, tts.URL, "instance_default", "m", 5*time.Second, t.TempDir()))
 
@@ -155,7 +155,7 @@ func TestSendVoice_SkipsWhenDisabled(t *testing.T) {
 	tts := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit = true }))
 	defer tts.Close()
 
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	// Zero-value tts config: Enabled=false (SetTTS not called).
 	if _, err := srv.sendVoice("tg:1", "hello", "", "", "", "", ""); err == nil {
@@ -176,7 +176,7 @@ func TestSendVoice_RejectsEmptyAndOversize(t *testing.T) {
 	var hit bool
 	tts := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hit = true }))
 	defer tts.Close()
-	dl := &recDeliverer{}
+	dl := &recChannel{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	srv.SetTTS(TTSConfig(true, tts.URL, "v", "m", 5*time.Second, t.TempDir()))
 

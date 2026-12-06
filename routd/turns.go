@@ -184,7 +184,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		notice = &turnStatus{phase: "final", cause: "Agent could not complete the request"}
 	}
 	if notice != nil {
-		if err := applyStatus(s.db, s.deliver, tc, returnTarget(tc, tc.ChatJID), *notice); err != nil {
+		if err := applyStatus(s.db, s.channels, tc, returnTarget(tc, tc.ChatJID), *notice); err != nil {
 			return ipc.TurnAck{}, err
 		}
 	}
@@ -227,7 +227,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		}
 		logTurnUsage(rows)
 		if !continuing {
-			finishTurnLocked(s.db, s.deliver, turnID, end)
+			finishTurnLocked(s.db, s.channels, turnID, end)
 		}
 		if s.loop != nil {
 			s.loop.publishRoundDone(tc.ChatJID, turnID)

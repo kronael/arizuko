@@ -172,11 +172,11 @@ func main() {
 	}
 
 	// Channel plane: adapters register their egress URL + owned jid prefixes; the
-	// Deliverer resolves them on the way out (latest inbound source → registry
+	// Channels resolves them on the way out (latest inbound source → registry
 	// prefix match). In-memory registry — adapters re-register on routd restart.
 	reg := chanreg.New()
 	reg.SetBearer(svcSrc) // service:routd egress token; nil → local dev (no auth)
-	deliver := routd.NewChannelDeliverer(
+	channels := routd.NewChannels(
 		reg, core.ParseCSV(os.Getenv("SEND_DISABLED_CHANNELS")), db.LatestSource)
 
 	// The model gateway pair (routd/README.md). A URL with no master key mints no
@@ -197,7 +197,7 @@ func main() {
 		IpcDir:        filepath.Join(dataDir, "ipc"),
 		MaxAgents:     cfg.MaxAgents,
 		EngagementTTL: engagementTTL,
-		Deliver:       deliver,
+		Channels:      channels,
 		GroupsDir:     filepath.Join(dataDir, "groups"),
 		// Prompt envelope (buildAgentPrompt).
 		InstanceName:          core.EnvOr("ASSISTANT_NAME", core.DefaultAssistantName),
@@ -234,7 +234,7 @@ func main() {
 	})
 
 	loop.SetOnbodClient(onbod)
-	srv := routd.NewServer(db, loop, deliver, verify, engagementTTL, webHost)
+	srv := routd.NewServer(db, loop, channels, verify, engagementTTL, webHost)
 	srv.SetDashKeySet(dashKeys)
 	srv.SetIdentityResolver(identity)
 	// session_log run history federated from runed (runed OWNS it — runed/README.md):
@@ -253,7 +253,7 @@ func main() {
 	)
 	// SEND_DISABLED_GROUPS: muted folders persist outbound but don't deliver it
 	// (DB.mutedGroup). SEND_DISABLED_CHANNELS (jid-prefix) stays in the
-	// Deliverer; group-folder mute is configured on the server.
+	// channel resolver; group-folder mute is configured on the server.
 	srv.SetDisabledGroups(core.ParseCSV(os.Getenv("SEND_DISABLED_GROUPS")))
 	// send_voice synthesis config (TTS_* env); unset TTS_ENABLED leaves voice
 	// off. Cache lives under DATA_DIR/tts.

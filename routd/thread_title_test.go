@@ -59,7 +59,7 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	if _, err := reg.Register("discord", adapter.URL, []string{"discord:"}, map[string]bool{"send_text": true}); err != nil {
 		t.Fatal(err)
 	}
-	dl := NewChannelDeliverer(reg, nil, nil)
+	dl := NewChannels(reg, nil, nil)
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	ctx := context.Background()
 	row := core.Message{ID: "status-title", ChatJID: jid, Topic: "root-1", TurnID: "t1", RoutedTo: "demo", Timestamp: time.Now(), BotMsg: true, FromMe: true, Verb: "status"}
@@ -73,7 +73,7 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	if err := executeStatus(db, dl, status); !errors.Is(err, chanlib.ErrPermanent) {
 		t.Fatalf("status refusal is not permanent: %v", err)
 	}
-	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
+	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.maybeRetryOutbound(time.Now().Add(time.Hour))
 	mu.Lock()
 	statusCalls := len(requests)

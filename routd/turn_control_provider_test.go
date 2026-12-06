@@ -285,7 +285,7 @@ func TestTurnControlProviderCallbackRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	restarted := NewLoop(db, p, LoopConfig{Deliver: dl})
+	restarted := NewLoop(db, p, LoopConfig{Channels: dl})
 	t.Cleanup(restarted.StopQueue)
 	p.srv = NewServer(db, restarted, dl, nil, 0, "")
 	p.stopErr = errors.New("runed unavailable")

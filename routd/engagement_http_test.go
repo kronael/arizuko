@@ -205,16 +205,16 @@ func TestDefaultEngagementTTL(t *testing.T) {
 
 	t.Setenv("ENGAGEMENT_TTL", "")
 	ttl := core.DurOr("ENGAGEMENT_TTL", DefaultEngagementTTL)
-	if got := NewServer(db, nil, &recDeliverer{}, nil, ttl, "").engagementT; got != 30*time.Minute {
+	if got := NewServer(db, nil, &recChannel{}, nil, ttl, "").engagementT; got != 30*time.Minute {
 		t.Errorf("unset ENGAGEMENT_TTL gives %v, want30m", got)
 	}
 	t.Setenv("ENGAGEMENT_TTL", "0")
 	ttl = core.DurOr("ENGAGEMENT_TTL", DefaultEngagementTTL)
-	if got := NewServer(db, nil, &recDeliverer{}, nil, ttl, "").engagementT; got != 0 {
+	if got := NewServer(db, nil, &recChannel{}, nil, ttl, "").engagementT; got != 0 {
 		t.Errorf("explicit0 ENGAGEMENT_TTL gives %v, want0", got)
 	}
 	// ...but an explicit ENGAGEMENT_TTL must survive, or the env var is dead.
-	if got := NewServer(db, nil, &recDeliverer{}, nil, 90*time.Second, "").engagementT; got != 90*time.Second {
+	if got := NewServer(db, nil, &recChannel{}, nil, 90*time.Second, "").engagementT; got != 90*time.Second {
 		t.Errorf("NewServer(ttl=90s).engagementT = %v, want 90s — explicit ENGAGEMENT_TTL ignored", got)
 	}
 }

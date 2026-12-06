@@ -77,7 +77,7 @@ func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 	return nil
 }
 
-// buildRoutdFns wires the write-side agent tools to routd's Deliverer;
+// buildRoutdFns wires the write-side agent tools to routd's Channels;
 // execution-plane tools stay nil and ipc.ServeMCP registers only the non-nil.
 func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 	requireTurn := func(turnID string) error {
@@ -116,43 +116,79 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		},
 		Like: func(jid, target, reaction string) error {
 			return s.socialTool(t, "message.like", jid, target, reactionParams(reaction),
-				func() error { return s.deliver.React(jid, target, reaction) })
+				func(ch Channel) error { return ch.Like(context.Background(), jid, target, reaction) })
 		},
 		Dislike: func(jid, target string) error {
 			return s.socialTool(t, "message.dislike", jid, target, nil,
-				func() error { return s.deliver.Dislike(jid, target) })
+				func(ch Channel) error { return ch.Dislike(context.Background(), jid, target) })
 		},
 		Delete: func(jid, target string) error {
 			return s.socialTool(t, "message.delete", jid, target, nil,
-				func() error { return s.deliver.Delete(jid, target, s.threadOf(jid, target)) })
+				func(ch Channel) error { return ch.Delete(context.Background(), jid, target, s.threadOf(jid, target)) })
 		},
 		Edit: func(jid, target, content string) error {
 			return s.socialTool(t, "message.edit", jid, target, nil,
-				func() error { return s.deliver.Edit(jid, target, content, s.threadOf(jid, target)) })
+				func(ch Channel) error {
+					return ch.Edit(context.Background(), jid, target, content, s.threadOf(jid, target))
+				})
 		},
 		Pin: func(jid, target string) error {
 			return s.socialTool(t, "message.pin", jid, target, nil,
-				func() error { return s.deliver.Pin(jid, target) })
+				func(ch Channel) error { return ch.Pin(context.Background(), jid, target) })
 		},
 		Unpin: func(jid, target string, all bool) error {
 			return s.socialTool(t, "message.unpin", jid, target, unpinParams(all),
-				func() error { return s.deliver.Unpin(jid, target, all) })
+				func(ch Channel) error { return ch.Unpin(context.Background(), jid, target, all) })
 		},
 		Post: func(jid, content string, media []string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) { return s.deliver.Post(jid, content, media) })
+			return s.db.sendOutbound(t.folder, func() (string, error) {
+				return sendOn(s.channels, "", jid, func(ch Channel) (string, error) {
+					return ch.Post(context.Background(), jid, content, media)
+				})
+			})
 		},
 		Forward: func(src, target, comment string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) { return s.deliver.Forward(src, target, comment) })
+			return s.db.sendOutbound(t.folder, func() (string, error) {
+				ch, err := channelOf(s.channels, target)
+				if err != nil {
+					return "", err
+				}
+				return ch.Forward(context.Background(), src, target, comment)
+			})
 		},
 		Quote: func(jid, src, comment string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) { return s.deliver.Quote(jid, src, comment) })
+			return s.db.sendOutbound(t.folder, func() (string, error) {
+				ch, err := channelOf(s.channels, jid)
+				if err != nil {
+					return "", err
+				}
+				return ch.Quote(context.Background(), jid, src, comment)
+			})
 		},
 		Repost: func(jid, src string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) { return s.deliver.Repost(jid, src) })
+			return s.db.sendOutbound(t.folder, func() (string, error) {
+				ch, err := channelOf(s.channels, jid)
+				if err != nil {
+					return "", err
+				}
+				return ch.Repost(context.Background(), jid, src)
+			})
 		},
-		PaneSetPrompts: func(jid string, p []core.PanePrompt) error { return s.deliver.SetSuggestions(jid, p) },
-		PaneSetTitle:   func(jid, title string) error { return s.deliver.SetName(jid, title) },
-		ClearSession:   func(folder string) { _ = chats.DeleteSession(s.db.Store, folder, t.topic) },
+		PaneSetPrompts: func(jid string, p []core.PanePrompt) error {
+			ch, err := channelOf(s.channels, jid)
+			if err != nil {
+				return err
+			}
+			return ch.SetSuggestions(context.Background(), jid, p)
+		},
+		PaneSetTitle: func(jid, title string) error {
+			ch, err := channelOf(s.channels, jid)
+			if err != nil {
+				return err
+			}
+			return ch.SetName(context.Background(), jid, title)
+		},
+		ClearSession: func(folder string) { _ = chats.DeleteSession(s.db.Store, folder, t.topic) },
 		ForkTopic: func(folder, parent, child string, force bool) error {
 			childUUID := core.NewSessionID()
 			if err := chats.ForkTopic(s.db.Store, folder, parent, child, childUUID, force); err != nil {
@@ -317,7 +353,7 @@ func ensureGroupGitRepo(groupDir string) {
 // because the ipc layer writes the row and cannot see it — without it an MCP
 // reply that rooted a thread recorded no thread (BUGS L166).
 func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title string, threaded bool) (string, string, error) {
-	if s.deliver == nil {
+	if s.channels == nil {
 		return "", "", nil
 	}
 	topic, threadRoot := "", ""
@@ -340,7 +376,9 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 			}
 		}
 	}
-	pid, err := s.db.sendOutbound(folder, func() (string, error) { return s.deliver.Send(jid, text, replyTo, topic, threadRoot, msgID, title) })
+	pid, err := s.db.sendOutbound(folder, func() (string, error) {
+		return sendText(s.channels, jid, text, replyTo, topic, threadRoot, msgID, title)
+	})
 	if err != nil {
 		slog.Warn("mcp deliver failed", "turn_id", turnID, "jid", jid, "err", err)
 	}
@@ -354,7 +392,7 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 // persists the row, keyed on the platform id so a later human reply
 // re-promotes). An empty threadID falls back to the turn's topic.
 func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo, threadID, msgID, title string) (string, string, error) {
-	if s.deliver == nil {
+	if s.channels == nil {
 		return "", "", nil
 	}
 	place := deliveryPlace{jid: jid, threadID: threadID}
@@ -366,7 +404,9 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 		}
 	}
 	pid, err := s.db.sendOutbound(folder, func() (string, error) {
-		return s.deliver.Document(place.jid, path, name, caption, replyTo, place.threadID, msgID, place.threadRoot, title)
+		return sendOn(s.channels, "", place.jid, func(ch Channel) (string, error) {
+			return ch.SendFile(place.jid, path, name, caption, replyTo, place.threadID, msgID, place.threadRoot, title)
+		})
 	})
 	if err != nil {
 		slog.Warn("mcp deliver document failed", "turn_id", turnID, "jid", jid, "err", err)
@@ -493,10 +533,16 @@ func (s *Server) fetchPlatformHistory(jid string, before time.Time, limit int) (
 		}
 		return ipc.PlatformHistory{Source: source, Messages: msgs}, nil
 	}
-	if s.deliver == nil {
+	if s.channels == nil {
 		return fallback("cache-only")
 	}
-	raw, err := s.deliver.FetchHistory(jid, before, limit)
+	ch, err := channelOf(s.channels, jid)
+	var raw []byte
+	if err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		raw, err = ch.FetchHistory(ctx, jid, before, limit)
+		cancel()
+	}
 	if err != nil {
 		slog.Warn("fetch_history: adapter failed, falling back to cache", "jid", jid, "err", err)
 		return fallback("cache")

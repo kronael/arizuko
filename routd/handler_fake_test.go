@@ -97,8 +97,8 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	handler := runed.NewServer(manager, runDB, nil).Handler()
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
-	dl := &recDeliverer{}
-	loop := NewLoop(db, runedv1.NewClient(httpServer.URL, "", time.Minute), LoopConfig{Deliver: dl, IpcDir: cfg.IpcDir, GroupsDir: cfg.GroupsDir})
+	dl := &recChannel{}
+	loop := NewLoop(db, runedv1.NewClient(httpServer.URL, "", time.Minute), LoopConfig{Channels: dl, IpcDir: cfg.IpcDir, GroupsDir: cfg.GroupsDir})
 	loop.StopQueue()
 	loop.BindServer(NewServer(db, loop, dl, nil, 0, ""))
 	pauseInput(t, db, "web:demo", "fake-turn", "u", "question", time.Now())

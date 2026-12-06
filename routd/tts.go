@@ -38,10 +38,10 @@ func TTSConfig(enabled bool, url, voice, model string, timeout time.Duration, ca
 var httpClient = &http.Client{Timeout: 30 * time.Second}
 
 // sendVoice synthesizes text → Opus via the TTS service, memoized on (text,
-// voice, model), and hands the cached path to the Deliverer. The ipc tool layer
+// voice, model), and hands the cached path to jid's channel. The ipc tool layer
 // persists the bot row (recordOutbound), so this must NOT — deliver-only.
 func (s *Server) sendVoice(jid, text, voice, folder, threadID, threadRoot, title string) (string, error) {
-	if s.deliver == nil {
+	if s.channels == nil {
 		return "", nil
 	}
 	if err := validateVoiceText(text); err != nil {
@@ -61,7 +61,9 @@ func (s *Server) sendVoice(jid, text, voice, folder, threadID, threadRoot, title
 	if err != nil {
 		return "", fmt.Errorf("synthesize: %w", err)
 	}
-	return s.deliver.SendVoice(jid, audioPath, "", threadID, threadRoot, title)
+	return sendOn(s.channels, "", jid, func(ch Channel) (string, error) {
+		return ch.SendVoice(jid, audioPath, "", threadID, threadRoot, title)
+	})
 }
 
 func (s *Server) resolveVoice(arg, folder string) string {

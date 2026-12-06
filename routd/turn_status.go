@@ -118,7 +118,7 @@ func (s *Server) publishProgress(tc TurnContext, progress *turnProgress, now tim
 		return nil
 	}
 	jid := returnTarget(tc, tc.ChatJID)
-	if s.db.mutedGroup(tc.Folder) || !canShowProgress(s.deliver, jid) {
+	if s.db.mutedGroup(tc.Folder) || !canShowProgress(s.channels, jid) {
 		slog.Debug("progress update dropped: no line can live here", "turn_id", tc.TurnID, "jid", jid)
 		return nil
 	}
@@ -198,20 +198,19 @@ func (e turnEnd) mark() string {
 	return doneMark
 }
 
-func canShowProgress(dl Deliverer, jid string) bool {
-	return dl != nil && dl.HasCapability(jid, "edit") && dl.HasCapability(jid, "delete")
+func canShowProgress(chs Channels, jid string) bool {
+	return chs != nil && hasCap(chs, jid, "edit") && hasCap(chs, jid, "delete")
 }
 
 func (l *Loop) beginProgress(jid, topic string) {
-	if l.deliver == nil {
+	if l.channels == nil {
 		return
 	}
-	// Presence failure must not fail a turn.
-	_ = l.deliver.Typing(jid, topic, true)
+	typing(l.channels, jid, topic, true)
 }
 
 func (l *Loop) noteParked(folder, chatJID, reply, topic string) {
-	if l.deliver == nil {
+	if l.channels == nil {
 		return
 	}
 	control, _, err := turns.ReadTurnControl(context.Background(), l.db.Store)
@@ -226,16 +225,16 @@ func (s *Server) updateProgress(tc TurnContext, jid, text string) error {
 	if !schema.IsActiveTurnState(tc.State) {
 		return nil
 	}
-	return applyStatus(s.db, s.deliver, tc, jid, turnStatus{phase: "progress", text: strings.TrimSpace(text)})
+	return applyStatus(s.db, s.channels, tc, jid, turnStatus{phase: "progress", text: strings.TrimSpace(text)})
 }
 
-func finishTurn(db *DB, dl Deliverer, turnID string, end turnEnd) {
+func finishTurn(db *DB, chs Channels, turnID string, end turnEnd) {
 	unlock := lockTurn(turnID)
 	defer unlock()
-	finishTurnLocked(db, dl, turnID, end)
+	finishTurnLocked(db, chs, turnID, end)
 }
 
-func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
+func finishTurnLocked(db *DB, chs Channels, turnID string, end turnEnd) {
 	db.progress.Delete(turnID)
 	if end == endClosed {
 		if err := turns.SetRunReturned(db.Store, turnID, ""); err != nil {
@@ -259,7 +258,7 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 		return
 	}
 	tc.State, tc.StatusOwed = schema.TurnDone, "cleared"
-	if err := endProgress(db, dl, turnID, end); err != nil {
+	if err := endProgress(db, chs, turnID, end); err != nil {
 		slog.Error("queue status cleanup", "turn_id", turnID, "err", err)
 		return
 	}
@@ -300,34 +299,34 @@ func (l *Loop) retryProgress(now time.Time, pending feeds.PendingMessage) bool {
 	if now.Before(current.NextAttemptAt) {
 		return true
 	}
-	if err := executeStatus(l.db, l.deliver, current); err != nil {
+	if err := executeStatus(l.db, l.channels, current); err != nil {
 		slog.Warn("retry status delivery", "err", err)
 	}
 	return true
 }
 
-func endProgress(db *DB, dl Deliverer, turnID string, end turnEnd) error {
+func endProgress(db *DB, chs Channels, turnID string, end turnEnd) error {
 	tc, ok := turns.TurnContextOf(db.Store, turnID)
 	if !ok {
 		return fmt.Errorf("no turn context for %s", turnID)
 	}
 	jid := returnTarget(tc, tc.ChatJID)
-	if dl != nil {
-		clearPresence(dl, tc.Topic, []string{jid})
+	if chs != nil {
+		clearPresence(chs, tc.Topic, []string{jid})
 	}
 	row, ok := messages.LastStatusRow(db.Store, jid, turnID)
 	if !ok {
 		return nil
 	}
 	body := strings.TrimPrefix(row.Content, progressMark)
-	return applyStatus(db, dl, tc, jid, turnStatus{phase: "cleared", text: body, end: end})
+	return applyStatus(db, chs, tc, jid, turnStatus{phase: "cleared", text: body, end: end})
 }
 
 func (l *Loop) pauseProgress(jid, topic string) {
-	if l.deliver == nil {
+	if l.channels == nil {
 		return
 	}
-	clearPresence(l.deliver, topic, []string{jid})
+	clearPresence(l.channels, topic, []string{jid})
 }
 
 // presence names one typing indicator: a chat and the topic (thread) inside it.
@@ -335,14 +334,13 @@ type presence struct{ jid, topic string }
 
 // clearPresence turns off the indicators a turn owned. jids[0] is the turn's
 // own chat and carries its topic; the other chats a run owed carry none.
-func clearPresence(dl Deliverer, topic string, jids []string) {
+func clearPresence(chs Channels, topic string, jids []string) {
 	for i, jid := range jids {
 		t := ""
 		if i == 0 {
 			t = topic
 		}
-		// Presence failure must not fail a turn.
-		_ = dl.Typing(jid, t, false)
+		typing(chs, jid, t, false)
 	}
 }
 
@@ -387,16 +385,16 @@ func renderTurnStatus(status turnStatus) string {
 	}
 }
 
-func placeStatus(db *DB, dl Deliverer, tc TurnContext, jid, topic string) (deliveryPlace, error) {
+func placeStatus(db *DB, chs Channels, tc TurnContext, jid, topic string) (deliveryPlace, error) {
 	place, err := placeTurnDelivery(db, tc, jid, topic, true)
-	if err == nil && place.threadRoot != "" && dl != nil && dl.HasCapability(place.jid, "thread_title") {
+	if err == nil && place.threadRoot != "" && chs != nil && hasCap(chs, place.jid, "thread_title") {
 		place.threadRoot = ""
 	}
 	return place, err
 }
 
-func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnStatus) error {
-	place, err := placeStatus(db, dl, tc, jid, "")
+func applyStatus(db *DB, chs Channels, tc TurnContext, jid string, status turnStatus) error {
+	place, err := placeStatus(db, chs, tc, jid, "")
 	if err != nil {
 		return err
 	}
@@ -427,7 +425,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 			if err := feeds.QueueStatus(context.Background(), db.Store, row, renderTurnStatus(turnStatus{phase: "cleared", text: row.Content}), "cleared"); err != nil {
 				return err
 			}
-			if err := flushStatus(db, dl, row); err != nil {
+			if err := flushStatus(db, chs, row); err != nil {
 				return err
 			}
 		}
@@ -447,7 +445,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 	if exists && row.PlatformID == "" && row.StatusRevision > 0 && row.StatusPhase != "cleared" && status.phase != "cleared" {
 		return nil
 	}
-	err = flushStatus(db, dl, row)
+	err = flushStatus(db, chs, row)
 	if err != nil && (status.phase != "progress" || row.PlatformID == "") {
 		slog.Warn("status operation queued", "turn_id", tc.TurnID, "jid", place.jid, "err", err)
 		return nil
@@ -455,32 +453,38 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 	return err
 }
 
-func flushStatus(db *DB, dl Deliverer, row core.Message) error {
-	if dl == nil {
+func flushStatus(db *DB, chs Channels, row core.Message) error {
+	if chs == nil {
 		return nil
 	}
 	pending, ok, err := feeds.PendingDelivery(context.Background(), db.Store, row)
 	if err != nil || !ok {
 		return err
 	}
-	return executeStatus(db, dl, pending)
+	return executeStatus(db, chs, pending)
 }
 
-func executeStatus(db *DB, dl Deliverer, pending feeds.PendingMessage) error {
+func executeStatus(db *DB, chs Channels, pending feeds.PendingMessage) error {
 	row := pending.Message
 	pid := ""
 	var err error
 	switch pending.Operation {
 	case "edit":
-		err = dl.Edit(row.ChatJID, row.PlatformID, row.Content, row.Topic)
+		var ch Channel
+		if ch, err = channelOf(chs, row.ChatJID); err == nil {
+			err = ch.Edit(context.Background(), row.ChatJID, row.PlatformID, row.Content, row.Topic)
+		}
 	case "delete":
 		if row.PlatformID != "" {
-			err = dl.Delete(row.ChatJID, row.PlatformID, row.Topic)
+			var ch Channel
+			if ch, err = channelOf(chs, row.ChatJID); err == nil {
+				err = ch.Delete(context.Background(), row.ChatJID, row.PlatformID, row.Topic)
+			}
 		}
 	default:
 		place := deliveryPlace{jid: row.ChatJID, threadID: row.Topic}
 		if tc, ok := turns.TurnContextOf(db.Store, row.TurnID); ok {
-			place, err = placeStatus(db, dl, tc, row.ChatJID, row.Topic)
+			place, err = placeStatus(db, chs, tc, row.ChatJID, row.Topic)
 		}
 		if err == nil {
 			key := row.StatusSendKey
@@ -488,7 +492,7 @@ func executeStatus(db *DB, dl Deliverer, pending feeds.PendingMessage) error {
 				key = row.ID
 			}
 			pid, err = db.sendOutbound(row.RoutedTo, func() (string, error) {
-				return dl.Send(place.jid, row.Content, row.ReplyToID, place.threadID, place.threadRoot, key, "")
+				return sendText(chs, place.jid, row.Content, row.ReplyToID, place.threadID, place.threadRoot, key, "")
 			})
 		}
 	}
@@ -509,7 +513,7 @@ func (l *Loop) publishStatus(tc TurnContext, status turnStatus) error {
 
 func (l *Loop) publishStatusLocked(tc TurnContext, status turnStatus) error {
 	l.db.progress.Delete(tc.TurnID)
-	return applyStatus(l.db, l.deliver, tc, returnTarget(tc, tc.ChatJID), status)
+	return applyStatus(l.db, l.channels, tc, returnTarget(tc, tc.ChatJID), status)
 }
 
 func turnFailureCause(out runedv1.RunOutcome, err error) string {
