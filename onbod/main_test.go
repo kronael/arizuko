@@ -38,8 +38,20 @@ func TestMain(m *testing.M) {
 	}
 	os.Setenv("ARIZUKO_DEV", "true")
 	os.Setenv("HOST_APP_DIR", "/tmp/test-app")
+	dataDir, err := os.MkdirTemp("", "onbod-test-data")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "tempdir: %v\n", err)
+		os.Exit(1)
+	}
+	// core.LoadConfig roots groups/ at DATA_DIR, else at the package directory.
+	os.Setenv("DATA_DIR", dataDir)
 	code := m.Run()
 	dyntest.Shutdown()
+	os.RemoveAll(dataDir)
+	if _, err := os.Stat("groups"); err == nil {
+		fmt.Fprintln(os.Stderr, "onbod tests created onbod/groups in the source tree (L1024)")
+		code = 1
+	}
 	os.Exit(code)
 }
 

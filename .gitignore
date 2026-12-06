@@ -3,7 +3,6 @@ tmp/
 store/messages.db*
 store/auth/
 /groups/
-/onbod/groups/
 data/
 .ship/
 .distill/
