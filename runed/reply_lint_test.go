@@ -2,7 +2,6 @@ package runed
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -139,19 +138,48 @@ func TestReplyLintScript(t *testing.T) {
 	}
 }
 
-// The number the hook enforces is the number the manual states.
-func TestReplyLintCeilingMatchesManual(t *testing.T) {
-	reason := regexp.MustCompile(`ceiling (\d+) chars / (\d+) lines`).FindStringSubmatch(
-		runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"text": strings.Repeat("x", 5000)})))
-	if reason == nil {
-		t.Fatal("deny reason does not state the ceiling")
+// turnTranscript writes a transcript whose turn prompt is one routd <message>
+// from sender with text, and returns its path.
+func turnTranscript(t *testing.T, sender, text string) string {
+	t.Helper()
+	prompt := `<messages>` + "\n" + `<message id="1" sender="` + sender + `" time="2026-12-06T10:00:00Z" ago="now" platform="discord">` +
+		text + "</message>\n</messages>"
+	line, err := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": prompt}})
+	if err != nil {
+		t.Fatal(err)
 	}
+	path := filepath.Join(t.TempDir(), "s.jsonl")
+	if err := os.WriteFile(path, append(line, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The ceiling the hook enforces for each grade is the one the manual states.
+func TestReplyLintCeilingMatchesManual(t *testing.T) {
 	manual, err := os.ReadFile("../ant/CLAUDE.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := fmt.Sprintf("Ceiling ~%s chars / %s lines", reason[1], reason[2])
-	if !strings.Contains(string(manual), want) {
-		t.Fatalf("ant/CLAUDE.md does not state %q, the ceiling reply_lint.py enforces", want)
+	for grade, trigger := range map[string]string{
+		"short":  "is rsa broken now?",
+		"normal": strings.Repeat("the build ran fine today ", 6),
+		"asked":  "explain the dispatch loop",
+	} {
+		input, _ := json.Marshal(map[string]any{"tool_name": "mcp__arizuko__reply",
+			"transcript_path": turnTranscript(t, "alice", trigger),
+			"tool_input":      map[string]any{"text": strings.Repeat("x", 5000)}})
+		reason := regexp.MustCompile(`ceiling (\d+) chars / (\d+) lines for grade (\w+)`).FindStringSubmatch(runReplyHook(t, string(input)))
+		if reason == nil || reason[3] != grade {
+			t.Fatalf("%s: deny reason does not state the ceiling and grade: %v", grade, reason)
+		}
+		chars := reason[1]
+		if len(chars) > 3 {
+			chars = chars[:len(chars)-3] + "," + chars[len(chars)-3:]
+		}
+		stated := regexp.MustCompile(`(^|[^\d,])` + regexp.QuoteMeta(chars) + `( chars)? / ` + reason[2] + `\b`)
+		if !stated.Match(manual) {
+			t.Errorf("ant/CLAUDE.md does not state %s chars / %s lines, the %s ceiling reply_lint.py enforces", chars, reason[2], grade)
+		}
 	}
 }

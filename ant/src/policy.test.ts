@@ -102,6 +102,82 @@ test('codex runs reply length lint for reply and send, but not send_file', async
   expect(await runRows(lint, 'PreToolUse', file)).toEqual({ kind: 'allow' });
 });
 
+// The ceiling follows the message the turn answers and counts the whole turn
+// (specs/9/65-graded-replies.md). The transcript is claude's: the turn prompt is
+// a string-content user entry holding routd's <messages> block.
+describe('the reply ceiling follows the question', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'reply-grade-'));
+  const hook = path.join(home, '.claude/hooks/reply_lint.py');
+  fs.mkdirSync(path.dirname(hook), { recursive: true });
+  fs.copyFileSync('hooks/reply_lint.py', hook);
+  const lint = bindings({ home, turnID: 'turn-1' }).filter((row) => row.id === 'reply-length');
+
+  function prompt(rows: string): object {
+    return { type: 'user', message: { role: 'user', content: `<topic name="" />\n<messages>\n${rows}</messages>` } };
+  }
+  function message(text: string, sender = 'alice'): string {
+    return `<message id="9" sender="${sender}" time="2026-12-06T10:00:00Z" ago="now" chat_id="discord:1/2" platform="discord">${text}</message>\n`;
+  }
+  function sent(id: string, text: string, result: string): object[] {
+    return [
+      { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id, name: 'mcp__arizuko__reply', input: { text } }] } },
+      { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: result }] } },
+    ];
+  }
+  async function reply(entries: object[], text: string) {
+    const transcript = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'reply-turn-')), 's.jsonl');
+    fs.writeFileSync(transcript, entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+    const ev = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__reply', tool_input: { text }, tool_use_id: 'now', session_id: '', transcript_path: transcript } as const;
+    return runRows(lint, 'PreToolUse', ev);
+  }
+  const statement = 'the deploy finished at noon and the dashboard shows every daemon green, the queue drained in four minutes and nobody reported a missing reply since the restart this morning today';
+
+  /** A four-word question gets the short ceiling: 250 chars is denied and the reason names the grade. */
+  test('a short question denies 250 chars', async () => {
+    const verdict = await reply([prompt(message('is rsa broken now?'))], 'x'.repeat(250));
+    expect(verdict.kind).toBe('deny');
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('ceiling 200 chars / 2 lines for grade short');
+  });
+
+  /** An explicit ask to explain gets the asked ceiling: 1,200 chars goes through. */
+  test('an ask to explain allows 1,200 chars', async () => {
+    expect(await reply([prompt(message('explain how the dispatch loop picks a folder'))], 'x'.repeat(1200))).toEqual({ kind: 'allow' });
+  });
+
+  /** A 30-word statement keeps the normal ceiling: 600 chars is denied as grade normal. */
+  test('a 30-word statement denies 600 chars', async () => {
+    expect(statement.split(' ')).toHaveLength(30);
+    const verdict = await reply([prompt(message(statement))], 'x'.repeat(600));
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('ceiling 500 chars / 6 lines for grade normal');
+  });
+
+  /** The ceiling counts the turn: a 200-char second reply after a delivered 400-char one is denied on the total. */
+  test('a second reply that passes the turn total is denied', async () => {
+    const turn = [prompt(message(statement)), ...sent('t1', 'y'.repeat(400), 'sent')];
+    const verdict = await reply(turn, 'x'.repeat(200));
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('600 chars / 2 lines in this turn');
+    const denied = [prompt(message(statement)), ...sent('t1', 'y'.repeat(400), 'Reply too long: 400 chars')];
+    expect(await reply(denied, 'x'.repeat(200))).toEqual({ kind: 'allow' });
+  });
+
+  /** A cron prompt is no human trigger: its two words grade normal, so 300 chars passes and 501 is denied as normal. */
+  test('a cron trigger grades normal', async () => {
+    const cron = [prompt(message('daily digest', 'timed'))];
+    expect(await reply(cron, 'x'.repeat(300))).toEqual({ kind: 'allow' });
+    const verdict = await reply(cron, 'x'.repeat(501));
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('grade normal');
+  });
+
+  /** Two denials in one turn let the third try through, at the graded ceiling too. */
+  test('the third try goes through', async () => {
+    const question = prompt(message('is rsa broken now?'));
+    const first = await reply([question], 'x'.repeat(250));
+    expect(first.kind === 'deny' && first.reason).toContain('Denial 1 of 2');
+    const twice = [question, ...sent('t1', 'x'.repeat(250), 'Reply too long: 250 chars'), ...sent('t2', 'x'.repeat(240), 'Reply too long: 240 chars')];
+    expect(await reply(twice, 'x'.repeat(250))).toEqual({ kind: 'allow' });
+  });
+});
+
 // Rewriting the file every turn is what makes the system layer authoritative:
 // codex reads it at process start, so an agent edit never lands in time.
 describe('the system layer is written before codex starts', () => {

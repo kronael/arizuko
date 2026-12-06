@@ -1,5 +1,5 @@
 ---
-status: planned
+status: partial
 ---
 
 # 9/65 — graded replies: the reply ceiling follows the question

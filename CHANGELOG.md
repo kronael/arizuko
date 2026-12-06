@@ -13,6 +13,15 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Changed
+
+- **The reply ceiling follows the question.** The core `ant/hooks/reply_lint.py`
+  hook grades the message a turn answers: a question of 15 words or fewer gets
+  200 chars / 2 lines, an explicit ask to explain, compare or report gets
+  1,500 / 20, anything else, a cron or GitHub event included, keeps 500 / 6.
+  The ceiling counts every `reply` and `send` of the turn, and the denial names
+  the grade (`specs/9/65-graded-replies.md`).
+
 ## [v0.75.42] — 2026-12-06
 
 > arizuko v0.75.42 — a smaller core
