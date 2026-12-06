@@ -100,6 +100,7 @@ One URL has one backing store. The slot of a group is `/pub/<folder>/`, and thes
 - A group may always write a rule inside its own slot. A prefix outside the slot is first-claim. When another folder already holds a rule there, `set_web_route` answers 403 and names the owner.
 - An alias is a `redirect` row and never a copy of the bytes. `redirect_to` must point into the `/pub/<folder>/` or `/priv/<folder>/` of the caller, so a row cannot open-redirect or speak for another group.
 - A `redirect` row may not cover the `/pub/<folder>/` of another group. proxyd takes the longest prefix, so such a row would answer for the whole publish path of that group. `set_web_route` answers 409 and names the folders that it would take.
+- A folder-bound caller may not set a rule, for any access value, whose path is inside or a prefix of the `/pub/<folder>/` or `/priv/<folder>/` of a group outside its own subtree. `set_web_route` answers 403 and names the groups. A path inside the caller's own slot is always allowed, also when that slot is nested in a parent's. Operators (an empty folder claim) are exempt.
 - Deleting a group deletes its rules. `DeleteGroup` sweeps `web_routes` by `folder` with the rest of the subtree (`store/schema/folder_scope.go`), so a claim does not outlive its owner.
 
 ## Route rows
@@ -158,7 +159,7 @@ The name is `proxyd_routes` and never `routes`. `routes` is the message-routing 
 
 ## Forward auth, GET /auth/forward
 
-This is the subrequest surface for a proxy that fronts arizuko: Caddy `forward_auth`, Traefik `ForwardAuth` or nginx `auth_request`. It answers 200 plus `auth.TransitHeaders`, which are the identity and the `service:proxyd` bearer that makes a backend trust it. Otherwise it answers the same 303 to login that a direct request gets, with `auth_return` set to the route of the caller from `X-Forwarded-Uri`.
+This is the subrequest surface for a proxy that fronts arizuko: Caddy `forward_auth`, Traefik `ForwardAuth` or nginx `auth_request`. It answers only a peer in `TRUSTED_PROXIES` (403 otherwise, so an unset list refuses every caller), and it drops the `X-User-*`, `X-Chat-*` and `X-Folder` headers of the request first, so the answer never repeats a header that the client sent. It answers 200 plus `auth.TransitHeaders`, which are the identity and the `service:proxyd` bearer that makes a backend trust it. Otherwise it answers the same 303 to login that a direct request gets, with `auth_return` set to the route of the caller from `X-Forwarded-Uri`.
 
 `decideForwardAuth` runs the attempts of `requireAuth` in the order of `requireAuth`, so the endpoint cannot admit anyone that the in-process gate refuses. One difference exists. A refresh must set a cookie, and a subrequest has no upstream response to carry it. So an expired access token takes the login flow. That costs one more round trip and admits the same callers.
 

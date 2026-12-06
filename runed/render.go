@@ -2,6 +2,7 @@ package runed
 
 import (
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/safefs"
 )
 
 // payload is the agent's stdin frame — ant/src/index.ts ContainerInput. The
@@ -182,13 +184,13 @@ func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) p
 	// Auto-migrate the old SOUL.md name to PERSONA.md on read.
 	personaPath := filepath.Join(groupDir, "PERSONA.md")
 	soulPath := filepath.Join(groupDir, "SOUL.md")
-	if _, err := os.Stat(personaPath); err != nil {
-		if _, err := os.Stat(soulPath); err == nil {
+	if _, err := os.Lstat(personaPath); err != nil {
+		if _, err := os.Lstat(soulPath); err == nil {
 			_ = os.Rename(soulPath, personaPath)
 		}
 	}
-	p.Persona = readOptional(personaPath)
-	p.SystemMd = readOptional(filepath.Join(groupDir, "SYSTEM.md"))
+	p.Persona = readOptional(cfg.GroupsDir, personaPath)
+	p.SystemMd = readOptional(cfg.GroupsDir, filepath.Join(groupDir, "SYSTEM.md"))
 
 	if len(ann) > 0 {
 		p.Prompt = strings.Join(ann, "\n") + "\n\n" + p.Prompt
@@ -196,9 +198,17 @@ func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) p
 	return p
 }
 
-func readOptional(path string) string {
-	data, err := os.ReadFile(path)
+// maxGroupFile caps a group file read into the prompt.
+const maxGroupFile = 1 << 20
+
+// readOptional reads a group's own file, a regular file with no symlink on the
+// path under root. Anything else is the file being absent, and is logged.
+func readOptional(root, path string) string {
+	data, err := safefs.ReadFile(root, path, maxGroupFile)
 	if err != nil {
+		if !os.IsNotExist(err) {
+			slog.Warn("group file not read", "path", path, "err", err)
+		}
 		return ""
 	}
 	return strings.TrimSpace(string(data))

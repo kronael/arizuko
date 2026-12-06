@@ -13,6 +13,39 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## 📋 RECORD L1016 — a parent folder holds its children's homes read-write, by design (2026-12-06)
+
+The child's dir sits inside the parent's home (`groupfolder/folder.go:206-211`,
+`runed/mounts.go:59`), so a parent turn can edit a child's `settings.json` and
+`SYSTEM.md`. Owner, 2026-12-06: "Intended, record it" — a parent owns its
+subtree (5/33 path model). `SECURITY.md` states it. `IsValidFolder` refuses a `.` segment (`70f5d06d4`).
+
+## L1017 — isolation review leads not yet measured (2026-12-06, open — needs measurement)
+
+From the same review, INFERRED only:
+- virtiofsd runs `--sandbox=none` (`runed/qemu.go:192`); whether a raw FUSE `..`
+  leaves the share is unmeasured.
+- The CID window and port window are two knobs (`runed/qemuhost.go:121-124`);
+  moving one alone may deliver another instance's turn frame.
+- Two instances are separated only by the ExtendDB account; the policy ARN
+  wildcards the account (`cmd/arizuko/store.go:124`).
+- A guest can replace the operator's Codex `auth.json` (`runed/mounts.go:359-397`).
+- A route token reads history (`webd/route_token.go:113-134`), against
+  `SECURITY.md:150` "append only"; `inspect_identity` resolves any sub
+  (`ipc/inspect.go:107-121`); `GET /v1/web_routes/owner` is L1002 item 2.
+- **Status:** open — each needs a measurement before a fix
+
+## L1018 — an agent can inject `/approve` as the person who triggered its turn (2026-12-06, open — needs sign-off)
+
+After L431's fix (`69777ce81`) `inject_message` stamps the turn's own sender
+(`routd/mcp.go`, `t.trigger`). When an operator triggered the turn, the agent
+can still inject `/approve <id>` as that operator, and `handleCommand` resolves
+the hold — so a hold does not stop an agent acting inside an operator's turn.
+
+- **Fix proposal:** injected rows never run chat commands (`handleCommand`
+  skips a row `inject_message` wrote; L431 option (a)).
+- **Status:** open — needs sign-off
+
 ## L1003 — minimization round 4: six cuts that change a recorded field, live files, an audit row or the auth vocabulary wait for sign-off (2026-12-05, open — needs sign-off)
 
 Each item is a second mechanism or a reader-less value. Each changes what an
@@ -931,6 +964,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
+- `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
 - `L1001` — four minimization cuts (about 400 production lines) that change a test seam, a REST path or an operator setting; one decision per line.
@@ -1046,8 +1081,6 @@ line; none can be answered from the code.
 - `L430` — a verdict handled at ingress skips message-id dedup and the
   transcript and holds the inbound request on the ack's send: store the row
   first, ack asynchronously, or state the shape in `specs/5/E-routd.md`?
-- `L431` — `inject_message` lets an agent write `/approve` as any sender: mark
-  injected rows so `handleCommand` skips them, or drop the `sender` parameter?
 **A contract or design decision, measured since.**
 - `L404` — a BYOC row is dropped under a gateway and `6/23` says it is translated. The
   silence is fixed; whether a user's own credential should fund a gateway key is yours.
@@ -4012,29 +4045,6 @@ while the set of chats widens to unrouted ones.
   state it in `specs/5/E-routd.md`.
 - **Default if nothing is decided:** the shape stands as shipped.
 - **Status:** open — needs a decision; no test — design
-
-## L431 — `inject_message` lets an agent write a `/approve` as any sender, so a folder holding that grant can answer its own held call (2026-10-16, open — needs sign-off)
-
-`ipc/ipc.go:1918` takes `sender` from the agent and `routd/mcp.go:113-116`
-stores the row with it. A row `Sender: telegram:user/<admin>`, content
-`/approve <id>`, reaches `handleCommand` at dispatch — the one path verdicts
-still take there after `5c096b17` consumed chat verdicts at ingress — and
-`resolveHoldInto` authorizes the forged sender against the held row's folder.
-Measured on an overlay test by the review sub: `status="approved"
-reviewed_by="telegram:user/operator"`. The same sender field authorizes
-`/root`, `/gate` and `/invite`. No default grant carries `inject_message`
-(`store/folders/seed.go` seeds none); the grant is the only control. Predates the range.
-
-- **Severity:** high where the grant is held, none where it is not — a
-  hold is the gate that stops an agent acting alone, and this reopens it
-- **Scope:** `routd/mcp.go:113-116`, `routd/steer.go` `handleCommand`
-- **Options:** (a) mark injected rows (a `Sender` the agent cannot forge, e.g.
-  the `agent:` principal, or an attribute) and have `handleCommand` skip them;
-  (b) drop the `sender` parameter from `inject_message`.
-- **Default if nothing is decided:** no change; do not grant `inject_message`
-  to a folder that also holds admin-answerable holds.
-- **Status:** open — needs sign-off; a test asserting the injected `/approve`
-  leaves the hold `held` is the pin, written with the fix
 
 ## L432 — the declared session id holds for claude only; codex and pi start fresh under it and `submit_turn` overwrites it (2026-10-16, open)
 

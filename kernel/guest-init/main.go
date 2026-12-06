@@ -107,9 +107,13 @@ const (
 	// not in it: the host serves /tmp from a per-turn dir on disk
 	// (runed/vmtree.go prepareTmp), so this layer holds only writes to the
 	// release's own paths.
-	upperSize = "size=128m"
-	// shmSize bounds /dev/shm, which is RAM inside -m for the same reason.
-	shmSize = "size=256m"
+	upperSize = "size=64m"
+	// shmSize bounds /dev/shm, which is RAM inside -m for the same reason. The
+	// image ships Chromium (agent-browser), which puts its renderer IPC buffers
+	// there: 64m, Docker's default, is the size at which a heavy page crashes it,
+	// so this is twice that. tmpfs pins only what is written, so the cap is not a
+	// cost until a page uses it.
+	shmSize = "size=128m"
 	// tmpfsSize bounds each guest-local tmpfs the manifest names — today the ipc
 	// dir, which holds the MCP socket — for the same reason.
 	tmpfsSize = "size=16m"

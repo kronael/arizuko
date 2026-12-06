@@ -37,7 +37,7 @@ func routdResources(s *Server) []resreg.Resource {
 	return []resreg.Resource{
 		s.turnControlResource(),
 		s.turnUsageResource(),
-		s.routesResource(nil),
+		s.routesResource(nil, nil),
 		s.webRoutesResource(),
 		s.scheduledTasksResource(nil, false),
 		s.aclResource(nil),

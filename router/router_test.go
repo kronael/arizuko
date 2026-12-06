@@ -88,6 +88,8 @@ func TestIsAuthorizedRoutingTarget(t *testing.T) {
 		{"grandchild", "main", "main/child/deep", false},
 		{"child of nested", "main/child", "main/child/sub", true},
 		{"different root", "foo", "bar/child", false},
+		{"root name is no authority", "root", "atlas/content/x", false},
+		{"root child is no authority", "root/a", "atlas", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

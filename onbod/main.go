@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/obs"
@@ -648,9 +649,9 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	}
 
 	username := strings.TrimSpace(r.FormValue("username"))
-	if !usernameRe.MatchString(username) {
+	if !usernameRe.MatchString(username) || !groupfolder.IsValidFolder(username) {
 		renderPage(w, "Invalid Username",
-			template.HTML("<p>Username must be 3-30 chars, lowercase letters/numbers/hyphens, start with a letter.</p>"+
+			template.HTML("<p>Username must be 3-30 chars, lowercase letters/numbers/hyphens, start with a letter. The names root and share are reserved.</p>"+
 				`<p><a href="/onboard">Try again</a></p>`))
 		return
 	}

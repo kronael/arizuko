@@ -112,8 +112,8 @@ func TestBuildMounts_NoLegacyWorkspace(t *testing.T) {
 	os.MkdirAll(filepath.Join(cfg.WebDir, "pub"), 0o755)
 	folders := &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}
 
-	for _, folder := range []string{"root", "atlas", "atlas/support"} {
-		req := runedv1.RunRequest{Packages: []string{"core"}, Folder: types.Folder(folder), Elevated: folder == "root"}
+	for _, folder := range []string{"main", "atlas", "atlas/support"} {
+		req := runedv1.RunRequest{Packages: []string{"core"}, Folder: types.Folder(folder), Elevated: folder == "main"}
 		groupDir := filepath.Join(cfg.GroupsDir, folder)
 		os.MkdirAll(groupDir, 0o755)
 		mounts := mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
@@ -278,7 +278,7 @@ func TestBuildMounts_RootGroupsMount(t *testing.T) {
 	os.MkdirAll(filepath.Join(cfg.WebDir, "pub"), 0o755)
 	folders := &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}
 
-	req := runedv1.RunRequest{Packages: []string{"core"}, Folder: "root", Elevated: true}
+	req := runedv1.RunRequest{Packages: []string{"core"}, Folder: "main", Elevated: true}
 	groupDir := filepath.Join(cfg.GroupsDir, string(req.Folder))
 	os.MkdirAll(groupDir, 0o755)
 	mounts := mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)

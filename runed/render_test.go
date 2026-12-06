@@ -419,12 +419,12 @@ func TestPreparePayloadReadsThePersonaLayers(t *testing.T) {
 
 func TestReadOptional(t *testing.T) {
 	d := t.TempDir()
-	if got := readOptional(filepath.Join(d, "nonexistent.md")); got != "" {
+	if got := readOptional(d, filepath.Join(d, "nonexistent.md")); got != "" {
 		t.Errorf("missing file returned %q, want empty", got)
 	}
 	p := filepath.Join(d, "PERSONA.md")
 	write(t, p, "  be kind\n")
-	if got := readOptional(p); got != "be kind" {
+	if got := readOptional(d, p); got != "be kind" {
 		t.Errorf("readOptional=%q want the trimmed content", got)
 	}
 }

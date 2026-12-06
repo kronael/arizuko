@@ -115,7 +115,12 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 // the profile's name wins. Names and subs only — no email, no tokens, no
 // profile body.
 func (s *Server) handlePrincipals(w http.ResponseWriter, r *http.Request) {
-	if !s.authed(w, r, "grants:read", "messages:read") {
+	_, folder, ok := s.authz(w, r, "grants:read", "messages:read")
+	if !ok {
+		return
+	}
+	if folder != "" {
+		writeErr(w, 403, "forbidden", "aggregate requires unrestricted folder")
 		return
 	}
 	names, err := acl.ProfileNames(r.Context(), s.db.Store)

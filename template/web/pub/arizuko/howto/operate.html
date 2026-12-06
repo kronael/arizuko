@@ -100,7 +100,7 @@ routd ──► adapter ──► platform reply</code></pre>
       <dt>Cause</dt>
       <dd>Each concurrent turn is a guest with its own memory. The host must hold the guest size multiplied by the cap. runed refuses this pair at start, before a second turn fails.</dd>
       <dt>Fix</dt>
-      <dd>Decrease <code>RUNED_GUEST_MEM</code>, default <code>2047M</code>, or <code>MAX_CONCURRENT_AGENTS</code> in <code>.env</code>. Then restart.</dd>
+      <dd>Decrease <code>RUNED_GUEST_MEM</code>, default <code>1G</code>, or <code>MAX_CONCURRENT_AGENTS</code> in <code>.env</code>. Then restart.</dd>
       <dt>Source</dt>
       <dd><code>runed/qemuhost.go:318</code> <code>memoryFits</code></dd>
     </dl>

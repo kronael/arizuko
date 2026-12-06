@@ -21,6 +21,8 @@ func TestIsValidFolder(t *testing.T) {
 	invalid := []string{
 		"", " main", "main ", "../etc", "a\\b",
 		"share", "main/share", "SHARE",
+		"root", "Root", "root/child", "main/root",
+		".", "./main", "main/.", "main/./x",
 		"*", "**", "main/*", "sub/**",
 		"a/" + string(make([]byte, 129)),
 		"a/",

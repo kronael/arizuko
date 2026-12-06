@@ -47,9 +47,10 @@ const (
 // without saying so.
 const substrateName = "kvm"
 
-// guestMemDefault is the guest size when RUNED_GUEST_MEM is unset: the largest
-// size under the 2 GiB that parseGuestMem refuses.
-const guestMemDefault = "2047M"
+// guestMemDefault is the guest size when RUNED_GUEST_MEM is unset: a turn's
+// harness peaks near 200 MiB and the tmpfs caps in guest-init sum to under 300
+// MiB, so 1 GiB holds a turn with room for the page cache.
+const guestMemDefault = "1G"
 
 const (
 	// bzImage and initrd.gz are what `make kernel` writes into the kernel
@@ -337,7 +338,7 @@ func parseGuestMem(mem string) (int64, error) {
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
 	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("%s=%q is not a QEMU -m size (e.g. 1G or 2047M)", envGuestMem, mem)
+		return 0, fmt.Errorf("%s=%q is not a QEMU -m size (e.g. 1G or 1024M)", envGuestMem, mem)
 	}
 	// A microvm whose RAM ends at exactly 2 GiB gets its initrd on the top page,
 	// over the ACPI tables SeaBIOS put there. QEMU caps the initrd at the RAM end

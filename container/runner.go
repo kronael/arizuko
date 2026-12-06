@@ -16,6 +16,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/safefs"
 )
 
 var (
@@ -164,16 +165,26 @@ func chownR(root string, uid, gid int) error {
 
 func seedSkills(cfg *core.Config, claudeDir, folder string) {
 	jsonDst := filepath.Join(claudeDir, ".claude.json")
-	if _, err := os.Stat(jsonDst); os.IsNotExist(err) {
-		userID := fmt.Sprintf("%x", sha256.Sum256([]byte("arizuko:"+folder)))
-		data, _ := json.MarshalIndent(map[string]any{
-			"firstStartTime": time.Now().Format(time.RFC3339),
-			"userID":         userID,
-		}, "", "  ")
-		if err := os.WriteFile(jsonDst, append(data, '\n'), 0o644); err != nil {
-			slog.Warn("first-start marker not written; the agent re-runs onboarding every turn",
-				"path", jsonDst, "folder", folder, "err", err)
+	userID := fmt.Sprintf("%x", sha256.Sum256([]byte("arizuko:"+folder)))
+	data, _ := json.MarshalIndent(map[string]any{
+		"firstStartTime": time.Now().Format(time.RFC3339),
+		"userID":         userID,
+	}, "", "  ")
+	// O_EXCL: only a marker that is absent is written, and never through a
+	// link the agent planted at the name.
+	f, err := safefs.OpenFile(cfg.GroupsDir, jsonDst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if os.IsExist(err) {
+		return
+	}
+	if err == nil {
+		_, err = f.Write(append(data, '\n'))
+		if cerr := f.Close(); err == nil {
+			err = cerr
 		}
+	}
+	if err != nil {
+		slog.Warn("first-start marker not written; the agent re-runs onboarding every turn",
+			"path", jsonDst, "folder", folder, "err", err)
 	}
 }
 
@@ -190,7 +201,7 @@ func WriteGatewayCaps(groupDir string, cfg *core.Config) {
 		fmt.Fprintf(&b, "[web]\nenabled = false\n")
 	}
 	p := filepath.Join(groupDir, ".gateway-caps")
-	if err := os.WriteFile(p, []byte(b.String()), 0o644); err != nil {
+	if err := safefs.WriteFile(cfg.GroupsDir, p, []byte(b.String()), 0o644); err != nil {
 		slog.Error("gateway caps not written; the agent reads the previous turn's capabilities",
 			"path", p, "err", err)
 	}

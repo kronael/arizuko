@@ -24,6 +24,7 @@ func forwardAuthSrv(t *testing.T) (*server, func(sub string) string) {
 	s, _, _ := newIntegProxy(t, "fwdsecret")
 	k, ks := es256KeySet(t)
 	s.ks, s.cfg.authdURL = ks, "http://authd"
+	s.cfg.trustedProxies = parseTrustedProxies("192.0.2.1") // httptest's default peer
 
 	authd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -203,4 +204,50 @@ func TestForwardAuth_OptionalRouteAdmitsAnonymously(t *testing.T) {
 			t.Fatalf("unmatched path status=%d, want 303", w.Code)
 		}
 	})
+}
+
+// TestForwardAuth_ForgedIdentityHeadersNeverReturn pins BUGS `L1006`: on an
+// `optional` route attachTransit clones the request headers, so an unstripped
+// client X-User-Sub came back beside proxyd's bearer and Caddy's copy_headers
+// handed it to the backend.
+func TestForwardAuth_ForgedIdentityHeadersNeverReturn(t *testing.T) {
+	s, _ := forwardAuthSrv(t)
+	s.rr = newRoutesResource(nil, []ingress.ProxydRoute{
+		{Path: "/chat/", Backend: "http://webd:8080", Auth: "optional"},
+	})
+	req := httptest.NewRequest("GET", "/auth/forward", nil)
+	req.Header.Set("X-Forwarded-Uri", "/chat/abc123/")
+	for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups", "X-User-Sig", "X-Folder"} {
+		req.Header.Set(h, "forged")
+	}
+	w := httptest.NewRecorder()
+	s.handleForwardAuth(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Code)
+	}
+	for _, h := range auth.TransitHeaders {
+		if h == "Authorization" {
+			continue
+		}
+		if v := w.Header().Get(h); v != "" {
+			t.Errorf("%s = %q, a client-supplied header came back", h, v)
+		}
+	}
+}
+
+// TestForwardAuth_RefusesUntrustedPeer — the answer holds the transit bearer,
+// so a peer outside TRUSTED_PROXIES gets neither it nor a login redirect.
+func TestForwardAuth_RefusesUntrustedPeer(t *testing.T) {
+	s, sign := forwardAuthSrv(t)
+	req := httptest.NewRequest("GET", "/auth/forward", nil)
+	req.RemoteAddr = "203.0.113.9:4444"
+	req.Header.Set("Authorization", "Bearer "+sign("fwd-user"))
+	w := httptest.NewRecorder()
+	s.handleForwardAuth(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", w.Code)
+	}
+	if w.Header().Get("Authorization") != "" || w.Header().Get("X-User-Sub") != "" {
+		t.Error("an untrusted peer received identity or the transit proof")
+	}
 }

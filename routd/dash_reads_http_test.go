@@ -105,3 +105,26 @@ func (d *DB) raw() objstore.Store { return d.Obj().(*objstore.Indexed).Store }
 
 // setRaw serves the database from another handle.
 func (d *DB) setRaw(obj objstore.Store) { *d.Store = *store.NewOver(obj) }
+
+// TestPrincipalsRefusesFolderBoundToken: the principal list spans every
+// tenant, so a folder-bound token is refused like its aggregate siblings
+// (BUGS L1013).
+func TestPrincipalsRefusesFolderBoundToken(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		verify fakeVerifier
+		want   int
+	}{
+		{"scoped", fakeVerifier{sub: "alice", folder: "alice", scope: []string{"grants:read"}}, 403},
+		{"unrestricted", fakeVerifier{sub: "operator", scope: []string{"grants:read"}}, 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := &Server{db: memDB(t), verify: tc.verify}
+			w := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/v1/principals", nil))
+			if w.Code != tc.want {
+				t.Fatalf("status = %d, want %d: %s", w.Code, tc.want, w.Body.String())
+			}
+		})
+	}
+}

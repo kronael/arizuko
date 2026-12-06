@@ -61,7 +61,7 @@ func NameOf(folder string) string {
 	return name
 }
 
-var reservedFolders = map[string]bool{"share": true, "*": true, "**": true}
+var reservedFolders = map[string]bool{"share": true, "root": true, "*": true, "**": true}
 
 type Resolver struct {
 	GroupsDir string
@@ -76,7 +76,7 @@ func IsValidFolder(folder string) bool {
 		return false
 	}
 	for seg := range strings.SplitSeq(folder, "/") {
-		if seg == "" || len(seg) > 128 {
+		if seg == "" || seg == "." || len(seg) > 128 {
 			return false
 		}
 		if reservedFolders[strings.ToLower(seg)] {

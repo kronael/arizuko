@@ -208,3 +208,35 @@ func TestRESTWebRouteRedirectShadowRefused(t *testing.T) {
 		t.Fatalf("own-root redirect = %d want 200 body=%s", r.Code, r.Body.String())
 	}
 }
+
+// TestRESTWebRouteForeignSlot: L1009 on the REST face. A folder-bound caller
+// gets 403 for any access inside or above another group's slot; an operator
+// (empty folder claim) is unchanged.
+func TestRESTWebRouteForeignSlot(t *testing.T) {
+	db, h := authSrv(t, fakeVerifier{sub: "user:u",
+		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "b"})
+	for _, f := range []string{"a", "b"} {
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
+	}
+	for _, c := range []webRouteReq{
+		{Folder: "b", Path: "/pub/a/private/r", Access: "public"},
+		{Folder: "b", Path: "/pub/a/", Access: "deny"},
+	} {
+		if r := doJSON(t, h, "PUT", "/v1/web_routes", "", c); r.Code != 403 {
+			t.Errorf("%s %s = %d want 403 body=%s", c.Access, c.Path, r.Code, r.Body.String())
+		}
+	}
+	if r := doJSON(t, h, "PUT", "/v1/web_routes", "", webRouteReq{
+		Folder: "b", Path: "/pub/b/x", Access: "public"}); r.Code != 200 {
+		t.Fatalf("own slot = %d body=%s", r.Code, r.Body.String())
+	}
+
+	db, h = authSrv(t, fakeVerifier{sub: "user:op", scope: []string{"routes:write", "routes:read"}})
+	for _, f := range []string{"a", "b"} {
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
+	}
+	if r := doJSON(t, h, "PUT", "/v1/web_routes", "", webRouteReq{
+		Folder: "", Path: "/pub/a/private/r", Access: "public"}); r.Code != 200 {
+		t.Fatalf("operator = %d body=%s", r.Code, r.Body.String())
+	}
+}

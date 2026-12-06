@@ -51,7 +51,7 @@ func TestRouteWriteRequiresScope(t *testing.T) {
 	}
 
 	// write token bound to "demo" targeting "demo/sub" → 200 (descendant ok).
-	rec3 := doJSON(t, h2, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Match: "platform=slack", Target: "demo/sub"}})
+	rec3 := doJSON(t, h2, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Match: "chat_jid=slack:c1", Target: "demo/sub"}})
 	if rec3.Code != 200 {
 		t.Fatalf("add targeting own subtree = %d want 200 body=%s", rec3.Code, rec3.Body.String())
 	}

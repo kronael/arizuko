@@ -17,6 +17,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
@@ -50,11 +51,11 @@ type containFn func(c resreg.Caller, a resreg.Action, target string) error
 // routesResource is the single renderer for the four routing verbs, mounted on
 // the agent socket AND the operator REST face. No RowType: args are raw JSON
 // strings plus the numeric id, the exact wire names the agent sends.
-func (s *Server) routesResource(contain containFn) resreg.Resource {
+func (s *Server) routesResource(contain containFn, operator func(resreg.Caller) bool) resreg.Resource {
 	r := resreg.Mount(resources.RoutesName)
 	r.Store = s.db.Store
 	r.Handler = func(ctx context.Context, x resreg.Execution) (any, error) {
-		return s.routesHandler(ctx, x, contain)
+		return s.routesHandler(ctx, x, contain, operator)
 	}
 	return r
 }
@@ -116,7 +117,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 // routesHandler runs add/set/delete/list. Per-target containment is the
 // injected contain seam; the self-default + routeTargetWithin invariants are
 // face-agnostic and stay here.
-func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain containFn) (any, error) {
+func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain containFn, operator func(resreg.Caller) bool) (any, error) {
 	folder := x.Caller.Folder
 	switch x.Action {
 	case resreg.ActionList:
@@ -124,20 +125,19 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "store_error")
 		}
-		if x.Surface != audit.SurfaceREST {
-			return map[string]any{"routes": router.Describe(rows)}, nil
-		}
-		// Operator (REST): scoped to the caller's subtree. The leak guard keys
-		// on the EMPTY folder claim (root / service token), never on folder
-		// depth; shadowed_by is computed over the full table first.
+		// A folder-bound caller sees its subtree's rules only, on both faces;
+		// the leak guard keys on the operator test, never on folder depth.
+		// shadowed_by is computed over the full table first.
 		views := router.Describe(rows)
-		out := make([]router.RouteView, 0, len(views))
-		for _, v := range views {
-			if routeTargetOwned(folder, v.Target) {
-				out = append(out, v)
-			}
+		if !operator(x.Caller) {
+			views = slices.DeleteFunc(views, func(v router.RouteView) bool {
+				return !routeTargetOwned(folder, v.Target)
+			})
 		}
-		return out, nil
+		if x.Surface != audit.SurfaceREST {
+			return map[string]any{"routes": views}, nil
+		}
+		return views, nil
 
 	case routesActionAdd:
 		var route core.Route
@@ -150,6 +150,12 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		// Invariant 1: the arg-carried target must be within the caller's reach.
 		if err := contain(x.Caller, routesActionAdd, route.Target); err != nil {
 			return nil, err
+		}
+		// Invariant 1b: a folder-bound caller routes only a chat of its own.
+		if !operator(x.Caller) {
+			if err := s.matchOwned(folder, route.Match); err != nil {
+				return nil, err
+			}
 		}
 		// An add is idempotent (a rule already there answers with its own id),
 		// so the only refusal left is a rule created between the read and the
@@ -187,12 +193,25 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 				}
 			}
 		}
-		// Invariant 2: if the live table holds a seq-0 route at this folder, the
-		// replacement must keep one.
 		existing, err := routes.RouteTable(s.db.Store)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
+		// Invariant 1b: a folder-bound caller routes only chats of its own. A
+		// rule the table already holds grants nothing new and may be resubmitted.
+		if !operator(x.Caller) {
+			for _, r := range rows {
+				if !slices.ContainsFunc(existing, func(e core.Route) bool {
+					return e.Seq == r.Seq && e.Match == r.Match && e.Target == r.Target
+				}) {
+					if err := s.matchOwned(folder, r.Match); err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
+		// Invariant 2: if the live table holds a seq-0 route at this folder, the
+		// replacement must keep one.
 		hadDefault := false
 		for _, r := range existing {
 			if isSelfDefault(r, folder) {
@@ -274,7 +293,7 @@ func (s *Server) routesPostBuild(folder, callerSub string, authorize authorizeFn
 		}
 		return nil
 	}
-	res := s.routesResource(contain)
+	res := s.routesResource(contain, func(resreg.Caller) bool { return authorize("**", "admin", nil) })
 	res.Gate = func(x resreg.Execution, _ string, _ map[string]string) error {
 		needed, err := s.routesNeedGitHubOperator(x)
 		if err != nil {

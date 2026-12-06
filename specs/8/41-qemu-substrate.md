@@ -664,6 +664,18 @@ any of them. Measured on hel1v5 (the krons host) 2026-09-23.
   one setting**: runed refuses to start when `guest_mem × MAX_CONCURRENT_AGENTS`
   exceeds the host's `MemTotal`, and the pair is set from Open question 3's
   peak-RSS measurement rather than from the 4 GB placeholder.
+- **The target is 1 GiB per guest and about 0.8 GiB of host per turn.**
+  `RUNED_GUEST_MEM` defaults to `1G`. The host cost of a turn is its PSS:
+  QEMU and both `virtiofsd` processes map the guest's memfd, so RSS counts those
+  pages more than once. runed reads PSS from `/proc/<pid>/smaps_rollup` when the
+  guest exits and logs it as `hostPssKiB` and `Host memory (PSS)` in the turn
+  log. A turn measured 1.84 GB PSS at a 2G guest (2026-11-24): what stays
+  resident is guest page cache, tmpfs and live processes, and the harness peaks
+  are small (claude about 200 MB). The levers are the guest size, the periodic
+  drop below and the tmpfs caps in §"The files". Both shares stay on
+  `--cache=always`: `never` is direct I/O, and on the 6.1 guest kernel a
+  direct-I/O FUSE file refuses every MAP_SHARED mapping, read-only ones too
+  (ENODEV, measured on hel1v5 2026-12-06).
 - **The guest returns freed pages during a turn.** The machine has a
   `virtio-balloon-device,free-page-reporting=on` (MMIO, as the other devices
   are). When the guest frees a page, the guest kernel reports it and QEMU
@@ -688,9 +700,11 @@ any of them. Measured on hel1v5 (the krons host) 2026-09-23.
   than disk. `guest-init` mounts the upper and `/dev/shm` with an explicit
   `size=`, and a write past one is `ENOSPC` inside the guest — a failed turn,
   never a host that reclaims under pressure. **The numbers, set 2026-11-25:
-  `size=128m` for the upper, `size=256m` for `/dev/shm` and `size=16m` for each
-  manifest tmpfs entry**, against the 2 GB `RUNED_GUEST_MEM` default. Together
-  they can pin 384 MiB of the guest where the 512m upper and the 1g `/dev/shm`
+  `size=64m` for the upper, `size=128m` for `/dev/shm` and `size=16m` for each
+  manifest tmpfs entry**, against the 1G `RUNED_GUEST_MEM` default. `/dev/shm` is
+  twice Docker's 64m because the image ships Chromium, which keeps its renderer
+  buffers there. Together
+  they can pin 208 MiB of the guest (with `/run` at 64m, under 300 MiB) where the 512m upper and the 1g `/dev/shm`
   could pin 1.5 GiB; `/tmp` left the upper for the host disk (§"The files").
   Measured on krons and sloth before the change, 28 turns: `Shmem` at turn exit
   was 3.3 MB at most, so a typical turn frees about 3 MB; the change lowers the

@@ -307,3 +307,42 @@ func TestWebRoutesMCP_RedirectShadowsAnotherSlot(t *testing.T) {
 		t.Fatalf("/pub/agents/ owner = %q, want atlas", owner)
 	}
 }
+
+// TestWebRoutesMCP_ForeignSlotRefused is the L1009 guard: a folder-bound caller
+// may not set ANY access value inside, or above, another group's slot, and its
+// own slot (nested under a parent's) still works.
+func TestWebRoutesMCP_ForeignSlotRefused(t *testing.T) {
+	db := memDB(t)
+	for _, f := range []string{"a", "b", "a/c"} {
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
+	}
+	grantMCPTools(t, db, "b", "set_web_route")
+	grantMCPTools(t, db, "a/c", "set_web_route")
+	sockB := serveWebRoutesMCP(t, db, "b", "folder:b")
+	sockC := serveWebRoutesMCP(t, db, "a/c", "folder:a/c")
+
+	for _, c := range []struct{ path, access string }{
+		{"/pub/a/private/r", "public"},
+		{"/pub/a/", "deny"},
+		{"/pub/a", "deny"},
+		{"/pub/", "auth"},
+		{"/priv/a/x", "public"},
+	} {
+		if _, e := callToolText(t, sockB, "set_web_route", map[string]any{"path": c.path, "access": c.access}); e == "" {
+			t.Errorf("b %s %s was accepted", c.access, c.path)
+		}
+		if _, ok := db.WebRouteOwner(c.path); ok {
+			t.Errorf("refused %s landed a row", c.path)
+		}
+	}
+	if _, e := callToolText(t, sockB, "set_web_route", map[string]any{"path": "/pub/b/x", "access": "public"}); e != "" {
+		t.Fatalf("own-slot set refused: %s", e)
+	}
+	// a child inside a's slot may set its own slot, not its parent's.
+	if _, e := callToolText(t, sockC, "set_web_route", map[string]any{"path": "/pub/a/c/x", "access": "public"}); e != "" {
+		t.Fatalf("nested own-slot set refused: %s", e)
+	}
+	if _, e := callToolText(t, sockC, "set_web_route", map[string]any{"path": "/pub/a/x", "access": "public"}); e == "" {
+		t.Fatal("child set a row in its parent's own slot")
+	}
+}

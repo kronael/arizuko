@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+
+	"github.com/kronael/arizuko/egress/match"
 )
 
 var errBlockedAddress = errors.New("blocked address")
@@ -50,6 +52,8 @@ func (p *Proxy) blockedIP(ip net.IP) bool {
 
 // privateIP reports whether ip is private or unspecified. Private destinations
 // can be allowed internal services, so --deny-private controls their refusal.
+// A name on the explicit allowlist stays reachable: the operator named that
+// service, while --allow-all names nothing.
 func privateIP(ip net.IP) bool {
 	return ip != nil && (ip.IsPrivate() || ip.IsUnspecified())
 }
@@ -79,8 +83,9 @@ func (p *Proxy) resolveDest(ctx context.Context, host string) (net.IP, error) {
 	if len(ips) == 0 {
 		return nil, fmt.Errorf("resolve %s: no addresses", host)
 	}
+	named := match.Allowed(p.allow, p.deny, false, host)
 	for _, ip := range ips {
-		if p.blockedIP(ip) || (p.denyPrivate && privateIP(ip)) {
+		if p.blockedIP(ip) || (p.denyPrivate && !named && privateIP(ip)) {
 			return nil, fmt.Errorf("%s resolves to %s: %w", host, ip, errBlockedAddress)
 		}
 	}

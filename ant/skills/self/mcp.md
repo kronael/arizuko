@@ -40,7 +40,7 @@ action did not run, include any reviewer's note, and NEVER retry the call.
 | `forward`        | Redeliver an existing message to a different chat (telegram, whatsapp)    |
 | `quote`          | Republish on your feed with commentary (native only)                  |
 | `repost`         | Amplify a message on your feed (native only)         |
-| `inject_message` | Inject a message into the store for a chat (system-generated)             |
+| `inject_message` | Inject a message into the store for a chat. It carries the sender of your current turn; you cannot set another sender. |
 
 To message another group, ALWAYS call `send(chatJid="<full group folder>", text="...")`.
 The `mcp:send` check uses the target folder. `role:member` covers `send`

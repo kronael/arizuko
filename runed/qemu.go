@@ -184,6 +184,9 @@ func guestMAC(cid uint32) string {
 	return fmt.Sprintf("52:54:00:%02x:%02x:%02x", byte(cid>>16), byte(cid>>8), byte(cid))
 }
 
+// Both shares stay cached. `never` is direct I/O, and on the 6.1 guest kernel a
+// direct-I/O FUSE file refuses every MAP_SHARED mapping, read-only ones too
+// (ENODEV); the guest's periodic drop_caches frees the clean pages instead.
 func virtiofsdArgs(sock, source string) []string {
 	return []string{
 		"--socket-path=" + sock,
@@ -235,6 +238,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		return fail(allocErr)
 	}
 	tree := treeFor(rec.TurnDir)
+	tree.guard = []string{q.cfg.GroupsDir, q.cfg.WebDir}
 	// One teardown for every exit, in the order spec 8/41 §"The turn" step 9
 	// fixes. It removes the record only when every pid it names is gone.
 	defer func() {
@@ -390,13 +394,13 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	start := time.Now()
 	type accepted struct {
 		conn *os.File
-		cid  uint32
 		err  error
 	}
 	ac := make(chan accepted, 1)
 	go func() {
-		c, cid, err := vsockAccept(ctlL, time.Now().Add(q.paths.Boot))
-		ac <- accepted{c, cid, err}
+		boot := time.Now().Add(q.paths.Boot)
+		c, err := acceptCtl(func() (*os.File, uint32, error) { return vsockAccept(ctlL, boot) }, rec.CID)
+		ac <- accepted{c, err}
 	}()
 	var conn *os.File
 	select {
@@ -404,10 +408,6 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		if a.err != nil {
 			return fail(fmt.Errorf("guest did not open ctl within %s (kernel console: %s): %w",
 				q.paths.Boot, console, a.err))
-		}
-		if a.cid != rec.CID {
-			_ = a.conn.Close()
-			return fail(fmt.Errorf("ctl peer cid %d is not this guest's %d", a.cid, rec.CID))
 		}
 		conn = a.conn
 	case werr := <-qemuDone:
@@ -439,12 +439,14 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	end, awaitErr := q.await(ctx, sess, qemuDone, served, t)
 	code, timedOut := end.code, end.timedOut
 	elapsed := time.Since(start)
+	// Before the reap: a stopped QEMU has no smaps to read.
+	pssKiB := hostPssKiB(append([]int{qemu.Process.Pid}, rec.VirtiofsdPids...))
 	peakKiB := peak.after(qemu.Process, q.paths.Grace)
 	logFile := filepath.Join(logsDir, "container-"+ts+".log")
-	writeLog(logFile, t, elapsed, code, timedOut, end.framed, peakKiB, logbuf.String()+"\nkernel console: "+console+"\n")
+	writeLog(logFile, t, elapsed, code, timedOut, end.framed, peakKiB, pssKiB, logbuf.String()+"\nkernel console: "+console+"\n")
 
 	slog.Info("guest exited", "folder", t.Folder, "handle", t.Handle,
-		"code", code, "duration", elapsed, "timedOut", timedOut, "peakGuestKiB", peakKiB,
+		"code", code, "duration", elapsed, "timedOut", timedOut, "peakGuestKiB", peakKiB, "hostPssKiB", pssKiB,
 		"probe", end.probe)
 	exitOutcome := audit.OutcomeOK
 	exitErrMsg := ""

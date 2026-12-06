@@ -138,8 +138,8 @@ func TestInboundDispatchAuthorizedWithValidToken(t *testing.T) {
 		t.Fatalf("add route: %v", err)
 	}
 
-	// adapter token: messages:write, bound to demo.
-	adapterTok := authd.mint(t, "service:slakd", "demo", "messages:write")
+	// adapter token: messages:write, no folder claim.
+	adapterTok := authd.mint(t, "service:slakd", "", "messages:write")
 	in := apiv1.Message{ID: "m1", ChatJID: "slack:T/C/U", Sender: "u1", Content: "hi", Verb: "message"}
 	rec := serveBearer(t, h, "POST", "/v1/messages", adapterTok, in)
 	if rec.Code != 200 {
@@ -208,37 +208,41 @@ func TestInboundDispatchDeniedMissingToken(t *testing.T) {
 	}
 }
 
-// TestInboundDispatchIngressFolderNotBound pins the CURRENT (permissive) ingress
-// behavior: a messages:write token bound to folder "other" can ingest a message
-// that ROUTES to folder "demo" — handleMessages discards the token's arz/folder
-// claim (server.go: `sub, _, ok := s.authz(...)`). Folder-binding is enforced on
-// the turn-callback surface (TestTurnCallbackDeniedForeignFolder), NOT at ingress.
-//
-// NOT a behavior change. Plausibly by-design (ingress routing is route-table-
-// driven, the callback is where folder scope bites). bugs.md flags the intent
-// question (routd ingress not folder-gated, 2026-05-30). If ingress SHOULD be
-// folder-scoped, this expectation flips to 403 + no stored row.
-func TestInboundDispatchIngressFolderNotBound(t *testing.T) {
+// TestInboundDispatchIngressFolderBound: a folder-bound messages:write token
+// writes only into a chat its folder owns (BUGS L1007), and only as its own sub.
+func TestInboundDispatchIngressFolderBound(t *testing.T) {
 	authd := newStubAuthd(t)
 	db, srv, _ := newVerifiedRoutd(t, authd)
 	h := srv.Handler()
 
-	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
-		t.Fatalf("put group: %v", err)
+	for _, f := range []string{"demo", "other"} {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
+			t.Fatalf("put group: %v", err)
+		}
 	}
 	if _, err := routes.PutRouteRow(db.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 
-	// Token bound to "other", but the message routes to "demo".
-	tok := authd.mint(t, "service:slakd", "other", "messages:write")
-	in := apiv1.Message{ID: "m9", ChatJID: "slack:T/C/U", Sender: "u1", Content: "hi", Verb: "message"}
-	rec := serveBearer(t, h, "POST", "/v1/messages", tok, in)
-	if rec.Code != 200 {
-		t.Fatalf("CURRENT: ingress ignores folder binding, want 200; got %d body=%s", rec.Code, rec.Body.String())
-	}
-	appendAccepted(t, srv, "slack:T/C/U")
-	if !messageExists(db, "slack:T/C/U", "m9") {
-		t.Fatal("CURRENT: message routing to a non-token folder is still stored at ingress")
+	tok := authd.mint(t, "user:cli", "other", "messages:write")
+	for _, tc := range []struct {
+		name, id, jid, sender string
+		want                  int
+	}{
+		{"foreign chat", "m9", "slack:T/C/U", "user:cli", 403},
+		{"own chat, forged sender", "m10", "web:other", "user:root", 403},
+		{"own chat, own sub", "m11", "web:other", "user:cli", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := apiv1.Message{ID: tc.id, ChatJID: tc.jid, Sender: tc.sender, Content: "hi", Verb: "message"}
+			rec := serveBearer(t, h, "POST", "/v1/messages", tok, in)
+			if rec.Code != tc.want {
+				t.Fatalf("status=%d want %d body=%s", rec.Code, tc.want, rec.Body.String())
+			}
+			appendAccepted(t, srv, tc.jid)
+			if got := messageExists(db, tc.jid, tc.id); got != (tc.want == 200) {
+				t.Fatalf("stored=%v with status %d", got, rec.Code)
+			}
+		})
 	}
 }

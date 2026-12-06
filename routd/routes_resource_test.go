@@ -94,7 +94,7 @@ func TestRoutesMCPReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 	}
 	grantMCPTools(t, db, "alice", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "alice", "folder:alice")
-	_, failure := callToolOverSock(t, sock, "set_routes", map[string]any{"routes": `[{"seq":2,"match":"platform=slack","target":"alice"}]`})
+	_, failure := callToolOverSock(t, sock, "set_routes", map[string]any{"routes": `[{"seq":2,"match":"chat_jid=slack:c1","target":"alice"}]`})
 	if failure != "" {
 		t.Fatal(failure)
 	}
@@ -155,7 +155,7 @@ func TestRoutesMCP_AddListDeleteOwn(t *testing.T) {
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
 	res, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":1,"match":"platform=slack","target":"hq"}`,
+		"route": `{"seq":1,"match":"chat_jid=slack:c1","target":"hq"}`,
 	})
 	if e != "" {
 		t.Fatalf("add_route errored: %s", e)
@@ -192,13 +192,13 @@ func TestRoutesMCP_SetRoutesBulkReplace(t *testing.T) {
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	doSetRoutes(t, db, []core.Route{
 		{Seq: 0, Match: "room=old", Target: "hq"},
-		{Seq: 1, Match: "platform=slack", Target: "hq"},
+		{Seq: 1, Match: "chat_jid=slack:c1", Target: "hq"},
 	})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
 	res, e := callToolOverSock(t, sock, "set_routes", map[string]any{
-		"routes": `[{"seq":0,"match":"room=new","target":"hq"},{"seq":2,"match":"platform=telegram","target":"hq"}]`,
+		"routes": `[{"seq":0,"match":"chat_jid=slack:new","target":"hq"},{"seq":2,"match":"chat_jid=slack:c2","target":"hq"}]`,
 	})
 	if e != "" {
 		t.Fatalf("set_routes errored: %s", e)
@@ -229,7 +229,7 @@ func TestRoutesMCP_SetRoutesCrossFolderDenied(t *testing.T) {
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
 	if _, e := callToolOverSock(t, sock, "set_routes", map[string]any{
-		"routes": `[{"seq":0,"match":"room=hq","target":"hq"},{"seq":1,"match":"platform=slack","target":"other"}]`,
+		"routes": `[{"seq":0,"match":"room=hq","target":"hq"},{"seq":1,"match":"chat_jid=slack:c1","target":"other"}]`,
 	}); e == "" {
 		t.Fatal("set_routes with a cross-folder target must be denied")
 	}
@@ -258,7 +258,7 @@ func TestRoutesMCP_AddCrossFolderDenied(t *testing.T) {
 
 	// descendant target: allowed.
 	if _, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":1,"match":"platform=slack","target":"world/a/x"}`,
+		"route": `{"seq":1,"match":"chat_jid=slack:c1","target":"world/a/x"}`,
 	}); e != "" {
 		t.Fatalf("add_route to a descendant should be allowed: %s", e)
 	}
@@ -266,13 +266,13 @@ func TestRoutesMCP_AddCrossFolderDenied(t *testing.T) {
 
 	// sibling target: denied.
 	if _, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":2,"match":"platform=slack","target":"world/b"}`,
+		"route": `{"seq":2,"match":"chat_jid=slack:c1","target":"world/b"}`,
 	}); e == "" {
 		t.Fatal("add_route to a sibling folder must be denied")
 	}
 	// parent target: denied.
 	if _, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":3,"match":"platform=slack","target":"world"}`,
+		"route": `{"seq":3,"match":"chat_jid=slack:c1","target":"world"}`,
 	}); e == "" {
 		t.Fatal("add_route to the parent folder must be denied")
 	}
@@ -297,7 +297,7 @@ func TestRoutesMCP_RootElevationAddsCrossFolder(t *testing.T) {
 	sock := serveRoutesMCPElevated(t, db, "world/a")
 
 	if _, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":1,"match":"platform=slack","target":"world/b"}`,
+		"route": `{"seq":1,"match":"chat_jid=slack:c1","target":"world/b"}`,
 	}); e != "" {
 		t.Fatalf("/root add_route to a sibling folder should be allowed: %s", e)
 	}
@@ -316,8 +316,8 @@ func TestRoutesMCP_DeleteCrossFolderDenied(t *testing.T) {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	doSetRoutes(t, db, []core.Route{
-		{Seq: 1, Match: "platform=slack", Target: "world/a/x"},
-		{Seq: 1, Match: "platform=telegram", Target: "world/b"},
+		{Seq: 1, Match: "chat_jid=slack:c1", Target: "world/a/x"},
+		{Seq: 1, Match: "chat_jid=slack:c2", Target: "world/b"},
 	})
 	ridDesc := findRouteID(t, db, "world/a/x")
 	ridSib := findRouteID(t, db, "world/b")
@@ -353,7 +353,7 @@ func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
 
 	// Replacement WITHOUT a seq-0 self-default → refused; the default stays.
 	if _, e := callToolOverSock(t, sock, "set_routes", map[string]any{
-		"routes": `[{"seq":5,"match":"platform=slack","target":"hq"}]`,
+		"routes": `[{"seq":5,"match":"chat_jid=slack:c1","target":"hq"}]`,
 	}); e == "" {
 		t.Fatal("set_routes that drops the seq-0 default must be refused")
 	}
@@ -364,7 +364,7 @@ func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
 
 	// Replacement that KEEPS a seq-0 self-default → allowed.
 	if _, e := callToolOverSock(t, sock, "set_routes", map[string]any{
-		"routes": `[{"seq":0,"match":"room=new","target":"hq"},{"seq":5,"match":"platform=slack","target":"hq"}]`,
+		"routes": `[{"seq":0,"match":"chat_jid=slack:new","target":"hq"},{"seq":5,"match":"chat_jid=slack:c1","target":"hq"}]`,
 	}); e != "" {
 		t.Fatalf("set_routes keeping the default should be allowed: %s", e)
 	}
@@ -410,7 +410,7 @@ func TestRoutesMCP_GateDenies(t *testing.T) {
 		t.Fatal("add_route should be visible (an allow row grants it)")
 	}
 	if _, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":1,"match":"platform=slack","target":"hq"}`,
+		"route": `{"seq":1,"match":"chat_jid=slack:c1","target":"hq"}`,
 	}); e == "" {
 		t.Fatal("add_route should be denied by the deny row")
 	}
@@ -452,7 +452,7 @@ func TestRoutesMCP_AuditRowLands(t *testing.T) {
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
 	if _, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":1,"match":"platform=slack","target":"hq"}`,
+		"route": `{"seq":1,"match":"chat_jid=slack:c1","target":"hq"}`,
 	}); e != "" {
 		t.Fatalf("add_route errored: %s", e)
 	}
@@ -605,7 +605,7 @@ func TestRoutesMCPRejectInvalidTargets(t *testing.T) {
 	}
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
-	for _, route := range []string{`{"seq":1,"match":"platform=slack","target":"hq?unknown"}`, `{"seq":1,"match":"platform=slack","target":"hq#{unknown}"}`} {
+	for _, route := range []string{`{"seq":1,"match":"chat_jid=slack:c1","target":"hq?unknown"}`, `{"seq":1,"match":"chat_jid=slack:c1","target":"hq#{unknown}"}`} {
 		if _, msg := callToolOverSock(t, sock, "add_route", map[string]any{"route": route}); msg == "" || !strings.Contains(msg, "invalid route mode") && !strings.Contains(msg, "unknown placeholder") {
 			t.Errorf("route %s: %s", route, msg)
 		}
@@ -622,7 +622,7 @@ func TestRoutesMCPAuthorizesTargetFolder(t *testing.T) {
 	}
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
-	_, msg := callToolOverSock(t, sock, "add_route", map[string]any{"route": `{"seq":1,"match":"platform=slack","target":"hq?observe#{jid}"}`})
+	_, msg := callToolOverSock(t, sock, "add_route", map[string]any{"route": `{"seq":1,"match":"chat_jid=slack:c1","target":"hq?observe#{jid}"}`})
 	if msg != "" {
 		t.Fatal(msg)
 	}

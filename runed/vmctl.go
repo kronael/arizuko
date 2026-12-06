@@ -135,6 +135,24 @@ func vsockAccept(l *os.File, deadline time.Time) (*os.File, uint32, error) {
 	return os.NewFile(uintptr(nfd), "vsock-conn"), vm.CID, nil
 }
 
+// acceptCtl returns the first connection whose peer CID is cid. The vsock port
+// space is host-wide, so another instance's guest can dial this turn's port; its
+// connection is closed and accepting goes on until accept fails (the boot
+// deadline).
+func acceptCtl(accept func() (*os.File, uint32, error), cid uint32) (*os.File, error) {
+	for {
+		c, peer, err := accept()
+		if err != nil {
+			return nil, err
+		}
+		if peer == cid {
+			return c, nil
+		}
+		slog.Warn("ctl: refused peer", "cid", peer, "want", cid)
+		_ = c.Close()
+	}
+}
+
 // ctlSession is the host end of one guest's control channel. conn is an
 // io.ReadWriteCloser rather than the accepted vsock file, so the frame protocol
 // is testable over any pair of pipes.

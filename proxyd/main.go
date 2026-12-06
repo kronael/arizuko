@@ -350,18 +350,24 @@ func logging(next http.Handler, aud *audit.Audit) http.Handler {
 	})
 }
 
-func (s *server) fixForwardedFor(r *http.Request) {
+// trustedPeer reports whether the request's TCP peer is in TRUSTED_PROXIES.
+func (s *server) trustedPeer(r *http.Request) bool {
 	peer, _, _ := net.SplitHostPort(r.RemoteAddr)
 	peerIP := net.ParseIP(peer)
-	trusted := false
-	if peerIP != nil {
-		for _, n := range s.cfg.trustedProxies {
-			if n.Contains(peerIP) {
-				trusted = true
-				break
-			}
+	if peerIP == nil {
+		return false
+	}
+	for _, n := range s.cfg.trustedProxies {
+		if n.Contains(peerIP) {
+			return true
 		}
 	}
+	return false
+}
+
+func (s *server) fixForwardedFor(r *http.Request) {
+	peer, _, _ := net.SplitHostPort(r.RemoteAddr)
+	trusted := s.trustedPeer(r)
 	if trusted {
 		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
 			left := strings.TrimSpace(strings.SplitN(xff, ",", 2)[0])

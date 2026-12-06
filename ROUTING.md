@@ -199,6 +199,33 @@ arizuko route -i demo add 'platform=slack verb=mention' atlas/mentions
 arizuko route -i demo add 'platform=slack room=*/dm/*' atlas/dm
 ```
 
+### A folder-bound caller writes only a rule for a chat of its own
+
+The first matching rule decides where a chat goes: its inspect, its send and
+its inbound all follow the target. A caller that is bound to a folder (a turn
+without the `**` admin grant, or a REST token with a folder claim) therefore
+writes a rule with `add_route`, `set_routes`, `POST /v1/routes` or `PUT
+/v1/routes`, and registers a group with `register_group`, only when the match
+passes two checks. `routd` refuses the write with 403 when either fails.
+
+1. **The match names one chat.** Either `chat_jid=<jid>`, or `platform=<p>`
+   with `room=<r>` together. No value holds `*`, `?`, `[` or `\`. A match with
+   a glob, with `room=` alone, with only `sender=`, `verb=` or `at=`, or an
+   empty match covers chats that `routd` cannot show the caller to own.
+   `verb`, `sender` and `at` may narrow a match that already names the chat.
+2. **The chat does not resolve outside the caller's subtree.** No rule that
+   matches the chat (the verb, sender and `@name` predicates ignored) has a
+   target folder outside the caller's folder and its descendants, and the
+   web token of the chat does not bind it to a folder outside. A chat that no
+   rule matches belongs to nobody, and the caller can claim it.
+
+`register_group` writes the match `platform=<p> room=<r>`, so the same two
+checks run on its `jid`. An operator (an empty folder claim, or the `**`
+admin grant) is not bound. `set_routes` accepts a rule the table already
+holds, because it grants nothing new. `list_routes` and `GET /v1/routes` show a
+folder-bound caller only the rules whose target is in its subtree. The code is
+`routd/routes_match.go`.
+
 ### A target can name the sender
 
 A target can contain `{sender}`. The router replaces it with a short form of
@@ -254,7 +281,8 @@ needs two rules: a `verb=mention` trigger above a catch-all `?observe`. See
 the Discord example below.
 
 **Engagement follows a person's message.** The agent can have an engagement
-window on `(jid, topic)`, from an earlier reply or from the `engage` MCP tool.
+window on `(jid, topic)`, from an earlier reply or from the `engage` MCP tool. `engage` needs the chat to
+route to the caller's folder, or the caller to hold the window already.
 Only a row with the verb `message` (or no verb) or `mention` rides the window,
 on every channel, GitHub included. While the window lasts, such a row goes to
 the engaged folder and fires a turn, whatever the route table says. This holds
@@ -602,16 +630,14 @@ no turn. [ARCHITECTURE.md](ARCHITECTURE.md#message-flow) describes what
 
 ### A delegation target must be the direct child of the source
 
-`router.IsAuthorizedRoutingTarget(source, target)` enforces two rules:
-
-- A source in the `root` world can route to any target.
-- Any other source can route only to a direct child, one level deeper.
+`router.IsAuthorizedRoutingTarget(source, target)` lets a source route only to a
+direct child, one level deeper. No folder name confers more. `root` is a
+reserved folder name, as `share` is.
 
 ```
 source="atlas"       target="atlas/content"    → allowed (direct child)
 source="atlas"       target="atlas/content/x"  → denied (grandchild)
 source="atlas"       target="other/content"    → denied (different world)
-source="root"        target="atlas/content/x"  → allowed (root)
 ```
 
 A delegation to a folder that does not exist creates nothing. `routd` answers

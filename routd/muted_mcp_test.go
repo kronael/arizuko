@@ -173,7 +173,7 @@ func TestMutedCreationPaths(t *testing.T) {
 	if err := f.PaneSetTitle("slack:foreign", "title"); err != nil || d.panes != 1 {
 		t.Fatalf("pane calls=%d err=%v", d.panes, err)
 	}
-	if _, err := f.InjectMessage("demo", "internal", "demo", "demo"); err != nil {
+	if _, err := f.InjectMessage("demo", "internal", "demo"); err != nil {
 		t.Fatal(err)
 	}
 	f = s.buildRoutdFns(turnMCP{folder: "other", turnID: "t"})

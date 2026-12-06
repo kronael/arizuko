@@ -374,7 +374,7 @@ func TestEgressArgsPinTheGuestAndTranslateStar(t *testing.T) {
 		"--listen", "10.97.0.6:3128",
 		"--client", "10.97.0.5",
 		"--allow", "api.github.com,gw.example",
-		"--allow-all",
+		"--allow-all", "--deny-private",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("egress args\ngot:  %v\nwant: %v", got, want)
@@ -1296,5 +1296,14 @@ func TestCanceledControlStopIsBounded(t *testing.T) {
 		host.Close()
 		<-done
 		t.Fatal("stop blocked beyond grace")
+	}
+}
+
+// One guest is 1 GiB, and five of them fit a host that could not hold five at
+// the old 2047M.
+func TestGuestMemDefaultIsOneGiB(t *testing.T) {
+	n, err := parseGuestMem(guestMemDefault)
+	if err != nil || n != 1<<30 {
+		t.Fatalf("guestMemDefault %q = %d, %v; want 1 GiB", guestMemDefault, n, err)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/safefs"
 )
 
 func seedSettings(
@@ -22,7 +23,7 @@ func seedSettings(
 	elevated := req.Elevated
 	fp := filepath.Join(claudeDir, "settings.json")
 	var settings map[string]any
-	data, err := os.ReadFile(fp)
+	data, err := safefs.ReadFile(cfg.GroupsDir, fp, maxGroupFile)
 	if err == nil {
 		if err := json.Unmarshal(data, &settings); err != nil {
 			return fmt.Errorf("parse settings %s: %w", fp, err)
@@ -107,18 +108,14 @@ func seedSettings(
 	settings["mcpServers"] = servers
 
 	data, _ = json.MarshalIndent(settings, "", "  ")
-	tmp := fp + ".tmp-" + randHex(4)
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o644); err != nil {
+	if err := safefs.WriteFile(cfg.GroupsDir, fp, append(data, '\n'), 0o644); err != nil {
 		// settings.json carries the mcpServers socket; without it
 		// the agent spawns with no reply/send tools and silently returns 0
 		// messages ("typing but no reply"). A permission-denied here means the
 		// group home isn't owned by the run uid — a misconfigured (hand-mkdir'd,
 		// root-owned) home. Fail LOUD with the folder so it's not invisible.
 		slog.Error("group home not writable — agent will run config-less and not reply; chown the home to the run uid",
-			"folder", folder, "path", tmp, "err", err)
-		return err
-	}
-	if err := os.Rename(tmp, fp); err != nil {
+			"folder", folder, "path", fp, "err", err)
 		return err
 	}
 	slog.Debug("settings seeded", "path", fp)

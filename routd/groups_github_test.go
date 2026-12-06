@@ -85,7 +85,6 @@ func TestGroupsMCPWebChildNeedsNoOperator(t *testing.T) {
 	sock := serveGroupsMCP(t, db, "alice", "folder:alice", groupsDir)
 	for _, tc := range []struct{ jid, folder, match string }{
 		{"web:alice/child", "alice/child", "platform=web room=alice/child"},
-		{"telegram:victim/private/pr/*", "alice/existing", "platform=telegram room=victim/private/pr/*"},
 	} {
 		_, failure := callToolText(t, sock, "register_group", map[string]any{"jid": tc.jid, "folder": tc.folder})
 		if failure != "" || !db.GroupExists(tc.folder) {

@@ -110,30 +110,30 @@ func TestForkTopicRefusesAnEmptyChildAndAMissingHook(t *testing.T) {
 // inject_message
 
 func TestInjectMessageCarriesEveryField(t *testing.T) {
-	var jid, content, sender, senderName string
+	var jid, content, senderName string
 	sock := serveTools(t, RoutdFns{
-		InjectMessage: func(j, c, s, n string) (string, error) {
-			jid, content, sender, senderName = j, c, s, n
+		InjectMessage: func(j, c, n string) (string, error) {
+			jid, content, senderName = j, c, n
 			return "m-1", nil
 		},
 	}, StoreFns{}, "acme")
 
 	mustSucceed(t, callRaw(t, sock, "inject_message", map[string]any{
-		"chatJid": "slack:C1", "content": "hello", "sender": "u7", "senderName": "Alice",
+		"chatJid": "slack:C1", "content": "hello", "senderName": "Alice",
 	}), "inject_message")
 
 	if jid != "slack:C1" || content != "hello" {
 		t.Errorf("jid/content = %q/%q", jid, content)
 	}
-	if sender != "u7" || senderName != "Alice" {
-		t.Errorf("sender/senderName = %q/%q — an injected message would be attributed to nobody", sender, senderName)
+	if senderName != "Alice" {
+		t.Errorf("senderName = %q — an injected message would carry no display name", senderName)
 	}
 }
 
 func TestInjectMessageRefusesAnEmptyJID(t *testing.T) {
 	called := false
 	sock := serveTools(t, RoutdFns{
-		InjectMessage: func(string, string, string, string) (string, error) {
+		InjectMessage: func(string, string, string) (string, error) {
 			called = true
 			return "", nil
 		},

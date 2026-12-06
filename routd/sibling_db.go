@@ -49,17 +49,19 @@ func (d *DB) EnvProfileSecrets(userSub string) map[string]string {
 
 // ShellEnvSecrets resolves the folder credentials an explicit `shell:env:<KEY>`
 // grant marks readable from the agent's own shell — ONLY granted keys, never
-// the whole set, the EnvProfileSecrets discipline. Env-profile keys are dropped
+// the whole set, the EnvProfileSecrets discipline. Folder rows only: no user
+// row enters the shell, whoever triggered the turn (5/33 §"Where the axis
+// deliberately does NOT reach"). Env-profile keys are dropped
 // even when granted: they already have a path, and the store rejects folder
 // scope for them. A secrets.SharedShellKeys key is only the `.env` value its daemon
 // uses; a user or folder row of that name is ignored. policy is the folder's
 // own, from FolderPolicy.
-func (d *DB) ShellEnvSecrets(policy auth.Policy, folder, userSub string) (map[string]string, error) {
+func (d *DB) ShellEnvSecrets(policy auth.Policy, folder string) (map[string]string, error) {
 	out := map[string]string{}
 	if folder == "" {
 		return out, nil
 	}
-	vals, _, err := secrets.FolderSecretsResolvedForUser(d.Store, folder, userSub)
+	vals, err := secrets.FolderSecretsResolved(d.Store, folder)
 	if err != nil {
 		return nil, err
 	}

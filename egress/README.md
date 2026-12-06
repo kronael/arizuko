@@ -28,7 +28,7 @@ egress --listen :3128 --allow api.anthropic.com,github.com --client 10.99.4.7
 | `--deny`           | `EGRESS_DENY`           | (empty) | comma-separated denylist; deny beats allow                     |
 | `--allow-all`      | `EGRESS_ALLOW_ALL`      | off     | allow every host name; `--deny` and address checks still apply |
 | `--client`         | `EGRESS_CLIENT`         | (empty) | the only peer IP served; empty accepts any peer                |
-| `--deny-private`   | `EGRESS_DENY_PRIVATE`   | off     | also refuse destinations resolving into a private range        |
+| `--deny-private`   | `EGRESS_DENY_PRIVATE`   | off     | also refuse private destinations, except names on `--allow`    |
 | `--allow-loopback` | `EGRESS_ALLOW_LOOPBACK` | off     | permit destinations on this host (local development)           |
 
 The rules are fixed for the life of the process. To change them, start a
@@ -165,10 +165,13 @@ has nowhere to send a packet. This proxy is the one process on that path with
 an uplink, which makes it the deputy worth confusing.
 
 Private addresses are allowed by default so permitted internal services remain
-reachable. In arizuko, each turn's proxy listens on the host side of that turn's
+reachable. With `--deny-private` a private address is refused unless the name
+is on the `--allow` list, so an `--allow-all` turn cannot reach a service
+nobody named. runed passes `--deny-private` with every `--allow-all`.
+
+In arizuko, each turn's proxy listens on the host side of that turn's
 own `/30` tap pair. The guest reaches only the proxy port. The proxy uses
 runed's network to reach allowed destinations.
-Set `--deny-private` when the allowlist names no internal services.
 
 The proxy applies address checks without decrypting TLS.
 
