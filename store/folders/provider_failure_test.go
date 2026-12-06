@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
@@ -99,7 +100,7 @@ func TestDeleteFolderRetriesRefusalAndKeepsCompletedTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	turn, ok := turns.TurnContextOf(s, "running")
-	cursor, cursorErr := store.AgentCursor(s, "web:g")
+	cursor, cursorErr := chats.AgentCursor(s, "web:g")
 	if !gate.fired || !ok || turn.State != store.TurnDone || !turn.RunReturned || cursorErr != nil || cursor != admission.InputLast {
 		t.Fatalf("refusal survived retirement: fired=%v turn=%+v cursor=%q", gate.fired, turn, cursor)
 	}
@@ -142,7 +143,7 @@ func TestDeleteFolderDefeatsInFlightRefusal(t *testing.T) {
 		t.Fatalf("refusal of a deleted folder: %v %v", ok, err)
 	}
 	turn, ok := turns.TurnContextOf(s, "running")
-	cursor, err := store.AgentCursor(s, "web:g")
+	cursor, err := chats.AgentCursor(s, "web:g")
 	if !gate.fired || !ok || turn.State != store.TurnDone || !turn.RunReturned || err != nil || cursor != admission.InputLast {
 		t.Fatalf("stale refusal changed retired turn: fired=%v turn=%+v cursor=%q err=%v", gate.fired, turn, cursor, err)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 )
 
 // ArchiveMessageRow is the FULL shape of one archived message: every attribute,
@@ -287,7 +288,7 @@ func openChatsFor(ctx context.Context, s *store.Store, touched map[string]bool) 
 	}
 	sort.Strings(jids)
 	for _, jid := range jids {
-		key, err := store.ChatKey(jid)
+		key, err := chats.ChatKey(jid)
 		if err != nil {
 			return nil, err
 		}

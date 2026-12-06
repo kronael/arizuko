@@ -1,4 +1,4 @@
-package store
+package chats
 
 // system_messages.go holds every read and write of `system_messages`: one item
 // per system event queued for a folder's next agent prompt, appended by the
@@ -21,6 +21,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a queued event carries. The folder and the instant are the
@@ -37,7 +38,7 @@ const sysSuffixHex = 8
 
 // SysStampWidth is the width of the queue position. Exported because the move
 // that carries these rows builds one from a legacy row's id.
-const SysStampWidth = TsWidth + 1 + sysSuffixHex
+const SysStampWidth = store.TsWidth + 1 + sysSuffixHex
 
 // SystemMessage is one queued event, and the position it was queued at. The
 // position is unexported: a caller that could name one could delete an event
@@ -73,12 +74,12 @@ func sysMsgKey(folder, at string) (objstore.Key, error) {
 			"a position is %d; the folder's queue is read in position order, so a short one "+
 			"sorts into the wrong place instead of failing (BUGS L97)", at, len(at), SysStampWidth)
 	}
-	return RoutdKey("system message", "folder,at", folder, at)
+	return store.RoutdKey("system message", "folder,at", folder, at)
 }
 
 // EnqueueSystemMessage appends one event to a folder's queue. emitSystemEvents
 // is the producer; the prompt build is the consumer.
-func EnqueueSystemMessage(s *Store, folder, source, kind, body string) error {
+func EnqueueSystemMessage(s *store.Store, folder, source, kind, body string) error {
 	at, err := sysNowStamp()
 	if err != nil {
 		return err
@@ -88,11 +89,11 @@ func EnqueueSystemMessage(s *Store, folder, source, kind, body string) error {
 		return err
 	}
 	attrs := map[string]string{}
-	SetAttr(attrs, attrSysSource, source)
-	SetAttr(attrs, attrSysKind, kind)
-	SetAttr(attrs, attrSysBody, body)
+	store.SetAttr(attrs, attrSysSource, source)
+	store.SetAttr(attrs, attrSysKind, kind)
+	store.SetAttr(attrs, attrSysBody, body)
 	queued, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: SystemMessages, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.SystemMessages, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -106,23 +107,23 @@ func EnqueueSystemMessage(s *Store, folder, source, kind, body string) error {
 }
 
 // QueuedSystemMessages reads a folder's queue in the order it was written.
-func QueuedSystemMessages(ctx context.Context, s *Store, folder string) ([]SystemMessage, error) {
+func QueuedSystemMessages(ctx context.Context, s *store.Store, folder string) ([]SystemMessage, error) {
 	if folder == "" {
 		return nil, nil
 	}
-	if strings.Contains(folder, KeySep) {
+	if strings.Contains(folder, store.KeySep) {
 		return nil, fmt.Errorf("system message folder %q carries the coordinate separator", folder)
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: SystemMessages, Partition: OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + KeySep},
+		Entity: store.SystemMessages, Partition: store.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + store.KeySep},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the system events queued for %s: %w", folder, err)
 	}
 	out := make([]SystemMessage, 0, len(items))
 	for _, it := range items {
-		_, at, ok := strings.Cut(it.Key.Sort, KeySep)
+		_, at, ok := strings.Cut(it.Key.Sort, store.KeySep)
 		if !ok {
 			return nil, fmt.Errorf("system message %q does not split into "+
 				"(folder, position)", it.Key.Sort)
@@ -139,7 +140,7 @@ func QueuedSystemMessages(ctx context.Context, s *Store, folder string) ([]Syste
 
 // DrainSystemMessages removes exactly the events a read produced, and reports
 // whether it got them all. Delivery is at most once.
-func DrainSystemMessages(ctx context.Context, s *Store, folder string, msgs []SystemMessage) (bool, error) {
+func DrainSystemMessages(ctx context.Context, s *store.Store, folder string, msgs []SystemMessage) (bool, error) {
 	writes := make([]objstore.Write, 0, len(msgs))
 	for _, m := range msgs {
 		key, err := sysMsgKey(folder, m.at)
@@ -150,7 +151,7 @@ func DrainSystemMessages(ctx context.Context, s *Store, folder string, msgs []Sy
 		// and the whole set stays queued for a reader that can name it. No
 		// event reaches two prompts and none is lost.
 		writes = append(writes, objstore.Write{
-			Op: objstore.Delete, Entity: SystemMessages, Key: key,
+			Op: objstore.Delete, Entity: store.SystemMessages, Key: key,
 			Cond: objstore.Cond{Item: objstore.ItemPresent},
 		})
 	}

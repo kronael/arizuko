@@ -1,4 +1,4 @@
-package store
+package chats
 
 // merge_test.go is the store-side half of objstore's Merge conformance body.
 // That one proves the DRIVER merges rather than replaces; these prove the four
@@ -8,6 +8,8 @@ package store
 
 import (
 	"context"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 	"time"
 )
@@ -20,7 +22,7 @@ import (
 // message nobody routed to it. Only BumpEngagement moves it, because that is the
 // write an engagement decision made.
 func TestSetLastReplyNeverMovesTheEngagedFolder(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := SetLastReply(s, "slack:T/C", "", "m-1", "atlas/eng"); err != nil {
 		t.Fatalf("record the first anchor: %v", err)
 	}
@@ -34,7 +36,7 @@ func TestSetLastReplyNeverMovesTheEngagedFolder(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("read the reply state back: ok=%v err=%v", ok, err)
 	}
-	if got := it.Attrs[AttrReplyEngagedFolder]; got != "atlas/eng" {
+	if got := it.Attrs[store.AttrReplyEngagedFolder]; got != "atlas/eng" {
 		t.Errorf("the engaged folder is %q, want atlas/eng: a later sender must not take a "+
 			"conversation over by answering into it", got)
 	}
@@ -58,7 +60,7 @@ func TestSetLastReplyNeverMovesTheEngagedFolder(t *testing.T) {
 // the previous holder keep a window the operator just released. Five separate
 // writes are what BUGS O1 cost the onboarding reset; this is one.
 func TestADisengageTakesBothAttributesAwayInOneWrite(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	if err := BumpEngagement(s, "slack:T/C", "", "atlas", time.Now().Add(time.Hour)); err != nil {
 		t.Fatalf("claim the window: %v", err)
@@ -73,7 +75,7 @@ func TestADisengageTakesBothAttributesAwayInOneWrite(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("the row is gone: ok=%v err=%v", ok, err)
 	}
-	for _, attr := range []string{AttrReplyEngagedUntil, AttrReplyEngagedFolder} {
+	for _, attr := range []string{store.AttrReplyEngagedUntil, store.AttrReplyEngagedFolder} {
 		if v, has := it.Attrs[attr]; has {
 			t.Errorf("%s is still there as %q after a disengage; absent is the only null",
 				attr, v)

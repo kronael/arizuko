@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -83,7 +84,7 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
 	switch content[0] {
 	case '@':
 		if name == "" {
-			_ = store.SetStickyGroup(l.db.Store, chatJID, "")
+			_ = chats.SetStickyGroup(l.db.Store, chatJID, "")
 			l.ack(chatJID, "routing reset to default")
 			return true
 		}
@@ -91,11 +92,11 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
 			slog.Debug("@-prefix: unknown group, passing to agent", "chat_jid", chatJID, "name", name)
 			return false
 		}
-		_ = store.SetStickyGroup(l.db.Store, chatJID, name)
+		_ = chats.SetStickyGroup(l.db.Store, chatJID, name)
 		l.ack(chatJID, "routing → "+name)
 		return true
 	case '#':
-		_ = store.SetStickyTopic(l.db.Store, chatJID, name)
+		_ = chats.SetStickyTopic(l.db.Store, chatJID, name)
 		if name == "" {
 			l.ack(chatJID, "topic reset to default")
 		} else {
@@ -243,7 +244,7 @@ func (l *Loop) handleCommand(chatJID string, msg core.Message, folder string) bo
 // and one turn is one guest only while nothing is queued behind it. It said
 // "containers" until the substrate stopped having any (BUGS `L389`).
 func (l *Loop) cmdPing(chatJID, folder string) {
-	sessID, _ := store.GetSession(l.db.Store, folder, "")
+	sessID, _ := chats.GetSession(l.db.Store, folder, "")
 	nGroups := len(groups.AllGroups(l.db.Store))
 	active := l.q.ActiveCount()
 	sess := "none"
@@ -482,12 +483,12 @@ func (l *Loop) cmdNew(chatJID, folder, arg string) {
 	if strings.HasPrefix(strings.TrimSpace(arg), "#") {
 		label = "Topic session cleared."
 		name, rest, _ := parsePrefix(arg)
-		_ = store.DeleteSession(l.db.Store, folder, "#"+name)
+		_ = chats.DeleteSession(l.db.Store, folder, "#"+name)
 		if rest != "" {
 			followup = "#" + name + " " + rest
 		}
 	} else {
-		_ = store.DeleteSession(l.db.Store, folder, "")
+		_ = chats.DeleteSession(l.db.Store, folder, "")
 		followup = strings.TrimSpace(arg)
 	}
 	if followup == "" {

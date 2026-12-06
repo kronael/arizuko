@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -35,7 +36,7 @@ func countMessages(t *testing.T, st *store.Store, chatJID string) int {
 // lives (store/README.md).
 func cursorOf(t *testing.T, st *store.Store, jid string) string {
 	t.Helper()
-	c, err := store.AgentCursor(st, jid)
+	c, err := chats.AgentCursor(st, jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +141,7 @@ func TestImportedHistoryLeavesNoRowBehindTheCursorItDerives(t *testing.T) {
 	dstSt := routdMessages(t)
 	if _, touched, _, err := messages.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(doc), 0); err != nil {
 		t.Fatalf("import: %v", err)
-	} else if _, err := store.DeriveAgentCursors(context.Background(), dstSt, touched); err != nil {
+	} else if _, err := chats.DeriveAgentCursors(context.Background(), dstSt, touched); err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)
 	}
 

@@ -14,6 +14,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -34,7 +35,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				sender := "slack:user"
 				if harness == "isolated" {
 					sender = core.IsolatedSenderPrefix + "task"
-					if err := store.SetSession(db.Store, "demo", topic, "chat-session"); err != nil {
+					if err := chats.SetSession(db.Store, "demo", topic, "chat-session"); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -279,10 +280,10 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	if err := turns.SetTurnTriggerMsg(db.Store, tc.TurnID, message.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetChatIsGroup(db.Store, progressJID, true); err != nil {
+	if err := chats.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetStickyTopic(db.Store, progressJID, "another-topic"); err != nil {
+	if err := chats.SetStickyTopic(db.Store, progressJID, "another-topic"); err != nil {
 		t.Fatal(err)
 	}
 	runs := 0

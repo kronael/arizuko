@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
@@ -95,7 +96,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	// (routd/dash_reads_http.go), so a stub cannot agree with the page about a
 	// shape the daemon does not serve.
 	mux.HandleFunc("GET /v1/sessions/counts", func(w http.ResponseWriter, _ *http.Request) {
-		perFolder, err := store.TopicsPerFolder(store.NewOver(db))
+		perFolder, err := chats.TopicsPerFolder(store.NewOver(db))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

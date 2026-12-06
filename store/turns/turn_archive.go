@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -138,7 +139,7 @@ func RetireFolderTurns(ctx context.Context, s *store.Store, folder string) (int,
 				Cond:  objstore.Cond{Where: where},
 			}}
 			if tc.InputLast != "" {
-				key, err := store.ChatKey(tc.ChatJID)
+				key, err := chats.ChatKey(tc.ChatJID)
 				if err != nil {
 					return 0, err
 				}

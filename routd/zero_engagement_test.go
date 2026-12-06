@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -25,7 +25,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 				}
 				doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
 				if stopped {
-					if err := store.BumpEngagement(db.Store, jid, topic, folder, time.Time{}); err != nil {
+					if err := chats.BumpEngagement(db.Store, jid, topic, folder, time.Time{}); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -52,7 +52,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 				if _, live := db.Engaged(jid, topic); live {
 					t.Fatal("explicit0 opened automatic engagement")
 				}
-				if got, err := store.ThreadDisengaged(db.Store, jid, topic); err != nil || got != stopped {
+				if got, err := chats.ThreadDisengaged(db.Store, jid, topic); err != nil || got != stopped {
 					t.Fatalf("reply changed explicit stop: stopped=%v want=%v err=%v", got, stopped, err)
 				}
 			})
@@ -72,7 +72,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
 			until := time.Now().Add(30 * time.Minute)
-			if err := store.BumpEngagement(db.Store, jid, topic, "original-owner", until); err != nil {
+			if err := chats.BumpEngagement(db.Store, jid, topic, "original-owner", until); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := turns.OpenTurnContext(db.Store, "turn", folder, topic, jid, "user", "", nil); err != nil {
@@ -90,7 +90,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 					t.Fatal(errText)
 				}
 			}
-			lease, live := store.ReadEngagement(db.Store, jid, topic)
+			lease, live := chats.ReadEngagement(db.Store, jid, topic)
 			if !live || lease.Folder != "original-owner" || !lease.Until.Equal(until) {
 				t.Fatalf("zero-TTL reply changed existing lease: %+v live=%v want until=%v", lease, live, until)
 			}

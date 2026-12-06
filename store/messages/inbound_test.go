@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -115,7 +116,7 @@ func TestAppendInboundWritesTheStatedChatFlag(t *testing.T) {
 		if err := AppendInbound(ctx, s, m, step.state, nil); err != nil {
 			t.Fatal(err)
 		}
-		got, err := store.ChatIsGroup(s, jid)
+		got, err := chats.ChatIsGroup(s, jid)
 		if err != nil || got != step.want {
 			t.Fatalf("after %s: is_group = %v, err %v; want %v", step.id, got, err, step.want)
 		}

@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -41,7 +42,7 @@ func TestReplyThreadsOnTrigger(t *testing.T) {
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
-	_ = store.SetChatIsGroup(db.Store, jid, true)
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 
 	// In-thread turn: topic set.
 	jid := "discord:g1/ch-1"
-	_ = store.SetChatIsGroup(db.Store, jid, true)
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	for _, folder := range []string{"demo", "child"} {
 		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
@@ -91,7 +92,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	}
 	bFalse := false
 	var off store.WriteSet
-	if err := store.SetChatThreadRepliesInto(db.Store, &off, jid, &bFalse); err != nil {
+	if err := chats.SetChatThreadRepliesInto(db.Store, &off, jid, &bFalse); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Apply(context.Background(), &off); err != nil {
@@ -106,7 +107,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	// Preference on beats the DM default.
 	bTrue := true
 	var on store.WriteSet
-	if err := store.SetChatThreadRepliesInto(db.Store, &on, dm, &bTrue); err != nil {
+	if err := chats.SetChatThreadRepliesInto(db.Store, &on, dm, &bTrue); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Apply(context.Background(), &on); err != nil {
@@ -135,7 +136,7 @@ func TestMcpDeliverReplyThreadsSendDoesNot(t *testing.T) {
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
-	_ = store.SetChatIsGroup(db.Store, jid, true)
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestReplyStartsThreadSetsTopic(t *testing.T) {
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
-	_ = store.SetChatIsGroup(db.Store, jid, true)
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -190,13 +191,13 @@ func TestReplyThreadPrefOffKeepsThreadID(t *testing.T) {
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
-	_ = store.SetChatIsGroup(db.Store, jid, true)
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
 	atlFalse := false
 	var off store.WriteSet
-	if err := store.SetChatThreadRepliesInto(db.Store, &off, jid, &atlFalse); err != nil {
+	if err := chats.SetChatThreadRepliesInto(db.Store, &off, jid, &atlFalse); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Apply(context.Background(), &off); err != nil {
@@ -227,7 +228,7 @@ func TestHumanThreadParticipationDoesNotPromote(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	h := srv.Handler()
 	jid := "discord:guild1/channel1"
-	_ = store.SetChatIsGroup(db.Store, jid, true)
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
 
 	// Seed a bot message in the thread (topic = thread channel ID).
 	threadID := "1234567890123456789"
@@ -288,7 +289,7 @@ func TestDocumentThreadsOnTrigger(t *testing.T) {
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
-	if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
+	if err := chats.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {

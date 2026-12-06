@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/routes"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 )
@@ -50,7 +50,7 @@ func (s *Server) chatsHandler(_ context.Context, x resreg.Execution) (any, error
 	var err error
 	switch x.Action {
 	case resreg.ActionGet:
-		on, err = store.ChatThreadReplies(s.db.Store, jid)
+		on, err = chats.ChatThreadReplies(s.db.Store, jid)
 	case resreg.ActionUpdate:
 		var pref *bool
 		if value, exists := x.Args["thread_replies"]; exists && value != nil {
@@ -61,10 +61,10 @@ func (s *Server) chatsHandler(_ context.Context, x resreg.Execution) (any, error
 			pref = &v
 			on = v
 		} else {
-			on, err = store.ChatIsGroup(s.db.Store, jid)
+			on, err = chats.ChatIsGroup(s.db.Store, jid)
 		}
 		if err == nil {
-			err = store.SetChatThreadRepliesInto(s.db.Store, x.Writes, jid, pref)
+			err = chats.SetChatThreadRepliesInto(s.db.Store, x.Writes, jid, pref)
 		}
 	default:
 		return nil, resreg.Errorf(http.StatusBadRequest, "unknown action %q", x.Action)

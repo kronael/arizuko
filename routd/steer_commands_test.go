@@ -11,7 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -90,7 +90,7 @@ func TestCmdPing(t *testing.T) {
 	dl := &recDeliverer{}
 	loop.deliver = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	_ = store.SetSession(db.Store, "demo", "", "sessionABCDEF")
+	_ = chats.SetSession(db.Store, "demo", "", "sessionABCDEF")
 	if !steerOne(loop, "web:demo", "demo", "/ping") {
 		t.Fatal("/ping not consumed")
 	}
@@ -203,7 +203,7 @@ func TestCmdStatusErroredCount(t *testing.T) {
 	loop.deliver = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = addMembership(db, "u", "role:operator", "test")
-	_ = store.MarkChatErrored(db.Store, "tg:99")
+	_ = chats.MarkChatErrored(db.Store, "tg:99")
 	_ = steerOne(loop, "web:demo", "demo", "/status")
 	if !strings.Contains(lastAck(t, dl), "errored chats: 1") {
 		t.Fatalf("/status ack=%q want errored chats: 1", lastAck(t, dl))

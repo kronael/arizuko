@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 )
@@ -28,7 +28,7 @@ func newForkLoop(t *testing.T) (*DB, *Loop) {
 // group's container-mounted projects dir, returning the projects dir.
 func seedParentSession(t *testing.T, l *Loop, db *DB, folder, parentTopic, uuid string, body []byte) string {
 	t.Helper()
-	if err := store.SetSession(db.Store, folder, parentTopic, uuid); err != nil {
+	if err := chats.SetSession(db.Store, folder, parentTopic, uuid); err != nil {
 		t.Fatalf("put parent session: %v", err)
 	}
 	groupDir, err := l.folders.GroupPath(folder)
@@ -59,7 +59,7 @@ func TestForkTopic_CopiesParentSession(t *testing.T) {
 	// Drive the same logic the MCP ForkTopic fn does: fork the row with a
 	// fresh child uuid, then copy the parent session under it.
 	childUUID := "child-uuid"
-	if err := store.ForkTopic(db.Store, folder, "", "#deploy", childUUID, false); err != nil {
+	if err := chats.ForkTopic(db.Store, folder, "", "#deploy", childUUID, false); err != nil {
 		t.Fatalf("ForkTopic: %v", err)
 	}
 	loop.copyParentSession(folder, "", childUUID)
@@ -137,7 +137,7 @@ func TestEnsureTopicWithFork_NoParentSessionKeepsObservedWindow(t *testing.T) {
 
 	loop.ensureTopicWithFork(folder, "#deploy", "")
 
-	line, ok := store.TopicLineage(db.Store, folder, "#deploy")
+	line, ok := chats.TopicLineage(db.Store, folder, "#deploy")
 	if !ok {
 		t.Fatal("child lineage row missing")
 	}
@@ -159,13 +159,13 @@ func TestEnsureTopicWithFork_CopiedSessionKeepsParentCursor(t *testing.T) {
 
 	seedParentSession(t, loop, db, folder, "", "main-uuid", []byte("parent\n"))
 	parentCursor := core.TS(time.Date(2026, 8, 24, 6, 0, 0, 0, time.UTC))
-	if err := store.AdvanceObservedCursor(db.Store, folder, "", parentCursor); err != nil {
+	if err := chats.AdvanceObservedCursor(db.Store, folder, "", parentCursor); err != nil {
 		t.Fatalf("seed parent cursor: %v", err)
 	}
 
 	loop.ensureTopicWithFork(folder, "#deploy", "")
 
-	line, ok := store.TopicLineage(db.Store, folder, "#deploy")
+	line, ok := chats.TopicLineage(db.Store, folder, "#deploy")
 	if !ok {
 		t.Fatal("child lineage row missing")
 	}
@@ -186,7 +186,7 @@ func TestEnsureTopicWithFork_CursorlessParentHandsDownNothing(t *testing.T) {
 	seedParentSession(t, loop, db, folder, "", "main-uuid", []byte("parent\n"))
 	loop.ensureTopicWithFork(folder, "#deploy", "")
 
-	line, ok := store.TopicLineage(db.Store, folder, "#deploy")
+	line, ok := chats.TopicLineage(db.Store, folder, "#deploy")
 	if !ok {
 		t.Fatal("child lineage row missing")
 	}
@@ -203,12 +203,12 @@ func TestInheritParentSession_ExplicitForkWithNoParentKeepsObservedWindow(t *tes
 	folder := "main"
 
 	childUUID := "child-uuid"
-	if err := store.ForkTopic(db.Store, folder, "", "#deploy", childUUID, false); err != nil {
+	if err := chats.ForkTopic(db.Store, folder, "", "#deploy", childUUID, false); err != nil {
 		t.Fatalf("ForkTopic: %v", err)
 	}
 	loop.inheritParentSession(folder, "", "#deploy", childUUID)
 
-	line, ok := store.TopicLineage(db.Store, folder, "#deploy")
+	line, ok := chats.TopicLineage(db.Store, folder, "#deploy")
 	if !ok {
 		t.Fatal("child lineage row missing")
 	}
@@ -233,7 +233,7 @@ func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 
 	dl := &recDeliverer{pid: "152"}
 	srv := NewServer(db, loop, dl, nil, 0, "")
-	_ = store.SetChatIsGroup(db.Store, jid, true)
+	_ = chats.SetChatIsGroup(db.Store, jid, true)
 	threadTurn(t, db, "t1", folder, jid, jid+"/151")
 	if _, root, err := srv.mcpDeliver("t1", folder, jid, "answer", "", "m1", "", true); err != nil || root != "151" {
 		t.Fatalf("mcpDeliver thread root = %q, %v; want the bare thread id 151", root, err)
@@ -250,7 +250,7 @@ func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 	last := core.Message{ChatJID: jid, Topic: "151", ReplyToID: jid + "/152"}
 	loop.ensureTopicWithFork(folder, "151", loop.forkParent(folder, last))
 
-	childUUID, ok := store.GetSession(db.Store, folder, "151")
+	childUUID, ok := chats.GetSession(db.Store, folder, "151")
 	if !ok {
 		t.Fatal("thread session row missing")
 	}

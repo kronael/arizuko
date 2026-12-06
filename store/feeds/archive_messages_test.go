@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -456,7 +457,7 @@ func TestMessagesImportRejectsMalformedJSONL(t *testing.T) {
 // holds (store/README.md).
 func cursorOf(t *testing.T, st *store.Store, jid string) string {
 	t.Helper()
-	c, err := store.AgentCursor(st, jid)
+	c, err := chats.AgentCursor(st, jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,7 +473,7 @@ func TestDeriveAgentCursorsParksThePollerAtTheEndOfTheHistory(t *testing.T) {
 	insertMsg(t, dbSt, messages.ArchiveMessageRow{ID: "a2", ChatJID: "slack:C1", Sender: "u", Content: "y", Timestamp: ts(t, "12:00")})
 	insertMsg(t, dbSt, messages.ArchiveMessageRow{ID: "b1", ChatJID: "slack:C2", Sender: "u", Content: "z", Timestamp: ts(t, "09:00")})
 
-	n, err := store.DeriveAgentCursors(context.Background(), dbSt, map[string]bool{"slack:C1": true, "slack:C2": true})
+	n, err := chats.DeriveAgentCursors(context.Background(), dbSt, map[string]bool{"slack:C1": true, "slack:C2": true})
 	if err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)
 	}
@@ -489,7 +490,7 @@ func TestDeriveAgentCursorsParksThePollerAtTheEndOfTheHistory(t *testing.T) {
 	}
 
 	// Nothing touched, nothing to do.
-	if n, err := store.DeriveAgentCursors(context.Background(), dbSt, nil); err != nil || n != 0 {
+	if n, err := chats.DeriveAgentCursors(context.Background(), dbSt, nil); err != nil || n != 0 {
 		t.Errorf("empty touched set gave (%d, %v), want (0, nil)", n, err)
 	}
 }
@@ -501,11 +502,11 @@ func TestDeriveAgentCursorsNeverWalksALiveCursorBackward(t *testing.T) {
 	dbSt := routdMessages(t)
 	insertMsg(t, dbSt, messages.ArchiveMessageRow{ID: "old", ChatJID: "slack:C1", Sender: "u", Content: "x", Timestamp: ts(t, "08:00")})
 	live := store.MsgStamp(ts(t, "20:00"), "live")
-	if err := store.SetAgentCursor(dbSt, "slack:C1", live); err != nil {
+	if err := chats.SetAgentCursor(dbSt, "slack:C1", live); err != nil {
 		t.Fatal(err)
 	}
 
-	n, err := store.DeriveAgentCursors(context.Background(), dbSt, map[string]bool{"slack:C1": true})
+	n, err := chats.DeriveAgentCursors(context.Background(), dbSt, map[string]bool{"slack:C1": true})
 	if err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)
 	}
@@ -518,7 +519,7 @@ func TestDeriveAgentCursorsNeverWalksALiveCursorBackward(t *testing.T) {
 
 	// A restore that DOES extend the history past the live cursor moves it.
 	insertMsg(t, dbSt, messages.ArchiveMessageRow{ID: "new", ChatJID: "slack:C1", Sender: "u", Content: "y", Timestamp: ts(t, "22:00")})
-	if _, err := store.DeriveAgentCursors(context.Background(), dbSt, map[string]bool{"slack:C1": true}); err != nil {
+	if _, err := chats.DeriveAgentCursors(context.Background(), dbSt, map[string]bool{"slack:C1": true}); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := cursorOf(t, dbSt, "slack:C1"), store.MsgStamp(ts(t, "22:00"), "new"); got != want {
@@ -552,7 +553,7 @@ func TestDeriveAgentCursorsDerivesEveryChatItCanAndSkipsTheRest(t *testing.T) {
 		t.Fatalf("refused = %v, want exactly the row with no position", refused)
 	}
 
-	moved, err := store.DeriveAgentCursors(context.Background(), dbSt, touched)
+	moved, err := chats.DeriveAgentCursors(context.Background(), dbSt, touched)
 	if err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)
 	}
@@ -586,7 +587,7 @@ func TestDeriveAgentCursorsParksAtTheRenderedInstant(t *testing.T) {
 	})
 	if _, touched, _, err := messages.ImportMessagesJSONL(context.Background(), dbSt, bytes.NewReader(doc), 0); err != nil {
 		t.Fatalf("import: %v", err)
-	} else if _, err := store.DeriveAgentCursors(context.Background(), dbSt, touched); err != nil {
+	} else if _, err := chats.DeriveAgentCursors(context.Background(), dbSt, touched); err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)
 	}
 	got := cursorOf(t, dbSt, "slack:H")

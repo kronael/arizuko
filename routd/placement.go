@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/chanlib"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 )
 
 type deliveryPlace struct {
@@ -42,7 +42,7 @@ func placeTurnDelivery(db *DB, tc TurnContext, jid, explicitThread string, reply
 		return p, nil
 	}
 	if reply && p.threadID == "" && p.jid == tc.ChatJID {
-		on, err := store.ChatThreadReplies(db.Store, p.jid)
+		on, err := chats.ChatThreadReplies(db.Store, p.jid)
 		if err != nil {
 			return p, fmt.Errorf("%w: chat thread preference could not be read: %v", chanlib.ErrPermanent, err)
 		}

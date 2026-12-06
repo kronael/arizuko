@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
@@ -185,7 +186,7 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 	if ok, err := DeferAttachments(ctx, s, snapshot, decision, ""); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	if err := store.SetAgentCursor(s, msg.ChatJID, messages.MessageCursor(msg)); err != nil {
+	if err := chats.SetAgentCursor(s, msg.ChatJID, messages.MessageCursor(msg)); err != nil {
 		t.Fatal(err)
 	}
 	race := &attachmentOwnerRace{Store: s.Obj(), owner: s, message: msg, key: snapshot.Observed.Key}

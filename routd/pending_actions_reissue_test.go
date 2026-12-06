@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -28,7 +29,7 @@ func cursorSecondRow(t *testing.T, db *DB, chatJID string) core.Message {
 	if err := db.PutMessage(m); err != nil {
 		t.Fatalf("put the row: %v", err)
 	}
-	if err := store.SetAgentCursor(db.Store, chatJID, store.MsgStamp(core.TS(m.Timestamp.Truncate(time.Second)), "platform-row")); err != nil {
+	if err := chats.SetAgentCursor(db.Store, chatJID, store.MsgStamp(core.TS(m.Timestamp.Truncate(time.Second)), "platform-row")); err != nil {
 		t.Fatalf("set cursor: %v", err)
 	}
 	return m

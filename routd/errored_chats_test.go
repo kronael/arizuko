@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/routes"
 )
 
@@ -24,7 +24,7 @@ func erroredDB(t *testing.T, folders map[string]string) *DB {
 			t.Fatal(err)
 		}
 		seq++
-		if err := store.MarkChatErrored(db.Store, jid); err != nil {
+		if err := chats.MarkChatErrored(db.Store, jid); err != nil {
 			t.Fatal(err)
 		}
 	}

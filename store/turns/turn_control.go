@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/tasks"
@@ -151,7 +152,7 @@ func SavePendingTurn(ctx context.Context, s *store.Store, tc TurnContext, priorC
 	if err != nil {
 		return false, err
 	}
-	chat, err := store.ChatKey(tc.ChatJID)
+	chat, err := chats.ChatKey(tc.ChatJID)
 	if err != nil {
 		return false, err
 	}
@@ -294,7 +295,7 @@ func DeferTurn(ctx context.Context, s *store.Store, d DeferredTurn) (bool, error
 	if err != nil {
 		return false, err
 	}
-	chat, err := store.ChatKey(tc.ChatJID)
+	chat, err := chats.ChatKey(tc.ChatJID)
 	if err != nil {
 		return false, err
 	}
@@ -414,7 +415,7 @@ func claimDeferredTurn(ctx context.Context, s *store.Store, tc TurnContext,
 	}
 	checks = append(checks, objstore.Check{Entity: store.Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}})
 	if tc.InputLast != "" {
-		chat, err := store.ChatKey(tc.ChatJID)
+		chat, err := chats.ChatKey(tc.ChatJID)
 		if err != nil {
 			return false, err
 		}

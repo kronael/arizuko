@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
@@ -206,7 +207,7 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	}
 	completed, _ := turns.TurnContextOf(s, "complete")
 	other, _ := turns.TurnContextOf(s, "other")
-	if err := store.SetAgentCursor(s, "web:ahead", later); err != nil {
+	if err := chats.SetAgentCursor(s, "web:ahead", later); err != nil {
 		t.Fatal(err)
 	}
 	_, swept, err := DeleteGroup(s, "a")
@@ -219,10 +220,10 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 			t.Fatalf("turn %s not retired: %+v", id, tc)
 		}
 	}
-	if got, err := store.AgentCursor(s, "web:held"); err != nil || got != cursor {
+	if got, err := chats.AgentCursor(s, "web:held"); err != nil || got != cursor {
 		t.Fatalf("held cursor=%q err=%v", got, err)
 	}
-	if got, err := store.AgentCursor(s, "web:ahead"); err != nil || got != later {
+	if got, err := chats.AgentCursor(s, "web:ahead"); err != nil || got != later {
 		t.Fatalf("cursor moved backwards: %q err=%v", got, err)
 	}
 	if got, _ := turns.TurnContextOf(s, "other"); !reflect.DeepEqual(got, other) {

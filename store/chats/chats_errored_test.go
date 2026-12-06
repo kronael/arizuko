@@ -1,11 +1,11 @@
-package store_test
+package chats_test
 
 import (
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -23,10 +23,10 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 	if err := messages.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.MarkChatErrored(s, jid); err != nil {
+	if err := chats.MarkChatErrored(s, jid); err != nil {
 		t.Fatal(err)
 	}
-	errored, err := store.ErroredChatJIDs(s)
+	errored, err := chats.ErroredChatJIDs(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,18 +35,18 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 	}
 
 	// The cursor advance is NOT the clear: the failure path takes it too.
-	if err := store.SetAgentCursor(s, jid, messages.MessageCursor(m)); err != nil {
+	if err := chats.SetAgentCursor(s, jid, messages.MessageCursor(m)); err != nil {
 		t.Fatalf("SetAgentCursor: %v", err)
 	}
-	if flagged, _ := store.ErroredChatJIDs(s); len(flagged) != 1 {
+	if flagged, _ := chats.ErroredChatJIDs(s); len(flagged) != 1 {
 		t.Fatalf("the cursor advance cleared the flag; the failure path advances too: %v", flagged)
 	}
 
-	if err := store.ClearChatErrored(s, jid); err != nil {
+	if err := chats.ClearChatErrored(s, jid); err != nil {
 		t.Fatalf("ClearChatErrored: %v", err)
 	}
 
-	errored, err = store.ErroredChatJIDs(s)
+	errored, err = chats.ErroredChatJIDs(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 		t.Errorf("errored chats after the clear = %v, want none", errored)
 	}
 	// The clear must not take the cursor with it.
-	got, err := store.AgentCursor(s, jid)
+	got, err := chats.AgentCursor(s, jid)
 	if err != nil || got != messages.MessageCursor(m) {
 		t.Errorf("agent cursor = %q (err=%v), want %q", got, err, messages.MessageCursor(m))
 	}

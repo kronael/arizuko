@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -36,7 +37,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 			oldest = msgs[0]
 		}
 	}
-	cursors, err := store.InputCursorsBefore(context.Background(), l.db.Store, messages.MessageCursor(first))
+	cursors, err := chats.InputCursorsBefore(context.Background(), l.db.Store, messages.MessageCursor(first))
 	if err != nil {
 		return core.Message{}, err
 	}

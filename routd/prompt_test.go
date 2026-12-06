@@ -12,6 +12,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
@@ -139,8 +140,8 @@ func TestEmitSystemEvents_NewDay(t *testing.T) {
 
 	// The cursor is a whole message key now, and the day is read off its lead.
 	yesterday := store.MsgStamp(core.TS(time.Now().AddDate(0, 0, -1)), "m0")
-	_ = store.SetAgentCursor(db.Store, "jid1", yesterday)
-	_ = store.SetSession(db.Store, "grp1", "", "sess-1") // a live session suppresses new_session
+	_ = chats.SetAgentCursor(db.Store, "jid1", yesterday)
+	_ = chats.SetSession(db.Store, "grp1", "", "sess-1") // a live session suppresses new_session
 
 	loop.emitSystemEvents("grp1", "jid1")
 
@@ -186,7 +187,7 @@ func TestEmitSystemEvents_NewSession(t *testing.T) {
 	srv.SetSessionResolver(sess)
 	loop.BindServer(srv)
 
-	_ = store.SetAgentCursor(db.Store, "jid2", core.NowTS())
+	_ = chats.SetAgentCursor(db.Store, "jid2", core.NowTS())
 
 	loop.emitSystemEvents("grp2", "jid2")
 
@@ -348,7 +349,7 @@ func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
 
 	// Only an explicit advance consumes it — the caller's job, on the same
 	// success path that advances the message cursor.
-	if err := store.AdvanceObservedCursor(db.Store, "main", "", mark); err != nil {
+	if err := chats.AdvanceObservedCursor(db.Store, "main", "", mark); err != nil {
 		t.Fatal(err)
 	}
 	third, mark3 := loop.buildAgentPrompt("main", "", trigger, nil)

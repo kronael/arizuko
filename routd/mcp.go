@@ -23,6 +23,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
@@ -151,10 +152,10 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		},
 		PaneSetPrompts: func(jid string, p []core.PanePrompt) error { return s.deliver.SetSuggestions(jid, p) },
 		PaneSetTitle:   func(jid, title string) error { return s.deliver.SetName(jid, title) },
-		ClearSession:   func(folder string) { _ = store.DeleteSession(s.db.Store, folder, t.topic) },
+		ClearSession:   func(folder string) { _ = chats.DeleteSession(s.db.Store, folder, t.topic) },
 		ForkTopic: func(folder, parent, child string, force bool) error {
 			childUUID := core.NewSessionID()
-			if err := store.ForkTopic(s.db.Store, folder, parent, child, childUUID, force); err != nil {
+			if err := chats.ForkTopic(s.db.Store, folder, parent, child, childUUID, force); err != nil {
 				return err
 			}
 			// The child gets the parent's tail — the transcript, else its ambient
@@ -329,7 +330,7 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 		if jid != tc.ChatJID && jid != returnTarget(tc, tc.ChatJID) && replyTo != "" {
 			topic = s.db.TopicByID(jid, replyTo)
 			if topic == "" {
-				on, err := store.ChatThreadReplies(s.db.Store, jid)
+				on, err := chats.ChatThreadReplies(s.db.Store, jid)
 				if err != nil {
 					return "", "", fmt.Errorf("%w: chat thread preference could not be read: %v", chanlib.ErrPermanent, err)
 				}
@@ -451,7 +452,7 @@ func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) 
 		if core.IsIsolatedSender(tc.Trigger) {
 			err = turns.SetTurnSessionID(s.db.Store, tc.TurnID, status.SessionID)
 		} else {
-			err = store.SetSession(s.db.Store, tc.Folder, tc.Topic, status.SessionID)
+			err = chats.SetSession(s.db.Store, tc.Folder, tc.Topic, status.SessionID)
 		}
 		if err != nil {
 			return ipc.TurnStatusAck{}, err
@@ -537,7 +538,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		TaskRunLogs: func(taskID string, limit int) []tasks.TaskRunLog {
 			return tasks.ReadTaskRunLogs(s.db.Store, taskID, limit)
 		},
-		GetSession:        func(folder, topic string) (string, bool) { return store.GetSession(s.db.Store, folder, topic) },
+		GetSession:        func(folder, topic string) (string, bool) { return chats.GetSession(s.db.Store, folder, topic) },
 		RecentSessions:    s.recentSessions,
 		GetIdentityForSub: s.resolveIdentity,
 		// The route CRUD tools live on the routes resreg seam. The read is
@@ -579,16 +580,16 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		PutOutboundFailure: func(m core.Message, failure retry.Failure) (retry.Decision, error) {
 			return feeds.PutOutboundFailure(context.Background(), s.db.Store, m, failure)
 		},
-		GetLastReplyID: func(jid, topic string) string { return store.LastReplyID(s.db.Store, jid, topic) },
+		GetLastReplyID: func(jid, topic string) string { return chats.LastReplyID(s.db.Store, jid, topic) },
 		SetLastReply: func(jid, topic, replyID, folder string) error {
-			return store.SetLastReply(s.db.Store, jid, topic, replyID, folder)
+			return chats.SetLastReply(s.db.Store, jid, topic, replyID, folder)
 		},
 		SetEngagement: func(jid, topic, folder string, until time.Time) error {
-			return store.BumpEngagement(s.db.Store, jid, topic, folder, until)
+			return chats.BumpEngagement(s.db.Store, jid, topic, folder, until)
 		},
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
 			tc, _ := turns.TurnContextOf(s.db.Store, t.turnID)
-			return store.RenewEngagement(s.db.Store, store.EngagementTurn{
+			return chats.RenewEngagement(s.db.Store, chats.EngagementTurn{
 				TurnID: t.turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic,
 			}, jid, topic, folder, until)
 		},

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -129,7 +129,7 @@ func TestResolveTarget_ReplyChainPrecedenceOverPatternRoute(t *testing.T) {
 // route as the delegation target (gated TestResolveTarget_WithStickyGroup).
 func TestResolveTarget_WithStickyGroup(t *testing.T) {
 	db, l := targetLoop(t)
-	_ = store.SetStickyGroup(db.Store, "tg:123", "sticky-target")
+	_ = chats.SetStickyGroup(db.Store, "tg:123", "sticky-target")
 	doSetRoutes(t, db, []core.Route{{Match: "", Target: "default-group"}})
 	msg := core.Message{ChatJID: "tg:123", Content: "hello"}
 	if got := l.resolveTarget("tg:123", msg, "self"); got != "sticky-target" {
@@ -141,7 +141,7 @@ func TestResolveTarget_WithStickyGroup(t *testing.T) {
 // (gated TestResolveTarget_StickyGroupSameAsSelf).
 func TestResolveTarget_StickyGroupSameAsSelf(t *testing.T) {
 	db, l := targetLoop(t)
-	_ = store.SetStickyGroup(db.Store, "tg:123", "self")
+	_ = chats.SetStickyGroup(db.Store, "tg:123", "self")
 	doSetRoutes(t, db, []core.Route{{Match: "", Target: "other-group"}})
 	msg := core.Message{ChatJID: "tg:123", Content: "hello"}
 	if got := l.resolveTarget("tg:123", msg, "self"); got != "" {
@@ -153,7 +153,7 @@ func TestResolveTarget_StickyGroupSameAsSelf(t *testing.T) {
 // over a set sticky group (gated TestResolveTarget_ReplyChainOverridesStickyGroup).
 func TestResolveTarget_ReplyChainOverridesStickyGroup(t *testing.T) {
 	db, l := targetLoop(t)
-	_ = store.SetStickyGroup(db.Store, "tg:123", "sticky-target")
+	_ = chats.SetStickyGroup(db.Store, "tg:123", "sticky-target")
 	_ = db.PutMessage(core.Message{ID: "bot-msg-1", ChatJID: "tg:123", Sender: "test",
 		Content: "bot response", Timestamp: time.Now().UTC(), BotMsg: true, RoutedTo: "reply-target"})
 	msg := core.Message{ChatJID: "tg:123", Content: "reply", ReplyToID: "bot-msg-1"}
@@ -243,8 +243,8 @@ func TestCmdNew_WithTopic_ClearsTopicSession(t *testing.T) {
 	db, l := targetLoop(t)
 	l.deliver = &recDeliverer{}
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "grp"})
-	_ = store.SetSession(db.Store, "grp", "#deploy", "topic-sess-1")
-	_ = store.SetSession(db.Store, "grp", "", "root-sess-1")
+	_ = chats.SetSession(db.Store, "grp", "#deploy", "topic-sess-1")
+	_ = chats.SetSession(db.Store, "grp", "", "root-sess-1")
 
 	l.cmdNew("web:grp", "grp", "#deploy")
 
@@ -287,7 +287,7 @@ func TestBackslashNewDispatches(t *testing.T) {
 	db, l, rr := recLoop(t)
 	l.deliver = &recDeliverer{}
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	_ = store.SetSession(db.Store, "demo", "", "sess-X")
+	_ = chats.SetSession(db.Store, "demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: `\new`, Timestamp: time.Now().UTC()})
 

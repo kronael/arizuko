@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/obs"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -52,7 +53,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 	if err := l.drainInbound(chatJID); err != nil {
 		return err
 	}
-	cursor, err := store.AgentCursor(l.db.Store, chatJID)
+	cursor, err := chats.AgentCursor(l.db.Store, chatJID)
 	if err != nil {
 		return err
 	}
@@ -70,7 +71,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 			if rerr != nil {
 				return
 			}
-			cursor, err := store.AgentCursor(l.db.Store, chatJID)
+			cursor, err := chats.AgentCursor(l.db.Store, chatJID)
 			if err != nil {
 				rerr = err
 				return
@@ -315,7 +316,7 @@ func (l *Loop) advanceFinished(chatJID, folder string, msgs []core.Message, firs
 // context the failed attempt saw (BUGS L58).
 func (l *Loop) advanceObserved(folder string, marks []observedAdvance) {
 	for _, m := range marks {
-		if err := store.AdvanceObservedCursor(l.db.Store, folder, m.topic, m.ts); err != nil {
+		if err := chats.AdvanceObservedCursor(l.db.Store, folder, m.topic, m.ts); err != nil {
 			slog.Error("observed cursor advance failed — the topic re-sees this window next turn",
 				"folder", folder, "topic", m.topic, "ts", m.ts, "err", err)
 		}
@@ -545,7 +546,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		rendered = retryNoteBlock(tc.RetryCount) + rendered
 	}
 
-	_ = store.SetLastReply(l.db.Store, chatJID, topic, triggerMsgID, folder)
+	_ = chats.SetLastReply(l.db.Store, chatJID, topic, triggerMsgID, folder)
 
 	if l.srv != nil {
 		ipcDir, err := l.folders.IpcPath(folder)
@@ -572,7 +573,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(chatJID) {
 			slog.Info("session: resetting on idle expiry",
 				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
-			_ = store.DeleteSession(l.db.Store, folder, topic)
+			_ = chats.DeleteSession(l.db.Store, folder, topic)
 		}
 	}
 
@@ -707,7 +708,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		slog.Warn("run outcome error", "folder", folder, "turn_id", turnID, "err", out.Error,
 			"retry_count", tc.RetryCount)
 		_ = messages.MarkMessagesErrored(context.Background(), l.db.Store, trigger)
-		if err := store.MarkChatErrored(l.db.Store, replyJID); err != nil {
+		if err := chats.MarkChatErrored(l.db.Store, replyJID); err != nil {
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
 		finishTurn(l.db, l.deliver, turnID, endFailed)
@@ -723,7 +724,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		end = endFailed
 	case "success":
 		for _, jid := range slices.Compact([]string{chatJID, replyJID}) {
-			_ = store.ClearChatErrored(l.db.Store, jid)
+			_ = chats.ClearChatErrored(l.db.Store, jid)
 		}
 	}
 	recorded := result.Status != "pending"
@@ -759,7 +760,7 @@ func (l *Loop) forkParent(folder string, last core.Message) string {
 		return ""
 	}
 	parent := l.db.TopicByID(last.ChatJID, last.ReplyToID)
-	if _, ok := store.GetSession(l.db.Store, folder, parent); !ok {
+	if _, ok := chats.GetSession(l.db.Store, folder, parent); !ok {
 		return ""
 	}
 	return parent
@@ -767,7 +768,7 @@ func (l *Loop) forkParent(folder string, last core.Message) string {
 
 func (l *Loop) ensureTopicWithFork(folder, topic, parent string) {
 	childUUID := core.NewSessionID()
-	inserted, err := store.EnsureTopicLineage(l.db.Store, folder, topic, parent, childUUID)
+	inserted, err := chats.EnsureTopicLineage(l.db.Store, folder, topic, parent, childUUID)
 	if err != nil {
 		slog.Warn("ensureTopicWithFork: lineage insert failed",
 			"folder", folder, "topic", topic, "err", err)
@@ -787,14 +788,14 @@ func (l *Loop) inheritParentSession(folder, parent, childTopic, childUUID string
 	if l.copyParentSession(folder, parent, childUUID) {
 		return
 	}
-	if err := store.ClearObservedCursor(l.db.Store, folder, childTopic); err != nil {
+	if err := chats.ClearObservedCursor(l.db.Store, folder, childTopic); err != nil {
 		slog.Warn("inheritParentSession: clearing the observed cursor failed — the child topic starts with no context",
 			"folder", folder, "topic", childTopic, "err", err)
 	}
 }
 
 func (l *Loop) copyParentSession(folder, parent, childUUID string) bool {
-	parentUUID, ok := store.GetSession(l.db.Store, folder, parent)
+	parentUUID, ok := chats.GetSession(l.db.Store, folder, parent)
 	if !ok || parentUUID == "" {
 		return false
 	}
@@ -898,7 +899,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 
 		if sessionID == "" {
 			sessionID = core.NewSessionID()
-			if err := store.SetSession(l.db.Store, folder, topic, sessionID); err != nil {
+			if err := chats.SetSession(l.db.Store, folder, topic, sessionID); err != nil {
 				return runedv1.RunOutcome{}, fmt.Errorf("persist the session of %s#%s: %w", folder, topic, err)
 			}
 		}

@@ -36,6 +36,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -254,7 +255,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 			return MessageFrom(existing), false, settleInbound(ctx, s, options)
 		}
 	}
-	chat, chatExists, err := store.ChatItem(ctx, s, m.ChatJID)
+	chat, chatExists, err := chats.ChatItem(ctx, s, m.ChatJID)
 	if err != nil {
 		return m, false, err
 	}
@@ -270,7 +271,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 			m.Topic = target.Topic
 		}
 	}
-	chatKey, err := store.ChatKey(m.ChatJID)
+	chatKey, err := chats.ChatKey(m.ChatJID)
 	if err != nil {
 		return m, false, err
 	}
@@ -292,11 +293,11 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 		}
 	}
 	var chatDrops []string
-	if options.isGroup != nil && *options.isGroup != (chat.Attrs[store.AttrChatIsGroup] == store.FlagSet) {
+	if options.isGroup != nil && *options.isGroup != (chat.Attrs[chats.AttrChatIsGroup] == store.FlagSet) {
 		if *options.isGroup {
-			chatFlags[store.AttrChatIsGroup] = store.FlagSet
+			chatFlags[chats.AttrChatIsGroup] = store.FlagSet
 		} else {
-			chatDrops = []string{store.AttrChatIsGroup}
+			chatDrops = []string{chats.AttrChatIsGroup}
 		}
 	}
 	writes := []objstore.Write{{
@@ -342,7 +343,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 		}
 		return MessageFrom(existing), false, settleInbound(ctx, s, options)
 	}
-	current, exists, err := store.ChatItem(ctx, s, m.ChatJID)
+	current, exists, err := chats.ChatItem(ctx, s, m.ChatJID)
 	if err != nil {
 		return m, false, err
 	}

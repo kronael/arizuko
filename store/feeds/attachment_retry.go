@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
@@ -69,7 +70,7 @@ func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]messa
 		if work.State != "pending" || work.NextAt.After(now) {
 			continue
 		}
-		chat, found, err := store.ChatItem(ctx, s, it.Key.Partition)
+		chat, found, err := chats.ChatItem(ctx, s, it.Key.Partition)
 		if err != nil {
 			return nil, err
 		}

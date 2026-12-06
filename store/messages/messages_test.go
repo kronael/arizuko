@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -343,7 +344,7 @@ func TestPutMessage_InheritsStickyTopic(t *testing.T) {
 	defer s.Close()
 
 	jid := "web:main"
-	if err := store.SetStickyTopic(s, jid, "support"); err != nil {
+	if err := chats.SetStickyTopic(s, jid, "support"); err != nil {
 		t.Fatal(err)
 	}
 

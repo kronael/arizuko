@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -26,11 +27,11 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 	}{
 		{"discord:g/a", "one", false}, {"discord:g/b", "two", true},
 	} {
-		if err := store.SetChatIsGroup(db.Store, tc.jid, true); err != nil {
+		if err := chats.SetChatIsGroup(db.Store, tc.jid, true); err != nil {
 			t.Fatal(err)
 		}
 		var ws store.WriteSet
-		if err := store.SetChatThreadRepliesInto(db.Store, &ws, tc.jid, &tc.on); err != nil {
+		if err := chats.SetChatThreadRepliesInto(db.Store, &ws, tc.jid, &tc.on); err != nil {
 			t.Fatal(err)
 		}
 		if err := db.Apply(context.Background(), &ws); err != nil {

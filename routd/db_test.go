@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -21,16 +22,16 @@ func TestChatUpsertsPreserveTheOtherColumns(t *testing.T) {
 	db := memDB(t)
 	const jid = "telegram:42"
 
-	if err := store.SetStickyGroup(db.Store, jid, "support"); err != nil {
+	if err := chats.SetStickyGroup(db.Store, jid, "support"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetStickyTopic(db.Store, jid, "billing"); err != nil {
+	if err := chats.SetStickyTopic(db.Store, jid, "billing"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetAgentCursor(db.Store, jid, store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1")); err != nil {
+	if err := chats.SetAgentCursor(db.Store, jid, store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
+	if err := chats.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +45,7 @@ func TestChatUpsertsPreserveTheOtherColumns(t *testing.T) {
 	if got := db.GetAgentCursor(jid); got != store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1") {
 		t.Errorf("agent_cursor = %q, want the value set — a later upsert cleared it", got)
 	}
-	isGroup, err := store.ChatIsGroup(db.Store, jid)
+	isGroup, err := chats.ChatIsGroup(db.Store, jid)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
@@ -360,7 +361,7 @@ func TestIso_PortalCounts_Scoped(t *testing.T) {
 		{"e-sales", "web:" + folderSales},
 		{"e-orphan", "tel:99999"}, // no route → jidFolder "" → invisible to non-op
 	} {
-		if err := store.MarkChatErrored(store.NewOver(inst.Store.Obj()), m.jid); err != nil {
+		if err := chats.MarkChatErrored(store.NewOver(inst.Store.Obj()), m.jid); err != nil {
 			t.Fatal(err)
 		}
 	}

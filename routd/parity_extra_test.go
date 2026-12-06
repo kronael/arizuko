@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -127,7 +127,7 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 			t.Fatal(err)
 		}
 		if jid == "tg:300" {
-			if err := store.SetAgentCursor(db.Store, jid, messages.MessageCursor(in)); err != nil {
+			if err := chats.SetAgentCursor(db.Store, jid, messages.MessageCursor(in)); err != nil {
 				t.Fatal(err)
 			}
 		}

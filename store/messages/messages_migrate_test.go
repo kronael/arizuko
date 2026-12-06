@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/conformance"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -143,7 +144,7 @@ func TestAMessageArrivingUnderThePollIsFedByTheNextOne(t *testing.T) {
 
 	// The loop advances to the last message IT READ, never to now.
 	last := MessageFrom(batch[len(batch)-1])
-	if err := store.SetAgentCursor(s, jid, MessageCursor(last)); err != nil {
+	if err := chats.SetAgentCursor(s, jid, MessageCursor(last)); err != nil {
 		t.Fatalf("advance the cursor: %v", err)
 	}
 	if got := unfedIDs(t, s, jid, mustCursor(t, s, jid)); len(got) != 1 || got[0] != "late" {
@@ -160,7 +161,7 @@ const pollBatchForTest = 200
 // mustCursor reads a chat's dispatch cursor or fails the test.
 func mustCursor(t *testing.T, s *store.Store, jid string) string {
 	t.Helper()
-	cur, err := store.AgentCursor(s, jid)
+	cur, err := chats.AgentCursor(s, jid)
 	if err != nil {
 		t.Fatalf("read %s's cursor: %v", jid, err)
 	}

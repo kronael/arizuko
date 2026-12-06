@@ -1,10 +1,8 @@
 package store
 
 import (
-	"context"
 	"testing"
 
-	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 )
 
@@ -27,13 +25,4 @@ func openEntities(t *testing.T) *Store {
 		}
 	})
 	return s
-}
-
-func countItems(t *testing.T, s *Store, entity, partition string) int {
-	t.Helper()
-	items, err := s.Obj().Query(context.Background(), objstore.Query{Entity: entity, Partition: partition})
-	if err != nil {
-		t.Fatalf("read %s/%s: %v", entity, partition, err)
-	}
-	return len(items)
 }

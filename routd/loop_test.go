@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -492,7 +493,7 @@ func TestSweepChatsGatesCurrentChat(t *testing.T) {
 	_ = db.PutMessage(consumed)
 	// The cursor holds the consumed message's own KEY: a bare instant sorts
 	// below it and the chat would look like new work on every tick.
-	_ = store.SetAgentCursor(db.Store, "slack:T/CA/U", messages.MessageCursor(consumed))
+	_ = chats.SetAgentCursor(db.Store, "slack:T/CA/U", messages.MessageCursor(consumed))
 	// chat B: genuinely new — cursor unset (behind its message).
 	_ = db.PutMessage(core.Message{ID: "b1", ChatJID: "slack:T/CB/U", Sender: "u", Content: "new", Timestamp: now.Add(time.Second), Verb: "message"})
 

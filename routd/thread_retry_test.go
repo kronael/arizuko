@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -94,7 +95,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=discord", Target: "demo"}})
-			if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
+			if err := chats.SetChatIsGroup(db.Store, jid, true); err != nil {
 				t.Fatal(err)
 			}
 			_, err := turns.OpenTurnContext(db.Store, "t1", "demo", test.topic, jid, "u1", "", nil)
@@ -151,7 +152,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 			if test.tool == "reply" && root != "" {
 				off := false
 				var ws store.WriteSet
-				if err := store.SetChatThreadRepliesInto(db.Store, &ws, jid, &off); err != nil {
+				if err := chats.SetChatThreadRepliesInto(db.Store, &ws, jid, &off); err != nil {
 					t.Fatal(err)
 				}
 				if err := db.Apply(context.Background(), &ws); err != nil {

@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -165,7 +166,7 @@ func TestTurnControlProviderReplaySessionAndAddressed(t *testing.T) {
 	if err := db.SetEngagement(jid, "", "a", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetSession(db.Store, "a", "", "original-session"); err != nil {
+	if err := chats.SetSession(db.Store, "a", "", "original-session"); err != nil {
 		t.Fatal(err)
 	}
 	pauseInput(t, db, jid, "refused", "u", "saved", time.Now())

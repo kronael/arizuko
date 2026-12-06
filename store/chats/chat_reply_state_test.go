@@ -1,13 +1,15 @@
-package store
+package chats
 
 import (
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 	"time"
 )
 
 // ROUTING.md — engagement primitives.
 func TestEngagement_SetAndCheck(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -38,7 +40,7 @@ func TestEngagement_SetAndCheck(t *testing.T) {
 // folder in engaged_folder. BumpEngagement toggles engaged_until without
 // stomping last_reply_id.
 func TestEngagement_SetLastReplyAndBump(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
 
@@ -68,7 +70,7 @@ func TestEngagement_SetLastReplyAndBump(t *testing.T) {
 // The window names its folder with no prior reply: BumpEngagement writes both.
 // A SetEngagement on a fresh (jid, topic) still surfaces the folder.
 func TestEngagement_WindowNamesItsFolder(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
 
@@ -85,7 +87,7 @@ func TestEngagement_WindowNamesItsFolder(t *testing.T) {
 }
 
 // engagedNow reports whether (jid, topic) has a live window.
-func engagedNow(s *Store, jid, topic string) bool {
+func engagedNow(s *store.Store, jid, topic string) bool {
 	_, live := ReadEngagement(s, jid, topic)
 	return live
 }

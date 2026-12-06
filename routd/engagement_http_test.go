@@ -21,7 +21,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 )
 
 // getEngagement GETs url through h and decodes a 200 body into out. Rides the
@@ -46,7 +46,7 @@ func TestEngagementGet_ReturnsDeadline(t *testing.T) {
 	if err := db.SetEngagement("slack:c/live", "", "alice", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetLastReply(db.Store, "slack:c/idle", "", "m-7", "alice"); err != nil {
+	if err := chats.SetLastReply(db.Store, "slack:c/idle", "", "m-7", "alice"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -308,7 +308,7 @@ func TestEngagementSet_AuditsTheMutation(t *testing.T) {
 
 	// The window really is gone — otherwise the rows above would describe a
 	// mutation that never landed.
-	if _, live := store.ReadEngagement(db.Store, "slack:c/one", "t-9"); live {
+	if _, live := chats.ReadEngagement(db.Store, "slack:c/one", "t-9"); live {
 		t.Error("the window is still live after ttl_seconds=0")
 	}
 }
@@ -331,7 +331,7 @@ func TestEngagementSet_AuditRowRidesTheWriteTransaction(t *testing.T) {
 	if got := engagementAudit(t, db); len(got) != 0 {
 		t.Errorf("a denied write left %d audit rows: %+v", len(got), got)
 	}
-	if _, live := store.ReadEngagement(db.Store, "web:bob/chat", ""); !live {
+	if _, live := chats.ReadEngagement(db.Store, "web:bob/chat", ""); !live {
 		t.Error("a denied write cleared the window anyway")
 	}
 }
@@ -371,7 +371,7 @@ func TestEngagementSet_NoCrossFolderWrite(t *testing.T) {
 		t.Errorf("alice cleared a window claimed by bob by naming her own folder: status %d %s",
 			rec.Code, rec.Body.String())
 	}
-	if f, live := store.ReadEngagement(db.Store, "web:alice/bobs", ""); !live || f.Folder != "bob" {
+	if f, live := chats.ReadEngagement(db.Store, "web:alice/bobs", ""); !live || f.Folder != "bob" {
 		t.Errorf("bob's window = %q,%v after alice's write; want bob,true", f.Folder, live)
 	}
 
@@ -383,7 +383,7 @@ func TestEngagementSet_NoCrossFolderWrite(t *testing.T) {
 	}); rec.Code != 200 {
 		t.Fatalf("alice could not clear her own window: %d %s", rec.Code, rec.Body.String())
 	}
-	if _, live := store.ReadEngagement(db.Store, "web:alice/own", ""); live {
+	if _, live := chats.ReadEngagement(db.Store, "web:alice/own", ""); live {
 		t.Error("alice's own window survived her own disengage")
 	}
 

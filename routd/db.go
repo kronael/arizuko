@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -162,7 +163,7 @@ func (d *DB) TopicByID(chatJID, id string) string {
 // chats.errored is the coarse flag; messages.errored is the per-message
 // target.
 func (d *DB) CountErroredChats() int {
-	jids, err := store.ErroredChatJIDs(d.Store)
+	jids, err := chats.ErroredChatJIDs(d.Store)
 	if err != nil {
 		return 0
 	}
@@ -171,7 +172,7 @@ func (d *DB) CountErroredChats() int {
 
 // GetAgentCursor reads the per-chat high-water mark fed to the agent.
 func (d *DB) GetAgentCursor(chatJID string) string {
-	cur, err := store.AgentCursor(d.Store, chatJID)
+	cur, err := chats.AgentCursor(d.Store, chatJID)
 	if err != nil {
 		return ""
 	}
@@ -180,7 +181,7 @@ func (d *DB) GetAgentCursor(chatJID string) string {
 
 // StickyState returns the @group / #topic navigation pins for a chat.
 func (d *DB) StickyState(chatJID string) (group, topic string) {
-	g, t, err := store.StickyPins(d.Store, chatJID)
+	g, t, err := chats.StickyPins(d.Store, chatJID)
 	if err != nil {
 		return "", ""
 	}
@@ -191,7 +192,7 @@ func (d *DB) StickyState(chatJID string) (group, topic string) {
 // now+ttl. Un-audited on purpose: its callers are the per-turn claim sites;
 // operator writes take SetEngagementAudited.
 func (d *DB) SetEngagement(jid, topic, folder string, ttl time.Duration) error {
-	return store.BumpEngagement(d.Store, jid, topic, folder, time.Now().Add(ttl))
+	return chats.BumpEngagement(d.Store, jid, topic, folder, time.Now().Add(ttl))
 }
 
 // SetEngagementAudited is SetEngagement plus its audit_log row in ONE batch —
@@ -199,16 +200,16 @@ func (d *DB) SetEngagement(jid, topic, folder string, ttl time.Duration) error {
 // batch is all-or-nothing, so neither half can outlive the other (objstore/README.md).
 func (d *DB) SetEngagementAudited(ctx context.Context, jid, topic, folder string, ttl time.Duration, ev audit.Event) error {
 	_, rec := audit.WriteFor(ev)
-	return store.BumpEngagementWith(ctx, d.Store, jid, topic, folder, time.Now().Add(ttl), rec)
+	return chats.BumpEngagementWith(ctx, d.Store, jid, topic, folder, time.Now().Add(ttl), rec)
 }
 
 // Engagement is one LIVE engagement window (ROUTING.md). An alias, not a struct:
 // a second copy of the four fields is a second place for the shape to drift.
-type Engagement = store.Engagement
+type Engagement = chats.Engagement
 
 // Engaged returns (folder, true) when (jid, topic) has a live engagement.
 func (d *DB) Engaged(jid, topic string) (string, bool) {
-	e, live := store.ReadEngagement(d.Store, jid, topic)
+	e, live := chats.ReadEngagement(d.Store, jid, topic)
 	return e.Folder, live
 }
 
@@ -217,7 +218,7 @@ func (d *DB) Engaged(jid, topic string) (string, bool) {
 // (visibleTo). Both filters run in memory: the deadline is TEXT, and a LIKE
 // pattern on a folder containing _ or % would silently widen.
 func (d *DB) ListEngaged(folder string) ([]Engagement, error) {
-	live, err := store.LiveEngagements(d.Store, time.Now())
+	live, err := chats.LiveEngagements(d.Store, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +248,7 @@ func (d *DB) TurnResultRecorded(folder, turnID string) bool {
 
 // SessionID returns the persisted session id for (folder, topic).
 func (d *DB) SessionID(folder, topic string) string {
-	id, _ := store.GetSession(d.Store, folder, topic)
+	id, _ := chats.GetSession(d.Store, folder, topic)
 	return id
 }
 

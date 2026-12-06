@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -243,7 +244,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 
 	// Finding 4: agent_cursor derived from the imported history's MAX
 	// timestamp for the touched chat.
-	cursor, err := store.AgentCursor(dstMsgs, "web:atlas")
+	cursor, err := chats.AgentCursor(dstMsgs, "web:atlas")
 	if err != nil {
 		t.Fatal(err)
 	}

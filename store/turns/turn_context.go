@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/tasks"
@@ -260,7 +261,7 @@ func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext
 		Cond: objstore.Cond{Item: objstore.ItemPresent}}}
 	var claim []objstore.Write
 	if admission != nil && len(admission.InputKeys) > 0 {
-		chat, err := store.ChatKey(binding.ChatJID)
+		chat, err := chats.ChatKey(binding.ChatJID)
 		if err != nil {
 			return objstore.Write{}, nil, nil, err
 		}

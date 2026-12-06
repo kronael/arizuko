@@ -5,7 +5,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -13,7 +13,7 @@ func progressBroker(t *testing.T, dl *recDeliverer) (*DB, *Server, string) {
 	t.Helper()
 	dl.canThread = true
 	db, srv := newProgressTurn(t, dl, "")
-	if err := store.SetChatIsGroup(db.Store, progressJID, true); err != nil {
+	if err := chats.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {

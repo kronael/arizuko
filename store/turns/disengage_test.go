@@ -8,17 +8,18 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
-func engagementTurn(t *testing.T, s *store.Store, turnID string) store.EngagementTurn {
+func engagementTurn(t *testing.T, s *store.Store, turnID string) chats.EngagementTurn {
 	t.Helper()
 	tc, ok := TurnContextOf(s, turnID)
 	if !ok {
 		t.Fatalf("turn %s is not bound", turnID)
 	}
-	return store.EngagementTurn{TurnID: turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic}
+	return chats.EngagementTurn{TurnID: turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic}
 }
 
 func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
@@ -33,48 +34,48 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	if _, err := OpenTurnContext(s, "old", folder, "one", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.BumpEngagement(s, jid, "one", folder, time.Time{}); err != nil {
+	if err := chats.BumpEngagement(s, jid, "one", folder, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, pair := range [][2]string{{jid, "one"}, {jid, "two"}, {"slack:T/OTHER", "one"}} {
-		if err := store.RenewEngagement(s, engagementTurn(t, s, "old"), pair[0], pair[1], folder, until); err != nil {
+		if err := chats.RenewEngagement(s, engagementTurn(t, s, "old"), pair[0], pair[1], folder, until); err != nil {
 			t.Fatal(err)
 		}
-		if _, live := store.ReadEngagement(s, pair[0], pair[1]); live {
+		if _, live := chats.ReadEngagement(s, pair[0], pair[1]); live {
 			t.Fatalf("old turn reopened %v", pair)
 		}
 	}
 	if _, err := OpenTurnContext(s, "other-topic", folder, "two", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RenewEngagement(s, engagementTurn(t, s, "other-topic"), jid, "two", folder, until); err != nil {
+	if err := chats.RenewEngagement(s, engagementTurn(t, s, "other-topic"), jid, "two", folder, until); err != nil {
 		t.Fatal(err)
 	}
-	if _, live := store.ReadEngagement(s, jid, "two"); !live {
+	if _, live := chats.ReadEngagement(s, jid, "two"); !live {
 		t.Fatal("disengage leaked into another topic")
 	}
 	if _, err := OpenTurnContext(s, "other-jid", folder, "one", "slack:T/OTHER", "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RenewEngagement(s, engagementTurn(t, s, "other-jid"), "slack:T/OTHER", "one", folder, until); err != nil {
+	if err := chats.RenewEngagement(s, engagementTurn(t, s, "other-jid"), "slack:T/OTHER", "one", folder, until); err != nil {
 		t.Fatal(err)
 	}
-	if _, live := store.ReadEngagement(s, "slack:T/OTHER", "one"); !live {
+	if _, live := chats.ReadEngagement(s, "slack:T/OTHER", "one"); !live {
 		t.Fatal("disengage leaked into another chat")
 	}
-	if err := store.BumpEngagement(s, jid, "one", folder, until); err != nil {
+	if err := chats.BumpEngagement(s, jid, "one", folder, until); err != nil {
 		t.Fatal(err)
 	}
-	if _, live := store.ReadEngagement(s, jid, "one"); !live {
+	if _, live := chats.ReadEngagement(s, jid, "one"); !live {
 		t.Fatal("explicit engage failed")
 	}
 	if _, err := OpenTurnContext(s, "timed", folder, "idle", jid, "timed-isolated:task", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RenewEngagement(s, engagementTurn(t, s, "timed"), jid, "idle", folder, until); err != nil {
+	if err := chats.RenewEngagement(s, engagementTurn(t, s, "timed"), jid, "idle", folder, until); err != nil {
 		t.Fatal(err)
 	}
-	if _, live := store.ReadEngagement(s, jid, "idle"); live {
+	if _, live := chats.ReadEngagement(s, jid, "idle"); live {
 		t.Fatal("timed turn engaged an idle conversation")
 	}
 }
@@ -92,7 +93,7 @@ func (s *disengageBeforeRenewal) GuardedBatch(ctx context.Context, checks []objs
 		for _, w := range writes {
 			if w.Entity == store.ChatReplyState && w.Attrs[store.AttrReplyEngagedUntil] != "" {
 				s.cleared = true
-				if err := store.BumpEngagement(store.NewOver(s.Store), s.jid, s.topic, s.folder, time.Time{}); err != nil {
+				if err := chats.BumpEngagement(store.NewOver(s.Store), s.jid, s.topic, s.folder, time.Time{}); err != nil {
 					return false, err
 				}
 				break
@@ -117,24 +118,24 @@ func TestEngagementRenewalLosesToConcurrentDisengage(t *testing.T) {
 				t.Fatal(err)
 			}
 			if test.cleared {
-				if err := store.BumpEngagement(s, jid, "root", folder, time.Time{}); err != nil {
+				if err := chats.BumpEngagement(s, jid, "root", folder, time.Time{}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if _, err := OpenTurnContext(s, "turn", folder, "root", jid, "user", "", nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SetLastReply(s, jid, destination, "reply", folder); err != nil {
+			if err := chats.SetLastReply(s, jid, destination, "reply", folder); err != nil {
 				t.Fatal(err)
 			}
 			concurrent := &disengageBeforeRenewal{Store: s.Obj(), jid: jid, topic: "root", folder: folder}
-			if err := store.RenewEngagement(store.NewOver(concurrent), engagementTurn(t, s, "turn"), jid, destination, folder, time.Now().Add(time.Hour)); err != nil {
+			if err := chats.RenewEngagement(store.NewOver(concurrent), engagementTurn(t, s, "turn"), jid, destination, folder, time.Now().Add(time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 			if !concurrent.cleared {
 				t.Fatal("concurrent clear did not run")
 			}
-			if _, live := store.ReadEngagement(s, jid, destination); live {
+			if _, live := chats.ReadEngagement(s, jid, destination); live {
 				t.Fatal("renewal overwrote concurrent disengage")
 			}
 		})
@@ -152,37 +153,37 @@ func TestFreshEngagementRetiresDisengageAfterExpiry(t *testing.T) {
 				if err := groups.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)
 				}
-				if err := store.BumpEngagement(s, jid, topic, folder, time.Time{}); err != nil {
+				if err := chats.BumpEngagement(s, jid, topic, folder, time.Time{}); err != nil {
 					t.Fatal(err)
 				}
 				until := time.Now().Add(time.Hour)
 				if mode == "explicit" {
-					if err := store.BumpEngagement(s, jid, topic, folder, until); err != nil {
+					if err := chats.BumpEngagement(s, jid, topic, folder, until); err != nil {
 						t.Fatal(err)
 					}
 				} else {
 					if _, err := OpenTurnContext(s, "fresh", folder, topic, jid, "user", "", nil); err != nil {
 						t.Fatal(err)
 					}
-					if err := store.RenewEngagement(s, engagementTurn(t, s, "fresh"), jid, topic, folder, until); err != nil {
+					if err := chats.RenewEngagement(s, engagementTurn(t, s, "fresh"), jid, topic, folder, until); err != nil {
 						t.Fatal(err)
 					}
 				}
-				key, err := store.ReplyStateKey(jid, topic)
+				key, err := chats.ReplyStateKey(jid, topic)
 				if err != nil {
 					t.Fatal(err)
 				}
 				if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.ChatReplyState, Key: key, Attrs: map[string]string{store.AttrReplyEngagedUntil: core.TS(time.Now().Add(-time.Second))}}); err != nil {
 					t.Fatal(err)
 				}
-				if _, live := store.ReadEngagement(s, jid, topic); live {
+				if _, live := chats.ReadEngagement(s, jid, topic); live {
 					t.Fatal("engagement did not expire")
 				}
 				checkTopic := topic
 				if checkTopic == "" {
 					checkTopic = "child-thread"
 				}
-				if stopped, err := store.ThreadDisengaged(s, jid, checkTopic); err != nil || stopped {
+				if stopped, err := chats.ThreadDisengaged(s, jid, checkTopic); err != nil || stopped {
 					t.Fatalf("fresh engagement retained old stop after expiry: stopped=%v err=%v", stopped, err)
 				}
 			})

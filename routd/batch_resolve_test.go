@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
@@ -242,7 +243,7 @@ func TestBatchResolve_ARowAtTheObservedWatermarkReachesTheTurn(t *testing.T) {
 	rr := &recRunner{}
 	db, loop := githubBatchLoop(t, rr)
 	at := time.Now().UTC().Truncate(time.Second)
-	if err := store.AdvanceObservedCursor(db.Store, "eng", prJID, core.TS(at)); err != nil {
+	if err := chats.AdvanceObservedCursor(db.Store, "eng", prJID, core.TS(at)); err != nil {
 		t.Fatal(err)
 	}
 	putPRRow(t, db, "gh-r1", "github:user/alice", "pull_request_review", "review submitted", at)

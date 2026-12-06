@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
@@ -377,7 +378,7 @@ func TestActivity_ReadsRoutdDB(t *testing.T) {
 // routd.db's messages.errored flags, not the frozen messages.db twin.
 func TestErroredCount_ReadsRoutdDB(t *testing.T) {
 	d, routd := splitAdminDash(t, "alice@x")
-	if err := store.MarkChatErrored(store.NewOver(routd), "web:liveerr"); err != nil {
+	if err := chats.MarkChatErrored(store.NewOver(routd), "web:liveerr"); err != nil {
 		t.Fatal(err)
 	}
 	if n := d.countVisibleErroredChats(testPolicy(t, routd, "alice@x")); n != 1 {

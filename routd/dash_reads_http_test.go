@@ -11,11 +11,12 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 )
 
 func TestDashReadsFolderClaims(t *testing.T) {
 	db := memDB(t)
-	if err := store.SetSession(db.Store, "bob", "", "session"); err != nil {
+	if err := chats.SetSession(db.Store, "bob", "", "session"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutMessage(core.Message{ID: "m1", ChatJID: "web:bob", Sender: "bob", Content: "private", Timestamp: time.Now()}); err != nil {

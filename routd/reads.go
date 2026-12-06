@@ -9,7 +9,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -106,7 +106,7 @@ func (d *DB) WebRouteOwner(pathPrefix string) (string, bool) {
 // filter runs before the counts, so only a flagged, visible chat costs a read
 // — the store has no join.
 func (d *DB) ErroredChats(folder string, isRoot bool) ([]ipc.ErroredChat, error) {
-	jids, err := store.ErroredChatJIDs(d.Store)
+	jids, err := chats.ErroredChatJIDs(d.Store)
 	if err != nil {
 		return nil, err
 	}

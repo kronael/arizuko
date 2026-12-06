@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
@@ -436,7 +437,7 @@ func applyArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 			if ierr != nil {
 				return report.String(), fmt.Errorf("messages: %w", ierr)
 			}
-			nc, cerr := store.DeriveAgentCursors(ctx, routdSt, chatJIDs)
+			nc, cerr := chats.DeriveAgentCursors(ctx, routdSt, chatJIDs)
 			if cerr != nil {
 				return report.String(), fmt.Errorf("agent_cursor: %w", cerr)
 			}

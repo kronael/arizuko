@@ -47,7 +47,7 @@
     <table>
       <tr><th>record</th><th>field</th><th>meaning</th></tr>
       <tr><td>message</td><td><code>topic</code></td><td>The topic of the message. An empty string is the default topic.</td></tr>
-      <tr><td>chat</td><td>sticky topic</td><td>The topic pin of a chat. Empty means no pin. <a href="https://github.com/kronael/arizuko/blob/main/store/chats.go#L272"><code>store/chats.go:272</code></a></td></tr>
+      <tr><td>chat</td><td>sticky topic</td><td>The topic pin of a chat. Empty means no pin. <a href="https://github.com/kronael/arizuko/blob/main/store/chats/chats.go#L272"><code>store/chats/chats.go:272</code></a></td></tr>
       <tr><td>session</td><td><code>(folder, topic)</code></td><td>One Claude session for each folder and topic pair.</td></tr>
     </table>
     <p>The chat record also holds the sticky group, a folder pin. It is a different pin and appears here only to tell the two apart. <a href="schema.html">schema</a> lists the full store.</p>
@@ -106,7 +106,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/reference/topics.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-10-21">2026-10-21</time>
+        &middot; updated <time class="docs-updated" datetime="2026-12-06">2026-12-06</time>
       </div>
     </main>
 

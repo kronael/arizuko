@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -114,14 +115,14 @@ func TestDeferredTurnGuards(t *testing.T) {
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: stale}); err != nil || ok {
 		t.Fatalf("stale defer: %v %v", ok, err)
 	}
-	if cursor, _ := store.AgentCursor(s, msg.ChatJID); cursor != "" {
+	if cursor, _ := chats.AgentCursor(s, msg.ChatJID); cursor != "" {
 		t.Fatalf("cursor advanced on refused defer: %q", cursor)
 	}
 	control := TurnControlState{Phase: "open", Episode: "episode", NextProbeAt: tc.NextAttemptAt}
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, ControlAfter: &control}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	if cursor, _ := store.AgentCursor(s, msg.ChatJID); cursor != tc.InputLast {
+	if cursor, _ := chats.AgentCursor(s, msg.ChatJID); cursor != tc.InputLast {
 		t.Fatalf("cursor %q", cursor)
 	}
 	saved, ok, err := ReadTurnContext(ctx, s, tc.TurnID)
@@ -182,7 +183,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	prior := store.MsgStamp(core.TS(now.Add(time.Minute)), "later")
-	if err := store.SetAgentCursor(s, msg.ChatJID, prior); err != nil {
+	if err := chats.SetAgentCursor(s, msg.ChatJID, prior); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := SavePendingTurn(ctx, s, tc, prior); err != nil || !ok {
@@ -193,7 +194,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 		saved.FailureCause != "" || saved.ReturnTo != tc.ReturnTo || len(saved.InputKeys) != 1 || saved.InputKeys[0] != key || !saved.NextAttemptAt.Equal(now) {
 		t.Fatalf("binding: %+v", saved)
 	}
-	if cursor, _ := store.AgentCursor(s, msg.ChatJID); cursor != prior {
+	if cursor, _ := chats.AgentCursor(s, msg.ChatJID); cursor != prior {
 		t.Fatalf("cursor rewound: %q", cursor)
 	}
 	if ok, err := SavePendingTurn(ctx, s, tc, prior); err != nil || ok {
@@ -363,13 +364,13 @@ func TestDeferredTurnCursorNeverRewinds(t *testing.T) {
 	tc, _ := TurnContextOf(s, "cursor")
 	tc.InputLast, tc.NextAttemptAt = messages.MessageCursor(msg), now.Add(time.Hour)
 	prior := store.MsgStamp(core.TS(now.Add(time.Minute)), "later")
-	if err := store.SetAgentCursor(s, msg.ChatJID, prior); err != nil {
+	if err := chats.SetAgentCursor(s, msg.ChatJID, prior); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, PriorCursor: prior}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	if cursor, _ := store.AgentCursor(s, msg.ChatJID); cursor != prior {
+	if cursor, _ := chats.AgentCursor(s, msg.ChatJID); cursor != prior {
 		t.Fatalf("cursor rewound: got %q want %q", cursor, prior)
 	}
 }
@@ -481,7 +482,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 		t.Fatalf("stale control: %v %v", ok, err)
 	}
 	current, _ := TurnContextOf(s, tc.TurnID)
-	cursor, _ := store.AgentCursor(s, input.ChatJID)
+	cursor, _ := chats.AgentCursor(s, input.ChatJID)
 	if current.State != store.TurnRunning || cursor != "" {
 		t.Fatalf("partial deferral: %+v cursor=%q", current, cursor)
 	}
@@ -497,7 +498,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if _, err := routes.UpdateRoute(s, routeID, core.Route{Match: "chat_jid=telegram:save", Target: "other"}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.BumpEngagement(s, input.ChatJID, "topic", "demo", now); err != nil {
+	if err := chats.BumpEngagement(s, input.ChatJID, "topic", "demo", now); err != nil {
 		t.Fatal(err)
 	}
 	reopenedHandle, err := dynstore.Dial(cfg)
@@ -545,7 +546,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
 	current, _ := TurnContextOf(s, tc.TurnID)
-	cursor, _ := store.AgentCursor(s, msg.ChatJID)
+	cursor, _ := chats.AgentCursor(s, msg.ChatJID)
 	if current.State != store.TurnRunning || cursor != "" {
 		t.Fatalf("partial write: %+v cursor=%q", current, cursor)
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 )
 
 func cmdChatThreadReplies(args []string) {
@@ -38,7 +39,7 @@ func runChatThreadReplies(s *store.Store, user string, args []string, out io.Wri
 			return fmt.Errorf("expected on|off|default")
 		}
 		var ws store.WriteSet
-		if err := store.SetChatThreadRepliesInto(s, &ws, jid, pref); err != nil {
+		if err := chats.SetChatThreadRepliesInto(s, &ws, jid, pref); err != nil {
 			return err
 		}
 		_, record := audit.WriteFor(audit.Event{
@@ -50,7 +51,7 @@ func runChatThreadReplies(s *store.Store, user string, args []string, out io.Wri
 			return err
 		}
 	}
-	on, err := store.ChatThreadReplies(s, jid)
+	on, err := chats.ChatThreadReplies(s, jid)
 	if err != nil {
 		return err
 	}

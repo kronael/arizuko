@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -77,7 +77,7 @@ func TestDispatch_AStickyTopicStillTakesOneTurn(t *testing.T) {
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "desk"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=discord verb=mention", Target: "desk"}})
 	const jid = "discord:G/S"
-	if err := store.SetStickyTopic(db.Store, jid, "stuck"); err != nil {
+	if err := chats.SetStickyTopic(db.Store, jid, "stuck"); err != nil {
 		t.Fatalf("sticky: %v", err)
 	}
 	now := time.Now().UTC()
@@ -145,7 +145,7 @@ func TestDispatch_GitHubRepositoriesHaveDistinctSessions(t *testing.T) {
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github verb=mention", Target: "desk#{jid}"}})
 	jids := []string{"github:org/first/pr/12", "github:org/second/pr/12"}
 	for i, jid := range jids {
-		if err := store.SetStickyTopic(db.Store, jid, "sticky"); err != nil {
+		if err := chats.SetStickyTopic(db.Store, jid, "sticky"); err != nil {
 			t.Fatal(err)
 		}
 		if err := db.PutMessage(core.Message{ID: jid, ChatJID: jid, Sender: "user", Verb: "mention", Content: "review", Timestamp: time.Now().Add(time.Duration(i) * time.Second)}); err != nil {
@@ -158,8 +158,8 @@ func TestDispatch_GitHubRepositoriesHaveDistinctSessions(t *testing.T) {
 	if len(rr.runs) != 2 || rr.runs[0].topic != jids[0] || rr.runs[1].topic != jids[1] {
 		t.Fatalf("runs = %+v", rr.runs)
 	}
-	a, okA := store.GetSession(db.Store, "desk", jids[0])
-	b, okB := store.GetSession(db.Store, "desk", jids[1])
+	a, okA := chats.GetSession(db.Store, "desk", jids[0])
+	b, okB := chats.GetSession(db.Store, "desk", jids[1])
 	if !okA || !okB || a == "" || b == "" || a == b {
 		t.Fatalf("sessions = %q/%v, %q/%v", a, okA, b, okB)
 	}
@@ -179,7 +179,7 @@ func TestRouteTopicControlsEngagementAndObservation(t *testing.T) {
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "desk" + tc.mode + "#{jid}"}})
 			jid := "github:org/repo/pr/12"
-			if err := store.SetStickyTopic(db.Store, jid, "sticky"); err != nil {
+			if err := chats.SetStickyTopic(db.Store, jid, "sticky"); err != nil {
 				t.Fatal(err)
 			}
 			if tc.engaged {

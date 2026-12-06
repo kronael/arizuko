@@ -16,7 +16,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -708,7 +708,7 @@ func (r *chatReads) engagedFolder(topic string) (string, bool) {
 	}
 	folder, ok := r.db.Engaged(r.chatJID, topic)
 	if !ok && topic != "" {
-		stopped, err := store.ThreadDisengaged(r.db.Store, r.chatJID, topic)
+		stopped, err := chats.ThreadDisengaged(r.db.Store, r.chatJID, topic)
 		if err != nil {
 			slog.Error("read thread engagement", "jid", r.chatJID, "topic", topic, "err", err)
 			r.remember(topic, "")
@@ -758,7 +758,7 @@ func (l *Loop) advance(chatJID string, last core.Message) {
 		p := reply.(presence)
 		l.pauseProgress(p.jid, p.topic)
 	}
-	if err := store.AdvanceAgentCursor(l.db.Store, chatJID, messages.MessageCursor(last)); err != nil {
+	if err := chats.AdvanceAgentCursor(l.db.Store, chatJID, messages.MessageCursor(last)); err != nil {
 		slog.Error("advance chat cursor", "jid", chatJID, "err", err)
 	}
 }

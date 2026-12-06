@@ -1,4 +1,4 @@
-package store
+package chats
 
 // cursor_test.go proves the one property the two cursors have: they move
 // forward and never back. A cursor that walks back re-feeds every message
@@ -7,7 +7,7 @@ package store
 //
 // WHY THERE IS NO SLIP DOUBLE HERE, and it is the property rather than an
 // omission. conformance.SlipAt forces an interleave by firing between a read and
-// the write that follows it, and advanceCursor has no such window on the path
+// the write that follows it, and AdvanceCursor has no such window on the path
 // that commits: the decision IS the write's condition, so two writers are
 // serialised by the engine and not by a read either of them performed. The
 // interleave is therefore written out — one call commits, the next call is the
@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // at renders an instant at core.TS's width, which is the only width a declared
@@ -33,7 +35,7 @@ func at(hour int) string {
 // store/cursor.go's first attempt — and the second advance below moves the
 // cursor back to 10:00, which is the whole failure.
 func TestAnObservedCursorNeverWalksBackward(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	const folder, topic = "team", "#deploy"
 
 	if err := AdvanceObservedCursor(s, folder, topic, at(12)); err != nil {
@@ -68,7 +70,7 @@ func TestAnObservedCursorNeverWalksBackward(t *testing.T) {
 // creates the row, so a write that only updated matched nothing on a topic's
 // first turns and re-included the whole observed window every time.
 func TestAnObservedCursorOpensTheRowItNeedsTo(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := AdvanceObservedCursor(s, "team", "#new", at(9)); err != nil {
 		t.Fatalf("advance onto a topic with no row: %v", err)
 	}
@@ -100,7 +102,7 @@ func TestAnObservedCursorOpensTheRowItNeedsTo(t *testing.T) {
 }
 
 // TestAdvancingToACursorAlreadyHeldIsANoOpAndNotAnError drives the ONE window
-// advanceCursor reads in: three refusals, then the read that decides whether the
+// AdvanceCursor reads in: three refusals, then the read that decides whether the
 // cursor is already ahead or an item appeared underneath.
 //
 // The idempotent re-call is the common case that lands there — the same instant
@@ -108,7 +110,7 @@ func TestAnObservedCursorOpensTheRowItNeedsTo(t *testing.T) {
 // rather than exhaust the rounds and report a fault. Take the read's early
 // return out of store/cursor.go and this goes red with the retry's own error.
 func TestAdvancingToACursorAlreadyHeldIsANoOpAndNotAnError(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	const folder, topic = "team", "#deploy"
 
 	if err := AdvanceObservedCursor(s, folder, topic, at(12)); err != nil {
@@ -131,7 +133,7 @@ func TestAdvancingToACursorAlreadyHeldIsANoOpAndNotAnError(t *testing.T) {
 // racing a prompt build leaves behind: the topic may come back, but never
 // carrying the cursor the reset removed.
 func TestAResetTopicKeepsTheResetRatherThanTheCursorItHeld(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	const folder, topic = "team", "#deploy"
 
 	if err := AdvanceObservedCursor(s, folder, topic, at(12)); err != nil {
@@ -152,14 +154,14 @@ func TestAResetTopicKeepsTheResetRatherThanTheCursorItHeld(t *testing.T) {
 // TestACursorRefusesAValueOfAnotherWidth is the ordered declaration's mutation
 // target, and it pins TWO refusals now.
 //
-// Delete the objstore.OrderedLead call in store/chats.go's init and the
+// Delete the objstore.OrderedLead call in store/entities.go's init and the
 // twenty-byte cursor lands, sorting before every padded row of its own second —
-// BUGS L97 read off live data. Delete requireMessageCursor and the BARE INSTANT
+// BUGS L97 read off live data. Delete RequireMessageCursor and the BARE INSTANT
 // lands, which is the newer half: a dispatch cursor holds a whole message
 // position, and a bare instant sorts below every message at that instant, so
 // `> cursor` hands the whole second back on every poll for ever.
 func TestACursorRefusesAValueOfAnotherWidth(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	const jid = "slack:T/C/U"
 
 	err := SetAgentCursor(s, jid, "2026-09-09T12:00:00Z")
@@ -178,7 +180,7 @@ func TestACursorRefusesAValueOfAnotherWidth(t *testing.T) {
 			"message at its own instant, so the poll loop re-feeds that instant for ever")
 	}
 	// A WHOLE POSITION is accepted, or the two refusals above would prove nothing.
-	want := MsgStamp(at(12), "m1")
+	want := store.MsgStamp(at(12), "m1")
 	if err := SetAgentCursor(s, jid, want); err != nil {
 		t.Fatalf("a whole message position was refused: %v", err)
 	}
@@ -197,11 +199,11 @@ func TestACursorRefusesAValueOfAnotherWidth(t *testing.T) {
 // overwrote it unconditionally, so an empty folder meant UNCLAIMED — and absent
 // is how this model spells that.
 //
-// Take the Remove out of store/chat_reply_state.go's bumpEngagement and this
+// Take the Remove out of store/chats/chat_reply_state.go's bumpEngagement and this
 // goes red with the previous folder still holding a window an operator released.
 // POST /v1/engagement reaches it: ownsFolder reports true for an empty target.
 func TestBumpEngagementWithNoFolderUnclaimsTheWindow(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	const jid = "slack:c/1"
 	until := time.Now().Add(time.Hour)
 
@@ -228,11 +230,11 @@ func TestBumpEngagementWithNoFolderUnclaimsTheWindow(t *testing.T) {
 // left to say is that the chat exists, and a caller that names one this store
 // has never seen must still end up with a row.
 func TestRecordingADirectChatOpensItsRow(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := SetChatIsGroup(s, "slack:NEW", false); err != nil {
 		t.Fatal(err)
 	}
-	if n := countItems(t, s, Chats, OwnerRoutd); n != 1 {
+	if n := storetest.CountItems(t, s, store.Chats, store.OwnerRoutd); n != 1 {
 		t.Fatalf("the partition holds %d chats, want 1: recording a direct chat left no row, "+
 			"so the instance has no record it saw the chat", n)
 	}

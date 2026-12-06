@@ -17,6 +17,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -30,7 +31,7 @@ func (s *Server) handleSessionCounts(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "forbidden", "aggregate requires unrestricted folder")
 		return
 	}
-	perFolder, err := store.TopicsPerFolder(s.db.Store)
+	perFolder, err := chats.TopicsPerFolder(s.db.Store)
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return

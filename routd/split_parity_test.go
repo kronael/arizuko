@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -28,19 +29,19 @@ func TestSessionIdleExpired(t *testing.T) {
 	cursorAt := func(t time.Time) string { return store.MsgStamp(core.TS(t), "m0") }
 
 	// Cursor 1h ago: fresh.
-	_ = store.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-1*time.Hour)))
+	_ = chats.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-1*time.Hour)))
 	if loop.sessionIdleExpired(jid) {
 		t.Error("expected false for 1h-old cursor")
 	}
 
 	// Cursor 3d ago: expired.
-	_ = store.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-3*24*time.Hour)))
+	_ = chats.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-3*24*time.Hour)))
 	if !loop.sessionIdleExpired(jid) {
 		t.Error("expected true for 3d-old cursor")
 	}
 
 	// Just under the threshold: not expired (strict >).
-	_ = store.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-sessionIdleExpiry).Add(time.Second)))
+	_ = chats.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-sessionIdleExpiry).Add(time.Second)))
 	if loop.sessionIdleExpired(jid) {
 		t.Error("expected false for just-under-threshold cursor")
 	}
@@ -67,13 +68,13 @@ func TestSpawnResetsStaleSession(t *testing.T) {
 	const folder = "main"
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: folder}})
-	_ = store.SetSession(db.Store, folder, "", "sid-week-old")
+	_ = chats.SetSession(db.Store, folder, "", "sid-week-old")
 
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "n1", ChatJID: jid, Sender: "u", Content: "hello", Timestamp: now, Verb: "message"})
 	// Cursor predates the new message but is 3 days stale: the message is fed,
 	// and the stale session is reset before the spawn reads it.
-	_ = store.SetAgentCursor(db.Store, jid, store.MsgStamp(core.TS(now.Add(-3*24*time.Hour)), "m0"))
+	_ = chats.SetAgentCursor(db.Store, jid, store.MsgStamp(core.TS(now.Add(-3*24*time.Hour)), "m0"))
 
 	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
@@ -94,11 +95,11 @@ func TestSpawnKeepsFreshSession(t *testing.T) {
 	const folder = "main"
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: folder}})
-	_ = store.SetSession(db.Store, folder, "", "sid-active")
+	_ = chats.SetSession(db.Store, folder, "", "sid-active")
 
 	now := time.Now().UTC()
 	_ = db.PutMessage(core.Message{ID: "f1", ChatJID: jid, Sender: "u", Content: "hello", Timestamp: now, Verb: "message"})
-	_ = store.SetAgentCursor(db.Store, jid, core.TS(now.Add(-2*time.Hour)))
+	_ = chats.SetAgentCursor(db.Store, jid, core.TS(now.Add(-2*time.Hour)))
 
 	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)
@@ -128,11 +129,11 @@ func TestSelfRoutedDispatchCannotReEcho(t *testing.T) {
 	if tgt := loop.resolveTarget(folder, replyToSelf, folder); tgt != "" {
 		t.Errorf("reply routed to self delegated to %q, want \"\" (no self-echo)", tgt)
 	}
-	_ = store.SetStickyGroup(db.Store, folder, folder)
+	_ = chats.SetStickyGroup(db.Store, folder, folder)
 	if tgt := loop.resolveTarget(folder, core.Message{ChatJID: folder, Sender: "u"}, folder); tgt != "" {
 		t.Errorf("sticky-to-self delegated to %q, want \"\"", tgt)
 	}
-	_ = store.SetStickyGroup(db.Store, folder, "")
+	_ = chats.SetStickyGroup(db.Store, folder, "")
 	doSetRoutes(t, db, []core.Route{{Match: "", Target: folder}})
 	if tgt := loop.resolveTarget(folder, core.Message{ChatJID: folder, Sender: "u"}, folder); tgt != "" {
 		t.Errorf("route-to-self delegated to %q, want \"\"", tgt)

@@ -19,6 +19,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -262,7 +263,7 @@ func TestTickReadsNoChat(t *testing.T) {
 		if err := db.PutMessage(m); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetAgentCursor(db.Store, m.ChatJID, messages.MessageCursor(m)); err != nil {
+		if err := chats.SetAgentCursor(db.Store, m.ChatJID, messages.MessageCursor(m)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -523,7 +524,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 		if err := db.PutMessage(done); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetAgentCursor(db.Store, done.ChatJID, messages.MessageCursor(done)); err != nil {
+		if err := chats.SetAgentCursor(db.Store, done.ChatJID, messages.MessageCursor(done)); err != nil {
 			t.Fatal(err)
 		}
 	}

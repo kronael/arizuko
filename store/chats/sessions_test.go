@@ -1,14 +1,16 @@
-package store
+package chats
 
 import (
 	"errors"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestForkTopic_WritesLineage(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +37,7 @@ func TestForkTopic_WritesLineage(t *testing.T) {
 }
 
 func TestForkTopic_ErrExistsNoForce(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +57,7 @@ func TestForkTopic_ErrExistsNoForce(t *testing.T) {
 }
 
 func TestForkTopic_ForceOverwrites(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +83,7 @@ func TestForkTopic_ForceOverwrites(t *testing.T) {
 // row-creating call. The gateway uses that signal to decide whether
 // to cp the parent session file.
 func TestEnsureTopicLineage_InsertedFlag(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +105,7 @@ func TestEnsureTopicLineage_InsertedFlag(t *testing.T) {
 }
 
 func TestSessionState(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	SetSession(s, "main", "", "sess-1")

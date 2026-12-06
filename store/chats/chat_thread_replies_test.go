@@ -1,4 +1,4 @@
-package store
+package chats
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
@@ -17,7 +18,7 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entities := []string{Chats, objstore.IndexEntity, RoutdWork}
+	entities := []string{store.Chats, objstore.IndexEntity, store.RoutdWork}
 	for _, entity := range entities {
 		if err := h.CreateEntity(ctx, entity); err != nil {
 			t.Fatal(err)
@@ -30,9 +31,9 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 			}
 		}
 	})
-	s := NewOver(h)
+	s := store.NewOver(h)
 	const jid = "discord:g/channel"
-	cursor := MsgStamp(at(12), "message")
+	cursor := store.MsgStamp(at(12), "message")
 	if err := SetAgentCursor(s, jid, cursor); err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 	}{
 		{new(false), false}, {new(true), true}, {nil, true},
 	} {
-		var ws WriteSet
+		var ws store.WriteSet
 		if err := SetChatThreadRepliesInto(s, &ws, jid, step.value); err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +69,7 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s = NewOver(reopened)
+		s = store.NewOver(reopened)
 		got, err := ChatThreadReplies(s, jid)
 		if err != nil || got != step.want {
 			t.Fatalf("preference = %v, %v; want %v", got, err, step.want)
@@ -86,11 +87,11 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 			t.Fatalf("group = %v, %v", isGroup, err)
 		}
 	}
-	var bad WriteSet
+	var bad store.WriteSet
 	if err := SetChatThreadRepliesInto(s, &bad, "", nil); err == nil || bad.Len() != 0 {
 		t.Fatal("empty jid accepted")
 	}
-	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: Chats, Key: objstore.Key{Partition: OwnerRoutd, Sort: jid}, Attrs: map[string]string{attrChatThreadReplies: "invalid"}}); err != nil {
+	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: jid}, Attrs: map[string]string{attrChatThreadReplies: "invalid"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ChatThreadReplies(s, jid); err == nil {

@@ -96,7 +96,7 @@ func TestAdvanceRecordsTheBatchItFedAndNotTheClock(t *testing.T) {
 //
 // MUTATION TARGET: make store.MessageCursor answer core.TS(m.Timestamp) alone.
 // SetAgentCursor refuses a bare instant outright, so the advance fails and the
-// first assertion goes red; drop requireMessageCursor as well and the second
+// first assertion goes red; drop RequireMessageCursor as well and the second
 // does, with the sibling message silently consumed.
 func TestAdvanceLeavesAMessageOfTheCursorsOwnInstantUnfed(t *testing.T) {
 	db := memDB(t)
