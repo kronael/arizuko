@@ -165,5 +165,5 @@ arizuko apply improver-task.yml   # cron 0 6 * * *, prompt /improver run OWNER/R
 
 `git` and `gh` are in the guest image (`ant/Dockerfile:45`,
 `ant/Dockerfile:104`), and the `shell:env:GITHUB_TOKEN` grant gives `gh` the
-folder's token (`SECURITY.md:460`). The run needs nothing arizuko does not
+folder's token (`SECURITY.md:467`). The run needs nothing arizuko does not
 ship today.
