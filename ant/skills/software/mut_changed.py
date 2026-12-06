@@ -18,7 +18,7 @@ from pathlib import Path
 
 UV = ['uv', 'run', '--no-sync', '--with', 'mutmut>=3.8']
 SEPARATOR = 'ǁ'
-SURVIVED = ('survived', 'no tests')
+NOT_SURVIVED = ('killed', 'caught by type check', 'skipped', 'not checked')
 SECTION = re.compile(r'^\[\s*tool\s*\.\s*mutmut\s*\]\s*(#.*)?$')
 HEADER = re.compile(r'^\[\[?[^,\[\]]+\]\]?\s*(#.*)?$')
 HUNK = re.compile(r'^@@ -\S+ \+(\d+)(?:,(\d+))? @@')
@@ -194,11 +194,12 @@ def find_source_function(
     else:
         name = mangled.removeprefix('x_')
         scopes = [tree.body]
+    found = None
     for body in scopes:
         for node in body:
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == name:
-                return node
-    return None
+                found = node
+    return found
 
 
 def span(lines: list[str], node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
@@ -311,7 +312,7 @@ def check(base: str, memory: str, max_children: int, batch: int) -> int:
                 run_mutmut(cap, max_children)
                 found = map_mutants(read_statuses(), files)
                 hit = [m for m in found if set(m.lines) & changed[m.path]]
-                dead = [m for m in hit if m.status in SURVIVED]
+                dead = [m for m in hit if m.status not in NOT_SURVIVED]
                 for mutant in dead:
                     lines = ','.join(
                         str(n) for n in sorted(set(mutant.lines) & changed[mutant.path])
@@ -329,7 +330,7 @@ def check(base: str, memory: str, max_children: int, batch: int) -> int:
         os.utime(pyproject, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     if pyproject.read_bytes() != original:
         raise CheckError('pyproject.toml was not restored')
-    elsewhere = sum(m.status in SURVIVED for m in mutants) - len(survivors)
+    elsewhere = sum(m.status not in NOT_SURVIVED for m in mutants) - len(survivors)
     print('\nthis run kept its mutants/ in ' + ', '.join(str(k) for k in kept if k))
     print(
         f'{len(survivors)} survivors on changed lines of {len(scope)} files: '
