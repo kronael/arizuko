@@ -158,7 +158,7 @@ The name is `proxyd_routes` and never `routes`. `routes` is the message-routing 
 
 ## Forward auth, GET /auth/forward
 
-This is the subrequest surface for a proxy that fronts arizuko: Caddy `forward_auth`, Traefik `ForwardAuth` or nginx `auth_request`. It answers 200 plus `auth.TransitHeaders`, which are the identity and the `service:proxyd` bearer that makes a backend trust it. Otherwise it answers the same 303 to login that a direct request gets, with `auth_return` set to the route of the caller from `X-Forwarded-Uri`.
+This is the subrequest surface for a proxy that fronts arizuko: Caddy `forward_auth`, Traefik `ForwardAuth` or nginx `auth_request`. It answers only a peer in `TRUSTED_PROXIES` (403 otherwise, so an unset list refuses every caller), and it drops the `X-User-*`, `X-Chat-*` and `X-Folder` headers of the request first, so the answer never repeats a header that the client sent. It answers 200 plus `auth.TransitHeaders`, which are the identity and the `service:proxyd` bearer that makes a backend trust it. Otherwise it answers the same 303 to login that a direct request gets, with `auth_return` set to the route of the caller from `X-Forwarded-Uri`.
 
 `decideForwardAuth` runs the attempts of `requireAuth` in the order of `requireAuth`, so the endpoint cannot admit anyone that the in-process gate refuses. One difference exists. A refresh must set a cookie, and a subrequest has no upstream response to carry it. So an expired access token takes the login flow. That costs one more round trip and admits the same callers.
 
