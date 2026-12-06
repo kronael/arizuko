@@ -36,9 +36,6 @@ const (
 	attrSessObservedCursor = "observed_cursor"
 )
 
-// The ordered declaration is what makes the observed cursor a cursor.
-func init() { objstore.OrderedAttr(Sessions, attrSessObservedCursor, tsWidth) }
-
 // sessionKey is the coordinate of one topic's session. A topic may be empty:
 // the folder's main timeline.
 func sessionKey(folder, topic string) (objstore.Key, error) {

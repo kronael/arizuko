@@ -64,10 +64,6 @@ const (
 	AttrMsgPlatformID    = "platform_id"
 )
 
-// The ordered declaration is what makes a message key a position: every driver
-// refuses a key whose instant is short (BUGS L97).
-func init() { objstore.OrderedLead(Messages, "", tsWidth) }
-
 // MsgStamp assembles a message's position from a rendered instant and its id,
 // so every writer of one builds one shape.
 func MsgStamp(ts, id string) string { return ts + KeySep + id }

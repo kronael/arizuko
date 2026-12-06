@@ -36,9 +36,6 @@ const (
 	AttrReplyEngagedFolder = "engaged_folder"
 )
 
-// The ordered declaration is what makes the engagement list an ordered read.
-func init() { objstore.OrderedAttr(ChatReplyState, AttrReplyEngagedUntil, tsWidth) }
-
 // Engagement is one live conversation window: which folder holds (jid, topic),
 // and until when. ROUTING.md.
 type Engagement struct {

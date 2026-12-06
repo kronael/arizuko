@@ -289,3 +289,29 @@ func (s *Store) applyInChunks(ctx context.Context, what string,
 	}
 	return done, nil
 }
+
+// Every ordered key and attribute, in one list so every process that links
+// store declares them all: a driver refuses a value of another width, which
+// is what makes a cursor, a newest-first read and an expiry sweep a byte
+// comparison (BUGS L97). onboarding.go says why the onbod instants are 20.
+func init() {
+	objstore.OrderedAttr(ChatReplyState, AttrReplyEngagedUntil, tsWidth)
+	objstore.OrderedLead(Chats, AttrChatAgentCursor, tsWidth)
+	objstore.OrderedAttr(Invites, attrInvIssuedAt, onbodTSWidth)
+	objstore.OrderedAttr(Invites, attrInvExpiresAt, onbodTSWidth)
+	objstore.OrderedLead(MessageActivity, "", tsWidth)
+	objstore.OrderedLead(MessageDelivery, "", tsWidth)
+	objstore.OrderedLead(MessageFolders, "", tsWidth)
+	objstore.OrderedLead(Messages, "", tsWidth)
+	objstore.OrderedAttr(Onboarding, attrOnbCreated, onbodTSWidth)
+	objstore.OrderedAttr(Onboarding, attrOnbPromptedAt, onbodTSWidth)
+	objstore.OrderedAttr(Onboarding, attrOnbQueuedAt, onbodTSWidth)
+	objstore.OrderedAttr(Onboarding, attrOnbAdmittedAt, onbodTSWidth)
+	objstore.OrderedAttr(PaneSessions, attrPaneOpenedAt, tsWidth)
+	objstore.OrderedSort(SecretUseLog, SecretUseIDWidth)
+	objstore.OrderedAttr(Sessions, attrSessObservedCursor, tsWidth)
+	objstore.OrderedSort(TaskRunLogs, RunStampWidth)
+	objstore.OrderedAttr(TurnArchive, AttrTurnStartedAt, tsWidth)
+	objstore.OrderedAttr(TurnContexts, AttrTurnStartedAt, tsWidth)
+	objstore.OrderedAttr(TurnContexts, "next_attempt_at", tsWidth)
+}

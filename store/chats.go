@@ -50,10 +50,6 @@ const (
 
 const flagSet = "1"
 
-// The ordered declaration is what makes the dispatch cursor a cursor: every
-// driver refuses a value whose instant is short (BUGS L97).
-func init() { objstore.OrderedLead(Chats, AttrChatAgentCursor, tsWidth) }
-
 func chatKey(jid string) (objstore.Key, error) {
 	if jid == "" {
 		return objstore.Key{}, fmt.Errorf("chat row carries no jid, which is its coordinate")

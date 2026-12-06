@@ -63,14 +63,6 @@ const (
 	attrInvUsedCount   = "used_count"
 )
 
-// Both instants are declared: the list orders by issued_at and the redemption
-// compares expires_at, and both are byte comparisons (onboarding.go says why
-// 20).
-func init() {
-	objstore.OrderedAttr(Invites, attrInvIssuedAt, onbodTSWidth)
-	objstore.OrderedAttr(Invites, attrInvExpiresAt, onbodTSWidth)
-}
-
 // inviteKey is the coordinate of one invite.
 func inviteKey(ref string) (objstore.Key, error) {
 	if ref == "" {

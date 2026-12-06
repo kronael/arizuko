@@ -19,8 +19,6 @@ const (
 	attrDelAttempts = "attempts"
 )
 
-func init() { objstore.OrderedLead(MessageDelivery, "", tsWidth) }
-
 func deliveryKey(status string, msgKey objstore.Key) objstore.Key {
 	return objstore.Key{Partition: status, Sort: msgKey.Sort}
 }

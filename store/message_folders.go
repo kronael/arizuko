@@ -18,8 +18,6 @@ const (
 	attrFeedBot      = "is_bot_message"
 )
 
-func init() { objstore.OrderedLead(MessageFolders, "", tsWidth) }
-
 func folderFeedKey(folder string, msgKey objstore.Key) (objstore.Key, error) {
 	if folder == "" {
 		return objstore.Key{}, errors.New("folder feed entry carries no folder, which is " +

@@ -17,8 +17,6 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-func init() { objstore.OrderedAttr(TurnArchive, AttrTurnStartedAt, tsWidth) }
-
 const retryRounds = 8
 
 func isFinished(attrs map[string]string) bool {

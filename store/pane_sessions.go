@@ -24,10 +24,6 @@ const (
 	attrPaneOpenedAt = "opened_at"
 )
 
-// The ordered declaration is what makes "the newest pane in this channel" mean
-// the newest one (BUGS L97).
-func init() { objstore.OrderedAttr(PaneSessions, attrPaneOpenedAt, tsWidth) }
-
 // PaneSession is a Slack assistant pane session, one per (team, user,
 // thread_ts). ChannelID is the channel where the pane lives; ContextJID is the
 // workspace channel the user is viewing while the pane is open (may be empty).

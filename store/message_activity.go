@@ -45,9 +45,6 @@ const ActivityRetention = 30 * 24 * time.Hour
 // write so the read cannot widen it.
 const activityPreviewChars = 80
 
-// The feed is read newest-first, so its key carries the same ordered lead.
-func init() { objstore.OrderedLead(MessageActivity, "", tsWidth) }
-
 // ActivityRow is one line of the cross-chat feed.
 type ActivityRow struct {
 	Timestamp string

@@ -38,10 +38,6 @@ const SecretUseIDWidth = tsWidth + 1 + secretUseSuffixHex
 // overwrites makes a genuine collision loud instead of a lost row.
 const secretUseSuffixHex = 8
 
-// The ordered declaration is the whole reason a string id can be a time
-// cursor: every driver refuses a key of another width (BUGS L97).
-func init() { objstore.OrderedSort(SecretUseLog, SecretUseIDWidth) }
-
 // The attributes an item carries. `ts` is NOT among them: the id IS the
 // instant.
 const (

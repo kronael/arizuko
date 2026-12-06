@@ -59,13 +59,6 @@ const (
 	statusRefused         = "refused"
 )
 
-func init() {
-	objstore.OrderedAttr(Onboarding, attrOnbCreated, onbodTSWidth)
-	objstore.OrderedAttr(Onboarding, attrOnbPromptedAt, onbodTSWidth)
-	objstore.OrderedAttr(Onboarding, attrOnbQueuedAt, onbodTSWidth)
-	objstore.OrderedAttr(Onboarding, attrOnbAdmittedAt, onbodTSWidth)
-}
-
 // onboardingKey is the coordinate of one admission. An empty jid is refused:
 // every such row would address one item.
 func onboardingKey(jid string) (objstore.Key, error) {

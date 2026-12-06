@@ -44,10 +44,6 @@ const runSuffixHex = 8
 // that carries these rows builds one from a legacy row's id.
 const RunStampWidth = tsWidth + 1 + runSuffixHex
 
-// The ordered declaration is what makes the newest-first reads ordered reads:
-// every driver refuses a key of another width (BUGS L97).
-func init() { objstore.OrderedSort(TaskRunLogs, RunStampWidth) }
-
 // TaskRunLog is one recorded execution, as an operator and the agent read it.
 type TaskRunLog struct {
 	// ID is the run's position, which is its identity: a fixed-width instant

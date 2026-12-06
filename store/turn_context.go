@@ -70,13 +70,6 @@ const (
 	TurnExpired      = "expired"
 )
 
-// The ordered declaration is what makes the expiry sweep a time comparison
-// rather than a width comparison (BUGS L97).
-func init() {
-	objstore.OrderedAttr(TurnContexts, AttrTurnStartedAt, tsWidth)
-	objstore.OrderedAttr(TurnContexts, "next_attempt_at", tsWidth)
-}
-
 // TurnContext is a turn's bound run-start context.
 type TurnContext struct {
 	Revision               string `json:"-"`
