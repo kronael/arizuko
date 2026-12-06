@@ -18,8 +18,8 @@ Today one ceiling holds for every reply: 500 characters and 6 lines
 it, so a four-word question gets a 60–80-word answer and the hook never fires.
 
 Measured on 2026-12-06 over the sloth/discord and krons transcripts
-(2026-09-07 to 2026-12-06, 171 human turns; method in the measurement notes of
-that session):
+(2026-09-07 to 2026-12-06, 171 human turns; one turn is a human message and
+every `reply` and `send` text the agent sent before the next one):
 
 | measure                                       | last 14 days | sloth/discord, Sep–Nov |
 | --------------------------------------------- | -----------: | ---------------------: |
