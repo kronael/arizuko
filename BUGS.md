@@ -13,18 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1024 — the onbod tests create groups inside the source tree (2026-12-06, open)
-
-**Measured:** `onbod/groups/{acme,alice,lonely}` exist in the main checkout
-(dated 2026-04-15 to 2026-09-20) and appeared in a fresh worktree during the
-onbod suite. `create_world` calls `container.SetupGroup(coreCfg, folder)`
-(`onbod/main.go:709`); a test leaves `coreCfg` nil, so `core.LoadConfig()`
-reads the test process environment, and the groups directory resolves
-relative to the package directory. `.gitignore` hides it (`/onbod/groups/`).
-**Fix:** the onbod tests point the configuration at a temporary directory, and
-the `/onbod/groups/` ignore line goes, so a test that writes into the tree
-shows in `git status`.
-
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
 **Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
