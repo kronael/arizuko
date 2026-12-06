@@ -25,7 +25,7 @@ func (s failUserSecrets) Query(ctx context.Context, q objstore.Query) ([]objstor
 }
 
 func TestUserSecretReadFailure(t *testing.T) {
-	db, loop, runner := newCaptureLoop(t)
+	db := memDB(t)
 	s := seedSecretsStore(t, db, "secret-test-key")
 	if err := db.PutGroupRow(core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
@@ -48,15 +48,6 @@ func TestUserSecretReadFailure(t *testing.T) {
 	}
 	if got, err := db.RefreshConnectorSecrets("atlas", "telegram:user/7", []string{"API_KEY"}); !errors.Is(err, errUserSecrets) || got != nil {
 		t.Errorf("refresh: %v, %v", got, err)
-	}
-	if got, err := db.ShellEnvSecrets(db.FolderPolicy("atlas"), "atlas", "telegram:user/7"); !errors.Is(err, errUserSecrets) || got != nil {
-		t.Errorf("shell: %v, %v", got, err)
-	}
-	if _, err := loop.dispatchRun(context.Background(), "atlas", "", "web:atlas", "turn", "telegram:user/7", "test", false, false, ""); !errors.Is(err, errUserSecrets) {
-		t.Errorf("dispatch: %v", err)
-	}
-	if runner.req.Folder != "" {
-		t.Errorf("runner started: %+v", runner.req)
 	}
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	fns := srv.buildStoreFns(turnMCP{folder: "atlas", trigger: "telegram:user/7", turnID: "turn"})

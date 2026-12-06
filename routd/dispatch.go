@@ -915,7 +915,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	secrets := l.db.EnvProfileSecrets(string(caller))
 
 	policy := l.db.FolderPolicy(folder)
-	shellEnv, err := l.db.ShellEnvSecrets(policy, folder, string(caller))
+	shellEnv, err := l.db.ShellEnvSecrets(policy, folder)
 	if err != nil {
 		return runedv1.RunOutcome{}, err
 	}

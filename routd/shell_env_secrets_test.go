@@ -28,9 +28,9 @@ func shellEnvDB(t *testing.T) (*DB, *store.Store) {
 	return db, s
 }
 
-func shellEnv(t *testing.T, db *DB, folder, user string) map[string]string {
+func shellEnv(t *testing.T, db *DB, folder string) map[string]string {
 	t.Helper()
-	got, err := db.ShellEnvSecrets(db.FolderPolicy(folder), folder, user)
+	got, err := db.ShellEnvSecrets(db.FolderPolicy(folder), folder)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func shellEnv(t *testing.T, db *DB, folder, user string) map[string]string {
 
 func TestShellEnvSecrets_NoGrantResolvesNothing(t *testing.T) {
 	db, _ := shellEnvDB(t)
-	if got := shellEnv(t, db, "atlas", "telegram:user/7"); len(got) != 0 {
+	if got := shellEnv(t, db, "atlas"); len(got) != 0 {
 		t.Fatalf("a folder with secrets but no shell:env grant resolved %v, want nothing", got)
 	}
 }
@@ -52,19 +52,22 @@ func TestShellEnvSecrets_GrantedKeyOnly(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("addACLRow: %v", err)
 	}
-	got := shellEnv(t, db, "atlas", "telegram:user/7")
+	got := shellEnv(t, db, "atlas")
 	want := map[string]string{"NPM_TOKEN": "npm_folder"}
 	if !maps.Equal(got, want) {
 		t.Errorf("ShellEnvSecrets = %v, want exactly %v (BUILDKITE_TOKEN is ungranted)", got, want)
 	}
 }
 
-// TestShellEnvSecrets_UserKeyWinsOverFolder mirrors the broker's BYOA rule: a
-// person spends their OWN credential when they have one, so the shell tier must
-// resolve through the same user-over-folder overlay rather than a second one.
-func TestShellEnvSecrets_UserKeyWinsOverFolder(t *testing.T) {
+// TestShellEnvSecrets_UserKeyNeverEnters pins 5/33 §"Where the axis deliberately
+// does NOT reach": the shell is the folder's, so a user-scoped secret of the
+// person who triggered the turn never reaches it (BUGS L1012).
+func TestShellEnvSecrets_UserKeyNeverEnters(t *testing.T) {
 	db, s := shellEnvDB(t)
 	if err := s.PutSecretRow(store.ScopeUser, "telegram:user/7", "NPM_TOKEN", "npm_user7"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PutSecretRow(store.ScopeUser, "telegram:user/7", "USER_ONLY", "only7"); err != nil {
 		t.Fatal(err)
 	}
 	if err := addACLRow(db, core.ACLRow{
@@ -73,11 +76,12 @@ func TestShellEnvSecrets_UserKeyWinsOverFolder(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("addACLRow: %v", err)
 	}
-	if got := shellEnv(t, db, "atlas", "telegram:user/7")["NPM_TOKEN"]; got != "npm_user7" {
-		t.Errorf("NPM_TOKEN = %q, want the caller's own npm_user7", got)
+	got := shellEnv(t, db, "atlas")
+	if got["NPM_TOKEN"] != "npm_folder" {
+		t.Errorf("NPM_TOKEN = %q, want the folder value npm_folder", got["NPM_TOKEN"])
 	}
-	if got := shellEnv(t, db, "atlas", "telegram:user/9")["NPM_TOKEN"]; got != "npm_folder" {
-		t.Errorf("a user with no key of their own got %q, want the folder default", got)
+	if v, ok := got["USER_ONLY"]; ok {
+		t.Errorf("a user-scoped secret reached the shell: USER_ONLY=%q", v)
 	}
 }
 
@@ -97,7 +101,7 @@ func TestShellEnvSecrets_ModelCredentialNeverCrosses(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("addACLRow: %v", err)
 	}
-	got := shellEnv(t, db, "atlas", "telegram:user/7")
+	got := shellEnv(t, db, "atlas")
 	for key := range store.EnvProfileKeys {
 		if _, bad := got[key]; bad {
 			t.Errorf("shell:env:* leaked model credential %s into the shell tier", key)
@@ -113,7 +117,7 @@ func TestShellEnvSecrets_InstanceGitHubToken(t *testing.T) {
 	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
 		t.Fatal(err)
 	}
-	if got := shellEnv(t, db, "beta", "telegram:user/7"); len(got) != 0 {
+	if got := shellEnv(t, db, "beta"); len(got) != 0 {
 		t.Fatalf("an ungranted folder resolved %v, want nothing", got)
 	}
 	for _, f := range []string{"atlas", "beta"} {
@@ -123,12 +127,12 @@ func TestShellEnvSecrets_InstanceGitHubToken(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("addACLRow: %v", err)
 		}
-		if got := shellEnv(t, db, f, "telegram:user/7")["GITHUB_TOKEN"]; got != "ghp_instance" {
+		if got := shellEnv(t, db, f)["GITHUB_TOKEN"]; got != "ghp_instance" {
 			t.Errorf("%s GITHUB_TOKEN = %q, want the instance ghp_instance", f, got)
 		}
 	}
 	t.Setenv("GITHUB_TOKEN", "")
-	if got, ok := shellEnv(t, db, "atlas", "telegram:user/7")["GITHUB_TOKEN"]; ok {
+	if got, ok := shellEnv(t, db, "atlas")["GITHUB_TOKEN"]; ok {
 		t.Errorf("with no instance token atlas got its folder row %q, want nothing", got)
 	}
 }
