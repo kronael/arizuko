@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -189,7 +190,7 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := store.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:retire", Timestamp: now})
+	msg, err := messages.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:retire", Timestamp: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +198,7 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := turns.TurnContextOf(s, "retire")
-	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
+	tc.InputLast, tc.NextAttemptAt = messages.MessageCursor(msg), now.Add(time.Hour)
 	if ok, err := turns.DeferTurn(ctx, s, turns.DeferredTurn{Turn: tc}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}

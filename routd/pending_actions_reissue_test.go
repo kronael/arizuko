@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // cursorSecondRow writes one ordinary message at a nanosecond instant and parks
@@ -54,7 +55,7 @@ func TestRowInTheCursorSecondReachesTheDispatchFeed(t *testing.T) {
 
 	row := cursorSecondRow(t, db, chatJID)
 
-	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, chatJID, db.GetAgentCursor(chatJID), 100)
+	msgs, err := messages.NewMessagesForChat(context.Background(), db.Store, chatJID, db.GetAgentCursor(chatJID), 100)
 	if err != nil {
 		t.Fatalf("messages since cursor: %v", err)
 	}

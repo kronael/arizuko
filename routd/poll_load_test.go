@@ -19,6 +19,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -68,8 +69,8 @@ func TestWakeDrainsObservationBatches(t *testing.T) {
 				defer loop.q.mu.Unlock()
 				return !loop.q.getGroup(jid).active
 			})
-			if got := db.GetAgentCursor(jid); got != store.MessageCursor(last) {
-				t.Errorf("cursor = %q, want %q", got, store.MessageCursor(last))
+			if got := db.GetAgentCursor(jid); got != messages.MessageCursor(last) {
+				t.Errorf("cursor = %q, want %q", got, messages.MessageCursor(last))
 			}
 		})
 	}
@@ -118,9 +119,9 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 			loop.q.mu.Lock()
 			again := loop.q.getGroup(jid).again
 			loop.q.mu.Unlock()
-			wantCursor := store.MessageCursor(first)
+			wantCursor := messages.MessageCursor(first)
 			if mode == "busy" {
-				wantCursor = store.MessageCursor(last)
+				wantCursor = messages.MessageCursor(last)
 			}
 			if !again || db.GetAgentCursor(jid) != wantCursor {
 				t.Fatalf("continuation=%t cursor=%q", again, db.GetAgentCursor(jid))
@@ -260,7 +261,7 @@ func TestTickReadsNoChat(t *testing.T) {
 		if err := db.PutMessage(m); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.SetAgentCursor(m.ChatJID, store.MessageCursor(m)); err != nil {
+		if err := db.SetAgentCursor(m.ChatJID, messages.MessageCursor(m)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -521,7 +522,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 		if err := db.PutMessage(done); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.SetAgentCursor(done.ChatJID, store.MessageCursor(done)); err != nil {
+		if err := db.SetAgentCursor(done.ChatJID, messages.MessageCursor(done)); err != nil {
 			t.Fatal(err)
 		}
 	}

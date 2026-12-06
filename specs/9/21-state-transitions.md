@@ -542,7 +542,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: enrich attachments before turn admission using guarded retry decisions
   names: [enrichAttachments, downloadFile, runBoundTurn, processChat]
   never: exposes uncommitted enrichment or spends a turn retry on attachment work
-- path: store/messages.go (changed)
+- path: store/messages/messages.go (changed)
   job: resolve chat identities and report confirmed insertion from the guarded append
   names:
     - MessageByID
@@ -597,7 +597,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: consume due work and enqueue each generation durably
   names: [pollOnboarding, consumePairings, queueNotices, admitFromQueue]
   never: treats unreadable gates as an ungated instance
-- path: store/messages_archive.go (changed)
+- path: store/messages/messages_archive.go (changed)
   job: preserve delivery deadlines and operations through archive restoration
   names: [ExportMessagesJSONL, ImportMessagesJSONL]
   never: restores an expiring credential without its expiry
@@ -716,7 +716,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
       TestControlWakeRetainsInFlightCandidate,
     ]
   never: replaces actual saved-input replay or ingress with only a queue stub
-- path: store/messages_test.go and store/feeds/message_index_test.go (changed)
+- path: store/messages/messages_test.go and store/feeds/message_index_test.go (changed)
   job: distinguish insertion from duplicate and concurrent guarded refusal
   names: [AppendMessage]
   never: treats an ambiguous committed write as confirmed insertion

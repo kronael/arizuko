@@ -185,7 +185,7 @@ and pi.
 
 ## L981 — a message dump leaves out a message routd accepted and has not appended (2026-11-29, open)
 
-`store/messages_archive.go` `ExportMessagesJSONL` reads `messages` for each chat
+`store/messages/messages_archive.go` `ExportMessagesJSONL` reads `messages` for each chat
 and no other entity. routd stores an accepted message in `inbound` first, and
 the chat's worker moves it to `messages` (`routd/inbound.go`). A dump that runs
 while a row is in `inbound` does not carry that message, and `apply` on another
@@ -1366,7 +1366,7 @@ table only grows: no row expires. `warnStrandedRows` only logs.
 
 MEASURED 2026-11-13 by source at v0.75.11 (`cf4d6b62c`): `webd/route_token.go:142`
 (chat JSON view) and `:470` (topic SSE connect) call `store.ActiveProgress`
-(`store/messages.go:551`). It reads the chat's status rows, then does one keyed
+(`store/messages/messages.go:551`). It reads the chat's status rows, then does one keyed
 `turn_context` read for every distinct turn among them before it looks at the
 row's phase. A turn that ended left its row `cleared` (or `final`), and the
 phase alone decides both: `final` is shown, `cleared` is not. So a chat with N
@@ -3990,7 +3990,7 @@ no longer occur in any page (re-measured 2026-10-20).
 (`routd/server.go:511`, `routd/steer.go:156`) before `PutMessage`, so the held
 call is answered while the agent worker is busy (`L271`'s deadlock). Three
 things moved with it. `PutMessage` is where a duplicate id is a no-op
-(`store/messages.go:234`), so a redelivered verdict — the adapter's second
+(`store/messages/messages.go:234`), so a redelivered verdict — the adapter's second
 attempt (`chanlib/chanlib.go:268`) or the retention sweep — runs again and
 acks "Failed: pending action … already resolved (by someone else)"; the state
 stays right because the conditional write refuses, the operator reads a wrong
@@ -4172,11 +4172,11 @@ the SEED, not by the operator.
 ## L418 — edit and deletion notices preserve the original stored comment (2026-10-16, open — needs a decision)
 
 `gitd/event.go` emits independent edit/delete/dismiss notifications. An edit
-includes its new body. `store/messages.go` retains the original comment row,
+includes its new body. `store/messages/messages.go` retains the original comment row,
 so context can contain both versions or text that GitHub deleted.
 
 - **Severity:** medium — historical text remains visible in future context
-- **Scope:** `gitd/event.go`, `store/messages.go`
+- **Scope:** `gitd/event.go`, `store/messages/messages.go`
 - **Status:** open — no test, design
 - **Options:** retain immutable history with notices, or approve object
   revisions and deletion markers.
@@ -5493,7 +5493,7 @@ actually answers:
 
 | candidate | what it answers | why it is not "never seen" |
 | --- | --- | --- |
-| `messages.sender` | nothing, in one query | `sender` is an ATTRIBUTE (`store/messages.go:66`), not part of the key, and `messages` is partitioned per chat JID — every read in the file names a `Partition`. The "one query" is a sweep of every chat partition on the instance. |
+| `messages.sender` | nothing, in one query | `sender` is an ATTRIBUTE (`store/messages/messages.go:66`), not part of the key, and `messages` is partitioned per chat JID — every read in the file names a `Partition`. The "one query" is a sweep of every chat partition on the instance. |
 | `message_activity.sender` | spoke in the last 30 days | This one IS a single query: one constant partition and `sender` is an attribute on it (`store/feeds/message_activity.go:46`, `:114`). But `ActivityRetention` is `30 * 24 * time.Hour` (`:59`) and the feed is swept to it, so a real person quiet for a month reads exactly like a typo. |
 | `user_profiles` | created a world through onbod | `RecordPerson` has ONE caller — `onbod/main.go:911`, the last write of `writeWorld`. A platform sender who only ever chats in an existing group never gets an item, which `UserCap` states outright (`store/user_profiles.go:236`: "platform senders (telegram:user/…, anon:…) and service:routd never own one"). |
 | `oauth_identities` | has linked an OAuth login | `OAuthIdentityForSub` (`authd/authstore/auth_users.go:33`) resolves only identities an account has LINKED. An unlinked `telegram:user/…` is genuinely unclaimed — which is precisely the `!claimed` branch `nonCanonicalWarning` already returns `""` on (`routd/acl_resource.go:224`). Warning there would fire on nearly every legitimate grant. |
@@ -7696,11 +7696,11 @@ wire change; decide before adding the field.
   three, and two of them needed no wire change at all.** `fetch_history` is not
   the only agent surface that returns bot rows. `inspect_messages` (`ipc/ipc.go:2177`)
   and `get_thread` (`ipc/ipc.go:2297`) read `MessagesBefore` / `MessagesByThread`,
-  which apply no `is_bot_message` filter (`store/messages.go:541,559`), and
+  which apply no `is_bot_message` filter (`store/messages/messages.go:541,559`), and
   `fetch_history` falls back to the same unfiltered read when the adapter is
   unreachable (`routd/mcp.go:392`). On every one of those rows the store HAS the
   answer: `ipc/ipc.go:792` writes the agent's own reply `BotMsg: true`,
-  `store/messages.go:206` persists it and `:238` reads it back. Only the
+  `store/messages/messages.go:206` persists it and `:238` reads it back. Only the
   renderer lost it — `router.FormatMessages` emitted twelve attributes and not
   that one.
 
@@ -7712,13 +7712,13 @@ wire change; decide before adding the field.
   now emits `bot="true"` when `BotMsg` is set, beside the existing
   `errored="true"`. One renderer serves all four message sinks — the three tools
   and the turn prompt — so the fix lands once. The injected history is unchanged:
-  it filters bot rows out (`is_bot_message` Absent, `store/messages.go:1106,1150,1244,1299`),
+  it filters bot rows out (`is_bot_message` Absent, `store/messages/messages.go:1106,1150,1244,1299`),
   which is spec `1/N`'s rule, so the marker only ever appears on rows the agent
   explicitly asked for.
 
   `BotMsg`, NOT `FromMe`: an imported archive sets `FromMe` for the linked
   ACCOUNT's own messages — the operator's, not the agent's
-  (`store/messages_archive.go:411`). A test pins that.
+  (`store/messages/messages_archive.go:411`). A test pins that.
 
   Tests: `TestFormatMessagesMarksBotRows` and
   `TestFormatMessagesFromMeIsNotOwnAuthorship`. Mutation-proven three ways —
@@ -7811,7 +7811,7 @@ a `/v1` reply read for `send`.
      today — and "retiring audit surface `cli`" therefore edits the resreg
      ENGINE, not only the ~750 lines of `cmd/arizuko`. That is a second
      subsystem inside option (b)'s blast radius.
-  4. **`send` — holds.** `BotRepliesSince` (`store/messages.go:611`) still has
+  4. **`send` — holds.** `BotRepliesSince` (`store/messages/messages.go:611`) still has
      no REST reader: `cmd/arizuko/send.go:197` and one store test are the only
      callers. An HTTP `send --wait` still needs a new endpoint.
 

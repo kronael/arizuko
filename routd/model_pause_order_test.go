@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -23,7 +24,7 @@ func TestModelPauseDueProbeDoesNotPostForWaitingInput(t *testing.T) {
 	for range 2 {
 		processPauseChat(t, l, "web:b")
 	}
-	rows, err := store.MessagesSince(db.Store, "web:b", time.Time{})
+	rows, err := messages.MessagesSince(db.Store, "web:b", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestModelPauseOrderedCommandRunsOnceAfterAllBatches(t *testing.T) {
 			acks++
 		}
 	}
-	commandCursor := store.MessageCursor(core.Message{ID: "command", Timestamp: now.Add(3 * time.Second)})
+	commandCursor := messages.MessageCursor(core.Message{ID: "command", Timestamp: now.Add(3 * time.Second)})
 	if acks != 1 || db.GetAgentCursor("web:a") < commandCursor {
 		t.Fatalf("command acknowledgements=%d cursor=%q", acks, db.GetAgentCursor("web:a"))
 	}
@@ -109,7 +110,7 @@ func TestModelPauseOrderedRootKeepsElevation(t *testing.T) {
 	}
 	pauseInput(t, db, "web:b", "older", "v", "first", time.Now().Add(-time.Second))
 	l.cmdRoot("web:a", "a", "root work", "u")
-	rows, err := store.NewMessagesForChat(context.Background(), db.Store, "web:a", "", 0)
+	rows, err := messages.NewMessagesForChat(context.Background(), db.Store, "web:a", "", 0)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("root input: %v %v", rows, err)
 	}
@@ -222,8 +223,8 @@ func TestInputOrderKeepsAdmissionAcrossRouteChange(t *testing.T) {
 	db, l, _, _ := pauseFixture(t)
 	now := time.Now()
 	pauseInput(t, db, "web:a", "old", "u", "first", now)
-	msg, _ := store.MessageByID(db.Store, "web:a", "old")
-	ok, err := turns.OpenTurnContext(db.Store, "old", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
+	msg, _ := messages.MessageByID(db.Store, "web:a", "old")
+	ok, err := turns.OpenTurnContext(db.Store, "old", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg)})
 	if err != nil || !ok {
 		t.Fatalf("admit: %v %v", ok, err)
 	}

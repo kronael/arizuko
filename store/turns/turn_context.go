@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // The attributes a turn item carries. `turn_id` is the coordinate.
@@ -244,7 +245,7 @@ func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext
 			}
 			bound["ambient_keys"] = string(ambient)
 		}
-		store.SetFlag(bound, attrTurnAddressed, admission.Addressed)
+		messages.SetFlag(bound, attrTurnAddressed, admission.Addressed)
 		store.SetAttr(bound, attrTurnTriggerMsg, admission.TriggerMsgID)
 	}
 	store.SetAttr(bound, store.AttrTurnFolder, binding.Folder)

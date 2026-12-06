@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -24,11 +25,11 @@ func (f failingTurnRead) Query(ctx context.Context, q objstore.Query) ([]objstor
 
 func TestActiveProgressReturnsContextReadError(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := store.PutMessage(s, core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: store.VerbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
+	if err := messages.PutMessage(s, core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: store.VerbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	failing := store.NewOver(failingTurnRead{Store: s.Obj()})
-	if _, err := store.ActiveProgress(failing, "web:a", "t", ""); err == nil {
+	if _, err := messages.ActiveProgress(failing, "web:a", "t", ""); err == nil {
 		t.Fatal("turn read error was hidden")
 	}
 }
@@ -42,7 +43,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 
 	put := func(id, jid, turnID string) {
 		t.Helper()
-		if err := store.PutMessage(s, core.Message{
+		if err := messages.PutMessage(s, core.Message{
 			ID: id, ChatJID: jid, Sender: "bot", Name: "bot",
 			Content: "frame " + id, Timestamp: time.Now(), TurnID: turnID,
 			BotMsg: true,
@@ -54,7 +55,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 	put("m-b", "web:tenant-b", "turn-b")
 
 	// Own turn: visible.
-	own, err := store.TurnFrames(s, "web:tenant-a", "turn-a", "", 200)
+	own, err := messages.TurnFrames(s, "web:tenant-a", "turn-a", "", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +64,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 	}
 
 	// Another tenant's turn id, with our own JID: nothing.
-	foreign, err := store.TurnFrames(s, "web:tenant-a", "turn-b", "", 200)
+	foreign, err := messages.TurnFrames(s, "web:tenant-a", "turn-b", "", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 	}
 
 	// An empty JID must match nothing rather than everything.
-	none, err := store.TurnFrames(s, "", "turn-a", "", 200)
+	none, err := messages.TurnFrames(s, "", "turn-a", "", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 	}
 
 	// The afterID paging branch carries the same predicate.
-	page, err := store.TurnFrames(s, "web:tenant-a", "turn-b", "m-b", 200)
+	page, err := messages.TurnFrames(s, "web:tenant-a", "turn-b", "m-b", 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	base := time.Now().Add(-10 * time.Minute)
 	put := func(id, turn, rowTopic, verb string, at time.Time) {
 		t.Helper()
-		if err := store.PutMessage(s, core.Message{ID: id, ChatJID: jid, Topic: rowTopic, TurnID: turn, BotMsg: true, Verb: verb, Content: id, Timestamp: at}); err != nil {
+		if err := messages.PutMessage(s, core.Message{ID: id, ChatJID: jid, Topic: rowTopic, TurnID: turn, BotMsg: true, Verb: verb, Content: id, Timestamp: at}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -124,22 +125,22 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	}
 	put("expired", "expired", topic, store.VerbStatus, base.Add(240*time.Second))
 	put("missing", "missing", topic, store.VerbStatus, base.Add(241*time.Second))
-	normal, err := store.MessagesByThread(s, jid, topic, time.Now(), 100)
+	normal, err := messages.MessagesByThread(s, jid, topic, time.Now(), 100)
 	if err != nil || len(normal) != 100 {
 		t.Fatalf("normal page %d: %v", len(normal), err)
 	}
-	active, err := store.ActiveProgress(s, jid, topic, "")
+	active, err := messages.ActiveProgress(s, jid, topic, "")
 	if err != nil || len(active) != 2 {
 		t.Fatalf("active: %+v %v", active, err)
 	}
-	foreign, err := store.ActiveProgress(s, "web:other", topic, "live")
+	foreign, err := messages.ActiveProgress(s, "web:other", topic, "live")
 	if err != nil || len(foreign) != 0 {
 		t.Fatalf("foreign: %+v %v", foreign, err)
 	}
 	if err := SetTurnState(s, "live", store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	active, err = store.ActiveProgress(s, jid, "", "live")
+	active, err = messages.ActiveProgress(s, jid, "", "live")
 	if err != nil || len(active) != 0 {
 		t.Fatalf("ended: %+v %v", active, err)
 	}
@@ -157,11 +158,11 @@ func TestTurnFrames_OmitsTheProgressLine(t *testing.T) {
 	} {
 		row.ChatJID, row.TurnID, row.BotMsg = jid, "turn-a", true
 		row.Timestamp = now.Add(time.Duration(i) * time.Second)
-		if err := store.PutMessage(s, row); err != nil {
+		if err := messages.PutMessage(s, row); err != nil {
 			t.Fatal(err)
 		}
 	}
-	frames, err := store.TurnFrames(s, jid, "turn-a", "", 200)
+	frames, err := messages.TurnFrames(s, jid, "turn-a", "", 200)
 	if err != nil || len(frames) != 1 || frames[0].ID != "answer" {
 		t.Fatalf("replay = %+v, err %v; want only the answer", frames, err)
 	}
@@ -191,7 +192,7 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 		if i == 0 {
 			phase = "final"
 		}
-		if err := store.PutMessage(s, core.Message{
+		if err := messages.PutMessage(s, core.Message{
 			ID: fmt.Sprintf("status-%02d", i), ChatJID: jid, Topic: topic,
 			TurnID: fmt.Sprintf("turn-%02d", i), BotMsg: true, Verb: store.VerbStatus,
 			StatusPhase: phase, Content: "done", Timestamp: base.Add(time.Duration(i) * time.Second),
@@ -199,14 +200,14 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.PutMessage(s, core.Message{
+	if err := messages.PutMessage(s, core.Message{
 		ID: "status-live", ChatJID: jid, Topic: topic, TurnID: "live", BotMsg: true,
 		Verb: store.VerbStatus, StatusPhase: "progress", Content: "working", Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &turnReadCounter{Store: s.Obj()}
-	active, err := store.ActiveProgress(store.NewOver(counter), jid, topic, "")
+	active, err := messages.ActiveProgress(store.NewOver(counter), jid, topic, "")
 	if err != nil {
 		t.Fatal(err)
 	}

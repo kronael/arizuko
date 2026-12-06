@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func aclAtScope(s *store.Store, scope string) ([]core.ACLRow, error) {
@@ -207,14 +208,14 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 		// row — the same pair, so the stub cannot list a chat the real reader
 		// would not.
 		st := store.NewOver(db)
-		summary, err := store.InboundChatSummary(r.Context(), st)
+		summary, err := messages.InboundChatSummary(r.Context(), st)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		out := apiv1.UnroutedChatsResponse{Chats: []apiv1.UnroutedChat{}}
 		for _, s := range summary {
-			last, ok, err := store.LastInboundMessage(r.Context(), st, s.ChatJID)
+			last, ok, err := messages.LastInboundMessage(r.Context(), st, s.ChatJID)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

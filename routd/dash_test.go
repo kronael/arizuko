@@ -11,7 +11,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // dashSrv builds a routd Server with a seeded DB and its dashboard mounted.
@@ -199,7 +199,7 @@ func TestRetryClearsErroredRowsAndReportsAnEmptyRetry(t *testing.T) {
 	if err := db.PutMessage(m); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.MarkMessagesErrored(context.Background(), db.Store, []core.Message{m}); err != nil {
+	if err := messages.MarkMessagesErrored(context.Background(), db.Store, []core.Message{m}); err != nil {
 		t.Fatal(err)
 	}
 

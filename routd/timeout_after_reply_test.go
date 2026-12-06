@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -27,7 +27,7 @@ func TestTimeoutAfterReplyRecordsFailureAndNotifiesOnce(t *testing.T) {
 	if err != nil || result.Status != "error" || turns.TurnFailure(db.Store, "demo", "t1") != renderTurnStatus(turnStatus{phase: "timeout"}) {
 		t.Fatalf("timeout completion = %+v, %v", result, err)
 	}
-	row, ok := store.LastStatusRow(db.Store, progressJID, "t1")
+	row, ok := messages.LastStatusRow(db.Store, progressJID, "t1")
 	if !ok || row.Content != renderTurnStatus(turnStatus{phase: "timeout"}) {
 		t.Fatalf("timeout progress = %+v, found=%v", row, ok)
 	}

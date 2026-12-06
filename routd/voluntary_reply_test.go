@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -268,7 +269,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 				t.Fatalf("not completed: %+v", tc)
 			}
 			if tt.progress {
-				row, ok := store.LastStatusRow(db.Store, "tg:1", "t1")
+				row, ok := messages.LastStatusRow(db.Store, "tg:1", "t1")
 				if !ok || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"}) {
 					t.Fatalf("progress=%+v exists=%v", row, ok)
 				}

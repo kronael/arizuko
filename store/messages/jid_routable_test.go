@@ -1,10 +1,11 @@
-package store
+package messages
 
 import (
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // An outbound bot row carries a synthetic primary id, so the only handle on it
@@ -12,7 +13,7 @@ import (
 // `id OR platform_id` to promote it to verb=mention (ROUTING.md); a row written
 // without the column makes that lookup miss and the agent never re-attends.
 func TestPutMessage_KeepsThePlatformID(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	ts := "1780300379.765170"
 	if err := PutMessage(s, core.Message{
 		ID: "mcp-test1", ChatJID: "slack:T/channel/C0B4", Sender: "atlas/support",

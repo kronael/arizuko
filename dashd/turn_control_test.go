@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -41,11 +42,11 @@ func TestTurnControlDashboardOperatorRetryAndAudit(t *testing.T) {
 	if err := db.PutMessage(msg); err != nil {
 		t.Fatal(err)
 	}
-	key, err := store.MessageKey(msg.ChatJID, core.TS(msg.Timestamp), msg.ID)
+	key, err := messages.MessageKey(msg.ChatJID, core.TS(msg.Timestamp), msg.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	admission := &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: []objstore.Key{key}}
+	admission := &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: []objstore.Key{key}}
 	if _, err := turns.OpenTurnContext(st, "held", "a", "", "web:a", "u", "", admission); err != nil {
 		t.Fatal(err)
 	}

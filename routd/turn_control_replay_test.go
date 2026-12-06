@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -35,7 +36,7 @@ func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, TurnContext, time.Ti
 	contextKeys, _ := turnMessageKeys([]core.Message{ambient})
 	tc := TurnContext{TurnID: input.ID, ChatJID: input.ChatJID, Folder: "demo",
 		Topic: "bound-topic", Trigger: "bound-sender", ReturnTo: "web:return",
-		InputLast: store.MessageCursor(input), InputKeys: keys, AmbientKeys: contextKeys,
+		InputLast: messages.MessageCursor(input), InputKeys: keys, AmbientKeys: contextKeys,
 		NextAttemptAt: now.Add(time.Minute)}
 	if ok, err := turns.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)

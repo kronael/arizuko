@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -60,8 +61,8 @@ func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 		}
 	}
 	m.Hops = hops + 1
-	if m.Hops >= store.MaxHops {
-		return fmt.Errorf("refused: a turn started from this one would be %d agent hops from a person, and the limit is %d; answer with send to the platform chat that the request names", m.Hops, store.MaxHops)
+	if m.Hops >= messages.MaxHops {
+		return fmt.Errorf("refused: a turn started from this one would be %d agent hops from a person, and the limit is %d; answer with send to the platform chat that the request names", m.Hops, messages.MaxHops)
 	}
 	if err := s.db.PutMessage(m); err != nil {
 		return err

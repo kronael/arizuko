@@ -1,7 +1,7 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 	"strings"
 	"testing"
@@ -34,7 +34,7 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 	if strings.Contains(dl.sends[0].text, "🤖") {
 		t.Fatalf("an opener was posted: %+v", dl.sends)
 	}
-	rows, err := store.MessagesSince(db.Store, progressJID, time.Time{})
+	rows, err := messages.MessagesSince(db.Store, progressJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

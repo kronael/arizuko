@@ -14,6 +14,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -137,8 +138,8 @@ func TestCheckpointContinuation(t *testing.T) {
 				if len(requests) != wantRuns || requests[len(requests)-1].SessionID != native {
 					t.Fatalf("resumed requests = %+v", requests)
 				}
-				unread, _ := store.MessageByID(db.Store, jid, "unread")
-				if db.GetAgentCursor(jid) >= store.MessageCursor(unread) {
+				unread, _ := messages.MessageByID(db.Store, jid, "unread")
+				if db.GetAgentCursor(jid) >= messages.MessageCursor(unread) {
 					t.Fatal("continuation consumed unread input")
 				}
 				if control, exists, err := turns.ReadTurnControl(context.Background(), db.Store); err != nil || exists && control.Phase != "closed" {
@@ -163,7 +164,7 @@ func TestCheckpointGuard(t *testing.T) {
 	}
 	for i := range 8 {
 		if err := db.PutMessage(core.Message{ID: checkpointTurnID(fmt.Sprint(i)), ChatJID: progressJID,
-			Sender: store.SystemSender, BotMsg: true, Timestamp: base.Add(time.Duration(i) * time.Second)}); err != nil {
+			Sender: messages.SystemSender, BotMsg: true, Timestamp: base.Add(time.Duration(i) * time.Second)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -176,8 +177,8 @@ func TestCheckpointGuard(t *testing.T) {
 		}
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	start, _ := store.MessageByID(db.Store, progressJID, "start")
-	tc.InputLast = store.MessageCursor(start)
+	start, _ := messages.MessageByID(db.Store, progressJID, "start")
+	tc.InputLast = messages.MessageCursor(start)
 	if count, err := loop.continuationCount(tc); err != nil || count != 8 {
 		messages, _ := db.MessagesBefore(progressJID, "", 100)
 		t.Fatalf("continuation count=%d, err=%v, messages=%+v", count, err, messages)
@@ -204,8 +205,8 @@ func TestCheckpointGuard(t *testing.T) {
 	}
 	tc.InputLast = db.GetAgentCursor(progressJID)
 	if tc.InputLast == "" {
-		message, _ := store.MessageByID(db.Store, progressJID, "resume")
-		tc.InputLast = store.MessageCursor(message)
+		message, _ := messages.MessageByID(db.Store, progressJID, "resume")
+		tc.InputLast = messages.MessageCursor(message)
 	}
 	if err := loop.continueTurn(tc); err != nil {
 		t.Fatal(err)
@@ -273,7 +274,7 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	tc.InputLast, tc.TriggerMsgID = store.MessageCursor(message), message.ID
+	tc.InputLast, tc.TriggerMsgID = messages.MessageCursor(message), message.ID
 	if err := turns.SetTurnTriggerMsg(db.Store, tc.TurnID, message.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +298,7 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	if err := loop.continueTurn(tc); err != nil {
 		t.Fatal(err)
 	}
-	input, ok := store.MessageByID(db.Store, progressJID, checkpointTurnID(tc.TurnID))
+	input, ok := messages.MessageByID(db.Store, progressJID, checkpointTurnID(tc.TurnID))
 	if !ok || input.Topic != "" {
 		t.Fatalf("continuation inherited the sticky topic: %+v", input)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -37,7 +38,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 				if err := db.PutMessage(msg); err != nil {
 					t.Fatal(err)
 				}
-				tc = TurnContext{TurnID: msg.ID, ChatJID: msg.ChatJID, Folder: "demo", InputLast: store.MessageCursor(msg)}
+				tc = TurnContext{TurnID: msg.ID, ChatJID: msg.ChatJID, Folder: "demo", InputLast: messages.MessageCursor(msg)}
 			}
 			base := filepath.Join(t.TempDir(), "file")
 			if err := os.WriteFile(base, []byte("x"), 0o600); err != nil {
@@ -107,8 +108,8 @@ func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("read binding: ok=%v err=%v", ok, err)
 		}
-		inputKey, _ := store.MessageKey(input.ChatJID, core.TS(input.Timestamp), input.ID)
-		ambientKey, _ := store.MessageKey(ambient.ChatJID, core.TS(ambient.Timestamp), ambient.ID)
+		inputKey, _ := messages.MessageKey(input.ChatJID, core.TS(input.Timestamp), input.ID)
+		ambientKey, _ := messages.MessageKey(ambient.ChatJID, core.TS(ambient.Timestamp), ambient.ID)
 		if len(tc.InputKeys) != 1 || tc.InputKeys[0] != inputKey || len(tc.AmbientKeys) != 1 || tc.AmbientKeys[0] != ambientKey {
 			t.Fatalf("input keys=%v ambient keys=%v", tc.InputKeys, tc.AmbientKeys)
 		}

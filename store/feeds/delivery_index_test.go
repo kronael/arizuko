@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -103,7 +104,7 @@ func TestOutboundFailureRespectsRetryAtAndExpiry(t *testing.T) {
 	retryAt := now.Add(2 * time.Hour).Truncate(time.Millisecond)
 	for _, expiry := range []time.Time{retryAt.Add(time.Hour), retryAt} {
 		m := core.Message{ID: expiry.String(), ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now}
-		if _, err := store.AppendMessageWith(t.Context(), s, m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
+		if _, err := messages.AppendMessageWith(t.Context(), s, m, core.MessageStatusPending, messages.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
 			t.Fatal(err)
 		}
 		n, dead, err := RecordDeliveryFailure(t.Context(), s, pendingForTest(t, s, m), retry.Failure{Kind: "transient", RetryAt: retryAt})
@@ -213,7 +214,7 @@ func TestStatusAcknowledgementClearsConcurrentFailure(t *testing.T) {
 	if err := QueueStatus(t.Context(), s, m, "waiting", "waiting"); err != nil {
 		t.Fatal(err)
 	}
-	m, _ = store.MessageByID(s, m.ChatJID, m.ID)
+	m, _ = messages.MessageByID(s, m.ChatJID, m.ID)
 	p, ok, err := PendingDelivery(t.Context(), s, m)
 	if err != nil || !ok {
 		t.Fatalf("pending: %v %v", ok, err)
@@ -268,7 +269,7 @@ func TestFirstOutboundFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, store.DeliveryKey(core.MessageStatusFailed, key))
+	item, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, messages.DeliveryKey(core.MessageStatusFailed, key))
 	if err != nil || !ok || item.Attrs["next_attempt_at"] != "" {
 		t.Fatalf("terminal item=%+v ok=%v err=%v", item, ok, err)
 	}
@@ -290,7 +291,7 @@ func TestPutMessage_OwesNoDelivery(t *testing.T) {
 
 	ctx := context.Background()
 	now := time.Now()
-	if err := store.PutMessage(s, core.Message{
+	if err := messages.PutMessage(s, core.Message{
 		ID: "m1", ChatJID: "tg:1", Sender: "user",
 		Content: "hi", Timestamp: now,
 	}); err != nil {

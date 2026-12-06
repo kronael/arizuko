@@ -527,7 +527,7 @@ func AMergeKeepsWhatTheWriterDidNotName(t *testing.T, newStore Factory) {
 // AnOpenWithNothingToChangeCreatesTheItem is the write whose whole content is
 // the item's existence: a Merge that names no attribute, no initial value and
 // no removal. `store.PutMessage` sends one per message — a chat that carries no
-// real inbound is OPENED and nothing more (`store/messages.go`) — and it rides
+// real inbound is OPENED and nothing more (`store/messages/messages.go`) — and it rides
 // in the batch that writes the message, so a driver that refuses it takes every
 // reply with it.
 func AnOpenWithNothingToChangeCreatesTheItem(t *testing.T, newStore Factory) {

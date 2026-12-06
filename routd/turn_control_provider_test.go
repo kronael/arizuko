@@ -12,6 +12,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -38,12 +39,12 @@ func TestTurnControlProviderFailureFacts(t *testing.T) {
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	l.q.now = func() time.Time { return now }
 	pauseInput(t, db, "web:a", "refused", "u", "saved", now)
-	msg, _ := store.MessageByID(db.Store, "web:a", "refused")
+	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
 	keys, err := turnMessageKeys([]core.Message{msg})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys}); err != nil || !ok {
+	if ok, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: keys}); err != nil || !ok {
 		t.Fatalf("open attempt: %v %v", ok, err)
 	}
 	reset := now.Add(4 * time.Hour)
@@ -79,9 +80,9 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 	now := time.Now().UTC()
 	l.q.now = func() time.Time { return now }
 	pauseInput(t, db, "web:a", "refused", "u", "saved", now)
-	msg, _ := store.MessageByID(db.Store, "web:a", "refused")
+	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
 	keys, _ := turnMessageKeys([]core.Message{msg})
-	_, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys})
+	_, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: keys})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +166,7 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 				t.Fatalf("hold after the refusal: turn=%+v control=%+v", tc, control)
 			}
 			notice := "Model unavailable. Retry scheduled. Retry 1 at " + reset.Format(time.DateTime) + " UTC."
-			if row, ok := store.LastStatusRow(db.Store, "web:a", "capped"); !ok || row.Content != notice {
+			if row, ok := messages.LastStatusRow(db.Store, "web:a", "capped"); !ok || row.Content != notice {
 				t.Fatalf("notice = %q, want %q", row.Content, notice)
 			}
 			pauseInput(t, db, "web:b", "other", "v", "other folder", now)
@@ -273,9 +274,9 @@ func TestTurnControlProviderCallbackRestart(t *testing.T) {
 	db, _, p, dl := pauseFixture(t)
 	now := time.Now().UTC()
 	pauseInput(t, db, "web:a", "refused", "u", "saved", now)
-	msg, _ := store.MessageByID(db.Store, "web:a", "refused")
+	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
 	keys, _ := turnMessageKeys([]core.Message{msg})
-	_, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys})
+	_, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: keys})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,9 +408,9 @@ func TestTurnControlProviderDeadline(t *testing.T) {
 		t.Run(sample.name, func(t *testing.T) {
 			db, l, p, _ := pauseFixture(t)
 			pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
-			msg, _ := store.MessageByID(db.Store, "web:a", "refused")
+			msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
 			keys, _ := turnMessageKeys([]core.Message{msg})
-			_, _ = turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{InputLast: store.MessageCursor(msg), InputKeys: keys})
+			_, _ = turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{InputLast: messages.MessageCursor(msg), InputKeys: keys})
 			tc, _ := turns.TurnContextOf(db.Store, "refused")
 			_, err := p.srv.recordTurnResultAttempt(tc.TurnID, tc.AttemptID, apiv1.TurnResult{Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}})
 			if err != nil {

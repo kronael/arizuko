@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 
 	"github.com/kronael/arizuko/audit"
@@ -113,7 +114,7 @@ func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutMessage(s, core.Message{
+	if err := messages.PutMessage(s, core.Message{
 		ID: "m1", ChatJID: "acme", Sender: "u", Content: "hi", Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
@@ -128,7 +129,7 @@ func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	// History strands by spec.
-	msgs, err := store.MessagesSince(s, "acme", time.Time{})
+	msgs, err := messages.MessagesSince(s, "acme", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

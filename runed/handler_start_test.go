@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -68,7 +69,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	if tc.RetryCount != 0 || launches.Load() != 1 || agent.Load() != "missing" {
 		t.Fatalf("turn=%+v launches=%d agent=%v, want one run of agent missing and no retry", tc, launches.Load(), agent.Load())
 	}
-	msgs, err := store.MessagesSince(db.Store, "web:demo", time.Time{})
+	msgs, err := messages.MessagesSince(db.Store, "web:demo", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

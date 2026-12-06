@@ -1,4 +1,4 @@
-package store
+package messages
 
 import (
 	"context"
@@ -6,9 +6,11 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
-func putInput(t *testing.T, s *Store, jid, id string, at time.Time, bot bool) core.Message {
+func putInput(t *testing.T, s *store.Store, jid, id string, at time.Time, bot bool) core.Message {
 	t.Helper()
 	m := core.Message{ID: id, ChatJID: jid, Sender: "u", Content: "q", Timestamp: at, BotMsg: bot}
 	if err := PutMessage(s, m); err != nil {
@@ -17,7 +19,7 @@ func putInput(t *testing.T, s *Store, jid, id string, at time.Time, bot bool) co
 	return m
 }
 
-func hasInputBefore(t *testing.T, s *Store, jid string, before core.Message) bool {
+func hasInputBefore(t *testing.T, s *store.Store, jid string, before core.Message) bool {
 	t.Helper()
 	cursors, err := s.InputCursorsBefore(context.Background(), MessageCursor(before))
 	if err != nil {
@@ -31,7 +33,7 @@ func hasInputBefore(t *testing.T, s *Store, jid string, before core.Message) boo
 // row appended once the cursor has passed every waiting one starts the span
 // again.
 func TestInputSpanTracksTheOldestWaitingRow(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	now := time.Now().UTC()
 	const jid = "web:a"
 	putInput(t, s, jid, "first", now, false)

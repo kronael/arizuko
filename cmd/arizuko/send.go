@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func cmdSend(args []string) {
@@ -152,7 +153,7 @@ func operatorInject(st *store.Store, dataDir, folder, sender, msg, topic string,
 	lastPrinted := ""
 	for {
 		time.Sleep(tick)
-		replies, err := store.BotRepliesSince(st, jid, cursor, 0)
+		replies, err := messages.BotRepliesSince(st, jid, cursor, 0)
 		if err != nil {
 			die("Failed: poll replies: %v", err)
 		}

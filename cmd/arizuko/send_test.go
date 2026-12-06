@@ -20,7 +20,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func TestOperatorInjectTopicWait(t *testing.T) {
@@ -78,7 +78,7 @@ func testOperatorInjectTopicWait(t *testing.T, topic string) {
 	start := time.Now()
 	write := func(id, topic, content string) {
 		t.Helper()
-		if err := store.PutMessage(st, core.Message{ID: id, ChatJID: "web:krons", BotMsg: true, FromMe: true, Topic: topic, Content: content, Timestamp: time.Now()}); err != nil {
+		if err := messages.PutMessage(st, core.Message{ID: id, ChatJID: "web:krons", BotMsg: true, FromMe: true, Topic: topic, Content: content, Timestamp: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}

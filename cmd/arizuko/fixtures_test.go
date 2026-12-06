@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/messages"
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
@@ -109,7 +110,7 @@ func dropInstance(t *testing.T) {
 // the row came back as the row the caller wrote.
 func countMessages(t *testing.T, s *store.Store, chatJID string) int {
 	t.Helper()
-	msgs, err := store.MessagesSince(s, chatJID, time.Time{})
+	msgs, err := messages.MessagesSince(s, chatJID, time.Time{})
 	if err != nil {
 		t.Fatalf("read %s: %v", chatJID, err)
 	}

@@ -16,8 +16,8 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -424,7 +424,7 @@ func (l *Loop) wakeDueAttachments(ctx context.Context, now time.Time) {
 // wakes its chat itself; this is for a row whose append failed and whose chat
 // got no later message, and for the rows a stopped routd left.
 func (l *Loop) wakeAccepted(ctx context.Context) {
-	chats, err := store.InboundChats(ctx, l.db.Store)
+	chats, err := messages.InboundChats(ctx, l.db.Store)
 	if err != nil {
 		slog.Error("read the chats with accepted messages; the next message of a chat wakes it", "err", err)
 		return
@@ -447,7 +447,7 @@ func (l *Loop) sweepChats(ctx context.Context) {
 	}
 	l.wakeAccepted(ctx)
 	for _, chatJID := range jids {
-		msgs, err := store.NewMessagesForChat(context.Background(), l.db.Store, chatJID, l.db.GetAgentCursor(chatJID), 1)
+		msgs, err := messages.NewMessagesForChat(context.Background(), l.db.Store, chatJID, l.db.GetAgentCursor(chatJID), 1)
 		if err != nil {
 			slog.Error("sweep chats: read a chat; its next message wakes it",
 				"jid", chatJID, "err", err)
@@ -692,7 +692,7 @@ func (r *chatReads) engaged(topic string, last core.Message) (string, bool) {
 	// is addressed to that message's author (BUGS L652): an observation, not a
 	// turn. An explicit mention (verb=mention) still rides.
 	if last.Verb != "mention" && last.ReplyToID != "" {
-		if parent, ok := store.MessageByID(r.db.Store, r.chatJID, last.ReplyToID); ok && !parent.AddressesBot() {
+		if parent, ok := messages.MessageByID(r.db.Store, r.chatJID, last.ReplyToID); ok && !parent.AddressesBot() {
 			return "", false
 		}
 	}
@@ -755,7 +755,7 @@ func (l *Loop) advance(chatJID string, last core.Message) {
 		p := reply.(presence)
 		l.pauseProgress(p.jid, p.topic)
 	}
-	if err := l.db.AdvanceAgentCursor(chatJID, store.MessageCursor(last)); err != nil {
+	if err := l.db.AdvanceAgentCursor(chatJID, messages.MessageCursor(last)); err != nil {
 		slog.Error("advance chat cursor", "jid", chatJID, "err", err)
 	}
 }
@@ -768,7 +768,7 @@ func (l *Loop) sessionIdleExpired(chatJID string) bool {
 		return false
 	}
 
-	t, ok := store.CursorInstant(cur)
+	t, ok := messages.CursorInstant(cur)
 	if !ok || t.IsZero() {
 		return false
 	}

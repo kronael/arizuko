@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // Feature fixtures mint, resolve and revoke through store.Store — the SAME
@@ -58,7 +59,7 @@ func revokeTokens(t *testing.T, d *routd.DB, jid, owner string) int {
 // messageExists asks store.MessageByID, the live reader. routd.DB's
 // MessageExists twin had no production caller and is gone (BUGS L14).
 func messageExists(d *routd.DB, chatJID, id string) bool {
-	_, ok := store.MessageByID(liveStore(d), chatJID, id)
+	_, ok := messages.MessageByID(liveStore(d), chatJID, id)
 	return ok
 }
 

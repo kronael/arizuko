@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -90,7 +91,7 @@ func TestSavedTurnAttachmentPostponesWithoutSpendingRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tc := turns.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now}
+	tc := turns.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: messages.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now}
 	if ok, err := turns.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
@@ -143,7 +144,7 @@ func TestAttachmentFailedCommitKeepsCallerAndSearch(t *testing.T) {
 	db, loop, groups := enrichLoop(t, mediaConfig{Enabled: true, MaxBytes: 1024})
 	msg := &core.Message{ID: "changed", ChatJID: "tg:chat", Content: "original", Timestamp: time.Now().UTC()}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		key, err := store.MessageKey(msg.ChatJID, core.TS(msg.Timestamp), msg.ID)
+		key, err := messages.MessageKey(msg.ChatJID, core.TS(msg.Timestamp), msg.ID)
 		if err != nil {
 			t.Error(err)
 		}
@@ -225,7 +226,7 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				tc := turns.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now.Add(-time.Second)}
+				tc := turns.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: messages.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now.Add(-time.Second)}
 				if ok, err := turns.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 					t.Fatalf("save: %v %v", ok, err)
 				}

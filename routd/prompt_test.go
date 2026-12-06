@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func (l *Loop) buildAgentPrompt(folder, topic string, trigger, ambient []core.Message) (string, string) {
@@ -93,7 +94,7 @@ func TestBuildAgentPrompt_LinkContext(t *testing.T) {
 		t.Fatalf("ingest = %d body=%s", rec.Code, rec.Body.String())
 	}
 	appendAccepted(t, srv, "web:main")
-	trigger, err := store.MessagesSince(db.Store, "web:main", time.Time{})
+	trigger, err := messages.MessagesSince(db.Store, "web:main", time.Time{})
 	if err != nil || len(trigger) != 1 {
 		t.Fatalf("trigger = %d err=%v", len(trigger), err)
 	}

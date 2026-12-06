@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func TestDisengageStopsImplicitThreadMentions(t *testing.T) {
@@ -36,7 +36,7 @@ func TestDisengageStopsImplicitThreadMentions(t *testing.T) {
 					t.Fatalf("ingress status: %d %s", rec.Code, rec.Body.String())
 				}
 				appendAccepted(t, srv, jid)
-				seen, ok := store.MessageByID(db.Store, jid, test.id)
+				seen, ok := messages.MessageByID(db.Store, jid, test.id)
 				if !ok || seen.Verb != test.want {
 					t.Fatalf("%s verb=%q want %q", test.id, seen.Verb, test.want)
 				}
@@ -49,7 +49,7 @@ func TestDisengageStopsImplicitThreadMentions(t *testing.T) {
 				t.Fatal(rec.Body.String())
 			}
 			appendAccepted(t, srv, jid)
-			if seen, ok := store.MessageByID(db.Store, jid, "fresh"); !ok || seen.Verb != "mention" {
+			if seen, ok := messages.MessageByID(db.Store, jid, "fresh"); !ok || seen.Verb != "mention" {
 				t.Fatalf("fresh engagement lost implicit follow-up: %+v", seen)
 			}
 		})

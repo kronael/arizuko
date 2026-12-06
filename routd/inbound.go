@@ -8,14 +8,14 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // drainInbound appends the chat's accepted messages in the order routd
 // received them. The caller holds the chat lock.
 func (l *Loop) drainInbound(chatJID string) error {
 	ctx := context.Background()
-	rows, err := store.InboundRows(ctx, l.db.Store, chatJID)
+	rows, err := messages.InboundRows(ctx, l.db.Store, chatJID)
 	if err != nil || len(rows) == 0 {
 		return err
 	}
@@ -31,7 +31,7 @@ func (l *Loop) drainInbound(chatJID string) error {
 	return nil
 }
 
-func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes []core.Route) error {
+func (l *Loop) appendInbound(ctx context.Context, row messages.InboundRow, routes []core.Route) error {
 	var m apiv1.Message
 	if err := json.Unmarshal([]byte(row.Body), &m); err != nil {
 		return err
@@ -51,7 +51,7 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 	var parent core.Message
 	hasParent := false
 	if m.ReplyTo != "" {
-		parent, hasParent = store.MessageByID(l.db.Store, m.ChatJID, m.ReplyTo)
+		parent, hasParent = messages.MessageByID(l.db.Store, m.ChatJID, m.ReplyTo)
 	}
 	if m.Topic == "" && hasParent {
 		m.Topic = parent.Topic
@@ -77,7 +77,7 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 		if err != nil {
 			return err
 		}
-		root, exists := store.MessageByID(l.db.Store, m.ChatJID, m.Topic)
+		root, exists := messages.MessageByID(l.db.Store, m.ChatJID, m.Topic)
 		threadMention = !stopped && exists && addressesBot(root)
 	}
 	if verb != "untrusted" && (directReply || threadMention) {
@@ -93,10 +93,10 @@ func (l *Loop) appendInbound(ctx context.Context, row store.InboundRow, routes [
 	message := buildMessageRow(m, ts, verb)
 	// A held tool blocks the agent worker. Its verdict must not queue behind it.
 	if l.handleVerdictCommand(m.ChatJID, message) {
-		return store.DropInbound(ctx, l.db.Store, row.ChatJID, row.ID)
+		return messages.DropInbound(ctx, l.db.Store, row.ChatJID, row.ID)
 	}
 	// Engagement is NOT committed here: the folder is unknown until route
 	// resolution. A claim with an empty folder would make Engaged return
 	// ("", true) and misroute.
-	return store.AppendInbound(ctx, l.db.Store, message, m.IsGroup, routes)
+	return messages.AppendInbound(ctx, l.db.Store, message, m.IsGroup, routes)
 }

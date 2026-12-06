@@ -9,8 +9,8 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // reads.go holds the routd.DB query methods behind the agent's read/manage
@@ -23,7 +23,7 @@ func (d *DB) MessagesBefore(jid, before string, limit int) ([]core.Message, erro
 	if err != nil {
 		return nil, err
 	}
-	return store.MessagesBefore(d.Store, jid, t, limit)
+	return messages.MessagesBefore(d.Store, jid, t, limit)
 }
 
 // MessagesByThread returns rows for one (chat_jid, topic), newest first;
@@ -33,7 +33,7 @@ func (d *DB) MessagesByThread(jid, topic, before string, limit int) ([]core.Mess
 	if err != nil {
 		return nil, err
 	}
-	return store.MessagesByThread(d.Store, jid, topic, t, limit)
+	return messages.MessagesByThread(d.Store, jid, topic, t, limit)
 }
 
 // JIDRoutedToFolder reports whether jid's default route target is folder or a
@@ -115,7 +115,7 @@ func (d *DB) ErroredChats(folder string, isRoot bool) ([]ipc.ErroredChat, error)
 			continue
 		}
 		// The count is inbound rows; the instant is the newest row of any kind.
-		count, lastAt, err := store.ChatActivity(context.Background(), d.Store, jid)
+		count, lastAt, err := messages.ChatActivity(context.Background(), d.Store, jid)
 		if err != nil {
 			return out, err
 		}

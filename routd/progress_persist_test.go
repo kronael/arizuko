@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -33,7 +33,7 @@ func (d *progressRetryDeliverer) Send(jid, text, replyTo, threadID, root, id str
 }
 
 func (d *progressInspectDeliverer) Send(jid, text, replyTo, threadID, root, id string, _ string) (string, error) {
-	d.row, _ = store.MessageByID(d.db.Store, jid, id)
+	d.row, _ = messages.MessageByID(d.db.Store, jid, id)
 	return d.recDeliverer.Send(jid, text, replyTo, threadID, root, id, "")
 }
 
@@ -42,7 +42,7 @@ func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "tt", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutMessage(db.Store, core.Message{ID: "future", ChatJID: progressJID, Content: "future", Timestamp: time.Now().Add(time.Hour)}); err != nil {
+	if err := messages.PutMessage(db.Store, core.Message{ID: "future", ChatJID: progressJID, Content: "future", Timestamp: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
 	dl := &progressInspectDeliverer{recDeliverer: &recDeliverer{}, db: db}
@@ -53,7 +53,7 @@ func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
 	if dl.row.Verb != "status" || dl.row.TurnID != "t1" || dl.row.Topic != "tt" || dl.row.Content != "⏳ working" {
 		t.Fatalf("row during send: %+v", dl.row)
 	}
-	row, ok := store.MessageByID(db.Store, progressJID, dl.row.ID)
+	row, ok := messages.MessageByID(db.Store, progressJID, dl.row.ID)
 	if !ok || row.PlatformID == "" {
 		t.Fatalf("delivered row: %+v", row)
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // seedFolder creates one group, with the member edge PutGroupRow writes beside
@@ -51,7 +52,7 @@ func seedMembership(t *testing.T, db *store.Store, child, parent, addedBy string
 
 func seedInbound(t *testing.T, db *store.Store, chat, sender string) {
 	t.Helper()
-	if err := store.PutMessage(db, core.Message{
+	if err := messages.PutMessage(db, core.Message{
 		ID: "inbound", ChatJID: chat, Sender: sender, Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -19,7 +19,7 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 		ID: "m1", ChatJID: jid, Sender: "alice", Content: "hello",
 		Timestamp: time.Now().UTC(),
 	}
-	if err := store.PutMessage(s, m); err != nil {
+	if err := messages.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.MarkChatErrored(jid); err != nil {
@@ -34,7 +34,7 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 	}
 
 	// The cursor advance is NOT the clear: the failure path takes it too.
-	if err := s.SetAgentCursor(jid, store.MessageCursor(m)); err != nil {
+	if err := s.SetAgentCursor(jid, messages.MessageCursor(m)); err != nil {
 		t.Fatalf("SetAgentCursor: %v", err)
 	}
 	if flagged, _ := s.ErroredChatJIDs(); len(flagged) != 1 {
@@ -54,7 +54,7 @@ func TestClearChatErrored_TakesTheFlagAway(t *testing.T) {
 	}
 	// The clear must not take the cursor with it.
 	got, err := s.AgentCursor(jid)
-	if err != nil || got != store.MessageCursor(m) {
-		t.Errorf("agent cursor = %q (err=%v), want %q", got, err, store.MessageCursor(m))
+	if err != nil || got != messages.MessageCursor(m) {
+		t.Errorf("agent cursor = %q (err=%v), want %q", got, err, messages.MessageCursor(m))
 	}
 }

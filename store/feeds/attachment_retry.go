@@ -10,21 +10,22 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
-func ReadAttachmentRetry(ctx context.Context, s *store.Store, m core.Message) (store.AttachmentRetry, bool, error) {
-	it, found, err := store.MessageAt(ctx, s, m.ChatJID, m.ID)
+func ReadAttachmentRetry(ctx context.Context, s *store.Store, m core.Message) (messages.AttachmentRetry, bool, error) {
+	it, found, err := messages.MessageAt(ctx, s, m.ChatJID, m.ID)
 	if err != nil || !found {
-		return store.AttachmentRetry{}, found, err
+		return messages.AttachmentRetry{}, found, err
 	}
-	result, err := store.AttachmentRetryFrom(it)
+	result, err := messages.AttachmentRetryFrom(it)
 	return result, true, err
 }
 
 func attachmentGuard(it objstore.Item) objstore.Cond {
 	guard := objstore.Cond{Item: objstore.ItemPresent}
-	for _, key := range []string{objstore.IndexRevision, store.AttrMsgAttachments, store.AttrMsgContent} {
+	for _, key := range []string{objstore.IndexRevision, messages.AttrMsgAttachments, messages.AttrMsgContent} {
 		cmp := objstore.Cmp{Attr: key, Op: objstore.Absent}
 		if value, ok := it.Attrs[key]; ok {
 			cmp.Op, cmp.Value = objstore.Eq, value
@@ -34,12 +35,12 @@ func attachmentGuard(it objstore.Item) objstore.Cond {
 	return guard
 }
 
-func DeferAttachments(ctx context.Context, s *store.Store, observed store.AttachmentRetry, decision retry.Decision, terminalContent string) (bool, error) {
-	attrs := map[string]string{store.AttachmentFailures: strconv.Itoa(decision.Failures)}
+func DeferAttachments(ctx context.Context, s *store.Store, observed messages.AttachmentRetry, decision retry.Decision, terminalContent string) (bool, error) {
+	attrs := map[string]string{messages.AttachmentFailures: strconv.Itoa(decision.Failures)}
 	var remove []string
 	if decision.Stop {
 		attrs[store.AttachmentState] = "failed"
-		attrs[store.AttrMsgContent] = terminalContent
+		attrs[messages.AttrMsgContent] = terminalContent
 		remove = []string{store.AttachmentRetryAt}
 	} else {
 		attrs[store.AttachmentState] = "pending"
@@ -48,19 +49,19 @@ func DeferAttachments(ctx context.Context, s *store.Store, observed store.Attach
 	return s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: observed.Observed.Key, Attrs: attrs, Remove: remove, Cond: attachmentGuard(observed.Observed)})
 }
 
-func CompleteAttachments(ctx context.Context, s *store.Store, observed store.AttachmentRetry, content string) (bool, error) {
-	remove := append([]string{store.AttrMsgAttachments}, store.AttachmentAttrs...)
-	return s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: observed.Observed.Key, Attrs: map[string]string{store.AttrMsgContent: content}, Remove: remove, Cond: attachmentGuard(observed.Observed)})
+func CompleteAttachments(ctx context.Context, s *store.Store, observed messages.AttachmentRetry, content string) (bool, error) {
+	remove := append([]string{messages.AttrMsgAttachments}, messages.AttachmentAttrs...)
+	return s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: observed.Observed.Key, Attrs: map[string]string{messages.AttrMsgContent: content}, Remove: remove, Cond: attachmentGuard(observed.Observed)})
 }
 
-func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]store.AttachmentRetry, error) {
+func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]messages.AttachmentRetry, error) {
 	items, err := objstore.IndexItems(ctx, s.Obj(), "attachments/due", objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(now) + "\x7f"}, 200)
 	if err != nil {
 		return nil, err
 	}
-	var due []store.AttachmentRetry
+	var due []messages.AttachmentRetry
 	for _, it := range items {
-		work, err := store.AttachmentRetryFrom(it)
+		work, err := messages.AttachmentRetryFrom(it)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +91,7 @@ func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]store
 				witness := objstore.Check{Entity: store.Chats, Key: chat.Key, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{store.AttrIs(objstore.IndexRevision, chat.Attrs[objstore.IndexRevision])}}}
 				// A refusal means the chat or the message changed since it was read;
 				// the next discovery rereads both and decides again.
-				_, err = s.TryWriteEntities(ctx, []objstore.Check{witness}, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: it.Key, Remove: store.AttachmentAttrs, Cond: attachmentGuard(it)})
+				_, err = s.TryWriteEntities(ctx, []objstore.Check{witness}, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: it.Key, Remove: messages.AttachmentAttrs, Cond: attachmentGuard(it)})
 				if err != nil {
 					return nil, err
 				}

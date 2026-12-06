@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -92,7 +93,7 @@ func TestUnresolvedOnboardingSenderWaitsForInbound(t *testing.T) {
 	if row.Sender != "" || row.PromptedAt != "" || row.UserSub != "" || row.Status != "awaiting_message" {
 		t.Fatalf("unresolved row advanced: %+v", row)
 	}
-	if err := store.PutMessage(xdb, core.Message{
+	if err := messages.PutMessage(xdb, core.Message{
 		ID: "new", ChatJID: chat, Sender: "discord:user/123", Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)

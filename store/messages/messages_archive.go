@@ -1,4 +1,4 @@
-package store
+package messages
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // ArchiveMessageRow is the FULL shape of one archived message: every attribute,
@@ -59,7 +60,7 @@ var deliveryWorkAttrs = []string{"operation", "queued_at", "next_attempt_at", "e
 // rows carry a hand-written `2026-04-02 12:38:47`, the choice is to read them
 // or drop two messages, and the instance has always written UTC.
 func ReadMessageInstant(raw string) (time.Time, error) {
-	for _, layout := range InstantLayouts {
+	for _, layout := range store.InstantLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return t.UTC(), nil
 		}
@@ -85,23 +86,23 @@ type undelivered struct {
 	work     map[string]string
 }
 
-func undeliveredStatus(ctx context.Context, s *Store) (map[string]undelivered, error) {
+func undeliveredStatus(ctx context.Context, s *store.Store) (map[string]undelivered, error) {
 	out := map[string]undelivered{}
 	for _, status := range []string{core.MessageStatusPending, core.MessageStatusFailed} {
 		items, err := s.Obj().Query(ctx, objstore.Query{
-			Entity: MessageDelivery, Partition: status,
+			Entity: store.MessageDelivery, Partition: status,
 		})
 		if err != nil {
 			return nil, fmt.Errorf("read the %s deliveries: %w", status, err)
 		}
 		for _, it := range items {
-			n, err := ParseCount(it.Attrs[AttrDelAttempts])
+			n, err := store.ParseCount(it.Attrs[store.AttrDelAttempts])
 			if err != nil {
 				return nil, fmt.Errorf("%s's attempt count: %w", it.Key.Sort, err)
 			}
 			work := map[string]string{}
 			for _, name := range deliveryWorkAttrs {
-				SetAttr(work, name, it.Attrs[name])
+				store.SetAttr(work, name, it.Attrs[name])
 			}
 			out[it.Key.Sort] = undelivered{status: status, attempts: n, work: work}
 		}
@@ -112,7 +113,7 @@ func undeliveredStatus(ctx context.Context, s *Store) (map[string]undelivered, e
 // ExportMessagesJSONL streams every message to w as JSONL (repo convention:
 // .jl), chat by chat and in position order inside each, so an unchanged
 // database exports the same bytes twice. It answers the row count.
-func ExportMessagesJSONL(ctx context.Context, s *Store, w io.Writer) (int, error) {
+func ExportMessagesJSONL(ctx context.Context, s *store.Store, w io.Writer) (int, error) {
 	status, err := undeliveredStatus(ctx, s)
 	if err != nil {
 		return 0, err
@@ -124,7 +125,7 @@ func ExportMessagesJSONL(ctx context.Context, s *Store, w io.Writer) (int, error
 	enc := json.NewEncoder(w)
 	n := 0
 	for _, jid := range jids {
-		items, err := s.Obj().Query(ctx, objstore.Query{Entity: Messages, Partition: jid})
+		items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Messages, Partition: jid})
 		if err != nil {
 			return n, fmt.Errorf("read %s's messages: %w", jid, err)
 		}
@@ -146,7 +147,7 @@ func ExportMessagesJSONL(ctx context.Context, s *Store, w io.Writer) (int, error
 }
 
 func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
-	ts, id, _ := MsgCoord(it.Key.Sort)
+	ts, id, _ := store.MsgCoord(it.Key.Sort)
 	retryAttrs := map[string]string{}
 	for _, name := range AttachmentAttrs {
 		if value, ok := it.Attrs[name]; ok {
@@ -161,8 +162,8 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 		SenderName:      it.Attrs[attrMsgSenderName],
 		Content:         it.Attrs[AttrMsgContent],
 		Timestamp:       ts,
-		IsFromMe:        it.Attrs[AttrMsgFromMe] == FlagSet,
-		IsBotMessage:    it.Attrs[AttrMsgBot] == FlagSet,
+		IsFromMe:        it.Attrs[AttrMsgFromMe] == store.FlagSet,
+		IsBotMessage:    it.Attrs[store.AttrMsgBot] == store.FlagSet,
 		ForwardedFrom:   it.Attrs[attrMsgForwardedFrom],
 		ReplyToID:       it.Attrs[attrMsgReplyToID],
 		ReplyToText:     it.Attrs[attrMsgReplyToText],
@@ -170,14 +171,14 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 		Topic:           it.Attrs[attrMsgTopic],
 		Title:           it.Attrs[attrMsgTitle],
 		RoutedTo:        it.Attrs[AttrMsgRoutedTo],
-		Verb:            it.Attrs[AttrMsgVerb],
+		Verb:            it.Attrs[store.AttrMsgVerb],
 		Attachments:     it.Attrs[AttrMsgAttachments],
-		Source:          it.Attrs[AttrMsgSource],
-		IsObserved:      it.Attrs[AttrMsgObserved] == FlagSet,
-		TurnID:          it.Attrs[AttrMsgTurnID],
-		PlatformID:      it.Attrs[AttrMsgPlatformID],
+		Source:          it.Attrs[store.AttrMsgSource],
+		IsObserved:      it.Attrs[AttrMsgObserved] == store.FlagSet,
+		TurnID:          it.Attrs[store.AttrMsgTurnID],
+		PlatformID:      it.Attrs[store.AttrMsgPlatformID],
 		ChatName:        it.Attrs[attrMsgChatName],
-		Errored:         it.Attrs[attrMsgErrored] == FlagSet,
+		Errored:         it.Attrs[attrMsgErrored] == store.FlagSet,
 		LinkContext:     it.Attrs[attrMsgLinkContext],
 	}
 }
@@ -194,7 +195,7 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 // streaming tar, so failing here can neither roll back the config already
 // applied nor check the stream up front. Correcting a named row and re-running
 // completes the archive without duplicates.
-func ImportMessagesJSONL(ctx context.Context, s *Store, r io.Reader, batchSize int) (
+func ImportMessagesJSONL(ctx context.Context, s *store.Store, r io.Reader, batchSize int) (
 	imported int, chatJIDs map[string]bool, refused []UnorderableMessage, err error) {
 	if batchSize <= 0 {
 		batchSize = defaultImportBatch
@@ -233,7 +234,7 @@ func ImportMessagesJSONL(ctx context.Context, s *Store, r io.Reader, batchSize i
 	return imported, chatJIDs, refused, berr
 }
 
-func importMessageBatch(ctx context.Context, s *Store, rows []ArchiveMessageRow) (
+func importMessageBatch(ctx context.Context, s *store.Store, rows []ArchiveMessageRow) (
 	int, []UnorderableMessage, error) {
 	var refused []UnorderableMessage
 	rendered := make([][]objstore.Write, 0, len(rows))
@@ -269,7 +270,7 @@ func importMessageBatch(ctx context.Context, s *Store, rows []ArchiveMessageRow)
 			return staged, refused, fmt.Errorf("import message %s: %w", key.Sort, err)
 		}
 		if !committed {
-			return staged, refused, fmt.Errorf("import message %s: %w", key.Sort, ErrRefused)
+			return staged, refused, fmt.Errorf("import message %s: %w", key.Sort, store.ErrRefused)
 		}
 		held[key.Partition][key.Sort] = true
 		staged++
@@ -277,7 +278,7 @@ func importMessageBatch(ctx context.Context, s *Store, rows []ArchiveMessageRow)
 	return staged, refused, nil
 }
 
-func openChatsFor(ctx context.Context, s *Store, chats map[string]bool) (
+func openChatsFor(ctx context.Context, s *store.Store, chats map[string]bool) (
 	map[string]map[string]bool, error) {
 	held := make(map[string]map[string]bool, len(chats))
 	jids := make([]string, 0, len(chats))
@@ -286,20 +287,20 @@ func openChatsFor(ctx context.Context, s *Store, chats map[string]bool) (
 	}
 	sort.Strings(jids)
 	for _, jid := range jids {
-		key, err := ChatKey(jid)
+		key, err := store.ChatKey(jid)
 		if err != nil {
 			return nil, err
 		}
 		// A refusal is a chat that is already open; it must not take the
 		// messages with it, so it rides its own batch.
 		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-			Op: objstore.Put, Entity: Chats, Key: key, Attrs: map[string]string{},
+			Op: objstore.Put, Entity: store.Chats, Key: key, Attrs: map[string]string{},
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}); err != nil {
 			return nil, fmt.Errorf("open the chat %s: %w", jid, err)
 		}
 		items, err := s.Obj().Query(ctx, objstore.Query{
-			Entity: Messages, Partition: jid, Project: []string{},
+			Entity: store.Messages, Partition: jid, Project: []string{},
 		})
 		if err != nil {
 			return nil, fmt.Errorf("read %s's restored messages: %w", jid, err)
@@ -342,7 +343,7 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 	}
 	SetFlag(attrs, AttrMsgObserved, m.IsObserved)
 	writes := []objstore.Write{
-		{Op: objstore.Put, Entity: Messages, Key: key, Attrs: attrs,
+		{Op: objstore.Put, Entity: store.Messages, Key: key, Attrs: attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent}},
 		activityWrite(key, msg),
 	}
@@ -352,7 +353,7 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 	}
 	if counted {
 		if m.IsObserved {
-			feed.Attrs[AttrFeedObserved] = FlagSet
+			feed.Attrs[store.AttrFeedObserved] = store.FlagSet
 		}
 
 		writes = append(writes, feed)
@@ -362,11 +363,11 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 			if !slices.Contains(deliveryWorkAttrs, name) {
 				return nil, fmt.Errorf("unknown delivery work attribute %q", name)
 			}
-			SetAttr(w.Attrs, name, value)
+			store.SetAttr(w.Attrs, name, value)
 		}
 		item := objstore.Item{Attrs: w.Attrs}
 		if m.Status == core.MessageStatusPending || w.Attrs["next_attempt_at"] != "" {
-			if _, err := DeliveryDueAt(item); err != nil {
+			if _, err := store.DeliveryDueAt(item); err != nil {
 				return nil, fmt.Errorf("delivery next_attempt_at: %w", err)
 			}
 		}

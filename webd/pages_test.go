@@ -11,7 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // GET / (handleGroupsPage) renders header + user name.
@@ -188,11 +188,11 @@ func TestXGroups_Partial(t *testing.T) {
 func TestXTopics_Partial(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "m-fresh", ChatJID: "web:main", Content: "recent",
 		Timestamp: time.Now(), Topic: "fresh",
 	})
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "m-old", ChatJID: "web:main",
 		Content:   strings.Repeat("x", 60),
 		Timestamp: time.Now().Add(-72 * time.Hour), Topic: "old",
@@ -222,11 +222,11 @@ func TestXTopics_Partial(t *testing.T) {
 func TestXMessages_Partial(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "u1", ChatJID: "web:main", Content: "hello <world>",
 		Timestamp: time.Now(), Topic: "t",
 	})
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "b1", ChatJID: "web:main", Content: "hi",
 		Timestamp: time.Now(), Topic: "t", BotMsg: true,
 	})

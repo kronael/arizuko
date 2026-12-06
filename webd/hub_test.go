@@ -15,7 +15,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // subscribe wires a channel that receives publishes for folder/topic.
@@ -327,16 +327,16 @@ func TestSlinkStream_Replay(t *testing.T) {
 
 	now := time.Now()
 	// Anchor — the one the client already saw.
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "anchor", ChatJID: "web:main", Content: "anchor",
 		Timestamp: now.Add(-2 * time.Second), Topic: "tt-replay",
 	})
 	// Missed messages after anchor.
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "missed1", ChatJID: "web:main", Content: "missed-user",
 		Timestamp: now.Add(-1 * time.Second), Topic: "tt-replay",
 	})
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "missed2", ChatJID: "web:main", Content: "missed-bot",
 		Timestamp: now, Topic: "tt-replay", BotMsg: true,
 	})

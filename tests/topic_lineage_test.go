@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -66,7 +67,7 @@ func newMCPHarness(t *testing.T, folder string) *mcpHarness {
 		GroupObserveWindow:    s.GroupObserveWindow,
 	}
 	db := ipc.StoreFns{
-		PutMessage:          func(m core.Message) error { return store.PutMessage(s, m) },
+		PutMessage:          func(m core.Message) error { return messages.PutMessage(s, m) },
 		DefaultFolderForJID: s.DefaultFolderForJID,
 		// 5/33-paths-roles: authz is auth.Authorize on the ACTUAL target scope. The harness folder is
 		// delegated admin over its OWN subtree (granted below), so it manages itself and

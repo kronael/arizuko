@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // scanPage is how many rows one read of a scan asks the store for.
@@ -28,7 +29,7 @@ type ScannedMessage struct {
 }
 
 var scanProjection = []string{
-	store.AttrMsgContent, store.AttrMsgSender, store.AttrMsgRoutedTo, store.AttrMsgFromMe, store.AttrMsgBot,
+	messages.AttrMsgContent, messages.AttrMsgSender, messages.AttrMsgRoutedTo, messages.AttrMsgFromMe, store.AttrMsgBot,
 }
 
 func scannedFrom(it objstore.Item) (ScannedMessage, error) {
@@ -37,7 +38,7 @@ func scannedFrom(it objstore.Item) (ScannedMessage, error) {
 		return ScannedMessage{}, fmt.Errorf("%q in %s is not a message position, so a search "+
 			"has no instant to order or filter it by", it.Key.Sort, it.Key.Partition)
 	}
-	ts, err := store.ReadMessageInstant(stamp)
+	ts, err := messages.ReadMessageInstant(stamp)
 	if err != nil {
 		return ScannedMessage{}, fmt.Errorf("the position %q in %s: %w",
 			it.Key.Sort, it.Key.Partition, err)
@@ -46,10 +47,10 @@ func scannedFrom(it objstore.Item) (ScannedMessage, error) {
 		ChatJID:   it.Key.Partition,
 		Sort:      it.Key.Sort,
 		Timestamp: ts,
-		Sender:    it.Attrs[store.AttrMsgSender],
-		RoutedTo:  it.Attrs[store.AttrMsgRoutedTo],
-		Content:   it.Attrs[store.AttrMsgContent],
-		FromMe:    it.Attrs[store.AttrMsgFromMe] == store.FlagSet,
+		Sender:    it.Attrs[messages.AttrMsgSender],
+		RoutedTo:  it.Attrs[messages.AttrMsgRoutedTo],
+		Content:   it.Attrs[messages.AttrMsgContent],
+		FromMe:    it.Attrs[messages.AttrMsgFromMe] == store.FlagSet,
 		BotMsg:    it.Attrs[store.AttrMsgBot] == store.FlagSet,
 	}, nil
 }

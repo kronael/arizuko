@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -30,9 +30,9 @@ func (l *Loop) continuationCount(tc TurnContext) (int, error) {
 			if message.Topic != tc.Topic {
 				continue
 			}
-			if strings.HasPrefix(message.ID, core.CheckpointPrefix) && message.BotMsg && message.Sender == store.SystemSender {
+			if strings.HasPrefix(message.ID, core.CheckpointPrefix) && message.BotMsg && message.Sender == messages.SystemSender {
 				count++
-			} else if !message.BotMsg && !message.FromMe && !slices.Contains(store.SyntheticSenders, message.Sender) {
+			} else if !message.BotMsg && !message.FromMe && !slices.Contains(messages.SyntheticSenders, message.Sender) {
 				return count, nil
 			}
 		}
@@ -70,14 +70,14 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 		finishTurnLocked(l.db, l.deliver, tc.TurnID, endDone)
 		return nil
 	}
-	message, exists := store.MessageByID(l.db.Store, tc.ChatJID, id)
+	message, exists := messages.MessageByID(l.db.Store, tc.ChatJID, id)
 	if !exists {
 		input, err := turns.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
 		if err != nil {
 			return err
 		}
 		message = core.Message{ID: id, ChatJID: tc.ChatJID,
-			Sender: store.SystemSender, BotMsg: true, Topic: tc.Topic,
+			Sender: messages.SystemSender, BotMsg: true, Topic: tc.Topic,
 			Timestamp: l.q.now(), Verb: "message",
 			Content: "[continuation] Continue the work in this same session from your last progress summary and work notes. Finish the remaining work."}
 		for _, source := range input {
@@ -87,7 +87,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 		if err := l.db.PutMessage(message); err != nil {
 			return err
 		}
-		message, exists = store.MessageByID(l.db.Store, tc.ChatJID, id)
+		message, exists = messages.MessageByID(l.db.Store, tc.ChatJID, id)
 		if !exists {
 			return fmt.Errorf("checkpoint input %s disappeared", id)
 		}

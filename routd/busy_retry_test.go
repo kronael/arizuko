@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -32,7 +33,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	saved, ok := turns.TurnContextOf(db.Store, input.ID)
 	if !ok || saved.State != store.TurnPendingRetry || saved.RetryCount != 1 ||
 		saved.NextAttemptAt != now.Add(30*time.Second) || len(saved.InputKeys) != 1 ||
-		db.GetAgentCursor(jid) != saved.InputLast || saved.InputLast != store.MessageCursor(input) {
+		db.GetAgentCursor(jid) != saved.InputLast || saved.InputLast != messages.MessageCursor(input) {
 		t.Fatalf("busy did not defer input: %+v cursor=%q", saved, db.GetAgentCursor(jid))
 	}
 	if err := db.PutMessage(core.Message{ID: "later", ChatJID: jid, Sender: "user", Content: "next question", Timestamp: now.Add(time.Second)}); err != nil {

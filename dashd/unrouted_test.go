@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func seedInbound(t *testing.T, db objstore.Store, id, jid, sender string, at time.Time) {
@@ -25,7 +26,7 @@ func seedInbound(t *testing.T, db objstore.Store, id, jid, sender string, at tim
 // indexes the dashboard reads.
 func seedRoutdMessage(t *testing.T, db objstore.Store, m core.Message) {
 	t.Helper()
-	if err := store.PutMessage(store.NewOver(db), m); err != nil {
+	if err := messages.PutMessage(store.NewOver(db), m); err != nil {
 		t.Fatalf("seed message %s: %v", m.ID, err)
 	}
 }

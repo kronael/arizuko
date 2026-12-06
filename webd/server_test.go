@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -53,7 +54,7 @@ func newMockRouterWithStore(st *store.Store) *mockRouter {
 		// produces "...T10:15:47Z", which string-compares as > "...T10:15:47.nnnZ"
 		// because 'Z' (90) > '.' (46), breaking timestamp < ? queries.
 		if m.st != nil {
-			_ = store.PutMessage(m.st, core.Message{
+			_ = messages.PutMessage(m.st, core.Message{
 				ID:        msg.ID,
 				ChatJID:   msg.ChatJID,
 				Sender:    msg.Sender,

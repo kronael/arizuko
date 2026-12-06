@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -31,7 +32,7 @@ func openTurnRaw(t *testing.T) (*store.Store, objstore.Store) {
 func putInput(t *testing.T, s *store.Store, jid, id string, at time.Time, bot bool) core.Message {
 	t.Helper()
 	m := core.Message{ID: id, ChatJID: jid, Sender: "u", Content: "q", Timestamp: at, BotMsg: bot}
-	if err := store.PutMessage(s, m); err != nil {
+	if err := messages.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	return m

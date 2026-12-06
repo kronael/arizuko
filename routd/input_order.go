@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -35,7 +36,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 			oldest = msgs[0]
 		}
 	}
-	cursors, err := l.db.InputCursorsBefore(context.Background(), store.MessageCursor(first))
+	cursors, err := l.db.InputCursorsBefore(context.Background(), messages.MessageCursor(first))
 	if err != nil {
 		return core.Message{}, err
 	}
@@ -50,7 +51,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 		}
 		for i, msg := range msgs {
 			admitted := slices.ContainsFunc(admittedTurns, func(tc TurnContext) bool {
-				return tc.State == store.TurnRunning && !tc.RunReturned && tc.ChatJID == jid && tc.InputLast >= store.MessageCursor(msg)
+				return tc.State == store.TurnRunning && !tc.RunReturned && tc.ChatJID == jid && tc.InputLast >= messages.MessageCursor(msg)
 			})
 			if !msg.BotMsg && !admitted && batch.rows[i].ok && batch.rows[i].Folder == folder &&
 				!l.q.isTopicHeldByOther(workKey, folder, msg.Topic) && (oldest.ID == "" || modelInputBefore(msg, oldest)) {
@@ -72,7 +73,7 @@ func modelInputBefore(a, b core.Message) bool {
 }
 
 func (l *Loop) pendingBatch(jid, cursor string, limit int) ([]core.Message, batchResolution, error) {
-	msgs, err := store.NewMessagesForChat(context.Background(), l.db.Store, jid, cursor, limit)
+	msgs, err := messages.NewMessagesForChat(context.Background(), l.db.Store, jid, cursor, limit)
 	if err != nil || newestUserIdx(msgs) < 0 {
 		return msgs, batchResolution{}, err
 	}

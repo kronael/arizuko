@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -87,11 +88,11 @@ func TestDeferredTurnGuards(t *testing.T) {
 	ctx := context.Background()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := store.AppendMessage(s, core.Message{ID: "one", ChatJID: "web:1", Timestamp: now, Content: "input"})
+	msg, err := messages.AppendMessage(s, core.Message{ID: "one", ChatJID: "web:1", Timestamp: now, Content: "input"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := store.MessageKeyOf(msg)
+	key, err := messages.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +103,7 @@ func TestDeferredTurnGuards(t *testing.T) {
 	if !ok {
 		t.Fatal("missing turn")
 	}
-	tc.InputLast = store.MessageCursor(msg)
+	tc.InputLast = messages.MessageCursor(msg)
 	tc.InputKeys = []objstore.Key{key}
 	tc.NextAttemptAt = now.Add(time.Hour)
 	tc.FailureCause = "failure"
@@ -151,16 +152,16 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := store.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:pending", Timestamp: now})
+	msg, err := messages.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:pending", Timestamp: now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := store.MessageKeyOf(msg)
+	key, err := messages.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tc := TurnContext{TurnID: "pending", Folder: "demo", ChatJID: msg.ChatJID,
-		InputLast: store.MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now,
+		InputLast: messages.MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now,
 		RetryCount: 3, FailureCause: "ignored", ReturnTo: "web:return"}
 	wrong := store.MsgStamp(core.TS(now), "wrong")
 	if ok, err := SavePendingTurn(ctx, s, tc, wrong); err != nil || ok {
@@ -310,16 +311,16 @@ func TestControlledFinishGuards(t *testing.T) {
 		t.Fatalf("duplicate finish: %v %v", ok, err)
 	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := store.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:cancel", Timestamp: now})
+	msg, err := messages.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:cancel", Timestamp: now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := store.MessageKeyOf(msg)
+	key, err := messages.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	pending := TurnContext{TurnID: "cancel", Folder: "demo", ChatJID: msg.ChatJID,
-		InputLast: store.MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now}
+		InputLast: messages.MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now}
 	if ok, err := SavePendingTurn(ctx, s, pending, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
@@ -350,7 +351,7 @@ func TestDeferredTurnCursorNeverRewinds(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := store.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:cursor", Timestamp: now})
+	msg, err := messages.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:cursor", Timestamp: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +359,7 @@ func TestDeferredTurnCursorNeverRewinds(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := TurnContextOf(s, "cursor")
-	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
+	tc.InputLast, tc.NextAttemptAt = messages.MessageCursor(msg), now.Add(time.Hour)
 	prior := store.MsgStamp(core.TS(now.Add(time.Minute)), "later")
 	if err := s.SetAgentCursor(msg.ChatJID, prior); err != nil {
 		t.Fatal(err)
@@ -375,7 +376,7 @@ func TestControlledAdmissionGuards(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	if _, err := store.AppendMessage(s, core.Message{ID: "last", ChatJID: "web:admit", Timestamp: now}); err != nil {
+	if _, err := messages.AppendMessage(s, core.Message{ID: "last", ChatJID: "web:admit", Timestamp: now}); err != nil {
 		t.Fatal(err)
 	}
 	before := TurnControlState{Phase: "open", Episode: "one", NextProbeAt: now}
@@ -453,21 +454,21 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := store.AppendMessage(s, core.Message{ID: "input", ChatJID: "telegram:save", Timestamp: now, Content: "original", Attachments: `[{"url":"original"}]`})
+	input, err := messages.AppendMessage(s, core.Message{ID: "input", ChatJID: "telegram:save", Timestamp: now, Content: "original", Attachments: `[{"url":"original"}]`})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ambient, err := store.AppendMessage(s, core.Message{ID: "ambient", ChatJID: "web:save", Timestamp: now.Add(-time.Minute), Content: "context"})
+	ambient, err := messages.AppendMessage(s, core.Message{ID: "ambient", ChatJID: "web:save", Timestamp: now.Add(-time.Minute), Content: "context"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	inputKey, _ := store.MessageKeyOf(input)
-	ambientKey, _ := store.MessageKeyOf(ambient)
+	inputKey, _ := messages.MessageKeyOf(input)
+	ambientKey, _ := messages.MessageKeyOf(ambient)
 	if ok, err := OpenTurnContext(s, "saved", "demo", "topic", input.ChatJID, "sender", "web:return", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := TurnContextOf(s, "saved")
-	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(input), now.Add(time.Hour)
+	tc.InputLast, tc.NextAttemptAt = messages.MessageCursor(input), now.Add(time.Hour)
 	tc.InputKeys, tc.AmbientKeys = []objstore.Key{inputKey}, []objstore.Key{ambientKey}
 	control := TurnControlState{Phase: "open", Episode: "one"}
 	if ok, err := WriteTurnControl(ctx, s, nil, control); err != nil || !ok {
@@ -523,7 +524,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := store.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:guards", Timestamp: now})
+	msg, err := messages.AppendMessage(s, core.Message{ID: "input", ChatJID: "web:guards", Timestamp: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -531,7 +532,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := TurnContextOf(s, "guards")
-	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
+	tc.InputLast, tc.NextAttemptAt = messages.MessageCursor(msg), now.Add(time.Hour)
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, PriorCursor: store.MsgStamp(core.TS(now), "wrong")}); err != nil || ok {
 		t.Fatalf("cursor guard: %v %v", ok, err)
 	}

@@ -6,8 +6,8 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // Only a person's message or mention rides engagement, on every channel. Every
@@ -115,7 +115,7 @@ func TestEngagementVerb_AReplyToABotRowOnAPRIsStillAMention(t *testing.T) {
 			t.Fatalf("ingress status %d: %s", rec.Code, rec.Body.String())
 		}
 		appendAccepted(t, srv, jid)
-		seen, ok := store.MessageByID(db.Store, jid, c.id)
+		seen, ok := messages.MessageByID(db.Store, jid, c.id)
 		if !ok || (seen.Verb == "mention") != c.mention {
 			t.Errorf("%s: classified %+v want mention=%v", c.id, seen, c.mention)
 		}

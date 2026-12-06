@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // msgAt parses a fixture day. Timestamps reach messages.timestamp through
@@ -129,7 +130,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 		{ID: "m2", ChatJID: "web:atlas", Sender: "user1", Content: "world",
 			Timestamp: msgAt(t, "2026-01-02"), Topic: "general", RoutedTo: "atlas"},
 	} {
-		if err := store.PutMessage(srcMsgs, m); err != nil {
+		if err := messages.PutMessage(srcMsgs, m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -229,7 +230,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	if n != 2 {
 		t.Errorf("messages after restore = %d, want 2", n)
 	}
-	restoredMsg, ok := store.MessageByID(dstMsgs, "web:atlas", "m1")
+	restoredMsg, ok := messages.MessageByID(dstMsgs, "web:atlas", "m1")
 	if !ok {
 		t.Fatal("the restored message is gone")
 	}

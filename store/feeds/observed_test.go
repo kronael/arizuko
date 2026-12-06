@@ -9,13 +9,14 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // observe puts a message and records it as ambient context for a folder — the
 // pair the poll loop performs when a route resolves to `folder?observe`.
 func observe(t *testing.T, s *store.Store, folder string, m core.Message) core.Message {
 	t.Helper()
-	if err := store.PutMessage(s, m); err != nil {
+	if err := messages.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	if err := MarkMessagesObserved(context.Background(), s, folder, []core.Message{m}); err != nil {
@@ -235,7 +236,7 @@ func TestObservedSince_OwnReplyCountsAgainstTheWindow(t *testing.T) {
 	reply := func(id, folder, content string, at time.Time) {
 		m := core.Message{ID: id, ChatJID: "telegram:1", Sender: folder, Content: content,
 			Timestamp: at, RoutedTo: folder, BotMsg: true, FromMe: true, Topic: "232"}
-		if err := store.PutMessage(s, m); err != nil {
+		if err := messages.PutMessage(s, m); err != nil {
 			t.Fatal(err)
 		}
 	}

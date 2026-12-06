@@ -1,4 +1,4 @@
-package store
+package messages
 
 import (
 	"context"
@@ -6,9 +6,11 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
-func acceptRow(t *testing.T, s *Store, jid, id string, at time.Time) bool {
+func acceptRow(t *testing.T, s *store.Store, jid, id string, at time.Time) bool {
 	t.Helper()
 	ok, err := PutInbound(context.Background(), s, InboundRow{ChatJID: jid, ID: id, ReceivedAt: at, Body: id})
 	if err != nil {
@@ -17,7 +19,7 @@ func acceptRow(t *testing.T, s *Store, jid, id string, at time.Time) bool {
 	return ok
 }
 
-func inboundIDs(t *testing.T, s *Store, jid string) []string {
+func inboundIDs(t *testing.T, s *store.Store, jid string) []string {
 	t.Helper()
 	rows, err := InboundRows(context.Background(), s, jid)
 	if err != nil {
@@ -33,7 +35,7 @@ func inboundIDs(t *testing.T, s *Store, jid string) []string {
 // A chat's accepted rows come back in the order routd received them, and a
 // chat whose jid is a prefix of another's does not read the other's rows.
 func TestInboundRowsAreOneChatsInArrivalOrder(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	now := time.Now().UTC()
 	acceptRow(t, s, "slack:T/C", "z-first", now)
 	acceptRow(t, s, "slack:T/C", "a-second", now.Add(time.Millisecond))
@@ -51,7 +53,7 @@ func TestInboundRowsAreOneChatsInArrivalOrder(t *testing.T) {
 // A repeated id is refused while the first row waits, so one delivery sent
 // twice is one row.
 func TestInboundRefusesARepeatedID(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	now := time.Now().UTC()
 	if !acceptRow(t, s, "web:a", "m1", now) {
 		t.Fatal("the first row was refused")
@@ -68,7 +70,7 @@ func TestInboundRefusesARepeatedID(t *testing.T) {
 // The append takes the accepted row with it, and an id that is already stored
 // takes the row and leaves the stored message as it was.
 func TestAppendInboundRemovesTheAcceptedRow(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
 	const jid = "web:a"
@@ -97,7 +99,7 @@ func TestAppendInboundRemovesTheAcceptedRow(t *testing.T) {
 // The chat flag rides the append: the sender's statement is stored, a sender
 // that states none leaves it, and a stated false clears it.
 func TestAppendInboundWritesTheStatedChatFlag(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	now := time.Now().UTC()
 	const jid = "telegram:group/1"

@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 type socialCall struct {
@@ -116,15 +117,15 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 	}
 
 	db := ipc.StoreFns{
-		PutMessage:          func(m core.Message) error { return store.PutMessage(s, m) },
+		PutMessage:          func(m core.Message) error { return messages.PutMessage(s, m) },
 		DefaultFolderForJID: defaultFolder,
 		GetTask:             s.GetTask,
 		ListTasks:           s.ListTasks,
 		MessagesBefore: func(jid string, before time.Time, limit int) ([]core.Message, error) {
-			return store.MessagesBefore(s, jid, before, limit)
+			return messages.MessagesBefore(s, jid, before, limit)
 		},
 		MessagesByThread: func(jid, topic string, before time.Time, limit int) ([]core.Message, error) {
-			return store.MessagesByThread(s, jid, topic, before, limit)
+			return messages.MessagesByThread(s, jid, topic, before, limit)
 		},
 		FindMessages: routd.OpenOver(s.Obj()).FindMessages,
 	}
@@ -304,7 +305,7 @@ func TestMCP_FindMessagesEmpty(t *testing.T) {
 
 func TestMCP_MessageInspection(t *testing.T) {
 	h := newFullMCPHarness(t, "hq")
-	if err := store.PutMessage(h.S, core.Message{
+	if err := messages.PutMessage(h.S, core.Message{
 		ID: "m1", ChatJID: "telegram:42", Sender: "u1", Name: "U1",
 		Content: "hello world", Timestamp: time.Now(),
 	}); err != nil {

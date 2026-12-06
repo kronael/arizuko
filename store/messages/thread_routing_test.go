@@ -1,4 +1,4 @@
-package store
+package messages
 
 import (
 	"context"
@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestMessageQueries_WithRoutedTo(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestMessageQueries_WithRoutedTo(t *testing.T) {
 }
 
 func TestMessageQueries_WithTopic(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +143,7 @@ func TestMessageQueries_WithTopic(t *testing.T) {
 }
 
 func TestTopicByMessageID(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestTopicByMessageID(t *testing.T) {
 }
 
 func TestTopicByMessageID_NoTopic(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +195,7 @@ func TestTopicByMessageID_NoTopic(t *testing.T) {
 }
 
 func TestTopicByMessageID_NotFound(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +208,7 @@ func TestTopicByMessageID_NotFound(t *testing.T) {
 }
 
 func TestRoutedToByMessageID_Found(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +235,7 @@ func TestRoutedToByMessageID_Found(t *testing.T) {
 }
 
 func TestRoutedToByMessageID_Empty(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +261,7 @@ func TestRoutedToByMessageID_Empty(t *testing.T) {
 }
 
 func TestRoutedToByMessageID_NotFound(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func TestRoutedToByMessageID_NotFound(t *testing.T) {
 }
 
 func TestNewMessagesForChat_PreservesRoutedToAndTopic(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -764,11 +765,11 @@ func TestHandleChatTokenHistory_WithMessages(t *testing.T) {
 	tok := seedChatToken(t, st, "main")
 
 	now := time.Now()
-	store.PutMessage(st, core.Message{
+	messages.PutMessage(st, core.Message{
 		ID: "m1", ChatJID: "web:main", Content: "first",
 		Timestamp: now.Add(-2 * time.Second), Topic: "mytopic",
 	})
-	store.PutMessage(st, core.Message{
+	messages.PutMessage(st, core.Message{
 		ID: "m2", ChatJID: "web:main", Content: "second",
 		Timestamp: now.Add(-time.Second), Topic: "mytopic", BotMsg: true,
 	})

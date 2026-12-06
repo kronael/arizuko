@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // FolderActivity answers how many messages one folder holds and when it last
@@ -38,7 +39,7 @@ func MarkMessagesObserved(ctx context.Context, s *store.Store, folder string,
 		return errors.New("messages cannot be observed into no folder")
 	}
 	for _, m := range msgs {
-		msgKey, err := store.MessageKeyOf(m)
+		msgKey, err := messages.MessageKeyOf(m)
 		if err != nil {
 			return err
 		}
@@ -55,12 +56,12 @@ func MarkMessagesObserved(ctx context.Context, s *store.Store, folder string,
 			if !ok {
 				return fmt.Errorf("observe message %s: %w", m.ID, store.ErrRefused)
 			}
-			from := item.Attrs[store.AttrMsgRoutedTo]
+			from := item.Attrs[messages.AttrMsgRoutedTo]
 			writes := []objstore.Write{{
 				Op: objstore.Update, Entity: store.Messages, Key: msgKey,
-				Attrs: map[string]string{store.AttrMsgRoutedTo: folder, store.AttrMsgObserved: store.FlagSet},
+				Attrs: map[string]string{messages.AttrMsgRoutedTo: folder, messages.AttrMsgObserved: store.FlagSet},
 				Cond: objstore.Cond{Where: []objstore.Cmp{
-					store.AttrIs(store.AttrMsgRoutedTo, from),
+					store.AttrIs(messages.AttrMsgRoutedTo, from),
 				}},
 			}}
 			if from == folder {
@@ -77,7 +78,7 @@ func MarkMessagesObserved(ctx context.Context, s *store.Store, folder string,
 						objstore.Write{Op: objstore.Delete, Entity: store.MessageFolders, Key: oldKey})
 				}
 				attrs := map[string]string{store.AttrFeedChatJID: m.ChatJID, store.AttrFeedObserved: store.FlagSet}
-				store.SetAttr(attrs, store.AttrFeedSender, item.Attrs[store.AttrMsgSender])
+				store.SetAttr(attrs, store.AttrFeedSender, item.Attrs[messages.AttrMsgSender])
 				store.SetAttr(attrs, store.AttrFeedBot, item.Attrs[store.AttrMsgBot])
 				writes = append(writes, objstore.Write{
 					Op: objstore.Put, Entity: store.MessageFolders, Key: feedKey, Attrs: attrs,
@@ -163,7 +164,7 @@ func ObservedSince(ctx context.Context, s *store.Store, folder, cursor string, m
 		if core.IsScheduledSender(it.Attrs[store.AttrFeedSender]) {
 			continue
 		}
-		m, ok, err := store.MessageBehind(ctx, s, it, store.AttrFeedChatJID)
+		m, ok, err := messages.MessageBehind(ctx, s, it, store.AttrFeedChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -176,5 +177,5 @@ func ObservedSince(ctx context.Context, s *store.Store, folder, cursor string, m
 		chars += len(m.Content)
 		out = append(out, m)
 	}
-	return store.Reversed(out), nil
+	return messages.Reversed(out), nil
 }

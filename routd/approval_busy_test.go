@@ -13,7 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 type approvalBusyRunner struct {
@@ -79,7 +79,7 @@ func TestApprovalIngressWhileChatIsBusy(t *testing.T) {
 						t.Fatal(rec.Body.String())
 					}
 					awaitCond(t, "the chat's worker did not take "+id, func() bool {
-						rows, err := store.InboundRows(context.Background(), db.Store, jid)
+						rows, err := messages.InboundRows(context.Background(), db.Store, jid)
 						return err == nil && len(rows) == 0
 					})
 				}
@@ -123,12 +123,12 @@ func TestApprovalIngressWhileChatIsBusy(t *testing.T) {
 					t.Fatal("verdict advanced past unread ordinary messages")
 				}
 				for _, id := range []string{"before", "after"} {
-					if _, ok := store.MessageByID(db.Store, jid, id); !ok {
+					if _, ok := messages.MessageByID(db.Store, jid, id); !ok {
 						t.Fatalf("ordinary message %s lost", id)
 					}
 				}
 				for _, id := range []string{"refused", "press", "repeat"} {
-					if _, ok := store.MessageByID(db.Store, jid, id); ok {
+					if _, ok := messages.MessageByID(db.Store, jid, id); ok {
 						t.Fatalf("consumed verdict %s enters turn feed", id)
 					}
 				}

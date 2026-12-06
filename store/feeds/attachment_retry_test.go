@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -26,7 +27,7 @@ func TestAttachmentRetryExactDueAndFence(t *testing.T) {
 	b.ChatJID = "two"
 	b.Content = "two"
 	for _, m := range []core.Message{a, b} {
-		if err := store.PutMessage(s, m); err != nil {
+		if err := messages.PutMessage(s, m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,7 +86,7 @@ func TestAttachmentRetryArchive(t *testing.T) {
 	failed.ID = "failed"
 	failed.Timestamp = now.Add(time.Second)
 	for _, m := range []core.Message{pending, failed} {
-		if err := store.PutMessage(src, m); err != nil {
+		if err := messages.PutMessage(src, m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -103,10 +104,10 @@ func TestAttachmentRetryArchive(t *testing.T) {
 		}
 	}
 	var buf bytes.Buffer
-	if _, err := store.ExportMessagesJSONL(ctx, src, &buf); err != nil {
+	if _, err := messages.ExportMessagesJSONL(ctx, src, &buf); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, refused, err := store.ImportMessagesJSONL(ctx, dst, &buf, 0); err != nil || len(refused) != 0 {
+	if _, _, refused, err := messages.ImportMessagesJSONL(ctx, dst, &buf, 0); err != nil || len(refused) != 0 {
 		t.Fatalf("import: %v %v", refused, err)
 	}
 	got, _, err := ReadAttachmentRetry(ctx, dst, failed)
@@ -125,7 +126,7 @@ func TestAttachmentRetryObservedRevision(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	m := core.Message{ID: "one", ChatJID: "chat", Sender: "user", Content: "input", Timestamp: now, Attachments: "[]"}
-	if err := store.PutMessage(s, m); err != nil {
+	if err := messages.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 	stale, _, err := ReadAttachmentRetry(ctx, s, m)
@@ -153,7 +154,7 @@ func (r *attachmentOwnerRace) Query(ctx context.Context, q objstore.Query) ([]ob
 	rows, err := r.Store.Query(ctx, q)
 	if q.Entity == store.TurnContexts && !r.fired {
 		r.fired = true
-		admission := &turns.TurnAdmission{InputLast: store.MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
+		admission := &turns.TurnAdmission{InputLast: messages.MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
 		var ok bool
 		ok, r.err = turns.OpenTurnContext(r.owner, "turn", "demo", "", r.message.ChatJID, r.message.Sender, "", admission)
 		if r.err == nil && !ok {
@@ -169,7 +170,7 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	msg := core.Message{ID: "owned", ChatJID: "chat", Sender: "user", Content: "input", Timestamp: now, Attachments: "[]"}
-	if err := store.PutMessage(s, msg); err != nil {
+	if err := messages.PutMessage(s, msg); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -183,7 +184,7 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 	if ok, err := DeferAttachments(ctx, s, snapshot, decision, ""); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	if err := s.SetAgentCursor(msg.ChatJID, store.MessageCursor(msg)); err != nil {
+	if err := s.SetAgentCursor(msg.ChatJID, messages.MessageCursor(msg)); err != nil {
 		t.Fatal(err)
 	}
 	race := &attachmentOwnerRace{Store: s.Obj(), owner: s, message: msg, key: snapshot.Observed.Key}
@@ -206,7 +207,7 @@ func TestAttachmentRetryDueKeepsSameIDAcrossChats(t *testing.T) {
 	now := time.Now().UTC()
 	for _, chat := range []string{"one", "two"} {
 		msg := core.Message{ID: "same", ChatJID: chat, Sender: "user", Timestamp: now, Attachments: "[]"}
-		if err := store.PutMessage(s, msg); err != nil {
+		if err := messages.PutMessage(s, msg); err != nil {
 			t.Fatal(err)
 		}
 		snap, _, err := ReadAttachmentRetry(ctx, s, msg)
@@ -231,12 +232,12 @@ func TestAttachmentRetryBoundedAndRestart(t *testing.T) {
 	var dueMsg core.Message
 	for i := range 41 {
 		msg := core.Message{ID: fmt.Sprintf("m%d", i), ChatJID: "chat", Sender: "user", Timestamp: now, Attachments: "[]"}
-		stored, err := store.AppendMessage(s, msg)
+		stored, err := messages.AppendMessage(s, msg)
 		if err != nil {
 			t.Fatal(err)
 		}
 		snap, found, err := ReadAttachmentRetry(ctx, s, msg)
-		if err != nil || !found || snap.Observed.Key.Sort != store.MessageCursor(stored) {
+		if err != nil || !found || snap.Observed.Key.Sort != messages.MessageCursor(stored) {
 			t.Fatalf("coordinate: %+v %v", snap, err)
 		}
 		next := now.Add(time.Hour)
@@ -264,9 +265,9 @@ func TestAttachmentRetryObservedPayload(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
-	for _, attr := range []string{store.AttrMsgContent, store.AttrMsgAttachments} {
+	for _, attr := range []string{messages.AttrMsgContent, messages.AttrMsgAttachments} {
 		msg := core.Message{ID: attr, ChatJID: "chat", Sender: "user", Content: "input", Timestamp: time.Now().UTC(), Attachments: "[]"}
-		if err := store.PutMessage(s, msg); err != nil {
+		if err := messages.PutMessage(s, msg); err != nil {
 			t.Fatal(err)
 		}
 		stale, _, err := ReadAttachmentRetry(ctx, s, msg)
@@ -292,14 +293,14 @@ func TestAttachmentRetryRejectsPartialState(t *testing.T) {
 	defer s.Close()
 	ctx := context.Background()
 	msg := core.Message{ID: "partial", ChatJID: "chat", Timestamp: time.Now().UTC(), Attachments: "[]"}
-	if err := store.PutMessage(s, msg); err != nil {
+	if err := messages.PutMessage(s, msg); err != nil {
 		t.Fatal(err)
 	}
-	key, err := store.MessageKeyOf(msg)
+	key, err := messages.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: key, Attrs: map[string]string{store.AttachmentFailures: "0"}}); err != nil || !ok {
+	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: key, Attrs: map[string]string{messages.AttachmentFailures: "0"}}); err != nil || !ok {
 		t.Fatalf("seed: %v %v", ok, err)
 	}
 	if _, _, err := ReadAttachmentRetry(ctx, s, msg); err == nil {
@@ -317,7 +318,7 @@ func TestEnrichMessage(t *testing.T) {
 		ID: "enr1", ChatJID: "tg:1", Sender: "user",
 		Content: "[Voice message]", Timestamp: now, Attachments: atts,
 	}
-	if err := store.PutMessage(s, m); err != nil {
+	if err := messages.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
 
@@ -329,7 +330,7 @@ func TestEnrichMessage(t *testing.T) {
 		t.Fatalf("complete: %v %v", ok, err)
 	}
 
-	msgs, err := store.NewMessagesForChat(context.Background(), s, "tg:1", "", 10)
+	msgs, err := messages.NewMessagesForChat(context.Background(), s, "tg:1", "", 10)
 	if err != nil {
 		t.Fatal(err)
 	}

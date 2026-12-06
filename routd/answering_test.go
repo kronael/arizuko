@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -197,7 +198,7 @@ func TestAnswering_SyntheticSendersAreNotPeopleWaiting(t *testing.T) {
 		{Match: "platform=telegram", Target: "demo"},
 	}})
 	now := time.Now().UTC()
-	for i, sender := range store.SyntheticSenders {
+	for i, sender := range messages.SyntheticSenders {
 		if err := db.PutMessage(core.Message{
 			ID: core.MsgID(sender), ChatJID: "telegram:user/" + sender,
 			Sender: sender, Content: "auto", Timestamp: now.Add(-time.Duration(i) * time.Minute),
@@ -213,12 +214,12 @@ func TestAnswering_SyntheticSendersAreNotPeopleWaiting(t *testing.T) {
 	// A person in the same chat IS waiting, so the filter is on the sender and
 	// not on the chat.
 	if err := db.PutMessage(core.Message{ID: "p1",
-		ChatJID: "telegram:user/" + store.SystemSender, Sender: "telegram:user/9",
+		ChatJID: "telegram:user/" + messages.SystemSender, Sender: "telegram:user/9",
 		Content: "and me?", Timestamp: now, Verb: "message"}); err != nil {
 		t.Fatal(err)
 	}
 	_, out := getAnswering(t, h, "")
-	if _, ok := waitingFor(out, "telegram:user/"+store.SystemSender); !ok {
+	if _, ok := waitingFor(out, "telegram:user/"+messages.SystemSender); !ok {
 		t.Errorf("a person in a chat that also carries synthetic rows is not listed: %+v",
 			out.Waiting)
 	}

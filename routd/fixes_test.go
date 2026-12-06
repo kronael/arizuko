@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -329,14 +330,14 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
 	}
-	if store.TurnHasBotReply(db.Store, "slack:T/C/U", "t1") {
+	if messages.TurnHasBotReply(db.Store, "slack:T/C/U", "t1") {
 		t.Fatal("a ⏳ status row counted as the reply — the agent's answer would be swallowed")
 	}
 	// A genuine reply row DOES count.
 	_ = feeds.PutOutbound(context.Background(), db.Store, core.Message{
 		ID: "r1", ChatJID: "slack:T/C/U", Sender: "demo", Content: "the answer",
 		BotMsg: true, FromMe: true, Verb: "reply", TurnID: "t1", Timestamp: time.Now()}, core.MessageStatusSent)
-	if !store.TurnHasBotReply(db.Store, "slack:T/C/U", "t1") {
+	if !messages.TurnHasBotReply(db.Store, "slack:T/C/U", "t1") {
 		t.Fatal("a real reply row must count as the bot reply")
 	}
 }
@@ -561,7 +562,7 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	row, _ := store.LastStatusRow(db.Store, "slack:T/C/U", "r2")
+	row, _ := messages.LastStatusRow(db.Store, "slack:T/C/U", "r2")
 	if len(dl.sends) != 1 || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request", retry: 9}) {
 		t.Fatalf("expected retry exhausted notice, got %+v", dl.sends)
 	}
@@ -682,7 +683,7 @@ func TestReactionTopicInheritance(t *testing.T) {
 	appendAccepted(t, srv, "slack:T/C/U")
 
 	var topic string
-	react, _ := store.MessageByID(db.Store, "slack:T/C/U", "react")
+	react, _ := messages.MessageByID(db.Store, "slack:T/C/U", "react")
 	topic = react.Topic
 	if topic != "deploy" {
 		t.Fatalf("reaction topic=%q want deploy (inherited from parent)", topic)
@@ -993,7 +994,7 @@ func TestUnsetTextFieldsReadAsEmpty(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, jid, "", 200)
+	msgs, err := messages.NewMessagesForChat(context.Background(), db.Store, jid, "", 200)
 	if err != nil {
 		t.Fatalf("an unset field aborted the read (the poll-killer): %v", err)
 	}
@@ -1002,11 +1003,11 @@ func TestUnsetTextFieldsReadAsEmpty(t *testing.T) {
 	}
 	// The cursor the loop would record has to be a whole position, or the next
 	// poll hands this instant back.
-	cursor := store.MessageCursor(msgs[0])
+	cursor := messages.MessageCursor(msgs[0])
 	if err := db.SetAgentCursor(jid, cursor); err != nil {
 		t.Fatalf("the row produced no cursor the loop could record: %v", err)
 	}
-	again, err := store.NewMessagesForChat(context.Background(), db.Store, jid, cursor, 200)
+	again, err := messages.NewMessagesForChat(context.Background(), db.Store, jid, cursor, 200)
 	if err != nil {
 		t.Fatal(err)
 	}

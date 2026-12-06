@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -95,15 +96,15 @@ func deferTurnForTest(t *testing.T, s *store.Store, turnID string) TurnContext {
 	tc, _ := TurnContextOf(s, turnID)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if len(tc.InputKeys) == 0 {
-		msg, err := store.AppendMessage(s, core.Message{ID: turnID, ChatJID: tc.ChatJID, Timestamp: now})
+		msg, err := messages.AppendMessage(s, core.Message{ID: turnID, ChatJID: tc.ChatJID, Timestamp: now})
 		if err != nil {
 			t.Fatal(err)
 		}
-		key, err := store.MessageKeyOf(msg)
+		key, err := messages.MessageKeyOf(msg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		tc.InputKeys, tc.InputLast = []objstore.Key{key}, store.MessageCursor(msg)
+		tc.InputKeys, tc.InputLast = []objstore.Key{key}, messages.MessageCursor(msg)
 	}
 	tc.NextAttemptAt = now.Add(time.Duration(tc.RetryCount+1) * time.Hour)
 	cursor, err := s.AgentCursor(tc.ChatJID)

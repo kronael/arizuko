@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // route-token surface — webd/README.md. One handler set serves both /chat/<token>/
@@ -131,12 +132,12 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 	out := []msgOut{}
 	if topic != "" {
 		// messages lives in routd.db (stRoutd) — split ownership
-		msgs, err := store.MessagesByThread(s.stRoutd, row.JID, topic, time.Now(), 100)
+		msgs, err := messages.MessagesByThread(s.stRoutd, row.JID, topic, time.Now(), 100)
 		if err != nil {
 			http.Error(w, "store failed", http.StatusInternalServerError)
 			return
 		}
-		active, err := store.ActiveProgress(s.stRoutd, row.JID, topic, "")
+		active, err := messages.ActiveProgress(s.stRoutd, row.JID, topic, "")
 		if err != nil {
 			http.Error(w, "store failed", http.StatusInternalServerError)
 			return
@@ -442,8 +443,8 @@ func (s *server) handleRouteTokenStream(w http.ResponseWriter, r *http.Request) 
 	flusher, _ := w.(http.Flusher)
 	// messages lives in routd.db (stRoutd) — split ownership
 	if lastID := r.Header.Get("Last-Event-Id"); lastID != "" {
-		if t, ok := store.MessageTimestampByID(s.stRoutd, lastID, row.JID); ok {
-			msgs, _ := store.MessagesSinceTopic(s.stRoutd, row.JID, topic, t, 50)
+		if t, ok := messages.MessageTimestampByID(s.stRoutd, lastID, row.JID); ok {
+			msgs, _ := messages.MessagesSinceTopic(s.stRoutd, row.JID, topic, t, 50)
 			for _, m := range msgs {
 				data, _ := json.Marshal(map[string]any{
 					"id": m.ID, "role": messageRole(m), "content": m.Content,
@@ -457,7 +458,7 @@ func (s *server) handleRouteTokenStream(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	active, err := store.ActiveProgress(s.stRoutd, row.JID, topic, "")
+	active, err := messages.ActiveProgress(s.stRoutd, row.JID, topic, "")
 	if err != nil {
 		return
 	}

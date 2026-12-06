@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -48,11 +49,11 @@ func TestDelegatedReplyRetryPreservesDestination(t *testing.T) {
 			if first.jid != test.wantJID || first.threadID != wantTopic || first.threadRoot != "" || first.replyTo != "" {
 				t.Fatalf("initial delivery: %+v", first)
 			}
-			row, ok := store.MessageByID(db.Store, test.jid, first.idem)
+			row, ok := messages.MessageByID(db.Store, test.jid, first.idem)
 			if !ok || row.ChatJID != test.jid || row.Verb != test.verb || row.Topic != wantTopic {
 				t.Fatalf("saved row: %+v, found=%v", row, ok)
 			}
-			if test.jid == progressJID && !store.TurnHasBotReply(db.Store, progressJID, "t1") {
+			if test.jid == progressJID && !messages.TurnHasBotReply(db.Store, progressJID, "t1") {
 				t.Fatal("turn bookkeeping missed outbound row")
 			}
 			if !test.fail {
@@ -64,7 +65,7 @@ func TestDelegatedReplyRetryPreservesDestination(t *testing.T) {
 			if len(calls) != 2 || !reflect.DeepEqual(calls[1], first) {
 				t.Fatalf("retry changed delivery: first=%+v calls=%+v", first, calls)
 			}
-			if test.jid == progressJID && !store.TurnHasBotReply(db.Store, progressJID, "t1") {
+			if test.jid == progressJID && !messages.TurnHasBotReply(db.Store, progressJID, "t1") {
 				t.Fatal("turn bookkeeping missed delivered row")
 			}
 		})

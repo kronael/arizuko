@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -26,7 +27,7 @@ func TestBusyRejectsNewerAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	loop.runner = runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		ok, err := turns.OpenTurnContext(db.Store, msg.ID, "demo", "", msg.ChatJID, msg.Sender, "", &turns.TurnAdmission{AttemptID: "newer", InputLast: store.MessageCursor(msg), InputKeys: keys})
+		ok, err := turns.OpenTurnContext(db.Store, msg.ID, "demo", "", msg.ChatJID, msg.Sender, "", &turns.TurnAdmission{AttemptID: "newer", InputLast: messages.MessageCursor(msg), InputKeys: keys})
 		if err != nil || !ok {
 			t.Fatalf("replace attempt: %v %v", ok, err)
 		}

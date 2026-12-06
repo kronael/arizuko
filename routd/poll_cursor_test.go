@@ -18,7 +18,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // seedPollChat writes n messages a second apart and answers them in order.
@@ -42,7 +42,7 @@ func seedPollChat(t *testing.T, db *DB, jid string, n int) []core.Message {
 // fedIDs answers which of a chat's messages the next poll would take.
 func fedIDs(t *testing.T, db *DB, jid string) []string {
 	t.Helper()
-	msgs, err := store.NewMessagesForChat(context.Background(), db.Store, jid, db.GetAgentCursor(jid), pollBatch)
+	msgs, err := messages.NewMessagesForChat(context.Background(), db.Store, jid, db.GetAgentCursor(jid), pollBatch)
 	if err != nil {
 		t.Fatalf("read the feed: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestAdvanceLeavesAMessageOfTheCursorsOwnInstantUnfed(t *testing.T) {
 	// The loop fed only the first — a batch bound, or a message that landed
 	// between the read and the advance.
 	l.advance(jid, first)
-	if cur := db.GetAgentCursor(jid); cur != store.MessageCursor(first) {
+	if cur := db.GetAgentCursor(jid); cur != messages.MessageCursor(first) {
 		t.Fatalf("the cursor = %q, want the position of the message that was fed", cur)
 	}
 	if got := fedIDs(t, db, jid); len(got) != 1 || got[0] != "bbb" {

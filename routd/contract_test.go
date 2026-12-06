@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -251,7 +252,7 @@ func (d *fakeDeliverer) FetchHistory(_ string, _ time.Time, _ int) ([]byte, erro
 // through the chat partition that holds it.
 func countBots(t *testing.T, db *DB, jid string) int {
 	t.Helper()
-	msgs, err := store.MessagesSince(db.Store, jid, time.Time{})
+	msgs, err := messages.MessagesSince(db.Store, jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

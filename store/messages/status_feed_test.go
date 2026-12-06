@@ -1,14 +1,15 @@
-package store
+package messages
 
 import (
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestStatusExcludedFromDispatchFeed(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}

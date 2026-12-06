@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func TestScheduleTasks(t *testing.T) {
@@ -25,7 +26,7 @@ func TestScheduleTasks(t *testing.T) {
 	srv.fireTasks()
 	appendAccepted(t, srv, "main")
 	id := "sched-once@" + past.Format(time.RFC3339)
-	msg, ok := store.MessageByID(db.Store, "main", id)
+	msg, ok := messages.MessageByID(db.Store, "main", id)
 	if !ok || msg.Sender != "timed-isolated:once" || msg.ForwardedFrom != "web:main" {
 		t.Fatalf("message = %+v, found %v", msg, ok)
 	}
@@ -81,7 +82,7 @@ func TestScheduleRetryKeepsMessageIdentity(t *testing.T) {
 	}
 	srv.fireTasks()
 	appendAccepted(t, srv, "main")
-	msg, ok := store.MessageByID(db.Store, "main", id)
+	msg, ok := messages.MessageByID(db.Store, "main", id)
 	if !ok || msg.Content != "first" {
 		t.Fatalf("retry replaced original: %+v, found %v", msg, ok)
 	}
@@ -187,7 +188,7 @@ func TestScheduleRestartRefiresClaimedTask(t *testing.T) {
 	if state := restart(); state.Fired != 1 || state.Err != "" {
 		t.Fatalf("first restart = %+v", state)
 	}
-	msgs, err := store.MessagesSince(db.Store, "main", time.Time{})
+	msgs, err := messages.MessagesSince(db.Store, "main", time.Time{})
 	if err != nil || len(msgs) != 1 || msgs[0].ID != id || msgs[0].Content != "first" {
 		t.Fatalf("messages = %+v, %v", msgs, err)
 	}

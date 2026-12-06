@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // Two live threads in one Discord channel, addressed by the SAME person: each
@@ -188,7 +188,7 @@ func TestRouteTopicControlsEngagementAndObservation(t *testing.T) {
 			if err := db.PutMessage(core.Message{ID: "row", ChatJID: jid, Sender: "user", Verb: tc.verb, Content: "event", Timestamp: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
-			m, ok := store.MessageByID(db.Store, jid, "row")
+			m, ok := messages.MessageByID(db.Store, jid, "row")
 			if !ok || m.Topic != jid {
 				t.Fatalf("stored = %+v, %v", m, ok)
 			}

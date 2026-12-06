@@ -9,7 +9,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // putHeldWithNotice records a held row already announced as noticeID.
@@ -187,10 +187,10 @@ func TestIngress_RewritesAReactionIntoItsVerdict(t *testing.T) {
 	if row.Status != PendingApproved || row.ReviewedBy != "u" {
 		t.Fatalf("the reaction did not decide the held call: %+v", row)
 	}
-	if _, stored := store.MessageByID(db.Store, "tg:1", "react-1"); stored {
+	if _, stored := messages.MessageByID(db.Store, "tg:1", "react-1"); stored {
 		t.Error("the verdict reaction was stored as a message")
 	}
-	rows, err := store.InboundRows(context.Background(), db.Store, "tg:1")
+	rows, err := messages.InboundRows(context.Background(), db.Store, "tg:1")
 	if err != nil || len(rows) != 0 {
 		t.Errorf("the consumed reaction stayed accepted: %d rows, err %v", len(rows), err)
 	}

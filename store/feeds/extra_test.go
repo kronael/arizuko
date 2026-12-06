@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -40,11 +41,11 @@ func TestMessageByID_Found(t *testing.T) {
 	defer s.Close()
 
 	now := time.Now()
-	store.PutMessage(s, core.Message{
+	messages.PutMessage(s, core.Message{
 		ID: "m1", ChatJID: "tg:1", Sender: "alice",
 		Content: "hi there", Timestamp: now, Topic: "t1",
 	})
-	msg, ok := store.MessageByID(s, "tg:1", "m1")
+	msg, ok := messages.MessageByID(s, "tg:1", "m1")
 	if !ok {
 		t.Fatal("MessageByID: expected found")
 	}
@@ -57,7 +58,7 @@ func TestMessageByID_Missing(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 
-	_, ok := store.MessageByID(s, "tg:1", "nope")
+	_, ok := messages.MessageByID(s, "tg:1", "nope")
 	if ok {
 		t.Fatal("expected not found")
 	}
@@ -67,11 +68,11 @@ func TestMessageByID_EmptyID(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 
-	_, ok := store.MessageByID(s, "tg:1", "")
+	_, ok := messages.MessageByID(s, "tg:1", "")
 	if ok {
 		t.Fatal("empty id should return not found")
 	}
-	if _, ok := store.MessageByID(s, "", "m1"); ok {
+	if _, ok := messages.MessageByID(s, "", "m1"); ok {
 		t.Fatal("a lookup with no chat names no partition, so it finds nothing")
 	}
 }
@@ -90,7 +91,7 @@ func TestMarkMessagesObserved_AndObservedSince(t *testing.T) {
 			Timestamp: now.Add(-1 * time.Minute), RoutedTo: "atlas"},
 	}
 	for _, m := range msgs {
-		store.PutMessage(s, m)
+		messages.PutMessage(s, m)
 	}
 
 	ctx := context.Background()
@@ -133,7 +134,7 @@ func TestObservedSince_WithCursor(t *testing.T) {
 			Timestamp: now.Add(time.Duration(i) * time.Minute), RoutedTo: "atlas",
 		}
 		msgs = append(msgs, m)
-		store.PutMessage(s, m)
+		messages.PutMessage(s, m)
 	}
 	if err := MarkMessagesObserved(ctx, s, "atlas", msgs); err != nil {
 		t.Fatal(err)
@@ -182,13 +183,13 @@ func TestMessagesBefore_OrderAscending(t *testing.T) {
 
 	now := time.Now()
 	for i, id := range []string{"b1", "b2", "b3"} {
-		store.PutMessage(s, core.Message{
+		messages.PutMessage(s, core.Message{
 			ID: id, ChatJID: "tg:1", Sender: "alice",
 			Content: "msg", Timestamp: now.Add(time.Duration(i) * time.Minute),
 		})
 	}
 
-	got, err := store.MessagesBefore(s, "tg:1", now.Add(10*time.Minute), 10)
+	got, err := messages.MessagesBefore(s, "tg:1", now.Add(10*time.Minute), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,16 +207,16 @@ func TestMessagesBefore_BeforeCutsOff(t *testing.T) {
 	defer s.Close()
 
 	now := time.Now()
-	store.PutMessage(s, core.Message{
+	messages.PutMessage(s, core.Message{
 		ID: "old", ChatJID: "tg:1", Sender: "alice",
 		Content: "old", Timestamp: now.Add(-2 * time.Minute),
 	})
-	store.PutMessage(s, core.Message{
+	messages.PutMessage(s, core.Message{
 		ID: "recent", ChatJID: "tg:1", Sender: "alice",
 		Content: "recent", Timestamp: now,
 	})
 
-	got, err := store.MessagesBefore(s, "tg:1", now.Add(-time.Minute), 10)
+	got, err := messages.MessagesBefore(s, "tg:1", now.Add(-time.Minute), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,10 +236,10 @@ func TestTopics_GroupByTopic(t *testing.T) {
 		{ID: "w3", ChatJID: "web:main", Sender: "alice", Content: "other", Timestamp: now.Add(2 * time.Minute), Topic: "t2"},
 	}
 	for _, m := range rows {
-		store.PutMessage(s, m)
+		messages.PutMessage(s, m)
 	}
 
-	topics, err := store.Topics(s, "main")
+	topics, err := messages.Topics(s, "main")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,12 +260,12 @@ func TestTopics_GroupByTopic(t *testing.T) {
 func TestTopicPreviewUsesOpeningMessage(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for i, body := range []string{"Zebra question", "Alpha answer"} {
-		if err := store.PutMessage(s, core.Message{ID: body, ChatJID: "web:main", Topic: "t",
+		if err := messages.PutMessage(s, core.Message{ID: body, ChatJID: "web:main", Topic: "t",
 			Content: body, Timestamp: time.Unix(int64(100+i), 0)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	topics, err := store.Topics(s, "main")
+	topics, err := messages.Topics(s, "main")
 	if err != nil || len(topics) != 1 || topics[0].Preview != "Zebra question" {
 		t.Fatalf("topics = %+v, error = %v", topics, err)
 	}
@@ -276,14 +277,14 @@ func TestMessagesSinceTopic(t *testing.T) {
 
 	now := time.Now()
 	for i, id := range []string{"mst1", "mst2", "mst3"} {
-		store.PutMessage(s, core.Message{
+		messages.PutMessage(s, core.Message{
 			ID: id, ChatJID: "web:main", Sender: "alice", Content: "x",
 			Timestamp: now.Add(time.Duration(i) * time.Minute), Topic: "tp1",
 		})
 	}
 
 	// After first message — keyed by the chat JID verbatim (BUGS L30).
-	got, err := store.MessagesSinceTopic(s, "web:main", "tp1", now.Add(30*time.Second), 10)
+	got, err := messages.MessagesSinceTopic(s, "web:main", "tp1", now.Add(30*time.Second), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,15 +301,15 @@ func TestRoutedToByMessageID(t *testing.T) {
 	defer s.Close()
 
 	now := time.Now()
-	store.PutMessage(s, core.Message{
+	messages.PutMessage(s, core.Message{
 		ID: "rt1", ChatJID: "tg:1", Sender: "alice",
 		Content: "hi", Timestamp: now, RoutedTo: "atlas",
 	})
 
-	if got := store.RoutedToByMessageID(s, "tg:1", "rt1"); got != "atlas" {
+	if got := messages.RoutedToByMessageID(s, "tg:1", "rt1"); got != "atlas" {
 		t.Errorf("RoutedToByMessageID = %q, want atlas", got)
 	}
-	if got := store.RoutedToByMessageID(s, "tg:1", "missing"); got != "" {
+	if got := messages.RoutedToByMessageID(s, "tg:1", "missing"); got != "" {
 		t.Errorf("missing id: got %q, want empty", got)
 	}
 }
@@ -341,14 +342,14 @@ func TestMarkMessagesErrored(t *testing.T) {
 			Content: "x", Timestamp: now.Add(time.Duration(i) * time.Second),
 		}
 		msgs = append(msgs, m)
-		store.PutMessage(s, m)
+		messages.PutMessage(s, m)
 	}
 
-	if err := store.MarkMessagesErrored(ctx, s, msgs[:2]); err != nil {
+	if err := messages.MarkMessagesErrored(ctx, s, msgs[:2]); err != nil {
 		t.Fatalf("MarkMessagesErrored: %v", err)
 	}
 
-	items, err := store.ErroredItems(ctx, s, "tg:1")
+	items, err := messages.ErroredItems(ctx, s, "tg:1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +362,7 @@ func TestMarkMessagesErrored_EmptyList(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 
-	if err := store.MarkMessagesErrored(context.Background(), s, nil); err != nil {
+	if err := messages.MarkMessagesErrored(context.Background(), s, nil); err != nil {
 		t.Errorf("empty list should be no-op: %v", err)
 	}
 }

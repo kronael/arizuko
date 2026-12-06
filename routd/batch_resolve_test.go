@@ -10,6 +10,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -79,7 +80,7 @@ func TestBatchResolve_AMentionBeatsANewerReviewRowInTheWorker(t *testing.T) {
 	if got := msgByID(t, db, prJID, "gh-rc1").RoutedTo; got == "eng" {
 		t.Fatalf("the mention was stored as observed context")
 	}
-	if got, want := db.GetAgentCursor(prJID), store.MessageCursor(review); got != want {
+	if got, want := db.GetAgentCursor(prJID), messages.MessageCursor(review); got != want {
 		t.Fatalf("cursor=%q want %q (past both rows)", got, want)
 	}
 }
@@ -211,7 +212,7 @@ func TestBatchResolve_NoRowDispatchesStaysARouteMiss(t *testing.T) {
 			t.Fatalf("%s routed_to=%q want eng (observe rule)", id, got)
 		}
 	}
-	if got, want := db.GetAgentCursor(prJID), store.MessageCursor(review); got != want {
+	if got, want := db.GetAgentCursor(prJID), messages.MessageCursor(review); got != want {
 		t.Fatalf("cursor=%q want %q", got, want)
 	}
 }

@@ -484,7 +484,7 @@ each new process. Never store a token in the turn row.
 
 Reject anonymous web and hook sources before classifying internal triggers.
 Operator model credentials apply only to `core.IsScheduledSender` and the
-existing `store.SyntheticSenders` declarations at `store/messages.go:379`.
+existing `store.SyntheticSenders` declarations at `store/messages/messages.go:379`.
 Do not reuse `isSystemTrigger`'s broad prefix match as billing consent. These
 internal turns carry an empty `ModelUserSub` and cannot read personal model
 rows. A timer or agent delegation does not inherit a human's plan.

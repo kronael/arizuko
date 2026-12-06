@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // authHeaders returns signed user headers granting access to all folders.
@@ -133,7 +133,7 @@ func TestMeXFolders_Partial(t *testing.T) {
 func TestMeXChats_Partial(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "m1", ChatJID: "web:main", Content: "hello",
 		Timestamp: time.Now(), Topic: "topic1",
 	})
@@ -160,7 +160,7 @@ func TestMeXChats_Partial(t *testing.T) {
 func TestMeThread_Renders(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	_ = store.PutMessage(st, core.Message{
+	_ = messages.PutMessage(st, core.Message{
 		ID: "m1", ChatJID: "web:main", Content: "hi there",
 		Timestamp: time.Now(), Topic: "t1",
 	})
@@ -314,7 +314,7 @@ func TestMeFolderTopic(t *testing.T) {
 func TestMeXThreadRequiresFolderGrant(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "private", "Private")
-	if err := store.PutMessage(st, core.Message{ID: "private-m1", ChatJID: "web:private", Topic: "t", Content: "private text", Timestamp: time.Now().Add(-time.Minute)}); err != nil {
+	if err := messages.PutMessage(st, core.Message{ID: "private-m1", ChatJID: "web:private", Topic: "t", Content: "private text", Timestamp: time.Now().Add(-time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest("GET", "/me/x/thread?folder=private&topic=t", nil)

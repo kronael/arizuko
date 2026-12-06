@@ -29,6 +29,7 @@ import (
 	routv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 	"golang.org/x/sys/unix"
@@ -1279,7 +1280,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				if db.PutMessage == nil {
 					return toolErr("send not configured: no PutMessage")
 				}
-				id, err := store.PostGroup(db.PutMessage, jid, text, folder)
+				id, err := messages.PostGroup(db.PutMessage, jid, text, folder)
 				if err != nil {
 					return toolErr(err.Error())
 				}

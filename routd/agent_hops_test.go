@@ -9,7 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -32,7 +32,7 @@ func TestAgentHopsBound(t *testing.T) {
 		folder := string(req.Folder)
 		put := srv.buildStoreFns(turnMCP{folder: folder, turnID: req.TurnID}).PutMessage
 		for _, target := range plan[folder] {
-			_, err := store.PostGroup(put, target, "work for "+target, folder)
+			_, err := messages.PostGroup(put, target, "work for "+target, folder)
 			sent[folder+">"+target] = err
 		}
 		return runedv1.RunOutcome{RunID: "r", Outcome: runedv1.OutcomeOK}, nil
@@ -48,7 +48,7 @@ func TestAgentHopsBound(t *testing.T) {
 	if err := sent["a>b"]; err != nil {
 		t.Fatalf("person -> a -> b refused: %v", err)
 	}
-	inB, _ := store.MessagesSince(db.Store, "b", time.Time{})
+	inB, _ := messages.MessagesSince(db.Store, "b", time.Time{})
 	if len(inB) != 1 || inB[0].Hops != 1 {
 		t.Fatalf("b input = %+v, want one row at hop 1", inB)
 	}
@@ -61,7 +61,7 @@ func TestAgentHopsBound(t *testing.T) {
 		}
 	}
 	for _, folder := range []string{"a", "c"} {
-		msgs, _ := store.MessagesSince(db.Store, folder, time.Time{})
+		msgs, _ := messages.MessagesSince(db.Store, folder, time.Time{})
 		for _, m := range msgs {
 			if !m.BotMsg {
 				t.Fatalf("refused send still landed in %s: %+v", folder, m)

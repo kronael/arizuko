@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -58,7 +59,7 @@ func (l *Loop) WaitingChats(since time.Time) ([]WaitingChat, error) {
 	}
 	var out []WaitingChat
 	for _, jid := range jids {
-		human, asked, err := store.LastHumanMessage(context.Background(), l.db.Store, jid)
+		human, asked, err := messages.LastHumanMessage(context.Background(), l.db.Store, jid)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +67,7 @@ func (l *Loop) WaitingChats(since time.Time) ([]WaitingChat, error) {
 		if !asked || human.Timestamp.Before(since) {
 			continue
 		}
-		reply, answered, err := store.LastBotMessage(context.Background(), l.db.Store, jid)
+		reply, answered, err := messages.LastBotMessage(context.Background(), l.db.Store, jid)
 		if err != nil {
 			return nil, err
 		}

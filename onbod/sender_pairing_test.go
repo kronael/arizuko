@@ -9,8 +9,8 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -19,7 +19,7 @@ func TestPairingDiscordDMResolvesSender(t *testing.T) {
 	const chat = "discord:dm/456"
 	const sender = "discord:user/123"
 	const sub = "github:alice"
-	if err := store.PutMessage(xdb, core.Message{
+	if err := messages.PutMessage(xdb, core.Message{
 		ID: "first", ChatJID: chat, Sender: sender,
 		Content: "hello", Timestamp: time.Now(), Verb: "message",
 	}); err != nil {

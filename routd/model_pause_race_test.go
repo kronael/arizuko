@@ -11,6 +11,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -41,12 +42,12 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 		t.Run(status, func(t *testing.T) {
 			db, l, p, _ := pauseFixture(t)
 			pauseInput(t, db, "web:a", "held", "u", "saved", time.Now())
-			msgs, err := store.NewMessagesForChat(context.Background(), db.Store, "web:a", "", 0)
+			msgs, err := messages.NewMessagesForChat(context.Background(), db.Store, "web:a", "", 0)
 			if err != nil {
 				t.Fatal(err)
 			}
 			keys, _ := turnMessageKeys(msgs)
-			live, err := turns.OpenTurnContext(db.Store, "held", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "old", InputLast: store.MessageCursor(msgs[0]), InputKeys: keys})
+			live, err := turns.OpenTurnContext(db.Store, "held", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "old", InputLast: messages.MessageCursor(msgs[0]), InputKeys: keys})
 			if err != nil || !live {
 				t.Fatalf("open: %v %v", live, err)
 			}

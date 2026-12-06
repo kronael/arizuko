@@ -1,4 +1,4 @@
-package store
+package messages
 
 // messages_migrate_test.go proves the thing the move can get wrong without
 // failing: the cursor the poll loop advances.
@@ -22,10 +22,12 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/conformance"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // seedChat writes n messages one second apart and answers them in order.
-func seedChat(t *testing.T, s *Store, jid string, n int) []core.Message {
+func seedChat(t *testing.T, s *store.Store, jid string, n int) []core.Message {
 	t.Helper()
 	base := time.Date(2026, 9, 12, 10, 0, 0, 0, time.UTC)
 	out := make([]core.Message, 0, n)
@@ -43,7 +45,7 @@ func seedChat(t *testing.T, s *Store, jid string, n int) []core.Message {
 }
 
 // unfedIDs answers which of a chat's messages sit after a cursor.
-func unfedIDs(t *testing.T, s *Store, jid, cursor string) []string {
+func unfedIDs(t *testing.T, s *store.Store, jid, cursor string) []string {
 	t.Helper()
 	msgs, err := NewMessagesForChat(context.Background(), s, jid, cursor, 0)
 	if err != nil {
@@ -67,7 +69,7 @@ func unfedIDs(t *testing.T, s *Store, jid, cursor string) []string {
 // lands on the first one's item, and the seed itself reports one message where
 // two were written.
 func TestTwoMessagesInOneInstantAreConsumedOnceEach(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	const jid = "slack:T/C/U"
 	at := time.Date(2026, 9, 12, 10, 0, 0, 500, time.UTC)
 	for _, id := range []string{"aaa", "bbb"} {
@@ -82,11 +84,11 @@ func TestTwoMessagesInOneInstantAreConsumedOnceEach(t *testing.T) {
 	}
 	// Consuming the first leaves the second, which a time-only cursor could not
 	// express at all.
-	first := MsgStamp(core.TS(at), "aaa")
+	first := store.MsgStamp(core.TS(at), "aaa")
 	if got := unfedIDs(t, s, jid, first); len(got) != 1 || got[0] != "bbb" {
 		t.Errorf("after consuming the first of the instant the feed holds %v, want [bbb]", got)
 	}
-	second := MsgStamp(core.TS(at), "bbb")
+	second := store.MsgStamp(core.TS(at), "bbb")
 	if got := unfedIDs(t, s, jid, second); len(got) != 0 {
 		t.Errorf("after consuming both the feed still holds %v", got)
 	}
@@ -105,7 +107,7 @@ func TestTwoMessagesInOneInstantAreConsumedOnceEach(t *testing.T) {
 // the cursor over the arrival and the assertion below reports it consumed
 // without ever being read, which is the message the agent never answers.
 func TestAMessageArrivingUnderThePollIsFedByTheNextOne(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	const jid = "slack:T/C/U"
 	seeded := seedChat(t, s, jid, 3)
@@ -118,12 +120,12 @@ func TestAMessageArrivingUnderThePollIsFedByTheNextOne(t *testing.T) {
 	}
 	var arriveErr error
 	fired := 0
-	slipped := conformance.SlipAt(s.Obj(), Messages, 1, func() {
+	slipped := conformance.SlipAt(s.Obj(), store.Messages, 1, func() {
 		fired++
 		arriveErr = PutMessage(s, late)
 	})
 	batch, err := slipped.Query(ctx, objstore.Query{
-		Entity: Messages, Partition: jid, Limit: pollBatchForTest,
+		Entity: store.Messages, Partition: jid, Limit: pollBatchForTest,
 	})
 	if err != nil {
 		t.Fatalf("the poll read failed: %v", err)
@@ -156,7 +158,7 @@ func TestAMessageArrivingUnderThePollIsFedByTheNextOne(t *testing.T) {
 const pollBatchForTest = 200
 
 // mustCursor reads a chat's dispatch cursor or fails the test.
-func mustCursor(t *testing.T, s *Store, jid string) string {
+func mustCursor(t *testing.T, s *store.Store, jid string) string {
 	t.Helper()
 	cur, err := s.AgentCursor(jid)
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -18,7 +19,7 @@ func TestTurnHasBotReplyRejectsFailedDelivery(t *testing.T) {
 			if err := PutOutbound(t.Context(), s, row, status); err != nil {
 				t.Fatal(err)
 			}
-			if got := store.TurnHasBotReply(s, row.ChatJID, row.TurnID); got != (status != core.MessageStatusFailed) {
+			if got := messages.TurnHasBotReply(s, row.ChatJID, row.TurnID); got != (status != core.MessageStatusFailed) {
 				t.Fatalf("status=%s satisfied turn=%t", status, got)
 			}
 			if status == core.MessageStatusFailed {
@@ -27,7 +28,7 @@ func TestTurnHasBotReplyRejectsFailedDelivery(t *testing.T) {
 				if err := PutOutbound(t.Context(), s, row, core.MessageStatusSent); err != nil {
 					t.Fatal(err)
 				}
-				if !store.TurnHasBotReply(s, row.ChatJID, row.TurnID) {
+				if !messages.TurnHasBotReply(s, row.ChatJID, row.TurnID) {
 					t.Fatal("successful recovery after failed row did not satisfy turn")
 				}
 			}
@@ -47,7 +48,7 @@ func TestLastBotMessageExcludesProgressOnlyRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if row, ok, err := store.LastBotMessage(t.Context(), s, jid); err != nil || ok {
+	if row, ok, err := messages.LastBotMessage(t.Context(), s, jid); err != nil || ok {
 		t.Fatalf("progress answered a waiting person: row=%+v exists=%v err=%v", row, ok, err)
 	}
 	answer := core.Message{ID: "answer", ChatJID: jid, BotMsg: true,
@@ -55,7 +56,7 @@ func TestLastBotMessageExcludesProgressOnlyRows(t *testing.T) {
 	if err := PutOutbound(t.Context(), s, answer, core.MessageStatusSent); err != nil {
 		t.Fatal(err)
 	}
-	if row, ok, err := store.LastBotMessage(t.Context(), s, jid); err != nil || !ok || row.ID != answer.ID {
+	if row, ok, err := messages.LastBotMessage(t.Context(), s, jid); err != nil || !ok || row.ID != answer.ID {
 		t.Fatalf("real answer lost behind progress: row=%+v exists=%v err=%v", row, ok, err)
 	}
 }

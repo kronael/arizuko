@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/obs"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -56,10 +57,10 @@ const deliverNudge = "[deliver] You were addressed and delivered nothing. Call r
 
 func (s *Server) turnDelivered(tc TurnContext) (bool, error) {
 	target := returnTarget(tc, tc.ChatJID)
-	if store.TurnHasBotReply(s.db.Store, target, tc.TurnID) {
+	if messages.TurnHasBotReply(s.db.Store, target, tc.TurnID) {
 		return true, nil
 	}
-	if tj := discordThreadJID(target, tc.Topic); tj != "" && store.TurnHasBotReply(s.db.Store, tj, tc.TurnID) {
+	if tj := discordThreadJID(target, tc.Topic); tj != "" && messages.TurnHasBotReply(s.db.Store, tj, tc.TurnID) {
 		return true, nil
 	}
 	return audit.HasSuccessfulTurnAction(context.Background(), s.db.Obj(), tc.TurnID, tc.Folder, tc.StartedAt,

@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -25,9 +26,9 @@ func setRunID(db *DB, turnID, runID string) error {
 func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	t.Helper()
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
-	msg, _ := store.MessageByID(db.Store, "web:a", "refused")
+	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
 	keys, _ := turnMessageKeys([]core.Message{msg})
-	ok, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys})
+	ok, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: keys})
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}

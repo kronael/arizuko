@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // The chats row carries four independent pins — is_group, agent_cursor,
@@ -80,7 +81,7 @@ func TestMarkMessagesObservedMarksEveryIDInTheBatch(t *testing.T) {
 		t.Fatalf("MarkMessagesObserved: %v", err)
 	}
 	for _, m := range batch {
-		got, ok := store.MessageByID(st, jid, m.ID)
+		got, ok := messages.MessageByID(st, jid, m.ID)
 		if !ok {
 			t.Fatalf("id %q is gone", m.ID)
 		}
@@ -98,7 +99,7 @@ func TestMarkMessagesObservedMarksEveryIDInTheBatch(t *testing.T) {
 	if !reflect.DeepEqual(seen, []string{"a", "b", "c"}) {
 		t.Errorf("ambient window = %v, want the whole batch and only it", seen)
 	}
-	outside, ok := store.MessageByID(st, jid, "d")
+	outside, ok := messages.MessageByID(st, jid, "d")
 	if !ok {
 		t.Fatal("the row outside the batch is gone")
 	}

@@ -1,10 +1,11 @@
-package store
+package messages
 
 import (
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestRouteTopicUsesNativeThreadBeforeSticky(t *testing.T) {
@@ -18,7 +19,7 @@ func TestRouteTopicUsesNativeThreadBeforeSticky(t *testing.T) {
 		{"team#{jid}", "native", "slack:channel"},
 	} {
 		t.Run(tc.target+"/"+tc.native, func(t *testing.T) {
-			s := openMem(t)
+			s := storetest.OpenMem(t)
 			if err := s.SetStickyTopic("slack:channel", "sticky"); err != nil {
 				t.Fatal(err)
 			}

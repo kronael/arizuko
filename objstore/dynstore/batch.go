@@ -94,7 +94,7 @@ func (s *Store) writeAction(w objstore.Write) (types.TransactWriteItem, error) {
 		expr := setExpr(b, w.Attrs, w.Remove)
 		if expr == "" {
 			// An OPEN: the item's existence is the whole write (a chat with no
-			// real inbound, store/messages.go). There is no empty update here
+			// real inbound, store/messages/messages.go). There is no empty update here
 			// and a key attribute may not be assigned, so the expression takes
 			// away a name the model never writes: the item is created when it
 			// is missing and no attribute of it changes when it is there.

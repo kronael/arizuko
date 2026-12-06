@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // Deliverer is the egress half: routd writes the messages row first, then the
@@ -468,8 +469,8 @@ func (s *Server) ingestMessage(m apiv1.Message, sub, idemKey string) (string, er
 	if err != nil {
 		return "", &ingressError{400, "bad_request", err.Error()}
 	}
-	accepted := store.InboundRow{ChatJID: m.ChatJID, ID: m.ID, ReceivedAt: time.Now().UTC(), Body: string(body)}
-	if _, err := store.PutInbound(context.Background(), s.db.Store, accepted); err != nil {
+	accepted := messages.InboundRow{ChatJID: m.ChatJID, ID: m.ID, ReceivedAt: time.Now().UTC(), Body: string(body)}
+	if _, err := messages.PutInbound(context.Background(), s.db.Store, accepted); err != nil {
 		return "", &ingressError{500, "store_error", err.Error()}
 	}
 	if s.loop != nil {

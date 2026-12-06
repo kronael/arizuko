@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -20,7 +21,7 @@ func TestInputCursorsReadTheChatsPartitionOnce(t *testing.T) {
 	for i := range 40 {
 		m := putInput(t, s, fmt.Sprintf("chat:%d", i), "noise", now.Add(time.Hour), false)
 		if i%2 == 0 {
-			if err := s.AdvanceAgentCursor(m.ChatJID, store.MessageCursor(m)); err != nil {
+			if err := s.AdvanceAgentCursor(m.ChatJID, messages.MessageCursor(m)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -28,15 +29,15 @@ func TestInputCursorsReadTheChatsPartitionOnce(t *testing.T) {
 	m := putInput(t, s, "chat:due", "one", now, false)
 	c := &storetest.ReadCounter{Store: s.Obj()}
 	reader := store.NewOver(c)
-	got, err := reader.InputCursorsBefore(t.Context(), store.MessageCursor(m))
+	got, err := reader.InputCursorsBefore(t.Context(), messages.MessageCursor(m))
 	if _, ok := got[m.ChatJID]; err != nil || len(got) != 1 || !ok || c.Rows != 41 {
 		t.Fatalf("candidates=%v rows=%d err=%v", got, c.Rows, err)
 	}
-	if err := s.AdvanceAgentCursor(m.ChatJID, store.MessageCursor(m)); err != nil {
+	if err := s.AdvanceAgentCursor(m.ChatJID, messages.MessageCursor(m)); err != nil {
 		t.Fatal(err)
 	}
 	c.Rows = 0
-	got, err = reader.InputCursorsBefore(t.Context(), store.MessageCursor(m))
+	got, err = reader.InputCursorsBefore(t.Context(), messages.MessageCursor(m))
 	if err != nil || len(got) != 0 || c.Rows != 41 {
 		t.Fatalf("consumed=%v rows=%d err=%v", got, c.Rows, err)
 	}
@@ -126,29 +127,29 @@ func TestInputSpanKeepsConcurrentAppend(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	old := putInput(t, s, "chat:one", "old", now, false)
-	if err := s.AdvanceAgentCursor(old.ChatJID, store.MessageCursor(old)); err != nil {
+	if err := s.AdvanceAgentCursor(old.ChatJID, messages.MessageCursor(old)); err != nil {
 		t.Fatal(err)
 	}
 	var earlier core.Message
 	race := &inputAppendRace{Store: s.Obj(), hook: func() {
 		var err error
-		earlier, err = store.AppendMessage(s, core.Message{ID: "earlier", ChatJID: old.ChatJID, Sender: "u", Content: "earlier", Timestamp: now.Add(time.Second)})
+		earlier, err = messages.AppendMessage(s, core.Message{ID: "earlier", ChatJID: old.ChatJID, Sender: "u", Content: "earlier", Timestamp: now.Add(time.Second)})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}}
-	later, err := store.AppendMessage(store.NewOver(race), core.Message{ID: "later", ChatJID: old.ChatJID, Sender: "u", Content: "later", Timestamp: now.Add(time.Second)})
+	later, err := messages.AppendMessage(store.NewOver(race), core.Message{ID: "later", ChatJID: old.ChatJID, Sender: "u", Content: "later", Timestamp: now.Add(time.Second)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.InputCursorsBefore(t.Context(), store.MessageCursor(earlier))
+	got, err := s.InputCursorsBefore(t.Context(), messages.MessageCursor(earlier))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("lost earlier input: %v %v", got, err)
 	}
-	if err := s.AdvanceAgentCursor(old.ChatJID, store.MessageCursor(earlier)); err != nil {
+	if err := s.AdvanceAgentCursor(old.ChatJID, messages.MessageCursor(earlier)); err != nil {
 		t.Fatal(err)
 	}
-	got, err = s.InputCursorsBefore(t.Context(), store.MessageCursor(later))
+	got, err = s.InputCursorsBefore(t.Context(), messages.MessageCursor(later))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("lost later input: %v %v", got, err)
 	}

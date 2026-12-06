@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 type TurnControlState struct {
@@ -276,7 +277,7 @@ func DeferredMessages(ctx context.Context, s *store.Store, keys []objstore.Key) 
 		if !ok {
 			return nil, fmt.Errorf("deferred message %q/%q is missing", key.Partition, key.Sort)
 		}
-		msgs = append(msgs, store.MessageFrom(item))
+		msgs = append(msgs, messages.MessageFrom(item))
 	}
 	return msgs, nil
 }

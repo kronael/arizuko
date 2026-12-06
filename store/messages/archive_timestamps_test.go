@@ -1,4 +1,4 @@
-package store_test
+package messages_test
 
 // The archive is the one place a foreign string reaches messages.timestamp, a
 // column whose whole guarantee is that its string order is its time order
@@ -17,13 +17,14 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // countMessages counts ONE chat's rows. `messages` is an entity, so the count
 // is a partition read rather than a column query.
 func countMessages(t *testing.T, st *store.Store, chatJID string) int {
 	t.Helper()
-	msgs, err := store.MessagesSince(st, chatJID, time.Time{})
+	msgs, err := messages.MessagesSince(st, chatJID, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,7 @@ func instant(t *testing.T, hhmm string) time.Time {
 // per row, timestamps verbatim. The live writer cannot hold a value it could not
 // order — a foreign archive is the only door such a value comes through, which
 // is what these fixtures are about.
-func archiveOf(t *testing.T, rows []store.ArchiveMessageRow) []byte {
+func archiveOf(t *testing.T, rows []messages.ArchiveMessageRow) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -129,7 +130,7 @@ func TestImportedHistoryLeavesNoRowBehindTheCursorItDerives(t *testing.T) {
 	newest := instant(t, "19:06").Add(41*time.Second + 882458214*time.Nanosecond)
 	oldest := instant(t, "19:06").Add(41 * time.Second)
 
-	doc := archiveOf(t, []store.ArchiveMessageRow{
+	doc := archiveOf(t, []messages.ArchiveMessageRow{
 		{ID: "whole", ChatJID: "slack:C1", Sender: "u", Content: "older",
 			Timestamp: oldest.Format(time.RFC3339Nano)},
 		{ID: "frac", ChatJID: "slack:C1", Sender: "u", Content: "the newest message",
@@ -137,7 +138,7 @@ func TestImportedHistoryLeavesNoRowBehindTheCursorItDerives(t *testing.T) {
 	})
 
 	dstSt := routdMessages(t)
-	if _, touched, _, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(doc), 0); err != nil {
+	if _, touched, _, err := messages.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(doc), 0); err != nil {
 		t.Fatalf("import: %v", err)
 	} else if _, err := dstSt.DeriveAgentCursors(context.Background(), touched); err != nil {
 		t.Fatalf("DeriveAgentCursors: %v", err)
@@ -172,15 +173,15 @@ func TestImportRendersEveryArchivedWidthThroughTheOneRenderer(t *testing.T) {
 		{"padded", core.TS(base.Add(882458214 * time.Nanosecond)), base.Add(882458214 * time.Nanosecond)},
 		{"offset", base.In(time.FixedZone("CET", 3600)).Format(time.RFC3339Nano), base},
 	}
-	var rows []store.ArchiveMessageRow
+	var rows []messages.ArchiveMessageRow
 	for _, c := range cases {
-		rows = append(rows, store.ArchiveMessageRow{
+		rows = append(rows, messages.ArchiveMessageRow{
 			ID: c.id, ChatJID: "slack:C1", Sender: "u", Content: c.id, Timestamp: c.raw,
 		})
 	}
 
 	dstSt := routdMessages(t)
-	if _, _, _, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(archiveOf(t, rows)), 0); err != nil {
+	if _, _, _, err := messages.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(archiveOf(t, rows)), 0); err != nil {
 		t.Fatalf("import: %v", err)
 	}
 	for _, c := range cases {
@@ -208,14 +209,14 @@ func TestImportRefusesTheUnorderableRowAndNamesIt(t *testing.T) {
 	// unorderable is a value no layout parses at all.
 	const handEdited = "sometime last April"
 
-	doc := archiveOf(t, []store.ArchiveMessageRow{
+	doc := archiveOf(t, []messages.ArchiveMessageRow{
 		{ID: "good-1", ChatJID: "slack:C1", Sender: "u", Content: "a", Timestamp: ts(t, "10:00")},
 		{ID: "hand-edited", ChatJID: "slack:C1", Sender: "u", Content: "b", Timestamp: handEdited},
 		{ID: "good-2", ChatJID: "slack:C1", Sender: "u", Content: "c", Timestamp: ts(t, "10:02")},
 	})
 
 	dstSt := routdMessages(t)
-	imported, touched, refused, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(doc), 0)
+	imported, touched, refused, err := messages.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(doc), 0)
 	if err != nil {
 		t.Fatalf("one unorderable row failed the whole restore: %v", err)
 	}
@@ -228,18 +229,18 @@ func TestImportRefusesTheUnorderableRowAndNamesIt(t *testing.T) {
 	if refused[0].ID != "hand-edited" || refused[0].Timestamp != handEdited {
 		t.Errorf("refused[0] = %+v, want the id and the value the archive carried", refused[0])
 	}
-	if _, ok := store.MessageByID(dstSt, "slack:C1", "hand-edited"); ok {
+	if _, ok := messages.MessageByID(dstSt, "slack:C1", "hand-edited"); ok {
 		t.Error("the unorderable row was written; it sorts below every T-form row and hides behind any cursor")
 	}
 
 	// The way back: correct the row, re-run, and the archive completes without
 	// duplicating what already landed.
-	fixed := archiveOf(t, []store.ArchiveMessageRow{
+	fixed := archiveOf(t, []messages.ArchiveMessageRow{
 		{ID: "good-1", ChatJID: "slack:C1", Sender: "u", Content: "a", Timestamp: ts(t, "10:00")},
 		{ID: "hand-edited", ChatJID: "slack:C1", Sender: "u", Content: "b", Timestamp: ts(t, "10:01")},
 		{ID: "good-2", ChatJID: "slack:C1", Sender: "u", Content: "c", Timestamp: ts(t, "10:02")},
 	})
-	if _, _, refused, err := store.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(fixed), 0); err != nil {
+	if _, _, refused, err := messages.ImportMessagesJSONL(context.Background(), dstSt, bytes.NewReader(fixed), 0); err != nil {
 		t.Fatalf("re-run: %v", err)
 	} else if len(refused) != 0 {
 		t.Errorf("re-run refused %v", refused)

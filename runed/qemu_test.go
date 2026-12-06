@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 	"golang.org/x/sys/unix"
 )
@@ -746,7 +747,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			t.Cleanup(func() { baseDB.Close() })
 			base := time.Now().UTC().Add(-time.Minute)
 			input := core.Message{ID: "ending", ChatJID: "web:demo", Sender: "user", Content: "question", Timestamp: base}
-			completion := &cursorCompletion{Store: baseDB.Obj(), cursor: store.MessageCursor(input), done: make(chan struct{}, 1)}
+			completion := &cursorCompletion{Store: baseDB.Obj(), cursor: messages.MessageCursor(input), done: make(chan struct{}, 1)}
 			routerDB := routd.OpenOver(completion)
 			if err := routerDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)

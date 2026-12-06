@@ -19,6 +19,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 func setFetchTimeouts(t *testing.T, header, bodyBase time.Duration) {
@@ -217,7 +218,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 		t.Fatalf("cursor advanced past the deferred message: %q", got)
 	}
 
-	rows, err := store.NewMessagesForChat(context.Background(), db.Store, "telegram:group/1", "", 10)
+	rows, err := messages.NewMessagesForChat(context.Background(), db.Store, "telegram:group/1", "", 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("read input: %v %v", rows, err)
 	}

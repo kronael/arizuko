@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -86,10 +87,10 @@ func TestOnboardingArchiveKeepsCredentialExpiry(t *testing.T) {
 				}
 			}
 			var archive bytes.Buffer
-			if _, err := store.ExportMessagesJSONL(t.Context(), s, &archive); err != nil {
+			if _, err := messages.ExportMessagesJSONL(t.Context(), s, &archive); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, bad, err := store.ImportMessagesJSONL(t.Context(), dst, &archive, 1); err != nil || len(bad) != 0 {
+			if _, _, bad, err := messages.ImportMessagesJSONL(t.Context(), dst, &archive, 1); err != nil || len(bad) != 0 {
 				t.Fatalf("restore: %v %v", bad, err)
 			}
 			var restored []feeds.PendingMessage
@@ -112,7 +113,7 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 			if err := QueuePairingGreeting(t.Context(), s, "pair", "chat", "sender", time.Now(), "https://example.com", ""); err != nil {
 				t.Fatal(err)
 			}
-			m, ok := store.MessageByID(s, "chat", "pair")
+			m, ok := messages.MessageByID(s, "chat", "pair")
 			if !ok {
 				t.Fatal("message missing")
 			}
@@ -127,7 +128,7 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			source := store.DeliveryKey(status, key)
+			source := messages.DeliveryKey(status, key)
 			expiry := core.TS(time.Now().Add(-time.Second))
 			r := store.NewOver(&onboardingRace{Store: raw, fire: func(ctx context.Context) error {
 				return s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.MessageDelivery, Key: source, Attrs: map[string]string{"expires_at": expiry}})
@@ -204,7 +205,7 @@ func TestOnboardingGreetingGenerationAndAtomicQueue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	messages, err := store.MessagesSince(s, "chat", time.Time{})
+	messages, err := messages.MessagesSince(s, "chat", time.Time{})
 	if err != nil || len(messages) != 1 {
 		t.Fatalf("greetings: %v %v", messages, err)
 	}
@@ -355,7 +356,7 @@ func TestPairingAcknowledgementKeepsNewEdge(t *testing.T) {
 func TestExpiredCredentialCannotBeReplayed(t *testing.T) {
 	s := storetest.OpenMem(t)
 	m := core.Message{ID: "expired", ChatJID: "chat", Timestamp: time.Now().Add(-time.Hour), BotMsg: true}
-	if _, err := store.AppendMessageWith(t.Context(), s, m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(time.Now().Add(-time.Minute)), "next_attempt_at": core.TS(time.Now().Add(time.Hour))}}); err != nil {
+	if _, err := messages.AppendMessageWith(t.Context(), s, m, core.MessageStatusPending, messages.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(time.Now().Add(-time.Minute)), "next_attempt_at": core.TS(time.Now().Add(time.Hour))}}); err != nil {
 		t.Fatal(err)
 	}
 	due, err := feeds.PendingOutbound(t.Context(), s, time.Now(), 10)

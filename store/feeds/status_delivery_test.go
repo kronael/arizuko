@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -18,13 +19,13 @@ func TestStatusDeliveryRevision(t *testing.T) {
 	msg := core.Message{ID: "status", ChatJID: "web:demo", TurnID: "turn", Verb: "status", BotMsg: true, Timestamp: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
 	queue := func(content, phase string) {
 		t.Helper()
-		if current, ok := store.MessageByID(s, msg.ChatJID, msg.ID); ok {
+		if current, ok := messages.MessageByID(s, msg.ChatJID, msg.ID); ok {
 			msg = current
 		}
 		if err := QueueStatus(ctx, s, msg, content, phase); err != nil {
 			t.Fatal(err)
 		}
-		msg, _ = store.MessageByID(s, msg.ChatJID, msg.ID)
+		msg, _ = messages.MessageByID(s, msg.ChatJID, msg.ID)
 	}
 	pending := func() PendingMessage {
 		t.Helper()
@@ -105,7 +106,7 @@ func TestStatusFailureDoesNotReplaceNewRevision(t *testing.T) {
 	if err := QueueStatus(ctx, s, m, "old", "waiting"); err != nil {
 		t.Fatal(err)
 	}
-	m, _ = store.MessageByID(s, m.ChatJID, m.ID)
+	m, _ = messages.MessageByID(s, m.ChatJID, m.ID)
 	stale := pendingForTest(t, s, m)
 	if err := QueueStatus(ctx, s, m, "new", "waiting"); err != nil {
 		t.Fatal(err)
@@ -129,12 +130,12 @@ func TestStatusDeliveryReadRevision(t *testing.T) {
 	if err := QueueStatus(t.Context(), s, msg, "old", "waiting"); err != nil {
 		t.Fatal(err)
 	}
-	msg, _ = store.MessageByID(s, msg.ChatJID, msg.ID)
-	key, err := store.MessageKeyOf(msg)
+	msg, _ = messages.MessageByID(s, msg.ChatJID, msg.ID)
+	key, err := messages.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, store.DeliveryKey(core.MessageStatusPending, key))
+	old, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, messages.DeliveryKey(core.MessageStatusPending, key))
 	if err != nil || !ok {
 		t.Fatalf("pointer %v %v", ok, err)
 	}
@@ -172,7 +173,7 @@ func TestStatusDeliveryAckCAS(t *testing.T) {
 	if err := QueueStatus(t.Context(), s, msg, "old", "waiting"); err != nil {
 		t.Fatal(err)
 	}
-	msg, _ = store.MessageByID(s, msg.ChatJID, msg.ID)
+	msg, _ = messages.MessageByID(s, msg.ChatJID, msg.ID)
 	injected := store.NewOver(&statusAckInterleave{Store: s.Obj(), msg: msg, armed: true})
 	if err := MarkDelivered(t.Context(), injected, msg, "platform"); err != nil {
 		t.Fatal(err)
@@ -209,12 +210,12 @@ func TestStatusDeliveryQueueTracksAcknowledgedID(t *testing.T) {
 	if err := QueueStatus(t.Context(), s, msg, "old", "waiting"); err != nil {
 		t.Fatal(err)
 	}
-	msg, _ = store.MessageByID(s, msg.ChatJID, msg.ID)
+	msg, _ = messages.MessageByID(s, msg.ChatJID, msg.ID)
 	injected := store.NewOver(&statusQueueInterleave{Store: s.Obj(), msg: msg, armed: true})
 	if err := QueueStatus(t.Context(), injected, msg, "new", "waiting"); err == nil {
 		t.Fatal("queued send after its platform acknowledgement")
 	}
-	msg, _ = store.MessageByID(s, msg.ChatJID, msg.ID)
+	msg, _ = messages.MessageByID(s, msg.ChatJID, msg.ID)
 	if err := QueueStatus(t.Context(), s, msg, "new", "waiting"); err != nil {
 		t.Fatal(err)
 	}
@@ -247,17 +248,17 @@ func TestStatusRow_FoundBeforeDeliveryAndRewritten(t *testing.T) {
 	if err := PutOutbound(context.Background(), s, owed, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := store.LastStatusRow(s, "tg:1", "t2"); ok {
+	if _, ok := messages.LastStatusRow(s, "tg:1", "t2"); ok {
 		t.Fatal("another turn's status row was found")
 	}
-	row, ok := store.LastStatusRow(s, "tg:1", "t1")
+	row, ok := messages.LastStatusRow(s, "tg:1", "t1")
 	if !ok || row.ID != "st1" || row.PlatformID != "" {
 		t.Fatalf("an undelivered status row must be found: ok=%v row=%+v", ok, row)
 	}
 	if err := QueueStatus(context.Background(), s, row, "⏳ two", row.StatusPhase); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := store.LastStatusRow(s, "tg:1", "t1")
+	got, _ := messages.LastStatusRow(s, "tg:1", "t1")
 	if got.Content != "⏳ two" {
 		t.Fatalf("content = %q, want %q", got.Content, "⏳ two")
 	}

@@ -39,7 +39,7 @@ lists (`todoStatus`'s filter). Neither sender bounds the text.
 
 The web server emits deletion events, but the built-in browser has no deletion
 subscription (`webd/route_token.go:660`). Turn replay excludes all status rows
-(`store/messages.go:789`). The route-token stream uses a separate topic replay
+(`store/messages/messages.go:789`). The route-token stream uses a separate topic replay
 (`webd/route_token.go:442`). History-on-open returns retained ended statuses
 through `MessagesByThread` (`webd/route_token.go:135`). Reconnect keeps existing
 nodes (`webd/route_token.go:660`). Active-only replay must cover all three paths
@@ -126,7 +126,7 @@ ant checklist renderer and independent text suppression (removed)
   job: flushes due progress and serializes its retry sweep with End
   names: [Run, maybeRetryOutbound, retryOutbound]
   never: starts a second progress scheduler
-- path: store/messages.go (changed)
+- path: store/messages/messages.go (changed)
   job: reads active progress independently of normal history and replay cursors
   names: [ActiveProgress, MessagesSinceTopic, MessagesByThread, LastStatusRow]
   never: uses the message timestamp alone to decide whether progress changed
@@ -321,7 +321,7 @@ The built-in browser replaces the matching node on update and removes it on `del
 The widget SDK exposes `onDelete`; its consumer must remove the node.
 
 The live message id is the newest `verb=status` row's `platform_id`
-(`store/messages.go` `LastStatusRow`), so the message survives a routd
+(`store/messages/messages.go` `LastStatusRow`), so the message survives a routd
 restart: `recoverPending` re-enqueues the running turn, the turn reaches
 `finishTurn`, and `End` finds the row. A `(turn, chat)` never has two checklist
 rows.

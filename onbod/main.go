@@ -29,6 +29,7 @@ import (
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/theme"
 )
@@ -351,7 +352,7 @@ func queueNotices(xdb, obdb *store.Store, cfg config) {
 			slog.Error("unknown onboarding notice", "state", item.Attrs["_notice_state"])
 			continue
 		}
-		_, err = feeds.PutOutboundOnce(ctx, xdb, core.Message{ID: item.Attrs["_notice_id"], ChatJID: item.Key.Sort, Timestamp: at, Sender: store.SystemSender, BotMsg: true, Content: text})
+		_, err = feeds.PutOutboundOnce(ctx, xdb, core.Message{ID: item.Attrs["_notice_id"], ChatJID: item.Key.Sort, Timestamp: at, Sender: messages.SystemSender, BotMsg: true, Content: text})
 		if err != nil {
 			slog.Error("queue onboarding notice", "jid", item.Key.Sort, "err", err)
 		}

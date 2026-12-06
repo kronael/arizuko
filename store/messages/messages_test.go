@@ -1,4 +1,4 @@
-package store
+package messages
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestCursorInstant(t *testing.T) {
@@ -16,9 +18,9 @@ func TestCursorInstant(t *testing.T) {
 		cursor string
 		ok     bool
 	}{
-		{MsgStamp(core.TS(want), "id"), true},
+		{store.MsgStamp(core.TS(want), "id"), true},
 		{"missing-separator", false},
-		{MsgStamp("invalid-time", "id"), false},
+		{store.MsgStamp("invalid-time", "id"), false},
 	} {
 		got, ok := CursorInstant(tc.cursor)
 		if ok != tc.ok || (ok && !got.Equal(want)) {
@@ -29,7 +31,7 @@ func TestCursorInstant(t *testing.T) {
 
 func TestAppendMessageLateRedeliveryBounded(t *testing.T) {
 	// Redelivery resolves its stored identity regardless of chat history.
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	base := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	const jid = "web:late-bounded"
 	for i := range 300 {
@@ -45,8 +47,8 @@ func TestAppendMessageLateRedeliveryBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reads := &stateReadCounter{Store: s.obj}
-	counted := NewOver(reads)
+	reads := &storetest.ReadCounter{Store: raw}
+	counted := store.NewOver(reads)
 	got, err := AppendMessage(counted, original)
 	if err != nil {
 		t.Fatal(err)
@@ -54,23 +56,23 @@ func TestAppendMessageLateRedeliveryBounded(t *testing.T) {
 	if !got.Timestamp.Equal(first.Timestamp) {
 		t.Errorf("redelivery instant = %s, want %s", got.Timestamp, first.Timestamp)
 	}
-	if reads.rows > 2 {
-		t.Fatalf("redelivery read %d rows, want at most two", reads.rows)
+	if reads.Rows > 2 {
+		t.Fatalf("redelivery read %d rows, want at most two", reads.Rows)
 	}
-	reads.rows = 0
+	reads.Rows = 0
 	if _, err := AppendMessage(counted, core.Message{
 		ID: "on-time", ChatJID: jid, Timestamp: first.Timestamp.Add(time.Second),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if reads.rows > 4 {
-		t.Fatalf("on-time append read %d rows, want at most four", reads.rows)
+	if reads.Rows > 4 {
+		t.Fatalf("on-time append read %d rows, want at most four", reads.Rows)
 	}
 }
 
 func TestAppendMessageLateRedelivery(t *testing.T) {
 	// A redelivered late message keeps one row at its first stored instant.
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	base := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 	anchor := base.Add(time.Minute)
 	if err := PutMessage(s, core.Message{
@@ -102,14 +104,14 @@ func TestAppendMessageLateRedelivery(t *testing.T) {
 		t.Errorf("redelivery instant = %s, want %s", got.Timestamp, first.Timestamp)
 	}
 	rows, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Messages, Partition: original.ChatJID, Project: []string{},
+		Entity: store.Messages, Partition: original.ChatJID, Project: []string{},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	count := 0
 	for _, row := range rows {
-		if _, id, ok := MsgCoord(row.Key.Sort); ok && id == original.ID {
+		if _, id, ok := store.MsgCoord(row.Key.Sort); ok && id == original.ID {
 			count++
 		}
 	}
@@ -123,7 +125,7 @@ func TestAppendMessageLateRedelivery(t *testing.T) {
 // inverse of MessagesSince. Used by `arizuko send` operator-direct mode to show
 // the agent's reply to a CLI-injected message.
 func TestBotRepliesSince(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	base := time.Now().Truncate(time.Second)
 
@@ -158,7 +160,7 @@ func TestBotRepliesSince(t *testing.T) {
 }
 
 func TestPutAndGetMessage(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -186,14 +188,14 @@ func TestPutAndGetMessage(t *testing.T) {
 	}
 	// The watermark a consumer records is the message's own key, so the next
 	// read of `> cursor` starts past it rather than at the same instant.
-	if cursor := MessageCursor(msgs[0]); cursor != MsgStamp(core.TS(now), "m1") {
+	if cursor := MessageCursor(msgs[0]); cursor != store.MsgStamp(core.TS(now), "m1") {
 		t.Fatalf("cursor = %q, want the message's own key", cursor)
 	}
 }
 
 // A chat fed from its own watermark hands back only what landed after it.
 func TestNewMessagesForChat_FeedsPastTheCursor(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	ctx := context.Background()
@@ -252,7 +254,7 @@ func TestNewMessagesForChat_FeedsPastTheCursor(t *testing.T) {
 // told apart from a row that merely arrived out of order, or the platform's
 // retry appends the message twice.
 func TestPutMessage_RedeliveryIsStillANoOp(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	ctx := context.Background()
@@ -287,7 +289,7 @@ func TestPutMessage_RedeliveryIsStillANoOp(t *testing.T) {
 }
 
 func TestPutMessageAttachmentsRoundTrip(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	atts := `[{"mime":"image/jpeg","filename":"photo.jpg","url":"http://teled:9001/files/abc","size":1024}]`
@@ -313,7 +315,7 @@ func TestPutMessageAttachmentsRoundTrip(t *testing.T) {
 
 // Agent output with topic must appear in MessagesByTopic for web-chat history.
 func TestAgentOutput_WritesTopicAndRoutedTo(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	if err := PutMessage(s, core.Message{
@@ -337,7 +339,7 @@ func TestAgentOutput_WritesTopicAndRoutedTo(t *testing.T) {
 // Inbound messages with empty topic must inherit the chat's sticky topic
 // so processWebTopics groups them alongside bot replies under the same topic.
 func TestPutMessage_InheritsStickyTopic(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	jid := "web:main"
@@ -364,7 +366,7 @@ func TestPutMessage_InheritsStickyTopic(t *testing.T) {
 // MessagesByThread filters by both jid AND topic; messages from another chat
 // or another thread on the same chat must not leak into the result.
 func TestMessagesByThread_ScopedByJIDAndTopic(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -400,7 +402,7 @@ func TestMessagesByThread_ScopedByJIDAndTopic(t *testing.T) {
 // whole batch with it; a Merge has nothing to refuse, so the chat and the
 // message now land together.
 func TestAMergeOpensTheChatWithoutRefusingTheBatch(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	for i, m := range []core.Message{
 		{ID: "m-1", ChatJID: "slack:T/C", Sender: "alice", Timestamp: time.Now(), Verb: "message"},

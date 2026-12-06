@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -186,8 +187,8 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 		}
 	}
 	now := time.Now()
-	cursor := store.MessageCursor(core.Message{Timestamp: now, ID: "held"})
-	later := store.MessageCursor(core.Message{Timestamp: now.Add(time.Second), ID: "later"})
+	cursor := messages.MessageCursor(core.Message{Timestamp: now, ID: "held"})
+	later := messages.MessageCursor(core.Message{Timestamp: now.Add(time.Second), ID: "later"})
 	for _, tc := range []struct{ id, folder, jid, state string }{
 		{"held", "a/child", "web:held", store.TurnRunning},
 		{"ahead", "a", "web:ahead", store.TurnRunning},

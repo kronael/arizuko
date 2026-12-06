@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/obs"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/types"
 )
@@ -63,7 +64,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 	}
 	last := msgs[len(msgs)-1]
 	if !commandsOnly && len(msgs) == pollBatch {
-		end := store.MessageCursor(last)
+		end := messages.MessageCursor(last)
 		defer func() {
 			if rerr != nil {
 				return
@@ -131,7 +132,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		}
 	}
 	isOwned := func(msg core.Message) bool {
-		return owned[store.MessageCursor(msg)]
+		return owned[messages.MessageCursor(msg)]
 	}
 	var deferredSteer *core.Message
 	if steerIdx > 0 && l.canSteer(chatJID, steerMsg, folder, b.rows[steerIdx].AtName) {
@@ -227,7 +228,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 			last := batch[len(batch)-1]
 			tc := TurnContext{TurnID: last.ID, ChatJID: chatJID, Folder: folder,
 				Topic: turnTopic(last), Trigger: last.Sender, ReturnTo: last.ForwardedFrom,
-				TriggerMsgID: last.ID, InputLast: store.MessageCursor(last),
+				TriggerMsgID: last.ID, InputLast: messages.MessageCursor(last),
 				Addressed: slices.ContainsFunc(batch, func(m core.Message) bool { return addressed[m.ID] })}
 			if err := l.q.savePending(l, tc, batch, ambient); err != nil {
 				return err
@@ -453,7 +454,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		triggerMsgID = saved.TriggerMsgID
 	}
 	admission := turns.TurnAdmission{AttemptID: randHex(16),
-		InputLast: store.MessageCursor(last), InputKeys: inputKeys, AmbientKeys: ambientKeys,
+		InputLast: messages.MessageCursor(last), InputKeys: inputKeys, AmbientKeys: ambientKeys,
 		Addressed: addressed, TriggerMsgID: triggerMsgID}
 	if l.media.Enabled {
 		for i := range trigger {
@@ -704,7 +705,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 
 		slog.Warn("run outcome error", "folder", folder, "turn_id", turnID, "err", out.Error,
 			"retry_count", tc.RetryCount)
-		_ = store.MarkMessagesErrored(context.Background(), l.db.Store, trigger)
+		_ = messages.MarkMessagesErrored(context.Background(), l.db.Store, trigger)
 		if err := l.db.MarkChatErrored(replyJID); err != nil {
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
@@ -726,7 +727,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	recorded := result.Status != "pending"
 
-	if out.Outcome == runedv1.OutcomeOK && !recorded && !store.TurnHasBotReply(l.db.Store, chatJID, turnID) {
+	if out.Outcome == runedv1.OutcomeOK && !recorded && !messages.TurnHasBotReply(l.db.Store, chatJID, turnID) {
 		slog.Error("silent turn: clean run delivered nothing",
 			"folder", folder, "turn_id", turnID, "jid", chatJID)
 		obs.RecordSilentTurn(folder)
@@ -743,7 +744,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 func turnMessageKeys(msgs []core.Message) ([]objstore.Key, error) {
 	keys := make([]objstore.Key, 0, len(msgs))
 	for _, message := range msgs {
-		key, err := store.MessageKey(message.ChatJID, core.TS(message.Timestamp), message.ID)
+		key, err := messages.MessageKey(message.ChatJID, core.TS(message.Timestamp), message.ID)
 		if err != nil {
 			return nil, err
 		}

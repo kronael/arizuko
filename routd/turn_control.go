@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -227,7 +228,7 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 	if tc.State == store.TurnDone && tc.RunReturned && result.Status == "pending" {
 		return false, nil
 	}
-	replied := store.TurnHasBotReply(l.db.Store, returnTarget(tc, tc.ChatJID), tc.TurnID)
+	replied := messages.TurnHasBotReply(l.db.Store, returnTarget(tc, tc.ChatJID), tc.TurnID)
 	providerOut := out
 	if provider {
 		providerOut.Outcome = runedv1.OutcomeError

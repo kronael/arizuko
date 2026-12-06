@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -212,7 +213,7 @@ func pairingSender(ctx context.Context, db *DB, jid, sender string) (string, err
 		return "", resreg.Errorf(http.StatusBadRequest,
 			"chat %s: sender %q required", jid, sender)
 	}
-	found, err := store.HasInboundSender(ctx, db.Store, jid, sender)
+	found, err := messages.HasInboundSender(ctx, db.Store, jid, sender)
 	if err != nil {
 		return "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
 	}

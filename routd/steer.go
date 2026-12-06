@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // steer consumes the latest message of a routed chat BEFORE it reaches a turn:
@@ -618,7 +619,7 @@ func (l *Loop) findNamedGroup(folder, name string) string {
 // table. "" when the target is self or none applies.
 func (l *Loop) resolveTarget(chatJID string, msg core.Message, selfFolder string) string {
 	if msg.ReplyToID != "" {
-		if routed := store.RoutedToByMessageID(l.db.Store, chatJID, msg.ReplyToID); routed != "" {
+		if routed := messages.RoutedToByMessageID(l.db.Store, chatJID, msg.ReplyToID); routed != "" {
 			if routed != selfFolder {
 				return routed
 			}
@@ -647,7 +648,7 @@ func (l *Loop) delegate(targetFolder, prompt, originJID string) {
 		l.ack(originJID, fmt.Sprintf("no group %q — create it first with register_group(folder=%q, jid=<chat jid>), then retry", targetFolder, targetFolder))
 		return
 	}
-	if _, err := store.PostGroup(l.db.PutMessage, targetFolder, prompt, originJID); err != nil {
+	if _, err := messages.PostGroup(l.db.PutMessage, targetFolder, prompt, originJID); err != nil {
 		slog.Warn("group post failed", "target", targetFolder, "err", err)
 		l.ack(originJID, err.Error())
 		return

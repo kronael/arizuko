@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // A reply to a message that addressed the bot addresses the bot too; a
@@ -36,7 +36,7 @@ func TestReplyToAMessageThatAddressedTheBot(t *testing.T) {
 			t.Fatalf("%s: ingress %d: %s", c.id, rec.Code, rec.Body.String())
 		}
 		appendAccepted(t, srv, jid)
-		if got, ok := store.MessageByID(db.Store, jid, c.id); !ok || got.Verb != c.want {
+		if got, ok := messages.MessageByID(db.Store, jid, c.id); !ok || got.Verb != c.want {
 			t.Errorf("%s: verb=%q want %q", c.id, got.Verb, c.want)
 		}
 	}

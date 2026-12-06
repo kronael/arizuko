@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -124,7 +124,7 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 			t.Fatal(err)
 		}
 		if jid == "tg:300" {
-			if err := db.SetAgentCursor(jid, store.MessageCursor(in)); err != nil {
+			if err := db.SetAgentCursor(jid, messages.MessageCursor(in)); err != nil {
 				t.Fatal(err)
 			}
 		}

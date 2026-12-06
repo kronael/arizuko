@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -47,16 +48,16 @@ func TestAppendReadsNoMessageBeforeItsPut(t *testing.T) {
 	s, raw := storetest.OpenRaw(t)
 	traced, trace := tracedStore(raw)
 	m := core.Message{ID: "m1", ChatJID: "web:a", Sender: "u", Content: "q", Timestamp: time.Now().UTC()}
-	if err := store.PutMessage(traced, m); err != nil {
+	if err := messages.PutMessage(traced, m); err != nil {
 		t.Fatal(err)
 	}
 	if n := trace.pointReads[store.Messages]; n != 0 {
 		t.Fatalf("the append made %d point reads of messages, want 0", n)
 	}
-	if _, ok := store.MessageByID(s, "web:a", "m1"); !ok {
+	if _, ok := messages.MessageByID(s, "web:a", "m1"); !ok {
 		t.Fatal("the message is not reachable by its id pointer")
 	}
-	if err := store.PutMessage(traced, m); err != nil {
+	if err := messages.PutMessage(traced, m); err != nil {
 		t.Fatal(err)
 	}
 	if n := countMessagesIn(t, raw, "web:a"); n != 1 {
@@ -100,10 +101,10 @@ func TestIndexWritePutsOnlyNewPointers(t *testing.T) {
 	if len(puts) != 1 || puts[0] != platform {
 		t.Fatalf("pointer puts = %v, want only the new platform pointer %s", puts, platform)
 	}
-	if got, ok := store.MessageByID(s, "web:a", "platform-9"); !ok || got.ID != "out-1" {
+	if got, ok := messages.MessageByID(s, "web:a", "platform-9"); !ok || got.ID != "out-1" {
 		t.Fatalf("the platform pointer does not reach the message: %+v, %v", got, ok)
 	}
-	if got, ok := store.MessageByID(s, "web:a", "out-1"); !ok || got.PlatformID != "platform-9" {
+	if got, ok := messages.MessageByID(s, "web:a", "out-1"); !ok || got.PlatformID != "platform-9" {
 		t.Fatalf("the id pointer no longer reaches the message: %+v, %v", got, ok)
 	}
 	for _, partition := range deletes {
@@ -119,11 +120,11 @@ func TestReindexRestoresAMissingPointer(t *testing.T) {
 	s, raw := storetest.OpenRaw(t)
 	ctx := context.Background()
 	m := core.Message{ID: "m1", ChatJID: "web:a", Sender: "u", Content: "q", Timestamp: time.Now().UTC()}
-	if err := store.PutMessage(s, m); err != nil {
+	if err := messages.PutMessage(s, m); err != nil {
 		t.Fatal(err)
 	}
-	stored, _ := store.MessageByID(s, "web:a", "m1")
-	key, err := store.MessageKeyOf(stored)
+	stored, _ := messages.MessageByID(s, "web:a", "m1")
+	key, err := messages.MessageKeyOf(stored)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,13 +132,13 @@ func TestReindexRestoresAMissingPointer(t *testing.T) {
 	if _, err := raw.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: pointer}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := store.MessageByID(s, "web:a", "m1"); ok {
+	if _, ok := messages.MessageByID(s, "web:a", "m1"); ok {
 		t.Fatal("the message is still reachable with its pointer deleted")
 	}
 	if err := objstore.Reindex(ctx, s.Obj(), "test-restore", []objstore.Query{{Entity: store.Messages, Partition: "web:a"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := store.MessageByID(s, "web:a", "m1"); !ok {
+	if _, ok := messages.MessageByID(s, "web:a", "m1"); !ok {
 		t.Fatal("Reindex did not put the missing pointer")
 	}
 }

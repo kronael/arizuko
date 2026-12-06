@@ -12,7 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 // UnroutedChat is one held chat: no route claims it, no engagement window keeps
@@ -42,7 +42,7 @@ func (l *Loop) UnroutedChats() ([]UnroutedChat, error) {
 	}
 	var out []UnroutedChat
 	for _, c := range candidates {
-		last, ok, err := store.LastInboundMessage(context.Background(), l.db.Store, c.ChatJID)
+		last, ok, err := messages.LastInboundMessage(context.Background(), l.db.Store, c.ChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -62,7 +62,7 @@ func (l *Loop) UnroutedChats() ([]UnroutedChat, error) {
 // inboundChatSummary aggregates every chat's inbound human rows; bot rows and
 // the operator's own phone (is_from_me) are not traffic that needs a route.
 func (d *DB) inboundChatSummary() ([]UnroutedChat, error) {
-	rows, err := store.InboundChatSummary(context.Background(), d.Store)
+	rows, err := messages.InboundChatSummary(context.Background(), d.Store)
 	if err != nil {
 		return nil, err
 	}

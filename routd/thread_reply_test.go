@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -170,7 +171,7 @@ func TestReplyStartsThreadSetsTopic(t *testing.T) {
 
 	srv.replyForTest(t, "t1", jid, "answer")
 	// The bot message row must have Topic = threadRoot.
-	frames, err := store.TurnFrames(db.Store, jid, "t1", "", 10)
+	frames, err := messages.TurnFrames(db.Store, jid, "t1", "", 10)
 	if err != nil || len(frames) == 0 {
 		t.Fatalf("the bot row did not land: %d frames, %v", len(frames), err)
 	}
@@ -253,7 +254,7 @@ func TestHumanThreadParticipationDoesNotPromote(t *testing.T) {
 	}
 	appendAccepted(t, srv, jid)
 
-	seen, _ := store.MessageByID(db.Store, jid, "user-msg-1")
+	seen, _ := messages.MessageByID(db.Store, jid, "user-msg-1")
 	verb := seen.Verb
 	if verb != "message" {
 		t.Errorf("verb = %q, want message (human thread participation)", verb)
