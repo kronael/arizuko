@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -23,8 +24,8 @@ import (
 )
 
 // sendVia is POST /v1/outbound's send: text pinned to a named adapter.
-func sendVia(chs Channels, pin, jid, text string) (string, error) {
-	return sendOn(chs, pin, jid, func(ch Channel) (string, error) {
+func sendVia(chs turn.Channels, pin, jid, text string) (string, error) {
+	return turn.SendOn(chs, pin, jid, func(ch turn.Channel) (string, error) {
 		return ch.SendOptionsCtx(context.Background(), jid, text, nil, "", "", "", "", "")
 	})
 }
@@ -104,7 +105,7 @@ func TestChannelsSendsToResolvedAdapter(t *testing.T) {
 	registerAdapter(t, reg, "slakd", a.srv.URL, "slack:T1/")
 	d := NewChannels(reg, nil, nil) // nil lookupSource → ForJID only
 
-	pid, err := sendText(d, "slack:T1/C/U", "hi", "", "", "", "out-1", "")
+	pid, err := turn.SendText(d, "slack:T1/C/U", "hi", "", "", "", "out-1", "")
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -133,7 +134,7 @@ func TestChannelsResolutionOrder(t *testing.T) {
 
 	// lookupSource pins the jid to the "zzz" adapter (latest inbound source).
 	d := NewChannels(reg, nil, func(string) string { return "zzz" })
-	if _, err := sendText(d, "slack:T1/C/U", "hi", "", "", "", "k", ""); err != nil {
+	if _, err := turn.SendText(d, "slack:T1/C/U", "hi", "", "", "", "k", ""); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	if source.count() != 1 || first.count() != 0 {
@@ -144,7 +145,7 @@ func TestChannelsResolutionOrder(t *testing.T) {
 func TestChannelsNoChannel(t *testing.T) {
 	reg := chanreg.New()
 	d := NewChannels(reg, nil, nil)
-	if _, err := sendText(d, "telegram:42", "hi", "", "", "", "k", ""); err == nil {
+	if _, err := turn.SendText(d, "telegram:42", "hi", "", "", "", "k", ""); err == nil {
 		t.Fatal("send to unowned jid returned nil error")
 	}
 }
@@ -157,7 +158,7 @@ func TestChannelsDisabledChannel(t *testing.T) {
 	registerAdapter(t, reg, "slakd", a.srv.URL, "slack:T1/")
 	d := NewChannels(reg, []string{"slack"}, nil)
 
-	pid, err := sendText(d, "slack:T1/C/U", "hi", "", "", "", "k", "")
+	pid, err := turn.SendText(d, "slack:T1/C/U", "hi", "", "", "", "k", "")
 	if err != nil || pid != "" {
 		t.Fatalf("disabled send pid=%q err=%v want \"\",nil", pid, err)
 	}
@@ -178,10 +179,10 @@ func TestChannelsDisabledAllowsReactions(t *testing.T) {
 	d := NewChannels(reg, []string{"discord"}, nil)
 
 	// messaging suppressed (silent no-op, adapter untouched)
-	if pid, err := sendText(d, "discord:g/c", "hi", "", "", "", "k1", ""); pid != "" || err != nil {
+	if pid, err := turn.SendText(d, "discord:g/c", "hi", "", "", "", "k1", ""); pid != "" || err != nil {
 		t.Fatalf("disabled Send pid=%q err=%v want \"\",nil", pid, err)
 	}
-	if _, err := sendOn(d, "", "discord:g/c", func(ch Channel) (string, error) {
+	if _, err := turn.SendOn(d, "", "discord:g/c", func(ch turn.Channel) (string, error) {
 		return ch.Post(context.Background(), "discord:g/c", "post", nil)
 	}); err != nil {
 		t.Fatalf("disabled Post err=%v want nil (no-op)", err)
@@ -191,7 +192,7 @@ func TestChannelsDisabledAllowsReactions(t *testing.T) {
 	}
 
 	// reactions allowed (adapter IS hit even though the channel is send-disabled)
-	ch, err := channelOf(d, "discord:g/c")
+	ch, err := turn.ChannelOf(d, "discord:g/c")
 	if err == nil {
 		err = ch.Like(context.Background(), "discord:g/c", "ts-1", "👍")
 	}
@@ -203,7 +204,7 @@ func TestChannelsDisabledAllowsReactions(t *testing.T) {
 	}
 }
 
-// TestChannelsResolvesCurrentEntry: the Channels caches no channel, so a
+// TestChannelsResolvesCurrentEntry: the turn.Channels caches no channel, so a
 // re-registration that moves an adapter's URL takes effect on the very next
 // send. Registry.Register REPLACES the Entry value, so a cached channel would
 // have held the old URL and delivered to a dead address.
@@ -214,12 +215,12 @@ func TestChannelsResolvesCurrentEntry(t *testing.T) {
 	registerAdapter(t, reg, "slakd", old.srv.URL, "slack:T1/")
 	d := NewChannels(reg, nil, nil)
 
-	if _, err := sendText(d, "slack:T1/C/U", "first", "", "", "", "k1", ""); err != nil {
+	if _, err := turn.SendText(d, "slack:T1/C/U", "first", "", "", "", "k1", ""); err != nil {
 		t.Fatalf("send before move: %v", err)
 	}
 	// The adapter re-registers at a new URL (a restart on a new host/port).
 	registerAdapter(t, reg, "slakd", moved.srv.URL, "slack:T1/")
-	if _, err := sendText(d, "slack:T1/C/U", "second", "", "", "", "k2", ""); err != nil {
+	if _, err := turn.SendText(d, "slack:T1/C/U", "second", "", "", "", "k2", ""); err != nil {
 		t.Fatalf("send after move: %v", err)
 	}
 	if old.count() != 1 || moved.count() != 1 {
@@ -227,9 +228,9 @@ func TestChannelsResolvesCurrentEntry(t *testing.T) {
 	}
 }
 
-// TestServerWiresChannelsViaRegistry is the end-to-end channel→Channels path:
+// TestServerWiresChannelsViaRegistry is the end-to-end channel→turn.Channels path:
 // register an adapter through the HTTP surface, then a turn reply resolves it
-// and delivers (the flip-blocker: production must wire a non-nil Channels).
+// and delivers (the flip-blocker: production must wire a non-nil turn.Channels).
 func TestServerWiresChannelsViaRegistry(t *testing.T) {
 	t.Setenv("CHANNEL_REGISTER_ALLOW_PUBLIC", "1")
 	a := newFakeAdapter(t, "1716.0042")

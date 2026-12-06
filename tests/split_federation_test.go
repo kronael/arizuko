@@ -39,6 +39,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/routd"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
@@ -167,7 +168,7 @@ func newFedVerifier(t *testing.T, a *fakeAuthd) fedVerifier {
 // test closes via the agent's reply callback, not adapter egress.
 type fedChannel struct{}
 
-func (fedChannel) Channel(_, _ string) (routd.Channel, bool) { return fedChannel{}, false }
+func (fedChannel) Channel(_, _ string) (turn.Channel, bool) { return fedChannel{}, false }
 func (fedChannel) SendOptionsCtx(_ context.Context, _, _ string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	return "platform-fed-1", nil
 }
@@ -231,7 +232,7 @@ type fedOpts struct {
 	// nil → fakeAgentRuntime.
 	runtime func(f *federation) runed.Runtime
 	// channels is routd's egress half. nil → fedChannel{}.
-	channels routd.Channels
+	channels turn.Channels
 	// runTTL bounds one run; zero keeps runed's default.
 	runTTL time.Duration
 	// cfg is what runed's Manager renders each turn's envelope from. nil → a
@@ -353,7 +354,7 @@ func bootFederationWith(t *testing.T, o fedOpts) *federation {
 	for _, mod := range o.loop {
 		mod(&lc)
 	}
-	var channels routd.Channels = fedChannel{}
+	var channels turn.Channels = fedChannel{}
 	if o.channels != nil {
 		channels = o.channels
 		lc.Channels = channels

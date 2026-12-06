@@ -1,4 +1,4 @@
-package routd
+package turn
 
 import (
 	"errors"
@@ -12,33 +12,22 @@ import (
 
 // setExecutionProcessor reserves each chat's folder as the worker does; a nil
 // folderOf, or an empty folder, reserves the chat itself.
-func setExecutionProcessor(q *turnControl, folderOf func(string) string, fn processMessagesFn) {
-	q.SetProcessMessagesFn(func(jid string) error {
+func setExecutionProcessor(q *Engine, folderOf func(string) string, fn func(string) error) {
+	setProcess(q, func(jid string) error {
 		folder := jid
 		if folderOf != nil && folderOf(jid) != "" {
 			folder = folderOf(jid)
 		}
-		if !q.reserve(jid, folder, "", false, jid) {
+		if !q.Reserve(jid, folder, "", false, jid) {
 			return nil
 		}
 		return fn(jid)
 	})
 }
 
-func queueHasWorker(q *turnControl) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	for _, state := range q.groups {
-		if state.active {
-			return true
-		}
-	}
-	return false
-}
-
 func assertRecoveryDoesNotBlockQueue(t *testing.T) {
 	t.Helper()
-	q := newTurnControl(1)
+	q := New(Config{MaxConcurrent: 1}, nil, nil)
 	entered, release, finished := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
 	defer unblock()
@@ -60,7 +49,7 @@ func TestWithIdleTopicExcludesAdmission(t *testing.T) {
 				release := make(chan struct{})
 				unblock := sync.OnceFunc(func() { close(release) })
 				defer unblock()
-				q := newTurnControl(1)
+				q := New(Config{MaxConcurrent: 1}, nil, nil)
 				started := make(chan string, 4)
 				setExecutionProcessor(q, nil, func(jid string) error { started <- jid; return nil })
 				entered, recovered := make(chan struct{}), make(chan error, 1)
@@ -139,7 +128,7 @@ func TestWithIdleTopicShutdown(t *testing.T) {
 		release := make(chan struct{})
 		unblock := sync.OnceFunc(func() { close(release) })
 		defer unblock()
-		q := newTurnControl(1)
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
 		started := make(chan string, 1)
 		setExecutionProcessor(q, nil, func(jid string) error { started <- jid; return nil })
 		entered, recovered := make(chan struct{}), make(chan struct{})
@@ -175,7 +164,7 @@ func TestWithIdleTopicShutdown(t *testing.T) {
 }
 
 func TestNewQueue(t *testing.T) {
-	q := newTurnControl(3)
+	q := New(Config{MaxConcurrent: 3}, nil, nil)
 	if q.maxConcurrent != 3 {
 		t.Fatalf("expected maxConcurrent 3, got %d", q.maxConcurrent)
 	}
@@ -185,7 +174,7 @@ func TestNewQueue(t *testing.T) {
 }
 
 func TestEnqueueMessageCheckStartsContainer(t *testing.T) {
-	q := newTurnControl(5)
+	q := New(Config{MaxConcurrent: 5}, nil, nil)
 
 	var called atomic.Bool
 	setExecutionProcessor(q, nil, func(jid string) error {
@@ -203,7 +192,7 @@ func TestEnqueueMessageCheckStartsContainer(t *testing.T) {
 // Enqueues for a group that is already running COLLAPSE into one more pass
 // after the run: no poll comes along later to find what arrived (BUGS L821).
 func TestEnqueueMessageCheckCollapsesWhileActive(t *testing.T) {
-	q := newTurnControl(5)
+	q := New(Config{MaxConcurrent: 5}, nil, nil)
 
 	var calls atomic.Int32
 	started := make(chan struct{}, 1)
@@ -237,7 +226,7 @@ func TestEnqueueMessageCheckCollapsesWhileActive(t *testing.T) {
 }
 
 func TestConcurrencyLimit(t *testing.T) {
-	q := newTurnControl(1)
+	q := New(Config{MaxConcurrent: 1}, nil, nil)
 
 	started := make(chan struct{})
 	block := make(chan struct{})
@@ -273,7 +262,7 @@ func TestConcurrencyLimit(t *testing.T) {
 }
 
 func TestShutdownBlocksEnqueue(t *testing.T) {
-	q := newTurnControl(5)
+	q := New(Config{MaxConcurrent: 5}, nil, nil)
 	setExecutionProcessor(q, nil, func(jid string) error {
 		return nil
 	})
@@ -299,7 +288,7 @@ func TestShutdownBlocksEnqueue(t *testing.T) {
 // would enqueue different JIDs (telegram:..., atlas) for the same
 // folder, spawning two parallel containers that double-narrated logs.
 func TestEnqueueSerializesByFolder(t *testing.T) {
-	q := newTurnControl(5)
+	q := New(Config{MaxConcurrent: 5}, nil, nil)
 	folder := func(jid string) string {
 		switch jid {
 		case "telegram:atlas", "atlas":

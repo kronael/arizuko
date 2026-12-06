@@ -97,7 +97,7 @@ func TestTurnControlExpiredEngagementPollsSavedInput(t *testing.T) {
 	modelPauseDue(t, poller)
 	poller.maybeRecoverTurns(time.Now())
 	poller.sweepChats(t.Context())
-	for queueHasWorker(poller.q) {
+	for poller.q.Busy() {
 		runtime.Gosched()
 	}
 	p.mu.Lock()
@@ -111,7 +111,7 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 	db, l, provider, dl := pauseFixture(t, "rate_limit")
 	pauseChatInFolder(t, db, "web:b", "a")
 	now := time.Date(2026, 11, 9, 3, 0, 0, 0, time.UTC)
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	if err := db.PutMessage(core.Message{ID: "held", ChatJID: "web:a", Sender: "u",
 		Content: "forwarded", Timestamp: now, ForwardedFrom: "slack:origin"}); err != nil {
 		t.Fatal(err)
@@ -190,7 +190,7 @@ func TestTurnControlRecoveryDoesNotStopOccupiedFolder(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	tc := providerRefusal(t, db, p)
 	ok, err := l.q.WithIdleTopic(tc.Folder, tc.Topic, func() error {
-		if err := l.q.recover(l, true); err != nil {
+		if err := l.q.Recover(true); err != nil {
 			return err
 		}
 		after, _ := turns.TurnContextOf(db.Store, tc.TurnID)
@@ -202,7 +202,7 @@ func TestTurnControlRecoveryDoesNotStopOccupiedFolder(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("reserve: %v %v", ok, err)
 	}
-	if err := l.q.recover(l, true); err != nil {
+	if err := l.q.Recover(true); err != nil {
 		t.Fatal(err)
 	}
 	if len(p.kills) != 1 || p.kills[0] != "captured" || p.stops != 0 {
@@ -217,8 +217,8 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 			processPauseChat(t, l, "web:a")
 			saved, _ := turns.TurnContextOf(db.Store, "refused")
-			l.q.now = func() time.Time { return saved.NextAttemptAt }
-			_, ok, err := l.q.admit(l, saved, &turns.TurnAdmission{AttemptID: "probe"}, &saved)
+			l.q.SetClock(func() time.Time { return saved.NextAttemptAt })
+			_, ok, err := l.q.Admit(saved, &turns.TurnAdmission{AttemptID: "probe"}, &saved)
 			if err != nil || !ok {
 				t.Fatalf("probe: %v %v", ok, err)
 			}
@@ -238,9 +238,9 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			pauseInput(t, db, "web:b", "command", "u", "/ping", time.Now())
 			poller := NewLoop(db, p, LoopConfig{Channels: dl})
 			t.Cleanup(poller.StopQueue)
-			poller.q.now = l.q.now
+			poller.q.SetClock(l.q.Now)
 			var polled atomic.Int32
-			poller.q.SetProcessMessagesFn(func(jid string) error {
+			setProcess(poller, func(jid string) error {
 				if jid == "web:b" {
 					polled.Add(1)
 				}
@@ -248,7 +248,7 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			})
 			poller.maybeRecoverTurns(time.Now())
 			poller.sweepChats(t.Context())
-			for queueHasWorker(poller.q) {
+			for poller.q.Busy() {
 				runtime.Gosched()
 			}
 			after, _ := turns.TurnContextOf(db.Store, "refused")

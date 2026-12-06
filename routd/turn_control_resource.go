@@ -60,7 +60,7 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 	if err != nil {
 		return nil, err
 	}
-	running = slices.DeleteFunc(running, func(tc TurnContext) bool { return tc.State != schema.TurnPendingRetry })
+	running = slices.DeleteFunc(running, func(tc turns.TurnContext) bool { return tc.State != schema.TurnPendingRetry })
 	switch x.Action {
 	case resreg.ActionList:
 		rows := []resources.TurnControlRow{}
@@ -77,11 +77,11 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 	case resreg.Action("retry"):
 		now := time.Now()
 		if s.loop != nil {
-			now = s.loop.q.now()
+			now = s.loop.q.Now()
 		}
-		var tc *TurnContext
+		var tc *turns.TurnContext
 		if id := x.Args.Str("turn_id"); id != "" {
-			i := slices.IndexFunc(running, func(tc TurnContext) bool { return tc.TurnID == id })
+			i := slices.IndexFunc(running, func(tc turns.TurnContext) bool { return tc.TurnID == id })
 			if i < 0 {
 				return nil, resreg.Errorf(http.StatusConflict, "turn %s is not deferred; list turn control again", id)
 			}

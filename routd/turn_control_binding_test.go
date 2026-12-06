@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -26,10 +27,10 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			var db *DB
 			var loop *Loop
 			var runner *recRunner
-			var tc TurnContext
+			var tc turns.TurnContext
 			if saved {
 				db, loop, runner, tc, _ = deferredFixture(t)
-				loop.q.now = func() time.Time { return tc.NextAttemptAt }
+				loop.q.SetClock(func() time.Time { return tc.NextAttemptAt })
 			} else {
 				db, loop, runner = recLoop(t)
 				if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
@@ -39,7 +40,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 				if err := db.PutMessage(msg); err != nil {
 					t.Fatal(err)
 				}
-				tc = TurnContext{TurnID: msg.ID, ChatJID: msg.ChatJID, Folder: "demo", InputLast: messages.MessageCursor(msg)}
+				tc = turns.TurnContext{TurnID: msg.ID, ChatJID: msg.ChatJID, Folder: "demo", InputLast: messages.MessageCursor(msg)}
 			}
 			base := filepath.Join(t.TempDir(), "file")
 			if err := os.WriteFile(base, []byte("x"), 0o600); err != nil {
@@ -53,7 +54,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			} else {
 				err = loop.processGroupMessages(tc.ChatJID)
 			}
-			if !errors.Is(err, ErrDependencyDown) {
+			if !errors.Is(err, turn.ErrDependencyDown) {
 				t.Errorf("setup error = %v", err)
 			}
 			var pathErr *os.PathError
@@ -77,9 +78,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			if got := db.GetAgentCursor(tc.ChatJID); got != wantCursor {
 				t.Errorf("cursor = %q, want %q", got, wantCursor)
 			}
-			loop.q.mu.Lock()
-			reservations := len(loop.q.reservations)
-			loop.q.mu.Unlock()
+			reservations := loop.q.ActiveCount()
 			if reservations != 0 {
 				t.Errorf("reservations = %d", reservations)
 			}

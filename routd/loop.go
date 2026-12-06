@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/chats"
@@ -46,9 +47,9 @@ type RunKiller interface {
 // It is the SOLE driver of turns; routd is the sole appender.
 type Loop struct {
 	db         *DB
-	q          *turnControl
+	q          *turn.Engine
 	runner     Runner
-	channels   Channels
+	channels   turn.Channels
 	pollEvery  time.Duration
 	runTimeout time.Duration
 
@@ -66,11 +67,6 @@ type Loop struct {
 
 	pendingElevation sync.Map
 	engagementTTL    time.Duration
-
-	// waiting is the chats whose typing is on while no run owns it: parked
-	// behind another run, or refused Busy. Value is the presence that shows it.
-	// A run's start hands it to the run; a cursor advance without a run clears it.
-	waiting sync.Map
 
 	// commandPasses holds the chats with a command pass queued behind the chat
 	// lock, so a burst into a chat with a running turn queues one pass.
@@ -112,7 +108,7 @@ type LoopConfig struct {
 	ObserveWindowChars    int
 
 	// nil = no redelivery / no failure notice (pure REST tests).
-	Channels Channels
+	Channels turn.Channels
 
 	GroupsDir string
 
@@ -178,10 +174,20 @@ func NewLoop(db *DB, runner Runner, cfg LoopConfig) *Loop {
 		onboardingPlatforms: cfg.OnboardingPlatforms,
 		engagementTTL:       cfg.EngagementTTL,
 	}
-	l.q = newTurnControl(cfg.MaxAgents)
-	l.q.SetProcessMessagesFn(l.processGroupMessages)
+	l.q = turn.New(turn.Config{MaxConcurrent: cfg.MaxAgents}, db.Store, loopHost{l})
 	return l
 }
+
+// loopHost is the turn engine's view of the Loop.
+type loopHost struct{ l *Loop }
+
+func (h loopHost) Channels() turn.Channels { return h.l.channels }
+
+func (h loopHost) ProcessMessages(key string) error { return h.l.processGroupMessages(key) }
+
+func (h loopHost) StopModelProbe(tc turns.TurnContext) error { return h.l.stopModelProbe(tc) }
+
+func (h loopHost) RetryOutbound(now time.Time, p feeds.PendingMessage) { h.l.retryOutbound(now, p) }
 
 // BindServer closes the Loop↔Server cycle so runTurn can stand up the
 // per-turn MCP socket.
@@ -200,10 +206,8 @@ func (l *Loop) Enqueue(chatJID string) {
 	if l == nil || l.q == nil {
 		return
 	}
-	l.q.mu.Lock()
-	active := l.q.getGroup(chatJID).active
-	l.q.mu.Unlock()
-	if active && !strings.HasPrefix(chatJID, deferredWorkPrefix) {
+	active := l.q.GroupActive(chatJID)
+	if active && !strings.HasPrefix(chatJID, turn.DeferredWorkPrefix) {
 		if _, queued := l.commandPasses.LoadOrStore(chatJID, struct{}{}); !queued {
 			go func() {
 				if err := l.processChat(chatJID, true); err != nil {
@@ -313,14 +317,14 @@ func (l *Loop) maybeRetryOutbound(now time.Time) {
 		return
 	}
 	l.nextRetryAt = now.Add(outboundRetryEvery)
-	l.recoverStatuses()
+	l.q.RecoverStatuses()
 	rows, err := feeds.PendingOutbound(context.Background(), l.db.Store, now, 200)
 	if err != nil {
 		slog.Warn("retry outbound: list pending", "err", err)
 		return
 	}
 	for _, p := range rows {
-		if l.retryProgress(now, p) {
+		if l.q.RetryProgress(now, p) {
 			continue
 		}
 		l.retryOutbound(now, p)
@@ -338,18 +342,18 @@ func (l *Loop) retryOutbound(now time.Time, p feeds.PendingMessage) {
 	if now.Before(p.NextAttemptAt) {
 		return
 	}
-	place := deliveryPlace{jid: m.ChatJID, threadID: m.Topic}
+	place := turn.DeliveryPlace{JID: m.ChatJID, ThreadID: m.Topic}
 	if tc, ok := turns.TurnContextOf(l.db.Store, m.TurnID); ok {
 		if m.Verb == "reply" && m.ChatJID == tc.ChatJID {
-			place.jid = returnTarget(tc, m.ChatJID)
+			place.JID = turn.ReturnTarget(tc, m.ChatJID)
 		}
 		if m.Topic != "" && tc.Topic == "" &&
-			(m.ChatJID == tc.ChatJID || m.ChatJID == returnTarget(tc, tc.ChatJID)) {
-			place.threadID, place.threadRoot = "", m.Topic
+			(m.ChatJID == tc.ChatJID || m.ChatJID == turn.ReturnTarget(tc, tc.ChatJID)) {
+			place.ThreadID, place.ThreadRoot = "", m.Topic
 		}
 	}
-	pid, derr := l.db.sendOutbound(m.RoutedTo, func() (string, error) {
-		return sendText(l.channels, place.jid, m.Content, m.ReplyToID, place.threadID, place.threadRoot, m.ID, m.Title)
+	pid, derr := l.q.SendOutbound(m.RoutedTo, func() (string, error) {
+		return turn.SendText(l.channels, place.JID, m.Content, m.ReplyToID, place.ThreadID, place.ThreadRoot, m.ID, m.Title)
 	})
 	switch derr {
 	case nil:
@@ -392,11 +396,11 @@ func (l *Loop) maybeGC(now time.Time) {
 }
 
 func (l *Loop) recoverPending() {
-	if err := l.q.recover(l, true); err != nil {
+	if err := l.q.Recover(true); err != nil {
 		slog.Error("recover deferred turns", "err", err)
 		return
 	}
-	l.q.tick(l)
+	l.q.Tick()
 }
 
 const pollBatch = 200
@@ -406,7 +410,7 @@ func (l *Loop) maybeRecoverTurns(now time.Time) {
 		return
 	}
 	l.nextTurnsAt = now.Add(turnsEvery)
-	l.q.tick(l)
+	l.q.Tick()
 	l.wakeAccepted(context.Background())
 	l.wakeDueAttachments(context.Background(), now)
 }
@@ -490,7 +494,7 @@ func (l *Loop) routeMiss(chatJID string, msgs []core.Message, r resolution) {
 
 					slog.Error("insert onboarding failed", "jid", chatJID, "err", err)
 					if l.channels != nil {
-						_, _ = sendText(l.channels, chatJID, onboardingFailedNotice, "", "", "", "onboard-"+last.ID, "")
+						_, _ = turn.SendText(l.channels, chatJID, onboardingFailedNotice, "", "", "", "onboard-"+last.ID, "")
 					}
 				}
 			}
@@ -756,10 +760,7 @@ func (l *Loop) directFolder(jid string) string {
 
 func (l *Loop) advance(chatJID string, last core.Message) {
 	// Any cursor advance is progress past the batch a Busy refusal parked.
-	if reply, ok := l.waiting.LoadAndDelete(chatJID); ok {
-		p := reply.(presence)
-		l.pauseProgress(p.jid, p.topic)
-	}
+	l.q.EndParked(chatJID)
 	if err := chats.AdvanceAgentCursor(l.db.Store, chatJID, messages.MessageCursor(last)); err != nil {
 		slog.Error("advance chat cursor", "jid", chatJID, "err", err)
 	}

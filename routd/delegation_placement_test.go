@@ -1,11 +1,12 @@
 package routd
 
 import (
+	"testing"
+	"time"
+
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/turns"
-	"testing"
-	"time"
 )
 
 func TestDelegationPreservesExplicitForeignTarget(t *testing.T) {

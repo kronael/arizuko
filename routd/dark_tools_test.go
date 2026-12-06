@@ -303,7 +303,7 @@ func TestListTasks_OwnDB(t *testing.T) {
 }
 
 // TestFetchHistory_AdapterRows: fetch_history proxies to the owning adapter
-// (Channels.FetchHistory), decodes the HistoryResponse, and returns the rows.
+// (turn.Channels.FetchHistory), decodes the HistoryResponse, and returns the rows.
 // RoutdFns.FetchPlatformHistory was nil in routd → the tool was dark.
 func TestFetchHistory_AdapterRows(t *testing.T) {
 	db := memDB(t)

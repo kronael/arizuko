@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/routd/turn"
 )
 
 // ttsConfig is routd's slice of the TTS_* env. CacheDir is where synthesized
@@ -61,7 +62,7 @@ func (s *Server) sendVoice(jid, text, voice, folder, threadID, threadRoot, title
 	if err != nil {
 		return "", fmt.Errorf("synthesize: %w", err)
 	}
-	return sendOn(s.channels, "", jid, func(ch Channel) (string, error) {
+	return turn.SendOn(s.channels, "", jid, func(ch turn.Channel) (string, error) {
 		return ch.SendVoice(jid, audioPath, "", threadID, threadRoot, title)
 	})
 }

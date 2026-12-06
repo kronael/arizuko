@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
@@ -18,7 +19,7 @@ import (
 
 type unknownChannel struct{ recChannel }
 
-func (d *unknownChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *unknownChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 
 func (d *unknownChannel) SendOptionsCtx(_ context.Context, jid, _ string, _ []chanlib.Option, _, _, _, idem, _ string) (string, error) {
 	d.sends = append(d.sends, sentMsg{jid: jid, idem: idem})

@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
@@ -148,7 +149,7 @@ func TestModelPauseNoticeDurableBeyondAppendWindow(t *testing.T) {
 		pauseInput(t, db, "web:a", fmt.Sprintf("extra-%d", i), "u", "extra", time.Now())
 	}
 	for range 3 {
-		if err := l.publishStatus(tc, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: l.q.now().Add(time.Minute)}); err != nil {
+		if err := l.q.PublishStatus(tc, turn.Status{Phase: "waiting", Cause: "Model unavailable", Retry: 1, At: l.q.Now().Add(time.Minute)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -192,7 +193,7 @@ func TestModelPauseStopCapturedRunErrors(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p := &pauseProvider{stopErr: tt.err}
 			l := &Loop{runner: p}
-			err := l.stopModelProbe(TurnContext{RunID: "captured", Folder: "a"})
+			err := l.stopModelProbe(turns.TurnContext{RunID: "captured", Folder: "a"})
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("error=%v want error=%t", err, tt.wantErr)
 			}
@@ -231,7 +232,7 @@ func TestModelPauseStopDeadline(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				l := &Loop{runner: &deadlinePauseProvider{}}
 				start := time.Now()
-				err := l.stopModelProbe(TurnContext{RunID: runID, Folder: "a"})
+				err := l.stopModelProbe(turns.TurnContext{RunID: runID, Folder: "a"})
 				if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 5*time.Second {
 					t.Fatalf("stop error=%v duration=%v", err, time.Since(start))
 				}

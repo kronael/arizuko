@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
@@ -54,10 +55,10 @@ func (l *Loop) canSteer(chatJID string, msg core.Message, folder string, at bool
 	return target != "" && router.IsAuthorizedRoutingTarget(folder, target)
 }
 
-// ack sends a steering acknowledgement to the chat; no-op without Channels.
+// ack sends a steering acknowledgement to the chat; no-op without turn.Channels.
 func (l *Loop) ack(chatJID, text string) {
 	if l.channels != nil {
-		_, _ = sendText(l.channels, chatJID, text, "", "", "", "ack-"+core.MsgID(""), "")
+		_, _ = turn.SendText(l.channels, chatJID, text, "", "", "", "ack-"+core.MsgID(""), "")
 	}
 }
 
@@ -262,13 +263,13 @@ func (l *Loop) cmdPing(chatJID, folder string) {
 // The answers name the TURN. A turn is a KVM guest now, and an operator who reads
 // "container" goes looking for one with `docker ps` (BUGS `L389`).
 func (l *Loop) cmdStop(chatJID, folder string) {
-	canceled, err := l.q.cancel(l, folder)
+	canceled, err := l.q.Cancel(folder)
 	if err != nil {
 		slog.Error("cancel turns", "folder", folder, "err", err)
 		l.ack(chatJID, "Failed to stop the turn.")
 		return
 	}
-	notified := hasStoppedStatus(l.db, chatJID, canceled)
+	notified := turn.HasStoppedStatus(l.db.Store, chatJID, canceled)
 	stopper, ok := l.runner.(RunStopper)
 	if !ok {
 		if notified {
@@ -287,7 +288,7 @@ func (l *Loop) cmdStop(chatJID, folder string) {
 		return
 	}
 	if res.Killed {
-		l.ack(chatJID, renderTurnStatus(turnStatus{phase: "stopped"}))
+		l.ack(chatJID, turn.RenderStatus(turn.Status{Phase: "stopped"}))
 	} else {
 		l.ack(chatJID, "No active turn for this chat.")
 	}

@@ -1,9 +1,10 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store/groups"
 	"slices"
 	"testing"
+
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // TestResolveAllowlist: a folder inherits the instance base (folder=”) seeded by

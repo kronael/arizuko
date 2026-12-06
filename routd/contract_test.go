@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -115,7 +116,7 @@ func TestContractRoundTrip(t *testing.T) {
 }
 
 // TestTurnReplyAppendsAndDelivers checks the sole appender writes the bot row
-// and delivers via the Channels, stamping the platform id on the row.
+// and delivers via the turn.Channels, stamping the platform id on the row.
 func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 	db := memDB(t)
 	dl := &fakeChannel{platformID: "1716.0042"}
@@ -205,7 +206,7 @@ type fakeChannel struct {
 	sendErr error
 }
 
-func (d *fakeChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *fakeChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 func (d *fakeChannel) SendOptionsCtx(_ context.Context, _, _ string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	d.sends++
 	if d.sendErr != nil {

@@ -502,7 +502,7 @@ func TestSweepChatsGatesCurrentChat(t *testing.T) {
 	got := make(chan string, 8)
 	// Replace the queue's worker with a recorder so we observe exactly which
 	// chats the sweep enqueues (not what they dispatch).
-	loop.q.SetProcessMessagesFn(func(jid string) error { got <- jid; return nil })
+	setProcess(loop, func(jid string) error { got <- jid; return nil })
 
 	loop.sweepChats(t.Context())
 

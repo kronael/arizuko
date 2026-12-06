@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
@@ -14,12 +15,12 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
-func (s *Server) replyThreadRoot(tc TurnContext, jid string) string {
-	place, err := placeTurnDelivery(s.db, tc, jid, "", true)
+func (s *Server) replyThreadRoot(tc turns.TurnContext, jid string) string {
+	place, err := turn.PlaceDelivery(s.db.Store, tc, jid, "", true)
 	if err != nil {
 		return ""
 	}
-	return place.threadRoot
+	return place.ThreadRoot
 }
 
 // threadTurn seeds a turn for the reply-into-thread tests: context + the
@@ -125,7 +126,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	}
 	_ = turns.SetTurnTriggerMsg(db.Store, "t-del", "fwd-1")
 	tc, _ = turns.TurnContextOf(db.Store, "t-del")
-	if got := srv.replyThreadRoot(tc, returnTarget(tc, "web:child")); got != "" {
+	if got := srv.replyThreadRoot(tc, turn.ReturnTarget(tc, "web:child")); got != "" {
 		t.Errorf("delegated turn: threadRoot = %q, want empty", got)
 	}
 }

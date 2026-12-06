@@ -90,7 +90,7 @@ func TestBatchResolve_AMentionBeatsANewerReviewRowInTheWorker(t *testing.T) {
 func TestBatchResolve_ThePollBackstopEnqueuesTheMentionAndObservesNothing(t *testing.T) {
 	db, loop := githubBatchLoop(t, &recRunner{})
 	got := make(chan string, 4)
-	loop.q.SetProcessMessagesFn(func(jid string) error { got <- jid; return nil })
+	setProcess(loop, func(jid string) error { got <- jid; return nil })
 	now := time.Now().UTC()
 	putPRRow(t, db, "gh-rc1", "github:user/alice", "mention", "inline mention", now)
 	putPRRow(t, db, "gh-r1", "github:user/alice", "pull_request_review", "review submitted", now.Add(time.Millisecond))

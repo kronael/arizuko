@@ -71,7 +71,7 @@ Standalone defaults also differ for `teled`, `discd` and `emaid`.
 | [googd](googd/README.md)             | Google Drive polling, file changes and Google API forwarding.                          | `googd.*`, `routd.*`            | Polls Google; routd calls `http://googd:8080`; reads Drive bindings directly. [entry](googd/main.go#L25).                                                                            |
 | [onbod](onbod/README.md)             | Admission queue, gates, invites and redemptions.                                       | `onbod.*`, `routd.*`            | routd calls its API; proxyd forwards browser requests to `http://onbod:8080`; admission writes group/policy rows. [entry](onbod/main.go#L64).                                        |
 | [proxyd](proxyd/README.md)           | HTTP routing, identity stamping, static files and WebDAV gates.                        | `routd.*`                       | Browsers, webhooks and external HTTP clients enter `http://proxyd:8080`; forwards by service name. [entry](proxyd/main.go#L1094), [dispatch](proxyd/main.go#L606).                   |
-| [routd](routd/README.md)             | Messages, routes, policy, prompt, scheduler, MCP and turn control.                     | `routd.*`                       | Adapters/CLI call `http://routd:8080`; ant calls the per-turn MCP Unix socket. [entry](routd/cmd/routd/main.go#L33).                                                                 |
+| [routd](routd/README.md)             | Messages, routes, policy, prompt, scheduler, MCP and the turn engine (`routd/turn/`).  | `routd.*`                       | Adapters/CLI call `http://routd:8080`; ant calls the per-turn MCP Unix socket. [entry](routd/cmd/routd/main.go#L33).                                                                 |
 | [runed](runed/README.md)             | Spawn records, session log, guest lifecycle and per-turn egress.                       | `runed.*`                       | routd calls `http://runed:8080/v1/runs`; operator surfaces read/stop runs over HTTP. [entry](runed/cmd/runed/main.go#L1).                                                            |
 | [slakd](slakd/README.md)             | Slack events, messages and assistant panes.                                            | `slakd.*`, `routd.*`            | Slack calls through proxyd; routd calls `http://slakd:8080`; reads pane state directly. [entry](slakd/main.go#L24).                                                                  |
 | [teled](teled/README.md)             | Telegram polling, sends and update offset.                                             | `teled.*`                       | Telegram API supplies input; routd calls `http://teled:8080`. [entry](teled/main.go#L40), [fragment](template/services/teled/teled.yml#L6).                                          |
@@ -301,17 +301,17 @@ Social actions such as reactions record audit events rather than message rows.
 Timer work shares the poll goroutine except `ScheduleLoop`. A slow store read
 delays the next maintenance check. Intervals express due checks, not deadlines.
 
-Sources: [ingest](routd/server.go#L438-L560), [channel registration](chanlib/chanlib.go#L1),
-[dispatch](routd/dispatch.go#L24), [durable deferral](routd/turn_control.go#L32),
-[recovery and retry](routd/turn_control.go#L445-L755),
+Sources: [ingest](routd/server.go#L394-L452), [channel registration](chanlib/chanlib.go#L1),
+[dispatch](routd/dispatch.go#L31), [durable deferral](routd/turn/control.go#L37),
+[recovery and retry](routd/turn/control.go#L441-L583),
 [poll and maintenance](routd/loop.go#L294-L562), [poll default](routd/loop.go#L173),
 [scheduler](routd/schedule.go#L19-L76),
 [run admission](runed/manager.go#L176-L224), [renderer](runed/render.go#L37-L86),
 [runtime port](runed/runtime.go#L24-L60), [QEMU spawn](runed/qemu.go#L235),
 [guest setup](kernel/guest-init/main.go#L376), [MCP bridge](runed/qemu.go#L769),
 [harness](ant/src/backend.ts#L137), [outcome](ant/src/index.ts#L108-L122),
-[submission](routd/turns.go#L162-L268), [status lifecycle](routd/turn_status.go#L138),
-[status recovery](routd/turn_status.go#L618), [action audit](routd/social_audit.go#L1).
+[submission](routd/turns.go#L63-L191), [status lifecycle](routd/turn/status.go#L211),
+[status recovery](routd/turn/status.go#L598), [action audit](routd/social_audit.go#L1).
 
 ## Core vs integrations
 

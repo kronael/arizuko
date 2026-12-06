@@ -38,7 +38,7 @@ func TestKilledTurnResumesItsOwnSession(t *testing.T) {
 	if !ok || tc.State != "pending_retry" || tc.RetryCount != 1 {
 		t.Fatalf("interrupted turn not deferred: %+v", tc)
 	}
-	loop.q.now = func() time.Time { return tc.NextAttemptAt }
+	loop.q.SetClock(func() time.Time { return tc.NextAttemptAt })
 	if err := loop.replay("m1"); err != nil {
 		t.Fatalf("re-fed dispatch: %v", err)
 	}

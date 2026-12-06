@@ -16,7 +16,7 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 	logs := captureLogs(t)
 	db, l, _, _ := pauseFixture(t, "outage")
 	now := time.Now().UTC()
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	pauseInput(t, db, "web:a", "refused", "u", "first", now)
 	processPauseChat(t, l, "web:a")
 	pauseInput(t, db, "web:b", "held", "v", "second", now)
@@ -38,7 +38,7 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	later, _ := turns.TurnContextOf(db.Store, "later")
-	if err := l.q.refuse(l, later, "outage", time.Time{}); err != nil {
+	if err := l.q.Refuse(later, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	processPauseChat(t, l, "web:b")

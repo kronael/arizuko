@@ -14,6 +14,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
@@ -452,7 +453,7 @@ func TestTurnFailsAsOutageWhenTheCapReconcileGetsNoAnswer(t *testing.T) {
 	if err == nil {
 		t.Fatal("a silent gateway must fail the turn, not spawn against a meter nobody read")
 	}
-	if !errors.Is(err, ErrDependencyDown) {
+	if !errors.Is(err, turn.ErrDependencyDown) {
 		t.Errorf("err = %v, want a dependency outage so the batch re-feeds "+
 			"and the folder's breaker streak is left alone", err)
 	}

@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
@@ -46,7 +47,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			keys, _ := turnMessageKeys(msgs)
+			keys, _ := turn.MessageKeys(msgs)
 			live, err := turns.OpenTurnContext(db.Store, "held", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "old", InputLast: messages.MessageCursor(msgs[0]), InputKeys: keys})
 			if err != nil || !live {
 				t.Fatalf("open: %v %v", live, err)
@@ -56,7 +57,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 				t.Fatal(err)
 			}
 			old, _ := turns.TurnContextOf(db.Store, "held")
-			if _, err := l.q.complete(l, old, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
+			if _, err := l.q.Complete(old, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turn.Work{}); err != nil {
 				t.Fatal(err)
 			}
 			modelPauseDue(t, l)

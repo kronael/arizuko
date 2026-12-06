@@ -1,4 +1,4 @@
-package routd
+package turn
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 
 func TestTurnLocksReclaimed(t *testing.T) {
 	for i := range 100 {
-		unlock := lockTurn(fmt.Sprint(i))
+		unlock := Lock(fmt.Sprint(i))
 		unlock()
 	}
 	turnLocks.Lock()
@@ -20,10 +20,10 @@ func TestTurnLocksReclaimed(t *testing.T) {
 }
 
 func TestTurnLockWaiters(t *testing.T) {
-	unlock := lockTurn("waiters")
+	unlock := Lock("waiters")
 	entered := make(chan struct{})
 	release := make(chan struct{})
-	go func() { defer lockTurn("waiters")(); close(entered); <-release }()
+	go func() { defer Lock("waiters")(); close(entered); <-release }()
 	for {
 		turnLocks.Lock()
 		refs := turnLocks.entries["waiters"].refs
@@ -42,6 +42,6 @@ func TestTurnLockWaiters(t *testing.T) {
 		t.Fatalf("waiter lost its lock: refs = %d", refs)
 	}
 	close(release)
-	unlock = lockTurn("waiters")
+	unlock = Lock("waiters")
 	unlock()
 }

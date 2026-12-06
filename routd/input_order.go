@@ -26,7 +26,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 	var oldest core.Message
 	for _, tc := range live {
 		if tc.Folder != folder || tc.State != schema.TurnPendingRetry ||
-			l.q.isTopicHeldByOther(workKey, folder, tc.Topic) {
+			l.q.TopicHeldByOther(workKey, folder, tc.Topic) {
 			continue
 		}
 		msgs, err := turns.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
@@ -51,11 +51,11 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 			return core.Message{}, err
 		}
 		for i, msg := range msgs {
-			admitted := slices.ContainsFunc(admittedTurns, func(tc TurnContext) bool {
+			admitted := slices.ContainsFunc(admittedTurns, func(tc turns.TurnContext) bool {
 				return tc.State == schema.TurnRunning && !tc.RunReturned && tc.ChatJID == jid && tc.InputLast >= messages.MessageCursor(msg)
 			})
 			if !msg.BotMsg && !admitted && batch.rows[i].ok && batch.rows[i].Folder == folder &&
-				!l.q.isTopicHeldByOther(workKey, folder, msg.Topic) && (oldest.ID == "" || modelInputBefore(msg, oldest)) {
+				!l.q.TopicHeldByOther(workKey, folder, msg.Topic) && (oldest.ID == "" || modelInputBefore(msg, oldest)) {
 				oldest = msg
 			}
 		}
@@ -82,17 +82,13 @@ func (l *Loop) pendingBatch(jid, cursor string, limit int) ([]core.Message, batc
 }
 
 func (l *Loop) holdModelInput(chatJID, topic string, trigger []core.Message) error {
-	l.waiting.Delete(chatJID)
-	l.q.mu.Lock()
-	l.q.getGroup(chatJID).refused = true
-	l.q.mu.Unlock()
-	if l.channels != nil {
-		clearPresence(l.channels, topic, []string{replyChat(chatJID, trigger[len(trigger)-1])})
-	}
+	l.q.ForgetParked(chatJID)
+	l.q.MarkRefused(chatJID)
+	l.q.PauseProgress(replyChat(chatJID, trigger[len(trigger)-1]), topic)
 	return nil
 }
 
-func (l *Loop) stopModelProbe(tc TurnContext) error {
+func (l *Loop) stopModelProbe(tc turns.TurnContext) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if tc.RunID != "" {

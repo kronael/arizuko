@@ -1,10 +1,12 @@
-package routd
+package turn
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type progressItem struct {
@@ -253,4 +255,30 @@ func (progress *turnProgress) reduceProgress(status ipc.TurnStatus) (string, boo
 		return "", false
 	}
 	return renderChecklist(progress), true
+}
+
+// SubmitProgress folds one mid-turn declaration into the turn's progress and
+// publishes the line through ch. The caller holds the turn's Lock and has
+// checked that the turn is open.
+func (e *Engine) SubmitProgress(ch Channels, tc turns.TurnContext, status ipc.TurnStatus) (ipc.TurnStatusAck, error) {
+	value, _ := e.progress.LoadOrStore(status.TurnID, &turnProgress{sources: make(map[string][]progressItem), seen: make(map[string]bool), calls: make(map[string]bool)})
+	progress := value.(*turnProgress)
+	wasActive := progress.active
+	text, publish := progress.reduceProgress(status)
+	now := time.Now()
+	ack := ipc.TurnStatusAck{}
+	if len(status.Snapshot) > 0 || status.Text == "" {
+		ack = progress.reminder(tc.StartedAt, now)
+	}
+	if !publish {
+		return ack, nil
+	}
+	if !progress.active {
+		text = safeProgressText(text)
+	}
+	progress.pendingText = strings.TrimSpace(boundProgress(text))
+	if progress.pendingText == "" {
+		return ack, nil
+	}
+	return ack, e.publishProgress(ch, tc, progress, now, !wasActive && progress.active)
 }

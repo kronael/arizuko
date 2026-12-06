@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
@@ -19,7 +20,7 @@ import (
 func providerDue(t *testing.T, l *Loop, id string) {
 	t.Helper()
 	tc, _ := turns.TurnContextOf(l.db.Store, id)
-	l.q.now = func() time.Time { return tc.NextAttemptAt }
+	l.q.SetClock(func() time.Time { return tc.NextAttemptAt })
 	if err := l.replay(id); err != nil {
 		t.Fatal(err)
 	}
@@ -31,16 +32,16 @@ func modelPauseDue(t *testing.T, l *Loop) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	l.q.now = func() time.Time { return control.NextProbeAt }
+	l.q.SetClock(func() time.Time { return control.NextProbeAt })
 }
 
 func TestTurnControlProviderFailureFacts(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	pauseInput(t, db, "web:a", "refused", "u", "saved", now)
 	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
-	keys, err := turnMessageKeys([]core.Message{msg})
+	keys, err := turn.MessageKeys([]core.Message{msg})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestTurnControlProviderFailureFacts(t *testing.T) {
 	if !ok || tc.RetryCount != 0 || tc.ProviderFailureKind != "permanent" || !tc.NextAttemptAt.IsZero() {
 		t.Fatalf("callback charged a retry: %+v", tc)
 	}
-	deferred, err := l.q.complete(l, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{})
+	deferred, err := l.q.Complete(tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turn.Work{})
 	if err != nil || deferred {
 		t.Fatalf("authentication retried: deferred=%v err=%v", deferred, err)
 	}
@@ -78,10 +79,10 @@ func TestTurnControlProviderFailureFacts(t *testing.T) {
 func TestTurnControlProviderInstancePause(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	now := time.Now().UTC()
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	pauseInput(t, db, "web:a", "refused", "u", "saved", now)
 	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
-	keys, _ := turnMessageKeys([]core.Message{msg})
+	keys, _ := turn.MessageKeys([]core.Message{msg})
 	_, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: keys})
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +110,7 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 		}
 	}
 	after, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
-	if after != control || !p.srv.callbackClosed(tc) {
+	if after != control || !turn.CallbackClosed(tc) {
 		t.Fatal("duplicate refusal changed episode or callback marker stayed open")
 	}
 	fns := p.srv.buildRoutdFns(turnMCP{folder: "a", turnID: tc.TurnID, attempt: tc.AttemptID})
@@ -120,7 +121,7 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 		t.Fatal(err)
 	}
 	later, _ := turns.TurnContextOf(db.Store, "later-refusal")
-	if err := l.q.refuse(l, later, "authentication", time.Time{}); err != nil {
+	if err := l.q.Refuse(later, "authentication", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	if control, _, err := turns.ReadTurnControl(t.Context(), db.Store); err != nil || control.Reason != "authentication" {
@@ -131,7 +132,7 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 	if len(p.runs) != 0 {
 		t.Fatal("provider callback admitted another run before runtime return")
 	}
-	deferred, err := l.q.complete(l, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{})
+	deferred, err := l.q.Complete(tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turn.Work{})
 	if err != nil || !deferred {
 		t.Fatalf("provider refusal failed to retry: %v %v", deferred, err)
 	}
@@ -154,7 +155,7 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 		t.Run(release, func(t *testing.T) {
 			db, l, p, _ := pauseFixture(t, "spend_limit")
 			now := time.Now().UTC()
-			l.q.now = func() time.Time { return now }
+			l.q.SetClock(func() time.Time { return now })
 			reset := now.Add(72 * time.Hour)
 			p.resetAt = core.TS(reset)
 			pauseInput(t, db, "web:a", "capped", "u", "first", now)
@@ -205,7 +206,7 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 func TestInstanceRefusalTakesTheBreakerFromAFolderHold(t *testing.T) {
 	db, l, p, _ := pauseFixture(t, "spend_limit", "outage")
 	now := time.Now().UTC()
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	p.resetAt = core.TS(now.Add(72 * time.Hour))
 	pauseInput(t, db, "web:a", "capped", "u", "first", now)
 	processPauseChat(t, l, "web:a")
@@ -234,7 +235,7 @@ func TestTurnControlProviderExhaustion(t *testing.T) {
 			db, l, p, _ := pauseFixture(t, "outage", "outage", "outage", "outage", "outage", "outage", "outage", "outage", "outage", "outage")
 
 			now := time.Now().UTC()
-			l.q.now = func() time.Time { return now }
+			l.q.SetClock(func() time.Time { return now })
 			sender := "u"
 			if scheduled {
 				sender = "timed"
@@ -260,7 +261,7 @@ func TestTurnControlProviderExhaustion(t *testing.T) {
 				t.Fatal("exhaustion bypassed hourly cooldown")
 			}
 			now = control.NextProbeAt
-			l.q.now = func() time.Time { return now }
+			l.q.SetClock(func() time.Time { return now })
 			processPauseChat(t, l, "web:b")
 			control, _, _ = turns.ReadTurnControl(t.Context(), db.Store)
 			if len(p.runs) != 11 || control.Phase != "closed" {
@@ -275,7 +276,7 @@ func TestTurnControlProviderCallbackRestart(t *testing.T) {
 	now := time.Now().UTC()
 	pauseInput(t, db, "web:a", "refused", "u", "saved", now)
 	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
-	keys, _ := turnMessageKeys([]core.Message{msg})
+	keys, _ := turn.MessageKeys([]core.Message{msg})
 	_, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: keys})
 	if err != nil {
 		t.Fatal(err)
@@ -289,7 +290,7 @@ func TestTurnControlProviderCallbackRestart(t *testing.T) {
 	t.Cleanup(restarted.StopQueue)
 	p.srv = NewServer(db, restarted, dl, nil, 0, "")
 	p.stopErr = errors.New("runed unavailable")
-	if err := restarted.q.recover(restarted, true); err == nil {
+	if err := restarted.q.Recover(true); err == nil {
 		t.Fatal("failed reconciliation released execution")
 	}
 	pauseInput(t, db, "web:b", "other", "u", "other", now)
@@ -298,14 +299,14 @@ func TestTurnControlProviderCallbackRestart(t *testing.T) {
 		t.Fatal("restart admitted before reconciliation")
 	}
 	p.stopErr = nil
-	if err := restarted.q.recover(restarted, false); err != nil {
+	if err := restarted.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "refused")
 	if tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 || len(p.kills) != 2 {
 		t.Fatalf("callback recovery: %+v kills=%v", tc, p.kills)
 	}
-	if err := restarted.q.recover(restarted, false); err != nil {
+	if err := restarted.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	providerDue(t, restarted, "refused")
@@ -327,7 +328,7 @@ func TestTurnControlProviderTransportFailure(t *testing.T) {
 		t.Fatalf("uncertain provider execution deferred: %+v kills=%v", tc, p.kills)
 	}
 	p.stopErr = nil
-	if err := l.q.recover(l, false); err != nil {
+	if err := l.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ = turns.TurnContextOf(db.Store, "refused")
@@ -409,7 +410,7 @@ func TestTurnControlProviderDeadline(t *testing.T) {
 			db, l, p, _ := pauseFixture(t)
 			pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 			msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
-			keys, _ := turnMessageKeys([]core.Message{msg})
+			keys, _ := turn.MessageKeys([]core.Message{msg})
 			_, _ = turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{InputLast: messages.MessageCursor(msg), InputKeys: keys})
 			tc, _ := turns.TurnContextOf(db.Store, "refused")
 			_, err := p.srv.recordTurnResultAttempt(tc.TurnID, tc.AttemptID, apiv1.TurnResult{Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}})
@@ -425,7 +426,7 @@ func TestTurnControlProviderDeadline(t *testing.T) {
 			if sample.reply {
 				p.srv.replyForTest(t, tc.TurnID, tc.ChatJID, "answered")
 			}
-			if deferred, err := l.q.complete(l, tc, runedv1.RunOutcome{Terminal: sample.terminal}, sample.failure, turnWork{}); err != nil || deferred {
+			if deferred, err := l.q.Complete(tc, runedv1.RunOutcome{Terminal: sample.terminal}, sample.failure, turn.Work{}); err != nil || deferred {
 				t.Fatalf("stop/deadline retried: %v %v", deferred, err)
 			}
 		})
@@ -438,14 +439,14 @@ func TestTurnControlProviderEpisodeFence(t *testing.T) {
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	processPauseChat(t, l, "web:a")
 	saved, _ := turns.TurnContextOf(db.Store, "refused")
-	l.q.now = func() time.Time { return saved.NextAttemptAt }
+	l.q.SetClock(func() time.Time { return saved.NextAttemptAt })
 	admission := &turns.TurnAdmission{AttemptID: "probe"}
-	work, ok, err := l.q.admit(l, saved, admission, &saved)
+	work, ok, err := l.q.Admit(saved, admission, &saved)
 	if err != nil || !ok {
 		t.Fatalf("probe admission: %v %v", ok, err)
 	}
 	other, _ := turns.TurnContextOf(db.Store, "older")
-	if err := l.q.refuse(l, other, "outage", time.Time{}); err != nil {
+	if err := l.q.Refuse(other, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
 	before, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
@@ -453,7 +454,7 @@ func TestTurnControlProviderEpisodeFence(t *testing.T) {
 	if _, err := turns.RecordTurnResult(db.Store, probe.Folder, probe.TurnID, "", "success", "", turns.TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.q.complete(l, probe, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, work); err != nil {
+	if _, err := l.q.Complete(probe, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, work); err != nil {
 		t.Fatal(err)
 	}
 	after, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
@@ -467,8 +468,8 @@ func TestTurnControlProviderEarlySubmission(t *testing.T) {
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	processPauseChat(t, l, "web:a")
 	saved, _ := turns.TurnContextOf(db.Store, "refused")
-	l.q.now = func() time.Time { return saved.NextAttemptAt }
-	work, ok, err := l.q.admit(l, saved, &turns.TurnAdmission{AttemptID: "probe"}, &saved)
+	l.q.SetClock(func() time.Time { return saved.NextAttemptAt })
+	work, ok, err := l.q.Admit(saved, &turns.TurnAdmission{AttemptID: "probe"}, &saved)
 	if err != nil || !ok {
 		t.Fatalf("probe admission: %v %v", ok, err)
 	}
@@ -481,7 +482,7 @@ func TestTurnControlProviderEarlySubmission(t *testing.T) {
 		t.Fatal("early submission proved provider recovery")
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "refused")
-	if _, err := l.q.complete(l, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, work); err != nil {
+	if _, err := l.q.Complete(tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, work); err != nil {
 		t.Fatal(err)
 	}
 	control, _, _ = turns.ReadTurnControl(t.Context(), db.Store)

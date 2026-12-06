@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -16,14 +17,14 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
-func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, TurnContext, time.Time) {
+func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, turns.TurnContext, time.Time) {
 	t.Helper()
 	db, loop, runner := recLoop(t)
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
-	loop.q.now = func() time.Time { return now }
+	loop.q.SetClock(func() time.Time { return now })
 	input := core.Message{ID: "saved", ChatJID: "web:demo", Sender: "user",
 		Content: "saved question", Timestamp: now}
 	ambient := core.Message{ID: "ambient", ChatJID: input.ChatJID, Sender: "other",
@@ -33,9 +34,9 @@ func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, TurnContext, time.Ti
 			t.Fatal(err)
 		}
 	}
-	keys, _ := turnMessageKeys([]core.Message{input})
-	contextKeys, _ := turnMessageKeys([]core.Message{ambient})
-	tc := TurnContext{TurnID: input.ID, ChatJID: input.ChatJID, Folder: "demo",
+	keys, _ := turn.MessageKeys([]core.Message{input})
+	contextKeys, _ := turn.MessageKeys([]core.Message{ambient})
+	tc := turns.TurnContext{TurnID: input.ID, ChatJID: input.ChatJID, Folder: "demo",
 		Topic: "bound-topic", Trigger: "bound-sender", ReturnTo: "web:return",
 		InputLast: messages.MessageCursor(input), InputKeys: keys, AmbientKeys: contextKeys,
 		NextAttemptAt: now.Add(time.Minute)}
@@ -63,15 +64,15 @@ func TestTurnControlSavedReplay(t *testing.T) {
 	doSetRoutes(t, db, []core.Route{{Match: "platform=web", Target: "other"}})
 	loop.pendingElevation.Store(tc.TurnID, struct{}{})
 	now = tc.NextAttemptAt
-	loop.q.now = func() time.Time { return now }
+	loop.q.SetClock(func() time.Time { return now })
 	done := make(chan error, 1)
-	loop.q.shuttingDown = false
-	loop.q.SetProcessMessagesFn(func(key string) error {
+	loop.q.Resume()
+	setProcess(loop, func(key string) error {
 		err := loop.processGroupMessages(key)
 		done <- err
 		return err
 	})
-	loop.q.tick(loop)
+	loop.q.Tick()
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestTurnControlSavedReplay(t *testing.T) {
 	}
 	t.Run("missing keys", func(t *testing.T) {
 		db, loop, runner, tc, _ := deferredFixture(t)
-		loop.q.now = func() time.Time { return tc.NextAttemptAt }
+		loop.q.SetClock(func() time.Time { return tc.NextAttemptAt })
 		if err := db.WriteEntities(context.Background(), nil,
 			objstore.Write{Op: objstore.Delete, Entity: schema.Messages, Key: tc.InputKeys[0]}); err != nil {
 			t.Fatal(err)
@@ -135,8 +136,8 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	restarted := NewLoop(db, &recRunner{}, LoopConfig{})
 	restarted.StopQueue()
 	now := tc.NextAttemptAt
-	restarted.q.now = func() time.Time { return now }
-	if err := restarted.q.recover(restarted, true); err != nil {
+	restarted.q.SetClock(func() time.Time { return now })
+	if err := restarted.q.Recover(true); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := turns.ClaimDeferredTurn(context.Background(), db.Store, tc, "interrupted", now); err != nil || !ok {
@@ -147,21 +148,21 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	}
 	runner := &recoveryRunner{stopErr: errors.New("cannot confirm stop")}
 	restarted.runner = runner
-	if err := restarted.q.recover(restarted, true); err == nil || runner.killed != "captured" {
+	if err := restarted.q.Recover(true); err == nil || runner.killed != "captured" {
 		t.Fatalf("uncertain execution: killed=%q err=%v", runner.killed, err)
 	}
 	if err := restarted.replay(tc.TurnID); err != nil || len(runner.runs) != 0 {
 		t.Fatalf("uncertain execution replayed: %v", err)
 	}
 	runner.stopErr = nil
-	if err := restarted.q.recover(restarted, true); err != nil {
+	if err := restarted.q.Recover(true); err != nil {
 		t.Fatal(err)
 	}
 	bound, _ := turns.TurnContextOf(db.Store, tc.TurnID)
 	if bound.State != schema.TurnPendingRetry || bound.RetryCount != 1 || !bound.NextAttemptAt.Equal(now.Add(30*time.Second)) {
 		t.Fatalf("recovery binding: %+v", bound)
 	}
-	loop.q.now = func() time.Time { return bound.NextAttemptAt }
+	loop.q.SetClock(func() time.Time { return bound.NextAttemptAt })
 	loop.runner = runner
 	if err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 1 {
 		t.Fatalf("reconciled replay: launches=%d err=%v", len(runner.runs), err)
@@ -193,24 +194,24 @@ func testTurnControlProbeRestart(t *testing.T) {
 		if _, err := turns.RecordTurnResult(db.Store, tc.Folder, tc.TurnID, "", "success", "", turns.TurnUsage{}); err != nil {
 			t.Fatal(err)
 		}
-		finishTurn(db, nil, tc.TurnID, endDone)
+		turn.New(turn.Config{}, db.Store, nil).FinishTurn(nil, tc.TurnID, turn.EndDone)
 	}
 	runner := &recoveryRunner{stopErr: errors.New("stop unconfirmed")}
 	loop := NewLoop(db, runner, LoopConfig{})
 	loop.StopQueue()
-	loop.q.now = func() time.Time { return now }
-	if err := loop.q.recover(loop, true); err == nil || runner.killed != runID {
+	loop.q.SetClock(func() time.Time { return now })
+	if err := loop.q.Recover(true); err == nil || runner.killed != runID {
 		t.Fatalf("probe reconciliation: killed=%q err=%v", runner.killed, err)
 	}
 	fresh := core.Message{ID: "fresh", ChatJID: tc.ChatJID, Sender: "user", Timestamp: now, Content: "next"}
 	if err := db.PutMessage(fresh); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, errTurnBlocked) || len(runner.runs) != 0 {
+	if _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, turn.ErrBlocked) || len(runner.runs) != 0 {
 		t.Fatalf("unresolved probe admitted replacement: launches=%d err=%v", len(runner.runs), err)
 	}
 	runner.stopErr = nil
-	if err := loop.q.recover(loop, true); err != nil {
+	if err := loop.q.Recover(true); err != nil {
 		t.Fatal(err)
 	}
 	current, _, _ := turns.ReadTurnControl(ctx, db.Store)
@@ -239,7 +240,7 @@ func TestTurnControlExecutionTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
-	loop.q.now = func() time.Time { return now }
+	loop.q.SetClock(func() time.Time { return now })
 	launches := 0
 	runner := &recoveryRunner{stopErr: errors.New("stop unconfirmed"), run: runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		launches++
@@ -256,7 +257,7 @@ func TestTurnControlExecutionTransport(t *testing.T) {
 		t.Fatalf("uncertain execution replayed: launches=%d err=%v", launches, err)
 	}
 	runner.stopErr = nil
-	if err := loop.q.recover(loop, false); err != nil {
+	if err := loop.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "uncertain")
@@ -286,7 +287,7 @@ func TestTurnControlEmptyOwnerAdmission(t *testing.T) {
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, state); err != nil || !ok {
 		t.Fatalf("open control: %v %v", ok, err)
 	}
-	if _, ok, err := loop.q.admit(loop, tc, &turns.TurnAdmission{AttemptID: "early"}, &tc); ok || !errors.Is(err, errTurnBlocked) {
+	if _, ok, err := loop.q.Admit(tc, &turns.TurnAdmission{AttemptID: "early"}, &tc); ok || !errors.Is(err, turn.ErrBlocked) {
 		t.Fatalf("early admission: ok=%v err=%v", ok, err)
 	}
 	withOwner := state
@@ -296,8 +297,8 @@ func TestTurnControlEmptyOwnerAdmission(t *testing.T) {
 	}
 	wantErr := errors.New("owner read failed")
 	db.setRaw(failProbeOwnerRead{Store: db.raw(), err: wantErr})
-	loop.q.now = func() time.Time { return state.NextProbeAt }
-	if _, ok, err := loop.q.admit(loop, tc, &turns.TurnAdmission{AttemptID: "due"}, &tc); ok || !errors.Is(err, wantErr) {
+	loop.q.SetClock(func() time.Time { return state.NextProbeAt })
+	if _, ok, err := loop.q.Admit(tc, &turns.TurnAdmission{AttemptID: "due"}, &tc); ok || !errors.Is(err, wantErr) {
 		t.Fatalf("owner read: ok=%v err=%v", ok, err)
 	}
 }

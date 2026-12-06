@@ -71,7 +71,7 @@ func TestApprovalIngressWhileChatIsBusy(t *testing.T) {
 						}
 					}
 					release()
-					awaitCond(t, "queue did not release busy turn", func() bool { return !queueHasWorker(loop.q) })
+					awaitCond(t, "queue did not release busy turn", func() bool { return !loop.q.Busy() })
 				})
 				ingress := http.HandlerFunc(srv.handleMessages)
 				post := func(id, actor, text string) {
@@ -152,7 +152,7 @@ func TestApprovalIngressWhileChatIsBusy(t *testing.T) {
 					t.Fatalf("standing rows=%d, want %d", skip, expected)
 				}
 				release()
-				awaitCond(t, "original turn did not return", func() bool { return !queueHasWorker(loop.q) })
+				awaitCond(t, "original turn did not return", func() bool { return !loop.q.Busy() })
 				select {
 				case batch := <-runner.batches:
 					if !strings.Contains(batch, "ordinary message before") || !strings.Contains(batch, "ordinary message after") || strings.Contains(batch, command) {

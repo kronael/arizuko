@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
@@ -39,12 +40,12 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		threadTurn(t, db, tc.turn, "demo", tc.jid, "trigger")
-		turn, _ := turns.TurnContextOf(db.Store, tc.turn)
-		place, err := placeTurnDelivery(db, turn, tc.jid, "", true)
+		current, _ := turns.TurnContextOf(db.Store, tc.turn)
+		place, err := turn.PlaceDelivery(db.Store, current, tc.jid, "", true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if (place.threadRoot != "") != tc.on {
+		if (place.ThreadRoot != "") != tc.on {
 			t.Fatalf("%s placement = %+v", tc.jid, place)
 		}
 	}
@@ -67,7 +68,7 @@ func TestChatThreadRepliesReadFailureAndExistingTopic(t *testing.T) {
 	}
 	for _, broken := range []objstore.Store{db.raw(), chatQueryFailure{db.raw()}} {
 		db.setRaw(broken)
-		if _, err := placeTurnDelivery(db, tc, progressJID, "", true); err == nil {
+		if _, err := turn.PlaceDelivery(db.Store, tc, progressJID, "", true); err == nil {
 			t.Fatal("unreadable preference accepted")
 		}
 		if err := srv.mcpSubmitStatus("t1", "progress"); err == nil {
@@ -75,8 +76,8 @@ func TestChatThreadRepliesReadFailureAndExistingTopic(t *testing.T) {
 		}
 		existing := tc
 		existing.Topic = "existing"
-		place, err := placeTurnDelivery(db, existing, progressJID, "", true)
-		if err != nil || place.threadID != "existing" {
+		place, err := turn.PlaceDelivery(db.Store, existing, progressJID, "", true)
+		if err != nil || place.ThreadID != "existing" {
 			t.Fatalf("existing topic = %+v, %v", place, err)
 		}
 	}

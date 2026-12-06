@@ -16,5 +16,5 @@ func MsgCoord(sortKey string) (ts, id string, ok bool) {
 	return strings.Cut(sortKey, KeySep)
 }
 
-// VerbStatus is the verb of a turn's progress row (routd/turn_status.go).
+// VerbStatus is the verb of a turn's progress row (routd/turn/status.go).
 const VerbStatus = "status"

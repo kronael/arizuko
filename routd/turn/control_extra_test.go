@@ -1,4 +1,4 @@
-package routd
+package turn
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 // TestActiveCount_AfterConcurrentRuns ensures activeCount returns to 0 after
 // multiple concurrent runs finish, so no phantom-active leak.
 func TestActiveCount_AfterConcurrentRuns(t *testing.T) {
-	q := newTurnControl(4)
+	q := New(Config{MaxConcurrent: 4}, nil, nil)
 
 	gate := make(chan struct{})
 	setExecutionProcessor(q, nil, func(jid string) error {

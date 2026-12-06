@@ -1,8 +1,9 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store/ingress"
 	"testing"
+
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // TestPaneSetEndpoint: POST /v1/pane (messages:write) upserts the pane context

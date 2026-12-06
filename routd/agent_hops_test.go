@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -72,7 +73,7 @@ func TestAgentHopsBound(t *testing.T) {
 
 	// The send reads the turn's saved input, the same rows a retry or a restart
 	// replays, so the hop count survives both.
-	keys, err := turnMessageKeys(inB)
+	keys, err := turn.MessageKeys(inB)
 	if err != nil {
 		t.Fatal(err)
 	}

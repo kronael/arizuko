@@ -73,7 +73,7 @@ The Go source inventory searches `time.NewTicker`, `NewTimer`, `AfterFunc`,
 `Tick`, `After` and `Sleep` outside vendor/test code. The WhatsApp inventory
 also includes `setInterval` and `setTimeout`.
 
-Sources: `routd/loop.go`, `routd/turn_control.go`, `routd/turn_status.go`,
+Sources: `routd/loop.go`, `routd/turn/control.go`, `routd/turn/status.go`,
 `routd/schedule.go`, `store/tasks/tasks.go`, `store/feeds/message_delivery.go`,
 `onbod/main.go`, `chanlib/chanstore/inbound_pending.go`, `runed/runstore/spawns.go`,
 `googd/main.go`, `proxyd/main.go`, `webd/hub.go`, `webd/turn.go`.
@@ -227,9 +227,9 @@ persisted; `M` means memory. References name the implementation, not a second po
 | Retry / source                                                                                                                    | Before: budget; delay; classification                                                              | Exhaustion / notice; state                                       | Target                                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Attachment fetch: `routd/enrich.go`, `dispatch.go`                                                                                | Message age <30 min; busy 4–60 s; most 4xx permanent, other errors transient                       | Attachment unavailable text; M timer, persisted payload          | Shared decision; P due/count/cause; common notice                            |
-| Outbound and status: `store/feeds/message_delivery.go`, `routd/loop.go`, `turn_status.go`                                         | Default 10 retries; 30 s doubling to 1 h; delivery error markers                                   | Dead letter; operator/status surface; P                          | One shared budget, due time and notice; preserve revision fences             |
-| Turn recovery: `routd/turn_control.go`                                                                                            | ≤3 retries; 30/120/300 s, scheduled 15/45/180 min; terminal/replied/deadline gates                 | Stop status; P                                                   | Shared decision and notice; saved input and replay gates retained            |
-| Busy run / processing error: `routd/turn_control.go`, `dispatch.go`                                                               | Unbounded; 4 s doubling to 60 s, processing errors fixed 4 s                                       | Log; mostly M, deferred-turn deadline P                          | Shared policy and durable input obligation                                   |
+| Outbound and status: `store/feeds/message_delivery.go`, `routd/loop.go`, `routd/turn/status.go`                                   | Default 10 retries; 30 s doubling to 1 h; delivery error markers                                   | Dead letter; operator/status surface; P                          | One shared budget, due time and notice; preserve revision fences             |
+| Turn recovery: `routd/turn/control.go`                                                                                            | ≤3 retries; 30/120/300 s, scheduled 15/45/180 min; terminal/replied/deadline gates                 | Stop status; P                                                   | Shared decision and notice; saved input and replay gates retained            |
+| Busy run / processing error: `routd/turn/control.go`, `routd/dispatch.go`                                                         | Unbounded; 4 s doubling to 60 s, processing errors fixed 4 s                                       | Log; mostly M, deferred-turn deadline P                          | Shared policy and durable input obligation                                   |
 | Startup chat read: `routd/loop.go`                                                                                                | Unbounded; 30 s; any read error                                                                    | Log until cancellation; M                                        | Caller-lifetime shared policy                                                |
 | Channel HTTP: `chanlib/retry.go`, Slack/Telegram callers                                                                          | 3 attempts; 300/800 ms ±20%; transport/5xx or 429-only; Retry-After capped at 30 s                 | Return last result; M                                            | One transport attempt under durable owner; shared classification             |
 | Ingress POST: `chanlib/chanlib.go`                                                                                                | 2 attempts; 500 ms; any error, with legacy 401 repair                                              | Return error; M                                                  | Single delivery attempt; credential repair remains separate                  |
@@ -688,7 +688,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: prove Busy shares execution retries
   names: [TestBusyDefersAndReplaysSavedTurn, TestBusySharesExecutionRetryBudget]
   never: wakes a saved batch early or merges newer input into it
-- path: routd/turn_control.go (changed)
+- path: routd/turn/control.go (changed)
   job: replay pending_retry turns and admit processing through the retained retry decision
   names:
     [
@@ -895,7 +895,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: suppress external message creation from configured source folders
   names: [SetDisabledGroups, mutedGroup, sendOutbound]
   never: persists mute configuration or changes a storage port
-- path: routd/mcp.go and routd/turn_status.go (changed)
+- path: routd/mcp.go and routd/turn/status.go (changed)
   job: apply source-folder send gates and render stored provider facts
   names:
     [

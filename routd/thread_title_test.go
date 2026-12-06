@@ -70,7 +70,7 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("status not queued: %v %v", ok, err)
 	}
-	if err := executeStatus(db, dl, status); !errors.Is(err, chanlib.ErrPermanent) {
+	if err := srv.turnEngine().ExecuteStatus(dl, status); !errors.Is(err, chanlib.ErrPermanent) {
 		t.Fatalf("status refusal is not permanent: %v", err)
 	}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})

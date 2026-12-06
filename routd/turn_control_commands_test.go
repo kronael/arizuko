@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
@@ -22,14 +23,14 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 		if _, err := turns.RecordTurnResult(db.Store, "demo", req.TurnID, "", "success", "", turns.TurnUsage{}); err != nil {
 			t.Error(err)
 		}
-		finishTurn(db, nil, req.TurnID, endDone)
+		l.q.FinishTurn(nil, req.TurnID, turn.EndDone)
 		close(entered)
 		<-release
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
 	})}
 	l.runner = runner
-	l.q.shuttingDown, l.q.maxConcurrent = false, 1
-	l.q.SetProcessMessagesFn(func(jid string) error {
+	l.q = turn.New(turn.Config{MaxConcurrent: 1}, db.Store, loopHost{l})
+	setProcess(l, func(jid string) error {
 		err := l.processGroupMessages(jid)
 		close(done)
 		return err
@@ -98,7 +99,7 @@ func (r *cancelObserver) StopFolder(_ context.Context, _, _ string) (runedv1.Sto
 func TestTurnControlCancelBeforeKill(t *testing.T) {
 	db, l, _, tc, _ := deferredFixture(t)
 	now := tc.NextAttemptAt
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	l.runner = runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil
 	})
@@ -113,7 +114,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 		t.Fatal("kill preceded deferred cancellation")
 	}
 	canceled, _ := turns.TurnContextOf(db.Store, tc.TurnID)
-	if _, err := l.q.complete(l, canceled, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
+	if _, err := l.q.Complete(canceled, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turn.Work{}); err != nil {
 		t.Fatal(err)
 	}
 	after, _, _ := turns.ReadTurnControl(t.Context(), db.Store)

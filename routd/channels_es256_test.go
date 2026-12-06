@@ -6,7 +6,7 @@ package routd
 // registration in these tests waited ~8s. An IP literal short-circuits before
 // the resolver and exercises exactly the same registration path.
 
-// Channel register/list gate under ES256: with a Verifier wired, an adapter's
+// turn.Channel register/list gate under ES256: with a Verifier wired, an adapter's
 // service:<adapter> token is admitted and a non-service token / no token is 401.
 // The open-when-no-verifier (local dev) path is covered in channels_test.go.
 

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -28,11 +30,8 @@ import (
 const progressJID = "slack:T/C/U"
 
 func (s *Server) mcpSubmitStatus(turnID, text string) error {
-	unlock := lockTurn(turnID)
-	if value, ok := s.db.progress.Load(turnID); ok {
-		value.(*turnProgress).lastPublished = time.Now().Add(-progressInterval)
-		value.(*turnProgress).lastAttempt = time.Now().Add(-progressInterval)
-	}
+	unlock := turn.Lock(turnID)
+	s.turnEngine().ExpireProgress(turnID)
 	unlock()
 	_, err := s.submitStatus(ipc.TurnStatus{TurnID: turnID, Text: text})
 	return err
@@ -80,7 +79,7 @@ func statusRows(t *testing.T, db *DB, jid string) []core.Message {
 	}
 	var rows []core.Message
 	for _, m := range msgs {
-		if m.Verb == verbStatus {
+		if m.Verb == turn.VerbStatus {
 			rows = append(rows, m)
 		}
 	}
@@ -181,7 +180,7 @@ func TestProgress_ThreadContextReachesUpdatesAndCompletion(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	finishTurn(db, dl, "threaded", endDone)
+	srv.turnEngine().FinishTurn(dl, "threaded", turn.EndDone)
 	if len(dl.edits) != 1 || len(dl.deletes) != 1 {
 		t.Fatalf("edits=%+v deletes=%+v", dl.edits, dl.deletes)
 	}
@@ -226,7 +225,7 @@ func TestProgress_ResultStatusAlreadyStreamedPostsOnce(t *testing.T) {
 	}
 	var marks int
 	for _, m := range dl.sends {
-		if strings.HasPrefix(m.text, progressMark) {
+		if strings.HasPrefix(m.text, turn.ProgressMark) {
 			marks++
 		}
 	}
@@ -292,27 +291,52 @@ func TestProgress_DelegatedTurnEditsAtTheReturnTarget(t *testing.T) {
 }
 
 func TestProgress_IsTheOnlyProgressWriter(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range files {
-		if f == "turn_status.go" || strings.HasSuffix(f, "_test.go") {
-			continue
+	files := routdSources(t)
+	for _, banned := range []struct {
+		re      *regexp.Regexp
+		allowed []string
+	}{
+		{regexp.MustCompile(`VerbStatus|ProgressMark|Verb = "status"`), []string{"turn/status.go"}},
+		{regexp.MustCompile(`\bTyping\(`), []string{"turn/status.go", "turn/channels.go"}},
+	} {
+		hits := 0
+		for _, f := range files {
+			src, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m := banned.re.Find(src); m != nil {
+				if !slices.Contains(banned.allowed, f) {
+					t.Errorf("%s holds %q: progress is declared in %v only", f, m, banned.allowed)
+				}
+				hits++
+			}
 		}
-		src, err := os.ReadFile(f)
+		if hits == 0 {
+			t.Errorf("no source holds %s: the guard reads nothing", banned.re)
+		}
+	}
+}
+
+// routdSources lists the production sources of routd and its turn engine.
+func routdSources(t *testing.T) []string {
+	t.Helper()
+	var files []string
+	for _, glob := range []string{"*.go", "turn/*.go"} {
+		matches, err := filepath.Glob(glob)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, banned := range []*regexp.Regexp{
-			regexp.MustCompile(`verbStatus|progressMark|Verb = "status"`),
-			regexp.MustCompile(`\b(deliver|dl)\.Typing\(`),
-		} {
-			if m := banned.Find(src); m != nil {
-				t.Errorf("%s holds %q: progress is declared in turn_status.go only", f, m)
+		for _, f := range matches {
+			if !strings.HasSuffix(f, "_test.go") {
+				files = append(files, f)
 			}
 		}
 	}
+	if len(files) < 50 {
+		t.Fatalf("read %d sources: the glob is broken", len(files))
+	}
+	return files
 }
 
 func TestChannels_HasCapReadsTheCapabilityMap(t *testing.T) {
@@ -337,11 +361,11 @@ func TestChannels_HasCapReadsTheCapabilityMap(t *testing.T) {
 		"muted:1":  false,
 	} {
 		for _, capability := range []string{"edit", "thread_root"} {
-			if got := hasCap(d, jid, capability); got != want {
-				t.Errorf("hasCap(%s, %s) = %v, want %v", jid, capability, got, want)
+			if got := turn.HasCap(d, jid, capability); got != want {
+				t.Errorf("turn.HasCap(%s, %s) = %v, want %v", jid, capability, got, want)
 			}
 		}
-		if hasCap(d, jid, "thread_id") {
+		if turn.HasCap(d, jid, "thread_id") {
 			t.Errorf("undeclared capability accepted for %s", jid)
 		}
 	}
@@ -386,9 +410,9 @@ func TestProgress_EndDeletesTheLine(t *testing.T) {
 
 func TestProgress_EndDeletesTheLineOfAFailedTurn(t *testing.T) {
 	dl := &recChannel{}
-	db, _ := progressWithRow(t, dl)
+	db, srv := progressWithRow(t, dl)
 
-	finishTurn(db, dl, "t1", endFailed)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndFailed)
 	if len(dl.deletes) != 1 || len(dl.edits) != 0 {
 		t.Fatalf("deletes=%+v edits=%+v, want one delete and no edit", dl.deletes, dl.edits)
 	}
@@ -399,9 +423,9 @@ func TestProgress_EndDeletesTheLineOfAFailedTurn(t *testing.T) {
 
 func TestProgress_EndWithoutRowDeletesNothing(t *testing.T) {
 	dl := &recChannel{}
-	db, _ := newProgressTurn(t, dl, "")
+	_, srv := newProgressTurn(t, dl, "")
 
-	finishTurn(db, dl, "t1", endDone)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone)
 	if len(dl.deletes) != 0 || len(dl.sends) != 0 {
 		t.Fatalf("a turn that reported nothing posted: sends=%+v deletes=%+v", dl.sends, dl.deletes)
 	}
@@ -412,10 +436,10 @@ func TestProgress_EndWithoutRowDeletesNothing(t *testing.T) {
 
 func TestProgress_SecondEndDeletesOnce(t *testing.T) {
 	dl := &recChannel{}
-	db, _ := progressWithRow(t, dl)
+	_, srv := progressWithRow(t, dl)
 
-	finishTurn(db, dl, "t1", endDone)
-	finishTurn(db, dl, "t1", endFailed)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndFailed)
 	if len(dl.deletes) != 1 || len(dl.edits) != 0 {
 		t.Fatalf("deletes=%+v edits=%+v, want the one delete and nothing after it", dl.deletes, dl.edits)
 	}
@@ -423,9 +447,9 @@ func TestProgress_SecondEndDeletesOnce(t *testing.T) {
 
 func TestProgress_ClosedEndOnlyMarksTheTurnDone(t *testing.T) {
 	dl := &recChannel{}
-	db, _ := progressWithRow(t, dl)
+	db, srv := progressWithRow(t, dl)
 
-	finishTurn(db, dl, "t1", endClosed)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndClosed)
 	if len(dl.deletes) != 0 || len(dl.typings) != 0 {
 		t.Fatalf("a turn closed under its run ended the run's progress: deletes=%+v typings=%+v", dl.deletes, dl.typings)
 	}
@@ -441,10 +465,10 @@ func TestProgress_FailedDeleteStillFinishesTheTurn(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	dl := &recChannel{}
-	db, _ := progressWithRow(t, dl)
+	db, srv := progressWithRow(t, dl)
 	dl.deleteErr = errSend
 
-	finishTurn(db, dl, "t1", endDone)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone)
 	if tc, _ := turns.TurnContextOf(db.Store, "t1"); tc.State != schema.TurnDone {
 		t.Fatalf("a failed delete left the turn %q, want done", tc.State)
 	}
@@ -459,7 +483,7 @@ func TestProgress_FailedDeleteStillFinishesTheTurn(t *testing.T) {
 func TestProgress_UpdateAfterEndIsDropped(t *testing.T) {
 	dl := &recChannel{}
 	db, srv := progressWithRow(t, dl)
-	finishTurn(db, dl, "t1", endDone)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone)
 
 	if err := srv.mcpSubmitStatus("t1", "late"); err != nil {
 		t.Fatal(err)
@@ -500,8 +524,8 @@ func TestProgress_DispatchEndsTheLineByOutcome(t *testing.T) {
 		notice     string
 	}{
 		{"ok", "✓ building", ""},
-		{"silent", renderTurnStatus(turnStatus{phase: "silent"}), renderTurnStatus(turnStatus{phase: "silent"})},
-		{"error", renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"}), renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"})},
+		{"silent", turn.RenderStatus(turn.Status{Phase: "silent"}), turn.RenderStatus(turn.Status{Phase: "silent"})},
+		{"error", turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request"}), turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request"})},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			dl := &recChannel{}
@@ -555,7 +579,7 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: after})
 	var mu sync.Mutex
 	var recovered []string
-	loop.q.SetProcessMessagesFn(func(jid string) error {
+	setProcess(loop, func(jid string) error {
 		mu.Lock()
 		recovered = append(recovered, jid)
 		mu.Unlock()
@@ -596,16 +620,9 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 }
 
 func TestFinishTurn_IsTheOnlyDoneWriter(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
 	writer := regexp.MustCompile(`SetTurnState\([^)]*(?:"done"|TurnDone)`)
 	var sites []string
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
-			continue
-		}
+	for _, f := range routdSources(t) {
 		src, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
@@ -614,8 +631,8 @@ func TestFinishTurn_IsTheOnlyDoneWriter(t *testing.T) {
 			sites = append(sites, f)
 		}
 	}
-	if len(sites) != 1 || sites[0] != "turn_status.go" {
-		t.Fatalf("a turn is marked done at %v, want finishTurn in turn_status.go alone", sites)
+	if len(sites) != 1 || sites[0] != "turn/status.go" {
+		t.Fatalf("a turn is marked done at %v, want FinishTurnLocked in turn/status.go alone", sites)
 	}
 }
 
@@ -633,7 +650,7 @@ func TestProgress_EndDeleteCarriesTheStatusThread(t *testing.T) {
 	}
 	platformID := statusRows(t, db, progressJID)[0].PlatformID
 
-	finishTurn(db, dl, "threaded", endDone)
+	srv.turnEngine().FinishTurn(dl, "threaded", turn.EndDone)
 	want := sentEdit{jid: progressJID, platformID: platformID, threadID: "th-7"}
 	if len(dl.deletes) != 1 || dl.deletes[0] != want {
 		t.Fatalf("deletes=%+v, want one %+v", dl.deletes, want)
@@ -659,7 +676,7 @@ func TestProgress_NeedsEditAndDelete(t *testing.T) {
 			if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 				t.Fatal(err)
 			}
-			finishTurn(db, dl, "t1", endDone)
+			srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone)
 			if posted := len(dl.sends) == 1; posted != tc.posts {
 				t.Fatalf("sends=%+v, want posted=%v", dl.sends, tc.posts)
 			}
@@ -676,10 +693,10 @@ func TestProgress_NeedsEditAndDelete(t *testing.T) {
 // A refused delete is logged and leaves the row as the user still sees it.
 func TestProgress_RefusedDeleteIsNotRetriedAsAnEdit(t *testing.T) {
 	dl := &recChannel{}
-	db, _ := progressWithRow(t, dl)
+	db, srv := progressWithRow(t, dl)
 	dl.deleteErr = chanlib.ErrUnsupported
 
-	finishTurn(db, dl, "t1", endFailed)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndFailed)
 	if len(dl.deletes) != 1 || len(dl.edits) != 0 {
 		t.Fatalf("deletes=%+v edits=%+v, want one attempt and no edit", dl.deletes, dl.edits)
 	}
@@ -697,7 +714,7 @@ func TestProgress_EndCancelsAnOwedFirstSend(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	finishTurn(db, dl, "t1", endDone)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone)
 	dl.failSend = false
 	NewLoop(db, &recRunner{}, LoopConfig{Channels: dl}).maybeRetryOutbound(time.Now().Add(time.Hour))
 	if len(dl.deletes) != 0 || len(dl.sends) != 1 {

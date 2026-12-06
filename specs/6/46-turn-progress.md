@@ -55,7 +55,7 @@ Parent status and calls (changed) ─┘                   under lockTurn
                                               bounded text       reminder decision
                                                          │       │ RPC response
                                                          ▼       ▼
-                                           routd/turn_status.go  nudgeProgress
+                                           routd/turn/status.go  nudgeProgress
                                                   one message   STEER_SPOOL
                                                          │       │
                                                          ▼       ▼
@@ -105,7 +105,7 @@ ant checklist renderer and independent text suppression (removed)
   job: reduces submit_status inputs under lockTurn and gates public snapshots
   names: [submitStatus]
   never: trusts checklist labels as authorization
-- path: routd/turn_status.go (changed)
+- path: routd/turn/status.go (changed)
   job: owns parent checklist state, bounded rendering, reminder decisions and message lifecycle
   names:
     [
@@ -118,7 +118,7 @@ ant checklist renderer and independent text suppression (removed)
       retryProgress,
     ]
   never: renders a second checklist or fails an answer because deletion failed
-- path: routd/progress_reducer.go (new)
+- path: routd/turn/progress.go (new)
   job: normalizes native snapshots and merges each source into the turn's parent checklist
   names: [turnProgress, progressItem, progressEvent, reduceProgress, reminder]
   never: publishes directly or accepts child checklist changes
@@ -175,7 +175,7 @@ The receiver gate is checked at `dda72103a266faaff0a2ae19a1b192907bf164b3`.
 
 | Contract                                                              | State       | Evidence or remaining work                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Presence, persisted ID, equal-text suppression, edit and End deletion | built       | `routd/turn_status.go`                                                                                                                                                                                                                          |
+| Presence, persisted ID, equal-text suppression, edit and End deletion | built       | `routd/turn/status.go`                                                                                                                                                                                                                          |
 | Shared acknowledgement mark                                           | built       | `chanlib/mark.go`, `gitd/main.go`                                                                                                                                                                                                               |
 | Web edit/delete server and widget SDK callback                        | built       | `webd/channel.go`, `webd/assets/arizuko-client.js`                                                                                                                                                                                              |
 | Built-in browser deletion and active reconnect replay                 | built       | `webd/progress_test.go`, `store/turns/turns_containment_test.go`; in Chrome, `webd/browser_test.go` (build tag `browser`)                                                                                                                       |
@@ -245,7 +245,7 @@ Delete the Claude-only matcher.
 Compare the latest rendered snapshot for equal-text suppression.
 A sequence `A,B,A` must restore `A`.
 
-`routd/placement.go` places progress, text, files, voice, terminal notices and
+`routd/turn/placement.go` places progress, text, files, voice, terminal notices and
 outbound retries. The progress line goes where the reply will go: an existing
 topic wins and the line joins it, never a nested thread. Without a topic, the
 reply's own rule applies, so a chat with `thread_replies` roots the line and the
@@ -396,7 +396,7 @@ After eight consecutive continuations without a new non-bot message in the
 topic, routd stops and posts one line explaining that a new message resumes
 the work. This is turn lifecycle plumbing, not a managed resource.
 
-`routd/checkpoint.go` creates a deterministic successor through `SavePendingTurn`
+`routd/turn/checkpoint.go` creates a deterministic successor through `SavePendingTurn`
 and the existing deferred-turn path. The synthetic input is a bot row; replay
 renders it as the continuation instruction with the original caller's authority.
 Its saved input cursor does not consume newer user messages. The loop guard

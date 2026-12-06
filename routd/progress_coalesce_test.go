@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/routd/turn"
 )
 
 func snapshot(call string, labels ...string) ipc.TurnStatus {
@@ -18,26 +18,6 @@ func snapshot(call string, labels ...string) ipc.TurnStatus {
 		todos = append(todos, fmt.Sprintf(`{"content":%q,"status":"pending"}`, label))
 	}
 	return ipc.TurnStatus{TurnID: "t1", Source: "claude", Snapshot: []byte(fmt.Sprintf(`{"hook_event_name":"PostToolUse","tool_name":"TodoWrite","session_id":"s","tool_use_id":%q,"tool_input":{"todos":[%s]}}`, call, strings.Join(todos, ",")))}
-}
-
-func TestProgress_BoundedSafeChecklist(t *testing.T) {
-	active := strings.Repeat("界", 1500) + " @everyone *bold*\nnext\u202e"
-	progress := &turnProgress{sources: map[string][]progressItem{"claude": {
-		{Content: "first", Status: "pending"},
-		{Content: active, Status: "in_progress"},
-		{Content: "last", Status: "pending"},
-	}}}
-	text := renderChecklist(progress)
-	if len(progressMark+text) > 1999 || !utf8.ValidString(text) || !strings.Contains(text, "⏳ 界") || !strings.Contains(text, "tasks omitted") {
-		t.Fatalf("bad bounded render: %d %q", len(progressMark+text), text)
-	}
-	safe := safeProgressText("@everyone *bold* _italic_ `code`\nnext\u202e")
-	if strings.ContainsAny(safe, "@*_`\n\u202e") {
-		t.Fatalf("unsafe: %q", safe)
-	}
-	if len(progressMark+boundProgress(safeProgressText(strings.Repeat("界", 1000)))) > 1999 {
-		t.Fatal("fallback exceeds wire limit")
-	}
 }
 
 func TestProgress_ChecklistSanitizesSendAndEdit(t *testing.T) {
@@ -49,7 +29,7 @@ func TestProgress_ChecklistSanitizesSendAndEdit(t *testing.T) {
 	if _, err := srv.submitStatus(snapshot("2", "@here _italic_ `code`")); err != nil {
 		t.Fatal(err)
 	}
-	srv.flushProgress(time.Now().Add(progressInterval))
+	srv.flushProgress(time.Now().Add(turn.ProgressInterval))
 	if len(dl.sends) != 1 || len(dl.edits) != 1 {
 		t.Fatalf("sends=%+v edits=%+v", dl.sends, dl.edits)
 	}
@@ -68,7 +48,7 @@ func TestProgress_CoalescesLatestAndRetries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	srv.flushProgress(time.Now().Add(progressInterval))
+	srv.flushProgress(time.Now().Add(turn.ProgressInterval))
 	if len(dl.sends) != 1 || len(dl.edits) != 0 {
 		t.Fatalf("A B A: %+v %+v", dl.sends, dl.edits)
 	}
@@ -78,19 +58,19 @@ func TestProgress_CoalescesLatestAndRetries(t *testing.T) {
 		}
 	}
 	dl.editErr = transientFact(errors.New("edit failed"))
-	srv.flushProgress(time.Now().Add(progressInterval))
+	srv.flushProgress(time.Now().Add(turn.ProgressInterval))
 	if rows := statusRows(t, db, progressJID); !strings.Contains(rows[0].Content, "C") {
 		t.Fatalf("failed edit lost desired content: %+v", rows)
 	}
 	dl.editErr = nil
-	srv.flushProgress(time.Now().Add(2 * progressInterval))
+	srv.flushProgress(time.Now().Add(2 * turn.ProgressInterval))
 	if rows := statusRows(t, db, progressJID); !strings.Contains(rows[0].Content, "C") || strings.Contains(rows[0].Content, "B") {
 		t.Fatalf("latest not delivered: %+v", rows)
 	}
 	if _, err := srv.submitStatus(snapshot("6")); err != nil {
 		t.Fatal(err)
 	}
-	srv.flushProgress(time.Now().Add(3 * progressInterval))
+	srv.flushProgress(time.Now().Add(3 * turn.ProgressInterval))
 	if rows := statusRows(t, db, progressJID); !strings.Contains(rows[0].Content, "No remaining tasks.") {
 		t.Fatalf("clear: %+v", rows)
 	}
@@ -105,44 +85,22 @@ func TestProgress_FailedEditWaitsBeforeRetry(t *testing.T) {
 	if strings.ContainsAny(dl.sends[0].text, "@*") {
 		t.Fatalf("unsafe send: %q", dl.sends[0].text)
 	}
-	value, _ := db.progress.Load("t1")
-	progress := value.(*turnProgress)
-	progress.lastPublished = time.Now().Add(-progressInterval)
-	progress.lastAttempt = progress.lastPublished
+	srv.turnEngine().ExpireProgress("t1")
 	dl.editErr = transientFact(errors.New("edit failed"))
 	if _, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Text: "second"}); err == nil {
 		t.Fatal("edit error not returned")
 	}
-	attempt := progress.lastAttempt
+	attempt, edits := time.Now(), len(dl.edits)
 	srv.flushProgress(attempt.Add(time.Second))
-	if progress.lastAttempt != attempt {
+	if len(dl.edits) != edits {
 		t.Fatal("retried before interval")
 	}
 	dl.editErr = nil
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	loop.maybeRetryOutbound(attempt.Add(time.Hour))
-	if len(dl.edits) != 2 || dl.edits[1].content != progressMark+"second" {
+	if len(dl.edits) != 2 || dl.edits[1].content != turn.ProgressMark+"second" {
 		t.Fatalf("retry: %+v", dl.edits)
-	}
-}
-
-func TestProgress_UnsentRowKeepsLatestText(t *testing.T) {
-	dl := &recChannel{failSend: true}
-	db, srv := newProgressTurn(t, dl, "")
-	if _, err := srv.submitStatus(snapshot("1", "old")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := srv.submitStatus(snapshot("2", "new")); err != nil {
-		t.Fatal(err)
-	}
-	rows := statusRows(t, db, progressJID)
-	if len(rows) != 1 || rows[0].PlatformID != "" || !strings.Contains(rows[0].Content, "new") {
-		t.Fatalf("unsent row: %+v", rows)
-	}
-	value, _ := db.progress.Load("t1")
-	if !value.(*turnProgress).lastPublished.IsZero() {
-		t.Fatal("failed send marked published")
 	}
 }
 
@@ -166,7 +124,7 @@ type progressSignalChannel struct {
 	block  chan struct{}
 }
 
-func (d *progressSignalChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *progressSignalChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 
 func (d *progressSignalChannel) Edit(ctx context.Context, jid, id, content, thread string) error {
 	if d.edited != nil {
@@ -189,9 +147,7 @@ func TestProgress_LoopFlushesAndEndCancels(t *testing.T) {
 	if _, err := srv.submitStatus(snapshot("2", "B")); err != nil {
 		t.Fatal(err)
 	}
-	value, _ := db.progress.Load("t1")
-	value.(*turnProgress).lastPublished = time.Now().Add(-progressInterval)
-	value.(*turnProgress).lastAttempt = time.Now().Add(-progressInterval)
+	srv.turnEngine().ExpireProgress("t1")
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: dl, PollEvery: 10 * time.Millisecond})
 	loop.BindServer(srv)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -208,7 +164,7 @@ func TestProgress_LoopFlushesAndEndCancels(t *testing.T) {
 	if _, err := srv.submitStatus(snapshot("3", "C")); err != nil {
 		t.Fatal(err)
 	}
-	finishTurn(db, dl, "t1", endDone)
+	srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone)
 	srv.flushProgress(time.Now().Add(time.Hour))
 	if len(base.edits) != 1 {
 		t.Fatalf("end flushed pending text: %+v", base.edits)
@@ -227,11 +183,11 @@ func TestProgress_EndWaitsForFlush(t *testing.T) {
 		t.Fatal(err)
 	}
 	flushed := make(chan struct{})
-	go func() { srv.flushProgress(time.Now().Add(progressInterval)); close(flushed) }()
+	go func() { srv.flushProgress(time.Now().Add(turn.ProgressInterval)); close(flushed) }()
 	<-dl.edited
 	ended := make(chan struct{})
 	started := make(chan struct{})
-	go func() { close(started); finishTurn(db, dl, "t1", endDone); close(ended) }()
+	go func() { close(started); srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone); close(ended) }()
 	<-started
 	select {
 	case <-ended:

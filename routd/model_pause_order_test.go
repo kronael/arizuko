@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
@@ -159,7 +160,7 @@ func TestModelPausePollHeldOrder(t *testing.T) {
 			for i := range 5 {
 				l.maybeRecoverTurns(time.Now().Add(time.Duration(i) * turnsEvery))
 				l.sweepChats(t.Context())
-				for queueHasWorker(l.q) {
+				for l.q.Busy() {
 					runtime.Gosched()
 				}
 			}
@@ -195,18 +196,18 @@ func TestInputOrderDrainKeepsOlderInputFirst(t *testing.T) {
 	now := time.Now().UTC()
 	pauseInput(t, db, "web:a", "a1", "u", "first", now)
 	pauseInput(t, db, "web:z", "b", "v", "second", now.Add(time.Second))
-	replayKey := deferredWorkPrefix + "a0"
-	if !l.q.reserve(replayKey, "a", "", false, "a0") {
+	replayKey := turn.DeferredWorkPrefix + "a0"
+	if !l.q.Reserve(replayKey, "a", "", false, "a0") {
 		t.Fatal("a0 replay did not reserve the topic")
 	}
 	processPauseChat(t, l, "web:z")
 	processPauseChat(t, l, "web:a")
-	l.q.release(replayKey)
-	for queueHasWorker(l.q) {
+	l.q.Release(replayKey)
+	for l.q.Busy() {
 		runtime.Gosched()
 	}
 	l.sweepChats(t.Context())
-	for queueHasWorker(l.q) {
+	for l.q.Busy() {
 		runtime.Gosched()
 	}
 	p.mu.Lock()
@@ -250,9 +251,7 @@ func TestInputOrderSkipsARunningTopic(t *testing.T) {
 	if oldest, err := l.oldestModelInput("b", "web:b", later); err != nil || oldest.ID != "queued" {
 		t.Fatalf("an idle topic's older input does not lead: %+v %v", oldest, err)
 	}
-	l.q.mu.Lock()
-	l.q.activeTopics[topicKey{folder: "b", topic: "pr-1"}] = "web:a"
-	l.q.mu.Unlock()
+	l.q.Reserve("web:a", "b", "pr-1", false, "")
 	if oldest, err := l.oldestModelInput("b", "web:b", later); err != nil || oldest.ID != "" {
 		t.Fatalf("a running topic's queued input blocks another topic: %+v %v", oldest, err)
 	}
@@ -272,7 +271,7 @@ func TestDeferredInputOrderWaitsForPeriodicReplay(t *testing.T) {
 	t.Cleanup(l.StopQueue)
 	for i := range 5 {
 		l.maybeRecoverTurns(now.Add(time.Duration(i) * turnsEvery))
-		for queueHasWorker(l.q) {
+		for l.q.Busy() {
 			runtime.Gosched()
 		}
 	}
@@ -285,7 +284,7 @@ func TestDeferredInputOrderWaitsForPeriodicReplay(t *testing.T) {
 	}
 	processPauseChat(t, l, "web:b")
 	l.maybeRecoverTurns(now.Add(5 * turnsEvery))
-	for queueHasWorker(l.q) {
+	for l.q.Busy() {
 		runtime.Gosched()
 	}
 	if len(p.runs) != 2 || p.runs[0].TurnID != "older" || p.runs[1].TurnID != "held" {

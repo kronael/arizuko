@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/kronael/arizuko/audit"
@@ -13,51 +12,19 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/obs"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
-	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
 // The turn's outbound lifecycle: explicit delivery tools and progress updates.
 
-// turnLocks serializes progress, completion and nudge decisions per turn.
-var turnLocks = struct {
-	sync.Mutex
-	entries map[string]*turnLock
-}{entries: make(map[string]*turnLock)}
-
-type turnLock struct {
-	sync.Mutex
-	refs int
-}
-
-func lockTurn(turnID string) func() {
-	turnLocks.Lock()
-	lock := turnLocks.entries[turnID]
-	if lock == nil {
-		lock = &turnLock{}
-		turnLocks.entries[turnID] = lock
-	}
-	lock.refs++
-	turnLocks.Unlock()
-	lock.Lock()
-	return func() {
-		turnLocks.Lock()
-		lock.Unlock()
-		lock.refs--
-		if lock.refs == 0 {
-			delete(turnLocks.entries, turnID)
-		}
-		turnLocks.Unlock()
-	}
-}
-
 // deliverNudge is the one nudge text, shared by Stop hooks and turn submission.
 const deliverNudge = "[deliver] You were addressed and delivered nothing. Call reply now (a like counts)."
 
-func (s *Server) turnDelivered(tc TurnContext) (bool, error) {
-	target := returnTarget(tc, tc.ChatJID)
+func (s *Server) turnDelivered(tc turns.TurnContext) (bool, error) {
+	target := turn.ReturnTarget(tc, tc.ChatJID)
 	if messages.TurnHasBotReply(s.db.Store, target, tc.TurnID) {
 		return true, nil
 	}
@@ -80,19 +47,6 @@ func discordThreadJID(jid, topic string) string {
 	return guild + "/" + topic
 }
 
-func (s *Server) callbackClosed(tc TurnContext) bool {
-	return tc.State == schema.TurnPendingRetry || tc.RunReturned || (tc.AttemptID != "" && tc.ProviderFailureAttempt == tc.AttemptID)
-}
-
-// returnTarget redirects a turn's delivery to the delegation return address
-// (the trigger batch's forwarded_from) when set.
-func returnTarget(tc TurnContext, jid string) string {
-	if tc.ReturnTo != "" {
-		return tc.ReturnTo
-	}
-	return jid
-}
-
 // gateway is the model gateway's client, or nil when the instance is not
 // metered. The Loop owns it because the mint brackets a dispatch; one
 // declaration, so no surface decides differently whether this instance is
@@ -107,13 +61,13 @@ func (s *Server) gateway() *modelGateway {
 // recordTurnResultAttempt decides whether a successful submission may close the turn
 // before recording it. A nudge holds the same turn open for one continuation.
 func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnResult) (ipc.TurnAck, error) {
-	unlock := lockTurn(turnID)
+	unlock := turn.Lock(turnID)
 	defer unlock()
 	tc, ok := turns.TurnContextOf(s.db.Store, turnID)
 	if !ok {
 		return ipc.TurnAck{}, fmt.Errorf("no turn context for turn_id")
 	}
-	if s.callbackClosed(tc) || (attempt != "" && tc.AttemptID != attempt) {
+	if turn.CallbackClosed(tc) || (attempt != "" && tc.AttemptID != attempt) {
 		return ipc.TurnAck{}, fmt.Errorf("turn attempt is closed")
 	}
 	if req.ProviderFailure != nil {
@@ -124,11 +78,11 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		if s.loop == nil {
 			return ipc.TurnAck{}, fmt.Errorf("turn controller unavailable")
 		}
-		if err := s.loop.q.refuse(s.loop, tc, req.ProviderFailure.Reason, reset); err != nil {
+		if err := s.loop.q.Refuse(tc, req.ProviderFailure.Reason, reset); err != nil {
 			return ipc.TurnAck{}, err
 		}
-		s.loop.pauseProgress(returnTarget(tc, tc.ChatJID), tc.Topic)
-		if err := s.loop.publishOwedStatusLocked(tc); err != nil {
+		s.loop.q.PauseProgress(turn.ReturnTarget(tc, tc.ChatJID), tc.Topic)
+		if err := s.loop.q.PublishOwedStatusLocked(tc); err != nil {
 			return ipc.TurnAck{}, err
 		}
 		return ipc.TurnAck{OK: true}, nil
@@ -145,25 +99,25 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 			return ipc.TurnAck{}, err
 		}
 	}
-	end := endDone
+	end := turn.EndDone
 	if req.Status == "error" && !continuing {
-		end = endFailed
+		end = turn.EndFailed
 	}
-	var notice *turnStatus
+	var notice *turn.Status
 	if req.Status == "refused" {
 		slog.Warn("agent turn refused", "folder", tc.Folder, "turn_id", turnID, "err", req.Error)
-		notice = &turnStatus{phase: "final", cause: "The model refused this request (provider safety filter)"}
-		end = endFailed
+		notice = &turn.Status{Phase: "final", Cause: "The model refused this request (provider safety filter)"}
+		end = turn.EndFailed
 	}
 	if req.Status == "budget" {
 		slog.Warn("agent turn stopped by spent budget", "folder", tc.Folder, "turn_id", turnID, "err", req.Error)
-		notice = &turnStatus{phase: "final", cause: "Budget reached for today"}
-		end = endFailed
+		notice = &turn.Status{Phase: "final", Cause: "Budget reached for today"}
+		end = turn.EndFailed
 	}
 	if req.Status == "success" && !continuing {
 		if req.TimedOut {
-			notice = &turnStatus{phase: "timeout"}
-			end = endFailed
+			notice = &turn.Status{Phase: "timeout"}
+			end = turn.EndFailed
 		} else if !delivered {
 			check, err := s.checkTurn(tc)
 			if err != nil {
@@ -173,18 +127,18 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 				return ipc.TurnAck{OK: true, Nudge: check.Nudge}, nil
 			}
 			if check.Owed {
-				notice = &turnStatus{phase: "silent"}
-				end = endFailed
+				notice = &turn.Status{Phase: "silent"}
+				end = turn.EndFailed
 			} else {
 				slog.Info("turn completed deliberately silent", "folder", tc.Folder, "turn_id", turnID)
 			}
 		}
 	}
-	if end == endFailed && notice == nil {
-		notice = &turnStatus{phase: "final", cause: "Agent could not complete the request"}
+	if end == turn.EndFailed && notice == nil {
+		notice = &turn.Status{Phase: "final", Cause: "Agent could not complete the request"}
 	}
 	if notice != nil {
-		if err := applyStatus(s.db, s.channels, tc, returnTarget(tc, tc.ChatJID), *notice); err != nil {
+		if err := s.turnEngine().ApplyStatus(s.channels, tc, turn.ReturnTarget(tc, tc.ChatJID), *notice); err != nil {
 			return ipc.TurnAck{}, err
 		}
 	}
@@ -193,7 +147,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		status, failure = "checkpoint", ""
 	}
 	if notice != nil {
-		status, failure = "error", renderTurnStatus(*notice)
+		status, failure = "error", turn.RenderStatus(*notice)
 	}
 	usage, err := turnUsage(tc.Folder, turnID, req.Harness, s.gateway() != nil, req.Models)
 	if err != nil {
@@ -227,7 +181,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 		}
 		logTurnUsage(rows)
 		if !continuing {
-			finishTurnLocked(s.db, s.channels, turnID, end)
+			s.turnEngine().FinishTurnLocked(s.channels, turnID, end)
 		}
 		if s.loop != nil {
 			s.loop.publishRoundDone(tc.ChatJID, turnID)

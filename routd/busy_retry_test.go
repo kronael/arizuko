@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -23,7 +24,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	}
 	jid := "web:demo"
 	now := time.Now().UTC()
-	srv.loop.q.now = func() time.Time { return now }
+	srv.loop.q.SetClock(func() time.Time { return now })
 	input := core.Message{ID: "first", ChatJID: jid, Sender: "user", Content: "first question", Timestamp: now}
 	if err := db.PutMessage(input); err != nil {
 		t.Fatal(err)
@@ -52,8 +53,9 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	if !current.NextAttemptAt.Equal(saved.NextAttemptAt) || len(current.InputKeys) != 1 {
 		t.Fatalf("new input changed deferred turn: %+v", current)
 	}
-	srv.loop.q = newTurnControl(1)
-	srv.loop.q.now = func() time.Time { return saved.NextAttemptAt }
+	srv.loop.q = turn.New(turn.Config{MaxConcurrent: 1}, db.Store,
+		processHost{loopHost{srv.loop}, func(string) error { return nil }})
+	srv.loop.q.SetClock(func() time.Time { return saved.NextAttemptAt })
 	if err := srv.loop.replay(input.ID); err != nil {
 		t.Fatalf("due replay: %v", err)
 	}
@@ -105,7 +107,7 @@ type busyChannel struct {
 	sent []string
 }
 
-func (d *busyChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *busyChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 
 func (d *busyChannel) SendOptionsCtx(_ context.Context, _, text string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	d.mu.Lock()

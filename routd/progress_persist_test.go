@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -24,7 +25,7 @@ type progressRetryChannel struct {
 	release chan struct{}
 }
 
-func (d *progressRetryChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *progressRetryChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 
 func (d *progressRetryChannel) SendOptionsCtx(ctx context.Context, jid, text string, options []chanlib.Option,
 	replyTo, threadID, root, id, title string) (string, error) {
@@ -36,7 +37,7 @@ func (d *progressRetryChannel) SendOptionsCtx(ctx context.Context, jid, text str
 	return d.recChannel.SendOptionsCtx(ctx, jid, text, options, replyTo, threadID, root, id, title)
 }
 
-func (d *progressInspectChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *progressInspectChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 
 func (d *progressInspectChannel) SendOptionsCtx(ctx context.Context, jid, text string, options []chanlib.Option,
 	replyTo, threadID, root, id, title string) (string, error) {
@@ -83,7 +84,7 @@ func TestProgress_RetryFinishesBeforeEnd(t *testing.T) {
 	go func() { loop.maybeRetryOutbound(time.Now().Add(time.Hour)); close(done) }()
 	<-dl.started
 	ended := make(chan struct{})
-	go func() { finishTurn(db, dl, "t1", endDone); close(ended) }()
+	go func() { srv.turnEngine().FinishTurn(dl, "t1", turn.EndDone); close(ended) }()
 	select {
 	case <-ended:
 		close(dl.release)
@@ -139,10 +140,10 @@ func TestProgress_StaleSweepAfterEndDoesNotSend(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("pending: %+v %v", rows, err)
 	}
-	finishTurn(db, base, "t1", endDone)
+	srv.turnEngine().FinishTurn(base, "t1", turn.EndDone)
 	base.failSend = false
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Channels: base})
-	if !loop.retryProgress(time.Now().Add(time.Hour), rows[0]) {
+	if !loop.q.RetryProgress(time.Now().Add(time.Hour), rows[0]) {
 		t.Fatal("status not handled")
 	}
 	if len(base.sends) != 1 {

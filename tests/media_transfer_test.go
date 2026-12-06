@@ -33,6 +33,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/routd"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
@@ -443,7 +444,7 @@ func readMultipartInto(b *strings.Builder, f multipart.File) {
 // outboundChannel wires a chanreg.Registry with the stub adapter registered
 // under "telegram" (owning telegram:) and answers the channel routd's real
 // resolver picks for a telegram jid.
-func outboundChannel(t *testing.T, a *outAdapter, caps map[string]bool) routd.Channel {
+func outboundChannel(t *testing.T, a *outAdapter, caps map[string]bool) turn.Channel {
 	t.Helper()
 	reg := chanreg.New()
 	if _, err := reg.Register("telegram", a.ts.URL, []string{"telegram:"}, caps); err != nil {

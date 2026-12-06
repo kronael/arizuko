@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -16,7 +17,7 @@ import (
 // noticeFailingChannel refuses every notice a turn owes and delivers the rest.
 type noticeFailingChannel struct{ *recChannel }
 
-func (d *noticeFailingChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *noticeFailingChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 
 func (d *noticeFailingChannel) SendOptionsCtx(ctx context.Context, jid, text string, options []chanlib.Option,
 	replyTo, threadID, threadRoot, idem, title string) (string, error) {
@@ -74,15 +75,15 @@ func TestNoticeSend_FailureIsLogged(t *testing.T) {
 
 		_ = loop.processGroupMessages("slack:T/C/U")
 
-		if sent := dl.sentMsgs(); len(sent) != 1 || sent[0].text != renderTurnStatus(turnStatus{phase: "setup"}) {
+		if sent := dl.sentMsgs(); len(sent) != 1 || sent[0].text != turn.RenderStatus(turn.Status{Phase: "setup"}) {
 			t.Fatalf("sends=%+v, want the ghost-group notice", sent)
 		}
 		assertNoticeLogged(t, logs, "slack:T/C/U")
 	})
 
 	for _, tc := range []struct{ mode, notice string }{
-		{"silent", renderTurnStatus(turnStatus{phase: "silent"})},
-		{"error", renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"})},
+		{"silent", turn.RenderStatus(turn.Status{Phase: "silent"})},
+		{"error", turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request"})},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			logs := captureWarnings(t)

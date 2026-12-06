@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/schema"
 )
 
@@ -246,7 +247,7 @@ func TestRetryExhaustedNotice(t *testing.T) {
 		{"silent", "", "Agent could not produce a reply. Automatic retries stopped."},
 		{"setup", "", "Agent setup needs attention. Automatic retries stopped."},
 	} {
-		if got := renderTurnStatus(turnStatus{phase: tc.phase, cause: tc.cause}); got != tc.want {
+		if got := turn.RenderStatus(turn.Status{Phase: tc.phase, Cause: tc.cause}); got != tc.want {
 			t.Errorf("%s notice = %q, want %q", tc.phase, got, tc.want)
 		}
 	}

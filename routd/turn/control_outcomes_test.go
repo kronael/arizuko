@@ -1,4 +1,4 @@
-package routd
+package turn
 
 import (
 	"errors"
@@ -11,7 +11,7 @@ func TestRepeatedOutcomesReleaseAdmission(t *testing.T) {
 	for _, failure := range []error{nil, errors.New("local failure"), fmt.Errorf("runed: %w", ErrDependencyDown)} {
 		t.Run(fmt.Sprint(failure), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				q := newTurnControl(1)
+				q := New(Config{MaxConcurrent: 1}, nil, nil)
 				calls := 0
 				setExecutionProcessor(q, func(string) string { return "same-folder" }, func(string) error {
 					calls++

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -23,7 +24,7 @@ func TestBusyRejectsNewerAttempt(t *testing.T) {
 	if err := db.PutMessage(msg); err != nil {
 		t.Fatal(err)
 	}
-	keys, err := turnMessageKeys([]core.Message{msg})
+	keys, err := turn.MessageKeys([]core.Message{msg})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestDeferredProbeRestartRearmsWithoutKill(t *testing.T) {
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, probe); err != nil || !ok {
 		t.Fatalf("probe: %v %v", ok, err)
 	}
-	if err := loop.q.recover(loop, true); err != nil {
+	if err := loop.q.Recover(true); err != nil {
 		t.Fatal(err)
 	}
 	after, exists, err := turns.ReadTurnControl(t.Context(), db.Store)

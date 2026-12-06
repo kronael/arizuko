@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
@@ -77,7 +78,7 @@ func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 	return nil
 }
 
-// buildRoutdFns wires the write-side agent tools to routd's Channels;
+// buildRoutdFns wires the write-side agent tools to routd's turn.Channels;
 // execution-plane tools stay nil and ipc.ServeMCP registers only the non-nil.
 func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 	requireTurn := func(turnID string) error {
@@ -86,7 +87,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		}
 		if t.attempt != "" {
 			tc, ok := turns.TurnContextOf(s.db.Store, turnID)
-			if !ok || tc.AttemptID != t.attempt || s.callbackClosed(tc) {
+			if !ok || tc.AttemptID != t.attempt || turn.CallbackClosed(tc) {
 				return fmt.Errorf("turn attempt is closed")
 			}
 		}
@@ -116,40 +117,42 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 		},
 		Like: func(jid, target, reaction string) error {
 			return s.socialTool(t, "message.like", jid, target, reactionParams(reaction),
-				func(ch Channel) error { return ch.Like(context.Background(), jid, target, reaction) })
+				func(ch turn.Channel) error { return ch.Like(context.Background(), jid, target, reaction) })
 		},
 		Dislike: func(jid, target string) error {
 			return s.socialTool(t, "message.dislike", jid, target, nil,
-				func(ch Channel) error { return ch.Dislike(context.Background(), jid, target) })
+				func(ch turn.Channel) error { return ch.Dislike(context.Background(), jid, target) })
 		},
 		Delete: func(jid, target string) error {
 			return s.socialTool(t, "message.delete", jid, target, nil,
-				func(ch Channel) error { return ch.Delete(context.Background(), jid, target, s.threadOf(jid, target)) })
+				func(ch turn.Channel) error {
+					return ch.Delete(context.Background(), jid, target, s.threadOf(jid, target))
+				})
 		},
 		Edit: func(jid, target, content string) error {
 			return s.socialTool(t, "message.edit", jid, target, nil,
-				func(ch Channel) error {
+				func(ch turn.Channel) error {
 					return ch.Edit(context.Background(), jid, target, content, s.threadOf(jid, target))
 				})
 		},
 		Pin: func(jid, target string) error {
 			return s.socialTool(t, "message.pin", jid, target, nil,
-				func(ch Channel) error { return ch.Pin(context.Background(), jid, target) })
+				func(ch turn.Channel) error { return ch.Pin(context.Background(), jid, target) })
 		},
 		Unpin: func(jid, target string, all bool) error {
 			return s.socialTool(t, "message.unpin", jid, target, unpinParams(all),
-				func(ch Channel) error { return ch.Unpin(context.Background(), jid, target, all) })
+				func(ch turn.Channel) error { return ch.Unpin(context.Background(), jid, target, all) })
 		},
 		Post: func(jid, content string, media []string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) {
-				return sendOn(s.channels, "", jid, func(ch Channel) (string, error) {
+			return s.turnEngine().SendOutbound(t.folder, func() (string, error) {
+				return turn.SendOn(s.channels, "", jid, func(ch turn.Channel) (string, error) {
 					return ch.Post(context.Background(), jid, content, media)
 				})
 			})
 		},
 		Forward: func(src, target, comment string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) {
-				ch, err := channelOf(s.channels, target)
+			return s.turnEngine().SendOutbound(t.folder, func() (string, error) {
+				ch, err := turn.ChannelOf(s.channels, target)
 				if err != nil {
 					return "", err
 				}
@@ -157,8 +160,8 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			})
 		},
 		Quote: func(jid, src, comment string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) {
-				ch, err := channelOf(s.channels, jid)
+			return s.turnEngine().SendOutbound(t.folder, func() (string, error) {
+				ch, err := turn.ChannelOf(s.channels, jid)
 				if err != nil {
 					return "", err
 				}
@@ -166,8 +169,8 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			})
 		},
 		Repost: func(jid, src string) (string, error) {
-			return s.db.sendOutbound(t.folder, func() (string, error) {
-				ch, err := channelOf(s.channels, jid)
+			return s.turnEngine().SendOutbound(t.folder, func() (string, error) {
+				ch, err := turn.ChannelOf(s.channels, jid)
 				if err != nil {
 					return "", err
 				}
@@ -175,14 +178,14 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			})
 		},
 		PaneSetPrompts: func(jid string, p []core.PanePrompt) error {
-			ch, err := channelOf(s.channels, jid)
+			ch, err := turn.ChannelOf(s.channels, jid)
 			if err != nil {
 				return err
 			}
 			return ch.SetSuggestions(context.Background(), jid, p)
 		},
 		PaneSetTitle: func(jid, title string) error {
-			ch, err := channelOf(s.channels, jid)
+			ch, err := turn.ChannelOf(s.channels, jid)
 			if err != nil {
 				return err
 			}
@@ -348,7 +351,7 @@ func ensureGroupGitRepo(groupDir string) {
 
 // mcpDeliver is the in-process reply/send: it ONLY delivers. The ipc tool
 // layer's recordOutbound persists the row, threads and bumps engagement, so
-// this must NOT, or the row double-persists. returnTarget redirects a delegated
+// this must NOT, or the row double-persists. turn.ReturnTarget redirects a delegated
 // turn to the origin; threaded marks the REPLY verb. It returns the thread root
 // because the ipc layer writes the row and cannot see it — without it an MCP
 // reply that rooted a thread recorded no thread (BUGS L166).
@@ -358,12 +361,12 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 	}
 	topic, threadRoot := "", ""
 	if tc, ok := turns.TurnContextOf(s.db.Store, turnID); threaded && ok {
-		place, err := placeTurnDelivery(s.db, tc, jid, "", true)
+		place, err := turn.PlaceDelivery(s.db.Store, tc, jid, "", true)
 		if err != nil {
 			return "", "", err
 		}
-		jid, topic, threadRoot = place.jid, place.threadID, place.threadRoot
-		if jid != tc.ChatJID && jid != returnTarget(tc, tc.ChatJID) && replyTo != "" {
+		jid, topic, threadRoot = place.JID, place.ThreadID, place.ThreadRoot
+		if jid != tc.ChatJID && jid != turn.ReturnTarget(tc, tc.ChatJID) && replyTo != "" {
 			topic = s.db.TopicByID(jid, replyTo)
 			if topic == "" {
 				on, err := chats.ChatThreadReplies(s.db.Store, jid)
@@ -376,8 +379,8 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 			}
 		}
 	}
-	pid, err := s.db.sendOutbound(folder, func() (string, error) {
-		return sendText(s.channels, jid, text, replyTo, topic, threadRoot, msgID, title)
+	pid, err := s.turnEngine().SendOutbound(folder, func() (string, error) {
+		return turn.SendText(s.channels, jid, text, replyTo, topic, threadRoot, msgID, title)
 	})
 	if err != nil {
 		slog.Warn("mcp deliver failed", "turn_id", turnID, "jid", jid, "err", err)
@@ -395,49 +398,49 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 	if s.channels == nil {
 		return "", "", nil
 	}
-	place := deliveryPlace{jid: jid, threadID: threadID}
+	place := turn.DeliveryPlace{JID: jid, ThreadID: threadID}
 	if tc, ok := turns.TurnContextOf(s.db.Store, turnID); ok {
 		var err error
-		place, err = placeTurnDelivery(s.db, tc, jid, threadID, true)
+		place, err = turn.PlaceDelivery(s.db.Store, tc, jid, threadID, true)
 		if err != nil {
 			return "", "", err
 		}
 	}
-	pid, err := s.db.sendOutbound(folder, func() (string, error) {
-		return sendOn(s.channels, "", place.jid, func(ch Channel) (string, error) {
-			return ch.SendFile(place.jid, path, name, caption, replyTo, place.threadID, msgID, place.threadRoot, title)
+	pid, err := s.turnEngine().SendOutbound(folder, func() (string, error) {
+		return turn.SendOn(s.channels, "", place.JID, func(ch turn.Channel) (string, error) {
+			return ch.SendFile(place.JID, path, name, caption, replyTo, place.ThreadID, msgID, place.ThreadRoot, title)
 		})
 	})
 	if err != nil {
 		slog.Warn("mcp deliver document failed", "turn_id", turnID, "jid", jid, "err", err)
 	}
-	return pid, place.topic(), err
+	return pid, place.Topic(), err
 }
 
 // mcpSendVoice is the in-process send_voice: synthesize via TTS (tts.go) and
 // deliver as a voice note. Deliver-only, and a delegated turn is redirected to
 // its origin, as in mcpDeliver.
 func (s *Server) mcpSendVoice(turnID, jid, text, voice, folder, threadID, title string) (string, string, error) {
-	place := deliveryPlace{jid: jid, threadID: threadID}
+	place := turn.DeliveryPlace{JID: jid, ThreadID: threadID}
 	if tc, ok := turns.TurnContextOf(s.db.Store, turnID); ok {
 		var err error
-		place, err = placeTurnDelivery(s.db, tc, jid, threadID, false)
+		place, err = turn.PlaceDelivery(s.db.Store, tc, jid, threadID, false)
 		if err != nil {
 			return "", "", err
 		}
 	}
-	pid, err := s.db.sendOutbound(folder, func() (string, error) {
-		return s.sendVoice(place.jid, text, voice, folder, place.threadID, place.threadRoot, title)
+	pid, err := s.turnEngine().SendOutbound(folder, func() (string, error) {
+		return s.sendVoice(place.JID, text, voice, folder, place.ThreadID, place.ThreadRoot, title)
 	})
 	if err != nil {
 		slog.Warn("mcp send voice failed", "turn_id", turnID, "jid", jid, "err", err)
 	}
-	return pid, place.topic(), err
+	return pid, place.Topic(), err
 }
 
 // mcpCheckTurn hands out at most one delivery nudge across all turn-end readers.
 func (s *Server) mcpCheckTurn(turnID string) (ipc.TurnCheck, error) {
-	unlock := lockTurn(turnID)
+	unlock := turn.Lock(turnID)
 	defer unlock()
 	tc, ok := turns.TurnContextOf(s.db.Store, turnID)
 	if !ok {
@@ -446,8 +449,8 @@ func (s *Server) mcpCheckTurn(turnID string) (ipc.TurnCheck, error) {
 	return s.checkTurn(tc)
 }
 
-// checkTurn's caller holds lockTurn until it has acted on the decision.
-func (s *Server) checkTurn(tc TurnContext) (ipc.TurnCheck, error) {
+// checkTurn's caller holds turn.Lock until it has acted on the decision.
+func (s *Server) checkTurn(tc turns.TurnContext) (ipc.TurnCheck, error) {
 	delivered, err := s.turnDelivered(tc)
 	if err != nil {
 		return ipc.TurnCheck{}, err
@@ -456,7 +459,7 @@ func (s *Server) checkTurn(tc TurnContext) (ipc.TurnCheck, error) {
 		Delivered: delivered,
 		Owed:      tc.Addressed,
 	}
-	if !check.Delivered && check.Owed && tc.Nudged == 0 && tc.State == "running" && !s.callbackClosed(tc) {
+	if !check.Delivered && check.Owed && tc.Nudged == 0 && tc.State == "running" && !turn.CallbackClosed(tc) {
 		check.Nudge = deliverNudge
 		if err := turns.IncrementNudged(s.db.Store, tc.TurnID); err != nil {
 			return ipc.TurnCheck{}, err
@@ -478,13 +481,13 @@ func (s *Server) mcpSubmitTurnAttempt(t ipc.TurnResult, attempt string) (ipc.Tur
 // without ending the turn. Serialized per turn_id like the other turn writes;
 // a closed turn is a no-op.
 func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) {
-	unlock := lockTurn(status.TurnID)
+	unlock := turn.Lock(status.TurnID)
 	defer unlock()
 	tc, ok := turns.TurnContextOf(s.db.Store, status.TurnID)
 	if !ok {
 		return ipc.TurnStatusAck{}, fmt.Errorf("no turn context for turn_id")
 	}
-	if s.callbackClosed(tc) || !schema.IsActiveTurnState(tc.State) {
+	if turn.CallbackClosed(tc) || !schema.IsActiveTurnState(tc.State) {
 		return ipc.TurnStatusAck{}, nil
 	}
 	if status.SessionID != "" {
@@ -498,26 +501,7 @@ func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) 
 			return ipc.TurnStatusAck{}, err
 		}
 	}
-	value, _ := s.db.progress.LoadOrStore(status.TurnID, &turnProgress{sources: make(map[string][]progressItem), seen: make(map[string]bool), calls: make(map[string]bool)})
-	progress := value.(*turnProgress)
-	wasActive := progress.active
-	text, publish := progress.reduceProgress(status)
-	now := time.Now()
-	ack := ipc.TurnStatusAck{}
-	if len(status.Snapshot) > 0 || status.Text == "" {
-		ack = progress.reminder(tc.StartedAt, now)
-	}
-	if !publish {
-		return ack, nil
-	}
-	if !progress.active {
-		text = safeProgressText(text)
-	}
-	progress.pendingText = strings.TrimSpace(boundProgress(text))
-	if progress.pendingText == "" {
-		return ack, nil
-	}
-	return ack, s.publishProgress(tc, progress, now, !wasActive && progress.active)
+	return s.turnEngine().SubmitProgress(s.channels, tc, status)
 }
 
 // fetchPlatformHistory backs the fetch_history MCP tool: proxy to the owning
@@ -536,7 +520,7 @@ func (s *Server) fetchPlatformHistory(jid string, before time.Time, limit int) (
 	if s.channels == nil {
 		return fallback("cache-only")
 	}
-	ch, err := channelOf(s.channels, jid)
+	ch, err := turn.ChannelOf(s.channels, jid)
 	var raw []byte
 	if err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

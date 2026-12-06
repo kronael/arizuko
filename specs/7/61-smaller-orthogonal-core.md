@@ -284,7 +284,7 @@ Go entrypoints come from `rg -l '^func main\(' --glob '*.go'`.
    remains unmeasured in the entry. Trace that failure before changing authorization.
    Normalization and route authorization require separate changes and evidence.
 
-2. **Render delivery placement once.** `routd/placement.go:21` supplies turn
+2. **Render delivery placement once.** `routd/turn/placement.go:30` supplies turn
    placement. Cross-chat `replyToId` placement also lives in `routd/mcp.go:289`.
    Text, documents, and voice enter the helper with different flags at
    `routd/mcp.go:284`, `:322`, and `:341`.
@@ -381,7 +381,7 @@ model_pauses row, list, clear, CLI verb (removed)
   job: list the breaker and the deferred turns, and make one row due now
   names: ['mountTurnControl', 'turnControlPostBuild', 'turnControlHandler']
   never: launches a turn; the recovery tick does
-- path: routd/turn_control.go (changed)
+- path: routd/turn/control.go (changed)
   job: record a refusal on the attempt and the breaker
   names: ['refuse(l, tc, reason, reset) error']
   never: reads or writes a pause row

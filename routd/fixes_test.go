@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
@@ -96,9 +97,9 @@ type sentEdit struct {
 	threadID                 string
 }
 
-// Channel answers this one fake for every jid; a pin is recorded so a test can
+// turn.Channel answers this one fake for every jid; a pin is recorded so a test can
 // assert which adapter an explicit `channel` selected.
-func (d *recChannel) Channel(pin, _ string) (Channel, bool) {
+func (d *recChannel) Channel(pin, _ string) (turn.Channel, bool) {
 	if pin != "" {
 		d.mu.Lock()
 		d.viaChannels = append(d.viaChannels, pin)
@@ -421,7 +422,7 @@ func TestRunErrorMarksAndNotifies(t *testing.T) {
 	if db.GetAgentCursor("slack:T/C/U") == "" {
 		t.Fatal("outcome:error did not advance cursor (starvation hazard)")
 	}
-	if len(dl.sends) != 1 || dl.sends[0].text != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"}) {
+	if len(dl.sends) != 1 || dl.sends[0].text != turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request"}) {
 		t.Fatalf("expected one failure notice, got %+v", dl.sends)
 	}
 	errored, eerr := db.ErroredChats("", true)
@@ -478,7 +479,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	if tc.NextAttemptAt.IsZero() || db.GetAgentCursor(tc.ChatJID) != tc.InputLast || attempts != 1 {
 		t.Fatalf("deferred retry: attempts=%d turn=%+v", attempts, tc)
 	}
-	loop.q.now = func() time.Time { return tc.NextAttemptAt }
+	loop.q.SetClock(func() time.Time { return tc.NextAttemptAt })
 	if err := loop.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
@@ -526,7 +527,7 @@ func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 	if len(dl.sends) != 1 {
 		t.Fatalf("expected one failure notice, got %+v", dl.sends)
 	}
-	if got := dl.sends[0].text; got != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"}) {
+	if got := dl.sends[0].text; got != turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request"}) {
 		t.Fatalf("notice=%q want terminalFailureNotice with the cause", got)
 	}
 	if strings.Contains(dl.sends[0].text, "code 125") {
@@ -552,13 +553,13 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 	_ = loop.processGroupMessages("slack:T/C/U")
 	for range 9 {
 		pending, _ := turns.TurnContextOf(db.Store, "r2")
-		loop.q.now = func() time.Time { return pending.NextAttemptAt }
+		loop.q.SetClock(func() time.Time { return pending.NextAttemptAt })
 		if err := loop.replay("r2"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	row, _ := messages.LastStatusRow(db.Store, "slack:T/C/U", "r2")
-	if len(dl.sends) != 1 || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request", retry: 9}) {
+	if len(dl.sends) != 1 || row.Content != turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request", Retry: 9}) {
 		t.Fatalf("expected retry exhausted notice, got %+v", dl.sends)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "r2")
@@ -590,7 +591,7 @@ func TestGhostGroup_RefusesUnregistered(t *testing.T) {
 	if spawned {
 		t.Fatal("ghost group must not spawn a container")
 	}
-	if len(dl.sends) != 1 || dl.sends[0].text != renderTurnStatus(turnStatus{phase: "setup"}) {
+	if len(dl.sends) != 1 || dl.sends[0].text != turn.RenderStatus(turn.Status{Phase: "setup"}) {
 		t.Fatalf("expected ghost-group notice, got %+v", dl.sends)
 	}
 }
@@ -1050,8 +1051,8 @@ func TestJidScheme(t *testing.T) {
 		"":                   "",
 	}
 	for jid, want := range cases {
-		if got := jidScheme(jid); got != want {
-			t.Errorf("jidScheme(%q) = %q, want %q", jid, got, want)
+		if got := turn.JIDScheme(jid); got != want {
+			t.Errorf("turn.JIDScheme(%q) = %q, want %q", jid, got, want)
 		}
 	}
 }
@@ -1284,3 +1285,14 @@ func invalidGroupAgentFailsOnce(t *testing.T, agent string) {
 		t.Fatalf("cursor = %q", got)
 	}
 }
+
+// processHost is the Loop's host with ProcessMessages replaced.
+type processHost struct {
+	loopHost
+	process func(string) error
+}
+
+func (h processHost) ProcessMessages(key string) error { return h.process(key) }
+
+// setProcess swaps the processor of l's turn engine.
+func setProcess(l *Loop, fn func(string) error) { l.q.SetHost(processHost{loopHost{l}, fn}) }

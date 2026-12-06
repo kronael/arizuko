@@ -6,13 +6,13 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
@@ -30,9 +30,7 @@ import (
 // keyring, and without one a secret read stays ciphertext.
 type DB struct {
 	*store.Store
-	progress       sync.Map
-	verdicts       verdictWaiters
-	disabledGroups []string
+	verdicts verdictWaiters
 
 	// nil → no refresh; ConnectorSecrets reads the stored value unchanged
 	// (SECURITY.md).
@@ -41,22 +39,6 @@ type DB struct {
 	// release drops the private namespace OpenMem reserved; nil against the
 	// instance's own tables.
 	release func() error
-}
-
-func (d *DB) mutedGroup(folder string) bool {
-	for _, f := range d.disabledGroups {
-		if strings.EqualFold(f, folder) {
-			return true
-		}
-	}
-	return false
-}
-
-func (d *DB) sendOutbound(folder string, send func() (string, error)) (string, error) {
-	if d.mutedGroup(folder) {
-		return "", nil
-	}
-	return send()
 }
 
 // SetSurrogate wires the surrogate-OAuth engine ConnectorSecrets refreshes
@@ -132,10 +114,7 @@ func (d *DB) GroupExists(folder string) bool {
 
 // PutMessage appends one message row; routd is the only writer.
 func (d *DB) PutMessage(m core.Message) error {
-	unlock := lockTurn("\x00append:" + m.ChatJID)
-	_, err := messages.AppendMessage(d.Store, m)
-	unlock()
-	return err
+	return turn.AppendMessage(d.Store, m)
 }
 
 // readStoredInstant parses a cursor or bound the caller holds as text; empty
@@ -232,9 +211,6 @@ func (d *DB) ListEngaged(folder string) ([]Engagement, error) {
 	return out, nil
 }
 
-// TurnContext is a turn's bound run-start context.
-type TurnContext = turns.TurnContext
-
 // TurnResultRecorded reports whether submit_turn already recorded an outcome
 // for (folder, turn_id), so the run-response backstop lets submit_turn's value
 // win. A FAILED read answers false and says so: both consumers act on a false.
@@ -254,7 +230,7 @@ func (d *DB) SessionID(folder, topic string) string {
 }
 
 // LatestSource returns the adapter that delivered the newest real inbound row
-// on a chat, so Channels routes an outbound back the way it came; empty
+// on a chat, so turn.Channels routes an outbound back the way it came; empty
 // when the chat has no sourced inbound.
 func (d *DB) LatestSource(jid string) string {
 	return messages.LatestSource(context.Background(), d.Store, jid)

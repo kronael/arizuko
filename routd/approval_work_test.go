@@ -3,12 +3,13 @@ package routd
 import (
 	"context"
 	"fmt"
-	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
-	"github.com/kronael/arizuko/store/schema"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestApprovalWaitReadsOnlyOnTransition(t *testing.T) {

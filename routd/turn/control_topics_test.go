@@ -1,4 +1,4 @@
-package routd
+package turn
 
 import (
 	"slices"
@@ -11,15 +11,15 @@ import (
 // waits for it; the global cap still bounds the total.
 func TestTurnControlAdmitsTopicsOfOneFolder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := newTurnControl(2)
+		q := New(Config{MaxConcurrent: 2}, nil, nil)
 		target := map[string][2]string{
 			"pr1": {"repo", "pr-1"}, "pr2": {"repo", "pr-2"},
 			"pr1-again": {"repo", "pr-1"}, "other": {"other", ""},
 		}
 		started := make(chan string, 4)
 		release := make(chan struct{})
-		q.SetProcessMessagesFn(func(jid string) error {
-			if !q.reserve(jid, target[jid][0], target[jid][1], false, jid) {
+		setProcess(q, func(jid string) error {
+			if !q.Reserve(jid, target[jid][0], target[jid][1], false, jid) {
 				return nil
 			}
 			started <- jid
@@ -57,14 +57,14 @@ func TestTurnControlAdmitsTopicsOfOneFolder(t *testing.T) {
 // The same topic is never admitted twice, whatever the cap; a recovery that
 // holds a topic excludes only that topic.
 func TestTurnControlRefusesSecondTurnOfOneTopic(t *testing.T) {
-	q := newTurnControl(5)
-	if !q.reserve("chat-a", "repo", "pr-1", false, "t1") {
+	q := New(Config{MaxConcurrent: 5}, nil, nil)
+	if !q.Reserve("chat-a", "repo", "pr-1", false, "t1") {
 		t.Fatal("first turn of the topic refused")
 	}
-	if q.reserve("chat-b", "repo", "pr-1", false, "t2") {
+	if q.Reserve("chat-b", "repo", "pr-1", false, "t2") {
 		t.Fatal("second turn of one (folder, topic) admitted")
 	}
-	if !q.reserve("chat-c", "repo", "pr-2", false, "t3") {
+	if !q.Reserve("chat-c", "repo", "pr-2", false, "t3") {
 		t.Fatal("a different topic of the busy folder refused")
 	}
 	ran, err := q.WithIdleTopic("repo", "pr-1", func() error { return nil })

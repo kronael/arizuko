@@ -47,7 +47,7 @@ func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
 	srv := NewServer(db, loop, dl, nil, 0, "https://example.test")
 	const a, b = "slack:T/C/A", "slack:T/C/B"
 	finished := make(chan struct{}, 3)
-	loop.q.SetProcessMessagesFn(func(jid string) error {
+	setProcess(loop, func(jid string) error {
 		err := loop.processGroupMessages(jid)
 		finished <- struct{}{}
 		return err
@@ -87,7 +87,7 @@ func TestTyping_ParkedChatDroppedClears(t *testing.T) {
 	db, srv := newTypingRoutd(t, &stubRunner{t: t}, dl)
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
-	srv.loop.noteParked("demo", jid, jid, "")
+	srv.loop.q.NoteParked("demo", jid, jid, "")
 	if !hasTyping(dl, jid, true) {
 		t.Fatalf("parked addressed chat shows no typing: %+v", dl.snapshot())
 	}
@@ -109,7 +109,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, held); err != nil || !ok {
 		t.Fatalf("hold every folder: %v %v", ok, err)
 	}
-	srv.loop.noteParked("demo", jid, jid, "")
+	srv.loop.q.NoteParked("demo", jid, jid, "")
 	if hasTyping(dl, jid, true) {
 		t.Fatalf("a chat in a held folder shows typing: %+v", dl.snapshot())
 	}
@@ -118,7 +118,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, &held, elsewhere); err != nil || !ok {
 		t.Fatalf("hold another folder: %v %v", ok, err)
 	}
-	srv.loop.noteParked("demo", jid, jid, "")
+	srv.loop.q.NoteParked("demo", jid, jid, "")
 	if !hasTyping(dl, jid, true) {
 		t.Fatalf("a hold on another folder silenced this chat: %+v", dl.snapshot())
 	}
@@ -156,12 +156,12 @@ func TestTyping_WaitingThreadSurvivesRootTurnStop(t *testing.T) {
 	if err := chats.AdvanceAgentCursor(db.Store, jid, messages.MessageCursor(core.Message{ID: "tm1"})); err != nil {
 		t.Fatal(err)
 	}
-	srv.loop.beginProgress(jid, "")
-	srv.loop.noteParked("demo", jid, jid, thread)
+	srv.loop.q.BeginProgress(jid, "")
+	srv.loop.q.NoteParked("demo", jid, jid, thread)
 	if !hasTypingIn(dl, jid, thread, true) {
 		t.Fatalf("the waiting thread message shows no typing in its thread: %+v", dl.snapshot())
 	}
-	srv.loop.pauseProgress(jid, "")
+	srv.loop.q.PauseProgress(jid, "")
 	if !hasTypingIn(dl, jid, "", false) {
 		t.Fatalf("the root turn's stop did not clear the root: %+v", dl.snapshot())
 	}

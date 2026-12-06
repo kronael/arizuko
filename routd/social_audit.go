@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -13,8 +14,8 @@ import (
 
 // socialTool runs one social verb on jid's channel from the agent socket and
 // records it: a new social tool cannot reach a channel without writing the row.
-func (s *Server) socialTool(t turnMCP, action, jid, targetID string, params map[string]any, call func(Channel) error) error {
-	ch, err := channelOf(s.channels, jid)
+func (s *Server) socialTool(t turnMCP, action, jid, targetID string, params map[string]any, call func(turn.Channel) error) error {
+	ch, err := turn.ChannelOf(s.channels, jid)
 	if err == nil {
 		err = call(ch)
 	}

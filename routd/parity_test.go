@@ -222,7 +222,7 @@ func TestTopicPrefix(t *testing.T) {
 	rr := &recRunner{}
 	loop := NewLoop(db, rr, LoopConfig{})
 	queued := make(chan string, 4)
-	loop.q.SetProcessMessagesFn(func(jid string) error {
+	setProcess(loop, func(jid string) error {
 		queued <- jid
 		return nil
 	})

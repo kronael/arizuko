@@ -45,7 +45,7 @@ func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 // routd stands up the per-turn agent MCP socket in-process, and a real MCP
 // tools/call("reply") over that unix socket flows through buildMCPServer (grants
 // filter + authz) → the in-process RoutdFns.SendReply → recordOutbound → the
-// bot row is persisted AND the Channels is invoked. No docker, no federation —
+// bot row is persisted AND the turn.Channels is invoked. No docker, no federation —
 // the same path a spawned agent drives, minus the container.
 func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
 	db := memDB(t)
@@ -181,7 +181,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 
 	if _, errText := callToolOverSock(t, groupfolder.IpcSocket(ipcDir), "reply",
 		map[string]any{"chatJid": jid, "text": "hello"}); errText == "" {
-		t.Fatal("reply reported success though the Channels failed")
+		t.Fatal("reply reported success though the turn.Channels failed")
 	}
 	sends := deliver.sentMsgs()
 	if len(sends) != 1 {

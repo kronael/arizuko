@@ -61,7 +61,7 @@ func (a *holdAdapter) await(t *testing.T) map[string]any {
 	return first
 }
 
-// holdE2E wires a DB, a real chanreg-backed Channels and a Loop that share it,
+// holdE2E wires a DB, a real chanreg-backed turn.Channels and a Loop that share it,
 // with `hold:mcp:like` blocking on folder atlas and `u` an operator.
 func holdE2E(t *testing.T, caps map[string]bool) (*DB, *Server, *Loop, *holdAdapter) {
 	t.Helper()

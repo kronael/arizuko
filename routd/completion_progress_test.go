@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
@@ -91,7 +92,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 			dl.deleteErr = nil
 			dl.editErr = nil
 			srv.loop.maybeRetryOutbound(time.Now().Add(time.Hour))
-			wantMark, wantStatus, wantFailure := renderTurnStatus(turnStatus{phase: "silent"}), "error", renderTurnStatus(turnStatus{phase: "silent"})
+			wantMark, wantStatus, wantFailure := turn.RenderStatus(turn.Status{Phase: "silent"}), "error", turn.RenderStatus(turn.Status{Phase: "silent"})
 			if mode == "timeout" {
 				wantMark, wantStatus, wantFailure = "✓ working", "checkpoint", ""
 			}

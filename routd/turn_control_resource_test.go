@@ -33,7 +33,7 @@ func turnControlRows(t *testing.T, h http.Handler) []resources.TurnControlRow {
 func TestTurnControlOperatorRetry(t *testing.T) {
 	db, l, p, _ := pauseFixture(t, "rate_limit")
 	now := time.Now().UTC()
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	pauseInput(t, db, "web:a", "refused", "u", "saved", now)
 	processPauseChat(t, l, "web:a")
 	pauseInput(t, db, "web:b", "other", "v", "other folder", now)
@@ -82,7 +82,7 @@ func TestTurnControlOperatorRetry(t *testing.T) {
 func TestTurnControlRetryProbesAfterAPermanentRefusal(t *testing.T) {
 	db, l, p, _ := pauseFixture(t, "authentication")
 	now := time.Now().UTC()
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	pauseInput(t, db, "web:a", "refused", "u", "first", now)
 	processPauseChat(t, l, "web:a")
 	pauseInput(t, db, "web:b", "next", "v", "second", now.Add(time.Second))

@@ -9,11 +9,12 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/groups"
 )
 
-// typingChannel records Typing calls; all other Channels methods are no-ops.
+// typingChannel records Typing calls; all other turn.Channels methods are no-ops.
 type typingChannel struct {
 	mu     sync.Mutex
 	events []typingEvent
@@ -25,7 +26,7 @@ type typingEvent struct {
 	on    bool
 }
 
-func (d *typingChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *typingChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 func (d *typingChannel) SendOptionsCtx(_ context.Context, _, _ string, _ []chanlib.Option, _, _, _, _, _ string) (string, error) {
 	return "pid-1", nil
 }
@@ -79,7 +80,7 @@ func (d *typingChannel) offs() int {
 	return n
 }
 
-func newTypingRoutd(t *testing.T, runner Runner, dl Channels) (*DB, *Server) {
+func newTypingRoutd(t *testing.T, runner Runner, dl turn.Channels) (*DB, *Server) {
 	t.Helper()
 	db, err := OpenMem()
 	if err != nil {

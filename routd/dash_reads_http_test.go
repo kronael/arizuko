@@ -104,4 +104,4 @@ func TestMessageVolume_CountsHumansOnly(t *testing.T) {
 func (d *DB) raw() objstore.Store { return d.Obj().(*objstore.Indexed).Store }
 
 // setRaw serves the database from another handle.
-func (d *DB) setRaw(obj objstore.Store) { d.Store = store.NewOver(obj) }
+func (d *DB) setRaw(obj objstore.Store) { *d.Store = *store.NewOver(obj) }

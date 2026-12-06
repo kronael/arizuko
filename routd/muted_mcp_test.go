@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
@@ -98,7 +99,7 @@ type muteChannel struct {
 	forward, quote, repost, panes int
 }
 
-func (d *muteChannel) Channel(_, _ string) (Channel, bool) { return d, false }
+func (d *muteChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
 
 func (d *muteChannel) SetName(_ context.Context, _, _ string) error { d.panes++; return nil }
 
@@ -184,14 +185,15 @@ func TestMutedCreationPaths(t *testing.T) {
 func TestMutedOutboundReplay(t *testing.T) {
 	db := memDB(t)
 	d := &recChannel{failSend: true}
-	s := NewServer(db, nil, d, nil, 0, "")
+	l := NewLoop(db, runnerFn(nil), LoopConfig{Channels: d})
+	s := NewServer(db, l, d, nil, 0, "")
 	m := core.Message{ID: "muted-replay", ChatJID: "slack:foreign", Sender: "demo", RoutedTo: "demo", Content: "x", Timestamp: time.Now().UTC(), BotMsg: true}
 	if err := feeds.PutOutbound(context.Background(), db.Store, m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	pending := pendingDeliveryForTest(t, db, m)
 	s.SetDisabledGroups([]string{"demo"})
-	NewLoop(db, runnerFn(nil), LoopConfig{Channels: d}).retryOutbound(time.Now().Add(time.Hour), pending)
+	l.retryOutbound(time.Now().Add(time.Hour), pending)
 	if len(d.sends) != 0 || statusOf(t, db, m.ID) != core.MessageStatusSent {
 		t.Fatalf("sends=%v status=%s", d.sends, statusOf(t, db, m.ID))
 	}
@@ -212,7 +214,7 @@ func TestMutedStatusReplay(t *testing.T) {
 	}
 	pending := pendingDeliveryForTest(t, db, row)
 	s.SetDisabledGroups([]string{"demo"})
-	if err := executeStatus(db, d, pending); err != nil {
+	if err := s.turnEngine().ExecuteStatus(d, pending); err != nil {
 		t.Fatal(err)
 	}
 	if len(d.sends) != 1 {

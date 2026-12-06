@@ -4,9 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
-	"log/slog"
 )
 
 // reconcileCaps moves the gateway onto arizuko's cap policy before the turn's

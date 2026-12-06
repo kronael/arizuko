@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
@@ -23,11 +24,11 @@ func setRunID(db *DB, turnID, runID string) error {
 		Attrs: map[string]string{"run_id": runID}})
 }
 
-func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
+func providerRefusal(t *testing.T, db *DB, p *pauseProvider) turns.TurnContext {
 	t.Helper()
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	msg, _ := messages.MessageByID(db.Store, "web:a", "refused")
-	keys, _ := turnMessageKeys([]core.Message{msg})
+	keys, _ := turn.MessageKeys([]core.Message{msg})
 	ok, err := turns.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: messages.MessageCursor(msg), InputKeys: keys})
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
@@ -54,7 +55,7 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	pauseInput(t, db, "web:b", "command", "u", "/ping", time.Now())
 	poller := NewLoop(db, p, LoopConfig{Channels: dl})
 	var polled atomic.Int32
-	poller.q.SetProcessMessagesFn(func(jid string) error {
+	setProcess(poller, func(jid string) error {
 		if jid == "web:b" {
 			polled.Add(1)
 		}
@@ -62,7 +63,7 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	})
 	poller.maybeRecoverTurns(time.Now())
 	poller.sweepChats(t.Context())
-	for queueHasWorker(poller.q) {
+	for poller.q.Busy() {
 		runtime.Gosched()
 	}
 	poller.StopQueue()
@@ -89,12 +90,12 @@ func TestTurnControlRefusedInputSurvivesGCBeforeRuntimeReturn(t *testing.T) {
 	if _, err := turns.SweepExpiredRunning(db.Store, time.Second); err != nil {
 		t.Fatal(err)
 	}
-	if err := l.q.recover(l, true); err != nil {
+	if err := l.q.Recover(true); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := turns.TurnContextOf(db.Store, tc.TurnID)
 	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
-	l.q.now = func() time.Time { return control.NextProbeAt }
+	l.q.SetClock(func() time.Time { return control.NextProbeAt })
 	processPauseChat(t, l, tc.ChatJID)
 	if after.State == schema.TurnExpired || len(p.kills) == 0 || len(p.runs) != 0 {
 		t.Fatalf("refused input expired and replayed without reconciliation: state=%s kills=%v runs=%d",

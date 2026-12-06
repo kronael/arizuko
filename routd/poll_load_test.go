@@ -11,7 +11,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -67,9 +66,7 @@ func TestWakeDrainsObservationBatches(t *testing.T) {
 				t.Fatal("mention did not run")
 			}
 			awaitCond(t, "queue did not finish", func() bool {
-				loop.q.mu.Lock()
-				defer loop.q.mu.Unlock()
-				return !loop.q.getGroup(jid).active
+				return !loop.q.Group(jid).Active
 			})
 			if got := db.GetAgentCursor(jid); got != messages.MessageCursor(last) {
 				t.Errorf("cursor = %q, want %q", got, messages.MessageCursor(last))
@@ -112,15 +109,11 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 				return runedv1.RunOutcome{Busy: true}, nil
 			}), LoopConfig{})
 			defer loop.StopQueue()
-			loop.q.mu.Lock()
-			loop.q.getGroup(jid).active = true
-			loop.q.mu.Unlock()
+			loop.q.SetActive(jid, true)
 			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
-			loop.q.mu.Lock()
-			again := loop.q.getGroup(jid).again
-			loop.q.mu.Unlock()
+			again := loop.q.Group(jid).Again
 			wantCursor := messages.MessageCursor(first)
 			if mode == "busy" {
 				wantCursor = messages.MessageCursor(last)
@@ -160,15 +153,11 @@ func TestCommandWithPendingSuffixContinues(t *testing.T) {
 			}
 			loop := NewLoop(db, nopRunner{}, LoopConfig{})
 			defer loop.StopQueue()
-			loop.q.mu.Lock()
-			loop.q.getGroup(jid).active = true
-			loop.q.mu.Unlock()
+			loop.q.SetActive(jid, true)
 			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
-			loop.q.mu.Lock()
-			again := loop.q.getGroup(jid).again
-			loop.q.mu.Unlock()
+			again := loop.q.Group(jid).Again
 			if !again {
 				t.Fatal("command suffix was not queued")
 			}
@@ -282,27 +271,6 @@ func TestTickReadsNoChat(t *testing.T) {
 	}
 }
 
-// A pass that fails is retried after the backoff, not left for the next message.
-func TestFailedPassIsRetried(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		q := newTurnControl(1)
-		var passes atomic.Int32
-		q.SetProcessMessagesFn(func(string) error {
-			if passes.Add(1) == 1 {
-				return context.DeadlineExceeded
-			}
-			return nil
-		})
-		q.EnqueueMessageCheck("chat")
-		time.Sleep(30*time.Second + time.Second)
-		synctest.Wait()
-		if got := passes.Load(); got != 2 {
-			t.Fatalf("passes = %d, want 2: the failed pass was not retried", got)
-		}
-		q.Shutdown()
-	})
-}
-
 // chanRunner reports each run on runs; with busyFirst, runed refuses the first.
 type chanRunner struct {
 	runs      chan string
@@ -338,7 +306,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 	for {
 		tc, ok := turns.TurnContextOf(db.Store, "a")
 		if ok && tc.State == schema.TurnPendingRetry {
-			l.q.now = func() time.Time { return tc.NextAttemptAt }
+			l.q.SetClock(func() time.Time { return tc.NextAttemptAt })
 			break
 		}
 		if time.Now().After(deadline) {
@@ -346,7 +314,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	l.q.tick(l)
+	l.q.Tick()
 	select {
 	case <-runner.runs:
 	case <-time.After(5 * time.Second):
@@ -430,7 +398,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	defer l.StopQueue()
 	var clock atomic.Int64
 	clock.Store(now.UnixNano())
-	l.q.now = func() time.Time { return time.Unix(0, clock.Load()) }
+	l.q.SetClock(func() time.Time { return time.Unix(0, clock.Load()) })
 	if err := db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: now}); err != nil {
 		t.Fatal(err)
@@ -444,12 +412,10 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	default:
 	}
 	isWoken := func() bool {
-		l.q.mu.Lock()
-		defer l.q.mu.Unlock()
-		s := l.q.getGroup("web:demo")
-		return s.active || !s.refused
+		s := l.q.Group("web:demo")
+		return s.Active || !s.Refused
 	}
-	l.q.tick(l)
+	l.q.Tick()
 	if isWoken() {
 		t.Fatal("the tick woke the chat before the probe was due")
 	}
@@ -459,19 +425,15 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	if ok, err := turns.OpenTurnContext(db.Store, probe.ProbeTurnID, "demo", "", "web:probe", "u", "", &turns.TurnAdmission{AttemptID: probe.ProbeAttemptID}); err != nil || !ok {
 		t.Fatalf("probe turn: %v %v", ok, err)
 	}
-	l.q.mu.Lock()
-	l.q.activeTopics[topicKey{folder: "demo"}] = "web:probe"
-	l.q.mu.Unlock()
+	l.q.Reserve("web:probe", "demo", "", false, "")
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, &open, probe); err != nil || !ok {
 		t.Fatalf("start a probe: %v %v", ok, err)
 	}
-	l.q.tick(l)
+	l.q.Tick()
 	if isWoken() {
 		t.Fatal("the tick woke the chat while another turn probes")
 	}
-	l.q.mu.Lock()
-	delete(l.q.activeTopics, topicKey{folder: "demo"})
-	l.q.mu.Unlock()
+	l.q.Release("web:probe")
 	if err := turns.SetTurnState(db.Store, probe.ProbeTurnID, schema.TurnDone); err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +443,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, &probe, open); err != nil || !ok {
 		t.Fatalf("reopen the breaker: %v %v", ok, err)
 	}
-	l.q.tick(l)
+	l.q.Tick()
 	select {
 	case <-runner.runs:
 	case <-time.After(10 * time.Second):
@@ -571,9 +533,7 @@ func TestHeldModelInputMarksTheChatRefused(t *testing.T) {
 	if err := l.processGroupMessages("telegram:group/9"); err != nil {
 		t.Fatal(err)
 	}
-	l.q.mu.Lock()
-	refused := l.q.getGroup("telegram:group/9").refused
-	l.q.mu.Unlock()
+	refused := l.q.Group("telegram:group/9").Refused
 	if len(runner.runs) != 0 || !refused {
 		t.Fatalf("held behind retry %s: runs=%d refused=%v, want no run and a refused chat",
 			tc.TurnID, len(runner.runs), refused)
@@ -629,11 +589,11 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	db := OpenOver(counter)
 	l := NewLoop(db, nopRunner{}, LoopConfig{})
 	l.StopQueue()
-	if err := l.q.recover(l, false); err != nil {
+	if err := l.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
-	l.q.tick(l)
-	l.recoverStatuses()
+	l.q.Tick()
+	l.q.RecoverStatuses()
 	t.Logf("rows examined: %v", counter.scanned)
 	if got := counter.scanned[schema.TurnArchive]; got != 0 {
 		t.Errorf("turn_archive rows examined = %d, want 0", got)
@@ -654,24 +614,10 @@ func TestRuntimeRecoveryReadsTheLivePartitionOnce(t *testing.T) {
 		}
 	}
 	clear(c.reads)
-	if err := l.q.recover(l, false); err != nil {
+	if err := l.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	if n := c.count(schema.TurnContexts); n != 1 {
 		t.Fatalf("runtime recovery made %d turn_context reads, want one", n)
-	}
-}
-
-func TestProgressFlushReadsOnlyDueUpdates(t *testing.T) {
-	db, l, counter := countedLoop(t)
-	srv := NewServer(db, l, nil, nil, 0, "")
-	now := time.Now()
-	for i := range 40 {
-		db.progress.Store(fmt.Sprint(i), &turnProgress{pendingText: "changed", lastPublished: now})
-	}
-	clear(counter.reads)
-	srv.flushProgress(now.Add(time.Second))
-	if got := counter.total(); got != 0 {
-		t.Fatalf("not-due progress made %d store reads", got)
 	}
 }

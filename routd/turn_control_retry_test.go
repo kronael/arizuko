@@ -47,7 +47,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 	loop.runner = runed.NewManager(runDB, runtime, runed.ManagerConfig{Instance: "test", Cfg: cfg,
 		Folders: &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}})
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
-	loop.q.now = func() time.Time { return now }
+	loop.q.SetClock(func() time.Time { return now })
 	if err := db.PutMessage(core.Message{ID: "crash", ChatJID: "web:demo", Sender: "user",
 		Content: "question", Timestamp: now}); err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
-			loop.q.now = func() time.Time { return now }
+			loop.q.SetClock(func() time.Time { return now })
 			launches := 0
 			loop.runner = &recoveryRunner{run: runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 				if req.TurnID == "retry" {
@@ -191,7 +191,7 @@ func TestTurnControlExecutionFailureFacts(t *testing.T) {
 				t.Fatal(err)
 			}
 			now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
-			loop.q.now = func() time.Time { return now }
+			loop.q.SetClock(func() time.Time { return now })
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Retry-After", "7200")
 				w.WriteHeader(tc.status)

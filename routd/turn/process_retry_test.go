@@ -1,4 +1,4 @@
-package routd
+package turn
 
 import (
 	"context"
@@ -15,9 +15,9 @@ import (
 
 func TestProcessRetryPolicy(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := newTurnControl(1)
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
 		var calls atomic.Int32
-		q.SetProcessMessagesFn(func(string) error {
+		setProcess(q, func(string) error {
 			if calls.Add(1) == 3 {
 				return nil
 			}
@@ -54,14 +54,14 @@ func TestProcessRetryMaintenanceCannotRearm(t *testing.T) {
 	for _, transient := range []bool{false, true} {
 		t.Run(fmt.Sprint(transient), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				q := newTurnControl(1)
+				q := New(Config{MaxConcurrent: 1}, nil, nil)
 				defer q.Shutdown()
 				calls := 0
 				cause := errors.New("permanent")
 				if transient {
 					cause = &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: cause}
 				}
-				q.SetProcessMessagesFn(func(string) error {
+				setProcess(q, func(string) error {
 					calls++
 					return cause
 				})
@@ -79,9 +79,9 @@ func TestProcessRetryMaintenanceCannotRearm(t *testing.T) {
 
 func TestProcessRetryAgainAndStop(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := newTurnControl(1)
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
 		calls := 0
-		q.SetProcessMessagesFn(func(string) error {
+		setProcess(q, func(string) error {
 			calls++
 			if calls == 1 {
 				q.EnqueueMessageCheck("chat")
@@ -110,10 +110,10 @@ func TestProcessRetryAgainAndStop(t *testing.T) {
 func TestProcessRetryWrappedTransient(t *testing.T) {
 	for _, cause := range []error{context.DeadlineExceeded, &net.DNSError{Err: "lookup failed"}} {
 		synctest.Test(t, func(t *testing.T) {
-			q := newTurnControl(1)
+			q := New(Config{MaxConcurrent: 1}, nil, nil)
 			defer q.Shutdown()
 			var calls atomic.Int32
-			q.SetProcessMessagesFn(func(string) error {
+			setProcess(q, func(string) error {
 				calls.Add(1)
 				return fmt.Errorf("%w: %w", ErrDependencyDown, cause)
 			})
@@ -136,9 +136,9 @@ func TestProcessRetryWrappedTransient(t *testing.T) {
 func TestProcessRetryWrappedPermanent(t *testing.T) {
 	for _, cause := range []error{context.Canceled, errors.New("permanent")} {
 		synctest.Test(t, func(t *testing.T) {
-			q := newTurnControl(1)
+			q := New(Config{MaxConcurrent: 1}, nil, nil)
 			calls := 0
-			q.SetProcessMessagesFn(func(string) error { calls++; return fmt.Errorf("%w: %w", ErrDependencyDown, cause) })
+			setProcess(q, func(string) error { calls++; return fmt.Errorf("%w: %w", ErrDependencyDown, cause) })
 			q.EnqueueMessageCheck("chat")
 			synctest.Wait()
 			time.Sleep(time.Hour)
@@ -152,9 +152,9 @@ func TestProcessRetryWrappedPermanent(t *testing.T) {
 
 func TestProcessRetryShutdownDuringFailure(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		q := newTurnControl(1)
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
 		calls := 0
-		q.SetProcessMessagesFn(func(string) error {
+		setProcess(q, func(string) error {
 			calls++
 			q.Shutdown()
 			return context.DeadlineExceeded
@@ -169,5 +169,26 @@ func TestProcessRetryShutdownDuringFailure(t *testing.T) {
 		if calls != 1 {
 			t.Fatalf("shutdown retried %d times", calls)
 		}
+	})
+}
+
+// A pass that fails is retried after the backoff, not left for the next message.
+func TestFailedPassIsRetried(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q := New(Config{MaxConcurrent: 1}, nil, nil)
+		var passes atomic.Int32
+		setProcess(q, func(string) error {
+			if passes.Add(1) == 1 {
+				return context.DeadlineExceeded
+			}
+			return nil
+		})
+		q.EnqueueMessageCheck("chat")
+		time.Sleep(30*time.Second + time.Second)
+		synctest.Wait()
+		if got := passes.Load(); got != 2 {
+			t.Fatalf("passes = %d, want 2: the failed pass was not retried", got)
+		}
+		q.Shutdown()
 	})
 }

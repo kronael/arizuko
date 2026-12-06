@@ -1,12 +1,14 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store/chats"
-	"github.com/kronael/arizuko/store/messages"
-	"github.com/kronael/arizuko/store/turns"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kronael/arizuko/routd/turn"
+	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // A turn that runs inside a platform thread posts its first status inside that
@@ -40,7 +42,7 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, row := range rows {
-		if row.BotMsg && row.Verb != verbStatus {
+		if row.BotMsg && row.Verb != turn.VerbStatus {
 			t.Fatalf("a progress call stored a row that is not a status line: %+v", row)
 		}
 	}

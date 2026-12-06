@@ -15,14 +15,14 @@ import (
 func TestControlWorkReadsOnlyDueState(t *testing.T) {
 	db, l, c := countedLoop(t)
 	now := time.Now()
-	l.q.now = func() time.Time { return now }
+	l.q.SetClock(func() time.Time { return now })
 	open := turns.TurnControlState{Phase: "open", Episode: "test", NextProbeAt: now.Add(time.Hour)}
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, open); err != nil || !ok {
 		t.Fatalf("seed %v %v", ok, err)
 	}
-	l.q.tick(l)
+	l.q.Tick()
 	clear(c.reads)
-	l.q.tick(l)
+	l.q.Tick()
 	if n := c.count(schema.TurnControl); n != 0 {
 		t.Fatalf("future breaker reads=%d", n)
 	}
@@ -61,7 +61,7 @@ func TestControlWorkDoesNotReopenCompletedProbe(t *testing.T) {
 			t.Fatalf("close %v %v", ok, err)
 		}
 	}})
-	_ = l.q.recover(l, false)
+	_ = l.q.Recover(false)
 	state, _, err := turns.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || state.Phase != "closed" || p.stops != 0 {
 		t.Fatalf("completed probe reopened: %+v stops=%d err=%v", state, p.stops, err)
@@ -86,14 +86,14 @@ func TestControlWorkRetriesArchivedProbe(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	archivedProbe(t, db)
 	db.setRaw(&failControlRearm{Store: db.raw(), fail: true})
-	if err := l.q.recover(l, false); err == nil {
+	if err := l.q.Recover(false); err == nil {
 		t.Fatal("expected rearm failure")
 	}
 	state, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	if state.Phase != "probe" {
 		t.Fatalf("lost failed recovery %+v", state)
 	}
-	if err := l.q.recover(l, false); err != nil {
+	if err := l.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	state, _, _ = turns.ReadTurnControl(t.Context(), db.Store)
@@ -105,23 +105,23 @@ func TestControlWorkRetriesBusyProbeAtDeadline(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	archivedProbe(t, db)
 	now := time.Now()
-	l.q.now = func() time.Time { return now }
-	l.q.activeTopics[topicKey{folder: "a"}] = "busy"
-	if err := l.q.recover(l, false); err != nil {
+	l.q.SetClock(func() time.Time { return now })
+	l.q.Reserve("busy", "a", "", false, "")
+	if err := l.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	if work, err := db.DueWork(t.Context(), "control", now); err != nil || len(work) != 0 {
 		t.Fatalf("busy not deferred %v %v", work, err)
 	}
-	delete(l.q.activeTopics, topicKey{folder: "a"})
-	if err := l.q.recover(l, false); err != nil {
+	l.q.Release("busy")
+	if err := l.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	if p.stops != 0 {
 		t.Fatal("probe retried before deadline")
 	}
 	now = now.Add(30 * time.Second)
-	if err := l.q.recover(l, false); err != nil {
+	if err := l.q.Recover(false); err != nil {
 		t.Fatal(err)
 	}
 	if p.stops != 1 {
@@ -130,25 +130,23 @@ func TestControlWorkRetriesBusyProbeAtDeadline(t *testing.T) {
 }
 func TestControlWakeRetainsInFlightCandidate(t *testing.T) {
 	db, l, _, _ := pauseFixture(t)
-	l.q.shuttingDown = false
+	l.q.Resume()
 	defer l.StopQueue()
 	closed := turns.TurnControlState{Phase: "closed", Episode: "closed"}
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, closed); err != nil || !ok {
 		t.Fatalf("close %v %v", ok, err)
 	}
-	l.q.getGroup("web:a").active = true
+	l.q.SetActive("web:a", true)
 	db.setRaw(&candidateReadHook{Store: db.raw(), hook: func() {
 		done := make(chan struct{})
-		go func() { l.q.wakeRefused(); close(done) }()
+		go func() { l.q.WakeRefused(); close(done) }()
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):
 			t.Error("control wake blocked on candidate")
 			return
 		}
-		l.q.mu.Lock()
-		again := l.q.getGroup("web:a").again
-		l.q.mu.Unlock()
+		again := l.q.Group("web:a").Again
 		if !again {
 			t.Error("wake was lost before admission finished")
 		}
@@ -156,11 +154,8 @@ func TestControlWakeRetainsInFlightCandidate(t *testing.T) {
 	if err := l.processGroupMessages("web:a"); err != nil {
 		t.Fatal(err)
 	}
-	l.q.mu.Lock()
-	s := l.q.getGroup("web:a")
-	s.active = false
-	candidate := s.candidate
-	l.q.mu.Unlock()
+	l.q.SetActive("web:a", false)
+	candidate := l.q.Group("web:a").Candidate
 	if candidate {
 		t.Fatal("completed candidate stayed registered")
 	}
@@ -214,7 +209,7 @@ func TestControlWorkRechecksHydratedTurn(t *testing.T) {
 			t.Fatalf("close %v %v", ok, err)
 		}
 	}})
-	_ = l.q.recover(l, false)
+	_ = l.q.Recover(false)
 	state, _, err := turns.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || state.Phase != "closed" || p.stops != 0 {
 		t.Fatalf("stale turn reopened %+v stops=%d err=%v", state, p.stops, err)
@@ -238,7 +233,7 @@ func TestControlWorkRearmsUnownedProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := l.q.recover(l, false); err != nil {
+		if err := l.q.Recover(false); err != nil {
 			t.Fatal(err)
 		}
 	}

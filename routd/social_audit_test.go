@@ -56,7 +56,7 @@ func onlyRow(t *testing.T, db *DB) socialRow {
 	return got[0]
 }
 
-// socialSrv stands up a routd server with a recording Channels and one open
+// socialSrv stands up a routd server with a recording turn.Channels and one open
 // turn in folder "demo".
 func socialSrv(t *testing.T) (*DB, *recChannel, *Server) {
 	t.Helper()

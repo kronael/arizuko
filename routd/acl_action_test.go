@@ -1,9 +1,10 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store/acl"
 	"strings"
 	"testing"
+
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestACLRESTRejectsBareToolAction(t *testing.T) {

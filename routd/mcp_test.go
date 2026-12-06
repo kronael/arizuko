@@ -16,7 +16,7 @@ import (
 )
 
 // TestBuildRoutdFnsSendReply: SendReply is deliver-only — it fans the text out
-// to the Channels and returns the platform id, matching gated's SendReply. It
+// to the turn.Channels and returns the platform id, matching gated's SendReply. It
 // does NOT persist the bot row; that is the ipc tool layer's recordOutbound (not
 // invoked when the closure is called directly). The full socket path including
 // the persist is covered by TestServeTurnMCP_ReplyOverSocket.

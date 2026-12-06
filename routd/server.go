@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
@@ -39,11 +40,13 @@ type Verifier interface {
 // Server is routd's HTTP face: ingress + route/web-route/route-token CRUD +
 // outbound passthrough. It hosts the per-turn agent MCP socket (mcp.go).
 type Server struct {
-	scheduleMu  sync.Mutex
-	schedule    scheduleState
-	db          *DB
-	loop        *Loop
-	channels    Channels
+	scheduleMu sync.Mutex
+	schedule   scheduleState
+	db         *DB
+	loop       *Loop
+	channels   turn.Channels
+	// turns is the engine of a Server built without a Loop; turnEngine picks.
+	turns       *turn.Engine
 	verify      Verifier
 	engagementT time.Duration
 	webHost     string
@@ -92,8 +95,11 @@ type Server struct {
 const DefaultEngagementTTL = 30 * time.Minute
 
 // NewServer wires the HTTP server. loop may be nil for pure REST tests.
-func NewServer(db *DB, loop *Loop, channels Channels, verify Verifier, engagementTTL time.Duration, webHost string) *Server {
+func NewServer(db *DB, loop *Loop, channels turn.Channels, verify Verifier, engagementTTL time.Duration, webHost string) *Server {
 	s := &Server{db: db, loop: loop, channels: channels, verify: verify, engagementT: engagementTTL, webHost: webHost}
+	if loop == nil {
+		s.turns = turn.New(turn.Config{}, db.Store, nil)
+	}
 	s.githubApp, s.githubAppErr = newGitHubApp()
 	return s
 }
@@ -119,7 +125,24 @@ func (s *Server) webPresence(folder string) ipc.WebPresence {
 }
 
 // SetDisabledGroups supplies SEND_DISABLED_GROUPS.
-func (s *Server) SetDisabledGroups(folders []string) { s.db.disabledGroups = folders }
+func (s *Server) SetDisabledGroups(folders []string) { s.turnEngine().SetMutedGroups(folders) }
+
+// turnEngine is the Loop's turn engine, or the Server's own when it runs
+// without a Loop.
+func (s *Server) turnEngine() *turn.Engine {
+	if s.loop != nil {
+		return s.loop.q
+	}
+	return s.turns
+}
+
+// flushProgress publishes every progress line whose interval has passed.
+func (s *Server) flushProgress(now time.Time) {
+	if s == nil || s.db == nil {
+		return
+	}
+	s.turnEngine().FlushProgress(s.channels, now)
+}
 
 // SetTTS supplies the send_voice synthesis config; the zero value leaves voice off.
 func (s *Server) SetTTS(c ttsConfig) { s.tts = c }
@@ -461,7 +484,7 @@ func (s *Server) handleOutbound(w http.ResponseWriter, r *http.Request) {
 		ID: "out-" + randHex(8), ChatJID: req.JID, Sender: sub, Content: req.Text,
 		Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true,
 	}
-	pid, sendErr := sendOn(s.channels, req.Channel, req.JID, func(ch Channel) (string, error) {
+	pid, sendErr := turn.SendOn(s.channels, req.Channel, req.JID, func(ch turn.Channel) (string, error) {
 		return ch.SendOptionsCtx(context.Background(), req.JID, req.Text, nil, "", "", "", "", "")
 	})
 	if sendErr != nil {

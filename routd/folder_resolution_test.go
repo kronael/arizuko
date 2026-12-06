@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
@@ -144,7 +145,7 @@ func TestBatchResolve_ReadsEachChatFactOnce(t *testing.T) {
 // folderForJid resolves the folder a chat's pending batch routes to: the
 // resolution the dispatch reads, the probe these tests share.
 func (l *Loop) folderForJid(chatJID string) string {
-	if turnID, ok := strings.CutPrefix(chatJID, deferredWorkPrefix); ok {
+	if turnID, ok := strings.CutPrefix(chatJID, turn.DeferredWorkPrefix); ok {
 		tc, _ := turns.TurnContextOf(l.db.Store, turnID)
 		return tc.Folder
 	}

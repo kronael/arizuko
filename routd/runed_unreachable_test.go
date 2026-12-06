@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
@@ -56,12 +57,12 @@ func TestRunedUnreachableClassification(t *testing.T) {
 }
 
 // The classification is only useful if it reaches the queue, so pin the wrapper
-// the dispatch path applies: the queue keys on errors.Is(err, ErrDependencyDown)
+// the dispatch path applies: the queue keys on errors.Is(err, turn.ErrDependencyDown)
 // and must still see the underlying cause for the log line.
 func TestDependencyDownWrapKeepsBothSides(t *testing.T) {
 	cause := syscall.ECONNREFUSED
-	wrapped := fmt.Errorf("%w: %w", ErrDependencyDown, cause)
-	if !errors.Is(wrapped, ErrDependencyDown) {
+	wrapped := fmt.Errorf("%w: %w", turn.ErrDependencyDown, cause)
+	if !errors.Is(wrapped, turn.ErrDependencyDown) {
 		t.Error("queue cannot recognise the dependency-down tag")
 	}
 	if !errors.Is(wrapped, cause) {

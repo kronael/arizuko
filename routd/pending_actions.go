@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/expand"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/schema"
 )
@@ -630,7 +631,7 @@ func (s *Server) notifyHold(t turnMCP, idem, text string, options []chanlib.Opti
 	if t.chatJID == "" || s.channels == nil {
 		return ""
 	}
-	id, err := sendOn(s.channels, "", t.chatJID, func(ch Channel) (string, error) {
+	id, err := turn.SendOn(s.channels, "", t.chatJID, func(ch turn.Channel) (string, error) {
 		return ch.SendOptionsCtx(context.Background(), t.chatJID, text, options, "", t.topic, "", idem, "")
 	})
 	if err != nil {

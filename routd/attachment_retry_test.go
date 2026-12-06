@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
@@ -87,7 +88,7 @@ func TestSavedTurnAttachmentPostponesWithoutSpendingRetry(t *testing.T) {
 	if err := db.PutMessage(msg); err != nil {
 		t.Fatal(err)
 	}
-	keys, err := turnMessageKeys([]core.Message{msg})
+	keys, err := turn.MessageKeys([]core.Message{msg})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +223,7 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			if saved {
-				keys, err := turnMessageKeys([]core.Message{msg})
+				keys, err := turn.MessageKeys([]core.Message{msg})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -232,10 +233,8 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 				}
 			}
 			done := make(chan error, 1)
-			srv.loop.q.mu.Lock()
-			srv.loop.q.shuttingDown = false
-			srv.loop.q.mu.Unlock()
-			srv.loop.q.SetProcessMessagesFn(func(key string) error {
+			srv.loop.q.Resume()
+			setProcess(srv.loop, func(key string) error {
 				err := srv.loop.processGroupMessages(key)
 				done <- err
 				return err
@@ -339,7 +338,7 @@ func TestTickWakesAChatWithADueAttachment(t *testing.T) {
 		db := memDB(t)
 		l := NewLoop(db, nopRunner{}, LoopConfig{Media: mediaConfig{Enabled: enabled}})
 		woke := make(chan string, 4)
-		l.q.SetProcessMessagesFn(func(jid string) error {
+		setProcess(l, func(jid string) error {
 			woke <- jid
 			return nil
 		})

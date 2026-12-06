@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
@@ -181,10 +182,8 @@ func TestAcceptDoesNotWaitForTheChat(t *testing.T) {
 	db, l, _, srv := acceptFixture(t)
 	h := srv.Handler()
 	const jid = "github:o/r"
-	l.q.mu.Lock()
-	l.q.getGroup(jid).active = true
-	l.q.mu.Unlock()
-	unlock := lockTurn("\x00chat:" + jid)
+	l.q.SetActive(jid, true)
+	unlock := turn.Lock("\x00chat:" + jid)
 	answered := make(chan int, 1)
 	go func() {
 		answered <- doJSON(t, h, "POST", "/v1/messages", "", apiv1.Message{ID: "d1", ChatJID: jid,
@@ -235,9 +234,7 @@ func TestAcceptLatencyInABurst(t *testing.T) {
 	db, l, counter, srv := acceptFixture(t)
 	h := srv.Handler()
 	const jid = "github:o/r"
-	l.q.mu.Lock()
-	l.q.getGroup(jid).active = true
-	l.q.mu.Unlock()
+	l.q.SetActive(jid, true)
 	const n = 50
 	took := make([]time.Duration, n)
 	for i := range n {

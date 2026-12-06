@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/schema"
@@ -215,11 +216,11 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 		name, status, trigger, notice            string
 		addressed, progress, stopCheck, timedOut bool
 	}{
-		{name: "addressed silent", status: "success", addressed: true, stopCheck: true, notice: renderTurnStatus(turnStatus{phase: "silent"})},
+		{name: "addressed silent", status: "success", addressed: true, stopCheck: true, notice: turn.RenderStatus(turn.Status{Phase: "silent"})},
 		{name: "ambient", status: "success"},
 		{name: "isolated", status: "success", trigger: "timed-isolated:cron"},
 		{name: "error", status: "error", addressed: true, progress: true},
-		{name: "timeout", status: "success", addressed: true, timedOut: true, notice: renderTurnStatus(turnStatus{phase: "timeout"})},
+		{name: "timeout", status: "success", addressed: true, timedOut: true, notice: turn.RenderStatus(turn.Status{Phase: "timeout"})},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db := memDB(t)
@@ -271,7 +272,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			}
 			if tt.progress {
 				row, ok := messages.LastStatusRow(db.Store, "tg:1", "t1")
-				if !ok || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request"}) {
+				if !ok || row.Content != turn.RenderStatus(turn.Status{Phase: "final", Cause: "Agent could not complete the request"}) {
 					t.Fatalf("progress=%+v exists=%v", row, ok)
 				}
 			}

@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
@@ -93,12 +94,13 @@ func TestCheckpointContinuation(t *testing.T) {
 				if err := db.PutMessage(core.Message{ID: "work", ChatJID: jid, Topic: topic, Sender: sender, Content: "finish the PR", Timestamp: time.Now().Add(-time.Minute), Hops: 1, LinkContext: "original link instructions"}); err != nil {
 					t.Fatal(err)
 				}
-				loop.q.pending["waiting-chat"] = turnReservation{folder: "demo", turnID: "waiting"}
-				loop.q.waitingGroups = []string{"waiting-chat"}
+				loop.q.Reserve("holder", "other", "", false, "")
+				loop.q.Reserve("waiting-chat", "demo", "", false, "waiting")
+				loop.q.Release("holder")
 				if err := loop.processGroupMessages(jid); err != nil {
 					t.Fatal(err)
 				}
-				id := checkpointTurnID("work")
+				id := turn.CheckpointTurnID("work")
 				next, ok := turns.TurnContextOf(db.Store, id)
 				if mode == "normal" {
 					if ok {
@@ -109,14 +111,14 @@ func TestCheckpointContinuation(t *testing.T) {
 				if !ok || next.Folder != "demo" || next.Topic != topic || next.ChatJID != jid || next.Trigger != sender || next.RetryCount != 0 || next.TriggerMsgID != "work" {
 					t.Fatalf("continuation = %+v, exists=%t", next, ok)
 				}
-				if len(loop.q.waitingGroups) != 2 || loop.q.waitingGroups[0] != "waiting-chat" || loop.q.waitingGroups[1] != deferredWorkPrefix+id {
-					t.Fatalf("queue = %q", loop.q.waitingGroups)
+				if len(loop.q.Waiting()) != 2 || loop.q.Waiting()[0] != "waiting-chat" || loop.q.Waiting()[1] != turn.DeferredWorkPrefix+id {
+					t.Fatalf("queue = %q", loop.q.Waiting())
 				}
 				current, _ := turns.TurnContextOf(db.Store, "work")
-				if _, err := loop.q.complete(loop, current, runedv1.RunOutcome{TimedOut: true}, nil, turnWork{}); err != nil {
+				if _, err := loop.q.Complete(current, runedv1.RunOutcome{TimedOut: true}, nil, turn.Work{}); err != nil {
 					t.Fatal(err)
 				}
-				if len(loop.q.waitingGroups) != 2 {
+				if len(loop.q.Waiting()) != 2 {
 					t.Fatal("duplicate continuation")
 				}
 				if err := db.PutMessage(core.Message{ID: "unread", ChatJID: jid, Topic: topic, Sender: "slack:user", Content: "new input", Timestamp: time.Now()}); err != nil {
@@ -131,7 +133,7 @@ func TestCheckpointContinuation(t *testing.T) {
 					if pending.State != schema.TurnPendingRetry || pending.RetryCount != 1 {
 						t.Fatalf("busy continuation=%+v", pending)
 					}
-					loop.q.now = func() time.Time { return pending.NextAttemptAt }
+					loop.q.SetClock(func() time.Time { return pending.NextAttemptAt })
 					if err := loop.replay(id); err != nil {
 						t.Fatal(err)
 					}
@@ -165,7 +167,7 @@ func TestCheckpointGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 8 {
-		if err := db.PutMessage(core.Message{ID: checkpointTurnID(fmt.Sprint(i)), ChatJID: progressJID,
+		if err := db.PutMessage(core.Message{ID: turn.CheckpointTurnID(fmt.Sprint(i)), ChatJID: progressJID,
 			Sender: messages.SystemSender, BotMsg: true, Timestamp: base.Add(time.Duration(i) * time.Second)}); err != nil {
 			t.Fatal(err)
 		}
@@ -181,16 +183,16 @@ func TestCheckpointGuard(t *testing.T) {
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	start, _ := messages.MessageByID(db.Store, progressJID, "start")
 	tc.InputLast = messages.MessageCursor(start)
-	if count, err := loop.continuationCount(tc); err != nil || count != 8 {
+	if count, err := loop.q.ContinuationCount(tc); err != nil || count != 8 {
 		messages, _ := db.MessagesBefore(progressJID, "", 100)
 		t.Fatalf("continuation count=%d, err=%v, messages=%+v", count, err, messages)
 	}
 	for range 2 {
-		if err := loop.continueTurn(tc); err != nil {
+		if err := loop.q.ContinueTurn(tc); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, ok := turns.TurnContextOf(db.Store, checkpointTurnID("t1")); ok {
+	if _, ok := turns.TurnContextOf(db.Store, turn.CheckpointTurnID("t1")); ok {
 		t.Fatal("guard enqueued ninth continuation")
 	}
 	notices := 0
@@ -210,10 +212,10 @@ func TestCheckpointGuard(t *testing.T) {
 		message, _ := messages.MessageByID(db.Store, progressJID, "resume")
 		tc.InputLast = messages.MessageCursor(message)
 	}
-	if err := loop.continueTurn(tc); err != nil {
+	if err := loop.q.ContinueTurn(tc); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := turns.TurnContextOf(db.Store, checkpointTurnID("t1")); !ok {
+	if _, ok := turns.TurnContextOf(db.Store, turn.CheckpointTurnID("t1")); !ok {
 		t.Fatal("new message did not reset guard")
 	}
 }
@@ -225,13 +227,13 @@ func TestCheckpointAfterStop(t *testing.T) {
 	loop := NewLoop(db, &recoveryRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	if _, err := loop.q.cancel(loop, tc.Folder); err != nil {
+	if _, err := loop.q.Cancel(tc.Folder); err != nil {
 		t.Fatal(err)
 	}
-	if err := loop.continueTurn(tc); err != nil {
+	if err := loop.q.ContinueTurn(tc); err != nil {
 		t.Fatal(err)
 	}
-	if _, exists := turns.TurnContextOf(db.Store, checkpointTurnID(tc.TurnID)); exists {
+	if _, exists := turns.TurnContextOf(db.Store, turn.CheckpointTurnID(tc.TurnID)); exists {
 		t.Fatal("stopped work continued")
 	}
 }
@@ -254,16 +256,16 @@ func TestCheckpointRecovery(t *testing.T) {
 		t.Fatalf("checkpoint closed before successor save: %+v", current)
 	}
 	for range 2 {
-		if err := loop.q.recover(loop, true); err != nil {
+		if err := loop.q.Recover(true); err != nil {
 			t.Fatal(err)
 		}
 	}
-	next, ok := turns.TurnContextOf(db.Store, checkpointTurnID(tc.TurnID))
+	next, ok := turns.TurnContextOf(db.Store, turn.CheckpointTurnID(tc.TurnID))
 	if !ok || next.Topic != tc.Topic || next.Trigger != tc.Trigger || next.ReturnTo != tc.ReturnTo {
 		t.Fatalf("recovered continuation=%+v", next)
 	}
-	if len(loop.q.waitingGroups) != 1 {
-		t.Fatalf("queue=%v", loop.q.waitingGroups)
+	if len(loop.q.Waiting()) != 1 {
+		t.Fatalf("queue=%v", loop.q.Waiting())
 	}
 }
 
@@ -290,21 +292,21 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	loop := NewLoop(db, runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		runs++
 		current, _ := turns.TurnContextOf(db.Store, req.TurnID)
-		place, err := placeTurnDelivery(db, current, progressJID, "", true)
-		if err != nil || place.threadRoot != message.ID {
+		place, err := turn.PlaceDelivery(db.Store, current, progressJID, "", true)
+		if err != nil || place.ThreadRoot != message.ID {
 			t.Fatalf("reply anchor=%+v, %v", place, err)
 		}
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeSilent}, nil
 	}), LoopConfig{})
 	loop.StopQueue()
-	if err := loop.continueTurn(tc); err != nil {
+	if err := loop.q.ContinueTurn(tc); err != nil {
 		t.Fatal(err)
 	}
-	input, ok := messages.MessageByID(db.Store, progressJID, checkpointTurnID(tc.TurnID))
+	input, ok := messages.MessageByID(db.Store, progressJID, turn.CheckpointTurnID(tc.TurnID))
 	if !ok || input.Topic != "" {
 		t.Fatalf("continuation inherited the sticky topic: %+v", input)
 	}
-	if err := loop.replay(checkpointTurnID(tc.TurnID)); err != nil {
+	if err := loop.replay(turn.CheckpointTurnID(tc.TurnID)); err != nil {
 		t.Fatal(err)
 	}
 	if runs != 1 {

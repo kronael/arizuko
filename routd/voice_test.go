@@ -89,7 +89,7 @@ func TestSendVoice_SynthesizesAndDelivers(t *testing.T) {
 		t.Errorf("voice threadID=%q want #deploy (turn topic)", v.threadID)
 	}
 	// The synthesized Opus was cached to a .ogg under the cache dir and handed
-	// to the Channels as a path on disk.
+	// to the turn.Channels as a path on disk.
 	if !strings.HasPrefix(v.audioPath, cache) || !strings.HasSuffix(v.audioPath, ".ogg") {
 		t.Errorf("voice audioPath=%q want %s/*.ogg", v.audioPath, cache)
 	}
