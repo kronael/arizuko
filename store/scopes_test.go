@@ -54,9 +54,9 @@ func TestTheMarkerMovesOnlyForAScopedEntity(t *testing.T) {
 // reports a state no writer ever saw.
 //
 // So the funnel is the only door, and this is the lock on it: every driver write
-// in this package goes through WriteEntities, WriteEntitiesInTx or
-// incrementEntity, all three of which live in scopes.go and all three of which
-// carry the marker.
+// in this package and in every entity package beneath it goes through
+// WriteEntities, WriteEntitiesInTx or incrementEntity, all three of which live
+// in scopes.go and all three of which carry the marker.
 func TestNoWriterGoesRoundTheBump(t *testing.T) {
 	const funnel = "scopes.go"
 	round := map[string]string{
@@ -64,21 +64,19 @@ func TestNoWriterGoesRoundTheBump(t *testing.T) {
 		"GuardedBatchInTx": "WriteEntitiesInTx",
 		"Increment":        "incrementEntity",
 	}
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatalf("read this package's own directory: %v", err)
-	}
 	fset := token.NewFileSet()
 	checked := 0
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() || filepath.Ext(name) != ".go" ||
+	err := filepath.WalkDir(".", func(name string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || filepath.Ext(name) != ".go" ||
 			strings.HasSuffix(name, "_test.go") || name == funnel {
-			continue
+			return nil
 		}
 		f, err := parser.ParseFile(fset, name, nil, 0)
 		if err != nil {
-			t.Fatalf("parse %s: %v", name, err)
+			return err
 		}
 		checked++
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -100,6 +98,10 @@ func TestNoWriterGoesRoundTheBump(t *testing.T) {
 				"row is (BUGS L264, %s)", fset.Position(call.Pos()), sel.Sel.Name, instead, funnel)
 			return true
 		})
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk this package and the entity packages beneath it: %v", err)
 	}
 	if checked == 0 {
 		t.Fatal("no source file was checked, so this test asserts nothing")

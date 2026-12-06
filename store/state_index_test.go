@@ -39,7 +39,7 @@ func (l legacyTurnData) Query(ctx context.Context, q objstore.Query) ([]objstore
 	return rows, err
 }
 func TestIndexUpdatePreservesUntouchedLegacyData(t *testing.T) {
-	s := openEntities(t)
+	s := openMem(t)
 	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: schema.TurnContexts,
 		Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{
 			schema.AttrTurnState: schema.TurnRunning, schema.AttrTurnStartedAt: "2020-01-01T00:00:00.000000000Z",
