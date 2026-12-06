@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // DB is routd's owner tables: the message/event store + routing rules + turn
@@ -70,14 +71,14 @@ func Open() (*DB, error) {
 	}
 	// The floor writes only into an EMPTY acl, so an operator's manifest is
 	// never fought; without it the instance denies everything and comes up
-	// healthy (store/seed.go). Folders bind to role:member at group creation
+	// healthy (store/folders/seed.go). Folders bind to role:member at group creation
 	// (store.PutGroupRow, BUGS L119); there is no open-time backfill.
-	if err := store.SeedRoutdFloor(ctx, h); err != nil {
+	if err := folders.SeedRoutdFloor(ctx, h); err != nil {
 		return nil, err
 	}
 	// The ROW is routd's, so routd writes it, into a store that holds no group
 	// at all; `arizuko create` only writes the product's name into the env.
-	if err := store.SeedDefaultGroup(ctx, h, os.Getenv("ARIZUKO_DEFAULT_PRODUCT")); err != nil {
+	if err := folders.SeedDefaultGroup(ctx, h, os.Getenv("ARIZUKO_DEFAULT_PRODUCT")); err != nil {
 		return nil, err
 	}
 	d := OpenOver(h)
@@ -97,7 +98,7 @@ func OpenMem() (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := store.SeedRoutdFloor(context.Background(), h); err != nil {
+	if err := folders.SeedRoutdFloor(context.Background(), h); err != nil {
 		if rerr := release(); rerr != nil {
 			return nil, fmt.Errorf("%w (and dropping the namespace: %v)", err, rerr)
 		}

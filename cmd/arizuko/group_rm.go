@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 const groupRmUsage = "arizuko group [-i instance] rm [-f|--force] <folder>"
@@ -131,9 +132,9 @@ func runGroupRm(
 		purgeCompleted = true
 		return stop(ctx, folder)
 	}
-	removed, swept, err := store.DeleteGroupStopping(ctx, s, folder, stopAfterPurge)
+	removed, swept, err := folders.DeleteGroupStopping(ctx, s, folder, stopAfterPurge)
 	if purgeCompleted {
-		inviteSwept, inviteErr := store.PurgeFolderInvites(ctx, onbod, folder)
+		inviteSwept, inviteErr := folders.PurgeFolderInvites(ctx, onbod, folder)
 		swept += inviteSwept
 		err = errors.Join(err, inviteErr)
 	}

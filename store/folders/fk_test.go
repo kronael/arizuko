@@ -1,4 +1,4 @@
-package store
+package folders
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 
 	"github.com/kronael/arizuko/audit"
 )
@@ -21,25 +23,25 @@ import (
 // seedWebRoute writes one web_route item. routd owns every write of this
 // entity (web_routes.go says so), so the fixture addresses the coordinate and
 // the attribute names that file EXPORTS rather than minting a second spelling.
-func seedWebRoute(t *testing.T, s *Store, prefix, folder string) {
+func seedWebRoute(t *testing.T, s *store.Store, prefix, folder string) {
 	t.Helper()
-	key, err := WebRouteKey(prefix)
+	key, err := store.WebRouteKey(prefix)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: WebRoutes, Key: key,
+		Op: objstore.Put, Entity: store.WebRoutes, Key: key,
 		Attrs: map[string]string{
-			AttrWebAccess:    "public",
-			AttrWebFolder:    folder,
-			AttrWebCreatedAt: core.NowTS(),
+			store.AttrWebAccess:    "public",
+			store.AttrWebFolder:    folder,
+			store.AttrWebCreatedAt: core.NowTS(),
 		},
 	}); err != nil {
 		t.Fatalf("seed web route %s: %v", prefix, err)
 	}
 }
 
-func countWebRoutes(t *testing.T, s *Store, folder string) int {
+func countWebRoutes(t *testing.T, s *store.Store, folder string) int {
 	t.Helper()
 	all, err := s.AllWebRoutes()
 	if err != nil {
@@ -56,7 +58,7 @@ func countWebRoutes(t *testing.T, s *Store, folder string) int {
 
 // TestWebRoutes_PurgedOnGroupDelete: deleting a group removes its web_routes.
 func TestWebRoutes_PurgedOnGroupDelete(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
@@ -76,12 +78,12 @@ func TestWebRoutes_PurgedOnGroupDelete(t *testing.T) {
 // TestRouteTokens_PurgedOnGroupDelete: deleting a group removes the delivery
 // bearers it owns, so a revoked folder's token stops resolving.
 func TestRouteTokens_PurgedOnGroupDelete(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	raw := GenRouteToken()
-	if err := s.InsertRouteToken(raw, RouteToken{
+	raw := store.GenRouteToken()
+	if err := s.InsertRouteToken(raw, store.RouteToken{
 		JID:         "web:acme",
 		OwnerFolder: "acme",
 	}); err != nil {
@@ -106,7 +108,7 @@ func TestRouteTokens_PurgedOnGroupDelete(t *testing.T) {
 // (messages, audit_log) are NOT deleted on group removal — per store/README.md they
 // must strand. This pins the absence of a FK on these tables.
 func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +136,7 @@ func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 		t.Fatalf("messages stranded count: want 1, got %d", n)
 	}
 	stranded := 0
-	for _, r := range auditRowsFor(t, s, "group.test") {
+	for _, r := range storetest.AuditRowsFor(t, s, "group.test") {
 		if r.Folder == "acme" {
 			stranded++
 		}
@@ -158,7 +160,7 @@ func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 // what goes is the binding and not the item. A purge that deleted it would throw
 // the cursor away and the next inbound would re-feed the chat's whole history.
 func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
@@ -194,7 +196,7 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	cursor := core.NowTS()
-	if err := s.SetAgentCursor(jid, MsgStamp(cursor, "m1")); err != nil {
+	if err := s.SetAgentCursor(jid, store.MsgStamp(cursor, "m1")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -225,7 +227,7 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 	if group != "" || topic != "" {
 		t.Errorf("the chat still points at the deleted folder: (%q, %q)", group, topic)
 	}
-	want := MsgStamp(cursor, "m1")
+	want := store.MsgStamp(cursor, "m1")
 	if got, _ := s.AgentCursor(jid); got != want {
 		t.Errorf("the chat's dispatch cursor = %q, want %q — the purge deleted the item "+
 			"instead of clearing the binding, and the chat re-feeds its whole history",
@@ -253,7 +255,7 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 // those very rows, so a read taken after it names nothing and each child's
 // partition survives for the next tenant of that path to inherit.
 func TestMessageFolders_ChildPartitionPurgedOnGroupDelete(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, f := range []string{"acme", "acme/support"} {
 		if err := s.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
@@ -262,7 +264,7 @@ func TestMessageFolders_ChildPartitionPurgedOnGroupDelete(t *testing.T) {
 	ctx := context.Background()
 	for _, f := range []string{"acme", "acme/support"} {
 		if err := s.WriteEntities(ctx, nil, objstore.Write{
-			Op: objstore.Put, Entity: MessageFolders,
+			Op: objstore.Put, Entity: store.MessageFolders,
 			Key:   objstore.Key{Partition: f, Sort: "2026-09-12T00:00:00.000000000Z\x1fm1"},
 			Attrs: map[string]string{"chat_jid": "telegram:1"},
 		}); err != nil {
@@ -273,7 +275,7 @@ func TestMessageFolders_ChildPartitionPurgedOnGroupDelete(t *testing.T) {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
 	for _, f := range []string{"acme", "acme/support"} {
-		items, err := s.Obj().Query(ctx, objstore.Query{Entity: MessageFolders, Partition: f})
+		items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.MessageFolders, Partition: f})
 		if err != nil {
 			t.Fatal(err)
 		}

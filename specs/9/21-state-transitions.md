@@ -663,7 +663,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: preserve attempt facts in the existing archive journey
   names: [TestFinishedTurnMovesToTheArchiveWhole]
   never: drops provider classification at completion
-- path: store/provider_failure_test.go (changed)
+- path: store/folders/provider_failure_test.go (changed)
   job: verify provider facts share the existing atomic refusal write
   names: [recordRefusal, TestProviderRefusalWriteErrorChangesNothing]
   never: infers classification in the storage writer

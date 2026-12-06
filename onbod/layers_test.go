@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 func TestWorldPolicyRows(t *testing.T) {
@@ -36,7 +37,7 @@ func TestWorldPolicyRows(t *testing.T) {
 	if err != nil || !slices.Contains(parents, store.RoleWorld) || !slices.Contains(parents, store.RoleMember) {
 		t.Fatalf("world roles = %v, %v", parents, err)
 	}
-	if err := db.AddMembership("user:operator", store.RoleOperator, "test"); err != nil {
+	if err := db.AddMembership("user:operator", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(userFolders(db, "user:operator"), "**") {
@@ -46,7 +47,7 @@ func TestWorldPolicyRows(t *testing.T) {
 
 func TestWorldWriteRejectsMovedScope(t *testing.T) {
 	db := testDB(t)
-	if err := db.AddMembership("user:op", store.RoleOperator, "test"); err != nil {
+	if err := db.AddMembership("user:op", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	version, err := checkIssuer(db, "user:op", store.WorldGrantRows("user:bob", "world"))

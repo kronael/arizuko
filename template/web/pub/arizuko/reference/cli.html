@@ -381,7 +381,7 @@ arizuko network -i demo list corp/eng</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/network.go"><code>cmd/arizuko/network.go</code></a></p>
 
     <h3 id="network-resolve"><span class="sig">arizuko network [-i NAME] resolve &lt;folder&gt;</span></h3>
-    <p>Print the fully resolved allowlist for a folder &mdash; walks ancestry, dedupes, includes the root seeds from <code>baseAllowlist</code> in <a href="https://github.com/kronael/arizuko/blob/main/store/seed.go"><code>store/seed.go</code></a>. One target per line. Useful for verifying what a folder&rsquo;s proxy will accept.</p>
+    <p>Print the fully resolved allowlist for a folder &mdash; walks ancestry, dedupes, includes the root seeds from <code>baseAllowlist</code> in <a href="https://github.com/kronael/arizuko/blob/main/store/folders/seed.go"><code>store/folders/seed.go</code></a>. One target per line. Useful for verifying what a folder&rsquo;s proxy will accept.</p>
     <p><strong>State touched:</strong> read-only.</p>
     <pre><code>arizuko network -i demo resolve corp/eng/sre</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/network.go"><code>cmd/arizuko/network.go</code></a></p>
@@ -492,7 +492,7 @@ arizuko secret -i demo set main CF_API_TOKEN --value cf_xxxxxxxx</code></pre>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/reference/cli.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-15">2026-11-15</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
       </div>
     </main>
 

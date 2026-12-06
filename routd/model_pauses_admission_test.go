@@ -13,6 +13,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 type admissionDeleteStore struct {
@@ -24,7 +25,7 @@ func (s *admissionDeleteStore) GuardedBatch(ctx context.Context, checks []objsto
 	for _, w := range writes {
 		if !s.fired && w.Entity == store.TurnContexts && w.Op == objstore.Put {
 			s.fired = true
-			if _, _, err := store.DeleteGroup(store.NewOver(s.Store), "a"); err != nil {
+			if _, _, err := folders.DeleteGroup(store.NewOver(s.Store), "a"); err != nil {
 				return false, err
 			}
 			break

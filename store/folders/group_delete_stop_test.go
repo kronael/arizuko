@@ -1,4 +1,4 @@
-package store
+package folders
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 type failGroupList struct {
@@ -18,7 +20,7 @@ type failGroupList struct {
 }
 
 func (s *failGroupList) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == Groups && !s.fired {
+	if q.Entity == store.Groups && !s.fired {
 		s.fired = true
 		return nil, errors.New("group list unavailable")
 	}
@@ -26,14 +28,14 @@ func (s *failGroupList) Query(ctx context.Context, q objstore.Query) ([]objstore
 }
 
 func TestDeleteGroupStopsBeforePurgeOnChildListError(t *testing.T) {
-	base := openMem(t)
+	base := storetest.OpenMem(t)
 	for _, folder := range []string{"world", "world/child"} {
 		if err := base.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	fault := &failGroupList{Store: base.Obj()}
-	s := NewOver(fault)
+	s := store.NewOver(fault)
 	var stopped []string
 	removed, _, err := DeleteGroupStopping(t.Context(), s, "world", func(_ context.Context, folder string) error { stopped = append(stopped, folder); return nil })
 	if err == nil || !fault.fired || removed != 0 || len(stopped) != 0 {
@@ -50,7 +52,7 @@ func TestDeleteGroupStopsBeforePurgeOnChildListError(t *testing.T) {
 // the two folders, and neither folder resolves any more at that moment, so
 // routd cannot dispatch into a folder whose run is being stopped.
 func TestDeleteGroupStoppingStopsEachFolderAfterThePurge(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for _, folder := range []string{"eval", "eval/child", "keeper"} {
 		if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 			t.Fatalf("seed %s: %v", folder, err)
@@ -89,7 +91,7 @@ func TestDeleteGroupStoppingStopsEachFolderAfterThePurge(t *testing.T) {
 // One stop fails -> the purge stands, the other folder is still stopped, and
 // the error names the folder whose stop failed.
 func TestDeleteGroupStoppingReturnsStopErrorsAfterThePurge(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for _, folder := range []string{"eval", "eval/child"} {
 		if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 			t.Fatalf("seed %s: %v", folder, err)

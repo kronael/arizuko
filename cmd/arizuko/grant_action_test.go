@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // TestGrantActionReachesEgress pins the gap migration 0023 opened. It removed the
@@ -188,7 +189,7 @@ func TestOperatorShortcutRequiresOmittedAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(ancestors, store.RoleOperator) {
+	if !slices.Contains(ancestors, folders.RoleOperator) {
 		t.Fatalf("operator edge missing: %v", ancestors)
 	}
 	if err := runGrant(s, core.ACLRow{Principal: "ordinary", Scope: "**", Action: "admin"}, &out); err != nil {
@@ -198,7 +199,7 @@ func TestOperatorShortcutRequiresOmittedAction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.Contains(ancestors, store.RoleOperator) {
+	if slices.Contains(ancestors, folders.RoleOperator) {
 		t.Fatalf("explicit admin made operator: %v", ancestors)
 	}
 	rows, err := s.ListACL("ordinary")

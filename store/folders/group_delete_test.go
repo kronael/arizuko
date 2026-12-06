@@ -1,4 +1,4 @@
-package store
+package folders
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // A subscription carries TWO folder coordinates, so the group delete purges by
@@ -19,7 +21,7 @@ import (
 // Drop either entityScopePurge entry for GroupWatchers and one half of this
 // goes red.
 func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, f := range []string{"doomed", "keeper", "doomed/kid"} {
 		if err := s.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
@@ -54,7 +56,7 @@ func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
 			"folder as its SOURCE survived, so its messages reach whoever takes that path — "+
 			"or the surviving pair went with it", watched)
 	}
-	if n := countItems(t, s, GroupWatchers, OwnerRoutd); n != 1 {
+	if n := storetest.CountItems(t, s, store.GroupWatchers, store.OwnerRoutd); n != 1 {
 		t.Fatalf("%d subscriptions left, want the one naming neither end", n)
 	}
 }
@@ -66,7 +68,7 @@ func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
 // scheduled_tasks timed fired forever (BUGS L66/L67). marinade still carries 1
 // orphan route and 4 orphan engagement rows from that path.
 func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +128,7 @@ func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
 }
 
 func TestResolveAllowlistAncestry(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatalf("OpenMem: %v", err)
 	}
@@ -194,8 +196,8 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := s.TurnContextOf("retire")
-	tc.InputLast, tc.NextAttemptAt = MessageCursor(msg), now.Add(time.Hour)
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc}); err != nil || !ok {
+	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
+	if ok, err := s.DeferTurn(ctx, store.DeferredTurn{Turn: tc}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
 	saved, _ := s.TurnContextOf(tc.TurnID)
@@ -213,17 +215,17 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 	}
 	late := tc
 	late.RetryCount = saved.RetryCount
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: late, PriorCursor: tc.InputLast}); err != nil || ok {
+	if ok, err := s.DeferTurn(ctx, store.DeferredTurn{Turn: late, PriorCursor: tc.InputLast}); err != nil || ok {
 		t.Fatalf("late defer: %v %v", ok, err)
 	}
 	retired, _ := s.TurnContextOf(tc.TurnID)
-	if retired.State != TurnDone {
+	if retired.State != store.TurnDone {
 		t.Fatalf("retired turn: %+v", retired)
 	}
 }
 
 // routesTo counts the rules aimed at one folder, its topics included.
-func routesTo(t *testing.T, s *Store, folder string) int {
+func routesTo(t *testing.T, s *store.Store, folder string) int {
 	t.Helper()
 	rows, err := s.RouteTable()
 	if err != nil {
@@ -240,7 +242,7 @@ func routesTo(t *testing.T, s *Store, folder string) int {
 
 // tasksOwnedBy counts one folder's scheduled tasks, read as root so the count
 // is the whole table's and not a scope's.
-func tasksOwnedBy(t *testing.T, s *Store, folder string) int {
+func tasksOwnedBy(t *testing.T, s *store.Store, folder string) int {
 	t.Helper()
 	n := 0
 	for _, task := range s.ListTasks("", true) {

@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 func TestMain(m *testing.M) {
@@ -72,7 +73,7 @@ func testDB(t *testing.T) *store.Store {
 			t.Error(err)
 		}
 	})
-	if err := store.SeedRoutdFloor(t.Context(), pool); err != nil {
+	if err := folders.SeedRoutdFloor(t.Context(), pool); err != nil {
 		t.Fatal(err)
 	}
 	if err := prepareOwned(pool); err != nil {

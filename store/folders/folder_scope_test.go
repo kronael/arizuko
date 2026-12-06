@@ -1,4 +1,4 @@
-package store
+package folders
 
 import (
 	"reflect"
@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // TestFolderScope_ClassifiesEveryDeclaredEntity is what makes "the purge is
@@ -24,8 +26,8 @@ import (
 func TestFolderScope_ClassifiesEveryDeclaredEntity(t *testing.T) {
 	var missing []string
 	seen := map[string]bool{}
-	for _, owner := range []string{OwnerRoutd, OwnerOnbod} {
-		for _, entity := range EntitiesByOwner[owner] {
+	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
+		for _, entity := range store.EntitiesByOwner[owner] {
 			if seen[entity] {
 				continue
 			}
@@ -37,7 +39,7 @@ func TestFolderScope_ClassifiesEveryDeclaredEntity(t *testing.T) {
 	}
 	// audit's record and the version marker are declared by their own packages
 	// and land in every owner, so they are asked for by name.
-	for _, entity := range []string{"audit_log", ScopeEntity} {
+	for _, entity := range []string{"audit_log", store.ScopeEntity} {
 		if !FolderScopeClassified(entity) {
 			missing = append(missing, entity)
 		}
@@ -60,31 +62,31 @@ func TestFolderScope_ClassifiesNothingUndeclared(t *testing.T) {
 	// routd's tables and reaches no other owner, so "no" is the answer a reader
 	// needs stated.
 	declared := map[string]bool{
-		"audit_log": true, ScopeEntity: true,
+		"audit_log": true, store.ScopeEntity: true,
 		"auth_users": true, "session_log": true,
 	}
-	for _, owner := range []string{OwnerRoutd, OwnerOnbod} {
-		for _, entity := range EntitiesByOwner[owner] {
+	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
+		for _, entity := range store.EntitiesByOwner[owner] {
 			declared[entity] = true
 		}
 	}
 	var orphans []string
-	for table := range FolderScopeKeep {
+	for table := range store.FolderScopeKeep {
 		if !declared[table] {
 			orphans = append(orphans, table)
 		}
 	}
-	for table := range FolderScopeUnpurged {
+	for table := range store.FolderScopeUnpurged {
 		if !declared[table] {
 			orphans = append(orphans, table)
 		}
 	}
-	for _, e := range EntityScopePurge {
+	for _, e := range store.EntityScopePurge {
 		if !declared[e.Entity] {
 			orphans = append(orphans, e.Entity)
 		}
 	}
-	for _, e := range InviteScopePurge {
+	for _, e := range store.InviteScopePurge {
 		if !declared[e.Entity] {
 			orphans = append(orphans, e.Entity)
 		}
@@ -108,10 +110,10 @@ func TestFolderScope_ClassifiesNothingUndeclared(t *testing.T) {
 // answered 404 — both telling the operator to go and find rows that were
 // already deleted (BUGS L323).
 func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := s.PutACLRow(core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "ghost",
-		Effect: EffectAllow, GrantedBy: "test",
+		Effect: store.EffectAllow, GrantedBy: "test",
 	}); err != nil {
 		t.Fatalf("seed the orphan grant: %v", err)
 	}
@@ -152,7 +154,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 // The counterpart, and the one that keeps the report honest: a folder with
 // nothing under it reports nothing, so `swept > 0` still means work happened.
 func TestDeleteGroupReportsNothingForAFolderThatNeverExisted(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	removed, swept, err := DeleteGroup(s, "no-such-folder")
 	if err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
@@ -165,7 +167,7 @@ func TestDeleteGroupReportsNothingForAFolderThatNeverExisted(t *testing.T) {
 // An empty folder names the subtree of everything, so it is the one argument
 // the sweep must refuse.
 func TestDeleteGroupRefusesAnEmptyFolder(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	removed, _, err := DeleteGroup(s, "")
 	if err != nil {
 		t.Fatalf("an empty folder should be swallowed, not an error: %v", err)
@@ -176,22 +178,22 @@ func TestDeleteGroupRefusesAnEmptyFolder(t *testing.T) {
 }
 
 func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, folder := range []string{"a", "a/child", "ab"} {
 		if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	now := time.Now()
-	cursor := MessageCursor(core.Message{Timestamp: now, ID: "held"})
-	later := MessageCursor(core.Message{Timestamp: now.Add(time.Second), ID: "later"})
+	cursor := store.MessageCursor(core.Message{Timestamp: now, ID: "held"})
+	later := store.MessageCursor(core.Message{Timestamp: now.Add(time.Second), ID: "later"})
 	for _, tc := range []struct{ id, folder, jid, state string }{
-		{"held", "a/child", "web:held", TurnRunning},
-		{"ahead", "a", "web:ahead", TurnRunning},
-		{"other", "ab", "web:other", TurnRunning},
-		{"complete", "a/child", "web:complete", TurnDone},
+		{"held", "a/child", "web:held", store.TurnRunning},
+		{"ahead", "a", "web:ahead", store.TurnRunning},
+		{"other", "ab", "web:other", store.TurnRunning},
+		{"complete", "a/child", "web:complete", store.TurnDone},
 	} {
-		if _, err := s.OpenTurnContext(tc.id, tc.folder, "", tc.jid, "u", "", &TurnAdmission{InputLast: cursor}); err != nil {
+		if _, err := s.OpenTurnContext(tc.id, tc.folder, "", tc.jid, "u", "", &store.TurnAdmission{InputLast: cursor}); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.SetTurnState(tc.id, tc.state); err != nil {
@@ -209,7 +211,7 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	}
 	for _, id := range []string{"held", "ahead"} {
 		tc, ok := s.TurnContextOf(id)
-		if !ok || tc.State != TurnDone || !tc.RunReturned {
+		if !ok || tc.State != store.TurnDone || !tc.RunReturned {
 			t.Fatalf("turn %s not retired: %+v", id, tc)
 		}
 	}
@@ -230,13 +232,13 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 // FolderScopeClassified reports whether table carries a verdict in the
 // folder-scope declaration; the completeness tests walk the schema through it.
 func FolderScopeClassified(table string) bool {
-	if _, ok := FolderScopeKeep[table]; ok {
+	if _, ok := store.FolderScopeKeep[table]; ok {
 		return true
 	}
-	if _, ok := FolderScopeUnpurged[table]; ok {
+	if _, ok := store.FolderScopeUnpurged[table]; ok {
 		return true
 	}
-	for _, scopes := range [][]FolderScope{EntityScopePurge, InviteScopePurge} {
+	for _, scopes := range [][]store.FolderScope{store.EntityScopePurge, store.InviteScopePurge} {
 		for _, e := range scopes {
 			if e.Entity == table {
 				return true

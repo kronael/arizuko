@@ -562,7 +562,7 @@ An empty or incompatible personal credential produces a terminal error submissio
 No API-key fallback may consume paid credits when a subscription is missing.
 Direct Codex and OpenRouter require explicit rules for their vendor hosts
 through the existing network resource. A connection or harness selection
-grants no egress. The seed at `store/seed.go:20` covers Anthropic hosts only.
+grants no egress. The seed at `store/folders/seed.go:20` covers Anthropic hosts only.
 
 Model secrets remain env-profile credentials under 5/14. The real credential
 crosses the trusted routd-to-runed hop and reaches the guest through the

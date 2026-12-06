@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/runed"
 	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // servedEnv points this process's environment at the endpoint, exactly as
@@ -99,7 +100,7 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 
 	// The release policy grants operators access through their stored membership.
 	st := store.NewOver(db.Obj())
-	if err := st.AddMembership("user:operator", store.RoleOperator, ""); err != nil {
+	if err := st.AddMembership("user:operator", folders.RoleOperator, ""); err != nil {
 		t.Fatalf("add operator membership: %v", err)
 	}
 	if !auth.Authorize(st, auth.Caller{Principal: "user:operator"}, "admin", "acme", nil) {
@@ -272,8 +273,8 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 	}
 	// routd's own boot seeds the group a new instance is born with, so a fresh
 	// endpoint holds `main` before this test adds anything (store.SeedDefaultGroup).
-	if len(groupFolders) != 2 || groupFolders[0] != "acme" || groupFolders[1] != store.DefaultFolder {
-		t.Fatalf("the reader answers %v, want [acme %s]", groupFolders, store.DefaultFolder)
+	if len(groupFolders) != 2 || groupFolders[0] != "acme" || groupFolders[1] != folders.DefaultFolder {
+		t.Fatalf("the reader answers %v, want [acme %s]", groupFolders, folders.DefaultFolder)
 	}
 }
 

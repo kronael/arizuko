@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 func TestTurnControlBusyProbeSpendsRetry(t *testing.T) {
@@ -46,7 +47,7 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := db.TurnContextOf("running")
-	_, _, err = store.DeleteGroupStopping(t.Context(), db.Store, "a", func(context.Context, string) error {
+	_, _, err = folders.DeleteGroupStopping(t.Context(), db.Store, "a", func(context.Context, string) error {
 		_, err := p.srv.recordTurnResultAttempt(tc.TurnID, tc.AttemptID,
 			apiv1.TurnResult{Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}})
 		if err == nil {

@@ -13,6 +13,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 func TestTurnStatusLifecycle(t *testing.T) {
@@ -461,7 +462,7 @@ func TestTurnStatusRetiredIntentDoesNotRetry(t *testing.T) {
 	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"status_owed": "waiting", "failure_cause": "Model unavailable"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.DeleteGroup(db.Store, "demo"); err != nil {
+	if _, _, err := folders.DeleteGroup(db.Store, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})

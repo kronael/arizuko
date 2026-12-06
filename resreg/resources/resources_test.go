@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resregtest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 
 	"github.com/kronael/arizuko/objstore/dynstore"
 
@@ -55,8 +56,8 @@ func openMem(t *testing.T) *dynstore.Store {
 		}
 	}
 	// The floor routd is BORN with. routd's own opener calls it; a seed is a row
-	// an entity holds, so it lands after the entities are made (store/seed.go).
-	if err := store.SeedRoutdFloor(ctx, db); err != nil {
+	// an entity holds, so it lands after the entities are made (store/folders/seed.go).
+	if err := folders.SeedRoutdFloor(ctx, db); err != nil {
 		t.Fatalf("seed the routd floor: %v", err)
 	}
 	if err := store.NewOver(db).MigrateStateIndexes(ctx); err != nil {

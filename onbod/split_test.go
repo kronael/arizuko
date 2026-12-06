@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // In the split topology onbod opens TWO DBs: obdb (its OWNED tables —
@@ -216,7 +217,7 @@ func TestInviteIssuerLosesGrantBeforeRedemption(t *testing.T) {
 func TestInviteOperatorIssuerRedeems(t *testing.T) {
 	xdb := testDB(t)
 	obdb := testDB(t)
-	seedMembership(t, xdb, "github:op", store.RoleOperator, "test")
+	seedMembership(t, xdb, "github:op", folders.RoleOperator, "test")
 	token := createInvite(t, obdb, "alice", "github:op", 1)
 	req := httptest.NewRequest("GET", "/invite/"+token, nil)
 	req.SetPathValue("token", token)
@@ -234,7 +235,7 @@ func TestInviteOperatorIssuerRedeems(t *testing.T) {
 func TestWorldInviteIssuerNarrowedBeforeCreation(t *testing.T) {
 	db := testDB(t)
 	seedFolder(t, db, "acme")
-	seedMembership(t, db, "github:issuer", store.RoleOperator, "test")
+	seedMembership(t, db, "github:issuer", folders.RoleOperator, "test")
 	token := createInvite(t, db, "acme/", "github:issuer", 1)
 	req := httptest.NewRequest("GET", "/invite/"+token, nil)
 	req.SetPathValue("token", token)
@@ -244,7 +245,7 @@ func TestWorldInviteIssuerNarrowedBeforeCreation(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("redeem: %d %s", w.Code, w.Body.String())
 	}
-	if err := db.RemoveMembership("github:issuer", store.RoleOperator); err != nil {
+	if err := db.RemoveMembership("github:issuer", folders.RoleOperator); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutACLRow(core.ACLRow{Principal: "github:issuer", Action: "admin", Scope: "acme/bob", Effect: "allow", GrantOption: true}); err != nil {

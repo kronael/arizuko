@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 const mainUsage = `arizuko <command> [-i|--instance name] [arguments]
@@ -343,7 +344,7 @@ func cmdCreate(args []string) {
 	// `create` makes the instance's FILES and nothing else: the directory, the
 	// `.env`, the compose fragments and the default group's own tree. Every ROW
 	// is its owner daemon's, written at that daemon's first boot — routd seeds
-	// the ACL floor, the egress floor and this group there (store/seed.go). A
+	// the ACL floor, the egress floor and this group there (store/folders/seed.go). A
 	// new instance has no store server yet, so there is nothing here to write to.
 	//
 	// store/ is still this command's: the store server keeps its PostgreSQL data
@@ -367,7 +368,7 @@ func cmdCreate(args []string) {
 				"fix", fmt.Sprintf("sudo chown %d:%d %s", containerUID, containerGID, dir))
 		}
 	}
-	if err := container.SetupGroup(cfg, store.DefaultFolder); err != nil {
+	if err := container.SetupGroup(cfg, folders.DefaultFolder); err != nil {
 		die("Failed: setup group dir: %v", err)
 	}
 	fmt.Printf("created instance %s at %s\n", name, dataDir)
@@ -387,7 +388,7 @@ func cmdCreate(args []string) {
 		fmt.Printf("\nnext: set DYNAMODB_URL, STORE_CA and AWS_REGION in %s/.env.\n"+
 			"run arizuko store -i %s enroll.\n"+
 			"start the owner daemons as INSTALL.md describes.\n"+
-			"run arizuko package add -i %s -g %s %s.\n", dataDir, name, name, store.DefaultFolder, product)
+			"run arizuko package add -i %s -g %s %s.\n", dataDir, name, name, folders.DefaultFolder, product)
 	}
 }
 

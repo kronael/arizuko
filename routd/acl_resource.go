@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // aclResource is the acl agent-face Resource. No RowType: args are the exact
@@ -142,7 +143,7 @@ func proveACL(x resreg.Execution, check grantCheck, row core.ACLRow, remove bool
 	m := auth.Mutation{Remove: remove, Row: store.GrantDefaults(row)}
 	if store.OperatorShape(row) {
 		m.Row = core.ACLRow{Principal: row.Principal}
-		m.Parent = store.RoleOperator
+		m.Parent = folders.RoleOperator
 	}
 	v, err := check(x, m)
 	if err != nil {

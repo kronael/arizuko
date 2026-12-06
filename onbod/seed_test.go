@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // seedFolder creates one group, with the member edge PutGroupRow writes beside
@@ -155,7 +156,7 @@ func routeExists(t *testing.T, db *store.Store, id int64) bool {
 // subtree and every row conferring on it or routing into it.
 func deleteFolder(t *testing.T, db *store.Store, folder string) {
 	t.Helper()
-	if _, _, err := store.DeleteGroup(db, folder); err != nil {
+	if _, _, err := folders.DeleteGroup(db, folder); err != nil {
 		t.Fatalf("delete group %s: %v", folder, err)
 	}
 }

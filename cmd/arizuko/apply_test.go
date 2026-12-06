@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // openInstance prepares the two owners the config manifest spans — routd's and
@@ -43,7 +44,7 @@ func openInstance(t *testing.T) (string, map[string]*store.Store) {
 			t.Fatalf("ensure %s: %v", subsystem, err)
 		}
 	}
-	if err := store.SeedRoutdFloor(ctx, h); err != nil {
+	if err := folders.SeedRoutdFloor(ctx, h); err != nil {
 		t.Fatalf("seed the routd floor: %v", err)
 	}
 	st := store.NewOver(h)

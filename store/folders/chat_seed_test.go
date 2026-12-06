@@ -1,16 +1,18 @@
-package store
+package folders
 
 import (
 	"context"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestSeedChatSettingsGrantsOnlyOnEmptyACL(t *testing.T) {
 	ctx := context.Background()
 	t.Run("fresh and revoked", func(t *testing.T) {
-		s := openEntities(t)
+		s := storetest.OpenMem(t)
 		if err := SeedRoutdFloor(ctx, s.Obj()); err != nil {
 			t.Fatal(err)
 		}
@@ -20,8 +22,8 @@ func TestSeedChatSettingsGrantsOnlyOnEmptyACL(t *testing.T) {
 		}
 	})
 	t.Run("existing acl", func(t *testing.T) {
-		s := openEntities(t)
-		if err := s.AddACLRow(core.ACLRow{Principal: "person", Action: "routes:get", Scope: "**", Effect: EffectAllow}, ""); err != nil {
+		s := storetest.OpenMem(t)
+		if err := s.AddACLRow(core.ACLRow{Principal: "person", Action: "routes:get", Scope: "**", Effect: store.EffectAllow}, ""); err != nil {
 			t.Fatal(err)
 		}
 		if err := SeedRoutdFloor(ctx, s.Obj()); err != nil {

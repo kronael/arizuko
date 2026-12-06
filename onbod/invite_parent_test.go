@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // BUGS F50. handleCreateWorld took the parent folder from the `pending_target`
@@ -327,7 +328,7 @@ func TestRedemptionNamingADeletedFolderAdmitsNobody(t *testing.T) {
 	seedRedemption(t, db, "github:newcomer", "acme/")
 
 	// The folder goes; the redemption stays, which is the whole shape.
-	if _, _, err := store.DeleteGroup(db, "acme"); err != nil {
+	if _, _, err := folders.DeleteGroup(db, "acme"); err != nil {
 		t.Fatalf("delete the parent: %v", err)
 	}
 	if n := redemptionCount(t, db, "github:newcomer"); n != 1 {

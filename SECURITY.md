@@ -715,7 +715,7 @@ binary is absent.
   into the proxy at turn start. It adds the host of the model gateway, because
   every turn with a gateway fails without it, see `EgressRules` in `container/egress.go`.
 - The default seed is `anthropic.com` and `api.anthropic.com`
-  , see `store/seed.go`. An operator adds rules with
+  , see `store/folders/seed.go`. An operator adds rules with
   `arizuko network -i <instance> allow <folder> <target>`.
 - The wildcard `"*"` is added when the folder holds the `egress` grant, when
   the turn is an elevated `/root` turn, or when the operator wrote a `*` row with

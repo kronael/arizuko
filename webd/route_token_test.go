@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -827,7 +828,7 @@ func TestRouteToken_DeletedTargetFolderRefusedAtIngress(t *testing.T) {
 	}
 
 	// The operator deletes the delivery target. No cascade reaches these rows.
-	if _, _, err := store.DeleteGroup(st, "doomed"); err != nil {
+	if _, _, err := folders.DeleteGroup(st, "doomed"); err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
 	if _, ok := st.LookupRouteToken(hookTok); !ok {

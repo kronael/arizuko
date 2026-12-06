@@ -1,4 +1,4 @@
-package store
+package folders
 
 import (
 	"context"
@@ -9,18 +9,19 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // PurgeFolderInvites removes onbod invitation authority for a subtree.
-func PurgeFolderInvites(ctx context.Context, s *Store, folder string) (int, error) {
+func PurgeFolderInvites(ctx context.Context, s *store.Store, folder string) (int, error) {
 	swept := 0
-	for _, scope := range InviteScopePurge {
+	for _, scope := range store.InviteScopePurge {
 		var items []objstore.Item
 		var err error
-		if scope.Entity == Invites {
-			items, err = s.Obj().Query(ctx, objstore.Query{Entity: scope.Entity, Partition: OwnerOnbod})
+		if scope.Entity == store.Invites {
+			items, err = s.Obj().Query(ctx, objstore.Query{Entity: scope.Entity, Partition: store.OwnerOnbod})
 		} else {
-			items, err = objstore.IndexItems(ctx, s.Obj(), InviteRedemptionsIndex, objstore.KeyPredicate{}, 0)
+			items, err = objstore.IndexItems(ctx, s.Obj(), store.InviteRedemptionsIndex, objstore.KeyPredicate{}, 0)
 		}
 		if err != nil {
 			return swept, err
@@ -44,7 +45,7 @@ func PurgeFolderInvites(ctx context.Context, s *Store, folder string) (int, erro
 // `message_folders` is the ambient window `ObservedSince` reads; leaving it
 // would hand the next tenant of a re-used path the last one's observed
 // messages. The messages themselves stay: the index is what names the folder.
-var folderPartitionPurge = []string{MessageFolders}
+var folderPartitionPurge = []string{store.MessageFolders}
 
 // purgeFolder removes folder's subtree from every scope. It returns how many
 // `groups` items went and, separately, how many rows of every OTHER entity did:
@@ -52,7 +53,7 @@ var folderPartitionPurge = []string{MessageFolders}
 // a sweep indistinguishable from a no-op (BUGS L323). The deletes are chunked
 // because a large subtree can exceed MaxBatchActions. It also returns the
 // folders it owned, read before the purge, so a caller can act on each one.
-func purgeFolder(ctx context.Context, s *Store, folder string) ([]string, int, int, error) {
+func purgeFolder(ctx context.Context, s *store.Store, folder string) ([]string, int, int, error) {
 	// An empty folder names the subtree of everything.
 	if folder == "" {
 		return nil, 0, 0, nil
@@ -64,8 +65,8 @@ func purgeFolder(ctx context.Context, s *Store, folder string) ([]string, int, i
 	}
 	owned := append([]string{folder}, children...)
 	removed, swept := 0, 0
-	for _, e := range EntityScopePurge {
-		items, err := s.Obj().Query(ctx, objstore.Query{Entity: e.Entity, Partition: OwnerRoutd})
+	for _, e := range store.EntityScopePurge {
+		items, err := s.Obj().Query(ctx, objstore.Query{Entity: e.Entity, Partition: store.OwnerRoutd})
 		if err != nil {
 			return nil, 0, 0, err
 		}
@@ -88,7 +89,7 @@ func purgeFolder(ctx context.Context, s *Store, folder string) ([]string, int, i
 				Op: objstore.Delete, Entity: e.Entity, Key: it.Key,
 			})
 		}
-		if e.Entity == Groups {
+		if e.Entity == store.Groups {
 			removed = len(writes)
 		} else {
 			swept += len(writes)
@@ -96,7 +97,7 @@ func purgeFolder(ctx context.Context, s *Store, folder string) ([]string, int, i
 		if _, err := s.ApplyInChunks(ctx, "purge "+e.Entity+" of "+folder, writes); err != nil {
 			return nil, 0, 0, err
 		}
-		if e.Entity == Groups {
+		if e.Entity == store.Groups {
 			retired, err := s.RetireFolderTurns(ctx, folder)
 			if err != nil {
 				return nil, 0, 0, err
@@ -113,7 +114,7 @@ func purgeFolder(ctx context.Context, s *Store, folder string) ([]string, int, i
 // purgeFolderPartitions empties the partitions the deleted subtree OWNS. It
 // takes the folder list because enumerating partitions is not an operation the
 // interface has, and the rows that name them are gone by the time this runs.
-func purgeFolderPartitions(ctx context.Context, s *Store, folders []string) error {
+func purgeFolderPartitions(ctx context.Context, s *store.Store, folders []string) error {
 	for _, entity := range folderPartitionPurge {
 		for _, owned := range folders {
 			items, err := s.Obj().Query(ctx, objstore.Query{
@@ -136,9 +137,9 @@ func purgeFolderPartitions(ctx context.Context, s *Store, folders []string) erro
 	return nil
 }
 
-func subtreeFolders(ctx context.Context, s *Store, folder string) ([]string, error) {
+func subtreeFolders(ctx context.Context, s *store.Store, folder string) ([]string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Groups, Partition: OwnerRoutd, Project: []string{},
+		Entity: store.Groups, Partition: store.OwnerRoutd, Project: []string{},
 	})
 	if err != nil {
 		return nil, err
@@ -165,7 +166,7 @@ func subtreeFolders(ctx context.Context, s *Store, folder string) ([]string, err
 // It returns the `groups` rows deleted AND the orphan rows swept with them;
 // counting only the first made a sweep read as "no group at X" (BUGS L323). A
 // subtree holding nothing records no audit row.
-func DeleteGroup(s *Store, folder string) (int, int, error) {
+func DeleteGroup(s *store.Store, folder string) (int, int, error) {
 	_, removed, swept, err := deleteGroup(context.Background(), s, folder)
 	return removed, swept, err
 }
@@ -177,7 +178,7 @@ func DeleteGroup(s *Store, folder string) (int, int, error) {
 // the purge, because the rows are gone; the errors of every stop and of the
 // audit row come back joined, with the counts. A purge that fails stops
 // nothing. `stop` is the caller's, so store never imports the runed client.
-func DeleteGroupStopping(ctx context.Context, s *Store, folder string, stop func(ctx context.Context, folder string) error) (int, int, error) {
+func DeleteGroupStopping(ctx context.Context, s *store.Store, folder string, stop func(ctx context.Context, folder string) error) (int, int, error) {
 	owned, removed, swept, err := deleteGroup(ctx, s, folder)
 	if len(owned) == 0 {
 		return removed, swept, err
@@ -191,7 +192,7 @@ func DeleteGroupStopping(ctx context.Context, s *Store, folder string, stop func
 	return removed, swept, errors.Join(errs...)
 }
 
-func deleteGroup(ctx context.Context, s *Store, folder string) ([]string, int, int, error) {
+func deleteGroup(ctx context.Context, s *store.Store, folder string) ([]string, int, int, error) {
 	// `groups` goes first, which makes the folder unreachable: a failure
 	// part-way leaves rows nothing can find, and the next run collects them.
 	owned, removed, swept, err := purgeFolder(ctx, s, folder)

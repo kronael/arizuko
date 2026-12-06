@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // TestRecreatedFolder_InheritsNoGrant is BUGS L198 stated as an assertion. The
@@ -41,7 +42,7 @@ func TestRecreatedFolder_InheritsNoGrant(t *testing.T) {
 		t.Fatal("seed: the old admin must hold acme before the delete")
 	}
 
-	removed, _, err := store.DeleteGroup(s, "acme")
+	removed, _, err := folders.DeleteGroup(s, "acme")
 	if err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
@@ -86,7 +87,7 @@ func TestRecreatedFolder_InheritsNoMembership(t *testing.T) {
 		t.Fatal("seed: the folder must reach the privileged role before the delete")
 	}
 
-	if _, _, err := store.DeleteGroup(s, "acme"); err != nil {
+	if _, _, err := folders.DeleteGroup(s, "acme"); err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {

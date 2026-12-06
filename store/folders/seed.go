@@ -1,4 +1,4 @@
-package store
+package folders
 
 // seed.go writes the instance-wide egress floor.
 
@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // RoleOperator is the delegation root (spec 5/33-paths-roles): it holds (*, **) WITH
@@ -24,7 +25,7 @@ var allowlistAddedAt = time.Date(2026, 8, 4, 0, 0, 0, 0, time.UTC)
 
 // SeedRoutdFloor writes the egress floor when the network rules are empty.
 func SeedRoutdFloor(ctx context.Context, d objstore.Store) error {
-	empty, err := entityIsEmpty(ctx, d, NetworkRules)
+	empty, err := entityIsEmpty(ctx, d, store.NetworkRules)
 	if err != nil {
 		return err
 	}
@@ -32,15 +33,15 @@ func SeedRoutdFloor(ctx context.Context, d objstore.Store) error {
 		return nil
 	}
 	for _, target := range baseAllowlist {
-		key, err := NetworkRuleKey("", target)
+		key, err := store.NetworkRuleKey("", target)
 		if err != nil {
 			return fmt.Errorf("seed the base allowlist: %w", err)
 		}
-		if err := PutIfAbsent(ctx, d, objstore.Write{
-			Op: objstore.Put, Entity: NetworkRules, Key: key,
+		if err := store.PutIfAbsent(ctx, d, objstore.Write{
+			Op: objstore.Put, Entity: store.NetworkRules, Key: key,
 			Attrs: map[string]string{
-				AttrNetCreatedAt: core.TS(allowlistAddedAt),
-				AttrNetCreatedBy: "system",
+				store.AttrNetCreatedAt: core.TS(allowlistAddedAt),
+				store.AttrNetCreatedBy: "system",
 			},
 		}); err != nil {
 			return fmt.Errorf("seed the base allowlist rule %s: %w", target, err)
@@ -57,11 +58,11 @@ const DefaultFolder = "main"
 // default scheduled tasks, into a store that holds no group. It runs at
 // routd's boot because routd makes the rows; `arizuko create` makes only files.
 func SeedDefaultGroup(ctx context.Context, d objstore.Store, product string) error {
-	empty, err := entityIsEmpty(ctx, d, Groups)
+	empty, err := entityIsEmpty(ctx, d, store.Groups)
 	if err != nil || !empty {
 		return err
 	}
-	s := NewOver(d)
+	s := store.NewOver(d)
 	if err := s.PutGroupRow(core.Group{
 		Folder: DefaultFolder, AddedAt: time.Now(), Product: product,
 	}); err != nil {
@@ -77,7 +78,7 @@ func SeedDefaultGroup(ctx context.Context, d objstore.Store, product string) err
 // partition.
 func entityIsEmpty(ctx context.Context, s objstore.Store, entity string) (bool, error) {
 	items, err := s.Query(ctx, objstore.Query{
-		Entity: entity, Partition: OwnerRoutd, Limit: 1,
+		Entity: entity, Partition: store.OwnerRoutd, Limit: 1,
 	})
 	if err != nil {
 		return false, fmt.Errorf("read %s to decide whether it needs seeding: %w", entity, err)

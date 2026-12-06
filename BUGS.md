@@ -4023,7 +4023,7 @@ still take there after `5c096b17` consumed chat verdicts at ingress — and
 Measured on an overlay test by the review sub: `status="approved"
 reviewed_by="telegram:user/operator"`. The same sender field authorizes
 `/root`, `/gate` and `/invite`. No default grant carries `inject_message`
-(`store/seed.go` seeds none); the grant is the only control. Predates the range.
+(`store/folders/seed.go` seeds none); the grant is the only control. Predates the range.
 
 - **Severity:** high where the grant is held, none where it is not — a
   hold is the gate that stops an agent acting alone, and this reopens it
@@ -6843,9 +6843,9 @@ Closed since, with evidence:
 
 - **F1 (role:operator grant_option seeding) — dead.** `cmd/arizuko/migrate_split.go`
   does not exist and no numbered SQL migration does either, so the copy-then-UPDATE
-  race cannot occur. One write site remains: `store/seed.go` seeds `role:operator`
+  race cannot occur. One write site remains: `store/folders/seed.go` seeds `role:operator`
   `(*, **)` WITH GRANT OPTION when the ACL entity is empty (`RoleOperator`,
-  `store/seed.go:39-42`). The item's own caveat is false too — `auth.Delegate`
+  `store/folders/seed.go:39-42`). The item's own caveat is false too — `auth.Delegate`
   is wired, called at `routd/acl_resource.go:182`.
 - **F7 (`DELETE /v1/route_tokens/{jid}` 404s on a slash-bearing jid) — FIXED
   2026-09-21 (`debe58f4`).** It was live: a hook jid is `hook:<folder>/<label>`, so

@@ -13,7 +13,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 func turnControlRows(t *testing.T, h http.Handler) []resources.TurnControlRow {
@@ -125,7 +125,7 @@ func TestTurnControlIsOperatorOnlyOnRESTAndMCP(t *testing.T) {
 					}
 				}
 				p.srv.verify = fakeVerifier{sub: "op", scope: []string{"**"}}
-				if err := addMembership(db, "op", store.RoleOperator, "test"); err != nil {
+				if err := addMembership(db, "op", folders.RoleOperator, "test"); err != nil {
 					t.Fatal(err)
 				}
 				if rows := turnControlRows(t, p.srv.Handler()); len(rows) != 2 {

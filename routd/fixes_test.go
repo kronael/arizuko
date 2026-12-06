@@ -16,6 +16,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/folders"
 )
 
 // recDeliverer records every egress call and optionally fails Send.
@@ -612,7 +613,7 @@ func TestDeleteGroup_CascadesRoutes(t *testing.T) {
 		{Seq: 4, Match: "room=5", Target: "atlaswhatever"},
 	})
 
-	if _, _, err := store.DeleteGroup(db.Store, "atlas"); err != nil {
+	if _, _, err := folders.DeleteGroup(db.Store, "atlas"); err != nil {
 		t.Fatal(err)
 	}
 	if db.GroupExists("atlas") {
@@ -1102,7 +1103,7 @@ func TestDeleteGroup_CascadesTasks(t *testing.T) {
 		}
 	}
 
-	if _, _, err := store.DeleteGroup(db.Store, "atlas"); err != nil {
+	if _, _, err := folders.DeleteGroup(db.Store, "atlas"); err != nil {
 		t.Fatal(err)
 	}
 
