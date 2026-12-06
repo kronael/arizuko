@@ -13,6 +13,64 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1019 — discd catch-up skips a thread that has no cursor, so a message sent during downtime is lost (2026-12-06, open)
+
+**Measured** (sloth issue `sloth/sloth/20261103/thread-message-not-routed`, a
+direct instruction answered 15 h late): `onMessage` returns for bot authors
+(`discd/bot.go:180`) before `advanceCursor` (`discd/bot.go:236`), and `Send`
+never advances a cursor. `catchUp` skips every channel without a cursor
+(`discd/bot.go:306-308`). A thread where only the bot has posted, or one
+created while discd was down, is never fetched after a restart.
+**Fix:** `Send` advances the destination channel's cursor to the id of the
+message it sent. A test: a thread whose only message is the bot's own, a
+human message arrives while discd is down, catch-up delivers it.
+
+## L1020 — `fetch_history` says it caches the rows, and nothing stores them (2026-12-06, open)
+
+**Measured** (sloth issue, 2026-11-07, 25 human rows missing from a digest):
+the tool text says "Pull authoritative conversation history … and cache it"
+(`ipc/ipc.go:2269`); routd renders the rows and stores none, on purpose
+(`routd/mcp.go:476-480`, since `ba3f86154d8d776d054ab8b43c7b79e27838db5f`).
+The company-brain digest calls it as a "backfill into the local cache"
+(`packages/company-brain/skills/digest/scripts/gather_discord.py:18-19,255-257`),
+drops the result and reads `inspect_messages`, so an adapter outage leaves a
+hole in every digest.
+**Fix:** the tool text stops claiming a cache; `gather_discord.py` merges the
+`fetch_history` rows into the channel's rows, deduplicated by message id.
+
+## L1021 — the packaged mutation checker reports suspicious, timed-out and crashed mutants as clean (2026-12-06, open)
+
+**Measured** (sloth issues `mutation-status-false-clean`,
+`mutation-overload-mapping`): `ant/skills/software/mut_changed.py:21,326`
+counts suspicious, timeout and segfault mutants on changed lines as clean and
+exits 0; `:202-205` maps a function to its first `@overload` stub and stops
+with a false error. kronael/tools fixed both
+(`753a6b3430ac95b1f1a27e8f4c3abf9596677236`,
+`b6fe67d076b0304e3db1ce30141b53bc4b7c1fa9`); arizuko's copy predates them.
+**Fix:** take the tools version of `mut_changed.py` and its test.
+
+## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
+
+**Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
+back to the channel-root `(jid, "")` engagement window for any thread that is
+not disengaged (`routd/loop.go:704-714`, ROUTING.md:576-578), so the agent
+answers plain messages in a thread a person started. The owner ruled on
+2026-10-14: "auto-mention ma byt jen v threads, ktery sloth sam startnul".
+Mention promotion already follows it (ROUTING.md:326-330); engagement does not.
+**Fix:** the fallback applies only when the thread root is the bot's own
+message, the test step 3 of mention promotion already uses. ROUTING.md
+§ Engagement states the rule.
+
+## L1023 — a reply to a channel-root message can land in the parent's thread, away from the person (2026-12-06, open — proposal: prompt format)
+
+**Measured** (sloth issue `thread-root-reply-split`, reopened: the reply-excerpt
+fix did not touch thread placement): `<reply-to>` carries no thread
+(`router/router.go:70-85`), and `routd/inbound.go:56-58` gives a channel-root
+reply its parent's thread. The answer can land in a thread the person is not
+reading.
+**Proposal:** store the parent's topic and render it on `<reply-to>`. It
+changes the prompt format every harness reads, so it waits for sign-off.
+
 ## 📋 RECORD L1016 — a parent folder holds its children's homes read-write, by design (2026-12-06)
 
 The child's dir sits inside the parent's home (`groupfolder/folder.go:206-211`,
@@ -964,6 +1022,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
@@ -5362,6 +5421,11 @@ weeks.
   That is what the operator asked for, and it changes what `reply` means for
   every turn on every platform, so it is not a default anyone should pick
   silently.
+
+**2026-12-06 (sloth issue `reply-title-renames-other-thread`):** a `title` on a
+`reply` whose `replyToId` lies outside the bound thread renames the bound
+thread, not a new one (`routd/placement.go:29-33`, `discd/bot.go:582-586`).
+The same policy decision settles it.
 
 ## L159 — a scheduled task fires nightly into a Telegram chat teled already classified as permanently dead (2026-09-05, open — proposal; the filed trigger is UNSAFE, a narrower one is named 2026-09-21)
 
