@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -87,7 +88,7 @@ func newPollTest(t *testing.T, handler http.HandlerFunc, files ...string) (*poll
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	b := &bot{cred: &credential{apiBase: server.URL, http: server.Client(), state: credOK, user: driveUser{EmailAddress: "agent@example.com"}}}
-	raw, closeStore, err := store.TestOwner(store.OwnerRoutd, googstore.PollEntity)
+	raw, closeStore, err := store.TestOwner(schema.OwnerRoutd, googstore.PollEntity)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -92,7 +92,7 @@ func TestPaneSessions_ClearingTheContextRemovesTheAttribute(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.PaneSessions, Partition: panePartition,
+		Entity: schema.PaneSessions, Partition: panePartition,
 		Where: []objstore.Cmp{{Attr: attrPaneContext, Op: objstore.Present}},
 	})
 	if err != nil {
@@ -130,8 +130,8 @@ func TestPaneSessions_AChannelNamingSeveralPanesReadsTheNewest(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.Obj().GuardedBatch(ctx, nil, []objstore.Write{{
-			Op: objstore.Put, Entity: store.PaneSessions, Key: key,
-			Attrs: map[string]string{attrPaneChannel: "C1", store.AttrPaneOpenedAt: tc.at},
+			Op: objstore.Put, Entity: schema.PaneSessions, Key: key,
+			Attrs: map[string]string{attrPaneChannel: "C1", schema.AttrPaneOpenedAt: tc.at},
 		}}); err != nil {
 			t.Fatal(err)
 		}
@@ -160,7 +160,7 @@ func TestPaneSessions_SetContextByChannelReachesEveryPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.PaneSessions, Partition: panePartition,
+		Entity: schema.PaneSessions, Partition: panePartition,
 		Where: []objstore.Cmp{
 			{Attr: attrPaneContext, Op: objstore.Eq, Value: "slack:T1/channel/C42"},
 		},
@@ -211,8 +211,8 @@ func TestPaneSessions_TheKeySeparatorIsRefusedInAField(t *testing.T) {
 // the layout from drifting: a constant that no longer matched core.TS would
 // refuse every write instead of guarding one.
 func TestPaneSessions_TheOrderedWidthIsTheTimestampLayout(t *testing.T) {
-	if got := len(core.NowTS()); got != store.TsWidth {
-		t.Fatalf("core.TS renders %d bytes and the declared ordered width is %d", got, store.TsWidth)
+	if got := len(core.NowTS()); got != schema.TsWidth {
+		t.Fatalf("core.TS renders %d bytes and the declared ordered width is %d", got, schema.TsWidth)
 	}
 }
 
@@ -227,11 +227,11 @@ func TestPaneSessions_AShortOpenedAtIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-		Op: objstore.Put, Entity: store.PaneSessions, Key: key,
+		Op: objstore.Put, Entity: schema.PaneSessions, Key: key,
 		Attrs: map[string]string{
 			attrPaneChannel: "D1",
 			// 29 bytes: the shape 8 live rows carry.
-			store.AttrPaneOpenedAt: "2026-06-19T12:28:46.74770804Z",
+			schema.AttrPaneOpenedAt: "2026-06-19T12:28:46.74770804Z",
 		},
 	}})
 	if err == nil {

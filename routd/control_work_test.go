@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -23,7 +23,7 @@ func TestControlWorkReadsOnlyDueState(t *testing.T) {
 	l.q.tick(l)
 	clear(c.reads)
 	l.q.tick(l)
-	if n := c.count(store.TurnControl); n != 0 {
+	if n := c.count(schema.TurnControl); n != 0 {
 		t.Fatalf("future breaker reads=%d", n)
 	}
 }
@@ -35,7 +35,7 @@ type controlReadRace struct {
 
 func (r *controlReadRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	items, err := r.Store.Query(ctx, q)
-	if q.Entity == store.TurnControl && r.hook != nil {
+	if q.Entity == schema.TurnControl && r.hook != nil {
 		hook := r.hook
 		r.hook = nil
 		hook()
@@ -44,7 +44,7 @@ func (r *controlReadRace) Query(ctx context.Context, q objstore.Query) ([]objsto
 }
 func archivedProbe(t *testing.T, db *DB) turns.TurnControlState {
 	t.Helper()
-	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.TurnArchive, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "probe"}, Attrs: map[string]string{"state": store.TurnDone, "folder": "a", "chat_jid": "web:a", "attempt_id": "attempt", "run_returned": "1", "started_at": core.TS(time.Now())}}); err != nil {
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.TurnArchive, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "probe"}, Attrs: map[string]string{"state": schema.TurnDone, "folder": "a", "chat_jid": "web:a", "attempt_id": "attempt", "run_returned": "1", "started_at": core.TS(time.Now())}}); err != nil {
 		t.Fatal(err)
 	}
 	state := turns.TurnControlState{Phase: "probe", Episode: "one", ProbeTurnID: "probe", ProbeAttemptID: "attempt", NextProbeAt: time.Now().Add(time.Hour)}
@@ -75,7 +75,7 @@ type failControlRearm struct {
 
 func (r *failControlRearm) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if r.fail && w.Entity == store.TurnControl && w.Attrs["phase"] == "open" {
+		if r.fail && w.Entity == schema.TurnControl && w.Attrs["phase"] == "open" {
 			r.fail = false
 			return false, errors.New("rearm unavailable")
 		}
@@ -172,7 +172,7 @@ type candidateReadHook struct {
 }
 
 func (r *candidateReadHook) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Chats && r.hook != nil {
+	if q.Entity == schema.Chats && r.hook != nil {
 		fn := r.hook
 		r.hook = nil
 		fn()
@@ -187,7 +187,7 @@ type recoveryReadRace struct {
 
 func (r *recoveryReadRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	items, err := r.Store.Query(ctx, q)
-	if q.Entity == store.TurnContexts && len(items) > 0 && r.hook != nil {
+	if q.Entity == schema.TurnContexts && len(items) > 0 && r.hook != nil {
 		fn := r.hook
 		r.hook = nil
 		fn()
@@ -207,7 +207,7 @@ func TestControlWorkRechecksHydratedTurn(t *testing.T) {
 		t.Fatalf("probe %v %v", ok, err)
 	}
 	db.setRaw(&recoveryReadRace{Store: db.raw(), hook: func() {
-		if err := turns.SetTurnState(db.Store, "probe", store.TurnDone); err != nil {
+		if err := turns.SetTurnState(db.Store, "probe", schema.TurnDone); err != nil {
 			t.Fatal(err)
 		}
 		if ok, err := turns.WriteTurnControl(t.Context(), db.Store, &probe, turns.TurnControlState{Phase: "closed", Episode: "one"}); err != nil || !ok {

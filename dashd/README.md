@@ -41,7 +41,7 @@ groups/<folder>/ files: memory pages, skill toggles, group bootstrap
 <!-- /twin -->
 
 dashd owns no table. It holds a store key for routd's and onbod's tables and
-for nobody else's (`StoreReach`, `store/owner_reach.go`), and it opens
+for nobody else's (`StoreReach`, `store/schema/owner_reach.go`), and it opens
 both through `store.OpenOwner`. dashd exits at boot when routd's store does
 not open. onbod's store is optional (`openSiblingOwner`, `main.go`): when it
 does not open, the onboarding profile is off and the invite writes answer
@@ -282,7 +282,7 @@ Known limits include the grant form's delegation checks ([BUGS L540](../BUGS.md)
 Tests exercise gates and stubbed API reads; local documentation checks do not render a live operator session.
 
 Sources: [boot and routes](main.go), [service probes](services.go), [WhatsApp proxy](channels.go),
-[direct-store readers](dashstore/dashstore.go), [owner reach](../store/owner_reach.go).
+[direct-store readers](dashstore/dashstore.go), [owner reach](../store/schema/owner_reach.go).
 
 ## Mounted route patterns
 

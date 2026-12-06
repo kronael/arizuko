@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type routeVersionSlip struct {
@@ -26,10 +27,10 @@ type routeVersionSlip struct {
 
 func (s *routeVersionSlip) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	items, err := s.Store.Query(ctx, q)
-	if q.Entity == store.Routes {
+	if q.Entity == schema.Routes {
 		s.seenRoute = true
 	}
-	if err == nil && q.Entity == s.entity && (s.entity != store.ScopeEntity || s.seenRoute) {
+	if err == nil && q.Entity == s.entity && (s.entity != schema.ScopeEntity || s.seenRoute) {
 		s.count--
 		if s.count == 0 {
 			s.at()
@@ -63,13 +64,13 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 					}
 					fired := false
 					var mutationErr error
-					entity := store.ScopeEntity
+					entity := schema.ScopeEntity
 					count := 1
 					if point == "writer" {
-						entity, count = store.Routes, 3
+						entity, count = schema.Routes, 3
 					}
 					if point == "containment" {
-						entity, count = store.Routes, 2
+						entity, count = schema.Routes, 2
 					}
 					db.setRaw(&routeVersionSlip{Store: raw, entity: entity, count: count, at: func() {
 						fired = true

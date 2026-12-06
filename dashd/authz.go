@@ -11,8 +11,8 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func (d *dash) callerScope(r *http.Request) (auth.Policy, bool) {
@@ -80,7 +80,7 @@ func (d *dash) jidFolder(jid string) string {
 	}
 	var table []core.Route
 	_, err := objstore.ReadConsistent(context.Background(), d.routd,
-		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
+		schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error {
 			var err error
 			table, err = routes.RouteTable(d.routdStore())
 			return err

@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // caps advertises the gated verbs slakd implements. Forward/Quote/Repost
@@ -40,7 +41,7 @@ func main() {
 			// split topology (ARCHITECTURE.md), and slakd writes panes there via routd
 			// HTTP (paneWrite). Reading from the same store keeps read-after-write
 			// coherent. store.OpenOwner is the door.
-			st, err := store.OpenOwner(store.OwnerRoutd)
+			st, err := store.OpenOwner(schema.OwnerRoutd)
 			if err != nil {
 				slog.Error("slack store open failed", "err", err)
 				return nil, nil, err

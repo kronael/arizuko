@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -66,12 +67,12 @@ func (d *DB) SetSurrogate(e *surrogate.Engine) { d.surrogate = e }
 // their OWNER, and a reader dials and makes nothing (store.OpenOwner). routd
 // opens NO sibling owner; every other table is federated over HTTP.
 func Open() (*DB, error) {
-	h, err := store.Handle(store.OwnerRoutd)
+	h, err := store.Handle(schema.OwnerRoutd)
 	if err != nil {
 		return nil, err
 	}
 	ctx := context.Background()
-	if err := store.PrepareOwner(ctx, h, store.OwnerRoutd); err != nil {
+	if err := store.PrepareOwner(ctx, h, schema.OwnerRoutd); err != nil {
 		return nil, err
 	}
 	// The floor writes only into an EMPTY acl, so an operator's manifest is
@@ -99,7 +100,7 @@ func Open() (*DB, error) {
 // OpenMem hands ONE test its own private namespace on the endpoint this process
 // dials, with routd's entities and its floor made in it. Close drops it.
 func OpenMem() (*DB, error) {
-	h, release, err := store.TestOwner(store.OwnerRoutd)
+	h, release, err := store.TestOwner(schema.OwnerRoutd)
 	if err != nil {
 		return nil, err
 	}

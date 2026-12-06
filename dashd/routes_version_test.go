@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type routeSlip struct {
@@ -25,10 +26,10 @@ type routeSlip struct {
 
 func (s *routeSlip) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	items, err := s.Store.Query(ctx, q)
-	if q.Entity == store.Routes {
+	if q.Entity == schema.Routes {
 		s.seenRoute = true
 	}
-	if err == nil && q.Entity == s.entity && (s.entity != store.ScopeEntity || s.seenRoute) {
+	if err == nil && q.Entity == s.entity && (s.entity != schema.ScopeEntity || s.seenRoute) {
 		s.count--
 		if s.count == 0 {
 			s.at()
@@ -50,9 +51,9 @@ func TestRouteMutationRejectsReassignment(t *testing.T) {
 				}
 				fired := false
 				var mutationErr error
-				entity := store.ScopeEntity
+				entity := schema.ScopeEntity
 				if point != "snapshot" {
-					entity = store.Routes
+					entity = schema.Routes
 				}
 				count := 2
 				if point == "snapshot" {

@@ -5,7 +5,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // RoutesRow mirrors routes, EVERY column of it: apply rebuilds the table
@@ -81,7 +81,7 @@ func init() {
 		// `seq` leads because a driver answers in sort-key order, so the read
 		// comes back in precedence order with no sort after it.
 		EntitySortKey: []string{"Seq", "Target", "Match"},
-		EntityKeySep:  store.KeySep,
+		EntityKeySep:  schema.KeySep,
 		Endpoints:     RoutesEndpoints,
 		Responses:     RoutesResponses,
 		MCPDoc:        RoutesMCPDoc,

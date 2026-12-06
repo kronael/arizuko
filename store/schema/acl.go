@@ -1,4 +1,4 @@
-package store
+package schema
 
 // AttrMemAddedBy is ALWAYS written on a membership edge, empty string
 // included: it is the resource's own row filter (`added_by <> 'pairing'`), and

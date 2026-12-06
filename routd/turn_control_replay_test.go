@@ -10,9 +10,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -93,7 +93,7 @@ func TestTurnControlSavedReplay(t *testing.T) {
 		db, loop, runner, tc, _ := deferredFixture(t)
 		loop.q.now = func() time.Time { return tc.NextAttemptAt }
 		if err := db.WriteEntities(context.Background(), nil,
-			objstore.Write{Op: objstore.Delete, Entity: store.Messages, Key: tc.InputKeys[0]}); err != nil {
+			objstore.Write{Op: objstore.Delete, Entity: schema.Messages, Key: tc.InputKeys[0]}); err != nil {
 			t.Fatal(err)
 		}
 		if err := loop.replay(tc.TurnID); err == nil || !strings.Contains(err.Error(), "missing") || len(runner.runs) != 0 {
@@ -158,7 +158,7 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	bound, _ := turns.TurnContextOf(db.Store, tc.TurnID)
-	if bound.State != store.TurnPendingRetry || bound.RetryCount != 1 || !bound.NextAttemptAt.Equal(now.Add(30*time.Second)) {
+	if bound.State != schema.TurnPendingRetry || bound.RetryCount != 1 || !bound.NextAttemptAt.Equal(now.Add(30*time.Second)) {
 		t.Fatalf("recovery binding: %+v", bound)
 	}
 	loop.q.now = func() time.Time { return bound.NextAttemptAt }
@@ -215,12 +215,12 @@ func testTurnControlProbeRestart(t *testing.T) {
 	}
 	current, _, _ := turns.ReadTurnControl(ctx, db.Store)
 	bound, _ := turns.TurnContextOf(db.Store, tc.TurnID)
-	if early && (current.Phase != "open" || bound.State != store.TurnDone || bound.RetryCount != 0) ||
+	if early && (current.Phase != "open" || bound.State != schema.TurnDone || bound.RetryCount != 0) ||
 		!early && current.Phase != "closed" {
 		t.Fatalf("reconciled early submission: turn=%+v control=%+v", bound, current)
 	}
 	if !early {
-		if bound.State != store.TurnPendingRetry || bound.RetryCount != 1 {
+		if bound.State != schema.TurnPendingRetry || bound.RetryCount != 1 {
 			t.Fatalf("reconciled probe: turn=%+v control=%+v", bound, current)
 		}
 		if before.Successor && bound.NextAttemptAt.Before(now.Add(time.Hour)) {
@@ -260,7 +260,7 @@ func TestTurnControlExecutionTransport(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "uncertain")
-	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 {
+	if tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 {
 		t.Fatalf("transport recovery: %+v", tc)
 	}
 }
@@ -274,7 +274,7 @@ type failProbeOwnerRead struct {
 }
 
 func (s failProbeOwnerRead) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.TurnContexts && q.Key.Value == "owner" {
+	if q.Entity == schema.TurnContexts && q.Key.Value == "owner" {
 		return nil, s.err
 	}
 	return s.Store.Query(ctx, q)

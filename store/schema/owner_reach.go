@@ -1,4 +1,4 @@
-package store
+package schema
 
 // owner_reach.go declares which owner's tables each daemon opens. Every daemon
 // signs into the store server as its own IAM user, and the policy on that user

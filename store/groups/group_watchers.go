@@ -20,6 +20,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // watcherKey is the coordinate of one subscription.
@@ -28,7 +29,7 @@ func watcherKey(observer, source string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("group watcher carries observer=%q source=%q, and "+
 			"both are its coordinate", observer, source)
 	}
-	return store.RoutdKey("group watcher", "observer,source", observer, source)
+	return schema.RoutdKey("group watcher", "observer,source", observer, source)
 }
 
 // AddGroupWatcher subscribes observer to source's inbound messages as ambient
@@ -41,7 +42,7 @@ func AddGroupWatcher(s *store.Store, observer, source string) error {
 	// A refusal is the subscription already being there, which is the state
 	// the caller asked for.
 	if _, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.GroupWatchers, Key: key, Attrs: map[string]string{},
+		Op: objstore.Put, Entity: schema.GroupWatchers, Key: key, Attrs: map[string]string{},
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}); err != nil {
 		return fmt.Errorf("subscribe %s to %s: %w", observer, source, err)
@@ -57,7 +58,7 @@ func RemoveGroupWatcher(s *store.Store, observer, source string) error {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Delete, Entity: store.GroupWatchers, Key: key,
+		Op: objstore.Delete, Entity: schema.GroupWatchers, Key: key,
 	}); err != nil {
 		return fmt.Errorf("unsubscribe %s from %s: %w", observer, source, err)
 	}
@@ -75,19 +76,19 @@ func WatchedSources(s *store.Store, observer string) []string {
 }
 
 func watchedSources(ctx context.Context, s *store.Store, observer string) ([]string, error) {
-	if observer == "" || strings.Contains(observer, store.KeySep) {
+	if observer == "" || strings.Contains(observer, schema.KeySep) {
 		return nil, fmt.Errorf("observer %q is not half a group-watcher coordinate", observer)
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.GroupWatchers, Partition: store.OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: observer + store.KeySep},
+		Entity: schema.GroupWatchers, Partition: schema.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: observer + schema.KeySep},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read what %s watches: %w", observer, err)
 	}
 	out := make([]string, 0, len(items))
 	for _, it := range items {
-		_, source, cerr := store.WatcherCoord(it.Key.Sort)
+		_, source, cerr := schema.WatcherCoord(it.Key.Sort)
 		if cerr != nil {
 			return nil, cerr
 		}

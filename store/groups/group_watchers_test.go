@@ -1,7 +1,7 @@
 package groups
 
 import (
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
@@ -53,13 +53,13 @@ func TestSubscribingTwiceIsNotAnError(t *testing.T) {
 // would split the key somewhere the read never puts it back together.
 func TestAWatcherCoordinateCarryingTheSeparatorIsRefused(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := AddGroupWatcher(s, "root"+store.KeySep+"x", "child"); err == nil {
+	if err := AddGroupWatcher(s, "root"+schema.KeySep+"x", "child"); err == nil {
 		t.Error("an observer carrying the coordinate separator was accepted")
 	}
-	if err := AddGroupWatcher(s, "root", "child"+store.KeySep+"y"); err == nil {
+	if err := AddGroupWatcher(s, "root", "child"+schema.KeySep+"y"); err == nil {
 		t.Error("a source carrying the coordinate separator was accepted")
 	}
-	if n := storetest.CountItems(t, s, store.GroupWatchers, store.OwnerRoutd); n != 0 {
+	if n := storetest.CountItems(t, s, schema.GroupWatchers, schema.OwnerRoutd); n != 0 {
 		t.Fatalf("%d items landed; a refused coordinate wrote one anyway", n)
 	}
 }

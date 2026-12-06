@@ -9,9 +9,9 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -240,17 +240,17 @@ func TestAnswering_TurnOutcomesCountTheWindow(t *testing.T) {
 		if _, err := turns.OpenTurnContext(db.Store, id, folder, "", "telegram:user/1", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
-		if state != store.TurnRunning {
+		if state != schema.TurnRunning {
 			if err := turns.SetTurnState(db.Store, id, state); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	open("t1", "demo", store.TurnDone)
-	open("t2", "demo", store.TurnDone)
-	open("t3", "demo", store.TurnExpired)
-	open("t4", "demo", store.TurnRunning)
-	open("t5", "demo", store.TurnPendingRetry)
+	open("t1", "demo", schema.TurnDone)
+	open("t2", "demo", schema.TurnDone)
+	open("t3", "demo", schema.TurnExpired)
+	open("t4", "demo", schema.TurnRunning)
+	open("t5", "demo", schema.TurnPendingRetry)
 	// A state this surface does not name still has to be counted, or the
 	// numbers stop summing to the turns in the window.
 	open("t6", "demo", "wedged")

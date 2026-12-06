@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -41,19 +42,19 @@ func DeferAttachments(ctx context.Context, s *store.Store, observed messages.Att
 	attrs := map[string]string{messages.AttachmentFailures: strconv.Itoa(decision.Failures)}
 	var remove []string
 	if decision.Stop {
-		attrs[store.AttachmentState] = "failed"
+		attrs[schema.AttachmentState] = "failed"
 		attrs[messages.AttrMsgContent] = terminalContent
-		remove = []string{store.AttachmentRetryAt}
+		remove = []string{schema.AttachmentRetryAt}
 	} else {
-		attrs[store.AttachmentState] = "pending"
-		attrs[store.AttachmentRetryAt] = core.TS(decision.NextAt)
+		attrs[schema.AttachmentState] = "pending"
+		attrs[schema.AttachmentRetryAt] = core.TS(decision.NextAt)
 	}
-	return s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: observed.Observed.Key, Attrs: attrs, Remove: remove, Cond: attachmentGuard(observed.Observed)})
+	return s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: observed.Observed.Key, Attrs: attrs, Remove: remove, Cond: attachmentGuard(observed.Observed)})
 }
 
 func CompleteAttachments(ctx context.Context, s *store.Store, observed messages.AttachmentRetry, content string) (bool, error) {
 	remove := append([]string{messages.AttrMsgAttachments}, messages.AttachmentAttrs...)
-	return s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: observed.Observed.Key, Attrs: map[string]string{messages.AttrMsgContent: content}, Remove: remove, Cond: attachmentGuard(observed.Observed)})
+	return s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: observed.Observed.Key, Attrs: map[string]string{messages.AttrMsgContent: content}, Remove: remove, Cond: attachmentGuard(observed.Observed)})
 }
 
 func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]messages.AttachmentRetry, error) {
@@ -77,23 +78,23 @@ func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]messa
 		if !found {
 			continue
 		}
-		if it.Key.Sort <= chat.Attrs[store.AttrChatAgentCursor] {
+		if it.Key.Sort <= chat.Attrs[schema.AttrChatAgentCursor] {
 			turns, err := turns.LiveTurnsInChat(ctx, s, it.Key.Partition)
 			if err != nil {
 				return nil, err
 			}
 			owned := false
 			for _, turn := range turns {
-				if store.IsActiveTurnState(turn.State) && slices.Contains(turn.InputKeys, it.Key) {
+				if schema.IsActiveTurnState(turn.State) && slices.Contains(turn.InputKeys, it.Key) {
 					owned = true
 					break
 				}
 			}
 			if !owned {
-				witness := objstore.Check{Entity: store.Chats, Key: chat.Key, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, chat.Attrs[objstore.IndexRevision])}}}
+				witness := objstore.Check{Entity: schema.Chats, Key: chat.Key, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, chat.Attrs[objstore.IndexRevision])}}}
 				// A refusal means the chat or the message changed since it was read;
 				// the next discovery rereads both and decides again.
-				_, err = s.TryWriteEntities(ctx, []objstore.Check{witness}, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: it.Key, Remove: messages.AttachmentAttrs, Cond: attachmentGuard(it)})
+				_, err = s.TryWriteEntities(ctx, []objstore.Check{witness}, objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: it.Key, Remove: messages.AttachmentAttrs, Cond: attachmentGuard(it)})
 				if err != nil {
 					return nil, err
 				}

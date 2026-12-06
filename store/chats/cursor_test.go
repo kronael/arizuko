@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -154,7 +154,7 @@ func TestAResetTopicKeepsTheResetRatherThanTheCursorItHeld(t *testing.T) {
 // TestACursorRefusesAValueOfAnotherWidth is the ordered declaration's mutation
 // target, and it pins TWO refusals now.
 //
-// Delete the objstore.OrderedLead call in store/entities.go's init and the
+// Delete the objstore.OrderedLead call in store/schema/entities.go's init and the
 // twenty-byte cursor lands, sorting before every padded row of its own second —
 // BUGS L97 read off live data. Delete RequireMessageCursor and the BARE INSTANT
 // lands, which is the newer half: a dispatch cursor holds a whole message
@@ -180,7 +180,7 @@ func TestACursorRefusesAValueOfAnotherWidth(t *testing.T) {
 			"message at its own instant, so the poll loop re-feeds that instant for ever")
 	}
 	// A WHOLE POSITION is accepted, or the two refusals above would prove nothing.
-	want := store.MsgStamp(at(12), "m1")
+	want := schema.MsgStamp(at(12), "m1")
 	if err := SetAgentCursor(s, jid, want); err != nil {
 		t.Fatalf("a whole message position was refused: %v", err)
 	}
@@ -234,7 +234,7 @@ func TestRecordingADirectChatOpensItsRow(t *testing.T) {
 	if err := SetChatIsGroup(s, "slack:NEW", false); err != nil {
 		t.Fatal(err)
 	}
-	if n := storetest.CountItems(t, s, store.Chats, store.OwnerRoutd); n != 1 {
+	if n := storetest.CountItems(t, s, schema.Chats, schema.OwnerRoutd); n != 1 {
 		t.Fatalf("the partition holds %d chats, want 1: recording a direct chat left no row, "+
 			"so the instance has no record it saw the chat", n)
 	}

@@ -19,7 +19,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/conformance"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // EntityRow is the synthetic entity-backed schema: a unique string coordinate,
@@ -245,7 +245,7 @@ func TestEntity_ApplyIsFencedByItsMarker(t *testing.T) {
 	release := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		_, err := objstore.Replace(t.Context(), s, store.OwnerScope(entitySubsystem), "",
+		_, err := objstore.Replace(t.Context(), s, schema.OwnerScope(entitySubsystem), "",
 			objstore.Claim{Intent: "not an apply"},
 			func(ctx context.Context, rp *objstore.Replacer) error {
 				close(held)
@@ -308,7 +308,7 @@ func TestEntity_ExportSnapshotRefusesAHeldScope(t *testing.T) {
 	release := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		_, err := objstore.Replace(t.Context(), s, store.OwnerScope(entitySubsystem), "",
+		_, err := objstore.Replace(t.Context(), s, schema.OwnerScope(entitySubsystem), "",
 			objstore.Claim{Intent: "not an apply"},
 			func(ctx context.Context, rp *objstore.Replacer) error {
 				close(held)
@@ -461,10 +461,10 @@ func TestEntity_EnsureSubsystemIsQuietWithNoEntityBackedResource(t *testing.T) {
 	}
 	entities, err := s.Entities(t.Context())
 	if err != nil {
-		t.Fatalf("look for %s: %v", store.ScopeEntity, err)
+		t.Fatalf("look for %s: %v", schema.ScopeEntity, err)
 	}
-	if slices.Contains(entities, store.ScopeEntity) {
-		t.Errorf("%s was created for a subsystem with no entity-backed resource", store.ScopeEntity)
+	if slices.Contains(entities, schema.ScopeEntity) {
+		t.Errorf("%s was created for a subsystem with no entity-backed resource", schema.ScopeEntity)
 	}
 }
 
@@ -1779,8 +1779,8 @@ func TestEntity_ScopedDeletesRideInsideTheClaim(t *testing.T) {
 			return
 		}
 		committed, err := s.GuardedBatch(t.Context(), nil, []objstore.Write{{
-			Op: objstore.Update, Entity: store.ScopeEntity,
-			Key:   store.OwnerScope(entitySubsystem).Key,
+			Op: objstore.Update, Entity: schema.ScopeEntity,
+			Key:   schema.OwnerScope(entitySubsystem).Key,
 			Attrs: map[string]string{"holder": "somebody-else", "since": core.NowTS()},
 		}})
 		if err != nil || !committed {

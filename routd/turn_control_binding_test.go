@@ -10,9 +10,9 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -64,7 +64,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 				t.Errorf("runner started: %+v", runner.runs)
 			}
 			current, ok := turns.TurnContextOf(db.Store, tc.TurnID)
-			if !ok || current.State == store.TurnRunning {
+			if !ok || current.State == schema.TurnRunning {
 				t.Errorf("turn not settled: %+v", current)
 			}
 			if current.Folder != tc.Folder || current.ChatJID != tc.ChatJID || current.InputLast != tc.InputLast {

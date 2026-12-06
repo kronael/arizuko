@@ -27,8 +27,8 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // list reuses resreg.ActionList so it stays read-only (no tx); add/set/delete
@@ -90,7 +90,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 			return false, resreg.Errorf(http.StatusBadRequest, "invalid routes json: %v", err)
 		}
 		var existing []core.Route
-		version, err := objstore.ReadConsistent(context.Background(), s.db.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
+		version, err := objstore.ReadConsistent(context.Background(), s.db.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error {
 			var err error
 			existing, err = routes.RouteTable(s.db.Store)
 			return err

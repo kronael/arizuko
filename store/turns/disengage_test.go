@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -91,7 +92,7 @@ type disengageBeforeRenewal struct {
 func (s *disengageBeforeRenewal) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	if !s.cleared {
 		for _, w := range writes {
-			if w.Entity == store.ChatReplyState && w.Attrs[store.AttrReplyEngagedUntil] != "" {
+			if w.Entity == schema.ChatReplyState && w.Attrs[schema.AttrReplyEngagedUntil] != "" {
 				s.cleared = true
 				if err := chats.BumpEngagement(store.NewOver(s.Store), s.jid, s.topic, s.folder, time.Time{}); err != nil {
 					return false, err
@@ -173,7 +174,7 @@ func TestFreshEngagementRetiresDisengageAfterExpiry(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.ChatReplyState, Key: key, Attrs: map[string]string{store.AttrReplyEngagedUntil: core.TS(time.Now().Add(-time.Second))}}); err != nil {
+				if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.ChatReplyState, Key: key, Attrs: map[string]string{schema.AttrReplyEngagedUntil: core.TS(time.Now().Add(-time.Second))}}); err != nil {
 					t.Fatal(err)
 				}
 				if _, live := chats.ReadEngagement(s, jid, topic); live {

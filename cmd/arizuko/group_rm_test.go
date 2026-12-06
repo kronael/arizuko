@@ -24,6 +24,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type fakeRuned struct {
@@ -337,8 +338,8 @@ func TestGroupRmStopFailureKeepsFiles(t *testing.T) {
 	seedGroups(t, s, "eval", "eval/child")
 	onbod := testOnbod(t)
 	if err := onbod.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.Invites,
-		Key:   objstore.Key{Partition: store.OwnerOnbod, Sort: "invite"},
+		Op: objstore.Put, Entity: schema.Invites,
+		Key:   objstore.Key{Partition: schema.OwnerOnbod, Sort: "invite"},
 		Attrs: map[string]string{"target_glob": "eval/"},
 	}); err != nil {
 		t.Fatal(err)
@@ -361,7 +362,7 @@ func TestGroupRmStopFailureKeepsFiles(t *testing.T) {
 		t.Fatalf("stop failure = %v", err)
 	}
 	rows, readErr := onbod.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Invites, Partition: store.OwnerOnbod,
+		Entity: schema.Invites, Partition: schema.OwnerOnbod,
 	})
 	if readErr != nil || len(rows) != 0 {
 		t.Fatalf("invitations after stop failure: %v, %v", rows, readErr)
@@ -429,7 +430,7 @@ func TestGroupRmRemovesInvitations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PrepareOwner(ctx, raw, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(ctx, raw, schema.OwnerOnbod); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -445,24 +446,24 @@ func TestGroupRmRemovesInvitations(t *testing.T) {
 	}
 	scanner := &pagedRedemptionScanner{client: client}
 	migrate := func(ctx context.Context) error {
-		return migrateInviteRedemptions(ctx, onbod, scanner, cfg.Prefix+store.InviteRedemptions)
+		return migrateInviteRedemptions(ctx, onbod, scanner, cfg.Prefix+schema.InviteRedemptions)
 	}
 	seedGroups(t, routd, "a", "a/b", "a/b/child", "a/bb")
 	for _, row := range []struct{ entity, part, key, target string }{
-		{store.Invites, store.OwnerOnbod, "one", "a/b"},
-		{store.Invites, store.OwnerOnbod, "two", "a/b/child/"},
-		{store.Invites, store.OwnerOnbod, "three", "a/bb"},
-		{store.Invites, store.OwnerOnbod, "root", "/"},
-		{store.Invites, store.OwnerOnbod, "ancestor", "a"},
-		{store.InviteRedemptions, "unknown-user", "one", "a/b/"},
-		{store.InviteRedemptions, "unknown-user", "two", "a/b/child"},
-		{store.InviteRedemptions, "other-user", "one", "a/bb"},
+		{schema.Invites, schema.OwnerOnbod, "one", "a/b"},
+		{schema.Invites, schema.OwnerOnbod, "two", "a/b/child/"},
+		{schema.Invites, schema.OwnerOnbod, "three", "a/bb"},
+		{schema.Invites, schema.OwnerOnbod, "root", "/"},
+		{schema.Invites, schema.OwnerOnbod, "ancestor", "a"},
+		{schema.InviteRedemptions, "unknown-user", "one", "a/b/"},
+		{schema.InviteRedemptions, "unknown-user", "two", "a/b/child"},
+		{schema.InviteRedemptions, "other-user", "one", "a/bb"},
 	} {
 		write := objstore.Write{
 			Op: objstore.Put, Entity: row.entity, Key: objstore.Key{Partition: row.part, Sort: row.key},
 			Attrs: map[string]string{"target_glob": row.target},
 		}
-		if row.entity == store.InviteRedemptions {
+		if row.entity == schema.InviteRedemptions {
 			if ok, err := raw.GuardedBatch(ctx, nil, []objstore.Write{write}); err != nil || !ok {
 				t.Fatalf("seed: %v %v", ok, err)
 			}
@@ -475,7 +476,7 @@ func TestGroupRmRemovesInvitations(t *testing.T) {
 		t.Fatalf("legacy index = %v, %v", before, err)
 	}
 	if err := onbod.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: store.InviteRedemptions,
+		Op: objstore.Put, Entity: schema.InviteRedemptions,
 		Key:   objstore.Key{Partition: "indexed-user", Sort: "one"},
 		Attrs: map[string]string{"target_glob": "a/b"},
 	}); err != nil {
@@ -492,7 +493,7 @@ func TestGroupRmRemovesInvitations(t *testing.T) {
 	if scanner.calls < 2 {
 		t.Fatalf("scan pages = %d", scanner.calls)
 	}
-	rows, err := onbod.Obj().Query(ctx, objstore.Query{Entity: store.Invites, Partition: store.OwnerOnbod})
+	rows, err := onbod.Obj().Query(ctx, objstore.Query{Entity: schema.Invites, Partition: schema.OwnerOnbod})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -503,11 +504,11 @@ func TestGroupRmRemovesInvitations(t *testing.T) {
 	if len(targets) != 3 || !targets["a/bb"] || !targets["/"] || !targets["a"] {
 		t.Fatalf("remaining invitations: %v", targets)
 	}
-	rows, err = onbod.Obj().Query(ctx, objstore.Query{Entity: store.InviteRedemptions, Partition: "unknown-user"})
+	rows, err = onbod.Obj().Query(ctx, objstore.Query{Entity: schema.InviteRedemptions, Partition: "unknown-user"})
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("legacy redemptions: %v, %v", rows, err)
 	}
-	rows, err = onbod.Obj().Query(ctx, objstore.Query{Entity: store.InviteRedemptions, Partition: "indexed-user"})
+	rows, err = onbod.Obj().Query(ctx, objstore.Query{Entity: schema.InviteRedemptions, Partition: "indexed-user"})
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("indexed redemptions: %v, %v", rows, err)
 	}
@@ -516,8 +517,8 @@ func TestGroupRmRemovesInvitations(t *testing.T) {
 		t.Fatalf("remaining index: %v, %v", rows, err)
 	}
 	if err := onbod.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: store.Invites,
-		Key:   objstore.Key{Partition: store.OwnerOnbod, Sort: "orphan"},
+		Op: objstore.Put, Entity: schema.Invites,
+		Key:   objstore.Key{Partition: schema.OwnerOnbod, Sort: "orphan"},
 		Attrs: map[string]string{"target_glob": "a/b/child"},
 	}); err != nil {
 		t.Fatal(err)
@@ -549,7 +550,7 @@ func noMigration(context.Context) error { return nil }
 func testOnbod(t *testing.T) *store.Store {
 	t.Helper()
 	raw := dyntest.Store(t)
-	if err := store.PrepareOwner(context.Background(), raw, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(context.Background(), raw, schema.OwnerOnbod); err != nil {
 		t.Fatal(err)
 	}
 	return store.NewOver(raw)

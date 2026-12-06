@@ -1,4 +1,4 @@
-package store
+package schema
 
 // AttrRedemptionGlob is the parent subtree the operator invited this person
 // into: the only attribute an item carries.

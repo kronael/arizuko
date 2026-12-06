@@ -14,8 +14,8 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -56,7 +56,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "crash")
-	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || launches != 1 {
+	if tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 || launches != 1 {
 		t.Fatalf("crash did not defer: %+v launches=%d", tc, launches)
 	}
 	if err := loop.replay("crash"); err != nil || launches != 1 {
@@ -94,7 +94,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 			delays := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour}
 			for i, delay := range delays {
 				tc, _ := turns.TurnContextOf(db.Store, "retry")
-				if tc.State != store.TurnPendingRetry || tc.RetryCount != i+1 || !tc.NextAttemptAt.Equal(now.Add(delay)) {
+				if tc.State != schema.TurnPendingRetry || tc.RetryCount != i+1 || !tc.NextAttemptAt.Equal(now.Add(delay)) {
 					t.Fatalf("retry %d: %+v, want delay %v", i+1, tc, delay)
 				}
 				if i == 0 {
@@ -122,7 +122,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				}
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "retry")
-			if tc.State != store.TurnDone || tc.RetryCount != 9 {
+			if tc.State != schema.TurnDone || tc.RetryCount != 9 {
 				t.Fatalf("exhaustion: %+v", tc)
 			}
 		})
@@ -165,7 +165,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				t.Fatal(err)
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "excluded")
-			if tc.RetryCount != 0 || tc.State == store.TurnPendingRetry {
+			if tc.RetryCount != 0 || tc.State == schema.TurnPendingRetry {
 				t.Fatalf("excluded outcome retried: %+v", tc)
 			}
 		})
@@ -213,10 +213,10 @@ func TestTurnControlExecutionFailureFacts(t *testing.T) {
 				t.Fatal("turn missing")
 			}
 			if tc.retry {
-				if turn.State != store.TurnPendingRetry || turn.RetryCount != 1 || !turn.NextAttemptAt.Equal(now.Add(tc.delay)) {
+				if turn.State != schema.TurnPendingRetry || turn.RetryCount != 1 || !turn.NextAttemptAt.Equal(now.Add(tc.delay)) {
 					t.Fatalf("turn: %+v", turn)
 				}
-			} else if turn.State != store.TurnDone || turn.RetryCount != 0 {
+			} else if turn.State != schema.TurnDone || turn.RetryCount != 0 {
 				t.Fatalf("turn: %+v", turn)
 			}
 		})

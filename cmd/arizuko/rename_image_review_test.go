@@ -9,14 +9,14 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestMigrationReviewCompleteImages(t *testing.T) {
 	for _, rollback := range []bool{false, true} {
 		t.Run(fmt.Sprintf("rollback=%v", rollback), func(t *testing.T) {
 			inventory, drivers := renameFixture(t)
-			renameSeed(t, &inventory, drivers, "routd", store.Groups,
+			renameSeed(t, &inventory, drivers, "routd", schema.Groups,
 				objstore.Key{Partition: "routd", Sort: "main"},
 				map[string]string{"added_at": "unchanged"})
 			plan, err := renamePreflight(context.Background(), "fixture", t.TempDir(),

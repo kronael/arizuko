@@ -154,4 +154,4 @@ acceptance case. The push probes grant no push-delivery authority, and the
 identity comparison grants no sender authority.
 
 Sources: [entry point and actions](main.go), [tokens and probes](token.go), [polling](poll.go), [passthrough](passthrough.go); [shared runtime](../chanlib/run.go), [router client](../chanlib/chanlib.go),
-[HTTP handlers](../chanlib/handler.go), [store reach](../store/owner_reach.go).
+[HTTP handlers](../chanlib/handler.go), [store reach](../store/schema/owner_reach.go).

@@ -8,6 +8,7 @@ package store
 // dashd has never opened.
 
 import (
+	"github.com/kronael/arizuko/store/schema"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -41,10 +42,10 @@ func daemonOf(path string) string {
 
 // ownerArg reads the owner or adapter prefix a door was called with. It reads
 // only the call's OWN arguments, never an expression nested inside one, so a
-// query that carries store.OwnerRoutd as a partition is not mistaken for a
+// query that carries schema.OwnerRoutd as a partition is not mistaken for a
 // daemon opening routd.
 //
-// An owner door must name a `store.Owner*` CONSTANT. A literal is accepted only
+// An owner door must name a `schema.Owner*` CONSTANT. A literal is accepted only
 // for the adapter door, because `Handle` and friends are ordinary method names
 // and `http.Handle("GET /metrics", …)` opens no store.
 func ownerArg(call *ast.CallExpr, adapter bool) (string, bool) {
@@ -54,7 +55,7 @@ func ownerArg(call *ast.CallExpr, adapter bool) (string, bool) {
 			if adapter {
 				continue
 			}
-			if pkg, ok := a.X.(*ast.Ident); ok && pkg.Name == "store" &&
+			if pkg, ok := a.X.(*ast.Ident); ok && pkg.Name == "schema" &&
 				strings.HasPrefix(a.Sel.Name, "Owner") {
 				return strings.ToLower(strings.TrimPrefix(a.Sel.Name, "Owner")), true
 			}
@@ -169,7 +170,7 @@ func measureReach(t *testing.T) map[string][]string {
 func TestStoreReachMatchesTheCallSites(t *testing.T) {
 	got := measureReach(t)
 	for daemon, owners := range got {
-		want, declared := StoreReach[daemon]
+		want, declared := schema.StoreReach[daemon]
 		if !declared {
 			t.Errorf("%s opens %v and StoreReach does not list it: a daemon absent from "+
 				"the map is a daemon whose store key nobody scoped (BUGS L318)", daemon, owners)
@@ -183,7 +184,7 @@ func TestStoreReachMatchesTheCallSites(t *testing.T) {
 				"cannot reach or a table it should not", daemon, owners, sorted)
 		}
 	}
-	for daemon, want := range StoreReach {
+	for daemon, want := range schema.StoreReach {
 		if len(want) > 0 && got[daemon] == nil {
 			t.Errorf("StoreReach gives %s %v and it opens no store at all: the key is "+
 				"broader than the daemon, which is the whole of BUGS L318", daemon, want)
@@ -210,8 +211,8 @@ func TestInstallDocumentsTheReach(t *testing.T) {
 		}
 	}
 	var missing []string
-	for _, daemon := range slices.Sorted(maps.Keys(StoreReach)) {
-		row := installRow(daemon, StoreReach[daemon])
+	for _, daemon := range slices.Sorted(maps.Keys(schema.StoreReach)) {
+		row := installRow(daemon, schema.StoreReach[daemon])
 		if !rows[collapse(row)] {
 			missing = append(missing, row)
 		}
@@ -246,7 +247,7 @@ func collapse(s string) string {
 // two unexported names are the local wrappers dashd and the CLI put in front of
 // OpenOwner; their call sites carry the constant, their bodies take a variable.
 //
-// The owner arrives as a `store.Owner*` CONSTANT, never as a literal, and the
+// The owner arrives as a `schema.Owner*` CONSTANT, never as a literal, and the
 // reach test demands that. `Handle` is a common method name — `http.Handle("GET
 // /metrics", …)` is not a daemon opening a store called `GET /metrics` — so the
 // constant is what separates a door from its namesake.

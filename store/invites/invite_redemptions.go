@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // redemptionSuffixHex is how many hex digits separate two redemptions recorded
@@ -35,7 +36,7 @@ const redemptionSuffixHex = 8
 
 // RedemptionStampWidth is the width of a redemption's position. Exported
 // because the move that carries these rows builds one from a legacy row's id.
-const RedemptionStampWidth = store.TsWidth + 1 + redemptionSuffixHex
+const RedemptionStampWidth = schema.TsWidth + 1 + redemptionSuffixHex
 
 // Redemption is one unspent subgroup-invite redemption. `at` is unexported: a
 // caller that could name one could spend a redemption it never read, and the
@@ -83,7 +84,7 @@ func LatestRedemption(ctx context.Context, s *store.Store, userSub string) (Rede
 		return Redemption{}, false, nil
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.InviteRedemptions, Partition: userSub,
+		Entity: schema.InviteRedemptions, Partition: userSub,
 		Descending: true, Limit: 1,
 	})
 	if err != nil {
@@ -93,7 +94,7 @@ func LatestRedemption(ctx context.Context, s *store.Store, userSub string) (Rede
 		return Redemption{}, false, nil
 	}
 	return Redemption{
-		TargetGlob: items[0].Attrs[store.AttrRedemptionGlob],
+		TargetGlob: items[0].Attrs[schema.AttrRedemptionGlob],
 		IssuedBy:   items[0].Attrs["issued_by_sub"],
 		at:         items[0].Key.Sort,
 	}, true, nil
@@ -108,7 +109,7 @@ func SpendRedemption(ctx context.Context, s *store.Store, userSub string, r Rede
 		return false, err
 	}
 	spent, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Delete, Entity: store.InviteRedemptions, Key: key,
+		Op: objstore.Delete, Entity: schema.InviteRedemptions, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 	if err != nil {
@@ -125,10 +126,10 @@ func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, 
 		return objstore.Write{}, err
 	}
 	attrs := map[string]string{}
-	store.SetAttr(attrs, store.AttrRedemptionGlob, targetGlob)
-	store.SetAttr(attrs, "issued_by_sub", issuedBy)
+	schema.SetAttr(attrs, schema.AttrRedemptionGlob, targetGlob)
+	schema.SetAttr(attrs, "issued_by_sub", issuedBy)
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.InviteRedemptions, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.InviteRedemptions, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
 }

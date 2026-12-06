@@ -9,14 +9,14 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type routeReadFailure struct{ objstore.Store }
 
 func (s routeReadFailure) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Routes {
+	if q.Entity == schema.Routes {
 		return nil, errors.New("route read failed")
 	}
 	return s.Store.Query(ctx, q)
@@ -39,7 +39,7 @@ type routeGuardReadFailure struct {
 }
 
 func (s *routeGuardReadFailure) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Routes {
+	if q.Entity == schema.Routes {
 		s.reads++
 		if s.reads == 2 {
 			return nil, errors.New("route guard read failed")

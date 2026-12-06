@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a secret item carries. The three coordinate fields are NOT
@@ -45,20 +46,20 @@ const (
 // REFUSED: two secrets would address one item. resreg/entity.go sortKeyFor
 // makes the same refusal over the same three fields.
 func secretKey(scope SecretScope, scopeID, key string) (objstore.Key, error) {
-	return store.RoutdKey("secret", "scope_kind,scope_id,key", string(scope), scopeID, key)
+	return schema.RoutdKey("secret", "scope_kind,scope_id,key", string(scope), scopeID, key)
 }
 
 // secretScopePrefix is the leading fragment every one-scope read selects on.
 // The trailing separator keeps folder `a` from reaching folder `ab`.
 func secretScopePrefix(scope SecretScope, scopeID string) string {
-	return string(scope) + store.KeySep + scopeID + store.KeySep
+	return string(scope) + schema.KeySep + scopeID + schema.KeySep
 }
 
 // secretKeyOf reads the `key` back out of one item's coordinate. A coordinate
 // that does not split into three is a LOUD fault: a resolution reading it would
 // hand a container the wrong credential.
 func secretKeyOf(it objstore.Item) (string, error) {
-	parts := strings.Split(it.Key.Sort, store.KeySep)
+	parts := strings.Split(it.Key.Sort, schema.KeySep)
 	if len(parts) != 3 {
 		return "", fmt.Errorf("secret item %q splits into %d parts and its coordinate "+
 			"(scope_kind,scope_id,key) has 3", it.Key.Sort, len(parts))
@@ -69,7 +70,7 @@ func secretKeyOf(it objstore.Item) (string, error) {
 // secretsIn reads ONE scope's secrets, in key order.
 func secretsIn(ctx context.Context, s *store.Store, scope SecretScope, scopeID string) ([]objstore.Item, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Secrets, Partition: store.OwnerRoutd,
+		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: secretScopePrefix(scope, scopeID)},
 	})
 	if err != nil {
@@ -86,7 +87,7 @@ func secretUpsert(scope SecretScope, scopeID, key string,
 	if err != nil {
 		return objstore.Write{}, err
 	}
-	return objstore.Write{Op: objstore.Merge, Entity: store.Secrets, Key: k, Attrs: owned}, nil
+	return objstore.Write{Op: objstore.Merge, Entity: schema.Secrets, Key: k, Attrs: owned}, nil
 }
 
 // putSecret writes one upsert.
@@ -116,7 +117,7 @@ func secretDelete(scope SecretScope, scopeID, key string) (objstore.Write, error
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Delete, Entity: store.Secrets, Key: k,
+		Op: objstore.Delete, Entity: schema.Secrets, Key: k,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	}, nil
 }
@@ -144,7 +145,7 @@ func deleteSecret(ctx context.Context, s *store.Store, scope SecretScope, scopeI
 type SecretScope string
 
 const (
-	ScopeFolder SecretScope = store.SecretScopeFolder
+	ScopeFolder SecretScope = schema.SecretScopeFolder
 	ScopeUser   SecretScope = "user"
 
 	// ScopeMissing is AUDIT-ONLY: it never names a stored row; it is the third
@@ -263,7 +264,7 @@ func GetSecret(s *store.Store, scope SecretScope, scopeID, key string) (Secret, 
 		return Secret{}, err
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Secrets, Partition: store.OwnerRoutd,
+		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: k.Sort},
 	})
 	if err != nil {
@@ -325,7 +326,7 @@ func SecretKeysIn(s *store.Store, scope SecretScope, scopeID string) ([]SecretKe
 		return nil, errors.New("scope_id required")
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Secrets, Partition: store.OwnerRoutd,
+		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
 		Key:     objstore.KeyPredicate{Op: objstore.PrefixKey, Value: secretScopePrefix(scope, scopeID)},
 		Project: []string{attrSecCreatedAt},
 	})
@@ -362,7 +363,7 @@ func DeleteSecret(s *store.Store, scope SecretScope, scopeID, key string) error 
 // plaintextSecrets reads every item whose blob is NOT sealed: a partition read
 // and a filter, because no index answers a prefix test on attribute text.
 func plaintextSecrets(ctx context.Context, s *store.Store) ([]objstore.Item, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Secrets, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Secrets, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read secrets: %w", err)
 	}
@@ -404,7 +405,7 @@ func EncryptPlaintextSecrets(ctx context.Context, s *store.Store) (int, error) {
 			return 0, err
 		}
 		writes = append(writes, objstore.Write{
-			Op: objstore.Update, Entity: store.Secrets, Key: it.Key,
+			Op: objstore.Update, Entity: schema.Secrets, Key: it.Key,
 			Attrs: map[string]string{attrSecValue: sealed},
 		})
 	}
@@ -429,13 +430,13 @@ type ArchiveSecretRow struct {
 // does NOT decrypt (cmd/arizuko/README.md: SECRETS_KEY never enters the archive). The
 // coordinate order IS `ORDER BY scope_kind, scope_id, key`.
 func ExportSecretRows(ctx context.Context, s *store.Store) ([]ArchiveSecretRow, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Secrets, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Secrets, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read secrets: %w", err)
 	}
 	out := make([]ArchiveSecretRow, 0, len(items))
 	for _, it := range items {
-		parts := strings.Split(it.Key.Sort, store.KeySep)
+		parts := strings.Split(it.Key.Sort, schema.KeySep)
 		if len(parts) != 3 {
 			return nil, fmt.Errorf("secret item %q splits into %d parts and its coordinate "+
 				"(scope_kind,scope_id,key) has 3", it.Key.Sort, len(parts))
@@ -464,7 +465,7 @@ func ValidateAndImportSecrets(ctx context.Context, s *store.Store, rows []Archiv
 	}
 	for _, r := range rows {
 		owned := map[string]string{attrSecValue: r.Value}
-		store.SetAttr(owned, attrSecCreatedAt, r.CreatedAt)
+		schema.SetAttr(owned, attrSecCreatedAt, r.CreatedAt)
 		if err := putSecret(ctx, s, SecretScope(r.ScopeKind), r.ScopeID, r.Key, owned); err != nil {
 			return 0, fmt.Errorf("secret %s/%s/%s: %w", r.ScopeKind, r.ScopeID, r.Key, err)
 		}

@@ -10,8 +10,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -20,7 +20,7 @@ var errUserSecrets = errors.New("user secret read failed")
 type failUserSecrets struct{ objstore.Store }
 
 func (s failUserSecrets) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Secrets && strings.HasPrefix(q.Key.Value, "user"+store.KeySep) {
+	if q.Entity == schema.Secrets && strings.HasPrefix(q.Key.Value, "user"+schema.KeySep) {
 		return nil, errUserSecrets
 	}
 	return s.Store.Query(ctx, q)
@@ -291,9 +291,9 @@ func TestSecretRESTNoLeakOnDeny(t *testing.T) {
 func rawSecret(t *testing.T, d *DB, scope secrets.SecretScope, scopeID, key string) objstore.Item {
 	t.Helper()
 	items, err := d.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Secrets, Partition: store.OwnerRoutd,
+		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey,
-			Value: string(scope) + store.KeySep + scopeID + store.KeySep + key},
+			Value: string(scope) + schema.KeySep + scopeID + schema.KeySep + key},
 	})
 	if err != nil {
 		t.Fatalf("read secret %s/%s/%s: %v", scope, scopeID, key, err)

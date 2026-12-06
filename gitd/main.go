@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/githubapp"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func capsFor(token string) map[string]bool {
@@ -31,7 +32,7 @@ func main() {
 			// github_sources is routd's: gitd reads the sealed secret per
 			// delivery and never writes — registration is routd's REST/MCP face
 			// and the CLI. store.OpenOwner is the door.
-			st, err := store.OpenOwner(store.OwnerRoutd)
+			st, err := store.OpenOwner(schema.OwnerRoutd)
 			if err != nil {
 				slog.Error("routd store open failed", "err", err)
 				return nil, nil, err

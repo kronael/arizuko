@@ -29,6 +29,7 @@ import (
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type config struct {
@@ -961,7 +962,7 @@ func main() {
 	cfg.authSecret = coreCfg.AuthSecret
 	cfg.webDir = coreCfg.WebDir
 
-	stRoutd, err := store.OpenOwner(store.OwnerRoutd)
+	stRoutd, err := store.OpenOwner(schema.OwnerRoutd)
 	if err != nil {
 		slog.Error("open routd's store", "err", err)
 		os.Exit(1)

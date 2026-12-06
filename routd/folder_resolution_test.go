@@ -9,8 +9,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -23,11 +23,11 @@ type folderMessageReads struct {
 
 func (s *folderMessageReads) Query(ctx context.Context,
 	q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Messages && s.err != nil {
+	if q.Entity == schema.Messages && s.err != nil {
 		return nil, s.err
 	}
 	items, err := s.Store.Query(ctx, q)
-	if q.Entity == store.Messages {
+	if q.Entity == schema.Messages {
 		s.queries = append(s.queries, q)
 		s.rows += len(items)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // DB owns runed's tables. Every read and write is runstore's, embedded so this
@@ -32,11 +33,11 @@ type DB struct {
 // their OWNER, so it is the daemon that makes them; a reader dials and makes
 // nothing (store.OpenOwner).
 func Open() (*DB, error) {
-	h, err := store.Handle(store.OwnerRuned)
+	h, err := store.Handle(schema.OwnerRuned)
 	if err != nil {
 		return nil, err
 	}
-	if err := store.PrepareOwner(context.Background(), h, store.OwnerRuned, runstore.Entities...); err != nil {
+	if err := store.PrepareOwner(context.Background(), h, schema.OwnerRuned, runstore.Entities...); err != nil {
 		return nil, err
 	}
 	d := OpenOver(h)
@@ -55,7 +56,7 @@ func OpenOver(h objstore.Store) *DB {
 // OpenMem hands ONE test its own private namespace on the endpoint this process
 // dials, with runed's entities made in it. Close drops the namespace.
 func OpenMem() (*DB, error) {
-	h, release, err := store.TestOwner(store.OwnerRuned, runstore.Entities...)
+	h, release, err := store.TestOwner(schema.OwnerRuned, runstore.Entities...)
 	if err != nil {
 		return nil, err
 	}

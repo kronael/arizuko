@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -135,7 +136,7 @@ func TestStatusDeliveryReadRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, messages.DeliveryKey(core.MessageStatusPending, key))
+	old, ok, err := s.ItemAt(t.Context(), schema.MessageDelivery, messages.DeliveryKey(core.MessageStatusPending, key))
 	if err != nil || !ok {
 		t.Fatalf("pointer %v %v", ok, err)
 	}
@@ -156,7 +157,7 @@ type statusAckInterleave struct {
 
 func (s *statusAckInterleave) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, write := range writes {
-		if s.armed && write.Entity == store.MessageDelivery && write.Op == objstore.Delete {
+		if s.armed && write.Entity == schema.MessageDelivery && write.Op == objstore.Delete {
 			s.armed = false
 			if err := QueueStatus(ctx, store.NewOver(s.Store), s.msg, "new", "waiting"); err != nil {
 				return false, err
@@ -193,7 +194,7 @@ type statusQueueInterleave struct {
 func (s *statusQueueInterleave) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	if s.armed {
 		for _, w := range writes {
-			if w.Entity == store.Messages && w.Attrs["status_revision"] != "" {
+			if w.Entity == schema.Messages && w.Attrs["status_revision"] != "" {
 				s.armed = false
 				if err := MarkDelivered(ctx, store.NewOver(s.Store), s.msg, "platform"); err != nil {
 					return false, err

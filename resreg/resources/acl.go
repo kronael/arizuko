@@ -4,8 +4,8 @@ import (
 	"reflect"
 
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // ACLRow mirrors the acl entity: the six-field grant is its coordinate and the
@@ -95,7 +95,7 @@ func init() {
 		// and a denial of the same call, and `params` and `predicate` each
 		// narrow a row to a subset of it.
 		EntitySortKey: []string{"Principal", "Action", "Scope", "Params", "Predicate", "Effect"},
-		EntityKeySep:  store.KeySep,
+		EntityKeySep:  schema.KeySep,
 		Endpoints:     ACLEndpoints,
 		MCPDoc:        ACLMCPDoc,
 		MCPArgs:       ACLMCPArgs,

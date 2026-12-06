@@ -190,4 +190,4 @@ The watchdog prunes sent-message entries older than 10 minutes. Graceful HTTP sh
 Grep `slack auth.test failed`, `channel heartbeat failed`, `Automatic retries stopped`, and `ack mark: record failed`.
 
 Sources: [entry point](main.go), [Slack API and watchdog](bot.go), [webhooks](server.go),
-[shared retention](../chanlib/inbound.go), [store reach](../store/owner_reach.go).
+[shared retention](../chanlib/inbound.go), [store reach](../store/schema/owner_reach.go).

@@ -28,7 +28,7 @@ import (
 	"github.com/kronael/arizuko/googd/googstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/runed/runstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const storeUsage = "arizuko store [-i instance] enroll [snapshot-dir]"
@@ -169,8 +169,8 @@ func enroll(dataDir, acct string, dst map[string]string, m *manager, w io.Writer
 		return nil, err
 	}
 	var rows []row
-	for _, daemon := range slices.Sorted(maps.Keys(store.StoreReach)) {
-		prefixes := store.StoreReach[daemon]
+	for _, daemon := range slices.Sorted(maps.Keys(schema.StoreReach)) {
+		prefixes := schema.StoreReach[daemon]
 		if len(prefixes) == 0 {
 			continue
 		}
@@ -258,13 +258,13 @@ func signedCheck(c *dynamodb.Client, prefix string) error {
 
 func removalEntities(owner string) []string {
 	switch owner {
-	case store.OwnerAuthd:
+	case schema.OwnerAuthd:
 		return append(slices.Clone(authstore.Entities), audit.Entity)
-	case store.OwnerRoutd, store.OwnerOnbod:
-		entities := slices.Clone(store.EntitiesByOwner[owner])
-		return append(entities, store.ScopeEntity, audit.Entity)
-	case store.OwnerRuned:
-		return append(slices.Clone(runstore.Entities), store.ScopeEntity, audit.Entity)
+	case schema.OwnerRoutd, schema.OwnerOnbod:
+		entities := slices.Clone(schema.EntitiesByOwner[owner])
+		return append(entities, schema.ScopeEntity, audit.Entity)
+	case schema.OwnerRuned:
+		return append(slices.Clone(runstore.Entities), schema.ScopeEntity, audit.Entity)
 	case "googd":
 		return append(slices.Clone(chanstore.Entities), googstore.PollEntity)
 	case "emaid":
@@ -312,8 +312,8 @@ func deleteStore(dataDir, account string, m *manager) error {
 		prefixes []string
 	}
 	var owners []owner
-	for _, daemon := range slices.Sorted(maps.Keys(store.StoreReach)) {
-		prefixes := store.StoreReach[daemon]
+	for _, daemon := range slices.Sorted(maps.Keys(schema.StoreReach)) {
+		prefixes := schema.StoreReach[daemon]
 		if len(prefixes) == 0 {
 			continue
 		}
@@ -358,7 +358,7 @@ func deleteStore(dataDir, account string, m *manager) error {
 func inventory(src *dynamodb.Client) ([]types.TableDescription, error) {
 	ctx := context.Background()
 	owners := map[string]bool{}
-	for _, prefixes := range store.StoreReach {
+	for _, prefixes := range schema.StoreReach {
 		for _, p := range prefixes {
 			owners[p] = true
 		}

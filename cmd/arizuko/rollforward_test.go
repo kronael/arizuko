@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // wedgeRoutd runs an apply that writes and then fails, and answers the
@@ -26,13 +27,13 @@ import (
 func wedgeRoutd(t *testing.T, stores map[string]*store.Store) string {
 	t.Helper()
 	rule := objstore.Write{
-		Op: objstore.Put, Entity: store.NetworkRules,
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: "corp/eng" + store.KeySep + "dup.example.com"},
+		Op: objstore.Put, Entity: schema.NetworkRules,
+		Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: "corp/eng" + schema.KeySep + "dup.example.com"},
 		Attrs: map[string]string{"created_at": "2026-11-22T00:00:00.000000000Z"},
 	}
 	interrupted := errors.New("interrupted after its first write")
 	_, err := objstore.Replace(context.Background(), stores[resreg.SubsystemRoutd].Obj(),
-		store.OwnerScope(resreg.SubsystemRoutd), "", objstore.Claim{Intent: "apply routd lost-work"},
+		schema.OwnerScope(resreg.SubsystemRoutd), "", objstore.Claim{Intent: "apply routd lost-work"},
 		func(ctx context.Context, rp *objstore.Replacer) error {
 			if _, err := rp.Write(ctx, rule); err != nil {
 				return err
@@ -54,7 +55,7 @@ func wedgeRoutd(t *testing.T, stores map[string]*store.Store) string {
 // assertion about the claim cannot agree with a bug in the protocol that sets it.
 func scopeHolder(t *testing.T, stores map[string]*store.Store) string {
 	t.Helper()
-	sc := store.OwnerScope(resreg.SubsystemRoutd)
+	sc := schema.OwnerScope(resreg.SubsystemRoutd)
 	items, err := stores[resreg.SubsystemRoutd].Obj().Query(t.Context(), objstore.Query{
 		Entity: sc.Entity, Partition: sc.Key.Partition,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: sc.Key.Sort},

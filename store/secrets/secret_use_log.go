@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // secretUsePartition is the one partition every use lives in.
@@ -66,7 +67,7 @@ func secretUseKey(id string) objstore.Key {
 // at core.TS's fixed width, plus the suffix that makes two uses in one
 // nanosecond two items.
 func newSecretUseID(at time.Time) string {
-	var b [store.SecretUseSuffixHex / 2]byte
+	var b [schema.SecretUseSuffixHex / 2]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		panic("store: crypto/rand: " + err.Error())
 	}
@@ -82,14 +83,14 @@ func secretUseWrite(id string, r SecretUseRow) objstore.Write {
 		attrUseScope:  r.Scope,
 		attrUseStatus: r.Status,
 	}
-	store.SetAttr(attrs, attrUseSpawnID, r.SpawnID)
-	store.SetAttr(attrs, attrUseCallerSub, r.CallerSub)
-	store.SetAttr(attrs, attrUseFolder, r.Folder)
+	schema.SetAttr(attrs, attrUseSpawnID, r.SpawnID)
+	schema.SetAttr(attrs, attrUseCallerSub, r.CallerSub)
+	schema.SetAttr(attrs, attrUseFolder, r.Folder)
 	if r.LatencyMS != 0 {
 		attrs[attrUseLatency] = strconv.FormatInt(r.LatencyMS, 10)
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.SecretUseLog, Key: secretUseKey(id), Attrs: attrs,
+		Op: objstore.Put, Entity: schema.SecretUseLog, Key: secretUseKey(id), Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}
 }

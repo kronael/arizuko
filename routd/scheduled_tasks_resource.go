@@ -22,8 +22,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -176,7 +176,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		default:
 
 			if status == "" && nextRun != "" &&
-				(task.Status == core.TaskCompleted || task.Status == store.TaskStatusFiring) {
+				(task.Status == core.TaskCompleted || task.Status == schema.TaskStatusFiring) {
 				status = core.TaskActive
 			}
 			err = tasks.PatchTaskInto(s.db.Store, x.Writes, taskID, status, nextRun, gone)

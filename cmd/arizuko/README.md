@@ -212,4 +212,4 @@ The CLI has no daemon poll loop or automatic restart policy.
 
 Sources: [dispatch and paths](main.go), [instance arguments](instance_args.go), [send timers](send.go),
 [talk config](talk_config.go), [store enrollment](extenddb.go),
-[owner reach](../../store/owner_reach.go).
+[owner reach](../../store/schema/owner_reach.go).

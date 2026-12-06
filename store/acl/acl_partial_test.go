@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -40,11 +40,11 @@ func TestACLReadRefusesToReturnAPartialPolicy(t *testing.T) {
 	// is the one item ACLRowsFor's prefix read still reaches and cannot read.
 	deny := aclKeyOf(t, core.ACLRow{
 		Principal: "google:alice", Action: "mcp:send", Scope: "atlas/secret", Effect: "deny"})
-	short := strings.Join([]string{"google:alice", "mcp:send", "atlas/secret", "", "deny"}, store.KeySep)
+	short := strings.Join([]string{"google:alice", "mcp:send", "atlas/secret", "", "deny"}, schema.KeySep)
 	if err := s.WriteEntities(context.Background(), nil,
-		objstore.Write{Op: objstore.Delete, Entity: store.ACL, Key: deny},
-		objstore.Write{Op: objstore.Put, Entity: store.ACL,
-			Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: short},
+		objstore.Write{Op: objstore.Delete, Entity: schema.ACL, Key: deny},
+		objstore.Write{Op: objstore.Put, Entity: schema.ACL,
+			Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: short},
 			Attrs: map[string]string{attrACLGrantOption: "0"}},
 	); err != nil {
 		t.Fatal(err)

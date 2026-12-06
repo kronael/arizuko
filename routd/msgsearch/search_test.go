@@ -9,8 +9,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 var at = time.Date(2026, 9, 13, 8, 0, 0, 0, time.UTC)
@@ -19,7 +19,7 @@ func row(id, chat, sender, content string, minute int) feeds.ScannedMessage {
 	ts := at.Add(time.Duration(minute) * time.Minute)
 	return feeds.ScannedMessage{
 		ChatJID:   chat,
-		Sort:      store.MsgStamp(core.TS(ts), id),
+		Sort:      schema.MsgStamp(core.TS(ts), id),
 		Timestamp: ts,
 		Sender:    sender,
 		Content:   content,

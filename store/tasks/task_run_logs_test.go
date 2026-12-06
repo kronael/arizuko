@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -99,7 +100,7 @@ func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	storetest.Seed(t, s, store.TaskRunLogs, key, map[string]string{"task_id": "t1", "status": "error"})
+	storetest.Seed(t, s, schema.TaskRunLogs, key, map[string]string{"task_id": "t1", "status": "error"})
 
 	since := time.Now().Add(-24 * time.Hour)
 	got, err := FailedRunsSince(ctx, s, since, 1000)

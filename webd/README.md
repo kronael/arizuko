@@ -294,7 +294,7 @@ Operator `proxyd_routes.*` tools forward to proxyd; no cold-tier resource is own
 Tests cover handlers and frame behavior with stubs. `browser_test.go` (build tag `browser`) runs the chat page in Chrome: one progress line per turn, replaced on an edit, removed on `delete`, and equal to the active snapshot after a reconnect or a reload. No test covers edge SSE buffering.
 
 Sources: [boot and env](main.go), [mux and auth](server.go), [hub](hub.go), [turn streams](turn.go),
-[MCP route forwarding](routes_mcp.go), [store reach](../store/owner_reach.go).
+[MCP route forwarding](routes_mcp.go), [store reach](../store/schema/owner_reach.go).
 
 ## Mounted route patterns
 

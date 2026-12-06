@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -52,7 +52,7 @@ func TestModelPauseOrderedCommandKeepsInput(t *testing.T) {
 	pauseInput(t, db, "web:a", "command", "u", "/new", now.Add(3*time.Second))
 	processPauseChat(t, l, "web:a")
 	question, ok := turns.TurnContextOf(db.Store, "question")
-	if !ok || question.State != store.TurnPendingRetry || question.RetryCount != 0 ||
+	if !ok || question.State != schema.TurnPendingRetry || question.RetryCount != 0 ||
 		!strings.HasSuffix(db.GetAgentCursor("web:a"), "command") {
 		t.Fatalf("command lost waiting input: %+v", question)
 	}
@@ -277,7 +277,7 @@ func TestDeferredInputOrderWaitsForPeriodicReplay(t *testing.T) {
 		}
 	}
 	tc, ok := turns.TurnContextOf(db.Store, "held")
-	if !ok || tc.State != store.TurnPendingRetry || len(p.runs) != 0 {
+	if !ok || tc.State != schema.TurnPendingRetry || len(p.runs) != 0 {
 		t.Fatalf("held turn: %+v runs=%d", tc, len(p.runs))
 	}
 	if strings.Contains(logs.String(), "level=ERROR") || strings.Contains(logs.String(), "Automatic retries stopped") {

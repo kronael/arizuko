@@ -8,10 +8,10 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -138,7 +138,7 @@ func TestRegisterGroup_RollsBackOnlyWhatItCreated(t *testing.T) {
 	}
 	// Make the route insert fail the way it fails in production: the store
 	// cannot answer for that entity.
-	dropEntity(t, d, store.Routes)
+	dropEntity(t, d, schema.Routes)
 
 	const jid = "telegram:group/77"
 	if err := srv.registerGroup(jid, core.Group{Folder: "acme"}); err == nil {
@@ -162,7 +162,7 @@ func TestRegisterGroup_RollbackLeavesAnOperatorDeny(t *testing.T) {
 	if err := acl.PutACLRow(d.Store, deny); err != nil {
 		t.Fatal(err)
 	}
-	dropEntity(t, d, store.Routes)
+	dropEntity(t, d, schema.Routes)
 
 	if err := srv.registerGroup("telegram:group/77", core.Group{Folder: "acme"}); err == nil {
 		t.Fatal("the route insert reported success")

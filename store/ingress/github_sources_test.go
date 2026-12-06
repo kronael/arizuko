@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -183,7 +184,7 @@ func storedGitHubSecret(t *testing.T, s *store.Store, source string) string {
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.GitHubSources, Partition: store.OwnerRoutd,
+		Entity: schema.GitHubSources, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -270,7 +271,7 @@ func TestGitHubSourceRemoveLegacyKeepsSourceAndRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: store.GitHubSources, Key: key, Remove: []string{attrGHTargetFolder, attrGHRouteIDs},
+		Op: objstore.Update, Entity: schema.GitHubSources, Key: key, Remove: []string{attrGHTargetFolder, attrGHRouteIDs},
 	}}); err != nil {
 		t.Fatal(err)
 	}

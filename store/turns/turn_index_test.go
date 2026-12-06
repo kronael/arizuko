@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -22,18 +23,18 @@ func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 	}
 	write := func(id string, attrs map[string]string) {
 		t.Helper()
-		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts,
-			Key: objstore.Key{Partition: store.OwnerRoutd, Sort: id}, Attrs: attrs}); err != nil {
+		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts,
+			Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: id}, Attrs: attrs}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	write("0", map[string]string{store.AttrTurnState: store.TurnPendingRetry, "next_attempt_at": core.TS(now.Add(-time.Second))})
-	write("1", map[string]string{store.AttrTurnState: store.TurnPendingRetry, "next_attempt_at": core.TS(now.Add(time.Hour))})
+	write("0", map[string]string{schema.AttrTurnState: schema.TurnPendingRetry, "next_attempt_at": core.TS(now.Add(-time.Second))})
+	write("1", map[string]string{schema.AttrTurnState: schema.TurnPendingRetry, "next_attempt_at": core.TS(now.Add(time.Hour))})
 	write("2", map[string]string{"status_owed": "running"})
 	if err := SetRunReturned(s, "3", ""); err != nil {
 		t.Fatal(err)
 	}
-	write("4", map[string]string{store.AttrTurnStartedAt: core.TS(now.Add(-2 * time.Hour))})
+	write("4", map[string]string{schema.AttrTurnStartedAt: core.TS(now.Add(-2 * time.Hour))})
 	c := &storetest.ReadCounter{Store: raw}
 	reader := store.NewOver(c)
 	for _, read := range []struct {
@@ -56,10 +57,10 @@ func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 	if n, err := SweepExpiredRunning(reader, time.Hour); err != nil || n != 1 || c.Rows > 44 {
 		t.Fatalf("expiry=%d err=%v rows=%d", n, err, c.Rows)
 	}
-	if err := SetTurnState(s, "0", store.TurnDone); err != nil {
+	if err := SetTurnState(s, "0", schema.TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetTurnState(s, "3", store.TurnDone); err != nil {
+	if err := SetTurnState(s, "3", schema.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := TurnContextOf(s, "2")
@@ -84,9 +85,9 @@ func TestTurnHistoryReadsOnlyWindow(t *testing.T) {
 		if i == 0 {
 			at = now
 		}
-		if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Put, Entity: store.TurnArchive,
-			Key: objstore.Key{Partition: store.OwnerRoutd, Sort: fmt.Sprint(i)}, Attrs: map[string]string{
-				store.AttrTurnStartedAt: core.TS(at), store.AttrTurnState: store.TurnDone,
+		if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Put, Entity: schema.TurnArchive,
+			Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: fmt.Sprint(i)}, Attrs: map[string]string{
+				schema.AttrTurnStartedAt: core.TS(at), schema.AttrTurnState: schema.TurnDone,
 			}}); err != nil {
 			t.Fatal(err)
 		}
@@ -107,8 +108,8 @@ type expiryRace struct {
 func (r *expiryRace) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	if !r.fired {
 		r.fired = true
-		if err := r.other.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts,
-			Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "race"}, Attrs: map[string]string{store.AttrTurnStartedAt: core.NowTS()}}); err != nil {
+		if err := r.other.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts,
+			Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "race"}, Attrs: map[string]string{schema.AttrTurnStartedAt: core.NowTS()}}); err != nil {
 			return false, err
 		}
 	}
@@ -116,16 +117,16 @@ func (r *expiryRace) GuardedBatch(ctx context.Context, checks []objstore.Check, 
 }
 func TestExpiryKeepsConcurrentRestart(t *testing.T) {
 	s, raw := openTurnRaw(t)
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.TurnContexts,
-		Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "race"}, Attrs: map[string]string{
-			store.AttrTurnState: store.TurnRunning, store.AttrTurnStartedAt: core.TS(time.Now().Add(-2 * time.Hour)),
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.TurnContexts,
+		Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "race"}, Attrs: map[string]string{
+			schema.AttrTurnState: schema.TurnRunning, schema.AttrTurnStartedAt: core.TS(time.Now().Add(-2 * time.Hour)),
 		}}); err != nil {
 		t.Fatal(err)
 	}
 	reader := store.NewOver(&expiryRace{Store: raw, other: s})
 	n, err := SweepExpiredRunning(reader, time.Hour)
 	tc, _ := TurnContextOf(s, "race")
-	if err != nil || n != 0 || tc.State != store.TurnRunning {
+	if err != nil || n != 0 || tc.State != schema.TurnRunning {
 		t.Fatalf("fresh turn expired: n=%d err=%v turn=%+v", n, err, tc)
 	}
 }
@@ -133,10 +134,10 @@ func TestExpiryKeepsConcurrentRestart(t *testing.T) {
 func TestTurnIndexMigrationPreservesLegacyWork(t *testing.T) {
 	s, raw := openTurnRaw(t)
 	now := time.Now()
-	for _, entity := range []string{store.TurnContexts, store.TurnArchive} {
+	for _, entity := range []string{schema.TurnContexts, schema.TurnArchive} {
 		ok, err := raw.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: entity,
-			Key: objstore.Key{Partition: store.OwnerRoutd, Sort: entity}, Attrs: map[string]string{
-				store.AttrTurnState: store.TurnPendingRetry, "next_attempt_at": core.TS(now), store.AttrTurnStartedAt: core.TS(now),
+			Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: entity}, Attrs: map[string]string{
+				schema.AttrTurnState: schema.TurnPendingRetry, "next_attempt_at": core.TS(now), schema.AttrTurnStartedAt: core.TS(now),
 			}}})
 		if err != nil || !ok {
 			t.Fatalf("seed legacy: %v %v", ok, err)

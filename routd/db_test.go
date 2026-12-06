@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The chats row carries four independent pins — is_group, agent_cursor,
@@ -28,7 +29,7 @@ func TestChatUpsertsPreserveTheOtherColumns(t *testing.T) {
 	if err := chats.SetStickyTopic(db.Store, jid, "billing"); err != nil {
 		t.Fatal(err)
 	}
-	if err := chats.SetAgentCursor(db.Store, jid, store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1")); err != nil {
+	if err := chats.SetAgentCursor(db.Store, jid, schema.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1")); err != nil {
 		t.Fatal(err)
 	}
 	if err := chats.SetChatIsGroup(db.Store, jid, true); err != nil {
@@ -42,7 +43,7 @@ func TestChatUpsertsPreserveTheOtherColumns(t *testing.T) {
 	if topic != "billing" {
 		t.Errorf("sticky_topic = %q, want billing — a later upsert cleared it", topic)
 	}
-	if got := db.GetAgentCursor(jid); got != store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1") {
+	if got := db.GetAgentCursor(jid); got != schema.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1") {
 		t.Errorf("agent_cursor = %q, want the value set — a later upsert cleared it", got)
 	}
 	isGroup, err := chats.ChatIsGroup(db.Store, jid)

@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -32,7 +33,7 @@ func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
 	if got, err := store.NewOver(c).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 || c.Rows != 0 {
 		t.Fatalf("future %v rows=%d %v", got, c.Rows, err)
 	}
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{store.AttrTurnState: store.TurnRunning, store.AttrTurnRunReturned: store.FlagSet}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.TurnContexts, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{schema.AttrTurnState: schema.TurnRunning, schema.AttrTurnRunReturned: schema.FlagSet}}); err != nil {
 		t.Fatal(err)
 	}
 	next := open
@@ -57,9 +58,9 @@ func TestControlWorkWakesOnInputAndRouting(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 	for _, w := range []objstore.Write{
-		{Op: objstore.Put, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "chat"}, Attrs: map[string]string{store.AttrChatAgentCursor: store.MsgStamp(core.TS(time.Now()), "one")}},
-		{Op: objstore.Put, Entity: store.Routes, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "route"}, Attrs: map[string]string{"match": "platform=web", "target": "a"}},
-		{Op: objstore.Put, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "a"}, Attrs: map[string]string{"name": "a"}},
+		{Op: objstore.Put, Entity: schema.Chats, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "chat"}, Attrs: map[string]string{schema.AttrChatAgentCursor: schema.MsgStamp(core.TS(time.Now()), "one")}},
+		{Op: objstore.Put, Entity: schema.Routes, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "route"}, Attrs: map[string]string{"match": "platform=web", "target": "a"}},
+		{Op: objstore.Put, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "a"}, Attrs: map[string]string{"name": "a"}},
 	} {
 		if err := s.WriteEntities(t.Context(), nil, w); err != nil {
 			t.Fatal(err)
@@ -80,7 +81,7 @@ type controlWorkHydrate struct {
 }
 
 func (r *controlWorkHydrate) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.RoutdWork && r.hook != nil {
+	if q.Entity == schema.RoutdWork && r.hook != nil {
 		fn := r.hook
 		r.hook = nil
 		fn()
@@ -112,7 +113,7 @@ func TestControlWorkCoalescesBatch(t *testing.T) {
 	defer s.Close()
 	var writes []objstore.Write
 	for i := range 40 {
-		writes = append(writes, objstore.Write{Op: objstore.Put, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: fmt.Sprint(i)}, Attrs: map[string]string{"name": "group"}})
+		writes = append(writes, objstore.Write{Op: objstore.Put, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: fmt.Sprint(i)}, Attrs: map[string]string{"name": "group"}})
 	}
 	if err := s.WriteEntities(t.Context(), nil, writes...); err != nil {
 		t.Fatal(err)
@@ -136,7 +137,7 @@ func TestInterruptTurnKeepsConcurrentCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &onboardingRace{Store: s.Obj(), fire: func(context.Context) error { return SetTurnState(s, "probe", store.TurnDone) }}
+	r := &onboardingRace{Store: s.Obj(), fire: func(context.Context) error { return SetTurnState(s, "probe", schema.TurnDone) }}
 	ok, err := InterruptTurn(t.Context(), store.NewOver(r), tc, nil, TurnControlState{Phase: "probe", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID})
 	if err != nil || ok {
 		t.Fatalf("stale interruption %v %v", ok, err)

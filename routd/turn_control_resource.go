@@ -10,7 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 )
@@ -60,7 +60,7 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 	if err != nil {
 		return nil, err
 	}
-	running = slices.DeleteFunc(running, func(tc TurnContext) bool { return tc.State != store.TurnPendingRetry })
+	running = slices.DeleteFunc(running, func(tc TurnContext) bool { return tc.State != schema.TurnPendingRetry })
 	switch x.Action {
 	case resreg.ActionList:
 		rows := []resources.TurnControlRow{}

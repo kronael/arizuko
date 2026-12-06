@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 
 	"github.com/kronael/arizuko/core"
@@ -121,7 +122,7 @@ func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
-			Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, "test", "test"),
+			Op: objstore.Put, Entity: schema.Routes, Key: key, Attrs: routeAttrs(r, "test", "test"),
 		}}); err != nil {
 			t.Fatalf("seed %q: %v", r.Target, err)
 		}
@@ -135,7 +136,7 @@ func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
 
 	// Both rules survive. This is the assertion that would have caught L364:
 	// the old code left the table one rule short and said nothing.
-	items, err := s.Obj().Query(t.Context(), objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(t.Context(), objstore.Query{Entity: schema.Routes, Partition: schema.OwnerRoutd})
 	if err != nil {
 		t.Fatal(err)
 	}

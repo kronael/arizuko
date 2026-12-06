@@ -16,7 +16,7 @@ import (
 	"github.com/kronael/arizuko/dashd/dashstore"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -239,7 +239,7 @@ func truncate64(s string) string {
 
 func (d *dash) tasksViaRoutd(ctx context.Context) ([]resources.ScheduledTasksRow, error) {
 	var tasks []resources.ScheduledTasksRow
-	_, err := objstore.ReadConsistent(ctx, d.routd, store.OwnerScope(store.OwnerRoutd),
+	_, err := objstore.ReadConsistent(ctx, d.routd, schema.OwnerScope(schema.OwnerRoutd),
 		func(ctx context.Context) error {
 			var err error
 			tasks, err = d.loadTasks(ctx)

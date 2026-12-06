@@ -80,10 +80,10 @@ Standalone defaults also differ for `teled`, `discd` and `emaid`.
 | [webd](webd/README.md)               | Web chat, SSE, route-token chat/hooks and the HTTP MCP surface.                        | `routd.*`                       | proxyd forwards to `http://webd:8080`; routd delivers through its channel API. [entry](webd/main.go#L34).                                                                            |
 | [whapd](whapd/README.md)             | WhatsApp session, retained input and delivery ledgers in files.                        | No StoreReach entry/key.        | Baileys receives WhatsApp events; routd calls `http://whapd:8080`; dashd proxies pairing controls. [entry](whapd/src/main.ts#L45), [fragment](template/services/whapd/whapd.yml#L8). |
 | [egress](egress/README.md)           | One turn's HTTP/CONNECT allowlist and client-IP check.                                 | No store.                       | Guest uses its tap's host address, default port `3128`; runed starts/kills the process, outside Compose service discovery. [launch](runed/vmnet.go#L231).                            |
-| [arizuko CLI](cmd/arizuko/README.md) | Instance files, package installation and operator row mutations.                       | `authd.*`, `onbod.*`, `routd.*` | Host operator invokes the binary; local store access and HTTP to daemons. [commands](cmd/arizuko/main.go#L34), [reach](store/owner_reach.go#L34).                                    |
+| [arizuko CLI](cmd/arizuko/README.md) | Instance files, package installation and operator row mutations.                       | `authd.*`, `onbod.*`, `routd.*` | Host operator invokes the binary; local store access and HTTP to daemons. [commands](cmd/arizuko/main.go#L34), [reach](store/schema/owner_reach.go#L34).                             |
 | [ant](ant/README.md)                 | Prompt execution, harness sessions, hooks and outcome submission.                      | No direct store access.         | guest-init starts ant with JSON stdin; Claude, Codex or pi uses MCP at `/run/ipc/gated.sock`. [runtime](ant/src/index.ts#L16), [harness selection](ant/src/backend.ts#L137).         |
 
-Sources: [complete store reach](store/owner_reach.go#L18-L34),
+Sources: [complete store reach](store/schema/owner_reach.go#L18-L34),
 [Compose services](compose/compose.go#L861-L875),
 [standalone ports](teled/main.go#L102), [Discord port](discd/main.go#L97),
 [email port](emaid/main.go#L80), [public entry](compose/compose.go#L1005).
@@ -154,8 +154,8 @@ creates nothing. Libraries contribute declarations or writes, not namespaces.
 A group removal purges scoped rows and files through an explicit containment
 walk; there are no database cascades.
 
-Sources: [entity declarations](store/entities.go#L17-L173),
-[owner preparation](store/served.go#L15-L60), [version markers](store/scopes.go#L219),
+Sources: [entity declarations](store/schema/entities.go#L12-L121),
+[owner preparation](store/served.go#L15-L60), [version markers](store/schema/scopes.go#L21),
 [runed entities](runed/runstore/runstore.go#L18-L29),
 [authd entities](authd/authstore/authstore.go#L25-L48),
 [adapter entities](chanlib/chanstore/chanstore.go#L34-L54),

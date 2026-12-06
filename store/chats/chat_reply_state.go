@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a reply-state item carries. `jid` and `topic` are the
@@ -49,12 +50,12 @@ func ReplyStateKey(jid, topic string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("reply state carries no jid, which is half its "+
 			"coordinate (topic %q)", topic)
 	}
-	return store.RoutdKey("reply state", "jid,topic", jid, topic)
+	return schema.RoutdKey("reply state", "jid,topic", jid, topic)
 }
 
 // replyStateCoord splits a sort key back into (jid, topic).
 func replyStateCoord(sortKey string) (jid, topic string, err error) {
-	jid, topic, ok := strings.Cut(sortKey, store.KeySep)
+	jid, topic, ok := strings.Cut(sortKey, schema.KeySep)
 	if !ok {
 		return "", "", fmt.Errorf("reply state %q does not split into (jid, topic)", sortKey)
 	}
@@ -67,7 +68,7 @@ func replyStateItem(ctx context.Context, s *store.Store, jid, topic string) (obj
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
-	return s.ItemAt(ctx, store.ChatReplyState, key)
+	return s.ItemAt(ctx, schema.ChatReplyState, key)
 }
 
 // LastReplyID answers the message a reply into (jid, topic) threads onto.
@@ -90,14 +91,14 @@ func SetLastReply(s *store.Store, jid, topic, replyID, folder string) error {
 		return err
 	}
 	anchor := map[string]string{}
-	store.SetAttr(anchor, attrReplyLastID, replyID)
+	schema.SetAttr(anchor, attrReplyLastID, replyID)
 	born := map[string]string{}
-	store.SetAttr(born, store.AttrReplyEngagedFolder, folder)
+	schema.SetAttr(born, schema.AttrReplyEngagedFolder, folder)
 	if len(anchor) == 0 && len(born) == 0 {
 		return nil
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.ChatReplyState, Key: key, Attrs: anchor, Init: born,
+		Op: objstore.Merge, Entity: schema.ChatReplyState, Key: key, Attrs: anchor, Init: born,
 	}); err != nil {
 		return fmt.Errorf("record the reply anchor of %s#%s: %w", jid, topic, err)
 	}
@@ -133,21 +134,21 @@ func bumpEngagement(ctx context.Context, s *store.Store, jid, topic, folder stri
 		remove = append(remove, attrReplyDisengagedAt)
 	}
 	if until.IsZero() {
-		remove = append(remove, store.AttrReplyEngagedUntil)
+		remove = append(remove, schema.AttrReplyEngagedUntil)
 	} else {
-		attrs[store.AttrReplyEngagedUntil] = core.TS(until)
+		attrs[schema.AttrReplyEngagedUntil] = core.TS(until)
 	}
 	// The merge and the removal are ONE write, so an ended window and its
 	// folder land together (five separate writes cost BUGS O1). An EMPTY
 	// folder un-claims the window: leaving the attribute alone would let the
 	// previous folder keep a window an operator just released.
 	if folder == "" {
-		remove = append(remove, store.AttrReplyEngagedFolder)
+		remove = append(remove, schema.AttrReplyEngagedFolder)
 	} else {
-		attrs[store.AttrReplyEngagedFolder] = folder
+		attrs[schema.AttrReplyEngagedFolder] = folder
 	}
 	writes := append([]objstore.Write{{
-		Op: objstore.Merge, Entity: store.ChatReplyState, Key: key, Attrs: attrs, Remove: remove,
+		Op: objstore.Merge, Entity: schema.ChatReplyState, Key: key, Attrs: attrs, Remove: remove,
 	}}, also...)
 	if err := s.WriteEntities(ctx, nil, writes...); err != nil {
 		return fmt.Errorf("move the engagement window on %s#%s: %w", jid, topic, err)
@@ -189,14 +190,14 @@ func RenewEngagement(s *store.Store, tc EngagementTurn, jid, topic, folder strin
 		return err
 	}
 	w := objstore.Write{
-		Op: objstore.Update, Entity: store.ChatReplyState, Key: key, Cond: cond,
-		Attrs:  map[string]string{store.AttrReplyEngagedUntil: core.TS(until)},
+		Op: objstore.Update, Entity: schema.ChatReplyState, Key: key, Cond: cond,
+		Attrs:  map[string]string{schema.AttrReplyEngagedUntil: core.TS(until)},
 		Remove: []string{attrReplyDisengagedAt},
 	}
 	if folder != "" {
-		w.Attrs[store.AttrReplyEngagedFolder] = folder
+		w.Attrs[schema.AttrReplyEngagedFolder] = folder
 	} else {
-		w.Remove = append(w.Remove, store.AttrReplyEngagedFolder)
+		w.Remove = append(w.Remove, schema.AttrReplyEngagedFolder)
 	}
 	if !exists {
 		w.Op = objstore.Put
@@ -217,7 +218,7 @@ func RenewEngagement(s *store.Store, tc EngagementTurn, jid, topic, folder strin
 		if err != nil {
 			return err
 		}
-		checks = append(checks, objstore.Check{Entity: store.ChatReplyState, Key: sourceKey, Cond: sourceCond})
+		checks = append(checks, objstore.Check{Entity: schema.ChatReplyState, Key: sourceKey, Cond: sourceCond})
 	}
 	// A concurrent disengage refuses renewal and leaves the explicit choice intact.
 	_, err = s.TryWriteEntities(ctx, checks, w)
@@ -281,8 +282,8 @@ func ReadEngagement(s *store.Store, jid, topic string) (Engagement, bool) {
 // than ownsFolder, which counts an empty target as everyone's.
 func LiveEngagements(s *store.Store, now time.Time) ([]Engagement, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.ChatReplyState, Partition: store.OwnerRoutd,
-		Where: []objstore.Cmp{{Attr: store.AttrReplyEngagedUntil, Op: objstore.Present}},
+		Entity: schema.ChatReplyState, Partition: schema.OwnerRoutd,
+		Where: []objstore.Cmp{{Attr: schema.AttrReplyEngagedUntil, Op: objstore.Present}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the engagement windows: %w", err)
@@ -306,8 +307,8 @@ func engagementFrom(sortKey string, attrs map[string]string, now time.Time) (Eng
 	if err != nil {
 		return Engagement{}, false
 	}
-	e := Engagement{JID: jid, Topic: topic, Folder: attrs[store.AttrReplyEngagedFolder]}
-	until, has := attrs[store.AttrReplyEngagedUntil]
+	e := Engagement{JID: jid, Topic: topic, Folder: attrs[schema.AttrReplyEngagedFolder]}
+	until, has := attrs[schema.AttrReplyEngagedUntil]
 	if !has {
 		return e, false
 	}

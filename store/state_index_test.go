@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type stateReadCounter struct {
@@ -30,24 +31,24 @@ type legacyTurnData struct{ objstore.Store }
 
 func (l legacyTurnData) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	rows, err := l.Store.Query(ctx, q)
-	if q.Entity == TurnContexts {
+	if q.Entity == schema.TurnContexts {
 		for i := range rows {
-			rows[i].Attrs[AttrTurnStartedAt] = "2020-01-01T00:00:00Z"
+			rows[i].Attrs[schema.AttrTurnStartedAt] = "2020-01-01T00:00:00Z"
 		}
 	}
 	return rows, err
 }
 func TestIndexUpdatePreservesUntouchedLegacyData(t *testing.T) {
 	s := openEntities(t)
-	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: TurnContexts,
-		Key: objstore.Key{Partition: OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{
-			AttrTurnState: TurnRunning, AttrTurnStartedAt: "2020-01-01T00:00:00.000000000Z",
+	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: schema.TurnContexts,
+		Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{
+			schema.AttrTurnState: schema.TurnRunning, schema.AttrTurnStartedAt: "2020-01-01T00:00:00.000000000Z",
 		}}}); err != nil || !ok {
 		t.Fatalf("seed: %v %v", ok, err)
 	}
 	legacy := NewOver(legacyTurnData{s.obj})
-	if err := legacy.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts,
-		Key: objstore.Key{Partition: OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{AttrTurnRunReturned: FlagSet}}); err != nil {
+	if err := legacy.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts,
+		Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{schema.AttrTurnRunReturned: schema.FlagSet}}); err != nil {
 		t.Fatal(err)
 	}
 }

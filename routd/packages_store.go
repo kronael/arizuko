@@ -16,8 +16,8 @@ import (
 
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // InstalledPackage is one installed_packages record. Manifest maps an asset
@@ -65,7 +65,7 @@ func (d *DB) PutInstalledPackage(p InstalledPackage) error {
 	setPkgAttr(attrs, groups.AttrPkgRevision, p.Revision)
 	setPkgAttr(attrs, groups.AttrPkgInstalledAt, p.InstalledAt)
 	err = d.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.InstalledPackages, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.InstalledPackages, Key: key, Attrs: attrs,
 	})
 	return err
 }
@@ -106,7 +106,7 @@ func (d *DB) InstalledPackage(folder, name string) (InstalledPackage, bool, erro
 		return InstalledPackage{}, false, err
 	}
 	items, err := d.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.InstalledPackages, Partition: store.OwnerRoutd,
+		Entity: schema.InstalledPackages, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -126,7 +126,7 @@ func (d *DB) InstalledPackage(folder, name string) (InstalledPackage, bool, erro
 // sorts before any group), then by name — the coordinate's own order.
 func (d *DB) InstalledPackages() ([]InstalledPackage, error) {
 	items, err := d.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.InstalledPackages, Partition: store.OwnerRoutd,
+		Entity: schema.InstalledPackages, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, err
@@ -151,7 +151,7 @@ func (d *DB) DeleteInstalledPackage(folder, name string) (bool, error) {
 		return false, err
 	}
 	return d.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Delete, Entity: store.InstalledPackages, Key: key,
+		Op: objstore.Delete, Entity: schema.InstalledPackages, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }

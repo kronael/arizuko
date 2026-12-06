@@ -19,7 +19,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/runed/runstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type folderRename struct{ Source, Destination string }
@@ -109,9 +109,9 @@ func (mapping renameMap) web(value string) string {
 }
 
 func renameEntities(owner string) ([]string, error) {
-	entities, ok := store.EntitiesByOwner[owner]
+	entities, ok := schema.EntitiesByOwner[owner]
 	if ok {
-		return append(slices.Clone(entities), store.ScopeEntity, audit.Entity), nil
+		return append(slices.Clone(entities), schema.ScopeEntity, audit.Entity), nil
 	}
 	switch owner {
 	case "runed":
@@ -387,39 +387,39 @@ func (mapping renameMap) matcher(raw, root string, params bool) (string, error) 
 
 func (mapping renameMap) row(owner, entity string, before objstore.Item, root string) (objstore.Item, error) {
 	after := objstore.Item{Key: before.Key, Attrs: maps.Clone(before.Attrs)}
-	if entity == audit.Entity || entity == store.SecretUseLog || entity == objstore.IndexEntity || entity == store.OnboardingWork || entity == store.RoutdWork {
+	if entity == audit.Entity || entity == schema.SecretUseLog || entity == objstore.IndexEntity || entity == schema.OnboardingWork || entity == schema.RoutdWork {
 		return after, nil
 	}
-	parts := strings.Split(before.Key.Sort, store.KeySep)
+	parts := strings.Split(before.Key.Sort, schema.KeySep)
 	arity := 0
 	switch entity {
-	case store.Groups:
+	case schema.Groups:
 		after.Key.Sort = mapping.folder(before.Key.Sort)
-	case store.Chats, store.Onboarding:
+	case schema.Chats, schema.Onboarding:
 		after.Key.Sort = mapping.identity(before.Key.Sort)
-	case store.Sessions, store.SystemMessages, store.TurnResults, store.NetworkRules, store.InstalledPackages:
+	case schema.Sessions, schema.SystemMessages, schema.TurnResults, schema.NetworkRules, schema.InstalledPackages:
 		arity = 2
 		if len(parts) == arity {
 			parts[0] = mapping.folder(parts[0])
 		}
-	case store.ChatReplyState, store.Inbound:
+	case schema.ChatReplyState, schema.Inbound:
 		arity = 2
 		if len(parts) == arity {
 			parts[0] = mapping.identity(parts[0])
 		}
-	case store.GroupWatchers:
+	case schema.GroupWatchers:
 		arity = 2
 		if len(parts) == arity {
 			parts[0] = mapping.folder(parts[0])
 			parts[1] = mapping.folder(parts[1])
 		}
-	case store.ACLMembership:
+	case schema.ACLMembership:
 		arity = 2
 		if len(parts) == arity {
 			parts[0] = mapping.principal(parts[0])
 			parts[1] = mapping.principal(parts[1])
 		}
-	case store.Routes:
+	case schema.Routes:
 		arity = 3
 		if len(parts) == arity {
 			parts[1] = mapping.folder(parts[1])
@@ -429,7 +429,7 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 				return after, err
 			}
 		}
-	case store.ACL:
+	case schema.ACL:
 		arity = 6
 		if len(parts) == arity {
 			parts[0] = mapping.principal(parts[0])
@@ -447,20 +447,20 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 				}
 			}
 		}
-	case store.Secrets:
+	case schema.Secrets:
 		arity = 3
-		if len(parts) == arity && parts[0] == store.SecretScopeFolder {
+		if len(parts) == arity && parts[0] == schema.SecretScopeFolder {
 			parts[1] = mapping.folder(parts[1])
 		}
-	case store.ProxydRoutes, store.WebRoutes:
+	case schema.ProxydRoutes, schema.WebRoutes:
 		after.Key.Sort = mapping.web(before.Key.Sort)
-	case store.Messages:
+	case schema.Messages:
 		after.Key.Partition = mapping.identity(before.Key.Partition)
-	case store.MessageFolders:
+	case schema.MessageFolders:
 		after.Key.Partition = mapping.identity(before.Key.Partition)
 	case runstore.SessionLog:
 		after.Key.Partition = mapping.folder(before.Key.Partition)
-	case store.TurnControl, store.RouteTokens, store.ScheduledTasks, store.PendingActions, store.GitHubSources, store.GDriveFiles, store.PaneSessions, store.Counters, store.UserProfiles, store.TaskRunLogs, store.TurnContexts, store.TurnArchive, store.MessageActivity, store.MessageDelivery, store.OnboardingGates, store.Invites, store.InviteRedemptions, store.ScopeEntity, runstore.Spawns, authstore.SigningKeys, authstore.SigningKeySlot, authstore.AuthUsers, authstore.OAuthIdentities, authstore.RefreshTokens, authstore.RefreshFamilies, chanstore.OutboundDedup, chanstore.InboundPending, chanstore.FileURL, chanstore.AckMark, emaistore.EmailThreads, emaistore.EmailMsgIDs, discstore.InboundCursors,
+	case schema.TurnControl, schema.RouteTokens, schema.ScheduledTasks, schema.PendingActions, schema.GitHubSources, schema.GDriveFiles, schema.PaneSessions, schema.Counters, schema.UserProfiles, schema.TaskRunLogs, schema.TurnContexts, schema.TurnArchive, schema.MessageActivity, schema.MessageDelivery, schema.OnboardingGates, schema.Invites, schema.InviteRedemptions, schema.ScopeEntity, runstore.Spawns, authstore.SigningKeys, authstore.SigningKeySlot, authstore.AuthUsers, authstore.OAuthIdentities, authstore.RefreshTokens, authstore.RefreshFamilies, chanstore.OutboundDedup, chanstore.InboundPending, chanstore.FileURL, chanstore.AckMark, emaistore.EmailThreads, emaistore.EmailMsgIDs, discstore.InboundCursors,
 		"run_turns", "message_folder_counts":
 	default:
 		return after, fmt.Errorf("unclassified coordinate schema %s.%s", owner, entity)
@@ -469,16 +469,16 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 		if len(parts) != arity {
 			return after, fmt.Errorf("%s key has %d components, expected %d", entity, len(parts), arity)
 		}
-		after.Key.Sort = strings.Join(parts, store.KeySep)
+		after.Key.Sort = strings.Join(parts, schema.KeySep)
 	}
 	for field, value := range before.Attrs {
 		next := value
 		switch entity {
-		case store.ScopeEntity:
+		case schema.ScopeEntity:
 			if field == "holder" {
 				return after, fmt.Errorf("%s replace is in flight; settle it before rename", owner)
 			}
-		case store.Inbound:
+		case schema.Inbound:
 			if field == "body" && mapping.hasReference(value) {
 				return after, fmt.Errorf("routd accepted message %s and has not appended it; start routd so its worker appends it, then rename", before.Key.Sort)
 			}
@@ -487,7 +487,7 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 		case "folder", "group_folder", "owner", "owner_folder", "target_folder", "routed_to", "sticky_group", "engaged_folder", "target_glob":
 			next = mapping.folder(value)
 		case "sender":
-			if (entity == store.Messages || entity == store.MessageActivity || entity == store.MessageFolders) && before.Attrs["is_bot_message"] == "1" {
+			if (entity == schema.Messages || entity == schema.MessageActivity || entity == schema.MessageFolders) && before.Attrs["is_bot_message"] == "1" {
 				next = mapping.identity(value)
 			}
 		case "sub", "trigger_sender":
@@ -519,7 +519,7 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 				}
 			}
 		case "input_keys", "ambient_keys":
-			if entity == store.TurnContexts || entity == store.TurnArchive {
+			if entity == schema.TurnContexts || entity == schema.TurnArchive {
 				var keys []objstore.Key
 				if err := json.Unmarshal([]byte(value), &keys); err != nil {
 					return after, fmt.Errorf("%s.%s: %w", entity, field, err)
@@ -549,7 +549,7 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 		after.Attrs[field] = next
 	}
 
-	if entity == store.RouteTokens && before.Attrs["jid"] != after.Attrs["jid"] {
+	if entity == schema.RouteTokens && before.Attrs["jid"] != after.Attrs["jid"] {
 		target := before.Attrs["target_folder"]
 		if target != "" && groupfolder.JidFolder(before.Attrs["jid"]) != target {
 			return after, fmt.Errorf("route token %q has unsupported JID ownership: %q disagrees with recorded target %q", before.Key.Sort, before.Attrs["jid"], target)
@@ -562,8 +562,8 @@ func (mapping renameMap) row(owner, entity string, before objstore.Item, root st
 			if state != "exited" && state != "killed" && state != "error" {
 				return after, fmt.Errorf("run %q is %q; stop and drain it", before.Key.Sort, state)
 			}
-		case store.TurnContexts:
-			if state != store.TurnDone && state != store.TurnExpired && (state != store.TurnPendingRetry || before.Attrs["next_attempt_at"] == "") {
+		case schema.TurnContexts:
+			if state != schema.TurnDone && state != schema.TurnExpired && (state != schema.TurnPendingRetry || before.Attrs["next_attempt_at"] == "") {
 				return after, fmt.Errorf("turn %q is %q; stop and drain it", before.Key.Sort, state)
 			}
 		}

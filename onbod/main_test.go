@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestMain(m *testing.M) {
@@ -68,7 +69,7 @@ func migratedDB(t *testing.T) (xdb, obdb *store.Store) {
 // declaration of its own would build a shape production does not have.
 func testDB(t *testing.T) *store.Store {
 	t.Helper()
-	pool, release, err := store.TestOwner(store.OwnerRoutd)
+	pool, release, err := store.TestOwner(schema.OwnerRoutd)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,8 +175,8 @@ func seedInviteRow(t *testing.T, db *store.Store, r invites.ArchiveInviteRow) {
 func setAdmissionAttr(t *testing.T, db *store.Store, jid, attr, value string) {
 	t.Helper()
 	committed, err := db.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: store.Onboarding,
-		Key:   objstore.Key{Partition: store.OwnerOnbod, Sort: jid},
+		Op: objstore.Update, Entity: schema.Onboarding,
+		Key:   objstore.Key{Partition: schema.OwnerOnbod, Sort: jid},
 		Attrs: map[string]string{attr: value},
 	}})
 	if err != nil {
@@ -623,7 +624,7 @@ func TestAdmitJIDApprovesAndWritesNoEdge(t *testing.T) {
 func TestObservePairingsAdmitsAPairedJID(t *testing.T) {
 	db := testDB(t)
 	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
-	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
+	seedMembership(t, db, "telegram:1", "github:alice", schema.PairingAddedBy)
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
 
@@ -654,7 +655,7 @@ func TestObservePairingsLeavesUnpairedRowsAlone(t *testing.T) {
 func TestObservePairingsAdmitsOnlyOnce(t *testing.T) {
 	db := testDB(t)
 	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
-	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
+	seedMembership(t, db, "telegram:1", "github:alice", schema.PairingAddedBy)
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
 	first := admission(t, db, "telegram:1").AdmittedAt
@@ -680,7 +681,7 @@ func TestObservePairingsSkipsARowThatAlreadyNamesAUser(t *testing.T) {
 	db := testDB(t)
 	seedAdmission(t, db, onboarding.OnboardingRow{
 		JID: "telegram:1", Status: "awaiting_message", UserSub: "github:old"})
-	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
+	seedMembership(t, db, "telegram:1", "github:alice", schema.PairingAddedBy)
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
 
@@ -698,7 +699,7 @@ func TestRepromptLeavesAnAdmittableRow(t *testing.T) {
 	seedAdmission(t, db, onboarding.OnboardingRow{
 		JID: "telegram:1", Status: "approved", UserSub: "github:alice", Gate: "*",
 		AdmittedAt: "2026-01-02T00:00:00Z", PromptedAt: "2026-01-02T00:00:00Z"})
-	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
+	seedMembership(t, db, "telegram:1", "github:alice", schema.PairingAddedBy)
 
 	if err := onboarding.RepromptOnboarding(db, "telegram:1"); err != nil {
 		t.Fatal(err)
@@ -733,7 +734,7 @@ func TestObservePairingsIgnoresNonPairingEdges(t *testing.T) {
 // the observer never sees it. The scan is over `onboarding`, not over edges.
 func TestObservePairingsIgnoresAgentMintedPairings(t *testing.T) {
 	db := testDB(t)
-	seedMembership(t, db, "telegram:9", "github:alice", store.PairingAddedBy)
+	seedMembership(t, db, "telegram:9", "github:alice", schema.PairingAddedBy)
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
 
@@ -1118,7 +1119,7 @@ func TestInviteCreation(t *testing.T) {
 		t.Errorf("expected 64-char hex token, got %d", len(token))
 	}
 
-	inv := invite(t, db, store.TokenRef(token))
+	inv := invite(t, db, schema.TokenRef(token))
 	glob, issuedBy := inv.TargetGlob, inv.IssuedBySub
 	maxUses, used := inv.MaxUses, inv.UsedCount
 	if glob != "alice" {
@@ -1171,7 +1172,7 @@ func TestInviteConsume(t *testing.T) {
 		t.Errorf("redemption wrote %d route(s) as a side effect; want 0", n)
 	}
 
-	used := inviteUsed(t, db, store.TokenRef(token))
+	used := inviteUsed(t, db, schema.TokenRef(token))
 	if used != 1 {
 		t.Errorf("want used_count=1, got %d", used)
 	}
@@ -1180,7 +1181,7 @@ func TestInviteConsume(t *testing.T) {
 func TestInviteExpired(t *testing.T) {
 	db := testDB(t)
 	past := "2020-01-01T00:00:00Z"
-	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: store.TokenRef("expired-tok"),
+	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: schema.TokenRef("expired-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1, ExpiresAt: past})
 
 	req := httptest.NewRequest("GET", "/invite/expired-tok", nil)
@@ -1200,7 +1201,7 @@ func TestInviteExpired(t *testing.T) {
 
 func TestInviteMaxUses(t *testing.T) {
 	db := testDB(t)
-	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: store.TokenRef("used-tok"),
+	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: schema.TokenRef("used-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1, UsedCount: 1})
 
 	req := httptest.NewRequest("GET", "/invite/used-tok", nil)
@@ -1220,7 +1221,7 @@ func TestInviteMaxUses(t *testing.T) {
 
 func TestInviteAuthRequired(t *testing.T) {
 	db := testDB(t)
-	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: store.TokenRef("auth-tok"),
+	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: schema.TokenRef("auth-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1})
 
 	req := httptest.NewRequest("GET", "/invite/auth-tok", nil)
@@ -1684,7 +1685,7 @@ func TestStateMachineMigrated(t *testing.T) {
 	}
 
 	// 2) redemption writes the edge — in routd's DB, by RedeemPairing, not onbod
-	seedMembership(t, xdb, "telegram:7", "github:alice", store.PairingAddedBy)
+	seedMembership(t, xdb, "telegram:7", "github:alice", schema.PairingAddedBy)
 
 	// 3) the observer discovers it → queued (a gate is configured)
 	observePairings(xdb, obdb, cfg, awaitingRows(t, obdb))

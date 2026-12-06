@@ -9,10 +9,10 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // cursorSecondRow writes one ordinary message at a nanosecond instant and parks
@@ -29,7 +29,7 @@ func cursorSecondRow(t *testing.T, db *DB, chatJID string) core.Message {
 	if err := db.PutMessage(m); err != nil {
 		t.Fatalf("put the row: %v", err)
 	}
-	if err := chats.SetAgentCursor(db.Store, chatJID, store.MsgStamp(core.TS(m.Timestamp.Truncate(time.Second)), "platform-row")); err != nil {
+	if err := chats.SetAgentCursor(db.Store, chatJID, schema.MsgStamp(core.TS(m.Timestamp.Truncate(time.Second)), "platform-row")); err != nil {
 		t.Fatalf("set cursor: %v", err)
 	}
 	return m
@@ -122,13 +122,13 @@ func TestSweepDoesNotSkipAChatWithARowInTheCursorSecond(t *testing.T) {
 func storedInstant(t *testing.T, db *DB, chatJID, id string) string {
 	t.Helper()
 	items, err := db.Obj().Query(t.Context(), objstore.Query{
-		Entity: store.Messages, Partition: chatJID,
+		Entity: schema.Messages, Partition: chatJID,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, it := range items {
-		if at, got, ok := store.MsgCoord(it.Key.Sort); ok && got == id {
+		if at, got, ok := schema.MsgCoord(it.Key.Sort); ok && got == id {
 			return at
 		}
 	}

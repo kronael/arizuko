@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // A package install opens public URLs onto backends with no restart, and until
@@ -33,11 +34,11 @@ func installRoutePkg(t *testing.T, osUser string) *store.Store {
 	seedSyncInstance(t, "raudit", nil, nil)
 	t.Setenv("USER", osUser)
 	st := instanceStore(t)
-	h, err := store.Handle(store.OwnerOnbod)
+	h, err := store.Handle(schema.OwnerOnbod)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PrepareOwner(context.Background(), h, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(context.Background(), h, schema.OwnerOnbod); err != nil {
 		t.Fatal(err)
 	}
 	if err := resreg.EnsureSubsystem(context.Background(), h, h, resreg.SubsystemOnbod); err != nil {

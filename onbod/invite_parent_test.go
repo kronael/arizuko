@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // BUGS F50. handleCreateWorld took the parent folder from the `pending_target`
@@ -75,7 +76,7 @@ func aclScopes(t *testing.T, db *store.Store, principal string) []string {
 
 func redemptionCount(t *testing.T, db *store.Store, sub string) int {
 	t.Helper()
-	items, err := db.Obj().Query(t.Context(), objstore.Query{Entity: store.InviteRedemptions, Partition: sub})
+	items, err := db.Obj().Query(t.Context(), objstore.Query{Entity: schema.InviteRedemptions, Partition: sub})
 	if err != nil {
 		t.Fatalf("invite_redemptions count: %v", err)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -93,7 +94,7 @@ func TestWriteSet_ApplySendsTheCompanionOfAnEmptySet(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.Apply(ctx, ws, objstore.Write{
-		Op: objstore.Merge, Entity: store.ACL, Key: key,
+		Op: objstore.Merge, Entity: schema.ACL, Key: key,
 		Init: map[string]string{attrACLGrantedBy: "test"},
 	}); err != nil {
 		t.Fatalf("Apply with an empty set: %v", err)
@@ -108,7 +109,7 @@ func TestWriteSetProof(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
-	version, err := objstore.ReadConsistent(ctx, s.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error { return nil })
+	version, err := objstore.ReadConsistent(ctx, s.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func TestWriteSetProof(t *testing.T) {
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("rows = %v, %v", rows, err)
 	}
-	version, err = objstore.ReadConsistent(ctx, s.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error { return nil })
+	version, err = objstore.ReadConsistent(ctx, s.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

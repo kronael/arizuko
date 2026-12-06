@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const (
@@ -51,14 +52,14 @@ func gdriveFileKey(fileID string) (objstore.Key, error) {
 	if fileID == "" {
 		return objstore.Key{}, errors.New("gdrive file carries no file id, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: fileID}, nil
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: fileID}, nil
 }
 
 func gdriveFileFrom(it objstore.Item) GDriveFile {
 	f := GDriveFile{
 		FileID:       it.Key.Sort,
-		OwnerFolder:  it.Attrs[store.AttrGDOwnerFolder],
-		TargetFolder: it.Attrs[store.AttrGDTargetFolder],
+		OwnerFolder:  it.Attrs[schema.AttrGDOwnerFolder],
+		TargetFolder: it.Attrs[schema.AttrGDTargetFolder],
 	}
 	f.CreatedAt, _ = time.Parse(core.TSLayout, it.Attrs[attrGDCreatedAt])
 	return f
@@ -70,7 +71,7 @@ func gdriveFileItem(ctx context.Context, s *store.Store, fileID string) (objstor
 		return objstore.Item{}, false, err
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.GDriveFiles, Partition: store.OwnerRoutd,
+		Entity: schema.GDriveFiles, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: k.Sort},
 	})
 	if err != nil {
@@ -148,11 +149,11 @@ func AddGDriveFileInto(ctx context.Context, s *store.Store, ws *store.WriteSet, 
 		return err
 	}
 	if err := ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Put, Entity: store.GDriveFiles, Key: key,
+		Op: objstore.Put, Entity: schema.GDriveFiles, Key: key,
 		Attrs: map[string]string{
-			store.AttrGDOwnerFolder:  f.OwnerFolder,
-			store.AttrGDTargetFolder: f.TargetFolder,
-			attrGDCreatedAt:          core.TS(ts),
+			schema.AttrGDOwnerFolder:  f.OwnerFolder,
+			schema.AttrGDTargetFolder: f.TargetFolder,
+			attrGDCreatedAt:           core.TS(ts),
 		},
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}); err != nil {
@@ -177,11 +178,11 @@ func RemoveGDriveFileInto(ctx context.Context, s *store.Store, ws *store.WriteSe
 	if err != nil {
 		return false, err
 	}
-	if !ok || it.Attrs[store.AttrGDOwnerFolder] != ownerFolder {
+	if !ok || it.Attrs[schema.AttrGDOwnerFolder] != ownerFolder {
 		return false, nil
 	}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.GDriveFiles, Key: it.Key})
-	rows, err := GDriveFileRoutes(fileID, it.Attrs[store.AttrGDTargetFolder])
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: schema.GDriveFiles, Key: it.Key})
+	rows, err := GDriveFileRoutes(fileID, it.Attrs[schema.AttrGDTargetFolder])
 	if err != nil {
 		return false, err
 	}
@@ -227,14 +228,14 @@ func RemoveGDriveFile(s *store.Store, fileID, ownerFolder string) (bool, error) 
 // ListGDriveFiles returns the files owned by ownerFolder; "" lists all.
 func ListGDriveFiles(s *store.Store, ownerFolder string) ([]GDriveFile, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.GDriveFiles, Partition: store.OwnerRoutd,
+		Entity: schema.GDriveFiles, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read gdrive files: %w", err)
 	}
 	var out []GDriveFile
 	for _, it := range items {
-		if ownerFolder != "" && it.Attrs[store.AttrGDOwnerFolder] != ownerFolder {
+		if ownerFolder != "" && it.Attrs[schema.AttrGDOwnerFolder] != ownerFolder {
 			continue
 		}
 		out = append(out, gdriveFileFrom(it))

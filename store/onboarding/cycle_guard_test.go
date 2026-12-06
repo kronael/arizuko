@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -35,7 +36,7 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	obj := s.Obj()
-	sc := store.OwnerScope(store.OwnerRoutd)
+	sc := schema.OwnerScope(schema.OwnerRoutd)
 
 	edgeBA, err := acl.MembershipPut("b", "a", "test")
 	if err != nil {
@@ -48,7 +49,7 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 
 	var firstOK bool
 	var firstErr error
-	second := conformance.SlipAt(obj, store.ACLMembership, 1, func() {
+	second := conformance.SlipAt(obj, schema.ACLMembership, 1, func() {
 		firstOK, firstErr = objstore.AddEdge(ctx, obj, sc, "", acl.MembershipParents(obj),
 			"b", "a", []objstore.Write{edgeBA})
 	})
@@ -77,7 +78,7 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 // graph has nothing to serialise two concurrent inserts on.
 func dropMarker(t *testing.T, s *store.Store) {
 	t.Helper()
-	sc := store.OwnerScope(store.OwnerRoutd)
+	sc := schema.OwnerScope(schema.OwnerRoutd)
 	committed, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
 		Op: objstore.Delete, Entity: sc.Entity, Key: sc.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},

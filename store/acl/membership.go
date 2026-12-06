@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // ErrCycle: adding the edge would create a cycle in acl_membership.
@@ -46,14 +47,14 @@ func MembershipKey(child, parent string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("membership edge carries child=%q parent=%q; "+
 			"an edge with an empty end joins nothing", child, parent)
 	}
-	return store.RoutdKey("membership edge", "child,parent", child, parent)
+	return schema.RoutdKey("membership edge", "child,parent", child, parent)
 }
 
 // MembershipEdgeOf splits one item's key back into the edge it names. A key
 // that does not split is a LOUD fault: an authorize walk reading it would
 // confer authority nobody granted.
 func MembershipEdgeOf(it objstore.Item) (child, parent string, err error) {
-	child, parent, ok := strings.Cut(it.Key.Sort, store.KeySep)
+	child, parent, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 	if !ok {
 		return "", "", fmt.Errorf("membership item %q does not split into (child, parent)",
 			it.Key.Sort)
@@ -72,10 +73,10 @@ func MembershipPut(child, parent, addedBy string) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Merge, Entity: store.ACLMembership, Key: key,
+		Op: objstore.Merge, Entity: schema.ACLMembership, Key: key,
 		Init: map[string]string{
-			store.AttrMemAddedBy: addedBy,
-			attrMemAddedAt:       core.NowTS(),
+			schema.AttrMemAddedBy: addedBy,
+			attrMemAddedAt:        core.NowTS(),
 		},
 	}, nil
 }
@@ -87,8 +88,8 @@ func MembershipPut(child, parent, addedBy string) (objstore.Write, error) {
 func MembershipParents(q store.EntityQuerier) objstore.ParentsFunc {
 	return func(ctx context.Context, node string) ([]string, error) {
 		items, err := q.Query(ctx, objstore.Query{
-			Entity: store.ACLMembership, Partition: store.OwnerRoutd,
-			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: node + store.KeySep},
+			Entity: schema.ACLMembership, Partition: schema.OwnerRoutd,
+			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: node + schema.KeySep},
 		})
 		if err != nil {
 			return nil, fmt.Errorf("read the parents of %q: %w", node, err)
@@ -174,7 +175,7 @@ func AddEdgeWith(ctx context.Context, s *store.Store, child, parent, addedBy str
 		}
 		writes = append([]objstore.Write{edge}, writes...)
 	}
-	ok, err := objstore.AddEdge(ctx, s.Obj(), store.OwnerScope(store.OwnerRoutd), at,
+	ok, err := objstore.AddEdge(ctx, s.Obj(), schema.OwnerScope(schema.OwnerRoutd), at,
 		MembershipParents(s.Obj()), child, parent, writes)
 	if errors.Is(err, objstore.ErrCycle) {
 		return false, ErrCycle
@@ -189,7 +190,7 @@ func RemoveMembership(s *store.Store, child, parent string) error {
 	}
 	ev := s.AuditEvent(audit.CategoryAuthZ, "membership.remove", "acl_membership/"+child+"/"+parent, "")
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
-		w := objstore.Write{Op: objstore.Delete, Entity: store.ACLMembership, Key: key}
+		w := objstore.Write{Op: objstore.Delete, Entity: schema.ACLMembership, Key: key}
 		return []objstore.Write{w}, ev, nil
 	})
 }
@@ -282,7 +283,7 @@ func edgesFrom(items []objstore.Item) ([]MembershipEdge, error) {
 		out = append(out, MembershipEdge{
 			Child:   child,
 			Parent:  parent,
-			AddedBy: it.Attrs[store.AttrMemAddedBy],
+			AddedBy: it.Attrs[schema.AttrMemAddedBy],
 			AddedAt: it.Attrs[attrMemAddedAt],
 		})
 	}
@@ -294,7 +295,7 @@ func edgesFrom(items []objstore.Item) ([]MembershipEdge, error) {
 // and filters.
 func MemberEdges(s *store.Store, parent string) ([]MembershipEdge, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.ACLMembership, Partition: store.OwnerRoutd,
+		Entity: schema.ACLMembership, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the members of %q: %w", parent, err)
@@ -319,8 +320,8 @@ func MemberEdges(s *store.Store, parent string) ([]MembershipEdge, error) {
 // and a pairing are two different facts about one principal.
 func ParentEdges(s *store.Store, child string) ([]MembershipEdge, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.ACLMembership, Partition: store.OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: child + store.KeySep},
+		Entity: schema.ACLMembership, Partition: schema.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: child + schema.KeySep},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the parents of %q: %w", child, err)
@@ -382,7 +383,7 @@ func RemoveMembershipInto(s *store.Store, ws *store.WriteSet, child, parent stri
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: store.ACLMembership, Key: key,
+		Op: objstore.Delete, Entity: schema.ACLMembership, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }

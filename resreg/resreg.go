@@ -38,6 +38,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // Action is the short verb constant. The composed string
@@ -59,8 +60,8 @@ const (
 // so two spellings would put the writer's items in one partition and the
 // engine's read in another.
 const (
-	SubsystemRoutd = store.OwnerRoutd
-	SubsystemOnbod = store.OwnerOnbod
+	SubsystemRoutd = schema.OwnerRoutd
+	SubsystemOnbod = schema.OwnerOnbod
 )
 
 // Mutates reports whether an action writes state; a mutating action writes

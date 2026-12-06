@@ -4,9 +4,9 @@ import (
 	"context"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // InstalledPackage is one installed_packages row (see compose/README.md). Folder is empty
@@ -30,7 +30,7 @@ type InstalledPackage struct {
 // empty folder and therefore come first.
 func (s *Store) InstalledPackages() ([]InstalledPackage, error) {
 	items, err := s.obj.Query(context.Background(), objstore.Query{
-		Entity: store.InstalledPackages, Partition: store.OwnerRoutd,
+		Entity: schema.InstalledPackages, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, err
@@ -66,16 +66,16 @@ func (s *Store) InstalledPackages() ([]InstalledPackage, error) {
 // because the predicate is an OR and Where terms are conjuncts.
 func (s *Store) HeldApprovalFolders(now string) ([]string, error) {
 	items, err := s.obj.Query(context.Background(), objstore.Query{
-		Entity: store.PendingActions, Partition: store.OwnerRoutd,
-		Where: []objstore.Cmp{{Attr: store.AttrPendStatus, Op: objstore.Eq, Value: "held"}},
+		Entity: schema.PendingActions, Partition: schema.OwnerRoutd,
+		Where: []objstore.Cmp{{Attr: schema.AttrPendStatus, Op: objstore.Eq, Value: "held"}},
 	})
 	if err != nil {
 		return nil, err
 	}
 	var out []string
 	for _, it := range items {
-		if exp := it.Attrs[store.AttrPendExpiresAt]; exp == "" || exp > now {
-			out = append(out, it.Attrs[store.AttrPendGroupFolder])
+		if exp := it.Attrs[schema.AttrPendExpiresAt]; exp == "" || exp > now {
+			out = append(out, it.Attrs[schema.AttrPendGroupFolder])
 		}
 	}
 	return out, nil

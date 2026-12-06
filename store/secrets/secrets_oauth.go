@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // OAuthSecret is a user-scoped surrogate-OAuth credential. Value + Refresh are
@@ -43,13 +44,13 @@ func PutOAuthSecret(s *store.Store, userSub, key, value, provider, refresh strin
 	if err != nil {
 		return err
 	}
-	store.SetAttr(owned, attrSecProvider, provider)
+	schema.SetAttr(owned, attrSecProvider, provider)
 	owned[attrSecCreatedAt] = core.NowTS()
 	w, err := secretUpsert(ScopeUser, userSub, key, owned)
 	if err != nil {
 		return err
 	}
-	w.Remove = store.MissingAttrs(owned, attrSecExpiresAt, attrSecScopeList)
+	w.Remove = schema.MissingAttrs(owned, attrSecExpiresAt, attrSecScopeList)
 	return s.WriteEntities(context.Background(), nil, w)
 }
 
@@ -67,7 +68,7 @@ func UpdateOAuthSecret(s *store.Store, userSub, key, value, refresh string, expi
 	if err != nil {
 		return err
 	}
-	w := objstore.Write{Op: objstore.Update, Entity: store.Secrets, Key: k, Attrs: attrs}
+	w := objstore.Write{Op: objstore.Update, Entity: schema.Secrets, Key: k, Attrs: attrs}
 	for _, name := range []string{attrSecExpiresAt, attrSecScopeList} {
 		if _, ok := attrs[name]; !ok {
 			w.Remove = append(w.Remove, name)
@@ -94,7 +95,7 @@ func ClearOAuthSecret(s *store.Store, userSub, key string) error {
 		return err
 	}
 	err = s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.Secrets, Key: k,
+		Op: objstore.Update, Entity: schema.Secrets, Key: k,
 		Remove: []string{attrSecExpiresAt, attrSecRefreshVal},
 	})
 	return err
@@ -171,7 +172,7 @@ func oauthAttrs(s *store.Store, value, refresh string, expiresAt time.Time, scop
 	if !expiresAt.IsZero() {
 		attrs[attrSecExpiresAt] = expiresAt.UTC().Format(time.RFC3339)
 	}
-	store.SetAttr(attrs, attrSecScopeList, scope)
+	schema.SetAttr(attrs, attrSecScopeList, scope)
 	return attrs, nil
 }
 

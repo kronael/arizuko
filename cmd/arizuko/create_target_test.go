@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -56,7 +57,7 @@ func TestOwnerReadableEnrollment(t *testing.T) {
 	if out, err := enrollRun(t, instance); err != nil {
 		t.Fatalf("enroll: %v\n%s", err, out)
 	}
-	for daemon, prefixes := range store.StoreReach {
+	for daemon, prefixes := range schema.StoreReach {
 		if len(prefixes) == 0 {
 			continue
 		}

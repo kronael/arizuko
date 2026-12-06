@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // seedFolder creates one group, with the member edge PutGroupRow writes beside
@@ -172,7 +173,7 @@ func deleteFolder(t *testing.T, db *store.Store, folder string) {
 func routeTokenItems(t *testing.T, db *store.Store) []objstore.Item {
 	t.Helper()
 	items, err := db.Obj().Query(t.Context(), objstore.Query{
-		Entity: store.RouteTokens, Partition: store.OwnerRoutd,
+		Entity: schema.RouteTokens, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatalf("read the route tokens: %v", err)
@@ -295,10 +296,10 @@ func seedACLScar(t *testing.T, db *store.Store, row core.ACLRow) {
 	t.Helper()
 	sort := strings.Join([]string{
 		row.Principal, row.Action, row.Scope, row.Params, row.Predicate, row.Effect,
-	}, store.KeySep)
+	}, schema.KeySep)
 	if _, err := db.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Put, Entity: store.ACL,
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: sort},
+		Op: objstore.Put, Entity: schema.ACL,
+		Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: sort},
 		Attrs: map[string]string{"granted_at": core.NowTS(), "grant_option": "0"},
 	}}); err != nil {
 		t.Fatalf("seed the acl scar %+v: %v", row, err)

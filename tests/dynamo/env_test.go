@@ -32,6 +32,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -82,7 +83,7 @@ func fresh(t *testing.T, owner string) {
 // in.
 func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 	servedEnv(t)
-	fresh(t, store.OwnerRoutd)
+	fresh(t, schema.OwnerRoutd)
 
 	db, err := routd.Open()
 	if err != nil {
@@ -138,7 +139,7 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 // the record its audited writes land in.
 func TestRunedBootsFromTheEnvironment(t *testing.T) {
 	servedEnv(t)
-	fresh(t, store.OwnerRuned)
+	fresh(t, schema.OwnerRuned)
 
 	db, err := runed.Open()
 	if err != nil {
@@ -170,9 +171,9 @@ func TestRunedBootsFromTheEnvironment(t *testing.T) {
 // and every question authd asks is answered there.
 func TestAuthdBootsFromTheEnvironment(t *testing.T) {
 	servedEnv(t)
-	fresh(t, store.OwnerAuthd)
+	fresh(t, schema.OwnerAuthd)
 
-	d, closeStore, err := store.OwnerDriver(store.OwnerAuthd)
+	d, closeStore, err := store.OwnerDriver(schema.OwnerAuthd)
 	if err != nil {
 		t.Fatalf("store.OwnerDriver over the endpoint: %v", err)
 	}
@@ -226,16 +227,16 @@ func TestAuthdBootsFromTheEnvironment(t *testing.T) {
 // this is what that door is made of.
 func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 	servedEnv(t)
-	fresh(t, store.OwnerOnbod)
-	fresh(t, store.OwnerRoutd)
+	fresh(t, schema.OwnerOnbod)
+	fresh(t, schema.OwnerRoutd)
 
-	d, closeStore, err := store.OwnerDriver(store.OwnerOnbod)
+	d, closeStore, err := store.OwnerDriver(schema.OwnerOnbod)
 	if err != nil {
 		t.Fatalf("store.OwnerDriver over the endpoint: %v", err)
 	}
 	defer closeStore() //nolint:errcheck // the test is ending
 	ctx := context.Background()
-	if err := store.PrepareOwner(ctx, d, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(ctx, d, schema.OwnerOnbod); err != nil {
 		t.Fatalf("prepare onbod's entities: %v", err)
 	}
 	if err := resreg.EnsureSubsystem(ctx, d, d, resreg.SubsystemOnbod); err != nil {
@@ -257,7 +258,7 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 
 	// The cross handle refuses while routd has made nothing: a reader that
 	// answered here would cross-read zero groups and boot green (BUGS F52).
-	if _, err := store.OpenOwner(store.OwnerRoutd); err == nil {
+	if _, err := store.OpenOwner(schema.OwnerRoutd); err == nil {
 		t.Error("the reader door opened onto an owner that has made nothing")
 	}
 	rdb, err := routd.Open()
@@ -268,7 +269,7 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 	if err := groups.PutGroupRow(rdb.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	xst, err := store.OpenOwner(store.OwnerRoutd)
+	xst, err := store.OpenOwner(schema.OwnerRoutd)
 	if err != nil {
 		t.Fatalf("the reader door after routd's boot: %v", err)
 	}
@@ -364,14 +365,14 @@ func TestEmaidBootsFromTheEnvironment(t *testing.T) {
 // owner, and dashd's own storage layer over the handle it answers with.
 func TestDashdBootsFromTheEnvironment(t *testing.T) {
 	servedEnv(t)
-	fresh(t, store.OwnerRoutd)
-	fresh(t, store.OwnerOnbod)
+	fresh(t, schema.OwnerRoutd)
+	fresh(t, schema.OwnerOnbod)
 	ctx := context.Background()
 
 	// The probe refuses while routd has made nothing, which is what it is for:
 	// an endpoint whose owner never booted answers zero rows to every page, and
 	// dashd would render an empty console and report healthy.
-	if _, err := store.OpenOwner(store.OwnerRoutd); err == nil {
+	if _, err := store.OpenOwner(schema.OwnerRoutd); err == nil {
 		t.Error("dashd's door opened onto a routd that has made nothing")
 	}
 	rdb, err := routd.Open()
@@ -383,7 +384,7 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("PutGroup: %v", err)
 	}
 
-	st, err := store.OpenOwner(store.OwnerRoutd)
+	st, err := store.OpenOwner(schema.OwnerRoutd)
 	if err != nil {
 		t.Fatalf("dashd's door onto routd over the endpoint: %v", err)
 	}
@@ -455,18 +456,18 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 	// onbod: the optional profile the invites page reads. Its tables are its
 	// own, so they are made the way onbod makes them, and dashd's door onto
 	// them refuses until they are there.
-	if _, err := store.OpenOwner(store.OwnerOnbod); err == nil {
+	if _, err := store.OpenOwner(schema.OwnerOnbod); err == nil {
 		t.Error("dashd's door opened onto an onbod that has made nothing")
 	}
-	d, closeOnbod, err := store.OwnerDriver(store.OwnerOnbod)
+	d, closeOnbod, err := store.OwnerDriver(schema.OwnerOnbod)
 	if err != nil {
 		t.Fatalf("store.OwnerDriver for onbod: %v", err)
 	}
 	defer closeOnbod() //nolint:errcheck // the test is ending
-	if err := store.PrepareOwner(ctx, d, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(ctx, d, schema.OwnerOnbod); err != nil {
 		t.Fatalf("prepare onbod's entities: %v", err)
 	}
-	ost, err := store.OpenOwner(store.OwnerOnbod)
+	ost, err := store.OpenOwner(schema.OwnerOnbod)
 	if err != nil {
 		t.Fatalf("dashd's door onto onbod over the endpoint: %v", err)
 	}

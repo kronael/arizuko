@@ -313,7 +313,7 @@ Tests cover signer, refresh lineage, identity linking, service-token exchange, a
 Local documentation checks do not verify live provider redirects or revocation propagation through every verifier cache.
 
 Sources: [boot](main.go), [mux and service grants](http.go), [signer](server.go),
-[OAuth](oauth.go), [Dex](dex.go), [store entities](authstore/authstore.go), [store reach](../store/owner_reach.go).
+[OAuth](oauth.go), [Dex](dex.go), [store entities](authstore/authstore.go), [store reach](../store/schema/owner_reach.go).
 
 ## OAuth route patterns
 

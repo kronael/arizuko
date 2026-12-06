@@ -8,8 +8,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/googd/googstore"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func pollState(it objstore.Item) (*filePoll, error) {
@@ -33,7 +33,7 @@ func pollState(it objstore.Item) (*filePoll, error) {
 
 func (p *poller) boundFiles(ctx context.Context) ([]ingress.GDriveFile, error) {
 	var files []ingress.GDriveFile
-	_, err := objstore.ReadConsistent(ctx, p.bindings.Obj(), store.OwnerScope(store.OwnerRoutd),
+	_, err := objstore.ReadConsistent(ctx, p.bindings.Obj(), schema.OwnerScope(schema.OwnerRoutd),
 		func(context.Context) error {
 			var err error
 			files, err = ingress.ListGDriveFiles(p.bindings, "")

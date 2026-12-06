@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -76,7 +77,7 @@ func TestIssuePairingLink_EmptyOwnerFolderStoresNull(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint with no owner folder: %v", err)
 	}
-	if owner, ok := onlyRouteTokenItem(t, s).Attrs[store.AttrTokOwnerFolder]; ok {
+	if owner, ok := onlyRouteTokenItem(t, s).Attrs[schema.AttrTokOwnerFolder]; ok {
 		t.Errorf("owner_folder = %q, want the attribute absent", owner)
 	}
 	if jid, err := PeekPairing(s, raw); err != nil || jid != "telegram:user/1" {
@@ -131,7 +132,7 @@ func TestIssuePairingLink_RejectsEmptyJID(t *testing.T) {
 func onlyRouteTokenItem(t *testing.T, s *store.Store) objstore.Item {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.RouteTokens, Partition: store.OwnerRoutd,
+		Entity: schema.RouteTokens, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatal(err)

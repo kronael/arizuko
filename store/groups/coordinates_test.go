@@ -19,10 +19,10 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -36,7 +36,7 @@ import (
 // wrong parts.
 func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 	s := storetest.OpenMem(t)
-	bad := "corp" + store.KeySep + "eng"
+	bad := "corp" + schema.KeySep + "eng"
 
 	t.Run("acl", func(t *testing.T) {
 		err := acl.PutACLRow(s, core.ACLRow{Principal: bad, Action: "mcp:send", Scope: "**"})
@@ -58,7 +58,7 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 		// wrong refusal.
 		sealed := storetest.OpenMem(t)
 		sealed.SetSecretKeys([]byte("coordinate-test-key"))
-		requireSeparatorRefusal(t, secrets.SetSecret(sealed, store.SecretScopeFolder, bad, "API_KEY", "v"))
+		requireSeparatorRefusal(t, secrets.SetSecret(sealed, schema.SecretScopeFolder, bad, "API_KEY", "v"))
 	})
 
 	// The hot tier's three composite coordinates. A folder, a topic and a chat
@@ -106,7 +106,7 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 		if flagged, _ := chats.ErroredChatJIDs(s); len(flagged) != 1 || flagged[0] != jid {
 			t.Fatalf("precondition: errored chats = %v, want [%s]", flagged, jid)
 		}
-		if err := chats.SetAgentCursor(s, jid, store.MsgStamp(core.NowTS(), "m1")); err != nil {
+		if err := chats.SetAgentCursor(s, jid, schema.MsgStamp(core.NowTS(), "m1")); err != nil {
 			t.Fatal(err)
 		}
 		group, topic, err := chats.StickyPins(s, jid)
@@ -210,7 +210,7 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 					queued[i].Body, want)
 			}
 		}
-		if n := storetest.CountItems(t, s, store.SystemMessages, store.OwnerRoutd); n != 4 {
+		if n := storetest.CountItems(t, s, schema.SystemMessages, schema.OwnerRoutd); n != 4 {
 			t.Errorf("the entity holds %d events, want 4", n)
 		}
 	})
@@ -245,7 +245,7 @@ func TestRouteSeqSortsNumerically(t *testing.T) {
 		}
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Routes, Partition: store.OwnerRoutd,
+		Entity: schema.Routes, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatalf("read the route items: %v", err)
@@ -254,7 +254,7 @@ func TestRouteSeqSortsNumerically(t *testing.T) {
 	var seqs []int
 	for _, it := range items {
 		keys = append(keys, it.Key.Sort)
-		n, aerr := strconv.Atoi(strings.SplitN(it.Key.Sort, store.KeySep, 2)[0])
+		n, aerr := strconv.Atoi(strings.SplitN(it.Key.Sort, schema.KeySep, 2)[0])
 		if aerr != nil {
 			t.Fatalf("route key %q carries a seq that is not a number", it.Key.Sort)
 		}

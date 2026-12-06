@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -124,11 +125,11 @@ func seedPackageInstance(t *testing.T, name string, sources map[string]string) (
 	seedRoutdDB(t, dataDir)
 	mustWrite(t, filepath.Join(os.Getenv("APP_SRC_DIR"), "ant", "arizuko.yml"),
 		"name: core\nnetwork_rules:\n  - folder: ''\n    target: core.example\n")
-	h, err := store.Handle(store.OwnerOnbod)
+	h, err := store.Handle(schema.OwnerOnbod)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PrepareOwner(context.Background(), h, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(context.Background(), h, schema.OwnerOnbod); err != nil {
 		t.Fatal(err)
 	}
 	if err := resreg.EnsureSubsystem(context.Background(), h, h, resreg.SubsystemOnbod); err != nil {

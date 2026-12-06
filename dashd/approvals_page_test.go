@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // approvalsDash wires a dash pointed at the fake routd. The store holds no held
@@ -201,20 +201,20 @@ func TestPortalCountsHeldApprovals(t *testing.T) {
 		// routd does — the id is the coordinate, and an empty expires_at is
 		// left OFF, which is what "waits forever" means to the reader.
 		attrs := map[string]string{
-			store.AttrPendGroupFolder: "demo",
-			store.AttrPendCallerAgent: "agent:demo",
-			store.AttrPendTool:        "send_file",
-			store.AttrPendStatus:      row[1],
-			store.AttrPendCreatedAt:   "2026-08-09T00:00:00Z",
+			schema.AttrPendGroupFolder: "demo",
+			schema.AttrPendCallerAgent: "agent:demo",
+			schema.AttrPendTool:        "send_file",
+			schema.AttrPendStatus:      row[1],
+			schema.AttrPendCreatedAt:   "2026-08-09T00:00:00Z",
 		}
 		if row[2] != "" {
-			attrs[store.AttrPendExpiresAt] = row[2]
+			attrs[schema.AttrPendExpiresAt] = row[2]
 		}
 		if _, err := d.routd.GuardedBatch(t.Context(), nil,
 			[]objstore.Write{{
 				Op:     objstore.Put,
-				Entity: store.PendingActions,
-				Key:    objstore.Key{Partition: store.OwnerRoutd, Sort: row[0]},
+				Entity: schema.PendingActions,
+				Key:    objstore.Key{Partition: schema.OwnerRoutd, Sort: row[0]},
 				Attrs:  attrs,
 			}}); err != nil {
 			t.Fatal(err)

@@ -2,7 +2,7 @@ package acl
 
 import (
 	"context"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
@@ -60,7 +60,7 @@ func TestUncappingLeavesNoAttributeBehind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	it, ok, err := s.ItemAt(context.Background(), store.UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), schema.UserProfiles, key)
 	if err != nil || !ok {
 		t.Fatalf("the profile is gone: ok=%v err=%v", ok, err)
 	}

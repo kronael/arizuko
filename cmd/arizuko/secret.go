@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -24,7 +25,7 @@ import (
 // The keyring is REQUIRED. Without it a write cannot seal and a read returns
 // ciphertext, so the command refuses instead of degrading (BUGS S2).
 func openStoreWithKey(dataDir string) (*store.Store, error) {
-	s := mustOpen(store.OwnerRoutd)
+	s := mustOpen(schema.OwnerRoutd)
 	cfg, err := core.LoadConfigFrom(dataDir)
 	if err != nil {
 		return nil, err

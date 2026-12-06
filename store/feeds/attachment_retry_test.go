@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -135,7 +136,7 @@ func TestAttachmentRetryObservedRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: stale.Observed.Key, Attrs: map[string]string{"test_change": "1"}}); err != nil || !ok {
+	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: stale.Observed.Key, Attrs: map[string]string{"test_change": "1"}}); err != nil || !ok {
 		t.Fatalf("update: %v %v", ok, err)
 	}
 	if ok, err := CompleteAttachments(ctx, s, stale, "stale"); err != nil || ok {
@@ -154,7 +155,7 @@ type attachmentOwnerRace struct {
 
 func (r *attachmentOwnerRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	rows, err := r.Store.Query(ctx, q)
-	if q.Entity == store.TurnContexts && !r.fired {
+	if q.Entity == schema.TurnContexts && !r.fired {
 		r.fired = true
 		admission := &turns.TurnAdmission{InputLast: messages.MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
 		var ok bool
@@ -276,7 +277,7 @@ func TestAttachmentRetryObservedPayload(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: stale.Observed.Key, Attrs: map[string]string{attr: "new"}}); err != nil || !ok {
+		if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: stale.Observed.Key, Attrs: map[string]string{attr: "new"}}); err != nil || !ok {
 			t.Fatalf("update: %v %v", ok, err)
 		}
 		latest, _, err := ReadAttachmentRetry(ctx, s, msg)
@@ -302,7 +303,7 @@ func TestAttachmentRetryRejectsPartialState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: key, Attrs: map[string]string{messages.AttachmentFailures: "0"}}); err != nil || !ok {
+	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: key, Attrs: map[string]string{messages.AttachmentFailures: "0"}}); err != nil || !ok {
 		t.Fatalf("seed: %v %v", ok, err)
 	}
 	if _, _, err := ReadAttachmentRetry(ctx, s, msg); err == nil {

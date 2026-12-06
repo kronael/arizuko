@@ -17,8 +17,8 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -116,7 +116,7 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 		t.Fatalf("turn result %+v, %v, want success", info, err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "fake-turn")
-	if tc.State != store.TurnDone || tc.RetryCount != 0 {
+	if tc.State != schema.TurnDone || tc.RetryCount != 0 {
 		t.Fatalf("turn = %+v", tc)
 	}
 }

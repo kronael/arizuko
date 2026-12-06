@@ -11,12 +11,12 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -139,7 +139,7 @@ func TestEmitSystemEvents_NewDay(t *testing.T) {
 	loop.StopQueue()
 
 	// The cursor is a whole message key now, and the day is read off its lead.
-	yesterday := store.MsgStamp(core.TS(time.Now().AddDate(0, 0, -1)), "m0")
+	yesterday := schema.MsgStamp(core.TS(time.Now().AddDate(0, 0, -1)), "m0")
 	_ = chats.SetAgentCursor(db.Store, "jid1", yesterday)
 	_ = chats.SetSession(db.Store, "grp1", "", "sess-1") // a live session suppresses new_session
 
@@ -389,7 +389,7 @@ func TestObservedSinceExcludesIsolatedCronRuns(t *testing.T) {
 	// rows are in the folder's feed, and the cron one carries a body and is not
 	// the agent's own output.
 	feed, err := db.Obj().Query(t.Context(), objstore.Query{
-		Entity: store.MessageFolders, Partition: "trading",
+		Entity: schema.MessageFolders, Partition: "trading",
 	})
 	if err != nil {
 		t.Fatalf("precondition query: %v", err)

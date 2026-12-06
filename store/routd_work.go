@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func (s *Store) DueWork(ctx context.Context, kind string, now time.Time) ([]objstore.Item, error) {
@@ -27,6 +28,6 @@ func (s *Store) RescheduleWork(ctx context.Context, work objstore.Item, due time
 
 func (s *Store) finishWork(ctx context.Context, work objstore.Item, op objstore.WriteOp, attrs map[string]string) error {
 	// A refused acknowledgment belongs to a newer generation, which stays pending.
-	_, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: op, Entity: RoutdWork, Key: work.Key, Attrs: attrs, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{{Attr: "generation", Op: objstore.Eq, Value: work.Attrs["generation"]}}}})
+	_, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: op, Entity: schema.RoutdWork, Key: work.Key, Attrs: attrs, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{{Attr: "generation", Op: objstore.Eq, Value: work.Attrs["generation"]}}}})
 	return err
 }

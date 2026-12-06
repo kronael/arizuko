@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // ArchiveFormatVersion is archive.yaml's own format version, bumped only when
@@ -69,7 +69,7 @@ func snapshotEntities(ctx context.Context, be Backend, subsystem string) (map[st
 	}
 	var manifest map[string]any
 	snapshotAt := time.Now().UTC().Format(time.RFC3339)
-	_, err := objstore.ReadConsistent(ctx, be.Obj, store.OwnerScope(subsystem), func(ctx context.Context) error {
+	_, err := objstore.ReadConsistent(ctx, be.Obj, schema.OwnerScope(subsystem), func(ctx context.Context) error {
 		m, err := Export(be, subsystem)
 		if err != nil {
 			return err

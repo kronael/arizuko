@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -193,9 +194,9 @@ func TestEnvProfileSecrets_OnlyUserModelCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.Secrets,
-		Key: objstore.Key{Partition: store.OwnerRoutd,
-			Sort: store.SecretScopeFolder + store.KeySep + "atlas" + store.KeySep + "ANTHROPIC_API_KEY"},
+		Op: objstore.Put, Entity: schema.Secrets,
+		Key: objstore.Key{Partition: schema.OwnerRoutd,
+			Sort: schema.SecretScopeFolder + schema.KeySep + "atlas" + schema.KeySep + "ANTHROPIC_API_KEY"},
 		Attrs: map[string]string{
 			"value": "sk-folder", "created_at": "2026-08-09T00:00:00.000000000Z",
 		},

@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -130,7 +131,7 @@ func mustScopes(scopes []string, err error) []string {
 // is the one a test can make deterministic.
 func dropACL(t *testing.T, s *store.Store) {
 	t.Helper()
-	testutils.BreakStore(t, s, store.ACL)
+	testutils.BreakStore(t, s, schema.ACL)
 }
 
 func TestUserScopesFailsClosedOnAnUnreadablePolicy(t *testing.T) {
@@ -163,7 +164,7 @@ func TestAuthorizeDeniesOnAnUnreadablePolicy(t *testing.T) {
 
 func dropMembership(t *testing.T, s *store.Store) {
 	t.Helper()
-	testutils.BreakStore(t, s, store.ACLMembership)
+	testutils.BreakStore(t, s, schema.ACLMembership)
 }
 
 // BUGS L92: an unreadable membership table refuses. A failed Ancestors read

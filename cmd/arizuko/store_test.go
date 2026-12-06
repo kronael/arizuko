@@ -37,7 +37,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/runed/runstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func writeFile(t *testing.T, path, body string) {
@@ -106,7 +106,7 @@ func pairOf(t *testing.T, dir, file string) map[string]string {
 
 func rowCount() int {
 	n := 0
-	for _, prefixes := range store.StoreReach {
+	for _, prefixes := range schema.StoreReach {
 		if len(prefixes) > 0 {
 			n++
 		}
@@ -135,7 +135,7 @@ func TestEnrollMintsEveryRowAndConverges(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := acct["arizuko_"+instance]
-	for daemon, prefixes := range store.StoreReach {
+	for daemon, prefixes := range schema.StoreReach {
 		if len(prefixes) == 0 {
 			continue
 		}
@@ -696,7 +696,7 @@ func TestEnrolledPoliciesEnforceStoreReach(t *testing.T) {
 	}
 	entity := uniq("policy")
 	prefixes := map[string]bool{"unrelated": true}
-	for _, owners := range store.StoreReach {
+	for _, owners := range schema.StoreReach {
 		for _, owner := range owners {
 			prefixes[owner] = true
 		}
@@ -705,7 +705,7 @@ func TestEnrolledPoliciesEnforceStoreReach(t *testing.T) {
 		table := dynstore.Prefix(owner) + entity
 		ownerCfg := cfg
 		if owner != "unrelated" {
-			for daemon, owners := range store.StoreReach {
+			for daemon, owners := range schema.StoreReach {
 				if slices.Contains(owners, owner) {
 					_, file := enrollee(daemon)
 					pair := pairOf(t, dir, file)
@@ -742,7 +742,7 @@ func TestEnrolledPoliciesEnforceStoreReach(t *testing.T) {
 		}
 	}
 	checkReach := func(t *testing.T) {
-		for daemon, owners := range store.StoreReach {
+		for daemon, owners := range schema.StoreReach {
 			if len(owners) == 0 {
 				continue
 			}
@@ -771,7 +771,7 @@ func TestEnrolledPoliciesEnforceStoreReach(t *testing.T) {
 	}
 	t.Run("minted", checkReach)
 	before := map[string]string{}
-	for daemon, owners := range store.StoreReach {
+	for daemon, owners := range schema.StoreReach {
 		if len(owners) > 0 {
 			user, file := enrollee(daemon)
 			before[daemon] = pairOf(t, dir, file)[dynstore.EnvKeyID]
@@ -851,12 +851,12 @@ func TestRemoveInstanceEnforcingStore(t *testing.T) {
 	}
 	create("authd", authstore.Entities...)
 	create("authd", audit.Entity)
-	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod, store.OwnerRuned} {
-		create(owner, store.EntitiesByOwner[owner]...)
-		if owner == store.OwnerRuned {
+	for _, owner := range []string{schema.OwnerRoutd, schema.OwnerOnbod, schema.OwnerRuned} {
+		create(owner, schema.EntitiesByOwner[owner]...)
+		if owner == schema.OwnerRuned {
 			create(owner, runstore.Entities...)
 		}
-		create(owner, store.ScopeEntity, audit.Entity)
+		create(owner, schema.ScopeEntity, audit.Entity)
 	}
 	for _, owner := range []string{"gitd", "googd", "slakd", "teled", "discd", "emaid"} {
 		create(owner, chanstore.Entities...)

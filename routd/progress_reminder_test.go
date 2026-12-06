@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -152,7 +152,7 @@ func TestProgress_ReminderTimeAndCallRace(t *testing.T) {
 func TestProgress_ExpiredTurnDropsStatusAndReminder(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if err := turns.SetTurnState(db.Store, "t1", store.TurnExpired); err != nil {
+	if err := turns.SetTurnState(db.Store, "t1", schema.TurnExpired); err != nil {
 		t.Fatal(err)
 	}
 	ack, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Text: "late"})

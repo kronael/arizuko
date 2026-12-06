@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -27,11 +28,11 @@ func routdHandle(t *testing.T) *dynstore.Store {
 	t.Helper()
 	d := dyntest.Store(t)
 	ctx := context.Background()
-	if err := store.PrepareOwner(ctx, d, store.OwnerRoutd); err != nil {
+	if err := store.PrepareOwner(ctx, d, schema.OwnerRoutd); err != nil {
 		t.Fatalf("make routd's entities: %v", err)
 	}
 	// The version marker is one item per subsystem and lives beside them.
-	if err := d.CreateEntity(ctx, store.ScopeEntity); err != nil {
+	if err := d.CreateEntity(ctx, schema.ScopeEntity); err != nil {
 		t.Fatalf("make the scope entity: %v", err)
 	}
 	// Every audited write carries a record, and audit owns that declaration.

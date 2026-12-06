@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const (
@@ -30,7 +31,7 @@ func inboundKey(chatJID, id string) (objstore.Key, error) {
 	if chatJID == "" || id == "" {
 		return objstore.Key{}, fmt.Errorf("inbound row carries no chat or no id, and the two are its coordinate")
 	}
-	return store.RoutdKey("inbound row", "chat_jid,id", chatJID, id)
+	return schema.RoutdKey("inbound row", "chat_jid,id", chatJID, id)
 }
 
 // PutInbound stores an accepted message in ONE write and answers false when
@@ -41,7 +42,7 @@ func PutInbound(ctx context.Context, s *store.Store, row InboundRow) (bool, erro
 		return false, err
 	}
 	return s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: store.Inbound, Key: key,
+		Op: objstore.Put, Entity: schema.Inbound, Key: key,
 		Attrs: map[string]string{
 			attrInboundBody:       row.Body,
 			attrInboundReceivedAt: core.TS(row.ReceivedAt),
@@ -53,9 +54,9 @@ func PutInbound(ctx context.Context, s *store.Store, row InboundRow) (bool, erro
 // InboundRows answers one chat's accepted rows in the order routd received
 // them, or every chat's when chatJID is empty.
 func InboundRows(ctx context.Context, s *store.Store, chatJID string) ([]InboundRow, error) {
-	q := objstore.Query{Entity: store.Inbound, Partition: store.OwnerRoutd}
+	q := objstore.Query{Entity: schema.Inbound, Partition: schema.OwnerRoutd}
 	if chatJID != "" {
-		q.Key = objstore.KeyPredicate{Op: objstore.PrefixKey, Value: chatJID, Sep: store.KeySep}
+		q.Key = objstore.KeyPredicate{Op: objstore.PrefixKey, Value: chatJID, Sep: schema.KeySep}
 	}
 	items, err := s.Obj().Query(ctx, q)
 	if err != nil {
@@ -63,7 +64,7 @@ func InboundRows(ctx context.Context, s *store.Store, chatJID string) ([]Inbound
 	}
 	rows := make([]InboundRow, 0, len(items))
 	for _, it := range items {
-		jid, id, ok := strings.Cut(it.Key.Sort, store.KeySep)
+		jid, id, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 		if !ok {
 			return nil, fmt.Errorf("inbound row %q is not a chat and an id", it.Key.Sort)
 		}
@@ -81,13 +82,13 @@ func InboundRows(ctx context.Context, s *store.Store, chatJID string) ([]Inbound
 // The partition holds only unappended rows, so the read is the size of the
 // backlog and empty when the workers are current.
 func InboundChats(ctx context.Context, s *store.Store) ([]string, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Inbound, Partition: store.OwnerRoutd, Project: []string{}})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Inbound, Partition: schema.OwnerRoutd, Project: []string{}})
 	if err != nil {
 		return nil, fmt.Errorf("read the chats with accepted messages: %w", err)
 	}
 	var chats []string
 	for _, it := range items {
-		jid, _, ok := strings.Cut(it.Key.Sort, store.KeySep)
+		jid, _, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 		if !ok {
 			return nil, fmt.Errorf("inbound row %q is not a chat and an id", it.Key.Sort)
 		}
@@ -100,7 +101,7 @@ func InboundChats(ctx context.Context, s *store.Store) ([]string, error) {
 
 func inboundDelete(chatJID, id string) (objstore.Write, error) {
 	key, err := inboundKey(chatJID, id)
-	return objstore.Write{Op: objstore.Delete, Entity: store.Inbound, Key: key}, err
+	return objstore.Write{Op: objstore.Delete, Entity: schema.Inbound, Key: key}, err
 }
 
 func settleInbound(ctx context.Context, s *store.Store, options MessageOptions) error {

@@ -11,7 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func memDB(t *testing.T) *DB {
@@ -29,8 +29,8 @@ func memDB(t *testing.T) *DB {
 func seedTurn(t *testing.T, d *DB, turnID string, attrs map[string]string) {
 	t.Helper()
 	if err := d.WriteEntities(t.Context(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.TurnContexts,
-		Key: objstore.Key{Partition: store.OwnerRoutd, Sort: turnID}, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.TurnContexts,
+		Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: turnID}, Attrs: attrs,
 	}); err != nil {
 		t.Fatalf("seed turn %s: %v", turnID, err)
 	}

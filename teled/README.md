@@ -100,4 +100,4 @@ A task targeting a permanently dead Telegram chat still requires an operator dec
 Bot API behavior and live credentials are not verified by local documentation checks.
 
 Sources: [configuration](main.go), [polling and actions](bot.go), [file proxy](server.go); [shared runtime](../chanlib/run.go), [router client](../chanlib/chanlib.go),
-[HTTP handlers](../chanlib/handler.go), [store reach](../store/owner_reach.go).
+[HTTP handlers](../chanlib/handler.go), [store reach](../store/schema/owner_reach.go).

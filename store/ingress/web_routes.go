@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a web route item carries. `path_prefix` is the coordinate.
@@ -46,7 +47,7 @@ func WebRouteKey(pathPrefix string) (objstore.Key, error) {
 	if pathPrefix == "" {
 		return objstore.Key{}, fmt.Errorf("web route carries no path prefix, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: pathPrefix}, nil
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: pathPrefix}, nil
 }
 
 // WebRouteFrom reads one item back. An absent `redirect_to` is the empty
@@ -56,7 +57,7 @@ func WebRouteFrom(it objstore.Item) WebRoute {
 		PathPrefix: it.Key.Sort,
 		Access:     it.Attrs[AttrWebAccess],
 		RedirectTo: it.Attrs[AttrWebRedirectTo],
-		Folder:     it.Attrs[store.AttrWebFolder],
+		Folder:     it.Attrs[schema.AttrWebFolder],
 	}
 	wr.CreatedAt, _ = time.Parse(core.TSLayout, it.Attrs[AttrWebCreatedAt])
 	return wr
@@ -65,7 +66,7 @@ func WebRouteFrom(it objstore.Item) WebRoute {
 // AllWebRoutes returns every web_route, ordered by prefix: proxyd's snapshot.
 func AllWebRoutes(s *store.Store) ([]WebRoute, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.WebRoutes, Partition: store.OwnerRoutd,
+		Entity: schema.WebRoutes, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read web routes: %w", err)

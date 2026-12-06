@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // countMessages counts ONE chat's rows. `messages` is an entity, so the count
@@ -94,13 +95,13 @@ func archiveOf(t *testing.T, rows []messages.ArchiveMessageRow) []byte {
 func storedTS(t *testing.T, st *store.Store, chatJID, id string) string {
 	t.Helper()
 	items, err := st.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: chatJID,
+		Entity: schema.Messages, Partition: chatJID,
 	})
 	if err != nil {
 		t.Fatalf("read %s: %v", id, err)
 	}
 	for _, it := range items {
-		if at, got, ok := store.MsgCoord(it.Key.Sort); ok && got == id {
+		if at, got, ok := schema.MsgCoord(it.Key.Sort); ok && got == id {
 			return at
 		}
 	}
@@ -113,7 +114,7 @@ func storedTS(t *testing.T, st *store.Store, chatJID, id string) string {
 func storedCount(t *testing.T, st *store.Store, chatJID, afterKey string) int {
 	t.Helper()
 	items, err := st.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: chatJID,
+		Entity: schema.Messages, Partition: chatJID,
 		Key: objstore.KeyPredicate{Op: objstore.GtKey, Value: afterKey},
 	})
 	if err != nil {
@@ -146,7 +147,7 @@ func TestImportedHistoryLeavesNoRowBehindTheCursorItDerives(t *testing.T) {
 	}
 
 	cursor := cursorOf(t, dstSt, "slack:C1")
-	if want := store.MsgStamp(core.TS(newest), "frac"); cursor != want {
+	if want := schema.MsgStamp(core.TS(newest), "frac"); cursor != want {
 		t.Errorf("cursor = %q, want the newest message's key %q", cursor, want)
 	}
 	// The failure the cursor causes, asserted as the poller sees it: no stored

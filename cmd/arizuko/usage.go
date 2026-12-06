@@ -13,7 +13,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const usageText = "arizuko usage [-i instance] [--since|-s YYYY-MM-DD] [--by|-b folder|day]"
@@ -47,7 +47,7 @@ func cmdUsage(args []string) {
 	// mustInstanceDir also puts that instance's environment into this process,
 	// which is what names the store the CLI then reads.
 	mustInstanceDir(instance)
-	s := routd.OpenOver(mustOpen(store.OwnerRoutd).Obj())
+	s := routd.OpenOver(mustOpen(schema.OwnerRoutd).Obj())
 	defer func() { _ = s.Close() }()
 	if err := runUsage(s, from, by, os.Stdout); err != nil {
 		die("Failed: %v", err)

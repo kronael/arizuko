@@ -117,4 +117,4 @@ User mode omits gateway intents. Platform permissions and live reconnection beha
 Per-chat session partitioning remains a design question ([BUGS L86](../BUGS.md)).
 
 Sources: [entry point](main.go), [gateway and actions](bot.go), [file proxy](server.go), [retention](../chanlib/inbound.go); [shared runtime](../chanlib/run.go), [router client](../chanlib/chanlib.go),
-[HTTP handlers](../chanlib/handler.go), [store reach](../store/owner_reach.go).
+[HTTP handlers](../chanlib/handler.go), [store reach](../store/schema/owner_reach.go).

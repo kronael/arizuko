@@ -17,9 +17,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -100,7 +100,7 @@ func TestSavedTurnAttachmentPostponesWithoutSpendingRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, _ := turns.TurnContextOf(db.Store, tc.TurnID)
-	if after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount || !after.NextAttemptAt.After(before.NextAttemptAt) || runner.gotTurn != "" {
+	if after.State != schema.TurnPendingRetry || after.RetryCount != before.RetryCount || !after.NextAttemptAt.After(before.NextAttemptAt) || runner.gotTurn != "" {
 		t.Fatalf("saved turn: before=%+v after=%+v ran=%q", before, after, runner.gotTurn)
 	}
 }
@@ -148,7 +148,7 @@ func TestAttachmentFailedCommitKeepsCallerAndSearch(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-		edit := objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: key,
+		edit := objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: key,
 			Attrs: map[string]string{"content": "edited"}}
 		if _, err := db.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{edit}); err != nil {
 			t.Error(err)

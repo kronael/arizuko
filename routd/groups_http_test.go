@@ -10,8 +10,8 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // resreg/README.md: the /v1/groups REST list is scoped to the caller's subtree (closes
@@ -68,14 +68,14 @@ func TestGroupSettingsAtomicAndAudited(t *testing.T) {
 		_, err := srv.groupsHandler(context.Background(), resreg.Execution{Action: resreg.ActionUpdate, Caller: resreg.Caller{Sub: "alice"}, Args: resreg.Args{"folder": "team", "config": config}})
 		return err
 	}
-	before, err := db.Obj().Query(context.Background(), objstore.Query{Entity: store.Groups, Partition: store.OwnerRoutd})
+	before, err := db.Obj().Query(context.Background(), objstore.Query{Entity: schema.Groups, Partition: schema.OwnerRoutd})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := update(`{"agent":"fake","harness":[]}`); err == nil {
 		t.Fatal("invalid harness accepted")
 	}
-	after, err := db.Obj().Query(context.Background(), objstore.Query{Entity: store.Groups, Partition: store.OwnerRoutd})
+	after, err := db.Obj().Query(context.Background(), objstore.Query{Entity: schema.Groups, Partition: schema.OwnerRoutd})
 	if err != nil {
 		t.Fatal(err)
 	}

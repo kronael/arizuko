@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/expand"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // PendingAction is one suspended call.
@@ -75,7 +76,7 @@ func (d *DB) PutPendingAction(p PendingAction) error {
 	if p.ID == "" || p.GroupFolder == "" || p.Tool == "" {
 		return fmt.Errorf("pending action needs id, folder and tool")
 	}
-	key, err := store.PendingActionKey(p.ID)
+	key, err := schema.PendingActionKey(p.ID)
 	if err != nil {
 		return err
 	}
@@ -86,7 +87,7 @@ func (d *DB) PutPendingAction(p PendingAction) error {
 		p.CreatedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 	err = d.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.PendingActions, Key: key, Attrs: pendingAttrs(p),
+		Op: objstore.Put, Entity: schema.PendingActions, Key: key, Attrs: pendingAttrs(p),
 	})
 	return err
 }
@@ -94,18 +95,18 @@ func (d *DB) PutPendingAction(p PendingAction) error {
 func pendingAttrs(p PendingAction) map[string]string {
 	attrs := map[string]string{}
 	for name, v := range map[string]string{
-		store.AttrPendGroupFolder:  p.GroupFolder,
-		store.AttrPendCallerAgent:  p.CallerAgent,
-		store.AttrPendTool:         p.Tool,
-		store.AttrPendArgs:         p.Args,
-		store.AttrPendStatus:       p.Status,
-		store.AttrPendChatJID:      p.ChatJID,
-		store.AttrPendCreatedAt:    p.CreatedAt,
-		store.AttrPendReviewedBy:   p.ReviewedBy,
-		store.AttrPendReviewedAt:   p.ReviewedAt,
-		store.AttrPendReviewerNote: p.ReviewerNote,
-		store.AttrPendExpiresAt:    p.ExpiresAt,
-		store.AttrPendNoticeID:     p.NoticeID,
+		schema.AttrPendGroupFolder:  p.GroupFolder,
+		schema.AttrPendCallerAgent:  p.CallerAgent,
+		schema.AttrPendTool:         p.Tool,
+		schema.AttrPendArgs:         p.Args,
+		schema.AttrPendStatus:       p.Status,
+		schema.AttrPendChatJID:      p.ChatJID,
+		schema.AttrPendCreatedAt:    p.CreatedAt,
+		schema.AttrPendReviewedBy:   p.ReviewedBy,
+		schema.AttrPendReviewedAt:   p.ReviewedAt,
+		schema.AttrPendReviewerNote: p.ReviewerNote,
+		schema.AttrPendExpiresAt:    p.ExpiresAt,
+		schema.AttrPendNoticeID:     p.NoticeID,
 	} {
 		if v != "" {
 			attrs[name] = v
@@ -117,25 +118,25 @@ func pendingAttrs(p PendingAction) map[string]string {
 func pendingFrom(it objstore.Item) PendingAction {
 	p := PendingAction{
 		ID:           it.Key.Sort,
-		GroupFolder:  it.Attrs[store.AttrPendGroupFolder],
-		CallerAgent:  it.Attrs[store.AttrPendCallerAgent],
-		Tool:         it.Attrs[store.AttrPendTool],
-		Args:         it.Attrs[store.AttrPendArgs],
-		Status:       it.Attrs[store.AttrPendStatus],
-		ChatJID:      it.Attrs[store.AttrPendChatJID],
-		CreatedAt:    it.Attrs[store.AttrPendCreatedAt],
-		ReviewedBy:   it.Attrs[store.AttrPendReviewedBy],
-		ReviewedAt:   it.Attrs[store.AttrPendReviewedAt],
-		ReviewerNote: it.Attrs[store.AttrPendReviewerNote],
-		ExpiresAt:    it.Attrs[store.AttrPendExpiresAt],
-		NoticeID:     it.Attrs[store.AttrPendNoticeID],
+		GroupFolder:  it.Attrs[schema.AttrPendGroupFolder],
+		CallerAgent:  it.Attrs[schema.AttrPendCallerAgent],
+		Tool:         it.Attrs[schema.AttrPendTool],
+		Args:         it.Attrs[schema.AttrPendArgs],
+		Status:       it.Attrs[schema.AttrPendStatus],
+		ChatJID:      it.Attrs[schema.AttrPendChatJID],
+		CreatedAt:    it.Attrs[schema.AttrPendCreatedAt],
+		ReviewedBy:   it.Attrs[schema.AttrPendReviewedBy],
+		ReviewedAt:   it.Attrs[schema.AttrPendReviewedAt],
+		ReviewerNote: it.Attrs[schema.AttrPendReviewerNote],
+		ExpiresAt:    it.Attrs[schema.AttrPendExpiresAt],
+		NoticeID:     it.Attrs[schema.AttrPendNoticeID],
 	}
 	return withMatcher(applyExpiry(p))
 }
 
 func (d *DB) pendingItems(where ...objstore.Cmp) ([]objstore.Item, error) {
 	return d.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.PendingActions, Partition: store.OwnerRoutd, Where: where,
+		Entity: schema.PendingActions, Partition: schema.OwnerRoutd, Where: where,
 	})
 }
 
@@ -144,14 +145,14 @@ func (d *DB) pendingAction(id string) (PendingAction, bool) {
 	return p, ok
 }
 func (d *DB) readPendingAction(id string) (PendingAction, bool, error) {
-	key, err := store.PendingActionKey(id)
+	key, err := schema.PendingActionKey(id)
 	if err != nil {
 		return PendingAction{}, false, err
 	}
 	var items []objstore.Item
-	_, err = objstore.ReadConsistent(context.Background(), d.Obj(), store.OwnerScope(store.OwnerRoutd), func(ctx context.Context) error {
+	_, err = objstore.ReadConsistent(context.Background(), d.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(ctx context.Context) error {
 		var readErr error
-		items, readErr = d.Obj().Query(ctx, objstore.Query{Entity: store.PendingActions, Partition: store.OwnerRoutd, Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort}})
+		items, readErr = d.Obj().Query(ctx, objstore.Query{Entity: schema.PendingActions, Partition: schema.OwnerRoutd, Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort}})
 		return readErr
 	})
 	if err != nil || len(items) == 0 {
@@ -166,7 +167,7 @@ func (d *DB) GetPendingAction(id string) (PendingAction, bool) { return d.pendin
 // SetPendingNotice records which chat message announced this row, so a
 // reaction on that message can be read as its verdict.
 func (d *DB) SetPendingNotice(id, noticeID string) error {
-	return d.setPendingAttr(id, store.AttrPendNoticeID, noticeID)
+	return d.setPendingAttr(id, schema.AttrPendNoticeID, noticeID)
 }
 
 // setPendingAttr merges one attribute into a held call; a held call that is
@@ -174,12 +175,12 @@ func (d *DB) SetPendingNotice(id, noticeID string) error {
 // status), so a refusal is a row that was never written, and both callers act
 // on the answer.
 func (d *DB) setPendingAttr(id, name, value string) error {
-	key, err := store.PendingActionKey(id)
+	key, err := schema.PendingActionKey(id)
 	if err != nil {
 		return err
 	}
 	err = d.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.PendingActions, Key: key,
+		Op: objstore.Update, Entity: schema.PendingActions, Key: key,
 		Attrs: map[string]string{name: value},
 	})
 	return err
@@ -195,9 +196,9 @@ func (d *DB) VerdictForReaction(chatJID, target, emoji string) string {
 		return ""
 	}
 	items, err := d.pendingItems(
-		objstore.Cmp{Attr: store.AttrPendChatJID, Op: objstore.Eq, Value: chatJID},
-		objstore.Cmp{Attr: store.AttrPendNoticeID, Op: objstore.Eq, Value: noticeID},
-		objstore.Cmp{Attr: store.AttrPendStatus, Op: objstore.Eq, Value: PendingHeld})
+		objstore.Cmp{Attr: schema.AttrPendChatJID, Op: objstore.Eq, Value: chatJID},
+		objstore.Cmp{Attr: schema.AttrPendNoticeID, Op: objstore.Eq, Value: noticeID},
+		objstore.Cmp{Attr: schema.AttrPendStatus, Op: objstore.Eq, Value: PendingHeld})
 	if err != nil || len(items) == 0 {
 		return ""
 	}
@@ -217,7 +218,7 @@ func (d *DB) ListPendingActions(folder, status string) ([]PendingAction, error) 
 	var where []objstore.Cmp
 	if folder != "" {
 		where = append(where, objstore.Cmp{
-			Attr: store.AttrPendGroupFolder, Op: objstore.Eq, Value: folder})
+			Attr: schema.AttrPendGroupFolder, Op: objstore.Eq, Value: folder})
 	}
 	items, err := d.pendingItems(where...)
 	if err != nil {
@@ -267,7 +268,7 @@ func (d *DB) resolvePendingActionInto(ws *store.WriteSet, id, status, reviewer, 
 	if status != PendingApproved && status != PendingRejected {
 		return PendingAction{}, fmt.Errorf("verdict must be approved or rejected, got %q", status)
 	}
-	key, err := store.PendingActionKey(id)
+	key, err := schema.PendingActionKey(id)
 	if err != nil {
 		return PendingAction{}, err
 	}
@@ -284,15 +285,15 @@ func (d *DB) resolvePendingActionInto(ws *store.WriteSet, id, status, reviewer, 
 	// were told "approved" and the agent was asked twice to re-issue one call.
 	// The loser learns that from the BATCH, so the answer travels with the write.
 	if err := ws.AddGuarded(lost, objstore.Write{
-		Op: objstore.Update, Entity: store.PendingActions, Key: key,
+		Op: objstore.Update, Entity: schema.PendingActions, Key: key,
 		Attrs: map[string]string{
-			store.AttrPendStatus:       status,
-			store.AttrPendReviewedBy:   reviewer,
-			store.AttrPendReviewedAt:   now,
-			store.AttrPendReviewerNote: note,
+			schema.AttrPendStatus:       status,
+			schema.AttrPendReviewedBy:   reviewer,
+			schema.AttrPendReviewedAt:   now,
+			schema.AttrPendReviewerNote: note,
 		},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: store.AttrPendStatus, Op: objstore.Eq, Value: PendingHeld},
+			{Attr: schema.AttrPendStatus, Op: objstore.Eq, Value: PendingHeld},
 		}},
 	}); err != nil {
 		return PendingAction{}, err
@@ -361,15 +362,15 @@ func (d *DB) resolveHoldInto(ctx context.Context, ws *store.WriteSet, id, verdic
 }
 
 func (d *DB) expirePendingAction(id string) (bool, error) {
-	key, err := store.PendingActionKey(id)
+	key, err := schema.PendingActionKey(id)
 	if err != nil {
 		return false, err
 	}
 	return d.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.PendingActions, Key: key,
-		Attrs: map[string]string{store.AttrPendStatus: PendingExpired},
+		Op: objstore.Update, Entity: schema.PendingActions, Key: key,
+		Attrs: map[string]string{schema.AttrPendStatus: PendingExpired},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: store.AttrPendStatus, Op: objstore.Eq, Value: PendingHeld},
+			{Attr: schema.AttrPendStatus, Op: objstore.Eq, Value: PendingHeld},
 		}},
 	})
 }

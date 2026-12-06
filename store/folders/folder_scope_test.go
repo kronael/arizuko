@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -31,8 +31,8 @@ import (
 func TestFolderScope_ClassifiesEveryDeclaredEntity(t *testing.T) {
 	var missing []string
 	seen := map[string]bool{}
-	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
-		for _, entity := range store.EntitiesByOwner[owner] {
+	for _, owner := range []string{schema.OwnerRoutd, schema.OwnerOnbod} {
+		for _, entity := range schema.EntitiesByOwner[owner] {
 			if seen[entity] {
 				continue
 			}
@@ -44,7 +44,7 @@ func TestFolderScope_ClassifiesEveryDeclaredEntity(t *testing.T) {
 	}
 	// audit's record and the version marker are declared by their own packages
 	// and land in every owner, so they are asked for by name.
-	for _, entity := range []string{"audit_log", store.ScopeEntity} {
+	for _, entity := range []string{"audit_log", schema.ScopeEntity} {
 		if !FolderScopeClassified(entity) {
 			missing = append(missing, entity)
 		}
@@ -52,8 +52,8 @@ func TestFolderScope_ClassifiesEveryDeclaredEntity(t *testing.T) {
 	sort.Strings(missing)
 	if len(missing) > 0 {
 		t.Fatalf("entities with no folder-scope verdict: %s\n"+
-			"add each to entityScopePurge, folderScopeKeep, folderScopeUnpurged or "+
-			"folderPartitionPurge in store/folder_scope.go",
+			"add each to EntityScopePurge, FolderScopeKeep or FolderScopeUnpurged in "+
+			"store/schema/folder_scope.go, or to purgeFolderPartitions in store/folders/folder_purge.go",
 			strings.Join(missing, ", "))
 	}
 }
@@ -67,31 +67,31 @@ func TestFolderScope_ClassifiesNothingUndeclared(t *testing.T) {
 	// routd's tables and reaches no other owner, so "no" is the answer a reader
 	// needs stated.
 	declared := map[string]bool{
-		"audit_log": true, store.ScopeEntity: true,
+		"audit_log": true, schema.ScopeEntity: true,
 		"auth_users": true, "session_log": true,
 	}
-	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
-		for _, entity := range store.EntitiesByOwner[owner] {
+	for _, owner := range []string{schema.OwnerRoutd, schema.OwnerOnbod} {
+		for _, entity := range schema.EntitiesByOwner[owner] {
 			declared[entity] = true
 		}
 	}
 	var orphans []string
-	for table := range store.FolderScopeKeep {
+	for table := range schema.FolderScopeKeep {
 		if !declared[table] {
 			orphans = append(orphans, table)
 		}
 	}
-	for table := range store.FolderScopeUnpurged {
+	for table := range schema.FolderScopeUnpurged {
 		if !declared[table] {
 			orphans = append(orphans, table)
 		}
 	}
-	for _, e := range store.EntityScopePurge {
+	for _, e := range schema.EntityScopePurge {
 		if !declared[e.Entity] {
 			orphans = append(orphans, e.Entity)
 		}
 	}
-	for _, e := range store.InviteScopePurge {
+	for _, e := range schema.InviteScopePurge {
 		if !declared[e.Entity] {
 			orphans = append(orphans, e.Entity)
 		}
@@ -193,10 +193,10 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	cursor := messages.MessageCursor(core.Message{Timestamp: now, ID: "held"})
 	later := messages.MessageCursor(core.Message{Timestamp: now.Add(time.Second), ID: "later"})
 	for _, tc := range []struct{ id, folder, jid, state string }{
-		{"held", "a/child", "web:held", store.TurnRunning},
-		{"ahead", "a", "web:ahead", store.TurnRunning},
-		{"other", "ab", "web:other", store.TurnRunning},
-		{"complete", "a/child", "web:complete", store.TurnDone},
+		{"held", "a/child", "web:held", schema.TurnRunning},
+		{"ahead", "a", "web:ahead", schema.TurnRunning},
+		{"other", "ab", "web:other", schema.TurnRunning},
+		{"complete", "a/child", "web:complete", schema.TurnDone},
 	} {
 		if _, err := turns.OpenTurnContext(s, tc.id, tc.folder, "", tc.jid, "u", "", &turns.TurnAdmission{InputLast: cursor}); err != nil {
 			t.Fatal(err)
@@ -216,7 +216,7 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	}
 	for _, id := range []string{"held", "ahead"} {
 		tc, ok := turns.TurnContextOf(s, id)
-		if !ok || tc.State != store.TurnDone || !tc.RunReturned {
+		if !ok || tc.State != schema.TurnDone || !tc.RunReturned {
 			t.Fatalf("turn %s not retired: %+v", id, tc)
 		}
 	}
@@ -237,13 +237,13 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 // FolderScopeClassified reports whether table carries a verdict in the
 // folder-scope declaration; the completeness tests walk the schema through it.
 func FolderScopeClassified(table string) bool {
-	if _, ok := store.FolderScopeKeep[table]; ok {
+	if _, ok := schema.FolderScopeKeep[table]; ok {
 		return true
 	}
-	if _, ok := store.FolderScopeUnpurged[table]; ok {
+	if _, ok := schema.FolderScopeUnpurged[table]; ok {
 		return true
 	}
-	for _, scopes := range [][]store.FolderScope{store.EntityScopePurge, store.InviteScopePurge} {
+	for _, scopes := range [][]schema.FolderScope{schema.EntityScopePurge, schema.InviteScopePurge} {
 		for _, e := range scopes {
 			if e.Entity == table {
 				return true

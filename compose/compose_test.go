@@ -15,8 +15,8 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore/dynstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // seed writes a data dir with the given .env body and an empty services/.
@@ -33,7 +33,7 @@ func seed(t *testing.T, env string) string {
 	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte(defaults+env), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for daemon, owners := range store.StoreReach {
+	for daemon, owners := range schema.StoreReach {
 		if len(owners) == 0 {
 			continue
 		}

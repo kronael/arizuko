@@ -13,6 +13,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type Store struct {
@@ -89,9 +90,9 @@ func OpenMemRaw() (*Store, objstore.Store, error) {
 		return nil, nil, err
 	}
 	ctx := context.Background()
-	for _, owner := range []string{OwnerRoutd, OwnerOnbod} {
+	for _, owner := range []string{schema.OwnerRoutd, schema.OwnerOnbod} {
 		err = PrepareOwner(ctx, h, owner)
-		if err == nil && owner == OwnerRoutd {
+		if err == nil && owner == schema.OwnerRoutd {
 			err = markACLWildcard(ctx, h)
 		}
 		if err != nil {
@@ -119,7 +120,7 @@ func NewOver(obj objstore.Store) *Store {
 }
 
 // Obj is this database through objstore's two primitives (store/README.md).
-func (s *Store) Obj() objstore.Store { return objstore.WithIndexes(s.obj, StateIndexes{}) }
+func (s *Store) Obj() objstore.Store { return objstore.WithIndexes(s.obj, schema.StateIndexes{}) }
 
 func Btoi(b bool) int {
 	if b {

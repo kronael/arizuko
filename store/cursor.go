@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // cursorRounds bounds the retry. A round only repeats when another writer
@@ -79,7 +80,7 @@ func (s *Store) ItemAt(ctx context.Context, entity string, key objstore.Key) (ob
 }
 
 func (s *Store) AllChats(ctx context.Context) ([]objstore.Item, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Chats, Partition: OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Chats, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read the chats: %w", err)
 	}
@@ -105,7 +106,7 @@ func (s *Store) ChatJIDs(ctx context.Context) ([]string, error) {
 
 func (s *Store) NewestMessageKey(ctx context.Context, jid string) (string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Messages, Partition: jid, Descending: true, Limit: 1, Project: []string{},
+		Entity: schema.Messages, Partition: jid, Descending: true, Limit: 1, Project: []string{},
 	})
 	if err != nil {
 		return "", fmt.Errorf("newest message in %s: %w", jid, err)

@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -118,13 +118,13 @@ func TestTurnResultRecordedSeparatesRecordedFromAbsent(t *testing.T) {
 // REFUSED rather than written.
 func TestACoordinateFieldCarryingTheSeparatorIsRefused(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if _, err := RecordTurnResult(s, "g1"+store.KeySep+"x", "msg-1", "", "ok", "", TurnUsage{}); err == nil {
+	if _, err := RecordTurnResult(s, "g1"+schema.KeySep+"x", "msg-1", "", "ok", "", TurnUsage{}); err == nil {
 		t.Error("a folder carrying the coordinate separator was accepted")
 	}
-	if _, err := RecordTurnResult(s, "g1", "msg"+store.KeySep+"1", "", "ok", "", TurnUsage{}); err == nil {
+	if _, err := RecordTurnResult(s, "g1", "msg"+schema.KeySep+"1", "", "ok", "", TurnUsage{}); err == nil {
 		t.Error("a turn id carrying the coordinate separator was accepted")
 	}
-	if n := storetest.CountItems(t, s, store.TurnResults, store.OwnerRoutd); n != 0 {
+	if n := storetest.CountItems(t, s, schema.TurnResults, schema.OwnerRoutd); n != 0 {
 		t.Fatalf("%d items landed; a refused coordinate wrote one anyway", n)
 	}
 }

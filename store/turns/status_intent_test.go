@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestStatusIntentFenced(t *testing.T) {
@@ -29,7 +29,7 @@ func TestStatusIntentFenced(t *testing.T) {
 		case "phase":
 			stale.StatusOwed = "waiting"
 		case "state":
-			stale.State = store.TurnRunning
+			stale.State = schema.TurnRunning
 		case "count":
 			stale.RetryCount = 1
 		}
@@ -74,7 +74,7 @@ func TestStatusFinalIntentWinsCompletion(t *testing.T) {
 		if field == "attempt" {
 			old.AttemptID = "old"
 		} else {
-			old.State = store.TurnRunning
+			old.State = schema.TurnRunning
 		}
 		if ok, err := FinishTurnStatus(t.Context(), s, old); err != nil || ok {
 			t.Fatalf("stale completion %s accepted: %v %v", field, ok, err)
@@ -94,14 +94,14 @@ func TestFinishTurnStatusClosesLegacyRowWithoutAttempt(t *testing.T) {
 	if ok, err := OpenTurnContext(s, "legacy-turn", "demo", "", "web:demo", "u", "", nil); err != nil || !ok {
 		t.Fatalf("open %v %v", ok, err)
 	}
-	if err := SetTurnState(s, "legacy-turn", store.TurnPendingRetry); err != nil {
+	if err := SetTurnState(s, "legacy-turn", schema.TurnPendingRetry); err != nil {
 		t.Fatal(err)
 	}
-	key, err := store.TurnKey("legacy-turn")
+	key, err := schema.TurnKey("legacy-turn")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: key, Remove: []string{"attempt_id"}}); err != nil || !ok {
+	if ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts, Key: key, Remove: []string{"attempt_id"}}); err != nil || !ok {
 		t.Fatalf("drop attempt %v %v", ok, err)
 	}
 	tc, _ := TurnContextOf(s, "legacy-turn")
@@ -112,7 +112,7 @@ func TestFinishTurnStatusClosesLegacyRowWithoutAttempt(t *testing.T) {
 		t.Fatalf("legacy finish %v %v", ok, err)
 	}
 	got, _ := TurnContextOf(s, "legacy-turn")
-	if got.State != store.TurnDone {
+	if got.State != schema.TurnDone {
 		t.Fatalf("legacy turn left %s", got.State)
 	}
 }

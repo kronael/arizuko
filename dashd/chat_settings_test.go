@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type chatTestVerifier struct{}
@@ -214,7 +215,7 @@ func TestGroupHarnessDashboard(t *testing.T) {
 	if string(g.Harness) != `{"backend":"claude","effort":"low","model":"m1"}` || g.Agent != "custom-handler" || !g.Open {
 		t.Fatalf("group: %+v", g)
 	}
-	items, err := db.Query(t.Context(), objstore.Query{Entity: store.Groups, Partition: store.OwnerRoutd,
+	items, err := db.Query(t.Context(), objstore.Query{Entity: schema.Groups, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: "team"}})
 	if err != nil || len(items) != 1 || !strings.Contains(items[0].Attrs["config"], `"future_setting":7`) {
 		t.Fatalf("unrelated setting lost: %v %+v", err, items)

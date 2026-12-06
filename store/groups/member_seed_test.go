@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -84,7 +85,7 @@ func edgesTo(t *testing.T, q store.EntityQuerier, child, parent string) int {
 		t.Fatal(err)
 	}
 	items, err := q.Query(context.Background(), objstore.Query{
-		Entity: store.ACLMembership, Partition: store.OwnerRoutd,
+		Entity: schema.ACLMembership, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {

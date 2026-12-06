@@ -5,7 +5,7 @@ import (
 	"reflect"
 
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // InstalledPackagesRow mirrors installed_packages (see compose/README.md). manifest +
@@ -81,7 +81,7 @@ func init() {
 		RowType:       reflect.TypeFor[InstalledPackagesRow](),
 		PKFields:      []string{"Folder", "Name"},
 		EntitySortKey: []string{"Folder", "Name"},
-		EntityKeySep:  store.KeySep,
+		EntityKeySep:  schema.KeySep,
 		Endpoints:     InstalledPackagesEndpoints,
 		Responses:     InstalledPackagesResponses,
 		MCPDoc:        InstalledPackagesMCPDoc,

@@ -14,9 +14,9 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // routeAttribution reads (added_by, added_via) for the route matching `match`.
@@ -118,7 +118,7 @@ func TestUnattributedRoutesCarryNoActor(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := db.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Routes, Partition: store.OwnerRoutd,
+		Entity: schema.Routes, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatal(err)

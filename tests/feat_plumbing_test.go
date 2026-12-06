@@ -7,9 +7,9 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -75,10 +75,10 @@ func putWebRouteItem(t *testing.T, d objstore.Store, pathPrefix, access, folder 
 		t.Fatalf("coordinate of %s: %v", pathPrefix, err)
 	}
 	if _, err := d.GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Put, Entity: store.WebRoutes, Key: key,
+		Op: objstore.Put, Entity: schema.WebRoutes, Key: key,
 		Attrs: map[string]string{
 			ingress.AttrWebAccess:    access,
-			store.AttrWebFolder:      folder,
+			schema.AttrWebFolder:     folder,
 			ingress.AttrWebCreatedAt: core.NowTS(),
 		},
 	}}); err != nil {
@@ -94,7 +94,7 @@ func deleteWebRouteItem(t *testing.T, d objstore.Store, pathPrefix string) {
 		t.Fatalf("coordinate of %s: %v", pathPrefix, err)
 	}
 	if _, err := d.GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Delete, Entity: store.WebRoutes, Key: key,
+		Op: objstore.Delete, Entity: schema.WebRoutes, Key: key,
 	}}); err != nil {
 		t.Fatalf("remove web route %s: %v", pathPrefix, err)
 	}

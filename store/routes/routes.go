@@ -33,6 +33,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // ErrWebJIDRouted is returned by AddRoute when the operator tries to register
@@ -76,7 +77,7 @@ func RouteKey(r core.Route) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("route carries no target, which is part of its "+
 			"coordinate (seq=%d match=%q)", r.Seq, r.Match)
 	}
-	key, err := store.RoutdKey("route", "seq,target,match", seq, r.Target, r.Match)
+	key, err := schema.RoutdKey("route", "seq,target,match", seq, r.Target, r.Match)
 	if err != nil {
 		return key, err
 	}
@@ -104,7 +105,7 @@ func padSeq(seq int) (string, error) {
 // whose seq is not a number, is a LOUD fault: the router would dispatch on a
 // rule nobody wrote.
 func RouteFrom(it objstore.Item) (core.Route, error) {
-	parts := strings.SplitN(it.Key.Sort, store.KeySep, 3)
+	parts := strings.SplitN(it.Key.Sort, schema.KeySep, 3)
 	if len(parts) != 3 {
 		return core.Route{}, fmt.Errorf("route item %q splits into %d parts and its "+
 			"coordinate (seq,target,match) has 3", it.Key.Sort, len(parts))
@@ -144,8 +145,8 @@ func routeAttrs(r core.Route, addedBy, addedVia string) map[string]string {
 	if r.ObserveWindowChars != 0 {
 		attrs[attrRouteObsChars] = strconv.Itoa(r.ObserveWindowChars)
 	}
-	store.SetAttr(attrs, attrRouteAddedBy, addedBy)
-	store.SetAttr(attrs, attrRouteAddedVia, addedVia)
+	schema.SetAttr(attrs, attrRouteAddedBy, addedBy)
+	schema.SetAttr(attrs, attrRouteAddedVia, addedVia)
 	return attrs
 }
 
@@ -182,7 +183,7 @@ func routeOrder(rs []core.Route) {
 
 // allRoutes is the whole table.
 func allRoutes(ctx context.Context, s *store.Store) ([]core.Route, error) {
-	return routeItems(ctx, s, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
+	return routeItems(ctx, s, objstore.Query{Entity: schema.Routes, Partition: schema.OwnerRoutd})
 }
 
 func AllRoutes(s *store.Store) []core.Route {
@@ -213,7 +214,7 @@ func RouteTable(s *store.Store) ([]core.Route, error) {
 // The draw is bounded by the rows read: each draw burns one counter value and
 // the counter only rises, so at most len(held) draws can land on a held id.
 func MintRouteIDs(ctx context.Context, s *store.Store, n int) ([]int64, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Routes, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read routes: %w", err)
 	}
@@ -230,7 +231,7 @@ func MintRouteIDs(ctx context.Context, s *store.Store, n int) ([]int64, error) {
 		if len(out) == n {
 			return out, nil
 		}
-		v, err := s.NextNumber(ctx, store.OwnerRoutd, store.CounterRouteID)
+		v, err := s.NextNumber(ctx, schema.OwnerRoutd, store.CounterRouteID)
 		if err != nil {
 			return nil, fmt.Errorf("mint a route id: %w", err)
 		}
@@ -257,7 +258,7 @@ func mintRouteID(ctx context.Context, s *store.Store) (int64, error) {
 // routeByID finds the item one id names. The id is an ATTRIBUTE, so this reads
 // the table and compares.
 func routeByID(ctx context.Context, s *store.Store, id int64) (objstore.Item, core.Route, bool, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Routes, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return objstore.Item{}, core.Route{}, false, fmt.Errorf("read routes: %w", err)
 	}
@@ -307,7 +308,7 @@ func RouteByID(s *store.Store, id int64) (core.Route, bool, error) {
 func RouteByIDVersion(s *store.Store, id int64) (core.Route, bool, objstore.Version, error) {
 	var route core.Route
 	var found bool
-	v, err := objstore.ReadConsistent(context.Background(), s.Obj(), store.OwnerScope(store.OwnerRoutd), func(ctx context.Context) error {
+	v, err := objstore.ReadConsistent(context.Background(), s.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(ctx context.Context) error {
 		var err error
 		_, route, found, err = routeByID(ctx, s, id)
 		return err
@@ -331,7 +332,7 @@ func putRoute(ctx context.Context, s *store.Store, r core.Route, addedBy, addedV
 		r.ID = id
 	}
 	w := objstore.Write{
-		Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
+		Op: objstore.Put, Entity: schema.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}
 	created, err := s.TryWriteEntities(ctx, nil, w)
@@ -355,7 +356,7 @@ func RouteCreateWrite(r core.Route, addedBy, addedVia string) (objstore.Write, e
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Merge, Entity: store.Routes, Key: key,
+		Op: objstore.Merge, Entity: schema.Routes, Key: key,
 		Init: routeAttrs(r, addedBy, addedVia),
 	}, nil
 }
@@ -384,7 +385,7 @@ func AddRoute(s *store.Store, r core.Route) (int64, error) {
 	}
 	created, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{
-			Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, "", ""),
+			Op: objstore.Put, Entity: schema.Routes, Key: key, Attrs: routeAttrs(r, "", ""),
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}
 		return []objstore.Write{w}, ev, nil
@@ -416,7 +417,7 @@ func routeIDAt(ctx context.Context, s *store.Store, sort string) (int64, error) 
 // that has not been sent has no verdict to read back.
 func routeAt(ctx context.Context, s *store.Store, sort string) (int64, bool, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Routes, Partition: store.OwnerRoutd,
+		Entity: schema.Routes, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: sort},
 	})
 	if err != nil || len(items) == 0 {
@@ -448,7 +449,7 @@ func DeleteRoute(s *store.Store, id int64, v objstore.Version) (int64, error) {
 	}
 	ws := &store.WriteSet{}
 	ws.Prove(v)
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.Routes, Key: it.Key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: schema.Routes, Key: it.Key})
 	_, rec := audit.WriteFor(s.AuditEvent(audit.CategoryMutation, "route.delete",
 		fmt.Sprintf("routes/%d", id), core.ParseRouteTarget(r.Target).Folder))
 	err = s.Apply(ctx, ws, rec)
@@ -480,13 +481,13 @@ func UpdateRoute(s *store.Store, id int64, r core.Route, v objstore.Version) (in
 		return 0, err
 	}
 	writes := []objstore.Write{{
-		Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, "", ""),
+		Op: objstore.Put, Entity: schema.Routes, Key: key, Attrs: routeAttrs(r, "", ""),
 	}}
 	if key != it.Key {
 		// The delete goes FIRST so the two writes name two different items: a
 		// batch may name each item once (objstore.ValidateBatch).
 		writes = append([]objstore.Write{{
-			Op: objstore.Delete, Entity: store.Routes, Key: it.Key,
+			Op: objstore.Delete, Entity: schema.Routes, Key: it.Key,
 		}}, writes...)
 	}
 	ws := &store.WriteSet{}
@@ -578,7 +579,7 @@ func PutRouteInto(ctx context.Context, s *store.Store, ws *store.WriteSet, r cor
 		r.ID = id
 	}
 	if err := ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
+		Op: objstore.Put, Entity: schema.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}); err != nil {
 		return 0, err
@@ -595,7 +596,7 @@ func DeleteRouteInto(ctx context.Context, s *store.Store, ws *store.WriteSet, id
 		return false, err
 	}
 	return true, ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: store.Routes, Key: it.Key,
+		Op: objstore.Delete, Entity: schema.Routes, Key: it.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }
@@ -637,10 +638,10 @@ func ReplaceFolderRoutesInto(ctx context.Context, s *store.Store, ws *store.Writ
 		}
 		replaced[key.Sort] = true
 		puts = append(puts, objstore.Write{
-			Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
+			Op: objstore.Put, Entity: schema.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
 		})
 	}
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Routes, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return fmt.Errorf("read routes: %w", err)
 	}
@@ -659,7 +660,7 @@ func ReplaceFolderRoutesInto(ctx context.Context, s *store.Store, ws *store.Writ
 				continue
 			}
 		}
-		writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: store.Routes, Key: it.Key})
+		writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: schema.Routes, Key: it.Key})
 	}
 	ws.Add(append(writes, puts...)...)
 	return nil

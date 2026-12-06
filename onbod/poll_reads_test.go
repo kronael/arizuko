@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func awaitingRows(t *testing.T, db *store.Store) []onboarding.OnboardingRow {
@@ -28,7 +29,7 @@ type onboardingReadCounter struct {
 type unreadableGates struct{ objstore.Store }
 
 func (s unreadableGates) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.OnboardingGates {
+	if q.Entity == schema.OnboardingGates {
 		return nil, fmt.Errorf("gate store unavailable")
 	}
 	return s.Store.Query(ctx, q)
@@ -49,7 +50,7 @@ func TestAdmissionKeepsWorkOnUnreadableGates(t *testing.T) {
 }
 
 func (c *onboardingReadCounter) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Onboarding {
+	if q.Entity == schema.Onboarding {
 		c.reads++
 	}
 	return c.Store.Query(ctx, q)
@@ -69,7 +70,7 @@ func TestIdleTickReadsNoOnboardingRows(t *testing.T) {
 
 func TestPairingBeforeOnboardingAndReprompt(t *testing.T) {
 	xdb, obdb := migratedDB(t)
-	if err := acl.AddMembership(xdb, "sender", "github:user", store.PairingAddedBy); err != nil {
+	if err := acl.AddMembership(xdb, "sender", "github:user", schema.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	consumePairings(xdb, obdb, config{})

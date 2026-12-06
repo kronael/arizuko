@@ -13,10 +13,10 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -128,7 +128,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				wantRuns := 2
 				if mode == "busy" {
 					pending, _ := turns.TurnContextOf(db.Store, id)
-					if pending.State != store.TurnPendingRetry || pending.RetryCount != 1 {
+					if pending.State != schema.TurnPendingRetry || pending.RetryCount != 1 {
 						t.Fatalf("busy continuation=%+v", pending)
 					}
 					loop.q.now = func() time.Time { return pending.NextAttemptAt }
@@ -250,7 +250,7 @@ func TestCheckpointRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	current, _ := turns.TurnContextOf(db.Store, tc.TurnID)
-	if current.State != store.TurnRunning {
+	if current.State != schema.TurnRunning {
 		t.Fatalf("checkpoint closed before successor save: %+v", current)
 	}
 	for range 2 {

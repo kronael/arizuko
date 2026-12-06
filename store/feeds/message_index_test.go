@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -98,8 +99,8 @@ func TestMessageIndexMigrationPreservesLegacyRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	ok, err := raw.GuardedBatch(t.Context(), nil, []objstore.Write{
-		{Op: objstore.Put, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: m.ChatJID}},
-		{Op: objstore.Put, Entity: store.Messages, Key: key, Attrs: messages.MessageAttrs(m)},
+		{Op: objstore.Put, Entity: schema.Chats, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: m.ChatJID}},
+		{Op: objstore.Put, Entity: schema.Messages, Key: key, Attrs: messages.MessageAttrs(m)},
 	})
 	if err != nil || !ok {
 		t.Fatalf("seed legacy: %v %v", ok, err)

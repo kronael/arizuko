@@ -10,19 +10,20 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
 // PurgeFolderInvites removes onbod invitation authority for a subtree.
 func PurgeFolderInvites(ctx context.Context, s *store.Store, folder string) (int, error) {
 	swept := 0
-	for _, scope := range store.InviteScopePurge {
+	for _, scope := range schema.InviteScopePurge {
 		var items []objstore.Item
 		var err error
-		if scope.Entity == store.Invites {
-			items, err = s.Obj().Query(ctx, objstore.Query{Entity: scope.Entity, Partition: store.OwnerOnbod})
+		if scope.Entity == schema.Invites {
+			items, err = s.Obj().Query(ctx, objstore.Query{Entity: scope.Entity, Partition: schema.OwnerOnbod})
 		} else {
-			items, err = objstore.IndexItems(ctx, s.Obj(), store.InviteRedemptionsIndex, objstore.KeyPredicate{}, 0)
+			items, err = objstore.IndexItems(ctx, s.Obj(), schema.InviteRedemptionsIndex, objstore.KeyPredicate{}, 0)
 		}
 		if err != nil {
 			return swept, err
@@ -46,7 +47,7 @@ func PurgeFolderInvites(ctx context.Context, s *store.Store, folder string) (int
 // `message_folders` is the ambient window `ObservedSince` reads; leaving it
 // would hand the next tenant of a re-used path the last one's observed
 // messages. The messages themselves stay: the index is what names the folder.
-var folderPartitionPurge = []string{store.MessageFolders}
+var folderPartitionPurge = []string{schema.MessageFolders}
 
 // purgeFolder removes folder's subtree from every scope. It returns how many
 // `groups` items went and, separately, how many rows of every OTHER entity did:
@@ -66,8 +67,8 @@ func purgeFolder(ctx context.Context, s *store.Store, folder string) ([]string, 
 	}
 	owned := append([]string{folder}, children...)
 	removed, swept := 0, 0
-	for _, e := range store.EntityScopePurge {
-		items, err := s.Obj().Query(ctx, objstore.Query{Entity: e.Entity, Partition: store.OwnerRoutd})
+	for _, e := range schema.EntityScopePurge {
+		items, err := s.Obj().Query(ctx, objstore.Query{Entity: e.Entity, Partition: schema.OwnerRoutd})
 		if err != nil {
 			return nil, 0, 0, err
 		}
@@ -90,7 +91,7 @@ func purgeFolder(ctx context.Context, s *store.Store, folder string) ([]string, 
 				Op: objstore.Delete, Entity: e.Entity, Key: it.Key,
 			})
 		}
-		if e.Entity == store.Groups {
+		if e.Entity == schema.Groups {
 			removed = len(writes)
 		} else {
 			swept += len(writes)
@@ -98,7 +99,7 @@ func purgeFolder(ctx context.Context, s *store.Store, folder string) ([]string, 
 		if _, err := s.ApplyInChunks(ctx, "purge "+e.Entity+" of "+folder, writes); err != nil {
 			return nil, 0, 0, err
 		}
-		if e.Entity == store.Groups {
+		if e.Entity == schema.Groups {
 			retired, err := turns.RetireFolderTurns(ctx, s, folder)
 			if err != nil {
 				return nil, 0, 0, err
@@ -140,7 +141,7 @@ func purgeFolderPartitions(ctx context.Context, s *store.Store, folders []string
 
 func subtreeFolders(ctx context.Context, s *store.Store, folder string) ([]string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Groups, Partition: store.OwnerRoutd, Project: []string{},
+		Entity: schema.Groups, Partition: schema.OwnerRoutd, Project: []string{},
 	})
 	if err != nil {
 		return nil, err

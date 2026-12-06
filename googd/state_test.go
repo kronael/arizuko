@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type pollCounter struct {
@@ -36,7 +37,7 @@ func (c *pollCounter) Query(ctx context.Context, q objstore.Query) ([]objstore.I
 		return nil, err
 	}
 	c.rows += len(rows)
-	if q.Key.Op == objstore.AnyKey && (q.Entity == googstore.PollEntity || q.Entity == store.GDriveFiles) {
+	if q.Key.Op == objstore.AnyKey && (q.Entity == googstore.PollEntity || q.Entity == schema.GDriveFiles) {
 		c.walks++
 	}
 	return c.Store.Query(ctx, q)

@@ -15,10 +15,10 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // handleSessionCounts serves GET /v1/sessions/counts, in folder order.
@@ -126,14 +126,14 @@ func (s *Server) handlePrincipals(w http.ResponseWriter, r *http.Request) {
 	// The child leads an edge's coordinate. A `role:` child is a role, not a
 	// person, and no token ever carries one.
 	items, err := s.db.Obj().Query(r.Context(), objstore.Query{
-		Entity: store.ACLMembership, Partition: store.OwnerRoutd,
+		Entity: schema.ACLMembership, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return
 	}
 	for _, it := range items {
-		child, _, ok := strings.Cut(it.Key.Sort, store.KeySep)
+		child, _, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 		if !ok || strings.HasPrefix(child, "role:") {
 			continue
 		}

@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func packagesDB(t *testing.T) objstore.Store { return routdDB(t) }
@@ -86,7 +86,7 @@ func seedInstalledPackage(t *testing.T, db objstore.Store, folder, name, source,
 		t.Fatalf("coordinate of %s/%s: %v", folder, name, err)
 	}
 	if _, err := db.GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Put, Entity: store.InstalledPackages, Key: key,
+		Op: objstore.Put, Entity: schema.InstalledPackages, Key: key,
 		Attrs: map[string]string{
 			groups.AttrPkgSource:      source,
 			groups.AttrPkgRevision:    revision,

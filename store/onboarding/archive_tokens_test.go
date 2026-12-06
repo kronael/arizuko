@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // archiveStore opens a *Store over both owners' tables. The archive lane is a
@@ -56,9 +57,9 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 	if len(rows) != 1 {
 		t.Fatalf("exported %d route_tokens, want 1 (pairing excluded)", len(rows))
 	}
-	if rows[0].TokenHash != store.TokenRef(delivery) {
+	if rows[0].TokenHash != schema.TokenRef(delivery) {
 		t.Errorf("token_hash = %q, want the bearer's digest %q",
-			rows[0].TokenHash, store.TokenRef(delivery))
+			rows[0].TokenHash, schema.TokenRef(delivery))
 	}
 
 	dstSt := archiveStore(t)
@@ -171,7 +172,7 @@ func TestExportInvitesCarriesTheRefAndImportRestoresIt(t *testing.T) {
 func invitesCarryNoExpiry(t *testing.T, s *store.Store) error {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: "invites", Partition: store.OwnerOnbod,
+		Entity: "invites", Partition: schema.OwnerOnbod,
 		Where: []objstore.Cmp{{Attr: "expires_at", Op: objstore.Present}},
 	})
 	if err != nil {
@@ -221,7 +222,7 @@ func TestExportOnboardingRoundTripsTheEmptyTimestampsAsAbsent(t *testing.T) {
 	// ones with no prompted_at attribute, and an empty string is a value it
 	// reads as already prompted.
 	prompted, err := dstSt.Obj().Query(ctx, objstore.Query{
-		Entity: "onboarding", Partition: store.OwnerOnbod,
+		Entity: "onboarding", Partition: schema.OwnerOnbod,
 		Where: []objstore.Cmp{{Attr: "prompted_at", Op: objstore.Present}},
 	})
 	if err != nil {

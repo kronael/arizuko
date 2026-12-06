@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -74,7 +75,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	})
 
 	mux.HandleFunc("GET /v1/tasks", func(w http.ResponseWriter, r *http.Request) {
-		items, err := stubItems(r, db, store.ScheduledTasks)
+		items, err := stubItems(r, db, schema.ScheduledTasks)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -161,13 +162,13 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		items, err := stubItems(r, db, store.ACLMembership)
+		items, err := stubItems(r, db, schema.ACLMembership)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		for _, it := range items {
-			child, _, ok := strings.Cut(it.Key.Sort, store.KeySep)
+			child, _, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 			if !ok || strings.HasPrefix(child, "role:") {
 				continue
 			}
@@ -325,7 +326,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 // the token list has to carry the digest the resource declares.
 func stubItems(r *http.Request, db objstore.Store, entity string) ([]objstore.Item, error) {
 	return db.Query(r.Context(), objstore.Query{
-		Entity: entity, Partition: store.OwnerRoutd,
+		Entity: entity, Partition: schema.OwnerRoutd,
 	})
 }
 

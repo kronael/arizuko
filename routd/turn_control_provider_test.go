@@ -11,8 +11,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -62,7 +62,7 @@ func TestTurnControlProviderFailureFacts(t *testing.T) {
 		t.Fatalf("authentication retried: deferred=%v err=%v", deferred, err)
 	}
 	tc, ok = turns.TurnContextOf(db.Store, "refused")
-	if !ok || tc.State != store.TurnDone || tc.RetryCount != 0 {
+	if !ok || tc.State != schema.TurnDone || tc.RetryCount != 0 {
 		t.Fatalf("completed refusal: %+v", tc)
 	}
 	due, err := turns.DeferredTurns(t.Context(), db.Store, reset.Add(time.Hour))
@@ -96,7 +96,7 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 		t.Fatal("provider callback did not immediately block the instance")
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "refused")
-	if tc.State != store.TurnRunning || tc.RunReturned || tc.ProviderFailureKind != "transient" || !tc.NextAttemptAt.IsZero() {
+	if tc.State != schema.TurnRunning || tc.RunReturned || tc.ProviderFailureKind != "transient" || !tc.NextAttemptAt.IsZero() {
 		t.Fatalf("callback released execution or invented a reset: %+v", tc)
 	}
 	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
@@ -136,7 +136,7 @@ func TestTurnControlProviderInstancePause(t *testing.T) {
 		t.Fatalf("provider refusal failed to retry: %v %v", deferred, err)
 	}
 	tc, _ = turns.TurnContextOf(db.Store, "refused")
-	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || !tc.NextAttemptAt.Equal(now.Add(30*time.Second)) || db.GetAgentCursor("web:a") != tc.InputLast {
+	if tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 || !tc.NextAttemptAt.Equal(now.Add(30*time.Second)) || db.GetAgentCursor("web:a") != tc.InputLast {
 		t.Fatalf("provider deferral: %+v", tc)
 	}
 	providerDue(t, l, "refused")
@@ -161,7 +161,7 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 			processPauseChat(t, l, "web:a")
 			tc, _ := turns.TurnContextOf(db.Store, "capped")
 			control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
-			if tc.State != store.TurnPendingRetry || !tc.NextAttemptAt.Equal(reset) ||
+			if tc.State != schema.TurnPendingRetry || !tc.NextAttemptAt.Equal(reset) ||
 				control.Phase != "open" || control.Folder != "a" || control.Reason != "spend_limit" || !control.NextProbeAt.Equal(reset) {
 				t.Fatalf("hold after the refusal: turn=%+v control=%+v", tc, control)
 			}
@@ -223,7 +223,7 @@ func TestInstanceRefusalTakesTheBreakerFromAFolderHold(t *testing.T) {
 	}
 	control, _, _ = turns.ReadTurnControl(t.Context(), db.Store)
 	capped, _ := turns.TurnContextOf(db.Store, "capped")
-	if len(p.runs) != 3 || p.runs[2].TurnID != "down" || control.Phase != "closed" || capped.State != store.TurnPendingRetry {
+	if len(p.runs) != 3 || p.runs[2].TurnID != "down" || control.Phase != "closed" || capped.State != schema.TurnPendingRetry {
 		t.Fatalf("the outage probe did not recover: runs=%+v control=%+v capped=%+v", p.runs, control, capped)
 	}
 }
@@ -243,7 +243,7 @@ func TestTurnControlProviderExhaustion(t *testing.T) {
 			processPauseChat(t, l, "web:a")
 			for count := 1; count <= 9; count++ {
 				tc, _ := turns.TurnContextOf(db.Store, "refused")
-				if tc.State != store.TurnPendingRetry || tc.RetryCount != count || !tc.NextAttemptAt.Equal(now.Add(min(30*time.Second<<(count-1), time.Hour))) {
+				if tc.State != schema.TurnPendingRetry || tc.RetryCount != count || !tc.NextAttemptAt.Equal(now.Add(min(30*time.Second<<(count-1), time.Hour))) {
 					t.Fatalf("retry %d not pending with shared delay: %+v", count, tc)
 				}
 				now = tc.NextAttemptAt
@@ -251,7 +251,7 @@ func TestTurnControlProviderExhaustion(t *testing.T) {
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "refused")
 			control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
-			if len(p.runs) != 10 || tc.State != store.TurnDone || tc.RetryCount != 9 || control.Reason != "outage" || control.Phase != "open" || control.ProbeTurnID != "" || !control.NextProbeAt.Equal(now.Add(time.Hour)) {
+			if len(p.runs) != 10 || tc.State != schema.TurnDone || tc.RetryCount != 9 || control.Reason != "outage" || control.Phase != "open" || control.ProbeTurnID != "" || !control.NextProbeAt.Equal(now.Add(time.Hour)) {
 				t.Fatalf("exhaustion: runs=%d turn=%+v control=%+v", len(p.runs), tc, control)
 			}
 			pauseInput(t, db, "web:b", "next", "v", "next", now)
@@ -302,7 +302,7 @@ func TestTurnControlProviderCallbackRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "refused")
-	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || len(p.kills) != 2 {
+	if tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 || len(p.kills) != 2 {
 		t.Fatalf("callback recovery: %+v kills=%v", tc, p.kills)
 	}
 	if err := restarted.q.recover(restarted, false); err != nil {
@@ -323,7 +323,7 @@ func TestTurnControlProviderTransportFailure(t *testing.T) {
 		t.Fatalf("provider transport did not reconcile: %v", err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "refused")
-	if tc.State != store.TurnRunning || tc.RetryCount != 0 || len(p.kills) != 1 {
+	if tc.State != schema.TurnRunning || tc.RetryCount != 0 || len(p.kills) != 1 {
 		t.Fatalf("uncertain provider execution deferred: %+v kills=%v", tc, p.kills)
 	}
 	p.stopErr = nil
@@ -331,7 +331,7 @@ func TestTurnControlProviderTransportFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc, _ = turns.TurnContextOf(db.Store, "refused")
-	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || len(p.kills) != 2 {
+	if tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 || len(p.kills) != 2 {
 		t.Fatalf("confirmed provider execution not deferred: %+v", tc)
 	}
 }
@@ -354,16 +354,16 @@ func TestModelPauseFailureBeforeGuestSubmissionDoesNotProveRecovery(t *testing.T
 			for count := 1; count <= 9; count++ {
 				providerDue(t, l, "refused")
 				tc, _ := turns.TurnContextOf(db.Store, "refused")
-				if tc.State == store.TurnDone {
+				if tc.State == schema.TurnDone {
 					break
 				}
-				if tc.RetryCount != count+1 || tc.State != store.TurnPendingRetry {
+				if tc.RetryCount != count+1 || tc.State != schema.TurnPendingRetry {
 					t.Fatalf("retry %d not deferred: %+v", count, tc)
 				}
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "refused")
 			control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
-			if tc.State != store.TurnDone || control.Phase != "open" {
+			if tc.State != schema.TurnDone || control.Phase != "open" {
 				t.Fatalf("failed probe proved recovery: turn=%+v control=%+v", tc, control)
 			}
 		})
@@ -381,7 +381,7 @@ func TestTurnControlProviderSavedReplay(t *testing.T) {
 	p.busy = true
 	providerDue(t, l, "refused")
 	waiting, ok := turns.TurnContextOf(db.Store, "refused")
-	if !ok || waiting.State != store.TurnPendingRetry || waiting.Folder != "a" || waiting.RetryCount != 2 {
+	if !ok || waiting.State != schema.TurnPendingRetry || waiting.Folder != "a" || waiting.RetryCount != 2 {
 		t.Fatalf("saved capacity binding changed: %+v", waiting)
 	}
 	p.busy = false

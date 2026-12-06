@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -40,7 +40,7 @@ func TestACLLists_FailClosedOnStoreError(t *testing.T) {
 		}
 	}
 
-	storetest.DropEntity(t, raw, store.ACL)
+	storetest.DropEntity(t, raw, schema.ACL)
 
 	for name, read := range readers {
 		got, err := read()

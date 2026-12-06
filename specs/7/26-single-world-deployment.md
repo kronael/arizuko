@@ -142,7 +142,7 @@ A Go package boundary alone does not require a process.
   job: remove the timed service principal
   names: []
   never: widen routd's external scopes for its internal ticker
-- path: store/owner_reach.go (changed)
+- path: store/schema/owner_reach.go (changed)
   job: remove the empty timed entry
   names: [StoreReach]
   never: move table ownership

@@ -38,6 +38,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -65,12 +66,12 @@ const (
 
 // MessageCursor is the position a consumer records after it has taken a
 // message: the message's own key.
-func MessageCursor(m core.Message) string { return store.MsgStamp(core.TS(m.Timestamp), m.ID) }
+func MessageCursor(m core.Message) string { return schema.MsgStamp(core.TS(m.Timestamp), m.ID) }
 
 // CursorInstant reads the instant out of a cursor, for the readers that ask
 // when rather than where.
 func CursorInstant(cursor string) (time.Time, bool) {
-	ts, _, ok := store.MsgCoord(cursor)
+	ts, _, ok := schema.MsgCoord(cursor)
 	if !ok {
 		return time.Time{}, false
 	}
@@ -78,7 +79,7 @@ func CursorInstant(cursor string) (time.Time, bool) {
 	return t, err == nil
 }
 
-func msgStampPast(t time.Time) string { return core.TS(t) + string(store.KeySep[0]+1) }
+func msgStampPast(t time.Time) string { return core.TS(t) + string(schema.KeySep[0]+1) }
 
 // MessageKey is the coordinate of one message, built from the values a caller
 // holds rather than from an id alone; every caller in the tree holds the chat
@@ -88,20 +89,20 @@ func MessageKey(chatJID, ts, id string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("message %q carries no chat, which is its "+
 			"partition", id)
 	}
-	if len(ts) != store.TsWidth {
+	if len(ts) != schema.TsWidth {
 		return objstore.Key{}, fmt.Errorf("message %q carries the instant %q, which is %d "+
 			"bytes and a position's instant is %d; the chat is read in time order, so a short "+
-			"one sorts into the wrong place instead of failing (BUGS L97)", id, ts, len(ts), store.TsWidth)
+			"one sorts into the wrong place instead of failing (BUGS L97)", id, ts, len(ts), schema.TsWidth)
 	}
 	if id == "" {
 		return objstore.Key{}, fmt.Errorf("message at %s carries no id, and the id is what "+
 			"keeps two messages of one instant apart", ts)
 	}
-	if strings.Contains(id, store.KeySep) {
+	if strings.Contains(id, schema.KeySep) {
 		return objstore.Key{}, fmt.Errorf("message id %q carries the separator that divides "+
 			"the two halves of its position", id)
 	}
-	return objstore.Key{Partition: chatJID, Sort: store.MsgStamp(ts, id)}, nil
+	return objstore.Key{Partition: chatJID, Sort: schema.MsgStamp(ts, id)}, nil
 }
 
 func MessageKeyOf(m core.Message) (objstore.Key, error) {
@@ -110,39 +111,39 @@ func MessageKeyOf(m core.Message) (objstore.Key, error) {
 
 func MessageAttrs(m core.Message) map[string]string {
 	attrs := map[string]string{}
-	store.SetAttr(attrs, "status_send_key", m.StatusSendKey)
-	store.SetAttr(attrs, "status_phase", m.StatusPhase)
+	schema.SetAttr(attrs, "status_send_key", m.StatusSendKey)
+	schema.SetAttr(attrs, "status_phase", m.StatusPhase)
 	if m.StatusRevision > 0 {
 		attrs["status_revision"] = strconv.Itoa(m.StatusRevision)
 	}
 	if m.Hops > 0 {
 		attrs[attrMsgHops] = strconv.Itoa(m.Hops)
 	}
-	store.SetAttr(attrs, AttrMsgSender, m.Sender)
-	store.SetAttr(attrs, attrMsgSenderName, m.Name)
-	store.SetAttr(attrs, AttrMsgContent, m.Content)
-	store.SetAttr(attrs, attrMsgForwardedFrom, m.ForwardedFrom)
-	store.SetAttr(attrs, attrMsgReplyToID, m.ReplyToID)
-	store.SetAttr(attrs, attrMsgReplyToText, m.ReplyToText)
-	store.SetAttr(attrs, attrMsgReplyToSender, m.ReplyToSender)
-	store.SetAttr(attrs, attrMsgTopic, m.Topic)
-	store.SetAttr(attrs, attrMsgTitle, m.Title)
-	store.SetAttr(attrs, AttrMsgRoutedTo, m.RoutedTo)
-	store.SetAttr(attrs, store.AttrMsgVerb, defaultVerb(m.Verb))
-	store.SetAttr(attrs, AttrMsgAttachments, m.Attachments)
-	store.SetAttr(attrs, store.AttrMsgSource, m.Source)
-	store.SetAttr(attrs, store.AttrMsgTurnID, m.TurnID)
-	store.SetAttr(attrs, attrMsgChatName, m.ChatName)
-	store.SetAttr(attrs, attrMsgLinkContext, m.LinkContext)
-	store.SetAttr(attrs, store.AttrMsgPlatformID, m.PlatformID)
+	schema.SetAttr(attrs, AttrMsgSender, m.Sender)
+	schema.SetAttr(attrs, attrMsgSenderName, m.Name)
+	schema.SetAttr(attrs, AttrMsgContent, m.Content)
+	schema.SetAttr(attrs, attrMsgForwardedFrom, m.ForwardedFrom)
+	schema.SetAttr(attrs, attrMsgReplyToID, m.ReplyToID)
+	schema.SetAttr(attrs, attrMsgReplyToText, m.ReplyToText)
+	schema.SetAttr(attrs, attrMsgReplyToSender, m.ReplyToSender)
+	schema.SetAttr(attrs, attrMsgTopic, m.Topic)
+	schema.SetAttr(attrs, attrMsgTitle, m.Title)
+	schema.SetAttr(attrs, AttrMsgRoutedTo, m.RoutedTo)
+	schema.SetAttr(attrs, schema.AttrMsgVerb, defaultVerb(m.Verb))
+	schema.SetAttr(attrs, AttrMsgAttachments, m.Attachments)
+	schema.SetAttr(attrs, schema.AttrMsgSource, m.Source)
+	schema.SetAttr(attrs, schema.AttrMsgTurnID, m.TurnID)
+	schema.SetAttr(attrs, attrMsgChatName, m.ChatName)
+	schema.SetAttr(attrs, attrMsgLinkContext, m.LinkContext)
+	schema.SetAttr(attrs, schema.AttrMsgPlatformID, m.PlatformID)
 	SetFlag(attrs, AttrMsgFromMe, m.FromMe)
-	SetFlag(attrs, store.AttrMsgBot, m.BotMsg)
+	SetFlag(attrs, schema.AttrMsgBot, m.BotMsg)
 	SetFlag(attrs, attrMsgErrored, m.Errored)
 	return attrs
 }
 
 func MessageFrom(it objstore.Item) core.Message {
-	ts, id, _ := store.MsgCoord(it.Key.Sort)
+	ts, id, _ := schema.MsgCoord(it.Key.Sort)
 	m := core.Message{
 		ID:            id,
 		StatusPhase:   it.Attrs["status_phase"],
@@ -158,16 +159,16 @@ func MessageFrom(it objstore.Item) core.Message {
 		Topic:         it.Attrs[attrMsgTopic],
 		Title:         it.Attrs[attrMsgTitle],
 		RoutedTo:      it.Attrs[AttrMsgRoutedTo],
-		Verb:          it.Attrs[store.AttrMsgVerb],
+		Verb:          it.Attrs[schema.AttrMsgVerb],
 		Attachments:   it.Attrs[AttrMsgAttachments],
-		Source:        it.Attrs[store.AttrMsgSource],
-		TurnID:        it.Attrs[store.AttrMsgTurnID],
+		Source:        it.Attrs[schema.AttrMsgSource],
+		TurnID:        it.Attrs[schema.AttrMsgTurnID],
 		ChatName:      it.Attrs[attrMsgChatName],
 		LinkContext:   it.Attrs[attrMsgLinkContext],
-		PlatformID:    it.Attrs[store.AttrMsgPlatformID],
-		FromMe:        it.Attrs[AttrMsgFromMe] == store.FlagSet,
-		BotMsg:        it.Attrs[store.AttrMsgBot] == store.FlagSet,
-		Errored:       it.Attrs[attrMsgErrored] == store.FlagSet,
+		PlatformID:    it.Attrs[schema.AttrMsgPlatformID],
+		FromMe:        it.Attrs[AttrMsgFromMe] == schema.FlagSet,
+		BotMsg:        it.Attrs[schema.AttrMsgBot] == schema.FlagSet,
+		Errored:       it.Attrs[attrMsgErrored] == schema.FlagSet,
 	}
 	m.StatusRevision, _ = strconv.Atoi(it.Attrs["status_revision"])
 	m.Hops, _ = strconv.Atoi(it.Attrs[attrMsgHops])
@@ -185,7 +186,7 @@ func messagesFrom(items []objstore.Item) []core.Message {
 
 func SetFlag(attrs map[string]string, name string, on bool) {
 	if on {
-		attrs[name] = store.FlagSet
+		attrs[name] = schema.FlagSet
 	}
 }
 
@@ -262,7 +263,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 	nativeTopic := m.Topic
 	checkpoint := m.BotMsg && m.Sender == SystemSender && strings.HasPrefix(m.ID, core.CheckpointPrefix)
 	if m.Topic == "" && !checkpoint {
-		m.Topic = chat.Attrs[store.AttrChatStickyTopic]
+		m.Topic = chat.Attrs[schema.AttrChatStickyTopic]
 	}
 	if !m.BotMsg {
 		probe := m
@@ -287,23 +288,23 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 	}
 	chatFlags := map[string]string{}
 	if !m.BotMsg {
-		chatFlags[store.AttrChatInputLast] = key.Sort
-		if chat.Attrs[store.AttrChatInputLast] <= chat.Attrs[store.AttrChatAgentCursor] {
-			chatFlags[store.AttrChatInputFirst] = key.Sort
+		chatFlags[schema.AttrChatInputLast] = key.Sort
+		if chat.Attrs[schema.AttrChatInputLast] <= chat.Attrs[schema.AttrChatAgentCursor] {
+			chatFlags[schema.AttrChatInputFirst] = key.Sort
 		}
 	}
 	var chatDrops []string
-	if options.isGroup != nil && *options.isGroup != (chat.Attrs[chats.AttrChatIsGroup] == store.FlagSet) {
+	if options.isGroup != nil && *options.isGroup != (chat.Attrs[chats.AttrChatIsGroup] == schema.FlagSet) {
 		if *options.isGroup {
-			chatFlags[chats.AttrChatIsGroup] = store.FlagSet
+			chatFlags[chats.AttrChatIsGroup] = schema.FlagSet
 		} else {
 			chatDrops = []string{chats.AttrChatIsGroup}
 		}
 	}
 	writes := []objstore.Write{{
-		Op: objstore.Merge, Entity: store.Chats, Key: chatKey, Attrs: chatFlags, Remove: chatDrops,
+		Op: objstore.Merge, Entity: schema.Chats, Key: chatKey, Attrs: chatFlags, Remove: chatDrops,
 	}, {
-		Op: objstore.Put, Entity: store.Messages, Key: key, Attrs: MessageAttrs(m),
+		Op: objstore.Put, Entity: schema.Messages, Key: key, Attrs: MessageAttrs(m),
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}}
 	if !m.BotMsg {
@@ -350,7 +351,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 	if exists != chatExists || current.Attrs[objstore.IndexRevision] != chat.Attrs[objstore.IndexRevision] {
 		return m, true, nil
 	}
-	return m, false, store.ErrRefused
+	return m, false, schema.ErrRefused
 }
 
 // appendInstant answers the instant a live append takes: the writer's own, or
@@ -367,7 +368,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 // A clamped row is still the caller's row: only the instant moves, by a
 // nanosecond from a value the platform had already rounded to a second.
 func appendInstant(ctx context.Context, s *store.Store, m core.Message) (time.Time, error) {
-	own := store.MsgStamp(core.TS(m.Timestamp), m.ID)
+	own := schema.MsgStamp(core.TS(m.Timestamp), m.ID)
 	floor, err := s.NewestMessageKey(ctx, m.ChatJID)
 	if err != nil {
 		return time.Time{}, err
@@ -375,7 +376,7 @@ func appendInstant(ctx context.Context, s *store.Store, m core.Message) (time.Ti
 	if floor == "" || own > floor {
 		return m.Timestamp, nil
 	}
-	at, _, ok := store.MsgCoord(floor)
+	at, _, ok := schema.MsgCoord(floor)
 	if !ok {
 		return time.Time{}, fmt.Errorf("%s ends on %q, which is not a message position, so "+
 			"there is no instant to append past", m.ChatJID, floor)
@@ -425,8 +426,8 @@ func NewMessagesForChat(ctx context.Context, s *store.Store, jid, cursor string,
 		key = objstore.KeyPredicate{Op: objstore.GtKey, Value: cursor}
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Messages, Partition: jid, Key: key, Limit: limit,
-		Where: []objstore.Cmp{{Attr: store.AttrMsgVerb, Op: objstore.Ne, Value: store.VerbStatus}},
+		Entity: schema.Messages, Partition: jid, Key: key, Limit: limit,
+		Where: []objstore.Cmp{{Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read new messages in %s: %w", jid, err)
@@ -438,7 +439,7 @@ func NewMessagesForChat(ctx context.Context, s *store.Store, jid, cursor string,
 // first.
 func MessagesSince(s *store.Store, jid string, since time.Time) ([]core.Message, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: jid,
+		Entity: schema.Messages, Partition: jid,
 		Key: objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampPast(since)},
 	})
 	if err != nil {
@@ -457,7 +458,7 @@ func MessagesBefore(s *store.Store, jid string, before time.Time, limit int) ([]
 		before = time.Now()
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: jid,
+		Entity: schema.Messages, Partition: jid,
 		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(before)},
 		Descending: true, Limit: limit,
 	})
@@ -478,9 +479,9 @@ func MessagesByThread(s *store.Store, jid, topic string, before time.Time,
 		before = time.Now()
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: jid,
+		Entity: schema.Messages, Partition: jid,
 		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(before)},
-		Where:      []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: store.AttrMsgVerb, Op: objstore.Ne, Value: store.VerbStatus}},
+		Where:      []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
 		Descending: true, Limit: limit,
 	})
 	if err != nil {
@@ -503,9 +504,9 @@ func MessagesSinceTopic(s *store.Store, jid, topic string, after time.Time,
 		limit = 50
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: jid,
+		Entity: schema.Messages, Partition: jid,
 		Key:   objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampPast(after)},
-		Where: []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: store.AttrMsgVerb, Op: objstore.Ne, Value: store.VerbStatus}},
+		Where: []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
 		Limit: limit,
 	})
 	if err != nil {
@@ -521,10 +522,10 @@ func ActiveProgress(s *store.Store, chatJID, topic, turnID string) ([]core.Messa
 	var items []objstore.Item
 	var err error
 	if turnID != "" {
-		items, err = objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: store.IndexPartition("message/status", chatJID, turnID), Descending: true})
+		items, err = objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: schema.IndexPartition("message/status", chatJID, turnID), Descending: true})
 	} else {
-		items, err = s.Obj().Query(context.Background(), objstore.Query{Entity: store.Messages, Partition: chatJID,
-			Where: []objstore.Cmp{{Attr: store.AttrMsgBot, Op: objstore.Present}, {Attr: store.AttrMsgVerb, Op: objstore.Eq, Value: store.VerbStatus}, {Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}}, Descending: true})
+		items, err = s.Obj().Query(context.Background(), objstore.Query{Entity: schema.Messages, Partition: chatJID,
+			Where: []objstore.Cmp{{Attr: schema.AttrMsgBot, Op: objstore.Present}, {Attr: schema.AttrMsgVerb, Op: objstore.Eq, Value: schema.VerbStatus}, {Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}}, Descending: true})
 	}
 	if err != nil {
 		return nil, err
@@ -543,15 +544,15 @@ func ActiveProgress(s *store.Store, chatJID, topic, turnID string) ([]core.Messa
 		case "cleared":
 			continue
 		}
-		key, err := store.TurnKey(msg.TurnID)
+		key, err := schema.TurnKey(msg.TurnID)
 		if err != nil {
 			return nil, err
 		}
-		item, ok, err := s.ItemAt(context.Background(), store.TurnContexts, key)
+		item, ok, err := s.ItemAt(context.Background(), schema.TurnContexts, key)
 		if err != nil {
 			return nil, err
 		}
-		if ok && store.IsActiveTurnState(item.Attrs[store.AttrTurnState]) {
+		if ok && schema.IsActiveTurnState(item.Attrs[schema.AttrTurnState]) {
 			out = append(out, msg)
 		}
 	}
@@ -564,7 +565,7 @@ func BotRepliesSince(s *store.Store, jid string, since time.Time, limit int) ([]
 	if limit <= 0 || limit > 100 {
 		limit = 100
 	}
-	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: store.IndexPartition("message/bot", jid), Key: objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampPast(since)}, Limit: limit})
+	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: schema.IndexPartition("message/bot", jid), Key: objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampPast(since)}, Limit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("read %s's bot replies since %s: %w", jid, core.TS(since), err)
 	}
@@ -597,7 +598,7 @@ const maxTopics = 100
 // grouping is the reader's; a web chat is one chat, which bounds it.
 func Topics(s *store.Store, folder string) ([]TopicSummary, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: groupfolder.WebJID(folder),
+		Entity: schema.Messages, Partition: groupfolder.WebJID(folder),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read %s's topics: %w", folder, err)
@@ -614,7 +615,7 @@ func Topics(s *store.Store, folder string) ([]TopicSummary, error) {
 			byTopic[topic] = t
 		}
 		t.MessageCount++
-		if ts, _, ok := store.MsgCoord(it.Key.Sort); ok {
+		if ts, _, ok := schema.MsgCoord(it.Key.Sort); ok {
 			t.LastAt, _ = time.Parse(time.RFC3339Nano, ts)
 		}
 	}
@@ -645,7 +646,7 @@ func MessageAt(ctx context.Context, s *store.Store, jid, id string) (objstore.It
 	if jid == "" || id == "" {
 		return objstore.Item{}, false, nil
 	}
-	items, err := objstore.IndexItems(ctx, s.Obj(), store.IndexPartition("message/id", jid, id), objstore.KeyPredicate{}, 1)
+	items, err := objstore.IndexItems(ctx, s.Obj(), schema.IndexPartition("message/id", jid, id), objstore.KeyPredicate{}, 1)
 	if err != nil || len(items) == 0 {
 		return objstore.Item{}, false, err
 	}
@@ -662,7 +663,7 @@ func MessageByID(s *store.Store, chatJID, id string) (core.Message, bool) {
 	find := func(keys [][2]string) (core.Message, bool) {
 		var first objstore.Item
 		for _, key := range keys {
-			items, err := objstore.IndexItems(ctx, s.Obj(), store.IndexPartition("message/"+key[0], chatJID, key[1]), objstore.KeyPredicate{}, 1)
+			items, err := objstore.IndexItems(ctx, s.Obj(), schema.IndexPartition("message/"+key[0], chatJID, key[1]), objstore.KeyPredicate{}, 1)
 			if err != nil {
 				return core.Message{}, false
 			}
@@ -722,8 +723,8 @@ func MarkMessagesErrored(ctx context.Context, s *store.Store, msgs []core.Messag
 			return err
 		}
 		writes = append(writes, objstore.Write{
-			Op: objstore.Update, Entity: store.Messages, Key: key,
-			Attrs: map[string]string{attrMsgErrored: store.FlagSet},
+			Op: objstore.Update, Entity: schema.Messages, Key: key,
+			Attrs: map[string]string{attrMsgErrored: schema.FlagSet},
 		})
 	}
 	if len(writes) == 0 {
@@ -735,7 +736,7 @@ func MarkMessagesErrored(ctx context.Context, s *store.Store, msgs []core.Messag
 
 func ErroredItems(ctx context.Context, s *store.Store, chatJID string) ([]objstore.Item, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Messages, Partition: chatJID,
+		Entity: schema.Messages, Partition: chatJID,
 		Where: []objstore.Cmp{{Attr: attrMsgErrored, Op: objstore.Present}},
 	})
 	if err != nil {
@@ -756,7 +757,7 @@ func ClearErrored(ctx context.Context, s *store.Store, chatJID string) (int64, e
 	writes := make([]objstore.Write, 0, len(items))
 	for _, it := range items {
 		writes = append(writes, objstore.Write{
-			Op: objstore.Update, Entity: store.Messages, Key: it.Key,
+			Op: objstore.Update, Entity: schema.Messages, Key: it.Key,
 			Remove: []string{attrMsgErrored},
 		})
 	}
@@ -786,7 +787,7 @@ func TurnFrames(s *store.Store, chatJID, turnID, afterID string, limit int) ([]c
 			key = objstore.KeyPredicate{Op: objstore.GtKey, Value: it.Key.Sort}
 		}
 	}
-	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: store.IndexPartition("message/reply", chatJID, turnID), Key: key, Limit: limit})
+	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: schema.IndexPartition("message/reply", chatJID, turnID), Key: key, Limit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("read turn %s's frames in %s: %w", turnID, chatJID, err)
 	}
@@ -798,13 +799,13 @@ func TurnFrames(s *store.Store, chatJID, turnID, afterID string, limit int) ([]c
 func TurnHasBotReply(s *store.Store, chatJID, turnID string) bool {
 	ctx := context.Background()
 	pointers, err := s.Obj().Query(ctx, objstore.Query{Entity: objstore.IndexEntity,
-		Partition: store.IndexPartition("message/reply", chatJID, turnID)})
+		Partition: schema.IndexPartition("message/reply", chatJID, turnID)})
 	if err != nil {
 		return false
 	}
 	for _, pointer := range pointers {
 		key := objstore.Key{Partition: pointer.Attrs["source_partition"], Sort: pointer.Attrs["source_sort"]}
-		_, failed, err := s.ItemAt(ctx, store.MessageDelivery, DeliveryKey(core.MessageStatusFailed, key))
+		_, failed, err := s.ItemAt(ctx, schema.MessageDelivery, DeliveryKey(core.MessageStatusFailed, key))
 		if err != nil {
 			return false
 		}
@@ -817,7 +818,7 @@ func TurnHasBotReply(s *store.Store, chatJID, turnID string) bool {
 
 // LastStatusRow includes undelivered status rows, preventing duplicate sends.
 func LastStatusRow(s *store.Store, chatJID, turnID string) (core.Message, bool) {
-	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: store.IndexPartition("message/status", chatJID, turnID), Descending: true, Limit: 1})
+	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: schema.IndexPartition("message/status", chatJID, turnID), Descending: true, Limit: 1})
 	if err != nil || len(items) == 0 {
 		return core.Message{}, false
 	}
@@ -828,11 +829,11 @@ func LastStatusRow(s *store.Store, chatJID, turnID string) (core.Message, bool) 
 // of a chat, so the Deliverer sends an outbound back the way the conversation
 // came in. Empty when the chat has none.
 func LatestSource(ctx context.Context, s *store.Store, jid string) string {
-	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: store.IndexPartition("message/source", jid), Descending: true, Limit: 1})
+	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: schema.IndexPartition("message/source", jid), Descending: true, Limit: 1})
 	if err != nil || len(items) == 0 {
 		return ""
 	}
-	return items[0].Attrs[store.AttrMsgSource]
+	return items[0].Attrs[schema.AttrMsgSource]
 }
 
 // ChatActivity answers how many inbound rows a chat holds and when its newest
@@ -840,20 +841,20 @@ func LatestSource(ctx context.Context, s *store.Store, jid string) string {
 // each chat.
 func ChatActivity(ctx context.Context, s *store.Store, jid string) (int, time.Time, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Messages, Partition: jid, Project: []string{AttrMsgFromMe},
+		Entity: schema.Messages, Partition: jid, Project: []string{AttrMsgFromMe},
 	})
 	if err != nil {
 		return 0, time.Time{}, fmt.Errorf("read %s's activity: %w", jid, err)
 	}
 	inbound := 0
 	for _, it := range items {
-		if it.Attrs[AttrMsgFromMe] != store.FlagSet {
+		if it.Attrs[AttrMsgFromMe] != schema.FlagSet {
 			inbound++
 		}
 	}
 	var last time.Time
 	if len(items) > 0 {
-		ts, _, _ := store.MsgCoord(items[len(items)-1].Key.Sort)
+		ts, _, _ := schema.MsgCoord(items[len(items)-1].Key.Sort)
 		last, _ = time.Parse(time.RFC3339Nano, ts)
 	}
 	return inbound, last, nil
@@ -870,10 +871,10 @@ func InboundChatSummary(ctx context.Context, s *store.Store) ([]ChatSummary, err
 	out := make([]ChatSummary, 0, len(jids))
 	for _, jid := range jids {
 		items, err := s.Obj().Query(ctx, objstore.Query{
-			Entity: store.Messages, Partition: jid,
+			Entity: schema.Messages, Partition: jid,
 			Where: []objstore.Cmp{
 				{Attr: AttrMsgFromMe, Op: objstore.Absent},
-				{Attr: store.AttrMsgBot, Op: objstore.Absent},
+				{Attr: schema.AttrMsgBot, Op: objstore.Absent},
 			},
 			Project: []string{},
 		})
@@ -884,8 +885,8 @@ func InboundChatSummary(ctx context.Context, s *store.Store) ([]ChatSummary, err
 			continue
 		}
 		c := ChatSummary{ChatJID: jid, Count: len(items)}
-		first, _, _ := store.MsgCoord(items[0].Key.Sort)
-		last, _, _ := store.MsgCoord(items[len(items)-1].Key.Sort)
+		first, _, _ := schema.MsgCoord(items[0].Key.Sort)
+		last, _, _ := schema.MsgCoord(items[len(items)-1].Key.Sort)
 		c.FirstAt, _ = time.Parse(time.RFC3339Nano, first)
 		c.LastAt, _ = time.Parse(time.RFC3339Nano, last)
 		out = append(out, c)
@@ -905,7 +906,7 @@ type ChatSummary struct {
 func lastMessageWhere(ctx context.Context, s *store.Store, jid, what string,
 	where []objstore.Cmp) (core.Message, bool, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Messages, Partition: jid,
+		Entity: schema.Messages, Partition: jid,
 		Where: where, Descending: true, Limit: 1,
 	})
 	if err != nil {
@@ -920,7 +921,7 @@ func lastMessageWhere(ctx context.Context, s *store.Store, jid, what string,
 func inboundWhere() []objstore.Cmp {
 	return []objstore.Cmp{
 		{Attr: AttrMsgFromMe, Op: objstore.Absent},
-		{Attr: store.AttrMsgBot, Op: objstore.Absent},
+		{Attr: schema.AttrMsgBot, Op: objstore.Absent},
 	}
 }
 
@@ -956,8 +957,8 @@ func LastHumanMessage(ctx context.Context, s *store.Store, jid string) (core.Mes
 // answered, a different fact from an answer that arrived before the question.
 func LastBotMessage(ctx context.Context, s *store.Store, jid string) (core.Message, bool, error) {
 	return lastMessageWhere(ctx, s, jid, "bot", []objstore.Cmp{
-		{Attr: store.AttrMsgBot, Op: objstore.Present},
-		{Attr: store.AttrMsgVerb, Op: objstore.Ne, Value: store.VerbStatus},
+		{Attr: schema.AttrMsgBot, Op: objstore.Present},
+		{Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus},
 	})
 }
 
@@ -965,7 +966,7 @@ const (
 	AttachmentFailures = "attachment_failures"
 )
 
-var AttachmentAttrs = []string{AttachmentFailures, store.AttachmentRetryAt, store.AttachmentState}
+var AttachmentAttrs = []string{AttachmentFailures, schema.AttachmentRetryAt, schema.AttachmentState}
 
 type AttachmentRetry struct {
 	Message  core.Message
@@ -990,15 +991,15 @@ func AttachmentRetryFrom(it objstore.Item) (AttachmentRetry, error) {
 	if err != nil || n < 0 {
 		return result, fmt.Errorf("invalid attachment retry metadata on %s/%s", it.Key.Partition, it.Key.Sort)
 	}
-	result.Failures, result.State = n, a[store.AttachmentState]
+	result.Failures, result.State = n, a[schema.AttachmentState]
 	switch result.State {
 	case "pending":
-		result.NextAt, err = time.Parse(time.RFC3339Nano, a[store.AttachmentRetryAt])
+		result.NextAt, err = time.Parse(time.RFC3339Nano, a[schema.AttachmentRetryAt])
 		if err != nil {
 			return result, fmt.Errorf("invalid attachment retry deadline: %w", err)
 		}
 	case "failed":
-		if _, ok := a[store.AttachmentRetryAt]; ok {
+		if _, ok := a[schema.AttachmentRetryAt]; ok {
 			return result, fmt.Errorf("failed attachment has deadline")
 		}
 	default:
@@ -1010,15 +1011,15 @@ func AttachmentRetryFrom(it objstore.Item) (AttachmentRetry, error) {
 // activityWrite renders the feed entry every message takes. No condition: it
 // rides the message's own create-if-absent.
 func activityWrite(msgKey objstore.Key, m core.Message) objstore.Write {
-	attrs := map[string]string{store.AttrActChatJID: m.ChatJID}
-	store.SetAttr(attrs, store.AttrActSender, m.Sender)
-	store.SetAttr(attrs, store.AttrActSource, m.Source)
-	store.SetAttr(attrs, store.AttrActVerb, defaultVerb(m.Verb))
-	store.SetAttr(attrs, store.AttrActPreview, TruncateRunes(m.Content, store.ActivityPreviewChars))
-	SetFlag(attrs, store.AttrActBot, m.BotMsg)
+	attrs := map[string]string{schema.AttrActChatJID: m.ChatJID}
+	schema.SetAttr(attrs, schema.AttrActSender, m.Sender)
+	schema.SetAttr(attrs, schema.AttrActSource, m.Source)
+	schema.SetAttr(attrs, schema.AttrActVerb, defaultVerb(m.Verb))
+	schema.SetAttr(attrs, schema.AttrActPreview, TruncateRunes(m.Content, schema.ActivityPreviewChars))
+	SetFlag(attrs, schema.AttrActBot, m.BotMsg)
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.MessageActivity,
-		Key:   objstore.Key{Partition: store.ActivityPartition, Sort: msgKey.Sort},
+		Op: objstore.Put, Entity: schema.MessageActivity,
+		Key:   objstore.Key{Partition: schema.ActivityPartition, Sort: msgKey.Sort},
 		Attrs: attrs,
 	}
 }
@@ -1032,17 +1033,17 @@ func deliveryWrite(msgKey objstore.Key, m core.Message, status string,
 	if status == "" || status == core.MessageStatusSent {
 		return objstore.Write{}, false
 	}
-	attrs := store.StatusDeliveryAttrs(m)
+	attrs := schema.StatusDeliveryAttrs(m)
 	// Only a pending delivery is swept again; a stopped one carries no deadline
 	// (BUGS L893).
 	if status != core.MessageStatusPending {
 		delete(attrs, "next_attempt_at")
 	}
 	if attempts > 0 {
-		attrs[store.AttrDelAttempts] = strconv.Itoa(attempts)
+		attrs[schema.AttrDelAttempts] = strconv.Itoa(attempts)
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.MessageDelivery, Key: DeliveryKey(status, msgKey),
+		Op: objstore.Put, Entity: schema.MessageDelivery, Key: DeliveryKey(status, msgKey),
 		Attrs: attrs,
 	}, true
 }
@@ -1069,15 +1070,15 @@ func folderFeedWrite(msgKey objstore.Key, m core.Message) (objstore.Write, bool,
 	if m.RoutedTo == "" {
 		return objstore.Write{}, false, nil
 	}
-	key, err := store.FolderFeedKey(m.RoutedTo, msgKey)
+	key, err := schema.FolderFeedKey(m.RoutedTo, msgKey)
 	if err != nil {
 		return objstore.Write{}, false, err
 	}
-	attrs := map[string]string{store.AttrFeedChatJID: m.ChatJID}
-	store.SetAttr(attrs, store.AttrFeedSender, m.Sender)
-	SetFlag(attrs, store.AttrFeedBot, m.BotMsg)
+	attrs := map[string]string{schema.AttrFeedChatJID: m.ChatJID}
+	schema.SetAttr(attrs, schema.AttrFeedSender, m.Sender)
+	SetFlag(attrs, schema.AttrFeedBot, m.BotMsg)
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.MessageFolders, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.MessageFolders, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, true, nil
 }
@@ -1088,7 +1089,7 @@ func MessageBehind(ctx context.Context, s *store.Store, it objstore.Item, chatAt
 		return core.Message{}, false, fmt.Errorf("item %s/%s names no chat, so the message "+
 			"it points at cannot be read", it.Key.Partition, it.Key.Sort)
 	}
-	found, ok, err := s.ItemAt(ctx, store.Messages, objstore.Key{Partition: chatJID, Sort: it.Key.Sort})
+	found, ok, err := s.ItemAt(ctx, schema.Messages, objstore.Key{Partition: chatJID, Sort: it.Key.Sort})
 	if err != nil || !ok {
 		return core.Message{}, false, err
 	}

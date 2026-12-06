@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type renameInventory struct {
@@ -218,7 +219,7 @@ func renamePreflight(ctx context.Context, instance, dataDir string, mapping rena
 					return plan, fmt.Errorf("invalid partition/count in %s.%s", owner, entity)
 				}
 				query := objstore.Query{Entity: entity, Partition: partition}
-				if entity == audit.Entity || entity == store.SecretUseLog {
+				if entity == audit.Entity || entity == schema.SecretUseLog {
 					query.Project = []string{"__rename_count"}
 				}
 				items, err := driver.Query(ctx, query)
@@ -230,21 +231,21 @@ func renamePreflight(ctx context.Context, instance, dataDir string, mapping rena
 				}
 				readPartitions[partition] = true
 				for _, item := range items {
-					if entity == audit.Entity || entity == store.SecretUseLog {
+					if entity == audit.Entity || entity == schema.SecretUseLog {
 						continue
 					}
 					images[item.Key] = item
 				}
 			}
-			if entity == audit.Entity || entity == store.SecretUseLog {
+			if entity == audit.Entity || entity == schema.SecretUseLog {
 				continue
 			}
-			if entity == store.ScopeEntity {
+			if entity == schema.ScopeEntity {
 				for _, image := range images {
 					if _, held := image.Attrs["holder"]; held {
 						return plan, fmt.Errorf("%s replace is in flight; settle it before rename", owner)
 					}
-					if image.Key == store.OwnerScope(owner).Key {
+					if image.Key == schema.OwnerScope(owner).Key {
 						markers[owner] = image
 					}
 				}
@@ -264,10 +265,10 @@ func renamePreflight(ctx context.Context, instance, dataDir string, mapping rena
 				}
 
 				switch entity {
-				case store.Groups:
+				case schema.Groups:
 					groupFolders = append(groupFolders, before.Key.Sort)
-				case store.ACL:
-					aclScopes = append(aclScopes, [2]string{strings.Split(before.Key.Sort, store.KeySep)[2], strings.Split(after.Key.Sort, store.KeySep)[2]})
+				case schema.ACL:
+					aclScopes = append(aclScopes, [2]string{strings.Split(before.Key.Sort, schema.KeySep)[2], strings.Split(after.Key.Sort, schema.KeySep)[2]})
 				}
 				if destinations[after.Key] {
 					return plan, fmt.Errorf("mapping collides in %s.%s", owner, entity)
@@ -276,7 +277,7 @@ func renamePreflight(ctx context.Context, instance, dataDir string, mapping rena
 				if reflect.DeepEqual(before, after) {
 					continue
 				}
-				if entity == store.Groups {
+				if entity == schema.Groups {
 					sourceGroups++
 				}
 				if before.Key != after.Key {
@@ -311,7 +312,7 @@ func renamePreflight(ctx context.Context, instance, dataDir string, mapping rena
 		}
 	}
 	for _, row := range plan.Rows {
-		if _, ok := store.EntityScope(row.Entity); ok && markers[row.Owner].Attrs["version"] == "" {
+		if _, ok := schema.EntityScope(row.Entity); ok && markers[row.Owner].Attrs["version"] == "" {
 			return plan, fmt.Errorf("owner %s has no cold version marker", row.Owner)
 		}
 	}
@@ -415,7 +416,7 @@ func renameApplyBatch(ctx context.Context, rows []renameRow, drivers map[string]
 			}
 			writes = append(writes, objstore.Write{Op: objstore.Update, Entity: row.Entity, Key: before.Key, Attrs: after.Attrs, Remove: remove, Cond: cond})
 		}
-		if marked, ok := store.EntityScope(row.Entity); ok {
+		if marked, ok := schema.EntityScope(row.Entity); ok {
 			scope = marked
 			bump = true
 		}
@@ -424,7 +425,7 @@ func renameApplyBatch(ctx context.Context, rows []renameRow, drivers map[string]
 		writes = append(writes, objstore.Bump(scope))
 	}
 	driver := drivers[rows[0].Owner]
-	if rows[0].Owner == store.OwnerRoutd || rows[0].Owner == store.OwnerOnbod {
+	if rows[0].Owner == schema.OwnerRoutd || rows[0].Owner == schema.OwnerOnbod {
 		driver = store.NewOver(driver).Obj()
 	}
 	committed, err := driver.GuardedBatch(ctx, nil, writes)

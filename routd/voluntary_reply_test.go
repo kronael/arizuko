@@ -10,9 +10,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -189,7 +189,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 		t.Fatalf("ack=%+v err=%v", ack, err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	if db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnRunning || tc.Nudged != 1 {
+	if db.TurnResultRecorded("demo", "t1") || tc.State != schema.TurnRunning || tc.Nudged != 1 {
 		t.Fatalf("held turn was recorded or closed: %+v", tc)
 	}
 	if len(dl.sends) != 0 {
@@ -203,7 +203,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 		}
 	}
 	tc, _ = turns.TurnContextOf(db.Store, "t1")
-	if !db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnDone || len(dl.sends) != 1 || db.SessionID("demo", "") != "s1" {
+	if !db.TurnResultRecorded("demo", "t1") || tc.State != schema.TurnDone || len(dl.sends) != 1 || db.SessionID("demo", "") != "s1" {
 		t.Fatalf("completion tc=%+v sends=%+v", tc, dl.sends)
 	}
 }
@@ -266,7 +266,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 				t.Fatalf("notices=%d want=%d sends=%+v", notices, want, dl.sends)
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "t1")
-			if !db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnDone {
+			if !db.TurnResultRecorded("demo", "t1") || tc.State != schema.TurnDone {
 				t.Fatalf("not completed: %+v", tc)
 			}
 			if tt.progress {

@@ -10,8 +10,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -19,7 +19,7 @@ import (
 // routd that stopped during the run leaves behind.
 func setRunID(db *DB, turnID, runID string) error {
 	return db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Update,
-		Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: turnID},
+		Entity: schema.TurnContexts, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: turnID},
 		Attrs: map[string]string{"run_id": runID}})
 }
 
@@ -71,7 +71,7 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	}
 	after, _ := turns.TurnContextOf(db.Store, tc.TurnID)
 	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
-	if after.State != store.TurnRunning || control.Phase != "probe" || len(p.kills) != 1 {
+	if after.State != schema.TurnRunning || control.Phase != "probe" || len(p.kills) != 1 {
 		t.Fatalf("failed recovery released ownership: turn=%+v control=%+v kills=%v", after, control, p.kills)
 	}
 }
@@ -80,8 +80,8 @@ func TestTurnControlRefusedInputSurvivesGCBeforeRuntimeReturn(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	tc := providerRefusal(t, db, p)
 	if err := db.WriteEntities(t.Context(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.TurnContexts,
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: tc.TurnID},
+		Op: objstore.Update, Entity: schema.TurnContexts,
+		Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: tc.TurnID},
 		Attrs: map[string]string{"started_at": core.TS(time.Now().Add(-24 * time.Hour))},
 	}); err != nil {
 		t.Fatal(err)
@@ -96,11 +96,11 @@ func TestTurnControlRefusedInputSurvivesGCBeforeRuntimeReturn(t *testing.T) {
 	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	l.q.now = func() time.Time { return control.NextProbeAt }
 	processPauseChat(t, l, tc.ChatJID)
-	if after.State == store.TurnExpired || len(p.kills) == 0 || len(p.runs) != 0 {
+	if after.State == schema.TurnExpired || len(p.kills) == 0 || len(p.runs) != 0 {
 		t.Fatalf("refused input expired and replayed without reconciliation: state=%s kills=%v runs=%d",
 			after.State, p.kills, len(p.runs))
 	}
-	if after.State != store.TurnPendingRetry || after.RetryCount != 1 || p.kills[0] != "captured" {
+	if after.State != schema.TurnPendingRetry || after.RetryCount != 1 || p.kills[0] != "captured" {
 		t.Fatalf("refusal recovery lost ownership: turn=%+v kills=%v", after, p.kills)
 	}
 }

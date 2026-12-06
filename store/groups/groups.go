@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -56,7 +57,7 @@ func GroupKey(folder string) (objstore.Key, error) {
 	if folder == "" {
 		return objstore.Key{}, errors.New("group row carries no folder, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: folder}, nil
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: folder}, nil
 }
 
 func decodeSettings(it objstore.Item) (map[string]any, error) {
@@ -180,7 +181,7 @@ func groupItem(ctx context.Context, s *store.Store, folder string) (objstore.Ite
 		return objstore.Item{}, false, err
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Groups, Partition: store.OwnerRoutd,
+		Entity: schema.Groups, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -226,7 +227,7 @@ func GroupCreateWrite(g core.Group) (objstore.Write, error) {
 	}
 	attrs[attrGrpAddedAt] = core.TS(g.AddedAt)
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.Groups, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.Groups, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
 }
@@ -244,7 +245,7 @@ func groupUpsert(g core.Group) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Merge, Entity: store.Groups, Key: key, Attrs: attrs,
+		Op: objstore.Merge, Entity: schema.Groups, Key: key, Attrs: attrs,
 		Init: map[string]string{attrGrpAddedAt: core.TS(g.AddedAt)},
 	}, nil
 }
@@ -277,7 +278,7 @@ func DeleteGroupRow(s *store.Store, folder string) error {
 		return err
 	}
 	return s.WriteEntities(context.Background(), nil,
-		objstore.Write{Op: objstore.Delete, Entity: store.Groups, Key: key})
+		objstore.Write{Op: objstore.Delete, Entity: schema.Groups, Key: key})
 }
 
 // GroupFolders lists every group's folder in path order, capped at limit (0 is
@@ -286,7 +287,7 @@ func DeleteGroupRow(s *store.Store, folder string) error {
 // onbod's world picker must not offer an empty list it merely failed to read.
 func GroupFolders(s *store.Store, limit int) ([]string, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Groups, Partition: store.OwnerRoutd, Limit: limit,
+		Entity: schema.Groups, Partition: schema.OwnerRoutd, Limit: limit,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read group folders: %w", err)
@@ -300,7 +301,7 @@ func GroupFolders(s *store.Store, limit int) ([]string, error) {
 
 func AllGroups(s *store.Store) map[string]core.Group {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Groups, Partition: store.OwnerRoutd,
+		Entity: schema.Groups, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		slog.Error("AllGroups read failed; failing closed", "err", err)
@@ -348,7 +349,7 @@ func SetGroupOpen(s *store.Store, folder string, open bool) error {
 		return fmt.Errorf("group %q settings: %w", folder, err)
 	}
 	err = s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: store.Groups, Key: it.Key,
+		Op: objstore.Update, Entity: schema.Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
 		Cond:  objstore.Cond{Where: []objstore.Cmp{tasks.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
@@ -406,7 +407,7 @@ func SetGroupObserveWindow(s *store.Store, folder string, msgs, chars int) error
 		return fmt.Errorf("group %q settings: %w", folder, err)
 	}
 	err = s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: store.Groups, Key: it.Key,
+		Op: objstore.Update, Entity: schema.Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
 		Cond:  objstore.Cond{Where: []objstore.Cmp{tasks.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
@@ -457,7 +458,7 @@ func SetGroupSettings(s *store.Store, folder string, settings map[string]json.Ra
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		return []objstore.Write{{Op: objstore.Update, Entity: store.Groups, Key: it.Key,
+		return []objstore.Write{{Op: objstore.Update, Entity: schema.Groups, Key: it.Key,
 			Attrs: map[string]string{attrGrpConfig: string(raw)},
 			Cond:  objstore.Cond{Where: []objstore.Cmp{tasks.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 		}}, s.AuditEvent(audit.CategoryMutation, "group.settings", "groups/"+folder, folder), nil
@@ -496,7 +497,7 @@ func SetFolderCap(s *store.Store, folder string, cents int) error {
 		return err
 	}
 	err = s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.Groups, Key: key,
+		Op: objstore.Update, Entity: schema.Groups, Key: key,
 		Attrs: map[string]string{attrGrpCostCap: strconv.Itoa(cents)},
 	})
 	return err

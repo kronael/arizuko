@@ -33,6 +33,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 
 	"github.com/kronael/arizuko/objstore/dynstore"
@@ -46,7 +47,7 @@ func openMem(t *testing.T) *dynstore.Store {
 	t.Helper()
 	db := dyntest.Store(t)
 	ctx := context.Background()
-	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
+	for _, owner := range []string{schema.OwnerRoutd, schema.OwnerOnbod} {
 		if err := store.PrepareOwner(ctx, db, owner); err != nil {
 			t.Fatalf("prepare %s: %v", owner, err)
 		}
@@ -370,7 +371,7 @@ func TestMembership_PairingRowsExcludedFromChecksumAndRebuild(t *testing.T) {
 	// Write a pairing edge the imperative way, not through resreg.Insert —
 	// store's own membership writer, stamped added_by='pairing' exactly as the
 	// redemption stamps it.
-	if err := acl.PutMembership(store.NewOver(db), "telegram:user/1", "google:alice", store.PairingAddedBy); err != nil {
+	if err := acl.PutMembership(store.NewOver(db), "telegram:user/1", "google:alice", schema.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	c2 := routdChecksum(t, db)
@@ -399,7 +400,7 @@ func TestMembership_PairingRowsExcludedFromChecksumAndRebuild(t *testing.T) {
 	}
 	n := 0
 	for _, e := range edges {
-		if e.Parent == "google:alice" && e.AddedBy == store.PairingAddedBy {
+		if e.Parent == "google:alice" && e.AddedBy == schema.PairingAddedBy {
 			n++
 		}
 	}
@@ -805,7 +806,7 @@ func seedInvite(t *testing.T, db *dynstore.Store) string {
 	const token = "live-bearer-do-not-export"
 	now := time.Now().UTC()
 	if _, err := invites.ImportInvites(context.Background(), store.NewOver(db), []invites.ArchiveInviteRow{{
-		Ref: store.TokenRef(token), TargetGlob: "atlas/**", IssuedBySub: "agent:atlas",
+		Ref: schema.TokenRef(token), TargetGlob: "atlas/**", IssuedBySub: "agent:atlas",
 		IssuedAt:  now.Format(time.RFC3339),
 		ExpiresAt: now.Add(24 * time.Hour).Format(time.RFC3339),
 		MaxUses:   3,
@@ -861,7 +862,7 @@ func TestApply_NeverRebuildsInvites(t *testing.T) {
 		t.Fatalf("Apply: %v", err)
 	}
 	live := liveInvites(t, db)
-	if !live[store.TokenRef(token)] {
+	if !live[schema.TokenRef(token)] {
 		t.Errorf("live invite wiped by apply (%v) — apply revoked a live bearer", live)
 	}
 	if live["manifest-ref"] {

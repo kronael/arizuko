@@ -14,9 +14,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -88,7 +88,7 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			owed, err := db.Obj().Query(t.Context(), objstore.Query{Entity: store.MessageDelivery, Partition: core.MessageStatusPending})
+			owed, err := db.Obj().Query(t.Context(), objstore.Query{Entity: schema.MessageDelivery, Partition: core.MessageStatusPending})
 			if err != nil {
 				t.Fatal(err)
 			}

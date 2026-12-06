@@ -21,8 +21,8 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // mountOnboarding wires the /v1/onboarding REST surface onto the shared resreg
@@ -106,7 +106,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		// the same 404 the approve branch above gives, rather than a typo reading
 		// as a successful re-greeting (BUGS L268).
 		switch err := onboarding.RepromptOnboarding(s, jid); {
-		case errors.Is(err, store.ErrRefused):
+		case errors.Is(err, schema.ErrRefused):
 			return nil, resreg.Errorf(http.StatusNotFound, "no chat awaiting onboarding at %q", jid)
 		case err != nil:
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)

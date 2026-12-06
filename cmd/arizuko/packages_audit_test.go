@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // A package apply mutates many rows at once, so it needs a verdict of its own:
@@ -51,11 +52,11 @@ func installRulePkg(t *testing.T, osUser string) *store.Store {
 	seedSyncInstance(t, "gaudit", nil, nil)
 	t.Setenv("USER", osUser)
 	st := instanceStore(t)
-	h, err := store.Handle(store.OwnerOnbod)
+	h, err := store.Handle(schema.OwnerOnbod)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PrepareOwner(context.Background(), h, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(context.Background(), h, schema.OwnerOnbod); err != nil {
 		t.Fatal(err)
 	}
 	if err := resreg.EnsureSubsystem(context.Background(), h, h, resreg.SubsystemOnbod); err != nil {

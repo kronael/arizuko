@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // storeIdentity answers routd's IdentityResolver off authd's own store. routd
@@ -40,7 +41,7 @@ var grantPrincipalWarn = warnNonCanonical
 // store is unreachable is worse than one that writes them unchecked, and the
 // operator is standing right there reading the output.
 func warnNonCanonical(principal string, warn func(string)) {
-	d, closeStore, err := store.OwnerDriver(store.OwnerAuthd)
+	d, closeStore, err := store.OwnerDriver(schema.OwnerAuthd)
 	if err != nil {
 		slog.Debug("grant: no authd store to check the principal against", "err", err)
 		return

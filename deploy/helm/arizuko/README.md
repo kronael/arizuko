@@ -61,7 +61,7 @@ Copy the enrolled values into the chart:
 | `.env` `AWS_REGION`         | `store.region`, the explicit signing region              |
 | `env/<daemon>.env` key pair | `secrets.daemons.<daemon>.storeKeyId` and `.storeSecret` |
 
-`store.StoreReach` in `store/owner_reach.go` declares each daemon's table scope.
+`store.StoreReach` in `store/schema/owner_reach.go` declares each daemon's table scope.
 Keep the operator pair in `env/operator.env` for host commands.
 Back up the external server independently of the data volume.
 `davd` runs dufs and holds no store key.

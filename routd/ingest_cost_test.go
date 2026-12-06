@@ -11,9 +11,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func (c *countingStore) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
@@ -58,14 +58,14 @@ func TestStoreCallLatency(t *testing.T) {
 	db := memDB(t)
 	ctx := context.Background()
 	key := func(i int) objstore.Key {
-		return objstore.Key{Partition: store.OwnerRoutd, Sort: fmt.Sprintf("probe-%03d", i)}
+		return objstore.Key{Partition: schema.OwnerRoutd, Sort: fmt.Sprintf("probe-%03d", i)}
 	}
 	const n = 200
 	writes := make([]time.Duration, n)
 	for i := range n {
 		start := time.Now()
 		ok, err := db.raw().GuardedBatch(ctx, nil, []objstore.Write{{
-			Op: objstore.Put, Entity: store.Counters, Key: key(i),
+			Op: objstore.Put, Entity: schema.Counters, Key: key(i),
 			Attrs: map[string]string{"n": "0"}, Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}})
 		if err != nil || !ok {
@@ -76,8 +76,8 @@ func TestStoreCallLatency(t *testing.T) {
 	reads := make([]time.Duration, n)
 	for i := range n {
 		start := time.Now()
-		items, err := db.raw().Query(ctx, objstore.Query{Entity: store.Counters,
-			Partition: store.OwnerRoutd,
+		items, err := db.raw().Query(ctx, objstore.Query{Entity: schema.Counters,
+			Partition: schema.OwnerRoutd,
 			Key:       objstore.KeyPredicate{Op: objstore.ExactKey, Value: key(i).Sort}})
 		if err != nil || len(items) != 1 {
 			t.Fatalf("read %d: items=%d err=%v", i, len(items), err)

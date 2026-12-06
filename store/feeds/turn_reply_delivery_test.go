@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -41,7 +41,7 @@ func TestLastBotMessageExcludesProgressOnlyRows(t *testing.T) {
 	defer s.Close()
 	const jid = "telegram:555"
 	now := time.Now()
-	for i, verb := range []string{store.VerbStatus} {
+	for i, verb := range []string{schema.VerbStatus} {
 		row := core.Message{ID: verb, ChatJID: jid, BotMsg: true,
 			Verb: verb, Content: "work announcement", Timestamp: now.Add(time.Duration(i) * time.Second)}
 		if err := PutOutbound(t.Context(), s, row, core.MessageStatusSent); err != nil {

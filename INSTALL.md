@@ -349,7 +349,7 @@ widen the key past its owner prefixes. Check the user and group policies of
 each enrolled key on the server.
 
 The table below comes from the call sites. `StoreReach` in
-`store/owner_reach.go` declares it, and `TestStoreReachMatchesTheCallSites`
+`store/schema/owner_reach.go` declares it, and `TestStoreReachMatchesTheCallSites`
 fails when a daemon opens an owner that the table does not list, or lists an
 owner that the daemon does not open. When you change what a daemon opens, that
 test names the policy to rewrite.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -21,13 +22,13 @@ func TestApprovalWaitReadsOnlyOnTransition(t *testing.T) {
 	defer db.Close()
 	done := make(chan bool, 1)
 	go func() { _, held := (&Server{db: db}).awaitVerdict("one", "delete"); done <- held }()
-	awaitCond(t, "initial read missing", func() bool { return c.count(store.PendingActions) > 0 })
+	awaitCond(t, "initial read missing", func() bool { return c.count(schema.PendingActions) > 0 })
 	time.Sleep(30 * time.Millisecond)
-	if got := c.count(store.PendingActions); got != 1 {
+	if got := c.count(schema.PendingActions); got != 1 {
 		t.Fatalf("unchanged held row read %d times", got)
 	}
-	key, _ := store.PendingActionKey("one")
-	if err := store.NewOver(base.raw()).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.PendingActions, Key: key, Attrs: map[string]string{store.AttrPendStatus: PendingApproved}}); err != nil {
+	key, _ := schema.PendingActionKey("one")
+	if err := store.NewOver(base.raw()).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.PendingActions, Key: key, Attrs: map[string]string{schema.AttrPendStatus: PendingApproved}}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -51,10 +52,10 @@ type approvalReadHook struct {
 
 func (s *approvalReadHook) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	rows, err := s.Store.Query(ctx, q)
-	if s.afterVersion && q.Entity == store.ScopeEntity && s.markers.Add(1) == 2 && s.hook != nil {
+	if s.afterVersion && q.Entity == schema.ScopeEntity && s.markers.Add(1) == 2 && s.hook != nil {
 		s.hook()
 	}
-	if q.Entity == store.PendingActions && q.Key.Op == objstore.ExactKey {
+	if q.Entity == schema.PendingActions && q.Key.Op == objstore.ExactKey {
 		if !s.afterVersion && s.once.CompareAndSwap(false, true) && s.hook != nil {
 			s.hook()
 		}
@@ -74,8 +75,8 @@ func TestApprovalRegistrationPrecedesRead(t *testing.T) {
 	db := OpenOver(hook)
 	defer db.Close()
 	hook.hook = func() {
-		key, _ := store.PendingActionKey("one")
-		if err := store.NewOver(base.raw()).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.PendingActions, Key: key, Attrs: map[string]string{store.AttrPendStatus: PendingApproved}}); err != nil {
+		key, _ := schema.PendingActionKey("one")
+		if err := store.NewOver(base.raw()).WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.PendingActions, Key: key, Attrs: map[string]string{schema.AttrPendStatus: PendingApproved}}); err != nil {
 			t.Error(err)
 		}
 		db.publishApprovalWork(t.Context())
@@ -125,9 +126,9 @@ func TestApprovalRemovalEndsWait(t *testing.T) {
 	defer waiting.Close()
 	done := make(chan bool, 1)
 	go func() { _, held := (&Server{db: waiting}).awaitVerdict("one", "delete"); done <- held }()
-	awaitCond(t, "waiter missing", func() bool { return c.count(store.PendingActions) > 0 })
-	key, _ := store.PendingActionKey("one")
-	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.PendingActions, Key: key}); err != nil {
+	awaitCond(t, "waiter missing", func() bool { return c.count(schema.PendingActions) > 0 })
+	key, _ := schema.PendingActionKey("one")
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: schema.PendingActions, Key: key}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -183,13 +184,13 @@ func TestApprovalWaitDefersHeldReplacement(t *testing.T) {
 	defer db.Close()
 	done := make(chan bool, 1)
 	go func() { _, held := (&Server{db: db}).awaitVerdict("one", "delete"); done <- held }()
-	awaitCond(t, "initial read missing", func() bool { return c.count(store.PendingActions) > 0 })
-	sc := store.OwnerScope(store.OwnerRoutd)
+	awaitCond(t, "initial read missing", func() bool { return c.count(schema.PendingActions) > 0 })
+	sc := schema.OwnerScope(schema.OwnerRoutd)
 	if ok, err := base.raw().GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Update, Entity: sc.Entity, Key: sc.Key, Attrs: map[string]string{"holder": "replace"}}}); err != nil || !ok {
 		t.Fatalf("hold scope %v %v", ok, err)
 	}
-	key, _ := store.PendingActionKey("one")
-	if err := base.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.PendingActions, Key: key}); err != nil {
+	key, _ := schema.PendingActionKey("one")
+	if err := base.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: schema.PendingActions, Key: key}); err != nil {
 		t.Fatal(err)
 	}
 	select {

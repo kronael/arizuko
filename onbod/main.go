@@ -35,6 +35,7 @@ import (
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/theme"
 )
@@ -78,7 +79,7 @@ func main() {
 	defer obdb.Close() //nolint:errcheck
 	slog.Info("onbod owns its tables", "store", dynstore.URL())
 
-	xdb, err := store.OpenOwner(store.OwnerRoutd)
+	xdb, err := store.OpenOwner(schema.OwnerRoutd)
 	if err != nil {
 		slog.Error("open routd's store", "err", err)
 		os.Exit(1)
@@ -411,7 +412,7 @@ func observePairings(xdb, obdb *store.Store, cfg config, awaiting []onboarding.O
 			return false
 		}
 		for _, e := range edges {
-			if e.AddedBy != store.PairingAddedBy {
+			if e.AddedBy != schema.PairingAddedBy {
 				continue
 			}
 			if err := admitJID(obdb, cfg, jid, e.Parent); err != nil {

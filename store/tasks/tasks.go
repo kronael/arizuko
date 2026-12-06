@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const (
@@ -40,21 +41,21 @@ func taskKey(id string) (objstore.Key, error) {
 	if id == "" {
 		return objstore.Key{}, fmt.Errorf("scheduled task carries no id, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: id}, nil
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: id}, nil
 }
 
 func taskFrom(it objstore.Item) core.Task {
 	t := core.Task{
 		ID:          it.Key.Sort,
-		Owner:       it.Attrs[store.AttrTaskOwner],
+		Owner:       it.Attrs[schema.AttrTaskOwner],
 		ChatJID:     it.Attrs[attrTaskChatJID],
 		Prompt:      it.Attrs[attrTaskPrompt],
 		Cron:        it.Attrs[attrTaskCron],
-		Status:      it.Attrs[store.AttrTaskStatus],
+		Status:      it.Attrs[schema.AttrTaskStatus],
 		ContextMode: it.Attrs[attrTaskContextMode],
 	}
 	t.Created, _ = time.Parse(core.TSLayout, it.Attrs[attrTaskCreatedAt])
-	if run, ok := store.TaskNextRun(it); ok {
+	if run, ok := schema.TaskNextRun(it); ok {
 		t.NextRun = &run
 	}
 	if t.ContextMode == "" {
@@ -76,20 +77,20 @@ func taskAttrs(t core.Task) map[string]string {
 		attrTaskCreatedAt:   core.TS(created),
 		attrTaskContextMode: mode,
 	}
-	store.SetAttr(attrs, store.AttrTaskOwner, t.Owner)
-	store.SetAttr(attrs, attrTaskChatJID, t.ChatJID)
-	store.SetAttr(attrs, attrTaskPrompt, t.Prompt)
-	store.SetAttr(attrs, store.AttrTaskStatus, t.Status)
-	store.SetAttr(attrs, attrTaskCron, t.Cron)
+	schema.SetAttr(attrs, schema.AttrTaskOwner, t.Owner)
+	schema.SetAttr(attrs, attrTaskChatJID, t.ChatJID)
+	schema.SetAttr(attrs, attrTaskPrompt, t.Prompt)
+	schema.SetAttr(attrs, schema.AttrTaskStatus, t.Status)
+	schema.SetAttr(attrs, attrTaskCron, t.Cron)
 	if t.NextRun != nil {
-		attrs[store.AttrTaskNextRun] = t.NextRun.Format(time.RFC3339)
+		attrs[schema.AttrTaskNextRun] = t.NextRun.Format(time.RFC3339)
 	}
 	return attrs
 }
 
 func allTasks(ctx context.Context, s *store.Store) ([]objstore.Item, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.ScheduledTasks, Partition: store.OwnerRoutd,
+		Entity: schema.ScheduledTasks, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read scheduled tasks: %w", err)
@@ -120,7 +121,7 @@ func taskCreate(t core.Task) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.ScheduledTasks, Key: key, Attrs: taskAttrs(t),
+		Op: objstore.Put, Entity: schema.ScheduledTasks, Key: key, Attrs: taskAttrs(t),
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
 }
@@ -142,8 +143,8 @@ func SetTaskStatus(s *store.Store, id, status string) error {
 		return err
 	}
 	err = s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.ScheduledTasks, Key: key,
-		Attrs: map[string]string{store.AttrTaskStatus: status},
+		Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key,
+		Attrs: map[string]string{schema.AttrTaskStatus: status},
 	})
 	return err
 }
@@ -167,27 +168,27 @@ func RescheduleTask(s *store.Store, id, nextRun string) error {
 		return err
 	}
 	w := objstore.Write{
-		Op: objstore.Update, Entity: store.ScheduledTasks, Key: key,
-		Attrs: map[string]string{store.AttrTaskStatus: core.TaskActive},
+		Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key,
+		Attrs: map[string]string{schema.AttrTaskStatus: core.TaskActive},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: store.AttrTaskStatus, Op: objstore.Eq, Value: store.TaskStatusFiring},
+			{Attr: schema.AttrTaskStatus, Op: objstore.Eq, Value: schema.TaskStatusFiring},
 		}},
 	}
 	if nextRun != "" {
-		w.Attrs[store.AttrTaskNextRun] = nextRun
+		w.Attrs[schema.AttrTaskNextRun] = nextRun
 		return writeRearm(s, w)
 	}
 	next, err := core.NextRun(t.Cron, core.Timezone())
 	switch {
 	case errors.Is(err, core.ErrNoSchedule):
-		w.Attrs[store.AttrTaskStatus] = core.TaskCompleted
-		w.Remove = []string{store.AttrTaskNextRun}
+		w.Attrs[schema.AttrTaskStatus] = core.TaskCompleted
+		w.Remove = []string{schema.AttrTaskNextRun}
 	case err != nil:
-		w.Attrs[store.AttrTaskStatus] = core.TaskError
-		w.Remove = []string{store.AttrTaskNextRun}
+		w.Attrs[schema.AttrTaskStatus] = core.TaskError
+		w.Remove = []string{schema.AttrTaskNextRun}
 		logBadCron(t)
 	default:
-		w.Attrs[store.AttrTaskNextRun] = next.Format(time.RFC3339)
+		w.Attrs[schema.AttrTaskNextRun] = next.Format(time.RFC3339)
 	}
 	return writeRearm(s, w)
 }
@@ -233,18 +234,18 @@ func MoveTaskInto(s *store.Store, ws *store.WriteSet, t core.Task, to string,
 		return err
 	}
 	w := objstore.Write{
-		Op: objstore.Update, Entity: store.ScheduledTasks, Key: key,
-		Attrs: map[string]string{store.AttrTaskStatus: to},
+		Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key,
+		Attrs: map[string]string{schema.AttrTaskStatus: to},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			AttrIs(store.AttrTaskStatus, t.Status),
+			AttrIs(schema.AttrTaskStatus, t.Status),
 			AttrIs(attrTaskCron, t.Cron),
 		}},
 	}
 	if nextRun != nil {
 		if *nextRun == "" {
-			w.Remove = []string{store.AttrTaskNextRun}
+			w.Remove = []string{schema.AttrTaskNextRun}
 		} else {
-			w.Attrs[store.AttrTaskNextRun] = *nextRun
+			w.Attrs[schema.AttrTaskNextRun] = *nextRun
 		}
 	}
 	return ws.AddGuarded(refused, w)
@@ -264,8 +265,8 @@ func RecoverFiringTasks(s *store.Store) (int64, error) {
 	writes := make([]objstore.Write, 0, len(items))
 	for _, it := range items {
 		writes = append(writes, objstore.Write{
-			Op: objstore.Update, Entity: store.ScheduledTasks, Key: it.Key,
-			Attrs: map[string]string{store.AttrTaskStatus: core.TaskActive},
+			Op: objstore.Update, Entity: schema.ScheduledTasks, Key: it.Key,
+			Attrs: map[string]string{schema.AttrTaskStatus: core.TaskActive},
 		})
 	}
 	if len(writes) == 0 {
@@ -289,25 +290,25 @@ func DueTasks(s *store.Store, now time.Time) ([]core.Task, error) {
 	}
 	var out []core.Task
 	for _, it := range items {
-		if it.Attrs[store.AttrTaskStatus] != core.TaskActive {
+		if it.Attrs[schema.AttrTaskStatus] != core.TaskActive {
 			continue
 		}
-		if it.Attrs[store.AttrTaskNextRun] == "" {
+		if it.Attrs[schema.AttrTaskNextRun] == "" {
 			if err := fillNextRun(ctx, s, it); err != nil {
 				slog.Error("fill next_run failed; the task waits for the next poll", "err", err)
 			}
 			continue
 		}
-		run, ok := store.TaskNextRun(it)
+		run, ok := schema.TaskNextRun(it)
 		if !ok || run.After(now) {
 			continue
 		}
 		claimed, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-			Op: objstore.Update, Entity: store.ScheduledTasks, Key: it.Key,
-			Attrs: map[string]string{store.AttrTaskStatus: store.TaskStatusFiring},
+			Op: objstore.Update, Entity: schema.ScheduledTasks, Key: it.Key,
+			Attrs: map[string]string{schema.AttrTaskStatus: schema.TaskStatusFiring},
 			Cond: objstore.Cond{Where: []objstore.Cmp{
-				{Attr: store.AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
-				AttrIs(store.AttrTaskNextRun, it.Attrs[store.AttrTaskNextRun]),
+				{Attr: schema.AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
+				AttrIs(schema.AttrTaskNextRun, it.Attrs[schema.AttrTaskNextRun]),
 			}},
 		})
 		if err != nil {
@@ -317,7 +318,7 @@ func DueTasks(s *store.Store, now time.Time) ([]core.Task, error) {
 			continue
 		}
 		t := taskFrom(it)
-		t.Status = store.TaskStatusFiring
+		t.Status = schema.TaskStatusFiring
 		out = append(out, t)
 	}
 	return out, nil
@@ -326,23 +327,23 @@ func DueTasks(s *store.Store, now time.Time) ([]core.Task, error) {
 func fillNextRun(ctx context.Context, s *store.Store, it objstore.Item) error {
 	t := taskFrom(it)
 	w := objstore.Write{
-		Op: objstore.Update, Entity: store.ScheduledTasks, Key: it.Key,
+		Op: objstore.Update, Entity: schema.ScheduledTasks, Key: it.Key,
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: store.AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
-			AttrIs(store.AttrTaskNextRun, ""),
+			{Attr: schema.AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
+			AttrIs(schema.AttrTaskNextRun, ""),
 		}},
 	}
 	next, err := core.NextRun(t.Cron, core.Timezone())
 	switch {
 	case errors.Is(err, core.ErrNoSchedule):
-		w.Attrs = map[string]string{store.AttrTaskStatus: core.TaskError}
+		w.Attrs = map[string]string{schema.AttrTaskStatus: core.TaskError}
 		slog.Error("active task has no cron and no next_run, so it can never fire; marking it error",
 			"task", t.ID, "jid", t.ChatJID)
 	case err != nil:
-		w.Attrs = map[string]string{store.AttrTaskStatus: core.TaskError}
+		w.Attrs = map[string]string{schema.AttrTaskStatus: core.TaskError}
 		logBadCron(t)
 	default:
-		w.Attrs = map[string]string{store.AttrTaskNextRun: next.Format(time.RFC3339)}
+		w.Attrs = map[string]string{schema.AttrTaskNextRun: next.Format(time.RFC3339)}
 	}
 	// A refusal is a concurrent poller's fill, an explicit next_run or a status
 	// change winning the race: the task is no longer this poll's to fill.
@@ -369,7 +370,7 @@ func TaskByID(s *store.Store, id string) (core.Task, bool, error) {
 		return core.Task{}, false, err
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.ScheduledTasks, Partition: store.OwnerRoutd,
+		Entity: schema.ScheduledTasks, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -401,7 +402,7 @@ func ListTasksChecked(s *store.Store, folder string, isRoot bool) ([]core.Task, 
 	}
 	var out []core.Task
 	for _, it := range items {
-		if owner != "" && it.Attrs[store.AttrTaskOwner] != owner {
+		if owner != "" && it.Attrs[schema.AttrTaskOwner] != owner {
 			continue
 		}
 		out = append(out, taskFrom(it))
@@ -413,8 +414,8 @@ func ListTasksChecked(s *store.Store, folder string, isRoot bool) ([]core.Task, 
 
 func CountActiveTasks(s *store.Store) int {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.ScheduledTasks, Partition: store.OwnerRoutd,
-		Where: []objstore.Cmp{{Attr: store.AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive}},
+		Entity: schema.ScheduledTasks, Partition: schema.OwnerRoutd,
+		Where: []objstore.Cmp{{Attr: schema.AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive}},
 	})
 	if err != nil {
 		return 0
@@ -457,7 +458,7 @@ func SeedDefaultTasks(s *store.Store, folder, chatJID string) error {
 		// A refusal is the task already being seeded: the operator's own edits
 		// to it must survive the next start.
 		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-			Op: objstore.Put, Entity: store.ScheduledTasks, Key: key, Attrs: taskAttrs(task),
+			Op: objstore.Put, Entity: schema.ScheduledTasks, Key: key, Attrs: taskAttrs(task),
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}); err != nil {
 			return fmt.Errorf("seed task %s: %w", task.ID, err)
@@ -485,8 +486,8 @@ func SetTaskStatusInto(s *store.Store, ws *store.WriteSet, id, status string, re
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Update, Entity: store.ScheduledTasks, Key: key,
-		Attrs: map[string]string{store.AttrTaskStatus: status},
+		Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key,
+		Attrs: map[string]string{schema.AttrTaskStatus: status},
 	})
 }
 
@@ -500,13 +501,13 @@ func PatchTaskInto(s *store.Store, ws *store.WriteSet, id, status, nextRun strin
 		return err
 	}
 	attrs := map[string]string{}
-	store.SetAttr(attrs, store.AttrTaskStatus, status)
-	store.SetAttr(attrs, store.AttrTaskNextRun, nextRun)
+	schema.SetAttr(attrs, schema.AttrTaskStatus, status)
+	schema.SetAttr(attrs, schema.AttrTaskNextRun, nextRun)
 	if len(attrs) == 0 {
 		return nil
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Update, Entity: store.ScheduledTasks, Key: key, Attrs: attrs,
+		Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key, Attrs: attrs,
 	})
 }
 
@@ -517,6 +518,6 @@ func DeleteTaskInto(s *store.Store, ws *store.WriteSet, id string) error {
 	if err != nil {
 		return err
 	}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.ScheduledTasks, Key: key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: schema.ScheduledTasks, Key: key})
 	return nil
 }

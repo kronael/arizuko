@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -77,11 +78,11 @@ func (r *stateRace) GuardedBatch(ctx context.Context, checks []objstore.Check, w
 		r.fired = true
 		attrs := r.attrs
 		if attrs == nil {
-			attrs = map[string]string{store.AttrTaskStatus: core.TaskPaused}
+			attrs = map[string]string{schema.AttrTaskStatus: core.TaskPaused}
 		}
 		key, _ := taskKey("race")
 		if err := r.other.WriteEntities(ctx, nil, objstore.Write{
-			Op: objstore.Update, Entity: store.ScheduledTasks, Key: key, Attrs: attrs,
+			Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key, Attrs: attrs,
 		}); err != nil {
 			return false, err
 		}
@@ -98,7 +99,7 @@ func TestDueTaskClaimKeepsConcurrentReschedule(t *testing.T) {
 		t.Fatal(err)
 	}
 	race := store.NewOver(&stateRace{Store: raw, other: s,
-		attrs: map[string]string{store.AttrTaskNextRun: now.Add(time.Hour).Format(time.RFC3339)},
+		attrs: map[string]string{schema.AttrTaskNextRun: now.Add(time.Hour).Format(time.RFC3339)},
 	})
 	tasks, err := DueTasks(race, now)
 	if err != nil || len(tasks) != 0 {
@@ -120,7 +121,7 @@ func TestStateIndexKeepsConcurrentTransition(t *testing.T) {
 	race := store.NewOver(&stateRace{Store: raw, other: s})
 	key, _ := taskKey("race")
 	if err := race.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.ScheduledTasks, Key: key,
+		Op: objstore.Update, Entity: schema.ScheduledTasks, Key: key,
 		Attrs: map[string]string{attrTaskPrompt: "changed"},
 	}); err != nil {
 		t.Fatal(err)
@@ -143,33 +144,33 @@ func TestStateIndexWriteSemantics(t *testing.T) {
 	key, _ := taskKey("ops")
 	write := func(w objstore.Write) {
 		t.Helper()
-		w.Entity, w.Key = store.ScheduledTasks, key
+		w.Entity, w.Key = schema.ScheduledTasks, key
 		if err := s.WriteEntities(ctx, nil, w); err != nil {
 			t.Fatal(err)
 		}
 	}
 	write(objstore.Write{Op: objstore.Merge,
-		Init:  map[string]string{store.AttrTaskStatus: core.TaskActive},
-		Attrs: map[string]string{store.AttrTaskNextRun: "2020-01-01T00:00:00Z", attrTaskPrompt: "first"}})
+		Init:  map[string]string{schema.AttrTaskStatus: core.TaskActive},
+		Attrs: map[string]string{schema.AttrTaskNextRun: "2020-01-01T00:00:00Z", attrTaskPrompt: "first"}})
 	write(objstore.Write{Op: objstore.Merge,
 		Init:  map[string]string{attrTaskPrompt: "wrong"},
-		Attrs: map[string]string{store.AttrTaskStatus: core.TaskPaused}})
+		Attrs: map[string]string{schema.AttrTaskStatus: core.TaskPaused}})
 	task, ok := GetTask(s, "ops")
 	if !ok || task.Prompt != "first" || task.Status != core.TaskPaused {
 		t.Fatalf("merge changed initial values: %+v", task)
 	}
 	write(objstore.Write{Op: objstore.Put, Attrs: map[string]string{
-		store.AttrTaskStatus: core.TaskActive, store.AttrTaskNextRun: "2020-01-01T00:00:00Z"}})
+		schema.AttrTaskStatus: core.TaskActive, schema.AttrTaskNextRun: "2020-01-01T00:00:00Z"}})
 	task, _ = GetTask(s, "ops")
 	if task.Prompt != "" {
 		t.Fatalf("put retained old attributes: %+v", task)
 	}
-	write(objstore.Write{Op: objstore.Update, Remove: []string{store.AttrTaskStatus}})
+	write(objstore.Write{Op: objstore.Update, Remove: []string{schema.AttrTaskStatus}})
 	c := &storetest.ReadCounter{Store: raw}
 	if tasks, err := DueTasks(store.NewOver(c), time.Now()); err != nil || len(tasks) != 0 || c.Rows != 0 {
 		t.Fatalf("removed state remains indexed: %v %v rows=%d", tasks, err, c.Rows)
 	}
-	write(objstore.Write{Op: objstore.Update, Attrs: map[string]string{store.AttrTaskStatus: core.TaskActive}})
+	write(objstore.Write{Op: objstore.Update, Attrs: map[string]string{schema.AttrTaskStatus: core.TaskActive}})
 	write(objstore.Write{Op: objstore.Delete})
 	c.Rows = 0
 	if tasks, err := DueTasks(store.NewOver(c), time.Now()); err != nil || len(tasks) != 0 || c.Rows != 0 {

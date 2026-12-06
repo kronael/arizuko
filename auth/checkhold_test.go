@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestCheckHold_NoRowsRunInline(t *testing.T) {
@@ -262,10 +263,10 @@ func TestCheckHold_TwoMatchingRulesStillHold(t *testing.T) {
 // stand in for.
 func addLegacyEffectRow(t *testing.T, s *store.Store, principal, action, scope, effect string) {
 	t.Helper()
-	sort := strings.Join([]string{principal, action, scope, "", "", effect}, store.KeySep)
+	sort := strings.Join([]string{principal, action, scope, "", "", effect}, schema.KeySep)
 	if err := s.WriteEntities(t.Context(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.ACL,
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: sort},
+		Op: objstore.Put, Entity: schema.ACL,
+		Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: sort},
 		Attrs: map[string]string{"grant_option": "0", "granted_by": "legacy"},
 	}); err != nil {
 		t.Fatalf("write the legacy row: %v", err)

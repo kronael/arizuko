@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // withAuditDB primes the audit package against a fresh in-memory store
@@ -705,7 +706,7 @@ func TestRESTHandlerScopeMoved(t *testing.T) {
 	st := withAuditDB(t)
 	r := fakeResource(st, &fakeState{})
 	r.Handler = func(ctx context.Context, x Execution) (any, error) {
-		v, err := objstore.ReadConsistent(ctx, st.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error { return nil })
+		v, err := objstore.ReadConsistent(ctx, st.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error { return nil })
 		if err != nil {
 			return nil, err
 		}

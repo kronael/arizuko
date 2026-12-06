@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 
 	"github.com/kronael/arizuko/audit"
@@ -21,7 +22,7 @@ import (
 // What a group delete takes away, and what it leaves.
 //
 // AN ENTITY HAS NO FOREIGN KEY, so nothing here rides on a cascade: every row a
-// delete removes is removed by store/folder_scope.go's purge, explicitly, by
+// delete removes is removed by store/folders/folder_purge.go's purge, explicitly, by
 // the same containment predicate for every scope. web_routes and route_tokens
 // are two of the scopes it names (BUGS L253).
 
@@ -35,10 +36,10 @@ func seedWebRoute(t *testing.T, s *store.Store, prefix, folder string) {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.WebRoutes, Key: key,
+		Op: objstore.Put, Entity: schema.WebRoutes, Key: key,
 		Attrs: map[string]string{
 			ingress.AttrWebAccess:    "public",
-			store.AttrWebFolder:      folder,
+			schema.AttrWebFolder:     folder,
 			ingress.AttrWebCreatedAt: core.NowTS(),
 		},
 	}); err != nil {
@@ -201,7 +202,7 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	cursor := core.NowTS()
-	if err := chats.SetAgentCursor(s, jid, store.MsgStamp(cursor, "m1")); err != nil {
+	if err := chats.SetAgentCursor(s, jid, schema.MsgStamp(cursor, "m1")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -232,7 +233,7 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 	if group != "" || topic != "" {
 		t.Errorf("the chat still points at the deleted folder: (%q, %q)", group, topic)
 	}
-	want := store.MsgStamp(cursor, "m1")
+	want := schema.MsgStamp(cursor, "m1")
 	if got, _ := chats.AgentCursor(s, jid); got != want {
 		t.Errorf("the chat's dispatch cursor = %q, want %q — the purge deleted the item "+
 			"instead of clearing the binding, and the chat re-feeds its whole history",
@@ -269,7 +270,7 @@ func TestMessageFolders_ChildPartitionPurgedOnGroupDelete(t *testing.T) {
 	ctx := context.Background()
 	for _, f := range []string{"acme", "acme/support"} {
 		if err := s.WriteEntities(ctx, nil, objstore.Write{
-			Op: objstore.Put, Entity: store.MessageFolders,
+			Op: objstore.Put, Entity: schema.MessageFolders,
 			Key:   objstore.Key{Partition: f, Sort: "2026-09-12T00:00:00.000000000Z\x1fm1"},
 			Attrs: map[string]string{"chat_jid": "telegram:1"},
 		}); err != nil {
@@ -280,7 +281,7 @@ func TestMessageFolders_ChildPartitionPurgedOnGroupDelete(t *testing.T) {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
 	for _, f := range []string{"acme", "acme/support"} {
-		items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.MessageFolders, Partition: f})
+		items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.MessageFolders, Partition: f})
 		if err != nil {
 			t.Fatal(err)
 		}

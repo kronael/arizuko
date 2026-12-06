@@ -7,9 +7,9 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // --- Behavior 2: session-idle 2-day stale reset on spawn ------------------
@@ -26,7 +26,7 @@ func TestSessionIdleExpired(t *testing.T) {
 	}
 
 	// The cursor is a message key, so the instant is its lead.
-	cursorAt := func(t time.Time) string { return store.MsgStamp(core.TS(t), "m0") }
+	cursorAt := func(t time.Time) string { return schema.MsgStamp(core.TS(t), "m0") }
 
 	// Cursor 1h ago: fresh.
 	_ = chats.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-1*time.Hour)))
@@ -74,7 +74,7 @@ func TestSpawnResetsStaleSession(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "n1", ChatJID: jid, Sender: "u", Content: "hello", Timestamp: now, Verb: "message"})
 	// Cursor predates the new message but is 3 days stale: the message is fed,
 	// and the stale session is reset before the spawn reads it.
-	_ = chats.SetAgentCursor(db.Store, jid, store.MsgStamp(core.TS(now.Add(-3*24*time.Hour)), "m0"))
+	_ = chats.SetAgentCursor(db.Store, jid, schema.MsgStamp(core.TS(now.Add(-3*24*time.Hour)), "m0"))
 
 	if err := loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("process: %v", err)

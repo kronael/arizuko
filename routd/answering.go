@@ -20,9 +20,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -106,13 +106,13 @@ func answeringVerdict(r resolution) (verdict, folder string) {
 // four names miss lands in Other, so they always sum.
 func countTurn(out *apiv1.TurnOutcomes, state string) {
 	switch state {
-	case store.TurnDone:
+	case schema.TurnDone:
 		out.Done++
-	case store.TurnExpired:
+	case schema.TurnExpired:
 		out.Expired++
-	case store.TurnRunning:
+	case schema.TurnRunning:
 		out.Running++
-	case store.TurnPendingRetry:
+	case schema.TurnPendingRetry:
 		out.PendingRetry++
 	default:
 		out.Other++

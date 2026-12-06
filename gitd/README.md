@@ -371,7 +371,7 @@ The GitHub 5xx non-delivery classification remains a design concern ([BUGS L434]
 A connector using another identity can reintroduce own comments ([BUGS L420](../BUGS.md)).
 
 Sources: [boot and credential retry](main.go), [webhook handler](server.go),
-[retention](../chanlib/inbound.go), [store reach](../store/owner_reach.go).
+[retention](../chanlib/inbound.go), [store reach](../store/schema/owner_reach.go).
 
 ## Delivery response
 

@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -521,7 +522,7 @@ func TestScheduledTasksMCP_ResumeAndRescheduleStates(t *testing.T) {
 		t.Errorf("revived one-shot: status %q next_run %v, want active at %v", got.Status, got.NextRun, later)
 	}
 
-	seedTaskAt(t, db, "win", store.TaskStatusFiring, "0 9 * * *", &stale)
+	seedTaskAt(t, db, "win", schema.TaskStatusFiring, "0 9 * * *", &stale)
 	if _, e := callToolOverSock(t, sock, "reschedule_task", map[string]any{
 		"taskId": "win", "next_run": later.Format(time.RFC3339),
 	}); e != "" {

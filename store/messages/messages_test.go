@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -19,9 +20,9 @@ func TestCursorInstant(t *testing.T) {
 		cursor string
 		ok     bool
 	}{
-		{store.MsgStamp(core.TS(want), "id"), true},
+		{schema.MsgStamp(core.TS(want), "id"), true},
 		{"missing-separator", false},
-		{store.MsgStamp("invalid-time", "id"), false},
+		{schema.MsgStamp("invalid-time", "id"), false},
 	} {
 		got, ok := CursorInstant(tc.cursor)
 		if ok != tc.ok || (ok && !got.Equal(want)) {
@@ -105,14 +106,14 @@ func TestAppendMessageLateRedelivery(t *testing.T) {
 		t.Errorf("redelivery instant = %s, want %s", got.Timestamp, first.Timestamp)
 	}
 	rows, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Messages, Partition: original.ChatJID, Project: []string{},
+		Entity: schema.Messages, Partition: original.ChatJID, Project: []string{},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	count := 0
 	for _, row := range rows {
-		if _, id, ok := store.MsgCoord(row.Key.Sort); ok && id == original.ID {
+		if _, id, ok := schema.MsgCoord(row.Key.Sort); ok && id == original.ID {
 			count++
 		}
 	}
@@ -189,7 +190,7 @@ func TestPutAndGetMessage(t *testing.T) {
 	}
 	// The watermark a consumer records is the message's own key, so the next
 	// read of `> cursor` starts past it rather than at the same instant.
-	if cursor := MessageCursor(msgs[0]); cursor != store.MsgStamp(core.TS(now), "m1") {
+	if cursor := MessageCursor(msgs[0]); cursor != schema.MsgStamp(core.TS(now), "m1") {
 		t.Fatalf("cursor = %q, want the message's own key", cursor)
 	}
 }

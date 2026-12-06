@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // cmdToken: arizuko token <instance> <subcommand> ...
@@ -30,7 +31,7 @@ func cmdToken(args []string) {
 	// route_tokens + groups live in routd.db post-split — messages.db is the
 	// frozen monolith routd never reads (same fix class as `arizuko network`,
 	// 2dfa5670).
-	st := mustOpen(store.OwnerRoutd)
+	st := mustOpen(schema.OwnerRoutd)
 	defer func() { _ = st.Close() }()
 
 	switch sub {
@@ -147,7 +148,7 @@ func tokenIssueBearer(st *store.Store, args []string) {
 }
 
 func mintBearer(folder, sub string, scopes []string, ttl time.Duration) (string, time.Time, error) {
-	d, closeStore, err := store.OwnerDriver(store.OwnerAuthd)
+	d, closeStore, err := store.OwnerDriver(schema.OwnerAuthd)
 	if err != nil {
 		return "", time.Time{}, err
 	}

@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // webRoutesResource is the single renderer for the three web_route tools.
@@ -185,7 +186,7 @@ func (d *DB) putWebRouteInto(ws *store.WriteSet, r WebRouteRow) error {
 	if err != nil {
 		return err
 	}
-	owned := map[string]string{ingress.AttrWebAccess: r.Access, store.AttrWebFolder: r.Folder}
+	owned := map[string]string{ingress.AttrWebAccess: r.Access, schema.AttrWebFolder: r.Folder}
 	// Absent is the only null: a rule that redirects nowhere carries no
 	// redirect_to, and a merge that left it alone would keep a stale target.
 	// REMOVED, not emptied.
@@ -196,7 +197,7 @@ func (d *DB) putWebRouteInto(ws *store.WriteSet, r WebRouteRow) error {
 		owned[ingress.AttrWebRedirectTo] = r.RedirectTo
 	}
 	ws.Add(objstore.Write{
-		Op: objstore.Merge, Entity: store.WebRoutes, Key: key, Attrs: owned, Remove: drop,
+		Op: objstore.Merge, Entity: schema.WebRoutes, Key: key, Attrs: owned, Remove: drop,
 		Init: map[string]string{ingress.AttrWebCreatedAt: core.NowTS()},
 	})
 	return nil
@@ -212,12 +213,12 @@ func (d *DB) deleteWebRouteInto(ws *store.WriteSet, pathPrefix, folder string, r
 		return err
 	}
 	w := objstore.Write{
-		Op: objstore.Delete, Entity: store.WebRoutes, Key: key,
+		Op: objstore.Delete, Entity: schema.WebRoutes, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	}
 	if folder != "" {
 		w.Cond.Where = []objstore.Cmp{
-			{Attr: store.AttrWebFolder, Op: objstore.Eq, Value: folder},
+			{Attr: schema.AttrWebFolder, Op: objstore.Eq, Value: folder},
 		}
 	}
 	return ws.AddGuarded(refused, w)

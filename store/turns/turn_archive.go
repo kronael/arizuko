@@ -18,20 +18,21 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
 const retryRounds = 8
 
 func isFinished(attrs map[string]string) bool {
-	_, returned := attrs[store.AttrTurnRunReturned]
-	return isSettled(attrs) && (returned || attrs[store.AttrTurnState] == store.TurnExpired)
+	_, returned := attrs[schema.AttrTurnRunReturned]
+	return isSettled(attrs) && (returned || attrs[schema.AttrTurnState] == schema.TurnExpired)
 }
 
 func isSettled(attrs map[string]string) bool {
 	_, owed := attrs["status_owed"]
-	state := attrs[store.AttrTurnState]
-	return !owed && (state == store.TurnDone || state == store.TurnExpired)
+	state := attrs[schema.AttrTurnState]
+	return !owed && (state == schema.TurnDone || state == schema.TurnExpired)
 }
 
 func moveWrites(from, to string, key objstore.Key, cond objstore.Cond, attrs map[string]string) []objstore.Write {
@@ -42,7 +43,7 @@ func moveWrites(from, to string, key objstore.Key, cond objstore.Cond, attrs map
 }
 
 func findTurn(ctx context.Context, s *store.Store, key objstore.Key) (string, objstore.Item, bool, error) {
-	for _, entity := range []string{store.TurnContexts, store.TurnArchive} {
+	for _, entity := range []string{schema.TurnContexts, schema.TurnArchive} {
 		it, ok, err := s.ItemAt(ctx, entity, key)
 		if err != nil || ok {
 			return entity, it, ok, err
@@ -66,9 +67,9 @@ func writeTurn(ctx context.Context, s *store.Store, checks []objstore.Check, oth
 		for _, name := range w.Remove {
 			delete(next, name)
 		}
-		to := store.TurnContexts
+		to := schema.TurnContexts
 		if isFinished(next) {
-			to = store.TurnArchive
+			to = schema.TurnArchive
 		}
 		guarded := w
 		guarded.Entity = from
@@ -94,7 +95,7 @@ func writeTurn(ctx context.Context, s *store.Store, checks []objstore.Check, oth
 }
 
 func turnItem(ctx context.Context, s *store.Store, turnID string) (objstore.Item, bool, error) {
-	key, err := store.TurnKey(turnID)
+	key, err := schema.TurnKey(turnID)
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
@@ -103,12 +104,12 @@ func turnItem(ctx context.Context, s *store.Store, turnID string) (objstore.Item
 }
 
 func archivedTurnsSince(ctx context.Context, s *store.Store, since string) ([]objstore.Item, error) {
-	return objstore.IndexItems(ctx, s.Obj(), store.TurnArchive+"/started",
+	return objstore.IndexItems(ctx, s.Obj(), schema.TurnArchive+"/started",
 		objstore.KeyPredicate{Op: objstore.GeKey, Value: since}, 0)
 }
 
 func RetireFolderTurns(ctx context.Context, s *store.Store, folder string) (int, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.TurnContexts, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.TurnContexts, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return 0, err
 	}
@@ -119,12 +120,12 @@ func RetireFolderTurns(ctx context.Context, s *store.Store, folder string) (int,
 			if err != nil {
 				return retiredCount, err
 			}
-			if tc.State == store.TurnDone || !groupfolder.ContainsSep(folder, tc.Folder, "/") {
+			if tc.State == schema.TurnDone || !groupfolder.ContainsSep(folder, tc.Folder, "/") {
 				break
 			}
 			where := []objstore.Cmp{
-				{Attr: store.AttrTurnState, Op: objstore.Eq, Value: item.Attrs[store.AttrTurnState]},
-				{Attr: store.AttrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
+				{Attr: schema.AttrTurnState, Op: objstore.Eq, Value: item.Attrs[schema.AttrTurnState]},
+				{Attr: schema.AttrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			}
 			for attr, value := range map[string]string{"attempt_id": tc.AttemptID, "input_last": tc.InputLast} {
 				cmp := objstore.Cmp{Attr: attr, Op: objstore.Eq, Value: value}
@@ -134,8 +135,8 @@ func RetireFolderTurns(ctx context.Context, s *store.Store, folder string) (int,
 				where = append(where, cmp)
 			}
 			writes := []objstore.Write{{
-				Op: objstore.Update, Entity: store.TurnContexts, Key: item.Key,
-				Attrs: map[string]string{store.AttrTurnState: store.TurnDone, store.AttrTurnRunReturned: store.FlagSet},
+				Op: objstore.Update, Entity: schema.TurnContexts, Key: item.Key,
+				Attrs: map[string]string{schema.AttrTurnState: schema.TurnDone, schema.AttrTurnRunReturned: schema.FlagSet},
 				Cond:  objstore.Cond{Where: where},
 			}}
 			if tc.InputLast != "" {
@@ -143,21 +144,21 @@ func RetireFolderTurns(ctx context.Context, s *store.Store, folder string) (int,
 				if err != nil {
 					return 0, err
 				}
-				chat, exists, err := s.ItemAt(ctx, store.Chats, key)
+				chat, exists, err := s.ItemAt(ctx, schema.Chats, key)
 				if err != nil {
 					return 0, err
 				}
 				if !exists {
-					writes = append(writes, objstore.Write{Op: objstore.Put, Entity: store.Chats, Key: key,
-						Attrs: map[string]string{store.AttrChatAgentCursor: tc.InputLast},
+					writes = append(writes, objstore.Write{Op: objstore.Put, Entity: schema.Chats, Key: key,
+						Attrs: map[string]string{schema.AttrChatAgentCursor: tc.InputLast},
 						Cond:  objstore.Cond{Item: objstore.ItemAbsent}})
-				} else if cursor, present := chat.Attrs[store.AttrChatAgentCursor]; cursor < tc.InputLast {
-					cmp := objstore.Cmp{Attr: store.AttrChatAgentCursor, Op: objstore.Lt, Value: tc.InputLast}
+				} else if cursor, present := chat.Attrs[schema.AttrChatAgentCursor]; cursor < tc.InputLast {
+					cmp := objstore.Cmp{Attr: schema.AttrChatAgentCursor, Op: objstore.Lt, Value: tc.InputLast}
 					if !present {
 						cmp.Op = objstore.Absent
 					}
-					writes = append(writes, objstore.Write{Op: objstore.Update, Entity: store.Chats, Key: key,
-						Attrs: map[string]string{store.AttrChatAgentCursor: tc.InputLast},
+					writes = append(writes, objstore.Write{Op: objstore.Update, Entity: schema.Chats, Key: key,
+						Attrs: map[string]string{schema.AttrChatAgentCursor: tc.InputLast},
 						Cond:  objstore.Cond{Where: []objstore.Cmp{cmp}}})
 				}
 			}
@@ -173,7 +174,7 @@ func RetireFolderTurns(ctx context.Context, s *store.Store, folder string) (int,
 				return 0, fmt.Errorf("retire turn %s: binding changed during %d writes", tc.TurnID, retryRounds)
 			}
 			var exists bool
-			item, exists, err = s.ItemAt(ctx, store.TurnContexts, item.Key)
+			item, exists, err = s.ItemAt(ctx, schema.TurnContexts, item.Key)
 			if err != nil {
 				return 0, err
 			}

@@ -32,6 +32,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a chat item carries. `jid` is not among them: it is the
@@ -46,7 +47,7 @@ func ChatKey(jid string) (objstore.Key, error) {
 	if jid == "" {
 		return objstore.Key{}, fmt.Errorf("chat row carries no jid, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: jid}, nil
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: jid}, nil
 }
 
 func ChatItem(ctx context.Context, s *store.Store, jid string) (objstore.Item, bool, error) {
@@ -55,7 +56,7 @@ func ChatItem(ctx context.Context, s *store.Store, jid string) (objstore.Item, b
 		return objstore.Item{}, false, err
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Chats, Partition: key.Partition,
+		Entity: schema.Chats, Partition: key.Partition,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -74,13 +75,13 @@ func AgentCursor(s *store.Store, jid string) (string, error) {
 	if err != nil || !ok {
 		return "", err
 	}
-	return it.Attrs[store.AttrChatAgentCursor], nil
+	return it.Attrs[schema.AttrChatAgentCursor], nil
 }
 
 // SetAgentCursor writes a chat's dispatch watermark, whatever it held: the
 // seeding door for tests. The poll loop advances the cursor with a guard.
 func SetAgentCursor(s *store.Store, jid, cursor string) error {
-	if err := store.RequireMessageCursor(cursor); err != nil {
+	if err := schema.RequireMessageCursor(cursor); err != nil {
 		return fmt.Errorf("set the agent cursor of %s: %w", jid, err)
 	}
 	key, err := ChatKey(jid)
@@ -88,8 +89,8 @@ func SetAgentCursor(s *store.Store, jid, cursor string) error {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.Chats, Key: key,
-		Attrs: map[string]string{store.AttrChatAgentCursor: cursor},
+		Op: objstore.Merge, Entity: schema.Chats, Key: key,
+		Attrs: map[string]string{schema.AttrChatAgentCursor: cursor},
 	}); err != nil {
 		return fmt.Errorf("set the agent cursor of %s: %w", jid, err)
 	}
@@ -97,7 +98,7 @@ func SetAgentCursor(s *store.Store, jid, cursor string) error {
 }
 
 func AdvanceAgentCursor(s *store.Store, jid, cursor string) error {
-	if err := store.RequireMessageCursor(cursor); err != nil {
+	if err := schema.RequireMessageCursor(cursor); err != nil {
 		return err
 	}
 	key, err := ChatKey(jid)
@@ -105,7 +106,7 @@ func AdvanceAgentCursor(s *store.Store, jid, cursor string) error {
 		return err
 	}
 
-	_, err = s.AdvanceCursor(context.Background(), store.Chats, key, store.AttrChatAgentCursor, cursor, nil)
+	_, err = s.AdvanceCursor(context.Background(), schema.Chats, key, schema.AttrChatAgentCursor, cursor, nil)
 	return err
 }
 
@@ -114,7 +115,7 @@ func AdvanceAgentCursor(s *store.Store, jid, cursor string) error {
 // holding such a row is in the answer. It reads the chats partition, which is
 // small, and compares each chat's input span with the bound.
 func InputCursorsBefore(ctx context.Context, s *store.Store, before string) (map[string]string, error) {
-	if _, _, ok := store.MsgCoord(before); !ok {
+	if _, _, ok := schema.MsgCoord(before); !ok {
 		return nil, fmt.Errorf("invalid input bound %q", before)
 	}
 	items, err := s.AllChats(ctx)
@@ -123,11 +124,11 @@ func InputCursorsBefore(ctx context.Context, s *store.Store, before string) (map
 	}
 	out := map[string]string{}
 	for _, it := range items {
-		cursor := it.Attrs[store.AttrChatAgentCursor]
-		if it.Attrs[store.AttrChatInputLast] <= cursor {
+		cursor := it.Attrs[schema.AttrChatAgentCursor]
+		if it.Attrs[schema.AttrChatInputLast] <= cursor {
 			continue
 		}
-		if max(it.Attrs[store.AttrChatInputFirst], cursor) <= before {
+		if max(it.Attrs[schema.AttrChatInputFirst], cursor) <= before {
 			out[it.Key.Sort] = cursor
 		}
 	}
@@ -143,8 +144,8 @@ func MarkChatErrored(s *store.Store, jid string) error {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.Chats, Key: key,
-		Attrs: map[string]string{attrChatErrored: store.FlagSet},
+		Op: objstore.Merge, Entity: schema.Chats, Key: key,
+		Attrs: map[string]string{attrChatErrored: schema.FlagSet},
 	}); err != nil {
 		return fmt.Errorf("flag %s errored: %w", jid, err)
 	}
@@ -161,7 +162,7 @@ func ClearChatErrored(s *store.Store, jid string) error {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.Chats, Key: key, Remove: []string{attrChatErrored},
+		Op: objstore.Merge, Entity: schema.Chats, Key: key, Remove: []string{attrChatErrored},
 	}); err != nil {
 		return fmt.Errorf("clear the errored flag of %s: %w", jid, err)
 	}
@@ -171,8 +172,8 @@ func ClearChatErrored(s *store.Store, jid string) error {
 // ErroredChatJIDs answers which chats carry the errored flag, in jid order.
 func ErroredChatJIDs(s *store.Store) ([]string, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Chats, Partition: store.OwnerRoutd,
-		Where: []objstore.Cmp{{Attr: attrChatErrored, Op: objstore.Eq, Value: store.FlagSet}},
+		Entity: schema.Chats, Partition: schema.OwnerRoutd,
+		Where: []objstore.Cmp{{Attr: attrChatErrored, Op: objstore.Eq, Value: schema.FlagSet}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the errored chats: %w", err)
@@ -192,9 +193,9 @@ func SetChatIsGroup(s *store.Store, jid string, isGroup bool) error {
 	if err != nil {
 		return err
 	}
-	write := objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: key}
+	write := objstore.Write{Op: objstore.Merge, Entity: schema.Chats, Key: key}
 	if isGroup {
-		write.Attrs = map[string]string{AttrChatIsGroup: store.FlagSet}
+		write.Attrs = map[string]string{AttrChatIsGroup: schema.FlagSet}
 	} else {
 		write.Remove = []string{AttrChatIsGroup}
 	}
@@ -210,7 +211,7 @@ func ChatIsGroup(s *store.Store, jid string) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	return it.Attrs[AttrChatIsGroup] == store.FlagSet, nil
+	return it.Attrs[AttrChatIsGroup] == schema.FlagSet, nil
 }
 
 // ChatThreadReplies returns the chat's preference or its group-chat default.
@@ -229,7 +230,7 @@ func ChatThreadReplies(s *store.Store, jid string) (bool, error) {
 			return false, fmt.Errorf("chat %s has invalid thread_replies %q", jid, value)
 		}
 	}
-	return it.Attrs[AttrChatIsGroup] == store.FlagSet, nil
+	return it.Attrs[AttrChatIsGroup] == schema.FlagSet, nil
 }
 
 // SetChatThreadRepliesInto buffers a preference or clears it to use the default.
@@ -238,7 +239,7 @@ func SetChatThreadRepliesInto(s *store.Store, ws *store.WriteSet, jid string, on
 	if err != nil {
 		return err
 	}
-	write := objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: key}
+	write := objstore.Write{Op: objstore.Merge, Entity: schema.Chats, Key: key}
 	if on == nil {
 		write.Remove = []string{attrChatThreadReplies}
 	} else if *on {
@@ -256,19 +257,19 @@ func StickyPins(s *store.Store, jid string) (group, topic string, err error) {
 	if err != nil || !ok {
 		return "", "", err
 	}
-	return it.Attrs[store.AttrChatStickyGroup], it.Attrs[store.AttrChatStickyTopic], nil
+	return it.Attrs[schema.AttrChatStickyGroup], it.Attrs[schema.AttrChatStickyTopic], nil
 }
 
 // SetStickyGroup pins the @group a chat's messages route to, or clears the pin
 // when folder is empty.
 func SetStickyGroup(s *store.Store, jid, folder string) error {
-	return setChatPin(s, jid, store.AttrChatStickyGroup, folder)
+	return setChatPin(s, jid, schema.AttrChatStickyGroup, folder)
 }
 
 // SetStickyTopic pins the #topic a chat's messages land in, or clears the pin
 // when topic is empty.
 func SetStickyTopic(s *store.Store, jid, topic string) error {
-	return setChatPin(s, jid, store.AttrChatStickyTopic, topic)
+	return setChatPin(s, jid, schema.AttrChatStickyTopic, topic)
 }
 
 func setChatPin(s *store.Store, jid, attr, value string) error {
@@ -284,7 +285,7 @@ func setChatPin(s *store.Store, jid, attr, value string) error {
 		return nil
 	}
 	if err := s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.Chats, Key: key,
+		Op: objstore.Merge, Entity: schema.Chats, Key: key,
 		Attrs: map[string]string{attr: value},
 	}); err != nil {
 		return fmt.Errorf("pin %s=%q on %s: %w", attr, value, jid, err)
@@ -295,7 +296,7 @@ func setChatPin(s *store.Store, jid, attr, value string) error {
 func clearChatAttrs(ctx context.Context, s *store.Store, key objstore.Key, attrs ...string) error {
 	// A refusal is a chat nobody has seen, which is already clear.
 	_, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: store.Chats, Key: key, Remove: attrs,
+		Op: objstore.Update, Entity: schema.Chats, Key: key, Remove: attrs,
 	})
 	return err
 }
@@ -330,7 +331,7 @@ func DeriveAgentCursors(ctx context.Context, s *store.Store, touched map[string]
 			failed = append(failed, fmt.Sprintf("%s (%v)", jid, err))
 			continue
 		}
-		did, err := s.AdvanceCursor(ctx, store.Chats, key, store.AttrChatAgentCursor, newest, nil)
+		did, err := s.AdvanceCursor(ctx, schema.Chats, key, schema.AttrChatAgentCursor, newest, nil)
 		if err != nil {
 			failed = append(failed, fmt.Sprintf("%s (%v)", jid, err))
 			continue

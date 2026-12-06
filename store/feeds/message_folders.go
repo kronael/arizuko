@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -17,7 +18,7 @@ import (
 // feed, newest first.
 func FolderActivity(ctx context.Context, s *store.Store, folder string) (int, string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.MessageFolders, Partition: folder, Descending: true, Project: []string{},
+		Entity: schema.MessageFolders, Partition: folder, Descending: true, Project: []string{},
 	})
 	if err != nil {
 		return 0, "", fmt.Errorf("read %s's messages: %w", folder, err)
@@ -25,7 +26,7 @@ func FolderActivity(ctx context.Context, s *store.Store, folder string) (int, st
 	if len(items) == 0 {
 		return 0, "", nil
 	}
-	ts, _, _ := store.MsgCoord(items[0].Key.Sort)
+	ts, _, _ := schema.MsgCoord(items[0].Key.Sort)
 	return len(items), ts, nil
 }
 
@@ -44,45 +45,45 @@ func MarkMessagesObserved(ctx context.Context, s *store.Store, folder string,
 		if err != nil {
 			return err
 		}
-		feedKey, err := store.FolderFeedKey(folder, msgKey)
+		feedKey, err := schema.FolderFeedKey(folder, msgKey)
 		if err != nil {
 			return err
 		}
 		committed := false
 		for range 16 {
-			item, ok, err := s.ItemAt(ctx, store.Messages, msgKey)
+			item, ok, err := s.ItemAt(ctx, schema.Messages, msgKey)
 			if err != nil {
 				return err
 			}
 			if !ok {
-				return fmt.Errorf("observe message %s: %w", m.ID, store.ErrRefused)
+				return fmt.Errorf("observe message %s: %w", m.ID, schema.ErrRefused)
 			}
 			from := item.Attrs[messages.AttrMsgRoutedTo]
 			writes := []objstore.Write{{
-				Op: objstore.Update, Entity: store.Messages, Key: msgKey,
-				Attrs: map[string]string{messages.AttrMsgRoutedTo: folder, messages.AttrMsgObserved: store.FlagSet},
+				Op: objstore.Update, Entity: schema.Messages, Key: msgKey,
+				Attrs: map[string]string{messages.AttrMsgRoutedTo: folder, messages.AttrMsgObserved: schema.FlagSet},
 				Cond: objstore.Cond{Where: []objstore.Cmp{
 					tasks.AttrIs(messages.AttrMsgRoutedTo, from),
 				}},
 			}}
 			if from == folder {
-				writes = append(writes, objstore.Write{Op: objstore.Update, Entity: store.MessageFolders,
-					Key: feedKey, Attrs: map[string]string{store.AttrFeedObserved: store.FlagSet}})
+				writes = append(writes, objstore.Write{Op: objstore.Update, Entity: schema.MessageFolders,
+					Key: feedKey, Attrs: map[string]string{schema.AttrFeedObserved: schema.FlagSet}})
 				committed, err = s.TryWriteEntities(ctx, nil, writes...)
 			} else {
 				if from != "" {
-					oldKey, err := store.FolderFeedKey(from, msgKey)
+					oldKey, err := schema.FolderFeedKey(from, msgKey)
 					if err != nil {
 						return err
 					}
 					writes = append(writes,
-						objstore.Write{Op: objstore.Delete, Entity: store.MessageFolders, Key: oldKey})
+						objstore.Write{Op: objstore.Delete, Entity: schema.MessageFolders, Key: oldKey})
 				}
-				attrs := map[string]string{store.AttrFeedChatJID: m.ChatJID, store.AttrFeedObserved: store.FlagSet}
-				store.SetAttr(attrs, store.AttrFeedSender, item.Attrs[messages.AttrMsgSender])
-				store.SetAttr(attrs, store.AttrFeedBot, item.Attrs[store.AttrMsgBot])
+				attrs := map[string]string{schema.AttrFeedChatJID: m.ChatJID, schema.AttrFeedObserved: schema.FlagSet}
+				schema.SetAttr(attrs, schema.AttrFeedSender, item.Attrs[messages.AttrMsgSender])
+				schema.SetAttr(attrs, schema.AttrFeedBot, item.Attrs[schema.AttrMsgBot])
 				writes = append(writes, objstore.Write{
-					Op: objstore.Put, Entity: store.MessageFolders, Key: feedKey, Attrs: attrs,
+					Op: objstore.Put, Entity: schema.MessageFolders, Key: feedKey, Attrs: attrs,
 				})
 				committed, err = s.TryWriteEntities(ctx, nil, writes...)
 			}
@@ -94,7 +95,7 @@ func MarkMessagesObserved(ctx context.Context, s *store.Store, folder string,
 			}
 		}
 		if !committed {
-			return fmt.Errorf("observe message %s: %w", m.ID, store.ErrRefused)
+			return fmt.Errorf("observe message %s: %w", m.ID, schema.ErrRefused)
 		}
 	}
 	return nil
@@ -123,7 +124,7 @@ func ObservedSince(ctx context.Context, s *store.Store, folder, cursor string, m
 	}
 	key := objstore.KeyPredicate{}
 	if cursor != "" {
-		key = objstore.KeyPredicate{Op: objstore.GeKey, Value: cursor + string(store.KeySep[0]+1)}
+		key = objstore.KeyPredicate{Op: objstore.GeKey, Value: cursor + string(schema.KeySep[0]+1)}
 	}
 	type read struct {
 		partition string
@@ -131,21 +132,21 @@ func ObservedSince(ctx context.Context, s *store.Store, folder, cursor string, m
 	}
 	reads := []read{
 		{folder, []objstore.Cmp{
-			{Attr: store.AttrFeedObserved, Op: objstore.Present},
-			{Attr: store.AttrFeedBot, Op: objstore.Absent},
+			{Attr: schema.AttrFeedObserved, Op: objstore.Present},
+			{Attr: schema.AttrFeedBot, Op: objstore.Absent},
 		}},
-		{folder, []objstore.Cmp{{Attr: store.AttrFeedBot, Op: objstore.Present}}},
+		{folder, []objstore.Cmp{{Attr: schema.AttrFeedBot, Op: objstore.Present}}},
 	}
 	for _, w := range watched {
 		reads = append(reads, read{w, []objstore.Cmp{
-			{Attr: store.AttrFeedObserved, Op: objstore.Absent},
-			{Attr: store.AttrFeedBot, Op: objstore.Absent},
+			{Attr: schema.AttrFeedObserved, Op: objstore.Absent},
+			{Attr: schema.AttrFeedBot, Op: objstore.Absent},
 		}})
 	}
 	var found []objstore.Item
 	for _, r := range reads {
 		items, err := s.Obj().Query(ctx, objstore.Query{
-			Entity: store.MessageFolders, Partition: r.partition,
+			Entity: schema.MessageFolders, Partition: r.partition,
 			Key:        key,
 			Where:      r.where,
 			Descending: true, Limit: maxMsgs * observedFetchFactor,
@@ -155,17 +156,17 @@ func ObservedSince(ctx context.Context, s *store.Store, folder, cursor string, m
 		}
 		found = append(found, items...)
 	}
-	store.SortItemsDescending(found)
+	schema.SortItemsDescending(found)
 	out := make([]core.Message, 0, maxMsgs)
 	chars := 0
 	for _, it := range found {
 		if len(out) >= maxMsgs {
 			break
 		}
-		if core.IsScheduledSender(it.Attrs[store.AttrFeedSender]) {
+		if core.IsScheduledSender(it.Attrs[schema.AttrFeedSender]) {
 			continue
 		}
-		m, ok, err := messages.MessageBehind(ctx, s, it, store.AttrFeedChatJID)
+		m, ok, err := messages.MessageBehind(ctx, s, it, schema.AttrFeedChatJID)
 		if err != nil {
 			return nil, err
 		}

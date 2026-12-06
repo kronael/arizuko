@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const groupRmUsage = "arizuko group [-i instance] rm [-f|--force] <folder>"
@@ -202,7 +203,7 @@ func migrateInviteRedemptions(
 	}
 	queries := make([]objstore.Query, 0, len(partitions))
 	for part := range partitions {
-		queries = append(queries, objstore.Query{Entity: store.InviteRedemptions, Partition: part})
+		queries = append(queries, objstore.Query{Entity: schema.InviteRedemptions, Partition: part})
 	}
 	return objstore.Reindex(ctx, onbod.Obj(), marker, queries)
 }

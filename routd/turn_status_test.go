@@ -12,10 +12,10 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -166,7 +166,7 @@ func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	control, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
-	if err != nil || (exists && control.Phase != "closed") || tc.State != store.TurnDone {
+	if err != nil || (exists && control.Phase != "closed") || tc.State != schema.TurnDone {
 		t.Fatalf("control %+v exists=%v err=%v state=%s", control, exists, err, tc.State)
 	}
 }
@@ -287,7 +287,7 @@ type refuseStatusClear struct{ objstore.Store }
 
 func (s refuseStatusClear) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if w.Entity == store.Messages && w.Attrs["status_phase"] == "cleared" {
+		if w.Entity == schema.Messages && w.Attrs["status_phase"] == "cleared" {
 			return false, errors.New("clear persistence unavailable")
 		}
 	}
@@ -429,7 +429,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 			} else {
 				attrs["provider_failure_kind"] = sample.kind
 			}
-			if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: attrs, Remove: remove}); err != nil {
+			if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "t1"}, Attrs: attrs, Remove: remove}); err != nil {
 				t.Fatal(err)
 			}
 			if !sample.legacy {
@@ -462,7 +462,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 func TestTurnStatusRetiredIntentDoesNotRetry(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"status_owed": "waiting", "failure_cause": "Model unavailable"}}); err != nil {
+	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"status_owed": "waiting", "failure_cause": "Model unavailable"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := folders.DeleteGroup(db.Store, "demo"); err != nil {
@@ -507,10 +507,10 @@ func TestTurnStatusStopPostsOnce(t *testing.T) {
 // because the acknowledgement asked for attempt_id = "" (BUGS L825).
 func TestTurnStatusLegacyClearedIsAcknowledged(t *testing.T) {
 	db, _ := newProgressTurn(t, &recDeliverer{}, "")
-	key := objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}
+	key := objstore.Key{Partition: schema.OwnerRoutd, Sort: "t1"}
 	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update,
-		Entity: store.TurnContexts, Key: key, Remove: []string{"attempt_id"},
-		Attrs: map[string]string{"state": store.TurnDone, "status_owed": "cleared"}}); err != nil {
+		Entity: schema.TurnContexts, Key: key, Remove: []string{"attempt_id"},
+		Attrs: map[string]string{"state": schema.TurnDone, "status_owed": "cleared"}}); err != nil {
 		t.Fatal(err)
 	}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: &recDeliverer{}})

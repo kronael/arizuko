@@ -8,7 +8,7 @@ package chats
 
 import (
 	"context"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 	"time"
@@ -36,7 +36,7 @@ func TestSetLastReplyNeverMovesTheEngagedFolder(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("read the reply state back: ok=%v err=%v", ok, err)
 	}
-	if got := it.Attrs[store.AttrReplyEngagedFolder]; got != "atlas/eng" {
+	if got := it.Attrs[schema.AttrReplyEngagedFolder]; got != "atlas/eng" {
 		t.Errorf("the engaged folder is %q, want atlas/eng: a later sender must not take a "+
 			"conversation over by answering into it", got)
 	}
@@ -75,7 +75,7 @@ func TestADisengageTakesBothAttributesAwayInOneWrite(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("the row is gone: ok=%v err=%v", ok, err)
 	}
-	for _, attr := range []string{store.AttrReplyEngagedUntil, store.AttrReplyEngagedFolder} {
+	for _, attr := range []string{schema.AttrReplyEngagedUntil, schema.AttrReplyEngagedFolder} {
 		if v, has := it.Attrs[attr]; has {
 			t.Errorf("%s is still there as %q after a disengage; absent is the only null",
 				attr, v)

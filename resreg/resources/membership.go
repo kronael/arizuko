@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // ACLMembershipRow mirrors acl_membership: composite (child, parent) PK.
@@ -64,7 +64,7 @@ func init() {
 		RowType:       reflect.TypeFor[ACLMembershipRow](),
 		PKFields:      []string{"Child", "Parent"},
 		EntitySortKey: []string{"Child", "Parent"},
-		EntityKeySep:  store.KeySep,
+		EntityKeySep:  schema.KeySep,
 		StampedFields: []string{"AddedAt"},
 		Endpoints:     ACLMembershipEndpoints,
 		MCPDoc:        ACLMembershipMCPDoc,

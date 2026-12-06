@@ -42,18 +42,18 @@
 <h1>schema</h1>
     <p class="lede">Every table arizuko keeps is an entity. One row is one item, addressed by a <em>(partition, sort)</em> coordinate, and the rest of the row is string attributes. One DynamoDB-protocol server per instance serves them, named by <code>DYNAMODB_URL</code>, and nothing above the driver knows which server it is.</p>
 
-    <p>How the layers stack, from a daemon down to PostgreSQL, is drawn on <a href="../concepts/store.html">the store</a>. The coordinate is what a read costs, so each entity's coordinate is argued in the file that writes it. <a href="https://github.com/kronael/arizuko/blob/main/store/entities.go"><code>store/entities.go</code></a> names the set each owner holds.</p>
+    <p>How the layers stack, from a daemon down to PostgreSQL, is drawn on <a href="../concepts/store.html">the store</a>. The coordinate is what a read costs, so each entity's coordinate is argued in the file that writes it. <a href="https://github.com/kronael/arizuko/blob/main/store/schema/entities.go"><code>store/schema/entities.go</code></a> names the set each owner holds.</p>
 
     <h2>Four daemons own the entities</h2>
 
-    <p>An owner is a daemon and the tables it alone creates. On the server a table is named <code>&lt;owner&gt;.&lt;entity&gt;</code>, and each daemon signs with its own access key, so the server&rsquo;s policy bounds what it reaches. <a href="https://github.com/kronael/arizuko/blob/main/store/owner_reach.go"><code>store/owner_reach.go</code></a> declares which owners each daemon opens, and a test fails when the code opens one the table does not list. A daemon reads another owner&rsquo;s tables only where this page says so.</p>
+    <p>An owner is a daemon and the tables it alone creates. On the server a table is named <code>&lt;owner&gt;.&lt;entity&gt;</code>, and each daemon signs with its own access key, so the server&rsquo;s policy bounds what it reaches. <a href="https://github.com/kronael/arizuko/blob/main/store/schema/owner_reach.go"><code>store/schema/owner_reach.go</code></a> declares which owners each daemon opens, and a test fails when the code opens one the table does not list. A daemon reads another owner&rsquo;s tables only where this page says so.</p>
 
     <table>
       <tr><th>owner</th><th>declared in</th><th>holds</th></tr>
-      <tr><td><code>routd</code></td><td><code>store/entities.go</code></td><td>messages and their indexes, routing, grants, secrets, scheduling, packages</td></tr>
+      <tr><td><code>routd</code></td><td><code>store/schema/entities.go</code></td><td>messages and their indexes, routing, grants, secrets, scheduling, packages</td></tr>
       <tr><td><code>runed</code></td><td><code>runed/runstore</code></td><td>spawns, session log</td></tr>
       <tr><td><code>authd</code></td><td><code>authd/authstore</code></td><td>signing keys, accounts, refresh tokens</td></tr>
-      <tr><td><code>onbod</code></td><td><code>store/entities.go</code></td><td>onboarding, gates, invites</td></tr>
+      <tr><td><code>onbod</code></td><td><code>store/schema/entities.go</code></td><td>onboarding, gates, invites</td></tr>
     </table>
 
     <p><code>audit_log</code> is in all four. One declaration lives in <code>audit</code>, every owner creates it, and each serves its own read-only at <code>GET /v1/audit</code>; <code>/dash/audit/</code> merges those four answers rather than reading anybody's tables. Each owner deletes an audit row when it is 90 days old. <code>audit_log</code> is the only table that expires: messages and every other log stay.</p>
@@ -167,7 +167,7 @@
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/reference/schema.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-30">2026-11-30</time>
+        &middot; updated <time class="docs-updated" datetime="2026-12-05">2026-12-05</time>
       </div>
     </main>
 

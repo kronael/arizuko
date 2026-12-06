@@ -11,12 +11,13 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type capReadFailure struct{ objstore.Store }
 
 func (s capReadFailure) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Groups {
+	if q.Entity == schema.Groups {
 		return nil, errors.New("injected group read failure")
 	}
 	return s.Store.Query(ctx, q)

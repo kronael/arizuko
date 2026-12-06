@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func seedStoreEnv(t *testing.T, dir string) {
@@ -31,7 +31,7 @@ func seedStoreEnv(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	cfg := dyntest.Config(t)
-	for daemon, owners := range store.StoreReach {
+	for daemon, owners := range schema.StoreReach {
 		if len(owners) == 0 {
 			continue
 		}

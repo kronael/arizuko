@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -55,7 +56,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	loop.Enqueue("web:demo")
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		if tc, ok := turns.TurnContextOf(db.Store, "missing-handler"); ok && tc.State == store.TurnDone && tc.RunReturned {
+		if tc, ok := turns.TurnContextOf(db.Store, "missing-handler"); ok && tc.State == schema.TurnDone && tc.RunReturned {
 			break
 		}
 		if time.Now().After(deadline) {

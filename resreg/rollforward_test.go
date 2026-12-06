@@ -19,7 +19,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // halfMigrated is freshEntity with the audit entity DELIBERATELY absent: a
@@ -48,7 +48,7 @@ func halfMigrated(t *testing.T) (Backend, *Resource, *dynstore.Store) {
 // the protocol that sets it.
 func markerAttr(t *testing.T, be Backend, attr string) string {
 	t.Helper()
-	sc := store.OwnerScope(entitySubsystem)
+	sc := schema.OwnerScope(entitySubsystem)
 	items, err := be.Obj.Query(t.Context(), objstore.Query{
 		Entity: sc.Entity, Partition: sc.Key.Partition,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: sc.Key.Sort},

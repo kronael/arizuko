@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // ownedDB prepares onbod's OWNED entities in a namespace of this test's own —
@@ -37,16 +38,16 @@ func TestOpenOwned_PreparesOnbodsOwnEntitiesOnly(t *testing.T) {
 
 	d := db.Obj()
 	for _, entity := range []string{
-		store.Onboarding, store.Invites, store.OnboardingGates, audit.Entity,
+		schema.Onboarding, schema.Invites, schema.OnboardingGates, audit.Entity,
 	} {
 		if _, err := d.Query(t.Context(), objstore.Query{
-			Entity: entity, Partition: store.OwnerOnbod,
+			Entity: entity, Partition: schema.OwnerOnbod,
 		}); err != nil {
 			t.Errorf("onbod's store is missing the owned entity %q: %v", entity, err)
 		}
 	}
 	if _, err := d.Query(t.Context(), objstore.Query{
-		Entity: store.Messages, Partition: store.OwnerRoutd,
+		Entity: schema.Messages, Partition: schema.OwnerRoutd,
 	}); err == nil {
 		t.Fatal("onbod's store carries the messages entity; its door runs no chain of store's")
 	}
@@ -93,7 +94,7 @@ func TestAdminInviteCreateListDelete(t *testing.T) {
 	if created.Token == "" || created.TargetGlob != "main/" || created.MaxUses != 3 {
 		t.Fatalf("create returned wrong invite: %+v", created)
 	}
-	if created.Ref != store.TokenRef(created.Token) {
+	if created.Ref != schema.TokenRef(created.Token) {
 		t.Fatalf("create ref = %q, want TokenRef(token)", created.Ref)
 	}
 

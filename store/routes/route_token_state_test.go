@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
@@ -35,7 +36,7 @@ func TestRouteTokenTargetReadsOnlyMatchingKeys(t *testing.T) {
 func TestRouteTokenStateMigrationRunsOnce(t *testing.T) {
 	s, raw := storetest.OpenRaw(t)
 	defer s.Close()
-	w, err := RouteTokenPut("legacy", RouteToken{JID: "web:world/chat", OwnerFolder: "world", TargetFolder: "world"}, store.RouteTokenKindRoute)
+	w, err := RouteTokenPut("legacy", RouteToken{JID: "web:world/chat", OwnerFolder: "world", TargetFolder: "world"}, schema.RouteTokenKindRoute)
 	if err != nil {
 		t.Fatal(err)
 	}

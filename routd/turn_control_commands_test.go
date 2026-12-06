@@ -7,8 +7,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -52,7 +52,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	l.Enqueue("web:demo")
 	awaitCond(t, "command waited for active execution", func() bool {
 		fresh, ok := turns.TurnContextOf(db.Store, "fresh")
-		return ok && fresh.State == store.TurnPendingRetry && fresh.RetryCount == 0 &&
+		return ok && fresh.State == schema.TurnPendingRetry && fresh.RetryCount == 0 &&
 			len(dl.sentMsgs()) == 1 && l.q.ActiveCount() == 1
 	})
 	put("topic", "#next", 3*time.Second)
@@ -91,7 +91,7 @@ type cancelObserver struct {
 func (r *cancelObserver) StopFolder(_ context.Context, _, _ string) (runedv1.StopRunResponse, error) {
 	tc, ok := turns.TurnContextOf(r.db.Store, r.turnID)
 	control, _, err := turns.ReadTurnControl(context.Background(), r.db.Store)
-	r.canceled = ok && tc.State == store.TurnDone && tc.RunReturned && control.ProbeTurnID == ""
+	r.canceled = ok && tc.State == schema.TurnDone && tc.RunReturned && control.ProbeTurnID == ""
 	return runedv1.StopRunResponse{Killed: true}, err
 }
 

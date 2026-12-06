@@ -5,15 +5,15 @@ import (
 	"os"
 	"text/tabwriter"
 
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func cmdNetwork(args []string) {
 	instance, action := args[0], verb(args, "arizuko network [-i instance] <allow|deny|list> ...")
 
 	mustInstanceDir(instance)
-	s := mustOpen(store.OwnerRoutd)
+	s := mustOpen(schema.OwnerRoutd)
 	defer func() { _ = s.Close() }()
 
 	switch action {

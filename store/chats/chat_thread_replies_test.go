@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
@@ -18,7 +19,7 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	entities := []string{store.Chats, objstore.IndexEntity, store.RoutdWork}
+	entities := []string{schema.Chats, objstore.IndexEntity, schema.RoutdWork}
 	for _, entity := range entities {
 		if err := h.CreateEntity(ctx, entity); err != nil {
 			t.Fatal(err)
@@ -33,7 +34,7 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 	})
 	s := store.NewOver(h)
 	const jid = "discord:g/channel"
-	cursor := store.MsgStamp(at(12), "message")
+	cursor := schema.MsgStamp(at(12), "message")
 	if err := SetAgentCursor(s, jid, cursor); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 	if err := SetChatThreadRepliesInto(s, &bad, "", nil); err == nil || bad.Len() != 0 {
 		t.Fatal("empty jid accepted")
 	}
-	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: jid}, Attrs: map[string]string{attrChatThreadReplies: "invalid"}}); err != nil {
+	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: schema.Chats, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: jid}, Attrs: map[string]string{attrChatThreadReplies: "invalid"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ChatThreadReplies(s, jid); err == nil {

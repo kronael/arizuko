@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -41,7 +42,7 @@ func secretItem(t *testing.T, s *store.Store, scope SecretScope, scopeID, key st
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Secrets, Partition: store.OwnerRoutd,
+		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: k.Sort},
 	})
 	if err != nil {
@@ -207,7 +208,7 @@ func seedLegacyPlaintext(t *testing.T, s *store.Store, scope SecretScope, scopeI
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.Secrets, Key: k,
+		Op: objstore.Put, Entity: schema.Secrets, Key: k,
 		Attrs: map[string]string{
 			attrSecValue:     value,
 			attrSecCreatedAt: core.NowTS(),
@@ -239,7 +240,7 @@ func TestSecret_NoKey_RefusesToWrite(t *testing.T) {
 	// The refusal must also leave NOTHING behind — a partially-written row would
 	// be the same disclosure the error exists to prevent.
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Secrets, Partition: store.OwnerRoutd,
+		Entity: schema.Secrets, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatal(err)

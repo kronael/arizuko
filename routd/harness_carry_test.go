@@ -20,8 +20,8 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestHarnessCarry(t *testing.T) {
@@ -45,7 +45,7 @@ func TestHarnessCarry(t *testing.T) {
 		t.Fatal(err)
 	}
 	const harness = `{ "z" : {"unknown": [9007199254740993, "\\u0061"]}, "backend" : "codex" }`
-	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"harness":` + harness + `}`, "container_config": `{"MaxChildren":16}`}}); err != nil {
+	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"harness":` + harness + `}`, "container_config": `{"MaxChildren":16}`}}); err != nil {
 		t.Fatal(err)
 	}
 	_, _, containerCfg, err := groups.GroupConfig(db.Store, "demo")
@@ -136,7 +136,7 @@ func TestHarnessCarry(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo/child"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo/child"}, Attrs: map[string]string{"config": `{"model":"flat-model","effort":"flat-effort"}`}}); err != nil {
+	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo/child"}, Attrs: map[string]string{"config": `{"model":"flat-model","effort":"flat-effort"}`}}); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := loop.dispatchRun(ctx, "demo/child", "topic", "web:child", "turn-child", "timed-isolated:test", "hello", false, false, ""); err != nil || out.Outcome != runedv1.OutcomeOK {
@@ -145,7 +145,7 @@ func TestHarnessCarry(t *testing.T) {
 	if _, ok := env["ARIZUKO_HARNESS"]; ok || strings.Contains(fmt.Sprint(env), "flat-") {
 		t.Fatalf("child env = %v, want no harness and no flat setting", env)
 	}
-	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{`}}); err != nil {
+	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{`}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := loop.dispatchRun(ctx, "demo", "topic", "web:demo", "turn", "timed-isolated:test", "hello", false, false, ""); err == nil {

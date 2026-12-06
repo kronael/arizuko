@@ -22,11 +22,11 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -102,12 +102,12 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	// so the fixture seeds both coordinates directly.
 	seededAt := core.TS(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	for _, tok := range []struct{ hash, jid, kind string }{
-		{"aabbcc", "web:atlas", store.RouteTokenKindRoute},
-		{"ddeeff", "telegram:user/1", store.RouteTokenKindPair},
+		{"aabbcc", "web:atlas", schema.RouteTokenKindRoute},
+		{"ddeeff", "telegram:user/1", schema.RouteTokenKindPair},
 	} {
 		if err := srcRoutd.WriteEntities(t.Context(), nil, objstore.Write{
-			Op: objstore.Put, Entity: store.RouteTokens,
-			Key: objstore.Key{Partition: store.OwnerRoutd, Sort: tok.hash},
+			Op: objstore.Put, Entity: schema.RouteTokens,
+			Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: tok.hash},
 			Attrs: map[string]string{
 				"jid": tok.jid, "owner_folder": "atlas",
 				"created_at": seededAt, "kind": tok.kind,
@@ -248,7 +248,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := store.MsgStamp(core.TS(msgAt(t, "2026-01-02")), "m2"); cursor != want {
+	if want := schema.MsgStamp(core.TS(msgAt(t, "2026-01-02")), "m2"); cursor != want {
 		t.Errorf("agent_cursor = %q, want the newest imported message's key %q", cursor, want)
 	}
 

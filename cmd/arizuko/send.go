@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func cmdSend(args []string) {
@@ -54,7 +55,7 @@ func cmdSend(args []string) {
 	}
 
 	dataDir := mustInstanceDir(instance)
-	st := mustOpen(store.OwnerRoutd)
+	st := mustOpen(schema.OwnerRoutd)
 	defer func() { _ = st.Close() }()
 
 	if _, ok := groups.GroupByFolder(st, folder); !ok {

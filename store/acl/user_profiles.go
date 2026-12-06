@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a profile item carries. `sub` is the coordinate.
@@ -43,7 +44,7 @@ func profileKey(sub string) (objstore.Key, error) {
 	if sub == "" {
 		return objstore.Key{}, fmt.Errorf("user profile carries no sub, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: sub}, nil
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: sub}, nil
 }
 
 // CreateUserProfile records a person: the username their folder is named after
@@ -61,10 +62,10 @@ func CreateUserProfile(s *store.Store, sub, username, name string) error {
 	// core.TS, not time.Now().Format: fixed-width UTC, so two hosts agree
 	// (BUGS L97 is what a local-time stamp costs).
 	attrs := map[string]string{attrProfCreated: core.TS(time.Now())}
-	store.SetAttr(attrs, attrProfUsername, username)
-	store.SetAttr(attrs, AttrProfileName, name)
+	schema.SetAttr(attrs, attrProfUsername, username)
+	schema.SetAttr(attrs, AttrProfileName, name)
 	created, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: store.UserProfiles, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.UserProfiles, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -106,7 +107,7 @@ func Username(s *store.Store, sub string) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	it, ok, err := s.ItemAt(context.Background(), store.UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), schema.UserProfiles, key)
 	if err != nil || !ok {
 		return "", false, err
 	}
@@ -133,7 +134,7 @@ func SetUsername(ctx context.Context, s *store.Store, sub, username string) erro
 	}
 	// A refusal is the missing item the doc above tolerates.
 	if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: store.UserProfiles, Key: key,
+		Op: objstore.Update, Entity: schema.UserProfiles, Key: key,
 		Attrs: map[string]string{attrProfUsername: username},
 	}); err != nil {
 		return fmt.Errorf("name %s %q: %w", sub, username, err)
@@ -147,7 +148,7 @@ func refuseTakenUsername(ctx context.Context, s *store.Store, sub, username stri
 		return nil
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.UserProfiles, Partition: store.OwnerRoutd,
+		Entity: schema.UserProfiles, Partition: schema.OwnerRoutd,
 		Where:   []objstore.Cmp{{Attr: attrProfUsername, Op: objstore.Eq, Value: username}},
 		Project: []string{attrProfUsername},
 	})
@@ -167,7 +168,7 @@ func refuseTakenUsername(ctx context.Context, s *store.Store, sub, username stri
 // offers. The whole partition, because the question names nobody.
 func ProfileNames(ctx context.Context, s *store.Store) (map[string]string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.UserProfiles, Partition: store.OwnerRoutd,
+		Entity: schema.UserProfiles, Partition: schema.OwnerRoutd,
 		Project: []string{AttrProfileName},
 	})
 	if err != nil {
@@ -189,7 +190,7 @@ func UserCap(s *store.Store, userSub string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	it, ok, err := s.ItemAt(context.Background(), store.UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), schema.UserProfiles, key)
 	if err != nil || !ok {
 		return 0, err
 	}
@@ -213,7 +214,7 @@ func SetUserCap(s *store.Store, userSub string, cents int) error {
 	if err != nil {
 		return err
 	}
-	w := objstore.Write{Op: objstore.Update, Entity: store.UserProfiles, Key: key}
+	w := objstore.Write{Op: objstore.Update, Entity: schema.UserProfiles, Key: key}
 	if cents == 0 {
 		w.Remove = []string{attrProfCostCap}
 	} else {

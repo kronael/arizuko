@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a route item carries. `path` is the coordinate.
@@ -40,7 +41,7 @@ func proxydRouteKey(path string) (objstore.Key, error) {
 	if path == "" {
 		return objstore.Key{}, fmt.Errorf("proxyd route carries no path, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: path}, nil
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: path}, nil
 }
 
 // proxydRouteFrom reads one item back. A `preserve_headers` that is not the
@@ -81,17 +82,17 @@ func proxydRouteAttrs(r ProxydRoute) (map[string]string, error) {
 	if r.StripPrefix {
 		attrs[attrPxStrip] = "1"
 	}
-	store.SetAttr(attrs, attrPxBackend, r.Backend)
-	store.SetAttr(attrs, attrPxAuth, r.Auth)
-	store.SetAttr(attrs, attrPxGatedBy, r.GatedBy)
-	store.SetAttr(attrs, attrPxRedirectTo, r.RedirectTo)
-	store.SetAttr(attrs, attrPxOwner, r.Owner)
+	schema.SetAttr(attrs, attrPxBackend, r.Backend)
+	schema.SetAttr(attrs, attrPxAuth, r.Auth)
+	schema.SetAttr(attrs, attrPxGatedBy, r.GatedBy)
+	schema.SetAttr(attrs, attrPxRedirectTo, r.RedirectTo)
+	schema.SetAttr(attrs, attrPxOwner, r.Owner)
 	return attrs, nil
 }
 
 // allProxydRouteItems is the whole table, in coordinate order.
 func allProxydRouteItems(ctx context.Context, s *store.Store) ([]objstore.Item, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.ProxydRoutes, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.ProxydRoutes, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read proxyd routes: %w", err)
 	}
@@ -187,7 +188,7 @@ func proxydRouteCreateWrite(r ProxydRoute) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.ProxydRoutes, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.ProxydRoutes, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
 }
@@ -216,7 +217,7 @@ func UpdateProxydRouteInto(s *store.Store, ws *store.WriteSet, r ProxydRoute, re
 		}
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Update, Entity: store.ProxydRoutes, Key: key, Attrs: attrs, Remove: remove,
+		Op: objstore.Update, Entity: schema.ProxydRoutes, Key: key, Attrs: attrs, Remove: remove,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }
@@ -241,7 +242,7 @@ func DeleteProxydRouteInto(s *store.Store, ws *store.WriteSet, path string) erro
 	if err != nil {
 		return err
 	}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.ProxydRoutes, Key: key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: schema.ProxydRoutes, Key: key})
 	return nil
 }
 
@@ -253,7 +254,7 @@ func proxydRouteDeleteWrite(path string) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Delete, Entity: store.ProxydRoutes, Key: key,
+		Op: objstore.Delete, Entity: schema.ProxydRoutes, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	}, nil
 }
@@ -298,7 +299,7 @@ func SyncProxydRoutes(s *store.Store, routes []ProxydRoute) (written, kept int, 
 				return err
 			}
 			writes = append(writes, objstore.Write{
-				Op: objstore.Put, Entity: store.ProxydRoutes, Key: key, Attrs: attrs,
+				Op: objstore.Put, Entity: schema.ProxydRoutes, Key: key, Attrs: attrs,
 			})
 			written++
 		}

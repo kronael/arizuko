@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/egress/match"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a rule item carries. `folder` and `target` are the
@@ -45,13 +46,13 @@ func NetworkRuleKey(folder, target string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("network rule for %q carries no target, "+
 			"which is half its coordinate", folder)
 	}
-	return store.RoutdKey("network rule", "folder,target", folder, target)
+	return schema.RoutdKey("network rule", "folder,target", folder, target)
 }
 
 // networkRuleFrom reads one item back. A key that does not split into two is a
 // LOUD fault: it names a row nobody wrote.
 func networkRuleFrom(it objstore.Item) (NetworkRule, error) {
-	folder, target, ok := strings.Cut(it.Key.Sort, store.KeySep)
+	folder, target, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 	if !ok {
 		return NetworkRule{}, fmt.Errorf("network rule %q does not split into "+
 			"(folder, target)", it.Key.Sort)
@@ -66,8 +67,8 @@ func networkRuleFrom(it objstore.Item) (NetworkRule, error) {
 // networkRulesIn reads the rules of ONE folder, in target order.
 func networkRulesIn(ctx context.Context, s *store.Store, folder string) ([]NetworkRule, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.NetworkRules, Partition: store.OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + store.KeySep},
+		Entity: schema.NetworkRules, Partition: schema.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + schema.KeySep},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read network rules of %q: %w", folder, err)
@@ -106,12 +107,12 @@ func AddNetworkRule(s *store.Store, folder, target, by string) error {
 		return err
 	}
 	attrs := map[string]string{AttrNetCreatedAt: core.NowTS()}
-	store.SetAttr(attrs, AttrNetCreatedBy, by)
+	schema.SetAttr(attrs, AttrNetCreatedBy, by)
 	_, err = s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		// A refusal is the host already being allowed, which is the state the
 		// caller asked for.
 		w := objstore.Write{
-			Op: objstore.Put, Entity: store.NetworkRules, Key: key, Attrs: attrs,
+			Op: objstore.Put, Entity: schema.NetworkRules, Key: key, Attrs: attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}
 		ev := s.AuditEvent(audit.CategoryNetwork, "egress.allow.add", "network_rules/"+folder+"/"+target, folder)
@@ -135,7 +136,7 @@ func RemoveNetworkRule(s *store.Store, folder, target string) error {
 		return err
 	}
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
-		w := objstore.Write{Op: objstore.Delete, Entity: store.NetworkRules, Key: key}
+		w := objstore.Write{Op: objstore.Delete, Entity: schema.NetworkRules, Key: key}
 		ev := s.AuditEvent(audit.CategoryNetwork, "egress.allow.remove", "network_rules/"+folder+"/"+target, folder)
 		ev.ParamsSummary = map[string]any{"target": target}
 		return []objstore.Write{w}, ev, nil
@@ -148,7 +149,7 @@ func ListNetworkRules(s *store.Store, folder string) ([]NetworkRule, error) {
 
 func AllNetworkRules(s *store.Store) ([]NetworkRule, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.NetworkRules, Partition: store.OwnerRoutd,
+		Entity: schema.NetworkRules, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read network rules: %w", err)
@@ -217,9 +218,9 @@ func AddNetworkRuleInto(s *store.Store, ws *store.WriteSet, folder, target, by s
 		return err
 	}
 	born := map[string]string{AttrNetCreatedAt: core.NowTS()}
-	store.SetAttr(born, AttrNetCreatedBy, by)
+	schema.SetAttr(born, AttrNetCreatedBy, by)
 	ws.Add(objstore.Write{
-		Op: objstore.Merge, Entity: store.NetworkRules, Key: key, Init: born,
+		Op: objstore.Merge, Entity: schema.NetworkRules, Key: key, Init: born,
 	})
 	return nil
 }
@@ -235,6 +236,6 @@ func RemoveNetworkRuleInto(s *store.Store, ws *store.WriteSet, folder, target st
 	if err != nil {
 		return err
 	}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.NetworkRules, Key: key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: schema.NetworkRules, Key: key})
 	return nil
 }

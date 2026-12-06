@@ -15,10 +15,10 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -417,7 +417,7 @@ type failOutboundWrite struct{ objstore.Store }
 
 func (s failOutboundWrite) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if w.Entity == store.Messages {
+		if w.Entity == schema.Messages {
 			return false, fmt.Errorf("store unavailable")
 		}
 	}

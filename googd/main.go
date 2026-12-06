@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/googd/googstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func capsFor(credentialed bool) map[string]bool {
@@ -44,7 +45,7 @@ func main() {
 			if openErr != nil {
 				return nil, nil, openErr
 			}
-			st, openErr := store.OpenOwner(store.OwnerRoutd)
+			st, openErr := store.OpenOwner(schema.OwnerRoutd)
 			if openErr != nil {
 				_ = as.Close()
 				return nil, nil, openErr

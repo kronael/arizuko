@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // ActivityRetention is how far back the feed keeps a message (file header).
@@ -49,7 +50,7 @@ func RecentActivity(ctx context.Context, s *store.Store, before string, limit in
 		key = objstore.KeyPredicate{Op: objstore.LtKey, Value: before}
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.MessageActivity, Partition: store.ActivityPartition, Key: key,
+		Entity: schema.MessageActivity, Partition: schema.ActivityPartition, Key: key,
 		Descending: true, Limit: limit,
 	})
 	if err != nil {
@@ -57,14 +58,14 @@ func RecentActivity(ctx context.Context, s *store.Store, before string, limit in
 	}
 	out := make([]ActivityRow, 0, len(items))
 	for _, it := range items {
-		ts, _, _ := store.MsgCoord(it.Key.Sort)
+		ts, _, _ := schema.MsgCoord(it.Key.Sort)
 		out = append(out, ActivityRow{
 			Timestamp: ts,
-			Source:    it.Attrs[store.AttrActSource],
-			ChatJID:   it.Attrs[store.AttrActChatJID],
-			Sender:    it.Attrs[store.AttrActSender],
-			Verb:      it.Attrs[store.AttrActVerb],
-			Preview:   it.Attrs[store.AttrActPreview],
+			Source:    it.Attrs[schema.AttrActSource],
+			ChatJID:   it.Attrs[schema.AttrActChatJID],
+			Sender:    it.Attrs[schema.AttrActSender],
+			Verb:      it.Attrs[schema.AttrActVerb],
+			Preview:   it.Attrs[schema.AttrActPreview],
 		})
 	}
 	return out, nil
@@ -80,9 +81,9 @@ func DailyVolume(ctx context.Context, s *store.Store, days int) (map[string]int,
 	}
 	from := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.MessageActivity, Partition: store.ActivityPartition,
+		Entity: schema.MessageActivity, Partition: schema.ActivityPartition,
 		Key:     objstore.KeyPredicate{Op: objstore.GeKey, Value: core.TS(from)},
-		Where:   []objstore.Cmp{{Attr: store.AttrActBot, Op: objstore.Absent}},
+		Where:   []objstore.Cmp{{Attr: schema.AttrActBot, Op: objstore.Absent}},
 		Project: []string{},
 	})
 	if err != nil {
@@ -90,7 +91,7 @@ func DailyVolume(ctx context.Context, s *store.Store, days int) (map[string]int,
 	}
 	out := map[string]int{}
 	for _, it := range items {
-		ts, _, ok := store.MsgCoord(it.Key.Sort)
+		ts, _, ok := schema.MsgCoord(it.Key.Sort)
 		if !ok || len(ts) < len("2006-01-02") {
 			continue
 		}
@@ -105,7 +106,7 @@ func DailyVolume(ctx context.Context, s *store.Store, days int) (map[string]int,
 func SweepActivity(ctx context.Context, s *store.Store, now time.Time) (int, error) {
 	cutoff := now.Add(-ActivityRetention)
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.MessageActivity, Partition: store.ActivityPartition,
+		Entity: schema.MessageActivity, Partition: schema.ActivityPartition,
 		Key:     objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(cutoff)},
 		Project: []string{},
 	})
@@ -115,7 +116,7 @@ func SweepActivity(ctx context.Context, s *store.Store, now time.Time) (int, err
 	writes := make([]objstore.Write, 0, len(items))
 	for _, it := range items {
 		writes = append(writes, objstore.Write{
-			Op: objstore.Delete, Entity: store.MessageActivity, Key: it.Key,
+			Op: objstore.Delete, Entity: schema.MessageActivity, Key: it.Key,
 		})
 	}
 	if len(writes) == 0 {

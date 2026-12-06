@@ -193,7 +193,7 @@ resets the row (verdict included) so the observer can advance it.
 `onboarding`, `invites`, `invite_redemptions`, `onboarding_gates`, hot
 `onboarding_work`, derived `state_index`, and its own `audit_log`.
 onbod owns these entities. The driver prepares their declarations in
-`store/entities.go`; marked startup migrations backfill existing work keys once.
+`store/schema/entities.go`; marked startup migrations backfill existing work keys once.
 `store.OwnerDriver` is the door (`onbod/db.go` `openOwned`): it dials onbod's
 own table prefix on the instance's store server, and onbod is the only daemon
 that makes those tables.
@@ -344,6 +344,6 @@ Cross-owner writes cannot share one store transaction; invite-use restoration co
 Tests cover invite limits, queue admission, pairing, and handler gates; live OAuth and outbound platform delivery need integration checks.
 
 Sources: [boot, config, loops](main.go), [owned store](db.go), [resource contracts](../resreg/resources/onboarding.go),
-[entity ownership](../store/entities.go), [owner reach](../store/owner_reach.go).
+[entity ownership](../store/schema/entities.go), [owner reach](../store/schema/owner_reach.go).
 
 JWKS keys load lazily during verification through auth.FetchKeys; there is no fixed background JWKS ticker.

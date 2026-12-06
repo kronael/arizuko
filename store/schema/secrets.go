@@ -1,4 +1,4 @@
-package store
+package schema
 
 // SecretUseIDWidth is the width of one use's id, which is the sort key:
 // core.TS's thirty bytes, a separator, and eight hex digits.

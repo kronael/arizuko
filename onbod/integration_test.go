@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func tokenFromLink(t *testing.T, body string) string {
@@ -121,9 +122,9 @@ func TestOnboardingFlow(t *testing.T) {
 	if paired, err := onboarding.RedeemPairing(st, token, sub); err != nil || paired != jid {
 		t.Fatalf("RedeemPairing = (%q, %v)", paired, err)
 	}
-	if addedBy := edgeAddedBy(t, inst.X, jid); addedBy != store.PairingAddedBy {
+	if addedBy := edgeAddedBy(t, inst.X, jid); addedBy != schema.PairingAddedBy {
 		t.Errorf("edge added_by = %q, want %q — one writer, reachable by unpair",
-			addedBy, store.PairingAddedBy)
+			addedBy, schema.PairingAddedBy)
 	}
 
 	status := admissionStatus(t, inst.Ob, jid)

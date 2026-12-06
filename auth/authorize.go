@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // Caller is the bearer of a request. Principal is the JWT subject as authd minted it:
@@ -85,7 +86,7 @@ type Policy struct {
 
 func ReadPolicy(s *store.Store, caller Caller) (Policy, objstore.Version, error) {
 	var p Policy
-	version, err := objstore.ReadConsistent(context.Background(), s.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
+	version, err := objstore.ReadConsistent(context.Background(), s.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error {
 		var err error
 		p, err = readPolicy(s, caller)
 		return err

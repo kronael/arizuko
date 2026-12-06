@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -22,7 +23,7 @@ type concurrentGroupEdit struct {
 
 func (s *concurrentGroupEdit) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	items, err := s.Store.Query(ctx, q)
-	if err == nil && q.Entity == store.Groups && !s.fired {
+	if err == nil && q.Entity == schema.Groups && !s.fired {
 		s.fired = true
 		if err := SetGroupOpen(s.base, "world", false); err != nil {
 			return nil, err
@@ -156,7 +157,7 @@ func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.Groups, Key: key,
+		Op: objstore.Update, Entity: schema.Groups, Key: key,
 		Attrs: map[string]string{
 			attrGrpContainerConfig: `{"Mounts":null,"Timeout":90000000000,"MaxChildren":16}`,
 		},
@@ -294,7 +295,7 @@ func TestGroupHarnessAuditBatch(t *testing.T) {
 	if err := SetGroupSettings(store.NewOver(probe).AsUser("alice"), "team", map[string]json.RawMessage{"harness": []byte(`{}`)}); err != nil {
 		t.Fatal(err)
 	}
-	if len(probe.writes) < 2 || probe.writes[0].Entity != store.Groups || probe.writes[1].Entity != audit.Entity {
+	if len(probe.writes) < 2 || probe.writes[0].Entity != schema.Groups || probe.writes[1].Entity != audit.Entity {
 		t.Fatalf("writes = %+v", probe.writes)
 	}
 }
@@ -328,7 +329,7 @@ func TestGroupAgent(t *testing.T) {
 		t.Fatalf("agent write changed open: %+v, ok=%v, err=%v", g, ok, err)
 	}
 	for _, raw := range []string{`{"agent":0}`, `{"agent":"../bad"}`, `{"agent":null}`} {
-		if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": raw}}); err != nil {
+		if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": raw}}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := groupAgentForTest(s, "demo"); err == nil {
@@ -344,7 +345,7 @@ func groupAgentForTest(s *store.Store, folder string) (string, error) {
 
 func putRawConfig(t *testing.T, s *store.Store, folder, raw string) {
 	t.Helper()
-	if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: folder}, Attrs: map[string]string{"config": raw}}); err != nil {
+	if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: folder}, Attrs: map[string]string{"config": raw}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -417,7 +418,7 @@ func TestAllGroups_FailsClosedOnStoreError(t *testing.T) {
 	if got := AllGroups(s); len(got) != 1 {
 		t.Fatalf("precondition: AllGroups = %d, want 1", len(got))
 	}
-	storetest.DropEntity(t, raw, store.Groups)
+	storetest.DropEntity(t, raw, schema.Groups)
 	if got := AllGroups(s); got != nil {
 		t.Errorf("AllGroups on an unreadable store = %+v, want nil (fail closed)", got)
 	}

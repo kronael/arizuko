@@ -4,7 +4,7 @@ import (
 	"reflect"
 
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // SecretsRow mirrors secrets metadata: the (scope_kind, scope_id, key) triple
@@ -35,7 +35,7 @@ func init() {
 		Endpoints:     SecretsEndpoints,
 		PKFields:      []string{"ScopeKind", "ScopeID", "Key"},
 		EntitySortKey: []string{"ScopeKind", "ScopeID", "Key"},
-		EntityKeySep:  store.KeySep,
+		EntityKeySep:  schema.KeySep,
 		// No folder scope: scope_id is polymorphic by scope_kind (resreg/README.md
 		// §"FK posture").
 		StampedFields:    []string{"CreatedAt"},

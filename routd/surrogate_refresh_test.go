@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -177,7 +178,7 @@ func TestBroker_ForcedRefreshWritesNoAuditRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	uses, err := db.Obj().Query(t.Context(), objstore.Query{
-		Entity: store.SecretUseLog, Partition: "secret_use",
+		Entity: schema.SecretUseLog, Partition: "secret_use",
 	})
 	if err != nil {
 		t.Fatal(err)

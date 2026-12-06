@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // BUGS F49 / cmd/arizuko/README.md: `dump` must emit something that
@@ -31,7 +32,7 @@ import (
 func updatedAtOf(t *testing.T, st *store.Store, folder string) (string, bool) {
 	t.Helper()
 	items, err := st.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Groups, Partition: store.OwnerRoutd,
+		Entity: schema.Groups, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: folder},
 	})
 	if err != nil {
@@ -53,8 +54,8 @@ func TestExportApplyIsNoOpForNullStampedColumn(t *testing.T) {
 	// A group carrying added_at and no updated_at. No live writer makes one:
 	// every group-writing method stamps both, so the fixture is seeded.
 	if err := st.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.Groups,
-		Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "acme"},
+		Op: objstore.Put, Entity: schema.Groups,
+		Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "acme"},
 		Attrs: map[string]string{
 			"added_at": core.TS(time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)),
 			"product":  "assistant",

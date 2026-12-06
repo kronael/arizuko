@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/obs"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const (
@@ -34,7 +35,7 @@ func main() {
 
 	// store.OwnerDriver dials authd's tables on the instance's store server, so
 	// authd holds no pool.
-	d, closeStore, err := store.OwnerDriver(store.OwnerAuthd)
+	d, closeStore, err := store.OwnerDriver(schema.OwnerAuthd)
 	if err != nil {
 		slog.Error("open authd's store", "err", err)
 		os.Exit(1)

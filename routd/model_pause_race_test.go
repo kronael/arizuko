@@ -10,8 +10,8 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -24,7 +24,7 @@ type callbackReadGate struct {
 
 func (g *callbackReadGate) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	items, err := g.Store.Query(ctx, q)
-	if q.Entity == store.TurnContexts {
+	if q.Entity == schema.TurnContexts {
 		g.mu.Lock()
 		first := !g.blocked
 		g.blocked = true
@@ -86,7 +86,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 				t.Fatal(err)
 			}
 			<-runDone
-			if callbackErr == nil || !ok || tc.AttemptID == "old" || tc.State != store.TurnRunning || recorded ||
+			if callbackErr == nil || !ok || tc.AttemptID == "old" || tc.State != schema.TurnRunning || recorded ||
 				control.Phase != "probe" || control.ProbeAttemptID != tc.AttemptID {
 				t.Fatalf("stale callback: err=%v context=%+v control=%+v", callbackErr, tc, control)
 			}

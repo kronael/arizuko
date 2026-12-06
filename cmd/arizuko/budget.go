@@ -8,9 +8,9 @@ import (
 	"text/tabwriter"
 
 	"github.com/kronael/arizuko/routd"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // cmdBudget manages per-folder and per-user cost caps. Spec 11/19-cost-caps, routd/README.md.
@@ -31,7 +31,7 @@ func cmdBudget(args []string) {
 	// mustInstanceDir also puts that instance's environment into this process,
 	// which is what names the store the CLI then writes to.
 	mustInstanceDir(instance)
-	s := routd.OpenOver(mustOpen(store.OwnerRoutd).Obj())
+	s := routd.OpenOver(mustOpen(schema.OwnerRoutd).Obj())
 	defer func() { _ = s.Close() }()
 
 	switch action {

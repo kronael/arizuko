@@ -29,6 +29,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -125,7 +126,7 @@ func main() {
 		accentOverride = v
 	}
 
-	routdOwn, err := store.OpenOwner(store.OwnerRoutd)
+	routdOwn, err := store.OpenOwner(schema.OwnerRoutd)
 	if err != nil {
 		slog.Error("open routd's store", "err", err)
 		os.Exit(1)
@@ -179,7 +180,7 @@ func main() {
 	})
 
 	var onbodHandle objstore.Store
-	if onbodOwn := openSiblingOwner(store.OwnerOnbod); onbodOwn != nil {
+	if onbodOwn := openSiblingOwner(schema.OwnerOnbod); onbodOwn != nil {
 		// The process is exiting.
 		defer onbodOwn.Close() //nolint:errcheck
 		onbodHandle = onbodOwn.Obj()

@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // TestInstalledPackageCRUD exercises the installed-package record (see compose/README.md):
@@ -141,7 +141,7 @@ func TestInstalledPackageStoreDocuments(t *testing.T) {
 		}
 	}
 	items, err := database.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.InstalledPackages, Partition: store.OwnerRoutd,
+		Entity: schema.InstalledPackages, Partition: schema.OwnerRoutd,
 	})
 	if err != nil || len(items) != 2 {
 		t.Fatalf("raw records: %+v, %v", items, err)
@@ -191,7 +191,7 @@ func TestInstalledPackageStoreReadErrors(t *testing.T) {
 				t.Fatal(err)
 			}
 			if err := database.WriteEntities(context.Background(), nil, objstore.Write{
-				Op: objstore.Put, Entity: store.InstalledPackages, Key: key,
+				Op: objstore.Put, Entity: schema.InstalledPackages, Key: key,
 				Attrs: map[string]string{attribute: "{"},
 			}); err != nil {
 				t.Fatal(err)
@@ -208,7 +208,7 @@ func TestInstalledPackageStoreReadErrors(t *testing.T) {
 				}
 			}
 			if err := database.WriteEntities(context.Background(), nil, objstore.Write{
-				Op: objstore.Put, Entity: store.InstalledPackages, Key: key,
+				Op: objstore.Put, Entity: schema.InstalledPackages, Key: key,
 			}); err != nil {
 				t.Fatal(err)
 			}
@@ -249,7 +249,7 @@ func TestInstalledPackageStoreFailures(t *testing.T) {
 			t.Fatalf("storage error lost: %v", err)
 		}
 	}
-	for _, name := range []string{"", "bad" + store.KeySep + "name"} {
+	for _, name := range []string{"", "bad" + schema.KeySep + "name"} {
 		for _, err := range []error{
 			database.PutInstalledPackage(InstalledPackage{Name: name}),
 			func() error { _, _, err := database.InstalledPackage("", name); return err }(),

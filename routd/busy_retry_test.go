@@ -9,9 +9,9 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -32,7 +32,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 		t.Fatalf("busy: %v", err)
 	}
 	saved, ok := turns.TurnContextOf(db.Store, input.ID)
-	if !ok || saved.State != store.TurnPendingRetry || saved.RetryCount != 1 ||
+	if !ok || saved.State != schema.TurnPendingRetry || saved.RetryCount != 1 ||
 		saved.NextAttemptAt != now.Add(30*time.Second) || len(saved.InputKeys) != 1 ||
 		db.GetAgentCursor(jid) != saved.InputLast || saved.InputLast != messages.MessageCursor(input) {
 		t.Fatalf("busy did not defer input: %+v cursor=%q", saved, db.GetAgentCursor(jid))
@@ -57,7 +57,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 		t.Fatalf("due replay: %v", err)
 	}
 	completed, _ := turns.TurnContextOf(db.Store, input.ID)
-	if runner.gotTurn != input.ID || completed.State != store.TurnDone || completed.RetryCount != 1 ||
+	if runner.gotTurn != input.ID || completed.State != schema.TurnDone || completed.RetryCount != 1 ||
 		!strings.Contains(runner.gotBatch, "first question") || strings.Contains(runner.gotBatch, `<message id="later"`) {
 		t.Fatalf("saved replay: turn=%+v dispatched=%q batch=%s", completed, runner.gotTurn, runner.gotBatch)
 	}
@@ -87,13 +87,13 @@ func TestBusySharesExecutionRetryBudget(t *testing.T) {
 	}
 	for count := 1; count < 10; count++ {
 		tc, _ := turns.TurnContextOf(db.Store, "retry")
-		if tc.State != store.TurnPendingRetry || tc.RetryCount != count || launches != count {
+		if tc.State != schema.TurnPendingRetry || tc.RetryCount != count || launches != count {
 			t.Fatalf("failure %d: turn=%+v launches=%d", count, tc, launches)
 		}
 		providerDue(t, loop, tc.TurnID)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "retry")
-	if tc.State != store.TurnDone || tc.RetryCount != 9 || launches != 10 {
+	if tc.State != schema.TurnDone || tc.RetryCount != 9 || launches != 10 {
 		t.Fatalf("exhaustion: turn=%+v launches=%d", tc, launches)
 	}
 }
@@ -128,7 +128,7 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc, ok := turns.TurnContextOf(db.Store, "tm1")
-	if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || tc.StatusOwed != "" {
+	if !ok || tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 || tc.StatusOwed != "" {
 		t.Fatalf("deferred turn: %+v, found=%v", tc, ok)
 	}
 	if sent := dl.messages(); len(sent) != 0 {
@@ -145,7 +145,7 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 	runner.busy = false
 	providerDue(t, srv.loop, tc.TurnID)
 	tc, _ = turns.TurnContextOf(db.Store, tc.TurnID)
-	if tc.State != store.TurnDone || tc.RetryCount != 1 {
+	if tc.State != schema.TurnDone || tc.RetryCount != 1 {
 		t.Errorf("replayed turn: %+v", tc)
 	}
 	assertTypingCleared(t, &dl.typingDeliverer)
@@ -166,7 +166,7 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 	}
 	for count := 1; count < 10; count++ {
 		tc, ok := turns.TurnContextOf(db.Store, "tm1")
-		if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != count {
+		if !ok || tc.State != schema.TurnPendingRetry || tc.RetryCount != count {
 			t.Fatalf("deferral %d: %+v", count, tc)
 		}
 		if sent := dl.messages(); len(sent) != 0 {
@@ -180,7 +180,7 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 	tc, _ := turns.TurnContextOf(db.Store, "tm1")
 	control, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
 	sent := dl.messages()
-	if tc.State != store.TurnDone || tc.RetryCount != 9 || len(sent) != 1 ||
+	if tc.State != schema.TurnDone || tc.RetryCount != 9 || len(sent) != 1 ||
 		sent[0] != "Execution capacity unavailable. Automatic retries stopped." || exists || err != nil {
 		t.Errorf("exhaustion: turn=%+v sent=%q control=%+v exists=%v err=%v", tc, sent, control, exists, err)
 	}

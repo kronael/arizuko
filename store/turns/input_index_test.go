@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -47,12 +48,12 @@ func TestInputIndexHandlesLongCursorTies(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
-	cursor := store.MsgStamp(core.TS(now), strings.Repeat("z", 993))
+	cursor := schema.MsgStamp(core.TS(now), strings.Repeat("z", 993))
 	key, _ := chats.ChatKey("chat:wide")
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.Chats, Key: key, Attrs: map[string]string{store.AttrChatInputFirst: cursor, store.AttrChatInputLast: cursor}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.Chats, Key: key, Attrs: map[string]string{schema.AttrChatInputFirst: cursor, schema.AttrChatInputLast: cursor}}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := chats.InputCursorsBefore(t.Context(), s, store.MsgStamp(core.TS(now), "a"))
+	got, err := chats.InputCursorsBefore(t.Context(), s, schema.MsgStamp(core.TS(now), "a"))
 	if err != nil || len(got) != 0 {
 		t.Fatalf("later tie=%v err=%v", got, err)
 	}
@@ -70,8 +71,8 @@ func TestLiveTurnsInFolderReadTheLivePartitionOnce(t *testing.T) {
 		if i == 0 {
 			folder = "mine"
 		}
-		key, _ := store.TurnKey(fmt.Sprint(i))
-		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.TurnContexts, Key: key, Attrs: map[string]string{store.AttrTurnState: store.TurnRunning, store.AttrTurnFolder: folder}}); err != nil {
+		key, _ := schema.TurnKey(fmt.Sprint(i))
+		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.TurnContexts, Key: key, Attrs: map[string]string{schema.AttrTurnState: schema.TurnRunning, schema.AttrTurnFolder: folder}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -84,12 +85,12 @@ func TestLiveTurnsInFolderReadTheLivePartitionOnce(t *testing.T) {
 func TestInputIndexMigrationRunsOnce(t *testing.T) {
 	s, raw := storetest.OpenRaw(t)
 	defer s.Close()
-	cursor := store.MsgStamp(core.TS(time.Now()), "legacy")
+	cursor := schema.MsgStamp(core.TS(time.Now()), "legacy")
 	key, _ := chats.ChatKey("chat:legacy")
-	tk, _ := store.TurnKey("legacy")
+	tk, _ := schema.TurnKey("legacy")
 	ok, err := raw.GuardedBatch(t.Context(), nil, []objstore.Write{
-		{Op: objstore.Put, Entity: store.Chats, Key: key, Attrs: map[string]string{store.AttrChatInputFirst: cursor, store.AttrChatInputLast: cursor}},
-		{Op: objstore.Put, Entity: store.TurnContexts, Key: tk, Attrs: map[string]string{store.AttrTurnState: store.TurnRunning, store.AttrTurnFolder: "mine"}},
+		{Op: objstore.Put, Entity: schema.Chats, Key: key, Attrs: map[string]string{schema.AttrChatInputFirst: cursor, schema.AttrChatInputLast: cursor}},
+		{Op: objstore.Put, Entity: schema.TurnContexts, Key: tk, Attrs: map[string]string{schema.AttrTurnState: schema.TurnRunning, schema.AttrTurnFolder: "mine"}},
 	})
 	if err != nil || !ok {
 		t.Fatalf("legacy %v %v", ok, err)
@@ -116,7 +117,7 @@ type inputAppendRace struct {
 
 func (r *inputAppendRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	rows, err := r.Store.Query(ctx, q)
-	if q.Entity == store.Chats && q.Key.Op == objstore.ExactKey && r.hook != nil {
+	if q.Entity == schema.Chats && q.Key.Op == objstore.ExactKey && r.hook != nil {
 		hook := r.hook
 		r.hook = nil
 		hook()

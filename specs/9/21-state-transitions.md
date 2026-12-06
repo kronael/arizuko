@@ -566,7 +566,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: claim due schedules and acknowledge their next transition
   names: [DueTasks, RecoverFiringTasks, RescheduleTask]
   never: discovers due tasks by an attribute filter
-- path: store/entities.go (changed)
+- path: store/schema/entities.go (changed)
   job: prepare the owner's internal index and bound bulk writes
   names: [EntitiesByOwner]
   never: registers internal work as a management resource
@@ -647,9 +647,9 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: keep retry facts and archived history keyed by start time
   names: [archivedTurnsSince, writeTurn]
   never: moves a turn outside the write that settles it
-- path: store/folder_scope.go (changed)
+- path: store/turns/turn_archive.go (changed)
   job: fence folder retirement against the stored turn state
-  names: [retireFolderTurns]
+  names: [RetireFolderTurns]
   never: retires input owned by another folder
 - path: store/turns/turn_control_test.go (changed)
   job: prove controlled claims and provider writes retain their observed state

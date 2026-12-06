@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // seedPairingToken mints one pairing credential through the SINGLE minter both
@@ -33,8 +34,8 @@ func seedPairingToken(t *testing.T, st *store.Store, jid, folder string, created
 		t.Fatalf("seed pairing token: %v", err)
 	}
 	if _, err := st.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: store.RouteTokens,
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: store.TokenRef(raw)},
+		Op: objstore.Update, Entity: schema.RouteTokens,
+		Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: schema.TokenRef(raw)},
 		Attrs: map[string]string{"created_at": core.TS(created)},
 	}}); err != nil {
 		t.Fatalf("backdate pairing token: %v", err)

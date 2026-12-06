@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/invites"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -27,9 +28,9 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 	s := storetest.OpenMem(t)
 	snap := OnbodSnapshot{
 		Admissions: []OnboardingRow{
-			{JID: "telegram:user/1", Status: store.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:user/1", Status: schema.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
 			{
-				JID: "telegram:user/2", Status: store.StatusQueued, UserSub: "github:alice",
+				JID: "telegram:user/2", Status: schema.StatusQueued, UserSub: "github:alice",
 				Gate: "github:org=co", Created: "2026-01-02T00:00:00Z",
 				PromptedAt: "2026-01-02T00:01:00Z", QueuedAt: "2026-01-02T00:02:00Z",
 			},
@@ -101,10 +102,10 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 func TestCheckOnbodSnapshotNamesEveryUnaddressableRow(t *testing.T) {
 	_, err := CheckOnbodSnapshot(OnbodSnapshot{
 		Admissions: []OnboardingRow{
-			{JID: "", Status: store.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:1", Status: store.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:1", Status: store.StatusQueued, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:2", Status: store.StatusAwaitingMessage, Created: "2026-01-01"},
+			{JID: "", Status: schema.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:1", Status: schema.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:1", Status: schema.StatusQueued, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:2", Status: schema.StatusAwaitingMessage, Created: "2026-01-01"},
 		},
 		Gates:   []OnboardingGate{{Gate: "", LimitPerDay: 1}},
 		Invites: []invites.ArchiveInviteRow{{Ref: "", TargetGlob: "atlas"}},
@@ -202,7 +203,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 	)
 	// One claimed-coordinate set per entity: the three share a partition.
 	claimed := map[string]map[string]bool{
-		store.Onboarding: {}, store.OnboardingGates: {}, store.Invites: {}, store.InviteRedemptions: {},
+		schema.Onboarding: {}, schema.OnboardingGates: {}, schema.Invites: {}, schema.InviteRedemptions: {},
 	}
 	take := func(entity, sort, what string) bool {
 		if claimed[entity][sort] {
@@ -227,7 +228,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		return true
 	}
 	for _, r := range snap.Admissions {
-		if r.JID != "" && !take(store.Onboarding, r.JID, "onboarding") {
+		if r.JID != "" && !take(schema.Onboarding, r.JID, "onboarding") {
 			continue
 		}
 		if add(onboardingPut(r)) {
@@ -235,7 +236,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		}
 	}
 	for _, g := range snap.Gates {
-		if g.Gate != "" && !take(store.OnboardingGates, g.Gate, "gate") {
+		if g.Gate != "" && !take(schema.OnboardingGates, g.Gate, "gate") {
 			continue
 		}
 		if add(gatePut(g)) {
@@ -243,7 +244,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		}
 	}
 	for _, inv := range snap.Invites {
-		if inv.Ref != "" && !take(store.Invites, inv.Ref, "invite") {
+		if inv.Ref != "" && !take(schema.Invites, inv.Ref, "invite") {
 			continue
 		}
 		if add(invites.ArchiveInvitePut(inv)) {
@@ -258,7 +259,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		}
 		// The person is the PARTITION, so only a repeat inside one partition
 		// is a collision.
-		if !take(store.InviteRedemptions, w.Key.Partition+store.KeySep+w.Key.Sort, "redemption") {
+		if !take(schema.InviteRedemptions, w.Key.Partition+schema.KeySep+w.Key.Sort, "redemption") {
 			continue
 		}
 		if add(w, nil) {
@@ -278,7 +279,7 @@ func normaliseInstant(entity, attr, raw string) (string, error) {
 	if raw == "" {
 		return "", nil
 	}
-	for _, layout := range store.InstantLayouts {
+	for _, layout := range schema.InstantLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return core.TS(t), nil
 		}
@@ -290,7 +291,7 @@ func normaliseInstant(entity, attr, raw string) (string, error) {
 // is second-precision, so the row number is what keeps two redemptions of one
 // second in order.
 func redemptionRowPut(r RedemptionRow) (objstore.Write, error) {
-	at, err := normaliseInstant(store.InviteRedemptions, "redeemed_at", r.RedeemedAt)
+	at, err := normaliseInstant(schema.InviteRedemptions, "redeemed_at", r.RedeemedAt)
 	if err != nil {
 		return objstore.Write{}, err
 	}
@@ -310,10 +311,10 @@ func gatePut(g OnboardingGate) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.OnboardingGates, Key: key,
+		Op: objstore.Put, Entity: schema.OnboardingGates, Key: key,
 		Attrs: map[string]string{
-			store.AttrGateLimitPerDay: strconv.Itoa(g.LimitPerDay),
-			store.AttrGateEnabled:     strconv.Itoa(store.Btoi(g.Enabled)),
+			schema.AttrGateLimitPerDay: strconv.Itoa(g.LimitPerDay),
+			schema.AttrGateEnabled:     strconv.Itoa(store.Btoi(g.Enabled)),
 		},
 	}, nil
 }

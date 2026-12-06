@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 	"golang.org/x/sys/unix"
 )
@@ -708,12 +709,12 @@ type cursorCompletion struct {
 func (s *cursorCompletion) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	advance := false
 	for _, write := range writes {
-		if write.Entity == store.Chats && write.Attrs[store.AttrChatAgentCursor] == s.cursor && s.read.Load() {
+		if write.Entity == schema.Chats && write.Attrs[schema.AttrChatAgentCursor] == s.cursor && s.read.Load() {
 			advance = true
 		}
 		for _, condition := range write.Cond.Where {
-			if write.Entity == store.Chats && write.Attrs[store.AttrChatAgentCursor] == s.cursor &&
-				condition.Attr == store.AttrChatAgentCursor && condition.Op == objstore.Lt {
+			if write.Entity == schema.Chats && write.Attrs[schema.AttrChatAgentCursor] == s.cursor &&
+				condition.Attr == schema.AttrChatAgentCursor && condition.Op == objstore.Lt {
 				advance = true
 			}
 		}
@@ -732,7 +733,7 @@ func (s *cursorCompletion) GuardedBatch(ctx context.Context, checks []objstore.C
 
 func (s *cursorCompletion) Query(ctx context.Context, query objstore.Query) ([]objstore.Item, error) {
 	items, err := s.Store.Query(ctx, query)
-	if query.Entity == store.Chats && s.read.Swap(false) {
+	if query.Entity == schema.Chats && s.read.Swap(false) {
 		s.done <- struct{}{}
 	}
 	return items, err
@@ -816,10 +817,10 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 				t.Fatal("router did not finish consuming the input")
 			}
 			tc, _ := turns.TurnContextOf(routerDB.Store, "ending")
-			want := store.TurnDone
+			want := schema.TurnDone
 			retried := name == "crash" || name == "preparation"
 			if retried {
-				want = store.TurnPendingRetry
+				want = schema.TurnPendingRetry
 			}
 			if tc.State != want || !tc.RunReturned || (retried && tc.RetryCount != 1) ||
 				(!retried && tc.RetryCount != 0) {

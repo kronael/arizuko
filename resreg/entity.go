@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // On is the Backend for one owner's tables; every resource an owner
@@ -628,17 +629,17 @@ func EnsureSubsystem(ctx context.Context, m EntityMaker, s objstore.Store, subsy
 	if len(entities) == 0 {
 		return nil
 	}
-	for _, entity := range []string{objstore.IndexEntity, store.OnboardingWork, store.RoutdWork} {
-		if slices.Contains(store.EntitiesByOwner[subsystem], entity) {
+	for _, entity := range []string{objstore.IndexEntity, schema.OnboardingWork, schema.RoutdWork} {
+		if slices.Contains(schema.EntitiesByOwner[subsystem], entity) {
 			entities = append(entities, entity)
 		}
 	}
-	for _, entity := range append(entities, store.ScopeEntity) {
+	for _, entity := range append(entities, schema.ScopeEntity) {
 		if err := m.CreateEntity(ctx, entity); err != nil {
 			return err
 		}
 	}
-	return objstore.EnsureScope(ctx, s, store.OwnerScope(subsystem))
+	return objstore.EnsureScope(ctx, s, schema.OwnerScope(subsystem))
 }
 
 // --- the apply ----------------------------------------------------------
@@ -677,7 +678,7 @@ func applyEntities(ctx context.Context, be Backend, subsystem, wantChecksum stri
 		return "", err
 	}
 	var current, applied string
-	_, err = objstore.Replace(ctx, be.Obj, store.OwnerScope(subsystem), "", claim,
+	_, err = objstore.Replace(ctx, be.Obj, schema.OwnerScope(subsystem), "", claim,
 		func(ctx context.Context, rp *objstore.Replacer) error {
 			var err error
 			// Read under the claim, so the checksum is the state the writes below

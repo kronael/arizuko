@@ -7,6 +7,7 @@ package invites
 import (
 	"context"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
@@ -120,7 +121,7 @@ func TestAZeroRedemptionSpendsNothing(t *testing.T) {
 	if _, err := SpendRedemption(ctx, s, "github:bob", Redemption{}); err == nil {
 		t.Fatal("a redemption nobody read was accepted for spending")
 	}
-	if n := storetest.CountItems(t, s, store.InviteRedemptions, "github:bob"); n != 1 {
+	if n := storetest.CountItems(t, s, schema.InviteRedemptions, "github:bob"); n != 1 {
 		t.Fatalf("%d redemptions left, want the one that was never spent", n)
 	}
 }

@@ -8,11 +8,11 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -152,7 +152,7 @@ func TestBatchResolve_ABusyRefusalThenANewerCIRowStillRunsTheMention(t *testing.
 	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("busy attempt: %v", err)
 	}
-	if tc, ok := turns.TurnContextOf(db.Store, "gh-rc1"); !ok || tc.State != store.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
+	if tc, ok := turns.TurnContextOf(db.Store, "gh-rc1"); !ok || tc.State != schema.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
 		t.Fatalf("busy refusal did not save the input: %+v", tc)
 	}
 

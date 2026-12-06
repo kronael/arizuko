@@ -1,4 +1,4 @@
-package store
+package schema
 
 const (
 	AttrTokJID          = "jid"

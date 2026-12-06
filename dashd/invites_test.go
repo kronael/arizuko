@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/invites"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // testDBWithInvites is a migrated routd.db plus onbod's entities, because these
@@ -19,7 +20,7 @@ import (
 // an objstore entity, so it is asked of the driver rather than created by a
 // CREATE TABLE that would build a shape production does not have — and it is
 // asked for UNDER ITS OWNER, which is what keeps routd.db's own opener from
-// growing it (store/entities.go). acl, acl_membership and audit_log are routd's
+// growing it (store/schema/entities.go). acl, acl_membership and audit_log are routd's
 // own, from routd's migrations (BUGS F44).
 func testDBWithInvites(t *testing.T) objstore.Store {
 	t.Helper()
@@ -36,7 +37,7 @@ func testDBWithInvites(t *testing.T) objstore.Store {
 	if !ok {
 		t.Fatalf("routd's handle is %T, which makes no entities", db)
 	}
-	if err := store.PrepareOwner(t.Context(), d, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(t.Context(), d, schema.OwnerOnbod); err != nil {
 		t.Fatalf("onbod entities: %v", err)
 	}
 	return db
@@ -126,7 +127,7 @@ func TestHandleInviteCreateAndList(t *testing.T) {
 	if strings.Contains(body, token) {
 		t.Errorf("invite bearer rendered on the list page: %q", body)
 	}
-	if !strings.Contains(body, store.TokenRef(token)) {
+	if !strings.Contains(body, schema.TokenRef(token)) {
 		t.Errorf("invite ref missing from the list page: %q", body)
 	}
 }
@@ -164,7 +165,7 @@ func TestHandleInviteRevokeAndGone(t *testing.T) {
 	// display slice).
 	const token = "tok-abcdef0123456789abcdef0123456789"
 	if _, err := invites.ImportInvites(t.Context(), store.NewOver(db), []invites.ArchiveInviteRow{{
-		Ref: store.TokenRef(token), TargetGlob: "carol", IssuedBySub: "github:operator",
+		Ref: schema.TokenRef(token), TargetGlob: "carol", IssuedBySub: "github:operator",
 		IssuedAt: time.Now().UTC().Format(time.RFC3339), MaxUses: 1,
 	}}); err != nil {
 		t.Fatal(err)
@@ -180,7 +181,7 @@ func TestHandleInviteRevokeAndGone(t *testing.T) {
 	req0.Header.Set("X-User-Sub", "github:operator")
 	w0 := httptest.NewRecorder()
 	mux.ServeHTTP(w0, req0)
-	ref := store.TokenRef(token)
+	ref := schema.TokenRef(token)
 	list := w0.Body.String()
 	if !strings.Contains(list, `action="/dash/invites/`+ref+`/revoke"`) {
 		t.Errorf("revoke form does not use the opaque ref: %q", list)
@@ -216,14 +217,14 @@ func TestInviteRevoke_Audited(t *testing.T) {
 	db := testDBWithInvites(t)
 	const token = "tok-abcdef0123456789abcdef0123456789"
 	if _, err := invites.ImportInvites(t.Context(), store.NewOver(db), []invites.ArchiveInviteRow{{
-		Ref: store.TokenRef(token), TargetGlob: "carol", IssuedBySub: "github:operator",
+		Ref: schema.TokenRef(token), TargetGlob: "carol", IssuedBySub: "github:operator",
 		IssuedAt: time.Now().UTC().Format(time.RFC3339), MaxUses: 1,
 	}}); err != nil {
 		t.Fatal(err)
 	}
 	d := &dash{routd: db, onbod: db, routdURL: stubRoutd(t, db), onbodURL: stubOnbod(t, db)}
 
-	req := httptest.NewRequest("POST", "/dash/invites/"+store.TokenRef(token)+"/revoke", nil)
+	req := httptest.NewRequest("POST", "/dash/invites/"+schema.TokenRef(token)+"/revoke", nil)
 	req.Header.Set("X-User-Sub", "github:operator")
 	w := httptest.NewRecorder()
 	newMux(d).ServeHTTP(w, req)

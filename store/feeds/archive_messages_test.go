@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type failArchiveFeed struct {
@@ -38,7 +39,7 @@ type failObservation struct {
 
 func (s *failObservation) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if !s.fired && w.Entity == store.Messages && w.Op == objstore.Update {
+		if !s.fired && w.Entity == schema.Messages && w.Op == objstore.Update {
 			s.fired = true
 			return false, errors.New("injected observation failure")
 		}
@@ -66,7 +67,7 @@ func TestObserveMoveRetryIsAtomic(t *testing.T) {
 		}
 	}
 	for folder, want := range map[string]int{"old": 0, "new": 1} {
-		rows, err := base.Obj().Query(t.Context(), objstore.Query{Entity: store.MessageFolders, Partition: folder})
+		rows, err := base.Obj().Query(t.Context(), objstore.Query{Entity: schema.MessageFolders, Partition: folder})
 		if err != nil || len(rows) != want {
 			t.Fatalf("%s feed = %d, error = %v; want %d", folder, len(rows), err, want)
 		}
@@ -75,7 +76,7 @@ func TestObserveMoveRetryIsAtomic(t *testing.T) {
 
 func (s *failArchiveFeed) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if !s.fired && w.Entity == store.MessageFolders && w.Key.Sort == s.stamp {
+		if !s.fired && w.Entity == schema.MessageFolders && w.Key.Sort == s.stamp {
 			s.fired = true
 			return false, errors.New("injected feed failure")
 		}
@@ -86,7 +87,7 @@ func (s *failArchiveFeed) GuardedBatch(ctx context.Context, checks []objstore.Ch
 func TestImportMessagesRetryAfterFeedFailure(t *testing.T) {
 	base := routdMessages(t)
 	stamp := ts(t, "10:00")
-	fault := &failArchiveFeed{Store: base.Obj(), stamp: store.MsgStamp(stamp, "c")}
+	fault := &failArchiveFeed{Store: base.Obj(), stamp: schema.MsgStamp(stamp, "c")}
 	st := store.NewOver(fault)
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -106,7 +107,7 @@ func TestImportMessagesRetryAfterFeedFailure(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("retry = %d, error = %v; want 1", n, err)
 	}
-	rows, err := base.Obj().Query(t.Context(), objstore.Query{Entity: store.MessageFolders, Partition: "world"})
+	rows, err := base.Obj().Query(t.Context(), objstore.Query{Entity: schema.MessageFolders, Partition: "world"})
 	if err != nil || len(rows) != 3 || countMessages(t, base, "web:world") != 3 {
 		t.Fatalf("feed rows = %d, error = %v; want three messages and feed rows", len(rows), err)
 	}
@@ -482,10 +483,10 @@ func TestDeriveAgentCursorsParksThePollerAtTheEndOfTheHistory(t *testing.T) {
 	}
 	// The cursor holds the newest message's WHOLE key: a bare instant sorts
 	// below every message at it and would feed that instant again on every poll.
-	if got, want := cursorOf(t, dbSt, "slack:C1"), store.MsgStamp(ts(t, "12:00"), "a2"); got != want {
+	if got, want := cursorOf(t, dbSt, "slack:C1"), schema.MsgStamp(ts(t, "12:00"), "a2"); got != want {
 		t.Errorf("slack:C1 cursor = %q, want the newest message's key %q", got, want)
 	}
-	if got, want := cursorOf(t, dbSt, "slack:C2"), store.MsgStamp(ts(t, "09:00"), "b1"); got != want {
+	if got, want := cursorOf(t, dbSt, "slack:C2"), schema.MsgStamp(ts(t, "09:00"), "b1"); got != want {
 		t.Errorf("slack:C2 cursor = %q, want %q", got, want)
 	}
 
@@ -501,7 +502,7 @@ func TestDeriveAgentCursorsParksThePollerAtTheEndOfTheHistory(t *testing.T) {
 func TestDeriveAgentCursorsNeverWalksALiveCursorBackward(t *testing.T) {
 	dbSt := routdMessages(t)
 	insertMsg(t, dbSt, messages.ArchiveMessageRow{ID: "old", ChatJID: "slack:C1", Sender: "u", Content: "x", Timestamp: ts(t, "08:00")})
-	live := store.MsgStamp(ts(t, "20:00"), "live")
+	live := schema.MsgStamp(ts(t, "20:00"), "live")
 	if err := chats.SetAgentCursor(dbSt, "slack:C1", live); err != nil {
 		t.Fatal(err)
 	}
@@ -522,7 +523,7 @@ func TestDeriveAgentCursorsNeverWalksALiveCursorBackward(t *testing.T) {
 	if _, err := chats.DeriveAgentCursors(context.Background(), dbSt, map[string]bool{"slack:C1": true}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := cursorOf(t, dbSt, "slack:C1"), store.MsgStamp(ts(t, "22:00"), "new"); got != want {
+	if got, want := cursorOf(t, dbSt, "slack:C1"), schema.MsgStamp(ts(t, "22:00"), "new"); got != want {
 		t.Errorf("cursor = %q, want it advanced to the new tail %q", got, want)
 	}
 }
@@ -560,7 +561,7 @@ func TestDeriveAgentCursorsDerivesEveryChatItCanAndSkipsTheRest(t *testing.T) {
 	if moved != 1 {
 		t.Errorf("moved %d cursors, want 1 — the empty chat has none to move", moved)
 	}
-	if got, want := cursorOf(t, dbSt, "slack:Z"), store.MsgStamp(ts(t, "12:00"), "z1"); got != want {
+	if got, want := cursorOf(t, dbSt, "slack:Z"), schema.MsgStamp(ts(t, "12:00"), "z1"); got != want {
 		t.Fatalf("the later chat's cursor = %q, want %q — one empty chat stopped the "+
 			"sweep, and every chat after it reads its whole restored history as unread", got,
 			want)
@@ -591,7 +592,7 @@ func TestDeriveAgentCursorsParksAtTheRenderedInstant(t *testing.T) {
 		t.Fatalf("DeriveAgentCursors: %v", err)
 	}
 	got := cursorOf(t, dbSt, "slack:H")
-	if want := store.MsgStamp("2026-04-02T12:38:47.000000000Z", "h1"); got != want {
+	if want := schema.MsgStamp("2026-04-02T12:38:47.000000000Z", "h1"); got != want {
 		t.Fatalf("cursor = %q, want the rendered instant's key %q", got, want)
 	}
 	if got <= handWritten {

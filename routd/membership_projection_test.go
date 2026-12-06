@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // membershipRows reads the resource's manifest-visible projection.
@@ -64,7 +65,7 @@ func TestMembership_UnattributedEdgeStaysInTheProjection(t *testing.T) {
 func TestMembership_PairingEdgeStaysOutOfTheProjection(t *testing.T) {
 	db := memDB(t)
 
-	if err := putEdge(t, db, "telegram:user/42", "google:alice", store.PairingAddedBy); err != nil {
+	if err := putEdge(t, db, "telegram:user/42", "google:alice", schema.PairingAddedBy); err != nil {
 		t.Fatalf("put pairing edge: %v", err)
 	}
 	if err := putEdge(t, db, "user:alice", "role:operator", "cli:kron"); err != nil {
@@ -88,7 +89,7 @@ func TestMembership_AddedByIsAlwaysWritten(t *testing.T) {
 		t.Fatalf("put edge: %v", err)
 	}
 	items, err := db.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.ACLMembership, Partition: store.OwnerRoutd,
+		Entity: schema.ACLMembership, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatalf("read edges: %v", err)

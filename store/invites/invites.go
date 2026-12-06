@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // Invite is one invite row. It carries no raw-token field: the bearer is
@@ -66,7 +67,7 @@ func inviteKey(ref string) (objstore.Key, error) {
 	if ref == "" {
 		return objstore.Key{}, errors.New("invite carries no ref, which is its coordinate")
 	}
-	return objstore.Key{Partition: store.OwnerOnbod, Sort: ref}, nil
+	return objstore.Key{Partition: schema.OwnerOnbod, Sort: ref}, nil
 }
 
 // inviteFrom renders one stored item as the row a caller reads. The two COUNTS
@@ -75,23 +76,23 @@ func inviteKey(ref string) (objstore.Key, error) {
 // read leniently: an unparseable expires_at reads as already expired, which
 // fails closed.
 func inviteFrom(it objstore.Item) (*Invite, error) {
-	maxUses, err := store.IntAttr(store.Invites, it, attrInvMaxUses)
+	maxUses, err := schema.IntAttr(schema.Invites, it, attrInvMaxUses)
 	if err != nil {
 		return nil, err
 	}
-	usedCount, err := store.IntAttr(store.Invites, it, attrInvUsedCount)
+	usedCount, err := schema.IntAttr(schema.Invites, it, attrInvUsedCount)
 	if err != nil {
 		return nil, err
 	}
 	inv := &Invite{
 		Ref:         it.Key.Sort,
-		TargetGlob:  it.Attrs[store.AttrInvTargetGlob],
+		TargetGlob:  it.Attrs[schema.AttrInvTargetGlob],
 		IssuedBySub: it.Attrs[attrInvIssuedBySub],
 		MaxUses:     maxUses,
 		UsedCount:   usedCount,
 	}
-	inv.IssuedAt, _ = time.Parse(time.RFC3339, it.Attrs[store.AttrInvIssuedAt])
-	if expires, ok := it.Attrs[store.AttrInvExpiresAt]; ok {
+	inv.IssuedAt, _ = time.Parse(time.RFC3339, it.Attrs[schema.AttrInvIssuedAt])
+	if expires, ok := it.Attrs[schema.AttrInvExpiresAt]; ok {
 		t, _ := time.Parse(time.RFC3339, expires)
 		inv.ExpiresAt = &t
 	}
@@ -112,14 +113,14 @@ func invitePut(inv Invite) (objstore.Write, error) {
 		attrInvMaxUses:   strconv.Itoa(inv.MaxUses),
 		attrInvUsedCount: strconv.Itoa(inv.UsedCount),
 	}
-	store.SetAttr(attrs, store.AttrInvTargetGlob, inv.TargetGlob)
-	store.SetAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
-	store.SetAttr(attrs, store.AttrInvIssuedAt, store.OnbodTS(inv.IssuedAt))
+	schema.SetAttr(attrs, schema.AttrInvTargetGlob, inv.TargetGlob)
+	schema.SetAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
+	schema.SetAttr(attrs, schema.AttrInvIssuedAt, schema.OnbodTS(inv.IssuedAt))
 	if inv.ExpiresAt != nil {
-		attrs[store.AttrInvExpiresAt] = store.OnbodTS(*inv.ExpiresAt)
+		attrs[schema.AttrInvExpiresAt] = schema.OnbodTS(*inv.ExpiresAt)
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.Invites, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.Invites, Key: key, Attrs: attrs,
 	}, nil
 }
 
@@ -146,7 +147,7 @@ func MintInvite(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Tim
 	}
 	token := core.GenHexToken()
 	return Invite{
-		Ref:         store.TokenRef(token),
+		Ref:         schema.TokenRef(token),
 		TargetGlob:  targetGlob,
 		IssuedBySub: issuedBySub,
 		IssuedAt:    time.Now().UTC(),
@@ -226,7 +227,7 @@ func readInvite(ctx context.Context, s *store.Store, ref string) (*Invite, error
 		return nil, err
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.Invites, Partition: key.Partition,
+		Entity: schema.Invites, Partition: key.Partition,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -240,7 +241,7 @@ func readInvite(ctx context.Context, s *store.Store, ref string) (*Invite, error
 
 // GetInvite resolves the raw bearer token presented at redemption to its row.
 func GetInvite(s *store.Store, token string) (*Invite, error) {
-	return readInvite(context.Background(), s, store.TokenRef(token))
+	return readInvite(context.Background(), s, schema.TokenRef(token))
 }
 
 // ListInvites reads every invite, newest first, optionally narrowed to one
@@ -253,7 +254,7 @@ func ListInvites(s *store.Store, forIssuer string) ([]Invite, error) {
 			Attr: attrInvIssuedBySub, Op: objstore.Eq, Value: forIssuer})
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Invites, Partition: store.OwnerOnbod, Where: where,
+		Entity: schema.Invites, Partition: schema.OwnerOnbod, Where: where,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the invites: %w", err)
@@ -291,7 +292,7 @@ func inviteRevokeWrite(ref string) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Delete, Entity: store.Invites, Key: key,
+		Op: objstore.Delete, Entity: schema.Invites, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	}, nil
 }
@@ -328,7 +329,7 @@ func ConsumeInviteNoGrant(s *store.Store, token, userSub string) (*Invite, error
 // increment).
 func usedCountWrite(key objstore.Key, was, next int) objstore.Write {
 	return objstore.Write{
-		Op: objstore.Update, Entity: store.Invites, Key: key,
+		Op: objstore.Update, Entity: schema.Invites, Key: key,
 		Attrs: map[string]string{attrInvUsedCount: strconv.Itoa(next)},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
 			{Attr: attrInvUsedCount, Op: objstore.Eq, Value: strconv.Itoa(was)},
@@ -342,12 +343,12 @@ func usedCountWrite(key objstore.Key, was, next int) objstore.Write {
 // PROTOCOL so a lost race cannot become a lost decrement. `!= 0` because the
 // counter is never negative.
 func RestoreInvite(s *store.Store, token string) error {
-	key, err := inviteKey(store.TokenRef(token))
+	key, err := inviteKey(schema.TokenRef(token))
 	if err != nil {
 		return err
 	}
 	// A refusal is NOT an error: the counter is already zero.
-	if _, _, err := s.IncrementEntity(context.Background(), store.Invites, key,
+	if _, _, err := s.IncrementEntity(context.Background(), schema.Invites, key,
 		attrInvUsedCount, -1,
 		[]objstore.Cmp{{Attr: attrInvUsedCount, Op: objstore.Ne, Value: "0"}}, nil); err != nil {
 		return fmt.Errorf("release a use of invite %s: %w", key.Sort, err)
@@ -360,7 +361,7 @@ func consumeInvite(s *store.Store, token, userSub string) (*Invite, error) {
 		return nil, errors.New("user_sub required")
 	}
 	ctx := context.Background()
-	ref := store.TokenRef(token)
+	ref := schema.TokenRef(token)
 	key, err := inviteKey(ref)
 	if err != nil {
 		return nil, err
@@ -456,38 +457,38 @@ func ArchiveInvitePut(r ArchiveInviteRow) (objstore.Write, error) {
 		attrInvMaxUses:   strconv.Itoa(r.MaxUses),
 		attrInvUsedCount: strconv.Itoa(r.UsedCount),
 	}
-	store.SetAttr(attrs, store.AttrInvTargetGlob, r.TargetGlob)
-	store.SetAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
-	store.SetAttr(attrs, store.AttrInvIssuedAt, r.IssuedAt)
-	store.SetAttr(attrs, store.AttrInvExpiresAt, r.ExpiresAt)
+	schema.SetAttr(attrs, schema.AttrInvTargetGlob, r.TargetGlob)
+	schema.SetAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
+	schema.SetAttr(attrs, schema.AttrInvIssuedAt, r.IssuedAt)
+	schema.SetAttr(attrs, schema.AttrInvExpiresAt, r.ExpiresAt)
 	return objstore.Write{
-		Op: objstore.Put, Entity: store.Invites, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.Invites, Key: key, Attrs: attrs,
 	}, nil
 }
 
 // readArchiveInvites is the whole collection as the archive spells it, in ref
 // order.
 func readArchiveInvites(ctx context.Context, s *store.Store) ([]ArchiveInviteRow, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Invites, Partition: store.OwnerOnbod})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.Invites, Partition: schema.OwnerOnbod})
 	if err != nil {
 		return nil, fmt.Errorf("query invites: %w", err)
 	}
 	out := make([]ArchiveInviteRow, 0, len(items))
 	for _, it := range items {
-		maxUses, err := store.IntAttr(store.Invites, it, attrInvMaxUses)
+		maxUses, err := schema.IntAttr(schema.Invites, it, attrInvMaxUses)
 		if err != nil {
 			return nil, err
 		}
-		usedCount, err := store.IntAttr(store.Invites, it, attrInvUsedCount)
+		usedCount, err := schema.IntAttr(schema.Invites, it, attrInvUsedCount)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, ArchiveInviteRow{
 			Ref:         it.Key.Sort,
-			TargetGlob:  it.Attrs[store.AttrInvTargetGlob],
+			TargetGlob:  it.Attrs[schema.AttrInvTargetGlob],
 			IssuedBySub: it.Attrs[attrInvIssuedBySub],
-			IssuedAt:    it.Attrs[store.AttrInvIssuedAt],
-			ExpiresAt:   it.Attrs[store.AttrInvExpiresAt],
+			IssuedAt:    it.Attrs[schema.AttrInvIssuedAt],
+			ExpiresAt:   it.Attrs[schema.AttrInvExpiresAt],
 			MaxUses:     maxUses,
 			UsedCount:   usedCount,
 		})

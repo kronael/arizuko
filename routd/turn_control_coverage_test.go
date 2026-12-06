@@ -14,11 +14,11 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -32,7 +32,7 @@ func TestTurnControlBusyProbeSpendsRetry(t *testing.T) {
 	providerDue(t, l, "refused")
 	after, _ := turns.TurnContextOf(db.Store, "refused")
 	control, _, err := turns.ReadTurnControl(t.Context(), db.Store)
-	if err != nil || after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount+1 ||
+	if err != nil || after.State != schema.TurnPendingRetry || after.RetryCount != before.RetryCount+1 ||
 		control.Phase != "open" || control.ProbeAttemptID != "" || after.NextAttemptAt.IsZero() ||
 		control.Episode != prior.Episode || control.ProbeTurnID != before.TurnID || control.Reason != "outage" ||
 		!control.NextProbeAt.Equal(after.NextAttemptAt) ||
@@ -65,7 +65,7 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 		t.Fatal(err)
 	}
 	after, _ := turns.TurnContextOf(db.Store, tc.TurnID)
-	if after.State != store.TurnDone || !after.RunReturned || db.GetAgentCursor(tc.ChatJID) != tc.InputLast {
+	if after.State != schema.TurnDone || !after.RunReturned || db.GetAgentCursor(tc.ChatJID) != tc.InputLast {
 		t.Fatalf("retired input survived recreation: %+v", after)
 	}
 	if history, ok := messages.MessageByID(db.Store, tc.ChatJID, "running"); !ok || history.Content != "private input" {
@@ -194,7 +194,7 @@ func TestTurnControlRecoveryDoesNotStopOccupiedFolder(t *testing.T) {
 			return err
 		}
 		after, _ := turns.TurnContextOf(db.Store, tc.TurnID)
-		if len(p.kills) != 0 || p.stops != 0 || after.RunReturned || after.State != store.TurnRunning {
+		if len(p.kills) != 0 || p.stops != 0 || after.RunReturned || after.State != schema.TurnRunning {
 			t.Fatalf("recovery stopped an occupied folder: turn=%+v kills=%v stops=%d", after, p.kills, p.stops)
 		}
 		return nil
@@ -253,9 +253,9 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			}
 			after, _ := turns.TurnContextOf(db.Store, "refused")
 			control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
-			want := store.TurnPendingRetry
+			want := schema.TurnPendingRetry
 			if completed {
-				want = store.TurnDone
+				want = schema.TurnDone
 			}
 			if after.State != want || control.Phase != "open" || polled.Load() == 0 ||
 				len(p.kills) != 1 || p.kills[0] != "captured" || p.stops != 0 {

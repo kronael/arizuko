@@ -599,7 +599,7 @@ upstream thread identity propagation ([BUGS L421](../BUGS.md)); provider-specifi
 Local documentation checks do not run live platform, model-provider, or KVM turns.
 
 Sources: [boot](cmd/routd/main.go), [poll and recovery](loop.go), [scheduler](schedule.go),
-[entity declarations](../store/entities.go), [owner reach](../store/owner_reach.go), [channel health](../chanreg/health.go).
+[entity declarations](../store/schema/entities.go), [owner reach](../store/schema/owner_reach.go), [channel health](../chanreg/health.go).
 
 ## Resource names and agent tools
 

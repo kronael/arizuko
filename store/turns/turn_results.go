@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a turn result carries. `folder` and `turn_id` are the
@@ -80,7 +81,7 @@ func turnResultKey(folder, turnID string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("turn result carries folder=%q turn_id=%q, and both "+
 			"are its coordinate", folder, turnID)
 	}
-	return store.RoutdKey("turn result", "folder,turn_id", folder, turnID)
+	return schema.RoutdKey("turn result", "folder,turn_id", folder, turnID)
 }
 
 // RecordTurnResult records the agent-submitted outcome and usage for one turn,
@@ -94,16 +95,16 @@ func RecordTurnResult(s *store.Store, folder, turnID, sessionID, status, failure
 		return false, err
 	}
 	attrs := map[string]string{AttrTurnRecordedAt: core.NowTS()}
-	store.SetAttr(attrs, attrTurnSessionID, sessionID)
-	store.SetAttr(attrs, attrTurnStatus, status)
-	store.SetAttr(attrs, attrTurnError, failure)
-	store.SetAttr(attrs, attrTurnHarness, usage.Harness)
-	store.SetAttr(attrs, attrTurnModels, usage.Models)
+	schema.SetAttr(attrs, attrTurnSessionID, sessionID)
+	schema.SetAttr(attrs, attrTurnStatus, status)
+	schema.SetAttr(attrs, attrTurnError, failure)
+	schema.SetAttr(attrs, attrTurnHarness, usage.Harness)
+	schema.SetAttr(attrs, attrTurnModels, usage.Models)
 	if usage.Metered {
-		attrs[attrTurnMetered] = store.FlagSet
+		attrs[attrTurnMetered] = schema.FlagSet
 	}
 	first, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.TurnResults, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.TurnResults, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -121,7 +122,7 @@ func GetTurnResult(s *store.Store, folder, turnID string) (TurnInfo, error) {
 	if err != nil {
 		return TurnInfo{}, err
 	}
-	it, ok, err := s.ItemAt(context.Background(), store.TurnResults, key)
+	it, ok, err := s.ItemAt(context.Background(), schema.TurnResults, key)
 	if err != nil {
 		return TurnInfo{}, err
 	}
@@ -144,7 +145,7 @@ func TurnResultRecorded(s *store.Store, folder, turnID string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, ok, err := s.ItemAt(context.Background(), store.TurnResults, key)
+	_, ok, err := s.ItemAt(context.Background(), schema.TurnResults, key)
 	return ok, err
 }
 
@@ -153,7 +154,7 @@ func TurnResultRecorded(s *store.Store, folder, turnID string) (bool, error) {
 // is not listed.
 func ListTurnUsage(ctx context.Context, s *store.Store, since string) ([]TurnUsage, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.TurnResults, Partition: store.OwnerRoutd,
+		Entity: schema.TurnResults, Partition: schema.OwnerRoutd,
 		Where: []objstore.Cmp{{Attr: attrTurnModels, Op: objstore.Present}},
 		Project: []string{AttrTurnRecordedAt, attrTurnHarness, attrTurnMetered,
 			attrTurnModels},
@@ -167,14 +168,14 @@ func ListTurnUsage(ctx context.Context, s *store.Store, since string) ([]TurnUsa
 		if at < since {
 			continue
 		}
-		folder, turnID, ok := strings.Cut(it.Key.Sort, store.KeySep)
+		folder, turnID, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 		if !ok {
 			return nil, fmt.Errorf("turn result key %q carries no separator", it.Key.Sort)
 		}
 		out = append(out, TurnUsage{
 			Folder: folder, TurnID: turnID, RecordedAt: at,
 			Harness: it.Attrs[attrTurnHarness],
-			Metered: it.Attrs[attrTurnMetered] == store.FlagSet,
+			Metered: it.Attrs[attrTurnMetered] == schema.FlagSet,
 			Models:  it.Attrs[attrTurnModels],
 		})
 	}
@@ -189,7 +190,7 @@ func TurnFailure(s *store.Store, folder, turnID string) string {
 		return ""
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.TurnResults, Partition: key.Partition,
+		Entity: schema.TurnResults, Partition: key.Partition,
 		Key:     objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 		Project: []string{attrTurnError},
 	})

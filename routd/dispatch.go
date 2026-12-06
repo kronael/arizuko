@@ -20,10 +20,10 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/obs"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/types"
 )
@@ -116,7 +116,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		return err
 	}
 	for _, tc := range live {
-		if tc.State == store.TurnPendingRetry {
+		if tc.State == schema.TurnPendingRetry {
 			for _, key := range tc.InputKeys {
 				owned[key.Sort] = true
 			}
@@ -505,7 +505,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if saved != nil {
 		defer func() {
 			current, ok := turns.TurnContextOf(l.db.Store, turnID)
-			if ok && current.State == store.TurnRunning && current.AttemptID == admission.AttemptID && !launched {
+			if ok && current.State == schema.TurnRunning && current.AttemptID == admission.AttemptID && !launched {
 				_, err := turns.RequeueDeferredTurn(ctx, l.db.Store, current, requeueAt)
 				if err != nil {
 					rerr = err
@@ -629,7 +629,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	launched = true
 	out, derr := l.dispatchRun(ctx, folder, topic, replyJID, turnID, last.Sender, rendered, elevated, progress, gwKey.Key)
 	closed, closedOK := turns.TurnContextOf(l.db.Store, turnID)
-	if closedOK && closed.State == store.TurnDone && closed.RunReturned {
+	if closedOK && closed.State == schema.TurnDone && closed.RunReturned {
 		finishTurn(l.db, l.deliver, turnID, endClosed)
 		return "", nil
 	}
@@ -686,7 +686,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return "", fmt.Errorf("claimed turn %s disappeared", turnID)
 	}
 	if current.AttemptID != admission.AttemptID {
-		return "", store.ErrRefused
+		return "", schema.ErrRefused
 	}
 	if err := turns.SetRunReturned(l.db.Store, turnID, out.RunID); err != nil {
 		return "", err

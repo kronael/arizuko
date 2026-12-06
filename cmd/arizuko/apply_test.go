@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // openInstance prepares the two owners the config manifest spans — routd's and
@@ -35,7 +36,7 @@ func openInstance(t *testing.T) (string, map[string]*store.Store) {
 	t.Helper()
 	h := dyntest.Store(t)
 	ctx := context.Background()
-	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
+	for _, owner := range []string{schema.OwnerRoutd, schema.OwnerOnbod} {
 		if err := store.PrepareOwner(ctx, h, owner); err != nil {
 			t.Fatalf("prepare %s: %v", owner, err)
 		}

@@ -15,11 +15,11 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -247,9 +247,9 @@ type deleteGroupAtAdmission struct {
 
 func (s *deleteGroupAtAdmission) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if !s.fired && w.Entity == store.TurnContexts && w.Op == objstore.Put {
+		if !s.fired && w.Entity == schema.TurnContexts && w.Op == objstore.Put {
 			s.fired = true
-			_, err := s.Store.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "a"}}})
+			_, err := s.Store.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "a"}}})
 			if err != nil {
 				return false, err
 			}

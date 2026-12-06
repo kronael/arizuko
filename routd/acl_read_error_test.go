@@ -6,15 +6,15 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore/dynstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // dropACL takes the acl entity away from the store under test. The store is a
 // network service, so an unreadable policy is an ordinary condition — an
 // endpoint that is down, a key whose policy no longer covers the table — and a
 // missing entity is the one a test can make deterministic.
-func dropACL(t *testing.T, db *DB) { dropEntity(t, db, store.ACL) }
+func dropACL(t *testing.T, db *DB) { dropEntity(t, db, schema.ACL) }
 
 // dropEntity takes one entity away from the store under test.
 func dropEntity(t *testing.T, db *DB, entity string) {

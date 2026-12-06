@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestPolicyLayers(t *testing.T) {
@@ -106,7 +107,7 @@ func TestPolicyRefusesHeldScope(t *testing.T) {
 	if !auth.Authorize(s, c, "chats:update", "w", nil) {
 		t.Fatal("default grant missing")
 	}
-	_, err := objstore.Replace(context.Background(), s.Obj(), store.OwnerScope(store.OwnerRoutd), "", objstore.Claim{Intent: "test"}, func(context.Context, *objstore.Replacer) error {
+	_, err := objstore.Replace(context.Background(), s.Obj(), schema.OwnerScope(schema.OwnerRoutd), "", objstore.Claim{Intent: "test"}, func(context.Context, *objstore.Replacer) error {
 		if auth.Authorize(s, c, "chats:update", "w", nil) {
 			t.Error("held scope authorized")
 		}

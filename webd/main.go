@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/obs"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type config struct {
@@ -60,7 +61,7 @@ func main() {
 	//
 	// store.OpenOwner is the door: it dials routd's tables on the instance's
 	// store server.
-	stRoutd, err := store.OpenOwner(store.OwnerRoutd)
+	stRoutd, err := store.OpenOwner(schema.OwnerRoutd)
 	if err != nil {
 		slog.Error("open routd's store", "err", err)
 		os.Exit(1)

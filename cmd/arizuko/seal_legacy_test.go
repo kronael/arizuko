@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -21,11 +22,11 @@ func seedLegacyPlaintext(t *testing.T, s *store.Store, scopeID, key, value strin
 	t.Helper()
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
 		Op:     objstore.Put,
-		Entity: store.Secrets,
+		Entity: schema.Secrets,
 		Key: objstore.Key{
-			Partition: store.OwnerRoutd,
+			Partition: schema.OwnerRoutd,
 			Sort: strings.Join([]string{string(secrets.ScopeFolder), scopeID, key},
-				store.KeySep),
+				schema.KeySep),
 		},
 		Attrs: map[string]string{"value": value, "created_at": core.NowTS()},
 	}); err != nil {

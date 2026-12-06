@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"net/http/httptest"
 	"testing"
 )
@@ -19,7 +20,7 @@ type dashCounter struct {
 }
 
 func (c *dashCounter) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if c.failTasks && q.Entity == store.ScheduledTasks {
+	if c.failTasks && q.Entity == schema.ScheduledTasks {
 		return nil, fmt.Errorf("task store unavailable")
 	}
 	measured := q
@@ -33,7 +34,7 @@ func (c *dashCounter) Query(ctx context.Context, q objstore.Query) ([]objstore.I
 		return nil, err
 	}
 	c.rows += len(rows)
-	if q.Key.Op == objstore.AnyKey && (q.Entity == store.Routes || q.Entity == store.ScheduledTasks || q.Entity == store.RouteTokens) {
+	if q.Key.Op == objstore.AnyKey && (q.Entity == schema.Routes || q.Entity == schema.ScheduledTasks || q.Entity == schema.RouteTokens) {
 		c.walks++
 	}
 	return c.Store.Query(ctx, q)
@@ -78,7 +79,7 @@ func TestDashboardReadsTheStoreOnEachCall(t *testing.T) {
 	if got := d.jidFolder("chat:0"); got != "beta" {
 		t.Fatal("stale route", got)
 	}
-	sc := store.OwnerScope(store.OwnerRoutd)
+	sc := schema.OwnerScope(schema.OwnerRoutd)
 	ok, err := db.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Delete, Entity: sc.Entity, Key: sc.Key}})
 	if err != nil || !ok {
 		t.Fatalf("remove marker: %v %v", ok, err)

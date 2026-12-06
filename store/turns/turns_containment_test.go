@@ -12,13 +12,14 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
 type failingTurnRead struct{ objstore.Store }
 
 func (f failingTurnRead) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.TurnContexts {
+	if q.Entity == schema.TurnContexts {
 		return nil, errors.New("turn read failed")
 	}
 	return f.Store.Query(ctx, q)
@@ -26,7 +27,7 @@ func (f failingTurnRead) Query(ctx context.Context, q objstore.Query) ([]objstor
 
 func TestActiveProgressReturnsContextReadError(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := messages.PutMessage(s, core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: store.VerbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
+	if err := messages.PutMessage(s, core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: schema.VerbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	failing := store.NewOver(failingTurnRead{Store: s.Obj()})
@@ -103,7 +104,7 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for turn, state := range map[string]string{"retry": store.TurnPendingRetry, "done": store.TurnDone, "expired": store.TurnExpired} {
+	for turn, state := range map[string]string{"retry": schema.TurnPendingRetry, "done": schema.TurnDone, "expired": schema.TurnExpired} {
 		if err := SetTurnState(s, turn, state); err != nil {
 			t.Fatal(err)
 		}
@@ -115,17 +116,17 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	put("active", "live", topic, store.VerbStatus, base)
-	put("retry", "retry", topic, store.VerbStatus, base.Add(time.Second))
-	put("foreign-topic", "live", "other", store.VerbStatus, base.Add(2*time.Second))
+	put("active", "live", topic, schema.VerbStatus, base)
+	put("retry", "retry", topic, schema.VerbStatus, base.Add(time.Second))
+	put("foreign-topic", "live", "other", schema.VerbStatus, base.Add(2*time.Second))
 	for i := range 100 {
 		put(fmt.Sprintf("normal-%03d", i), "", topic, "", base.Add(time.Duration(i+3)*time.Second))
 	}
 	for i := range 110 {
-		put(fmt.Sprintf("dead-%03d", i), "done", topic, store.VerbStatus, base.Add(time.Duration(i+120)*time.Second))
+		put(fmt.Sprintf("dead-%03d", i), "done", topic, schema.VerbStatus, base.Add(time.Duration(i+120)*time.Second))
 	}
-	put("expired", "expired", topic, store.VerbStatus, base.Add(240*time.Second))
-	put("missing", "missing", topic, store.VerbStatus, base.Add(241*time.Second))
+	put("expired", "expired", topic, schema.VerbStatus, base.Add(240*time.Second))
+	put("missing", "missing", topic, schema.VerbStatus, base.Add(241*time.Second))
 	normal, err := messages.MessagesByThread(s, jid, topic, time.Now(), 100)
 	if err != nil || len(normal) != 100 {
 		t.Fatalf("normal page %d: %v", len(normal), err)
@@ -138,7 +139,7 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	if err != nil || len(foreign) != 0 {
 		t.Fatalf("foreign: %+v %v", foreign, err)
 	}
-	if err := SetTurnState(s, "live", store.TurnDone); err != nil {
+	if err := SetTurnState(s, "live", schema.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	active, err = messages.ActiveProgress(s, jid, "", "live")
@@ -154,7 +155,7 @@ func TestTurnFrames_OmitsTheProgressLine(t *testing.T) {
 	const jid = "web:tenant-a"
 	now := time.Now()
 	for i, row := range []core.Message{
-		{ID: "line", Verb: store.VerbStatus, Content: "✓ working"},
+		{ID: "line", Verb: schema.VerbStatus, Content: "✓ working"},
 		{ID: "answer", Content: "the answer"},
 	} {
 		row.ChatJID, row.TurnID, row.BotMsg = jid, "turn-a", true
@@ -175,7 +176,7 @@ type turnReadCounter struct {
 }
 
 func (c *turnReadCounter) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.TurnContexts {
+	if q.Entity == schema.TurnContexts {
 		c.reads++
 	}
 	return c.Store.Query(ctx, q)
@@ -195,7 +196,7 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 		}
 		if err := messages.PutMessage(s, core.Message{
 			ID: fmt.Sprintf("status-%02d", i), ChatJID: jid, Topic: topic,
-			TurnID: fmt.Sprintf("turn-%02d", i), BotMsg: true, Verb: store.VerbStatus,
+			TurnID: fmt.Sprintf("turn-%02d", i), BotMsg: true, Verb: schema.VerbStatus,
 			StatusPhase: phase, Content: "done", Timestamp: base.Add(time.Duration(i) * time.Second),
 		}); err != nil {
 			t.Fatal(err)
@@ -203,7 +204,7 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 	}
 	if err := messages.PutMessage(s, core.Message{
 		ID: "status-live", ChatJID: jid, Topic: topic, TurnID: "live", BotMsg: true,
-		Verb: store.VerbStatus, StatusPhase: "progress", Content: "working", Timestamp: time.Now(),
+		Verb: schema.VerbStatus, StatusPhase: "progress", Content: "working", Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}

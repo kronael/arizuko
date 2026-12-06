@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // TestMintBearer mints against a fixture store holding the key the way authd
@@ -65,7 +66,7 @@ func TestMintBearerNoActiveKey(t *testing.T) {
 // passed while `arizuko token issue bearer` was broken on every live instance.
 func openAuthStore(t *testing.T) *authstore.Store {
 	t.Helper()
-	d, err := store.Handle(store.OwnerAuthd)
+	d, err := store.Handle(schema.OwnerAuthd)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,14 +107,14 @@ func TestTokenLandsInRoutdDB(t *testing.T) {
 	// The jid is an ATTRIBUTE — the coordinate is the digest — so the match reads
 	// it off the item rather than out of the key.
 	jidIsWebMain := func(it objstore.Item) bool { return it.Attrs["jid"] == "web:main" }
-	if n := countItems(t, s, store.RouteTokens, jidIsWebMain); n != 1 {
+	if n := countItems(t, s, schema.RouteTokens, jidIsWebMain); n != 1 {
 		t.Errorf("route_tokens = %d, want 1", n)
 	}
 
 	s2 := s
 	tokenRevoke(s2, []string{"web:main"})
 	s2.Close()
-	if n := countItems(t, s, store.RouteTokens, jidIsWebMain); n != 0 {
+	if n := countItems(t, s, schema.RouteTokens, jidIsWebMain); n != 0 {
 		t.Errorf("routd.db route_tokens after revoke = %d, want 0", n)
 	}
 }
@@ -144,7 +145,7 @@ func TestJidFolder(t *testing.T) {
 // when they hold no key.
 func dropAuthd(t *testing.T) {
 	t.Helper()
-	d, err := store.Handle(store.OwnerAuthd)
+	d, err := store.Handle(schema.OwnerAuthd)
 	if err != nil {
 		t.Fatal(err)
 	}

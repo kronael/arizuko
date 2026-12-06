@@ -13,9 +13,9 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/obs"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -81,7 +81,7 @@ func discordThreadJID(jid, topic string) string {
 }
 
 func (s *Server) callbackClosed(tc TurnContext) bool {
-	return tc.State == store.TurnPendingRetry || tc.RunReturned || (tc.AttemptID != "" && tc.ProviderFailureAttempt == tc.AttemptID)
+	return tc.State == schema.TurnPendingRetry || tc.RunReturned || (tc.AttemptID != "" && tc.ProviderFailureAttempt == tc.AttemptID)
 }
 
 // returnTarget redirects a turn's delivery to the delegation return address

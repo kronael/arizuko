@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a session item carries. `group_folder` and `topic` are the
@@ -41,7 +42,7 @@ func sessionKey(folder, topic string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("session row carries no folder, which is half "+
 			"its coordinate (topic %q)", topic)
 	}
-	return store.RoutdKey("session", "folder,topic", folder, topic)
+	return schema.RoutdKey("session", "folder,topic", folder, topic)
 }
 
 // sessionItem reads one topic's row.
@@ -50,7 +51,7 @@ func sessionItem(ctx context.Context, s *store.Store, folder, topic string) (obj
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
-	return s.ItemAt(ctx, store.Sessions, key)
+	return s.ItemAt(ctx, schema.Sessions, key)
 }
 
 // GetSession answers the agent session id persisted for (folder, topic), and
@@ -74,9 +75,9 @@ func SetSession(s *store.Store, folder, topic, id string) error {
 		return err
 	}
 	attrs := map[string]string{}
-	store.SetAttr(attrs, attrSessID, id)
+	schema.SetAttr(attrs, attrSessID, id)
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.Sessions, Key: key, Attrs: attrs,
+		Op: objstore.Merge, Entity: schema.Sessions, Key: key, Attrs: attrs,
 	}); err != nil {
 		return fmt.Errorf("record the session of %s#%s: %w", folder, topic, err)
 	}
@@ -104,15 +105,15 @@ func EnsureTopicLineage(s *store.Store, folder, topic, parentTopic, newSessionID
 	}
 	ctx := context.Background()
 	attrs := map[string]string{attrSessForked: core.NowTS()}
-	store.SetAttr(attrs, attrSessID, newSessionID)
-	store.SetAttr(attrs, attrSessParent, parentTopic)
+	schema.SetAttr(attrs, attrSessID, newSessionID)
+	schema.SetAttr(attrs, attrSessParent, parentTopic)
 	if parent, ok, perr := sessionItem(ctx, s, folder, parentTopic); perr != nil {
 		return false, perr
 	} else if ok {
-		store.SetAttr(attrs, store.AttrSessObservedCursor, parent.Attrs[store.AttrSessObservedCursor])
+		schema.SetAttr(attrs, schema.AttrSessObservedCursor, parent.Attrs[schema.AttrSessObservedCursor])
 	}
 	created, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: store.Sessions, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.Sessions, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -129,7 +130,7 @@ func DeleteSession(s *store.Store, folder, topic string) error {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Delete, Entity: store.Sessions, Key: key,
+		Op: objstore.Delete, Entity: schema.Sessions, Key: key,
 	}); err != nil {
 		return fmt.Errorf("reset the session of %s#%s: %w", folder, topic, err)
 	}
@@ -147,7 +148,7 @@ func TopicLineage(s *store.Store, folder, topic string) (core.TopicLineage, bool
 		Folder:         folder,
 		Topic:          topic,
 		ForkedAt:       it.Attrs[attrSessForked],
-		ObservedCursor: it.Attrs[store.AttrSessObservedCursor],
+		ObservedCursor: it.Attrs[schema.AttrSessObservedCursor],
 	}
 	// THE FORK INSTANT IS WHAT SAYS A PARENT WAS RECORDED, not the parent
 	// attribute: a topic forked from the MAIN timeline has the empty string for
@@ -172,8 +173,8 @@ func AdvanceObservedCursor(s *store.Store, folder, topic, ts string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.AdvanceCursor(context.Background(), store.Sessions, key,
-		store.AttrSessObservedCursor, ts, nil)
+	_, err = s.AdvanceCursor(context.Background(), schema.Sessions, key,
+		schema.AttrSessObservedCursor, ts, nil)
 	return err
 }
 
@@ -188,8 +189,8 @@ func ClearObservedCursor(s *store.Store, folder, topic string) error {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.Sessions, Key: key,
-		Remove: []string{store.AttrSessObservedCursor},
+		Op: objstore.Update, Entity: schema.Sessions, Key: key,
+		Remove: []string{schema.AttrSessObservedCursor},
 	}); err != nil {
 		return fmt.Errorf("clear the observed cursor of %s#%s: %w", folder, topic, err)
 	}
@@ -209,10 +210,10 @@ func ForkTopic(s *store.Store, folder, parent, child, newSessionID string, force
 		return err
 	}
 	now := core.NowTS()
-	attrs := map[string]string{attrSessForked: now, store.AttrSessObservedCursor: now}
-	store.SetAttr(attrs, attrSessID, newSessionID)
-	store.SetAttr(attrs, attrSessParent, parent)
-	w := objstore.Write{Op: objstore.Put, Entity: store.Sessions, Key: key, Attrs: attrs}
+	attrs := map[string]string{attrSessForked: now, schema.AttrSessObservedCursor: now}
+	schema.SetAttr(attrs, attrSessID, newSessionID)
+	schema.SetAttr(attrs, attrSessParent, parent)
+	w := objstore.Write{Op: objstore.Put, Entity: schema.Sessions, Key: key, Attrs: attrs}
 	if !force {
 		w.Cond = objstore.Cond{Item: objstore.ItemAbsent}
 	}
@@ -230,14 +231,14 @@ func ForkTopic(s *store.Store, folder, parent, child, newSessionID string, force
 // session tally. The grouping runs here.
 func TopicsPerFolder(s *store.Store) (map[string]int, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Sessions, Partition: store.OwnerRoutd,
+		Entity: schema.Sessions, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the sessions: %w", err)
 	}
 	out := map[string]int{}
 	for _, it := range items {
-		folder, _, cerr := store.SessionCoord(it.Key.Sort)
+		folder, _, cerr := schema.SessionCoord(it.Key.Sort)
 		if cerr != nil {
 			return nil, cerr
 		}

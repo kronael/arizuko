@@ -18,10 +18,10 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -238,8 +238,8 @@ func TestWakeReadsNoTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("store reads: ingest %d, wake %d, turn_context whole %d",
-		ingest, counter.total()-ingest, counter.count(store.TurnContexts+" whole"))
-	if got := counter.count(store.TurnContexts); got != 0 {
+		ingest, counter.total()-ingest, counter.count(schema.TurnContexts+" whole"))
+	if got := counter.count(schema.TurnContexts); got != 0 {
 		t.Fatalf("turn_context reads per wake = %d, want 0", got)
 	}
 }
@@ -247,7 +247,7 @@ func TestWakeReadsNoTurn(t *testing.T) {
 func (c *countingStore) chatReads() int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.reads[store.Chats] + c.reads[store.Messages]
+	return c.reads[schema.Chats] + c.reads[schema.Messages]
 }
 
 // The loop sweeps the chats once at startup and then reads none of them, however
@@ -337,7 +337,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 	deadline := time.Now().Add(10 * time.Second)
 	for {
 		tc, ok := turns.TurnContextOf(db.Store, "a")
-		if ok && tc.State == store.TurnPendingRetry {
+		if ok && tc.State == schema.TurnPendingRetry {
 			l.q.now = func() time.Time { return tc.NextAttemptAt }
 			break
 		}
@@ -381,7 +381,7 @@ type gatedStore struct {
 }
 
 func (g *gatedStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.TurnContexts && slices.ContainsFunc(q.Where, func(c objstore.Cmp) bool { return c.Attr == "status_owed" }) {
+	if q.Entity == schema.TurnContexts && slices.ContainsFunc(q.Where, func(c objstore.Cmp) bool { return c.Attr == "status_owed" }) {
 		<-g.gate
 	}
 	return g.Store.Query(ctx, q)
@@ -472,7 +472,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	l.q.mu.Lock()
 	delete(l.q.activeTopics, topicKey{folder: "demo"})
 	l.q.mu.Unlock()
-	if err := turns.SetTurnState(db.Store, probe.ProbeTurnID, store.TurnDone); err != nil {
+	if err := turns.SetTurnState(db.Store, probe.ProbeTurnID, schema.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	if err := turns.SetRunReturned(db.Store, probe.ProbeTurnID, ""); err != nil {
@@ -497,7 +497,7 @@ type partitionStore struct {
 }
 
 func (p *partitionStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Messages {
+	if q.Entity == schema.Messages {
 		p.mu.Lock()
 		p.chats[q.Partition]++
 		p.mu.Unlock()
@@ -618,7 +618,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 		if err := turns.SetRunReturned(base.Store, id, ""); err != nil {
 			t.Fatal(err)
 		}
-		if err := turns.SetTurnState(base.Store, id, store.TurnDone); err != nil {
+		if err := turns.SetTurnState(base.Store, id, schema.TurnDone); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -635,10 +635,10 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	l.q.tick(l)
 	l.recoverStatuses()
 	t.Logf("rows examined: %v", counter.scanned)
-	if got := counter.scanned[store.TurnArchive]; got != 0 {
+	if got := counter.scanned[schema.TurnArchive]; got != 0 {
 		t.Errorf("turn_archive rows examined = %d, want 0", got)
 	}
-	if got := counter.scanned[store.TurnContexts]; got > 3 {
+	if got := counter.scanned[schema.TurnContexts]; got > 3 {
 		t.Errorf("turn_context rows examined = %d, want at most 3: one live turn, three reads", got)
 	}
 }
@@ -657,7 +657,7 @@ func TestRuntimeRecoveryReadsTheLivePartitionOnce(t *testing.T) {
 	if err := l.q.recover(l, false); err != nil {
 		t.Fatal(err)
 	}
-	if n := c.count(store.TurnContexts); n != 1 {
+	if n := c.count(schema.TurnContexts); n != 1 {
 		t.Fatalf("runtime recovery made %d turn_context reads, want one", n)
 	}
 }

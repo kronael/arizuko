@@ -6,10 +6,11 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func openOwned() (*store.Store, error) {
-	d, closeStore, err := store.OwnerDriver(store.OwnerOnbod)
+	d, closeStore, err := store.OwnerDriver(schema.OwnerOnbod)
 	if err != nil {
 		return nil, err
 	}
@@ -27,7 +28,7 @@ func openOwned() (*store.Store, error) {
 
 func prepareOwned(d store.Driver) error {
 	ctx := context.Background()
-	if err := store.PrepareOwner(ctx, d, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(ctx, d, schema.OwnerOnbod); err != nil {
 		return err
 	}
 	return resreg.EnsureSubsystem(ctx, d, d, resreg.SubsystemOnbod)

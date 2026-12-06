@@ -23,6 +23,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -30,7 +31,7 @@ import (
 func admissionItem(t *testing.T, s *store.Store, jid string) objstore.Item {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Onboarding, Partition: store.OwnerOnbod,
+		Entity: schema.Onboarding, Partition: schema.OwnerOnbod,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: jid},
 	})
 	if err != nil {
@@ -47,8 +48,8 @@ func admissionItem(t *testing.T, s *store.Store, jid string) objstore.Item {
 func setAdmission(t *testing.T, s *store.Store, jid string, attrs map[string]string) {
 	t.Helper()
 	committed, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: store.Onboarding,
-		Key:   objstore.Key{Partition: store.OwnerOnbod, Sort: jid},
+		Op: objstore.Update, Entity: schema.Onboarding,
+		Key:   objstore.Key{Partition: schema.OwnerOnbod, Sort: jid},
 		Attrs: attrs,
 	}})
 	if err != nil {
@@ -62,8 +63,8 @@ func setAdmission(t *testing.T, s *store.Store, jid string, attrs map[string]str
 // setPrompted stamps a greeting `ago` in the past and answers what it wrote.
 func setPrompted(t *testing.T, s *store.Store, jid string, ago time.Duration) string {
 	t.Helper()
-	ts := store.OnbodTS(time.Now().Add(-ago))
-	setAdmission(t, s, jid, map[string]string{store.AttrOnbPromptedAt: ts})
+	ts := schema.OnbodTS(time.Now().Add(-ago))
+	setAdmission(t, s, jid, map[string]string{schema.AttrOnbPromptedAt: ts})
 	return ts
 }
 
@@ -74,10 +75,10 @@ func TestInsertOnboarding_CreatesAnUnpromptedRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	it := admissionItem(t, s, "telegram:1")
-	if got := it.Attrs[store.AttrOnbStatus]; got != store.StatusAwaitingMessage {
-		t.Errorf("status = %q, want %q", got, store.StatusAwaitingMessage)
+	if got := it.Attrs[schema.AttrOnbStatus]; got != schema.StatusAwaitingMessage {
+		t.Errorf("status = %q, want %q", got, schema.StatusAwaitingMessage)
 	}
-	if got, ok := it.Attrs[store.AttrOnbPromptedAt]; ok {
+	if got, ok := it.Attrs[schema.AttrOnbPromptedAt]; ok {
 		t.Errorf("prompted_at = %q, want the attribute absent", got)
 	}
 }
@@ -97,7 +98,7 @@ func TestInsertOnboarding_ReGreetsAfterPairingTTL(t *testing.T) {
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbPromptedAt]; ok {
+	if got, ok := admissionItem(t, s, "telegram:1").Attrs[schema.AttrOnbPromptedAt]; ok {
 		t.Errorf("prompted_at = %q after a miss past the cooldown; want the attribute "+
 			"REMOVED (re-armed)", got)
 	}
@@ -116,7 +117,7 @@ func TestInsertOnboarding_DoesNotReGreetWithinPairingTTL(t *testing.T) {
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbPromptedAt]
+	got, ok := admissionItem(t, s, "telegram:1").Attrs[schema.AttrOnbPromptedAt]
 	if !ok || got != stamped {
 		t.Errorf("prompted_at = (%q, present=%v), want it untouched at %q", got, ok, stamped)
 	}
@@ -128,25 +129,25 @@ func TestInsertOnboarding_DoesNotReGreetWithinPairingTTL(t *testing.T) {
 func TestInsertOnboarding_NeverReArmsAnAdmittedRow(t *testing.T) {
 	s := storetest.OpenMem(t)
 
-	for _, status := range []string{store.StatusQueued, store.StatusApproved, statusRefused} {
+	for _, status := range []string{schema.StatusQueued, schema.StatusApproved, statusRefused} {
 		jid := "telegram:" + status
 		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 		stamped := setPrompted(t, s, jid, PairingTTL+time.Hour)
 		setAdmission(t, s, jid, map[string]string{
-			store.AttrOnbStatus:  status,
-			store.AttrOnbUserSub: "github:alice",
+			schema.AttrOnbStatus:  status,
+			schema.AttrOnbUserSub: "github:alice",
 		})
 
 		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 		it := admissionItem(t, s, jid)
-		if got := it.Attrs[store.AttrOnbStatus]; got != status {
+		if got := it.Attrs[schema.AttrOnbStatus]; got != status {
 			t.Errorf("%s row moved to %q", status, got)
 		}
-		got, ok := it.Attrs[store.AttrOnbPromptedAt]
+		got, ok := it.Attrs[schema.AttrOnbPromptedAt]
 		if !ok || got != stamped {
 			t.Errorf("%s row re-armed: prompted_at %q -> (%q, present=%v)",
 				status, stamped, got, ok)
@@ -162,13 +163,13 @@ func TestInsertOnboarding_ReGreetKeepsCreated(t *testing.T) {
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	created := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbCreated]
+	created := admissionItem(t, s, "telegram:1").Attrs[schema.AttrOnbCreated]
 	setPrompted(t, s, "telegram:1", PairingTTL+time.Minute)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	if after := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbCreated]; after != created {
+	if after := admissionItem(t, s, "telegram:1").Attrs[schema.AttrOnbCreated]; after != created {
 		t.Errorf("created moved: %q -> %q", created, after)
 	}
 }
@@ -184,30 +185,30 @@ func TestRepromptOnboarding_ClearsEveryVerdictAttribute(t *testing.T) {
 		t.Fatal(err)
 	}
 	setAdmission(t, s, "telegram:1", map[string]string{
-		store.AttrOnbStatus:     store.StatusApproved,
-		store.AttrOnbPromptedAt: store.OnbodTS(time.Now()),
-		store.AttrOnbUserSub:    "github:alice",
-		store.AttrOnbGate:       "github:org=co",
-		store.AttrOnbQueuedAt:   store.OnbodTS(time.Now()),
-		store.AttrOnbAdmittedAt: store.OnbodTS(time.Now()),
+		schema.AttrOnbStatus:     schema.StatusApproved,
+		schema.AttrOnbPromptedAt: schema.OnbodTS(time.Now()),
+		schema.AttrOnbUserSub:    "github:alice",
+		schema.AttrOnbGate:       "github:org=co",
+		schema.AttrOnbQueuedAt:   schema.OnbodTS(time.Now()),
+		schema.AttrOnbAdmittedAt: schema.OnbodTS(time.Now()),
 	})
 
 	if err := RepromptOnboarding(s, "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	it := admissionItem(t, s, "telegram:1")
-	if got := it.Attrs[store.AttrOnbStatus]; got != store.StatusAwaitingMessage {
-		t.Errorf("status = %q, want %q", got, store.StatusAwaitingMessage)
+	if got := it.Attrs[schema.AttrOnbStatus]; got != schema.StatusAwaitingMessage {
+		t.Errorf("status = %q, want %q", got, schema.StatusAwaitingMessage)
 	}
 	for _, attr := range []string{
-		store.AttrOnbPromptedAt, store.AttrOnbUserSub, store.AttrOnbGate, store.AttrOnbQueuedAt, store.AttrOnbAdmittedAt,
+		schema.AttrOnbPromptedAt, schema.AttrOnbUserSub, schema.AttrOnbGate, schema.AttrOnbQueuedAt, schema.AttrOnbAdmittedAt,
 	} {
 		if got, ok := it.Attrs[attr]; ok {
 			t.Errorf("%s = %q after a reprompt; want it removed — one verdict attribute "+
 				"left behind re-greets the chat and never admits it (BUGS O1)", attr, got)
 		}
 	}
-	if it.Attrs[store.AttrOnbCreated] == "" {
+	if it.Attrs[schema.AttrOnbCreated] == "" {
 		t.Error("created was cleared; the reset must not move when the chat first appeared")
 	}
 }
@@ -223,11 +224,11 @@ func TestOrderedInstantsRefuseAnotherWidth(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, attr := range []string{
-		store.AttrOnbCreated, store.AttrOnbPromptedAt, store.AttrOnbQueuedAt, store.AttrOnbAdmittedAt,
+		schema.AttrOnbCreated, schema.AttrOnbPromptedAt, schema.AttrOnbQueuedAt, schema.AttrOnbAdmittedAt,
 	} {
 		_, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-			Op: objstore.Update, Entity: store.Onboarding,
-			Key:   objstore.Key{Partition: store.OwnerOnbod, Sort: "telegram:1"},
+			Op: objstore.Update, Entity: schema.Onboarding,
+			Key:   objstore.Key{Partition: schema.OwnerOnbod, Sort: "telegram:1"},
 			Attrs: map[string]string{attr: "2026-01-01"},
 		}})
 		if err == nil {
@@ -245,8 +246,8 @@ func TestOrderedInstantsRefuseAnotherWidth(t *testing.T) {
 // the layout produces — a constant that drifted from the format would refuse
 // every write instead of guarding one.
 func TestOnbodTSWidthMatchesTheLayout(t *testing.T) {
-	if got := len(store.OnbodTS(time.Now())); got != store.OnbodTSWidth {
-		t.Errorf("onbodTS renders %d bytes, declared %d", got, store.OnbodTSWidth)
+	if got := len(schema.OnbodTS(time.Now())); got != schema.OnbodTSWidth {
+		t.Errorf("onbodTS renders %d bytes, declared %d", got, schema.OnbodTSWidth)
 	}
 }
 
@@ -261,9 +262,9 @@ func TestListOnboardingOrdersByCreatedDescending(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	setAdmission(t, s, "telegram:a", map[string]string{store.AttrOnbCreated: "2026-03-01T00:00:00Z"})
-	setAdmission(t, s, "telegram:b", map[string]string{store.AttrOnbCreated: "2026-01-01T00:00:00Z"})
-	setAdmission(t, s, "telegram:c", map[string]string{store.AttrOnbCreated: "2026-02-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:a", map[string]string{schema.AttrOnbCreated: "2026-03-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:b", map[string]string{schema.AttrOnbCreated: "2026-01-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:c", map[string]string{schema.AttrOnbCreated: "2026-02-01T00:00:00Z"})
 
 	rows, err := ListOnboarding(s, "")
 	if err != nil {

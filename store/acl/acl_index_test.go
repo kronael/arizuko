@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -58,11 +59,11 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 	s, raw := storetest.OpenRaw(t)
 	defer s.Close()
 	ctx := t.Context()
-	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.Key{Partition: "migrations", Sort: store.ACLWildcardMigration}}); err != nil {
+	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.Key{Partition: "migrations", Sort: schema.ACLWildcardMigration}}); err != nil {
 		t.Fatal(err)
 	}
-	bad := objstore.Key{Partition: store.OwnerRoutd, Sort: "google:*"}
-	if ok, err := raw.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Put, Entity: store.ACL, Key: bad, Attrs: map[string]string{}}}); err != nil || !ok {
+	bad := objstore.Key{Partition: schema.OwnerRoutd, Sort: "google:*"}
+	if ok, err := raw.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Put, Entity: schema.ACL, Key: bad, Attrs: map[string]string{}}}); err != nil || !ok {
 		t.Fatalf("seed %v %v", ok, err)
 	}
 	if err := MigrateACLWildcard(ctx, s); err == nil {
@@ -74,7 +75,7 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 	}
 	row := aclDefaults(core.ACLRow{Principal: "google:*", Action: "interact", Scope: "demo"})
 	key, _ := aclKey(row)
-	if ok, err := raw.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: store.ACL, Key: bad}, {Op: objstore.Put, Entity: store.ACL, Key: key, Attrs: aclAttrs(row)}}); err != nil || !ok {
+	if ok, err := raw.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: schema.ACL, Key: bad}, {Op: objstore.Put, Entity: schema.ACL, Key: key, Attrs: aclAttrs(row)}}); err != nil || !ok {
 		t.Fatalf("repair %v %v", ok, err)
 	}
 	fault := &aclMigrationFault{Store: s.Obj(), fail: true}
@@ -114,13 +115,13 @@ func TestACLWildcardIndexFailsClosed(t *testing.T) {
 	if err := AddACLRow(s, row, ""); err != nil {
 		t.Fatal(err)
 	}
-	for _, entity := range []string{objstore.IndexEntity, store.ACL} {
+	for _, entity := range []string{objstore.IndexEntity, schema.ACL} {
 		if rows, err := ACLWildcardRows(store.NewOver(aclReadFault{Store: s.Obj(), entity: entity})); !errors.Is(err, errACLRead) || len(rows) != 0 {
 			t.Fatalf("%s rows=%v err=%v", entity, rows, err)
 		}
 	}
 	key, _ := aclKey(row)
-	if ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.ACL, Key: key, Attrs: map[string]string{}, Cond: objstore.Cond{Item: objstore.ItemAbsent}}); err != nil || ok {
+	if ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.ACL, Key: key, Attrs: map[string]string{}, Cond: objstore.Cond{Item: objstore.ItemAbsent}}); err != nil || ok {
 		t.Fatalf("refused write %v %v", ok, err)
 	}
 	rows, err := ACLWildcardRows(s)

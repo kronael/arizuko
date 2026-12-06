@@ -16,9 +16,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -173,7 +173,7 @@ func (s *Server) flushProgress(now time.Time) {
 			return true
 		}
 		tc, ok := turns.TurnContextOf(s.db.Store, turnID)
-		if !ok || !store.IsActiveTurnState(tc.State) || s.callbackClosed(tc) {
+		if !ok || !schema.IsActiveTurnState(tc.State) || s.callbackClosed(tc) {
 			return true
 		}
 		if err := s.publishProgress(tc, progress, now, false); err != nil {
@@ -223,7 +223,7 @@ func (l *Loop) noteParked(folder, chatJID, reply, topic string) {
 }
 
 func (s *Server) updateProgress(tc TurnContext, jid, text string) error {
-	if !store.IsActiveTurnState(tc.State) {
+	if !schema.IsActiveTurnState(tc.State) {
 		return nil
 	}
 	return applyStatus(s.db, s.deliver, tc, jid, turnStatus{phase: "progress", text: strings.TrimSpace(text)})
@@ -241,7 +241,7 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 		if err := turns.SetRunReturned(db.Store, turnID, ""); err != nil {
 			slog.Error("finish turn without status", "turn_id", turnID, "err", err)
 		}
-		if err := turns.SetTurnState(db.Store, turnID, store.TurnDone); err != nil {
+		if err := turns.SetTurnState(db.Store, turnID, schema.TurnDone); err != nil {
 			slog.Error("finish turn without status", "turn_id", turnID, "err", err)
 		}
 		return
@@ -258,7 +258,7 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 	if tc.StatusOwed == "final" || tc.StatusOwed == "stopped" {
 		return
 	}
-	tc.State, tc.StatusOwed = store.TurnDone, "cleared"
+	tc.State, tc.StatusOwed = schema.TurnDone, "cleared"
 	if err := endProgress(db, dl, turnID, end); err != nil {
 		slog.Error("queue status cleanup", "turn_id", turnID, "err", err)
 		return
@@ -555,13 +555,13 @@ func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
 		return nil
 	}
 	status := turnStatus{phase: current.StatusOwed, cause: current.FailureCause, retry: current.RetryCount, at: current.NextAttemptAt, now: l.q.now()}
-	if current.State == store.TurnDone && (status.phase == "waiting" || status.phase == "running") {
+	if current.State == schema.TurnDone && (status.phase == "waiting" || status.phase == "running") {
 		status.phase = "cleared"
 	}
 	if status.cause == "" {
 		status.cause = "Agent could not complete the request"
 	}
-	if current.State == store.TurnRunning && current.AttemptID != "" && current.ProviderFailureAttempt == current.AttemptID {
+	if current.State == schema.TurnRunning && current.AttemptID != "" && current.ProviderFailureAttempt == current.AttemptID {
 		decision := retry.Next(current.RetryCount, retry.Failure{Kind: current.ProviderFailureKind, RetryAt: current.NextAttemptAt}, l.q.now(), time.Time{})
 		status.at = decision.NextAt
 		status.retry++

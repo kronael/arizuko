@@ -12,8 +12,8 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/conformance"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -28,7 +28,7 @@ func TestInviteCRUD(t *testing.T) {
 	if len(token) != 64 {
 		t.Errorf("token len = %d, want 64", len(token))
 	}
-	if inv.Ref != store.TokenRef(token) {
+	if inv.Ref != schema.TokenRef(token) {
 		t.Errorf("Ref = %q, want TokenRef(token)", inv.Ref)
 	}
 	if inv.TargetGlob != "alice/" || inv.IssuedBySub != "github:alice" || inv.MaxUses != 3 || inv.UsedCount != 0 {
@@ -326,13 +326,13 @@ func TestInviteInstantsRefuseAnotherWidth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := inviteKey(store.TokenRef(token))
+	key, err := inviteKey(schema.TokenRef(token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, attr := range []string{store.AttrInvIssuedAt, store.AttrInvExpiresAt} {
+	for _, attr := range []string{schema.AttrInvIssuedAt, schema.AttrInvExpiresAt} {
 		_, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-			Op: objstore.Update, Entity: store.Invites, Key: key,
+			Op: objstore.Update, Entity: schema.Invites, Key: key,
 			Attrs: map[string]string{attr: "2026-01-01"},
 		}})
 		if err == nil {
@@ -367,14 +367,14 @@ func TestAConsistentReadSeesAnInviteMintedUnderIt(t *testing.T) {
 	}
 
 	var mintErr error
-	slipped := conformance.SlipAt(s.Obj(), store.Invites, 1, func() {
+	slipped := conformance.SlipAt(s.Obj(), schema.Invites, 1, func() {
 		_, _, mintErr = CreateInvite(s, "beta", "operator", 1, nil)
 	})
 	seen := -1
-	if _, err := objstore.ReadConsistent(ctx, slipped, store.OwnerScope(store.OwnerOnbod),
+	if _, err := objstore.ReadConsistent(ctx, slipped, schema.OwnerScope(schema.OwnerOnbod),
 		func(ctx context.Context) error {
 			// A retry re-runs this, so what it accumulates it discards first.
-			items, err := slipped.Query(ctx, objstore.Query{Entity: store.Invites, Partition: store.OwnerOnbod})
+			items, err := slipped.Query(ctx, objstore.Query{Entity: schema.Invites, Partition: schema.OwnerOnbod})
 			if err != nil {
 				return err
 			}

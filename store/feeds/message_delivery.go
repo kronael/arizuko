@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -57,20 +58,20 @@ func PutOutboundFailure(ctx context.Context, s *store.Store, m core.Message, fai
 		return retry.Decision{}, err
 	}
 	for _, status := range []string{core.MessageStatusPending, core.MessageStatusFailed} {
-		it, ok, err := s.ItemAt(ctx, store.MessageDelivery, messages.DeliveryKey(status, key))
+		it, ok, err := s.ItemAt(ctx, schema.MessageDelivery, messages.DeliveryKey(status, key))
 		if err != nil {
 			return retry.Decision{}, err
 		}
 		if !ok {
 			continue
 		}
-		count, err := store.ParseCount(it.Attrs[store.AttrDelAttempts])
+		count, err := schema.ParseCount(it.Attrs[schema.AttrDelAttempts])
 		if err != nil {
 			return retry.Decision{}, err
 		}
 		result := retry.Decision{Failures: count, Stop: status == core.MessageStatusFailed}
 		if !result.Stop {
-			result.NextAt, err = store.DeliveryDueAt(it)
+			result.NextAt, err = schema.DeliveryDueAt(it)
 		}
 		return result, err
 	}
@@ -78,7 +79,7 @@ func PutOutboundFailure(ctx context.Context, s *store.Store, m core.Message, fai
 }
 
 func deliveryRetryAttrs(decision retry.Decision) map[string]string {
-	attrs := map[string]string{store.AttrDelAttempts: strconv.Itoa(decision.Failures)}
+	attrs := map[string]string{schema.AttrDelAttempts: strconv.Itoa(decision.Failures)}
 	if decision.Stop {
 		attrs["last_error"] = retry.Notice("Delivery failed", decision)
 	} else {
@@ -113,7 +114,7 @@ func PendingOutbound(ctx context.Context, s *store.Store, now time.Time,
 func pendingFrom(ctx context.Context, s *store.Store, items []objstore.Item) ([]PendingMessage, error) {
 	out := make([]PendingMessage, 0, len(items))
 	for _, it := range items {
-		m, ok, err := messages.MessageBehind(ctx, s, it, store.AttrDelChatJID)
+		m, ok, err := messages.MessageBehind(ctx, s, it, schema.AttrDelChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -123,11 +124,11 @@ func pendingFrom(ctx context.Context, s *store.Store, items []objstore.Item) ([]
 		if m.StatusRevision > 0 && it.Attrs["revision"] != strconv.Itoa(m.StatusRevision) {
 			continue
 		}
-		n, err := store.ParseCount(it.Attrs[store.AttrDelAttempts])
+		n, err := schema.ParseCount(it.Attrs[schema.AttrDelAttempts])
 		if err != nil {
 			return nil, fmt.Errorf("%s's attempt count: %w", it.Key.Sort, err)
 		}
-		due, err := store.DeliveryDueAt(it)
+		due, err := schema.DeliveryDueAt(it)
 		if err != nil {
 			return nil, err
 		}
@@ -151,13 +152,13 @@ func MarkDelivered(ctx context.Context, s *store.Store, m core.Message, platform
 		return err
 	}
 	writes := []objstore.Write{{
-		Op: objstore.Delete, Entity: store.MessageDelivery,
+		Op: objstore.Delete, Entity: schema.MessageDelivery,
 		Key: messages.DeliveryKey(core.MessageStatusPending, key),
-	}, {Op: objstore.Delete, Entity: store.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusFailed, key)}}
+	}, {Op: objstore.Delete, Entity: schema.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusFailed, key)}}
 	if platformID != "" {
 		writes = append(writes, objstore.Write{
-			Op: objstore.Update, Entity: store.Messages, Key: key,
-			Attrs: map[string]string{store.AttrMsgPlatformID: platformID},
+			Op: objstore.Update, Entity: schema.Messages, Key: key,
+			Attrs: map[string]string{schema.AttrMsgPlatformID: platformID},
 		})
 	}
 	return s.WriteEntities(ctx, nil, writes...)
@@ -195,10 +196,10 @@ func transitionDelivery(ctx context.Context, s *store.Store, pending PendingMess
 		delete(attrs, "last_error")
 	}
 	cond := objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision])}}
-	write := objstore.Write{Op: objstore.Update, Entity: store.MessageDelivery, Key: it.Key, Attrs: attrs, Remove: []string{"last_error"}, Cond: cond}
+	write := objstore.Write{Op: objstore.Update, Entity: schema.MessageDelivery, Key: it.Key, Attrs: attrs, Remove: []string{"last_error"}, Cond: cond}
 	writes := []objstore.Write{write}
 	if decision.Stop {
-		writes[0] = objstore.Write{Op: objstore.Delete, Entity: store.MessageDelivery, Key: it.Key, Cond: cond}
+		writes[0] = objstore.Write{Op: objstore.Delete, Entity: schema.MessageDelivery, Key: it.Key, Cond: cond}
 		write.Op = objstore.Put
 		write.Key.Partition = core.MessageStatusFailed
 		write.Remove = nil
@@ -220,7 +221,7 @@ func DeadLetters(ctx context.Context, s *store.Store, folder string, limit int) 
 		limit = 50
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.MessageDelivery, Partition: core.MessageStatusFailed, Descending: true,
+		Entity: schema.MessageDelivery, Partition: core.MessageStatusFailed, Descending: true,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the dead letters: %w", err)
@@ -230,7 +231,7 @@ func DeadLetters(ctx context.Context, s *store.Store, folder string, limit int) 
 		if len(out) >= limit {
 			break
 		}
-		m, ok, err := messages.MessageBehind(ctx, s, it, store.AttrDelChatJID)
+		m, ok, err := messages.MessageBehind(ctx, s, it, schema.AttrDelChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -243,13 +244,13 @@ func DeadLetters(ctx context.Context, s *store.Store, folder string, limit int) 
 		if m.StatusRevision > 0 && it.Attrs["revision"] != strconv.Itoa(m.StatusRevision) {
 			continue
 		}
-		n, err := store.ParseCount(it.Attrs[store.AttrDelAttempts])
+		n, err := schema.ParseCount(it.Attrs[schema.AttrDelAttempts])
 		if err != nil {
 			return nil, fmt.Errorf("%s's attempt count: %w", it.Key.Sort, err)
 		}
 		var due time.Time
 		if it.Attrs["next_attempt_at"] != "" {
-			due, err = store.DeliveryDueAt(it)
+			due, err = schema.DeliveryDueAt(it)
 			if err != nil {
 				return nil, err
 			}
@@ -272,16 +273,16 @@ func DeadLetterByID(ctx context.Context, s *store.Store, id string) (core.Messag
 		return core.Message{}, false
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.MessageDelivery, Partition: core.MessageStatusFailed,
+		Entity: schema.MessageDelivery, Partition: core.MessageStatusFailed,
 	})
 	if err != nil {
 		return core.Message{}, false
 	}
 	for _, it := range items {
-		if _, got, ok := store.MsgCoord(it.Key.Sort); !ok || got != id {
+		if _, got, ok := schema.MsgCoord(it.Key.Sort); !ok || got != id {
 			continue
 		}
-		m, found, err := messages.MessageBehind(ctx, s, it, store.AttrDelChatJID)
+		m, found, err := messages.MessageBehind(ctx, s, it, schema.AttrDelChatJID)
 		if err != nil || !found {
 			return core.Message{}, false
 		}
@@ -301,9 +302,9 @@ func ReplayDeadLetter(ctx context.Context, s *store.Store, m core.Message) (bool
 	}
 	checks := []objstore.Check{}
 	if m.StatusRevision > 0 {
-		checks = append(checks, objstore.Check{Entity: store.Messages, Key: key, Cond: statusRevisionGuard(m)})
+		checks = append(checks, objstore.Check{Entity: schema.Messages, Key: key, Cond: statusRevisionGuard(m)})
 	}
-	failed, exists, err := s.ItemAt(ctx, store.MessageDelivery, messages.DeliveryKey(core.MessageStatusFailed, key))
+	failed, exists, err := s.ItemAt(ctx, schema.MessageDelivery, messages.DeliveryKey(core.MessageStatusFailed, key))
 	if err != nil || !exists {
 		return false, err
 	}
@@ -316,15 +317,15 @@ func ReplayDeadLetter(ctx context.Context, s *store.Store, m core.Message) (bool
 			return false, fmt.Errorf("outbound message has expired")
 		}
 	}
-	attrs := store.StatusDeliveryAttrs(m)
+	attrs := schema.StatusDeliveryAttrs(m)
 	attrs["next_attempt_at"] = core.NowTS()
-	store.SetAttr(attrs, "expires_at", failed.Attrs["expires_at"])
+	schema.SetAttr(attrs, "expires_at", failed.Attrs["expires_at"])
 	return s.TryWriteEntities(ctx, checks,
-		objstore.Write{Op: objstore.Delete, Entity: store.MessageDelivery,
+		objstore.Write{Op: objstore.Delete, Entity: schema.MessageDelivery,
 			Key: messages.DeliveryKey(core.MessageStatusFailed, key),
 			Cond: objstore.Cond{Item: objstore.ItemPresent,
 				Where: []objstore.Cmp{tasks.AttrIs(objstore.IndexRevision, failed.Attrs[objstore.IndexRevision])}}},
-		objstore.Write{Op: objstore.Put, Entity: store.MessageDelivery,
+		objstore.Write{Op: objstore.Put, Entity: schema.MessageDelivery,
 			Key:   messages.DeliveryKey(core.MessageStatusPending, key),
 			Attrs: attrs})
 }
@@ -355,7 +356,7 @@ func QueueStatus(ctx context.Context, s *store.Store, m core.Message, content, p
 		return err
 	}
 	guard := statusRevisionGuard(m)
-	platform := objstore.Cmp{Attr: store.AttrMsgPlatformID, Op: objstore.Eq, Value: m.PlatformID}
+	platform := objstore.Cmp{Attr: schema.AttrMsgPlatformID, Op: objstore.Eq, Value: m.PlatformID}
 	if m.PlatformID == "" {
 		platform.Op = objstore.Absent
 	}
@@ -367,11 +368,11 @@ func QueueStatus(ctx context.Context, s *store.Store, m core.Message, content, p
 		attrs["status_send_key"] = m.ID + "-" + strconv.Itoa(next.StatusRevision)
 	}
 	return s.WriteEntities(ctx, nil,
-		objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: key,
+		objstore.Write{Op: objstore.Update, Entity: schema.Messages, Key: key,
 			Attrs: attrs, Cond: guard},
-		objstore.Write{Op: objstore.Update, Entity: store.MessageActivity, Key: store.ActivityKey(key), Attrs: map[string]string{store.AttrActPreview: messages.TruncateRunes(content, store.ActivityPreviewChars)}},
-		objstore.Write{Op: objstore.Delete, Entity: store.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusFailed, key)},
-		objstore.Write{Op: objstore.Put, Entity: store.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusPending, key), Attrs: store.StatusDeliveryAttrs(next)})
+		objstore.Write{Op: objstore.Update, Entity: schema.MessageActivity, Key: schema.ActivityKey(key), Attrs: map[string]string{schema.AttrActPreview: messages.TruncateRunes(content, schema.ActivityPreviewChars)}},
+		objstore.Write{Op: objstore.Delete, Entity: schema.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusFailed, key)},
+		objstore.Write{Op: objstore.Put, Entity: schema.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusPending, key), Attrs: schema.StatusDeliveryAttrs(next)})
 }
 
 func ackStatus(ctx context.Context, s *store.Store, m core.Message, platformID string) error {
@@ -380,27 +381,27 @@ func ackStatus(ctx context.Context, s *store.Store, m core.Message, platformID s
 		return err
 	}
 	for {
-		it, exists, err := s.ItemAt(ctx, store.Messages, key)
+		it, exists, err := s.ItemAt(ctx, schema.Messages, key)
 		if err != nil || !exists {
 			return err
 		}
 		current := messages.MessageFrom(it)
-		writes := []objstore.Write{{Op: objstore.Update, Entity: store.Messages, Key: key, Cond: statusRevisionGuard(current)}}
+		writes := []objstore.Write{{Op: objstore.Update, Entity: schema.Messages, Key: key, Cond: statusRevisionGuard(current)}}
 		if current.StatusPhase == "cleared" && current.StatusRevision == m.StatusRevision {
-			writes[0].Remove = []string{store.AttrMsgPlatformID}
+			writes[0].Remove = []string{schema.AttrMsgPlatformID}
 		}
 		if platformID != "" {
-			writes[0].Attrs = map[string]string{store.AttrMsgPlatformID: platformID}
+			writes[0].Attrs = map[string]string{schema.AttrMsgPlatformID: platformID}
 		}
 		if current.StatusRevision != m.StatusRevision {
 			if m.PlatformID != "" || platformID == "" {
 				return nil
 			}
 			current.PlatformID = platformID
-			writes = append(writes, objstore.Write{Op: objstore.Put, Entity: store.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusPending, key), Attrs: store.StatusDeliveryAttrs(current)})
+			writes = append(writes, objstore.Write{Op: objstore.Put, Entity: schema.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusPending, key), Attrs: schema.StatusDeliveryAttrs(current)})
 		} else {
-			writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: store.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusPending, key)},
-				objstore.Write{Op: objstore.Delete, Entity: store.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusFailed, key)})
+			writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: schema.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusPending, key)},
+				objstore.Write{Op: objstore.Delete, Entity: schema.MessageDelivery, Key: messages.DeliveryKey(core.MessageStatusFailed, key)})
 		}
 		ok, err := s.TryWriteEntities(ctx, nil, writes...)
 		if err != nil || ok {
@@ -429,7 +430,7 @@ func PendingDelivery(ctx context.Context, s *store.Store, m core.Message) (Pendi
 	if err != nil {
 		return PendingMessage{}, false, err
 	}
-	it, ok, err := s.ItemAt(ctx, store.MessageDelivery, messages.DeliveryKey(core.MessageStatusPending, key))
+	it, ok, err := s.ItemAt(ctx, schema.MessageDelivery, messages.DeliveryKey(core.MessageStatusPending, key))
 	if err != nil || !ok {
 		return PendingMessage{}, ok, err
 	}

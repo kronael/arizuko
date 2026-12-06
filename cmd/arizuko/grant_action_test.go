@@ -9,9 +9,9 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // TestGrantActionReachesEgress pins the gap migration 0023 opened. It removed the
@@ -69,10 +69,10 @@ func TestGrantRejectsUnknownAction(t *testing.T) {
 func TestUngrantRemovesAStoredRowOutsideTheVocabulary(t *testing.T) {
 	s := newMem(t)
 	row := core.ACLRow{Principal: "folder:coach", Scope: "coach", Action: "codex"}
-	sort := strings.Join([]string{row.Principal, row.Action, row.Scope, "", "", acl.EffectAllow}, store.KeySep)
+	sort := strings.Join([]string{row.Principal, row.Action, row.Scope, "", "", acl.EffectAllow}, schema.KeySep)
 	if err := s.WriteEntities(t.Context(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.ACL,
-		Key:  objstore.Key{Partition: store.OwnerRoutd, Sort: sort},
+		Op: objstore.Merge, Entity: schema.ACL,
+		Key:  objstore.Key{Partition: schema.OwnerRoutd, Sort: sort},
 		Init: map[string]string{"grant_option": "0"},
 	}); err != nil {
 		t.Fatalf("seed the legacy row: %v", err)

@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -19,7 +20,7 @@ import (
 func secretUses(t *testing.T, s *store.Store) []objstore.Item {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.SecretUseLog, Partition: secretUsePartition,
+		Entity: schema.SecretUseLog, Partition: secretUsePartition,
 	})
 	if err != nil {
 		t.Fatalf("read the secret uses: %v", err)
@@ -76,10 +77,10 @@ func TestLogSecretUse_TheIDCarriesTheInstant(t *testing.T) {
 		t.Fatalf("recorded %d uses, want 1", len(items))
 	}
 	id := items[0].Key.Sort
-	if len(id) != store.SecretUseIDWidth {
-		t.Fatalf("id %q is %d bytes, want %d", id, len(id), store.SecretUseIDWidth)
+	if len(id) != schema.SecretUseIDWidth {
+		t.Fatalf("id %q is %d bytes, want %d", id, len(id), schema.SecretUseIDWidth)
 	}
-	if got := id[:store.TsWidth]; got != core.TS(ts) {
+	if got := id[:schema.TsWidth]; got != core.TS(ts) {
 		t.Errorf("id carries the instant %q, want %q", got, core.TS(ts))
 	}
 	if _, stored := items[0].Attrs["ts"]; stored {
@@ -158,7 +159,7 @@ func TestLogSecretUse_AutoTimestamp(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("recorded %d uses, want 1", len(items))
 	}
-	if _, err := time.Parse(time.RFC3339Nano, items[0].Key.Sort[:store.TsWidth]); err != nil {
+	if _, err := time.Parse(time.RFC3339Nano, items[0].Key.Sort[:schema.TsWidth]); err != nil {
 		t.Errorf("the id's instant is not a time: %q (%v)", items[0].Key.Sort, err)
 	}
 }

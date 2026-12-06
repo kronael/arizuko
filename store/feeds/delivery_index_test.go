@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -189,7 +190,7 @@ func TestOutboundStaleSnapshotDoesNotReplaceDelivery(t *testing.T) {
 	}
 	stale := pendingForTest(t, s, m)
 	due := time.Now().Add(3 * time.Hour).UTC().Truncate(time.Millisecond)
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.MessageDelivery, Key: stale.observed.Key, Attrs: map[string]string{"next_attempt_at": core.TS(due)}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.MessageDelivery, Key: stale.observed.Key, Attrs: map[string]string{"next_attempt_at": core.TS(due)}}); err != nil {
 		t.Fatal(err)
 	}
 	if n, dead, err := RecordDeliveryFailure(t.Context(), s, stale, retry.Failure{Kind: "permanent"}); err != nil || n != 0 || dead {
@@ -269,7 +270,7 @@ func TestFirstOutboundFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, messages.DeliveryKey(core.MessageStatusFailed, key))
+	item, ok, err := s.ItemAt(t.Context(), schema.MessageDelivery, messages.DeliveryKey(core.MessageStatusFailed, key))
 	if err != nil || !ok || item.Attrs["next_attempt_at"] != "" {
 		t.Fatalf("terminal item=%+v ok=%v err=%v", item, ok, err)
 	}
@@ -297,7 +298,7 @@ func TestPutMessage_OwesNoDelivery(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if n := storetest.CountItems(t, s, store.MessageDelivery, core.MessageStatusPending); n != 0 {
+	if n := storetest.CountItems(t, s, schema.MessageDelivery, core.MessageStatusPending); n != 0 {
 		t.Errorf("pending after a plain append = %d, want 0 (sent is the absence)", n)
 	}
 	dead, err := DeadLetters(ctx, s, "", 10)

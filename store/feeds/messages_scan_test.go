@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -53,7 +54,7 @@ func drained(t *testing.T, scan scanner) [][]string {
 		}
 		var ids []string
 		for _, row := range rows {
-			_, id, _ := store.MsgCoord(row.Sort)
+			_, id, _ := schema.MsgCoord(row.Sort)
 			if row.Content != "body "+id {
 				t.Errorf("row %s carries content %q", id, row.Content)
 			}

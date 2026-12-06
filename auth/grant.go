@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type Ask struct{ Action, Scope string }
@@ -27,7 +28,7 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 	if s == nil || (granter.Principal == "" && granter.Route == "") {
 		return "", ErrGrantRefused
 	}
-	return objstore.ReadConsistent(context.Background(), s.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
+	return objstore.ReadConsistent(context.Background(), s.Obj(), schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error {
 		p, err := readPolicy(s, granter)
 		if err != nil {
 			return err

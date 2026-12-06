@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/proxycfg"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // syncProxydRoutes writes the route table this generate run decided on into
@@ -68,7 +69,7 @@ func cmdProxyConfig(args []string) {
 		usage(err, "arizuko proxy-config [-i instance] [--listen :8080] [--forward-auth host:port]")
 	}
 	mustInstanceDir(fs.Arg(0))
-	st := mustOpen(store.OwnerRoutd)
+	st := mustOpen(schema.OwnerRoutd)
 	defer func() { _ = st.Close() }()
 	rows, err := ingress.AllProxydRoutes(st)
 	if err != nil {

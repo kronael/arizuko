@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // pairingFixture registers folder, routes `match` to it, and delegates the mint.
@@ -91,7 +92,7 @@ func TestPairingMint_RoutedJID(t *testing.T) {
 	}
 	owner, kind := items[0].Attrs["owner_folder"], items[0].Attrs["kind"]
 	if items[0].Attrs["jid"] != "telegram:user/42" || owner != "hq" ||
-		kind != store.RouteTokenKindPair {
+		kind != schema.RouteTokenKindPair {
 		t.Errorf("item = %v, want jid telegram:user/42, owner hq, kind pair", items[0].Attrs)
 	}
 }
@@ -233,7 +234,7 @@ func TestIssuedURLsNotDoubleSchemed(t *testing.T) {
 func tokenItems(t *testing.T, db *DB) []objstore.Item {
 	t.Helper()
 	items, err := db.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.RouteTokens, Partition: store.OwnerRoutd,
+		Entity: schema.RouteTokens, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatalf("read route tokens: %v", err)
@@ -318,7 +319,7 @@ func TestPairingMintRequiresInboundSender(t *testing.T) {
 		if _, e := callToolText(t, sock, "issue_pairing_link", map[string]any{"jid": sender, "sender": sender}); e == "" {
 			t.Errorf("pairing accepted unattested sender %s", sender)
 		}
-		if err := acl.PutMembership(db.Store, sender, "github:alice", store.PairingAddedBy); err != nil {
+		if err := acl.PutMembership(db.Store, sender, "github:alice", schema.PairingAddedBy); err != nil {
 			t.Fatal(err)
 		}
 	}

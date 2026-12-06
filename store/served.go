@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // Handle dials the server for one owner's tables. It MAKES nothing: the owner
@@ -19,7 +20,7 @@ func Handle(owner string) (*dynstore.Store, error) {
 // its own package's (extra), its counters, its version marker and its audit
 // record. Asking twice is a no-op.
 func PrepareOwner(ctx context.Context, d Driver, owner string, extra ...string) error {
-	entities := append([]string{}, EntitiesByOwner[owner]...)
+	entities := append([]string{}, schema.EntitiesByOwner[owner]...)
 	entities = append(entities, extra...)
 	if len(entities) == 0 {
 		return fmt.Errorf("store: %q serves no entities, so there is nothing to prepare", owner)
@@ -30,7 +31,7 @@ func PrepareOwner(ctx context.Context, d Driver, owner string, extra ...string) 
 	return audit.EnsureEntities(ctx, d)
 }
 
-var ownerProbes = map[string]string{OwnerRoutd: ACL, OwnerOnbod: Invites}
+var ownerProbes = map[string]string{schema.OwnerRoutd: schema.ACL, schema.OwnerOnbod: schema.Invites}
 
 // OpenOwner answers the store one owner's tables live in, for a daemon that
 // only READS another owner's tables. It makes nothing: a reader that created
@@ -97,7 +98,7 @@ func TestOwner(owner string, extra ...string) (*dynstore.Store, func() error, er
 		return nil, nil, err
 	}
 	err = PrepareOwner(context.Background(), h, owner, extra...)
-	if err == nil && owner == OwnerRoutd {
+	if err == nil && owner == schema.OwnerRoutd {
 		err = markACLWildcard(context.Background(), h)
 	}
 	if err != nil {
@@ -112,16 +113,16 @@ func TestOwner(owner string, extra ...string) (*dynstore.Store, func() error, er
 // markACLWildcard writes the ACL wildcard migration's marker into a fresh
 // namespace, which holds no ACL row to validate.
 func markACLWildcard(ctx context.Context, h objstore.Store) error {
-	return objstore.Reindex(ctx, NewOver(h).Obj(), ACLWildcardMigration,
-		[]objstore.Query{{Entity: ACL, Partition: OwnerRoutd}})
+	return objstore.Reindex(ctx, NewOver(h).Obj(), schema.ACLWildcardMigration,
+		[]objstore.Query{{Entity: schema.ACL, Partition: schema.OwnerRoutd}})
 }
 
 // owners is the registry every door validates against.
 var owners = map[string]bool{
-	OwnerAuthd: true,
-	OwnerOnbod: true,
-	OwnerRoutd: true,
-	OwnerRuned: true,
+	schema.OwnerAuthd: true,
+	schema.OwnerOnbod: true,
+	schema.OwnerRoutd: true,
+	schema.OwnerRuned: true,
 }
 
 // mustOwner panics on an unregistered owner: a miss is a programming error,

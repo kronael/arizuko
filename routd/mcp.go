@@ -21,7 +21,6 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
@@ -29,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
@@ -444,7 +444,7 @@ func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) 
 	if !ok {
 		return ipc.TurnStatusAck{}, fmt.Errorf("no turn context for turn_id")
 	}
-	if s.callbackClosed(tc) || !store.IsActiveTurnState(tc.State) {
+	if s.callbackClosed(tc) || !schema.IsActiveTurnState(tc.State) {
 		return ipc.TurnStatusAck{}, nil
 	}
 	if status.SessionID != "" {

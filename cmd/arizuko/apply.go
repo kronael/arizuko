@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func subsystemOrder() []string {
@@ -21,8 +22,8 @@ func subsystemOrder() []string {
 
 func openSubsystemStores() map[string]*store.Store {
 	return map[string]*store.Store{
-		resreg.SubsystemRoutd: mustOpen(store.OwnerRoutd),
-		resreg.SubsystemOnbod: mustOpen(store.OwnerOnbod),
+		resreg.SubsystemRoutd: mustOpen(schema.OwnerRoutd),
+		resreg.SubsystemOnbod: mustOpen(schema.OwnerOnbod),
 	}
 }
 

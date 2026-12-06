@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 const (
@@ -44,11 +45,11 @@ func aclKey(r core.ACLRow) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("acl row carries principal=%q action=%q scope=%q; "+
 			"a grant with an empty one of those names nothing", r.Principal, r.Action, r.Scope)
 	}
-	return store.RoutdKey("acl row", aclKeyFields, r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect)
+	return schema.RoutdKey("acl row", aclKeyFields, r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect)
 }
 
 func aclRowFrom(it objstore.Item) (core.ACLRow, error) {
-	parts := strings.Split(it.Key.Sort, store.KeySep)
+	parts := strings.Split(it.Key.Sort, schema.KeySep)
 	if len(parts) != 6 {
 		return core.ACLRow{}, fmt.Errorf("acl item %q splits into %d parts and its "+
 			"coordinate (%s) has 6", it.Key.Sort, len(parts), aclKeyFields)
@@ -75,8 +76,8 @@ func aclAttrs(r core.ACLRow) map[string]string {
 	if r.GrantOption {
 		attrs[attrACLGrantOption] = "1"
 	}
-	store.SetAttr(attrs, attrACLGrantedBy, r.GrantedBy)
-	store.SetAttr(attrs, attrACLGrantedAt, r.GrantedAt)
+	schema.SetAttr(attrs, attrACLGrantedBy, r.GrantedBy)
+	schema.SetAttr(attrs, attrACLGrantedAt, r.GrantedAt)
 	return attrs
 }
 
@@ -159,7 +160,7 @@ func aclPut(r core.ACLRow) (objstore.Write, error) {
 	}
 
 	return objstore.Write{
-		Op: objstore.Merge, Entity: store.ACL, Key: key, Init: aclAttrs(r),
+		Op: objstore.Merge, Entity: schema.ACL, Key: key, Init: aclAttrs(r),
 	}, nil
 }
 
@@ -270,7 +271,7 @@ func RemoveACLRow(s *store.Store, row core.ACLRow, v objstore.Version) error {
 	}
 	_, rec := audit.WriteFor(ev)
 	ws := &store.WriteSet{}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.ACL, Key: key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: schema.ACL, Key: key})
 	ws.Prove(v)
 	return s.Apply(context.Background(), ws, rec)
 }
@@ -308,7 +309,7 @@ func aclRows(who string, items []objstore.Item) ([]core.ACLRow, error) {
 }
 
 func aclAll(s *store.Store, who string) ([]core.ACLRow, error) {
-	return aclItems(s, who, objstore.Query{Entity: store.ACL, Partition: store.OwnerRoutd})
+	return aclItems(s, who, objstore.Query{Entity: schema.ACL, Partition: schema.OwnerRoutd})
 }
 
 // ACLRowsFor returns rows whose principal EXACTLY matches any element of
@@ -322,8 +323,8 @@ func ACLRowsFor(s *store.Store, principals []string) ([]core.ACLRow, error) {
 	var out []core.ACLRow
 	for _, p := range principals {
 		rows, err := aclItems(s, "read rows for principals", objstore.Query{
-			Entity: store.ACL, Partition: store.OwnerRoutd,
-			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: p + store.KeySep},
+			Entity: schema.ACL, Partition: schema.OwnerRoutd,
+			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: p + schema.KeySep},
 		})
 		if err != nil {
 			return nil, err
@@ -357,8 +358,8 @@ func ACLWildcardRows(s *store.Store) ([]core.ACLRow, error) {
 func aclOrder(rows []core.ACLRow) {
 	slices.SortFunc(rows, func(a, b core.ACLRow) int {
 		return strings.Compare(
-			strings.Join([]string{a.Principal, a.Action, a.Scope, a.Params, a.Predicate, a.Effect}, store.KeySep),
-			strings.Join([]string{b.Principal, b.Action, b.Scope, b.Params, b.Predicate, b.Effect}, store.KeySep))
+			strings.Join([]string{a.Principal, a.Action, a.Scope, a.Params, a.Predicate, a.Effect}, schema.KeySep),
+			strings.Join([]string{b.Principal, b.Action, b.Scope, b.Params, b.Predicate, b.Effect}, schema.KeySep))
 	})
 }
 
@@ -385,7 +386,7 @@ func RemoveACLRowInto(s *store.Store, ws *store.WriteSet, row core.ACLRow, refus
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: store.ACL, Key: key,
+		Op: objstore.Delete, Entity: schema.ACL, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }
@@ -394,11 +395,11 @@ func RemoveACLRowInto(s *store.Store, ws *store.WriteSet, row core.ACLRow, refus
 // itself done while a row's coordinate does not parse. routd runs it after
 // MigrateStateIndexes.
 func MigrateACLWildcard(ctx context.Context, s *store.Store) error {
-	marker := objstore.Key{Partition: "migrations", Sort: store.ACLWildcardMigration}
+	marker := objstore.Key{Partition: "migrations", Sort: schema.ACLWildcardMigration}
 	if _, done, err := s.ItemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
 		return err
 	}
-	q := objstore.Query{Entity: store.ACL, Partition: store.OwnerRoutd}
+	q := objstore.Query{Entity: schema.ACL, Partition: schema.OwnerRoutd}
 	items, err := s.Obj().Query(ctx, q)
 	if err != nil {
 		return err

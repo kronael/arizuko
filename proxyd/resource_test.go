@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -340,7 +341,7 @@ func jsonOf(v any) string {
 func TestRoutesResource_ReadStoreError(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
 	rr := newRoutesResource(st, nil)
-	testutils.BreakStore(t, st, store.ProxydRoutes, store.WebRoutes)
+	testutils.BreakStore(t, st, schema.ProxydRoutes, schema.WebRoutes)
 	if routes, err := rr.readRoutes(); err == nil || routes != nil {
 		t.Errorf("readRoutes on DB error = %+v, want nil", routes)
 	}

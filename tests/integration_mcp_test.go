@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -272,7 +273,7 @@ func TestMCP_InviteTools(t *testing.T) {
 		if err != nil || len(invs) != 1 {
 			t.Fatalf("invite not persisted: invs=%+v err=%v", invs, err)
 		}
-		if invs[0].Ref != store.TokenRef(token) {
+		if invs[0].Ref != schema.TokenRef(token) {
 			t.Fatalf("persisted ref %q != TokenRef(created token)", invs[0].Ref)
 		}
 	})
@@ -281,7 +282,7 @@ func TestMCP_InviteTools(t *testing.T) {
 	// create and is not readable back on any surface.
 	t.Run("invite_list", func(t *testing.T) {
 		res := h.call(t, "invite_list", nil)
-		if !contentContains(res, store.TokenRef(token)) {
+		if !contentContains(res, schema.TokenRef(token)) {
 			t.Fatalf("invite_list missing created invite ref: %v", res.Content)
 		}
 		if contentContains(res, token) {
@@ -290,7 +291,7 @@ func TestMCP_InviteTools(t *testing.T) {
 	})
 
 	t.Run("invite_revoke", func(t *testing.T) {
-		h.call(t, "invite_revoke", map[string]any{"ref": store.TokenRef(token)})
+		h.call(t, "invite_revoke", map[string]any{"ref": schema.TokenRef(token)})
 		invs, _ := invites.ListInvites(h.S, "agent:hq")
 		if len(invs) != 0 {
 			t.Fatalf("invite still present after revoke: %+v", invs)

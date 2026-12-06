@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 type routesResource struct {
@@ -45,7 +46,7 @@ func (rr *routesResource) readRoutes() ([]ingress.ProxydRoute, error) {
 	}
 	var routes []ingress.ProxydRoute
 	_, err := objstore.ReadConsistent(context.Background(), rr.st.Obj(),
-		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
+		schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error {
 			var err error
 			routes, err = ingress.AllProxydRoutes(rr.st)
 			return err
@@ -67,7 +68,7 @@ func (rr *routesResource) readWebRoutes() ([]ingress.WebRoute, error) {
 	}
 	var routes []ingress.WebRoute
 	_, err := objstore.ReadConsistent(context.Background(), rr.st.Obj(),
-		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
+		schema.OwnerScope(schema.OwnerRoutd), func(context.Context) error {
 			var err error
 			routes, err = ingress.AllWebRoutes(rr.st)
 			return err

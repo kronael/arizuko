@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"golang.org/x/sys/unix"
 )
 
@@ -67,9 +68,9 @@ func TestGroupRenameOriginalCoordinates(t *testing.T) {
 func TestGroupRenameDeferredMessageKeys(t *testing.T) {
 	mapping := renameTestMap(t)
 	before := objstore.Item{Key: objstore.Key{Partition: "routd", Sort: "turn"}, Attrs: map[string]string{
-		"state": store.TurnPendingRetry, "next_attempt_at": "2026-01-01T01:00:00Z", "folder": "main", "input_keys": `[{"Partition":"web:main","Sort":"one"}]`, "ambient_keys": `[{"Partition":"web:main/main","Sort":"two"}]`,
+		"state": schema.TurnPendingRetry, "next_attempt_at": "2026-01-01T01:00:00Z", "folder": "main", "input_keys": `[{"Partition":"web:main","Sort":"one"}]`, "ambient_keys": `[{"Partition":"web:main/main","Sort":"two"}]`,
 	}}
-	after, err := mapping.row(store.OwnerRoutd, store.TurnContexts, before, "")
+	after, err := mapping.row(schema.OwnerRoutd, schema.TurnContexts, before, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,37 +84,37 @@ func TestGroupRenameDeferredMessageKeys(t *testing.T) {
 
 func TestGroupRenameClassifiedRows(t *testing.T) {
 	mapping := renameTestMap(t)
-	sep := store.KeySep
+	sep := schema.KeySep
 	fixtures := []struct {
 		owner, entity, partition, sort, nextPartition, nextSort string
 		attrs, want                                             map[string]string
 	}{
-		{"routd", store.Groups, "routd", "main/main", "routd", "sloth/discord", map[string]string{"added_at": "unchanged", "config": `{"model":"main-model"}`}, nil},
-		{"routd", store.ACL, "routd", strings.Join([]string{"main", "mcp:*", "main/*", "", "", "allow"}, sep), "routd", strings.Join([]string{"main", "mcp:*", "sloth/*", "", "", "allow"}, sep), map[string]string{"granted_by": "agent:main", "grant_option": "1"}, nil},
-		{"routd", store.ACLMembership, "routd", "discord:12" + sep + "main/main", "routd", "discord:12" + sep + "main/main", nil, nil},
-		{"routd", store.Routes, "routd", "0000000001" + sep + "main/main?observe" + sep + "chat_jid=web:main/main verb=mention", "routd", "0000000001" + sep + "sloth/discord?observe" + sep + "chat_jid=web:sloth/discord verb=mention", map[string]string{"id": "33", "added_by": "main"}, nil},
-		{"routd", store.Secrets, "routd", "folder" + sep + "main/*" + sep + "TOKEN", "routd", "folder" + sep + "sloth/*" + sep + "TOKEN", map[string]string{"value": "sealed-main-secret", "refresh_val": "sealed-refresh-main", "provider": "github", "scope_list": "repo"}, nil},
-		{"routd", store.NetworkRules, "routd", "main/trading" + sep + "api.example.com", "routd", "sloth/trading" + sep + "api.example.com", nil, nil},
-		{"routd", store.InstalledPackages, "routd", "main" + sep + "main-package", "routd", "sloth" + sep + "main-package", map[string]string{"revision": "main"}, nil},
-		{"routd", store.Sessions, "routd", "main/main" + sep + "main-topic", "routd", "sloth/discord" + sep + "main-topic", map[string]string{"session_id": "main-session", "observed_cursor": "main-cursor", "parent_topic": "main-parent"}, nil},
-		{"routd", store.Chats, "routd", "local:main", "routd", "local:main", map[string]string{"sticky_group": "main/main", "agent_cursor": "main-cursor"}, map[string]string{"sticky_group": "sloth/discord", "agent_cursor": "main-cursor"}},
-		{"routd", store.ChatReplyState, "routd", "web:main/main" + sep + "topic", "routd", "web:sloth/discord" + sep + "topic", map[string]string{"engaged_folder": "main/main", "last_reply_id": "main"}, map[string]string{"engaged_folder": "sloth/discord", "last_reply_id": "main"}},
-		{"routd", store.SystemMessages, "routd", "main" + sep + "instant", "routd", "sloth" + sep + "instant", map[string]string{"body": "main/trading event"}, nil},
-		{"routd", store.TurnResults, "routd", "main/main" + sep + "main-turn", "routd", "sloth/discord" + sep + "main-turn", nil, nil},
-		{"routd", store.GroupWatchers, "routd", "other" + sep + "main/main", "routd", "other" + sep + "sloth/discord", nil, nil},
-		{"routd", store.Messages, "local:main", "instant" + sep + "main-message", "local:main", "instant" + sep + "main-message", map[string]string{"routed_to": "main/main", "sender": "main", "content": "main/main stays in history", "turn_id": "main-turn"}, map[string]string{"routed_to": "sloth/discord", "sender": "main", "content": "main/main stays in history", "turn_id": "main-turn"}},
-		{"routd", store.MessageFolders, "local:main", "main-id", "local:main", "main-id", map[string]string{"chat_jid": "web:main", "sender": "main/main"}, map[string]string{"chat_jid": "web:sloth", "sender": "main/main"}},
+		{"routd", schema.Groups, "routd", "main/main", "routd", "sloth/discord", map[string]string{"added_at": "unchanged", "config": `{"model":"main-model"}`}, nil},
+		{"routd", schema.ACL, "routd", strings.Join([]string{"main", "mcp:*", "main/*", "", "", "allow"}, sep), "routd", strings.Join([]string{"main", "mcp:*", "sloth/*", "", "", "allow"}, sep), map[string]string{"granted_by": "agent:main", "grant_option": "1"}, nil},
+		{"routd", schema.ACLMembership, "routd", "discord:12" + sep + "main/main", "routd", "discord:12" + sep + "main/main", nil, nil},
+		{"routd", schema.Routes, "routd", "0000000001" + sep + "main/main?observe" + sep + "chat_jid=web:main/main verb=mention", "routd", "0000000001" + sep + "sloth/discord?observe" + sep + "chat_jid=web:sloth/discord verb=mention", map[string]string{"id": "33", "added_by": "main"}, nil},
+		{"routd", schema.Secrets, "routd", "folder" + sep + "main/*" + sep + "TOKEN", "routd", "folder" + sep + "sloth/*" + sep + "TOKEN", map[string]string{"value": "sealed-main-secret", "refresh_val": "sealed-refresh-main", "provider": "github", "scope_list": "repo"}, nil},
+		{"routd", schema.NetworkRules, "routd", "main/trading" + sep + "api.example.com", "routd", "sloth/trading" + sep + "api.example.com", nil, nil},
+		{"routd", schema.InstalledPackages, "routd", "main" + sep + "main-package", "routd", "sloth" + sep + "main-package", map[string]string{"revision": "main"}, nil},
+		{"routd", schema.Sessions, "routd", "main/main" + sep + "main-topic", "routd", "sloth/discord" + sep + "main-topic", map[string]string{"session_id": "main-session", "observed_cursor": "main-cursor", "parent_topic": "main-parent"}, nil},
+		{"routd", schema.Chats, "routd", "local:main", "routd", "local:main", map[string]string{"sticky_group": "main/main", "agent_cursor": "main-cursor"}, map[string]string{"sticky_group": "sloth/discord", "agent_cursor": "main-cursor"}},
+		{"routd", schema.ChatReplyState, "routd", "web:main/main" + sep + "topic", "routd", "web:sloth/discord" + sep + "topic", map[string]string{"engaged_folder": "main/main", "last_reply_id": "main"}, map[string]string{"engaged_folder": "sloth/discord", "last_reply_id": "main"}},
+		{"routd", schema.SystemMessages, "routd", "main" + sep + "instant", "routd", "sloth" + sep + "instant", map[string]string{"body": "main/trading event"}, nil},
+		{"routd", schema.TurnResults, "routd", "main/main" + sep + "main-turn", "routd", "sloth/discord" + sep + "main-turn", nil, nil},
+		{"routd", schema.GroupWatchers, "routd", "other" + sep + "main/main", "routd", "other" + sep + "sloth/discord", nil, nil},
+		{"routd", schema.Messages, "local:main", "instant" + sep + "main-message", "local:main", "instant" + sep + "main-message", map[string]string{"routed_to": "main/main", "sender": "main", "content": "main/main stays in history", "turn_id": "main-turn"}, map[string]string{"routed_to": "sloth/discord", "sender": "main", "content": "main/main stays in history", "turn_id": "main-turn"}},
+		{"routd", schema.MessageFolders, "local:main", "main-id", "local:main", "main-id", map[string]string{"chat_jid": "web:main", "sender": "main/main"}, map[string]string{"chat_jid": "web:sloth", "sender": "main/main"}},
 		{"routd", "message_folder_counts", "routd", "local:main", "routd", "local:main", map[string]string{"n": "17"}, nil},
 		{"routd", "message_folder_counts", "routd", "main/main", "routd", "main/main", map[string]string{"n": "31211"}, nil},
 		{"routd", "run_turns", "run-1", "main-turn", "run-1", "main-turn", map[string]string{"chat_jid": "web:main"}, map[string]string{"chat_jid": "web:sloth"}},
-		{"routd", store.MessageActivity, "routd", "main-id", "routd", "main-id", map[string]string{"chat_jid": "web:main", "preview": "main/main"}, map[string]string{"chat_jid": "web:sloth", "preview": "main/main"}},
-		{"routd", store.MessageDelivery, "pending", "main-id", "pending", "main-id", map[string]string{"chat_jid": "main/main", "attempts": "3"}, map[string]string{"chat_jid": "sloth/discord", "attempts": "3"}},
-		{"routd", store.ScheduledTasks, "routd", "main-task", "routd", "main-task", map[string]string{"owner": "main/trading", "chat_jid": "main/trading", "prompt": "main is mentioned", "next_run": "old-time"}, map[string]string{"owner": "sloth/trading", "chat_jid": "sloth/trading", "prompt": "main is mentioned", "next_run": "old-time"}},
-		{"routd", store.TurnContexts, "routd", "main-turn", "routd", "main-turn", map[string]string{"folder": "main", "chat_jid": "web:main", "return_to": "main/trading", "trigger_sender": "agent:main", "state": "done", "trigger_msg_id": "main"}, map[string]string{"folder": "sloth", "chat_jid": "web:sloth", "return_to": "sloth/trading", "trigger_sender": "agent:sloth", "state": "done", "trigger_msg_id": "main"}},
-		{"routd", store.PendingActions, "routd", "main-action", "routd", "main-action", map[string]string{"group_folder": "main", "caller_agent": "main", "args": `{"folder":"main/main","content":"main/main"}`}, map[string]string{"group_folder": "sloth", "caller_agent": "sloth", "args": `{"content":"main/main","folder":"sloth/discord"}`}},
-		{"onbod", store.Onboarding, "onbod", "web:main", "onbod", "web:sloth", nil, nil},
-		{"onbod", store.Invites, "onbod", "main-ref", "onbod", "main-ref", map[string]string{"target_glob": "main/*", "issued_by_sub": "agent:main"}, map[string]string{"target_glob": "sloth/*", "issued_by_sub": "agent:main"}},
-		{"onbod", store.InviteRedemptions, "discord:123", "instant", "discord:123", "instant", map[string]string{"target_glob": "main/main/*"}, map[string]string{"target_glob": "sloth/discord/*"}},
+		{"routd", schema.MessageActivity, "routd", "main-id", "routd", "main-id", map[string]string{"chat_jid": "web:main", "preview": "main/main"}, map[string]string{"chat_jid": "web:sloth", "preview": "main/main"}},
+		{"routd", schema.MessageDelivery, "pending", "main-id", "pending", "main-id", map[string]string{"chat_jid": "main/main", "attempts": "3"}, map[string]string{"chat_jid": "sloth/discord", "attempts": "3"}},
+		{"routd", schema.ScheduledTasks, "routd", "main-task", "routd", "main-task", map[string]string{"owner": "main/trading", "chat_jid": "main/trading", "prompt": "main is mentioned", "next_run": "old-time"}, map[string]string{"owner": "sloth/trading", "chat_jid": "sloth/trading", "prompt": "main is mentioned", "next_run": "old-time"}},
+		{"routd", schema.TurnContexts, "routd", "main-turn", "routd", "main-turn", map[string]string{"folder": "main", "chat_jid": "web:main", "return_to": "main/trading", "trigger_sender": "agent:main", "state": "done", "trigger_msg_id": "main"}, map[string]string{"folder": "sloth", "chat_jid": "web:sloth", "return_to": "sloth/trading", "trigger_sender": "agent:sloth", "state": "done", "trigger_msg_id": "main"}},
+		{"routd", schema.PendingActions, "routd", "main-action", "routd", "main-action", map[string]string{"group_folder": "main", "caller_agent": "main", "args": `{"folder":"main/main","content":"main/main"}`}, map[string]string{"group_folder": "sloth", "caller_agent": "sloth", "args": `{"content":"main/main","folder":"sloth/discord"}`}},
+		{"onbod", schema.Onboarding, "onbod", "web:main", "onbod", "web:sloth", nil, nil},
+		{"onbod", schema.Invites, "onbod", "main-ref", "onbod", "main-ref", map[string]string{"target_glob": "main/*", "issued_by_sub": "agent:main"}, map[string]string{"target_glob": "sloth/*", "issued_by_sub": "agent:main"}},
+		{"onbod", schema.InviteRedemptions, "discord:123", "instant", "discord:123", "instant", map[string]string{"target_glob": "main/main/*"}, map[string]string{"target_glob": "sloth/discord/*"}},
 		{"authd", "refresh_tokens", "authd", "main-hash", "authd", "main-hash", map[string]string{"sub": "main", "scope": "tasks:read,folder:main/*"}, map[string]string{"sub": "main", "scope": "tasks:read,folder:sloth/*"}},
 		{"runed", runstore.SessionLog, "main/main", "main-session", "sloth/discord", "main-session", map[string]string{"session_id": "main-uuid", "result": "main/main text"}, nil},
 		{"runed", runstore.Spawns, "spawn", "main-run", "spawn", "main-run", map[string]string{"folder": "main/main", "state": "exited", "container_name": "main-container"}, map[string]string{"folder": "sloth/discord", "state": "exited", "container_name": "main-container"}},
@@ -140,12 +141,12 @@ func TestGroupRenameClassifiedRows(t *testing.T) {
 			}
 		})
 	}
-	for _, entity := range []string{store.TurnContexts, runstore.Spawns} {
+	for _, entity := range []string{schema.TurnContexts, runstore.Spawns} {
 		if _, err := mapping.row("runed", entity, objstore.Item{Key: objstore.Key{Partition: "spawn", Sort: "live"}, Attrs: map[string]string{"folder": "main", "state": "running"}}, ""); err == nil {
 			t.Fatal("active work accepted")
 		}
 	}
-	if _, err := mapping.row("routd", store.Groups, objstore.Item{Key: objstore.Key{Partition: "routd", Sort: "main"}, Attrs: map[string]string{"config": `{"unclassified":"main/main"}`}}, ""); err == nil {
+	if _, err := mapping.row("routd", schema.Groups, objstore.Item{Key: objstore.Key{Partition: "routd", Sort: "main"}, Attrs: map[string]string{"config": `{"unclassified":"main/main"}`}}, ""); err == nil {
 		t.Fatal("unclassified embedded reference accepted")
 	}
 }
@@ -166,10 +167,10 @@ func renameFixture(t *testing.T) (renameInventory, map[string]objstore.Store) {
 			inventory.Owners[owner][entity] = map[string]int{}
 		}
 		if owner == "routd" || owner == "onbod" {
-			if err := objstore.EnsureScope(context.Background(), driver, store.OwnerScope(owner)); err != nil {
+			if err := objstore.EnsureScope(context.Background(), driver, schema.OwnerScope(owner)); err != nil {
 				t.Fatal(err)
 			}
-			inventory.Owners[owner][store.ScopeEntity]["resreg"] = 1
+			inventory.Owners[owner][schema.ScopeEntity]["resreg"] = 1
 			if owner == "routd" {
 				// Startup completes this marker before any authorization read (store.OpenMem does the same).
 				if err := store.NewOver(driver).MigrateStateIndexes(context.Background()); err != nil {
@@ -229,12 +230,12 @@ func TestGroupRenameResumeRollback(t *testing.T) {
 				folder := "main/" + strings.Repeat("x", i+1)
 				key := objstore.Key{Partition: "routd", Sort: folder}
 				attrs := map[string]string{"added_at": "unchanged", "config": `{"model":"haiku"}`}
-				renameSeed(t, &inventory, drivers, "routd", store.Groups, key, attrs)
-				beforeRows = append(beforeRows, renameRow{Owner: "routd", Entity: store.Groups, Before: objstore.Item{Key: key, Attrs: maps.Clone(attrs)}})
+				renameSeed(t, &inventory, drivers, "routd", schema.Groups, key, attrs)
+				beforeRows = append(beforeRows, renameRow{Owner: "routd", Entity: schema.Groups, Before: objstore.Item{Key: key, Attrs: maps.Clone(attrs)}})
 			}
-			sep := store.KeySep
+			sep := schema.KeySep
 			for _, target := range []string{"main/main", "main/trading"} {
-				renameSeed(t, &inventory, drivers, "routd", store.Routes, objstore.Key{Partition: "routd", Sort: "1000000000" + sep + target + sep + "room=discord:123"}, map[string]string{"id": "33"})
+				renameSeed(t, &inventory, drivers, "routd", schema.Routes, objstore.Key{Partition: "routd", Sort: "1000000000" + sep + target + sep + "room=discord:123"}, map[string]string{"id": "33"})
 			}
 			counter := &renameFaultStore{Store: drivers["routd"]}
 			drivers["routd"] = counter
@@ -265,7 +266,7 @@ func TestGroupRenameResumeRollback(t *testing.T) {
 			if whole := counter.WholeQueries - preflightWhole; whole != 2 {
 				t.Fatalf("resume/execution scanned %d partitions; want two final verifications", whole)
 			}
-			items, err := drivers["routd"].Query(context.Background(), objstore.Query{Entity: store.Groups, Partition: "routd"})
+			items, err := drivers["routd"].Query(context.Background(), objstore.Query{Entity: schema.Groups, Partition: "routd"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -277,7 +278,7 @@ func TestGroupRenameResumeRollback(t *testing.T) {
 					t.Fatal("old coordinate survived")
 				}
 			}
-			routes, err := drivers["routd"].Query(context.Background(), objstore.Query{Entity: store.Routes, Partition: "routd"})
+			routes, err := drivers["routd"].Query(context.Background(), objstore.Query{Entity: schema.Routes, Partition: "routd"})
 			if err != nil || len(routes) != 2 {
 				t.Fatalf("duplicate route IDs lost: %v %#v", err, routes)
 			}
@@ -300,7 +301,7 @@ func TestGroupRenameResumeRollback(t *testing.T) {
 func TestGroupRenameCollisionAndCountsWriteNothing(t *testing.T) {
 	inventory, drivers := renameFixture(t)
 	for _, folder := range []string{"main", "sloth"} {
-		renameSeed(t, &inventory, drivers, "routd", store.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
+		renameSeed(t, &inventory, drivers, "routd", schema.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
 	}
 	fault := &renameFaultStore{Store: drivers["routd"]}
 	drivers["routd"] = fault
@@ -310,7 +311,7 @@ func TestGroupRenameCollisionAndCountsWriteNothing(t *testing.T) {
 	if fault.Calls != 0 {
 		t.Fatal("preflight wrote")
 	}
-	inventory.Owners["routd"][store.Groups]["routd"] = 3
+	inventory.Owners["routd"][schema.Groups]["routd"] = 3
 	if _, err := renamePreflight(context.Background(), "fixture", t.TempDir(), renameTestMap(t), inventory, drivers); err == nil {
 		t.Fatal("count mismatch accepted")
 	}
@@ -387,7 +388,7 @@ func TestGroupRenameOwnerSchemaCoverage(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, entity := range entities {
-			key := objstore.Key{Partition: "unrelated", Sort: strings.Join([]string{"unrelated", "unrelated", "unrelated", "unrelated", "unrelated", "unrelated"}, store.KeySep)}
+			key := objstore.Key{Partition: "unrelated", Sort: strings.Join([]string{"unrelated", "unrelated", "unrelated", "unrelated", "unrelated", "unrelated"}, schema.KeySep)}
 			_, err = mapping.row(owner, entity, objstore.Item{Key: key}, "")
 			if err != nil && strings.Contains(err.Error(), "unclassified coordinate") {
 				t.Fatal(err)
@@ -405,18 +406,18 @@ func TestGroupRenameOwnerSchemaCoverage(t *testing.T) {
 func TestGroupRenameRefusesAnUnappendedAcceptedMessage(t *testing.T) {
 	mapping := renameTestMap(t)
 	pending := objstore.Item{
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: "web:main" + store.KeySep + "m1"},
+		Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: "web:main" + schema.KeySep + "m1"},
 		Attrs: map[string]string{"body": `{"id":"m1","chat_jid":"web:main","content":"hi"}`},
 	}
-	_, err := mapping.row("routd", store.Inbound, pending, "")
+	_, err := mapping.row("routd", schema.Inbound, pending, "")
 	if err == nil || !strings.Contains(err.Error(), "has not appended it") {
 		t.Fatalf("a pending accepted message of the renamed folder: err = %v, want a refusal that names the cause", err)
 	}
 	other := objstore.Item{
-		Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: "slack:T/C" + store.KeySep + "m2"},
+		Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: "slack:T/C" + schema.KeySep + "m2"},
 		Attrs: map[string]string{"body": `{"id":"m2","chat_jid":"slack:T/C","content":"hi"}`},
 	}
-	after, err := mapping.row("routd", store.Inbound, other, "")
+	after, err := mapping.row("routd", schema.Inbound, other, "")
 	if err != nil || after.Key != other.Key {
 		t.Fatalf("an unrelated accepted message: key %v, err %v", after.Key, err)
 	}
@@ -427,7 +428,7 @@ func TestGroupRenameStructuredMountAndUserScope(t *testing.T) {
 	mapping := renameTestMap(t)
 	raw := `{"Mounts":[{"Host":"` + root + `/groups/main/main/share","Container":"/home/node","RO":false}]}`
 	before := objstore.Item{Key: objstore.Key{Partition: "routd", Sort: "main"}, Attrs: map[string]string{"container_config": raw}}
-	after, err := mapping.row("routd", store.Groups, before, root)
+	after, err := mapping.row("routd", schema.Groups, before, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -594,7 +595,7 @@ func TestGroupRenameHumanSenderAndBotAttestation(t *testing.T) {
 		}
 	}
 	mapping := renameTestMap(t)
-	for entity, partition := range map[string]string{store.Messages: "web:main", store.MessageFolders: "main/main", store.MessageActivity: "routd"} {
+	for entity, partition := range map[string]string{schema.Messages: "web:main", schema.MessageFolders: "main/main", schema.MessageActivity: "routd"} {
 		items, err := db.Obj().Query(context.Background(), objstore.Query{Entity: entity, Partition: partition})
 		if err != nil {
 			t.Fatal(err)
@@ -642,12 +643,12 @@ func TestGroupRenameAuthSubjectsKeepHumanNames(t *testing.T) {
 }
 
 func TestGroupRenameNetworkCreatorIsHistorical(t *testing.T) {
-	before := objstore.Item{Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "main/trading" + store.KeySep + "api.example.com"}, Attrs: map[string]string{"created_by": "main", "created_at": "unchanged"}}
-	after, err := renameTestMap(t).row(store.OwnerRoutd, store.NetworkRules, before, "")
+	before := objstore.Item{Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "main/trading" + schema.KeySep + "api.example.com"}, Attrs: map[string]string{"created_by": "main", "created_at": "unchanged"}}
+	after, err := renameTestMap(t).row(schema.OwnerRoutd, schema.NetworkRules, before, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after.Key.Sort != "sloth/trading"+store.KeySep+"api.example.com" || !reflect.DeepEqual(after.Attrs, before.Attrs) {
+	if after.Key.Sort != "sloth/trading"+schema.KeySep+"api.example.com" || !reflect.DeepEqual(after.Attrs, before.Attrs) {
 		t.Fatalf("ownership or provenance incorrect: %#v", after)
 	}
 }
@@ -738,24 +739,24 @@ func TestAstraPublicMarkdown(t *testing.T) {
 
 func TestAstraACLHumanPrincipal(t *testing.T) {
 	mapping := renameTestMap(t)
-	item := objstore.Item{Key: objstore.Key{Partition: "routd", Sort: strings.Join([]string{"main", "admin", "main/**", "", "", "allow"}, store.KeySep)}}
-	next, err := mapping.row("routd", store.ACL, item, "")
+	item := objstore.Item{Key: objstore.Key{Partition: "routd", Sort: strings.Join([]string{"main", "admin", "main/**", "", "", "allow"}, schema.KeySep)}}
+	next, err := mapping.row("routd", schema.ACL, item, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Split(next.Key.Sort, store.KeySep)[0] != "main" {
-		t.Fatalf("human ACL principal changed to %q", strings.Split(next.Key.Sort, store.KeySep)[0])
+	if strings.Split(next.Key.Sort, schema.KeySep)[0] != "main" {
+		t.Fatalf("human ACL principal changed to %q", strings.Split(next.Key.Sort, schema.KeySep)[0])
 	}
 }
 
 func TestGroupRenameMembershipUsesFolderPrincipals(t *testing.T) {
 	mapping := renameTestMap(t)
-	before := objstore.Item{Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "main" + store.KeySep + "folder:main/main"}}
-	after, err := mapping.row(store.OwnerRoutd, store.ACLMembership, before, "")
+	before := objstore.Item{Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "main" + schema.KeySep + "folder:main/main"}}
+	after, err := mapping.row(schema.OwnerRoutd, schema.ACLMembership, before, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if after.Key.Sort != "main"+store.KeySep+"folder:sloth/discord" {
+	if after.Key.Sort != "main"+schema.KeySep+"folder:sloth/discord" {
 		t.Fatalf("membership endpoints changed incorrectly: %#v", after)
 	}
 	raw := `{"principal":"main","child":"main","parent":"folder:main/main","group_folder":"main"}`
@@ -770,8 +771,8 @@ func TestGroupRenameMembershipUsesFolderPrincipals(t *testing.T) {
 
 func TestAstraACLParamsSchema(t *testing.T) {
 	mapping := renameTestMap(t)
-	item := objstore.Item{Key: objstore.Key{Partition: "routd", Sort: strings.Join([]string{"folder:main", "mcp:send", "main/**", "folder=main/main", "", "allow"}, store.KeySep)}}
-	_, err := mapping.row("routd", store.ACL, item, "")
+	item := objstore.Item{Key: objstore.Key{Partition: "routd", Sort: strings.Join([]string{"folder:main", "mcp:send", "main/**", "folder=main/main", "", "allow"}, schema.KeySep)}}
+	_, err := mapping.row("routd", schema.ACL, item, "")
 	if err != nil {
 		t.Fatalf("valid ACL parameter grammar refused: %v", err)
 	}
@@ -788,7 +789,7 @@ func TestGroupRenameACLMatcherKeepsAuthorization(t *testing.T) {
 	if !auth.Authorize(db, caller, "mcp:send", "main/main", params) {
 		t.Fatal("fixture permission missing")
 	}
-	items, err := db.Obj().Query(context.Background(), objstore.Query{Entity: store.ACL, Partition: store.OwnerRoutd})
+	items, err := db.Obj().Query(context.Background(), objstore.Query{Entity: schema.ACL, Partition: schema.OwnerRoutd})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -797,11 +798,11 @@ func TestGroupRenameACLMatcherKeepsAuthorization(t *testing.T) {
 		if !strings.Contains(before.Key.Sort, "folder=main/main") {
 			continue
 		}
-		after, err := renameTestMap(t).row(store.OwnerRoutd, store.ACL, before, "")
+		after, err := renameTestMap(t).row(schema.OwnerRoutd, schema.ACL, before, "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = renameApplyBatch(context.Background(), []renameRow{{Owner: store.OwnerRoutd, Entity: store.ACL, Before: before, After: after}}, map[string]objstore.Store{store.OwnerRoutd: db.Obj()}, false); err != nil {
+		if err = renameApplyBatch(context.Background(), []renameRow{{Owner: schema.OwnerRoutd, Entity: schema.ACL, Before: before, After: after}}, map[string]objstore.Store{schema.OwnerRoutd: db.Obj()}, false); err != nil {
 			t.Fatal(err)
 		}
 		found = true
@@ -882,7 +883,7 @@ func TestGroupRenameRejectsJournalSymlinkInsideData(t *testing.T) {
 
 func TestGroupRenameUnrelatedPendingWork(t *testing.T) {
 	mapping := renameTestMap(t)
-	for _, entity := range []string{store.TurnContexts, runstore.Spawns} {
+	for _, entity := range []string{schema.TurnContexts, runstore.Spawns} {
 		before := objstore.Item{Key: objstore.Key{Partition: "routd", Sort: "unrelated"}, Attrs: map[string]string{"folder": "atlas", "state": "pending_retry"}}
 		after, err := mapping.row("routd", entity, before, "")
 		if err != nil || !reflect.DeepEqual(before, after) {
@@ -914,14 +915,14 @@ func TestGroupRenameLegacyLocalFeedsAndRouting(t *testing.T) {
 	inventory, drivers := renameFixture(t)
 	mapping := renameTestMap(t)
 	for _, folder := range []string{"main", "main/main"} {
-		renameSeed(t, &inventory, drivers, "routd", store.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
+		renameSeed(t, &inventory, drivers, "routd", schema.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
 	}
 	for _, jid := range []string{"local:main", "local:sloth"} {
-		renameSeed(t, &inventory, drivers, "routd", store.Chats, objstore.Key{Partition: "routd", Sort: jid}, map[string]string{"sticky_group": "main/main", "agent_cursor": "2026-10-14T00:00:00.000000000Z" + store.KeySep + jid})
-		renameSeed(t, &inventory, drivers, "routd", store.Messages, objstore.Key{Partition: jid, Sort: "2026-10-14T00:00:00.000000000Z" + store.KeySep + "opaque-id"}, map[string]string{"routed_to": "main/main", "sender": "main", "content": "main history"})
-		renameSeed(t, &inventory, drivers, "routd", store.MessageFolders, objstore.Key{Partition: jid, Sort: "2026-10-14T00:00:00.000000000Z" + store.KeySep + "opaque-id"}, map[string]string{"chat_jid": jid, "sender": "main"})
+		renameSeed(t, &inventory, drivers, "routd", schema.Chats, objstore.Key{Partition: "routd", Sort: jid}, map[string]string{"sticky_group": "main/main", "agent_cursor": "2026-10-14T00:00:00.000000000Z" + schema.KeySep + jid})
+		renameSeed(t, &inventory, drivers, "routd", schema.Messages, objstore.Key{Partition: jid, Sort: "2026-10-14T00:00:00.000000000Z" + schema.KeySep + "opaque-id"}, map[string]string{"routed_to": "main/main", "sender": "main", "content": "main history"})
+		renameSeed(t, &inventory, drivers, "routd", schema.MessageFolders, objstore.Key{Partition: jid, Sort: "2026-10-14T00:00:00.000000000Z" + schema.KeySep + "opaque-id"}, map[string]string{"chat_jid": jid, "sender": "main"})
 	}
-	renameSeed(t, &inventory, drivers, "routd", store.Routes, objstore.Key{Partition: "routd", Sort: strings.Join([]string{"0000000016", "main/main", "room=main"}, store.KeySep)}, map[string]string{"id": "16"})
+	renameSeed(t, &inventory, drivers, "routd", schema.Routes, objstore.Key{Partition: "routd", Sort: strings.Join([]string{"0000000016", "main/main", "room=main"}, schema.KeySep)}, map[string]string{"id": "16"})
 	db := store.NewOver(drivers["routd"])
 	if rt := router.ResolveRouteTarget(core.Message{ChatJID: "local:main"}, routes.AllRoutes(db)); rt.Folder != "main/main" {
 		t.Fatalf("fixture route: %#v", rt)
@@ -944,15 +945,15 @@ func TestGroupRenameLegacyLocalFeedsAndRouting(t *testing.T) {
 		t.Fatalf("renamed direct folder absent: %#v %v", group, ok)
 	}
 	for _, jid := range []string{"local:main", "local:sloth"} {
-		rows, err := drivers["routd"].Query(ctx, objstore.Query{Entity: store.Chats, Partition: "routd", Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: jid}})
-		if err != nil || len(rows) != 1 || rows[0].Attrs["agent_cursor"] != "2026-10-14T00:00:00.000000000Z"+store.KeySep+jid || rows[0].Attrs["sticky_group"] != "sloth/discord" {
+		rows, err := drivers["routd"].Query(ctx, objstore.Query{Entity: schema.Chats, Partition: "routd", Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: jid}})
+		if err != nil || len(rows) != 1 || rows[0].Attrs["agent_cursor"] != "2026-10-14T00:00:00.000000000Z"+schema.KeySep+jid || rows[0].Attrs["sticky_group"] != "sloth/discord" {
 			t.Fatalf("chat merged or cursor changed: %#v %v", rows, err)
 		}
-		rows, err = drivers["routd"].Query(ctx, objstore.Query{Entity: store.Messages, Partition: jid})
+		rows, err = drivers["routd"].Query(ctx, objstore.Query{Entity: schema.Messages, Partition: jid})
 		if err != nil || len(rows) != 1 || rows[0].Attrs["routed_to"] != "sloth/discord" || rows[0].Attrs["sender"] != "main" || rows[0].Attrs["content"] != "main history" {
 			t.Fatalf("feed history changed: %#v %v", rows, err)
 		}
-		rows, err = drivers["routd"].Query(ctx, objstore.Query{Entity: store.MessageFolders, Partition: jid})
+		rows, err = drivers["routd"].Query(ctx, objstore.Query{Entity: schema.MessageFolders, Partition: jid})
 		if err != nil || len(rows) != 1 || rows[0].Attrs["chat_jid"] != jid {
 			t.Fatalf("feed index changed: %#v %v", rows, err)
 		}
@@ -969,7 +970,7 @@ func TestGroupRenameACLScopeDecisions(t *testing.T) {
 	ctx := context.Background()
 	inventory, drivers := renameFixture(t)
 	for _, folder := range []string{"main", "main/main", "main/trading", "other/main", "other/trading", "mainland"} {
-		renameSeed(t, &inventory, drivers, "routd", store.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
+		renameSeed(t, &inventory, drivers, "routd", schema.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
 	}
 	source := drivers["routd"]
 	for _, fixture := range []struct {
@@ -980,8 +981,8 @@ func TestGroupRenameACLScopeDecisions(t *testing.T) {
 		{"**", false}, {"*", false}, {"main/**", false}, {"main/*", false}, {"other/**", false}, {"main", false}, {"main/main", false},
 	} {
 		t.Run(fixture.scope, func(t *testing.T) {
-			key := objstore.Key{Partition: "routd", Sort: strings.Join([]string{"role:member", "mcp:send", fixture.scope, "", "", "allow"}, store.KeySep)}
-			renameSeed(t, &inventory, drivers, "routd", store.ACL, key, nil)
+			key := objstore.Key{Partition: "routd", Sort: strings.Join([]string{"role:member", "mcp:send", fixture.scope, "", "", "allow"}, schema.KeySep)}
+			renameSeed(t, &inventory, drivers, "routd", schema.ACL, key, nil)
 			counter := &renameFaultStore{Store: source}
 			drivers["routd"] = counter
 			_, err := renamePreflight(ctx, "fixture", "", renameTestMap(t), inventory, drivers)
@@ -998,11 +999,11 @@ func TestGroupRenameACLScopeDecisions(t *testing.T) {
 				t.Errorf("ACL/group/marker inventory needs three reads, got %d", counter.Queries)
 			}
 			drivers["routd"] = source
-			ok, err := source.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: store.ACL, Key: key}})
+			ok, err := source.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: schema.ACL, Key: key}})
 			if err != nil || !ok {
 				t.Fatalf("fixture cleanup: %v %v", ok, err)
 			}
-			delete(inventory.Owners["routd"][store.ACL], "routd")
+			delete(inventory.Owners["routd"][schema.ACL], "routd")
 		})
 	}
 }
@@ -1119,9 +1120,9 @@ func TestAstraWildcardACLParamsPreflight(t *testing.T) {
 	ctx := context.Background()
 	inventory, drivers := renameFixture(t)
 	mapping := renameTestMap(t)
-	renameSeed(t, &inventory, drivers, "routd", store.Groups, objstore.Key{Partition: "routd", Sort: "main"}, map[string]string{"added_at": "unchanged"})
-	key := objstore.Key{Partition: "routd", Sort: strings.Join([]string{"human", "mcp:send", "**", "folder=m*", "", "allow"}, store.KeySep)}
-	renameSeed(t, &inventory, drivers, "routd", store.ACL, key, nil)
+	renameSeed(t, &inventory, drivers, "routd", schema.Groups, objstore.Key{Partition: "routd", Sort: "main"}, map[string]string{"added_at": "unchanged"})
+	key := objstore.Key{Partition: "routd", Sort: strings.Join([]string{"human", "mcp:send", "**", "folder=m*", "", "allow"}, schema.KeySep)}
+	renameSeed(t, &inventory, drivers, "routd", schema.ACL, key, nil)
 	db := store.NewOver(drivers["routd"])
 	caller := auth.Caller{Principal: "human"}
 	if !auth.Authorize(db, caller, "mcp:send", "main", map[string]string{"folder": "main"}) {
@@ -1152,9 +1153,9 @@ func TestGroupRenameACLExactCoordinateMatchers(t *testing.T) {
 		t.Run(fixture.params+"|"+fixture.predicate, func(t *testing.T) {
 			ctx := context.Background()
 			inventory, drivers := renameFixture(t)
-			renameSeed(t, &inventory, drivers, "routd", store.Groups, objstore.Key{Partition: "routd", Sort: "main"}, map[string]string{"added_at": "unchanged"})
-			key := objstore.Key{Partition: "routd", Sort: strings.Join([]string{"human", "mcp:send", "**", fixture.params, fixture.predicate, "allow"}, store.KeySep)}
-			renameSeed(t, &inventory, drivers, "routd", store.ACL, key, nil)
+			renameSeed(t, &inventory, drivers, "routd", schema.Groups, objstore.Key{Partition: "routd", Sort: "main"}, map[string]string{"added_at": "unchanged"})
+			key := objstore.Key{Partition: "routd", Sort: strings.Join([]string{"human", "mcp:send", "**", fixture.params, fixture.predicate, "allow"}, schema.KeySep)}
+			renameSeed(t, &inventory, drivers, "routd", schema.ACL, key, nil)
 			db := store.NewOver(drivers["routd"])
 			caller := auth.Caller{Principal: "human", Claims: map[string]string{"folder": "main", "sub": "main"}}
 			params := map[string]string{"folder": "main", "sub": "main"}
@@ -1279,11 +1280,11 @@ func TestGroupRenameTokenRecordedOwnership(t *testing.T) {
 			ctx := context.Background()
 			inventory, drivers := renameFixture(t)
 			for _, folder := range []string{"main", "main/main", "main/trading", "other"} {
-				renameSeed(t, &inventory, drivers, "routd", store.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
+				renameSeed(t, &inventory, drivers, "routd", schema.Groups, objstore.Key{Partition: "routd", Sort: folder}, map[string]string{"added_at": "unchanged"})
 			}
 			attrs := map[string]string{"jid": fixture.jid, "target_folder": fixture.target}
 			key := objstore.Key{Partition: "routd", Sort: "opaque-token-hash"}
-			renameSeed(t, &inventory, drivers, "routd", store.RouteTokens, key, attrs)
+			renameSeed(t, &inventory, drivers, "routd", schema.RouteTokens, key, attrs)
 			counter := &renameFaultStore{Store: drivers["routd"]}
 			drivers["routd"] = counter
 			plan, err := renamePreflight(ctx, "fixture", "", renameTestMap(t), inventory, drivers)
@@ -1297,7 +1298,7 @@ func TestGroupRenameTokenRecordedOwnership(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), "route token") {
 					t.Fatalf("ambiguous token accepted or wrong refusal: %v", err)
 				}
-				_, matches, err := renameRowState(ctx, counter, store.RouteTokens, objstore.Item{Key: key, Attrs: attrs})
+				_, matches, err := renameRowState(ctx, counter, schema.RouteTokens, objstore.Item{Key: key, Attrs: attrs})
 				if err != nil || !matches {
 					t.Fatalf("refused token changed: %v", err)
 				}
@@ -1309,7 +1310,7 @@ func TestGroupRenameTokenRecordedOwnership(t *testing.T) {
 			if err = renameExecute(ctx, filepath.Join(t.TempDir(), "journal"), plan, drivers, false, false); err != nil {
 				t.Fatal(err)
 			}
-			rows, err := counter.Query(ctx, objstore.Query{Entity: store.RouteTokens, Partition: "routd"})
+			rows, err := counter.Query(ctx, objstore.Query{Entity: schema.RouteTokens, Partition: "routd"})
 			if err != nil || len(rows) != 1 || rows[0].Key != key || rows[0].Attrs["jid"] != fixture.want || rows[0].Attrs["target_folder"] != renameTestMap(t).folder(fixture.target) {
 				t.Fatalf("token alias or ownership changed: %#v %v", rows, err)
 			}
@@ -1326,16 +1327,16 @@ func TestGroupRenameMessageIndexes(t *testing.T) {
 	if err := messages.PutMessage(db, m); err != nil {
 		t.Fatal(err)
 	}
-	items, err := db.Obj().Query(ctx, objstore.Query{Entity: store.Messages, Partition: jid})
+	items, err := db.Obj().Query(ctx, objstore.Query{Entity: schema.Messages, Partition: jid})
 	if err != nil || len(items) != 1 {
 		t.Fatalf("seed: %v %v", items, err)
 	}
 	before := items[0]
-	after, err := renameTestMap(t).row("routd", store.Messages, before, "")
+	after, err := renameTestMap(t).row("routd", schema.Messages, before, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := []renameRow{{Owner: "routd", Entity: store.Messages, Before: before, After: after}}
+	rows := []renameRow{{Owner: "routd", Entity: schema.Messages, Before: before, After: after}}
 	for _, rollback := range []bool{false, true} {
 		if err := renameApplyBatch(ctx, rows, drivers, rollback); err != nil {
 			t.Fatal(err)
@@ -1362,19 +1363,19 @@ func TestGroupRenameWildcardIndexRoundTrip(t *testing.T) {
 	if err := acl.PutACLRow(db, grant); err != nil {
 		t.Fatal(err)
 	}
-	items, err := db.Obj().Query(t.Context(), objstore.Query{Entity: store.ACL, Partition: store.OwnerRoutd, Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: grant.Principal + store.KeySep}})
+	items, err := db.Obj().Query(t.Context(), objstore.Query{Entity: schema.ACL, Partition: schema.OwnerRoutd, Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: grant.Principal + schema.KeySep}})
 	if err != nil || len(items) != 1 {
 		t.Fatalf("source %v %v", items, err)
 	}
 	before := items[0]
-	after, err := renameTestMap(t).row(store.OwnerRoutd, store.ACL, before, "")
+	after, err := renameTestMap(t).row(schema.OwnerRoutd, schema.ACL, before, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw := db.Obj().(*objstore.Indexed).Store
-	plan := []renameRow{{Owner: store.OwnerRoutd, Entity: store.ACL, Before: before, After: after}}
+	plan := []renameRow{{Owner: schema.OwnerRoutd, Entity: schema.ACL, Before: before, After: after}}
 	for _, reverse := range []bool{false, true} {
-		if err := renameApplyBatch(t.Context(), plan, map[string]objstore.Store{store.OwnerRoutd: raw}, reverse); err != nil {
+		if err := renameApplyBatch(t.Context(), plan, map[string]objstore.Store{schema.OwnerRoutd: raw}, reverse); err != nil {
 			t.Fatal(err)
 		}
 		want := "sloth/**"

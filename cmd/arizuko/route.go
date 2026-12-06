@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // cmdRoute manages the route table (operator-only). Routes live in routd.db,
@@ -23,7 +24,7 @@ func cmdRoute(args []string) {
 	instance, action := args[0], verb(args, "arizuko route [-i instance] <list|add|rm> ...")
 
 	mustInstanceDir(instance)
-	s := mustOpen(store.OwnerRoutd).AsCLI(os.Getenv("USER"))
+	s := mustOpen(schema.OwnerRoutd).AsCLI(os.Getenv("USER"))
 	defer func() { _ = s.Close() }()
 
 	switch action {

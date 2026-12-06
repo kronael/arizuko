@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -30,7 +31,7 @@ func seedPairing(t *testing.T, s *store.Store, jid, ownerFolder string, created 
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: store.RouteTokens, Key: key,
+		Op: objstore.Update, Entity: schema.RouteTokens, Key: key,
 		Attrs: map[string]string{routes.AttrTokCreatedAt: core.TS(created)},
 	}); err != nil {
 		t.Fatalf("age the pairing token: %v", err)
@@ -238,7 +239,7 @@ func TestPairing_EdgeStampedAddedBy(t *testing.T) {
 			addedBy = e.AddedBy
 		}
 	}
-	if addedBy != store.PairingAddedBy {
-		t.Errorf("added_by = %q, want %q (edges %+v)", addedBy, store.PairingAddedBy, edges)
+	if addedBy != schema.PairingAddedBy {
+		t.Errorf("added_by = %q, want %q (edges %+v)", addedBy, schema.PairingAddedBy, edges)
 	}
 }

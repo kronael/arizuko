@@ -11,8 +11,8 @@ import (
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -66,7 +66,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 				failed := mode != "delivered" && mode != "social"
 				if mode == "timeout" {
 					current, _ := turns.TurnContextOf(db.Store, req.TurnID)
-					if current.State != store.TurnRunning || len(rows) != 1 ||
+					if current.State != schema.TurnRunning || len(rows) != 1 ||
 						rows[0].StatusPhase != "progress" || len(dl.edits) != 0 || len(dl.deletes) != 0 {
 						t.Fatalf("checkpoint closed before run return: turn=%+v rows=%+v", current, rows)
 					}
@@ -117,7 +117,7 @@ type failedCompletionRead struct {
 }
 
 func (s failedCompletionRead) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.TurnResults {
+	if q.Entity == schema.TurnResults {
 		return nil, s.err
 	}
 	return s.Store.Query(ctx, q)
@@ -152,7 +152,7 @@ func TestCompletionReadFailureDoesNotFinishTurn(t *testing.T) {
 	}
 	turn, _ := turns.TurnContextOf(db.Store, "t1")
 	rows := statusRows(t, db, progressJID)
-	if turn.State != store.TurnRunning || db.GetAgentCursor(progressJID) != "" ||
+	if turn.State != schema.TurnRunning || db.GetAgentCursor(progressJID) != "" ||
 		len(dl.deletes) != 0 || len(rows) != 1 || rows[0].Content != "⏳ working" {
 		t.Fatalf("failed lookup completed the turn: turn=%+v rows=%+v deletes=%+v", turn, rows, dl.deletes)
 	}

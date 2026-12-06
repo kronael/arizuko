@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // cmdGdrive: arizuko gdrive <instance> <subcommand> ...
@@ -25,7 +26,7 @@ import (
 func cmdGdrive(args []string) {
 	instance, sub := args[0], verb(args, "arizuko gdrive [-i instance] <add|list|rm> ...")
 	mustInstanceDir(instance)
-	s := mustOpen(store.OwnerRoutd).AsCLI(os.Getenv("USER"))
+	s := mustOpen(schema.OwnerRoutd).AsCLI(os.Getenv("USER"))
 	defer func() { _ = s.Close() }()
 
 	switch sub {

@@ -14,7 +14,7 @@ Package identity does not require a separate process.
 This phase-9 draft proposes a future service contract, not shipped socket
 discovery. At `880119f1b75548b3d3fdbab40d4eda526f3fd060`,
 `resreg/engine.go:973` lacks the proposed service declaration.
-`authd/http.go:27` and `store/owner_reach.go:16` declare service scopes and
+`authd/http.go:27` and `store/schema/owner_reach.go:16` declare service scopes and
 store reach in code. `cmd/arizuko/packages.go:38` declares core dependencies.
 Replacing those declarations changes package schema, bootstrap authority and
 cross-daemon control flow. Discovery cannot safely invent a target resolver
@@ -96,7 +96,7 @@ The vited and timed removals belong to 7/26.
   job: enroll selected services through the existing policy and key writer
   names: []
   never: grant every package all tables
-- path: store/owner_reach.go (changed)
+- path: store/schema/owner_reach.go (changed)
   job: derive enrollment reach from approved declarations
   names: [StoreReach]
   never: retain a hand-maintained duplicate map
@@ -315,7 +315,7 @@ manifests before this loop. The declaration parser stays outside `store` to
 avoid an import cycle: resreg already imports store.
 Keep the policy and key writer at `cmd/arizuko/store.go:126` and
 `cmd/arizuko/store.go:171`.
-Existing cross-owner reach stays explicit (`store/owner_reach.go:16`).
+Existing cross-owner reach stays explicit (`store/schema/owner_reach.go:16`).
 In particular, onbod, dashd, webd and proxyd need more than their own prefix.
 Keep `TestStoreReachMatchesTheCallSites` against the new declaration source.
 `INSTALL.md` § "The store server holds every table of the instance" owns the

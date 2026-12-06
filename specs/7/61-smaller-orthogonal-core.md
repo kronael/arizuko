@@ -370,7 +370,7 @@ model_pauses row, list, clear, CLI verb (removed)
     - 'RetryNow(ctx, control *TurnControlState, tc *TurnContext, now) (bool, error)'
   never: stores a second row for a refusal
 - path: store/model_pauses.go (removed)
-  job: the pause row; `retireFolderTurns` moved to `store/folder_scope.go`
+  job: the pause row; `RetireFolderTurns` moved to `store/turns/turn_archive.go`
   names: []
   never: read by admission
 - path: resreg/resources/turn_control.go (new)

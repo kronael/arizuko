@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes a queued event carries. The folder and the instant are the
@@ -38,7 +39,7 @@ const sysSuffixHex = 8
 
 // SysStampWidth is the width of the queue position. Exported because the move
 // that carries these rows builds one from a legacy row's id.
-const SysStampWidth = store.TsWidth + 1 + sysSuffixHex
+const SysStampWidth = schema.TsWidth + 1 + sysSuffixHex
 
 // SystemMessage is one queued event, and the position it was queued at. The
 // position is unexported: a caller that could name one could delete an event
@@ -74,7 +75,7 @@ func sysMsgKey(folder, at string) (objstore.Key, error) {
 			"a position is %d; the folder's queue is read in position order, so a short one "+
 			"sorts into the wrong place instead of failing (BUGS L97)", at, len(at), SysStampWidth)
 	}
-	return store.RoutdKey("system message", "folder,at", folder, at)
+	return schema.RoutdKey("system message", "folder,at", folder, at)
 }
 
 // EnqueueSystemMessage appends one event to a folder's queue. emitSystemEvents
@@ -89,11 +90,11 @@ func EnqueueSystemMessage(s *store.Store, folder, source, kind, body string) err
 		return err
 	}
 	attrs := map[string]string{}
-	store.SetAttr(attrs, attrSysSource, source)
-	store.SetAttr(attrs, attrSysKind, kind)
-	store.SetAttr(attrs, attrSysBody, body)
+	schema.SetAttr(attrs, attrSysSource, source)
+	schema.SetAttr(attrs, attrSysKind, kind)
+	schema.SetAttr(attrs, attrSysBody, body)
 	queued, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: store.SystemMessages, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: schema.SystemMessages, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -111,19 +112,19 @@ func QueuedSystemMessages(ctx context.Context, s *store.Store, folder string) ([
 	if folder == "" {
 		return nil, nil
 	}
-	if strings.Contains(folder, store.KeySep) {
+	if strings.Contains(folder, schema.KeySep) {
 		return nil, fmt.Errorf("system message folder %q carries the coordinate separator", folder)
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: store.SystemMessages, Partition: store.OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + store.KeySep},
+		Entity: schema.SystemMessages, Partition: schema.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + schema.KeySep},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the system events queued for %s: %w", folder, err)
 	}
 	out := make([]SystemMessage, 0, len(items))
 	for _, it := range items {
-		_, at, ok := strings.Cut(it.Key.Sort, store.KeySep)
+		_, at, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 		if !ok {
 			return nil, fmt.Errorf("system message %q does not split into "+
 				"(folder, position)", it.Key.Sort)
@@ -151,7 +152,7 @@ func DrainSystemMessages(ctx context.Context, s *store.Store, folder string, msg
 		// and the whole set stays queued for a reader that can name it. No
 		// event reaches two prompts and none is lost.
 		writes = append(writes, objstore.Write{
-			Op: objstore.Delete, Entity: store.SystemMessages, Key: key,
+			Op: objstore.Delete, Entity: schema.SystemMessages, Key: key,
 			Cond: objstore.Cond{Item: objstore.ItemPresent},
 		})
 	}

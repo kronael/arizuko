@@ -6,15 +6,16 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func seedApproval(t *testing.T, s *Store, id, status string) {
 	t.Helper()
-	key, err := PendingActionKey(id)
+	key, err := schema.PendingActionKey(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: PendingActions, Key: key, Attrs: map[string]string{AttrPendStatus: status}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.PendingActions, Key: key, Attrs: map[string]string{schema.AttrPendStatus: status}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -64,8 +65,8 @@ func TestApprovalWorkRefusedWriteSchedulesNothing(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	seedApproval(t, s, "one", "held")
-	key, _ := PendingActionKey("one")
-	ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: PendingActions, Key: key, Attrs: map[string]string{AttrPendStatus: "approved"}, Cond: objstore.Cond{Item: objstore.ItemAbsent}})
+	key, _ := schema.PendingActionKey("one")
+	ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: schema.PendingActions, Key: key, Attrs: map[string]string{schema.AttrPendStatus: "approved"}, Cond: objstore.Cond{Item: objstore.ItemAbsent}})
 	if err != nil || ok {
 		t.Fatalf("refusal %v %v", ok, err)
 	}
@@ -76,8 +77,8 @@ func TestApprovalWorkRefusedWriteSchedulesNothing(t *testing.T) {
 func TestApprovalWorkMigrationRunsOnce(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	key, _ := PendingActionKey("legacy")
-	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: PendingActions, Key: key, Attrs: map[string]string{AttrPendStatus: "approved"}}}); err != nil || !ok {
+	key, _ := schema.PendingActionKey("legacy")
+	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: schema.PendingActions, Key: key, Attrs: map[string]string{schema.AttrPendStatus: "approved"}}}); err != nil || !ok {
 		t.Fatalf("seed %v %v", ok, err)
 	}
 	if err := s.MigrateStateIndexes(t.Context()); err != nil {

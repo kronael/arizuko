@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -26,7 +27,7 @@ type admissionDeleteStore struct {
 
 func (s *admissionDeleteStore) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if !s.fired && w.Entity == store.TurnContexts && w.Op == objstore.Put {
+		if !s.fired && w.Entity == schema.TurnContexts && w.Op == objstore.Put {
 			s.fired = true
 			if _, _, err := folders.DeleteGroup(store.NewOver(s.Store), "a"); err != nil {
 				return false, err

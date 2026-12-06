@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -466,7 +467,7 @@ func TestTransportFailurePreservesInput(t *testing.T) {
 		t.Fatalf("transport error = %v, want connection refused", derr)
 	}
 	tc, ok := turns.TurnContextOf(db.Store, "y")
-	if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != 1 {
+	if !ok || tc.State != schema.TurnPendingRetry || tc.RetryCount != 1 {
 		t.Fatalf("retry input was not saved: %+v", tc)
 	}
 	input, err := turns.DeferredMessages(context.Background(), db.Store, tc.InputKeys)

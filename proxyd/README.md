@@ -100,7 +100,7 @@ One URL has one backing store. The slot of a group is `/pub/<folder>/`, and thes
 - A group may always write a rule inside its own slot. A prefix outside the slot is first-claim. When another folder already holds a rule there, `set_web_route` answers 403 and names the owner.
 - An alias is a `redirect` row and never a copy of the bytes. `redirect_to` must point into the `/pub/<folder>/` or `/priv/<folder>/` of the caller, so a row cannot open-redirect or speak for another group.
 - A `redirect` row may not cover the `/pub/<folder>/` of another group. proxyd takes the longest prefix, so such a row would answer for the whole publish path of that group. `set_web_route` answers 409 and names the folders that it would take.
-- Deleting a group deletes its rules. `DeleteGroup` sweeps `web_routes` by `folder` with the rest of the subtree (`store/folder_scope.go`), so a claim does not outlive its owner.
+- Deleting a group deletes its rules. `DeleteGroup` sweeps `web_routes` by `folder` with the rest of the subtree (`store/schema/folder_scope.go`), so a claim does not outlive its owner.
 
 ## Route rows
 
@@ -311,7 +311,7 @@ Tests cover route matching, bearer/header trust, WebDAV containment, and forward
 Local documentation checks do not verify live edge configuration, provider login, or backend uptime.
 
 Sources: [entry point and routing](main.go), [route store and handlers](resource.go),
-[resource contract](../resreg/resources/proxyd_routes.go), [reach](../store/owner_reach.go).
+[resource contract](../resreg/resources/proxyd_routes.go), [reach](../store/schema/owner_reach.go).
 
 ## Related docs
 

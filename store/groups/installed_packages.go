@@ -21,7 +21,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // The attributes an install record carries. `folder` and `name` are the
@@ -42,13 +42,13 @@ func InstalledPackageKey(folder, name string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("installed package in %q carries no name, "+
 			"which is half its coordinate", folder)
 	}
-	return store.RoutdKey("installed package", "folder,name", folder, name)
+	return schema.RoutdKey("installed package", "folder,name", folder, name)
 }
 
 // InstalledPackageCoord splits one item's key back into (folder, name). A key
 // that does not split is a LOUD fault: it names an install nobody ran.
 func InstalledPackageCoord(it objstore.Item) (folder, name string, err error) {
-	folder, name, ok := strings.Cut(it.Key.Sort, store.KeySep)
+	folder, name, ok := strings.Cut(it.Key.Sort, schema.KeySep)
 	if !ok {
 		return "", "", fmt.Errorf("installed package %q does not split into (folder, name)",
 			it.Key.Sort)

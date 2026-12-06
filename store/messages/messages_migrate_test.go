@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/objstore/conformance"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -85,11 +86,11 @@ func TestTwoMessagesInOneInstantAreConsumedOnceEach(t *testing.T) {
 	}
 	// Consuming the first leaves the second, which a time-only cursor could not
 	// express at all.
-	first := store.MsgStamp(core.TS(at), "aaa")
+	first := schema.MsgStamp(core.TS(at), "aaa")
 	if got := unfedIDs(t, s, jid, first); len(got) != 1 || got[0] != "bbb" {
 		t.Errorf("after consuming the first of the instant the feed holds %v, want [bbb]", got)
 	}
-	second := store.MsgStamp(core.TS(at), "bbb")
+	second := schema.MsgStamp(core.TS(at), "bbb")
 	if got := unfedIDs(t, s, jid, second); len(got) != 0 {
 		t.Errorf("after consuming both the feed still holds %v", got)
 	}
@@ -121,12 +122,12 @@ func TestAMessageArrivingUnderThePollIsFedByTheNextOne(t *testing.T) {
 	}
 	var arriveErr error
 	fired := 0
-	slipped := conformance.SlipAt(s.Obj(), store.Messages, 1, func() {
+	slipped := conformance.SlipAt(s.Obj(), schema.Messages, 1, func() {
 		fired++
 		arriveErr = PutMessage(s, late)
 	})
 	batch, err := slipped.Query(ctx, objstore.Query{
-		Entity: store.Messages, Partition: jid, Limit: pollBatchForTest,
+		Entity: schema.Messages, Partition: jid, Limit: pollBatchForTest,
 	})
 	if err != nil {
 		t.Fatalf("the poll read failed: %v", err)

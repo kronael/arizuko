@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
@@ -54,7 +55,7 @@ func routdStore(t *testing.T) *store.Store {
 func countItems(t *testing.T, s *store.Store, entity string, match func(objstore.Item) bool) int {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: entity, Partition: store.OwnerRoutd,
+		Entity: entity, Partition: schema.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatalf("read %s: %v", entity, err)
@@ -91,7 +92,7 @@ func instanceStore(t *testing.T) *store.Store {
 func dropInstance(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
+	for _, owner := range []string{schema.OwnerRoutd, schema.OwnerOnbod} {
 		h, err := store.Handle(owner)
 		if err != nil {
 			continue

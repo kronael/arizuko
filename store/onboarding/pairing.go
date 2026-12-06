@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // PairingTTL bounds redemption, measured from the token's created_at. Short,
@@ -79,7 +80,7 @@ func pairingMint(jid, ownerFolder string) (string, objstore.Write, error) {
 		return "", objstore.Write{}, fmt.Errorf("pairing: jid required")
 	}
 	raw := core.GenHexToken()
-	w, err := routes.RouteTokenPut(raw, routes.RouteToken{JID: jid, OwnerFolder: ownerFolder}, store.RouteTokenKindPair)
+	w, err := routes.RouteTokenPut(raw, routes.RouteToken{JID: jid, OwnerFolder: ownerFolder}, schema.RouteTokenKindPair)
 	if err != nil {
 		return "", objstore.Write{}, fmt.Errorf("pairing: mint token for %s: %w", jid, err)
 	}
@@ -100,7 +101,7 @@ func pairingItem(ctx context.Context, s *store.Store, rawToken string) (objstore
 	if rawToken == "" {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	it, ok, err := routes.RouteTokenItem(ctx, s.Obj(), rawToken, store.RouteTokenKindPair)
+	it, ok, err := routes.RouteTokenItem(ctx, s.Obj(), rawToken, schema.RouteTokenKindPair)
 	if err != nil {
 		return objstore.Item{}, "", fmt.Errorf("resolve pairing token: %w", err)
 	}
@@ -115,7 +116,7 @@ func pairingItem(ctx context.Context, s *store.Store, rawToken string) (objstore
 	if time.Since(ts) > PairingTTL {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	return it, it.Attrs[store.AttrTokJID], nil
+	return it, it.Attrs[schema.AttrTokJID], nil
 }
 
 // RedeemPairing binds the channel identity named by rawToken to parentSub and
@@ -157,8 +158,8 @@ func RedeemPairing(s *store.Store, rawToken, parentSub string) (string, error) {
 	// THE EDGE AND THE TOKEN GO IN ONE BATCH, under the cycle guard. The token
 	// delete is the only guarded write in it, so a false is the token being
 	// spent between the read above and this write (BUGS L256).
-	spent, err := acl.AddEdgeWith(ctx, s, jid, parentSub, store.PairingAddedBy, "", objstore.Write{
-		Op: objstore.Delete, Entity: store.RouteTokens, Key: it.Key,
+	spent, err := acl.AddEdgeWith(ctx, s, jid, parentSub, schema.PairingAddedBy, "", objstore.Write{
+		Op: objstore.Delete, Entity: schema.RouteTokens, Key: it.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 	if err != nil {
@@ -182,9 +183,9 @@ func UnpairInto(s *store.Store, ws *store.WriteSet, child, parent string, refuse
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: store.ACLMembership, Key: key,
+		Op: objstore.Delete, Entity: schema.ACLMembership, Key: key,
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: store.AttrMemAddedBy, Op: objstore.Eq, Value: store.PairingAddedBy},
+			{Attr: schema.AttrMemAddedBy, Op: objstore.Eq, Value: schema.PairingAddedBy},
 		}},
 	})
 }

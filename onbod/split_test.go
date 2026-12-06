@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // In the split topology onbod opens TWO DBs: obdb (its OWNED tables —
@@ -89,7 +90,7 @@ func TestSplitInviteGrantLandsInRoutd(t *testing.T) {
 	// invites used_count increments in onbod.db (obdb). Keyed by ref, not the
 	// raw token (I1: onbod.db stores only the hash — a raw-token lookup would
 	// find nothing against the post-I1 schema).
-	used := inviteUsed(t, obdb, store.TokenRef(token))
+	used := inviteUsed(t, obdb, schema.TokenRef(token))
 	if used != 1 {
 		t.Errorf("want used_count=1 in onbod.db, got %d", used)
 	}
@@ -209,7 +210,7 @@ func TestInviteIssuerLosesGrantBeforeRedemption(t *testing.T) {
 	if w.Code == http.StatusSeeOther {
 		t.Fatal("redemption succeeded without issuer authority")
 	}
-	if used := inviteUsed(t, obdb, store.TokenRef(token)); used != 0 {
+	if used := inviteUsed(t, obdb, schema.TokenRef(token)); used != 0 {
 		t.Fatalf("invite spent: %d", used)
 	}
 	if rows := aclScopes(t, xdb, "github:bob"); len(rows) != 0 {
@@ -271,7 +272,7 @@ func TestWorldInviteWithoutIssuerStaysUnspent(t *testing.T) {
 	seedFolder(t, db, "acme")
 	token := "issuerless-world-invite"
 	if _, err := invites.ImportInvites(t.Context(), db, []invites.ArchiveInviteRow{{
-		Ref: store.TokenRef(token), TargetGlob: "acme/", IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 1,
+		Ref: schema.TokenRef(token), TargetGlob: "acme/", IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 1,
 	}}); err != nil {
 		t.Fatal(err)
 	}

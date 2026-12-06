@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // panePartition is the one partition every pane lives in.
@@ -61,7 +62,7 @@ func paneFrom(it objstore.Item) PaneSession {
 	p := PaneSession{
 		ChannelID:  it.Attrs[attrPaneChannel],
 		ContextJID: it.Attrs[attrPaneContext],
-		OpenedAt:   it.Attrs[store.AttrPaneOpenedAt],
+		OpenedAt:   it.Attrs[schema.AttrPaneOpenedAt],
 	}
 	parts := strings.SplitN(it.Key.Sort, paneKeySep, 3)
 	if len(parts) == 3 {
@@ -78,9 +79,9 @@ func OpenPane(s *store.Store, teamID, userID, threadTS, channelID string) error 
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: store.PaneSessions, Key: key,
+		Op: objstore.Merge, Entity: schema.PaneSessions, Key: key,
 		Attrs: map[string]string{attrPaneChannel: channelID},
-		Init:  map[string]string{store.AttrPaneOpenedAt: core.NowTS()},
+		Init:  map[string]string{schema.AttrPaneOpenedAt: core.NowTS()},
 	}); err != nil {
 		return fmt.Errorf("open the pane in %s: %w", channelID, err)
 	}
@@ -98,7 +99,7 @@ func PaneInChannel(s *store.Store, channelID string) (PaneSession, bool) {
 	}
 	newest := items[0]
 	for _, it := range items[1:] {
-		if it.Attrs[store.AttrPaneOpenedAt] > newest.Attrs[store.AttrPaneOpenedAt] {
+		if it.Attrs[schema.AttrPaneOpenedAt] > newest.Attrs[schema.AttrPaneOpenedAt] {
 			newest = it
 		}
 	}
@@ -108,7 +109,7 @@ func PaneInChannel(s *store.Store, channelID string) (PaneSession, bool) {
 // panesInChannel is the one read behind both channel-addressed operations.
 func panesInChannel(ctx context.Context, s *store.Store, channelID string) ([]objstore.Item, error) {
 	return s.Obj().Query(ctx, objstore.Query{
-		Entity: store.PaneSessions, Partition: panePartition,
+		Entity: schema.PaneSessions, Partition: panePartition,
 		Where: []objstore.Cmp{{Attr: attrPaneChannel, Op: objstore.Eq, Value: channelID}},
 	})
 }
@@ -154,7 +155,7 @@ func SetPaneContextByChannel(s *store.Store, channelID, contextJID string) error
 // context REMOVES the attribute rather than writing "": absent is the only
 // null this model has.
 func paneContextWrite(key objstore.Key, contextJID string) objstore.Write {
-	w := objstore.Write{Op: objstore.Update, Entity: store.PaneSessions, Key: key}
+	w := objstore.Write{Op: objstore.Update, Entity: schema.PaneSessions, Key: key}
 	if contextJID == "" {
 		w.Remove = []string{attrPaneContext}
 		return w

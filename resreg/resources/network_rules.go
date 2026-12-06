@@ -4,7 +4,7 @@ import (
 	"reflect"
 
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // NetworkRulesRow mirrors network_rules: composite (folder, target) PK.
@@ -67,7 +67,7 @@ func init() {
 		// a leading fragment, so a folder purge is a begins_with on `folder +
 		// separator` (entityScopeOf). `target` alone is not unique.
 		EntitySortKey: []string{"Folder", "Target"},
-		EntityKeySep:  store.KeySep,
+		EntityKeySep:  schema.KeySep,
 		Endpoints:     NetworkRulesEndpoints,
 		MCPDoc:        NetworkRulesMCPDoc,
 		MCPArgs:       NetworkRulesMCPArgs,

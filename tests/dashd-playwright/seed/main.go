@@ -33,6 +33,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func main() {
@@ -64,11 +65,11 @@ func main() {
 	// drifted: invites moved to a `ref` primary key while the copy here still
 	// said `token`, so every invites test failed on "no such column: ref" and
 	// read as a product bug.
-	onbodObj, err := store.Handle(store.OwnerOnbod)
+	onbodObj, err := store.Handle(schema.OwnerOnbod)
 	if err != nil {
 		log.Fatalf("seed: dial onbod's store: %v", err)
 	}
-	if err := store.PrepareOwner(context.Background(), onbodObj, store.OwnerOnbod); err != nil {
+	if err := store.PrepareOwner(context.Background(), onbodObj, schema.OwnerOnbod); err != nil {
 		log.Fatalf("seed: onbod entities: %v", err)
 	}
 	if err := resreg.EnsureSubsystem(context.Background(), onbodObj, onbodObj, resreg.SubsystemOnbod); err != nil {
@@ -153,24 +154,24 @@ func main() {
 		{"seedheld", "like", `{"chatJid":"telegram:user/seed","targetId":"1","reaction":"+1"}`, "held", ""},
 		{"seedgone", "delete", `{"chatJid":"telegram:user/seed","targetId":"2"}`, "rejected", "testadmin"},
 	} {
-		key, err := store.PendingActionKey(pa.id)
+		key, err := schema.PendingActionKey(pa.id)
 		if err != nil {
 			log.Fatalf("seed: pending_action %s: %v", pa.id, err)
 		}
 		attrs := map[string]string{
-			store.AttrPendGroupFolder: "inbox",
-			store.AttrPendCallerAgent: "folder:inbox",
-			store.AttrPendTool:        pa.tool,
-			store.AttrPendArgs:        pa.args,
-			store.AttrPendStatus:      pa.status,
-			store.AttrPendChatJID:     "telegram:user/seed",
-			store.AttrPendCreatedAt:   nowS,
+			schema.AttrPendGroupFolder: "inbox",
+			schema.AttrPendCallerAgent: "folder:inbox",
+			schema.AttrPendTool:        pa.tool,
+			schema.AttrPendArgs:        pa.args,
+			schema.AttrPendStatus:      pa.status,
+			schema.AttrPendChatJID:     "telegram:user/seed",
+			schema.AttrPendCreatedAt:   nowS,
 		}
 		if pa.reviewedBy != "" {
-			attrs[store.AttrPendReviewedBy] = pa.reviewedBy
+			attrs[schema.AttrPendReviewedBy] = pa.reviewedBy
 		}
 		held = append(held, objstore.Write{
-			Op: objstore.Put, Entity: store.PendingActions, Key: key, Attrs: attrs,
+			Op: objstore.Put, Entity: schema.PendingActions, Key: key, Attrs: attrs,
 		})
 	}
 	if err := rst.WriteEntities(context.Background(), nil, held...); err != nil {

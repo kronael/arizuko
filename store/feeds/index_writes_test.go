@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -51,7 +52,7 @@ func TestAppendReadsNoMessageBeforeItsPut(t *testing.T) {
 	if err := messages.PutMessage(traced, m); err != nil {
 		t.Fatal(err)
 	}
-	if n := trace.pointReads[store.Messages]; n != 0 {
+	if n := trace.pointReads[schema.Messages]; n != 0 {
 		t.Fatalf("the append made %d point reads of messages, want 0", n)
 	}
 	if _, ok := messages.MessageByID(s, "web:a", "m1"); !ok {
@@ -67,7 +68,7 @@ func TestAppendReadsNoMessageBeforeItsPut(t *testing.T) {
 
 func countMessagesIn(t *testing.T, raw objstore.Store, jid string) int {
 	t.Helper()
-	items, err := raw.Query(context.Background(), objstore.Query{Entity: store.Messages, Partition: jid})
+	items, err := raw.Query(context.Background(), objstore.Query{Entity: schema.Messages, Partition: jid})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func TestIndexWritePutsOnlyNewPointers(t *testing.T) {
 			deletes = append(deletes, w.Key.Partition)
 		}
 	}
-	platform := store.IndexPartition("message/platform", "web:a", "platform-9")
+	platform := schema.IndexPartition("message/platform", "web:a", "platform-9")
 	if len(puts) != 1 || puts[0] != platform {
 		t.Fatalf("pointer puts = %v, want only the new platform pointer %s", puts, platform)
 	}
@@ -128,14 +129,14 @@ func TestReindexRestoresAMissingPointer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pointer := objstore.Key{Partition: store.IndexPartition("message/id", "web:a", "m1"), Sort: key.Sort}
+	pointer := objstore.Key{Partition: schema.IndexPartition("message/id", "web:a", "m1"), Sort: key.Sort}
 	if _, err := raw.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: pointer}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := messages.MessageByID(s, "web:a", "m1"); ok {
 		t.Fatal("the message is still reachable with its pointer deleted")
 	}
-	if err := objstore.Reindex(ctx, s.Obj(), "test-restore", []objstore.Query{{Entity: store.Messages, Partition: "web:a"}}); err != nil {
+	if err := objstore.Reindex(ctx, s.Obj(), "test-restore", []objstore.Query{{Entity: schema.Messages, Partition: "web:a"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := messages.MessageByID(s, "web:a", "m1"); !ok {

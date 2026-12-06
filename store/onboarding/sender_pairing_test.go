@@ -2,7 +2,7 @@ package onboarding
 
 import (
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"maps"
 	"testing"
@@ -48,21 +48,21 @@ func TestOnboardingSenderPersistsAndArchives(t *testing.T) {
 }
 
 func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
-	for _, status := range []string{store.StatusAwaitingMessage, store.StatusQueued, store.StatusApproved, statusRefused} {
+	for _, status := range []string{schema.StatusAwaitingMessage, schema.StatusQueued, schema.StatusApproved, statusRefused} {
 		t.Run(status, func(t *testing.T) {
 			s := storetest.OpenMem(t)
 			row := OnboardingRow{
 				JID: "discord:dm/456", Status: status, UserSub: "github:alice", Gate: "*",
-				Created: store.OnbodTS(time.Now()), PromptedAt: store.OnbodTS(time.Now()),
-				QueuedAt: store.OnbodTS(time.Now()), AdmittedAt: store.OnbodTS(time.Now()),
+				Created: schema.OnbodTS(time.Now()), PromptedAt: schema.OnbodTS(time.Now()),
+				QueuedAt: schema.OnbodTS(time.Now()), AdmittedAt: schema.OnbodTS(time.Now()),
 			}
 			if _, err := ImportOnboarding(t.Context(), s, []OnboardingRow{row}); err != nil {
 				t.Fatal(err)
 			}
 			want := withoutIndexRevision(admissionItem(t, s, row.JID).Attrs)
-			want[store.AttrOnbSender] = "discord:user/123"
-			if status == store.StatusAwaitingMessage {
-				delete(want, store.AttrOnbPromptedAt)
+			want[schema.AttrOnbSender] = "discord:user/123"
+			if status == schema.StatusAwaitingMessage {
+				delete(want, schema.AttrOnbPromptedAt)
 			}
 			if _, err := InsertOnboarding(s, row.JID, "discord:user/123"); err != nil {
 				t.Fatal(err)
@@ -80,8 +80,8 @@ func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
 func TestInsertOnboardingResolvesSenderAndRearmsGreeting(t *testing.T) {
 	s := storetest.OpenMem(t)
 	row := OnboardingRow{
-		JID: "discord:dm/456", Status: store.StatusAwaitingMessage,
-		Created: store.OnbodTS(time.Now()), PromptedAt: store.OnbodTS(time.Now()),
+		JID: "discord:dm/456", Status: schema.StatusAwaitingMessage,
+		Created: schema.OnbodTS(time.Now()), PromptedAt: schema.OnbodTS(time.Now()),
 	}
 	if _, err := ImportOnboarding(t.Context(), s, []OnboardingRow{row}); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestInsertOnboardingResolvesSenderAndRearmsGreeting(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := admissionItem(t, s, row.JID).Attrs
-	if _, prompted := got[store.AttrOnbPromptedAt]; prompted || got[store.AttrOnbSender] != "discord:user/123" {
+	if _, prompted := got[schema.AttrOnbPromptedAt]; prompted || got[schema.AttrOnbSender] != "discord:user/123" {
 		t.Fatalf("resolved admission = %v", got)
 	}
 }

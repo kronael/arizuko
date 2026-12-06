@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -21,7 +22,7 @@ type failGroupList struct {
 }
 
 func (s *failGroupList) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Groups && !s.fired {
+	if q.Entity == schema.Groups && !s.fired {
 		s.fired = true
 		return nil, errors.New("group list unavailable")
 	}

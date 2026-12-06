@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // A cap write must not take the settings document with it: the cap and the
@@ -44,7 +45,7 @@ func TestFolderCap_ClearedCapLeavesTheSettingsAlone(t *testing.T) {
 		t.Fatalf("FolderCap after the clear = (%d, %v), want uncapped", got, err)
 	}
 	items, err := db.Obj().Query(context.Background(), objstore.Query{
-		Entity: store.Groups, Partition: store.OwnerRoutd,
+		Entity: schema.Groups, Partition: schema.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: "acme"},
 	})
 	if err != nil || len(items) != 1 {

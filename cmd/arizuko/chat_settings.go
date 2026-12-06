@@ -9,13 +9,14 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func cmdChatThreadReplies(args []string) {
 	args = need(args, 3, 4, "arizuko chat [-i instance] thread-replies <jid> [on|off|default]")
 	mustInstanceDir(args[0])
 	user := os.Getenv("USER")
-	s := mustOpen(store.OwnerRoutd).AsCLI(user)
+	s := mustOpen(schema.OwnerRoutd).AsCLI(user)
 	defer func() { _ = s.Close() }()
 	if err := runChatThreadReplies(s, user, args[2:], os.Stdout); err != nil {
 		die("Failed: %v", err)

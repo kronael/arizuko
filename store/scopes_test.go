@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // TestTheMarkerMovesOnlyForAScopedEntity is the other side of that: a write to
@@ -22,24 +23,24 @@ import (
 // does not read it.
 func TestTheMarkerMovesOnlyForAScopedEntity(t *testing.T) {
 	bumps := scopeBumps([]objstore.Write{
-		{Entity: PaneSessions}, {Entity: SecretUseLog}, {Entity: "audit_log"},
+		{Entity: schema.PaneSessions}, {Entity: schema.SecretUseLog}, {Entity: "audit_log"},
 		// The hot tier, which is written per inbound message and per turn: a
 		// marker on any of them would move routd's version under every export
 		// that does not read them.
-		{Entity: Chats}, {Entity: Sessions}, {Entity: ChatReplyState},
-		{Entity: SystemMessages}, {Entity: UserProfiles},
+		{Entity: schema.Chats}, {Entity: schema.Sessions}, {Entity: schema.ChatReplyState},
+		{Entity: schema.SystemMessages}, {Entity: schema.UserProfiles},
 	})
 	if len(bumps) != 0 {
 		t.Errorf("an unscoped batch rendered %d markers, want none", len(bumps))
 	}
 	bumps = scopeBumps([]objstore.Write{
-		{Entity: Invites}, {Entity: Onboarding}, {Entity: OnboardingGates}, {Entity: PaneSessions},
+		{Entity: schema.Invites}, {Entity: schema.Onboarding}, {Entity: schema.OnboardingGates}, {Entity: schema.PaneSessions},
 	})
 	if len(bumps) != 1 {
 		t.Fatalf("a batch over onbod's three entities rendered %d markers, want 1: a batch may "+
 			"name each item once, and one scope is one item", len(bumps))
 	}
-	want := objstore.Bump(OwnerScope(OwnerOnbod))
+	want := objstore.Bump(schema.OwnerScope(schema.OwnerOnbod))
 	if bumps[0].Entity != want.Entity || bumps[0].Key != want.Key || bumps[0].Op != want.Op {
 		t.Errorf("the marker write is %v, want one against %s/%s/%s",
 			bumps[0], want.Entity, want.Key.Partition, want.Key.Sort)

@@ -33,6 +33,7 @@ import (
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -93,17 +94,17 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 		InputLast:              it.Attrs["input_last"],
 		ProviderFailureAttempt: it.Attrs["provider_failure_attempt"],
 		TurnID:                 it.Key.Sort,
-		Folder:                 it.Attrs[store.AttrTurnFolder],
+		Folder:                 it.Attrs[schema.AttrTurnFolder],
 		Topic:                  it.Attrs[attrTurnTopic],
 		ChatJID:                it.Attrs[attrTurnChatJID],
 		Trigger:                it.Attrs[attrTurnTrigger],
 		TriggerMsgID:           it.Attrs[attrTurnTriggerMsg],
 		ReturnTo:               it.Attrs[attrTurnReturnTo],
-		State:                  it.Attrs[store.AttrTurnState],
+		State:                  it.Attrs[schema.AttrTurnState],
 		RunID:                  it.Attrs[attrTurnRunID],
 		SessionID:              it.Attrs["session_id"],
-		RunReturned:            it.Attrs[store.AttrTurnRunReturned] == store.FlagSet,
-		Addressed:              it.Attrs[attrTurnAddressed] == store.FlagSet,
+		RunReturned:            it.Attrs[schema.AttrTurnRunReturned] == schema.FlagSet,
+		Addressed:              it.Attrs[attrTurnAddressed] == schema.FlagSet,
 	}
 	if kind, present := it.Attrs["provider_failure_kind"]; present {
 		if kind != "transient" && kind != "permanent" {
@@ -111,7 +112,7 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 		}
 		tc.ProviderFailureKind = kind
 	}
-	tc.StartedAt, _ = time.Parse(time.RFC3339Nano, it.Attrs[store.AttrTurnStartedAt])
+	tc.StartedAt, _ = time.Parse(time.RFC3339Nano, it.Attrs[schema.AttrTurnStartedAt])
 	tc.RetryCount, _ = strconv.Atoi(it.Attrs[attrTurnRetryCount])
 	tc.Nudged, _ = strconv.Atoi(it.Attrs[attrTurnNudged])
 	_ = json.Unmarshal([]byte(it.Attrs["input_keys"]), &tc.InputKeys)
@@ -134,7 +135,7 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 // create commits when nothing has bound this turn, and its refusal sends the
 // caller to the conditional update.
 func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, returnTo string, admission *TurnAdmission) (bool, error) {
-	key, err := store.TurnKey(turnID)
+	key, err := schema.TurnKey(turnID)
 	if err != nil {
 		return false, err
 	}
@@ -153,15 +154,15 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 		checks = append(checks, controlChecks...)
 		claim = append(claim, controlWrites...)
 	}
-	fresh := map[string]string{store.AttrTurnStartedAt: core.NowTS()}
+	fresh := map[string]string{schema.AttrTurnStartedAt: core.NowTS()}
 	for k, v := range bound {
 		fresh[k] = v
 	}
 	put := objstore.Write{
-		Op: objstore.Put, Entity: store.TurnContexts, Key: key, Attrs: fresh,
+		Op: objstore.Put, Entity: schema.TurnContexts, Key: key, Attrs: fresh,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}
-	unarchived := objstore.Check{Entity: store.TurnArchive, Key: key,
+	unarchived := objstore.Check{Entity: schema.TurnArchive, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent}}
 	opened, err := s.TryWriteEntities(ctx, slices.Concat(checks, []objstore.Check{unarchived}),
 		slices.Concat(claim, []objstore.Write{put})...)
@@ -174,16 +175,16 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 	if err := checkAdmissionGroup(ctx, s, group); err != nil {
 		return false, err
 	}
-	prior, exists, err := s.ItemAt(ctx, store.TurnContexts, key)
+	prior, exists, err := s.ItemAt(ctx, schema.TurnContexts, key)
 	if err != nil {
 		return false, err
 	}
 	if !exists {
-		archived, ok, err := s.ItemAt(ctx, store.TurnArchive, key)
+		archived, ok, err := s.ItemAt(ctx, schema.TurnArchive, key)
 		if err != nil {
 			return false, err
 		}
-		if ok && archived.Attrs[store.AttrTurnState] == store.TurnDone {
+		if ok && archived.Attrs[schema.AttrTurnState] == schema.TurnDone {
 			return false, nil
 		}
 		if ok {
@@ -193,7 +194,7 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 			}
 		}
 	}
-	if exists && prior.Attrs[store.AttrTurnState] == store.TurnDone {
+	if exists && prior.Attrs[schema.AttrTurnState] == schema.TurnDone {
 		return false, nil
 	}
 	// A re-dispatch REPLACES the binding and clears the run-returned flag in
@@ -202,7 +203,7 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 	// are removed rather than left: a stale return address would deliver the
 	// next answer to the previous delegator.
 	binding.Cond = objstore.Cond{Where: []objstore.Cmp{
-		{Attr: store.AttrTurnState, Op: objstore.Ne, Value: store.TurnDone},
+		{Attr: schema.AttrTurnState, Op: objstore.Ne, Value: schema.TurnDone},
 		{Attr: "next_attempt_at", Op: objstore.Absent},
 	}}
 	live, err := s.TryWriteEntities(ctx, checks, append(claim, binding)...)
@@ -220,7 +221,7 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 
 func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext,
 	admission *TurnAdmission) (objstore.Write, []objstore.Check, []objstore.Write, error) {
-	key, err := store.TurnKey(binding.TurnID)
+	key, err := schema.TurnKey(binding.TurnID)
 	if err != nil {
 		return objstore.Write{}, nil, nil, err
 	}
@@ -228,12 +229,12 @@ func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext
 	if err != nil {
 		return objstore.Write{}, nil, nil, err
 	}
-	bound := map[string]string{store.AttrTurnState: store.TurnRunning, "attempt_id": rand.Text()}
+	bound := map[string]string{schema.AttrTurnState: schema.TurnRunning, "attempt_id": rand.Text()}
 	if admission != nil {
 		if admission.AttemptID != "" {
 			bound["attempt_id"] = admission.AttemptID
 		}
-		store.SetAttr(bound, "input_last", admission.InputLast)
+		schema.SetAttr(bound, "input_last", admission.InputLast)
 		if admission.InputKeys != nil {
 			input, err := json.Marshal(admission.InputKeys)
 			if err != nil {
@@ -249,15 +250,15 @@ func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext
 			bound["ambient_keys"] = string(ambient)
 		}
 		messages.SetFlag(bound, attrTurnAddressed, admission.Addressed)
-		store.SetAttr(bound, attrTurnTriggerMsg, admission.TriggerMsgID)
+		schema.SetAttr(bound, attrTurnTriggerMsg, admission.TriggerMsgID)
 	}
-	store.SetAttr(bound, store.AttrTurnFolder, binding.Folder)
-	store.SetAttr(bound, attrTurnTopic, binding.Topic)
-	store.SetAttr(bound, attrTurnChatJID, binding.ChatJID)
-	store.SetAttr(bound, attrTurnTrigger, binding.Trigger)
-	store.SetAttr(bound, attrTurnReturnTo, binding.ReturnTo)
+	schema.SetAttr(bound, schema.AttrTurnFolder, binding.Folder)
+	schema.SetAttr(bound, attrTurnTopic, binding.Topic)
+	schema.SetAttr(bound, attrTurnChatJID, binding.ChatJID)
+	schema.SetAttr(bound, attrTurnTrigger, binding.Trigger)
+	schema.SetAttr(bound, attrTurnReturnTo, binding.ReturnTo)
 
-	checks := []objstore.Check{{Entity: store.Groups, Key: group,
+	checks := []objstore.Check{{Entity: schema.Groups, Key: group,
 		Cond: objstore.Cond{Item: objstore.ItemPresent}}}
 	var claim []objstore.Write
 	if admission != nil && len(admission.InputKeys) > 0 {
@@ -265,28 +266,28 @@ func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext
 		if err != nil {
 			return objstore.Write{}, nil, nil, err
 		}
-		_, exists, err := s.ItemAt(ctx, store.Chats, chat)
+		_, exists, err := s.ItemAt(ctx, schema.Chats, chat)
 		if err != nil {
 			return objstore.Write{}, nil, nil, err
 		}
 		if exists {
-			claim = append(claim, objstore.Write{Op: objstore.Update, Entity: store.Chats, Key: chat, Cond: objstore.Cond{Item: objstore.ItemPresent}})
+			claim = append(claim, objstore.Write{Op: objstore.Update, Entity: schema.Chats, Key: chat, Cond: objstore.Cond{Item: objstore.ItemPresent}})
 		} else {
-			checks = append(checks, objstore.Check{Entity: store.Chats, Key: chat, Cond: objstore.Cond{Item: objstore.ItemAbsent}})
+			checks = append(checks, objstore.Check{Entity: schema.Chats, Key: chat, Cond: objstore.Cond{Item: objstore.ItemAbsent}})
 		}
 	}
-	stale := append(store.MissingAttrs(bound, store.AttrTurnFolder, attrTurnTopic, attrTurnChatJID,
-		attrTurnTrigger, attrTurnReturnTo), store.AttrTurnRunReturned, attrTurnRunID)
+	stale := append(schema.MissingAttrs(bound, schema.AttrTurnFolder, attrTurnTopic, attrTurnChatJID,
+		attrTurnTrigger, attrTurnReturnTo), schema.AttrTurnRunReturned, attrTurnRunID)
 	if admission != nil && !admission.Addressed {
 		stale = append(stale, attrTurnAddressed)
 	}
 	return objstore.Write{
-		Op: objstore.Update, Entity: store.TurnContexts, Key: key, Attrs: bound, Remove: stale,
+		Op: objstore.Update, Entity: schema.TurnContexts, Key: key, Attrs: bound, Remove: stale,
 	}, checks, claim, nil
 }
 
 func checkAdmissionGroup(ctx context.Context, s *store.Store, group objstore.Key) error {
-	_, exists, err := s.ItemAt(ctx, store.Groups, group)
+	_, exists, err := s.ItemAt(ctx, schema.Groups, group)
 	if err != nil {
 		return err
 	}
@@ -315,13 +316,13 @@ func ReadTurnContext(ctx context.Context, s *store.Store, turnID string) (TurnCo
 // setTurnAttrs merges attributes into a bound turn. An Update against a turn
 // nobody bound writes nothing, and that is not an error.
 func setTurnAttrs(s *store.Store, turnID string, attrs map[string]string, remove ...string) error {
-	key, err := store.TurnKey(turnID)
+	key, err := schema.TurnKey(turnID)
 	if err != nil {
 		return err
 	}
 	// A refusal is a turn nobody bound.
 	if _, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: store.TurnContexts, Key: key, Attrs: attrs, Remove: remove,
+		Op: objstore.Update, Entity: schema.TurnContexts, Key: key, Attrs: attrs, Remove: remove,
 	}); err != nil {
 		return fmt.Errorf("update turn %s: %w", turnID, err)
 	}
@@ -340,11 +341,11 @@ func SetTurnSessionID(s *store.Store, turnID, sessionID string) error {
 
 // SetTurnState flips a turn's lifecycle state.
 func SetTurnState(s *store.Store, turnID, state string) error {
-	key, err := store.TurnKey(turnID)
+	key, err := schema.TurnKey(turnID)
 	if err != nil {
 		return err
 	}
-	if _, err := writeTurn(context.Background(), s, nil, nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: key, Attrs: map[string]string{store.AttrTurnState: state}}); err != nil {
+	if _, err := writeTurn(context.Background(), s, nil, nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts, Key: key, Attrs: map[string]string{schema.AttrTurnState: state}}); err != nil {
 		return fmt.Errorf("update turn %s: %w", turnID, err)
 	}
 	return nil
@@ -364,13 +365,13 @@ func IncrementNudged(s *store.Store, turnID string) error {
 // (routd/README.md, "Addressed turns share one delivery decision"). The attribute
 // is a set flag and false removes it, so re-dispatch clears a stale true.
 func SetTurnAddressed(s *store.Store, turnID string, addressed bool) error {
-	key, err := store.TurnKey(turnID)
+	key, err := schema.TurnKey(turnID)
 	if err != nil {
 		return err
 	}
-	write := objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: key}
+	write := objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts, Key: key}
 	if addressed {
-		write.Attrs = map[string]string{attrTurnAddressed: store.FlagSet}
+		write.Attrs = map[string]string{attrTurnAddressed: schema.FlagSet}
 	} else {
 		write.Remove = []string{attrTurnAddressed}
 	}
@@ -385,7 +386,7 @@ func SetTurnAddressed(s *store.Store, turnID string, addressed bool) error {
 // this a late callback is answered turn_done; before it, trailing frames from
 // a still-live run stay valid even past an early submit_turn.
 func SetRunReturned(s *store.Store, turnID, runID string) error {
-	attrs := map[string]string{store.AttrTurnRunReturned: store.FlagSet}
+	attrs := map[string]string{schema.AttrTurnRunReturned: schema.FlagSet}
 	if runID != "" {
 		attrs[attrTurnRunID] = runID
 	}
@@ -413,7 +414,7 @@ func TurnGatewayKey(s *store.Store, turnID string) (string, error) {
 // liveTurns reads the turn_context partition, which holds only the turns not
 // yet archived, and answers those keep accepts: the partition is the index.
 func liveTurns(ctx context.Context, s *store.Store, keep func(TurnContext) bool) ([]TurnContext, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.TurnContexts, Partition: store.OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.TurnContexts, Partition: schema.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read the live turns: %w", err)
 	}
@@ -431,19 +432,19 @@ func liveTurns(ctx context.Context, s *store.Store, keep func(TurnContext) bool)
 }
 
 func RunningTurns(s *store.Store) ([]TurnContext, error) {
-	return liveTurns(context.Background(), s, func(tc TurnContext) bool { return store.IsActiveTurnState(tc.State) })
+	return liveTurns(context.Background(), s, func(tc TurnContext) bool { return schema.IsActiveTurnState(tc.State) })
 }
 
 func RecoverableTurns(ctx context.Context, s *store.Store) ([]TurnContext, error) {
-	return liveTurns(ctx, s, func(tc TurnContext) bool { return tc.State == store.TurnRunning && tc.RunReturned })
+	return liveTurns(ctx, s, func(tc TurnContext) bool { return tc.State == schema.TurnRunning && tc.RunReturned })
 }
 
 func LiveTurnsInFolder(ctx context.Context, s *store.Store, folder string) ([]TurnContext, error) {
-	return liveTurns(ctx, s, func(tc TurnContext) bool { return store.IsActiveTurnState(tc.State) && tc.Folder == folder })
+	return liveTurns(ctx, s, func(tc TurnContext) bool { return schema.IsActiveTurnState(tc.State) && tc.Folder == folder })
 }
 
 func LiveTurnsInChat(ctx context.Context, s *store.Store, jid string) ([]TurnContext, error) {
-	return liveTurns(ctx, s, func(tc TurnContext) bool { return store.IsActiveTurnState(tc.State) && tc.ChatJID == jid })
+	return liveTurns(ctx, s, func(tc TurnContext) bool { return schema.IsActiveTurnState(tc.State) && tc.ChatJID == jid })
 }
 
 // TurnsSince answers every turn dispatched at or after `since`, whatever state
@@ -482,18 +483,18 @@ func SweepExpiredRunning(s *store.Store, timeout time.Duration) (int64, error) {
 	ctx := context.Background()
 	cutoff := time.Now().Add(-timeout)
 	turns, err := liveTurns(ctx, s, func(tc TurnContext) bool {
-		return tc.State == store.TurnRunning && tc.StartedAt.Before(cutoff) && (tc.ProviderFailureAttempt == "" || tc.ProviderFailureAttempt != tc.AttemptID)
+		return tc.State == schema.TurnRunning && tc.StartedAt.Before(cutoff) && (tc.ProviderFailureAttempt == "" || tc.ProviderFailureAttempt != tc.AttemptID)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("read the stale running turns: %w", err)
 	}
 	var swept int64
 	for _, tc := range turns {
-		key, err := store.TurnKey(tc.TurnID)
+		key, err := schema.TurnKey(tc.TurnID)
 		if err != nil {
 			return swept, err
 		}
-		moved, err := writeTurn(ctx, s, nil, nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: key, Attrs: map[string]string{store.AttrTurnState: store.TurnExpired}, Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: store.AttrTurnState, Op: objstore.Eq, Value: store.TurnRunning}, {Attr: store.AttrTurnStartedAt, Op: objstore.Lt, Value: core.TS(cutoff)}, tasks.AttrIs("provider_failure_attempt", tc.ProviderFailureAttempt)}}})
+		moved, err := writeTurn(ctx, s, nil, nil, objstore.Write{Op: objstore.Update, Entity: schema.TurnContexts, Key: key, Attrs: map[string]string{schema.AttrTurnState: schema.TurnExpired}, Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: schema.AttrTurnState, Op: objstore.Eq, Value: schema.TurnRunning}, {Attr: schema.AttrTurnStartedAt, Op: objstore.Lt, Value: core.TS(cutoff)}, tasks.AttrIs("provider_failure_attempt", tc.ProviderFailureAttempt)}}})
 		if err != nil {
 			return swept, fmt.Errorf("expire turn %s: %w", tc.TurnID, err)
 		}

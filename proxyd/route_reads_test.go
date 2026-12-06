@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -25,7 +26,7 @@ func (s *routeReads) Query(ctx context.Context, q objstore.Query) ([]objstore.It
 		return nil, fmt.Errorf("store unavailable")
 	}
 	rows, err := s.Store.Query(ctx, q)
-	if q.Entity == store.ProxydRoutes || q.Entity == store.WebRoutes {
+	if q.Entity == schema.ProxydRoutes || q.Entity == schema.WebRoutes {
 		s.tables++
 		if s.change != nil {
 			change := s.change
@@ -37,7 +38,7 @@ func (s *routeReads) Query(ctx context.Context, q objstore.Query) ([]objstore.It
 }
 
 func routeKey(path string) objstore.Key {
-	return objstore.Key{Partition: store.OwnerRoutd, Sort: path}
+	return objstore.Key{Partition: schema.OwnerRoutd, Sort: path}
 }
 
 // proxyd holds no copy of the route table. A write that moves no version
@@ -56,7 +57,7 @@ func TestRoutesAreReadFromTheStoreOnEachCall(t *testing.T) {
 		t.Fatalf("first read: %+v %v", first, err)
 	}
 	if ok, err := s.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: store.ProxydRoutes, Key: routeKey(row.Path),
+		Op: objstore.Update, Entity: schema.ProxydRoutes, Key: routeKey(row.Path),
 		Attrs: map[string]string{"backend": "http://dashd:8080"},
 	}}); err != nil || !ok {
 		t.Fatalf("rewrite the row under the marker: %v %v", ok, err)
@@ -82,8 +83,8 @@ func TestWebRoutesAreReadFromTheStoreOnEachCall(t *testing.T) {
 		t.Fatalf("first read: %+v %v", got, err)
 	}
 	if ok, err := s.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
-		Op: objstore.Put, Entity: store.WebRoutes, Key: routeKey("/acme/"),
-		Attrs: map[string]string{store.AttrWebFolder: "acme", ingress.AttrWebAccess: "deny"},
+		Op: objstore.Put, Entity: schema.WebRoutes, Key: routeKey("/acme/"),
+		Attrs: map[string]string{schema.AttrWebFolder: "acme", ingress.AttrWebAccess: "deny"},
 	}}); err != nil || !ok {
 		t.Fatalf("write the row under the marker: %v %v", ok, err)
 	}
@@ -94,7 +95,7 @@ func TestWebRoutesAreReadFromTheStoreOnEachCall(t *testing.T) {
 
 func holdRoutdScope(t *testing.T, s *store.Store) {
 	t.Helper()
-	scope := store.OwnerScope(store.OwnerRoutd)
+	scope := schema.OwnerScope(schema.OwnerRoutd)
 	ok, err := s.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
 		Op: objstore.Update, Entity: scope.Entity, Key: scope.Key,
 		Attrs: map[string]string{"holder": "test", "intent": "test", "since": "now"},
@@ -143,7 +144,7 @@ func TestRouteReadRetriesAConcurrentMutation(t *testing.T) {
 
 func TestUnavailableRouteStateNeverServesPublicFiles(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.WebRoutes, Key: routeKey("/pub/private/"), Attrs: map[string]string{ingress.AttrWebAccess: "deny"}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: schema.WebRoutes, Key: routeKey("/pub/private/"), Attrs: map[string]string{ingress.AttrWebAccess: "deny"}}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &routeReads{Store: s.Obj()}
@@ -169,7 +170,7 @@ func TestUnavailableRouteStateNeverServesPublicFiles(t *testing.T) {
 
 func TestRouteReadsRefuseAMissingVersion(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
-	scope := store.OwnerScope(store.OwnerRoutd)
+	scope := schema.OwnerScope(schema.OwnerRoutd)
 	if ok, err := s.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Update, Entity: scope.Entity, Key: scope.Key, Remove: []string{"version"}}}); err != nil || !ok {
 		t.Fatalf("remove version: %v %v", ok, err)
 	}

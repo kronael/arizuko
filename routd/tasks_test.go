@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -384,7 +385,7 @@ func TestTaskAuxFolderBoundary(t *testing.T) {
 	for _, task := range []struct{ id, owner string }{{"own", "alice"}, {"child", "alice/team"}, {"other", "bob"}} {
 		seedTask(t, db, task.id, task.owner, "web:"+task.owner, task.id)
 	}
-	if err := tasks.SetTaskStatus(store.NewOver(db.Obj()), "other", store.TaskStatusFiring); err != nil {
+	if err := tasks.SetTaskStatus(store.NewOver(db.Obj()), "other", schema.TaskStatusFiring); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -407,7 +408,7 @@ func TestTaskAuxFolderBoundary(t *testing.T) {
 	if got := tasks.ReadTaskRunLogs(db.Store, "other", 10); len(got) != 0 {
 		t.Errorf("denied runlog wrote %d rows", len(got))
 	}
-	if task, _ := tasks.GetTask(db.Store, "other"); task.Status != store.TaskStatusFiring || task.NextRun != nil {
+	if task, _ := tasks.GetTask(db.Store, "other"); task.Status != schema.TaskStatusFiring || task.NextRun != nil {
 		t.Errorf("denied reschedule changed task: %+v", task)
 	}
 	if r := doGet(t, h, "/v1/tasks/runs"); r.Code != 403 {

@@ -14,8 +14,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore/dynstore"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -971,7 +971,7 @@ func mergeStoreCredentials(dataDir string, perDaemon map[string]map[string]strin
 		}
 		keyID := credentials[dynstore.EnvKeyID]
 		secret := credentials[dynstore.EnvSecret]
-		required := len(store.StoreReach[daemon]) > 0 && (!adapterDaemons[daemon] || installed[daemon])
+		required := len(schema.StoreReach[daemon]) > 0 && (!adapterDaemons[daemon] || installed[daemon])
 		if required || keyID != "" || secret != "" {
 			if strings.TrimSpace(keyID) == "" {
 				return fmt.Errorf("%s is required in %s", dynstore.EnvKeyID, file)

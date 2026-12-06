@@ -8,12 +8,13 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func scopeBumps(writes []objstore.Write) []objstore.Write {
 	var owners []string
 	for _, w := range writes {
-		owner, ok := ScopedEntities[w.Entity]
+		owner, ok := schema.ScopedEntities[w.Entity]
 		if ok && !slices.Contains(owners, owner) {
 			owners = append(owners, owner)
 		}
@@ -21,7 +22,7 @@ func scopeBumps(writes []objstore.Write) []objstore.Write {
 	slices.Sort(owners)
 	bumps := make([]objstore.Write, 0, len(owners))
 	for _, owner := range owners {
-		bumps = append(bumps, objstore.Bump(OwnerScope(owner)))
+		bumps = append(bumps, objstore.Bump(schema.OwnerScope(owner)))
 	}
 	return bumps
 }
@@ -53,7 +54,7 @@ func (s *Store) TryWriteEntities(ctx context.Context, checks []objstore.Check,
 func (s *Store) TryWriteOwnerEntitiesAt(ctx context.Context, owner string, version objstore.Version, writes []objstore.Write) (bool, error) {
 	batch := withBumps(writes)
 	if version != "" {
-		sc := OwnerScope(owner)
+		sc := schema.OwnerScope(owner)
 		found := false
 		for i := range batch {
 			if batch[i].Entity == sc.Entity && batch[i].Key == sc.Key {
@@ -87,7 +88,7 @@ func refusal(committed bool, err error, checks []objstore.Check, writes []objsto
 	for _, w := range writes {
 		named = append(named, w.Op.String()+" "+w.Entity+"/"+w.Key.Partition+"/"+w.Key.Sort)
 	}
-	return fmt.Errorf("%w: %s", ErrRefused, strings.Join(named, ", "))
+	return fmt.Errorf("%w: %s", schema.ErrRefused, strings.Join(named, ", "))
 }
 
 // IncrementEntity is objstore.Increment with the marker among its companion
@@ -119,11 +120,11 @@ func PutIfAbsent(ctx context.Context, d objstore.Store, w objstore.Write) error 
 }
 
 func ensureScopes(ctx context.Context, d Driver, owner string) error {
-	if !slices.Contains(slices.Sorted(maps.Values(ScopedEntities)), owner) {
+	if !slices.Contains(slices.Sorted(maps.Values(schema.ScopedEntities)), owner) {
 		return nil
 	}
-	if err := d.CreateEntity(ctx, ScopeEntity); err != nil {
+	if err := d.CreateEntity(ctx, schema.ScopeEntity); err != nil {
 		return err
 	}
-	return objstore.EnsureScope(ctx, d, OwnerScope(owner))
+	return objstore.EnsureScope(ctx, d, schema.OwnerScope(owner))
 }

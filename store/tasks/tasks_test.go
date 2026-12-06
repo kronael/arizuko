@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -293,7 +294,7 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 	for id, cron := range map[string]string{"rec": "0 9 * * *", "once": "", "bad": "not a cron"} {
 		if err := CreateTask(s, core.Task{
 			ID: id, Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: cron,
-			NextRun: &now, Status: store.TaskStatusFiring, Created: now,
+			NextRun: &now, Status: schema.TaskStatusFiring, Created: now,
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -316,7 +317,7 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 	}
 
 	explicit := now.Add(time.Hour).Truncate(time.Second)
-	if err := SetTaskStatus(s, "rec", store.TaskStatusFiring); err != nil {
+	if err := SetTaskStatus(s, "rec", schema.TaskStatusFiring); err != nil {
 		t.Fatal(err)
 	}
 	if err := RescheduleTask(s, "rec", explicit.Format(time.RFC3339)); err != nil {
@@ -558,7 +559,7 @@ func TestTaskCRUD(t *testing.T) {
 	}
 
 	past := now.Add(-time.Hour)
-	if err := SetTaskStatus(s, "t1", store.TaskStatusFiring); err != nil {
+	if err := SetTaskStatus(s, "t1", schema.TaskStatusFiring); err != nil {
 		t.Fatal(err)
 	}
 	if err := RescheduleTask(s, "t1", past.Format(time.RFC3339)); err != nil {

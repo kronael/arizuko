@@ -455,6 +455,6 @@ Without a model gateway, model credentials enter the guest ([BUGS L131](../BUGS.
 Stopping routd and runed can end a live turn ([BUGS L161](../BUGS.md)).
 
 Sources: [entry point](cmd/runed/main.go), [HTTP gates](server.go), [renderer](render.go),
-[host configuration](qemuhost.go), [VM records](vmrecord.go), [owner reach](../store/owner_reach.go).
+[host configuration](qemuhost.go), [VM records](vmrecord.go), [owner reach](../store/schema/owner_reach.go).
 
 JWKS keys load lazily during verification through auth.FetchKeys; there is no fixed background JWKS ticker.

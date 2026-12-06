@@ -1,4 +1,4 @@
-package store
+package schema
 
 // pending_actions.go declares `pending_actions`: one item per tool call held
 // for a human's verdict, addressed by its id. This package declares the shape

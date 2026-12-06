@@ -10,11 +10,12 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 func TestRouteListReportsReadFailure(t *testing.T) {
-	driver := dyntest.Store(t, store.Routes)
-	if err := driver.DropEntity(context.Background(), store.Routes); err != nil {
+	driver := dyntest.Store(t, schema.Routes)
+	if err := driver.DropEntity(context.Background(), schema.Routes); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
@@ -169,10 +170,10 @@ func TestRouteLandsInRoutdDB(t *testing.T) {
 	// The target is the SECOND field of a route's coordinate, so the match reads
 	// the middle of the key rather than a leading fragment.
 	targetIsMain := func(it objstore.Item) bool {
-		parts := strings.SplitN(it.Key.Sort, store.KeySep, 3)
+		parts := strings.SplitN(it.Key.Sort, schema.KeySep, 3)
 		return len(parts) == 3 && parts[1] == "main"
 	}
-	if n := countItems(t, s, store.Routes, targetIsMain); n != 1 {
+	if n := countItems(t, s, schema.Routes, targetIsMain); n != 1 {
 		t.Errorf("routes = %d, want 1", n)
 	}
 
@@ -181,7 +182,7 @@ func TestRouteLandsInRoutdDB(t *testing.T) {
 	if err := runRouteRm(s2, id, &out); err != nil {
 		t.Fatalf("runRouteRm: %v", err)
 	}
-	if n := countItems(t, s, store.Routes, targetIsMain); n != 0 {
+	if n := countItems(t, s, schema.Routes, targetIsMain); n != 0 {
 		t.Errorf("routes after rm = %d, want 0", n)
 	}
 }

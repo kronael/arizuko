@@ -8,9 +8,9 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -35,11 +35,11 @@ func TestBusyRejectsNewerAttempt(t *testing.T) {
 		return runedv1.RunOutcome{Busy: true}, nil
 	})
 	_, err = loop.runTurn("demo", "", msg.ChatJID, msg.ID, false, []core.Message{msg}, nil)
-	if !errors.Is(err, store.ErrRefused) {
+	if !errors.Is(err, schema.ErrRefused) {
 		t.Fatalf("stale Busy: %v", err)
 	}
 	tc, ok, err := turns.ReadTurnContext(t.Context(), db.Store, msg.ID)
-	if err != nil || !ok || tc.State != store.TurnRunning || tc.AttemptID != "newer" || tc.RunReturned || !tc.NextAttemptAt.IsZero() || db.GetAgentCursor(msg.ChatJID) != "" {
+	if err != nil || !ok || tc.State != schema.TurnRunning || tc.AttemptID != "newer" || tc.RunReturned || !tc.NextAttemptAt.IsZero() || db.GetAgentCursor(msg.ChatJID) != "" {
 		t.Fatalf("newer attempt changed: %+v, exists=%v, err=%v", tc, ok, err)
 	}
 }
@@ -51,7 +51,7 @@ func TestDeferredProbeRestartRearmsWithoutKill(t *testing.T) {
 	runner.busy = true
 	processPauseChat(t, loop, jid)
 	tc, ok, err := turns.ReadTurnContext(t.Context(), db.Store, "input")
-	if err != nil || !ok || tc.State != store.TurnPendingRetry {
+	if err != nil || !ok || tc.State != schema.TurnPendingRetry {
 		t.Fatalf("wait: %+v, %v", tc, err)
 	}
 	probe := turns.TurnControlState{Phase: "probe", Episode: "episode", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID, NextProbeAt: tc.NextAttemptAt}
@@ -67,7 +67,7 @@ func TestDeferredProbeRestartRearmsWithoutKill(t *testing.T) {
 	}
 	after, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
 	current, ok, readErr := turns.ReadTurnContext(t.Context(), db.Store, tc.TurnID)
-	if err != nil || !exists || after.Phase != "open" || after.ProbeAttemptID != "" || after.ProbeTurnID != tc.TurnID || after.Episode != probe.Episode || !after.NextProbeAt.Equal(probe.NextProbeAt) || readErr != nil || !ok || current.State != store.TurnPendingRetry || current.AttemptID != tc.AttemptID || current.RetryCount != tc.RetryCount || !current.NextAttemptAt.Equal(tc.NextAttemptAt) || len(runner.kills) != 0 || runner.stops != 0 {
+	if err != nil || !exists || after.Phase != "open" || after.ProbeAttemptID != "" || after.ProbeTurnID != tc.TurnID || after.Episode != probe.Episode || !after.NextProbeAt.Equal(probe.NextProbeAt) || readErr != nil || !ok || current.State != schema.TurnPendingRetry || current.AttemptID != tc.AttemptID || current.RetryCount != tc.RetryCount || !current.NextAttemptAt.Equal(tc.NextAttemptAt) || len(runner.kills) != 0 || runner.stops != 0 {
 		t.Fatalf("restart: control=%+v turn=%+v kills=%v stops=%d errors=%v/%v", after, current, runner.kills, runner.stops, err, readErr)
 	}
 }

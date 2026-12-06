@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // serveMembershipMCP stands up the agent socket with the unpair seam mounted.
@@ -40,7 +41,7 @@ func unpairFixture(t *testing.T) *DB {
 	}
 	st := store.NewOver(db.Obj())
 	seedPairingInbound(t, db, "telegram:user/42", "telegram:user/42")
-	if err := acl.PutMembership(st, "telegram:user/42", "google:alice", store.PairingAddedBy); err != nil {
+	if err := acl.PutMembership(st, "telegram:user/42", "google:alice", schema.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	if err := acl.PutMembership(st, "telegram:user/42", "role:member", "seed"); err != nil {

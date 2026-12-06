@@ -34,6 +34,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -435,7 +436,7 @@ func cmdGroup(args []string) {
 	// the pre-split group set, disagreeing with the writes beside it (BUGS.md Q1).
 	// AsCLI attributes grant/ungrant to the invoking operator: the CLI has no
 	// X-User-* header to learn a sub from.
-	s := mustOpen(store.OwnerRoutd).AsCLI(os.Getenv("USER"))
+	s := mustOpen(schema.OwnerRoutd).AsCLI(os.Getenv("USER"))
 	defer func() { _ = s.Close() }()
 
 	switch action {
@@ -519,7 +520,7 @@ func cmdGroup(args []string) {
 				die("Failed: %v", err)
 			}
 		}
-		onbod := mustOpen(store.OwnerOnbod)
+		onbod := mustOpen(schema.OwnerOnbod)
 		defer func() { _ = onbod.Close() }()
 		env, err := view(dataDir)
 		if err != nil {
@@ -529,7 +530,7 @@ func cmdGroup(args []string) {
 		if err != nil {
 			die("Failed: connect to store: %v", err)
 		}
-		redemptionTable := dynstore.Prefix(store.OwnerOnbod) + store.InviteRedemptions
+		redemptionTable := dynstore.Prefix(schema.OwnerOnbod) + schema.InviteRedemptions
 		migrate := func(ctx context.Context) error {
 			return migrateInviteRedemptions(ctx, onbod, dbClient, redemptionTable)
 		}
@@ -741,7 +742,7 @@ func cmdGate(args []string) {
 	instance, action := args[0], verb(args, "arizuko gate [-i instance] <list|add|rm|enable|disable> ...")
 
 	mustInstanceDir(instance)
-	s := mustOpen(store.OwnerOnbod)
+	s := mustOpen(schema.OwnerOnbod)
 	defer func() { _ = s.Close() }()
 
 	switch action {
@@ -836,7 +837,7 @@ func cmdInvite(args []string) {
 	instance, action := args[0], verb(args, "arizuko invite [-i instance] <create|list|revoke> ...")
 
 	mustInstanceDir(instance)
-	s := mustOpen(store.OwnerOnbod)
+	s := mustOpen(schema.OwnerOnbod)
 	defer func() { _ = s.Close() }()
 
 	switch action {

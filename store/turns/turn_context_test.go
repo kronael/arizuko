@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -27,7 +28,7 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 	if err != nil || !live {
 		t.Fatalf("the first open answered live=%v err=%v", live, err)
 	}
-	if err := SetTurnState(s, "t1", store.TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", schema.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	live, err = OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil)
@@ -38,9 +39,9 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 		t.Fatal("a turn that already reported its outcome was re-opened; the completed " +
 			"batch is dispatched again and its answer is delivered twice")
 	}
-	if tc, ok := TurnContextOf(s, "t1"); !ok || tc.State != store.TurnDone {
+	if tc, ok := TurnContextOf(s, "t1"); !ok || tc.State != schema.TurnDone {
 		t.Errorf("the turn reads back state=%q, want %q: the refused open still wrote",
-			tc.State, store.TurnDone)
+			tc.State, schema.TurnDone)
 	}
 
 	// A turn that is NOT done still re-opens, or the guard would pass by
@@ -48,7 +49,7 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 	if _, err := OpenTurnContext(s, "t2", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetTurnState(s, "t2", store.TurnExpired); err != nil {
+	if err := SetTurnState(s, "t2", schema.TurnExpired); err != nil {
 		t.Fatal(err)
 	}
 	live, err = OpenTurnContext(s, "t2", "demo", "", "tg:1", "u1", "", nil)
@@ -126,10 +127,10 @@ func TestDeferredTurnCountAndState(t *testing.T) {
 	}
 	for want := 1; want <= 3; want++ {
 		tc := deferTurnForTest(t, s, "t1")
-		if tc.State != store.TurnPendingRetry {
+		if tc.State != schema.TurnPendingRetry {
 			t.Fatalf("after attempt %d the turn is %q, want %q: the count moved without the "+
 				"state, so crash recovery still feeds it as live", want, tc.State,
-				store.TurnPendingRetry)
+				schema.TurnPendingRetry)
 		}
 		if tc.RetryCount != want {
 			t.Fatalf("the turn reads back %d attempts, want %d", tc.RetryCount, want)
@@ -173,10 +174,10 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 	// The live writer stamps `started_at` itself, so a stale turn is seeded.
 	stale := core.TS(time.Now().Add(-2 * time.Hour))
 	for _, turn := range []struct{ turnID, jid, state string }{
-		{"stale", "tg:1", store.TurnRunning},
-		{"stale-but-done", "tg:2", store.TurnDone},
+		{"stale", "tg:1", schema.TurnRunning},
+		{"stale-but-done", "tg:2", schema.TurnDone},
 	} {
-		storetest.Seed(t, s, store.TurnContexts, objstore.Key{Partition: store.OwnerRoutd, Sort: turn.turnID}, map[string]string{
+		storetest.Seed(t, s, schema.TurnContexts, objstore.Key{Partition: schema.OwnerRoutd, Sort: turn.turnID}, map[string]string{
 			"folder": "demo", "chat_jid": turn.jid, "state": turn.state,
 			"started_at": stale,
 		})
@@ -194,7 +195,7 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 			"the stale one", swept)
 	}
 	for id, want := range map[string]string{
-		"stale": store.TurnExpired, "stale-but-done": store.TurnDone, "fresh": store.TurnRunning,
+		"stale": schema.TurnExpired, "stale-but-done": schema.TurnDone, "fresh": schema.TurnRunning,
 	} {
 		tc, ok := TurnContextOf(s, id)
 		if !ok {
@@ -213,7 +214,7 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 func TestCrashRecoveryFeedsOnlyTheTwoLiveStates(t *testing.T) {
 	s := openTurnEntities(t)
 	for id, state := range map[string]string{
-		"a": store.TurnRunning, "b": store.TurnPendingRetry, "c": store.TurnDone, "d": store.TurnExpired,
+		"a": schema.TurnRunning, "b": schema.TurnPendingRetry, "c": schema.TurnDone, "d": schema.TurnExpired,
 	} {
 		if _, err := OpenTurnContext(s, id, "demo", "", "tg:"+id, "u1", "", nil); err != nil {
 			t.Fatal(err)
@@ -230,7 +231,7 @@ func TestCrashRecoveryFeedsOnlyTheTwoLiveStates(t *testing.T) {
 		t.Fatalf("crash recovery would re-feed %d turns, want 2 (%+v)", len(live), live)
 	}
 	for _, tc := range live {
-		if tc.State != store.TurnRunning && tc.State != store.TurnPendingRetry {
+		if tc.State != schema.TurnRunning && tc.State != schema.TurnPendingRetry {
 			t.Errorf("a %q turn is in the crash-recovery feed", tc.State)
 		}
 	}
@@ -259,7 +260,7 @@ func TestTheGatewayKeyPointerSurvivesTheTurnsWholeLifecycle(t *testing.T) {
 	if ok, err := ClaimDeferredTurn(t.Context(), s, tc, "next", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	if err := SetTurnState(s, "t1", store.TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", schema.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	hash, err := TurnGatewayKey(s, "t1")
@@ -279,7 +280,7 @@ func TestATurnWithNoIdIsRefused(t *testing.T) {
 	if _, err := OpenTurnContext(s, "", "demo", "", "tg:1", "u1", "", nil); err == nil {
 		t.Error("a turn with no id was bound")
 	}
-	if n := storetest.CountItems(t, s, store.TurnContexts, store.OwnerRoutd); n != 0 {
+	if n := storetest.CountItems(t, s, schema.TurnContexts, schema.OwnerRoutd); n != 0 {
 		t.Fatalf("%d turns landed", n)
 	}
 }
@@ -322,7 +323,7 @@ func TestATurnWithNoAddressedAttributeReadsFalse(t *testing.T) {
 		t.Fatalf("a turn with no addressed attribute reads ok=%v addressed=%v, want false",
 			ok, tc.Addressed)
 	}
-	it, _, err := s.ItemAt(context.Background(), store.TurnContexts, objstore.Key{Partition: store.OwnerRoutd, Sort: "old"})
+	it, _, err := s.ItemAt(context.Background(), schema.TurnContexts, objstore.Key{Partition: schema.OwnerRoutd, Sort: "old"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +380,7 @@ func TestARetryReplacesTheAddressedFactOfItsLastAttempt(t *testing.T) {
 func TestMarkingAnUnboundTurnAddressedBindsNothing(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, addressed := range []bool{true, false} {
-		if err := SetTurnAddressed(s, "ghost", addressed); !errors.Is(err, store.ErrRefused) {
+		if err := SetTurnAddressed(s, "ghost", addressed); !errors.Is(err, schema.ErrRefused) {
 			t.Fatalf("marking an unbound turn addressed=%v returned %v, want ErrRefused", addressed, err)
 		}
 		if _, ok := TurnContextOf(s, "ghost"); ok {

@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // WriteSet is what a caller has DECIDED to write and has not written. A caller
@@ -65,7 +66,7 @@ func (s *Store) Apply(ctx context.Context, ws *WriteSet, also ...objstore.Write)
 	if len(writes) == 0 {
 		return nil
 	}
-	committed, err := s.TryWriteOwnerEntitiesAt(ctx, OwnerRoutd, ws.version, writes)
+	committed, err := s.TryWriteOwnerEntitiesAt(ctx, schema.OwnerRoutd, ws.version, writes)
 	if err != nil {
 		return err
 	}
@@ -73,7 +74,7 @@ func (s *Store) Apply(ctx context.Context, ws *WriteSet, also ...objstore.Write)
 		return nil
 	}
 	if ws.version != "" {
-		v, err := objstore.CurrentVersion(ctx, s.Obj(), OwnerScope(OwnerRoutd))
+		v, err := objstore.CurrentVersion(ctx, s.Obj(), schema.OwnerScope(schema.OwnerRoutd))
 		if err != nil {
 			return err
 		}

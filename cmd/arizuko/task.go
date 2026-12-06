@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -16,7 +17,7 @@ func cmdTask(args []string) {
 		usage(nil, "arizuko task run [-i instance] <task-id>")
 	}
 	mustInstanceDir(args[0])
-	s := mustOpen(store.OwnerRoutd)
+	s := mustOpen(schema.OwnerRoutd)
 	defer func() { _ = s.Close() }()
 	if err := scheduleTaskNow(s, args[2]); err != nil {
 		die("Failed: %v", err)

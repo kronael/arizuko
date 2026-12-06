@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
@@ -61,7 +62,7 @@ func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
 			"folder as its SOURCE survived, so its messages reach whoever takes that path — "+
 			"or the surviving pair went with it", watched)
 	}
-	if n := storetest.CountItems(t, s, store.GroupWatchers, store.OwnerRoutd); n != 1 {
+	if n := storetest.CountItems(t, s, schema.GroupWatchers, schema.OwnerRoutd); n != 1 {
 		t.Fatalf("%d subscriptions left, want the one naming neither end", n)
 	}
 }
@@ -224,7 +225,7 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 		t.Fatalf("late defer: %v %v", ok, err)
 	}
 	retired, _ := turns.TurnContextOf(s, tc.TurnID)
-	if retired.State != store.TurnDone {
+	if retired.State != schema.TurnDone {
 		t.Fatalf("retired turn: %+v", retired)
 	}
 }

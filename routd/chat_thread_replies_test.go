@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -18,7 +19,7 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"thread_replies":0}`}}); err != nil {
+	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"thread_replies":0}`}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -52,7 +53,7 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 type chatQueryFailure struct{ objstore.Store }
 
 func (s chatQueryFailure) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == store.Chats {
+	if q.Entity == schema.Chats {
 		return nil, errors.New("chat read failed")
 	}
 	return s.Store.Query(ctx, q)
@@ -61,7 +62,7 @@ func (s chatQueryFailure) Query(ctx context.Context, q objstore.Query) ([]objsto
 func TestChatThreadRepliesReadFailureAndExistingTopic(t *testing.T) {
 	db, srv := newProgressTurn(t, &recDeliverer{canThread: true}, "")
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: progressJID}, Attrs: map[string]string{"thread_replies": "invalid"}}); err != nil {
+	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: schema.Chats, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: progressJID}, Attrs: map[string]string{"thread_replies": "invalid"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, broken := range []objstore.Store{db.raw(), chatQueryFailure{db.raw()}} {

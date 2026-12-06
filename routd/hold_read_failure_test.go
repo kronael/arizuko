@@ -5,13 +5,13 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/schema"
 )
 
 // BUGS L92: a hold check that cannot read the policy must block the call. A
 // read error used to read as "no hold rule", so the call ran unapproved.
 func TestHoldGateBlocksWhenThePolicyReadFails(t *testing.T) {
-	for _, entity := range []string{store.ACL, store.ACLMembership} {
+	for _, entity := range []string{schema.ACL, schema.ACLMembership} {
 		t.Run(entity, func(t *testing.T) {
 			d := memDB(t)
 			dl := &recDeliverer{}
