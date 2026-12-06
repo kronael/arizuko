@@ -25,7 +25,7 @@ func TestRouteListReadErrorBothSurfaces(t *testing.T) {
 	db.setRaw(routeReadFailure{db.raw()})
 	s := NewServer(db, nil, nil, nil, 0, "")
 	for _, surface := range []string{audit.SurfaceMCP, audit.SurfaceREST} {
-		_, err := s.routesHandler(context.Background(), resreg.Execution{Action: resreg.ActionList, Surface: surface}, nil)
+		_, err := s.routesHandler(context.Background(), resreg.Execution{Action: resreg.ActionList, Surface: surface}, nil, nil)
 		if err == nil {
 			t.Errorf("%s: route read failure was hidden", surface)
 		}

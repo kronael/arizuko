@@ -40,12 +40,12 @@ func TestRoutesMCP_AddStampsAttribution(t *testing.T) {
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
 	if _, e := callToolOverSock(t, sock, "add_route", map[string]any{
-		"route": `{"seq":1,"match":"platform=slack","target":"hq"}`,
+		"route": `{"seq":1,"match":"chat_jid=slack:c1","target":"hq"}`,
 	}); e != "" {
 		t.Fatalf("add_route errored: %s", e)
 	}
 
-	by, via := routeAttribution(t, db, "platform=slack")
+	by, via := routeAttribution(t, db, "chat_jid=slack:c1")
 	if by != "folder:hq" {
 		t.Errorf("added_by = %q, want the socket principal folder:hq", by)
 	}
@@ -68,7 +68,7 @@ func TestRoutesMCP_SetStampsEveryReplacedRow(t *testing.T) {
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
 
 	if _, e := callToolOverSock(t, sock, "set_routes", map[string]any{
-		"routes": `[{"seq":0,"match":"room=hq","target":"hq"},{"seq":1,"match":"platform=slack","target":"hq"}]`,
+		"routes": `[{"seq":0,"match":"chat_jid=slack:hq","target":"hq"},{"seq":1,"match":"chat_jid=slack:c1","target":"hq"}]`,
 	}); e != "" {
 		t.Fatalf("set_routes errored: %s", e)
 	}
@@ -93,12 +93,12 @@ func TestRESTRouteStampsAttribution(t *testing.T) {
 	_ = db.PutGroupRow(core.Group{Folder: "hq"})
 
 	r := doJSON(t, h, "POST", "/v1/routes", "",
-		map[string]any{"route": apiv1.Route{Seq: 1, Match: "platform=slack", Target: "hq"}})
+		map[string]any{"route": apiv1.Route{Seq: 1, Match: "chat_jid=slack:c1", Target: "hq"}})
 	if r.Code != 200 {
 		t.Fatalf("POST add = %d want 200 body=%s", r.Code, r.Body.String())
 	}
 
-	by, via := routeAttribution(t, db, "platform=slack")
+	by, via := routeAttribution(t, db, "chat_jid=slack:c1")
 	if by != "user:u" {
 		t.Errorf("added_by = %q, want the REST caller user:u", by)
 	}

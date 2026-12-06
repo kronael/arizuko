@@ -181,6 +181,13 @@ func (s *Server) groupsPostBuild(folder, callerSub string, authorize authorizeFn
 		if router.HasGitHubIngress(groupRouteMatch(args.Str("jid"))) && !authorize("**", "admin", nil) {
 			return "", nil, resreg.Errorf(http.StatusForbidden, "operator access required")
 		}
+		// A folder-bound caller registers only a chat of its own: the seq-0 rule
+		// would take any other (BUGS L1005, routes_match.go).
+		if !authorize("**", "admin", nil) {
+			if err := s.matchOwned(folder, groupRouteMatch(args.Str("jid"))); err != nil {
+				return "", nil, err
+			}
+		}
 		return "", nil, nil
 	}
 	res := s.groupsResource(authz)

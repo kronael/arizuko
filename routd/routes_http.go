@@ -67,7 +67,7 @@ func (s *Server) mountRoutes(mux *http.ServeMux) {
 		}
 		return resreg.Errorf(http.StatusForbidden, "route target outside caller subtree: %s", target)
 	}
-	res := s.routesResource(contain)
+	res := s.routesResource(contain, func(c resreg.Caller) bool { return c.Folder == "" })
 	res.Gate = s.routesRESTGate
 	resreg.RegisterREST(mux, res, s.restCaller(nil))
 	mux.HandleFunc("GET /v1/routes/{id}", s.handleRouteGet)
