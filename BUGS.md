@@ -13,7 +13,7 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1019 — discd catch-up skips a thread that has no cursor, so a message sent during downtime is lost (2026-12-06, open)
+## ✅ FIXED 2026-12-06 fea0b77d79cc588ac7ff988da569962182366adb L1019 — discd catch-up skips a thread that has no cursor, so a message sent during downtime is lost (2026-12-06)
 
 **Measured** (sloth issue `sloth/sloth/20261103/thread-message-not-routed`, a
 direct instruction answered 15 h late): `onMessage` returns for bot authors
@@ -24,8 +24,11 @@ created while discd was down, is never fetched after a restart.
 **Fix:** `Send` advances the destination channel's cursor to the id of the
 message it sent. A test: a thread whose only message is the bot's own, a
 human message arrives while discd is down, catch-up delivers it.
+**Fixed:** `Send`, uploads, `Quote` and thread creation advance the
+destination channel's cursor (`discd/bot.go` `cursorJID`);
+`TestCatchUp_FetchesThreadOnlyTheBotPostedIn` fails without it.
 
-## L1020 — `fetch_history` says it caches the rows, and nothing stores them (2026-12-06, open)
+## ✅ FIXED 2026-12-06 a2510d52858dc319d0fc8ce050a566bebc168c0d L1020 — `fetch_history` says it caches the rows, and nothing stores them (2026-12-06)
 
 **Measured** (sloth issue, 2026-11-07, 25 human rows missing from a digest):
 the tool text says "Pull authoritative conversation history … and cache it"
@@ -37,8 +40,11 @@ drops the result and reads `inspect_messages`, so an adapter outage leaves a
 hole in every digest.
 **Fix:** the tool text stops claiming a cache; `gather_discord.py` merges the
 `fetch_history` rows into the channel's rows, deduplicated by message id.
+**Fixed:** the tool text says it stores nothing; `add_missing` in
+`gather_discord.py` matches by `id` and a bot row's `platform_id`;
+`tests/digest_gather_test.go` fails without it.
 
-## L1021 — the packaged mutation checker reports suspicious, timed-out and crashed mutants as clean (2026-12-06, open)
+## ✅ FIXED 2026-12-06 e38d00987465e891cead16ad97c74a8a59a588d1 L1021 — the packaged mutation checker reports suspicious, timed-out and crashed mutants as clean (2026-12-06)
 
 **Measured** (sloth issues `mutation-status-false-clean`,
 `mutation-overload-mapping`): `ant/skills/software/mut_changed.py:21,326`
@@ -48,6 +54,10 @@ with a false error. kronael/tools fixed both
 (`753a6b3430ac95b1f1a27e8f4c3abf9596677236`,
 `b6fe67d076b0304e3db1ce30141b53bc4b7c1fa9`); arizuko's copy predates them.
 **Fix:** take the tools version of `mut_changed.py` and its test.
+**Fixed:** `mut_changed.py` and the `dynamic-analysis.md` exit-status text are
+the tools version. arizuko ships no test beside the skill; the tools
+`test_mut_changed.py` status and overload cases fail on the old copy and pass
+on this one.
 
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
@@ -60,6 +70,13 @@ Mention promotion already follows it (ROUTING.md:326-330); engagement does not.
 **Fix:** the fallback applies only when the thread root is the bot's own
 message, the test step 3 of mention promotion already uses. ROUTING.md
 § Engagement states the rule.
+**Measured 2026-12-06, the fix is blocked:** that test does not identify a
+thread the bot started. With `thread_replies` on, the bot starts its thread on
+the trigger row (`routd/placement.go:43-50`), the person's message, and the
+reply renews only the turn's topic `""` (`ipc/ipc.go:757-772`). A plain
+`message` that rode the channel's window therefore roots a bot-started thread
+that `AddressesBot` (`routd/inbound.go:74-81`) rejects, and the fix would stop
+the agent answering in its own thread. The owner picks the test.
 
 ## L1023 — a reply to a channel-root message can land in the parent's thread, away from the person (2026-12-06, open — proposal: prompt format)
 
@@ -1022,6 +1039,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
 - `L1017` — isolation review leads that need a measurement before a fix.
