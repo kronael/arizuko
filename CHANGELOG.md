@@ -13,6 +13,24 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.42] — 2026-12-06
+
+> arizuko v0.75.42 — a smaller core
+>
+> Three minimization rounds remove about 1,160 lines of duplicated, forwarding and dead core code and about 1,880 lines of duplicated tests, with no feature lost.
+>
+> • Smaller core — core production code is 73,920 lines, down from 75,525 since v0.75.38.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
+### Changed
+
+- **Minimization rounds 2-4.** One store key builder, one audit-event builder,
+  one JSON-RPC envelope pair, one adapter-status function and one agent-socket
+  gate replace their copies; routd's store forwarders, dashd's re-declared
+  response types, the test-only `store.PutGroup` and `SeedItem`, and unused
+  hook and option surfaces are gone. Contract-changing cuts wait as BUGS L1000-L1003.
+
 ## [v0.75.41] — 2026-12-05
 
 > arizuko v0.75.41 — the agent is told before its background shells stop, and every group runs a command
