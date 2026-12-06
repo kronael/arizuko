@@ -338,3 +338,42 @@ func vsockDial(t *testing.T, cid, port uint32) *os.File {
 	}
 	return os.NewFile(uintptr(fd), "vsock-client")
 }
+
+// A peer with another guest's CID is closed and the wait goes on: the vsock port
+// space is host-wide, so one stray connect must not fail this turn's boot.
+func TestAcceptCtlSkipsWrongPeer(t *testing.T) {
+	stray, err := os.CreateTemp(t.TempDir(), "stray")
+	if err != nil {
+		t.Fatal(err)
+	}
+	guest, err := os.CreateTemp(t.TempDir(), "guest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	peers := []struct {
+		f   *os.File
+		cid uint32
+	}{{stray, 9}, {guest, 7}}
+	i := 0
+	got, err := acceptCtl(func() (*os.File, uint32, error) {
+		p := peers[i]
+		i++
+		return p.f, p.cid, nil
+	}, 7)
+	if err != nil {
+		t.Fatalf("a wrong peer failed the accept: %v", err)
+	}
+	if got != guest {
+		t.Errorf("served %v, want the cid 7 peer", got)
+	}
+	if _, err := stray.Stat(); err == nil {
+		t.Error("the wrong peer's connection was left open")
+	}
+}
+
+func TestAcceptCtlEndsOnAcceptError(t *testing.T) {
+	want := errors.New("deadline")
+	if _, err := acceptCtl(func() (*os.File, uint32, error) { return nil, 0, want }, 7); !errors.Is(err, want) {
+		t.Errorf("got %v, want %v", err, want)
+	}
+}

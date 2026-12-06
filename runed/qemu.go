@@ -394,13 +394,13 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	start := time.Now()
 	type accepted struct {
 		conn *os.File
-		cid  uint32
 		err  error
 	}
 	ac := make(chan accepted, 1)
 	go func() {
-		c, cid, err := vsockAccept(ctlL, time.Now().Add(q.paths.Boot))
-		ac <- accepted{c, cid, err}
+		boot := time.Now().Add(q.paths.Boot)
+		c, err := acceptCtl(func() (*os.File, uint32, error) { return vsockAccept(ctlL, boot) }, rec.CID)
+		ac <- accepted{c, err}
 	}()
 	var conn *os.File
 	select {
@@ -408,10 +408,6 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		if a.err != nil {
 			return fail(fmt.Errorf("guest did not open ctl within %s (kernel console: %s): %w",
 				q.paths.Boot, console, a.err))
-		}
-		if a.cid != rec.CID {
-			_ = a.conn.Close()
-			return fail(fmt.Errorf("ctl peer cid %d is not this guest's %d", a.cid, rec.CID))
 		}
 		conn = a.conn
 	case werr := <-qemuDone:
