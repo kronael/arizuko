@@ -347,7 +347,7 @@ func (s *Store) SetGroupOpen(folder string, open bool) error {
 	err = s.WriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Update, Entity: Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
-		Cond:  objstore.Cond{Where: []objstore.Cmp{attrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+		Cond:  objstore.Cond{Where: []objstore.Cmp{AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
 	return err
 }
@@ -405,7 +405,7 @@ func (s *Store) SetGroupObserveWindow(folder string, msgs, chars int) error {
 	err = s.WriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Update, Entity: Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
-		Cond:  objstore.Cond{Where: []objstore.Cmp{attrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+		Cond:  objstore.Cond{Where: []objstore.Cmp{AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
 	return err
 }
@@ -456,7 +456,7 @@ func (s *Store) SetGroupSettings(folder string, settings map[string]json.RawMess
 		}
 		return []objstore.Write{{Op: objstore.Update, Entity: Groups, Key: it.Key,
 			Attrs: map[string]string{attrGrpConfig: string(raw)},
-			Cond:  objstore.Cond{Where: []objstore.Cmp{attrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+			Cond:  objstore.Cond{Where: []objstore.Cmp{AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 		}}, s.AuditEvent(audit.CategoryMutation, "group.settings", "groups/"+folder, folder), nil
 	})
 }

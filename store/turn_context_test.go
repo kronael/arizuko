@@ -106,7 +106,7 @@ func deferTurnForTest(t *testing.T, s *Store, turnID string) TurnContext {
 		if err != nil {
 			t.Fatal(err)
 		}
-		key, err := messageKeyOf(msg)
+		key, err := MessageKeyOf(msg)
 		if err != nil {
 			t.Fatal(err)
 		}

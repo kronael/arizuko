@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -364,43 +363,6 @@ func TestPutMessageAttachmentsRoundTrip(t *testing.T) {
 	}
 }
 
-func TestEnrichMessage(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-
-	atts := `[{"mime":"audio/ogg","filename":"voice.ogg","url":"http://teled:9001/files/xyz","size":512}]`
-	now := time.Now()
-	m := core.Message{
-		ID: "enr1", ChatJID: "tg:1", Sender: "user",
-		Content: "[Voice message]", Timestamp: now, Attachments: atts,
-	}
-	if err := s.PutMessage(m); err != nil {
-		t.Fatal(err)
-	}
-
-	snapshot, found, err := s.ReadAttachmentRetry(context.Background(), m)
-	if err != nil || !found {
-		t.Fatalf("read attachment: %v %v", found, err)
-	}
-	if ok, err := s.CompleteAttachments(context.Background(), snapshot, "[Voice message]\n<attachment path=\"/groups/main/media/voice.ogg\" mime=\"audio/ogg\" filename=\"voice.ogg\" transcript=\"hello world\"/>"); err != nil || !ok {
-		t.Fatalf("complete: %v %v", ok, err)
-	}
-
-	msgs, err := s.NewMessagesForChat(context.Background(), "tg:1", "", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(msgs) != 1 {
-		t.Fatalf("expected 1 message, got %d", len(msgs))
-	}
-	if msgs[0].Attachments != "" {
-		t.Errorf("attachments should be cleared after enrich, got %q", msgs[0].Attachments)
-	}
-	if !strings.Contains(msgs[0].Content, "<attachment") {
-		t.Errorf("enriched content should contain attachment XML, got %q", msgs[0].Content)
-	}
-}
-
 // Agent output with topic must appear in MessagesByTopic for web-chat history.
 func TestAgentOutput_WritesTopicAndRoutedTo(t *testing.T) {
 	s := openMem(t)
@@ -478,62 +440,6 @@ func TestMessagesByThread_ScopedByJIDAndTopic(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].ID != "a" {
 		t.Fatalf("MessagesByThread mis-scoped: %+v", got)
-	}
-}
-
-// `sent` is the ABSENCE of a delivery item, so a plain append owes nothing and
-// a row that still owes one is what the retry sweep reads.
-func TestPutMessage_OwesNoDelivery(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-
-	ctx := context.Background()
-	now := time.Now()
-	if err := s.PutMessage(core.Message{
-		ID: "m1", ChatJID: "tg:1", Sender: "user",
-		Content: "hi", Timestamp: now,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if n := countItems(t, s, MessageDelivery, core.MessageStatusPending); n != 0 {
-		t.Errorf("pending after a plain append = %d, want 0 (sent is the absence)", n)
-	}
-	dead, err := s.DeadLetters(ctx, "", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(dead) != 0 {
-		t.Errorf("dead letters after a plain append = %d, want 0", len(dead))
-	}
-
-	owed := core.Message{ID: "m2", ChatJID: "tg:1", Sender: "bot", Content: "reply",
-		Timestamp: now.Add(time.Second), BotMsg: true}
-	if err := s.PutOutbound(ctx, owed, core.MessageStatusPending); err != nil {
-		t.Fatal(err)
-	}
-	pending, err := s.PendingOutbound(ctx, now.Add(time.Minute), 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(pending) != 1 || pending[0].ID != "m2" {
-		t.Fatalf("pending outbound = %+v, want only m2", pending)
-	}
-	if pending[0].Attempts != 0 {
-		t.Errorf("attempts on a row that has not been retried = %d, want 0", pending[0].Attempts)
-	}
-}
-
-// A status no sweep reads is refused rather than stored: a typo would park the
-// row in a partition nothing drains.
-func TestPutOutbound_RefusesAnUnknownStatus(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-
-	err := s.PutOutbound(context.Background(), core.Message{
-		ID: "m1", ChatJID: "tg:1", Sender: "bot", Content: "x", Timestamp: time.Now(),
-	}, "queued")
-	if err == nil {
-		t.Fatal("an unrecognised delivery status was accepted")
 	}
 }
 
@@ -620,35 +526,4 @@ func TestEngagement_WindowNamesItsFolder(t *testing.T) {
 func engagedNow(s *Store, jid, topic string) bool {
 	_, live := s.Engagement(jid, topic)
 	return live
-}
-
-func TestStatusRow_FoundBeforeDeliveryAndRewritten(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-
-	owed := core.Message{
-		ID: "st1", ChatJID: "tg:1", Sender: "demo", Content: "⏳ one", Verb: "status",
-		TurnID: "t1", BotMsg: true, FromMe: true, Timestamp: time.Now(),
-	}
-	if err := s.PutOutbound(context.Background(), owed, core.MessageStatusPending); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := s.LastStatusRow("tg:1", "t2"); ok {
-		t.Fatal("another turn's status row was found")
-	}
-	row, ok := s.LastStatusRow("tg:1", "t1")
-	if !ok || row.ID != "st1" || row.PlatformID != "" {
-		t.Fatalf("an undelivered status row must be found: ok=%v row=%+v", ok, row)
-	}
-	if err := s.QueueStatus(context.Background(), row, "⏳ two", row.StatusPhase); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := s.LastStatusRow("tg:1", "t1")
-	if got.Content != "⏳ two" {
-		t.Fatalf("content = %q, want %q", got.Content, "⏳ two")
-	}
-	feed, err := s.RecentActivity(context.Background(), "", 10)
-	if err != nil || len(feed) != 1 || feed[0].Preview != "⏳ two" {
-		t.Fatalf("feed preview not rewritten with the content: %+v err=%v", feed, err)
-	}
 }

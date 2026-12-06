@@ -475,9 +475,9 @@ func (s *Store) ValidateAndImportSecrets(ctx context.Context, rows []ArchiveSecr
 	return len(rows), nil
 }
 
-// folderAncestors returns folder paths for resolution, deepest first, ending
+// FolderAncestors returns folder paths for resolution, deepest first, ending
 // with "root".
-func folderAncestors(folder string) []string {
+func FolderAncestors(folder string) []string {
 	folder = strings.Trim(folder, "/")
 	if folder == "" || folder == rootFolder {
 		return []string{rootFolder}
@@ -496,7 +496,7 @@ func folderAncestors(folder string) []string {
 // examine every user's credentials to answer about one folder.
 func (s *Store) FolderSecretsResolved(folder string) (map[string]string, error) {
 	ctx := context.Background()
-	paths := folderAncestors(folder)
+	paths := FolderAncestors(folder)
 	out := map[string]string{}
 	// paths is deep→shallow, so the FIRST answer for a key is the deepest.
 	for _, p := range paths {

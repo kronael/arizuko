@@ -137,7 +137,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 				t.Fatalf("initial placement: %+v", first)
 			}
 			now := time.Now().Add(time.Hour)
-			rows, err := db.PendingOutbound(context.Background(), now, 10)
+			rows, err := store.PendingOutbound(context.Background(), db.Store, now, 10)
 			if err != nil || len(rows) != 1 || rows[0].ID != first.idem {
 				t.Fatalf("pending reply: rows=%+v err=%v", rows, err)
 			}
@@ -162,7 +162,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 				t.Fatalf("retry changed placement or identity: first=%+v calls=%+v",
 					first, retried)
 			}
-			rows, err = db.PendingOutbound(context.Background(), now, 10)
+			rows, err = store.PendingOutbound(context.Background(), db.Store, now, 10)
 			if err != nil || len(rows) != 0 {
 				t.Fatalf("delivered reply remains pending: rows=%+v err=%v", rows, err)
 			}

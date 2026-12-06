@@ -54,11 +54,11 @@ func TestObserveMoveRetryIsAtomic(t *testing.T) {
 	}
 	fault := &failObservation{Store: base.Obj()}
 	st := store.NewOver(fault)
-	if err := st.MarkMessagesObserved(t.Context(), "new", []core.Message{m}); err == nil || !fault.fired {
+	if err := store.MarkMessagesObserved(t.Context(), st, "new", []core.Message{m}); err == nil || !fault.fired {
 		t.Fatalf("fault fired = %v, error = %v", fault.fired, err)
 	}
 	for range 2 {
-		if err := st.MarkMessagesObserved(t.Context(), "new", []core.Message{m}); err != nil {
+		if err := store.MarkMessagesObserved(t.Context(), st, "new", []core.Message{m}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -107,7 +107,7 @@ func TestImportMessagesRetryAfterFeedFailure(t *testing.T) {
 	if err != nil || len(rows) != 3 || countMessages(t, base, "web:world") != 3 {
 		t.Fatalf("feed rows = %d, error = %v; want three messages and feed rows", len(rows), err)
 	}
-	if n, _, err := base.FolderActivity(t.Context(), "world"); err != nil || n != 3 {
+	if n, _, err := store.FolderActivity(t.Context(), base, "world"); err != nil || n != 3 {
 		t.Fatalf("folder count = %d, error = %v; want three", n, err)
 	}
 }
@@ -136,7 +136,7 @@ func TestImportDuplicateMessageCoordinates(t *testing.T) {
 			if !ok || msg.Content != "first" {
 				t.Fatalf("message = %+v, found = %v; want first row", msg, ok)
 			}
-			if n, _, err := st.FolderActivity(t.Context(), "world"); err != nil || n != 1 {
+			if n, _, err := store.FolderActivity(t.Context(), st, "world"); err != nil || n != 1 {
 				t.Fatalf("folder count = %d, error = %v; want one", n, err)
 			}
 		})
@@ -218,11 +218,11 @@ func insertMsg(t *testing.T, st *store.Store, m store.ArchiveMessageRow) {
 	if status == "" {
 		status = core.MessageStatusSent
 	}
-	if err := st.PutOutbound(ctx, msg, status); err != nil {
+	if err := store.PutOutbound(ctx, st, msg, status); err != nil {
 		t.Fatalf("seed message %s: %v", m.ID, err)
 	}
 	if m.IsObserved {
-		if err := st.MarkMessagesObserved(ctx, m.RoutedTo, []core.Message{msg}); err != nil {
+		if err := store.MarkMessagesObserved(ctx, st, m.RoutedTo, []core.Message{msg}); err != nil {
 			t.Fatalf("observe message %s: %v", m.ID, err)
 		}
 	}
@@ -272,11 +272,11 @@ func TestMessagesRoundTripEveryColumn(t *testing.T) {
 	dying := core.Message{ID: full.ID, ChatJID: full.ChatJID,
 		Timestamp: mustInstant(t, full.Timestamp)}
 	for range 10 {
-		pending, ok, err := srcSt.PendingDelivery(t.Context(), dying)
+		pending, ok, err := store.PendingDelivery(t.Context(), srcSt, dying)
 		if err != nil || !ok {
 			t.Fatalf("pending delivery: %v %v", ok, err)
 		}
-		if _, _, err := srcSt.RecordDeliveryFailure(context.Background(), pending, retry.Failure{Kind: "transient"}); err != nil {
+		if _, _, err := store.RecordDeliveryFailure(context.Background(), srcSt, pending, retry.Failure{Kind: "transient"}); err != nil {
 			t.Fatalf("record a delivery failure: %v", err)
 		}
 	}
@@ -316,7 +316,7 @@ func TestMessagesRoundTripEveryColumn(t *testing.T) {
 		t.Errorf("the round trip changed the rows\n src: %s\ndest: %s", buf.String(), back.String())
 	}
 
-	dead, err := dstSt.DeadLetters(context.Background(), "", 0)
+	dead, err := store.DeadLetters(context.Background(), dstSt, "", 0)
 	if err != nil {
 		t.Fatalf("read the restored dead letters: %v", err)
 	}

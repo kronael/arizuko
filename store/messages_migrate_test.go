@@ -140,7 +140,7 @@ func TestAMessageArrivingUnderThePollIsFedByTheNextOne(t *testing.T) {
 	}
 
 	// The loop advances to the last message IT READ, never to now.
-	last := messageFrom(batch[len(batch)-1])
+	last := MessageFrom(batch[len(batch)-1])
 	if err := s.SetAgentCursor(jid, MessageCursor(last)); err != nil {
 		t.Fatalf("advance the cursor: %v", err)
 	}

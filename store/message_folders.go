@@ -9,44 +9,10 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// The attributes a folder-feed item carries: the pointer, and what the feed
-// filters on before it dereferences one.
-const (
-	attrFeedChatJID  = "chat_jid"
-	attrFeedSender   = "sender"
-	attrFeedObserved = "is_observed"
-	attrFeedBot      = "is_bot_message"
-)
-
-func folderFeedKey(folder string, msgKey objstore.Key) (objstore.Key, error) {
-	if folder == "" {
-		return objstore.Key{}, errors.New("folder feed entry carries no folder, which is " +
-			"its partition")
-	}
-	return objstore.Key{Partition: folder, Sort: msgKey.Sort}, nil
-}
-
-func folderFeedWrite(msgKey objstore.Key, m core.Message) (objstore.Write, bool, error) {
-	if m.RoutedTo == "" {
-		return objstore.Write{}, false, nil
-	}
-	key, err := folderFeedKey(m.RoutedTo, msgKey)
-	if err != nil {
-		return objstore.Write{}, false, err
-	}
-	attrs := map[string]string{attrFeedChatJID: m.ChatJID}
-	SetAttr(attrs, attrFeedSender, m.Sender)
-	setFlag(attrs, attrFeedBot, m.BotMsg)
-	return objstore.Write{
-		Op: objstore.Put, Entity: MessageFolders, Key: key, Attrs: attrs,
-		Cond: objstore.Cond{Item: objstore.ItemAbsent},
-	}, true, nil
-}
-
 // FolderActivity answers how many messages one folder holds and when it last
 // took one, empty when it has taken none: one read of the keys of the folder's
 // feed, newest first.
-func (s *Store) FolderActivity(ctx context.Context, folder string) (int, string, error) {
+func FolderActivity(ctx context.Context, s *Store, folder string) (int, string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: MessageFolders, Partition: folder, Descending: true, Project: []string{},
 	})
@@ -65,17 +31,17 @@ func (s *Store) FolderActivity(ctx context.Context, folder string) (int, string,
 // stamps the message AND the feed, in one batch per message. A message already
 // routed somewhere else moves: its old feed entry goes, so a folder never lists
 // a message it no longer holds.
-func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
+func MarkMessagesObserved(ctx context.Context, s *Store, folder string,
 	msgs []core.Message) error {
 	if folder == "" {
 		return errors.New("messages cannot be observed into no folder")
 	}
 	for _, m := range msgs {
-		msgKey, err := messageKeyOf(m)
+		msgKey, err := MessageKeyOf(m)
 		if err != nil {
 			return err
 		}
-		feedKey, err := folderFeedKey(folder, msgKey)
+		feedKey, err := FolderFeedKey(folder, msgKey)
 		if err != nil {
 			return err
 		}
@@ -88,30 +54,30 @@ func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 			if !ok {
 				return fmt.Errorf("observe message %s: %w", m.ID, ErrRefused)
 			}
-			from := item.Attrs[attrMsgRoutedTo]
+			from := item.Attrs[AttrMsgRoutedTo]
 			writes := []objstore.Write{{
 				Op: objstore.Update, Entity: Messages, Key: msgKey,
-				Attrs: map[string]string{attrMsgRoutedTo: folder, attrMsgObserved: FlagSet},
+				Attrs: map[string]string{AttrMsgRoutedTo: folder, AttrMsgObserved: FlagSet},
 				Cond: objstore.Cond{Where: []objstore.Cmp{
-					attrIs(attrMsgRoutedTo, from),
+					AttrIs(AttrMsgRoutedTo, from),
 				}},
 			}}
 			if from == folder {
 				writes = append(writes, objstore.Write{Op: objstore.Update, Entity: MessageFolders,
-					Key: feedKey, Attrs: map[string]string{attrFeedObserved: FlagSet}})
+					Key: feedKey, Attrs: map[string]string{AttrFeedObserved: FlagSet}})
 				committed, err = s.TryWriteEntities(ctx, nil, writes...)
 			} else {
 				if from != "" {
-					oldKey, err := folderFeedKey(from, msgKey)
+					oldKey, err := FolderFeedKey(from, msgKey)
 					if err != nil {
 						return err
 					}
 					writes = append(writes,
 						objstore.Write{Op: objstore.Delete, Entity: MessageFolders, Key: oldKey})
 				}
-				attrs := map[string]string{attrFeedChatJID: m.ChatJID, attrFeedObserved: FlagSet}
-				SetAttr(attrs, attrFeedSender, item.Attrs[attrMsgSender])
-				SetAttr(attrs, attrFeedBot, item.Attrs[attrMsgBot])
+				attrs := map[string]string{AttrFeedChatJID: m.ChatJID, AttrFeedObserved: FlagSet}
+				SetAttr(attrs, AttrFeedSender, item.Attrs[AttrMsgSender])
+				SetAttr(attrs, AttrFeedBot, item.Attrs[AttrMsgBot])
 				writes = append(writes, objstore.Write{
 					Op: objstore.Put, Entity: MessageFolders, Key: feedKey, Attrs: attrs,
 				})
@@ -147,7 +113,7 @@ const observedFetchFactor = 3
 // message is always whole. Scheduled-task prompts are excluded: their rows
 // land routed_to the folder with is_observed=1, and serving them back to every
 // topic re-opened the hole BUGS L54 closed through a second door.
-func (s *Store) ObservedSince(ctx context.Context, folder, cursor string, maxMsgs,
+func ObservedSince(ctx context.Context, s *Store, folder, cursor string, maxMsgs,
 	maxChars int, watched []string) ([]core.Message, error) {
 	if maxMsgs <= 0 || maxChars <= 0 {
 		return nil, nil
@@ -162,15 +128,15 @@ func (s *Store) ObservedSince(ctx context.Context, folder, cursor string, maxMsg
 	}
 	reads := []read{
 		{folder, []objstore.Cmp{
-			{Attr: attrFeedObserved, Op: objstore.Present},
-			{Attr: attrFeedBot, Op: objstore.Absent},
+			{Attr: AttrFeedObserved, Op: objstore.Present},
+			{Attr: AttrFeedBot, Op: objstore.Absent},
 		}},
-		{folder, []objstore.Cmp{{Attr: attrFeedBot, Op: objstore.Present}}},
+		{folder, []objstore.Cmp{{Attr: AttrFeedBot, Op: objstore.Present}}},
 	}
 	for _, w := range watched {
 		reads = append(reads, read{w, []objstore.Cmp{
-			{Attr: attrFeedObserved, Op: objstore.Absent},
-			{Attr: attrFeedBot, Op: objstore.Absent},
+			{Attr: AttrFeedObserved, Op: objstore.Absent},
+			{Attr: AttrFeedBot, Op: objstore.Absent},
 		}})
 	}
 	var found []objstore.Item
@@ -186,17 +152,17 @@ func (s *Store) ObservedSince(ctx context.Context, folder, cursor string, maxMsg
 		}
 		found = append(found, items...)
 	}
-	sortItemsDescending(found)
+	SortItemsDescending(found)
 	out := make([]core.Message, 0, maxMsgs)
 	chars := 0
 	for _, it := range found {
 		if len(out) >= maxMsgs {
 			break
 		}
-		if core.IsScheduledSender(it.Attrs[attrFeedSender]) {
+		if core.IsScheduledSender(it.Attrs[AttrFeedSender]) {
 			continue
 		}
-		m, ok, err := s.messageBehind(ctx, it, attrFeedChatJID)
+		m, ok, err := s.MessageBehind(ctx, it, AttrFeedChatJID)
 		if err != nil {
 			return nil, err
 		}
@@ -209,18 +175,5 @@ func (s *Store) ObservedSince(ctx context.Context, folder, cursor string, maxMsg
 		chars += len(m.Content)
 		out = append(out, m)
 	}
-	return reversed(out), nil
-}
-
-func (s *Store) messageBehind(ctx context.Context, it objstore.Item, chatAttr string) (core.Message, bool, error) {
-	chatJID := it.Attrs[chatAttr]
-	if chatJID == "" {
-		return core.Message{}, false, fmt.Errorf("item %s/%s names no chat, so the message "+
-			"it points at cannot be read", it.Key.Partition, it.Key.Sort)
-	}
-	found, ok, err := s.ItemAt(ctx, Messages, objstore.Key{Partition: chatJID, Sort: it.Key.Sort})
-	if err != nil || !ok {
-		return core.Message{}, false, err
-	}
-	return messageFrom(found), true, nil
+	return Reversed(out), nil
 }

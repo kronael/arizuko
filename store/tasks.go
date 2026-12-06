@@ -224,7 +224,7 @@ func logBadCron(t core.Task) {
 		"task", t.ID, "cron", t.Cron, "jid", t.ChatJID)
 }
 
-func attrIs(name, value string) objstore.Cmp {
+func AttrIs(name, value string) objstore.Cmp {
 	if value == "" {
 		return objstore.Cmp{Attr: name, Op: objstore.Absent}
 	}
@@ -252,8 +252,8 @@ func (s *Store) MoveTaskInto(ws *WriteSet, t core.Task, to string,
 		Op: objstore.Update, Entity: ScheduledTasks, Key: key,
 		Attrs: map[string]string{attrTaskStatus: to},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			attrIs(attrTaskStatus, t.Status),
-			attrIs(attrTaskCron, t.Cron),
+			AttrIs(attrTaskStatus, t.Status),
+			AttrIs(attrTaskCron, t.Cron),
 		}},
 	}
 	if nextRun != nil {
@@ -323,7 +323,7 @@ func (s *Store) DueTasks(now time.Time) ([]core.Task, error) {
 			Attrs: map[string]string{attrTaskStatus: TaskStatusFiring},
 			Cond: objstore.Cond{Where: []objstore.Cmp{
 				{Attr: attrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
-				attrIs(attrTaskNextRun, it.Attrs[attrTaskNextRun]),
+				AttrIs(attrTaskNextRun, it.Attrs[attrTaskNextRun]),
 			}},
 		})
 		if err != nil {
@@ -345,7 +345,7 @@ func (s *Store) fillNextRun(ctx context.Context, it objstore.Item) error {
 		Op: objstore.Update, Entity: ScheduledTasks, Key: it.Key,
 		Cond: objstore.Cond{Where: []objstore.Cmp{
 			{Attr: attrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
-			attrIs(attrTaskNextRun, ""),
+			AttrIs(attrTaskNextRun, ""),
 		}},
 	}
 	next, err := core.NextRun(t.Cron, core.Timezone())

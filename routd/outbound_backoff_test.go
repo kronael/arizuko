@@ -18,10 +18,10 @@ func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
 	now := time.Now().UTC()
 	owed := core.Message{ID: "once-failed", ChatJID: "slack:T/C/U", Sender: "demo",
 		Content: "retry me", Timestamp: now.Add(-45 * time.Second), BotMsg: true}
-	if err := db.PutOutbound(context.Background(), owed, core.MessageStatusPending); err != nil {
+	if err := store.PutOutbound(context.Background(), db.Store, owed, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := db.RecordDeliveryFailure(context.Background(), pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"}); err != nil {
+	if _, _, err := store.RecordDeliveryFailure(context.Background(), db.Store, pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -49,7 +49,7 @@ func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
 
 func pendingDeliveryForTest(t *testing.T, db *DB, m core.Message) store.PendingMessage {
 	t.Helper()
-	pending, ok, err := db.PendingDelivery(t.Context(), m)
+	pending, ok, err := store.PendingDelivery(t.Context(), db.Store, m)
 	if err != nil || !ok {
 		t.Fatalf("pending delivery: %v %v", ok, err)
 	}

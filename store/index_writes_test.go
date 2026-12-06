@@ -79,11 +79,11 @@ func TestIndexWritePutsOnlyNewPointers(t *testing.T) {
 	ctx := context.Background()
 	m := core.Message{ID: "out-1", ChatJID: "web:a", Sender: "bot", Content: "a", BotMsg: true,
 		TurnID: "t1", Timestamp: time.Now().UTC()}
-	if err := s.PutOutbound(ctx, m, core.MessageStatusPending); err != nil {
+	if err := PutOutbound(ctx, s, m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	traced, trace := tracedStore(s)
-	if err := traced.MarkDelivered(ctx, m, "platform-9"); err != nil {
+	if err := MarkDelivered(ctx, traced, m, "platform-9"); err != nil {
 		t.Fatal(err)
 	}
 	var puts, deletes []string
@@ -121,7 +121,7 @@ func TestReindexRestoresAMissingPointer(t *testing.T) {
 		t.Fatal(err)
 	}
 	stored, _ := s.MessageByID("web:a", "m1")
-	key, err := messageKeyOf(stored)
+	key, err := MessageKeyOf(stored)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -220,7 +220,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("read input: %v %v", rows, err)
 	}
-	snapshot, found, err := db.ReadAttachmentRetry(context.Background(), rows[0])
+	snapshot, found, err := store.ReadAttachmentRetry(context.Background(), db.Store, rows[0])
 	if err != nil || !found {
 		t.Fatalf("read retry: %v %v", found, err)
 	}

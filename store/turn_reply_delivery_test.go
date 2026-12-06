@@ -13,7 +13,7 @@ func TestTurnHasBotReplyRejectsFailedDelivery(t *testing.T) {
 			s := openMem(t)
 			defer s.Close()
 			row := core.Message{ID: "attempt", ChatJID: "telegram:555", TurnID: "turn", BotMsg: true, Content: "answer", Timestamp: time.Now()}
-			if err := s.PutOutbound(t.Context(), row, status); err != nil {
+			if err := PutOutbound(t.Context(), s, row, status); err != nil {
 				t.Fatal(err)
 			}
 			if got := s.TurnHasBotReply(row.ChatJID, row.TurnID); got != (status != core.MessageStatusFailed) {
@@ -22,7 +22,7 @@ func TestTurnHasBotReplyRejectsFailedDelivery(t *testing.T) {
 			if status == core.MessageStatusFailed {
 				row.ID = "recovery"
 				row.Timestamp = row.Timestamp.Add(time.Second)
-				if err := s.PutOutbound(t.Context(), row, core.MessageStatusSent); err != nil {
+				if err := PutOutbound(t.Context(), s, row, core.MessageStatusSent); err != nil {
 					t.Fatal(err)
 				}
 				if !s.TurnHasBotReply(row.ChatJID, row.TurnID) {
@@ -38,10 +38,10 @@ func TestLastBotMessageExcludesProgressOnlyRows(t *testing.T) {
 	defer s.Close()
 	const jid = "telegram:555"
 	now := time.Now()
-	for i, verb := range []string{verbStatus} {
+	for i, verb := range []string{VerbStatus} {
 		row := core.Message{ID: verb, ChatJID: jid, BotMsg: true,
 			Verb: verb, Content: "work announcement", Timestamp: now.Add(time.Duration(i) * time.Second)}
-		if err := s.PutOutbound(t.Context(), row, core.MessageStatusSent); err != nil {
+		if err := PutOutbound(t.Context(), s, row, core.MessageStatusSent); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -50,7 +50,7 @@ func TestLastBotMessageExcludesProgressOnlyRows(t *testing.T) {
 	}
 	answer := core.Message{ID: "answer", ChatJID: jid, BotMsg: true,
 		Content: "the result", Timestamp: now.Add(-time.Second)}
-	if err := s.PutOutbound(t.Context(), answer, core.MessageStatusSent); err != nil {
+	if err := PutOutbound(t.Context(), s, answer, core.MessageStatusSent); err != nil {
 		t.Fatal(err)
 	}
 	if row, ok, err := s.LastBotMessage(t.Context(), jid); err != nil || !ok || row.ID != answer.ID {

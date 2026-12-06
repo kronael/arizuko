@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -52,10 +53,10 @@ func (s *Server) snapshot() dashSnapshot {
 	if errored, err := s.db.ErroredChats("", true); err == nil {
 		snap.Errored = errored
 	}
-	if pending, err := s.db.PendingOutbound(context.Background(), time.Now(), 500); err == nil {
+	if pending, err := store.PendingOutbound(context.Background(), s.db.Store, time.Now(), 500); err == nil {
 		snap.Pending = len(pending)
 	}
-	if dead, err := s.db.DeadLetters(context.Background(), "", erroredPreview); err == nil {
+	if dead, err := store.DeadLetters(context.Background(), s.db.Store, "", erroredPreview); err == nil {
 		snap.Dead = make([]core.Message, len(dead))
 		for i, p := range dead {
 			snap.Dead[i] = p.Message
@@ -137,12 +138,12 @@ func (s *Server) handleDashReplay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "id required", http.StatusBadRequest)
 		return
 	}
-	msg, found := s.db.DeadLetterByID(r.Context(), id)
+	msg, found := store.DeadLetterByID(r.Context(), s.db.Store, id)
 	if !found {
 		auth.Forbidden(w, "routd", "No dead-lettered message "+id+".")
 		return
 	}
-	ok, err := s.db.ReplayDeadLetter(r.Context(), msg)
+	ok, err := store.ReplayDeadLetter(r.Context(), s.db.Store, msg)
 	if err != nil {
 		slog.Error("dash replay", "id", id, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)

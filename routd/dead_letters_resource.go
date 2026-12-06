@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/store"
 )
 
 const actionReplay = resreg.Action("replay")
@@ -80,7 +81,7 @@ func (s *Server) deadLettersHandler(ctx context.Context, x resreg.Execution) (an
 		if x.Caller.Folder != "" {
 			folder = x.Caller.Folder
 		}
-		msgs, err := s.db.DeadLetters(ctx, folder, int(x.Args.Int("limit")))
+		msgs, err := store.DeadLetters(ctx, s.db.Store, folder, int(x.Args.Int("limit")))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -103,7 +104,7 @@ func (s *Server) deadLettersHandler(ctx context.Context, x resreg.Execution) (an
 		}
 		// Containment before mutation: the id alone would let one tenant
 		// re-send another's message.
-		msg, ok := s.db.DeadLetterByID(ctx, id)
+		msg, ok := store.DeadLetterByID(ctx, s.db.Store, id)
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "no dead-lettered message %s", id)
 		}
@@ -111,7 +112,7 @@ func (s *Server) deadLettersHandler(ctx context.Context, x resreg.Execution) (an
 			return nil, resreg.Errorf(http.StatusForbidden,
 				"message %s is routed outside the caller subtree", id)
 		}
-		moved, err := s.db.ReplayDeadLetter(ctx, msg)
+		moved, err := store.ReplayDeadLetter(ctx, s.db.Store, msg)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

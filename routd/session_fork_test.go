@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // newForkLoop builds a Loop on an in-memory DB with a temp groups dir so
@@ -240,7 +241,7 @@ func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 	}
 	bot := core.Message{ID: "out-1", ChatJID: jid, Sender: "main", BotMsg: true, FromMe: true,
 		Timestamp: time.Now().UTC(), Topic: "151", PlatformID: "152"}
-	if err := db.PutOutbound(context.Background(), bot, core.MessageStatusSent); err != nil {
+	if err := store.PutOutbound(context.Background(), db.Store, bot, core.MessageStatusSent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -267,7 +268,7 @@ func TestTopicByIDReadsFullJIDSpelling(t *testing.T) {
 	jid := "telegram:group/100"
 	row := core.Message{ID: "out-1", ChatJID: jid, Sender: "main", BotMsg: true, FromMe: true,
 		Timestamp: time.Now().UTC(), Topic: jid + "/151", PlatformID: "152"}
-	if err := db.PutOutbound(context.Background(), row, core.MessageStatusSent); err != nil {
+	if err := store.PutOutbound(context.Background(), db.Store, row, core.MessageStatusSent); err != nil {
 		t.Fatal(err)
 	}
 	if got := db.TopicByID(jid, jid+"/152"); got != "151" {

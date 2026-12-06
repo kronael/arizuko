@@ -22,7 +22,7 @@ func (f failingTurnRead) Query(ctx context.Context, q objstore.Query) ([]objstor
 
 func TestActiveProgressReturnsContextReadError(t *testing.T) {
 	s := openMem(t)
-	if err := s.PutMessage(core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: verbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
+	if err := s.PutMessage(core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: VerbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	failing := NewOver(failingTurnRead{Store: s.Obj()})
@@ -111,17 +111,17 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	put("active", "live", topic, verbStatus, base)
-	put("retry", "retry", topic, verbStatus, base.Add(time.Second))
-	put("foreign-topic", "live", "other", verbStatus, base.Add(2*time.Second))
+	put("active", "live", topic, VerbStatus, base)
+	put("retry", "retry", topic, VerbStatus, base.Add(time.Second))
+	put("foreign-topic", "live", "other", VerbStatus, base.Add(2*time.Second))
 	for i := range 100 {
 		put(fmt.Sprintf("normal-%03d", i), "", topic, "", base.Add(time.Duration(i+3)*time.Second))
 	}
 	for i := range 110 {
-		put(fmt.Sprintf("dead-%03d", i), "done", topic, verbStatus, base.Add(time.Duration(i+120)*time.Second))
+		put(fmt.Sprintf("dead-%03d", i), "done", topic, VerbStatus, base.Add(time.Duration(i+120)*time.Second))
 	}
-	put("expired", "expired", topic, verbStatus, base.Add(240*time.Second))
-	put("missing", "missing", topic, verbStatus, base.Add(241*time.Second))
+	put("expired", "expired", topic, VerbStatus, base.Add(240*time.Second))
+	put("missing", "missing", topic, VerbStatus, base.Add(241*time.Second))
 	normal, err := s.MessagesByThread(jid, topic, time.Now(), 100)
 	if err != nil || len(normal) != 100 {
 		t.Fatalf("normal page %d: %v", len(normal), err)
@@ -150,7 +150,7 @@ func TestTurnFrames_OmitsTheProgressLine(t *testing.T) {
 	const jid = "web:tenant-a"
 	now := time.Now()
 	for i, row := range []core.Message{
-		{ID: "line", Verb: verbStatus, Content: "✓ working"},
+		{ID: "line", Verb: VerbStatus, Content: "✓ working"},
 		{ID: "answer", Content: "the answer"},
 	} {
 		row.ChatJID, row.TurnID, row.BotMsg = jid, "turn-a", true
@@ -191,7 +191,7 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 		}
 		if err := s.PutMessage(core.Message{
 			ID: fmt.Sprintf("status-%02d", i), ChatJID: jid, Topic: topic,
-			TurnID: fmt.Sprintf("turn-%02d", i), BotMsg: true, Verb: verbStatus,
+			TurnID: fmt.Sprintf("turn-%02d", i), BotMsg: true, Verb: VerbStatus,
 			StatusPhase: phase, Content: "done", Timestamp: base.Add(time.Duration(i) * time.Second),
 		}); err != nil {
 			t.Fatal(err)
@@ -199,7 +199,7 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 	}
 	if err := s.PutMessage(core.Message{
 		ID: "status-live", ChatJID: jid, Topic: topic, TurnID: "live", BotMsg: true,
-		Verb: verbStatus, StatusPhase: "progress", Content: "working", Timestamp: time.Now(),
+		Verb: VerbStatus, StatusPhase: "progress", Content: "working", Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}

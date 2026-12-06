@@ -271,7 +271,7 @@ func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
 	}
 	unlock := lockTurn(pending.TurnID)
 	defer unlock()
-	current, ok, err := l.db.PendingDelivery(context.Background(), pending.Message)
+	current, ok, err := store.PendingDelivery(context.Background(), l.db.Store, pending.Message)
 	if err != nil {
 		slog.Error("read status delivery", "err", err)
 		return true
@@ -286,7 +286,7 @@ func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
 			return true
 		}
 		if len(active) == 0 {
-			if err := l.db.DeadLetter(context.Background(), current, 0); err != nil {
+			if err := store.DeadLetter(context.Background(), l.db.Store, current, 0); err != nil {
 				slog.Error("retire status", "err", err)
 			}
 			return true
@@ -421,7 +421,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 			status = turnStatus{phase: "recovered"}
 		}
 		if row.PlatformID == "" {
-			if err := db.QueueStatus(context.Background(), row, renderTurnStatus(turnStatus{phase: "cleared", text: row.Content}), "cleared"); err != nil {
+			if err := store.QueueStatus(context.Background(), db.Store, row, renderTurnStatus(turnStatus{phase: "cleared", text: row.Content}), "cleared"); err != nil {
 				return err
 			}
 			if err := flushStatus(db, dl, row); err != nil {
@@ -438,7 +438,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 	if phase == "timeout" || phase == "silent" || phase == "setup" || phase == "stopped" || phase == "recovered" {
 		phase = "final"
 	}
-	if err := db.QueueStatus(context.Background(), row, content, phase); err != nil {
+	if err := store.QueueStatus(context.Background(), db.Store, row, content, phase); err != nil {
 		return err
 	}
 	if exists && row.PlatformID == "" && row.StatusRevision > 0 && row.StatusPhase != "cleared" && status.phase != "cleared" {
@@ -456,7 +456,7 @@ func flushStatus(db *DB, dl Deliverer, row core.Message) error {
 	if dl == nil {
 		return nil
 	}
-	pending, ok, err := db.PendingDelivery(context.Background(), row)
+	pending, ok, err := store.PendingDelivery(context.Background(), db.Store, row)
 	if err != nil || !ok {
 		return err
 	}
@@ -490,9 +490,9 @@ func executeStatus(db *DB, dl Deliverer, pending store.PendingMessage) error {
 		}
 	}
 	if err == nil {
-		return db.MarkDelivered(context.Background(), row, pid)
+		return store.MarkDelivered(context.Background(), db.Store, row, pid)
 	}
-	if saveErr := db.FailStatus(context.Background(), pending, retry.FromError(err, time.Now())); saveErr != nil {
+	if saveErr := store.FailStatus(context.Background(), db.Store, pending, retry.FromError(err, time.Now())); saveErr != nil {
 		return saveErr
 	}
 	return err

@@ -97,7 +97,7 @@ func (s *Store) MessageActivityByFolder(folders []string) (map[string]MessageAct
 	ctx := context.Background()
 	out := make(map[string]MessageActivity, len(folders))
 	for _, folder := range folders {
-		n, lastAt, err := s.st().FolderActivity(ctx, folder)
+		n, lastAt, err := store.FolderActivity(ctx, s.st(), folder)
 		if err != nil {
 			return nil, err
 		}

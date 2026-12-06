@@ -62,16 +62,16 @@ func TestDeliveryUsesClampedMessageCoordinate(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.ID = "a"
-	if err := s.PutOutbound(t.Context(), m, core.MessageStatusPending); err != nil {
+	if err := PutOutbound(t.Context(), s, m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
-	if n, dead, err := s.RecordDeliveryFailure(t.Context(), pendingForTest(t, s, m), retry.Failure{Kind: "transient"}); err != nil || dead || n != 1 {
+	if n, dead, err := RecordDeliveryFailure(t.Context(), s, pendingForTest(t, s, m), retry.Failure{Kind: "transient"}); err != nil || dead || n != 1 {
 		t.Fatalf("clamped delivery lost: %d %v %v", n, dead, err)
 	}
-	if err := s.MarkDelivered(t.Context(), m, "accepted"); err != nil {
+	if err := MarkDelivered(t.Context(), s, m, "accepted"); err != nil {
 		t.Fatal(err)
 	}
-	if due, err := s.PendingOutbound(t.Context(), time.Now().Add(time.Hour), 10); err != nil || len(due) != 0 {
+	if due, err := PendingOutbound(t.Context(), s, time.Now().Add(time.Hour), 10); err != nil || len(due) != 0 {
 		t.Fatalf("clamped delivery not acknowledged: %v %v", due, err)
 	}
 	got, ok := s.MessageByID("chat", "accepted")
@@ -84,13 +84,13 @@ func TestMessageIndexMigrationPreservesLegacyRows(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	m := core.Message{ID: "legacy", ChatJID: "chat", Timestamp: time.Now(), BotMsg: true, PlatformID: "platform"}
-	key, err := messageKeyOf(m)
+	key, err := MessageKeyOf(m)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{
 		{Op: objstore.Put, Entity: Chats, Key: objstore.Key{Partition: OwnerRoutd, Sort: m.ChatJID}},
-		{Op: objstore.Put, Entity: Messages, Key: key, Attrs: messageAttrs(m)},
+		{Op: objstore.Put, Entity: Messages, Key: key, Attrs: MessageAttrs(m)},
 	})
 	if err != nil || !ok {
 		t.Fatalf("seed legacy: %v %v", ok, err)
@@ -115,7 +115,7 @@ func TestMessageIndexKeepsKeyBudgetAndCursor(t *testing.T) {
 	now := time.Now()
 	for _, id := range []string{"a", "a1", strings.Repeat("x", 512)} {
 		m := core.Message{ID: id, ChatJID: "chat", Timestamp: now, BotMsg: true, TurnID: "turn"}
-		if ok, err := s.PutOutboundOnce(t.Context(), m); err != nil || !ok {
+		if ok, err := PutOutboundOnce(t.Context(), s, m); err != nil || !ok {
 			t.Fatalf("append id length %d: %v %v", len(id), ok, err)
 		}
 	}
@@ -136,7 +136,7 @@ func TestMessageObservationRespectsIndexedBatchLimit(t *testing.T) {
 		}
 		messages = append(messages, m)
 	}
-	if err := s.MarkMessagesObserved(t.Context(), "folder", messages); err != nil {
+	if err := MarkMessagesObserved(t.Context(), s, "folder", messages); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -146,7 +146,7 @@ func TestMessageIndexKeepsPrefixCursor(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	for _, id := range []string{"a", "a1"} {
-		if _, err := s.PutOutboundOnce(t.Context(), core.Message{ID: id, ChatJID: "chat", Timestamp: now, BotMsg: true, TurnID: "turn"}); err != nil {
+		if _, err := PutOutboundOnce(t.Context(), s, core.Message{ID: id, ChatJID: "chat", Timestamp: now, BotMsg: true, TurnID: "turn"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -160,7 +160,7 @@ func TestMessageIndexAcceptsFullWidthKeys(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	m := core.Message{ID: strings.Repeat("x", 993), ChatJID: strings.Repeat("c", 1000), Timestamp: time.Now(), BotMsg: true}
-	if ok, err := s.PutOutboundOnce(t.Context(), m); err != nil || !ok {
+	if ok, err := PutOutboundOnce(t.Context(), s, m); err != nil || !ok {
 		t.Fatalf("full-width message: %v %v", ok, err)
 	}
 	if got, ok := s.MessageByID(m.ChatJID, m.ID); !ok || got.ID != m.ID {
@@ -169,7 +169,7 @@ func TestMessageIndexAcceptsFullWidthKeys(t *testing.T) {
 	if err := s.MigrateStateIndexes(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MarkDelivered(t.Context(), m, "delivered"); err != nil {
+	if err := MarkDelivered(t.Context(), s, m, "delivered"); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -20,6 +20,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
 )
 
 // deadLetterFixture seeds two tenants plus a child folder, and one
@@ -51,12 +52,12 @@ func deadLetterFixture(t *testing.T) (*DB, map[string]core.Message) {
 			Content: "lost text " + r.id, Timestamp: now.Add(time.Duration(i) * time.Second),
 			BotMsg: true, RoutedTo: r.folder,
 		}
-		if err := db.PutOutbound(context.Background(), m, r.status); err != nil {
+		if err := store.PutOutbound(context.Background(), db.Store, m, r.status); err != nil {
 			t.Fatal(err)
 		}
 		msgs[r.id] = m
 	}
-	dead, err := db.DeadLetters(t.Context(), "", 50)
+	dead, err := store.DeadLetters(t.Context(), db.Store, "", 50)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func serveDeadLetterMCP(t *testing.T, db *DB, folder, callerSub string) string {
 // The row must carry what was lost, to whom, and how many attempts it took.
 func TestListDeadLettersReturnsTheLostContent(t *testing.T) {
 	db, _ := deadLetterFixture(t)
-	rows, err := db.DeadLetters(t.Context(), "", 0)
+	rows, err := store.DeadLetters(t.Context(), db.Store, "", 0)
 	if err != nil {
 		t.Fatalf("DeadLetters: %v", err)
 	}
@@ -97,7 +98,7 @@ func TestListDeadLettersReturnsTheLostContent(t *testing.T) {
 // listing it would tell an operator a live message was lost.
 func TestListDeadLettersExcludesPending(t *testing.T) {
 	db, _ := deadLetterFixture(t)
-	rows, _ := db.DeadLetters(t.Context(), "", 0)
+	rows, _ := store.DeadLetters(t.Context(), db.Store, "", 0)
 	for _, r := range rows {
 		if r.ID == "still-pending-hq" {
 			t.Fatalf("a pending row was listed as dead-lettered: %+v", r)
@@ -154,7 +155,7 @@ func TestReplayDeadLetterRefusesAForeignMessage(t *testing.T) {
 	}
 	// The dead-letter set is the only place a failed row lives, so still being
 	// readable from it IS the proof that nothing moved.
-	if _, ok := db.DeadLetterByID(t.Context(), "dl-rival-secret"); !ok {
+	if _, ok := store.DeadLetterByID(t.Context(), db.Store, "dl-rival-secret"); !ok {
 		t.Fatal("the rival row left the dead-letter set")
 	}
 }
@@ -168,16 +169,16 @@ func TestReplayDeadLetterRequeuesForTheExistingSweep(t *testing.T) {
 	// replay that kept them would die again on its first retry.
 	owed := msgs["still-pending-hq"]
 	for i := 1; i <= 10; i++ {
-		n, died, err := db.RecordDeliveryFailure(context.Background(), pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"})
+		n, died, err := store.RecordDeliveryFailure(context.Background(), db.Store, pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"})
 		if err != nil || died != (i == 10) || n != i {
 			t.Fatalf("seed attempts: n=%d died=%v err=%v", n, died, err)
 		}
 	}
-	moved, err := db.ReplayDeadLetter(t.Context(), owed)
+	moved, err := store.ReplayDeadLetter(t.Context(), db.Store, owed)
 	if err != nil || !moved {
 		t.Fatalf("ReplayDeadLetter = %v, %v; want true, nil", moved, err)
 	}
-	pending, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 50)
+	pending, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 50)
 	if err != nil {
 		t.Fatalf("PendingOutbound: %v", err)
 	}
@@ -200,13 +201,13 @@ func TestReplayDeadLetterRequeuesForTheExistingSweep(t *testing.T) {
 // this call queued nothing.
 func TestReplayDeadLetterIsNotIdempotentlyTrue(t *testing.T) {
 	db, msgs := deadLetterFixture(t)
-	if moved, err := db.ReplayDeadLetter(t.Context(), msgs["dl-hq"]); err != nil || !moved {
+	if moved, err := store.ReplayDeadLetter(t.Context(), db.Store, msgs["dl-hq"]); err != nil || !moved {
 		t.Fatalf("first replay = %v, %v", moved, err)
 	}
-	if moved, err := db.ReplayDeadLetter(t.Context(), msgs["dl-hq"]); err != nil || moved {
+	if moved, err := store.ReplayDeadLetter(t.Context(), db.Store, msgs["dl-hq"]); err != nil || moved {
 		t.Fatalf("second replay = %v, %v; want false, nil", moved, err)
 	}
-	if moved, err := db.ReplayDeadLetter(t.Context(), msgs["still-pending-hq"]); err != nil || moved {
+	if moved, err := store.ReplayDeadLetter(t.Context(), db.Store, msgs["still-pending-hq"]); err != nil || moved {
 		t.Fatalf("replaying a pending row = %v, %v; want false, nil", moved, err)
 	}
 }
@@ -271,7 +272,7 @@ func TestDeadLetterReplayRESTRequiresWriteScope(t *testing.T) {
 	if code := post([]string{"dead_letters:read"}); code != http.StatusForbidden {
 		t.Fatalf("replay with only dead_letters:read = %d, want 403", code)
 	}
-	if _, ok := db.DeadLetterByID(t.Context(), "dl-hq"); !ok {
+	if _, ok := store.DeadLetterByID(t.Context(), db.Store, "dl-hq"); !ok {
 		t.Fatal("a denied replay moved the row out of the dead-letter set")
 	}
 	if code := post([]string{"dead_letters:write"}); code != http.StatusOK {
@@ -292,7 +293,7 @@ func TestDeadLettersFolderScopeIsNotWidenedByLikeMetacharacters(t *testing.T) {
 		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.PutOutbound(context.Background(), core.Message{
+		if err := store.PutOutbound(context.Background(), db.Store, core.Message{
 			ID: "dl-" + f, ChatJID: "slack:T/C" + string(rune('0'+i)) + "/U",
 			Content: "lost text", Timestamp: time.Now(),
 			BotMsg: true, RoutedTo: f,
@@ -300,7 +301,7 @@ func TestDeadLettersFolderScopeIsNotWidenedByLikeMetacharacters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rows, err := db.DeadLetters(t.Context(), "a_b", 0)
+	rows, err := store.DeadLetters(t.Context(), db.Store, "a_b", 0)
 	if err != nil {
 		t.Fatal(err)
 	}

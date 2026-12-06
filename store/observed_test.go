@@ -17,7 +17,7 @@ func observe(t *testing.T, s *Store, folder string, m core.Message) core.Message
 	if err := s.PutMessage(m); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.MarkMessagesObserved(context.Background(), folder, []core.Message{m}); err != nil {
+	if err := MarkMessagesObserved(context.Background(), s, folder, []core.Message{m}); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -39,7 +39,7 @@ func TestObservedTail_PromptIncludesBlock(t *testing.T) {
 		Verb: "message", Source: "telegram",
 	})
 
-	observed, err := s.ObservedSince(context.Background(), folder, "", 10, 4000, nil)
+	observed, err := ObservedSince(context.Background(), s, folder, "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestObservedTail_SameJIDAsTriggerSurfaces(t *testing.T) {
 
 	// Trigger arrives in the same chat_jid: the observed message must
 	// still appear in the tail (regression: used to be filtered out).
-	observed, err := s.ObservedSince(context.Background(), folder, "", 10, 4000, nil)
+	observed, err := ObservedSince(context.Background(), s, folder, "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestObservedSince_PerTopicCursorIsolation(t *testing.T) {
 	})
 
 	// Topic A reads with cursor="" — sees the observed message.
-	a, err := s.ObservedSince(ctx, folder, "", 10, 4000, nil)
+	a, err := ObservedSince(ctx, s, folder, "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestObservedSince_PerTopicCursorIsolation(t *testing.T) {
 	cursorA := core.TS(a[0].Timestamp)
 
 	// Topic A reads again WITH cursor — must see nothing new.
-	a2, err := s.ObservedSince(ctx, folder, cursorA, 10, 4000, nil)
+	a2, err := ObservedSince(ctx, s, folder, cursorA, 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestObservedSince_PerTopicCursorIsolation(t *testing.T) {
 	}
 
 	// Topic B (different cursor — empty, fresh topic) — still sees o-1.
-	b, err := s.ObservedSince(ctx, folder, "", 10, 4000, nil)
+	b, err := ObservedSince(ctx, s, folder, "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestObservedTail_CharCap(t *testing.T) {
 	}
 
 	// Char cap of 4000 must drop older messages (3000+3000>4000, so 1 fits).
-	out, err := s.ObservedSince(context.Background(), folder, "", 10, 4000, nil)
+	out, err := ObservedSince(context.Background(), s, folder, "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestObservedSince_DropsScheduledTaskPrompts(t *testing.T) {
 		Content: "live conversation", Timestamp: now.Add(-time.Minute), Verb: "message",
 	})
 
-	got, err := s.ObservedSince(context.Background(), folder, "", 10, 4000, nil)
+	got, err := ObservedSince(context.Background(), s, folder, "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestObservedSince_OwnReplyCountsAgainstTheWindow(t *testing.T) {
 	}
 	reply("out-1", "rhias/nemo", big, now)
 	reply("out-other", "rhias/other", "another folder's reply", now.Add(time.Second))
-	got, err := s.ObservedSince(ctx, "rhias/nemo", "", 10, 4000, nil)
+	got, err := ObservedSince(ctx, s, "rhias/nemo", "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestObservedSince_OwnReplyCountsAgainstTheWindow(t *testing.T) {
 		ID: "obs-1", ChatJID: "telegram:1", Sender: "bob", Content: big,
 		Timestamp: now.Add(2 * time.Second), Verb: "message",
 	})
-	got, err = s.ObservedSince(ctx, "rhias/nemo", "", 10, 4000, nil)
+	got, err = ObservedSince(ctx, s, "rhias/nemo", "", 10, 4000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestObservedSince_OwnReplyCountsAgainstTheWindow(t *testing.T) {
 		t.Fatalf("char cap with a reply = %+v, want only the newer obs-1", got)
 	}
 
-	got, err = s.ObservedSince(ctx, "rhias/nemo", "", 1, 100000, nil)
+	got, err = ObservedSince(ctx, s, "rhias/nemo", "", 1, 100000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

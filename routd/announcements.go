@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 )
 
 func (d *DB) QueueReleaseAnnouncements(changelogPath string) error {
@@ -40,7 +41,7 @@ func (d *DB) QueueReleaseAnnouncements(changelogPath string) error {
 		seen[key] = true
 		id := "release-" + version + "-" + key
 		msg := core.Message{ID: id, ChatJID: jid, Content: content, Timestamp: time.Now().UTC(), FromMe: true, BotMsg: true, RoutedTo: core.ParseRouteTarget(route.Target).Folder, Verb: "release_announcement"}
-		if err := d.PutOutbound(context.Background(), msg, core.MessageStatusPending); err != nil {
+		if err := store.PutOutbound(context.Background(), d.Store, msg, core.MessageStatusPending); err != nil {
 			return err
 		}
 	}
@@ -81,7 +82,7 @@ func (d *DB) QueueIssueNotice(text string) (int, error) {
 		}
 		seen[jid] = true
 		msg := core.Message{ID: core.MsgID("issue"), ChatJID: jid, Content: text, Timestamp: time.Now().UTC(), FromMe: true, BotMsg: true, RoutedTo: core.ParseRouteTarget(route.Target).Folder, Verb: "issue_notice"}
-		if err := d.PutOutbound(context.Background(), msg, core.MessageStatusPending); err != nil {
+		if err := store.PutOutbound(context.Background(), d.Store, msg, core.MessageStatusPending); err != nil {
 			return n, err
 		}
 		n++

@@ -8,6 +8,7 @@ import (
 
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/routd/msgsearch"
+	"github.com/kronael/arizuko/store"
 )
 
 // FindMessages is the one handler behind `find_messages` and `GET
@@ -25,9 +26,9 @@ func (d *DB) FindMessages(ctx context.Context, req apiv1.FindRequest) (apiv1.Fin
 	}
 	var pages msgsearch.Pages
 	if strings.Contains(req.Scope, ":") {
-		pages = d.ScanChat(req.Scope, before)
+		pages = store.ScanChat(d.Store, req.Scope, before)
 	} else {
-		folders, err := d.ScanFolders(ctx, req.Scope, before)
+		folders, err := store.ScanFolders(ctx, d.Store, req.Scope, before)
 		if err != nil {
 			return apiv1.FindResponse{}, err
 		}

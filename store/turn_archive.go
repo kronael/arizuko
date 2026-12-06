@@ -70,7 +70,7 @@ func (s *Store) writeTurn(ctx context.Context, checks []objstore.Check, others [
 		guarded := w
 		guarded.Entity = from
 		guarded.Cond.Where = slices.Clone(w.Cond.Where)
-		guarded.Cond.Where = append(guarded.Cond.Where, attrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision]))
+		guarded.Cond.Where = append(guarded.Cond.Where, AttrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision]))
 		writes := append(slices.Clone(others), guarded)
 		if to != from {
 			writes = append(slices.Clone(others), moveWrites(from, to, w.Key, guarded.Cond, next)...)

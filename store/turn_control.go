@@ -125,7 +125,7 @@ func (s *Store) InterruptTurn(ctx context.Context, tc TurnContext, before *TurnC
 		return false, nil
 	}
 	checks := []objstore.Check{{Entity: entity, Key: key, Cond: objstore.Cond{Item: objstore.ItemPresent,
-		Where: []objstore.Cmp{attrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision])}}}}
+		Where: []objstore.Cmp{AttrIs(objstore.IndexRevision, it.Attrs[objstore.IndexRevision])}}}}
 	return s.TryWriteEntities(ctx, checks, controlWrite(before, after))
 }
 
@@ -273,7 +273,7 @@ func (s *Store) DeferredMessages(ctx context.Context, keys []objstore.Key) ([]co
 		if !ok {
 			return nil, fmt.Errorf("deferred message %q/%q is missing", key.Partition, key.Sort)
 		}
-		messages = append(messages, messageFrom(item))
+		messages = append(messages, MessageFrom(item))
 	}
 	return messages, nil
 }
@@ -369,12 +369,12 @@ func (s *Store) requeueTurn(ctx context.Context, tc TurnContext, due time.Time, 
 		return false, err
 	}
 	where := []objstore.Cmp{
-		attrIs(objstore.IndexRevision, tc.Revision),
-		attrIs("attempt_id", tc.AttemptID),
-		attrIs(attrTurnFolder, tc.Folder),
+		AttrIs(objstore.IndexRevision, tc.Revision),
+		AttrIs("attempt_id", tc.AttemptID),
+		AttrIs(attrTurnFolder, tc.Folder),
 	}
 	if tc.State == TurnPendingRetry {
-		where = append(where, attrIs("next_attempt_at", core.TS(tc.NextAttemptAt)))
+		where = append(where, AttrIs("next_attempt_at", core.TS(tc.NextAttemptAt)))
 	}
 	return s.TryWriteEntities(ctx, []objstore.Check{{Entity: Groups, Key: group,
 		Cond: objstore.Cond{Item: objstore.ItemPresent}}}, append(others, objstore.Write{
@@ -432,10 +432,10 @@ func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
 		Attrs:  map[string]string{AttrTurnState: TurnRunning, "attempt_id": admission.AttemptID, AttrTurnStartedAt: core.TS(now)},
 		Remove: []string{attrTurnRunReturned, attrTurnRunID, "next_attempt_at"},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			attrIs(objstore.IndexRevision, tc.Revision),
+			AttrIs(objstore.IndexRevision, tc.Revision),
 			{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID},
-			attrIs("next_attempt_at", core.TS(tc.NextAttemptAt)),
+			AttrIs("next_attempt_at", core.TS(tc.NextAttemptAt)),
 			{Attr: "next_attempt_at", Op: objstore.Le, Value: core.TS(now)},
 		}}}
 	if tc.RetryCount > 0 && tc.FailureCause != "" {

@@ -254,7 +254,7 @@ func TestPromptUnpromptedLinkRedeemsAsAPairing(t *testing.T) {
 
 	cfg := config{authBaseURL: "https://example.com"}
 	promptUnprompted(db, db, cfg, awaitingRows(t, db))
-	rows, err := db.PendingOutbound(t.Context(), time.Now().Add(time.Second), 10)
+	rows, err := store.PendingOutbound(t.Context(), db, time.Now().Add(time.Second), 10)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("queued: %v %v", rows, err)
 	}
@@ -1732,7 +1732,7 @@ func TestPromptUnpromptedSendsGreeting(t *testing.T) {
 	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 	cfg := config{authBaseURL: "https://ex.com", greeting: "Welcome"}
 	promptUnprompted(db, db, cfg, awaitingRows(t, db))
-	rows, err := db.PendingOutbound(t.Context(), time.Now().Add(time.Second), 10)
+	rows, err := store.PendingOutbound(t.Context(), db, time.Now().Add(time.Second), 10)
 	if err != nil || len(rows) != 1 || rows[0].ChatJID != "telegram:1" || !strings.HasPrefix(rows[0].Content, "Welcome\nSet up your account:") || !strings.Contains(rows[0].Content, "/pair/") {
 		t.Fatalf("queued greeting: %v %v", rows, err)
 	}

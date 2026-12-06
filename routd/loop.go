@@ -307,7 +307,7 @@ func (l *Loop) maybeRetryOutbound(now time.Time) {
 	}
 	l.nextRetryAt = now.Add(outboundRetryEvery)
 	l.recoverStatuses()
-	rows, err := l.db.PendingOutbound(context.Background(), now, 200)
+	rows, err := store.PendingOutbound(context.Background(), l.db.Store, now, 200)
 	if err != nil {
 		slog.Warn("retry outbound: list pending", "err", err)
 		return
@@ -323,7 +323,7 @@ func (l *Loop) maybeRetryOutbound(now time.Time) {
 func (l *Loop) retryOutbound(now time.Time, p store.PendingMessage) {
 	m := p.Message
 	if !p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt) {
-		if err := l.db.DeadLetter(context.Background(), p, p.Attempts); err != nil {
+		if err := store.DeadLetter(context.Background(), l.db.Store, p, p.Attempts); err != nil {
 			slog.Error("expire outbound", "id", m.ID, "err", err)
 		}
 		return
@@ -346,12 +346,12 @@ func (l *Loop) retryOutbound(now time.Time, p store.PendingMessage) {
 	})
 	switch derr {
 	case nil:
-		if err := l.db.MarkDelivered(context.Background(), m, pid); err != nil {
+		if err := store.MarkDelivered(context.Background(), l.db.Store, m, pid); err != nil {
 			slog.Error("retry outbound: mark sent", "id", m.ID, "err", err)
 		}
 	default:
 		failure := retry.FromError(derr, time.Now())
-		attempts, dead, err := l.db.RecordDeliveryFailure(context.Background(), p, failure)
+		attempts, dead, err := store.RecordDeliveryFailure(context.Background(), l.db.Store, p, failure)
 		if err != nil {
 			slog.Error("retry outbound: count attempt", "id", m.ID, "err", err)
 			return
@@ -377,7 +377,7 @@ func (l *Loop) maybeGC(now time.Time) {
 		}
 	}
 
-	if n, err := l.db.SweepActivity(context.Background(), now); err != nil {
+	if n, err := store.SweepActivity(context.Background(), l.db.Store, now); err != nil {
 		slog.Warn("gc: sweep the activity feed", "err", err)
 	} else if n > 0 {
 		slog.Info("gc: swept the activity feed", "count", n)
@@ -408,7 +408,7 @@ func (l *Loop) wakeDueAttachments(ctx context.Context, now time.Time) {
 	if !l.media.Enabled {
 		return
 	}
-	attachments, err := l.db.DueAttachments(ctx, now)
+	attachments, err := store.DueAttachments(ctx, l.db.Store, now)
 	if err != nil {
 		slog.Warn("read attachment retries", "err", err)
 		return
@@ -506,7 +506,7 @@ func (l *Loop) observeRows(chatJID, folder string, rows []core.Message) {
 			_ = l.enrichAttachments(context.Background(), &rows[i], folder, false)
 		}
 	}
-	if err := l.db.MarkMessagesObserved(context.Background(), folder, rows); err != nil {
+	if err := store.MarkMessagesObserved(context.Background(), l.db.Store, folder, rows); err != nil {
 		slog.Warn("mark observed", "jid", chatJID, "folder", folder, "err", err)
 	}
 }

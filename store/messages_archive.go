@@ -95,7 +95,7 @@ func (s *Store) undeliveredStatus(ctx context.Context) (map[string]undelivered, 
 			return nil, fmt.Errorf("read the %s deliveries: %w", status, err)
 		}
 		for _, it := range items {
-			n, err := parseCount(it.Attrs[attrDelAttempts])
+			n, err := ParseCount(it.Attrs[AttrDelAttempts])
 			if err != nil {
 				return nil, fmt.Errorf("%s's attempt count: %w", it.Key.Sort, err)
 			}
@@ -148,7 +148,7 @@ func (s *Store) ExportMessagesJSONL(ctx context.Context, w io.Writer) (int, erro
 func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 	ts, id, _ := MsgCoord(it.Key.Sort)
 	retryAttrs := map[string]string{}
-	for _, name := range attachmentAttrs {
+	for _, name := range AttachmentAttrs {
 		if value, ok := it.Attrs[name]; ok {
 			retryAttrs[name] = value
 		}
@@ -157,23 +157,23 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 		AttachmentRetry: retryAttrs,
 		ID:              id,
 		ChatJID:         it.Key.Partition,
-		Sender:          it.Attrs[attrMsgSender],
+		Sender:          it.Attrs[AttrMsgSender],
 		SenderName:      it.Attrs[attrMsgSenderName],
-		Content:         it.Attrs[attrMsgContent],
+		Content:         it.Attrs[AttrMsgContent],
 		Timestamp:       ts,
-		IsFromMe:        it.Attrs[attrMsgFromMe] == FlagSet,
-		IsBotMessage:    it.Attrs[attrMsgBot] == FlagSet,
+		IsFromMe:        it.Attrs[AttrMsgFromMe] == FlagSet,
+		IsBotMessage:    it.Attrs[AttrMsgBot] == FlagSet,
 		ForwardedFrom:   it.Attrs[attrMsgForwardedFrom],
 		ReplyToID:       it.Attrs[attrMsgReplyToID],
 		ReplyToText:     it.Attrs[attrMsgReplyToText],
 		ReplyToSender:   it.Attrs[attrMsgReplyToSender],
 		Topic:           it.Attrs[attrMsgTopic],
 		Title:           it.Attrs[attrMsgTitle],
-		RoutedTo:        it.Attrs[attrMsgRoutedTo],
+		RoutedTo:        it.Attrs[AttrMsgRoutedTo],
 		Verb:            it.Attrs[attrMsgVerb],
-		Attachments:     it.Attrs[attrMsgAttachments],
+		Attachments:     it.Attrs[AttrMsgAttachments],
 		Source:          it.Attrs[attrMsgSource],
-		IsObserved:      it.Attrs[attrMsgObserved] == FlagSet,
+		IsObserved:      it.Attrs[AttrMsgObserved] == FlagSet,
 		TurnID:          it.Attrs[attrMsgTurnID],
 		PlatformID:      it.Attrs[AttrMsgPlatformID],
 		ChatName:        it.Attrs[attrMsgChatName],
@@ -212,7 +212,7 @@ func (s *Store) ImportMessagesJSONL(ctx context.Context, r io.Reader, batchSize 
 			return imported, chatJIDs, refused, fmt.Errorf("decode message: %w", derr)
 		}
 		if m.Status != "" {
-			if err := validateDeliveryStatus(m.ID, m.Status); err != nil {
+			if err := ValidateDeliveryStatus(m.ID, m.Status); err != nil {
 				return imported, chatJIDs, refused, err
 			}
 		}
@@ -327,20 +327,20 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 		PlatformID: m.PlatformID, ChatName: m.ChatName, Errored: m.Errored,
 		LinkContext: m.LinkContext,
 	}
-	key, err := messageKeyOf(msg)
+	key, err := MessageKeyOf(msg)
 	if err != nil {
 		return nil, err
 	}
-	attrs := messageAttrs(msg)
-	for _, name := range attachmentAttrs {
+	attrs := MessageAttrs(msg)
+	for _, name := range AttachmentAttrs {
 		if value, ok := m.AttachmentRetry[name]; ok {
 			attrs[name] = value
 		}
 	}
-	if _, err := attachmentRetryFrom(objstore.Item{Key: key, Attrs: attrs}); err != nil {
+	if _, err := AttachmentRetryFrom(objstore.Item{Key: key, Attrs: attrs}); err != nil {
 		return nil, err
 	}
-	setFlag(attrs, attrMsgObserved, m.IsObserved)
+	setFlag(attrs, AttrMsgObserved, m.IsObserved)
 	writes := []objstore.Write{
 		{Op: objstore.Put, Entity: Messages, Key: key, Attrs: attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent}},
@@ -352,7 +352,7 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 	}
 	if counted {
 		if m.IsObserved {
-			feed.Attrs[attrFeedObserved] = FlagSet
+			feed.Attrs[AttrFeedObserved] = FlagSet
 		}
 
 		writes = append(writes, feed)
@@ -366,11 +366,11 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 		}
 		item := objstore.Item{Attrs: w.Attrs}
 		if m.Status == core.MessageStatusPending || w.Attrs["next_attempt_at"] != "" {
-			if _, err := deliveryDueAt(item); err != nil {
+			if _, err := DeliveryDueAt(item); err != nil {
 				return nil, fmt.Errorf("delivery next_attempt_at: %w", err)
 			}
 		}
-		if _, err := deliveryExpiry(item); err != nil {
+		if _, err := DeliveryExpiry(item); err != nil {
 			return nil, fmt.Errorf("delivery expires_at: %w", err)
 		}
 		if queued := w.Attrs["queued_at"]; queued != "" {

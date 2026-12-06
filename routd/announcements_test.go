@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 func announcementFile(t *testing.T, version string) string {
@@ -28,7 +29,7 @@ func TestReleaseAnnouncements(t *testing.T) {
 		t.Fatal(err)
 	}
 	processChats(t, loop)
-	rows, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+	rows, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 	if err != nil || len(rows) != 0 || len(runner.runs) != 0 {
 		t.Fatalf("pending=%v runs=%v err=%v", rows, runner.runs, err)
 	}
@@ -53,7 +54,7 @@ func TestReleaseAnnouncements(t *testing.T) {
 	if err := db.QueueReleaseAnnouncements(path); err != nil {
 		t.Fatal(err)
 	}
-	rows, err = db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+	rows, err = store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 	if err != nil || len(rows) != 5 {
 		t.Fatalf("pending=%v err=%v", rows, err)
 	}
@@ -73,7 +74,7 @@ func TestReleaseAnnouncements(t *testing.T) {
 	if err := db.QueueReleaseAnnouncements(path); err != nil {
 		t.Fatal(err)
 	}
-	again, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+	again, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 	if err != nil || len(again) != 5 {
 		t.Fatalf("repeat=%v err=%v", again, err)
 	}
@@ -85,20 +86,20 @@ func TestReleaseAnnouncements(t *testing.T) {
 	if err := db.QueueReleaseAnnouncements(path); err != nil {
 		t.Fatal(err)
 	}
-	pending, err := db.PendingOutbound(context.Background(), now, 100)
+	pending, err := store.PendingOutbound(context.Background(), db.Store, now, 100)
 	if err != nil || len(pending) != 1 || pending[0].ID != rows[0].ID {
 		t.Fatalf("retry pending=%v err=%v", pending, err)
 	}
 	dl.failIdem = ""
 	retry.maybeRetryOutbound(now.Add(time.Hour))
-	pending, err = db.PendingOutbound(context.Background(), now.Add(2*time.Hour), 100)
+	pending, err = store.PendingOutbound(context.Background(), db.Store, now.Add(2*time.Hour), 100)
 	if err != nil || len(pending) != 0 || len(dl.sends) != 6 {
 		t.Fatalf("pending=%v sends=%v err=%v", pending, dl.sends, err)
 	}
 	if err := db.QueueReleaseAnnouncements(announcementFile(t, "v1.2.4")); err != nil {
 		t.Fatal(err)
 	}
-	pending, err = db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+	pending, err = store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 	if err != nil || len(pending) != 5 || len(runner.runs) != 0 {
 		t.Fatalf("next=%v runs=%v err=%v", pending, runner.runs, err)
 	}
@@ -124,14 +125,14 @@ func TestReleaseAnnouncementAdapterRegistersAfterStartup(t *testing.T) {
 	defer loop.StopQueue()
 	now := time.Now().Add(time.Hour)
 	loop.maybeRetryOutbound(now)
-	pending, err := db.PendingOutbound(context.Background(), now, 10)
+	pending, err := store.PendingOutbound(context.Background(), db.Store, now, 10)
 	if err != nil || len(pending) != 1 || pending[0].Attempts != 1 {
 		t.Fatalf("pending=%v err=%v", pending, err)
 	}
 	adapter := newFakeAdapter(t, "id")
 	registerAdapter(t, reg, "custom-telegram", adapter.srv.URL, "telegram:")
 	loop.maybeRetryOutbound(now.Add(time.Hour))
-	pending, err = db.PendingOutbound(context.Background(), now.Add(time.Hour), 10)
+	pending, err = store.PendingOutbound(context.Background(), db.Store, now.Add(time.Hour), 10)
 	if err != nil || len(pending) != 0 || adapter.count() != 1 || len(runner.runs) != 0 {
 		t.Fatalf("pending=%v hits=%d runs=%v err=%v", pending, adapter.count(), runner.runs, err)
 	}
@@ -168,7 +169,7 @@ func TestQueueIssueNotice(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("n=%d err=%v", n, err)
 	}
-	rows, err := db.PendingOutbound(context.Background(), time.Now().Add(time.Hour), 100)
+	rows, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("pending=%v err=%v", rows, err)
 	}

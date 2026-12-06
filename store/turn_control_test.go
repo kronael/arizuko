@@ -89,7 +89,7 @@ func TestDeferredTurnGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := messageKeyOf(msg)
+	key, err := MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := messageKeyOf(msg)
+	key, err := MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +312,7 @@ func TestControlledFinishGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := messageKeyOf(msg)
+	key, err := MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,8 +459,8 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inputKey, _ := messageKeyOf(input)
-	ambientKey, _ := messageKeyOf(ambient)
+	inputKey, _ := MessageKeyOf(input)
+	ambientKey, _ := MessageKeyOf(ambient)
 	if ok, err := s.OpenTurnContext("saved", "demo", "topic", input.ChatJID, "sender", "web:return", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}

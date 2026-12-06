@@ -12,12 +12,13 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestProgress_FirstSendUsesStoredIdentity(t *testing.T) {
 	s, _, st := newTestServer(t)
 	row := core.Message{ID: "status-id", ChatJID: "web:main", Topic: "topic", TurnID: "turn", BotMsg: true, Verb: "status", Content: "working", Timestamp: time.Now()}
-	if err := st.PutOutbound(context.Background(), row, core.MessageStatusPending); err != nil {
+	if err := store.PutOutbound(context.Background(), st, row, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	ch, unsub := s.hub.subscribe(row.ChatJID, row.Topic)
@@ -72,7 +73,7 @@ func TestProgress_TurnSnapshotKeepsNormalCursor(t *testing.T) {
 	if !ok {
 		t.Fatal("missing progress")
 	}
-	if err := st.QueueStatus(t.Context(), progress, "edited", progress.StatusPhase); err != nil {
+	if err := store.QueueStatus(t.Context(), st, progress, "edited", progress.StatusPhase); err != nil {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest("GET", "/?after=cursor", nil)
@@ -255,7 +256,7 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := core.Message{ID: "status", ChatJID: "web:main", Topic: "tt", TurnID: "turn", Verb: "status", BotMsg: true, Timestamp: time.Now()}
-	if err := st.QueueStatus(t.Context(), row, "Server storage is full. Stopped after 3 retries.", "final"); err != nil {
+	if err := store.QueueStatus(t.Context(), st, row, "Server storage is full. Stopped after 3 retries.", "final"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetTurnState("turn", "done"); err != nil {
@@ -280,7 +281,7 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 		t.Fatalf("buffered completion removed final: %+v", frames)
 	}
 	row, _ = st.MessageByID(row.ChatJID, row.ID)
-	if err := st.QueueStatus(t.Context(), row, "completed", "cleared"); err != nil {
+	if err := store.QueueStatus(t.Context(), st, row, "completed", "cleared"); err != nil {
 		t.Fatal(err)
 	}
 	rows, err = st.ActiveProgress("web:main", "tt", "turn")
@@ -314,7 +315,7 @@ func TestTurnStatusLiveBrowserRetainsFinal(t *testing.T) {
 func TestTurnStatusWebResendIdentity(t *testing.T) {
 	s, _, st := newTestServer(t)
 	row := core.Message{ID: "status", StatusSendKey: "status-3", ChatJID: "web:main", TurnID: "turn", Verb: "status", BotMsg: true, Timestamp: time.Now()}
-	if err := st.QueueStatus(t.Context(), row, "Agent stopped unexpectedly.", "final"); err != nil {
+	if err := store.QueueStatus(t.Context(), st, row, "Agent stopped unexpectedly.", "final"); err != nil {
 		t.Fatal(err)
 	}
 	ch, unsub := s.hub.subscribe(row.ChatJID, "")

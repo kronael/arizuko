@@ -70,7 +70,7 @@ func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
 		if it.Key.Partition != core.MessageStatusPending {
 			return nil
 		}
-		due, _ := deliveryDueAt(it)
+		due, _ := DeliveryDueAt(it)
 		if expires, err := time.Parse(time.RFC3339Nano, it.Attrs["expires_at"]); err == nil && expires.Before(due) {
 			due = expires
 		}
@@ -139,8 +139,8 @@ func messageIndexes(it objstore.Item) []objstore.Key {
 	}
 	jid, a := it.Key.Partition, it.Attrs
 	keys := []objstore.Key{{Partition: IndexPartition("message/id", jid, id), Sort: it.Key.Sort}}
-	if a[attachmentState] == "pending" && a[attachmentRetryAt] != "" {
-		keys = append(keys, objstore.DueIndexKey("attachments/due", a[attachmentRetryAt], Messages, it.Key))
+	if a[AttachmentState] == "pending" && a[AttachmentRetryAt] != "" {
+		keys = append(keys, objstore.DueIndexKey("attachments/due", a[AttachmentRetryAt], Messages, it.Key))
 	}
 	add := func(kind string, values ...string) {
 		keys = append(keys, objstore.Key{Partition: IndexPartition("message/"+kind, append([]string{jid}, values...)...), Sort: it.Key.Sort})
@@ -151,12 +151,12 @@ func messageIndexes(it objstore.Item) []objstore.Key {
 	if v := a["status_send_key"]; v != "" {
 		add("send", v)
 	}
-	if a[attrMsgVerb] == verbStatus {
+	if a[attrMsgVerb] == VerbStatus {
 		add("status", a[attrMsgTurnID])
 	}
-	if _, bot := a[attrMsgBot]; bot {
+	if _, bot := a[AttrMsgBot]; bot {
 		add("bot")
-		if a[attrMsgVerb] != verbStatus {
+		if a[attrMsgVerb] != VerbStatus {
 			add("reply", a[attrMsgTurnID])
 		}
 	} else if _, source := a[attrMsgSource]; source {

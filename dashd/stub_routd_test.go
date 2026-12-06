@@ -106,7 +106,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	})
 
 	mux.HandleFunc("GET /v1/messages/volume", func(w http.ResponseWriter, r *http.Request) {
-		counts, err := store.NewOver(db).DailyVolume(r.Context(), 7)
+		counts, err := store.DailyVolume(r.Context(), store.NewOver(db), 7)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -132,8 +132,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 		if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 && v < limit {
 			limit = v
 		}
-		rows, err := store.NewOver(db).RecentActivity(r.Context(),
-			r.URL.Query().Get("before"), limit)
+		rows, err := store.RecentActivity(r.Context(), store.NewOver(db), r.URL.Query().Get("before"), limit)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

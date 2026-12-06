@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -36,7 +37,7 @@ func TestPairingDiscordDMResolvesSender(t *testing.T) {
 
 	cfg := config{authBaseURL: "https://example.test"}
 	promptUnprompted(xdb, obdb, cfg, awaitingRows(t, obdb))
-	deliveries, err := xdb.PendingOutbound(t.Context(), time.Now().Add(time.Second), 10)
+	deliveries, err := store.PendingOutbound(t.Context(), xdb, time.Now().Add(time.Second), 10)
 	if err != nil || len(deliveries) != 1 || deliveries[0].ChatJID != chat {
 		t.Fatalf("queued greeting: %v %v", deliveries, err)
 	}

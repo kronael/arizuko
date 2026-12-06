@@ -16,34 +16,14 @@ package store
 import (
 	"context"
 	"fmt"
-	"sort"
-	"strconv"
 	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 )
 
-// The attributes an activity item carries: what the feed renders, and nothing
-// else.
-const (
-	attrActChatJID = "chat_jid"
-	attrActSender  = "sender"
-	attrActSource  = "source"
-	attrActVerb    = "verb"
-	attrActPreview = "preview"
-	attrActBot     = "is_bot_message"
-)
-
-// activityPartition is the one partition the feed lives in.
-const activityPartition = OwnerRoutd
-
 // ActivityRetention is how far back the feed keeps a message (file header).
 const ActivityRetention = 30 * 24 * time.Hour
-
-// activityPreviewChars is the bound the HTTP surface applies, moved to the
-// write so the read cannot widen it.
-const activityPreviewChars = 80
 
 // ActivityRow is one line of the cross-chat feed.
 type ActivityRow struct {
@@ -55,30 +35,9 @@ type ActivityRow struct {
 	Preview   string
 }
 
-// activityWrite renders the feed entry every message takes. No condition: it
-// rides the message's own create-if-absent.
-func activityWrite(msgKey objstore.Key, m core.Message) objstore.Write {
-	attrs := map[string]string{attrActChatJID: m.ChatJID}
-	SetAttr(attrs, attrActSender, m.Sender)
-	SetAttr(attrs, attrActSource, m.Source)
-	SetAttr(attrs, attrActVerb, defaultVerb(m.Verb))
-	SetAttr(attrs, attrActPreview, truncateRunes(m.Content, activityPreviewChars))
-	setFlag(attrs, attrActBot, m.BotMsg)
-	return objstore.Write{
-		Op: objstore.Put, Entity: MessageActivity,
-		Key:   objstore.Key{Partition: activityPartition, Sort: msgKey.Sort},
-		Attrs: attrs,
-	}
-}
-
-// activityKey is the coordinate of one message's feed entry.
-func activityKey(msgKey objstore.Key) objstore.Key {
-	return objstore.Key{Partition: activityPartition, Sort: msgKey.Sort}
-}
-
 // RecentActivity answers the newest messages across every chat, newest first,
 // optionally paged by an instant the caller has already read past.
-func (s *Store) RecentActivity(ctx context.Context, before string, limit int) ([]ActivityRow, error) {
+func RecentActivity(ctx context.Context, s *Store, before string, limit int) ([]ActivityRow, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 1000
 	}
@@ -89,7 +48,7 @@ func (s *Store) RecentActivity(ctx context.Context, before string, limit int) ([
 		key = objstore.KeyPredicate{Op: objstore.LtKey, Value: before}
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageActivity, Partition: activityPartition, Key: key,
+		Entity: MessageActivity, Partition: ActivityPartition, Key: key,
 		Descending: true, Limit: limit,
 	})
 	if err != nil {
@@ -100,11 +59,11 @@ func (s *Store) RecentActivity(ctx context.Context, before string, limit int) ([
 		ts, _, _ := MsgCoord(it.Key.Sort)
 		out = append(out, ActivityRow{
 			Timestamp: ts,
-			Source:    it.Attrs[attrActSource],
-			ChatJID:   it.Attrs[attrActChatJID],
-			Sender:    it.Attrs[attrActSender],
-			Verb:      it.Attrs[attrActVerb],
-			Preview:   it.Attrs[attrActPreview],
+			Source:    it.Attrs[AttrActSource],
+			ChatJID:   it.Attrs[AttrActChatJID],
+			Sender:    it.Attrs[AttrActSender],
+			Verb:      it.Attrs[AttrActVerb],
+			Preview:   it.Attrs[AttrActPreview],
 		})
 	}
 	return out, nil
@@ -114,15 +73,15 @@ func (s *Store) RecentActivity(ctx context.Context, before string, limit int) ([
 // carried, newest day first: the usage page's histogram. It reads the feed so
 // the window is a key range; bot rows are excluded HERE, by the owner, so no
 // caller can widen the count to the agent's own output.
-func (s *Store) DailyVolume(ctx context.Context, days int) (map[string]int, error) {
+func DailyVolume(ctx context.Context, s *Store, days int) (map[string]int, error) {
 	if days <= 0 {
 		days = 7
 	}
 	from := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageActivity, Partition: activityPartition,
+		Entity: MessageActivity, Partition: ActivityPartition,
 		Key:     objstore.KeyPredicate{Op: objstore.GeKey, Value: core.TS(from)},
-		Where:   []objstore.Cmp{{Attr: attrActBot, Op: objstore.Absent}},
+		Where:   []objstore.Cmp{{Attr: AttrActBot, Op: objstore.Absent}},
 		Project: []string{},
 	})
 	if err != nil {
@@ -142,10 +101,10 @@ func (s *Store) DailyVolume(ctx context.Context, days int) (map[string]int, erro
 // SweepActivity removes feed entries older than the retention window and
 // answers how many went. It runs on the hourly housekeeping tick; a delete
 // names one item, so the sweep reads the range and then removes it.
-func (s *Store) SweepActivity(ctx context.Context, now time.Time) (int, error) {
+func SweepActivity(ctx context.Context, s *Store, now time.Time) (int, error) {
 	cutoff := now.Add(-ActivityRetention)
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageActivity, Partition: activityPartition,
+		Entity: MessageActivity, Partition: ActivityPartition,
 		Key:     objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(cutoff)},
 		Project: []string{},
 	})
@@ -162,22 +121,4 @@ func (s *Store) SweepActivity(ctx context.Context, now time.Time) (int, error) {
 		return 0, nil
 	}
 	return s.ApplyInChunks(ctx, "sweep the activity feed", writes)
-}
-
-// sortItemsDescending puts items in newest-first key order, for a reader that
-// merged two partitions.
-func sortItemsDescending(items []objstore.Item) {
-	sort.Slice(items, func(i, j int) bool { return items[i].Key.Sort > items[j].Key.Sort })
-}
-
-// parseCount reads a stored counter back.
-func parseCount(v string) (int, error) {
-	if v == "" {
-		return 0, nil
-	}
-	n, err := strconv.Atoi(v)
-	if err != nil {
-		return 0, fmt.Errorf("%q is not a count", v)
-	}
-	return n, nil
 }

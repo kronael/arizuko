@@ -20,7 +20,7 @@ func TestFolderAncestors(t *testing.T) {
 		{"atlas/eng/sre", []string{"atlas/eng/sre", "atlas/eng", "atlas", "root"}},
 	}
 	for _, c := range cases {
-		got := folderAncestors(c.folder)
+		got := FolderAncestors(c.folder)
 		if len(got) != len(c.want) {
 			t.Errorf("folderAncestors(%q) = %v, want %v", c.folder, got, c.want)
 			continue
@@ -92,11 +92,11 @@ func TestMarkMessagesObserved_AndObservedSince(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	if err := s.MarkMessagesObserved(ctx, "atlas", msgs[:2]); err != nil {
+	if err := MarkMessagesObserved(ctx, s, "atlas", msgs[:2]); err != nil {
 		t.Fatalf("MarkMessagesObserved: %v", err)
 	}
 
-	got, err := s.ObservedSince(ctx, "atlas", "", 100, 100000, nil)
+	got, err := ObservedSince(ctx, s, "atlas", "", 100, 100000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestMarkMessagesObserved_Empty(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	if err := s.MarkMessagesObserved(context.Background(), "atlas", nil); err != nil {
+	if err := MarkMessagesObserved(context.Background(), s, "atlas", nil); err != nil {
 		t.Errorf("empty ids should be no-op, got: %v", err)
 	}
 }
@@ -133,13 +133,13 @@ func TestObservedSince_WithCursor(t *testing.T) {
 		msgs = append(msgs, m)
 		s.PutMessage(m)
 	}
-	if err := s.MarkMessagesObserved(ctx, "atlas", msgs); err != nil {
+	if err := MarkMessagesObserved(ctx, s, "atlas", msgs); err != nil {
 		t.Fatal(err)
 	}
 
 	// cursor = timestamp of c1 → only c2, c3 should come back
 	cursor := core.TS(now)
-	got, err := s.ObservedSince(ctx, "atlas", cursor, 100, 100000, nil)
+	got, err := ObservedSince(ctx, s, "atlas", cursor, 100, 100000, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,14 +158,14 @@ func TestObservedSince_ZeroLimitsReturnNil(t *testing.T) {
 	defer s.Close()
 
 	ctx := context.Background()
-	got, err := s.ObservedSince(ctx, "atlas", "", 0, 100, nil)
+	got, err := ObservedSince(ctx, s, "atlas", "", 0, 100, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got != nil {
 		t.Errorf("zero maxMsgs: expected nil, got %v", got)
 	}
-	got, err = s.ObservedSince(ctx, "atlas", "", 100, 0, nil)
+	got, err = ObservedSince(ctx, s, "atlas", "", 100, 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +346,7 @@ func TestMarkMessagesErrored(t *testing.T) {
 		t.Fatalf("MarkMessagesErrored: %v", err)
 	}
 
-	items, err := s.erroredItems(ctx, "tg:1")
+	items, err := s.ErroredItems(ctx, "tg:1")
 	if err != nil {
 		t.Fatal(err)
 	}

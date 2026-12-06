@@ -57,7 +57,7 @@ func chatKey(jid string) (objstore.Key, error) {
 	return objstore.Key{Partition: OwnerRoutd, Sort: jid}, nil
 }
 
-func (s *Store) chatItem(ctx context.Context, jid string) (objstore.Item, bool, error) {
+func (s *Store) ChatItem(ctx context.Context, jid string) (objstore.Item, bool, error) {
 	key, err := chatKey(jid)
 	if err != nil {
 		return objstore.Item{}, false, err
@@ -78,7 +78,7 @@ func (s *Store) chatItem(ctx context.Context, jid string) (objstore.Item, bool, 
 // AgentCursor answers how far the dispatch feed has consumed a chat. Empty means
 // no turn has ever run on it, which the poll loop reads as "feed from the start".
 func (s *Store) AgentCursor(jid string) (string, error) {
-	it, ok, err := s.chatItem(context.Background(), jid)
+	it, ok, err := s.ChatItem(context.Background(), jid)
 	if err != nil || !ok {
 		return "", err
 	}
@@ -214,7 +214,7 @@ func (s *Store) SetChatIsGroup(jid string, isGroup bool) error {
 
 // ChatIsGroup reports whether a chat is multi-party. A chat never seen is not.
 func (s *Store) ChatIsGroup(jid string) (bool, error) {
-	it, ok, err := s.chatItem(context.Background(), jid)
+	it, ok, err := s.ChatItem(context.Background(), jid)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -223,7 +223,7 @@ func (s *Store) ChatIsGroup(jid string) (bool, error) {
 
 // ChatThreadReplies returns the chat's preference or its group-chat default.
 func (s *Store) ChatThreadReplies(jid string) (bool, error) {
-	it, ok, err := s.chatItem(context.Background(), jid)
+	it, ok, err := s.ChatItem(context.Background(), jid)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -260,7 +260,7 @@ func (s *Store) SetChatThreadRepliesInto(ws *WriteSet, jid string, on *bool) err
 
 // StickyPins answers the @group / #topic navigation pins a chat is steered by.
 func (s *Store) StickyPins(jid string) (group, topic string, err error) {
-	it, ok, err := s.chatItem(context.Background(), jid)
+	it, ok, err := s.ChatItem(context.Background(), jid)
 	if err != nil || !ok {
 		return "", "", err
 	}

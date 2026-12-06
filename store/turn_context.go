@@ -540,7 +540,7 @@ func (s *Store) SweepExpiredRunning(timeout time.Duration) (int64, error) {
 			Cond: objstore.Cond{Where: []objstore.Cmp{
 				{Attr: AttrTurnState, Op: objstore.Eq, Value: TurnRunning},
 				{Attr: AttrTurnStartedAt, Op: objstore.Lt, Value: core.TS(cutoff)},
-				attrIs("provider_failure_attempt", tc.ProviderFailureAttempt),
+				AttrIs("provider_failure_attempt", tc.ProviderFailureAttempt),
 			}},
 		})
 		if err != nil {

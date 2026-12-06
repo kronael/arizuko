@@ -69,7 +69,7 @@ func TestChatScanReadsNewestFirstAcrossPages(t *testing.T) {
 		scanSeed(t, s, "tg:1", "", id, i)
 	}
 	scanSeed(t, s, "tg:2", "", "other", 3)
-	scan := s.ScanChat("tg:1", time.Time{})
+	scan := ScanChat(s, "tg:1", time.Time{})
 	scan.page = 3
 	pages := drained(t, scan)
 	if got := flat(pages); got != "g f e d c b a" {
@@ -93,7 +93,7 @@ func TestChatScanNeverEndsAPageInsideAnInstant(t *testing.T) {
 	}{{"a", 1}, {"b", 2}, {"c1", 3}, {"c2", 3}, {"c3", 3}, {"c4", 3}, {"d", 4}, {"e", 5}} {
 		scanSeed(t, s, "tg:1", "", row.id, row.minute)
 	}
-	scan := s.ScanChat("tg:1", time.Time{})
+	scan := ScanChat(s, "tg:1", time.Time{})
 	scan.page = 3
 	pages := drained(t, scan)
 	if got := flat(pages); got != "e d c4 c3 c2 c1 b a" {
@@ -118,7 +118,7 @@ func TestChatScanStartsStrictlyBefore(t *testing.T) {
 	for i, id := range []string{"a", "b", "c", "d"} {
 		scanSeed(t, s, "tg:1", "", id, i)
 	}
-	scan := s.ScanChat("tg:1", scanEpoch.Add(2*time.Minute))
+	scan := ScanChat(s, "tg:1", scanEpoch.Add(2*time.Minute))
 	if got := flat(drained(t, scan)); got != "b a" {
 		t.Errorf("scan before minute 2 read %q, want b a", got)
 	}
@@ -136,7 +136,7 @@ func TestFolderScanMergesTheSubtreeNewestFirst(t *testing.T) {
 	scanSeed(t, s, "tg:d", "", "d1", 5)
 	scanSeed(t, s, "tg:b", "world/eng", "b2", 6)
 	scanSeed(t, s, "tg:e", "world/eng/sre", "e1", 7)
-	scan, err := s.ScanFolders(t.Context(), "world", time.Time{})
+	scan, err := ScanFolders(t.Context(), s, "world", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestFolderScanMergesTheSubtreeNewestFirst(t *testing.T) {
 		t.Errorf("5 rows at 2 a read came back in %d pages", len(pages))
 	}
 
-	every, err := s.ScanFolders(t.Context(), "", time.Time{})
+	every, err := ScanFolders(t.Context(), s, "", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestFolderScanMergesTheSubtreeNewestFirst(t *testing.T) {
 		t.Errorf("scan of every folder read %q, want e1 b2 c1 a2 b1 a1", got)
 	}
 
-	older, err := s.ScanFolders(t.Context(), "world", scanEpoch.Add(3*time.Minute))
+	older, err := ScanFolders(t.Context(), s, "world", scanEpoch.Add(3*time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestFolderScanReturnsOnlyThePointedRowsOfASharedChat(t *testing.T) {
 		}
 		scanSeed(t, s, "tg:shared", folder, id, i)
 	}
-	scan, err := s.ScanFolders(t.Context(), "world", time.Time{})
+	scan, err := ScanFolders(t.Context(), s, "world", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +200,7 @@ func TestFolderScanNeverEndsAPageInsideAnInstant(t *testing.T) {
 	scanSeed(t, s, "tg:b", "world/eng", "b2", 2)
 	scanSeed(t, s, "tg:c", "world/ops", "c2", 2)
 	scanSeed(t, s, "tg:a", "world", "a3", 3)
-	scan, err := s.ScanFolders(t.Context(), "world", time.Time{})
+	scan, err := ScanFolders(t.Context(), s, "world", time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

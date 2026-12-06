@@ -62,7 +62,7 @@ func TestAttachmentRetryAfterAndInlineCleanup(t *testing.T) {
 	if err != nil || len(files) != 0 {
 		t.Fatalf("files: %v %v", files, err)
 	}
-	work, found, err := db.ReadAttachmentRetry(context.Background(), *msg)
+	work, found, err := store.ReadAttachmentRetry(context.Background(), db.Store, *msg)
 	if err != nil || !found || work.Failures != 1 || work.NextAt.Before(before.Add(600*time.Second)) {
 		t.Fatalf("retry: %+v %v", work, err)
 	}
@@ -115,11 +115,11 @@ func TestAttachmentTenthFailureIsTerminalOnce(t *testing.T) {
 	if err := db.PutMessage(*msg); err != nil {
 		t.Fatal(err)
 	}
-	snap, _, err := db.ReadAttachmentRetry(context.Background(), *msg)
+	snap, _, err := store.ReadAttachmentRetry(context.Background(), db.Store, *msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := db.DeferAttachments(context.Background(), snap, retry.Decision{Failures: 9, NextAt: time.Now().Add(-time.Second)}, ""); err != nil || !ok {
+	if ok, err := store.DeferAttachments(context.Background(), db.Store, snap, retry.Decision{Failures: 9, NextAt: time.Now().Add(-time.Second)}, ""); err != nil || !ok {
 		t.Fatalf("seed: %v %v", ok, err)
 	}
 	if err := loop.enrichAttachments(context.Background(), msg, "demo", true); err != nil {
@@ -131,7 +131,7 @@ func TestAttachmentTenthFailureIsTerminalOnce(t *testing.T) {
 	if requests != 1 || strings.Count(msg.Content, "unavailable=") != 1 {
 		t.Fatalf("terminal: requests=%d content=%q", requests, msg.Content)
 	}
-	work, _, err := db.ReadAttachmentRetry(context.Background(), *msg)
+	work, _, err := store.ReadAttachmentRetry(context.Background(), db.Store, *msg)
 	if err != nil || work.State != "failed" || work.Failures != 10 || work.Message.Attachments != string(raw) {
 		t.Fatalf("state: %+v %v", work, err)
 	}
@@ -248,7 +248,7 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("startup did not dispatch legacy input")
 			}
-			work, found, err := db.ReadAttachmentRetry(context.Background(), msg)
+			work, found, err := store.ReadAttachmentRetry(context.Background(), db.Store, msg)
 			if err != nil || !found || work.State != "pending" || work.Failures != 1 || work.NextAt.IsZero() {
 				t.Fatalf("legacy retry: %+v %v", work, err)
 			}
@@ -346,12 +346,12 @@ func TestTickWakesAChatWithADueAttachment(t *testing.T) {
 		if err := db.PutMessage(msg); err != nil {
 			t.Fatal(err)
 		}
-		observed, ok, err := db.ReadAttachmentRetry(t.Context(), msg)
+		observed, ok, err := store.ReadAttachmentRetry(t.Context(), db.Store, msg)
 		if err != nil || !ok {
 			t.Fatalf("read: %v %v", ok, err)
 		}
 		decision := retry.Next(0, retry.Failure{Kind: "transient"}, now, time.Time{})
-		if ok, err := db.DeferAttachments(t.Context(), observed, decision, ""); err != nil || !ok {
+		if ok, err := store.DeferAttachments(t.Context(), db.Store, observed, decision, ""); err != nil || !ok {
 			t.Fatalf("defer: %v %v", ok, err)
 		}
 		l.maybeRecoverTurns(decision.NextAt.Add(time.Second))
