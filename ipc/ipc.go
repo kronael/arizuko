@@ -1734,8 +1734,8 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			})
 		})
 
-	// Engage can claim a fresh conversation. Disengage needs active ownership
-	// or a route/source-turn binding (ROUTING.md).
+	// Engage and disengage both need active ownership or a route to the
+	// caller's folder (ROUTING.md).
 	engagementAuthz := func(action, jid, topic string) error {
 		if identity.Folder == "" {
 			return fmt.Errorf("engagement: caller folder unresolved")
@@ -1750,14 +1750,11 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		if db.JIDRoutedToFolder != nil && db.JIDRoutedToFolder(jid, identity.Folder) {
 			return nil
 		}
-		if action == "engage" && currentOwner == "" {
-			return nil
-		}
 		return fmt.Errorf("engagement: %q owned by %q, not caller %q", jid, currentOwner, identity.Folder)
 	}
 
 	granted("engage",
-		"Mark (jid, topic) engaged for the engagement TTL so subsequent inbounds fire even when the route table wouldn't route them here. Use for scheduled / autonomous turns or recovery after a failed reply. Fresh conversations can be claimed; active ones require ownership.",
+		"Mark (jid, topic) engaged for the engagement TTL so subsequent inbounds fire even when the route table wouldn't route them here. Use for scheduled / autonomous turns or recovery after a failed reply. The chat must route to the caller's folder or already be engaged by it.",
 		[]mcp.ToolOption{
 			mcp.WithString("jid", mcp.Required()),
 			mcp.WithString("topic"),

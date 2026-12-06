@@ -254,7 +254,8 @@ needs two rules: a `verb=mention` trigger above a catch-all `?observe`. See
 the Discord example below.
 
 **Engagement follows a person's message.** The agent can have an engagement
-window on `(jid, topic)`, from an earlier reply or from the `engage` MCP tool.
+window on `(jid, topic)`, from an earlier reply or from the `engage` MCP tool. `engage` needs the chat to
+route to the caller's folder, or the caller to hold the window already.
 Only a row with the verb `message` (or no verb) or `mention` rides the window,
 on every channel, GitHub included. While the window lasts, such a row goes to
 the engaged folder and fires a turn, whatever the route table says. This holds

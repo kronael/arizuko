@@ -586,22 +586,19 @@ func TestServeMCP_Engagement_Authz(t *testing.T) {
 	}
 }
 
-// ROUTING.md arm 3 — fresh chat (no current engagement,
-// no default route) is engageable by any caller. Lets autonomous turns
-// bootstrap conversations without a pre-existing route.
-func TestServeMCP_Engagement_FreshChatAuthz(t *testing.T) {
+// ROUTING.md — a chat with no engagement and no route to the caller's folder
+// cannot be claimed: engage would steer that chat's inbounds into the caller.
+func TestServeMCP_Engagement_UnroutedChatDenied(t *testing.T) {
 	dir := t.TempDir()
 	sock := dir + "/gated.sock"
 
-	var stored time.Time
-	var storedFolder string
+	var writes int
 	db := StoreFns{
 		SetEngagement: func(jid, topic, folder string, until time.Time) error {
-			stored = until
-			storedFolder = folder
+			writes++
 			return nil
 		},
-		EngagedFolder:     func(jid, topic string) string { return "" }, // no prior engagement
+		EngagedFolder:     func(jid, topic string) string { return "" },
 		JIDRoutedToFolder: func(jid, folder string) bool { return false },
 	}
 	routd := RoutdFns{EngagementTTL: 10 * time.Minute}
@@ -612,14 +609,11 @@ func TestServeMCP_Engagement_FreshChatAuthz(t *testing.T) {
 	defer stop()
 
 	_, errText := callTool(t, sock, "engage", map[string]any{"jid": "tg:fresh"})
-	if errText != "" {
-		t.Fatalf("engage on fresh chat: %s", errText)
+	if errText == "" {
+		t.Fatal("engage on a chat that does not route to the caller must be denied")
 	}
-	if stored.IsZero() {
-		t.Fatal("expected non-zero engaged_until on fresh chat")
-	}
-	if storedFolder != "world" {
-		t.Fatalf("engaged_folder = %q, want world", storedFolder)
+	if writes != 0 {
+		t.Fatalf("SetEngagement ran %d times for a denied engage", writes)
 	}
 }
 
