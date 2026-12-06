@@ -9,8 +9,8 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -28,8 +28,8 @@ func TestChatToken_SuffixedJIDServesTheMintedFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "web:a/b", OwnerFolder: "a", TargetFolder: "a",
 	}); err != nil {
 		t.Fatal(err)

@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func TestGDriveAddListRm(t *testing.T) {
@@ -21,7 +21,7 @@ func TestGDriveAddListRm(t *testing.T) {
 	if err := runGDriveAdd(cli, "1AbC_d-e", "eng", &out); err != nil {
 		t.Fatalf("add: %v", err)
 	}
-	if n := len(store.AllRoutes(s)); n != 4 {
+	if n := len(routes.AllRoutes(s)); n != 4 {
 		t.Fatalf("seeded routes = %d, want 4", n)
 	}
 	if actor, sub, surface := routeAudit(t, s, "gdrive_file.register"); actor != "cli:alice" || sub != "alice" || surface != "cli" {
@@ -40,14 +40,14 @@ func TestGDriveAddListRm(t *testing.T) {
 	if err := runGDriveAdd(cli, "1AbC_d-e", "eng", &out); err == nil {
 		t.Fatal("a second add of the same file should be refused")
 	}
-	if n := len(store.AllRoutes(s)); n != 4 {
+	if n := len(routes.AllRoutes(s)); n != 4 {
 		t.Fatalf("a refused add changed the routes: %d", n)
 	}
 
 	if err := runGDriveRm(s.AsCLI("bob"), "1AbC_d-e", &out); err != nil {
 		t.Fatalf("rm: %v", err)
 	}
-	if n := len(store.AllRoutes(s)); n != 0 {
+	if n := len(routes.AllRoutes(s)); n != 0 {
 		t.Fatalf("routes left after rm = %d", n)
 	}
 	if actor, _, _ := routeAudit(t, s, "gdrive_file.revoke"); actor != "cli:bob" {
@@ -74,7 +74,7 @@ func TestGDriveAddRefuses(t *testing.T) {
 			t.Errorf("add %q %q should be refused", tc.file, tc.folder)
 		}
 	}
-	if n := len(store.AllRoutes(s)); n != 0 {
+	if n := len(routes.AllRoutes(s)); n != 0 {
 		t.Fatalf("a refused add seeded routes: %d", n)
 	}
 }

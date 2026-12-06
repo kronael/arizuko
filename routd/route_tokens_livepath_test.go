@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // Test fixtures mint, resolve and revoke through store.Store — the SAME library
@@ -20,8 +21,8 @@ func liveStore(d *DB) *store.Store { return store.NewOver(d.Obj()) }
 // InsertRouteToken. Returns the raw token, shown once.
 func mintToken(t *testing.T, d *DB, jid, owner, target, linkContext string) string {
 	t.Helper()
-	raw := store.GenRouteToken()
-	err := store.InsertRouteToken(liveStore(d), raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	err := routes.InsertRouteToken(liveStore(d), raw, routes.RouteToken{
 		JID: jid, OwnerFolder: owner, TargetFolder: target,
 		CreatedAt: time.Now(), Context: linkContext,
 	})
@@ -32,8 +33,8 @@ func mintToken(t *testing.T, d *DB, jid, owner, target, linkContext string) stri
 }
 
 // resolveToken is the webd/proxyd resolution: raw token → row.
-func resolveToken(d *DB, raw string) (store.RouteToken, bool) {
-	return store.LookupRouteToken(liveStore(d), raw)
+func resolveToken(d *DB, raw string) (routes.RouteToken, bool) {
+	return routes.LookupRouteToken(liveStore(d), raw)
 }
 
 // revokeTokens drops every delivery token for jid under owner and reports how
@@ -42,12 +43,12 @@ func resolveToken(d *DB, raw string) (store.RouteToken, bool) {
 func revokeTokens(t *testing.T, d *DB, jid, owner string) int {
 	t.Helper()
 	want := 0
-	for _, row := range store.ListRouteTokens(liveStore(d), owner) {
+	for _, row := range routes.ListRouteTokens(liveStore(d), owner) {
 		if row.JID == jid {
 			want++
 		}
 	}
-	hit, err := store.RevokeRouteToken(liveStore(d), jid, owner)
+	hit, err := routes.RevokeRouteToken(liveStore(d), jid, owner)
 	if err != nil {
 		t.Fatalf("revoke %s: %v", jid, err)
 	}

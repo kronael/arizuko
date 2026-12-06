@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // cmdToken: arizuko token <instance> <subcommand> ...
@@ -101,10 +102,10 @@ func tokenIssue(st *store.Store, args []string) {
 		die("Failed: group %q not found", folder)
 	}
 
-	raw := store.GenRouteToken()
-	rt := store.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder,
+	raw := routes.GenRouteToken()
+	rt := routes.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder,
 		CreatedAt: time.Now(), Context: context}
-	if err := store.InsertRouteToken(st, raw, rt); err != nil {
+	if err := routes.InsertRouteToken(st, raw, rt); err != nil {
 		die("Failed: insert token: %v", err)
 	}
 	auditCLI(st, "token issue", []string{kind, folder})
@@ -178,7 +179,7 @@ func mintBearer(folder, sub string, scopes []string, ttl time.Duration) (string,
 func tokenList(st *store.Store, args []string) {
 	args = need(args, 1, 1, "arizuko token [-i instance] list <folder>")
 	folder := args[0]
-	tokens := store.ListRouteTokens(st, folder)
+	tokens := routes.ListRouteTokens(st, folder)
 	if len(tokens) == 0 {
 		fmt.Println("(no tokens)")
 		return
@@ -186,7 +187,7 @@ func tokenList(st *store.Store, args []string) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	_, _ = fmt.Fprintln(w, "JID\tKIND\tCREATED\tCONTEXT")
 	for _, t := range tokens {
-		kind := store.RouteTokenJIDKind(t.JID)
+		kind := routes.RouteTokenJIDKind(t.JID)
 		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", t.JID, kind, t.CreatedAt.Format(time.RFC3339), t.Context)
 	}
 	_ = w.Flush()
@@ -204,7 +205,7 @@ func tokenRevoke(st *store.Store, args []string) {
 	var folder string
 	if len(args) >= 2 {
 		folder = args[1]
-	} else if owner, ok := store.RouteTokenOwner(st, jid); ok {
+	} else if owner, ok := routes.RouteTokenOwner(st, jid); ok {
 		folder = owner
 	} else {
 		die("Failed: no delivery token for JID %q", jid)
@@ -212,7 +213,7 @@ func tokenRevoke(st *store.Store, args []string) {
 	if folder == "" {
 		die("Failed: token for JID %q has no owner folder", jid)
 	}
-	revoked, err := store.RevokeRouteToken(st, jid, folder)
+	revoked, err := routes.RevokeRouteToken(st, jid, folder)
 	if err != nil {
 		die("Failed: %v", err)
 	}

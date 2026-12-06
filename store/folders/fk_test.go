@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/storetest"
 
 	"github.com/kronael/arizuko/audit"
@@ -85,24 +86,24 @@ func TestRouteTokens_PurgedOnGroupDelete(t *testing.T) {
 	if err := groups.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(s, raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(s, raw, routes.RouteToken{
 		JID:         "web:acme",
 		OwnerFolder: "acme",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.ListRouteTokens(s, "acme"); len(got) != 1 {
+	if got := routes.ListRouteTokens(s, "acme"); len(got) != 1 {
 		t.Fatalf("seed: want 1 route_token, got %d", len(got))
 	}
 
 	if _, _, err := DeleteGroup(s, "acme"); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.ListRouteTokens(s, "acme"); len(got) != 0 {
+	if got := routes.ListRouteTokens(s, "acme"); len(got) != 0 {
 		t.Fatalf("after group delete: want 0 route_tokens, got %d", len(got))
 	}
-	if _, ok := store.LookupRouteToken(s, raw); ok {
+	if _, ok := routes.LookupRouteToken(s, raw); ok {
 		t.Fatal("after group delete: token still resolves (the purge did not fire)")
 	}
 }

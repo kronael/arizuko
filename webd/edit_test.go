@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -104,8 +105,8 @@ func TestEdit_SuffixedChatReachesTurnSSE(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	const jid = "web:main/widget"
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{JID: jid, OwnerFolder: "main", TargetFolder: "main"}); err != nil {
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{JID: jid, OwnerFolder: "main", TargetFolder: "main"}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 	if err := messages.PutMessage(st, core.Message{

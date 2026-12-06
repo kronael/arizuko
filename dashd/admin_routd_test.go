@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
 	"time"
@@ -336,7 +337,7 @@ func statusOf(t *testing.T, db objstore.Store, id string) string {
 // TestRouteTokenRevoke_TargetsRoutdDB: revoking a token deletes it from routd.db.
 func TestRouteTokenRevoke_TargetsRoutdDB(t *testing.T) {
 	d, routd := splitAdminDash(t, "alice@x")
-	seedRouteToken(t, routd, store.RouteToken{
+	seedRouteToken(t, routd, routes.RouteToken{
 		JID: "web:team", OwnerFolder: "team", TargetFolder: "team",
 	})
 	mux := newMux(d)
@@ -345,7 +346,7 @@ func TestRouteTokenRevoke_TargetsRoutdDB(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("POST token revoke = %d body=%q", w.Code, w.Body.String())
 	}
-	if n := countRouteTokens(t, routd, "team", func(tok store.RouteToken) bool {
+	if n := countRouteTokens(t, routd, "team", func(tok routes.RouteToken) bool {
 		return tok.JID == "web:team"
 	}); n != 0 {
 		t.Errorf("routd.db route_token rows after revoke = %d, want 0", n)

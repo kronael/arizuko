@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func TestRouteListReportsReadFailure(t *testing.T) {
@@ -51,7 +52,7 @@ func TestRouteAddListRm(t *testing.T) {
 		t.Errorf("list missing route: %q", out.String())
 	}
 
-	rs := store.AllRoutes(s)
+	rs := routes.AllRoutes(s)
 	if len(rs) != 1 {
 		t.Fatalf("AllRoutes len = %d, want 1", len(rs))
 	}
@@ -86,7 +87,7 @@ func TestRouteCatchAllRendering(t *testing.T) {
 	if err := runRouteAdd(s, 0, "*", "supermarket", &out); err != nil {
 		t.Fatalf("runRouteAdd: %v", err)
 	}
-	if rs := store.AllRoutes(s); len(rs) != 1 || rs[0].Match != "" {
+	if rs := routes.AllRoutes(s); len(rs) != 1 || rs[0].Match != "" {
 		t.Fatalf("catch-all Match = %q, want empty", rs[0].Match)
 	}
 
@@ -176,7 +177,7 @@ func TestRouteLandsInRoutdDB(t *testing.T) {
 	}
 
 	s2 := s
-	id := store.AllRoutes(s2)[0].ID
+	id := routes.AllRoutes(s2)[0].ID
 	if err := runRouteRm(s2, id, &out); err != nil {
 		t.Fatalf("runRouteRm: %v", err)
 	}

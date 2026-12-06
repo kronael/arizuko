@@ -8,7 +8,7 @@ package resreg_test
 // Archive index tests — resreg/README.md. What is left in
 // this file is the part of the archive that is not any one table: the
 // subsystem snapshot and the checksum it stamps. Each table's own export and
-// import lane is a method on the owner of that table (store/route_tokens.go,
+// import lane is a method on the owner of that table (store/routes/route_tokens.go,
 // store/invites/invites.go, store/onboarding/onboarding.go, store/messages/messages.go), tested there.
 
 import (

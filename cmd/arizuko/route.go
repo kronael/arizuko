@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // cmdRoute manages the route table (operator-only). Routes live in routd.db,
@@ -71,7 +72,7 @@ func parseRouteAdd(args []string) (seq int, match, target string, err error) {
 }
 
 func runRouteList(s *store.Store, w io.Writer) error {
-	routes, err := store.RouteTable(s)
+	routes, err := routes.RouteTable(s)
 	if err != nil {
 		return err
 	}
@@ -92,7 +93,7 @@ func runRouteList(s *store.Store, w io.Writer) error {
 }
 
 // runRouteAdd inserts a route. "*" and "" both mean catch-all; the router
-// represents catch-all as an empty Match (store/routes.go ListRoutes), so a
+// represents catch-all as an empty Match (store/routes/routes.go ListRoutes), so a
 // literal "*" is normalized to "" to match how the matcher reads it.
 func runRouteAdd(s *store.Store, seq int, match, target string, w io.Writer) error {
 	if target == "" {
@@ -101,7 +102,7 @@ func runRouteAdd(s *store.Store, seq int, match, target string, w io.Writer) err
 	if match == "*" {
 		match = ""
 	}
-	id, err := store.AddRoute(s, core.Route{Seq: seq, Match: match, Target: target})
+	id, err := routes.AddRoute(s, core.Route{Seq: seq, Match: match, Target: target})
 	if err != nil {
 		return err
 	}
@@ -114,14 +115,14 @@ func runRouteAdd(s *store.Store, seq int, match, target string, w io.Writer) err
 // `L364` run: 37 was still in the table and another rule was gone. The read also
 // puts an ambiguous id's refusal before the write.
 func runRouteRm(s *store.Store, id int64, w io.Writer) error {
-	r, ok, err := store.RouteByID(s, id)
+	r, ok, err := routes.RouteByID(s, id)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return fmt.Errorf("no route %d", id)
 	}
-	n, err := store.DeleteRoute(s, id, "")
+	n, err := routes.DeleteRoute(s, id, "")
 	if err != nil {
 		return err
 	}

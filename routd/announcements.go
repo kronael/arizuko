@@ -10,8 +10,8 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func (d *DB) QueueReleaseAnnouncements(changelogPath string) error {
@@ -50,7 +50,7 @@ func (d *DB) QueueReleaseAnnouncements(changelogPath string) error {
 }
 
 func (d *DB) taggedRoutes(pick func(core.RouteTarget) bool) ([]core.Route, error) {
-	routes, err := store.RouteTable(d.Store)
+	routes, err := routes.RouteTable(d.Store)
 	if err != nil {
 		return nil, err
 	}

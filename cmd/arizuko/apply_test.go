@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // openInstance prepares the two owners the config manifest spans — routd's and
@@ -121,7 +122,7 @@ func TestApply_FullRebuild(t *testing.T) {
 	// through routes' own writer, which is where a rule an operator did not
 	// declare actually comes from — add_route, a package install, a seed.
 	r := resreg.Lookup("routes")
-	if _, err := store.PutRouteRow(st, core.Route{
+	if _, err := routes.PutRouteRow(st, core.Route{
 		Seq: 99, Match: "stale", Target: "atlas",
 	}); err != nil {
 		t.Fatal(err)

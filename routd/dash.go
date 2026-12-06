@@ -22,10 +22,10 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -49,7 +49,7 @@ type dashSnapshot struct {
 func (s *Server) snapshot() dashSnapshot {
 	snap := dashSnapshot{Instance: s.instanceName()}
 	snap.Groups = len(groups.AllGroups(s.db.Store))
-	if routes, err := store.RouteTable(s.db.Store); err == nil {
+	if routes, err := routes.RouteTable(s.db.Store); err == nil {
 		snap.Routes = len(routes)
 	}
 	// The dashboard is operator-only, so the unscoped read is the correct one.

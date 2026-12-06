@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // seedPairingToken mints one pairing credential through the SINGLE minter both
@@ -220,7 +221,7 @@ func TestPair_SuccessPageContinuesToOnboard(t *testing.T) {
 	}
 
 	// Unavailable token: nothing happened at all.
-	w = pairGET(t, s, store.GenRouteToken(), "google:alice")
+	w = pairGET(t, s, routes.GenRouteToken(), "google:alice")
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("unknown token: status %d, want 404", w.Code)
 	}
@@ -264,7 +265,7 @@ func TestPair_UnavailableIsIndistinguishable(t *testing.T) {
 	routeTok := seedChatToken(t, st, "hq")
 
 	var bodies []string
-	for _, tok := range []string{expired, used, store.GenRouteToken(), routeTok, "not-a-token"} {
+	for _, tok := range []string{expired, used, routes.GenRouteToken(), routeTok, "not-a-token"} {
 		w := pairGET(t, s, tok, "google:alice")
 		if w.Code != http.StatusNotFound {
 			t.Fatalf("GET %q: status %d, want 404", tok, w.Code)

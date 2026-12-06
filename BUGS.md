@@ -3152,7 +3152,7 @@ sign-off; nothing is proposed.
 
 ## L536 — PROPOSED: delete the stored numeric route id; the id is the encoded coordinate (2026-10-23, open — needs sign-off)
 
-A route rule's key is its coordinate `(seq, target, match)` (`store/routes.go`);
+A route rule's key is its coordinate `(seq, target, match)` (`store/routes/routes.go`);
 the numeric `id` is a separate attribute drawn from a counter. A table merge
 copied ids and left duplicates (`L364`, re-minted on sloth 2026-10-23), and the
 code defends with `mintRouteIDs` (reads the whole table) and an ambiguity
@@ -3161,7 +3161,7 @@ refusal in `routeByID`.
 Astra (gpt-6-astra, 2026-10-23, prompt and answer in `tmp/astra-routeid.txt`)
 proposes: no stored id; `id = base64url(key.Sort)`, decoded for an exact-key
 read, so two rules can never share one. Checked: the counter `routes.id` is the
-only `nextNumber` user (`store/entities.go:144,200`, `store/routes.go:233`).
+only `nextNumber` user (`store/entities.go:144,200`, `store/routes/routes.go:233`).
 Estimate, not compiled: +114 / −485 production lines across 21 files (counter,
 mint, resreg stamping, `argInt64`, the ambiguity path).
 
@@ -3169,7 +3169,7 @@ Costs:
 - The route API's `id` becomes a string on MCP, REST, CLI and dashd; a rename or
   a coordinate edit changes it. Exported YAML with numeric ids needs the field
   dropped.
-- **Tie order changes.** `routeOrder` sorts `(seq, id)` (`store/routes.go:174`,
+- **Tie order changes.** `routeOrder` sorts `(seq, id)` (`store/routes/routes.go:174`,
   pinned by `TestRouteTableReadsEqualSeqInIdOrder`). Without ids, rules at one
   seq sort by coordinate. krons has 20 rules at seq 0 and sloth 24, so the
   overlapping ones must get distinct seqs before rollout.
@@ -5804,7 +5804,7 @@ sharing hazard that does not exist today.
 
 - **Severity:** n/a (design proposal)
 - **Scope:** webd token surfaces / route_tokens mint
-- **Affected:** `webd/server.go`, `webd/route_token.go`, `store/route_tokens.go`, `specs/5/W`
+- **Affected:** `webd/server.go`, `webd/route_token.go`, `store/routes/route_tokens.go`, `specs/5/W`
 - **Status:** proposal (needs sign-off) — nothing changed
 - **Fix:** add a folder-addressed token surface whose grant set may be a glob; keep the one-element pinned form as the default a shared link gets
 

@@ -1,4 +1,4 @@
-package store
+package routes
 
 // routes.go holds every read and write of `routes`: one item per routing rule,
 // addressed by (seq, target, match).
@@ -32,6 +32,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 )
 
 // ErrWebJIDRouted is returned by AddRoute when the operator tries to register
@@ -75,7 +76,7 @@ func RouteKey(r core.Route) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("route carries no target, which is part of its "+
 			"coordinate (seq=%d match=%q)", r.Seq, r.Match)
 	}
-	key, err := RoutdKey("route", "seq,target,match", seq, r.Target, r.Match)
+	key, err := store.RoutdKey("route", "seq,target,match", seq, r.Target, r.Match)
 	if err != nil {
 		return key, err
 	}
@@ -103,7 +104,7 @@ func padSeq(seq int) (string, error) {
 // whose seq is not a number, is a LOUD fault: the router would dispatch on a
 // rule nobody wrote.
 func RouteFrom(it objstore.Item) (core.Route, error) {
-	parts := strings.SplitN(it.Key.Sort, KeySep, 3)
+	parts := strings.SplitN(it.Key.Sort, store.KeySep, 3)
 	if len(parts) != 3 {
 		return core.Route{}, fmt.Errorf("route item %q splits into %d parts and its "+
 			"coordinate (seq,target,match) has 3", it.Key.Sort, len(parts))
@@ -143,15 +144,15 @@ func routeAttrs(r core.Route, addedBy, addedVia string) map[string]string {
 	if r.ObserveWindowChars != 0 {
 		attrs[attrRouteObsChars] = strconv.Itoa(r.ObserveWindowChars)
 	}
-	SetAttr(attrs, attrRouteAddedBy, addedBy)
-	SetAttr(attrs, attrRouteAddedVia, addedVia)
+	store.SetAttr(attrs, attrRouteAddedBy, addedBy)
+	store.SetAttr(attrs, attrRouteAddedVia, addedVia)
 	return attrs
 }
 
 // routeItems reads a selection of the partition and turns it into rules, in
 // the order the router resolves them. An unreadable item fails the whole read:
 // a routing table read half-way dispatches to the wrong folder.
-func routeItems(ctx context.Context, s *Store, q objstore.Query) ([]core.Route, error) {
+func routeItems(ctx context.Context, s *store.Store, q objstore.Query) ([]core.Route, error) {
 	items, err := s.Obj().Query(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("read routes: %w", err)
@@ -180,11 +181,11 @@ func routeOrder(rs []core.Route) {
 }
 
 // allRoutes is the whole table.
-func allRoutes(ctx context.Context, s *Store) ([]core.Route, error) {
-	return routeItems(ctx, s, objstore.Query{Entity: Routes, Partition: OwnerRoutd})
+func allRoutes(ctx context.Context, s *store.Store) ([]core.Route, error) {
+	return routeItems(ctx, s, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
 }
 
-func AllRoutes(s *Store) []core.Route {
+func AllRoutes(s *store.Store) []core.Route {
 	rs, err := RouteTable(s)
 	if err != nil {
 		return nil
@@ -196,7 +197,7 @@ func AllRoutes(s *Store) []core.Route {
 // ERROR where AllRoutes answers with a nil table: onbod offers to route a JID
 // it finds in no rule, so a table it merely failed to read must not read as
 // "this chat goes nowhere".
-func RouteTable(s *Store) ([]core.Route, error) {
+func RouteTable(s *store.Store) ([]core.Route, error) {
 	return allRoutes(context.Background(), s)
 }
 
@@ -211,8 +212,8 @@ func RouteTable(s *Store) ([]core.Route, error) {
 //
 // The draw is bounded by the rows read: each draw burns one counter value and
 // the counter only rises, so at most len(held) draws can land on a held id.
-func MintRouteIDs(ctx context.Context, s *Store, n int) ([]int64, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Routes, Partition: OwnerRoutd})
+func MintRouteIDs(ctx context.Context, s *store.Store, n int) ([]int64, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read routes: %w", err)
 	}
@@ -229,7 +230,7 @@ func MintRouteIDs(ctx context.Context, s *Store, n int) ([]int64, error) {
 		if len(out) == n {
 			return out, nil
 		}
-		v, err := s.NextNumber(ctx, OwnerRoutd, CounterRouteID)
+		v, err := s.NextNumber(ctx, store.OwnerRoutd, store.CounterRouteID)
 		if err != nil {
 			return nil, fmt.Errorf("mint a route id: %w", err)
 		}
@@ -245,7 +246,7 @@ func MintRouteIDs(ctx context.Context, s *Store, n int) ([]int64, error) {
 }
 
 // mintRouteID draws one id no rule holds.
-func mintRouteID(ctx context.Context, s *Store) (int64, error) {
+func mintRouteID(ctx context.Context, s *store.Store) (int64, error) {
 	ids, err := MintRouteIDs(ctx, s, 1)
 	if err != nil {
 		return 0, err
@@ -255,8 +256,8 @@ func mintRouteID(ctx context.Context, s *Store) (int64, error) {
 
 // routeByID finds the item one id names. The id is an ATTRIBUTE, so this reads
 // the table and compares.
-func routeByID(ctx context.Context, s *Store, id int64) (objstore.Item, core.Route, bool, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Routes, Partition: OwnerRoutd})
+func routeByID(ctx context.Context, s *store.Store, id int64) (objstore.Item, core.Route, bool, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
 	if err != nil {
 		return objstore.Item{}, core.Route{}, false, fmt.Errorf("read routes: %w", err)
 	}
@@ -298,15 +299,15 @@ func routeByID(ctx context.Context, s *Store, id int64) (objstore.Item, core.Rou
 // RouteByID answers the rule one id names, and SEPARATES "no such rule" from
 // "the table could not be read": an operator told 404 about a route that still
 // exists recreates it, and then two rules answer one chat.
-func RouteByID(s *Store, id int64) (core.Route, bool, error) {
+func RouteByID(s *store.Store, id int64) (core.Route, bool, error) {
 	_, r, ok, err := routeByID(context.Background(), s, id)
 	return r, ok, err
 }
 
-func RouteByIDVersion(s *Store, id int64) (core.Route, bool, objstore.Version, error) {
+func RouteByIDVersion(s *store.Store, id int64) (core.Route, bool, objstore.Version, error) {
 	var route core.Route
 	var found bool
-	v, err := objstore.ReadConsistent(context.Background(), s.Obj(), OwnerScope(OwnerRoutd), func(ctx context.Context) error {
+	v, err := objstore.ReadConsistent(context.Background(), s.Obj(), store.OwnerScope(store.OwnerRoutd), func(ctx context.Context) error {
 		var err error
 		_, route, found, err = routeByID(ctx, s, id)
 		return err
@@ -317,7 +318,7 @@ func RouteByIDVersion(s *Store, id int64) (core.Route, bool, objstore.Version, e
 // putRoute writes one rule create-if-absent, minting an id when the caller
 // carries none. It answers the id the rule now holds, whether it minted one or
 // found the rule already there: what an idempotent add owes its caller.
-func putRoute(ctx context.Context, s *Store, r core.Route, addedBy, addedVia string) (int64, error) {
+func putRoute(ctx context.Context, s *store.Store, r core.Route, addedBy, addedVia string) (int64, error) {
 	key, err := RouteKey(r)
 	if err != nil {
 		return 0, err
@@ -330,7 +331,7 @@ func putRoute(ctx context.Context, s *Store, r core.Route, addedBy, addedVia str
 		r.ID = id
 	}
 	w := objstore.Write{
-		Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
+		Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}
 	created, err := s.TryWriteEntities(ctx, nil, w)
@@ -354,12 +355,12 @@ func RouteCreateWrite(r core.Route, addedBy, addedVia string) (objstore.Write, e
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Merge, Entity: Routes, Key: key,
+		Op: objstore.Merge, Entity: store.Routes, Key: key,
 		Init: routeAttrs(r, addedBy, addedVia),
 	}, nil
 }
 
-func AddRoute(s *Store, r core.Route) (int64, error) {
+func AddRoute(s *store.Store, r core.Route) (int64, error) {
 	if MatchesWebJID(r.Match) {
 		return 0, ErrWebJIDRouted
 	}
@@ -383,7 +384,7 @@ func AddRoute(s *Store, r core.Route) (int64, error) {
 	}
 	created, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{
-			Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, "", ""),
+			Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, "", ""),
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}
 		return []objstore.Write{w}, ev, nil
@@ -402,7 +403,7 @@ func AddRoute(s *Store, r core.Route) (int64, error) {
 // routeIDAt answers the id the rule at sort already carries, for the two
 // writers that get there by having their own create REFUSED: a rule that is
 // not there is a contradiction and says so.
-func routeIDAt(ctx context.Context, s *Store, sort string) (int64, error) {
+func routeIDAt(ctx context.Context, s *store.Store, sort string) (int64, error) {
 	id, ok, err := routeAt(ctx, s, sort)
 	if err != nil || !ok {
 		return 0, fmt.Errorf("route %q refused its own create and is not there", sort)
@@ -413,9 +414,9 @@ func routeIDAt(ctx context.Context, s *Store, sort string) (int64, error) {
 // routeAt answers the id the rule at one coordinate holds, and whether a rule
 // is there at all. The buffered add asks BEFORE it buffers anything: a write
 // that has not been sent has no verdict to read back.
-func routeAt(ctx context.Context, s *Store, sort string) (int64, bool, error) {
+func routeAt(ctx context.Context, s *store.Store, sort string) (int64, bool, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Routes, Partition: OwnerRoutd,
+		Entity: store.Routes, Partition: store.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: sort},
 	})
 	if err != nil || len(items) == 0 {
@@ -426,7 +427,7 @@ func routeAt(ctx context.Context, s *Store, sort string) (int64, bool, error) {
 
 // PutRouteRow is the audit-free twin of AddRoute, for a caller with no audit
 // context of its own.
-func PutRouteRow(s *Store, r core.Route) (int64, error) {
+func PutRouteRow(s *store.Store, r core.Route) (int64, error) {
 	if MatchesWebJID(r.Match) {
 		return 0, ErrWebJIDRouted
 	}
@@ -436,7 +437,7 @@ func PutRouteRow(s *Store, r core.Route) (int64, error) {
 // DeleteRoute removes a rule by id and records it. Returns rows affected (0 is
 // not found, and no audit row: a delete that matched nothing is not a
 // mutation).
-func DeleteRoute(s *Store, id int64, v objstore.Version) (int64, error) {
+func DeleteRoute(s *store.Store, id int64, v objstore.Version) (int64, error) {
 	ctx := context.Background()
 	it, r, ok, err := routeByID(ctx, s, id)
 	if err != nil {
@@ -445,9 +446,9 @@ func DeleteRoute(s *Store, id int64, v objstore.Version) (int64, error) {
 	if !ok {
 		return 0, nil
 	}
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	ws.Prove(v)
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: Routes, Key: it.Key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.Routes, Key: it.Key})
 	_, rec := audit.WriteFor(s.AuditEvent(audit.CategoryMutation, "route.delete",
 		fmt.Sprintf("routes/%d", id), core.ParseRouteTarget(r.Target).Folder))
 	err = s.Apply(ctx, ws, rec)
@@ -461,7 +462,7 @@ func DeleteRoute(s *Store, id int64, v objstore.Version) (int64, error) {
 // is not found, and no audit row). An edit that changes seq, target or match
 // changes the rule's COORDINATE, so the write is a delete and a put in ONE
 // batch; the id is carried across, because it is the handle every agent holds.
-func UpdateRoute(s *Store, id int64, r core.Route, v objstore.Version) (int64, error) {
+func UpdateRoute(s *store.Store, id int64, r core.Route, v objstore.Version) (int64, error) {
 	if MatchesWebJID(r.Match) {
 		return 0, ErrWebJIDRouted
 	}
@@ -479,16 +480,16 @@ func UpdateRoute(s *Store, id int64, r core.Route, v objstore.Version) (int64, e
 		return 0, err
 	}
 	writes := []objstore.Write{{
-		Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, "", ""),
+		Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, "", ""),
 	}}
 	if key != it.Key {
 		// The delete goes FIRST so the two writes name two different items: a
 		// batch may name each item once (objstore.ValidateBatch).
 		writes = append([]objstore.Write{{
-			Op: objstore.Delete, Entity: Routes, Key: it.Key,
+			Op: objstore.Delete, Entity: store.Routes, Key: it.Key,
 		}}, writes...)
 	}
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	ws.Prove(v)
 	ws.Add(writes...)
 	ev := s.AuditEvent(audit.CategoryMutation, "route.update", fmt.Sprintf("routes/%d", id), r.Target)
@@ -531,7 +532,7 @@ func routeInSubtree(folder, target string) bool {
 // every rule for a root caller. The target is the SECOND field of the
 // coordinate, so containment is a filter: a folder matches itself, its
 // children under "/" and its topics under "#" (groupfolder/README.md).
-func ListRoutes(s *Store, folder string, isRoot bool) ([]core.Route, error) {
+func ListRoutes(s *store.Store, folder string, isRoot bool) ([]core.Route, error) {
 	all, err := allRoutes(context.Background(), s)
 	if err != nil || isRoot || folder == "" {
 		return all, err
@@ -553,7 +554,7 @@ func ListRoutes(s *Store, folder string, isRoot bool) ([]core.Route, error) {
 // write has no verdict to read back. A rule another caller creates between
 // that read and the batch REFUSES the guarded create: loud, rather than an id
 // no row carries. The id is minted BEFORE anything is buffered (mintRouteID).
-func PutRouteInto(ctx context.Context, s *Store, ws *WriteSet, r core.Route,
+func PutRouteInto(ctx context.Context, s *store.Store, ws *store.WriteSet, r core.Route,
 	addedBy, addedVia string, refused error) (int64, error) {
 	if MatchesWebJID(r.Match) {
 		return 0, ErrWebJIDRouted
@@ -577,7 +578,7 @@ func PutRouteInto(ctx context.Context, s *Store, ws *WriteSet, r core.Route,
 		r.ID = id
 	}
 	if err := ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
+		Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}); err != nil {
 		return 0, err
@@ -588,13 +589,13 @@ func PutRouteInto(ctx context.Context, s *Store, ws *WriteSet, r core.Route,
 // DeleteRouteInto buffers the removal of one rule by id and reports whether a
 // rule was there to remove. The delete conditions on the item still being
 // there, and refused is what a rule another caller removed in between means.
-func DeleteRouteInto(ctx context.Context, s *Store, ws *WriteSet, id int64, refused error) (bool, error) {
+func DeleteRouteInto(ctx context.Context, s *store.Store, ws *store.WriteSet, id int64, refused error) (bool, error) {
 	it, _, ok, err := routeByID(ctx, s, id)
 	if err != nil || !ok {
 		return false, err
 	}
 	return true, ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: Routes, Key: it.Key,
+		Op: objstore.Delete, Entity: store.Routes, Key: it.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }
@@ -611,7 +612,7 @@ func DeleteRouteInto(ctx context.Context, s *Store, ws *WriteSet, id int64, refu
 // replaced is neither table; past objstore.MaxBatchActions it is REFUSED
 // naming the count, a loud answer to an operator who can split the call. The
 // largest live instance holds 58 rules (2026-09-07).
-func ReplaceFolderRoutesInto(ctx context.Context, s *Store, ws *WriteSet, folder string,
+func ReplaceFolderRoutesInto(ctx context.Context, s *store.Store, ws *store.WriteSet, folder string,
 	routes []core.Route, addedBy, addedVia string) error {
 	puts := make([]objstore.Write, 0, len(routes))
 	replaced := make(map[string]bool, len(routes))
@@ -636,10 +637,10 @@ func ReplaceFolderRoutesInto(ctx context.Context, s *Store, ws *WriteSet, folder
 		}
 		replaced[key.Sort] = true
 		puts = append(puts, objstore.Write{
-			Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
+			Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, addedBy, addedVia),
 		})
 	}
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Routes, Partition: OwnerRoutd})
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
 	if err != nil {
 		return fmt.Errorf("read routes: %w", err)
 	}
@@ -658,13 +659,13 @@ func ReplaceFolderRoutesInto(ctx context.Context, s *Store, ws *WriteSet, folder
 				continue
 			}
 		}
-		writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: Routes, Key: it.Key})
+		writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: store.Routes, Key: it.Key})
 	}
 	ws.Add(append(writes, puts...)...)
 	return nil
 }
 
-func DefaultFolderForJID(s *Store, jid string) string {
+func DefaultFolderForJID(s *store.Store, jid string) string {
 	msg := core.Message{ChatJID: jid, Verb: "message"}
 	t := router.ResolveRoute(msg, AllRoutes(s))
 	return core.ParseRouteTarget(t).Folder

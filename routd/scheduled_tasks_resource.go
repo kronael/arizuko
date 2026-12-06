@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -76,7 +77,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		}
 		var targetFolder string
 		if strings.Contains(targetJid, ":") {
-			targetFolder = store.DefaultFolderForJID(s.db.Store, targetJid)
+			targetFolder = routes.DefaultFolderForJID(s.db.Store, targetJid)
 		} else if s.db.GroupExists(targetJid) {
 			targetFolder = targetJid
 		}

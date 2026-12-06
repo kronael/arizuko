@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // PairingTTL bounds redemption, measured from the token's created_at. Short,
@@ -78,7 +79,7 @@ func pairingMint(jid, ownerFolder string) (string, objstore.Write, error) {
 		return "", objstore.Write{}, fmt.Errorf("pairing: jid required")
 	}
 	raw := core.GenHexToken()
-	w, err := store.RouteTokenPut(raw, store.RouteToken{JID: jid, OwnerFolder: ownerFolder}, store.RouteTokenKindPair)
+	w, err := routes.RouteTokenPut(raw, routes.RouteToken{JID: jid, OwnerFolder: ownerFolder}, store.RouteTokenKindPair)
 	if err != nil {
 		return "", objstore.Write{}, fmt.Errorf("pairing: mint token for %s: %w", jid, err)
 	}
@@ -99,17 +100,17 @@ func pairingItem(ctx context.Context, s *store.Store, rawToken string) (objstore
 	if rawToken == "" {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	it, ok, err := store.RouteTokenItem(ctx, s.Obj(), rawToken, store.RouteTokenKindPair)
+	it, ok, err := routes.RouteTokenItem(ctx, s.Obj(), rawToken, store.RouteTokenKindPair)
 	if err != nil {
 		return objstore.Item{}, "", fmt.Errorf("resolve pairing token: %w", err)
 	}
 	if !ok {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	ts, err := time.Parse(core.TSLayout, it.Attrs[store.AttrTokCreatedAt])
+	ts, err := time.Parse(core.TSLayout, it.Attrs[routes.AttrTokCreatedAt])
 	if err != nil {
 		return objstore.Item{}, "", fmt.Errorf("parse pairing created_at %q: %w",
-			it.Attrs[store.AttrTokCreatedAt], err)
+			it.Attrs[routes.AttrTokCreatedAt], err)
 	}
 	if time.Since(ts) > PairingTTL {
 		return objstore.Item{}, "", ErrPairingUnavailable

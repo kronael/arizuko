@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
@@ -120,7 +121,7 @@ func countMessages(t *testing.T, s *store.Store, chatJID string) int {
 
 func countTokens(t *testing.T, s *store.Store) int {
 	t.Helper()
-	n, err := store.CountRouteTokens(context.Background(), s)
+	n, err := routes.CountRouteTokens(context.Background(), s)
 	if err != nil {
 		t.Fatalf("CountRouteTokens: %v", err)
 	}

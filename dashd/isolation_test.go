@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -151,7 +152,7 @@ func TestIso_Routes_AliceScoped(t *testing.T) {
 		{Seq: 2, Match: "room=sre", Target: folderSre},
 		{Seq: 3, Match: "room=sales", Target: folderSales},
 	} {
-		if _, err := store.AddRoute(inst.Store, rt); err != nil {
+		if _, err := routes.AddRoute(inst.Store, rt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -274,7 +275,7 @@ func TestIso_Operator_FullView(t *testing.T) {
 		{Seq: 1, Match: "room=eng", Target: folderEng},
 		{Seq: 3, Match: "room=sales", Target: folderSales},
 	} {
-		if _, err := store.AddRoute(inst.Store, rt); err != nil {
+		if _, err := routes.AddRoute(inst.Store, rt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -317,7 +318,7 @@ func TestIso_Bob_SeesSalesNotEng(t *testing.T) {
 		{Seq: 1, Match: "room=eng", Target: folderEng},
 		{Seq: 3, Match: "room=sales", Target: folderSales},
 	} {
-		if _, err := store.AddRoute(inst.Store, rt); err != nil {
+		if _, err := routes.AddRoute(inst.Store, rt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -521,7 +522,7 @@ func TestIso_JidFolder_ReadsTheMintedTarget(t *testing.T) {
 	_, inst := isoEnv(t)
 	d := &dash{routd: inst.Store.Obj(), routdURL: stubRoutd(t, inst.Store.Obj())}
 
-	seedRouteToken(t, inst.Store.Obj(), store.RouteToken{
+	seedRouteToken(t, inst.Store.Obj(), routes.RouteToken{
 		JID: "web:" + folderSre, OwnerFolder: folderEng, TargetFolder: folderEng,
 	})
 	if got := d.jidFolder("web:" + folderSre); got != folderEng {

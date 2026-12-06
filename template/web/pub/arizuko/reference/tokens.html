@@ -45,7 +45,7 @@
 
     <h2 id="schema">One row maps a token to a JID</h2>
 
-    <p>One item per token in routd&rsquo;s partition of the store (<code>store/route_tokens.go</code>). The coordinate is <code>token_hash</code>, never the JID: one JID can carry several tokens, and a key on the JID would fold them onto one item.</p>
+    <p>One item per token in routd&rsquo;s partition of the store (<code>store/routes/route_tokens.go</code>). The coordinate is <code>token_hash</code>, never the JID: one JID can carry several tokens, and a key on the JID would fold them onto one item.</p>
 
     <pre><code>route_tokens   key: token_hash = hex(sha256(token))
   jid            web:&lt;folder&gt;[/&lt;suffix&gt;] or hook:&lt;folder&gt;/&lt;source&gt;[/&lt;suffix&gt;]
@@ -204,7 +204,7 @@ arizuko token -i &lt;instance&gt; revoke &lt;jid&gt; [&lt;owner_folder&gt;]</cod
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/reference/tokens.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-10-21">2026-10-21</time>
+        &middot; updated <time class="docs-updated" datetime="2026-10-28">2026-10-28</time>
       </div>
     </main>
 

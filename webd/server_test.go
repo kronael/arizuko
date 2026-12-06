@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -121,9 +122,9 @@ func seedGroup(t *testing.T, st *store.Store, folder, name string) core.Group {
 // seedChatToken inserts a web: route token for folder and returns the raw token.
 func seedChatToken(t *testing.T, st *store.Store, folder string) string {
 	t.Helper()
-	raw := store.GenRouteToken()
-	rt := store.RouteToken{JID: "web:" + folder, OwnerFolder: folder}
-	if err := store.InsertRouteToken(st, raw, rt); err != nil {
+	raw := routes.GenRouteToken()
+	rt := routes.RouteToken{JID: "web:" + folder, OwnerFolder: folder}
+	if err := routes.InsertRouteToken(st, raw, rt); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 	return raw

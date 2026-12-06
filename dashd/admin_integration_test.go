@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -75,14 +76,14 @@ func TestDash_RouteCreateAndDelete(t *testing.T) {
 	}
 
 	var got core.Route
-	for _, r := range store.AllRoutes(s) {
+	for _, r := range routes.AllRoutes(s) {
 		if r.Match == "room=42" {
 			got = r
 			break
 		}
 	}
 	if got.ID == 0 || got.Target != "world/sub" {
-		t.Fatalf("route not stored: %+v", store.AllRoutes(s))
+		t.Fatalf("route not stored: %+v", routes.AllRoutes(s))
 	}
 
 	delURL := srv.URL + "/dash/routes/" + strconv.FormatInt(got.ID, 10) + "/delete"
@@ -96,7 +97,7 @@ func TestDash_RouteCreateAndDelete(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("delete status = %d", resp.StatusCode)
 	}
-	for _, r := range store.AllRoutes(s) {
+	for _, r := range routes.AllRoutes(s) {
 		if r.ID == got.ID {
 			t.Errorf("route %d still present after delete", got.ID)
 		}

@@ -12,7 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // replyExcerptChars bounds the parent text a reply carries: enough to identify
@@ -121,7 +121,7 @@ func (s *Server) handleRouteGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "not_found", "route not found")
 		return
 	}
-	if errors.Is(err, store.ErrRouteIDAmbiguous) {
+	if errors.Is(err, routes.ErrRouteIDAmbiguous) {
 		writeErr(w, 409, "route_id_ambiguous", err.Error())
 		return
 	}

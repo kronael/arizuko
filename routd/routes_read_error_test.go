@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 type routeReadFailure struct{ objstore.Store }
@@ -49,7 +50,7 @@ func (s *routeGuardReadFailure) Query(ctx context.Context, q objstore.Query) ([]
 
 func TestRouteSetGuardReadError(t *testing.T) {
 	db := memDB(t)
-	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "platform=telegram", Target: "alice"}); err != nil {
+	if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "platform=telegram", Target: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	db.setRaw(&routeGuardReadFailure{Store: db.raw()})
@@ -59,7 +60,7 @@ func TestRouteSetGuardReadError(t *testing.T) {
 	if r.Code != 500 {
 		t.Errorf("status = %d, want 500: %s", r.Code, r.Body.String())
 	}
-	routes, err := store.RouteTable(db.Store)
+	routes, err := routes.RouteTable(db.Store)
 	if err != nil || len(routes) != 1 {
 		t.Errorf("routes = %v, err = %v; want protected route", routes, err)
 	}

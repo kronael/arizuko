@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
@@ -83,13 +84,13 @@ func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
 	if err := groups.PutGroupRow(s, core.Group{Folder: "keeper", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.PutRouteRow(s, core.Route{Seq: 0, Match: "room=x", Target: "doomed"}); err != nil {
+	if _, err := routes.PutRouteRow(s, core.Route{Seq: 0, Match: "room=x", Target: "doomed"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.PutRouteRow(s, core.Route{Seq: 1, Match: "room=y", Target: "doomed?observe"}); err != nil {
+	if _, err := routes.PutRouteRow(s, core.Route{Seq: 1, Match: "room=y", Target: "doomed?observe"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.PutRouteRow(s, core.Route{Seq: 2, Match: "room=z", Target: "keeper"}); err != nil {
+	if _, err := routes.PutRouteRow(s, core.Route{Seq: 2, Match: "room=z", Target: "keeper"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tasks.SeedDefaultTasks(s, "doomed", "doomed"); err != nil {
@@ -231,7 +232,7 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 // routesTo counts the rules aimed at one folder, its topics included.
 func routesTo(t *testing.T, s *store.Store, folder string) int {
 	t.Helper()
-	rows, err := store.RouteTable(s)
+	rows, err := routes.RouteTable(s)
 	if err != nil {
 		t.Fatalf("RouteTable: %v", err)
 	}

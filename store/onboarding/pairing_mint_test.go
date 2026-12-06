@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -96,10 +97,10 @@ func TestIssuePairingLink_NullOwnerStaysHiddenFromDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := store.LookupRouteToken(s, raw); ok {
+	if _, ok := routes.LookupRouteToken(s, raw); ok {
 		t.Error("an owner-less pairing resolved as a delivery bearer")
 	}
-	if got := store.ListRouteTokens(s, ""); len(got) != 0 {
+	if got := routes.ListRouteTokens(s, ""); len(got) != 0 {
 		t.Errorf(`ListRouteTokens("") returned %+v; a NULL owner must match no folder`, got)
 	}
 }
@@ -116,7 +117,7 @@ func TestIssuePairingLink_RejectsEmptyJID(t *testing.T) {
 	if _, err := IssuePairingLink(context.Background(), s, "", "acme"); err == nil {
 		t.Fatal("minting a pairing for no jid must fail")
 	}
-	n, err := store.CountRouteTokens(context.Background(), s)
+	n, err := routes.CountRouteTokens(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}

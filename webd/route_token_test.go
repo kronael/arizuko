@@ -16,9 +16,9 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -167,8 +167,8 @@ func TestRouteTokenStream_BoundToRecord(t *testing.T) {
 func TestChatTokenPost_WaitSuffixedToken(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "web:main/widget", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -186,8 +186,8 @@ func TestChatTokenPost_WaitSuffixedToken(t *testing.T) {
 func TestChatTokenPost_WaitHookToken(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "hook:main/github", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -290,18 +290,18 @@ func TestJIDFolder(t *testing.T) {
 func TestHookSender(t *testing.T) {
 	cases := []struct {
 		name string
-		row  store.RouteToken
+		row  routes.RouteToken
 		want string
 	}{
-		{"recorded folder, no suffix", store.RouteToken{JID: "hook:atlas/telegram", TargetFolder: "atlas"}, "telegram"},
-		{"recorded folder, suffix", store.RouteToken{JID: "hook:atlas/linear/comments", TargetFolder: "atlas"}, "linear"},
-		{"recorded nested folder", store.RouteToken{JID: "hook:atlas/eng/slack", TargetFolder: "atlas/eng"}, "slack"},
-		{"recorded nested folder, suffix", store.RouteToken{JID: "hook:atlas/eng/slack/alerts", TargetFolder: "atlas/eng"}, "slack"},
-		{"pre-column, no suffix", store.RouteToken{JID: "hook:atlas/telegram"}, "telegram"},
-		{"pre-column, nested", store.RouteToken{JID: "hook:atlas/eng/slack"}, "slack"},
-		{"no source segment", store.RouteToken{JID: "hook:bare", TargetFolder: "bare"}, ""},
-		{"web token", store.RouteToken{JID: "web:atlas", TargetFolder: "atlas"}, ""},
-		{"empty", store.RouteToken{}, ""},
+		{"recorded folder, no suffix", routes.RouteToken{JID: "hook:atlas/telegram", TargetFolder: "atlas"}, "telegram"},
+		{"recorded folder, suffix", routes.RouteToken{JID: "hook:atlas/linear/comments", TargetFolder: "atlas"}, "linear"},
+		{"recorded nested folder", routes.RouteToken{JID: "hook:atlas/eng/slack", TargetFolder: "atlas/eng"}, "slack"},
+		{"recorded nested folder, suffix", routes.RouteToken{JID: "hook:atlas/eng/slack/alerts", TargetFolder: "atlas/eng"}, "slack"},
+		{"pre-column, no suffix", routes.RouteToken{JID: "hook:atlas/telegram"}, "telegram"},
+		{"pre-column, nested", routes.RouteToken{JID: "hook:atlas/eng/slack"}, "slack"},
+		{"no source segment", routes.RouteToken{JID: "hook:bare", TargetFolder: "bare"}, ""},
+		{"web token", routes.RouteToken{JID: "web:atlas", TargetFolder: "atlas"}, ""},
+		{"empty", routes.RouteToken{}, ""},
 	}
 	for _, c := range cases {
 		if got := hookSender(c.row); got != c.want {
@@ -562,7 +562,7 @@ func TestE2EHookTokenPost(t *testing.T) {
 	seedGroup(t, st, "main", "Main")
 	// Seed a hook: token directly via the store helper.
 	raw := "hooktok1234"
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "hook:main/webhook", OwnerFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -593,14 +593,14 @@ func TestE2EHookTokenPost(t *testing.T) {
 func TestHandleChatTokenPost_LinkContext(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	withCtx, plain := store.GenRouteToken(), store.GenRouteToken()
-	if err := store.InsertRouteToken(st, withCtx, store.RouteToken{
+	withCtx, plain := routes.GenRouteToken(), routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, withCtx, routes.RouteToken{
 		JID: "web:main", OwnerFolder: "main",
 		Context: "bug reports from the acme site; triage, don't chat",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
-	if err := store.InsertRouteToken(st, plain, store.RouteToken{
+	if err := routes.InsertRouteToken(st, plain, routes.RouteToken{
 		JID: "web:main", OwnerFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -643,7 +643,7 @@ func TestHandleHookTokenPost_LinkContext(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	raw := "hooktok-ctx"
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "hook:main/github", OwnerFolder: "main",
 		Context: "github push events; summarize, no replies",
 	}); err != nil {
@@ -816,13 +816,13 @@ func TestRouteToken_DeletedTargetFolderRefusedAtIngress(t *testing.T) {
 
 	// keeper OWNS both tokens; both DELIVER to doomed.
 	hookTok := "hooktokdeleted"
-	if err := store.InsertRouteToken(st, hookTok, store.RouteToken{
+	if err := routes.InsertRouteToken(st, hookTok, routes.RouteToken{
 		JID: "hook:doomed/github", OwnerFolder: "keeper", TargetFolder: "doomed",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken hook: %v", err)
 	}
 	chatTok := "chattokdeleted"
-	if err := store.InsertRouteToken(st, chatTok, store.RouteToken{
+	if err := routes.InsertRouteToken(st, chatTok, routes.RouteToken{
 		JID: "web:doomed", OwnerFolder: "keeper", TargetFolder: "doomed",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken chat: %v", err)
@@ -832,7 +832,7 @@ func TestRouteToken_DeletedTargetFolderRefusedAtIngress(t *testing.T) {
 	if _, _, err := folders.DeleteGroup(st, "doomed"); err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
-	if _, ok := store.LookupRouteToken(st, hookTok); !ok {
+	if _, ok := routes.LookupRouteToken(st, hookTok); !ok {
 		t.Fatal("token vanished with the folder: this test no longer covers the gap it was written for")
 	}
 

@@ -31,7 +31,7 @@ func Contains(parent, child string) bool { return ContainsSep(parent, child, "/"
 //
 // The separator is a parameter because a folder opens its children with "/" and
 // its topics with "#", and `routes.target` carries both — so a subtree read over
-// that column asks the question twice, once per separator (store/routes.go).
+// that column asks the question twice, once per separator (store/routes/routes.go).
 //
 // An empty parent contains nothing, for the reason Contains states.
 func ContainsSep(parent, child, sep string) bool {

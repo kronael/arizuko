@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -61,14 +62,14 @@ func TestStoreRunsOverDynamo(t *testing.T) {
 		t.Fatalf("GroupFolders = %v, want [acme]", folders)
 	}
 
-	id, err := store.AddRoute(s, core.Route{Match: "chat_jid=telegram:1", Target: "acme"})
+	id, err := routes.AddRoute(s, core.Route{Match: "chat_jid=telegram:1", Target: "acme"})
 	if err != nil {
 		t.Fatalf("AddRoute: %v", err)
 	}
 	if id == 0 {
 		t.Fatal("AddRoute answered id 0")
 	}
-	again, err := store.AddRoute(s, core.Route{Match: "chat_jid=telegram:1", Target: "acme"})
+	again, err := routes.AddRoute(s, core.Route{Match: "chat_jid=telegram:1", Target: "acme"})
 	if err != nil {
 		t.Fatalf("AddRoute(duplicate): %v", err)
 	}
@@ -104,10 +105,10 @@ func TestRoutdRunsOverDynamo(t *testing.T) {
 	if err := groups.PutGroupRow(rdb.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup through routd: %v", err)
 	}
-	if _, err := store.PutRouteRow(rdb.Store, core.Route{Match: "chat_jid=telegram:9", Target: "acme"}); err != nil {
+	if _, err := routes.PutRouteRow(rdb.Store, core.Route{Match: "chat_jid=telegram:9", Target: "acme"}); err != nil {
 		t.Fatalf("AddRoute through routd: %v", err)
 	}
-	routes, err := store.RouteTable(rdb.Store)
+	routes, err := routes.RouteTable(rdb.Store)
 	if err != nil {
 		t.Fatalf("Routes: %v", err)
 	}

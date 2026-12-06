@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -635,7 +636,7 @@ func (l *Loop) resolveTarget(chatJID string, msg core.Message, selfFolder string
 		}
 		return ""
 	}
-	routes, err := store.RouteTable(l.db.Store)
+	routes, err := routes.RouteTable(l.db.Store)
 	if err != nil || len(routes) == 0 {
 		return ""
 	}

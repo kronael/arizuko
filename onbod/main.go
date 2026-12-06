@@ -34,6 +34,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/theme"
 )
@@ -832,7 +833,7 @@ func jidRoutes(routes []core.Route, jid string) []core.Route {
 }
 
 func unroutedJID(db, obdb *store.Store, sub string) string {
-	routes, err := store.RouteTable(db)
+	routes, err := routes.RouteTable(db)
 	if err != nil {
 
 		slog.Error("unroutedJID route lookup", "sub", sub, "err", err)
@@ -1058,7 +1059,7 @@ func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, user
 	}
 
 	var routesHTML string
-	if routes, err := store.RouteTable(db); err == nil {
+	if routes, err := routes.RouteTable(db); err == nil {
 
 		for _, jid := range membershipJIDs(db, obdb, userSub) {
 			matched := jidRoutes(routes, jid)
@@ -1134,8 +1135,8 @@ func handleDeleteRoute(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	route, ok, err := store.RouteByID(db, id)
-	if errors.Is(err, store.ErrRouteIDAmbiguous) {
+	route, ok, err := routes.RouteByID(db, id)
+	if errors.Is(err, routes.ErrRouteIDAmbiguous) {
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
@@ -1189,7 +1190,7 @@ const (
 func insertRoute(db *store.Store, match, target, sub, via string) error {
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	_, err := store.PutRouteInto(ctx, db, ws, core.Route{Seq: 0, Match: match, Target: target}, sub, via, fmt.Errorf("route %s → %s was created under this call", match, target))
+	_, err := routes.PutRouteInto(ctx, db, ws, core.Route{Seq: 0, Match: match, Target: target}, sub, via, fmt.Errorf("route %s → %s was created under this call", match, target))
 	if err != nil {
 		return err
 	}
@@ -1198,7 +1199,7 @@ func insertRoute(db *store.Store, match, target, sub, via string) error {
 
 func deleteRoute(ctx context.Context, st *store.Store, id int64) error {
 	ws := &store.WriteSet{}
-	found, err := store.DeleteRouteInto(ctx, st, ws, id, fmt.Errorf("route %d was removed under this call", id))
+	found, err := routes.DeleteRouteInto(ctx, st, ws, id, fmt.Errorf("route %d was removed under this call", id))
 	if err != nil || !found {
 		return err
 	}

@@ -1,13 +1,14 @@
-package store
+package routes
 
 import (
 	"testing"
 
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestRouteToken_InsertLookup(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	raw := GenRouteToken()
@@ -28,7 +29,7 @@ func TestRouteToken_InsertLookup(t *testing.T) {
 }
 
 func TestRouteToken_LookupUnknown(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	if _, ok := LookupRouteToken(s, "bogus"); ok {
 		t.Fatal("unknown token returned ok")
@@ -39,7 +40,7 @@ func TestRouteToken_LookupUnknown(t *testing.T) {
 }
 
 func TestRouteToken_Validation(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	if err := InsertRouteToken(s, "", RouteToken{JID: "web:a", OwnerFolder: "a"}); err == nil {
 		t.Fatal("empty token accepted")
@@ -53,7 +54,7 @@ func TestRouteToken_Validation(t *testing.T) {
 }
 
 func TestRouteToken_List(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	mustInsert := func(jid, owner string) {
@@ -79,7 +80,7 @@ func TestRouteToken_List(t *testing.T) {
 // context) written by InsertRouteToken comes back verbatim from Lookup and
 // List; a context-less token stays empty (NULL at rest).
 func TestRouteToken_ContextRoundTrip(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	if err := InsertRouteToken(s, "raw-ctx", RouteToken{
@@ -113,7 +114,7 @@ func TestRouteToken_ContextRoundTrip(t *testing.T) {
 }
 
 func TestRouteToken_Revoke(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	raw := GenRouteToken()
@@ -166,7 +167,7 @@ func TestRouteTokenJIDKind(t *testing.T) {
 // revoke died with "token not found or wrong owner". The owner is a column;
 // read it (BUGS L52).
 func TestRouteTokenOwner_ReadsTheColumnForASuffixedJID(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	for _, jid := range []string{"web:eval", "web:eval/egress624"} {

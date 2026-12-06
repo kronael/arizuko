@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -45,7 +46,7 @@ func TestFeature_MessageRouting(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.PutRouteRow(f.routdDB.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+		if _, err := routes.PutRouteRow(f.routdDB.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		in := routdv1.Message{ID: "feat.route.1", ChatJID: "slack:T/C/U", Sender: "u1", Content: "hi", Verb: "message"}

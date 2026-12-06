@@ -16,9 +16,9 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -361,7 +361,7 @@ func TestObservedMessages_GetEnriched(t *testing.T) {
 
 	// Set up an observe route: tg:** → demo?observe (observe mode, no agent turn)
 	// Route target "demo?observe" parses to {Folder:"demo", Mode:"observe"}
-	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "tg:**", Target: "demo?observe"}); err != nil {
+	if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "tg:**", Target: "demo?observe"}); err != nil {
 		t.Fatal(err)
 	}
 

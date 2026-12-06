@@ -1,16 +1,17 @@
-package store
+package routes
 
 import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // ListRoutes scopes on `target`, which carries a `#topic` fragment as well as
 // a `/` subtree, so both separators go through the same predicate; a root
 // caller sees the whole table (BUGS A3).
 func TestListRoutesIsNotWidenedByLikeMetacharacters(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	targets := []string{"a_b", "a_b/one", "a_b#t", "aXb", "aXb/two", "aXb#t"}
 	for _, target := range targets {

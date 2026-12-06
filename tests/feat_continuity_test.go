@@ -30,6 +30,7 @@ import (
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -93,7 +94,7 @@ func TestFeature_ForkContinuity(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.PutRouteRow(f.routdDB.Store, core.Route{Match: "", Target: "demo"}); err != nil {
+		if _, err := routes.PutRouteRow(f.routdDB.Store, core.Route{Match: "", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -173,7 +174,7 @@ func TestFeature_ForkContinuity(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.PutRouteRow(f.routdDB.Store, core.Route{Match: "", Target: "demo"}); err != nil {
+		if _, err := routes.PutRouteRow(f.routdDB.Store, core.Route{Match: "", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 

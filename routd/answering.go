@@ -22,6 +22,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -50,7 +51,7 @@ type WaitingChat struct {
 // label every chat `held`. It walks the chat list, and the second read is
 // bounded by the window; an operator's read, not a hot path.
 func (l *Loop) WaitingChats(since time.Time) ([]WaitingChat, error) {
-	if _, err := store.RouteTable(l.db.Store); err != nil {
+	if _, err := routes.RouteTable(l.db.Store); err != nil {
 		return nil, err
 	}
 	jids, err := l.db.ChatJIDs(context.Background())

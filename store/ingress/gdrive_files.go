@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 const (
@@ -131,7 +132,7 @@ func AddGDriveFileInto(ctx context.Context, s *store.Store, ws *store.WriteSet, 
 	if err != nil {
 		return err
 	}
-	ids, err := store.MintRouteIDs(ctx, s, len(rows))
+	ids, err := routes.MintRouteIDs(ctx, s, len(rows))
 	if err != nil {
 		return err
 	}
@@ -158,7 +159,7 @@ func AddGDriveFileInto(ctx context.Context, s *store.Store, ws *store.WriteSet, 
 		return err
 	}
 	for _, r := range rows {
-		w, werr := store.RouteCreateWrite(r, "", "")
+		w, werr := routes.RouteCreateWrite(r, "", "")
 		if werr != nil {
 			return werr
 		}

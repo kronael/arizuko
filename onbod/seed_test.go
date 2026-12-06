@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // seedFolder creates one group, with the member edge PutGroupRow writes beside
@@ -65,7 +66,7 @@ func seedInbound(t *testing.T, db *store.Store, chat, sender string) {
 // rule written before the act was recorded is in.
 func seedRoute(t *testing.T, db *store.Store, seq int, match, target string) {
 	t.Helper()
-	if _, err := store.PutRouteRow(db, core.Route{
+	if _, err := routes.PutRouteRow(db, core.Route{
 		Seq: seq, Match: match, Target: target,
 	}); err != nil {
 		t.Fatalf("seed route %d %s -> %s: %v", seq, match, target, err)
@@ -186,7 +187,7 @@ func routeTokenItems(t *testing.T, db *store.Store) []objstore.Item {
 func pairingTokensFor(t *testing.T, db *store.Store, jid string) []objstore.Item {
 	t.Helper()
 	delivery := map[string]bool{}
-	rows, err := store.ExportRouteTokens(t.Context(), db)
+	rows, err := routes.ExportRouteTokens(t.Context(), db)
 	if err != nil {
 		t.Fatalf("read the delivery tokens: %v", err)
 	}
@@ -249,7 +250,7 @@ func boolCount(present bool) int {
 // — the count "was anything minted" asks.
 func countRouteTokens(t *testing.T, db *store.Store) int {
 	t.Helper()
-	n, err := store.CountRouteTokens(t.Context(), db)
+	n, err := routes.CountRouteTokens(t.Context(), db)
 	if err != nil {
 		t.Fatalf("count the route tokens: %v", err)
 	}

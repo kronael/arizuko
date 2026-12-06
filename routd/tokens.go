@@ -5,8 +5,8 @@ import (
 	"log/slog"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // tokens.go is routd's read face onto `route_tokens` and `web_routes`. Route
@@ -17,7 +17,7 @@ import (
 // RouteTokenTarget returns the folder the delivery tokens for jid route to, or
 // "" when no token records one.
 func (d *DB) RouteTokenTarget(jid string) string {
-	target, err := store.RouteTokenTargetByJID(context.Background(), d.Obj(), jid)
+	target, err := routes.RouteTokenTargetByJID(context.Background(), d.Obj(), jid)
 	if err != nil {
 		// A read failure here looks exactly like a token whose mint recorded no
 		// target, and the grammar fallback then routes to the wrong folder. Say so.
@@ -40,7 +40,7 @@ type RouteTokenRow struct {
 // ListRouteTokens returns the delivery tokens owned by ownerFolder (no raw
 // token), newest first. Pairing rows are excluded — see store.ListRouteTokens.
 func (d *DB) ListRouteTokens(ownerFolder string) ([]RouteTokenRow, error) {
-	tokens := store.ListRouteTokens(d.Store, ownerFolder)
+	tokens := routes.ListRouteTokens(d.Store, ownerFolder)
 	out := make([]RouteTokenRow, 0, len(tokens))
 	for _, t := range tokens {
 		out = append(out, RouteTokenRow{

@@ -1,4 +1,4 @@
-package store
+package routes
 
 import (
 	"errors"
@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 
 	"github.com/kronael/arizuko/core"
 )
@@ -23,7 +25,7 @@ func TestAddRoute_RejectsWebJIDPredicate(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := openMem(t)
+			s := storetest.OpenMem(t)
 			_, err := AddRoute(s, core.Route{Match: c.match, Target: "atlas/strengths"})
 			if !errors.Is(err, ErrWebJIDRouted) {
 				t.Errorf("AddRoute(%q) err = %v, want ErrWebJIDRouted", c.match, err)
@@ -33,7 +35,7 @@ func TestAddRoute_RejectsWebJIDPredicate(t *testing.T) {
 }
 
 func TestUpdateRoute_RejectsWebJIDPredicate(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	id, err := AddRoute(s, core.Route{Match: "chat_jid=telegram:1", Target: "alpha"})
 	if err != nil {
 		t.Fatalf("AddRoute: %v", err)
@@ -46,12 +48,12 @@ func TestUpdateRoute_RejectsWebJIDPredicate(t *testing.T) {
 
 // An update that matches no row is not a mutation: no rows, no audit row.
 func TestUpdateRoute_MissingIDRecordsNothing(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	n, err := UpdateRoute(s, 404, core.Route{Match: "chat_jid=telegram:1", Target: "alpha"}, "")
 	if err != nil || n != 0 {
 		t.Fatalf("UpdateRoute(missing) = %d, %v; want 0, nil", n, err)
 	}
-	if rows := auditRowsFor(t, s, "route.update"); len(rows) != 0 {
+	if rows := storetest.AuditRowsFor(t, s, "route.update"); len(rows) != 0 {
 		t.Errorf("audit rows for an update that matched nothing: %d", len(rows))
 	}
 }
@@ -60,7 +62,7 @@ func TestUpdateRoute_MissingIDRecordsNothing(t *testing.T) {
 // second call hands back the id the rule already carries, because a second id
 // for one rule is a handle that deletes somebody else's rule.
 func TestAddRoute_DuplicateCreatesNothingAndRecordsNothing(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	r := core.Route{Match: "chat_jid=telegram:1", Target: "alpha"}
 	first, err := AddRoute(s, r)
 	if err != nil {
@@ -73,7 +75,7 @@ func TestAddRoute_DuplicateCreatesNothingAndRecordsNothing(t *testing.T) {
 	if again != first {
 		t.Errorf("the duplicate answered id %d, want the rule's own id %d", again, first)
 	}
-	if rows := auditRowsFor(t, s, "route.create"); len(rows) != 1 {
+	if rows := storetest.AuditRowsFor(t, s, "route.create"); len(rows) != 1 {
 		t.Errorf("%d route.create rows for one created rule", len(rows))
 	}
 }
@@ -90,7 +92,7 @@ func TestAddRoute_AllowsNonWebJID(t *testing.T) {
 	}
 	for _, m := range cases {
 		t.Run(m, func(t *testing.T) {
-			s := openMem(t)
+			s := storetest.OpenMem(t)
 			if _, err := AddRoute(s, core.Route{Match: m, Target: "alpha"}); err != nil {
 				t.Errorf("AddRoute(%q) err = %v, want nil", m, err)
 			}
@@ -108,7 +110,7 @@ func TestAddRoute_AllowsNonWebJID(t *testing.T) {
 //
 // The test seeds the collision directly, because AddRoute cannot produce one.
 func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	// Two rules, one id. The lower seq sorts FIRST, which is the one the old code
 	// would have picked and destroyed.
 	early := core.Route{ID: 37, Seq: 0, Target: "main/main", Match: "room=group/5069669817 verb=mention"}
@@ -119,7 +121,7 @@ func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
-			Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, "test", "test"),
+			Op: objstore.Put, Entity: store.Routes, Key: key, Attrs: routeAttrs(r, "test", "test"),
 		}}); err != nil {
 			t.Fatalf("seed %q: %v", r.Target, err)
 		}
@@ -133,7 +135,7 @@ func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
 
 	// Both rules survive. This is the assertion that would have caught L364:
 	// the old code left the table one rule short and said nothing.
-	items, err := s.Obj().Query(t.Context(), objstore.Query{Entity: Routes, Partition: OwnerRoutd})
+	items, err := s.Obj().Query(t.Context(), objstore.Query{Entity: store.Routes, Partition: store.OwnerRoutd})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +152,7 @@ func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
 //
 // Two ids a restore carries, and the counter still at zero, is the whole setup.
 func TestAddRoute_NeverMintsAnIDARuleAlreadyHolds(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for _, r := range []core.Route{
 		{ID: 1, Seq: 0, Target: "main/main", Match: "room=group/1"},
 		{ID: 2, Seq: 0, Target: "main/main?observe", Match: "room=group/1"},
@@ -180,11 +182,11 @@ func TestAddRoute_NeverMintsAnIDARuleAlreadyHolds(t *testing.T) {
 // path: set_routes mints every replacement rule a new id, and a rule OUTSIDE the
 // replaced folder holds ids the counter does not know about.
 func TestReplaceFolderRoutes_MintsAroundHeldIDs(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if _, err := PutRouteRow(s, core.Route{ID: 1, Seq: 0, Target: "other/keep", Match: "room=group/9"}); err != nil {
 		t.Fatal(err)
 	}
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	set := []core.Route{
 		{Seq: 0, Target: "main/main", Match: "room=group/1"},
 		{Seq: 0, Target: "main/main?observe", Match: "room=group/1"},
@@ -215,7 +217,7 @@ func TestReplaceFolderRoutes_MintsAroundHeldIDs(t *testing.T) {
 // "zeta". "zeta" was written first and holds the lower id, and the router fires
 // the first rule that matches, so the table has to read zeta, alpha.
 func TestRouteTableReadsEqualSeqInIdOrder(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, target := range []string{"zeta", "alpha"} {
 		if _, err := PutRouteRow(s, core.Route{Seq: 0, Target: target, Match: "platform=slack"}); err != nil {
 			t.Fatalf("write the rule for %s: %v", target, err)

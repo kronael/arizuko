@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/secrets"
 	"gopkg.in/yaml.v3"
 )
@@ -38,10 +39,10 @@ const (
 )
 
 type archiveSecretsDoc struct {
-	Secrets     []secrets.ArchiveSecretRow   `yaml:"secrets,omitempty"`
-	RouteTokens []store.ArchiveRouteTokenRow `yaml:"route_tokens,omitempty"`
-	Invites     []invites.ArchiveInviteRow   `yaml:"invites,omitempty"`
-	Onboarding  []onboarding.OnboardingRow   `yaml:"onboarding,omitempty"`
+	Secrets     []secrets.ArchiveSecretRow    `yaml:"secrets,omitempty"`
+	RouteTokens []routes.ArchiveRouteTokenRow `yaml:"route_tokens,omitempty"`
+	Invites     []invites.ArchiveInviteRow    `yaml:"invites,omitempty"`
+	Onboarding  []onboarding.OnboardingRow    `yaml:"onboarding,omitempty"`
 }
 
 func cmdDump(args []string) {
@@ -198,7 +199,7 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 	if err != nil {
 		return "", fmt.Errorf("export secrets: %w", err)
 	}
-	tokenRows, err := store.ExportRouteTokens(ctx, stores[resreg.SubsystemRoutd])
+	tokenRows, err := routes.ExportRouteTokens(ctx, stores[resreg.SubsystemRoutd])
 	if err != nil {
 		return "", fmt.Errorf("export route_tokens: %w", err)
 	}
@@ -481,8 +482,8 @@ func applySecretsDoc(ctx context.Context, stores map[string]*store.Store, doc ar
 	fmt.Fprintf(report, "secrets: %d rows validated + imported\n", n)
 
 	if err := restoreGated(report, "route_tokens", len(doc.RouteTokens), force,
-		func() (int, error) { return store.CountRouteTokens(ctx, routdSt) },
-		func() (int, error) { return store.ImportRouteTokens(ctx, routdSt, doc.RouteTokens) }); err != nil {
+		func() (int, error) { return routes.CountRouteTokens(ctx, routdSt) },
+		func() (int, error) { return routes.ImportRouteTokens(ctx, routdSt, doc.RouteTokens) }); err != nil {
 		return err
 	}
 	if err := restoreGated(report, "invites", len(doc.Invites), force,

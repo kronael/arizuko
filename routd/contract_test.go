@@ -14,9 +14,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -365,7 +365,7 @@ func TestDispatch_AnAgentsOwnOutputIsDroppedQuietly(t *testing.T) {
 func TestDispatch_ARouteTokenChatsOwnReplyIsNotADelegation(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	const jid = "web:acme/tok"
-	if err := store.InsertRouteToken(db.Store, "raw-token-acme", store.RouteToken{
+	if err := routes.InsertRouteToken(db.Store, "raw-token-acme", routes.RouteToken{
 		JID: jid, OwnerFolder: "acme", TargetFolder: "acme",
 	}); err != nil {
 		t.Fatalf("mint: %v", err)

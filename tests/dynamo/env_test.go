@@ -31,6 +31,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -92,10 +93,10 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "chat_jid=telegram:1", Target: "acme"}); err != nil {
+	if _, err := routes.PutRouteRow(db.Store, core.Route{Match: "chat_jid=telegram:1", Target: "acme"}); err != nil {
 		t.Fatalf("AddRoute: %v", err)
 	}
-	routes, err := store.RouteTable(db.Store)
+	routes, err := routes.RouteTable(db.Store)
 	if err != nil {
 		t.Fatalf("Routes: %v", err)
 	}

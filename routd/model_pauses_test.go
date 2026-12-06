@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -132,7 +133,7 @@ func processPauseChat(t *testing.T, l *Loop, jid string) {
 
 func pauseChatInFolder(t *testing.T, db *DB, jid, folder string) {
 	t.Helper()
-	if err := store.InsertRouteToken(db.Store, "pause-"+jid, store.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder}); err != nil {
+	if err := routes.InsertRouteToken(db.Store, "pause-"+jid, routes.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder}); err != nil {
 		t.Fatal(err)
 	}
 }

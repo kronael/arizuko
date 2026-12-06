@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -194,14 +195,14 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	// The read is ExportRouteTokens', which is kind-scoped to 'route' — so the
 	// count below is the whole table, and the two together say the delivery
 	// bearer came back and the pairing credential did not.
-	tokens, err := store.ExportRouteTokens(t.Context(), dstRoutd)
+	tokens, err := routes.ExportRouteTokens(t.Context(), dstRoutd)
 	if err != nil {
 		t.Fatalf("route_token not restored: %v", err)
 	}
 	if len(tokens) != 1 || tokens[0].JID != "web:atlas" {
 		t.Errorf("restored route_tokens = %v, want one web:atlas delivery bearer", tokens)
 	}
-	tokenCount, err := store.CountRouteTokens(t.Context(), dstRoutd)
+	tokenCount, err := routes.CountRouteTokens(t.Context(), dstRoutd)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +290,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 func TestArchive_Apply_ForceRestoresTokensOntoEmptyTarget(t *testing.T) {
 	ctx := context.Background()
 	doc := archiveSecretsDoc{
-		RouteTokens: []store.ArchiveRouteTokenRow{
+		RouteTokens: []routes.ArchiveRouteTokenRow{
 			{TokenHash: "aabbcc", JID: "web:atlas", OwnerFolder: "atlas", CreatedAt: "2026-01-01T00:00:00Z"},
 		},
 		Invites: []invites.ArchiveInviteRow{

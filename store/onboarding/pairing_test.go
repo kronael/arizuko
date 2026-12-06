@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -24,13 +25,13 @@ func seedPairing(t *testing.T, s *store.Store, jid, ownerFolder string, created 
 	if err != nil {
 		t.Fatalf("seed pairing token: %v", err)
 	}
-	key, err := store.RouteTokenKey(raw)
+	key, err := routes.RouteTokenKey(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Update, Entity: store.RouteTokens, Key: key,
-		Attrs: map[string]string{store.AttrTokCreatedAt: core.TS(created)},
+		Attrs: map[string]string{routes.AttrTokCreatedAt: core.TS(created)},
 	}); err != nil {
 		t.Fatalf("age the pairing token: %v", err)
 	}
@@ -59,15 +60,15 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 	seedFolder(t, s, "acme")
 
 	pair := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
-	if _, ok := store.LookupRouteToken(s, pair); ok {
+	if _, ok := routes.LookupRouteToken(s, pair); ok {
 		t.Error("pairing token resolved as a route token")
 	}
 	if _, err := RedeemPairing(s, pair, "google:alice"); err != nil {
 		t.Fatalf("RedeemPairing: %v", err)
 	}
 
-	route := store.GenRouteToken()
-	if err := store.InsertRouteToken(s, route, store.RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
+	route := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(s, route, routes.RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := PeekPairing(s, route); !errors.Is(err, ErrPairingUnavailable) {
@@ -77,7 +78,7 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 		t.Errorf("RedeemPairing(route token) = %v, want ErrPairingUnavailable", err)
 	}
 	// The route token survived the failed redemption attempt.
-	if _, ok := store.LookupRouteToken(s, route); !ok {
+	if _, ok := routes.LookupRouteToken(s, route); !ok {
 		t.Error("route token consumed by a pairing redemption")
 	}
 }
@@ -89,10 +90,10 @@ func TestPairing_HiddenFromRouteTokenSurfaces(t *testing.T) {
 	seedFolder(t, s, "acme")
 	pair := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
 
-	if got := store.ListRouteTokens(s, "acme"); len(got) != 0 {
+	if got := routes.ListRouteTokens(s, "acme"); len(got) != 0 {
 		t.Errorf("ListRouteTokens leaked pairing rows: %+v", got)
 	}
-	if hit, err := store.RevokeRouteToken(s, "telegram:user/1", "acme"); err != nil || hit {
+	if hit, err := routes.RevokeRouteToken(s, "telegram:user/1", "acme"); err != nil || hit {
 		t.Errorf("RevokeRouteToken(pairing) = (%v, %v), want (false, nil)", hit, err)
 	}
 	if _, err := PeekPairing(s, pair); err != nil {
@@ -136,7 +137,7 @@ func TestPairing_RedeemConsumes(t *testing.T) {
 	if _, err := PeekPairing(s, raw); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("peek after redeem = %v, want ErrPairingUnavailable", err)
 	}
-	if _, err := RedeemPairing(s, store.GenRouteToken(), "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := RedeemPairing(s, routes.GenRouteToken(), "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
 		t.Error("an unknown token must report ErrPairingUnavailable too")
 	}
 }

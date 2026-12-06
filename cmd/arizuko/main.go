@@ -33,6 +33,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -482,21 +483,21 @@ func cmdGroup(args []string) {
 		// observe row. Non-mention messages accumulate as context
 		// without firing the agent.
 		if strings.HasPrefix(jid, "discord:") && !strings.HasPrefix(jid, "discord:dm/") {
-			if _, err := store.PutRouteRow(s, core.Route{
+			if _, err := routes.PutRouteRow(s, core.Route{
 				Seq:    -1,
 				Match:  "room=" + core.JidRoom(jid) + " verb=mention",
 				Target: folder,
 			}); err != nil {
 				die("Failed: add route: %v", err)
 			}
-			if _, err := store.PutRouteRow(s, core.Route{
+			if _, err := routes.PutRouteRow(s, core.Route{
 				Seq:    0,
 				Match:  "room=" + core.JidRoom(jid),
 				Target: folder + "?observe",
 			}); err != nil {
 				die("Failed: add route: %v", err)
 			}
-		} else if _, err := store.PutRouteRow(s, core.Route{
+		} else if _, err := routes.PutRouteRow(s, core.Route{
 			Seq: 0, Match: "room=" + core.JidRoom(jid), Target: folder,
 		}); err != nil {
 			die("Failed: add route: %v", err)

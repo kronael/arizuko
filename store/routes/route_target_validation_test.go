@@ -1,10 +1,12 @@
-package store
+package routes
 
 import (
 	"context"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestRouteKeyValidatesTarget(t *testing.T) {
@@ -16,7 +18,7 @@ func TestRouteKeyValidatesTarget(t *testing.T) {
 }
 
 func TestRouteWritersRejectInvalidTargets(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	id, err := AddRoute(s, core.Route{Seq: 1, Target: "team", Match: "platform=slack"})
 	if err != nil {
 		t.Fatal(err)
@@ -32,7 +34,7 @@ func TestRouteWritersRejectInvalidTargets(t *testing.T) {
 		if _, err := UpdateRoute(s, id, r, ""); err == nil {
 			t.Errorf("UpdateRoute accepted %q", target)
 		}
-		if _, err := PutRouteInto(context.Background(), s, &WriteSet{}, r, "", "", nil); err == nil {
+		if _, err := PutRouteInto(context.Background(), s, &store.WriteSet{}, r, "", "", nil); err == nil {
 			t.Errorf("PutRouteInto accepted %q", target)
 		}
 		if _, err := RouteCreateWrite(r, "", ""); err == nil {

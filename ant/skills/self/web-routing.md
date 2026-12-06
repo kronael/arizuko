@@ -131,5 +131,5 @@ Future work: a thread specifier (e.g. `web:<folder>#<thread>`) may
 let one group own multiple chat threads without spawning sub-groups;
 not shipped yet.
 
-Enforcement lives at `store/routes.go: matchesWebJID`; resolution at
+Enforcement lives at `store/routes/routes.go: matchesWebJID`; resolution at
 `gateway/gateway.go: resolveGroup`.

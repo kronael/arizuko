@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 	"net/http/httptest"
 	"testing"
 )
@@ -44,7 +45,7 @@ func TestDashboardReadsTheStoreOnEachCall(t *testing.T) {
 	db := routdDB(t)
 	for i := range 40 {
 		seedScheduledTask(t, db, core.Task{ID: fmt.Sprint(i), Owner: "alpha", Status: core.TaskActive})
-		if _, err := store.AddRoute(store.NewOver(db), core.Route{Seq: 10, Match: fmt.Sprintf("chat_jid=chat:%d", i), Target: "alpha"}); err != nil {
+		if _, err := routes.AddRoute(store.NewOver(db), core.Route{Seq: 10, Match: fmt.Sprintf("chat_jid=chat:%d", i), Target: "alpha"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -71,7 +72,7 @@ func TestDashboardReadsTheStoreOnEachCall(t *testing.T) {
 	if tasks, err := d.tasksViaRoutd(t.Context()); err != nil || len(tasks) != 41 {
 		t.Fatalf("changed tasks %d %v", len(tasks), err)
 	}
-	if _, err := store.AddRoute(store.NewOver(db), core.Route{Seq: 1, Match: "chat_jid=chat:0", Target: "beta"}); err != nil {
+	if _, err := routes.AddRoute(store.NewOver(db), core.Route{Seq: 1, Match: "chat_jid=chat:0", Target: "beta"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := d.jidFolder("chat:0"); got != "beta" {

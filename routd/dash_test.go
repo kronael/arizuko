@@ -11,9 +11,9 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // dashSrv builds a routd Server with a seeded DB and its dashboard mounted.
@@ -87,7 +87,7 @@ func TestOverviewCountsRoutdsOwnState(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "acme"}); err != nil {
+	if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 

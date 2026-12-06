@@ -5,9 +5,9 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // Tier-2 parity: routing behavior shipped in steer.go / db.go that was
@@ -45,7 +45,7 @@ func TestResolveTarget_EmptyReplyTo(t *testing.T) {
 func TestResolveTarget_EqualSeqFirstWrittenWins(t *testing.T) {
 	db, l := targetLoop(t)
 	for _, target := range []string{"zeta", "alpha"} {
-		if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "platform=tg", Target: target}); err != nil {
+		if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "platform=tg", Target: target}); err != nil {
 			t.Fatalf("add the rule for %s: %v", target, err)
 		}
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -64,7 +65,7 @@ func TestRegisterGroupAddsRoute(t *testing.T) {
 	if !db.GroupExists("ops") {
 		t.Fatal("group not persisted")
 	}
-	routes, _ := store.RouteTable(db.Store)
+	routes, _ := routes.RouteTable(db.Store)
 	var found bool
 	for _, r := range routes {
 		if r.Match == "platform=telegram room=777" && r.Target == "ops" {

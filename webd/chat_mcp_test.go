@@ -15,6 +15,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // POST /chat/<token>/mcp is the SAME surface as POST /mcp, entered by a different
@@ -26,12 +27,12 @@ import (
 // context — the three facts a pinned principal is built from.
 func seedTokenRow(t *testing.T, st *store.Store, jid, owner, target, linkContext string) string {
 	t.Helper()
-	raw := store.GenRouteToken()
-	rt := store.RouteToken{
+	raw := routes.GenRouteToken()
+	rt := routes.RouteToken{
 		JID: jid, OwnerFolder: owner, TargetFolder: target,
 		Context: linkContext, CreatedAt: time.Now(),
 	}
-	if err := store.InsertRouteToken(st, raw, rt); err != nil {
+	if err := routes.InsertRouteToken(st, raw, rt); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 	return raw

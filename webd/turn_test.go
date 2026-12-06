@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -80,9 +81,9 @@ func TestTurnSSE_JidSuffixToken(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 
-	raw := store.GenRouteToken()
-	rt := store.RouteToken{JID: "web:main/widget", OwnerFolder: "main", TargetFolder: "main"}
-	if err := store.InsertRouteToken(st, raw, rt); err != nil {
+	raw := routes.GenRouteToken()
+	rt := routes.RouteToken{JID: "web:main/widget", OwnerFolder: "main", TargetFolder: "main"}
+	if err := routes.InsertRouteToken(st, raw, rt); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func (d *dash) handleTokensFolder(w http.ResponseWriter, r *http.Request) {
@@ -28,7 +28,7 @@ func (d *dash) handleTokensFolder(w http.ResponseWriter, r *http.Request) {
 	}
 	var tableRows [][]string
 	for _, t := range tokens {
-		kind := store.RouteTokenJIDKind(t.JID)
+		kind := routes.RouteTokenJIDKind(t.JID)
 		revoke := fmt.Sprintf(
 			`<form method="post" action="/dash/tokens/%s/%s/revoke">`+
 				`<button class="btn btn-danger btn-sm" type="submit">revoke</button></form>`,
@@ -62,7 +62,7 @@ func (d *dash) handleTokensRevoke(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	hit, err := store.RevokeRouteToken(d.routdStore().AsUser(sub), jid, folder)
+	hit, err := routes.RevokeRouteToken(d.routdStore().AsUser(sub), jid, folder)
 	if err != nil || !hit {
 		http.Error(w, "revoke failed", http.StatusInternalServerError)
 		return

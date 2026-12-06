@@ -13,8 +13,8 @@ import (
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // TestSenderSchemeGuard pins the ingress sender-ownership guard added in
@@ -41,7 +41,7 @@ func TestSenderSchemeGuard(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+	if _, err := routes.PutRouteRow(db.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 

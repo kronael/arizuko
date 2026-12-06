@@ -15,9 +15,9 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // route-token surface — webd/README.md. One handler set serves both /chat/<token>/
@@ -48,20 +48,20 @@ func anonSender(r *http.Request) string {
 // onbod files an admission row for a JID no human will ever redeem — the payload
 // is lost in a queue instead of being rejected (BUGS L5). The caller still gets a
 // plain 404; the operator gets the reason.
-func (s *server) lookupRouteToken(w http.ResponseWriter, r *http.Request, token string) (store.RouteToken, bool) {
-	row, ok := store.LookupRouteToken(s.stRoutd, token)
+func (s *server) lookupRouteToken(w http.ResponseWriter, r *http.Request, token string) (routes.RouteToken, bool) {
+	row, ok := routes.LookupRouteToken(s.stRoutd, token)
 	if !ok {
 		slog.Warn("route token not found",
 			"path", r.URL.Path, "token_hash", chanlib.ShortHash(token))
 		http.Error(w, "not found", http.StatusNotFound)
-		return store.RouteToken{}, false
+		return routes.RouteToken{}, false
 	}
 	if folder := row.Folder(); !s.groupExists(folder) {
 		slog.Error("route token names a deleted folder; refusing at ingress",
 			"path", r.URL.Path, "jid", row.JID, "folder", folder,
 			"token_hash", chanlib.ShortHash(token))
 		http.Error(w, "not found", http.StatusNotFound)
-		return store.RouteToken{}, false
+		return routes.RouteToken{}, false
 	}
 	return row, true
 }
@@ -302,7 +302,7 @@ func (s *server) handleHookTokenPost(w http.ResponseWriter, r *http.Request) {
 // A token minted before the mint recorded the folder has nothing to strip. For
 // those the last segment stays the label — the same answer this function gave
 // for every token before the column existed. Returns "" for a web: token.
-func hookSender(row store.RouteToken) string {
+func hookSender(row routes.RouteToken) string {
 	rest, ok := strings.CutPrefix(row.JID, "hook:")
 	if !ok {
 		return ""

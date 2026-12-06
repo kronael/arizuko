@@ -12,8 +12,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // UnroutedChat is one held chat: no route claims it, no engagement window keeps
@@ -34,7 +34,7 @@ type UnroutedChat struct {
 // table is read up front so a store fault is an error to the caller: resolve
 // treats it as a miss, which would render as "everything is unrouted".
 func (l *Loop) UnroutedChats() ([]UnroutedChat, error) {
-	if _, err := store.RouteTable(l.db.Store); err != nil {
+	if _, err := routes.RouteTable(l.db.Store); err != nil {
 		return nil, err
 	}
 	candidates, err := l.db.inboundChatSummary()

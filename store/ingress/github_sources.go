@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // The attributes a source item carries. `source` is the coordinate.
@@ -178,7 +179,7 @@ func AddGitHubSourceInto(ctx context.Context, s *store.Store, ws *store.WriteSet
 	if err != nil {
 		return "", err
 	}
-	ids, err := store.MintRouteIDs(ctx, s, len(rows))
+	ids, err := routes.MintRouteIDs(ctx, s, len(rows))
 	if err != nil {
 		return "", err
 	}
@@ -189,7 +190,7 @@ func AddGitHubSourceInto(ctx context.Context, s *store.Store, ws *store.WriteSet
 	if err != nil {
 		return "", err
 	}
-	secret := store.GenRouteToken()
+	secret := routes.GenRouteToken()
 	sealed, err := s.StoreValue(secret)
 	if err != nil {
 		return "", err
@@ -218,7 +219,7 @@ func AddGitHubSourceInto(ctx context.Context, s *store.Store, ws *store.WriteSet
 		return "", err
 	}
 	for _, r := range rows {
-		w, werr := store.RouteCreateWrite(r, "", "")
+		w, werr := routes.RouteCreateWrite(r, "", "")
 		if werr != nil {
 			return "", werr
 		}
@@ -287,7 +288,7 @@ func removeGitHubSourceInto(ctx context.Context, s *store.Store, ws *store.Write
 func deleteRoutesMatchingInto(ctx context.Context, s *store.Store, ws *store.WriteSet, seeded []core.Route) error {
 	wanted := make(map[objstore.Key]int64, len(seeded))
 	for _, r := range seeded {
-		key, err := store.RouteKey(r)
+		key, err := routes.RouteKey(r)
 		if err != nil {
 			return err
 		}
@@ -299,7 +300,7 @@ func deleteRoutesMatchingInto(ctx context.Context, s *store.Store, ws *store.Wri
 	}
 	var writes []objstore.Write
 	for _, it := range items {
-		r, err := store.RouteFrom(it)
+		r, err := routes.RouteFrom(it)
 		if err != nil {
 			return err
 		}

@@ -44,6 +44,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -505,7 +506,7 @@ func TestSplitFederation_InboundToTurnRoundTrip(t *testing.T) {
 	if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := store.PutRouteRow(f.routdDB.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+	if _, err := routes.PutRouteRow(f.routdDB.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 
@@ -700,15 +701,15 @@ func TestSplitVsMonolithRoutingParity(t *testing.T) {
 				}
 			}
 			for _, r := range tc.routes {
-				if _, err := store.PutRouteRow(f.routdDB.Store, r); err != nil {
+				if _, err := routes.PutRouteRow(f.routdDB.Store, r); err != nil {
 					t.Fatalf("routd add route: %v", err)
 				}
-				if _, err := store.AddRoute(mono, r); err != nil {
+				if _, err := routes.AddRoute(mono, r); err != nil {
 					t.Fatalf("mono add route: %v", err)
 				}
 			}
 			monoMsg := core.Message{ChatJID: tc.chatJID, Verb: "message"}
-			monoTarget := router.ResolveRouteTarget(monoMsg, store.AllRoutes(mono)).Folder
+			monoTarget := router.ResolveRouteTarget(monoMsg, routes.AllRoutes(mono)).Folder
 			if monoTarget != tc.want {
 				t.Fatalf("monolith routed to %q, want %q", monoTarget, tc.want)
 			}

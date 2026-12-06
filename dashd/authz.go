@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func (d *dash) callerScope(r *http.Request) (auth.Policy, bool) {
@@ -64,7 +65,7 @@ func (d *dash) requireOperator(w http.ResponseWriter, r *http.Request) bool {
 // invisible to every non-operator.
 func (d *dash) jidFolder(jid string) string {
 	if strings.HasPrefix(jid, "web:") || strings.HasPrefix(jid, "hook:") {
-		target, err := store.RouteTokenTargetByJID(
+		target, err := routes.RouteTokenTargetByJID(
 			context.Background(), d.routd, jid)
 		if err != nil {
 
@@ -81,7 +82,7 @@ func (d *dash) jidFolder(jid string) string {
 	_, err := objstore.ReadConsistent(context.Background(), d.routd,
 		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			table, err = store.RouteTable(d.routdStore())
+			table, err = routes.RouteTable(d.routdStore())
 			return err
 		})
 	if err != nil {

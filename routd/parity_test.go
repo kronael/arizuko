@@ -10,9 +10,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -323,7 +323,7 @@ func TestEngagementTopicRootNormalization(t *testing.T) {
 // target lies outside its subtree — 404, not a leak (info-leak fix).
 func TestRouteGetScopeFilter(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:read:own_group"}, folder: "a"})
-	id, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "b"})
+	id, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "b"})
 	if err != nil {
 		t.Fatal(err)
 	}

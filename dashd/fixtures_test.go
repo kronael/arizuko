@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -116,7 +117,7 @@ func seedScheduledTask(t *testing.T, h objstore.Store, task core.Task) {
 // the handle every route handler is addressed by.
 func seedRoute(t *testing.T, h objstore.Store, r core.Route) int64 {
 	t.Helper()
-	id, err := store.PutRouteRow(store.NewOver(h), r)
+	id, err := routes.PutRouteRow(store.NewOver(h), r)
 	if err != nil {
 		t.Fatalf("seed route %d %s -> %s: %v", r.Seq, r.Match, r.Target, err)
 	}
@@ -126,12 +127,12 @@ func seedRoute(t *testing.T, h objstore.Store, r core.Route) int64 {
 // seedRouteToken mints one delivery credential for a jid. The raw bearer is
 // derived from the jid so two tokens in one test never collide on the digest
 // that IS their coordinate.
-func seedRouteToken(t *testing.T, h objstore.Store, tok store.RouteToken) {
+func seedRouteToken(t *testing.T, h objstore.Store, tok routes.RouteToken) {
 	t.Helper()
 	if tok.CreatedAt.IsZero() {
 		tok.CreatedAt = time.Now().UTC()
 	}
-	if err := store.InsertRouteToken(store.NewOver(h), "raw-"+tok.JID, tok); err != nil {
+	if err := routes.InsertRouteToken(store.NewOver(h), "raw-"+tok.JID, tok); err != nil {
 		t.Fatalf("seed route token %s: %v", tok.JID, err)
 	}
 }
@@ -156,7 +157,7 @@ func countGrants(t *testing.T, h objstore.Store, principal, action string) int {
 // router resolves.
 func countRoutes(t *testing.T, h objstore.Store, match func(core.Route) bool) int {
 	t.Helper()
-	routes, err := store.RouteTable(store.NewOver(h))
+	routes, err := routes.RouteTable(store.NewOver(h))
 	if err != nil {
 		t.Fatalf("read the route table: %v", err)
 	}
@@ -182,10 +183,10 @@ func countTasks(t *testing.T, h objstore.Store, match func(core.Task) bool) int 
 }
 
 // countRouteTokens counts one folder's delivery credentials whose jid matches.
-func countRouteTokens(t *testing.T, h objstore.Store, folder string, match func(store.RouteToken) bool) int {
+func countRouteTokens(t *testing.T, h objstore.Store, folder string, match func(routes.RouteToken) bool) int {
 	t.Helper()
 	n := 0
-	for _, tok := range store.ListRouteTokens(store.NewOver(h), folder) {
+	for _, tok := range routes.ListRouteTokens(store.NewOver(h), folder) {
 		if match(tok) {
 			n++
 		}

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 
 	"github.com/kronael/arizuko/audit"
 )
@@ -61,7 +62,7 @@ func TestRouteRmAudited(t *testing.T) {
 	if err := runRouteAdd(s.AsCLI("alice"), 0, "platform=telegram", "main", &out); err != nil {
 		t.Fatalf("runRouteAdd: %v", err)
 	}
-	id := store.AllRoutes(s)[0].ID
+	id := routes.AllRoutes(s)[0].ID
 	if err := runRouteRm(s.AsCLI("bob"), id, &out); err != nil {
 		t.Fatalf("runRouteRm: %v", err)
 	}

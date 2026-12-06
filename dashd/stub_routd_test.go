@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -185,7 +186,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 
 	mux.HandleFunc("GET /v1/routes", func(w http.ResponseWriter, _ *http.Request) {
 		// RouteTable is `ORDER BY seq, id` — precedence, then write order.
-		out, err := store.RouteTable(store.NewOver(db))
+		out, err := routes.RouteTable(store.NewOver(db))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -202,7 +203,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	// routd's loop calls at its route-table step — so the stub cannot list a
 	// chat the real reader would not.
 	mux.HandleFunc("GET /v1/routing/unrouted", func(w http.ResponseWriter, r *http.Request) {
-		routes, err := store.RouteTable(store.NewOver(db))
+		routes, err := routes.RouteTable(store.NewOver(db))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

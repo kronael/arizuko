@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -67,7 +68,7 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	if !gate.fired || db.GroupExists("a") || ok {
 		t.Fatalf("late admission state: %+v exists=%v", tc, ok)
 	}
-	if routes, err := store.RouteTable(db.Store); err != nil || len(routes) != 0 {
+	if routes, err := routes.RouteTable(db.Store); err != nil || len(routes) != 0 {
 		t.Fatalf("routes after deletion: %+v err=%v", routes, err)
 	}
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a"}); err != nil {

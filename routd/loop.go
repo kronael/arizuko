@@ -16,9 +16,9 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -574,7 +574,7 @@ func (l *Loop) resolveRows(chatJID string, rows []core.Message) []resolution {
 	routesOK := false
 	if !isDirect {
 		var err error
-		table, err = store.RouteTable(l.db.Store)
+		table, err = routes.RouteTable(l.db.Store)
 		if err != nil {
 
 			slog.Error("resolve: route table read failed; message dropped as route-miss",

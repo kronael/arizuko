@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // list reuses resreg.ActionList so it stays read-only (no tx); add/set/delete
@@ -71,11 +72,11 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 		if id == 0 {
 			return false, resreg.Errorf(http.StatusBadRequest, "id required")
 		}
-		route, found, version, err := store.RouteByIDVersion(s.db.Store, id)
+		route, found, version, err := routes.RouteByIDVersion(s.db.Store, id)
 		if err == nil && !found {
 			return false, resreg.Errorf(http.StatusNotFound, "route not found: %d", id)
 		}
-		if errors.Is(err, store.ErrRouteIDAmbiguous) {
+		if errors.Is(err, routes.ErrRouteIDAmbiguous) {
 			return false, resreg.Errorf(http.StatusConflict, "%v", err)
 		}
 		if err != nil {
@@ -91,7 +92,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 		var existing []core.Route
 		version, err := objstore.ReadConsistent(context.Background(), s.db.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			existing, err = store.RouteTable(s.db.Store)
+			existing, err = routes.RouteTable(s.db.Store)
 			return err
 		})
 		if err != nil {
@@ -119,7 +120,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 	folder := x.Caller.Folder
 	switch x.Action {
 	case resreg.ActionList:
-		rows, err := store.RouteTable(s.db.Store)
+		rows, err := routes.RouteTable(s.db.Store)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "store_error")
 		}
@@ -156,8 +157,8 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		raced := resreg.Errorf(http.StatusConflict,
 			"route seq=%d target=%q match=%q was created under this call; ask again for its id",
 			route.Seq, route.Target, route.Match)
-		rid, err := store.PutRouteInto(ctx, s.db.Store, x.Writes, route, x.Caller.Sub, resources.RoutesMCPNames[routesActionAdd], raced)
-		if errors.Is(err, store.ErrWebJIDRouted) {
+		rid, err := routes.PutRouteInto(ctx, s.db.Store, x.Writes, route, x.Caller.Sub, resources.RoutesMCPNames[routesActionAdd], raced)
+		if errors.Is(err, routes.ErrWebJIDRouted) {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		if err != nil {
@@ -188,7 +189,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		}
 		// Invariant 2: if the live table holds a seq-0 route at this folder, the
 		// replacement must keep one.
-		existing, err := store.RouteTable(s.db.Store)
+		existing, err := routes.RouteTable(s.db.Store)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -211,8 +212,8 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 				return nil, resreg.Errorf(http.StatusForbidden, "cannot delete own default route")
 			}
 		}
-		if err := store.ReplaceFolderRoutesInto(ctx, s.db.Store, x.Writes, folder, rows, x.Caller.Sub, resources.RoutesMCPNames[routesActionSet]); err != nil {
-			if errors.Is(err, store.ErrWebJIDRouted) {
+		if err := routes.ReplaceFolderRoutesInto(ctx, s.db.Store, x.Writes, folder, rows, x.Caller.Sub, resources.RoutesMCPNames[routesActionSet]); err != nil {
+			if errors.Is(err, routes.ErrWebJIDRouted) {
 				return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 			}
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
@@ -232,7 +233,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		// An ambiguous id is a CONFLICT the caller can act on, and it carries both
 		// coordinates: masked as store_error it is the silence L364 was filed
 		// against, and the store refuses the delete either way.
-		if errors.Is(err, store.ErrRouteIDAmbiguous) {
+		if errors.Is(err, routes.ErrRouteIDAmbiguous) {
 			return nil, resreg.Errorf(http.StatusConflict, "%v", err)
 		}
 		if err != nil {
@@ -248,7 +249,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 			return nil, err
 		}
 		notFound := resreg.Errorf(http.StatusNotFound, "route not found: %d", rid)
-		gone, err := store.DeleteRouteInto(ctx, s.db.Store, x.Writes, rid, notFound)
+		gone, err := routes.DeleteRouteInto(ctx, s.db.Store, x.Writes, rid, notFound)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

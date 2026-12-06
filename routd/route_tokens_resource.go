@@ -26,9 +26,9 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // list reuses resreg.ActionList so it stays read-only (no tx); the rest are
@@ -92,8 +92,8 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		raw, err := store.MintRouteTokenInto(ctx, s.db.Store, x.Writes, jid, folder, target, strings.TrimSpace(x.Args.Str("context")))
-		if errors.Is(err, store.ErrRouteTokenTargetTaken) {
+		raw, err := routes.MintRouteTokenInto(ctx, s.db.Store, x.Writes, jid, folder, target, strings.TrimSpace(x.Args.Str("context")))
+		if errors.Is(err, routes.ErrRouteTokenTargetTaken) {
 			return nil, resreg.Errorf(http.StatusConflict, "%v", err)
 		}
 		if err != nil {
@@ -141,7 +141,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		}
 		// DELETE scoped to owner_folder = the caller's folder: a cross-folder
 		// JID matches zero rows, never another folder's token.
-		deleted, err := store.RevokeRouteTokenInto(ctx, s.db.Store, x.Writes, jid, folder)
+		deleted, err := routes.RevokeRouteTokenInto(ctx, s.db.Store, x.Writes, jid, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -195,11 +195,11 @@ func pairingTargetFolder(db *DB, jid string) (string, error) {
 	if jid == "" {
 		return "", resreg.Errorf(http.StatusBadRequest, "jid required")
 	}
-	if store.RouteTokenJIDKind(jid) != "" || strings.HasPrefix(jid, "anon:") {
+	if routes.RouteTokenJIDKind(jid) != "" || strings.HasPrefix(jid, "anon:") {
 		return "", resreg.Errorf(http.StatusBadRequest,
 			"%s is an ingress surface, not a channel identity — pair the person's platform identity", jid)
 	}
-	target := store.DefaultFolderForJID(db.Store, jid)
+	target := routes.DefaultFolderForJID(db.Store, jid)
 	if target == "" {
 		return "", resreg.Errorf(http.StatusForbidden,
 			"forbidden: chat %s has no route in this instance", jid)

@@ -18,13 +18,13 @@ import (
 // asks a different question. The key is <file>:<declaration>.
 var schemeLiteralKeepers = map[string]string{
 	// scheme tests: "which surface is this JID?", never "which folder?"
-	"dashd/authz.go:jidFolder":                "decides whether a token lookup applies; the folder is then READ from the row, JidFolder last",
-	"routd/dispatch.go:processChat":           "a web chat ignores the route's pinned topic; no folder is derived",
-	"routd/server.go:isChannelJID":            "exempts web:/hook: from the channel ingress-ownership check",
-	"store/route_tokens.go:RouteTokenJIDKind": "classifies a token row by surface (chat|hook)",
-	"webd/ratelimit.go:ceiling":               "picks the hook vs web rate cap",
+	"dashd/authz.go:jidFolder":                       "decides whether a token lookup applies; the folder is then READ from the row, JidFolder last",
+	"routd/dispatch.go:processChat":                  "a web chat ignores the route's pinned topic; no folder is derived",
+	"routd/server.go:isChannelJID":                   "exempts web:/hook: from the channel ingress-ownership check",
+	"store/routes/route_tokens.go:RouteTokenJIDKind": "classifies a token row by surface (chat|hook)",
+	"webd/ratelimit.go:ceiling":                      "picks the hook vs web rate cap",
 	// the routing grammar: a chat_jid=web:* PATTERN in a route rule, not a JID
-	"store/routes.go:MatchesWebJID": "refuses a route rule whose chat_jid pattern names a web chat (BUGS L57)",
+	"store/routes/routes.go:MatchesWebJID": "refuses a route rule whose chat_jid pattern names a web chat (BUGS L57)",
 	// the guarded last resort for a token minted before target_folder existed: web: only (BUGS L4), and JidFolder would widen it to hook:
 	"routd/server.go:ownsJID": "reads the mint's target first; the web: grammar is the last resort and stays narrow",
 	"ipc/ipc.go:authorizeJID": "reads the mint's target first; the web: grammar is the last resort and stays narrow",

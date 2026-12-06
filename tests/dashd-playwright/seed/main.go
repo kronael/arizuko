@@ -31,6 +31,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func main() {
@@ -94,7 +95,7 @@ func main() {
 	// would report an empty page as a product bug.
 	rst := store.NewOver(rdb.Obj())
 
-	if _, err := store.PutRouteRow(rst, core.Route{
+	if _, err := routes.PutRouteRow(rst, core.Route{
 		Seq: 0, Match: "chat_jid=telegram:user/seed", Target: "inbox",
 	}); err != nil {
 		log.Fatalf("seed: insert route: %v", err)
@@ -130,7 +131,7 @@ func main() {
 	// through the import path rather than minting a token nothing reads back:
 	// the page lists and revokes by owner folder, and InsertRouteToken would add
 	// an audit row this fixture never had.
-	if _, err := store.ImportRouteTokens(context.Background(), rst, []store.ArchiveRouteTokenRow{{
+	if _, err := routes.ImportRouteTokens(context.Background(), rst, []routes.ArchiveRouteTokenRow{{
 		TokenHash:   "seed-token-hash-32-bytes-padding",
 		JID:         "web:inbox",
 		OwnerFolder: "inbox",

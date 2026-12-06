@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -140,7 +141,7 @@ func TestGitHubSource_AddListSecretRemove(t *testing.T) {
 	if other, _ := ListGitHubSources(s, "other"); len(other) != 0 {
 		t.Fatalf("list other = %+v", other)
 	}
-	rows := store.AllRoutes(s)
+	rows := routes.AllRoutes(s)
 	if len(rows) != 8 {
 		t.Fatalf("seeded routes = %d, want 8: %+v", len(rows), rows)
 	}
@@ -154,7 +155,7 @@ func TestGitHubSource_AddListSecretRemove(t *testing.T) {
 	if err != nil || !hit {
 		t.Fatalf("revoke = %v, %v", hit, err)
 	}
-	if left := store.AllRoutes(s); len(left) != 0 {
+	if left := routes.AllRoutes(s); len(left) != 0 {
 		t.Fatalf("routes left after revoke: %+v", left)
 	}
 	if _, ok, _ := GitHubSourceSecret(s, "org/kronael"); ok {
@@ -213,7 +214,7 @@ func TestGitHubSourceRemoveKeepsOtherTargets(t *testing.T) {
 	if _, ok, err := GitHubSourceSecret(s, "app/two"); err != nil || !ok {
 		t.Fatalf("other source missing: ok=%v err=%v", ok, err)
 	}
-	rows := store.AllRoutes(s)
+	rows := routes.AllRoutes(s)
 	want, err := GitHubSourceRoutes("app/two", "other/sub")
 	if err != nil {
 		t.Fatal(err)
@@ -244,7 +245,7 @@ func TestGitHubSourceRemoveRefusesStaleBatch(t *testing.T) {
 	if _, err := AddGitHubSource(s, GitHubSource{Source: "app/one", OwnerFolder: "other"}, "other"); err != nil {
 		t.Fatal(err)
 	}
-	before := store.AllRoutes(s)
+	before := routes.AllRoutes(s)
 	if err := s.Apply(ctx, stale); !errors.Is(err, objstore.ErrScopeMoved) {
 		t.Fatalf("stale removal = %v, want scope moved", err)
 	}
@@ -252,7 +253,7 @@ func TestGitHubSourceRemoveRefusesStaleBatch(t *testing.T) {
 	if err != nil || len(sources) != 1 || sources[0].Source != "app/one" {
 		t.Fatalf("new owner's source = %+v, %v", sources, err)
 	}
-	if after := store.AllRoutes(s); !reflect.DeepEqual(after, before) {
+	if after := routes.AllRoutes(s); !reflect.DeepEqual(after, before) {
 		t.Fatalf("routes changed: before %+v, after %+v", before, after)
 	}
 }
@@ -279,7 +280,7 @@ func TestGitHubSourceRemoveLegacyKeepsSourceAndRoutes(t *testing.T) {
 	if _, ok, err := GitHubSourceSecret(s, "app/one"); err != nil || !ok {
 		t.Fatalf("legacy source missing: %v, %v", ok, err)
 	}
-	if rows := store.AllRoutes(s); len(rows) != 16 {
+	if rows := routes.AllRoutes(s); len(rows) != 16 {
 		t.Fatalf("routes after refused removal = %+v", rows)
 	}
 }
@@ -290,7 +291,7 @@ func TestGitHubSourceRemoveKeepsExistingAndReplacedRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	existingID, err := store.AddRoute(s, seeded[0])
+	existingID, err := routes.AddRoute(s, seeded[0])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +299,7 @@ func TestGitHubSourceRemoveKeepsExistingAndReplacedRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var replaced core.Route
-	for _, route := range store.AllRoutes(s) {
+	for _, route := range routes.AllRoutes(s) {
 		if route.Match == seeded[1].Match {
 			replaced = route
 		}
@@ -306,15 +307,15 @@ func TestGitHubSourceRemoveKeepsExistingAndReplacedRoutes(t *testing.T) {
 	if replaced.ID == 0 {
 		t.Fatal("seeded route missing")
 	}
-	if _, err := store.DeleteRoute(s, replaced.ID, ""); err != nil {
+	if _, err := routes.DeleteRoute(s, replaced.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	replacementID, err := store.AddRoute(s, seeded[1])
+	replacementID, err := routes.AddRoute(s, seeded[1])
 	if err != nil {
 		t.Fatal(err)
 	}
 	var edited core.Route
-	for _, route := range store.AllRoutes(s) {
+	for _, route := range routes.AllRoutes(s) {
 		if route.Match == seeded[2].Match {
 			edited = route
 		}
@@ -323,13 +324,13 @@ func TestGitHubSourceRemoveKeepsExistingAndReplacedRoutes(t *testing.T) {
 		t.Fatal("route to edit missing")
 	}
 	edited.Target = "other#{jid}"
-	if _, err := store.UpdateRoute(s, edited.ID, edited, ""); err != nil {
+	if _, err := routes.UpdateRoute(s, edited.ID, edited, ""); err != nil {
 		t.Fatal(err)
 	}
 	if hit, err := RemoveGitHubSource(s, "app/one", "eng"); err != nil || !hit {
 		t.Fatalf("remove = %v, %v", hit, err)
 	}
-	rows := store.AllRoutes(s)
+	rows := routes.AllRoutes(s)
 	if len(rows) != 3 {
 		t.Fatalf("remaining routes = %+v", rows)
 	}
@@ -347,7 +348,7 @@ func TestGitHubSourceRemoveRejectsTargetOutsideOwner(t *testing.T) {
 	if hit, err := RemoveGitHubSource(s, "app/one", "eng"); err == nil || hit {
 		t.Fatalf("remove outside target = %v, %v; want error", hit, err)
 	}
-	if rows := store.AllRoutes(s); len(rows) != 8 {
+	if rows := routes.AllRoutes(s); len(rows) != 8 {
 		t.Fatalf("routes after refused removal = %+v", rows)
 	}
 }

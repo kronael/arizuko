@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // erroredDB opens a routd DB, routes each chat to its folder and flags it
@@ -19,7 +19,7 @@ func erroredDB(t *testing.T, folders map[string]string) *DB {
 	t.Cleanup(func() { db.Close() })
 	seq := 1
 	for jid, folder := range folders {
-		if _, err := store.PutRouteRow(db.Store, core.Route{Seq: seq, Match: "chat_jid=" + jid, Target: folder}); err != nil {
+		if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: seq, Match: "chat_jid=" + jid, Target: folder}); err != nil {
 			t.Fatal(err)
 		}
 		seq++

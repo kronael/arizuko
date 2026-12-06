@@ -2,7 +2,7 @@ package ingress
 
 import (
 	"errors"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/storetest"
 	"strings"
 	"testing"
@@ -111,7 +111,7 @@ func TestGDriveFile_AddListRemove(t *testing.T) {
 	if other, _ := ListGDriveFiles(s, "other"); len(other) != 0 {
 		t.Fatalf("list other = %+v", other)
 	}
-	rows := store.AllRoutes(s)
+	rows := routes.AllRoutes(s)
 	if len(rows) != 4 {
 		t.Fatalf("seeded routes = %d, want 4: %+v", len(rows), rows)
 	}
@@ -124,13 +124,13 @@ func TestGDriveFile_AddListRemove(t *testing.T) {
 	if err := AddGDriveFile(s, f); !errors.Is(err, ErrGDriveFileExists) {
 		t.Fatalf("duplicate bind err = %v", err)
 	}
-	if left := store.AllRoutes(s); len(left) != 4 {
+	if left := routes.AllRoutes(s); len(left) != 4 {
 		t.Fatalf("a refused bind changed the routes: %+v", left)
 	}
 	if hit, err := RemoveGDriveFile(s, "fileA", "other"); hit || err != nil {
 		t.Fatalf("cross-folder revoke = %v, %v", hit, err)
 	}
-	if left := store.AllRoutes(s); len(left) != 4 {
+	if left := routes.AllRoutes(s); len(left) != 4 {
 		t.Fatalf("a cross-folder revoke removed routes: %+v", left)
 	}
 	if hit, err := RemoveGDriveFile(s, "nobody", "eng"); hit || err != nil {
@@ -140,7 +140,7 @@ func TestGDriveFile_AddListRemove(t *testing.T) {
 	if err != nil || !hit {
 		t.Fatalf("revoke = %v, %v", hit, err)
 	}
-	if left := store.AllRoutes(s); len(left) != 0 {
+	if left := routes.AllRoutes(s); len(left) != 0 {
 		t.Fatalf("routes left after revoke: %+v", left)
 	}
 	if left, _ := ListGDriveFiles(s, ""); len(left) != 0 {
@@ -160,7 +160,7 @@ func TestGDriveFile_RevokeKeepsAnotherFilesRoutes(t *testing.T) {
 	if hit, err := RemoveGDriveFile(s, "fileA", "eng"); err != nil || !hit {
 		t.Fatalf("revoke = %v, %v", hit, err)
 	}
-	rows := store.AllRoutes(s)
+	rows := routes.AllRoutes(s)
 	if len(rows) != 4 {
 		t.Fatalf("routes = %d, want fileB's 4: %+v", len(rows), rows)
 	}
@@ -186,7 +186,7 @@ func TestGDriveFile_AddRefusesWhatCannotRender(t *testing.T) {
 	if all, _ := ListGDriveFiles(s, ""); len(all) != 0 {
 		t.Fatalf("a refused bind left a file: %+v", all)
 	}
-	if rows := store.AllRoutes(s); len(rows) != 0 {
+	if rows := routes.AllRoutes(s); len(rows) != 0 {
 		t.Fatalf("a refused bind left routes: %+v", rows)
 	}
 }

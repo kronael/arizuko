@@ -171,7 +171,7 @@ func TestCreateWorldRouteCarriesAttribution(t *testing.T) {
 // TestInviteRedemptionRoutesOnlyTheJIDItConcerns is the blast-radius regression.
 // bob holds TWO paired chats: one already routed into a world he keeps, one not.
 // The pre-step-7 loop wrote a seq-0 row for BOTH at the invite's target, and a
-// seq-0 row outranks the seq-5 route the first chat already had (store/routes.go
+// seq-0 row outranks the seq-5 route the first chat already had (store/routes/routes.go
 // orders `seq ASC, id ASC`), so redeeming an invite silently moved a chat bob
 // never mentioned into a world he had only just been invited to.
 func TestInviteRedemptionRoutesOnlyTheJIDItConcerns(t *testing.T) {

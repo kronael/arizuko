@@ -11,9 +11,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -630,7 +630,7 @@ func TestDelegateToMissingFolderFailsLoudly(t *testing.T) {
 	if db.GroupExists("root/ghost") {
 		t.Fatal("delegation auto-created a group; groups are created explicitly")
 	}
-	if routes, _ := store.RouteTable(db.Store); len(routes) != 0 {
+	if routes, _ := routes.RouteTable(db.Store); len(routes) != 0 {
 		t.Fatalf("delegation added routes for a missing folder: %+v", routes)
 	}
 	if msgs, _ := messages.MessagesSince(db.Store, "root/ghost", time.Time{}); len(msgs) != 0 {
@@ -653,7 +653,7 @@ func TestDelegateToExistingChildStillWorks(t *testing.T) {
 	loop.deliver = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "rhias"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "rhias/nemo"})
-	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "room=" + core.JidRoom("tg:555"), Target: "rhias/nemo"}); err != nil {
+	if _, err := routes.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "room=" + core.JidRoom("tg:555"), Target: "rhias/nemo"}); err != nil {
 		t.Fatal(err)
 	}
 

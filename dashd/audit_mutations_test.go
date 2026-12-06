@@ -11,7 +11,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func auditActor(t *testing.T, d *dash, action string) string {
@@ -119,7 +119,7 @@ func TestRouteTokenMint_NotInCockpit(t *testing.T) {
 	if w.Code == http.StatusOK {
 		t.Fatalf("POST /dash/tokens/{folder}/ returned 200 — the mint route is back")
 	}
-	n, err := store.CountRouteTokens(t.Context(), d.routdStore())
+	n, err := routes.CountRouteTokens(t.Context(), d.routdStore())
 	if err != nil {
 		t.Fatalf("count the route tokens: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestRouteTokenMint_NotInCockpit(t *testing.T) {
 
 func TestRouteTokenRevoke_Audited(t *testing.T) {
 	d, routd := splitAdminDash(t, "alice@x")
-	seedRouteToken(t, routd, store.RouteToken{
+	seedRouteToken(t, routd, routes.RouteToken{
 		JID: "web:team", OwnerFolder: "team", TargetFolder: "team",
 	})
 	mux := newMux(d)

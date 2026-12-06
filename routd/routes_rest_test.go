@@ -23,9 +23,9 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func TestRESTRouteGitHubIngressDenied(t *testing.T) {
@@ -75,7 +75,7 @@ func TestRESTRouteGitHubOperator(t *testing.T) {
 func TestRESTRouteGitHubReplacementDenied(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
-	id, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
+	id, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestRESTRouteReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 	for _, folder := range []string{"alice", "bob"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	}
-	id, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=github", Target: "bob"})
+	id, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=github", Target: "bob"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestRESTRouteParity(t *testing.T) {
 	if err := json.Unmarshal(r.Body.Bytes(), &added); err != nil || added.ID == 0 {
 		t.Fatalf("POST add body = %s want {id:N}", r.Body.String())
 	}
-	if rows, _ := store.RouteTable(db.Store); len(rows) != 1 || rows[0].Target != "hq" {
+	if rows, _ := routes.RouteTable(db.Store); len(rows) != 1 || rows[0].Target != "hq" {
 		t.Fatalf("REST add row = %+v want one hq route", rows)
 	}
 
@@ -165,7 +165,7 @@ func TestRESTRouteParity(t *testing.T) {
 	if d.Code != 200 {
 		t.Fatalf("DELETE = %d want 200 body=%s", d.Code, d.Body.String())
 	}
-	if rows, _ := store.RouteTable(db.Store); len(rows) != 0 {
+	if rows, _ := routes.RouteTable(db.Store); len(rows) != 0 {
 		t.Fatalf("DELETE left rows: %+v", rows)
 	}
 	if d2 := doJSON(t, h, "DELETE", "/v1/routes/"+strconv.FormatInt(added.ID, 10), "", nil); d2.Code != 404 {
@@ -197,7 +197,7 @@ func TestRESTRouteTier0TenantContainment(t *testing.T) {
 		}
 	}
 	// delete of a sibling's route (id resolves to target bob) → 403, still present.
-	sibID, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "m", Target: "bob"})
+	sibID, err := routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "m", Target: "bob"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,9 +219,9 @@ func TestRESTRouteListScoping(t *testing.T) {
 		for _, f := range []string{"alice", "alice/sub", "bob"} {
 			_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 		}
-		_, _ = store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "m", Target: "alice"})
-		_, _ = store.PutRouteRow(db.Store, core.Route{Seq: 2, Match: "m", Target: "alice/sub"})
-		_, _ = store.PutRouteRow(db.Store, core.Route{Seq: 3, Match: "m", Target: "bob"})
+		_, _ = routes.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "m", Target: "alice"})
+		_, _ = routes.PutRouteRow(db.Store, core.Route{Seq: 2, Match: "m", Target: "alice/sub"})
+		_, _ = routes.PutRouteRow(db.Store, core.Route{Seq: 3, Match: "m", Target: "bob"})
 	}
 
 	// tier-0 tenant "alice": only its own subtree, never bob's.
@@ -248,7 +248,7 @@ func TestRESTRouteSelfDefaultGuard(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
-	defID, err := store.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "room=hq", Target: "hq"})
+	defID, err := routes.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "room=hq", Target: "hq"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -330,7 +330,7 @@ func TestRESTRouteTier2OperatorOwnSubtree(t *testing.T) {
 
 func mustRoutes(t *testing.T, db *DB) []core.Route {
 	t.Helper()
-	rows, err := store.RouteTable(db.Store)
+	rows, err := routes.RouteTable(db.Store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,12 +371,12 @@ func TestRouteByIDAmbiguity_IsAConflictAndNotAnArbitraryRow(t *testing.T) {
 		{ID: 37, Seq: 1, Target: "hq", Match: "room=group/1"},
 		{ID: 37, Seq: 31, Target: "hq?observe", Match: "room=group/2"},
 	} {
-		if _, err := store.PutRouteRow(db.Store, r); err != nil {
+		if _, err := routes.PutRouteRow(db.Store, r); err != nil {
 			t.Fatalf("seed %q: %v", r.Target, err)
 		}
 	}
 
-	if _, err := db.GetRoute(37); !errors.Is(err, store.ErrRouteIDAmbiguous) {
+	if _, err := db.GetRoute(37); !errors.Is(err, routes.ErrRouteIDAmbiguous) {
 		t.Fatalf("GetRoute(37) err = %v, want store.ErrRouteIDAmbiguous: a first match "+
 			"hands the authz check an arbitrary rule", err)
 	}
@@ -404,7 +404,7 @@ func TestRESTRoutesRejectInvalidTargets(t *testing.T) {
 			t.Errorf("accepted %q: %d", target, r.Code)
 		}
 	}
-	if rows, err := store.RouteTable(db.Store); err != nil || len(rows) != 0 {
+	if rows, err := routes.RouteTable(db.Store); err != nil || len(rows) != 0 {
 		t.Fatalf("routes = %+v, %v", rows, err)
 	}
 }
@@ -412,7 +412,7 @@ func TestRESTRoutesRejectInvalidTargets(t *testing.T) {
 func TestRESTRouteGetDecoratedTarget(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read:own_group"}, folder: "alice"})
 	for i, target := range []string{"alice", "alice?observe", "alice#topic", "bob?observe"} {
-		id, err := store.PutRouteRow(db.Store, core.Route{Seq: i + 1, Match: "room=" + strconv.Itoa(i), Target: target})
+		id, err := routes.PutRouteRow(db.Store, core.Route{Seq: i + 1, Match: "room=" + strconv.Itoa(i), Target: target})
 		if err != nil {
 			t.Fatal(err)
 		}

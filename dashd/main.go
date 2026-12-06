@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -1016,7 +1017,7 @@ func (d *dash) handleGroups(w http.ResponseWriter, r *http.Request) {
 const routesPanelSize = 200
 
 func (d *dash) writeGroupRoutes(w http.ResponseWriter, folder string) {
-	routes, err := store.ListRoutes(d.routdStore(), folder, false)
+	routes, err := routes.ListRoutes(d.routdStore(), folder, false)
 	if err != nil {
 		slog.Warn("groups: routes query", "err", err, "folder", folder)
 		_, _ = fmt.Fprint(w, htmlBanner("err", "routes error: "+err.Error()))

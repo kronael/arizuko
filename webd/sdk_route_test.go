@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/compose"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // webd advertises the browser SDK's URL in /config, and proxyd decides whether
@@ -17,8 +17,8 @@ import (
 func TestAdvertisedSDKPathHasAProxydRoute(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "web:main", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)

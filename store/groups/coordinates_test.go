@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -47,7 +48,7 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 		requireSeparatorRefusal(t, AddNetworkRule(s, bad, "example.com", "test"))
 	})
 	t.Run("routes", func(t *testing.T) {
-		_, err := store.PutRouteRow(s, core.Route{Seq: 0, Target: bad, Match: "*"})
+		_, err := routes.PutRouteRow(s, core.Route{Seq: 0, Target: bad, Match: "*"})
 		requireSeparatorRefusal(t, err)
 	})
 	t.Run("secrets", func(t *testing.T) {
@@ -238,7 +239,7 @@ func requireSeparatorRefusal(t *testing.T, err error) {
 func TestRouteSeqSortsNumerically(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, seq := range []int{100, 2, 10, 0} {
-		if _, err := store.PutRouteRow(s, core.Route{Seq: seq, Target: "main", Match: "s"}); err != nil {
+		if _, err := routes.PutRouteRow(s, core.Route{Seq: seq, Target: "main", Match: "s"}); err != nil {
 			t.Fatalf("seed seq %d: %v", seq, err)
 		}
 	}
@@ -283,7 +284,7 @@ func TestRouteSeqRefusesWhatItCannotOrder(t *testing.T) {
 		{"wider than the padding", 12345678901, "wider than the 10 digits"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := store.PutRouteRow(storetest.OpenMem(t), core.Route{Seq: tc.seq, Target: "main", Match: "s"})
+			_, err := routes.PutRouteRow(storetest.OpenMem(t), core.Route{Seq: tc.seq, Target: "main", Match: "s"})
 			if err == nil {
 				t.Fatal("the write rendered a seq that does not sort in numeric order")
 			}

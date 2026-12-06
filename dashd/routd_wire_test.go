@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -33,8 +34,8 @@ func realRoutd(t *testing.T, db objstore.Store) string {
 func TestReadersDecodeRoutdsOwnAnswer(t *testing.T) {
 	db := routdDB(t)
 	seedFolder(t, db, "team")
-	seedRouteToken(t, db, store.RouteToken{JID: "web:team", OwnerFolder: "team", TargetFolder: "team"})
-	seedRouteToken(t, db, store.RouteToken{JID: "web:other", OwnerFolder: "other", TargetFolder: "other"})
+	seedRouteToken(t, db, routes.RouteToken{JID: "web:team", OwnerFolder: "team", TargetFolder: "team"})
+	seedRouteToken(t, db, routes.RouteToken{JID: "web:other", OwnerFolder: "other", TargetFolder: "other"})
 	seedScheduledTask(t, db, core.Task{ID: "t-1", Owner: "team", ChatJID: "web:team",
 		Prompt: "p", Cron: "0 9 * * *", Status: core.TaskActive})
 	if err := tasks.RecordTaskRun(store.NewOver(db), tasks.TaskRunLog{

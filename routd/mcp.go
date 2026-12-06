@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
@@ -272,7 +273,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 		}
 	}
 	match := groupRouteMatch(jid)
-	if _, err := store.PutRouteRow(s.db.Store, core.Route{Seq: 0, Match: match, Target: g.Folder}); err != nil {
+	if _, err := routes.PutRouteRow(s.db.Store, core.Route{Seq: 0, Match: match, Target: g.Folder}); err != nil {
 		if !existed {
 			// A rollback that ALSO fails leaves the orphan this rollback exists
 			// to prevent, and the next register sees existed==true; the caller
@@ -543,9 +544,9 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		// scoped and propagates the error: unscoped let inspect see other
 		// groups' routes and hid a DB error as an empty list (BUGS A3).
 		ListRoutes: func(folder string, isRoot bool) ([]core.Route, error) {
-			return store.ListRoutes(s.db.Store, folder, isRoot)
+			return routes.ListRoutes(s.db.Store, folder, isRoot)
 		},
-		DefaultFolderForJID: func(jid string) string { return store.DefaultFolderForJID(s.db.Store, jid) },
+		DefaultFolderForJID: func(jid string) string { return routes.DefaultFolderForJID(s.db.Store, jid) },
 		RouteTokenTarget:    s.db.RouteTokenTarget,
 		JIDRoutedToFolder: func(jid, folder string) bool {
 			if folder == t.folder && jid != "" && jid == discordThreadJID(t.chatJID, t.topic) {

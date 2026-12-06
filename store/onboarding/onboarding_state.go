@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 func MigrateOnboardingIndexes(ctx context.Context, s *store.Store) error {
@@ -195,7 +196,7 @@ func QueuePairingGreeting(ctx context.Context, s *store.Store, id, jid, sender s
 	if err != nil {
 		return err
 	}
-	minted, err := time.Parse(time.RFC3339Nano, credential.Attrs[store.AttrTokCreatedAt])
+	minted, err := time.Parse(time.RFC3339Nano, credential.Attrs[routes.AttrTokCreatedAt])
 	if err != nil {
 		return err
 	}

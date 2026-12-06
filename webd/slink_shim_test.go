@@ -3,13 +3,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/kronael/arizuko/store/routes"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
-
-	"github.com/kronael/arizuko/store"
 )
 
 // The /slink/ shim must preserve the method and be readable cross-origin.
@@ -19,8 +18,8 @@ import (
 func TestSlinkShimPreservesPOSTAndCarriesCORS(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "web:main", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -58,8 +57,8 @@ func TestSlinkShimPreservesPOSTAndCarriesCORS(t *testing.T) {
 func TestSlinkShimSendSurvivesTheHop(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	raw := store.GenRouteToken()
-	if err := store.InsertRouteToken(st, raw, store.RouteToken{
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{
 		JID: "web:main", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)

@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // serveMembershipMCP stands up the agent socket with the unpair seam mounted.
@@ -34,7 +35,7 @@ func unpairFixture(t *testing.T) *DB {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
+	if _, err := routes.PutRouteRow(db.Store, core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	st := store.NewOver(db.Obj())

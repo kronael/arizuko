@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -399,7 +400,7 @@ func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
 	// A token whose mint recorded no target: the shape every row carried before
 	// the mint started recording one, and the shape the JID grammar has to answer
 	// for.
-	if err := store.InsertRouteToken(db.Store, store.GenRouteToken(), store.RouteToken{
+	if err := routes.InsertRouteToken(db.Store, routes.GenRouteToken(), routes.RouteToken{
 		JID: "hook:acme/github", OwnerFolder: "acme",
 	}); err != nil {
 		t.Fatalf("seed a token with no recorded target: %v", err)
@@ -525,7 +526,7 @@ func doSetRoutes(t *testing.T, db *DB, rows []core.Route) {
 	t.Helper()
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	if err := store.ReplaceFolderRoutesInto(ctx, db.Store, ws, "", rows, "test", "test"); err != nil {
+	if err := routes.ReplaceFolderRoutesInto(ctx, db.Store, ws, "", rows, "test", "test"); err != nil {
 		t.Fatalf("set routes: %v", err)
 	}
 	if err := db.Apply(ctx, ws); err != nil {

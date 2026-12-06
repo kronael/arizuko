@@ -8,8 +8,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/routes"
 )
 
 // drainInbound appends the chat's accepted messages in the order routd
@@ -20,7 +20,7 @@ func (l *Loop) drainInbound(chatJID string) error {
 	if err != nil || len(rows) == 0 {
 		return err
 	}
-	routes, err := store.RouteTable(l.db.Store)
+	routes, err := routes.RouteTable(l.db.Store)
 	if err != nil {
 		return err
 	}

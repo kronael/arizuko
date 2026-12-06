@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -27,7 +28,7 @@ func TestFeature_DashdAdminPlane(t *testing.T) {
 		if rec.StatusCode != 200 && rec.StatusCode != 201 {
 			t.Fatalf("route create = %d, want 2xx", rec.StatusCode)
 		}
-		routes, err := store.RouteTable(f.routdDB.Store)
+		routes, err := routes.RouteTable(f.routdDB.Store)
 		if err != nil {
 			t.Fatal(err)
 		}
