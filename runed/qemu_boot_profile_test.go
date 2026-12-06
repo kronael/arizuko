@@ -199,7 +199,7 @@ func (c *bootCapture) dump(t *testing.T) {
 }
 
 func TestBootProfileArgs(t *testing.T) {
-	args := qemuArgs(qemuSpec{SMP: 2, Mem: "2G"})
+	args := qemuArgs(qemuSpec{SMP: 2, Mem: "1G"})
 	for _, mode := range []string{"trace", "microvm-trace"} {
 		variants, err := bootVariants(mode)
 		if err != nil {
@@ -254,7 +254,7 @@ func TestBootProfileArgs(t *testing.T) {
 }
 
 func TestBootVariantsRenderDifferentArguments(t *testing.T) {
-	args := qemuArgs(qemuSpec{SMP: 2, Mem: "2G"})
+	args := qemuArgs(qemuSpec{SMP: 2, Mem: "1G"})
 	for _, mode := range []string{
 		"", "loglevel", "trace", "microvm", "microvm-trace",
 		"kernel", "kernel-trace",

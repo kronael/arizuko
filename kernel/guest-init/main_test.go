@@ -134,7 +134,7 @@ func TestRootPlanMirrorsTheHostsManifest(t *testing.T) {
 	// root because that is the only / the agent has.
 	want := []mountOp{
 		{Source: "root", Target: "/lower", FS: "virtiofs", Flags: syscall.MS_RDONLY},
-		{Source: "tmpfs", Target: "/overlay", FS: "tmpfs", Data: "size=128m"},
+		{Source: "tmpfs", Target: "/overlay", FS: "tmpfs", Data: "size=64m"},
 		{Source: "overlay", Target: "/newroot", FS: "overlay",
 			Data:  "lowerdir=/lower,upperdir=/overlay/upper,workdir=/overlay/work",
 			Needs: []string{"/overlay/upper", "/overlay/work"}},
@@ -186,7 +186,7 @@ func TestRootPlanMirrorsTheHostsManifest(t *testing.T) {
 // Every tmpfs the guest mounts before the turn is RAM inside -m, so each carries
 // a size. /dev/shm held 1g of the 2G guest before /tmp left the overlay.
 func TestBaseMountsSizeEveryTmpfs(t *testing.T) {
-	want := map[string]string{"/run": "size=64m", "/dev/shm": "size=256m"}
+	want := map[string]string{"/run": "size=64m", "/dev/shm": "size=128m"}
 	got := map[string]string{}
 	for _, m := range baseMounts {
 		if m.fs == "tmpfs" {

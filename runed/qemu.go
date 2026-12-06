@@ -184,6 +184,9 @@ func guestMAC(cid uint32) string {
 	return fmt.Sprintf("52:54:00:%02x:%02x:%02x", byte(cid>>16), byte(cid>>8), byte(cid))
 }
 
+// Both shares stay cached. `never` is direct I/O, and on the 6.1 guest kernel a
+// direct-I/O FUSE file refuses every MAP_SHARED mapping, read-only ones too
+// (ENODEV); the guest's periodic drop_caches frees the clean pages instead.
 func virtiofsdArgs(sock, source string) []string {
 	return []string{
 		"--socket-path=" + sock,
@@ -439,12 +442,14 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	end, awaitErr := q.await(ctx, sess, qemuDone, served, t)
 	code, timedOut := end.code, end.timedOut
 	elapsed := time.Since(start)
+	// Before the reap: a stopped QEMU has no smaps to read.
+	pssKiB := hostPssKiB(append([]int{qemu.Process.Pid}, rec.VirtiofsdPids...))
 	peakKiB := peak.after(qemu.Process, q.paths.Grace)
 	logFile := filepath.Join(logsDir, "container-"+ts+".log")
-	writeLog(logFile, t, elapsed, code, timedOut, end.framed, peakKiB, logbuf.String()+"\nkernel console: "+console+"\n")
+	writeLog(logFile, t, elapsed, code, timedOut, end.framed, peakKiB, pssKiB, logbuf.String()+"\nkernel console: "+console+"\n")
 
 	slog.Info("guest exited", "folder", t.Folder, "handle", t.Handle,
-		"code", code, "duration", elapsed, "timedOut", timedOut, "peakGuestKiB", peakKiB,
+		"code", code, "duration", elapsed, "timedOut", timedOut, "peakGuestKiB", peakKiB, "hostPssKiB", pssKiB,
 		"probe", end.probe)
 	exitOutcome := audit.OutcomeOK
 	exitErrMsg := ""

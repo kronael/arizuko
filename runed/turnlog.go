@@ -16,7 +16,7 @@ import (
 func writeLog(
 	path string, t Turn,
 	dur time.Duration, code int,
-	timedOut, framed bool, peakKiB int64, stderr string,
+	timedOut, framed bool, peakKiB, pssKiB int64, stderr string,
 ) {
 	// A turn with NO exit frame is an error however innocent its code looks. The
 	// guest's own code is the only word on how the agent ended, and when the frame
@@ -45,6 +45,11 @@ func writeLog(
 		fmt.Fprintf(&b, "Peak guest memory: %d MiB\n", (peakKiB+512)/1024)
 	} else {
 		b.WriteString("Peak guest memory: unknown\n")
+	}
+	if pssKiB > 0 {
+		fmt.Fprintf(&b, "Host memory (PSS): %d MiB\n", (pssKiB+512)/1024)
+	} else {
+		b.WriteString("Host memory (PSS): unknown\n")
 	}
 
 	b.WriteString("\n=== Mounts ===\n")

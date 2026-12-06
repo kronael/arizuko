@@ -1294,3 +1294,12 @@ func TestCanceledControlStopIsBounded(t *testing.T) {
 		t.Fatal("stop blocked beyond grace")
 	}
 }
+
+// One guest is 1 GiB, and five of them fit a host that could not hold five at
+// the old 2047M.
+func TestGuestMemDefaultIsOneGiB(t *testing.T) {
+	n, err := parseGuestMem(guestMemDefault)
+	if err != nil || n != 1<<30 {
+		t.Fatalf("guestMemDefault %q = %d, %v; want 1 GiB", guestMemDefault, n, err)
+	}
+}

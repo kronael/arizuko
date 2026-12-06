@@ -119,10 +119,10 @@
                ▼                                 ▼
 ┌──────────────────────────────┐  ┌──────────────────────────────┐
 │ overlay: rootfs lower,       │  │ /turn, then one bind per     │
-│ 128m tmpfs upper: the        │  │ manifest entry onto its      │
+│ 64m tmpfs upper: the         │  │ manifest entry onto its      │
 │ agent's /, gone at power-off │  │ guest path                   │
 └──────────────────────────────┘  └──────────────────────────────┘
-/run/ipc: a 16m guest tmpfs, never on a share; /dev/shm: 256m tmpfs
+/run/ipc: a 16m guest tmpfs, never on a share; /dev/shm: 128m tmpfs
 /tmp: a manifest entry from &lt;turn dir&gt;/tmp on disk, empty every turn
 </code></pre>
     <p>Read-only means read-only on the <em>host</em>. runed remounts each read-only bind before <code>virtiofsd</code> starts, so a write fails with <code>EROFS</code> whatever the guest kernel does. A <code>virtiofsd</code> that runs as the uid of the agent serves the writable share. So a guest that claims to be root still cannot leave a file owned by root in the folder.</p>
