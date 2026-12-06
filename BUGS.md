@@ -28,14 +28,6 @@ any folder a matching route names, at `routd/server.go:374`, `ipc/ipc.go:941`,
   subtree is refused; operator (`**`) callers unchanged.
 - **Status:** open — signed off
 
-## L1008 — `engage` claims any chat with no live engagement window (2026-12-06, open)
-
-`ipc/ipc.go:1753-1755`: `action == "engage" && currentOwner == ""` returns nil.
-The engaged folder then overrides routing (`routd/loop.go:649`, `:659`, unchecked).
-
-- **Fix:** require `JIDRoutedToFolder`, as `disengage` does.
-- **Status:** open
-
 ## L1009 — `web_routes` lets one folder open, gate or redirect paths inside another folder's `/pub` slot (2026-12-06, open — signed off 2026-12-06)
 
 `routd/web_routes_resource.go:86-103` runs the shadow check only for `redirect`
@@ -70,22 +62,12 @@ instances.
   `runed/vmctl.go:276-285` does.
 - **Status:** open
 
-## L1015 — a folder named `root` gets routing authority from its name (2026-12-06, open)
-
-`router/router.go:191-193`: a source whose first segment is `root` may target
-any folder. Whether onbod admits the name (`onbod/main.go:567`) is unchecked.
-
-- **Fix:** delete the branch and reserve `root` as a folder name.
-- **Status:** open
-
 ## 📋 RECORD L1016 — a parent folder holds its children's homes read-write, by design (2026-12-06)
 
 The child's dir sits inside the parent's home (`groupfolder/folder.go:206-211`,
 `runed/mounts.go:59`), so a parent turn can edit a child's `settings.json` and
 `SYSTEM.md`. Owner, 2026-12-06: "Intended, record it" — a parent owns its
-subtree (5/33 path model). `SECURITY.md` states it. Separate defect:
-`IsValidFolder` accepts a `.` segment (`groupfolder/folder.go:79`) — fixed with
-L1015's folder-name change.
+subtree (5/33 path model). `SECURITY.md` states it. `IsValidFolder` refuses a `.` segment (`70f5d06d4`).
 
 ## L1017 — isolation review leads not yet measured (2026-12-06, open — needs measurement)
 
@@ -1032,7 +1014,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
-- `L1005`, `L1008`, `L1009`, `L1010`, `L1011`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
+- `L1005`, `L1009`, `L1010`, `L1011` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
