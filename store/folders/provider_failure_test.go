@@ -11,19 +11,20 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/storetest"
+	"github.com/kronael/arizuko/store/turns"
 )
 
-func recordRefusal(s *store.Store, tc store.TurnContext, now time.Time) (bool, error) {
-	before, exists, err := store.ReadTurnControl(context.Background(), s)
+func recordRefusal(s *store.Store, tc turns.TurnContext, now time.Time) (bool, error) {
+	before, exists, err := turns.ReadTurnControl(context.Background(), s)
 	if err != nil {
 		return false, err
 	}
-	var prior *store.TurnControlState
+	var prior *turns.TurnControlState
 	if exists {
 		prior = &before
 	}
 	tc.ProviderFailureKind = "transient"
-	return store.RecordControlledProviderFailure(context.Background(), s, tc, prior, &store.TurnControlState{Phase: "open", Episode: tc.AttemptID, Reason: "rate_limit", NextProbeAt: now.Add(time.Minute)})
+	return turns.RecordControlledProviderFailure(context.Background(), s, tc, prior, &turns.TurnControlState{Phase: "open", Episode: tc.AttemptID, Reason: "rate_limit", NextProbeAt: now.Add(time.Minute)})
 }
 
 type failingWrites struct{ objstore.Store }
@@ -38,18 +39,18 @@ func TestProviderRefusalWriteErrorChangesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	broken := store.NewOver(failingWrites{s.Obj()})
-	if _, err := store.OpenTurnContext(broken, "blocked", "g", "", "web:g", "u", "", nil); err == nil {
+	if _, err := turns.OpenTurnContext(broken, "blocked", "g", "", "web:g", "u", "", nil); err == nil {
 		t.Fatal("write error admitted turn")
 	}
-	_, _ = store.OpenTurnContext(s, "t", "g", "", "web:g", "u", "", nil)
-	tc, _ := store.TurnContextOf(s, "t")
+	_, _ = turns.OpenTurnContext(s, "t", "g", "", "web:g", "u", "", nil)
+	tc, _ := turns.TurnContextOf(s, "t")
 	if _, err := recordRefusal(broken, tc, time.Now()); err == nil {
 		t.Fatal("refusal write error swallowed")
 	}
-	if _, exists, _ := store.ReadTurnControl(t.Context(), s); exists {
+	if _, exists, _ := turns.ReadTurnControl(t.Context(), s); exists {
 		t.Fatal("breaker opened without the attempt")
 	}
-	if tc, _ := store.TurnContextOf(s, "t"); tc.State != store.TurnRunning || tc.ProviderFailureAttempt != "" {
+	if tc, _ := turns.TurnContextOf(s, "t"); tc.State != store.TurnRunning || tc.ProviderFailureAttempt != "" {
 		t.Fatalf("attempt changed without the breaker: %+v", tc)
 	}
 }
@@ -65,7 +66,7 @@ func (s *refusalBeforeRetire) GuardedBatch(ctx context.Context, checks []objstor
 			retiring := write.Entity == store.TurnContexts || write.Entity == store.TurnArchive
 			if retiring && write.Attrs[store.AttrTurnState] == store.TurnDone {
 				s.fired = true
-				tc, _ := store.TurnContextOf(store.NewOver(s.Store), "running")
+				tc, _ := turns.TurnContextOf(store.NewOver(s.Store), "running")
 				if _, err := recordRefusal(store.NewOver(s.Store), tc, time.Now()); err != nil {
 					return false, err
 				}
@@ -81,27 +82,27 @@ func TestDeleteFolderRetriesRefusalAndKeepsCompletedTurn(t *testing.T) {
 	if err := s.PutGroupRow(core.Group{Folder: "g"}); err != nil {
 		t.Fatal(err)
 	}
-	admission := &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MsgStamp(core.NowTS(), "saved-span")}
-	if _, err := store.OpenTurnContext(s, "running", "g", "", "web:g", "u", "", admission); err != nil {
+	admission := &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MsgStamp(core.NowTS(), "saved-span")}
+	if _, err := turns.OpenTurnContext(s, "running", "g", "", "web:g", "u", "", admission); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(s, "completed", "g", "", "web:g", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(s, "completed", "g", "", "web:g", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnState(s, "completed", store.TurnDone); err != nil {
+	if err := turns.SetTurnState(s, "completed", store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := store.TurnContextOf(s, "completed")
+	before, _ := turns.TurnContextOf(s, "completed")
 	gate := &refusalBeforeRetire{Store: s.Obj()}
 	if _, _, err := DeleteGroup(store.NewOver(gate), "g"); err != nil {
 		t.Fatal(err)
 	}
-	turn, ok := store.TurnContextOf(s, "running")
+	turn, ok := turns.TurnContextOf(s, "running")
 	cursor, cursorErr := s.AgentCursor("web:g")
 	if !gate.fired || !ok || turn.State != store.TurnDone || !turn.RunReturned || cursorErr != nil || cursor != admission.InputLast {
 		t.Fatalf("refusal survived retirement: fired=%v turn=%+v cursor=%q", gate.fired, turn, cursor)
 	}
-	after, ok := store.TurnContextOf(s, "completed")
+	after, ok := turns.TurnContextOf(s, "completed")
 	if !ok || !reflect.DeepEqual(after, before) {
 		t.Fatalf("completed history changed: before=%+v after=%+v", before, after)
 	}
@@ -130,21 +131,21 @@ func TestDeleteFolderDefeatsInFlightRefusal(t *testing.T) {
 	if err := s.PutGroupRow(core.Group{Folder: "g"}); err != nil {
 		t.Fatal(err)
 	}
-	admission := &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MsgStamp(core.NowTS(), "saved-span")}
-	if _, err := store.OpenTurnContext(s, "running", "g", "", "web:g", "u", "", admission); err != nil {
+	admission := &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MsgStamp(core.NowTS(), "saved-span")}
+	if _, err := turns.OpenTurnContext(s, "running", "g", "", "web:g", "u", "", admission); err != nil {
 		t.Fatal(err)
 	}
 	gate := &deleteBeforeRefusal{Store: s.Obj()}
-	tc, _ := store.TurnContextOf(s, "running")
+	tc, _ := turns.TurnContextOf(s, "running")
 	if ok, err := recordRefusal(store.NewOver(gate), tc, time.Now()); err != nil || ok {
 		t.Fatalf("refusal of a deleted folder: %v %v", ok, err)
 	}
-	turn, ok := store.TurnContextOf(s, "running")
+	turn, ok := turns.TurnContextOf(s, "running")
 	cursor, err := s.AgentCursor("web:g")
 	if !gate.fired || !ok || turn.State != store.TurnDone || !turn.RunReturned || err != nil || cursor != admission.InputLast {
 		t.Fatalf("stale refusal changed retired turn: fired=%v turn=%+v cursor=%q err=%v", gate.fired, turn, cursor, err)
 	}
-	if control, exists, err := store.ReadTurnControl(t.Context(), s); err != nil || exists {
+	if control, exists, err := turns.ReadTurnControl(t.Context(), s); err != nil || exists {
 		t.Fatalf("stale refusal opened the breaker: %+v %v", control, err)
 	}
 }
@@ -184,7 +185,7 @@ func TestAdmissionRequiresGroupDuringRebindAndProbe(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.rebind {
-				if live, err := store.OpenTurnContext(s, "target", "g", "old", "web:g", "u", "", nil); err != nil || !live {
+				if live, err := turns.OpenTurnContext(s, "target", "g", "old", "web:g", "u", "", nil); err != nil || !live {
 					t.Fatalf("initial turn: %v %v", live, err)
 				}
 			}
@@ -194,11 +195,11 @@ func TestAdmissionRequiresGroupDuringRebindAndProbe(t *testing.T) {
 			}
 			gate := &deleteGroupOnAdmission{Store: s.Obj(), op: op}
 			guarded := store.NewOver(gate)
-			live, err := store.OpenTurnContext(guarded, "target", "g", "new", "web:g", "u", "", nil)
-			if !gate.fired || live || !errors.Is(err, store.ErrGroupMissing) {
+			live, err := turns.OpenTurnContext(guarded, "target", "g", "new", "web:g", "u", "", nil)
+			if !gate.fired || live || !errors.Is(err, turns.ErrGroupMissing) {
 				t.Fatalf("admission: fired=%v live=%v err=%v", gate.fired, live, err)
 			}
-			turn, exists := store.TurnContextOf(s, "target")
+			turn, exists := turns.TurnContextOf(s, "target")
 			if exists != tc.rebind || (exists && turn.Topic != "old") {
 				t.Fatalf("turn changed: %+v exists=%v", turn, exists)
 			}
@@ -208,13 +209,13 @@ func TestAdmissionRequiresGroupDuringRebindAndProbe(t *testing.T) {
 
 func TestAdmissionMissingGroup(t *testing.T) {
 	s := storetest.OpenMem(t)
-	for _, admission := range []*store.TurnAdmission{nil, {InputLast: "missing"}} {
-		live, err := store.OpenTurnContext(s, "target", "g", "", "web:g", "u", "", admission)
-		if live || !errors.Is(err, store.ErrGroupMissing) {
+	for _, admission := range []*turns.TurnAdmission{nil, {InputLast: "missing"}} {
+		live, err := turns.OpenTurnContext(s, "target", "g", "", "web:g", "u", "", admission)
+		if live || !errors.Is(err, turns.ErrGroupMissing) {
 			t.Fatalf("admission: live=%v err=%v", live, err)
 		}
 	}
-	if _, exists := store.TurnContextOf(s, "target"); exists {
+	if _, exists := turns.TurnContextOf(s, "target"); exists {
 		t.Fatal("turn created for missing group")
 	}
 }

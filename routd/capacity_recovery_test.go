@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestBusyRejectsNewerAttempt(t *testing.T) {
@@ -25,7 +26,7 @@ func TestBusyRejectsNewerAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	loop.runner = runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		ok, err := store.OpenTurnContext(db.Store, msg.ID, "demo", "", msg.ChatJID, msg.Sender, "", &store.TurnAdmission{AttemptID: "newer", InputLast: store.MessageCursor(msg), InputKeys: keys})
+		ok, err := turns.OpenTurnContext(db.Store, msg.ID, "demo", "", msg.ChatJID, msg.Sender, "", &turns.TurnAdmission{AttemptID: "newer", InputLast: store.MessageCursor(msg), InputKeys: keys})
 		if err != nil || !ok {
 			t.Fatalf("replace attempt: %v %v", ok, err)
 		}
@@ -35,7 +36,7 @@ func TestBusyRejectsNewerAttempt(t *testing.T) {
 	if !errors.Is(err, store.ErrRefused) {
 		t.Fatalf("stale Busy: %v", err)
 	}
-	tc, ok, err := store.ReadTurnContext(t.Context(), db.Store, msg.ID)
+	tc, ok, err := turns.ReadTurnContext(t.Context(), db.Store, msg.ID)
 	if err != nil || !ok || tc.State != store.TurnRunning || tc.AttemptID != "newer" || tc.RunReturned || !tc.NextAttemptAt.IsZero() || db.GetAgentCursor(msg.ChatJID) != "" {
 		t.Fatalf("newer attempt changed: %+v, exists=%v, err=%v", tc, ok, err)
 	}
@@ -47,23 +48,23 @@ func TestDeferredProbeRestartRearmsWithoutKill(t *testing.T) {
 	pauseInput(t, db, jid, "input", "u", "question", time.Now())
 	runner.busy = true
 	processPauseChat(t, loop, jid)
-	tc, ok, err := store.ReadTurnContext(t.Context(), db.Store, "input")
+	tc, ok, err := turns.ReadTurnContext(t.Context(), db.Store, "input")
 	if err != nil || !ok || tc.State != store.TurnPendingRetry {
 		t.Fatalf("wait: %+v, %v", tc, err)
 	}
-	probe := store.TurnControlState{Phase: "probe", Episode: "episode", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID, NextProbeAt: tc.NextAttemptAt}
-	before, exists, err := store.ReadTurnControl(t.Context(), db.Store)
+	probe := turns.TurnControlState{Phase: "probe", Episode: "episode", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID, NextProbeAt: tc.NextAttemptAt}
+	before, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || exists {
 		t.Fatalf("busy opened turn control: %+v exists=%v err=%v", before, exists, err)
 	}
-	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, probe); err != nil || !ok {
+	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, probe); err != nil || !ok {
 		t.Fatalf("probe: %v %v", ok, err)
 	}
 	if err := loop.q.recover(loop, true); err != nil {
 		t.Fatal(err)
 	}
-	after, exists, err := store.ReadTurnControl(t.Context(), db.Store)
-	current, ok, readErr := store.ReadTurnContext(t.Context(), db.Store, tc.TurnID)
+	after, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
+	current, ok, readErr := turns.ReadTurnContext(t.Context(), db.Store, tc.TurnID)
 	if err != nil || !exists || after.Phase != "open" || after.ProbeAttemptID != "" || after.ProbeTurnID != tc.TurnID || after.Episode != probe.Episode || !after.NextProbeAt.Equal(probe.NextProbeAt) || readErr != nil || !ok || current.State != store.TurnPendingRetry || current.AttemptID != tc.AttemptID || current.RetryCount != tc.RetryCount || !current.NextAttemptAt.Equal(tc.NextAttemptAt) || len(runner.kills) != 0 || runner.stops != 0 {
 		t.Fatalf("restart: control=%+v turn=%+v kills=%v stops=%d errors=%v/%v", after, current, runner.kills, runner.stops, err, readErr)
 	}

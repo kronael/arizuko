@@ -361,7 +361,7 @@ model_pauses row, list, clear, CLI verb (removed)
 ```
 
 ```yaml
-- path: store/turn_control.go (changed)
+- path: store/turns/turn_control.go (changed)
   job: hold the breaker row and write a provider refusal and an operator retry
   names:
     - 'TurnControlState.Reason'

@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/obs"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // The turn's outbound lifecycle: explicit delivery tools and progress updates.
@@ -106,7 +107,7 @@ func (s *Server) gateway() *modelGateway {
 func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnResult) (ipc.TurnAck, error) {
 	unlock := lockTurn(turnID)
 	defer unlock()
-	tc, ok := store.TurnContextOf(s.db.Store, turnID)
+	tc, ok := turns.TurnContextOf(s.db.Store, turnID)
 	if !ok {
 		return ipc.TurnAck{}, fmt.Errorf("no turn context for turn_id")
 	}
@@ -200,7 +201,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 	if err != nil {
 		return ipc.TurnAck{}, err
 	}
-	first, err := store.RecordTurnResult(s.db.Store, tc.Folder, turnID, req.SessionID, status, failure, usage)
+	first, err := turns.RecordTurnResult(s.db.Store, tc.Folder, turnID, req.SessionID, status, failure, usage)
 	if err != nil {
 		return ipc.TurnAck{}, err
 	}

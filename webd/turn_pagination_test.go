@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestTurnSSEReplaysEveryPage(t *testing.T) {
@@ -29,7 +29,7 @@ func TestTurnSSEReplaysEveryPage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.RecordTurnResult(st, "main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
+	if _, err := turns.RecordTurnResult(st, "main", "turn", "", "success", "", turns.TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, after := range []string{"", "reply-199"} {

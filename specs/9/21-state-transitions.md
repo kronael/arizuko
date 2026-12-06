@@ -617,7 +617,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: prove due-only reads, atomic transitions, and migration restart behavior
   names: [TestDueTasksReadOnlyDueRows, TestStateIndexKeepsConcurrentTransition]
   never: uses a live instance
-- path: store/turn_context.go (changed)
+- path: store/turns/turn_context.go (changed)
   job: bind input and decode retry facts while selecting recovery and expiry by key
   names:
     [
@@ -631,7 +631,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
       turnFrom,
     ]
   never: invents missing provider facts, creates an inputless chat or expires a restarted turn
-- path: store/turn_control.go (changed)
+- path: store/turns/turn_control.go (changed)
   job: guard retry deferral, due claims, provider facts and status intents
   names:
     [
@@ -643,7 +643,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
       RecordControlledProviderFailure,
     ]
   never: filters the live partition to discover work
-- path: store/turn_archive.go (changed)
+- path: store/turns/turn_archive.go (changed)
   job: keep retry facts and archived history keyed by start time
   names: [archivedTurnsSince, writeTurn]
   never: moves a turn outside the write that settles it
@@ -651,15 +651,15 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: fence folder retirement against the stored turn state
   names: [retireFolderTurns]
   never: retires input owned by another folder
-- path: store/turn_control_test.go (changed)
+- path: store/turns/turn_control_test.go (changed)
   job: prove controlled claims and provider writes retain their observed state
   names: [TestClaimControlledTurn, TestControlledProviderFailureGuards]
   never: admits a stale claim
-- path: store/turn_context_test.go (changed)
+- path: store/turns/turn_context_test.go (changed)
   job: reject malformed provider metadata without guessing legacy facts
   names: [TestProviderFailureKindMetadata]
   never: accepts a present empty kind
-- path: store/turn_archive_test.go (changed)
+- path: store/turns/turn_archive_test.go (changed)
   job: preserve attempt facts in the existing archive journey
   names: [TestFinishedTurnMovesToTheArchiveWhole]
   never: drops provider classification at completion

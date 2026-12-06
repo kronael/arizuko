@@ -19,7 +19,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func runVoluntaryMainFixture(t *testing.T) (*DB, *recDeliverer, []string, string) {
@@ -35,10 +35,10 @@ func runVoluntaryMainFixture(t *testing.T) (*DB, *recDeliverer, []string, string
 		t.Fatal(err)
 	}
 	for _, id := range []string{"first", "second"} {
-		if _, err := store.OpenTurnContext(db.Store, id, "demo", "", "tg:1", "u1", "", nil); err != nil {
+		if _, err := turns.OpenTurnContext(db.Store, id, "demo", "", "tg:1", "u1", "", nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetTurnAddressed(db.Store, id, true); err != nil {
+		if err := turns.SetTurnAddressed(db.Store, id, true); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,7 +88,7 @@ func runVoluntaryMainFixture(t *testing.T) (*DB, *recDeliverer, []string, string
 // broker binding, deliver explicitly, and record exactly one final completion.
 func TestVoluntaryReplyMainContinuesSubmissionNudge(t *testing.T) {
 	db, dl, submitted, output := runVoluntaryMainFixture(t)
-	tc, _ := store.TurnContextOf(db.Store, "first")
+	tc, _ := turns.TurnContextOf(db.Store, "first")
 	if len(submitted) != 2 || submitted[0] != "first" || submitted[1] != "first" || tc.Nudged != 1 || tc.State != "done" || !db.TurnResultRecorded("demo", "first") {
 		t.Fatalf("submission nudge lost its binding: submissions=%q context=%+v\n%s", submitted, tc, output)
 	}
@@ -243,13 +243,13 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 		t.Fatalf("rendered identities=%q\n%s", ids, outputs)
 	}
 	for _, id := range []string{"first", "second"} {
-		turn, ok := store.TurnContextOf(db.Store, id)
+		turn, ok := turns.TurnContextOf(db.Store, id)
 		if !ok || turn.State != "done" || turn.Nudged != 1 || !db.TurnResultRecorded("demo", id) {
 			t.Fatalf("turn %s did not close under its own binding: %+v\n%s", id, turn, outputs)
 		}
 	}
-	first, _ := store.TurnContextOf(db.Store, "first")
-	second, _ := store.TurnContextOf(db.Store, "second")
+	first, _ := turns.TurnContextOf(db.Store, "first")
+	second, _ := turns.TurnContextOf(db.Store, "second")
 	if first.RunID == "" || second.RunID == "" || first.RunID == second.RunID {
 		t.Fatalf("turns share a run: first=%+v second=%+v", first, second)
 	}

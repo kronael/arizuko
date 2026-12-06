@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // PurgeFolderInvites removes onbod invitation authority for a subtree.
@@ -98,7 +99,7 @@ func purgeFolder(ctx context.Context, s *store.Store, folder string) ([]string, 
 			return nil, 0, 0, err
 		}
 		if e.Entity == store.Groups {
-			retired, err := store.RetireFolderTurns(ctx, s, folder)
+			retired, err := turns.RetireFolderTurns(ctx, s, folder)
 			if err != nil {
 				return nil, 0, 0, err
 			}

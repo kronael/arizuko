@@ -94,7 +94,7 @@ for shipped milestones.
   folder→team, person→`user_id`, turn→key. The mint writes exactly those
   (`routd/gateway.go:100-113`) and no chat, so a folder's many chats collapse
   to one folder total on every rollup surface. Per-TURN cost IS answerable —
-  `turn_context` keeps the turn's `chat_jid` (`store/turn_context.go:97`) and
+  `turn_context` keeps the turn's `chat_jid` (`store/turns/turn_context.go:97`) and
   `GET /v1/cost?turn_id=` resolves the turn to its key — so the number exists
   per turn and only the rollup is missing. The honest shape is a LiteLLM tag
   set at mint and read back from `/spend/tags`: one writer, one reader

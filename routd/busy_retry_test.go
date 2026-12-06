@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
@@ -28,7 +29,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatalf("busy: %v", err)
 	}
-	saved, ok := store.TurnContextOf(db.Store, input.ID)
+	saved, ok := turns.TurnContextOf(db.Store, input.ID)
 	if !ok || saved.State != store.TurnPendingRetry || saved.RetryCount != 1 ||
 		saved.NextAttemptAt != now.Add(30*time.Second) || len(saved.InputKeys) != 1 ||
 		db.GetAgentCursor(jid) != saved.InputLast || saved.InputLast != store.MessageCursor(input) {
@@ -44,7 +45,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	if err := srv.loop.replay(input.ID); err != nil || runner.gotTurn != "" {
 		t.Fatalf("early replay: turn=%q err=%v", runner.gotTurn, err)
 	}
-	current, _ := store.TurnContextOf(db.Store, input.ID)
+	current, _ := turns.TurnContextOf(db.Store, input.ID)
 	if !current.NextAttemptAt.Equal(saved.NextAttemptAt) || len(current.InputKeys) != 1 {
 		t.Fatalf("new input changed deferred turn: %+v", current)
 	}
@@ -53,7 +54,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	if err := srv.loop.replay(input.ID); err != nil {
 		t.Fatalf("due replay: %v", err)
 	}
-	completed, _ := store.TurnContextOf(db.Store, input.ID)
+	completed, _ := turns.TurnContextOf(db.Store, input.ID)
 	if runner.gotTurn != input.ID || completed.State != store.TurnDone || completed.RetryCount != 1 ||
 		!strings.Contains(runner.gotBatch, "first question") || strings.Contains(runner.gotBatch, `<message id="later"`) {
 		t.Fatalf("saved replay: turn=%+v dispatched=%q batch=%s", completed, runner.gotTurn, runner.gotBatch)
@@ -83,13 +84,13 @@ func TestBusySharesExecutionRetryBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	for count := 1; count < 10; count++ {
-		tc, _ := store.TurnContextOf(db.Store, "retry")
+		tc, _ := turns.TurnContextOf(db.Store, "retry")
 		if tc.State != store.TurnPendingRetry || tc.RetryCount != count || launches != count {
 			t.Fatalf("failure %d: turn=%+v launches=%d", count, tc, launches)
 		}
 		providerDue(t, loop, tc.TurnID)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "retry")
+	tc, _ := turns.TurnContextOf(db.Store, "retry")
 	if tc.State != store.TurnDone || tc.RetryCount != 9 || launches != 10 {
 		t.Fatalf("exhaustion: turn=%+v launches=%d", tc, launches)
 	}
@@ -124,7 +125,7 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 	if err := srv.loop.processGroupMessages(jid); err != nil {
 		t.Fatal(err)
 	}
-	tc, ok := store.TurnContextOf(db.Store, "tm1")
+	tc, ok := turns.TurnContextOf(db.Store, "tm1")
 	if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || tc.StatusOwed != "" {
 		t.Fatalf("deferred turn: %+v, found=%v", tc, ok)
 	}
@@ -135,13 +136,13 @@ func TestBusyKeepsTypingAndDefersSilently(t *testing.T) {
 	if len(events) == 0 || !events[0].on || dl.offs() != 0 {
 		t.Errorf("typing while deferred: %+v", events)
 	}
-	control, exists, err := store.ReadTurnControl(t.Context(), db.Store)
+	control, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || exists {
 		t.Errorf("busy changed turn control: %+v exists=%v err=%v", control, exists, err)
 	}
 	runner.busy = false
 	providerDue(t, srv.loop, tc.TurnID)
-	tc, _ = store.TurnContextOf(db.Store, tc.TurnID)
+	tc, _ = turns.TurnContextOf(db.Store, tc.TurnID)
 	if tc.State != store.TurnDone || tc.RetryCount != 1 {
 		t.Errorf("replayed turn: %+v", tc)
 	}
@@ -162,7 +163,7 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 		t.Fatal(err)
 	}
 	for count := 1; count < 10; count++ {
-		tc, ok := store.TurnContextOf(db.Store, "tm1")
+		tc, ok := turns.TurnContextOf(db.Store, "tm1")
 		if !ok || tc.State != store.TurnPendingRetry || tc.RetryCount != count {
 			t.Fatalf("deferral %d: %+v", count, tc)
 		}
@@ -174,8 +175,8 @@ func TestBusyExhaustionDoesNotTripControl(t *testing.T) {
 		}
 		providerDue(t, srv.loop, tc.TurnID)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "tm1")
-	control, exists, err := store.ReadTurnControl(t.Context(), db.Store)
+	tc, _ := turns.TurnContextOf(db.Store, "tm1")
+	control, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
 	sent := dl.messages()
 	if tc.State != store.TurnDone || tc.RetryCount != 9 || len(sent) != 1 ||
 		sent[0] != "Execution capacity unavailable. Automatic retries stopped." || exists || err != nil {

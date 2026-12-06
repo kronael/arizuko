@@ -17,6 +17,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // fakeAdapter is a minimal platform adapter: it records /send hits and returns
@@ -237,7 +238,7 @@ func TestServerWiresDelivererViaRegistry(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T1/C/U", "u1", "", nil)
+	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T1/C/U", "u1", "", nil)
 	srv.replyForTest(t, "t1", "slack:T1/C/U", "answer")
 	if a.count() != 1 {
 		t.Fatalf("adapter delivered=%d want 1", a.count())

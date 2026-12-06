@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type progressInspectDeliverer struct {
@@ -38,7 +38,7 @@ func (d *progressInspectDeliverer) Send(jid, text, replyTo, threadID, root, id s
 
 func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
 	db, _ := newProgressTurn(t, &recDeliverer{}, "")
-	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "tt", progressJID, "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "tt", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Store.PutMessage(core.Message{ID: "future", ChatJID: progressJID, Content: "future", Timestamp: time.Now().Add(time.Hour)}); err != nil {

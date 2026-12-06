@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // putBotRow stores one assistant row the way routd does after a send: its own
@@ -112,7 +113,7 @@ func TestEdit_SuffixedChatReachesTurnSSE(t *testing.T) {
 		t.Fatal(err)
 	}
 	putBotRow(t, st, jid, "out-s", "bot-s", "status", "tt", "turnS")
-	if _, err := store.OpenTurnContext(st, "turnS", "main", "tt", jid, "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(st, "turnS", "main", "tt", jid, "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

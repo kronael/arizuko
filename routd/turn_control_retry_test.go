@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestTurnControlRetriesManagerCrash(t *testing.T) {
@@ -53,7 +54,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "crash")
+	tc, _ := turns.TurnContextOf(db.Store, "crash")
 	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 || launches != 1 {
 		t.Fatalf("crash did not defer: %+v launches=%d", tc, launches)
 	}
@@ -91,7 +92,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 			}
 			delays := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour}
 			for i, delay := range delays {
-				tc, _ := store.TurnContextOf(db.Store, "retry")
+				tc, _ := turns.TurnContextOf(db.Store, "retry")
 				if tc.State != store.TurnPendingRetry || tc.RetryCount != i+1 || !tc.NextAttemptAt.Equal(now.Add(delay)) {
 					t.Fatalf("retry %d: %+v, want delay %v", i+1, tc, delay)
 				}
@@ -103,7 +104,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 					if err := loop.processGroupMessages("web:demo"); err != nil {
 						t.Fatal(err)
 					}
-					bound, _ := store.TurnContextOf(db.Store, "retry")
+					bound, _ := turns.TurnContextOf(db.Store, "retry")
 					if bound.RetryCount != tc.RetryCount || !bound.NextAttemptAt.Equal(tc.NextAttemptAt) {
 						t.Fatalf("fresh input reset retry: %+v", bound)
 					}
@@ -119,7 +120,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 					t.Fatalf("due replay: launches=%d err=%v", launches, err)
 				}
 			}
-			tc, _ := store.TurnContextOf(db.Store, "retry")
+			tc, _ := turns.TurnContextOf(db.Store, "retry")
 			if tc.State != store.TurnDone || tc.RetryCount != 9 {
 				t.Fatalf("exhaustion: %+v", tc)
 			}
@@ -143,7 +144,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 						t.Fatal(err)
 					}
 				case "error", "success":
-					if _, err := store.RecordTurnResult(db.Store, "demo", req.TurnID, "", exclusion, "", store.TurnUsage{}); err != nil {
+					if _, err := turns.RecordTurnResult(db.Store, "demo", req.TurnID, "", exclusion, "", turns.TurnUsage{}); err != nil {
 						t.Fatal(err)
 					}
 				case "stop":
@@ -162,7 +163,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 			if err := loop.processGroupMessages("web:demo"); err != nil {
 				t.Fatal(err)
 			}
-			tc, _ := store.TurnContextOf(db.Store, "excluded")
+			tc, _ := turns.TurnContextOf(db.Store, "excluded")
 			if tc.RetryCount != 0 || tc.State == store.TurnPendingRetry {
 				t.Fatalf("excluded outcome retried: %+v", tc)
 			}
@@ -206,7 +207,7 @@ func TestTurnControlExecutionFailureFacts(t *testing.T) {
 				t.Fatal(err)
 			}
 			_ = loop.processGroupMessages("web:demo")
-			turn, ok := store.TurnContextOf(db.Store, "facts")
+			turn, ok := turns.TurnContextOf(db.Store, "facts")
 			if !ok {
 				t.Fatal("turn missing")
 			}

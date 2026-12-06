@@ -2,7 +2,7 @@ package routd
 
 import (
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 	"testing"
 	"time"
 )
@@ -10,7 +10,7 @@ import (
 func TestDelegationPreservesExplicitForeignTarget(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if _, err := store.OpenTurnContext(db.Store, "delegated", "demo", "42", progressJID, "u1", "slack:T/C/origin", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "delegated", "demo", "42", progressJID, "u1", "slack:T/C/origin", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, topic, err := srv.mcpDeliver("delegated", "demo", progressJID, "parent notice", "", "send-id", "", false); err != nil || topic != "" {
@@ -62,7 +62,7 @@ func TestCrossChatReplyUsesTargetMessageThread(t *testing.T) {
 	if err := db.SetChatIsGroup(jid, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "escalated", "demo", "", "demo", "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "escalated", "demo", "", "demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range []core.Message{

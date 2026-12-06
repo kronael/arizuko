@@ -15,7 +15,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 )
 
@@ -23,8 +23,8 @@ import (
 // per-model report as its JSON, beside the harness and whether the instance is
 // metered (routd/README.md).
 func turnUsage(folder, turnID, harness string, metered bool,
-	models map[string]apiv1.ModelUsage) (store.TurnUsage, error) {
-	u := store.TurnUsage{Folder: folder, TurnID: turnID, Harness: harness, Metered: metered}
+	models map[string]apiv1.ModelUsage) (turns.TurnUsage, error) {
+	u := turns.TurnUsage{Folder: folder, TurnID: turnID, Harness: harness, Metered: metered}
 	if len(models) == 0 {
 		return u, nil
 	}
@@ -39,7 +39,7 @@ func turnUsage(folder, turnID, harness string, metered bool,
 // usageRows renders one turn's stored usage as one row per model, in model
 // order. It is the record's one renderer: the log line, the turn_usage
 // resource and `arizuko usage` all read its rows.
-func usageRows(u store.TurnUsage) ([]resources.TurnUsageRow, error) {
+func usageRows(u turns.TurnUsage) ([]resources.TurnUsageRow, error) {
 	if u.Models == "" {
 		return nil, nil
 	}
@@ -95,7 +95,7 @@ func (d *DB) TurnUsage(ctx context.Context, since time.Time) ([]resources.TurnUs
 	if !since.IsZero() {
 		from = core.TS(since)
 	}
-	turns, err := store.ListTurnUsage(ctx, d.Store, from)
+	turns, err := turns.ListTurnUsage(ctx, d.Store, from)
 	if err != nil {
 		return nil, err
 	}

@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type folderMessageReads struct {
@@ -143,7 +144,7 @@ func TestBatchResolve_ReadsEachChatFactOnce(t *testing.T) {
 // resolution the dispatch reads, the probe these tests share.
 func (l *Loop) folderForJid(chatJID string) string {
 	if turnID, ok := strings.CutPrefix(chatJID, deferredWorkPrefix); ok {
-		tc, _ := store.TurnContextOf(l.db.Store, turnID)
+		tc, _ := turns.TurnContextOf(l.db.Store, turnID)
 		return tc.Folder
 	}
 	msgs, b, err := l.pendingBatch(chatJID, l.db.GetAgentCursor(chatJID), pollBatch)

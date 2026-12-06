@@ -11,6 +11,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type callbackReadGate struct {
@@ -45,7 +46,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 				t.Fatal(err)
 			}
 			keys, _ := turnMessageKeys(msgs)
-			live, err := store.OpenTurnContext(db.Store, "held", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "old", InputLast: store.MessageCursor(msgs[0]), InputKeys: keys})
+			live, err := turns.OpenTurnContext(db.Store, "held", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "old", InputLast: store.MessageCursor(msgs[0]), InputKeys: keys})
 			if err != nil || !live {
 				t.Fatalf("open: %v %v", live, err)
 			}
@@ -53,7 +54,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			old, _ := store.TurnContextOf(db.Store, "held")
+			old, _ := turns.TurnContextOf(db.Store, "held")
 			if _, err := l.q.complete(l, old, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
 				t.Fatal(err)
 			}
@@ -74,8 +75,8 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			<-p.started
 			close(gate.release)
 			callbackErr := <-done
-			tc, ok := store.TurnContextOf(db.Store, "held")
-			control, _, err := store.ReadTurnControl(t.Context(), db.Store)
+			tc, ok := turns.TurnContextOf(db.Store, "held")
+			control, _, err := turns.ReadTurnControl(t.Context(), db.Store)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestDisengageSurvivesTrailingReply(t *testing.T) {
@@ -21,7 +21,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 					t.Fatal(err)
 				}
 				srv := NewServer(db, nil, &recDeliverer{}, nil, time.Hour, "")
-				if _, err := store.OpenTurnContext(db.Store, "old", folder, topic, jid, "user", "", nil); err != nil {
+				if _, err := turns.OpenTurnContext(db.Store, "old", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
 				fns := srv.buildStoreFns(turnMCP{folder: folder, topic: topic, chatJID: jid, turnID: "old", trigger: "user"})
@@ -44,7 +44,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 				if _, live := db.Engaged(jid, destTopic); live {
 					t.Fatal("trailing answer opened a new thread after disengage")
 				}
-				if _, err := store.OpenTurnContext(db.Store, "fresh", folder, topic, jid, "user", "", nil); err != nil {
+				if _, err := turns.OpenTurnContext(db.Store, "fresh", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
 				srv.replyForTest(t, "fresh", jid, "fresh mention answer")
@@ -64,7 +64,7 @@ func TestMemberCanDisengageOwnConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
-	if _, err := store.OpenTurnContext(db.Store, "turn", folder, "", jid, "user", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "turn", folder, "", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetEngagement(jid, "", folder, time.Hour); err != nil {
@@ -74,7 +74,7 @@ func TestMemberCanDisengageOwnConversation(t *testing.T) {
 	if err := db.SetEngagement(foreign, "", "other", time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnTriggerMsg(db.Store, "turn", "thread-root"); err != nil {
+	if err := turns.SetTurnTriggerMsg(db.Store, "turn", "thread-root"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetChatIsGroup(jid, true); err != nil {
@@ -127,7 +127,7 @@ func TestMemberDisengageRequiresOwnedConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: "other"}, {Match: "chat_jid=" + foreign, Target: "other"}})
-	if _, err := store.OpenTurnContext(db.Store, "turn", folder, "", jid, "user", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "turn", folder, "", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetEngagement(foreign, "", "other", time.Hour); err != nil {

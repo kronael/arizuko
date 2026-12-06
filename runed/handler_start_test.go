@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // A group whose agent names an executable the guest does not have: guest init
@@ -52,7 +53,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	loop.Enqueue("web:demo")
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		if tc, ok := store.TurnContextOf(db.Store, "missing-handler"); ok && tc.State == store.TurnDone && tc.RunReturned {
+		if tc, ok := turns.TurnContextOf(db.Store, "missing-handler"); ok && tc.State == store.TurnDone && tc.RunReturned {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -63,7 +64,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	loop.Enqueue("web:demo")
 	time.Sleep(time.Second)
 
-	tc, _ := store.TurnContextOf(db.Store, "missing-handler")
+	tc, _ := turns.TurnContextOf(db.Store, "missing-handler")
 	if tc.RetryCount != 0 || launches.Load() != 1 || agent.Load() != "missing" {
 		t.Fatalf("turn=%+v launches=%d agent=%v, want one run of agent missing and no retry", tc, launches.Load(), agent.Load())
 	}

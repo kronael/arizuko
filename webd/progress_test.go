@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestProgress_FirstSendUsesStoredIdentity(t *testing.T) {
@@ -67,7 +67,7 @@ func TestProgress_TurnSnapshotKeepsNormalCursor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	progress, ok := st.MessageByID("web:main", "progress")
@@ -96,7 +96,7 @@ func TestProgress_TurnSnapshotKeepsNormalCursor(t *testing.T) {
 		t.Fatalf("status only: %s %v", w.Body.String(), err)
 	}
 	req.URL.RawQuery = "after=cursor"
-	if err := store.SetTurnState(st, "turn", "done"); err != nil {
+	if err := turns.SetTurnState(st, "turn", "done"); err != nil {
 		t.Fatal(err)
 	}
 	w = httptest.NewRecorder()
@@ -132,7 +132,7 @@ func TestProgress_TurnSSEReplaysStatusWithoutCursor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(s.handler())
@@ -166,7 +166,7 @@ func TestProgress_TurnSSEReplaysStatusWithoutCursor(t *testing.T) {
 func TestProgress_RecheckUsesLatestAndDropsEndedEvents(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
-	if _, err := store.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	row := core.Message{ID: "progress", ChatJID: "web:main", Topic: "tt", TurnID: "turn", BotMsg: true, Verb: "status", Content: "latest", Timestamp: time.Now()}
@@ -181,7 +181,7 @@ func TestProgress_RecheckUsesLatestAndDropsEndedEvents(t *testing.T) {
 	if !s.activeProgressEvent("web:main", "tt", msg) {
 		t.Fatal("active edit dropped")
 	}
-	if err := store.SetTurnState(st, "turn", "done"); err != nil {
+	if err := turns.SetTurnState(st, "turn", "done"); err != nil {
 		t.Fatal(err)
 	}
 	if s.activeProgressEvent("web:main", "tt", msg) {
@@ -202,7 +202,7 @@ func TestProgress_TopicHistoryAndReconnect(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(s.handler())
@@ -250,7 +250,7 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	token := seedChatToken(t, st, "main")
-	if _, err := store.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.PutMessage(core.Message{ID: "turn", ChatJID: "web:main", Topic: "tt", Content: "question", Timestamp: time.Now().Add(-time.Minute)}); err != nil {
@@ -260,7 +260,7 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 	if err := feeds.QueueStatus(t.Context(), st, row, "Server storage is full. Stopped after 3 retries.", "final"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnState(st, "turn", "done"); err != nil {
+	if err := turns.SetTurnState(st, "turn", "done"); err != nil {
 		t.Fatal(err)
 	}
 	req := httptest.NewRequest("GET", "/", nil)

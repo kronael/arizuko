@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // authorizeTurn is the data-isolation boundary between chat widgets: a turn is
@@ -219,7 +220,7 @@ func TestTurnSSEReportsReplayFailure(t *testing.T) {
 	if err := st.PutMessage(core.Message{ID: "turn", ChatJID: "web:main", Content: "q", Timestamp: time.Now(), Topic: "tt", TurnID: "turn"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RecordTurnResult(st, "main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
+	if _, err := turns.RecordTurnResult(st, "main", "turn", "", "success", "", turns.TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
 	s.stRoutd = store.NewOver(replayFailStore{st.Obj()})

@@ -11,7 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type frame struct {
@@ -173,7 +173,7 @@ func (s *server) handleTurnSnapshot(w http.ResponseWriter, r *http.Request) {
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
 		return
 	}
-	info, err := store.GetTurnResult(s.stRoutd, folder, turnID)
+	info, err := turns.GetTurnResult(s.stRoutd, folder, turnID)
 	if err != nil {
 		slog.Error("turn result query", "folder", folder, "turn", turnID, "err", err)
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
@@ -203,7 +203,7 @@ func (s *server) handleTurnStatus(w http.ResponseWriter, r *http.Request) {
 	if folder == "" {
 		return
 	}
-	info, err := store.GetTurnResult(s.stRoutd, folder, turnID)
+	info, err := turns.GetTurnResult(s.stRoutd, folder, turnID)
 	if err != nil {
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
 		return
@@ -244,7 +244,7 @@ func (s *server) handleTurnSSE(w http.ResponseWriter, r *http.Request) {
 	ch, unsub := s.hub.subscribe(chatJID, topic)
 	defer unsub()
 
-	info, terr := store.GetTurnResult(s.stRoutd, folder, turnID)
+	info, terr := turns.GetTurnResult(s.stRoutd, folder, turnID)
 	if terr != nil {
 		slog.Error("turn SSE: turn-result read failed", "folder", folder,
 			"turn_id", turnID, "err", terr)

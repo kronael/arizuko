@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/storetest"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // A subscription carries TWO folder coordinates, so the group delete purges by
@@ -192,33 +193,33 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := store.OpenTurnContext(s, "retire", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
+	if ok, err := turns.OpenTurnContext(s, "retire", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := store.TurnContextOf(s, "retire")
+	tc, _ := turns.TurnContextOf(s, "retire")
 	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
-	if ok, err := store.DeferTurn(ctx, s, store.DeferredTurn{Turn: tc}); err != nil || !ok {
+	if ok, err := turns.DeferTurn(ctx, s, turns.DeferredTurn{Turn: tc}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	saved, _ := store.TurnContextOf(s, tc.TurnID)
+	saved, _ := turns.TurnContextOf(s, tc.TurnID)
 	if _, _, err := DeleteGroup(s, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := store.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
+	if ok, err := turns.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim after deletion: %v %v", ok, err)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := store.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
+	if ok, err := turns.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim after recreation: %v %v", ok, err)
 	}
 	late := tc
 	late.RetryCount = saved.RetryCount
-	if ok, err := store.DeferTurn(ctx, s, store.DeferredTurn{Turn: late, PriorCursor: tc.InputLast}); err != nil || ok {
+	if ok, err := turns.DeferTurn(ctx, s, turns.DeferredTurn{Turn: late, PriorCursor: tc.InputLast}); err != nil || ok {
 		t.Fatalf("late defer: %v %v", ok, err)
 	}
-	retired, _ := store.TurnContextOf(s, tc.TurnID)
+	retired, _ := turns.TurnContextOf(s, tc.TurnID)
 	if retired.State != store.TurnDone {
 		t.Fatalf("retired turn: %+v", retired)
 	}

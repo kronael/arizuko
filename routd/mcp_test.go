@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // TestBuildRoutdFnsSendReply: SendReply is deliver-only — it fans the text out
@@ -24,7 +25,7 @@ func TestBuildRoutdFnsSendReply(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "tg:42", "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:42", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

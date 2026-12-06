@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func ReadAttachmentRetry(ctx context.Context, s *store.Store, m core.Message) (store.AttachmentRetry, bool, error) {
@@ -74,7 +75,7 @@ func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]store
 			continue
 		}
 		if it.Key.Sort <= chat.Attrs[store.AttrChatAgentCursor] {
-			turns, err := store.LiveTurnsInChat(ctx, s, it.Key.Partition)
+			turns, err := turns.LiveTurnsInChat(ctx, s, it.Key.Partition)
 			if err != nil {
 				return nil, err
 			}

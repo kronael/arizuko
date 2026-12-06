@@ -1,4 +1,4 @@
-package store
+package turns
 
 import (
 	"context"
@@ -9,23 +9,25 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 type failingTurnRead struct{ objstore.Store }
 
 func (f failingTurnRead) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == TurnContexts {
+	if q.Entity == store.TurnContexts {
 		return nil, errors.New("turn read failed")
 	}
 	return f.Store.Query(ctx, q)
 }
 
 func TestActiveProgressReturnsContextReadError(t *testing.T) {
-	s := openMem(t)
-	if err := s.PutMessage(core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: VerbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
+	s := storetest.OpenMem(t)
+	if err := s.PutMessage(core.Message{ID: "status", ChatJID: "web:a", Topic: "t", TurnID: "turn", BotMsg: true, Verb: store.VerbStatus, Content: "working", Timestamp: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	failing := NewOver(failingTurnRead{Store: s.Obj()})
+	failing := store.NewOver(failingTurnRead{Store: s.Obj()})
 	if _, err := failing.ActiveProgress("web:a", "t", ""); err == nil {
 		t.Fatal("turn read error was hidden")
 	}
@@ -36,7 +38,7 @@ func TestActiveProgressReturnsContextReadError(t *testing.T) {
 // authorizeTurn), the MCP face did not, so the same query served both a
 // contained and an uncontained caller. Containment belongs in the query.
 func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 
 	put := func(id, jid, turnID string) {
 		t.Helper()
@@ -89,7 +91,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 }
 
 func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +101,7 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for turn, state := range map[string]string{"retry": TurnPendingRetry, "done": TurnDone, "expired": TurnExpired} {
+	for turn, state := range map[string]string{"retry": store.TurnPendingRetry, "done": store.TurnDone, "expired": store.TurnExpired} {
 		if err := SetTurnState(s, turn, state); err != nil {
 			t.Fatal(err)
 		}
@@ -111,17 +113,17 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	put("active", "live", topic, VerbStatus, base)
-	put("retry", "retry", topic, VerbStatus, base.Add(time.Second))
-	put("foreign-topic", "live", "other", VerbStatus, base.Add(2*time.Second))
+	put("active", "live", topic, store.VerbStatus, base)
+	put("retry", "retry", topic, store.VerbStatus, base.Add(time.Second))
+	put("foreign-topic", "live", "other", store.VerbStatus, base.Add(2*time.Second))
 	for i := range 100 {
 		put(fmt.Sprintf("normal-%03d", i), "", topic, "", base.Add(time.Duration(i+3)*time.Second))
 	}
 	for i := range 110 {
-		put(fmt.Sprintf("dead-%03d", i), "done", topic, VerbStatus, base.Add(time.Duration(i+120)*time.Second))
+		put(fmt.Sprintf("dead-%03d", i), "done", topic, store.VerbStatus, base.Add(time.Duration(i+120)*time.Second))
 	}
-	put("expired", "expired", topic, VerbStatus, base.Add(240*time.Second))
-	put("missing", "missing", topic, VerbStatus, base.Add(241*time.Second))
+	put("expired", "expired", topic, store.VerbStatus, base.Add(240*time.Second))
+	put("missing", "missing", topic, store.VerbStatus, base.Add(241*time.Second))
 	normal, err := s.MessagesByThread(jid, topic, time.Now(), 100)
 	if err != nil || len(normal) != 100 {
 		t.Fatalf("normal page %d: %v", len(normal), err)
@@ -134,7 +136,7 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	if err != nil || len(foreign) != 0 {
 		t.Fatalf("foreign: %+v %v", foreign, err)
 	}
-	if err := SetTurnState(s, "live", TurnDone); err != nil {
+	if err := SetTurnState(s, "live", store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	active, err = s.ActiveProgress(jid, "", "live")
@@ -146,11 +148,11 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 // A progress line is live scaffolding: a turn's replay never returns it, so a
 // browser that reloads after the turn ended does not get the line back.
 func TestTurnFrames_OmitsTheProgressLine(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	const jid = "web:tenant-a"
 	now := time.Now()
 	for i, row := range []core.Message{
-		{ID: "line", Verb: VerbStatus, Content: "✓ working"},
+		{ID: "line", Verb: store.VerbStatus, Content: "✓ working"},
 		{ID: "answer", Content: "the answer"},
 	} {
 		row.ChatJID, row.TurnID, row.BotMsg = jid, "turn-a", true
@@ -171,7 +173,7 @@ type turnReadCounter struct {
 }
 
 func (c *turnReadCounter) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == TurnContexts {
+	if q.Entity == store.TurnContexts {
 		c.reads++
 	}
 	return c.Store.Query(ctx, q)
@@ -181,7 +183,7 @@ func (c *turnReadCounter) Query(ctx context.Context, q objstore.Query) ([]objsto
 // alone decides them, so a page load reads no turn_context for them; one live
 // turn costs one read (BUGS L830).
 func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	const jid, topic = "web:a", "t"
 	base := time.Now().Add(-time.Hour)
 	for i := range 50 {
@@ -191,7 +193,7 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 		}
 		if err := s.PutMessage(core.Message{
 			ID: fmt.Sprintf("status-%02d", i), ChatJID: jid, Topic: topic,
-			TurnID: fmt.Sprintf("turn-%02d", i), BotMsg: true, Verb: VerbStatus,
+			TurnID: fmt.Sprintf("turn-%02d", i), BotMsg: true, Verb: store.VerbStatus,
 			StatusPhase: phase, Content: "done", Timestamp: base.Add(time.Duration(i) * time.Second),
 		}); err != nil {
 			t.Fatal(err)
@@ -199,12 +201,12 @@ func TestActiveProgressReadsNoEndedTurn(t *testing.T) {
 	}
 	if err := s.PutMessage(core.Message{
 		ID: "status-live", ChatJID: jid, Topic: topic, TurnID: "live", BotMsg: true,
-		Verb: VerbStatus, StatusPhase: "progress", Content: "working", Timestamp: time.Now(),
+		Verb: store.VerbStatus, StatusPhase: "progress", Content: "working", Timestamp: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &turnReadCounter{Store: s.Obj()}
-	active, err := NewOver(counter).ActiveProgress(jid, topic, "")
+	active, err := store.NewOver(counter).ActiveProgress(jid, topic, "")
 	if err != nil {
 		t.Fatal(err)
 	}

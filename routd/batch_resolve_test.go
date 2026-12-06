@@ -10,6 +10,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // PR #311 on krons: three inline mentions arrived in the same second as a
@@ -148,7 +149,7 @@ func TestBatchResolve_ABusyRefusalThenANewerCIRowStillRunsTheMention(t *testing.
 	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("busy attempt: %v", err)
 	}
-	if tc, ok := store.TurnContextOf(db.Store, "gh-rc1"); !ok || tc.State != store.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
+	if tc, ok := turns.TurnContextOf(db.Store, "gh-rc1"); !ok || tc.State != store.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
 		t.Fatalf("busy refusal did not save the input: %+v", tc)
 	}
 

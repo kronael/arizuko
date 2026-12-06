@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // recDeliverer records every egress call and optionally fails Send.
@@ -224,8 +225,8 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
-	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
+	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
+	if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -239,12 +240,12 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 		t.Fatal("interim status row not persisted")
 	}
 	// The turn must remain open: no submit_turn yet, so state is not done.
-	if tc, _ := store.TurnContextOf(db.Store, "t1"); tc.State == "done" || tc.RunReturned {
+	if tc, _ := turns.TurnContextOf(db.Store, "t1"); tc.State == "done" || tc.RunReturned {
 		t.Fatalf("submit_status ended the turn: state=%q run_returned=%v", tc.State, tc.RunReturned)
 	}
 
 	// After the run returns the callback closes — a trailing status is a no-op.
-	_ = store.SetRunReturned(db.Store, "t1", "")
+	_ = turns.SetRunReturned(db.Store, "t1", "")
 	if err := srv.mcpSubmitStatus("t1", "too late"); err != nil {
 		t.Fatalf("submit_status post-close: %v", err)
 	}
@@ -263,8 +264,8 @@ func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
-	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
+	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
+	if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -293,8 +294,8 @@ func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
-	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
+	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
+	if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -320,8 +321,8 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
-	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
+	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
+	if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -435,7 +436,7 @@ func TestRunErrorMarksAndNotifies(t *testing.T) {
 		t.Fatalf("chat not marked errored after outcome:error: %+v", errored)
 	}
 	// run_returned set so a late callback 409s.
-	if tc, _ := store.TurnContextOf(db.Store, "e"); !tc.RunReturned {
+	if tc, _ := turns.TurnContextOf(db.Store, "e"); !tc.RunReturned {
 		t.Fatal("run_returned not set after run-response")
 	}
 }
@@ -462,7 +463,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	if attempts != 1 {
 		t.Fatalf("expected 1 attempt, got %d", attempts)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "r1")
+	tc, _ := turns.TurnContextOf(db.Store, "r1")
 	if tc.RetryCount != 1 {
 		t.Fatalf("expected retry_count=1, got %d", tc.RetryCount)
 	}
@@ -477,7 +478,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	}
 
 	_ = loop.processGroupMessages("slack:T/C/U")
-	tc, _ = store.TurnContextOf(db.Store, "r1")
+	tc, _ = turns.TurnContextOf(db.Store, "r1")
 	if tc.NextAttemptAt.IsZero() || db.GetAgentCursor(tc.ChatJID) != tc.InputLast || attempts != 1 {
 		t.Fatalf("deferred retry: attempts=%d turn=%+v", attempts, tc)
 	}
@@ -488,7 +489,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	if attempts != 2 {
 		t.Fatalf("the retry never re-dispatched: attempts = %d, want 2", attempts)
 	}
-	if tc, _ := store.TurnContextOf(db.Store, "r1"); tc.RetryCount != 2 {
+	if tc, _ := turns.TurnContextOf(db.Store, "r1"); tc.RetryCount != 2 {
 		t.Fatalf("expected retry_count=2 after the second attempt, got %d", tc.RetryCount)
 	}
 }
@@ -519,7 +520,7 @@ func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 	if attempts != 1 {
 		t.Fatalf("terminal failure spawned %d attempts, want 1 (retry burned on a misconfiguration)", attempts)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "tm1")
+	tc, _ := turns.TurnContextOf(db.Store, "tm1")
 	if tc.RetryCount != 0 {
 		t.Fatalf("terminal failure incremented retry_count=%d, want 0", tc.RetryCount)
 	}
@@ -554,7 +555,7 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 
 	_ = loop.processGroupMessages("slack:T/C/U")
 	for range 9 {
-		pending, _ := store.TurnContextOf(db.Store, "r2")
+		pending, _ := turns.TurnContextOf(db.Store, "r2")
 		loop.q.now = func() time.Time { return pending.NextAttemptAt }
 		if err := loop.replay("r2"); err != nil {
 			t.Fatal(err)
@@ -564,7 +565,7 @@ func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 	if len(dl.sends) != 1 || row.Content != renderTurnStatus(turnStatus{phase: "final", cause: "Agent could not complete the request", retry: 9}) {
 		t.Fatalf("expected retry exhausted notice, got %+v", dl.sends)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "r2")
+	tc, _ := turns.TurnContextOf(db.Store, "r2")
 	if tc.State != "done" {
 		t.Fatalf("expected state=done after exhaustion, got %q", tc.State)
 	}
@@ -789,23 +790,23 @@ func TestSweepExpiredRunning(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "new", "demo", "", "slack:T/C/U2", "u1", "", nil)
+	turns.OpenTurnContext(db.Store, "new", "demo", "", "slack:T/C/U2", "u1", "", nil)
 
-	n, err := store.SweepExpiredRunning(db.Store, time.Hour)
+	n, err := turns.SweepExpiredRunning(db.Store, time.Hour)
 	if err != nil {
 		t.Fatalf("sweep: %v", err)
 	}
 	if n != 1 {
 		t.Fatalf("swept %d want 1", n)
 	}
-	if tc, _ := store.TurnContextOf(db.Store, "old"); tc.State != "expired" {
+	if tc, _ := turns.TurnContextOf(db.Store, "old"); tc.State != "expired" {
 		t.Fatalf("old turn state=%q want expired", tc.State)
 	}
-	if tc, _ := store.TurnContextOf(db.Store, "new"); tc.State != "running" {
+	if tc, _ := turns.TurnContextOf(db.Store, "new"); tc.State != "running" {
 		t.Fatalf("new turn state=%q want running (under timeout)", tc.State)
 	}
 	// expired is neither re-fed (not running) nor a done-guard hit.
-	running, _ := store.RunningTurns(db.Store)
+	running, _ := turns.RunningTurns(db.Store)
 	for _, tc := range running {
 		if tc.TurnID == "old" {
 			t.Fatal("expired turn still listed in RunningTurns (would be re-fed)")
@@ -833,7 +834,7 @@ func TestRoundDoneKeysOnChatJID(t *testing.T) {
 	loop.BindServer(srv)
 
 	// The turn's chat JID is the web submission folder; its routed target is "bob".
-	store.OpenTurnContext(db.Store, "t1", "bob", "", "web:alice/submissions", "u1", "", nil)
+	turns.OpenTurnContext(db.Store, "t1", "bob", "", "web:alice/submissions", "u1", "", nil)
 
 	if _, err := srv.recordTurnResult("t1", apiv1.TurnResult{TurnID: "t1", SessionID: "sX", Status: "success"}); err != nil {
 		t.Fatal(err)
@@ -861,7 +862,7 @@ func TestRoundDoneHookJIDVerbatim(t *testing.T) {
 	srv := NewServer(db, loop, dl, nil, 0, "")
 	loop.BindServer(srv)
 
-	store.OpenTurnContext(db.Store, "t2", "acme", "", "hook:acme/stripe", "u1", "", nil)
+	turns.OpenTurnContext(db.Store, "t2", "acme", "", "hook:acme/stripe", "u1", "", nil)
 
 	if _, err := srv.recordTurnResult("t2", apiv1.TurnResult{TurnID: "t2", SessionID: "sY", Status: "success"}); err != nil {
 		t.Fatal(err)
@@ -1179,7 +1180,7 @@ func TestCleanRunClearsTheErroredFlag(t *testing.T) {
 
 	dl := &recDeliverer{}
 	runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		if _, err := store.RecordTurnResult(db.Store, string(req.Folder), req.TurnID, "session", "success", "", store.TurnUsage{}); err != nil {
+		if _, err := turns.RecordTurnResult(db.Store, string(req.Folder), req.TurnID, "session", "success", "", turns.TurnUsage{}); err != nil {
 			t.Fatal(err)
 		}
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
@@ -1273,7 +1274,7 @@ func invalidGroupAgentFailsOnce(t *testing.T, agent string) {
 			t.Fatal(err)
 		}
 	}
-	tc, ok := store.TurnContextOf(db.Store, "bad-agent")
+	tc, ok := turns.TurnContextOf(db.Store, "bad-agent")
 	if !ok {
 		t.Fatal("turn not found")
 	}

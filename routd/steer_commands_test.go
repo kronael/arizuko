@@ -11,7 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // lastAck returns the text of the most recent ack/Send delivered to the chat.
@@ -827,7 +827,7 @@ func TestSteerBusyKeepsInputAndCommand(t *testing.T) {
 		t.Fatalf("process: %v", err)
 	}
 
-	queued, ok := store.TurnContextOf(db.Store, "q1")
+	queued, ok := turns.TurnContextOf(db.Store, "q1")
 	if !ok || queued.State != "pending_retry" || queued.RetryCount != 1 {
 		t.Fatalf("command did not preserve unlaunched input: %+v", queued)
 	}

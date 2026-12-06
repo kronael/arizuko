@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestDelegatedReplyRetryPreservesDestination(t *testing.T) {
@@ -29,7 +30,7 @@ func TestDelegatedReplyRetryPreservesDestination(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			dl := &recDeliverer{}
 			db, _, sock := progressBroker(t, dl)
-			if _, err := store.OpenTurnContext(db.Store, "t1", "demo", test.topic, progressJID, "u1", origin, nil); err != nil {
+			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", test.topic, progressJID, "u1", origin, nil); err != nil {
 				t.Fatal(err)
 			}
 			dl.failSend = test.fail
@@ -94,7 +95,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 			if err := db.SetChatIsGroup(jid, true); err != nil {
 				t.Fatal(err)
 			}
-			_, err := store.OpenTurnContext(db.Store, "t1", "demo", test.topic, jid, "u1", "", nil)
+			_, err := turns.OpenTurnContext(db.Store, "t1", "demo", test.topic, jid, "u1", "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -102,7 +103,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 			if test.prefixed {
 				trigger = jid + "/human-root"
 			}
-			if err := store.SetTurnTriggerMsg(db.Store, "t1", trigger); err != nil {
+			if err := turns.SetTurnTriggerMsg(db.Store, "t1", trigger); err != nil {
 				t.Fatal(err)
 			}
 			root := test.root

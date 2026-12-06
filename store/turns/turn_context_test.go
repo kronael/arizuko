@@ -1,4 +1,4 @@
-package store
+package turns
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // A turn that has already finished must NOT be re-opened. When an earlier batch
@@ -23,7 +25,7 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 	if err != nil || !live {
 		t.Fatalf("the first open answered live=%v err=%v", live, err)
 	}
-	if err := SetTurnState(s, "t1", TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	live, err = OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil)
@@ -34,9 +36,9 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 		t.Fatal("a turn that already reported its outcome was re-opened; the completed " +
 			"batch is dispatched again and its answer is delivered twice")
 	}
-	if tc, ok := TurnContextOf(s, "t1"); !ok || tc.State != TurnDone {
+	if tc, ok := TurnContextOf(s, "t1"); !ok || tc.State != store.TurnDone {
 		t.Errorf("the turn reads back state=%q, want %q: the refused open still wrote",
-			tc.State, TurnDone)
+			tc.State, store.TurnDone)
 	}
 
 	// A turn that is NOT done still re-opens, or the guard would pass by
@@ -44,7 +46,7 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 	if _, err := OpenTurnContext(s, "t2", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetTurnState(s, "t2", TurnExpired); err != nil {
+	if err := SetTurnState(s, "t2", store.TurnExpired); err != nil {
 		t.Fatal(err)
 	}
 	live, err = OpenTurnContext(s, "t2", "demo", "", "tg:1", "u1", "", nil)
@@ -88,7 +90,7 @@ func TestAReopenedTurnCarriesNothingFromItsLastAttempt(t *testing.T) {
 	}
 }
 
-func deferTurnForTest(t *testing.T, s *Store, turnID string) TurnContext {
+func deferTurnForTest(t *testing.T, s *store.Store, turnID string) TurnContext {
 	t.Helper()
 	tc, _ := TurnContextOf(s, turnID)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -97,11 +99,11 @@ func deferTurnForTest(t *testing.T, s *Store, turnID string) TurnContext {
 		if err != nil {
 			t.Fatal(err)
 		}
-		key, err := MessageKeyOf(msg)
+		key, err := store.MessageKeyOf(msg)
 		if err != nil {
 			t.Fatal(err)
 		}
-		tc.InputKeys, tc.InputLast = []objstore.Key{key}, MessageCursor(msg)
+		tc.InputKeys, tc.InputLast = []objstore.Key{key}, store.MessageCursor(msg)
 	}
 	tc.NextAttemptAt = now.Add(time.Duration(tc.RetryCount+1) * time.Hour)
 	cursor, err := s.AgentCursor(tc.ChatJID)
@@ -122,10 +124,10 @@ func TestDeferredTurnCountAndState(t *testing.T) {
 	}
 	for want := 1; want <= 3; want++ {
 		tc := deferTurnForTest(t, s, "t1")
-		if tc.State != TurnPendingRetry {
+		if tc.State != store.TurnPendingRetry {
 			t.Fatalf("after attempt %d the turn is %q, want %q: the count moved without the "+
 				"state, so crash recovery still feeds it as live", want, tc.State,
-				TurnPendingRetry)
+				store.TurnPendingRetry)
 		}
 		if tc.RetryCount != want {
 			t.Fatalf("the turn reads back %d attempts, want %d", tc.RetryCount, want)
@@ -169,10 +171,10 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 	// The live writer stamps `started_at` itself, so a stale turn is seeded.
 	stale := core.TS(time.Now().Add(-2 * time.Hour))
 	for _, turn := range []struct{ turnID, jid, state string }{
-		{"stale", "tg:1", TurnRunning},
-		{"stale-but-done", "tg:2", TurnDone},
+		{"stale", "tg:1", store.TurnRunning},
+		{"stale-but-done", "tg:2", store.TurnDone},
 	} {
-		seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: turn.turnID}, map[string]string{
+		storetest.Seed(t, s, store.TurnContexts, objstore.Key{Partition: store.OwnerRoutd, Sort: turn.turnID}, map[string]string{
 			"folder": "demo", "chat_jid": turn.jid, "state": turn.state,
 			"started_at": stale,
 		})
@@ -190,7 +192,7 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 			"the stale one", swept)
 	}
 	for id, want := range map[string]string{
-		"stale": TurnExpired, "stale-but-done": TurnDone, "fresh": TurnRunning,
+		"stale": store.TurnExpired, "stale-but-done": store.TurnDone, "fresh": store.TurnRunning,
 	} {
 		tc, ok := TurnContextOf(s, id)
 		if !ok {
@@ -209,7 +211,7 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 func TestCrashRecoveryFeedsOnlyTheTwoLiveStates(t *testing.T) {
 	s := openTurnEntities(t)
 	for id, state := range map[string]string{
-		"a": TurnRunning, "b": TurnPendingRetry, "c": TurnDone, "d": TurnExpired,
+		"a": store.TurnRunning, "b": store.TurnPendingRetry, "c": store.TurnDone, "d": store.TurnExpired,
 	} {
 		if _, err := OpenTurnContext(s, id, "demo", "", "tg:"+id, "u1", "", nil); err != nil {
 			t.Fatal(err)
@@ -226,7 +228,7 @@ func TestCrashRecoveryFeedsOnlyTheTwoLiveStates(t *testing.T) {
 		t.Fatalf("crash recovery would re-feed %d turns, want 2 (%+v)", len(live), live)
 	}
 	for _, tc := range live {
-		if tc.State != TurnRunning && tc.State != TurnPendingRetry {
+		if tc.State != store.TurnRunning && tc.State != store.TurnPendingRetry {
 			t.Errorf("a %q turn is in the crash-recovery feed", tc.State)
 		}
 	}
@@ -255,7 +257,7 @@ func TestTheGatewayKeyPointerSurvivesTheTurnsWholeLifecycle(t *testing.T) {
 	if ok, err := ClaimDeferredTurn(t.Context(), s, tc, "next", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	if err := SetTurnState(s, "t1", TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	hash, err := TurnGatewayKey(s, "t1")
@@ -271,11 +273,11 @@ func TestTheGatewayKeyPointerSurvivesTheTurnsWholeLifecycle(t *testing.T) {
 // A turn's own item may only be written through a whole coordinate, and a turn
 // with no id has none.
 func TestATurnWithNoIdIsRefused(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if _, err := OpenTurnContext(s, "", "demo", "", "tg:1", "u1", "", nil); err == nil {
 		t.Error("a turn with no id was bound")
 	}
-	if n := countItems(t, s, TurnContexts, OwnerRoutd); n != 0 {
+	if n := storetest.CountItems(t, s, store.TurnContexts, store.OwnerRoutd); n != 0 {
 		t.Fatalf("%d turns landed", n)
 	}
 }
@@ -318,7 +320,7 @@ func TestATurnWithNoAddressedAttributeReadsFalse(t *testing.T) {
 		t.Fatalf("a turn with no addressed attribute reads ok=%v addressed=%v, want false",
 			ok, tc.Addressed)
 	}
-	it, _, err := s.ItemAt(context.Background(), TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: "old"})
+	it, _, err := s.ItemAt(context.Background(), store.TurnContexts, objstore.Key{Partition: store.OwnerRoutd, Sort: "old"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -373,9 +375,9 @@ func TestARetryReplacesTheAddressedFactOfItsLastAttempt(t *testing.T) {
 
 // Marking a turn nobody bound writes nothing: it must not conjure a context.
 func TestMarkingAnUnboundTurnAddressedBindsNothing(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, addressed := range []bool{true, false} {
-		if err := SetTurnAddressed(s, "ghost", addressed); !errors.Is(err, ErrRefused) {
+		if err := SetTurnAddressed(s, "ghost", addressed); !errors.Is(err, store.ErrRefused) {
 			t.Fatalf("marking an unbound turn addressed=%v returned %v, want ErrRefused", addressed, err)
 		}
 		if _, ok := TurnContextOf(s, "ghost"); ok {

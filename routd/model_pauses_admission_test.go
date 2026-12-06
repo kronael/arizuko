@@ -14,6 +14,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type admissionDeleteStore struct {
@@ -41,7 +42,7 @@ type admissionProvider struct {
 
 func (p *admissionProvider) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 	p.runs = append(p.runs, req)
-	tc, _ := store.TurnContextOf(p.srv.db.Store, req.TurnID)
+	tc, _ := turns.TurnContextOf(p.srv.db.Store, req.TurnID)
 	fns := p.srv.buildRoutdFns(turnMCP{folder: tc.Folder, turnID: tc.TurnID, attempt: tc.AttemptID})
 	result := ipc.TurnResult{TurnID: req.TurnID, Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}}
 	_, err := fns.SubmitTurn(tc.Folder, result)
@@ -58,10 +59,10 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	pauseInput(t, db, jid, "private", "sender", "private prior tenant input", time.Now())
 	gate := &admissionDeleteStore{Store: db.Obj()}
 	db.setRaw(gate)
-	if err := l.processGroupMessages(jid); !errors.Is(err, store.ErrGroupMissing) {
+	if err := l.processGroupMessages(jid); !errors.Is(err, turns.ErrGroupMissing) {
 		t.Fatalf("admission: %v", err)
 	}
-	tc, ok := store.TurnContextOf(db.Store, "private")
+	tc, ok := turns.TurnContextOf(db.Store, "private")
 	if !gate.fired || db.GroupExists("a") || ok {
 		t.Fatalf("late admission state: %+v exists=%v", tc, ok)
 	}

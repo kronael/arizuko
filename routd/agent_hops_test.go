@@ -10,6 +10,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // TestAgentHopsBound pins BUGS L807: live sloth and sloth/trading started turns
@@ -74,7 +75,7 @@ func TestAgentHopsBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := store.DeferredMessages(context.Background(), db.Store, keys)
+	saved, err := turns.DeferredMessages(context.Background(), db.Store, keys)
 	if err != nil || len(saved) != 1 || saved[0].Hops != 1 {
 		t.Fatalf("saved input = %+v %v, want hop 1", saved, err)
 	}

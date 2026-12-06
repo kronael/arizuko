@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
@@ -35,7 +36,7 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		threadTurn(t, db, tc.turn, "demo", tc.jid, "trigger")
-		turn, _ := store.TurnContextOf(db.Store, tc.turn)
+		turn, _ := turns.TurnContextOf(db.Store, tc.turn)
 		place, err := placeTurnDelivery(db, turn, tc.jid, "", true)
 		if err != nil {
 			t.Fatal(err)
@@ -57,7 +58,7 @@ func (s chatQueryFailure) Query(ctx context.Context, q objstore.Query) ([]objsto
 
 func TestChatThreadRepliesReadFailureAndExistingTopic(t *testing.T) {
 	db, srv := newProgressTurn(t, &recDeliverer{canThread: true}, "")
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: progressJID}, Attrs: map[string]string{"thread_replies": "invalid"}}); err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // A submitted turn's usage is one record: the row GET /v1/turn_usage serves
@@ -24,7 +24,7 @@ func TestTurnUsageIsOneRecordForTheLogAndTheRow(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "t9", "demo", "main", "web:demo", "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t9", "demo", "main", "web:demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer

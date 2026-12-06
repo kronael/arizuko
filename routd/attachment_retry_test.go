@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestMalformedAttachmentIsVisible(t *testing.T) {
@@ -89,15 +90,15 @@ func TestSavedTurnAttachmentPostponesWithoutSpendingRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tc := store.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now}
-	if ok, err := store.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
+	tc := turns.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now}
+	if ok, err := turns.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
-	before, _ := store.TurnContextOf(db.Store, tc.TurnID)
+	before, _ := turns.TurnContextOf(db.Store, tc.TurnID)
 	if err := srv.loop.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := store.TurnContextOf(db.Store, tc.TurnID)
+	after, _ := turns.TurnContextOf(db.Store, tc.TurnID)
 	if after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount || !after.NextAttemptAt.After(before.NextAttemptAt) || runner.gotTurn != "" {
 		t.Fatalf("saved turn: before=%+v after=%+v ran=%q", before, after, runner.gotTurn)
 	}
@@ -224,8 +225,8 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				tc := store.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now.Add(-time.Second)}
-				if ok, err := store.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
+				tc := turns.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now.Add(-time.Second)}
+				if ok, err := turns.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 					t.Fatalf("save: %v %v", ok, err)
 				}
 			}

@@ -178,7 +178,7 @@ assertions in the acceptance section.
   job: isolate batches by sender and bind the payer before credential reads
   names: [Loop, RunRequest.ModelUserSub, dispatchRun]
   never: change turnCallerSub or the tool principal to the model payer
-- path: store/turn_context.go (changed)
+- path: store/turns/turn_context.go (changed)
   job: persist a nonsecret payer snapshot with the existing turn binding
   names: [TurnContext.ModelUserSub, OpenTurnContext]
   never: persist a token or overwrite a bound payer on retry

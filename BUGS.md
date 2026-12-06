@@ -29,7 +29,7 @@ Line counts are production lines.
 2. runed renames a group's `SOUL.md` to `PERSONA.md` on every prompt render
    (`runed/render.go:182-189`). Cut: read `PERSONA.md` only. 7 lines. A live
    folder that still holds only `SOUL.md` loses its persona.
-3. The turn result's `error` attribute (`store/turn_results.go:39-42`, written
+3. The turn result's `error` attribute (`store/turns/turn_results.go:39-42`, written
    by `RecordTurnResult`) has one reader, `TurnFailure`, which only tests call.
    Cut: drop the attribute and `TurnFailure`. About 25 lines. A recorded field
    goes; `turn_usage` does not show it today.
@@ -222,7 +222,7 @@ Deleting a file in a live share is the operator's step.
 `ok=false, err=nil`. That is a refused guarded write, and the line does not say
 which guard refused it. The batch has three: the group item is present, no
 `turn_contexts` item exists for the turn id, and the chat's agent cursor equals
-the value routd read before the write (`store/turn_control.go:176-178`).
+the value routd read before the write (`store/turns/turn_control.go:176-178`).
 `routd/dispatch.go:225` returns the error, and `Loop.Enqueue` logs it as
 `process commands` (`routd/loop.go:200`).
 **Measured:** `journalctl -u arizuko_sloth --since 2026-11-20` has two lines,
@@ -1373,7 +1373,7 @@ phase alone decides both: `final` is shown, `cleared` is not. So a chat with N
 past turns costs N turn reads per page load or reconnect, every one wasted.
 
 - **Severity:** low — read cost grows with a chat's turn count, no wrong result.
-- **Status:** fixed in 32a25d5c0. `store/turns_containment_test.go::TestActiveProgressReadsNoEndedTurn`
+- **Status:** fixed in 32a25d5c0. `store/turns/turns_containment_test.go::TestActiveProgressReadsNoEndedTurn`
   asserts 1 `turn_context` read (the live turn) for 49 cleared turns, one
   final turn and one live one; without the `cleared` case it reads 50.
 - **Fix:** decide `final` and `cleared` rows from the phase and read the turn
@@ -1418,7 +1418,7 @@ behind an older input of its folder (`holdModelInput`) is not woken either.
 
 MEASURED 2026-11-12 on krons: 32 turns carry `status_owed=cleared`, all
 `state=done` with no `attempt_id` (31 `auto-migrate` turns from 2026-09-25/26,
-one from 2026-10-21). `AcknowledgeTurnStatus` (`store/turn_control.go`)
+one from 2026-10-21). `AcknowledgeTurnStatus` (`store/turns/turn_control.go`)
 conditions on `attempt_id = ""`, which an absent attribute never matches, so
 the write is refused without an error and `recoverStatuses` publishes the same
 32 again on every 30 s retry tick and at every start. Each publish reads the
@@ -1579,7 +1579,7 @@ pre-breaker state.
   `run_turns` (`(run id, turn id)`) answers the run-end typing read. Tests,
   each red under its own mutation: `routd/poll_load_test.go::TestWakeReadsNoTurn`
   (a turn read back in `pendingBatch`), `TestPassAndRunEndExamineOnlyLiveTurns`
-  (the pass reads the archive: 40 rows); `store/turn_archive_test.go`
+  (the pass reads the archive: 40 rows); `store/turns/turn_archive_test.go`
   `TestFinishedTurnMovesToTheArchiveWhole` (no move; no archive done-guard),
   `TestArchiveMoveKeepsAConcurrentWrite` (no unchanged guard),
   `TestMigrateTurnArchiveMovesFinishedRowsOnce` (no marker; moves skipped);

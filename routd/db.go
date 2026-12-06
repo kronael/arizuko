@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // DB is routd's owner tables: the message/event store + routing rules + turn
@@ -227,13 +228,13 @@ func (d *DB) ListEngaged(folder string) ([]Engagement, error) {
 }
 
 // TurnContext is a turn's bound run-start context.
-type TurnContext = store.TurnContext
+type TurnContext = turns.TurnContext
 
 // TurnResultRecorded reports whether submit_turn already recorded an outcome
 // for (folder, turn_id), so the run-response backstop lets submit_turn's value
 // win. A FAILED read answers false and says so: both consumers act on a false.
 func (d *DB) TurnResultRecorded(folder, turnID string) bool {
-	recorded, err := store.TurnResultRecorded(d.Store, folder, turnID)
+	recorded, err := turns.TurnResultRecorded(d.Store, folder, turnID)
 	if err != nil {
 		slog.Error("turn result lookup", "folder", folder, "turn_id", turnID, "err", err)
 		return false

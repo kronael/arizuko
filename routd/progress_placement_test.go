@@ -1,7 +1,7 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 	"strings"
 	"testing"
 	"time"
@@ -16,10 +16,10 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 	if err := db.SetChatIsGroup(progressJID, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnAddressed(db.Store, "threaded", true); err != nil {
+	if err := turns.SetTurnAddressed(db.Store, "threaded", true); err != nil {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"adding the delta", "checking the digest"} {
@@ -53,7 +53,7 @@ func TestProgress_LineAndReplyShareOneThreadRoot(t *testing.T) {
 	if err := db.SetChatIsGroup(progressJID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnTriggerMsg(db.Store, "t1", "root-1"); err != nil {
+	if err := turns.SetTurnTriggerMsg(db.Store, "t1", "root-1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
@@ -74,7 +74,7 @@ func TestProgress_LineNeverRootsAThreadThatNeedsATitle(t *testing.T) {
 	if err := db.SetChatIsGroup(progressJID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnTriggerMsg(db.Store, "t1", "root-1"); err != nil {
+	if err := turns.SetTurnTriggerMsg(db.Store, "t1", "root-1"); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {

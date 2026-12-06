@@ -9,7 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestKilledTurnResumesItsOwnSession(t *testing.T) {
@@ -33,7 +33,7 @@ func TestKilledTurnResumesItsOwnSession(t *testing.T) {
 	if err := loop.processGroupMessages("slack:T/C/U"); err == nil {
 		t.Fatal("the killed run must surface as an error so the batch re-feeds")
 	}
-	tc, ok := store.TurnContextOf(db.Store, "m1")
+	tc, ok := turns.TurnContextOf(db.Store, "m1")
 	if !ok || tc.State != "pending_retry" || tc.RetryCount != 1 {
 		t.Fatalf("interrupted turn not deferred: %+v", tc)
 	}

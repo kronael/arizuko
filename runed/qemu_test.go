@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 	"golang.org/x/sys/unix"
 )
 
@@ -812,7 +813,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("router did not finish consuming the input")
 			}
-			tc, _ := store.TurnContextOf(routerDB.Store, "ending")
+			tc, _ := turns.TurnContextOf(routerDB.Store, "ending")
 			want := store.TurnDone
 			retried := name == "crash" || name == "preparation"
 			if retried {
@@ -823,7 +824,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 				t.Fatalf("ending %s: %+v", name, tc)
 			}
 			if name == "stop" {
-				control, exists, err := store.ReadTurnControl(t.Context(), store.NewOver(routerDB.Obj()))
+				control, exists, err := turns.ReadTurnControl(t.Context(), store.NewOver(routerDB.Obj()))
 				if err != nil || (exists && control.Phase != "closed") {
 					t.Fatalf("stop opened breaker: %+v %v", control, err)
 				}

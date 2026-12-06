@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // answeringWindow is the default window: the week the eval's check 21 asks by
@@ -157,7 +158,7 @@ func (s *Server) handleAnswering(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "unavailable", "routing loop not running")
 		return
 	}
-	turns, err := store.TurnsSince(s.db.Store, since)
+	turns, err := turns.TurnsSince(s.db.Store, since)
 	if err != nil {
 		writeErr(w, 500, "store_error", err.Error())
 		return

@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 const deferredWorkPrefix = "\x00turn:"
@@ -27,9 +28,9 @@ type turnDecision struct {
 }
 
 type turnWork struct {
-	probe     *store.TurnControlState
+	probe     *turns.TurnControlState
 	successor bool
-	held      store.TurnControlState
+	held      turns.TurnControlState
 }
 
 func (q *turnControl) savePending(l *Loop, tc TurnContext, input, ambient []core.Message) error {
@@ -44,14 +45,14 @@ func (q *turnControl) savePending(l *Loop, tc TurnContext, input, ambient []core
 	}
 	tc.NextAttemptAt = q.now()
 	ctx := context.Background()
-	prior, exists, err := store.ReadTurnContext(ctx, l.db.Store, tc.TurnID)
+	prior, exists, err := turns.ReadTurnContext(ctx, l.db.Store, tc.TurnID)
 	if err != nil {
 		return err
 	}
 	if exists && prior.State == store.TurnRunning {
 		return fmt.Errorf("turn %s still owns execution", tc.TurnID)
 	}
-	ok, err := store.SavePendingTurn(ctx, l.db.Store, tc, l.db.GetAgentCursor(tc.ChatJID))
+	ok, err := turns.SavePendingTurn(ctx, l.db.Store, tc, l.db.GetAgentCursor(tc.ChatJID))
 	if err != nil || !ok {
 		return fmt.Errorf("save pending turn %s refused: %v", tc.TurnID, err)
 	}
@@ -62,7 +63,7 @@ func (q *turnControl) cancel(l *Loop, folder string) ([]string, error) {
 	unlock := lockTurn("\x00checkpoint:" + folder)
 	defer unlock()
 	var canceled []string
-	running, err := store.RunningTurns(l.db.Store)
+	running, err := turns.RunningTurns(l.db.Store)
 	if err != nil {
 		return canceled, err
 	}
@@ -75,7 +76,7 @@ func (q *turnControl) cancel(l *Loop, folder string) ([]string, error) {
 	}
 	q.mu.Unlock()
 	for _, activeID := range activeIDs {
-		active, ok := store.TurnContextOf(l.db.Store, activeID)
+		active, ok := turns.TurnContextOf(l.db.Store, activeID)
 		if ok && active.Folder == folder && active.State == store.TurnDone && !active.RunReturned &&
 			!slices.ContainsFunc(running, func(tc TurnContext) bool { return tc.TurnID == activeID }) {
 			running = append(running, active)
@@ -86,11 +87,11 @@ func (q *turnControl) cancel(l *Loop, folder string) ([]string, error) {
 			continue
 		}
 		for tc.State != store.TurnDone || !tc.RunReturned {
-			before, exists, err := store.ReadTurnControl(context.Background(), l.db.Store)
+			before, exists, err := turns.ReadTurnControl(context.Background(), l.db.Store)
 			if err != nil {
 				return canceled, err
 			}
-			var prior, after *store.TurnControlState
+			var prior, after *turns.TurnControlState
 			if exists {
 				prior = &before
 				if before.ProbeTurnID == tc.TurnID {
@@ -102,11 +103,11 @@ func (q *turnControl) cancel(l *Loop, folder string) ([]string, error) {
 			}
 			tc.StatusOwed = "stopped"
 			tc.FailureCause = ""
-			ok, err := store.FinishControlledTurn(context.Background(), l.db.Store, tc, prior, after)
+			ok, err := turns.FinishControlledTurn(context.Background(), l.db.Store, tc, prior, after)
 			if err != nil {
 				return canceled, err
 			}
-			current, exists := store.TurnContextOf(l.db.Store, tc.TurnID)
+			current, exists := turns.TurnContextOf(l.db.Store, tc.TurnID)
 			if ok || !exists {
 				if ok {
 					canceled = append(canceled, current.TurnID)
@@ -122,16 +123,16 @@ func (q *turnControl) cancel(l *Loop, folder string) ([]string, error) {
 	return canceled, nil
 }
 
-func (q *turnControl) admit(l *Loop, tc TurnContext, admission *store.TurnAdmission, saved *TurnContext) (turnWork, bool, error) {
+func (q *turnControl) admit(l *Loop, tc TurnContext, admission *turns.TurnAdmission, saved *TurnContext) (turnWork, bool, error) {
 	ctx := context.Background()
-	prior, priorExists, err := store.ReadTurnContext(ctx, l.db.Store, tc.TurnID)
+	prior, priorExists, err := turns.ReadTurnContext(ctx, l.db.Store, tc.TurnID)
 	if err != nil {
 		return turnWork{}, false, err
 	}
 	if priorExists && prior.State == store.TurnDone {
 		return turnWork{}, false, nil
 	}
-	before, exists, err := store.ReadTurnControl(ctx, l.db.Store)
+	before, exists, err := turns.ReadTurnControl(ctx, l.db.Store)
 	if err != nil {
 		return turnWork{}, false, err
 	}
@@ -148,7 +149,7 @@ func (q *turnControl) admit(l *Loop, tc TurnContext, admission *store.TurnAdmiss
 		var owner TurnContext
 		var ok bool
 		if before.ProbeTurnID != "" {
-			owner, ok, err = store.ReadTurnContext(ctx, l.db.Store, before.ProbeTurnID)
+			owner, ok, err = turns.ReadTurnContext(ctx, l.db.Store, before.ProbeTurnID)
 			if err != nil {
 				return work, false, err
 			}
@@ -171,14 +172,14 @@ func (q *turnControl) admit(l *Loop, tc TurnContext, admission *store.TurnAdmiss
 		work.probe, work.successor = &after, after.Successor
 	}
 	if saved != nil {
-		ok, err := store.ClaimControlledTurn(ctx, l.db.Store, *saved, admission, q.now())
+		ok, err := turns.ClaimControlledTurn(ctx, l.db.Store, *saved, admission, q.now())
 		return work, ok, err
 	}
-	ok, err := store.OpenTurnContext(l.db.Store, tc.TurnID, tc.Folder, tc.Topic, tc.ChatJID, tc.Trigger, tc.ReturnTo, admission)
+	ok, err := turns.OpenTurnContext(l.db.Store, tc.TurnID, tc.Folder, tc.Topic, tc.ChatJID, tc.Trigger, tc.ReturnTo, admission)
 	return work, ok, err
 }
 
-func classifyTurn(out runedv1.RunOutcome, err error, result store.TurnInfo, replied bool) turnDecision {
+func classifyTurn(out runedv1.RunOutcome, err error, result turns.TurnInfo, replied bool) turnDecision {
 	if out.Busy && err == nil {
 		return turnDecision{retry: !replied && (result.Status == "pending" || result.Status == "")}
 	}
@@ -196,7 +197,7 @@ func classifyTurn(out runedv1.RunOutcome, err error, result store.TurnInfo, repl
 }
 
 func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, runErr error, work turnWork) (bool, error) {
-	result, err := store.GetTurnResult(l.db.Store, tc.Folder, tc.TurnID)
+	result, err := turns.GetTurnResult(l.db.Store, tc.Folder, tc.TurnID)
 	if err != nil {
 		return false, err
 	}
@@ -210,14 +211,14 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 			if !core.IsIsolatedSender(tc.Trigger) {
 				sessionID = l.db.SessionID(tc.Folder, tc.Topic)
 			}
-			if _, err := store.RecordTurnResult(l.db.Store, tc.Folder, tc.TurnID, sessionID, "checkpoint", "", store.TurnUsage{}); err != nil {
+			if _, err := turns.RecordTurnResult(l.db.Store, tc.Folder, tc.TurnID, sessionID, "checkpoint", "", turns.TurnUsage{}); err != nil {
 				return false, err
 			}
 		}
 		if work.probe != nil {
-			closed := store.TurnControlState{Phase: "closed", Episode: work.probe.Episode}
+			closed := turns.TurnControlState{Phase: "closed", Episode: work.probe.Episode}
 			// A refused close leaves the newer control generation in place.
-			if _, err := store.WriteTurnControl(context.Background(), l.db.Store, work.probe, closed); err != nil {
+			if _, err := turns.WriteTurnControl(context.Background(), l.db.Store, work.probe, closed); err != nil {
 				return false, err
 			}
 		}
@@ -260,11 +261,11 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 		tc.FailureCause = "Execution capacity unavailable"
 	}
 	for {
-		before, exists, err := store.ReadTurnControl(context.Background(), l.db.Store)
+		before, exists, err := turns.ReadTurnControl(context.Background(), l.db.Store)
 		if err != nil {
 			return false, err
 		}
-		var prior, after *store.TurnControlState
+		var prior, after *turns.TurnControlState
 		if exists {
 			prior = &before
 		}
@@ -293,7 +294,7 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 			}
 			after = &next
 		} else if owned && before.Reason == "" {
-			after = &store.TurnControlState{Phase: "closed", Episode: before.Episode}
+			after = &turns.TurnControlState{Phase: "closed", Episode: before.Episode}
 		} else if owned && work.probe != nil {
 			next := before
 			next.Phase, next.ProbeAttemptID = "open", ""
@@ -310,33 +311,33 @@ func (q *turnControl) complete(l *Loop, tc TurnContext, out runedv1.RunOutcome, 
 			}
 			if before.Episode == work.probe.Episode && runErr == nil && !decision.trip &&
 				(out.Outcome == runedv1.OutcomeOK || out.Outcome == runedv1.OutcomeSilent) {
-				next = store.TurnControlState{Phase: "closed", Episode: before.Episode}
+				next = turns.TurnControlState{Phase: "closed", Episode: before.Episode}
 			}
 			after = &next
 		}
 		var ok bool
 		if shouldRetry {
-			ok, err = store.DeferTurn(context.Background(), l.db.Store, store.DeferredTurn{Turn: tc,
+			ok, err = turns.DeferTurn(context.Background(), l.db.Store, turns.DeferredTurn{Turn: tc,
 				PriorCursor: l.db.GetAgentCursor(tc.ChatJID), ControlBefore: prior, ControlAfter: after})
 		} else if (after != nil || tc.FailureCause != "") && (tc.State == store.TurnRunning || tc.State == store.TurnPendingRetry) {
-			ok, err = store.FinishControlledTurn(context.Background(), l.db.Store, tc, prior, after)
+			ok, err = turns.FinishControlledTurn(context.Background(), l.db.Store, tc, prior, after)
 		} else if after != nil && provider && decision.trip {
-			ok, err = store.RecordControlledStatus(context.Background(), l.db.Store, tc, prior, *after)
+			ok, err = turns.RecordControlledStatus(context.Background(), l.db.Store, tc, prior, *after)
 		} else if after != nil {
-			ok, err = store.WriteTurnControl(context.Background(), l.db.Store, prior, *after)
+			ok, err = turns.WriteTurnControl(context.Background(), l.db.Store, prior, *after)
 		} else {
 			return false, nil
 		}
 		if err != nil || ok {
 			if ok {
-				current, _ := store.TurnContextOf(l.db.Store, tc.TurnID)
+				current, _ := turns.TurnContextOf(l.db.Store, tc.TurnID)
 				if statusErr := l.publishOwedStatus(current); err == nil {
 					err = statusErr
 				}
 			}
 			return shouldRetry && ok, err
 		}
-		current, ok := store.TurnContextOf(l.db.Store, tc.TurnID)
+		current, ok := turns.TurnContextOf(l.db.Store, tc.TurnID)
 		if !ok || current.State != tc.State || current.AttemptID != tc.AttemptID {
 			return false, fmt.Errorf("complete turn %s refused", tc.TurnID)
 		}
@@ -351,7 +352,7 @@ func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.
 	}
 	failure := retry.ProviderFailure(reason, reset, now)
 	for {
-		current, ok, err := store.ReadTurnContext(ctx, l.db.Store, tc.TurnID)
+		current, ok, err := turns.ReadTurnContext(ctx, l.db.Store, tc.TurnID)
 		if err != nil {
 			return err
 		}
@@ -359,11 +360,11 @@ func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.
 			current.State != store.TurnRunning || current.ProviderFailureAttempt == tc.AttemptID {
 			return fmt.Errorf("turn attempt is closed")
 		}
-		before, exists, err := store.ReadTurnControl(ctx, l.db.Store)
+		before, exists, err := turns.ReadTurnControl(ctx, l.db.Store)
 		if err != nil {
 			return err
 		}
-		var prior *store.TurnControlState
+		var prior *turns.TurnControlState
 		if exists {
 			prior = &before
 		}
@@ -383,13 +384,13 @@ func (q *turnControl) refuse(l *Loop, tc TurnContext, reason string, reset time.
 			if decision.Stop {
 				nextProbe = maxTime(failure.RetryAt, now.Add(time.Hour))
 			}
-			after = store.TurnControlState{Phase: "open", Episode: randHex(16), Folder: held, Reason: reason,
+			after = turns.TurnControlState{Phase: "open", Episode: randHex(16), Folder: held, Reason: reason,
 				NextProbeAt: nextProbe, ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID,
 				Successor: owned && before.Successor}
 		case held == "":
 			after.Episode, after.Reason = randHex(16), reason
 		}
-		ok, err = store.RecordControlledProviderFailure(ctx, l.db.Store, current, prior, &after)
+		ok, err = turns.RecordControlledProviderFailure(ctx, l.db.Store, current, prior, &after)
 		if err != nil || ok {
 			return err
 		}
@@ -403,33 +404,33 @@ func maxTime(a, b time.Time) time.Time {
 	return a
 }
 
-func (q *turnControl) rearm(l *Loop, probe store.TurnControlState) error {
+func (q *turnControl) rearm(l *Loop, probe turns.TurnControlState) error {
 	after := probe
 	after.Phase, after.ProbeAttemptID = "open", ""
 	// A refused rearm leaves the newer control generation pending.
-	_, err := store.WriteTurnControl(context.Background(), l.db.Store, &probe, after)
+	_, err := turns.WriteTurnControl(context.Background(), l.db.Store, &probe, after)
 	return err
 }
 
-func (q *turnControl) interrupt(l *Loop, tc TurnContext, expected ...store.TurnControlState) (store.TurnControlState, error) {
-	before, exists, err := store.ReadTurnControl(context.Background(), l.db.Store)
+func (q *turnControl) interrupt(l *Loop, tc TurnContext, expected ...turns.TurnControlState) (turns.TurnControlState, error) {
+	before, exists, err := turns.ReadTurnControl(context.Background(), l.db.Store)
 	if err != nil {
-		return store.TurnControlState{}, err
+		return turns.TurnControlState{}, err
 	}
 	if len(expected) > 0 && (!exists || before != expected[0]) {
-		return store.TurnControlState{}, store.ErrRefused
+		return turns.TurnControlState{}, store.ErrRefused
 	}
 	after := before
-	var prior *store.TurnControlState
+	var prior *turns.TurnControlState
 	if exists {
 		prior = &before
 	}
 	if !exists || before.Phase == "closed" {
-		after = store.TurnControlState{Folder: tc.Folder, NextProbeAt: q.now().Add(time.Hour),
+		after = turns.TurnControlState{Folder: tc.Folder, NextProbeAt: q.now().Add(time.Hour),
 			ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID}
 	}
 	after.Phase, after.Episode = "probe", randHex(16)
-	ok, err := store.InterruptTurn(context.Background(), l.db.Store, tc, prior, after)
+	ok, err := turns.InterruptTurn(context.Background(), l.db.Store, tc, prior, after)
 	if err == nil && !ok {
 		err = store.ErrRefused
 	}
@@ -440,7 +441,7 @@ func (q *turnControl) tick(l *Loop) {
 	if err := q.recover(l, false); err != nil {
 		slog.Error("recover deferred turns", "err", err)
 	}
-	deferred, err := store.DeferredTurns(context.Background(), l.db.Store, q.now())
+	deferred, err := turns.DeferredTurns(context.Background(), l.db.Store, q.now())
 	if err != nil {
 		slog.Error("select deferred turns", "err", err)
 		return
@@ -469,18 +470,18 @@ func (q *turnControl) wakeRefused() {
 
 func (l *Loop) replay(turnID string) error {
 	ctx := context.Background()
-	tc, ok, err := store.ReadTurnContext(ctx, l.db.Store, turnID)
+	tc, ok, err := turns.ReadTurnContext(ctx, l.db.Store, turnID)
 	if err != nil || !ok || tc.State != store.TurnPendingRetry || l.q.now().Before(tc.NextAttemptAt) {
 		return err
 	}
-	trigger, err := store.DeferredMessages(ctx, l.db.Store, tc.InputKeys)
+	trigger, err := turns.DeferredMessages(ctx, l.db.Store, tc.InputKeys)
 	if err != nil {
 		return fmt.Errorf("replay turn %s: %w", turnID, err)
 	}
 	if len(trigger) == 0 {
 		return fmt.Errorf("replay turn %s: no saved input", turnID)
 	}
-	ambient, err := store.DeferredMessages(ctx, l.db.Store, tc.AmbientKeys)
+	ambient, err := turns.DeferredMessages(ctx, l.db.Store, tc.AmbientKeys)
 	if err != nil {
 		return fmt.Errorf("replay turn %s: %w", turnID, err)
 	}
@@ -508,19 +509,19 @@ func (q *turnControl) recover(l *Loop, startup bool) error {
 	}
 	var live []TurnContext
 	if startup {
-		live, err = store.RunningTurns(l.db.Store)
+		live, err = turns.RunningTurns(l.db.Store)
 	} else {
-		live, err = store.RecoverableTurns(context.Background(), l.db.Store)
+		live, err = turns.RecoverableTurns(context.Background(), l.db.Store)
 	}
 	if err != nil {
 		return err
 	}
-	control, _, err := store.ReadTurnControl(context.Background(), l.db.Store)
+	control, _, err := turns.ReadTurnControl(context.Background(), l.db.Store)
 	if err != nil {
 		return err
 	}
 	if control.Phase == "probe" && control.ProbeAttemptID != "" {
-		probe, ok, err := store.ReadTurnContext(ctx, l.db.Store, control.ProbeTurnID)
+		probe, ok, err := turns.ReadTurnContext(ctx, l.db.Store, control.ProbeTurnID)
 		if err != nil {
 			return err
 		}
@@ -547,7 +548,7 @@ func (q *turnControl) recover(l *Loop, startup bool) error {
 			continue
 		}
 		ok, err := q.WithIdleTopic(tc.Folder, tc.Topic, func() error {
-			result, err := store.GetTurnResult(l.db.Store, tc.Folder, tc.TurnID)
+			result, err := turns.GetTurnResult(l.db.Store, tc.Folder, tc.TurnID)
 			if err != nil {
 				return err
 			}
@@ -555,12 +556,12 @@ func (q *turnControl) recover(l *Loop, startup bool) error {
 				if err := l.stopModelProbe(tc); err != nil {
 					return err
 				}
-				if err := store.SetRunReturned(l.db.Store, tc.TurnID, ""); err != nil {
+				if err := turns.SetRunReturned(l.db.Store, tc.TurnID, ""); err != nil {
 					return err
 				}
 				return l.continueTurn(tc)
 			}
-			var expected []store.TurnControlState
+			var expected []turns.TurnControlState
 			if isProbe {
 				expected = append(expected, control)
 			}
@@ -568,7 +569,7 @@ func (q *turnControl) recover(l *Loop, startup bool) error {
 			if err != nil {
 				return err
 			}
-			if err := store.SetRunReturned(l.db.Store, tc.TurnID, ""); err != nil {
+			if err := turns.SetRunReturned(l.db.Store, tc.TurnID, ""); err != nil {
 				return err
 			}
 			if err := l.stopModelProbe(tc); err != nil {

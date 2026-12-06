@@ -1,4 +1,4 @@
-package store
+package turns
 
 import (
 	"context"
@@ -7,19 +7,21 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
-func engagementTurn(t *testing.T, s *Store, turnID string) EngagementTurn {
+func engagementTurn(t *testing.T, s *store.Store, turnID string) store.EngagementTurn {
 	t.Helper()
 	tc, ok := TurnContextOf(s, turnID)
 	if !ok {
 		t.Fatalf("turn %s is not bound", turnID)
 	}
-	return EngagementTurn{TurnID: turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic}
+	return store.EngagementTurn{TurnID: turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic}
 }
 
 func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	t.Cleanup(func() { s.Close() })
 	const jid = "slack:T/C"
 	const folder = "eng"
@@ -87,9 +89,9 @@ type disengageBeforeRenewal struct {
 func (s *disengageBeforeRenewal) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	if !s.cleared {
 		for _, w := range writes {
-			if w.Entity == ChatReplyState && w.Attrs[AttrReplyEngagedUntil] != "" {
+			if w.Entity == store.ChatReplyState && w.Attrs[store.AttrReplyEngagedUntil] != "" {
 				s.cleared = true
-				if err := NewOver(s.Store).BumpEngagement(s.jid, s.topic, s.folder, time.Time{}); err != nil {
+				if err := store.NewOver(s.Store).BumpEngagement(s.jid, s.topic, s.folder, time.Time{}); err != nil {
 					return false, err
 				}
 				break
@@ -106,7 +108,7 @@ func TestEngagementRenewalLosesToConcurrentDisengage(t *testing.T) {
 	}{{"root", false}, {"new-thread", false}, {"root", true}, {"new-thread", true}} {
 		t.Run(test.destination, func(t *testing.T) {
 			destination := test.destination
-			s := openMem(t)
+			s := storetest.OpenMem(t)
 			t.Cleanup(func() { s.Close() })
 			const jid = "slack:T/C"
 			const folder = "eng"
@@ -125,7 +127,7 @@ func TestEngagementRenewalLosesToConcurrentDisengage(t *testing.T) {
 				t.Fatal(err)
 			}
 			concurrent := &disengageBeforeRenewal{Store: s.Obj(), jid: jid, topic: "root", folder: folder}
-			if err := NewOver(concurrent).RenewEngagement(engagementTurn(t, s, "turn"), jid, destination, folder, time.Now().Add(time.Hour)); err != nil {
+			if err := store.NewOver(concurrent).RenewEngagement(engagementTurn(t, s, "turn"), jid, destination, folder, time.Now().Add(time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 			if !concurrent.cleared {
@@ -142,7 +144,7 @@ func TestFreshEngagementRetiresDisengageAfterExpiry(t *testing.T) {
 	for _, topic := range []string{"", "thread"} {
 		for _, mode := range []string{"explicit", "renewal"} {
 			t.Run(topic+"/"+mode, func(t *testing.T) {
-				s := openMem(t)
+				s := storetest.OpenMem(t)
 				t.Cleanup(func() { s.Close() })
 				const jid = "slack:T/C"
 				const folder = "eng"
@@ -165,11 +167,11 @@ func TestFreshEngagementRetiresDisengageAfterExpiry(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				key, err := ReplyStateKey(jid, topic)
+				key, err := store.ReplyStateKey(jid, topic)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: ChatReplyState, Key: key, Attrs: map[string]string{AttrReplyEngagedUntil: core.TS(time.Now().Add(-time.Second))}}); err != nil {
+				if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.ChatReplyState, Key: key, Attrs: map[string]string{store.AttrReplyEngagedUntil: core.TS(time.Now().Add(-time.Second))}}); err != nil {
 					t.Fatal(err)
 				}
 				if _, live := s.Engagement(jid, topic); live {

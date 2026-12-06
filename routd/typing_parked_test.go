@@ -10,6 +10,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // holdRunner blocks every Run until release closes.
@@ -103,8 +104,8 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	db, srv := newTypingRoutd(t, &stubRunner{t: t}, dl)
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
-	held := store.TurnControlState{Phase: "open", Episode: "e", NextProbeAt: time.Now().Add(time.Hour)}
-	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, held); err != nil || !ok {
+	held := turns.TurnControlState{Phase: "open", Episode: "e", NextProbeAt: time.Now().Add(time.Hour)}
+	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, held); err != nil || !ok {
 		t.Fatalf("hold every folder: %v %v", ok, err)
 	}
 	srv.loop.noteParked("demo", jid, jid, "")
@@ -113,7 +114,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	}
 	elsewhere := held
 	elsewhere.Folder = "other"
-	if ok, err := store.WriteTurnControl(t.Context(), db.Store, &held, elsewhere); err != nil || !ok {
+	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, &held, elsewhere); err != nil || !ok {
 		t.Fatalf("hold another folder: %v %v", ok, err)
 	}
 	srv.loop.noteParked("demo", jid, jid, "")

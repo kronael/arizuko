@@ -10,8 +10,8 @@ import (
 
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func announcementFile(t *testing.T, version string) string {
@@ -63,7 +63,7 @@ func TestReleaseAnnouncements(t *testing.T) {
 		if row.Content != "v1.2.3 — first change\n\nhttps://github.com/kronael/arizuko/blob/main/CHANGELOG.md" || !row.FromMe || !row.BotMsg || row.TurnID != "" || row.RoutedTo != "demo" {
 			t.Fatalf("row=%+v", row)
 		}
-		if _, ok := store.TurnContextOf(db.Store, row.ID); ok {
+		if _, ok := turns.TurnContextOf(db.Store, row.ID); ok {
 			t.Fatal("announcement has turn context")
 		}
 	}

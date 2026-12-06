@@ -1,4 +1,4 @@
-package store
+package turns
 
 import (
 	"context"
@@ -11,23 +11,25 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestControlledRefusalExpiry(t *testing.T) {
 	s := openTurnEntities(t)
 	for _, sample := range []struct{ id, marker, want string }{
-		{"refused", "current", TurnRunning},
-		{"old-refusal", "previous", TurnExpired},
-		{"ordinary", "", TurnExpired},
+		{"refused", "current", store.TurnRunning},
+		{"old-refusal", "previous", store.TurnExpired},
+		{"ordinary", "", store.TurnExpired},
 	} {
 		attrs := map[string]string{
-			"folder": "demo", "chat_jid": "web:1", "state": TurnRunning,
+			"folder": "demo", "chat_jid": "web:1", "state": store.TurnRunning,
 			"started_at": core.TS(time.Now().Add(-24 * time.Hour)), "attempt_id": "current",
 		}
 		if sample.marker != "" {
 			attrs["provider_failure_attempt"] = sample.marker
 		}
-		seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: sample.id}, attrs)
+		storetest.Seed(t, s, store.TurnContexts, objstore.Key{Partition: store.OwnerRoutd, Sort: sample.id}, attrs)
 		if _, err := SweepExpiredRunning(s, time.Hour); err != nil {
 			t.Fatal(err)
 		}
@@ -49,8 +51,8 @@ func TestControlledEightConcurrentProbeClaims(t *testing.T) {
 	results := make(chan bool, 8)
 	for i := range 8 {
 		id := "candidate-" + strconv.Itoa(i)
-		seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: id}, map[string]string{
-			"folder": "demo", "state": TurnPendingRetry, "attempt_id": "waiting",
+		storetest.Seed(t, s, store.TurnContexts, objstore.Key{Partition: store.OwnerRoutd, Sort: id}, map[string]string{
+			"folder": "demo", "state": store.TurnPendingRetry, "attempt_id": "waiting",
 			"next_attempt_at": core.TS(now),
 		})
 		tc, ok, err := ReadTurnContext(t.Context(), s, id)
@@ -89,7 +91,7 @@ func TestDeferredTurnGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := MessageKeyOf(msg)
+	key, err := store.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +102,7 @@ func TestDeferredTurnGuards(t *testing.T) {
 	if !ok {
 		t.Fatal("missing turn")
 	}
-	tc.InputLast = MessageCursor(msg)
+	tc.InputLast = store.MessageCursor(msg)
 	tc.InputKeys = []objstore.Key{key}
 	tc.NextAttemptAt = now.Add(time.Hour)
 	tc.FailureCause = "failure"
@@ -153,14 +155,14 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := MessageKeyOf(msg)
+	key, err := store.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tc := TurnContext{TurnID: "pending", Folder: "demo", ChatJID: msg.ChatJID,
-		InputLast: MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now,
+		InputLast: store.MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now,
 		RetryCount: 3, FailureCause: "ignored", ReturnTo: "web:return"}
-	wrong := MsgStamp(core.TS(now), "wrong")
+	wrong := store.MsgStamp(core.TS(now), "wrong")
 	if ok, err := SavePendingTurn(ctx, s, tc, wrong); err != nil || ok {
 		t.Fatalf("cursor guard: %v %v", ok, err)
 	}
@@ -176,7 +178,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	prior := MsgStamp(core.TS(now.Add(time.Minute)), "later")
+	prior := store.MsgStamp(core.TS(now.Add(time.Minute)), "later")
 	if err := s.SetAgentCursor(msg.ChatJID, prior); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +186,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 		t.Fatalf("save: %v %v", ok, err)
 	}
 	saved, exists := TurnContextOf(s, tc.TurnID)
-	if !exists || saved.State != TurnPendingRetry || saved.AttemptID == "" || saved.RetryCount != 0 ||
+	if !exists || saved.State != store.TurnPendingRetry || saved.AttemptID == "" || saved.RetryCount != 0 ||
 		saved.FailureCause != "" || saved.ReturnTo != tc.ReturnTo || len(saved.InputKeys) != 1 || saved.InputKeys[0] != key || !saved.NextAttemptAt.Equal(now) {
 		t.Fatalf("binding: %+v", saved)
 	}
@@ -225,13 +227,13 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 	if ok, err := RecordControlledProviderFailure(ctx, s, wrong, &before, &after); err != nil || ok {
 		t.Fatalf("attempt guard: %v %v", ok, err)
 	}
-	if err := SetTurnState(s, tc.TurnID, TurnPendingRetry); err != nil {
+	if err := SetTurnState(s, tc.TurnID, store.TurnPendingRetry); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &before, &after); err != nil || ok {
 		t.Fatalf("state guard: %v %v", ok, err)
 	}
-	if err := SetTurnState(s, tc.TurnID, TurnRunning); err != nil {
+	if err := SetTurnState(s, tc.TurnID, store.TurnRunning); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteGroupRow(tc.Folder); err != nil {
@@ -248,7 +250,7 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 	}
 	current, _ = TurnContextOf(s, tc.TurnID)
 	control, exists, err := ReadTurnControl(ctx, s)
-	if err != nil || !exists || control != after || current.State != TurnRunning || current.ProviderFailureAttempt != tc.AttemptID || current.ProviderFailureKind != "transient" || !current.NextAttemptAt.Equal(tc.NextAttemptAt) {
+	if err != nil || !exists || control != after || current.State != store.TurnRunning || current.ProviderFailureAttempt != tc.AttemptID || current.ProviderFailureKind != "transient" || !current.NextAttemptAt.Equal(tc.NextAttemptAt) {
 		t.Fatalf("refusal: %+v %+v %v", current, control, err)
 	}
 	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &after, &after); err != nil || ok {
@@ -274,7 +276,7 @@ func TestControlledFinishGuards(t *testing.T) {
 		t.Fatalf("singleton guard: %v %v", ok, err)
 	}
 	current, _ := TurnContextOf(s, tc.TurnID)
-	if current.State != TurnRunning {
+	if current.State != store.TurnRunning {
 		t.Fatalf("partial finish: %+v", current)
 	}
 	wrong := tc
@@ -283,7 +285,7 @@ func TestControlledFinishGuards(t *testing.T) {
 		t.Fatalf("attempt guard: %v %v", ok, err)
 	}
 	wrong = tc
-	wrong.State = TurnPendingRetry
+	wrong.State = store.TurnPendingRetry
 	if ok, err := FinishControlledTurn(ctx, s, wrong, &before, &after); err != nil || ok {
 		t.Fatalf("state guard: %v %v", ok, err)
 	}
@@ -301,7 +303,7 @@ func TestControlledFinishGuards(t *testing.T) {
 	}
 	current, _ = TurnContextOf(s, tc.TurnID)
 	control, exists, err := ReadTurnControl(ctx, s)
-	if current.State != TurnDone || !current.RunReturned || err != nil || !exists || control.Phase != "closed" {
+	if current.State != store.TurnDone || !current.RunReturned || err != nil || !exists || control.Phase != "closed" {
 		t.Fatalf("finished: %+v %+v %v", current, control, err)
 	}
 	if ok, err := FinishControlledTurn(ctx, s, tc, &after, nil); err != nil || ok {
@@ -312,12 +314,12 @@ func TestControlledFinishGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := MessageKeyOf(msg)
+	key, err := store.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	pending := TurnContext{TurnID: "cancel", Folder: "demo", ChatJID: msg.ChatJID,
-		InputLast: MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now}
+		InputLast: store.MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now}
 	if ok, err := SavePendingTurn(ctx, s, pending, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
@@ -326,13 +328,13 @@ func TestControlledFinishGuards(t *testing.T) {
 		t.Fatalf("cancel: %v %v", ok, err)
 	}
 	cancelled, _ := TurnContextOf(s, pending.TurnID)
-	if cancelled.State != TurnDone || !cancelled.RunReturned || !cancelled.NextAttemptAt.IsZero() {
+	if cancelled.State != store.TurnDone || !cancelled.RunReturned || !cancelled.NextAttemptAt.IsZero() {
 		t.Fatalf("cancelled: %+v", cancelled)
 	}
 	if ok, err := OpenTurnContext(s, "submitted", "demo", "", "web:submitted", "u", "", nil); err != nil || !ok {
 		t.Fatalf("open submitted: %v %v", ok, err)
 	}
-	if err := SetTurnState(s, "submitted", TurnDone); err != nil {
+	if err := SetTurnState(s, "submitted", store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	submitted, _ := TurnContextOf(s, "submitted")
@@ -356,8 +358,8 @@ func TestDeferredTurnCursorNeverRewinds(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := TurnContextOf(s, "cursor")
-	tc.InputLast, tc.NextAttemptAt = MessageCursor(msg), now.Add(time.Hour)
-	prior := MsgStamp(core.TS(now.Add(time.Minute)), "later")
+	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
+	prior := store.MsgStamp(core.TS(now.Add(time.Minute)), "later")
 	if err := s.SetAgentCursor(msg.ChatJID, prior); err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +385,7 @@ func TestControlledAdmissionGuards(t *testing.T) {
 	stale := before
 	stale.Episode = "stale"
 	after := TurnControlState{Phase: "probe", Episode: "one", ProbeTurnID: "admit", ProbeAttemptID: "attempt"}
-	admission := &TurnAdmission{Controlled: true, AttemptID: "attempt", InputLast: MsgStamp(core.TS(now), "last"),
+	admission := &TurnAdmission{Controlled: true, AttemptID: "attempt", InputLast: store.MsgStamp(core.TS(now), "last"),
 		InputKeys:   []objstore.Key{{Partition: "input", Sort: "one"}},
 		AmbientKeys: []objstore.Key{{Partition: "ambient", Sort: "one"}}, ControlBefore: &stale, ControlAfter: &after}
 	if ok, _ := OpenTurnContext(s, "admit", "demo", "", "web:admit", "u", "", admission); ok {
@@ -425,8 +427,8 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, owner := range []string{OwnerRoutd, OwnerOnbod} {
-		if err := PrepareOwner(ctx, handle, owner); err != nil {
+	for _, owner := range []string{store.OwnerRoutd, store.OwnerOnbod} {
+		if err := store.PrepareOwner(ctx, handle, owner); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -442,7 +444,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 			}
 		}
 	})
-	s := NewOver(handle)
+	s := store.NewOver(handle)
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
@@ -459,13 +461,13 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	inputKey, _ := MessageKeyOf(input)
-	ambientKey, _ := MessageKeyOf(ambient)
+	inputKey, _ := store.MessageKeyOf(input)
+	ambientKey, _ := store.MessageKeyOf(ambient)
 	if ok, err := OpenTurnContext(s, "saved", "demo", "topic", input.ChatJID, "sender", "web:return", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := TurnContextOf(s, "saved")
-	tc.InputLast, tc.NextAttemptAt = MessageCursor(input), now.Add(time.Hour)
+	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(input), now.Add(time.Hour)
 	tc.InputKeys, tc.AmbientKeys = []objstore.Key{inputKey}, []objstore.Key{ambientKey}
 	control := TurnControlState{Phase: "open", Episode: "one"}
 	if ok, err := WriteTurnControl(ctx, s, nil, control); err != nil || !ok {
@@ -477,7 +479,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	}
 	current, _ := TurnContextOf(s, tc.TurnID)
 	cursor, _ := s.AgentCursor(input.ChatJID)
-	if current.State != TurnRunning || cursor != "" {
+	if current.State != store.TurnRunning || cursor != "" {
 		t.Fatalf("partial deferral: %+v cursor=%q", current, cursor)
 	}
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, ControlBefore: &control, ControlAfter: &control}); err != nil || !ok {
@@ -499,9 +501,9 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reopened := NewOver(reopenedHandle)
+	reopened := store.NewOver(reopenedHandle)
 	saved, ok, err := ReadTurnContext(ctx, reopened, tc.TurnID)
-	if err != nil || !ok || saved.State != TurnPendingRetry || saved.Topic != "topic" || saved.Trigger != "sender" || saved.ReturnTo != "web:return" {
+	if err != nil || !ok || saved.State != store.TurnPendingRetry || saved.Topic != "topic" || saved.Trigger != "sender" || saved.ReturnTo != "web:return" {
 		t.Fatalf("binding: %+v %v", saved, err)
 	}
 	inputs, err := DeferredMessages(ctx, reopened, saved.InputKeys)
@@ -529,8 +531,8 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := TurnContextOf(s, "guards")
-	tc.InputLast, tc.NextAttemptAt = MessageCursor(msg), now.Add(time.Hour)
-	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, PriorCursor: MsgStamp(core.TS(now), "wrong")}); err != nil || ok {
+	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, PriorCursor: store.MsgStamp(core.TS(now), "wrong")}); err != nil || ok {
 		t.Fatalf("cursor guard: %v %v", ok, err)
 	}
 	if err := s.DeleteGroupRow("demo"); err != nil {
@@ -541,7 +543,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	}
 	current, _ := TurnContextOf(s, tc.TurnID)
 	cursor, _ := s.AgentCursor(msg.ChatJID)
-	if current.State != TurnRunning || cursor != "" {
+	if current.State != store.TurnRunning || cursor != "" {
 		t.Fatalf("partial write: %+v cursor=%q", current, cursor)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {

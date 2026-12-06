@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // A Stop check nudges an owed reply once; silence and explicit delivery remain
@@ -30,10 +31,10 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SetTurnAddressed(db.Store, "t1", tt.addressed); err != nil {
+			if err := turns.SetTurnAddressed(db.Store, "t1", tt.addressed); err != nil {
 				t.Fatal(err)
 			}
 			if tt.verb != "" {
@@ -53,7 +54,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 			if err != nil || second.Nudge != "" {
 				t.Fatalf("second check=%+v err=%v", second, err)
 			}
-			tc, _ := store.TurnContextOf(db.Store, "t1")
+			tc, _ := turns.TurnContextOf(db.Store, "t1")
 			want := 0
 			if tt.sentence != "" {
 				want = 1
@@ -73,10 +74,10 @@ func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
+	if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 	start := make(chan struct{})
@@ -103,7 +104,7 @@ func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
 			nudges++
 		}
 	}
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	if nudges != 1 || tc.Nudged != 1 {
 		t.Fatalf("nudges=%d context=%+v", nudges, tc)
 	}
@@ -115,7 +116,7 @@ func TestCheckTurnReadsSocialDelivery(t *testing.T) {
 	for _, kind := range []string{"like", "failed", "foreign"} {
 		t.Run(kind, func(t *testing.T) {
 			db, dl, srv := socialSrv(t)
-			if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
+			if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
 				t.Fatal(err)
 			}
 			if kind == "like" {
@@ -156,7 +157,7 @@ func TestCheckTurnSocketBinding(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "other", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "other", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	fns := srv.buildRoutdFns(turnMCP{turnID: "bound"})
@@ -174,10 +175,10 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
+	if err := turns.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 	req := apiv1.TurnResult{TurnID: "t1", SessionID: "s1", Status: "success"}
@@ -185,7 +186,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	if err != nil || ack.Nudge == "" {
 		t.Fatalf("ack=%+v err=%v", ack, err)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	if db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnRunning || tc.Nudged != 1 {
 		t.Fatalf("held turn was recorded or closed: %+v", tc)
 	}
@@ -199,7 +200,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 			t.Fatalf("ack=%+v err=%v", ack, err)
 		}
 	}
-	tc, _ = store.TurnContextOf(db.Store, "t1")
+	tc, _ = turns.TurnContextOf(db.Store, "t1")
 	if !db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnDone || len(dl.sends) != 1 || db.SessionID("demo", "") != "s1" {
 		t.Fatalf("completion tc=%+v sends=%+v", tc, dl.sends)
 	}
@@ -225,10 +226,10 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", tt.trigger, "", nil); err != nil {
+			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", tt.trigger, "", nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SetTurnAddressed(db.Store, "t1", tt.addressed); err != nil {
+			if err := turns.SetTurnAddressed(db.Store, "t1", tt.addressed); err != nil {
 				t.Fatal(err)
 			}
 			if tt.progress {
@@ -262,7 +263,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			if notices != want {
 				t.Fatalf("notices=%d want=%d sends=%+v", notices, want, dl.sends)
 			}
-			tc, _ := store.TurnContextOf(db.Store, "t1")
+			tc, _ := turns.TurnContextOf(db.Store, "t1")
 			if !db.TurnResultRecorded("demo", "t1") || tc.State != store.TurnDone {
 				t.Fatalf("not completed: %+v", tc)
 			}

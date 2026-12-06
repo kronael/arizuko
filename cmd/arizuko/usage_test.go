@@ -2,11 +2,10 @@ package main
 
 import (
 	"bytes"
+	"github.com/kronael/arizuko/store/turns"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/kronael/arizuko/store"
 )
 
 // Per folder, `usage` counts each turn once however many models it called,
@@ -16,8 +15,8 @@ func TestRunUsageSumsPerFolderAndLeavesMeteredCostToTheGateway(t *testing.T) {
 	s := budgetDB(t)
 	record := func(folder, turn string, metered bool, models string) {
 		t.Helper()
-		usage := store.TurnUsage{Harness: "codex", Metered: metered, Models: models}
-		if _, err := store.RecordTurnResult(s.Store, folder, turn, "", "success", "", usage); err != nil {
+		usage := turns.TurnUsage{Harness: "codex", Metered: metered, Models: models}
+		if _, err := turns.RecordTurnResult(s.Store, folder, turn, "", "success", "", usage); err != nil {
 			t.Fatal(err)
 		}
 	}

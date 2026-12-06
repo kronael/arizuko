@@ -11,12 +11,13 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 var errModelInputOrder = errors.New("older model input pending")
 
 func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (core.Message, error) {
-	live, err := store.LiveTurnsInFolder(context.Background(), l.db.Store, folder)
+	live, err := turns.LiveTurnsInFolder(context.Background(), l.db.Store, folder)
 	if err != nil {
 		return core.Message{}, err
 	}
@@ -26,7 +27,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 			l.q.isTopicHeldByOther(workKey, folder, tc.Topic) {
 			continue
 		}
-		msgs, err := store.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
+		msgs, err := turns.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
 		if err != nil {
 			return core.Message{}, err
 		}
@@ -39,7 +40,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 		return core.Message{}, err
 	}
 	for jid, cursor := range cursors {
-		admittedTurns, err := store.LiveTurnsInChat(context.Background(), l.db.Store, jid)
+		admittedTurns, err := turns.LiveTurnsInChat(context.Background(), l.db.Store, jid)
 		if err != nil {
 			return core.Message{}, err
 		}

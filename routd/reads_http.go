@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // reads_http.go is routd's REST read/manage surface — the REST twin of the
@@ -270,7 +270,7 @@ func (s *Server) handleCostGet(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad_request", "turn_id required")
 		return
 	}
-	tc, found := store.TurnContextOf(s.db.Store, turnID)
+	tc, found := turns.TurnContextOf(s.db.Store, turnID)
 	if !found {
 		writeErr(w, 404, "not_found", "no such turn "+turnID)
 		return
@@ -279,7 +279,7 @@ func (s *Server) handleCostGet(w http.ResponseWriter, r *http.Request) {
 		denyCrossFolder(w, tc.Folder)
 		return
 	}
-	hash, err := store.TurnGatewayKey(s.db.Store, turnID)
+	hash, err := turns.TurnGatewayKey(s.db.Store, turnID)
 	if err != nil {
 		writeErr(w, 500, "store_error", err.Error())
 		return

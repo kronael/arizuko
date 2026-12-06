@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/storetest"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // TestFolderScope_ClassifiesEveryDeclaredEntity is what makes "the purge is
@@ -193,15 +194,15 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 		{"other", "ab", "web:other", store.TurnRunning},
 		{"complete", "a/child", "web:complete", store.TurnDone},
 	} {
-		if _, err := store.OpenTurnContext(s, tc.id, tc.folder, "", tc.jid, "u", "", &store.TurnAdmission{InputLast: cursor}); err != nil {
+		if _, err := turns.OpenTurnContext(s, tc.id, tc.folder, "", tc.jid, "u", "", &turns.TurnAdmission{InputLast: cursor}); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetTurnState(s, tc.id, tc.state); err != nil {
+		if err := turns.SetTurnState(s, tc.id, tc.state); err != nil {
 			t.Fatal(err)
 		}
 	}
-	completed, _ := store.TurnContextOf(s, "complete")
-	other, _ := store.TurnContextOf(s, "other")
+	completed, _ := turns.TurnContextOf(s, "complete")
+	other, _ := turns.TurnContextOf(s, "other")
 	if err := s.SetAgentCursor("web:ahead", later); err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +211,7 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 		t.Fatalf("orphan retirement (two turns, two member edges): swept=%d err=%v", swept, err)
 	}
 	for _, id := range []string{"held", "ahead"} {
-		tc, ok := store.TurnContextOf(s, id)
+		tc, ok := turns.TurnContextOf(s, id)
 		if !ok || tc.State != store.TurnDone || !tc.RunReturned {
 			t.Fatalf("turn %s not retired: %+v", id, tc)
 		}
@@ -221,10 +222,10 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	if got, err := s.AgentCursor("web:ahead"); err != nil || got != later {
 		t.Fatalf("cursor moved backwards: %q err=%v", got, err)
 	}
-	if got, _ := store.TurnContextOf(s, "other"); !reflect.DeepEqual(got, other) {
+	if got, _ := turns.TurnContextOf(s, "other"); !reflect.DeepEqual(got, other) {
 		t.Fatalf("unrelated turn changed: %+v", got)
 	}
-	if got, _ := store.TurnContextOf(s, "complete"); !reflect.DeepEqual(got, completed) {
+	if got, _ := turns.TurnContextOf(s, "complete"); !reflect.DeepEqual(got, completed) {
 		t.Fatalf("completed history changed: %+v", got)
 	}
 }

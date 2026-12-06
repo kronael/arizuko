@@ -9,7 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func callTurnMethod(t *testing.T, sock, method, turnID string) string {
@@ -59,16 +59,16 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 			}
 			dl := &recDeliverer{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
-			if _, err := store.OpenTurnContext(db.Store, "bound", "demo", "", "tg:1", "u1", "", nil); err != nil {
+			if _, err := turns.OpenTurnContext(db.Store, "bound", "demo", "", "tg:1", "u1", "", nil); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.OpenTurnContext(db.Store, "foreign", "other", "", "tg:2", "u2", "", nil); err != nil {
+			if _, err := turns.OpenTurnContext(db.Store, "foreign", "other", "", "tg:2", "u2", "", nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SetTurnAddressed(db.Store, "bound", true); err != nil {
+			if err := turns.SetTurnAddressed(db.Store, "bound", true); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SetTurnAddressed(db.Store, "foreign", true); err != nil {
+			if err := turns.SetTurnAddressed(db.Store, "foreign", true); err != nil {
 				t.Fatal(err)
 			}
 			bound := turnMCP{folder: "demo", chatJID: "tg:1", turnID: "bound", trigger: "u1"}
@@ -81,7 +81,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 			if msg := callTurnMethod(t, sock, method, "foreign"); msg == "" {
 				t.Error("foreign existing turn accepted")
 			}
-			tc, _ := store.TurnContextOf(db.Store, "foreign")
+			tc, _ := turns.TurnContextOf(db.Store, "foreign")
 			_, status := db.LastStatusRow("tg:2", "foreign")
 			if tc.State != "running" || tc.Nudged != 0 || status || db.TurnResultRecorded("other", "foreign") || db.SessionID("other", "") != "" || len(dl.sends) != 0 {
 				t.Errorf("foreign context mutated: context=%+v status=%v sends=%+v", tc, status, dl.sends)
@@ -89,7 +89,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 			if msg := callTurnMethod(t, sock, method, "bound"); msg != "" {
 				t.Errorf("bound turn refused: %s", msg)
 			}
-			tc, _ = store.TurnContextOf(db.Store, "bound")
+			tc, _ = turns.TurnContextOf(db.Store, "bound")
 			if method == "check_turn" && tc.Nudged != 1 {
 				t.Error("valid nudge lost")
 			}

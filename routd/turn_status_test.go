@@ -14,6 +14,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestTurnStatusLifecycle(t *testing.T) {
@@ -43,7 +44,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 					}
 				}
 				if attempts == 3 {
-					if _, err := store.RecordTurnResult(db.Store, "demo", req.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
+					if _, err := turns.RecordTurnResult(db.Store, "demo", req.TurnID, "", "success", "", turns.TurnUsage{}); err != nil {
 						t.Fatal(err)
 					}
 					return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
@@ -68,7 +69,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
-			parked, _ := store.TurnContextOf(db.Store, "turn")
+			parked, _ := turns.TurnContextOf(db.Store, "turn")
 			if db.GetAgentCursor(jid) != parked.InputLast {
 				t.Fatal("status advanced the input cursor")
 			}
@@ -82,7 +83,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 				t.Fatal("late progress replaced waiting status")
 			}
 			for range 2 {
-				tc, _ := store.TurnContextOf(db.Store, "turn")
+				tc, _ := turns.TurnContextOf(db.Store, "turn")
 				now = tc.NextAttemptAt
 				if err := loop.replay("turn"); err != nil {
 					t.Fatal(err)
@@ -117,7 +118,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 func TestTurnStatusFinalRetained(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	if err := loop.publishStatus(tc, turnStatus{phase: "final", cause: "Server storage is full", retry: 3}); err != nil {
@@ -125,7 +126,7 @@ func TestTurnStatusFinalRetained(t *testing.T) {
 	}
 	finishTurn(db, dl, "t1", endFailed)
 	finishTurn(db, dl, "t1", endDone)
-	if _, err := store.OpenTurnContext(db.Store, "other", "demo", "", progressJID, "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "other", "demo", "", progressJID, "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	finishTurn(db, dl, "other", endDone)
@@ -150,19 +151,19 @@ func TestTurnStatusRefusedNamesTheRefusal(t *testing.T) {
 	if row.StatusPhase != "final" || row.Content != want {
 		t.Fatalf("notice %+v, want final %q", row, want)
 	}
-	if got := store.TurnFailure(db.Store, "demo", "t1"); got != want {
+	if got := turns.TurnFailure(db.Store, "demo", "t1"); got != want {
 		t.Fatalf("stored cause %q, want %q", got, want)
 	}
 	if !strings.Contains(logs.String(), "agent turn refused") {
 		t.Fatalf("no refusal log line; log:\n%s", logs.String())
 	}
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	if _, err := loop.q.complete(loop, tc, runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil, turnWork{}); err != nil {
 		t.Fatal(err)
 	}
-	control, exists, err := store.ReadTurnControl(t.Context(), db.Store)
+	control, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || (exists && control.Phase != "closed") || tc.State != store.TurnDone {
 		t.Fatalf("control %+v exists=%v err=%v state=%s", control, exists, err, tc.State)
 	}
@@ -185,10 +186,10 @@ func TestTurnStatusNoRawError(t *testing.T) {
 func TestTurnStatusForwardedCron(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, progressJID)
-	if _, err := store.OpenTurnContext(db.Store, "cron", "demo", "thread", "demo", "timed-task", progressJID, nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "cron", "demo", "thread", "demo", "timed-task", progressJID, nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "cron")
+	tc, _ := turns.TurnContextOf(db.Store, "cron")
 	if err := applyStatus(db, dl, tc, tc.ChatJID, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Date(2026, 11, 9, 3, 15, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +207,7 @@ func TestTurnStatusForwardedCron(t *testing.T) {
 func TestTurnStatusRestartOperations(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	dl.editErr = errSend
 	if err := applyStatus(db, dl, tc, progressJID, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}); err != nil {
 		t.Fatal(err)
@@ -249,10 +250,10 @@ func TestTurnStatusCompletionBeforeSend(t *testing.T) {
 func TestTurnStatusEmail(t *testing.T) {
 	dl := &recDeliverer{noEdit: true, noDelete: true}
 	db, _ := newProgressTurn(t, dl, "")
-	if _, err := store.OpenTurnContext(db.Store, "email-turn", "demo", "thread", "email:thread/1", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "email-turn", "demo", "thread", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "email-turn")
+	tc, _ := turns.TurnContextOf(db.Store, "email-turn")
 	for _, status := range []turnStatus{{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}, {phase: "running", retry: 1}, {phase: "waiting", cause: "Model unavailable", retry: 2, at: time.Now()}, {phase: "cleared"}, {phase: "cleared"}} {
 		if err := applyStatus(db, dl, tc, tc.ChatJID, status); err != nil {
 			t.Fatal(err)
@@ -265,9 +266,9 @@ func TestTurnStatusEmail(t *testing.T) {
 
 func TestTurnStatusRecoversFinalIntent(t *testing.T) {
 	db, _ := newProgressTurn(t, &recDeliverer{}, "")
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	tc.FailureCause = "Server storage is full"
-	if ok, err := store.FinishControlledTurn(t.Context(), db.Store, tc, nil, nil); err != nil || !ok {
+	if ok, err := turns.FinishControlledTurn(t.Context(), db.Store, tc, nil, nil); err != nil || !ok {
 		t.Fatalf("finish %v %v", ok, err)
 	}
 	dl := &recDeliverer{}
@@ -311,7 +312,7 @@ func TestTurnStatusFailureAfterEarlySuccess(t *testing.T) {
 	db, _ := progressWithRow(t, dl)
 	first := dl.sends[0]
 	finishTurn(db, dl, "t1", endDone)
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
 	if err := loop.publishStatus(tc, turnStatus{phase: "final", cause: "Agent stopped unexpectedly"}); err != nil {
@@ -325,10 +326,10 @@ func TestTurnStatusFailureAfterEarlySuccess(t *testing.T) {
 func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
 	dl := &recDeliverer{failSend: true}
 	db, _ := newProgressTurn(t, dl, "")
-	if _, err := store.OpenTurnContext(db.Store, "mail", "demo", "", "email:thread/1", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "mail", "demo", "", "email:thread/1", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "mail")
+	tc, _ := turns.TurnContextOf(db.Store, "mail")
 	if err := applyStatus(db, dl, tc, tc.ChatJID, turnStatus{phase: "waiting", cause: "Model unavailable", retry: 1, at: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -347,9 +348,9 @@ func TestTurnStatusEmailCancelsUnsentWaiting(t *testing.T) {
 func TestTurnStatusFinalIntentWinsCompletion(t *testing.T) {
 	dl := &recDeliverer{}
 	db, _ := progressWithRow(t, dl)
-	tc, _ := store.TurnContextOf(db.Store, "t1")
+	tc, _ := turns.TurnContextOf(db.Store, "t1")
 	tc.FailureCause = "Agent stopped unexpectedly"
-	if ok, err := store.FinishControlledTurn(t.Context(), db.Store, tc, nil, nil); err != nil || !ok {
+	if ok, err := turns.FinishControlledTurn(t.Context(), db.Store, tc, nil, nil); err != nil || !ok {
 		t.Fatalf("final intent %v %v", ok, err)
 	}
 	finishTurn(db, dl, "t1", endDone)
@@ -411,7 +412,7 @@ func TestTurnStatusProviderMetadata(t *testing.T) {
 			db, _ := progressWithRow(t, dl)
 			loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})
 			loop.StopQueue()
-			tc, ok := store.TurnContextOf(db.Store, "t1")
+			tc, ok := turns.TurnContextOf(db.Store, "t1")
 			if !ok {
 				t.Fatal("missing turn")
 			}
@@ -513,7 +514,7 @@ func TestTurnStatusLegacyClearedIsAcknowledged(t *testing.T) {
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: &recDeliverer{}})
 	loop.StopQueue()
 	loop.recoverStatuses()
-	owed, err := store.OwedTurnStatuses(t.Context(), db.Store)
+	owed, err := turns.OwedTurnStatuses(t.Context(), db.Store)
 	if err != nil || len(owed) != 0 {
 		t.Fatalf("owed after recovery = %+v, err %v; want none", owed, err)
 	}

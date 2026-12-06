@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // A group with `agent: fake` and no model gateway or credential runs a static
@@ -109,11 +110,11 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if len(sends) != 1 || sends[0].jid != "web:demo" || !strings.Contains(sends[0].text, "fake: ") || !strings.Contains(sends[0].text, "question") {
 		t.Fatalf("replies = %+v", sends)
 	}
-	info, err := store.GetTurnResult(db.Store, "demo", "fake-turn")
+	info, err := turns.GetTurnResult(db.Store, "demo", "fake-turn")
 	if err != nil || info.Status != "success" {
 		t.Fatalf("turn result %+v, %v, want success", info, err)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "fake-turn")
+	tc, _ := turns.TurnContextOf(db.Store, "fake-turn")
 	if tc.State != store.TurnDone || tc.RetryCount != 0 {
 		t.Fatalf("turn = %+v", tc)
 	}

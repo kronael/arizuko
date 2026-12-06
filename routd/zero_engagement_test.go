@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
@@ -27,7 +27,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if _, err := store.OpenTurnContext(db.Store, "turn", folder, topic, jid, "user", "", nil); err != nil {
+				if _, err := turns.OpenTurnContext(db.Store, "turn", folder, topic, jid, "user", "", nil); err != nil {
 					t.Fatal(err)
 				}
 				srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, 0, "")
@@ -73,7 +73,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 			if err := db.BumpEngagement(jid, topic, "original-owner", until); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := store.OpenTurnContext(db.Store, "turn", folder, topic, jid, "user", "", nil); err != nil {
+			if _, err := turns.OpenTurnContext(db.Store, "turn", folder, topic, jid, "user", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, 0, "")

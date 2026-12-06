@@ -9,9 +9,9 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type unknownDeliverer struct{ recDeliverer }
@@ -205,7 +205,7 @@ func TestMCPSendFailureLeavesPendingRowForSweep(t *testing.T) {
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

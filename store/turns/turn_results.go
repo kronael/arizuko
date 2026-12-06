@@ -1,4 +1,4 @@
-package store
+package turns
 
 // turn_results.go holds every read and write of `turn_results`: one item per
 // (folder, turn) the agent has reported an outcome for, and the claim that makes
@@ -29,6 +29,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a turn result carries. `folder` and `turn_id` are the
@@ -79,30 +80,30 @@ func turnResultKey(folder, turnID string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("turn result carries folder=%q turn_id=%q, and both "+
 			"are its coordinate", folder, turnID)
 	}
-	return RoutdKey("turn result", "folder,turn_id", folder, turnID)
+	return store.RoutdKey("turn result", "folder,turn_id", folder, turnID)
 }
 
 // RecordTurnResult records the agent-submitted outcome and usage for one turn,
 // and answers whether THIS call is the one that recorded it (file header).
 // usage's Folder, TurnID and RecordedAt are ignored: the coordinate is folder
 // and turnID, and the instant is now.
-func RecordTurnResult(s *Store, folder, turnID, sessionID, status, failure string,
+func RecordTurnResult(s *store.Store, folder, turnID, sessionID, status, failure string,
 	usage TurnUsage) (bool, error) {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
 		return false, err
 	}
 	attrs := map[string]string{AttrTurnRecordedAt: core.NowTS()}
-	SetAttr(attrs, attrTurnSessionID, sessionID)
-	SetAttr(attrs, attrTurnStatus, status)
-	SetAttr(attrs, attrTurnError, failure)
-	SetAttr(attrs, attrTurnHarness, usage.Harness)
-	SetAttr(attrs, attrTurnModels, usage.Models)
+	store.SetAttr(attrs, attrTurnSessionID, sessionID)
+	store.SetAttr(attrs, attrTurnStatus, status)
+	store.SetAttr(attrs, attrTurnError, failure)
+	store.SetAttr(attrs, attrTurnHarness, usage.Harness)
+	store.SetAttr(attrs, attrTurnModels, usage.Models)
 	if usage.Metered {
-		attrs[attrTurnMetered] = FlagSet
+		attrs[attrTurnMetered] = store.FlagSet
 	}
 	first, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: TurnResults, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.TurnResults, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -115,12 +116,12 @@ func RecordTurnResult(s *Store, folder, turnID, sessionID, status, failure strin
 // item is "pending", DISTINCT from a read that failed: an error read as
 // pending is a browser stream that never ends, and an error read as finished
 // is one that closes on a live turn (BUGS L83).
-func GetTurnResult(s *Store, folder, turnID string) (TurnInfo, error) {
+func GetTurnResult(s *store.Store, folder, turnID string) (TurnInfo, error) {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
 		return TurnInfo{}, err
 	}
-	it, ok, err := s.ItemAt(context.Background(), TurnResults, key)
+	it, ok, err := s.ItemAt(context.Background(), store.TurnResults, key)
 	if err != nil {
 		return TurnInfo{}, err
 	}
@@ -138,21 +139,21 @@ func GetTurnResult(s *Store, folder, turnID string) (TurnInfo, error) {
 // TurnResultRecorded reports whether an outcome has been recorded for one turn.
 // A read that FAILED is not "not recorded": the session-id backstop and the
 // silent-turn alarm both act on a false, so the error travels.
-func TurnResultRecorded(s *Store, folder, turnID string) (bool, error) {
+func TurnResultRecorded(s *store.Store, folder, turnID string) (bool, error) {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
 		return false, err
 	}
-	_, ok, err := s.ItemAt(context.Background(), TurnResults, key)
+	_, ok, err := s.ItemAt(context.Background(), store.TurnResults, key)
 	return ok, err
 }
 
 // ListTurnUsage answers the usage of every turn recorded at or after since, a
 // core.TS instant; "" reads them all. A turn whose harness reported no usage
 // is not listed.
-func ListTurnUsage(ctx context.Context, s *Store, since string) ([]TurnUsage, error) {
+func ListTurnUsage(ctx context.Context, s *store.Store, since string) ([]TurnUsage, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: TurnResults, Partition: OwnerRoutd,
+		Entity: store.TurnResults, Partition: store.OwnerRoutd,
 		Where: []objstore.Cmp{{Attr: attrTurnModels, Op: objstore.Present}},
 		Project: []string{AttrTurnRecordedAt, attrTurnHarness, attrTurnMetered,
 			attrTurnModels},
@@ -166,14 +167,14 @@ func ListTurnUsage(ctx context.Context, s *Store, since string) ([]TurnUsage, er
 		if at < since {
 			continue
 		}
-		folder, turnID, ok := strings.Cut(it.Key.Sort, KeySep)
+		folder, turnID, ok := strings.Cut(it.Key.Sort, store.KeySep)
 		if !ok {
 			return nil, fmt.Errorf("turn result key %q carries no separator", it.Key.Sort)
 		}
 		out = append(out, TurnUsage{
 			Folder: folder, TurnID: turnID, RecordedAt: at,
 			Harness: it.Attrs[attrTurnHarness],
-			Metered: it.Attrs[attrTurnMetered] == FlagSet,
+			Metered: it.Attrs[attrTurnMetered] == store.FlagSet,
 			Models:  it.Attrs[attrTurnModels],
 		})
 	}
@@ -182,13 +183,13 @@ func ListTurnUsage(ctx context.Context, s *Store, since string) ([]TurnUsage, er
 
 // TurnFailure answers the agent's own report of why a turn failed, or "" when
 // it reported none.
-func TurnFailure(s *Store, folder, turnID string) string {
+func TurnFailure(s *store.Store, folder, turnID string) string {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
 		return ""
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: TurnResults, Partition: key.Partition,
+		Entity: store.TurnResults, Partition: key.Partition,
 		Key:     objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 		Project: []string{attrTurnError},
 	})

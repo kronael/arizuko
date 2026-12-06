@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestModelPauseDueProbeDoesNotPostForWaitingInput(t *testing.T) {
@@ -48,7 +49,7 @@ func TestModelPauseOrderedCommandKeepsInput(t *testing.T) {
 	pauseInput(t, db, "web:a", "question", "u", "second", now.Add(2*time.Second))
 	pauseInput(t, db, "web:a", "command", "u", "/new", now.Add(3*time.Second))
 	processPauseChat(t, l, "web:a")
-	question, ok := store.TurnContextOf(db.Store, "question")
+	question, ok := turns.TurnContextOf(db.Store, "question")
 	if !ok || question.State != store.TurnPendingRetry || question.RetryCount != 0 ||
 		!strings.HasSuffix(db.GetAgentCursor("web:a"), "command") {
 		t.Fatalf("command lost waiting input: %+v", question)
@@ -222,7 +223,7 @@ func TestInputOrderKeepsAdmissionAcrossRouteChange(t *testing.T) {
 	now := time.Now()
 	pauseInput(t, db, "web:a", "old", "u", "first", now)
 	msg, _ := db.MessageByID("web:a", "old")
-	ok, err := store.OpenTurnContext(db.Store, "old", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
+	ok, err := turns.OpenTurnContext(db.Store, "old", "a", "", "web:a", "u", "", &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
 	if err != nil || !ok {
 		t.Fatalf("admit: %v %v", ok, err)
 	}
@@ -273,7 +274,7 @@ func TestDeferredInputOrderWaitsForPeriodicReplay(t *testing.T) {
 			runtime.Gosched()
 		}
 	}
-	tc, ok := store.TurnContextOf(db.Store, "held")
+	tc, ok := turns.TurnContextOf(db.Store, "held")
 	if !ok || tc.State != store.TurnPendingRetry || len(p.runs) != 0 {
 		t.Fatalf("held turn: %+v runs=%d", tc, len(p.runs))
 	}

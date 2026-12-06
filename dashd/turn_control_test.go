@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type turnControlDashVerifier struct{ keys *auth.KeySet }
@@ -44,15 +45,15 @@ func TestTurnControlDashboardOperatorRetryAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	admission := &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: []objstore.Key{key}}
-	if _, err := store.OpenTurnContext(st, "held", "a", "", "web:a", "u", "", admission); err != nil {
+	admission := &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: []objstore.Key{key}}
+	if _, err := turns.OpenTurnContext(st, "held", "a", "", "web:a", "u", "", admission); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := store.TurnContextOf(st, "held")
+	tc, _ := turns.TurnContextOf(st, "held")
 	later := time.Now().UTC().Add(time.Hour)
-	open := store.TurnControlState{Phase: "open", Episode: "refusal", Reason: "rate_limit", NextProbeAt: later}
+	open := turns.TurnControlState{Phase: "open", Episode: "refusal", Reason: "rate_limit", NextProbeAt: later}
 	tc.NextAttemptAt, tc.FailureCause = later, "Model unavailable"
-	if ok, err := store.DeferTurn(t.Context(), st, store.DeferredTurn{Turn: tc, ControlAfter: &open}); err != nil || !ok {
+	if ok, err := turns.DeferTurn(t.Context(), st, turns.DeferredTurn{Turn: tc, ControlAfter: &open}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
 	signer, err := auth.NewSigningKey("turn-control-dash")
@@ -98,14 +99,14 @@ func TestTurnControlDashboardOperatorRetryAndAudit(t *testing.T) {
 			t.Fatalf("unauthorized retry operator=%v foreign=%v: %d", refused[0], refused[1], w.Code)
 		}
 	}
-	if after, _ := store.TurnContextOf(st, "held"); !after.NextAttemptAt.Equal(later) {
+	if after, _ := turns.TurnContextOf(st, "held"); !after.NextAttemptAt.Equal(later) {
 		t.Fatalf("a refused retry moved the turn: %+v", after)
 	}
 	if w := post(true, false); w.Code != 303 {
 		t.Fatalf("retry=%d %s", w.Code, w.Body.String())
 	}
-	after, _ := store.TurnContextOf(st, "held")
-	control, _, err := store.ReadTurnControl(t.Context(), st)
+	after, _ := turns.TurnContextOf(st, "held")
+	control, _, err := turns.ReadTurnControl(t.Context(), st)
 	if err != nil || after.NextAttemptAt.After(time.Now()) || control.NextProbeAt.After(time.Now()) {
 		t.Fatalf("retry left work in the future: turn=%+v control=%+v %v", after, control, err)
 	}

@@ -9,7 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/ipc"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type budgetRunner struct {
@@ -67,7 +67,7 @@ func TestTurnBudgetEndsTheTurnWithoutOpeningTheBreaker(t *testing.T) {
 	if notices != 1 {
 		t.Fatalf("budget notices = %d, want 1: %+v", notices, dl.sentMsgs())
 	}
-	if got := store.TurnFailure(db.Store, "a", "spent"); got != want {
+	if got := turns.TurnFailure(db.Store, "a", "spent"); got != want {
 		t.Fatalf("stored cause %q, want %q", got, want)
 	}
 	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "budget") {
@@ -76,8 +76,8 @@ func TestTurnBudgetEndsTheTurnWithoutOpeningTheBreaker(t *testing.T) {
 	if got := runner.ran(); len(got) != 1 {
 		t.Fatalf("input replayed: runs in folders %v, want one", got)
 	}
-	tc, _ := store.TurnContextOf(db.Store, "spent")
-	control, exists, err := store.ReadTurnControl(t.Context(), db.Store)
+	tc, _ := turns.TurnContextOf(db.Store, "spent")
+	control, exists, err := turns.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || (exists && control.Phase != "closed") {
 		t.Fatalf("control %+v exists=%v err=%v state=%s", control, exists, err, tc.State)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 )
 
@@ -51,11 +52,11 @@ func (s *Server) turnControlPostBuild(folder, caller string, authorize authorize
 }
 
 func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (any, error) {
-	control, _, err := store.ReadTurnControl(ctx, s.db.Store)
+	control, _, err := turns.ReadTurnControl(ctx, s.db.Store)
 	if err != nil {
 		return nil, err
 	}
-	running, err := store.RunningTurns(s.db.Store)
+	running, err := turns.RunningTurns(s.db.Store)
 	if err != nil {
 		return nil, err
 	}
@@ -86,14 +87,14 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 			}
 			tc = &running[i]
 		}
-		var hold *store.TurnControlState
+		var hold *turns.TurnControlState
 		if control.Phase == "open" && now.Before(control.NextProbeAt) && (tc == nil || control.Holds(tc.Folder)) {
 			hold = &control
 		}
 		if hold == nil && tc == nil {
 			return nil, resreg.Errorf(http.StatusConflict, "the breaker holds nothing for a later time")
 		}
-		ok, err := store.RetryNow(ctx, s.db.Store, hold, tc, now)
+		ok, err := turns.RetryNow(ctx, s.db.Store, hold, tc, now)
 		if err != nil {
 			return nil, err
 		}

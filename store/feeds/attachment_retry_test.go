@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/storetest"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestAttachmentRetryExactDueAndFence(t *testing.T) {
@@ -152,9 +153,9 @@ func (r *attachmentOwnerRace) Query(ctx context.Context, q objstore.Query) ([]ob
 	rows, err := r.Store.Query(ctx, q)
 	if q.Entity == store.TurnContexts && !r.fired {
 		r.fired = true
-		admission := &store.TurnAdmission{InputLast: store.MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
+		admission := &turns.TurnAdmission{InputLast: store.MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
 		var ok bool
-		ok, r.err = store.OpenTurnContext(r.owner, "turn", "demo", "", r.message.ChatJID, r.message.Sender, "", admission)
+		ok, r.err = turns.OpenTurnContext(r.owner, "turn", "demo", "", r.message.ChatJID, r.message.Sender, "", admission)
 		if r.err == nil && !ok {
 			r.err = fmt.Errorf("turn acquisition refused")
 		}

@@ -1,4 +1,4 @@
-package store
+package turns
 
 // turn_results_test.go proves the one property this entity has: the claim. A
 // second report of one turn's outcome must answer false and write nothing, or
@@ -17,10 +17,12 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestTheSecondReportOfOneTurnClaimsNothing(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	first, err := RecordTurnResult(s, "g1", "msg-1", "sess-a", "success", "", TurnUsage{})
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +52,7 @@ func TestTheSecondReportOfOneTurnClaimsNothing(t *testing.T) {
 }
 
 func TestOneTurnIdInTwoFoldersIsTwoTurns(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	a, err := RecordTurnResult(s, "g1", "msg-1", "", "success", "", TurnUsage{})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +68,7 @@ func TestOneTurnIdInTwoFoldersIsTwoTurns(t *testing.T) {
 }
 
 func TestDistinctTurnsInOneFolderEachClaimOnce(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, id := range []string{"m1", "m2", "m3"} {
 		ok, err := RecordTurnResult(s, "g1", id, "s", "success", "", TurnUsage{})
 		if err != nil {
@@ -82,7 +84,7 @@ func TestDistinctTurnsInOneFolderEachClaimOnce(t *testing.T) {
 // finished round, so a turn nobody has reported must read as still running
 // (BUGS L83).
 func TestAnUnreportedTurnIsPending(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	info, err := GetTurnResult(s, "g1", "never-ran")
 	if err != nil {
 		t.Fatalf("an unreported turn must not error: %v", err)
@@ -96,7 +98,7 @@ func TestAnUnreportedTurnIsPending(t *testing.T) {
 // on a false: the run-response path overwrites the agent's own session id, and
 // the silent-turn alarm fires at an operator.
 func TestTurnResultRecordedSeparatesRecordedFromAbsent(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if _, err := RecordTurnResult(s, "g1", "msg-1", "sess-a", "success", "", TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
@@ -115,14 +117,14 @@ func TestTurnResultRecordedSeparatesRecordedFromAbsent(t *testing.T) {
 // would split the key somewhere the read never puts it back together. It is
 // REFUSED rather than written.
 func TestACoordinateFieldCarryingTheSeparatorIsRefused(t *testing.T) {
-	s := openEntities(t)
-	if _, err := RecordTurnResult(s, "g1"+KeySep+"x", "msg-1", "", "ok", "", TurnUsage{}); err == nil {
+	s := storetest.OpenMem(t)
+	if _, err := RecordTurnResult(s, "g1"+store.KeySep+"x", "msg-1", "", "ok", "", TurnUsage{}); err == nil {
 		t.Error("a folder carrying the coordinate separator was accepted")
 	}
-	if _, err := RecordTurnResult(s, "g1", "msg"+KeySep+"1", "", "ok", "", TurnUsage{}); err == nil {
+	if _, err := RecordTurnResult(s, "g1", "msg"+store.KeySep+"1", "", "ok", "", TurnUsage{}); err == nil {
 		t.Error("a turn id carrying the coordinate separator was accepted")
 	}
-	if n := countItems(t, s, TurnResults, OwnerRoutd); n != 0 {
+	if n := storetest.CountItems(t, s, store.TurnResults, store.OwnerRoutd); n != 0 {
 		t.Fatalf("%d items landed; a refused coordinate wrote one anyway", n)
 	}
 }
@@ -132,7 +134,7 @@ func TestACoordinateFieldCarryingTheSeparatorIsRefused(t *testing.T) {
 // mid-word and mixed with ant's own log lines, so a user was shown
 // "ake says no" for an API Error: 400 (BUGS L349).
 func TestTurnFailureKeepsTheAgentsOwnReport(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if _, err := RecordTurnResult(s, "g1", "msg-1", "sess", "error", "API Error: 400 fake says no", TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +158,7 @@ func TestTurnFailureKeepsTheAgentsOwnReport(t *testing.T) {
 // coordinate; a refused second report adds none, a turn that reported no usage
 // is not listed, and since drops what was recorded before it.
 func TestTurnUsageReadsBackWhatTheClaimRecorded(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	usage := TurnUsage{Harness: "codex", Metered: true, Models: `{"gpt-5":{"input":7}}`}
 	if _, err := RecordTurnResult(s, "g1", "msg-1", "sess", "success", "", usage); err != nil {

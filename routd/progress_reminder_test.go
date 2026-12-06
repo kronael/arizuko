@@ -9,11 +9,12 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestProgress_ReminderCountsParentCalls(t *testing.T) {
 	db, srv := newProgressTurn(t, &recDeliverer{}, "")
-	if err := store.SetTurnAddressed(db.Store, "t1", false); err != nil {
+	if err := turns.SetTurnAddressed(db.Store, "t1", false); err != nil {
 		t.Fatal(err)
 	}
 	send := func(id, agent, event string) ipc.TurnStatusAck {
@@ -85,7 +86,7 @@ func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testi
 	if err != nil || ack.Remind || ack.ReminderAfterMS != nil {
 		t.Fatalf("cleared checklist: %+v %v", ack, err)
 	}
-	if _, err := store.OpenTurnContext(db.Store, "t2", "demo", "", progressJID, "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t2", "demo", "", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	ack, err = srv.submitStatus(ipc.TurnStatus{TurnID: "t2"})
@@ -151,7 +152,7 @@ func TestProgress_ReminderTimeAndCallRace(t *testing.T) {
 func TestProgress_ExpiredTurnDropsStatusAndReminder(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if err := store.SetTurnState(db.Store, "t1", store.TurnExpired); err != nil {
+	if err := turns.SetTurnState(db.Store, "t1", store.TurnExpired); err != nil {
 		t.Fatal(err)
 	}
 	ack, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Text: "late"})

@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func checkpointTurnID(parent string) string {
@@ -47,13 +48,13 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 	defer unlockFolder()
 	unlock := lockTurn(tc.TurnID)
 	defer unlock()
-	current, exists := store.TurnContextOf(l.db.Store, tc.TurnID)
+	current, exists := turns.TurnContextOf(l.db.Store, tc.TurnID)
 	if !exists || current.StatusOwed == "stopped" ||
 		hasStoppedStatus(l.db, returnTarget(current, current.ChatJID), []string{tc.TurnID}) {
 		return nil
 	}
 	id := checkpointTurnID(tc.TurnID)
-	if _, exists := store.TurnContextOf(l.db.Store, id); exists {
+	if _, exists := turns.TurnContextOf(l.db.Store, id); exists {
 		finishTurnLocked(l.db, l.deliver, tc.TurnID, endDone)
 		return nil
 	}
@@ -71,7 +72,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 	}
 	message, exists := l.db.MessageByID(tc.ChatJID, id)
 	if !exists {
-		input, err := store.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
+		input, err := turns.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
 		if err != nil {
 			return err
 		}
@@ -101,7 +102,7 @@ func (l *Loop) continueTurn(tc TurnContext) error {
 		SessionID:    tc.SessionID,
 		InputLast:    tc.InputLast, InputKeys: keys, Addressed: tc.Addressed,
 		NextAttemptAt: l.q.now()}
-	ok, err := store.SavePendingTurn(context.Background(), l.db.Store, next, l.db.GetAgentCursor(tc.ChatJID))
+	ok, err := turns.SavePendingTurn(context.Background(), l.db.Store, next, l.db.GetAgentCursor(tc.ChatJID))
 	if err != nil {
 		return err
 	}

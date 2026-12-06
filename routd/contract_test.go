@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // stubRunner records the POST /v1/runs body and, on Run, replies through
@@ -41,9 +42,9 @@ func (r *stubRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 	// appender).
 	r.srv.replyForTest(r.t, req.TurnID, req.ChatJID, "hello back")
 	// the agent submits its turn.
-	first, _ := store.RecordTurnResult(r.srv.db.Store, string(req.Folder), req.TurnID, "sess-stub", "success", "", store.TurnUsage{})
+	first, _ := turns.RecordTurnResult(r.srv.db.Store, string(req.Folder), req.TurnID, "sess-stub", "success", "", turns.TurnUsage{})
 	if first {
-		_ = store.SetTurnState(r.srv.db.Store, req.TurnID, "done")
+		_ = turns.SetTurnState(r.srv.db.Store, req.TurnID, "done")
 	}
 	return runedv1.RunOutcome{RunID: "run-stub", Outcome: runedv1.OutcomeOK}, nil
 }
@@ -105,7 +106,7 @@ func TestContractRoundTrip(t *testing.T) {
 	}
 
 	// (5) turn_results has one row; a duplicate submit_turn is dropped.
-	first, _ := store.RecordTurnResult(db.Store, "demo", "m1", "sess-stub", "success", "", store.TurnUsage{})
+	first, _ := turns.RecordTurnResult(db.Store, "demo", "m1", "sess-stub", "success", "", turns.TurnUsage{})
 	if first {
 		t.Fatal("duplicate submit_turn was recorded (want dropped)")
 	}
@@ -120,7 +121,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
+	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
 
 	srv.replyForTest(t, "t1", "slack:T/C/U", "answer")
 	if dl.sends != 1 {
@@ -143,7 +144,7 @@ func TestResultRecordsOutcome(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	store.OpenTurnContext(db.Store, "t9", "demo", "main", "web:demo", "u1", "", nil)
+	turns.OpenTurnContext(db.Store, "t9", "demo", "main", "web:demo", "u1", "", nil)
 
 	body := apiv1.TurnResult{TurnID: "t9", SessionID: "sX", Status: "success",
 		Models: map[string]apiv1.ModelUsage{"claude": {Input: 100, Output: 20, CostCents: 3}}}

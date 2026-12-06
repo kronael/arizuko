@@ -130,7 +130,7 @@ ant checklist renderer and independent text suppression (removed)
   job: reads active progress independently of normal history and replay cursors
   names: [ActiveProgress, MessagesSinceTopic, MessagesByThread, LastStatusRow]
   never: uses the message timestamp alone to decide whether progress changed
-- path: store/turn_context.go (changed)
+- path: store/turns/turn_context.go (changed)
   job: declares the active turn states for progress publication and replay
   names: [IsActiveTurnState]
   never: treats an expired turn as active
@@ -178,7 +178,7 @@ The receiver gate is checked at `dda72103a266faaff0a2ae19a1b192907bf164b3`.
 | Presence, persisted ID, equal-text suppression, edit and End deletion | built       | `routd/turn_status.go`                                                                                                                                                                                                                          |
 | Shared acknowledgement mark                                           | built       | `chanlib/mark.go`, `gitd/main.go`                                                                                                                                                                                                               |
 | Web edit/delete server and widget SDK callback                        | built       | `webd/channel.go`, `webd/assets/arizuko-client.js`                                                                                                                                                                                              |
-| Built-in browser deletion and active reconnect replay                 | built       | `webd/progress_test.go`, `store/turns_containment_test.go`; in Chrome, `webd/browser_test.go` (build tag `browser`)                                                                                                                             |
+| Built-in browser deletion and active reconnect replay                 | built       | `webd/progress_test.go`, `store/turns/turns_containment_test.go`; in Chrome, `webd/browser_test.go` (build tag `browser`)                                                                                                                       |
 | One parent-scoped producer across Claude and Codex                    | built       | `routd/progress_reducer_test.go` merges raw snapshots through submit_status                                                                                                                                                                     |
 | Bounded rendering, list clearing, coalescing, retry state             | built       | `routd/progress_coalesce_test.go`                                                                                                                                                                                                               |
 | Addressed publication gate at receiver                                | built       | `routd/mcp.go` checks addressed, closure, mute and capabilities                                                                                                                                                                                 |

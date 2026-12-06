@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // An outage in folder a holds every folder. Folder b's chat meets the hold on
@@ -23,7 +23,7 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 	for range 3 {
 		processPauseChat(t, l, "web:b")
 	}
-	control, _, _ := store.ReadTurnControl(t.Context(), db.Store)
+	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	line := "admission holds the turn"
 	got := logs.String()
 	if n := strings.Count(got, line); n != 1 {
@@ -34,10 +34,10 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 			t.Fatalf("hold line lacks %q: %s", want, got)
 		}
 	}
-	if _, err := store.OpenTurnContext(db.Store, "later", "a", "", "web:a", "u", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "later", "a", "", "web:a", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	later, _ := store.TurnContextOf(db.Store, "later")
+	later, _ := turns.TurnContextOf(db.Store, "later")
 	if err := l.q.refuse(l, later, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}

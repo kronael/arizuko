@@ -17,6 +17,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 type pauseProvider struct {
@@ -139,7 +140,7 @@ func TestModelPauseNoticeDurableBeyondAppendWindow(t *testing.T) {
 	dl.failSend = true
 	pauseInput(t, db, "web:a", "held", "u", "keep", time.Now())
 	processPauseChat(t, l, "web:a")
-	tc, _ := store.TurnContextOf(db.Store, "held")
+	tc, _ := turns.TurnContextOf(db.Store, "held")
 	for i := range 260 {
 		pauseInput(t, db, "web:a", fmt.Sprintf("extra-%d", i), "u", "extra", time.Now())
 	}
@@ -261,7 +262,7 @@ func TestMissingGroupAtAdmissionLeavesInputUnanswered(t *testing.T) {
 	gate := &deleteGroupAtAdmission{Store: db.raw()}
 	db.setRaw(gate)
 	err := loop.processGroupMessages("web:a")
-	if !gate.fired || !errors.Is(err, store.ErrGroupMissing) {
+	if !gate.fired || !errors.Is(err, turns.ErrGroupMissing) {
 		t.Fatalf("admission: fired=%v err=%v", gate.fired, err)
 	}
 	if db.GetAgentCursor("web:a") != "" || len(provider.runs) != 0 || len(deliver.sentMsgs()) != 0 {

@@ -15,7 +15,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // fakeGateway is litellm's admin surface as routd uses it. It answers the real
@@ -509,7 +509,7 @@ func TestTurnRecordsTheKeyThatMeteredIt(t *testing.T) {
 	if err := loop.processGroupMessages("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
-	got, err := store.TurnGatewayKey(db.Store, runner.req.TurnID)
+	got, err := turns.TurnGatewayKey(db.Store, runner.req.TurnID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package store
+package turns
 
 import (
 	"context"
@@ -8,10 +8,12 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
 	open := TurnControlState{Phase: "open", Episode: "one", NextProbeAt: now.Add(time.Hour)}
@@ -25,11 +27,11 @@ func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
 	if err := s.RescheduleWork(t.Context(), work[0], open.NextProbeAt); err != nil {
 		t.Fatal(err)
 	}
-	c := &stateReadCounter{Store: s.Obj()}
-	if got, err := NewOver(c).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 || c.rows != 0 {
-		t.Fatalf("future %v rows=%d %v", got, c.rows, err)
+	c := &storetest.ReadCounter{Store: s.Obj()}
+	if got, err := store.NewOver(c).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 || c.Rows != 0 {
+		t.Fatalf("future %v rows=%d %v", got, c.Rows, err)
 	}
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: objstore.Key{Partition: OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{AttrTurnState: TurnRunning, AttrTurnRunReturned: FlagSet}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{store.AttrTurnState: store.TurnRunning, store.AttrTurnRunReturned: store.FlagSet}}); err != nil {
 		t.Fatal(err)
 	}
 	next := open
@@ -44,19 +46,19 @@ func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
 	if err := s.AcknowledgeWork(t.Context(), work[0]); err != nil {
 		t.Fatal(err)
 	}
-	c.rows = 0
-	got, err := NewOver(c).DueWork(t.Context(), "control", now)
-	if err != nil || len(got) != 1 || c.rows != 2 {
-		t.Fatalf("lost transition %v rows=%d err=%v", got, c.rows, err)
+	c.Rows = 0
+	got, err := store.NewOver(c).DueWork(t.Context(), "control", now)
+	if err != nil || len(got) != 1 || c.Rows != 2 {
+		t.Fatalf("lost transition %v rows=%d err=%v", got, c.Rows, err)
 	}
 }
 func TestControlWorkWakesOnInputAndRouting(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	for _, w := range []objstore.Write{
-		{Op: objstore.Put, Entity: Chats, Key: objstore.Key{Partition: OwnerRoutd, Sort: "chat"}, Attrs: map[string]string{AttrChatAgentCursor: MsgStamp(core.TS(time.Now()), "one")}},
-		{Op: objstore.Put, Entity: Routes, Key: objstore.Key{Partition: OwnerRoutd, Sort: "route"}, Attrs: map[string]string{"match": "platform=web", "target": "a"}},
-		{Op: objstore.Put, Entity: Groups, Key: objstore.Key{Partition: OwnerRoutd, Sort: "a"}, Attrs: map[string]string{"name": "a"}},
+		{Op: objstore.Put, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "chat"}, Attrs: map[string]string{store.AttrChatAgentCursor: store.MsgStamp(core.TS(time.Now()), "one")}},
+		{Op: objstore.Put, Entity: store.Routes, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "route"}, Attrs: map[string]string{"match": "platform=web", "target": "a"}},
+		{Op: objstore.Put, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "a"}, Attrs: map[string]string{"name": "a"}},
 	} {
 		if err := s.WriteEntities(t.Context(), nil, w); err != nil {
 			t.Fatal(err)
@@ -77,7 +79,7 @@ type controlWorkHydrate struct {
 }
 
 func (r *controlWorkHydrate) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == RoutdWork && r.hook != nil {
+	if q.Entity == store.RoutdWork && r.hook != nil {
 		fn := r.hook
 		r.hook = nil
 		fn()
@@ -85,7 +87,7 @@ func (r *controlWorkHydrate) Query(ctx context.Context, q objstore.Query) ([]obj
 	return r.Store.Query(ctx, q)
 }
 func TestControlWorkChecksHydratedDeadline(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
 	if ok, err := WriteTurnControl(t.Context(), s, nil, TurnControlState{Phase: "closed"}); err != nil || !ok {
@@ -100,16 +102,16 @@ func TestControlWorkChecksHydratedDeadline(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}
-	if got, err := NewOver(r).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 {
+	if got, err := store.NewOver(r).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 {
 		t.Fatalf("future hydration %v %v", got, err)
 	}
 }
 func TestControlWorkCoalescesBatch(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	var writes []objstore.Write
 	for i := range 40 {
-		writes = append(writes, objstore.Write{Op: objstore.Put, Entity: Groups, Key: objstore.Key{Partition: OwnerRoutd, Sort: fmt.Sprint(i)}, Attrs: map[string]string{"name": "group"}})
+		writes = append(writes, objstore.Write{Op: objstore.Put, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: fmt.Sprint(i)}, Attrs: map[string]string{"name": "group"}})
 	}
 	if err := s.WriteEntities(t.Context(), nil, writes...); err != nil {
 		t.Fatal(err)
@@ -121,7 +123,7 @@ func TestControlWorkCoalescesBatch(t *testing.T) {
 }
 
 func TestInterruptTurnKeepsConcurrentCompletion(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	if err := s.PutGroupRow(core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
@@ -133,8 +135,8 @@ func TestInterruptTurnKeepsConcurrentCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &onboardingRace{Store: s.Obj(), fire: func(context.Context) error { return SetTurnState(s, "probe", TurnDone) }}
-	ok, err := InterruptTurn(t.Context(), NewOver(r), tc, nil, TurnControlState{Phase: "probe", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID})
+	r := &onboardingRace{Store: s.Obj(), fire: func(context.Context) error { return SetTurnState(s, "probe", store.TurnDone) }}
+	ok, err := InterruptTurn(t.Context(), store.NewOver(r), tc, nil, TurnControlState{Phase: "probe", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID})
 	if err != nil || ok {
 		t.Fatalf("stale interruption %v %v", ok, err)
 	}

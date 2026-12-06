@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
@@ -27,10 +28,10 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "demo"}})
 			const jid = "telegram:555"
-			if _, err := store.OpenTurnContext(db.Store, "turn", "demo", "", jid, "human", "", nil); err != nil {
+			if _, err := turns.OpenTurnContext(db.Store, "turn", "demo", "", jid, "human", "", nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := store.SetTurnAddressed(db.Store, "turn", true); err != nil {
+			if err := turns.SetTurnAddressed(db.Store, "turn", true); err != nil {
 				t.Fatal(err)
 			}
 			var requests []chanlib.SendRequest

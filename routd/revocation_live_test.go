@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // TestServeTurnMCP_RevokeAppliesToNextCallInSameTurn is the regression guard for
@@ -35,7 +35,7 @@ func TestServeTurnMCP_RevokeAppliesToNextCallInSameTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})
-	if _, err := store.OpenTurnContext(db.Store, "t1", folder, "", jid, "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t1", folder, "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 
