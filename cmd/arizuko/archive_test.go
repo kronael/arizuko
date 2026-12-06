@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // msgAt parses a fixture day. Timestamps reach messages.timestamp through
@@ -90,7 +91,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	}
 	seedGroupFiles(t, srcDataDir, "atlas")
 
-	if err := store.SetSecret(srcRoutd, store.ScopeFolder, "atlas", "API_KEY", "sk-source-secret"); err != nil {
+	if err := secrets.SetSecret(srcRoutd, secrets.ScopeFolder, "atlas", "API_KEY", "sk-source-secret"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,7 +181,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	}
 
 	// Secret decrypts on the target.
-	got, err := store.GetSecret(dstRoutd, store.ScopeFolder, "atlas", "API_KEY")
+	got, err := secrets.GetSecret(dstRoutd, secrets.ScopeFolder, "atlas", "API_KEY")
 	if err != nil {
 		t.Fatalf("GetSecret on target: %v", err)
 	}

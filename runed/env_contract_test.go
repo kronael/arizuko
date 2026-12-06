@@ -26,7 +26,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // notArizukos are keys ant reads that arizuko does not own, each with the owner
@@ -101,7 +101,7 @@ func TestSpawnEnvCarriesEveryKeyAntReads(t *testing.T) {
 	}
 	req := runedv1.RunRequest{Harness: []byte(`{"backend":"codex"}`), ModelGatewayKey: "sk-virtual"}
 	env := turnEnv(cfg, req, 900000)
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		t.Setenv(k, "fixture")
 	}
 	for k, v := range spawnSecrets(&core.Config{}, nil) {
@@ -155,21 +155,21 @@ func TestSpawnEnvEmitsNothingAntIgnores(t *testing.T) {
 
 // Credentials come from the same profile declaration that spawnSecrets reads.
 func TestSpawnSecretsCredentialContract(t *testing.T) {
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		t.Setenv(k, "operator")
 	}
 	override := map[string]string{}
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		override[k] = "user"
 	}
 	direct := spawnSecrets(&core.Config{}, override)
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		if direct[k] != "user" {
 			t.Errorf("%s: user credential was not forwarded", k)
 		}
 	}
 	gateway := spawnSecrets(&core.Config{ModelGatewayURL: "http://gateway"}, override)
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		if _, ok := gateway[k]; ok {
 			t.Errorf("%s: gateway retained model credential", k)
 		}

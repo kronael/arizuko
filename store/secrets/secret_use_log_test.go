@@ -1,4 +1,4 @@
-package store
+package secrets
 
 import (
 	"context"
@@ -9,15 +9,17 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // secretUses reads the whole entity back. There is no production reader (the
 // file header says so), so the test names the read it makes rather than
 // inventing a method nothing else would call.
-func secretUses(t *testing.T, s *Store) []objstore.Item {
+func secretUses(t *testing.T, s *store.Store) []objstore.Item {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: SecretUseLog, Partition: secretUsePartition,
+		Entity: store.SecretUseLog, Partition: secretUsePartition,
 	})
 	if err != nil {
 		t.Fatalf("read the secret uses: %v", err)
@@ -26,7 +28,7 @@ func secretUses(t *testing.T, s *Store) []objstore.Item {
 }
 
 func TestLogSecretUse_RoundTrip(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	ts := time.Date(2026, 5, 13, 12, 0, 0, 0, time.UTC)
 	row := SecretUseRow{
@@ -61,7 +63,7 @@ func TestLogSecretUse_RoundTrip(t *testing.T) {
 // is not stored beside it. Two declarations of one fact are two things that can
 // disagree, and the ordering guarantee rests on the key.
 func TestLogSecretUse_TheIDCarriesTheInstant(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	ts := time.Date(2026, 5, 13, 12, 0, 0, 0, time.UTC)
 	if err := LogSecretUse(s, SecretUseRow{
@@ -74,10 +76,10 @@ func TestLogSecretUse_TheIDCarriesTheInstant(t *testing.T) {
 		t.Fatalf("recorded %d uses, want 1", len(items))
 	}
 	id := items[0].Key.Sort
-	if len(id) != SecretUseIDWidth {
-		t.Fatalf("id %q is %d bytes, want %d", id, len(id), SecretUseIDWidth)
+	if len(id) != store.SecretUseIDWidth {
+		t.Fatalf("id %q is %d bytes, want %d", id, len(id), store.SecretUseIDWidth)
 	}
-	if got := id[:TsWidth]; got != core.TS(ts) {
+	if got := id[:store.TsWidth]; got != core.TS(ts) {
 		t.Errorf("id carries the instant %q, want %q", got, core.TS(ts))
 	}
 	if _, stored := items[0].Attrs["ts"]; stored {
@@ -90,7 +92,7 @@ func TestLogSecretUse_TheIDCarriesTheInstant(t *testing.T) {
 // GuardedBatch rather than one transaction, so they commit together or not at
 // all on every engine (store/README.md).
 func TestLogSecretUse_AuditPairAtomic(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	row := SecretUseRow{
 		SpawnID: "spawn-9", CallerSub: "github:bob", Folder: "atlas/eng",
@@ -105,7 +107,7 @@ func TestLogSecretUse_AuditPairAtomic(t *testing.T) {
 	}
 
 	nAudit := 0
-	for _, r := range auditRowsFor(t, s, "secret.read") {
+	for _, r := range storetest.AuditRowsFor(t, s, "secret.read") {
 		if r.ActorSub == "github:bob" {
 			nAudit++
 		}
@@ -120,7 +122,7 @@ func TestLogSecretUse_AuditPairAtomic(t *testing.T) {
 // taken must not leave an audit row behind claiming a read that recorded
 // nothing.
 func TestLogSecretUse_ARefusedPairRecordsNeither(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	// Claim an id, then make the live write reach for the same one.
 	ts := time.Date(2026, 5, 13, 12, 0, 0, 0, time.UTC)
@@ -130,7 +132,7 @@ func TestLogSecretUse_ARefusedPairRecordsNeither(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	before := len(auditRowsFor(t, s, "secret.read"))
+	before := len(storetest.AuditRowsFor(t, s, "secret.read"))
 	_, again := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{
 		secretUseWrite(id, SecretUseRow{Tool: "t", Key: "K", Scope: "missing", Status: "ok"}),
 		mustAuditWrite(t),
@@ -138,7 +140,7 @@ func TestLogSecretUse_ARefusedPairRecordsNeither(t *testing.T) {
 	if again != nil {
 		t.Fatalf("batch: %v", again)
 	}
-	if got := len(auditRowsFor(t, s, "secret.read")); got != before {
+	if got := len(storetest.AuditRowsFor(t, s, "secret.read")); got != before {
 		t.Fatalf("the refused batch left %d audit rows behind, want %d", got, before)
 	}
 	if n := len(secretUses(t, s)); n != 1 {
@@ -147,7 +149,7 @@ func TestLogSecretUse_ARefusedPairRecordsNeither(t *testing.T) {
 }
 
 func TestLogSecretUse_AutoTimestamp(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if err := LogSecretUse(s, SecretUseRow{Tool: "t", Key: "K", Scope: "missing", Status: "ok"}); err != nil {
 		t.Fatalf("LogSecretUse: %v", err)
@@ -156,7 +158,7 @@ func TestLogSecretUse_AutoTimestamp(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("recorded %d uses, want 1", len(items))
 	}
-	if _, err := time.Parse(time.RFC3339Nano, items[0].Key.Sort[:TsWidth]); err != nil {
+	if _, err := time.Parse(time.RFC3339Nano, items[0].Key.Sort[:store.TsWidth]); err != nil {
 		t.Errorf("the id's instant is not a time: %q (%v)", items[0].Key.Sort, err)
 	}
 }
@@ -182,7 +184,7 @@ func mustAuditWrite(t *testing.T) objstore.Write {
 // ResolveConnectorSecrets is the one production caller, so a surface query
 // for `mcp` finds these rows.
 func TestSecretUseLogStampsTheMCPSurface(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := LogSecretUse(s, SecretUseRow{
 		Tool: "t", Key: "K", Scope: "folder", Folder: "eng",
 		CallerSub: "github:bob", Status: "ok",
@@ -218,7 +220,7 @@ func TestSecretUseLogStampsTheMCPSurface(t *testing.T) {
 // field is pinned here by name, and retiring the entity (audit/PLAN.md round 3)
 // is safe only while this passes.
 func TestSecretUseLogAuditTwinCarriesEveryField(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	use := SecretUseRow{
 		SpawnID: "spawn-7", CallerSub: "github:bob", Folder: "eng/sre",
 		Tool: "gh_search", Key: "GH_TOKEN", Scope: "folder",

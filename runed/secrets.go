@@ -7,7 +7,7 @@ import (
 	"sort"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // readSecrets is the operator platform fallback: every env-profile model
@@ -17,10 +17,10 @@ import (
 // platform OPENAI_API_KEY / CODEX_API_KEY in .env never reached the agent.
 func readSecrets() map[string]string {
 	var s map[string]string
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		if v := os.Getenv(k); v != "" {
 			if s == nil {
-				s = make(map[string]string, len(store.EnvProfileKeys))
+				s = make(map[string]string, len(secrets.EnvProfileKeys))
 			}
 			s[k] = v
 		}
@@ -41,7 +41,7 @@ func spawnSecrets(cfg *core.Config, override map[string]string) map[string]strin
 		return s
 	}
 	var dropped []string
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		if _, held := s[k]; held {
 			dropped = append(dropped, k)
 		}

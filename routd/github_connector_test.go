@@ -22,8 +22,8 @@ import (
 
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 func TestGitHubConnectorTrustedRepository(t *testing.T) {
@@ -114,13 +114,13 @@ func TestGitHubConnectorTrustedRepository(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db := memDB(t)
 			st := seedSecretsStore(t, db, "github-connector-test-key")
-			for _, scope := range []store.SecretScope{store.ScopeFolder, store.ScopeUser} {
+			for _, scope := range []secrets.SecretScope{secrets.ScopeFolder, secrets.ScopeUser} {
 				id := "eng"
-				if scope == store.ScopeUser {
+				if scope == secrets.ScopeUser {
 					id = "github:alice"
 				}
 				for _, name := range []string{ipc.GitHubInstallationToken, "GITHUB_TOKEN"} {
-					if err := store.PutSecretRow(st, scope, id, name, "user-pat"); err != nil {
+					if err := secrets.PutSecretRow(st, scope, id, name, "user-pat"); err != nil {
 						t.Fatal(err)
 					}
 				}

@@ -1,4 +1,4 @@
-package store
+package secrets
 
 // secrets.go holds every read and write of `secrets`: one item per sealed
 // value, addressed by (scope_kind, scope_id, key).
@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a secret item carries. The three coordinate fields are NOT
@@ -44,20 +45,20 @@ const (
 // REFUSED: two secrets would address one item. resreg/entity.go sortKeyFor
 // makes the same refusal over the same three fields.
 func secretKey(scope SecretScope, scopeID, key string) (objstore.Key, error) {
-	return RoutdKey("secret", "scope_kind,scope_id,key", string(scope), scopeID, key)
+	return store.RoutdKey("secret", "scope_kind,scope_id,key", string(scope), scopeID, key)
 }
 
 // secretScopePrefix is the leading fragment every one-scope read selects on.
 // The trailing separator keeps folder `a` from reaching folder `ab`.
 func secretScopePrefix(scope SecretScope, scopeID string) string {
-	return string(scope) + KeySep + scopeID + KeySep
+	return string(scope) + store.KeySep + scopeID + store.KeySep
 }
 
 // secretKeyOf reads the `key` back out of one item's coordinate. A coordinate
 // that does not split into three is a LOUD fault: a resolution reading it would
 // hand a container the wrong credential.
 func secretKeyOf(it objstore.Item) (string, error) {
-	parts := strings.Split(it.Key.Sort, KeySep)
+	parts := strings.Split(it.Key.Sort, store.KeySep)
 	if len(parts) != 3 {
 		return "", fmt.Errorf("secret item %q splits into %d parts and its coordinate "+
 			"(scope_kind,scope_id,key) has 3", it.Key.Sort, len(parts))
@@ -66,9 +67,9 @@ func secretKeyOf(it objstore.Item) (string, error) {
 }
 
 // secretsIn reads ONE scope's secrets, in key order.
-func secretsIn(ctx context.Context, s *Store, scope SecretScope, scopeID string) ([]objstore.Item, error) {
+func secretsIn(ctx context.Context, s *store.Store, scope SecretScope, scopeID string) ([]objstore.Item, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Secrets, Partition: OwnerRoutd,
+		Entity: store.Secrets, Partition: store.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: secretScopePrefix(scope, scopeID)},
 	})
 	if err != nil {
@@ -85,11 +86,11 @@ func secretUpsert(scope SecretScope, scopeID, key string,
 	if err != nil {
 		return objstore.Write{}, err
 	}
-	return objstore.Write{Op: objstore.Merge, Entity: Secrets, Key: k, Attrs: owned}, nil
+	return objstore.Write{Op: objstore.Merge, Entity: store.Secrets, Key: k, Attrs: owned}, nil
 }
 
 // putSecret writes one upsert.
-func putSecret(ctx context.Context, s *Store, scope SecretScope, scopeID, key string,
+func putSecret(ctx context.Context, s *store.Store, scope SecretScope, scopeID, key string,
 	owned map[string]string) error {
 	w, err := secretUpsert(scope, scopeID, key, owned)
 	if err != nil {
@@ -99,7 +100,7 @@ func putSecret(ctx context.Context, s *Store, scope SecretScope, scopeID, key st
 }
 
 // sealedAttrs is what a pasted secret owns: the blob and the instant it landed.
-func sealedAttrs(s *Store, value string) (map[string]string, error) {
+func sealedAttrs(s *store.Store, value string) (map[string]string, error) {
 	stored, err := s.StoreValue(value)
 	if err != nil {
 		return nil, err
@@ -115,14 +116,14 @@ func secretDelete(scope SecretScope, scopeID, key string) (objstore.Write, error
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Delete, Entity: Secrets, Key: k,
+		Op: objstore.Delete, Entity: store.Secrets, Key: k,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	}, nil
 }
 
 // deleteSecret removes one secret and reports ErrSecretNotFound when there was
 // none, with `also` riding the same batch.
-func deleteSecret(ctx context.Context, s *Store, scope SecretScope, scopeID, key string,
+func deleteSecret(ctx context.Context, s *store.Store, scope SecretScope, scopeID, key string,
 	also ...objstore.Write) error {
 	w, err := secretDelete(scope, scopeID, key)
 	if err != nil {
@@ -143,7 +144,7 @@ func deleteSecret(ctx context.Context, s *Store, scope SecretScope, scopeID, key
 type SecretScope string
 
 const (
-	ScopeFolder SecretScope = SecretScopeFolder
+	ScopeFolder SecretScope = store.SecretScopeFolder
 	ScopeUser   SecretScope = "user"
 
 	// ScopeMissing is AUDIT-ONLY: it never names a stored row; it is the third
@@ -206,7 +207,7 @@ func validateScope(scope SecretScope, scopeID, key string) error {
 }
 
 // SetSecret seals one secret and records the act, in ONE batch (store/README.md).
-func SetSecret(s *Store, scope SecretScope, scopeID, key, value string) error {
+func SetSecret(s *store.Store, scope SecretScope, scopeID, key, value string) error {
 	if err := validateScope(scope, scopeID, key); err != nil {
 		return err
 	}
@@ -233,7 +234,7 @@ func SetSecret(s *Store, scope SecretScope, scopeID, key, value string) error {
 
 // PutSecretRow is the audit-free twin of SetSecret, for the FS-mounted writers
 // (dashd, the CLI). Same at-rest encoding.
-func PutSecretRow(s *Store, scope SecretScope, scopeID, key, value string) error {
+func PutSecretRow(s *store.Store, scope SecretScope, scopeID, key, value string) error {
 	if err := validateScope(scope, scopeID, key); err != nil {
 		return err
 	}
@@ -246,14 +247,14 @@ func PutSecretRow(s *Store, scope SecretScope, scopeID, key, value string) error
 
 // DeleteSecretRow is the audit-free twin of DeleteSecret. ErrSecretNotFound
 // lets the HTTP layer 404.
-func DeleteSecretRow(s *Store, scope SecretScope, scopeID, key string) error {
+func DeleteSecretRow(s *store.Store, scope SecretScope, scopeID, key string) error {
 	if err := validateScope(scope, scopeID, key); err != nil {
 		return err
 	}
 	return deleteSecret(context.Background(), s, scope, scopeID, key)
 }
 
-func GetSecret(s *Store, scope SecretScope, scopeID, key string) (Secret, error) {
+func GetSecret(s *store.Store, scope SecretScope, scopeID, key string) (Secret, error) {
 	if err := validateScope(scope, scopeID, key); err != nil {
 		return Secret{}, err
 	}
@@ -262,7 +263,7 @@ func GetSecret(s *Store, scope SecretScope, scopeID, key string) (Secret, error)
 		return Secret{}, err
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Secrets, Partition: OwnerRoutd,
+		Entity: store.Secrets, Partition: store.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: k.Sort},
 	})
 	if err != nil {
@@ -280,7 +281,7 @@ func GetSecret(s *Store, scope SecretScope, scopeID, key string) (Secret, error)
 }
 
 // ListSecrets returns one scope's secrets, decrypted, in key order.
-func ListSecrets(s *Store, scope SecretScope, scopeID string) ([]Secret, error) {
+func ListSecrets(s *store.Store, scope SecretScope, scopeID string) ([]Secret, error) {
 	if scope != ScopeFolder && scope != ScopeUser {
 		return nil, fmt.Errorf("invalid scope_kind: %q", scope)
 	}
@@ -316,7 +317,7 @@ type SecretKeyRow struct {
 // SecretKeysIn lists the key names one scope holds, in key order. `value` is
 // not in the projection, so the blob is never read or decrypted: authority the
 // pages asking this question have no use for.
-func SecretKeysIn(s *Store, scope SecretScope, scopeID string) ([]SecretKeyRow, error) {
+func SecretKeysIn(s *store.Store, scope SecretScope, scopeID string) ([]SecretKeyRow, error) {
 	if scope != ScopeFolder && scope != ScopeUser {
 		return nil, fmt.Errorf("invalid scope_kind: %q", scope)
 	}
@@ -324,7 +325,7 @@ func SecretKeysIn(s *Store, scope SecretScope, scopeID string) ([]SecretKeyRow, 
 		return nil, errors.New("scope_id required")
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Secrets, Partition: OwnerRoutd,
+		Entity: store.Secrets, Partition: store.OwnerRoutd,
 		Key:     objstore.KeyPredicate{Op: objstore.PrefixKey, Value: secretScopePrefix(scope, scopeID)},
 		Project: []string{attrSecCreatedAt},
 	})
@@ -343,7 +344,7 @@ func SecretKeysIn(s *Store, scope SecretScope, scopeID string) ([]SecretKeyRow, 
 }
 
 // DeleteSecret removes one secret and records the act, in ONE batch.
-func DeleteSecret(s *Store, scope SecretScope, scopeID, key string) error {
+func DeleteSecret(s *store.Store, scope SecretScope, scopeID, key string) error {
 	if err := validateScope(scope, scopeID, key); err != nil {
 		return err
 	}
@@ -360,14 +361,14 @@ func DeleteSecret(s *Store, scope SecretScope, scopeID, key string) error {
 
 // plaintextSecrets reads every item whose blob is NOT sealed: a partition read
 // and a filter, because no index answers a prefix test on attribute text.
-func plaintextSecrets(ctx context.Context, s *Store) ([]objstore.Item, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Secrets, Partition: OwnerRoutd})
+func plaintextSecrets(ctx context.Context, s *store.Store) ([]objstore.Item, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Secrets, Partition: store.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read secrets: %w", err)
 	}
 	out := make([]objstore.Item, 0, len(items))
 	for _, it := range items {
-		if !strings.HasPrefix(it.Attrs[attrSecValue], SecretV2Prefix) {
+		if !strings.HasPrefix(it.Attrs[attrSecValue], store.SecretV2Prefix) {
 			out = append(out, it)
 		}
 	}
@@ -376,7 +377,7 @@ func plaintextSecrets(ctx context.Context, s *Store) ([]objstore.Item, error) {
 
 // CountPlaintextSecrets counts the legacy rows EncryptPlaintextSecrets would
 // seal; it backs `arizuko secret seal-legacy --dry-run`.
-func CountPlaintextSecrets(ctx context.Context, s *Store) (int, error) {
+func CountPlaintextSecrets(ctx context.Context, s *store.Store) (int, error) {
 	items, err := plaintextSecrets(ctx, s)
 	if err != nil {
 		return 0, err
@@ -388,9 +389,9 @@ func CountPlaintextSecrets(ctx context.Context, s *Store) (int, error) {
 // and returns how many it sealed. Idempotent, chunked, never deletes. It
 // refuses without a key rather than reporting zero: a silent zero hid that it
 // ran nowhere until 2026-08-15 (BUGS L16).
-func EncryptPlaintextSecrets(ctx context.Context, s *Store) (int, error) {
+func EncryptPlaintextSecrets(ctx context.Context, s *store.Store) (int, error) {
 	if !s.HasSecretsKey() {
-		return 0, ErrNoSecretsKey
+		return 0, store.ErrNoSecretsKey
 	}
 	pending, err := plaintextSecrets(ctx, s)
 	if err != nil {
@@ -403,7 +404,7 @@ func EncryptPlaintextSecrets(ctx context.Context, s *Store) (int, error) {
 			return 0, err
 		}
 		writes = append(writes, objstore.Write{
-			Op: objstore.Update, Entity: Secrets, Key: it.Key,
+			Op: objstore.Update, Entity: store.Secrets, Key: it.Key,
 			Attrs: map[string]string{attrSecValue: sealed},
 		})
 	}
@@ -427,14 +428,14 @@ type ArchiveSecretRow struct {
 // ExportSecretRows reads every secrets row, blob included, for the archive. It
 // does NOT decrypt (cmd/arizuko/README.md: SECRETS_KEY never enters the archive). The
 // coordinate order IS `ORDER BY scope_kind, scope_id, key`.
-func ExportSecretRows(ctx context.Context, s *Store) ([]ArchiveSecretRow, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Secrets, Partition: OwnerRoutd})
+func ExportSecretRows(ctx context.Context, s *store.Store) ([]ArchiveSecretRow, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Secrets, Partition: store.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read secrets: %w", err)
 	}
 	out := make([]ArchiveSecretRow, 0, len(items))
 	for _, it := range items {
-		parts := strings.Split(it.Key.Sort, KeySep)
+		parts := strings.Split(it.Key.Sort, store.KeySep)
 		if len(parts) != 3 {
 			return nil, fmt.Errorf("secret item %q splits into %d parts and its coordinate "+
 				"(scope_kind,scope_id,key) has 3", it.Key.Sort, len(parts))
@@ -455,7 +456,7 @@ func ExportSecretRows(ctx context.Context, s *Store) ([]ArchiveSecretRow, error)
 // hold blobs sealed under different retired keys (SkipApplyRebuild). The first
 // failure refuses the whole batch, naming the key and not the value. The
 // archive's own created_at is kept.
-func ValidateAndImportSecrets(ctx context.Context, s *Store, rows []ArchiveSecretRow) (int, error) {
+func ValidateAndImportSecrets(ctx context.Context, s *store.Store, rows []ArchiveSecretRow) (int, error) {
 	for _, r := range rows {
 		if _, err := s.Open(r.Value); err != nil {
 			return 0, fmt.Errorf("secret %s/%s/%s: %w", r.ScopeKind, r.ScopeID, r.Key, err)
@@ -463,7 +464,7 @@ func ValidateAndImportSecrets(ctx context.Context, s *Store, rows []ArchiveSecre
 	}
 	for _, r := range rows {
 		owned := map[string]string{attrSecValue: r.Value}
-		SetAttr(owned, attrSecCreatedAt, r.CreatedAt)
+		store.SetAttr(owned, attrSecCreatedAt, r.CreatedAt)
 		if err := putSecret(ctx, s, SecretScope(r.ScopeKind), r.ScopeID, r.Key, owned); err != nil {
 			return 0, fmt.Errorf("secret %s/%s/%s: %w", r.ScopeKind, r.ScopeID, r.Key, err)
 		}
@@ -490,7 +491,7 @@ func FolderAncestors(folder string) []string {
 // FolderSecretsResolved walks `folder` up to the "root" catch-all and returns
 // key=value, deepest wins. One read per ancestor: a whole-partition read would
 // examine every user's credentials to answer about one folder.
-func FolderSecretsResolved(s *Store, folder string) (map[string]string, error) {
+func FolderSecretsResolved(s *store.Store, folder string) (map[string]string, error) {
 	ctx := context.Background()
 	paths := FolderAncestors(folder)
 	out := map[string]string{}
@@ -523,7 +524,7 @@ func FolderSecretsResolved(s *Store, folder string) (map[string]string, error) {
 // userSub returns the folder set unchanged. The second return names the scope
 // each key came from; it is the ONLY point where that provenance exists, so
 // secret_use_log takes it from here (SECURITY.md).
-func FolderSecretsResolvedForUser(s *Store, folder, userSub string) (map[string]string, map[string]SecretScope, error) {
+func FolderSecretsResolvedForUser(s *store.Store, folder, userSub string) (map[string]string, map[string]SecretScope, error) {
 	out, err := FolderSecretsResolved(s, folder)
 	if err != nil {
 		return nil, nil, err

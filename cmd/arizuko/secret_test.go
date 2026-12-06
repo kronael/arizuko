@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -13,13 +13,13 @@ func TestRunSecretSet_Folder(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	s.SetSecretKeys([]byte("cli-test-key")) // the store refuses unsealed writes (BUGS S2)
 	var buf bytes.Buffer
-	if err := runSecretSet(s, store.ScopeFolder, "atlas/eng", "GITHUB_TOKEN", "ghp_xxx", &buf); err != nil {
+	if err := runSecretSet(s, secrets.ScopeFolder, "atlas/eng", "GITHUB_TOKEN", "ghp_xxx", &buf); err != nil {
 		t.Fatalf("runSecretSet: %v", err)
 	}
 	if !strings.Contains(buf.String(), "set folder/atlas/eng/GITHUB_TOKEN") {
 		t.Errorf("output = %q", buf.String())
 	}
-	got, err := store.GetSecret(s, store.ScopeFolder, "atlas/eng", "GITHUB_TOKEN")
+	got, err := secrets.GetSecret(s, secrets.ScopeFolder, "atlas/eng", "GITHUB_TOKEN")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestRunSecretSet_Folder(t *testing.T) {
 func TestRunSecretSet_RequiresValue(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	s.SetSecretKeys([]byte("cli-test-key")) // the store refuses unsealed writes (BUGS S2)
-	err := runSecretSet(s, store.ScopeFolder, "f", "KEY", "", new(bytes.Buffer))
+	err := runSecretSet(s, secrets.ScopeFolder, "f", "KEY", "", new(bytes.Buffer))
 	if err == nil || !strings.Contains(err.Error(), "--value required") {
 		t.Errorf("err = %v", err)
 	}
@@ -41,7 +41,7 @@ func TestRunSecretSet_RejectsBadKey(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	s.SetSecretKeys([]byte("cli-test-key")) // the store refuses unsealed writes (BUGS S2)
 	for _, key := range []string{"lower", "1leading", "with-dash", "", " SPACE "} {
-		err := runSecretSet(s, store.ScopeFolder, "f", key, "v", new(bytes.Buffer))
+		err := runSecretSet(s, secrets.ScopeFolder, "f", key, "v", new(bytes.Buffer))
 		if err == nil {
 			t.Errorf("key=%q: want error", key)
 		}
@@ -52,7 +52,7 @@ func TestRunSecretList_Empty(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	s.SetSecretKeys([]byte("cli-test-key")) // the store refuses unsealed writes (BUGS S2)
 	var buf bytes.Buffer
-	if err := runSecretList(s, store.ScopeFolder, "atlas", &buf); err != nil {
+	if err := runSecretList(s, secrets.ScopeFolder, "atlas", &buf); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "no secrets") {
@@ -63,10 +63,10 @@ func TestRunSecretList_Empty(t *testing.T) {
 func TestRunSecretList_Rows(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	s.SetSecretKeys([]byte("cli-test-key")) // the store refuses unsealed writes (BUGS S2)
-	store.SetSecret(s, store.ScopeFolder, "atlas", "A", "1")
-	store.SetSecret(s, store.ScopeFolder, "atlas", "B", "2")
+	secrets.SetSecret(s, secrets.ScopeFolder, "atlas", "A", "1")
+	secrets.SetSecret(s, secrets.ScopeFolder, "atlas", "B", "2")
 	var buf bytes.Buffer
-	if err := runSecretList(s, store.ScopeFolder, "atlas", &buf); err != nil {
+	if err := runSecretList(s, secrets.ScopeFolder, "atlas", &buf); err != nil {
 		t.Fatal(err)
 	}
 	out := buf.String()
@@ -86,15 +86,15 @@ func TestRunSecretList_Rows(t *testing.T) {
 func TestRunSecretDelete(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	s.SetSecretKeys([]byte("cli-test-key")) // the store refuses unsealed writes (BUGS S2)
-	store.SetSecret(s, store.ScopeUser, "github:alice", "K", "v")
+	secrets.SetSecret(s, secrets.ScopeUser, "github:alice", "K", "v")
 	var buf bytes.Buffer
-	if err := runSecretDelete(s, store.ScopeUser, "github:alice", "K", &buf); err != nil {
+	if err := runSecretDelete(s, secrets.ScopeUser, "github:alice", "K", &buf); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "deleted user/github:alice/K") {
 		t.Errorf("output = %q", buf.String())
 	}
-	if _, err := store.GetSecret(s, store.ScopeUser, "github:alice", "K"); err == nil {
+	if _, err := secrets.GetSecret(s, secrets.ScopeUser, "github:alice", "K"); err == nil {
 		t.Error("secret still present after delete")
 	}
 }

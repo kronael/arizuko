@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 var errUserSecrets = errors.New("user secret read failed")
@@ -31,10 +32,10 @@ func TestUserSecretReadFailure(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "API_KEY", "folder-key"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "atlas", "API_KEY", "folder-key"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "API_KEY", "user-key"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeUser, "telegram:user/7", "API_KEY", "user-key"); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ user, want string }{{"telegram:user/7", "user-key"}, {"telegram:user/9", "folder-key"}} {
@@ -70,7 +71,7 @@ func TestUserSecretReadFailure(t *testing.T) {
 }
 
 func (d *DB) folderSecrets(folder string) map[string]string {
-	out, err := store.FolderSecretsResolved(d.Store, folder)
+	out, err := secrets.FolderSecretsResolved(d.Store, folder)
 	if err != nil {
 		return map[string]string{}
 	}
@@ -135,7 +136,7 @@ func TestSecretSetEndpoint(t *testing.T) {
 		t.Errorf("FolderSecrets after POST = %q, want ghp_via_http", got)
 	}
 	// Sealed at rest (v2:), never plaintext on disk.
-	raw := rawSecret(t, db, store.ScopeFolder, "main/eng", "GITHUB_TOKEN").Attrs["value"]
+	raw := rawSecret(t, db, secrets.ScopeFolder, "main/eng", "GITHUB_TOKEN").Attrs["value"]
 	if !strings.HasPrefix(raw, "v2:") {
 		t.Errorf("stored value not sealed: %q", raw)
 	}
@@ -225,7 +226,7 @@ func TestSecretRESTContainmentDenied(t *testing.T) {
 		t.Fatal("denied cross-world POST still wrote a secret")
 	}
 	// Cross-world DELETE is denied too (containment on both write verbs).
-	if err := store.SetSecret(db.Store, "folder", "other/x", "K", "seed"); err != nil {
+	if err := secrets.SetSecret(db.Store, "folder", "other/x", "K", "seed"); err != nil {
 		t.Fatal(err)
 	}
 	if rec := doDelete(t, h, "/v1/secrets/K?scope=folder&scope_id=other/x"); rec.Code != 403 {
@@ -253,7 +254,7 @@ func TestSecretRESTNoLeakOnSuccess(t *testing.T) {
 		t.Fatalf("response body leaked the plaintext value: %s", rec.Body.String())
 	}
 	// Stored sealed, not plaintext.
-	raw := rawSecret(t, db, store.ScopeFolder, "main", "GITHUB_TOKEN").Attrs["value"]
+	raw := rawSecret(t, db, secrets.ScopeFolder, "main", "GITHUB_TOKEN").Attrs["value"]
 	if strings.Contains(raw, canary) || !strings.HasPrefix(raw, "v2:") {
 		t.Fatalf("stored value not sealed / leaked plaintext: %q", raw)
 	}
@@ -287,7 +288,7 @@ func TestSecretRESTNoLeakOnDeny(t *testing.T) {
 // rawSecret reads one secret item as it is STORED — sealed, never opened. The
 // coordinate is (scope_kind, scope_id, key), so the whole partition is read and
 // the coordinate compared: what a test asserts about here is the value at rest.
-func rawSecret(t *testing.T, d *DB, scope store.SecretScope, scopeID, key string) objstore.Item {
+func rawSecret(t *testing.T, d *DB, scope secrets.SecretScope, scopeID, key string) objstore.Item {
 	t.Helper()
 	items, err := d.Obj().Query(context.Background(), objstore.Query{
 		Entity: store.Secrets, Partition: store.OwnerRoutd,

@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // meSecretsTestDB is a migrated routd.db — routd owns secrets AND the audit_log
@@ -150,7 +150,7 @@ func TestMeSecrets_Delete(t *testing.T) {
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("status = %d", w.Code)
 	}
-	if n := countSecrets(t, d.routd, func(r store.ArchiveSecretRow) bool {
+	if n := countSecrets(t, d.routd, func(r secrets.ArchiveSecretRow) bool {
 		return r.ScopeID == "github:alice"
 	}); n != 0 {
 		t.Errorf("rows after delete = %d, want 0", n)

@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth/surrogate"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // nearExpiryWindow is the lead time before an OAuth access token's expiry at
@@ -25,7 +25,7 @@ const nearExpiryWindow = 60 * time.Second
 // an optimistic expires_in leaves the stored expiry looking healthy while the
 // token is already dead.
 func (d *DB) refreshOAuth(userSub string, required []string, out map[string]string, force bool) error {
-	rows, err := store.UserOAuthSecrets(d.Store, userSub, required)
+	rows, err := secrets.UserOAuthSecrets(d.Store, userSub, required)
 	if err != nil {
 		slog.Warn("surrogate: read oauth rows", "sub", userSub, "err", err)
 		return nil // best-effort: don't fail the connector call on a read error
@@ -39,7 +39,7 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 		tok, rerr := d.surrogate.Refresh(context.Background(), oa.Provider, oa.Refresh)
 		if rerr != nil {
 			if errors.Is(rerr, surrogate.ErrReconnect) {
-				if cerr := store.ClearOAuthSecret(d.Store, userSub, oa.Key); cerr != nil {
+				if cerr := secrets.ClearOAuthSecret(d.Store, userSub, oa.Key); cerr != nil {
 					slog.Warn("surrogate: clear revoked row", "sub", userSub, "key", oa.Key, "err", cerr)
 				}
 				delete(out, oa.Key)
@@ -58,7 +58,7 @@ func (d *DB) refreshOAuth(userSub string, required []string, out map[string]stri
 				"sub", userSub, "key", oa.Key, "provider", oa.Provider, "err", rerr)
 			continue
 		}
-		if uerr := store.UpdateOAuthSecret(d.Store, userSub, oa.Key, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope); uerr != nil {
+		if uerr := secrets.UpdateOAuthSecret(d.Store, userSub, oa.Key, tok.Access, tok.Refresh, tok.ExpiresAt, tok.Scope); uerr != nil {
 			slog.Warn("surrogate: write refreshed row", "sub", userSub, "key", oa.Key, "err", uerr)
 		}
 		out[oa.Key] = tok.Access

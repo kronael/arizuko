@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // splitSecretsDash wires a dash on routd.db — the only store dashd opens — where
@@ -34,7 +34,7 @@ func TestMeSecrets_WriteTargetsRoutdDB(t *testing.T) {
 		t.Fatalf("POST = %d body=%q", w.Code, w.Body.String())
 	}
 
-	if n := countSecrets(t, routd, func(r store.ArchiveSecretRow) bool {
+	if n := countSecrets(t, routd, func(r secrets.ArchiveSecretRow) bool {
 		return r.ScopeID == "github:alice" && r.Key == "GITHUB_TOKEN"
 	}); n != 1 {
 		t.Errorf("routd.db secret rows = %d, want 1", n)
@@ -58,7 +58,7 @@ func TestMeSecrets_DeleteTargetsRoutdDB(t *testing.T) {
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("DELETE = %d body=%q", w.Code, w.Body.String())
 	}
-	if n := countSecrets(t, routd, func(r store.ArchiveSecretRow) bool {
+	if n := countSecrets(t, routd, func(r secrets.ArchiveSecretRow) bool {
 		return r.ScopeID == "github:bob"
 	}); n != 0 {
 		t.Errorf("routd.db secret rows after delete = %d, want 0", n)

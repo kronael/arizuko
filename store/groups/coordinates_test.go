@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -54,7 +55,7 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 		// wrong refusal.
 		sealed := storetest.OpenMem(t)
 		sealed.SetSecretKeys([]byte("coordinate-test-key"))
-		requireSeparatorRefusal(t, store.SetSecret(sealed, store.SecretScopeFolder, bad, "API_KEY", "v"))
+		requireSeparatorRefusal(t, secrets.SetSecret(sealed, store.SecretScopeFolder, bad, "API_KEY", "v"))
 	})
 
 	// The hot tier's three composite coordinates. A folder, a topic and a chat

@@ -10,6 +10,7 @@ import (
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -32,7 +33,7 @@ func brokered(t *testing.T, f *federation, folder, userSub, key string) string {
 // another folder's, and whether a resolved value can escape into a log.
 //
 // Deliberately NOT covered here: that a row inserts and reads back. That is
-// visible from `store/secrets.go` and is already unit-tested. Every subtest
+// visible from `store/secrets/secrets.go` and is already unit-tested. Every subtest
 // below asserts something a reader of one file cannot conclude — a cross-file
 // resolution rule, a containment boundary, or a leak guard.
 func TestFeature_Secrets(t *testing.T) {
@@ -48,10 +49,10 @@ func TestFeature_Secrets(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "folder-value"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeFolder, "acme", key, "folder-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", key, "alice-value"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeUser, "google:alice", key, "alice-value"); err != nil {
 			t.Fatal(err)
 		}
 
@@ -78,7 +79,7 @@ func TestFeature_Secrets(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "acme-value"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeFolder, "acme", key, "acme-value"); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme/eng/sre", "", key); got != "acme-value" {
@@ -99,10 +100,10 @@ func TestFeature_Secrets(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "acme-value"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeFolder, "acme", key, "acme-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme/eng", key, "eng-value"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeFolder, "acme/eng", key, "eng-value"); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme/eng", "", key); got != "eng-value" {
@@ -121,13 +122,13 @@ func TestFeature_Secrets(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, "folder-value"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeFolder, "acme", key, "folder-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", key, "alice-value"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeUser, "google:alice", key, "alice-value"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.DeleteSecret(f.routdDB.Store, store.ScopeUser, "google:alice", key); err != nil {
+		if err := secrets.DeleteSecret(f.routdDB.Store, secrets.ScopeUser, "google:alice", key); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme", "google:alice", key); got != "folder-value" {
@@ -146,7 +147,7 @@ func TestFeature_Secrets(t *testing.T) {
 			t.Fatal(err)
 		}
 		const plaintext = "sk-live-do-not-store-me"
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "acme", key, plaintext); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeFolder, "acme", key, plaintext); err != nil {
 			t.Fatal(err)
 		}
 		if got := brokered(t, f, "acme", "", key); got != plaintext {
@@ -155,7 +156,7 @@ func TestFeature_Secrets(t *testing.T) {
 
 		// The archive projection is the one read that hands back the blob AS IT
 		// IS AT REST; every other reader decrypts.
-		rows, err := store.ExportSecretRows(t.Context(), store.NewOver(f.routdDB.Obj()))
+		rows, err := secrets.ExportSecretRows(t.Context(), store.NewOver(f.routdDB.Obj()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,13 +190,13 @@ func TestFeature_Secrets(t *testing.T) {
 		}
 		// A folder capability credential, a user capability credential, and the
 		// user's own model credential — only the last may be injected.
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeFolder, "vault", "GITHUB_TOKEN", "ghp_folder"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeFolder, "vault", "GITHUB_TOKEN", "ghp_folder"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", "STRIPE_KEY", "sk_alice"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeUser, "google:alice", "STRIPE_KEY", "sk_alice"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.SetSecret(f.routdDB.Store, store.ScopeUser, "google:alice", "ANTHROPIC_API_KEY", "sk-ant-alice"); err != nil {
+		if err := secrets.SetSecret(f.routdDB.Store, secrets.ScopeUser, "google:alice", "ANTHROPIC_API_KEY", "sk-ant-alice"); err != nil {
 			t.Fatal(err)
 		}
 

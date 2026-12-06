@@ -7,9 +7,9 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // TestRecreatedFolder_InheritsNoGrant is BUGS L198 stated as an assertion. The
@@ -34,7 +34,7 @@ func TestRecreatedFolder_InheritsNoGrant(t *testing.T) {
 	addRow(t, s, "google:oldadmin", "*", "acme/eng/**", "allow")
 	addRow(t, s, "google:neighbour", "*", "acmecorp/**", "allow")
 	s.SetSecretKeys([]byte("test-key"))
-	if err := store.SetSecret(s, store.ScopeFolder, "acme", "GITHUB_TOKEN", "old-tenant-pat"); err != nil {
+	if err := secrets.SetSecret(s, secrets.ScopeFolder, "acme", "GITHUB_TOKEN", "old-tenant-pat"); err != nil {
 		t.Fatalf("SetSecret: %v", err)
 	}
 
@@ -61,7 +61,7 @@ func TestRecreatedFolder_InheritsNoGrant(t *testing.T) {
 	if auth.Authorize(s, old, "interact", "acme/eng/inbox", nil) {
 		t.Fatal("the re-created folder inherited the old tenant's child-scoped grant")
 	}
-	if _, err := store.GetSecret(s, store.ScopeFolder, "acme", "GITHUB_TOKEN"); !errors.Is(err, store.ErrSecretNotFound) {
+	if _, err := secrets.GetSecret(s, secrets.ScopeFolder, "acme", "GITHUB_TOKEN"); !errors.Is(err, secrets.ErrSecretNotFound) {
 		t.Fatalf("the re-created folder inherited the old tenant's credential: err=%v", err)
 	}
 	if !auth.Authorize(s, auth.Caller{Principal: "google:neighbour"}, "interact", "acmecorp/inbox", nil) {

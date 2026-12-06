@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -23,7 +23,7 @@ func TestFolderAncestors(t *testing.T) {
 		{"atlas/eng/sre", []string{"atlas/eng/sre", "atlas/eng", "atlas", "root"}},
 	}
 	for _, c := range cases {
-		got := store.FolderAncestors(c.folder)
+		got := secrets.FolderAncestors(c.folder)
 		if len(got) != len(c.want) {
 			t.Errorf("folderAncestors(%q) = %v, want %v", c.folder, got, c.want)
 			continue

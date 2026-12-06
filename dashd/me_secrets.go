@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/dashd/dashstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 const maxSecretValueBytes = 8 << 10 // 8 KiB ceiling per secret value.
@@ -34,8 +35,8 @@ const notEnvProfileKeySuffix = ": not an env-profile key — use /dash/me/secret
 var envProfileKeyList = sortedEnvProfileKeys()
 
 func sortedEnvProfileKeys() []string {
-	out := make([]string, 0, len(store.EnvProfileKeys))
-	for k := range store.EnvProfileKeys {
+	out := make([]string, 0, len(secrets.EnvProfileKeys))
+	for k := range secrets.EnvProfileKeys {
 		out = append(out, k)
 	}
 	sort.Strings(out)
@@ -43,13 +44,13 @@ func sortedEnvProfileKeys() []string {
 }
 
 func (p keyPage) refusal(key string) string {
-	_, model := store.EnvProfileKeys[key]
+	_, model := secrets.EnvProfileKeys[key]
 	switch {
 	case p == envPage && !model:
 		return key + notEnvProfileKeySuffix
 	case p == envPage:
 		return ""
-	case !store.ValidSecretKey(key):
+	case !secrets.ValidSecretKey(key):
 		return "key: must match ^[A-Z][A-Z0-9_]*$"
 	case model:
 		return key + ": model API key — use /dash/me/env"
@@ -252,7 +253,7 @@ func (d *dash) createUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 	// `v2:` ciphertext — the same encoding routd's broker reads back through
 	// ConnectorSecrets. A capability credential reaches a tool on the host and
 	// never the container env (SECURITY.md § "Door 2 spends the credential inside a tool call").
-	if err := store.PutSecretRow(ss, store.ScopeUser, sub, body.Key, body.Value); err != nil {
+	if err := secrets.PutSecretRow(ss, secrets.ScopeUser, sub, body.Key, body.Value); err != nil {
 		slog.Warn(p.label()+" create", "sub", sub, "key", body.Key, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -309,7 +310,7 @@ func (d *dash) updateUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 		http.Error(w, "query failed", http.StatusInternalServerError)
 		return
 	}
-	if err := store.PutSecretRow(ss, store.ScopeUser, sub, key, body.Value); err != nil {
+	if err := secrets.PutSecretRow(ss, secrets.ScopeUser, sub, key, body.Value); err != nil {
 		slog.Warn(p.label()+" update", "sub", sub, "key", key, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -330,8 +331,8 @@ func (d *dash) deleteUserKey(w http.ResponseWriter, r *http.Request, p keyPage) 
 		return
 	}
 	// DeleteSecretRow answers ErrSecretNotFound for a key that was never set.
-	switch err := store.DeleteSecretRow(ss, store.ScopeUser, sub, key); {
-	case errors.Is(err, store.ErrSecretNotFound):
+	switch err := secrets.DeleteSecretRow(ss, secrets.ScopeUser, sub, key); {
+	case errors.Is(err, secrets.ErrSecretNotFound):
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	case err != nil:

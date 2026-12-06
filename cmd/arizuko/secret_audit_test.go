@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 
 	"github.com/kronael/arizuko/audit"
 )
@@ -63,7 +64,7 @@ func secretStore(t *testing.T, osUser string) *store.Store {
 func TestSecretSetAudited(t *testing.T) {
 	s := secretStore(t, "alice")
 	var out bytes.Buffer
-	if err := runSecretSet(s, store.ScopeFolder, "atlas", "API_KEY", secretPlaintext, &out); err != nil {
+	if err := runSecretSet(s, secrets.ScopeFolder, "atlas", "API_KEY", secretPlaintext, &out); err != nil {
 		t.Fatalf("runSecretSet: %v", err)
 	}
 
@@ -76,10 +77,10 @@ func TestSecretSetAudited(t *testing.T) {
 func TestSecretDeleteAudited(t *testing.T) {
 	s := secretStore(t, "alice")
 	var out bytes.Buffer
-	if err := runSecretSet(s, store.ScopeFolder, "atlas", "API_KEY", secretPlaintext, &out); err != nil {
+	if err := runSecretSet(s, secrets.ScopeFolder, "atlas", "API_KEY", secretPlaintext, &out); err != nil {
 		t.Fatalf("runSecretSet: %v", err)
 	}
-	if err := runSecretDelete(s, store.ScopeFolder, "atlas", "API_KEY", &out); err != nil {
+	if err := runSecretDelete(s, secrets.ScopeFolder, "atlas", "API_KEY", &out); err != nil {
 		t.Fatalf("runSecretDelete: %v", err)
 	}
 
@@ -95,12 +96,12 @@ func TestSecretDeleteAudited(t *testing.T) {
 func TestSecretAuditNeverCarriesValue(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
-		scope   store.SecretScope
+		scope   secrets.SecretScope
 		scopeID string
 		keyring bool
 	}{
-		{"folder sealed", store.ScopeFolder, "atlas", true},
-		{"user sealed", store.ScopeUser, "github:alice", true},
+		{"folder sealed", secrets.ScopeFolder, "atlas", true},
+		{"user sealed", secrets.ScopeUser, "github:alice", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := routdStore(t)
@@ -134,7 +135,7 @@ func TestSecretAuditNeverCarriesValue(t *testing.T) {
 func TestSecretAuditUnattributedStaysSystem(t *testing.T) {
 	s := secretStore(t, "")
 	var out bytes.Buffer
-	if err := runSecretSet(s, store.ScopeFolder, "atlas", "API_KEY", secretPlaintext, &out); err != nil {
+	if err := runSecretSet(s, secrets.ScopeFolder, "atlas", "API_KEY", secretPlaintext, &out); err != nil {
 		t.Fatalf("runSecretSet: %v", err)
 	}
 

@@ -1,4 +1,4 @@
-package store
+package secrets
 
 import (
 	"context"
@@ -9,14 +9,16 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // openMemSealed opens an in-memory store that carries a keyring, like every
 // daemon that writes secrets. Without one each write path refuses (BUGS S2).
 // Tests that exercise the refusal itself open a bare store instead.
-func openMemSealed(t *testing.T) *Store {
+func openMemSealed(t *testing.T) *store.Store {
 	t.Helper()
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatalf("OpenMem: %v", err)
 	}
@@ -27,19 +29,19 @@ func openMemSealed(t *testing.T) *Store {
 
 // rawSecretValue is what is AT REST: no reader hands the sealed blob back, so
 // the encryption assertions read the item at the coordinate secrets.go declares.
-func rawSecretValue(t *testing.T, s *Store, scope SecretScope, scopeID, key string) string {
+func rawSecretValue(t *testing.T, s *store.Store, scope SecretScope, scopeID, key string) string {
 	t.Helper()
 	return secretItem(t, s, scope, scopeID, key).Attrs[attrSecValue]
 }
 
-func secretItem(t *testing.T, s *Store, scope SecretScope, scopeID, key string) objstore.Item {
+func secretItem(t *testing.T, s *store.Store, scope SecretScope, scopeID, key string) objstore.Item {
 	t.Helper()
 	k, err := secretKey(scope, scopeID, key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Secrets, Partition: OwnerRoutd,
+		Entity: store.Secrets, Partition: store.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: k.Sort},
 	})
 	if err != nil {
@@ -198,14 +200,14 @@ func TestSecret_EncryptionAtRest_RoundTrip(t *testing.T) {
 // seedLegacyPlaintext writes an unencrypted row the way a build before BUGS S2
 // wrote one. No write path can still produce it, so the migration and
 // read-through tests must insert it directly.
-func seedLegacyPlaintext(t *testing.T, s *Store, scope SecretScope, scopeID, key, value string) {
+func seedLegacyPlaintext(t *testing.T, s *store.Store, scope SecretScope, scopeID, key, value string) {
 	t.Helper()
 	k, err := secretKey(scope, scopeID, key)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Put, Entity: Secrets, Key: k,
+		Op: objstore.Put, Entity: store.Secrets, Key: k,
 		Attrs: map[string]string{
 			attrSecValue:     value,
 			attrSecCreatedAt: core.NowTS(),
@@ -218,7 +220,7 @@ func seedLegacyPlaintext(t *testing.T, s *Store, scope SecretScope, scopeID, key
 // BUGS S2: an empty keyring must REFUSE every write. It previously stored the
 // plaintext, so an un-keyed daemon persisted each secret readable on disk.
 func TestSecret_NoKey_RefusesToWrite(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	writes := map[string]func() error{
@@ -229,7 +231,7 @@ func TestSecret_NoKey_RefusesToWrite(t *testing.T) {
 		},
 	}
 	for name, write := range writes {
-		if err := write(); !errors.Is(err, ErrNoSecretsKey) {
+		if err := write(); !errors.Is(err, store.ErrNoSecretsKey) {
 			t.Errorf("%s with no keyring: err = %v, want ErrNoSecretsKey", name, err)
 		}
 	}
@@ -237,7 +239,7 @@ func TestSecret_NoKey_RefusesToWrite(t *testing.T) {
 	// The refusal must also leave NOTHING behind — a partially-written row would
 	// be the same disclosure the error exists to prevent.
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Secrets, Partition: OwnerRoutd,
+		Entity: store.Secrets, Partition: store.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -250,11 +252,11 @@ func TestSecret_NoKey_RefusesToWrite(t *testing.T) {
 // storeValue is the single choke point every write path funnels through, so it
 // must never hand back the plaintext it was given.
 func TestStoreValue_NeverReturnsPlaintext(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	const plaintext = "sk-live-never-at-rest"
-	if got, err := s.StoreValue(plaintext); !errors.Is(err, ErrNoSecretsKey) {
+	if got, err := s.StoreValue(plaintext); !errors.Is(err, store.ErrNoSecretsKey) {
 		t.Errorf("no keyring: storeValue = %q, %v; want ErrNoSecretsKey", got, err)
 	} else if got != "" {
 		t.Errorf("no keyring: storeValue returned %q, want empty", got)
@@ -265,7 +267,7 @@ func TestStoreValue_NeverReturnsPlaintext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(got, SecretV2Prefix) || strings.Contains(got, plaintext) {
+	if !strings.HasPrefix(got, store.SecretV2Prefix) || strings.Contains(got, plaintext) {
 		t.Errorf("keyed: storeValue = %q, want a v2: seal that hides the plaintext", got)
 	}
 }

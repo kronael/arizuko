@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // TestRoutdMutationsAudit proves routd's OWN acl/secret mutations emit an
@@ -30,7 +30,7 @@ func TestRoutdMutationsAudit(t *testing.T) {
 		t.Errorf("acl.add audit rows = %d, want 1", n)
 	}
 
-	if err := store.SetSecret(d.Store, store.ScopeFolder, "atlas/eng", "GITHUB_TOKEN", "ghp_x"); err != nil {
+	if err := secrets.SetSecret(d.Store, secrets.ScopeFolder, "atlas/eng", "GITHUB_TOKEN", "ghp_x"); err != nil {
 		t.Fatalf("SetSecret: %v", err)
 	}
 	if n := auditRows(t, d, "secret.set"); n != 1 {

@@ -414,7 +414,7 @@ arizuko route -i demo add 'chat_jid=hook:*/sentry/*' corp/eng/sre --seq -10</cod
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/route.go"><code>cmd/arizuko/route.go</code></a></p>
 
     <h2 id="secret" class="group-h2">Secrets (folder &amp; user)</h2>
-    <p>Folder-scoped and user-scoped secrets backing the secret-broker model (see <a href="../concepts/secrets.html">secrets</a>). Keys must match <code>^[A-Z][A-Z0-9_]*$</code> (validated by <code>store.ValidSecretKey</code> in <a href="https://github.com/kronael/arizuko/blob/main/store/secrets.go"><code>store/secrets.go</code></a>).</p>
+    <p>Folder-scoped and user-scoped secrets backing the secret-broker model (see <a href="../concepts/secrets.html">secrets</a>). Keys must match <code>^[A-Z][A-Z0-9_]*$</code> (validated by <code>store.ValidSecretKey</code> in <a href="https://github.com/kronael/arizuko/blob/main/store/secrets/secrets.go"><code>store/secrets/secrets.go</code></a>).</p>
 
     <div class="callout"><strong>One table holds both scopes.</strong> Folder secrets and user secrets share the <code>secrets</code> table, split by <code>scope_kind</code> (<code>folder</code> or <code>user</code>). The same rows back the REST secret surface and the tool-call broker. Values are encrypted at rest; <code>list</code> shows keys, never values.</div>
 
@@ -492,7 +492,7 @@ arizuko secret -i demo set main CF_API_TOKEN --value cf_xxxxxxxx</code></pre>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/reference/cli.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
+        &middot; updated <time class="docs-updated" datetime="2026-12-06">2026-12-06</time>
       </div>
     </main>
 

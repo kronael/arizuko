@@ -5,8 +5,8 @@ import (
 	"os"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // sibling_db.go is the federation surface: routd owns acl/acl_membership,
@@ -35,12 +35,12 @@ func (d *DB) EnvProfileSecrets(userSub string) map[string]string {
 	if userSub == "" {
 		return out
 	}
-	rows, err := store.ListSecrets(d.Store, store.ScopeUser, userSub)
+	rows, err := secrets.ListSecrets(d.Store, secrets.ScopeUser, userSub)
 	if err != nil {
 		return out
 	}
 	for _, r := range rows {
-		if _, ok := store.EnvProfileKeys[r.Key]; ok {
+		if _, ok := secrets.EnvProfileKeys[r.Key]; ok {
 			out[r.Key] = r.Value
 		}
 	}
@@ -59,11 +59,11 @@ func (d *DB) ShellEnvSecrets(policy auth.Policy, folder, userSub string) (map[st
 	if folder == "" {
 		return out, nil
 	}
-	vals, _, err := store.FolderSecretsResolvedForUser(d.Store, folder, userSub)
+	vals, _, err := secrets.FolderSecretsResolvedForUser(d.Store, folder, userSub)
 	if err != nil {
 		return nil, err
 	}
-	for _, k := range store.SharedShellKeys {
+	for _, k := range secrets.SharedShellKeys {
 		delete(vals, k)
 		if v := os.Getenv(k); v != "" {
 			vals[k] = v
@@ -71,7 +71,7 @@ func (d *DB) ShellEnvSecrets(policy auth.Policy, folder, userSub string) (map[st
 	}
 	keys := make([]string, 0, len(vals))
 	for k := range vals {
-		if _, ok := store.EnvProfileKeys[k]; ok {
+		if _, ok := secrets.EnvProfileKeys[k]; ok {
 			continue
 		}
 		keys = append(keys, k)
@@ -100,7 +100,7 @@ func (d *DB) FolderPolicy(folder string) auth.Policy {
 // returns a "reconnect" error; a transient failure keeps the stale token. The
 // scopes are taken AFTER the refresh, so a dropped key reads as missing, not
 // as a credential that was spent.
-func (d *DB) ConnectorSecrets(folder, callerSub string, required []string) (map[string]string, map[string]store.SecretScope, error) {
+func (d *DB) ConnectorSecrets(folder, callerSub string, required []string) (map[string]string, map[string]secrets.SecretScope, error) {
 	return d.connectorSecrets(folder, callerSub, required, false)
 }
 
@@ -113,11 +113,11 @@ func (d *DB) RefreshConnectorSecrets(folder, callerSub string, required []string
 	return out, err
 }
 
-func (d *DB) connectorSecrets(folder, callerSub string, required []string, force bool) (map[string]string, map[string]store.SecretScope, error) {
+func (d *DB) connectorSecrets(folder, callerSub string, required []string, force bool) (map[string]string, map[string]secrets.SecretScope, error) {
 	if len(required) == 0 {
-		return map[string]string{}, map[string]store.SecretScope{}, nil
+		return map[string]string{}, map[string]secrets.SecretScope{}, nil
 	}
-	all, allScopes, err := store.FolderSecretsResolvedForUser(d.Store, folder, callerSub)
+	all, allScopes, err := secrets.FolderSecretsResolvedForUser(d.Store, folder, callerSub)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -130,10 +130,10 @@ func (d *DB) connectorSecrets(folder, callerSub string, required []string, force
 	if d.surrogate != nil && callerSub != "" {
 		err = d.refreshOAuth(callerSub, required, out, force)
 	}
-	scopes := make(map[string]store.SecretScope, len(required))
+	scopes := make(map[string]secrets.SecretScope, len(required))
 	for _, k := range required {
 		if _, ok := out[k]; !ok {
-			scopes[k] = store.ScopeMissing
+			scopes[k] = secrets.ScopeMissing
 			continue
 		}
 		scopes[k] = allScopes[k]

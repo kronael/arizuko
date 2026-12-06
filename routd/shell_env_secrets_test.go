@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // ShellEnvSecrets is the third credential tier: a folder capability credential an
@@ -19,10 +20,10 @@ func shellEnvDB(t *testing.T) (*DB, *store.Store) {
 	t.Helper()
 	db := memDB(t)
 	s := seedSecretsStore(t, db, "shell-env-key")
-	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "NPM_TOKEN", "npm_folder"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "atlas", "NPM_TOKEN", "npm_folder"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "BUILDKITE_TOKEN", "bkua_folder"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "atlas", "BUILDKITE_TOKEN", "bkua_folder"); err != nil {
 		t.Fatal(err)
 	}
 	return db, s
@@ -64,7 +65,7 @@ func TestShellEnvSecrets_GrantedKeyOnly(t *testing.T) {
 // resolve through the same user-over-folder overlay rather than a second one.
 func TestShellEnvSecrets_UserKeyWinsOverFolder(t *testing.T) {
 	db, s := shellEnvDB(t)
-	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "NPM_TOKEN", "npm_user7"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeUser, "telegram:user/7", "NPM_TOKEN", "npm_user7"); err != nil {
 		t.Fatal(err)
 	}
 	if err := addACLRow(db, core.ACLRow{
@@ -88,7 +89,7 @@ func TestShellEnvSecrets_UserKeyWinsOverFolder(t *testing.T) {
 // shell the agent drives.
 func TestShellEnvSecrets_ModelCredentialNeverCrosses(t *testing.T) {
 	db, s := shellEnvDB(t)
-	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "ANTHROPIC_API_KEY", "sk-user7"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeUser, "telegram:user/7", "ANTHROPIC_API_KEY", "sk-user7"); err != nil {
 		t.Fatal(err)
 	}
 	if err := addACLRow(db, core.ACLRow{
@@ -98,7 +99,7 @@ func TestShellEnvSecrets_ModelCredentialNeverCrosses(t *testing.T) {
 		t.Fatalf("addACLRow: %v", err)
 	}
 	got := shellEnv(t, db, "atlas", "telegram:user/7")
-	for key := range store.EnvProfileKeys {
+	for key := range secrets.EnvProfileKeys {
 		if _, bad := got[key]; bad {
 			t.Errorf("shell:env:* leaked model credential %s into the shell tier", key)
 		}
@@ -110,7 +111,7 @@ func TestShellEnvSecrets_ModelCredentialNeverCrosses(t *testing.T) {
 func TestShellEnvSecrets_InstanceGitHubToken(t *testing.T) {
 	t.Setenv("GITHUB_TOKEN", "ghp_instance")
 	db, s := shellEnvDB(t)
-	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
 		t.Fatal(err)
 	}
 	if got := shellEnv(t, db, "beta", "telegram:user/7"); len(got) != 0 {

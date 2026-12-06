@@ -6597,7 +6597,7 @@ untestable, because the budget is not per-visitor.
 
 ## L13 — secret-use facts have two persistent representations (2026-11-07, open — proposal, needs sign-off)
 
-`store/secret_use_log.go:115` writes a dedicated `secret_use_log` entity and
+`store/secrets/secret_use_log.go:115` writes a dedicated `secret_use_log` entity and
 an audit event in one guarded batch. The audit event carries caller, secret
 identity and scope, tool, spawn, outcome, error and duration. The broker calls
 `LogSecretUse` in `routd/mcp.go`. The entity's other consumers handle schema,
@@ -6606,7 +6606,7 @@ The audit representation is readable through REST and MCP.
 
 - **Severity:** low — duplicated persistence without a business reader for one representation.
 - **Scope:** secret-use persistence and history.
-- **Affected:** `store/secret_use_log.go`, entity declarations and history handling.
+- **Affected:** `store/secrets/secret_use_log.go`, entity declarations and history handling.
 - **Measured:** production Go searches for `secret_use_log`, `SecretUseLog` and `LogSecretUse`, followed through the audit resource and history consumers.
 - **Options:** (a) retain the audit event and retire the parallel entity/write/serialization after deciding history and external-reader handling; (b) retain both representations.
 - **Default if nothing is decided:** retain both representations and existing history. Do not add a second read resource to justify duplicate storage.
@@ -7243,7 +7243,7 @@ disproved on a live pi.
 - **Source:** `container/runner.go` (`readSecrets`, `spawnSecrets`,
   `SpawnHoldsModelCredential`), `runed/cmd/runed/main.go` (the WARN),
   `ant/src/guards.ts`, `ant/src/index.ts` (env merge), `ant/src/pi.ts:200`,
-  `store/secrets.go` (`EnvProfileKeys`), pi `dist/utils/shell.js:105`
+  `store/secrets/secrets.go` (`EnvProfileKeys`), pi `dist/utils/shell.js:105`
 - **Status:** open — operational, operator decision
 - **Fix:** `b7d3b253` (startup warning); claude scrub and gateway
   withholding shipped earlier

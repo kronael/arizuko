@@ -13,7 +13,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // me_connections.go serves the surrogate-OAuth "Connect <provider>" dance
@@ -51,11 +51,11 @@ func (d *dash) listConnections(sub string) ([]connectionItem, error) {
 	if d.surrogate == nil {
 		return nil, errors.New("connections unavailable")
 	}
-	conns, err := store.ListUserConnections(d.secretStore(), sub)
+	conns, err := secrets.ListUserConnections(d.secretStore(), sub)
 	if err != nil {
 		return nil, err
 	}
-	byProvider := make(map[string]store.OAuthSecret, len(conns))
+	byProvider := make(map[string]secrets.OAuthSecret, len(conns))
 	for _, c := range conns {
 		byProvider[c.Provider] = c
 	}
@@ -226,7 +226,7 @@ func (d *dash) handleMeConnectionCallback(w http.ResponseWriter, r *http.Request
 		http.Error(w, "exchange failed", http.StatusBadGateway)
 		return
 	}
-	if err := store.PutOAuthSecret(d.secretStore(), sub, p.SecretKey, tok.Access, provider, tok.Refresh, tok.ExpiresAt, tok.Scope); err != nil {
+	if err := secrets.PutOAuthSecret(d.secretStore(), sub, p.SecretKey, tok.Access, provider, tok.Refresh, tok.ExpiresAt, tok.Scope); err != nil {
 		slog.Warn("me_connections persist", "sub", sub, "provider", provider, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
 		return
@@ -254,13 +254,13 @@ func (d *dash) handleMeConnectionDelete(w http.ResponseWriter, r *http.Request) 
 	}
 	ss := d.secretStore()
 	provider := r.PathValue("provider")
-	conns, err := store.ListUserConnections(ss, sub)
+	conns, err := secrets.ListUserConnections(ss, sub)
 	if err != nil {
 		slog.Warn("me_connections read", "sub", sub, "provider", provider, "err", err)
 		http.Error(w, "query failed", http.StatusInternalServerError)
 		return
 	}
-	var row store.OAuthSecret
+	var row secrets.OAuthSecret
 	for _, c := range conns {
 		if c.Provider == provider {
 			row = c
@@ -278,8 +278,8 @@ func (d *dash) handleMeConnectionDelete(w http.ResponseWriter, r *http.Request) 
 			slog.Warn("me_connections revoke", "sub", sub, "provider", provider, "err", rerr)
 		}
 	}
-	switch err := store.DeleteSecretRow(ss, store.ScopeUser, sub, row.Key); {
-	case errors.Is(err, store.ErrSecretNotFound):
+	switch err := secrets.DeleteSecretRow(ss, secrets.ScopeUser, sub, row.Key); {
+	case errors.Is(err, secrets.ErrSecretNotFound):
 		http.Error(w, "not connected", http.StatusNotFound)
 		return
 	case err != nil:

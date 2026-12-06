@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // ContainerDataMount is the container-side path where the data dir is mounted.
@@ -390,12 +391,12 @@ func writeEnvFile(dataDir, name, daemon, label string, env map[string]string, pe
 	}
 	all = append(all, daemonKeys[daemon]...)
 	if daemon == "runed" {
-		for key := range store.EnvProfileKeys {
+		for key := range secrets.EnvProfileKeys {
 			all = append(all, key)
 		}
 	}
 	if daemon == "routd" {
-		all = append(all, store.SharedShellKeys...)
+		all = append(all, secrets.SharedShellKeys...)
 	}
 	sort.Strings(all)
 	own := map[string]bool{}

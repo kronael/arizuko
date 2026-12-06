@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/secrets"
 	"gopkg.in/yaml.v3"
 )
 
@@ -37,7 +38,7 @@ const (
 )
 
 type archiveSecretsDoc struct {
-	Secrets     []store.ArchiveSecretRow     `yaml:"secrets,omitempty"`
+	Secrets     []secrets.ArchiveSecretRow   `yaml:"secrets,omitempty"`
 	RouteTokens []store.ArchiveRouteTokenRow `yaml:"route_tokens,omitempty"`
 	Invites     []invites.ArchiveInviteRow   `yaml:"invites,omitempty"`
 	Onboarding  []onboarding.OnboardingRow   `yaml:"onboarding,omitempty"`
@@ -193,7 +194,7 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 		fmt.Fprintf(&report, "%s: exported (checksum %s)\n", subsystem, meta.Subsystems[subsystem].Checksum)
 	}
 
-	secretRows, err := store.ExportSecretRows(ctx, stores[resreg.SubsystemRoutd])
+	secretRows, err := secrets.ExportSecretRows(ctx, stores[resreg.SubsystemRoutd])
 	if err != nil {
 		return "", fmt.Errorf("export secrets: %w", err)
 	}
@@ -473,7 +474,7 @@ func applySecretsDoc(ctx context.Context, stores map[string]*store.Store, doc ar
 	routdSt := stores[resreg.SubsystemRoutd]
 	onbodSt := stores[resreg.SubsystemOnbod]
 
-	n, err := store.ValidateAndImportSecrets(ctx, routdSt, doc.Secrets)
+	n, err := secrets.ValidateAndImportSecrets(ctx, routdSt, doc.Secrets)
 	if err != nil {
 		return fmt.Errorf("secrets: %w", err)
 	}

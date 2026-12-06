@@ -18,7 +18,7 @@ import (
 // row, whose five-attribute reset is the reason Update has a REMOVE half.
 const onboarding = "onboarding"
 
-// secrets is the entity the merge body writes: store/secrets.go's item, whose
+// secrets is the entity the merge body writes: store/secrets/secrets.go's item, whose
 // six attributes have two writers — the metadata upsert owns two of them and
 // surrogate OAuth owns four — which is what makes a whole-item replace here data
 // loss rather than a shortcut.
@@ -393,7 +393,7 @@ func OrderedWidthsAreRefusedRatherThanMisSorted(t *testing.T, newStore Factory) 
 // owns `value` and `created_at`; surrogate OAuth owns `provider`,
 // `refresh_val`, `expires_at` and `scope_list`, and the resource's RowType names
 // none of them, because a manifest that carried them would carry a live
-// credential into an export (store/secrets.go header). Collapsing
+// credential into an export (store/secrets/secrets.go header). Collapsing
 // create-or-merge into one unconditional Put looks equivalent and ERASES the
 // four the metadata writer never names — a Put is a whole-item replace. Swap the
 // Merge below for a Put and this body says exactly which credential went.

@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // readSecrets picks the operator anchors (ANTHROPIC_API_KEY /
@@ -142,7 +142,7 @@ func TestSpawnSecrets_NoGatewayKeepsBothSources(t *testing.T) {
 // withholds the keys (spawnSecrets), and with no anchor there is nothing to
 // carry (that failure is eval check 9a, not this warning).
 func TestSpawnHoldsModelCredential(t *testing.T) {
-	for key := range store.EnvProfileKeys {
+	for key := range secrets.EnvProfileKeys {
 		t.Setenv(key, "")
 	}
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "operator-oauth")

@@ -19,7 +19,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // mountSecrets wires the write-only REST face (POST create + DELETE delete).
@@ -49,12 +49,12 @@ func (s *Server) secretsAuthz(c resreg.Caller, _ resreg.Action, args resreg.Args
 		return "", nil, resreg.Errorf(http.StatusForbidden, "missing scope secrets:write")
 	}
 	scopeID := args.Str("scope_id")
-	switch store.SecretScope(args.Str("scope")) {
-	case store.ScopeFolder:
+	switch secrets.SecretScope(args.Str("scope")) {
+	case secrets.ScopeFolder:
 		if !ownsFolder(c.Claims["jwt_folder"], scopeID) {
 			return "", nil, resreg.Errorf(http.StatusForbidden, "secret scope outside caller subtree: %s", scopeID)
 		}
-	case store.ScopeUser:
+	case secrets.ScopeUser:
 		if jf := c.Claims["jwt_folder"]; jf != "" && scopeID != c.Sub {
 			return "", nil, resreg.Errorf(http.StatusForbidden, "user secret scope must be your own sub")
 		}
@@ -65,7 +65,7 @@ func (s *Server) secretsAuthz(c resreg.Caller, _ resreg.Action, args resreg.Args
 // secretsHandler runs the two writes through the audited, sealing store
 // methods: create seals + upserts; delete 404s when absent.
 func (s *Server) secretsHandler(_ context.Context, x resreg.Execution) (any, error) {
-	scope := store.SecretScope(x.Args.Str("scope"))
+	scope := secrets.SecretScope(x.Args.Str("scope"))
 	scopeID := x.Args.Str("scope_id")
 	key := x.Args.Str("key")
 	switch x.Action {
@@ -74,13 +74,13 @@ func (s *Server) secretsHandler(_ context.Context, x resreg.Execution) (any, err
 		if value == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "value required")
 		}
-		if err := store.SetSecret(s.db.Store, scope, scopeID, key, value); err != nil {
+		if err := secrets.SetSecret(s.db.Store, scope, scopeID, key, value); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		return apiv1.OK{OK: true}, nil
 	case resreg.ActionDelete:
-		err := store.DeleteSecret(s.db.Store, scope, scopeID, key)
-		if errors.Is(err, store.ErrSecretNotFound) {
+		err := secrets.DeleteSecret(s.db.Store, scope, scopeID, key)
+		if errors.Is(err, secrets.ErrSecretNotFound) {
 			return nil, resreg.Errorf(http.StatusNotFound, "no such secret")
 		}
 		if err != nil {

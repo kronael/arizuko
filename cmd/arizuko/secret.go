@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // openStoreWithKey opens routd.db (which OWNS the secrets table in the split
@@ -39,16 +40,16 @@ func openStoreWithKey(dataDir string) (*store.Store, error) {
 // cmdSecret manages folder-scoped secrets (operator-only). User secrets
 // live behind `arizuko user-secret`. EXTENDING.md.
 func cmdSecret(args []string) {
-	cmdScopedSecret(args, "secret", "folder", store.ScopeFolder)
+	cmdScopedSecret(args, "secret", "folder", secrets.ScopeFolder)
 }
 
 // cmdUserSecret manages user-scoped secrets (operator-only fallback for
 // users who haven't logged in via /dash/me/secrets yet).
 func cmdUserSecret(args []string) {
-	cmdScopedSecret(args, "user-secret", "user_sub", store.ScopeUser)
+	cmdScopedSecret(args, "user-secret", "user_sub", secrets.ScopeUser)
 }
 
-func cmdScopedSecret(args []string, command, scopeName string, scope store.SecretScope) {
+func cmdScopedSecret(args []string, command, scopeName string, scope secrets.SecretScope) {
 	instance, action := args[0], verb(args, fmt.Sprintf("arizuko %s [-i instance] <set|list|delete|seal-legacy> ...", command))
 
 	dataDir := mustInstanceDir(instance)
@@ -118,7 +119,7 @@ func parseSealLegacy(name string, args []string) (dryRun bool, err error) {
 // rewrites the column every credential lives in.
 func runSealLegacy(s *store.Store, dryRun bool, w io.Writer) error {
 	ctx := context.Background()
-	before, err := store.CountPlaintextSecrets(ctx, s)
+	before, err := secrets.CountPlaintextSecrets(ctx, s)
 	if err != nil {
 		return err
 	}
@@ -130,11 +131,11 @@ func runSealLegacy(s *store.Store, dryRun bool, w io.Writer) error {
 		_, _ = fmt.Fprintln(w, "no plaintext secret rows: nothing to seal")
 		return nil
 	}
-	sealed, err := store.EncryptPlaintextSecrets(ctx, s)
+	sealed, err := secrets.EncryptPlaintextSecrets(ctx, s)
 	if err != nil {
 		return err
 	}
-	after, err := store.CountPlaintextSecrets(ctx, s)
+	after, err := secrets.CountPlaintextSecrets(ctx, s)
 	if err != nil {
 		return err
 	}
@@ -163,25 +164,25 @@ func parseSecretSet(name string, args []string) (scopeID, key, value string, err
 	return fs.Arg(0), fs.Arg(1), value, nil
 }
 
-func runSecretSet(s *store.Store, scope store.SecretScope, scopeID, key, value string, w io.Writer) error {
+func runSecretSet(s *store.Store, scope secrets.SecretScope, scopeID, key, value string, w io.Writer) error {
 	if value == "" {
 		return fmt.Errorf("--value required")
 	}
-	if !store.ValidSecretKey(key) {
+	if !secrets.ValidSecretKey(key) {
 		return fmt.Errorf("key must match ^[A-Z][A-Z0-9_]*$")
 	}
 	// Audited: routd.db HAS had audit_log since routd migration 0016, and routd's
 	// POST /v1/secrets writes through this same SetSecret. The row records the
-	// scope/id/key and whether it sealed — NEVER the value (store/secrets.go).
-	if err := store.SetSecret(s, scope, scopeID, key, value); err != nil {
+	// scope/id/key and whether it sealed — NEVER the value (store/secrets/secrets.go).
+	if err := secrets.SetSecret(s, scope, scopeID, key, value); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(w, "set %s/%s/%s\n", scope, scopeID, key)
 	return nil
 }
 
-func runSecretList(s *store.Store, scope store.SecretScope, scopeID string, w io.Writer) error {
-	rows, err := store.ListSecrets(s, scope, scopeID)
+func runSecretList(s *store.Store, scope secrets.SecretScope, scopeID string, w io.Writer) error {
+	rows, err := secrets.ListSecrets(s, scope, scopeID)
 	if err != nil {
 		return err
 	}
@@ -197,8 +198,8 @@ func runSecretList(s *store.Store, scope store.SecretScope, scopeID string, w io
 	return tw.Flush()
 }
 
-func runSecretDelete(s *store.Store, scope store.SecretScope, scopeID, key string, w io.Writer) error {
-	if err := store.DeleteSecret(s, scope, scopeID, key); err != nil {
+func runSecretDelete(s *store.Store, scope secrets.SecretScope, scopeID, key string, w io.Writer) error {
+	if err := secrets.DeleteSecret(s, scope, scopeID, key); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintf(w, "deleted %s/%s/%s\n", scope, scopeID, key)

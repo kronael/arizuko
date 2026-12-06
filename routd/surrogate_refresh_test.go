@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/auth/surrogate"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // brokerDB opens a routd.db (with the 0017 oauth columns), sets the keyring, and
@@ -42,7 +43,7 @@ func seedOAuthRow(t *testing.T, db *DB, value, refresh string, expiresAt time.Ti
 	t.Helper()
 	seed := store.NewOver(db.Obj())
 	seed.SetSecretKeys([]byte("k"))
-	if err := store.PutOAuthSecret(seed, "github:alice", "GITHUB_TOKEN", value, "github", refresh, expiresAt, "repo"); err != nil {
+	if err := secrets.PutOAuthSecret(seed, "github:alice", "GITHUB_TOKEN", value, "github", refresh, expiresAt, "repo"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -92,7 +93,7 @@ func TestBroker_RefreshNearExpiry(t *testing.T) {
 	// Row updated in place (value + refresh + expiry).
 	reader := store.NewOver(db.Obj())
 	reader.SetSecretKeys([]byte("k"))
-	rows, _ := store.UserOAuthSecrets(reader, "github:alice", []string{"GITHUB_TOKEN"})
+	rows, _ := secrets.UserOAuthSecrets(reader, "github:alice", []string{"GITHUB_TOKEN"})
 	if len(rows) != 1 || rows[0].Value != "new-access" || rows[0].Refresh != "refresh-2" {
 		t.Fatalf("row after refresh = %+v", rows)
 	}
@@ -121,7 +122,7 @@ func TestBroker_RefreshRejectedSignalsReconnect(t *testing.T) {
 	}
 	// expires_at + refresh_val taken away; value + provider survive. Absent is
 	// the only null this model has, so "gone" is the attribute not being there.
-	attrs := rawSecret(t, db, store.ScopeUser, "github:alice", "GITHUB_TOKEN").Attrs
+	attrs := rawSecret(t, db, secrets.ScopeUser, "github:alice", "GITHUB_TOKEN").Attrs
 	_, exp := attrs["expires_at"]
 	_, ref := attrs["refresh_val"]
 	if exp || ref {
@@ -199,7 +200,7 @@ func TestBroker_MisconfiguredProviderIsErrorNotTransient(t *testing.T) {
 	// The row names a provider the registry does not carry.
 	seed := store.NewOver(db.Obj())
 	seed.SetSecretKeys([]byte("k"))
-	if err := store.PutOAuthSecret(seed, "github:alice", "GITLAB_TOKEN", "old-access", "gitlab", "refresh-1", time.Now().Add(30*time.Second), "api"); err != nil {
+	if err := secrets.PutOAuthSecret(seed, "github:alice", "GITLAB_TOKEN", "old-access", "gitlab", "refresh-1", time.Now().Add(30*time.Second), "api"); err != nil {
 		t.Fatal(err)
 	}
 

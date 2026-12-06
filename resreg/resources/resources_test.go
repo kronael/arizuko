@@ -31,6 +31,7 @@ import (
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/secrets"
 
 	"github.com/kronael/arizuko/objstore/dynstore"
 
@@ -284,14 +285,14 @@ func seedSecret(t *testing.T, db *dynstore.Store, folder, key string) {
 	t.Helper()
 	s := store.NewOver(db)
 	s.SetSecretKeys([]byte("resources-test-key"))
-	if err := store.SetSecret(s, store.ScopeFolder, folder, key, "ciphertext"); err != nil {
+	if err := secrets.SetSecret(s, secrets.ScopeFolder, folder, key, "ciphertext"); err != nil {
 		t.Fatalf("seed secret %s/%s: %v", folder, key, err)
 	}
 }
 
 func countSecrets(t *testing.T, db *dynstore.Store, folder string) int {
 	t.Helper()
-	keys, err := store.SecretKeysIn(store.NewOver(db), store.ScopeFolder, folder)
+	keys, err := secrets.SecretKeysIn(store.NewOver(db), secrets.ScopeFolder, folder)
 	if err != nil {
 		t.Fatalf("SecretKeysIn(%q): %v", folder, err)
 	}

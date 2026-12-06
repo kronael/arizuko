@@ -44,6 +44,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -292,7 +293,7 @@ func bootFederationWith(t *testing.T, o fedOpts) *federation {
 	// No host model credential may leak into a rendered turn: the renderer
 	// merges the operator anchors off the environment, and a developer's own key
 	// would show up in the secret set these tests assert on.
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		t.Setenv(k, "")
 	}
 	rcfg := o.cfg

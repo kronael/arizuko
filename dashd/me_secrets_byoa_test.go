@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/audit"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // TestMeSecrets_SealsAtRest proves a POST under a configured keyring stores the
@@ -26,7 +26,7 @@ func TestMeSecrets_SealsAtRest(t *testing.T) {
 		t.Fatalf("POST = %d body=%q", w.Code, w.Body.String())
 	}
 
-	raw := rawSecretValue(t, d.routd, store.ScopeUser, "github:alice", "GITHUB_TOKEN")
+	raw := rawSecretValue(t, d.routd, secrets.ScopeUser, "github:alice", "GITHUB_TOKEN")
 	if !strings.HasPrefix(raw, "v2:") {
 		t.Errorf("stored value not sealed: %q", raw)
 	}
@@ -54,7 +54,7 @@ func TestMeSecrets_UpdateSealsAtRest(t *testing.T) {
 		t.Fatalf("PATCH = %d body=%q", w.Code, w.Body.String())
 	}
 
-	raw := rawSecretValue(t, d.routd, store.ScopeUser, "github:alice", "TOKEN")
+	raw := rawSecretValue(t, d.routd, secrets.ScopeUser, "github:alice", "TOKEN")
 	if !strings.HasPrefix(raw, "v2:") || strings.Contains(raw, "v2-secret") {
 		t.Errorf("updated value not sealed: %q", raw)
 	}

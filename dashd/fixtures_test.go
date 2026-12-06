@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -200,9 +201,9 @@ func hasFolder(t *testing.T, h objstore.Store, folder string) bool {
 // secretRows is every stored secret, with its blob AS IT IS AT REST — the
 // projection `arizuko dump` reads, and the only one that carries the sealed
 // text, because every other reader decrypts.
-func secretRows(t *testing.T, h objstore.Store) []store.ArchiveSecretRow {
+func secretRows(t *testing.T, h objstore.Store) []secrets.ArchiveSecretRow {
 	t.Helper()
-	rows, err := store.ExportSecretRows(t.Context(), store.NewOver(h))
+	rows, err := secrets.ExportSecretRows(t.Context(), store.NewOver(h))
 	if err != nil {
 		t.Fatalf("read the stored secrets: %v", err)
 	}
@@ -210,7 +211,7 @@ func secretRows(t *testing.T, h objstore.Store) []store.ArchiveSecretRow {
 }
 
 // rawSecretValue is one secret's blob at rest.
-func rawSecretValue(t *testing.T, h objstore.Store, scope store.SecretScope, scopeID, key string) string {
+func rawSecretValue(t *testing.T, h objstore.Store, scope secrets.SecretScope, scopeID, key string) string {
 	t.Helper()
 	for _, r := range secretRows(t, h) {
 		if r.ScopeKind == string(scope) && r.ScopeID == scopeID && r.Key == key {
@@ -222,7 +223,7 @@ func rawSecretValue(t *testing.T, h objstore.Store, scope store.SecretScope, sco
 }
 
 // countSecrets counts the stored secrets a predicate selects.
-func countSecrets(t *testing.T, h objstore.Store, match func(store.ArchiveSecretRow) bool) int {
+func countSecrets(t *testing.T, h objstore.Store, match func(secrets.ArchiveSecretRow) bool) int {
 	t.Helper()
 	n := 0
 	for _, r := range secretRows(t, h) {

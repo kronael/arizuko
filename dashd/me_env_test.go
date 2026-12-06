@@ -14,7 +14,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // /dash/me/env is the env-profile half of the credential model (SECURITY.md):
@@ -43,8 +43,8 @@ func envReq(t *testing.T, mux *http.ServeMux, method, path, sub, body string) *h
 // at-rest form is asserted by the SealsAtRest tests, which query the column raw.
 func secretValue(t *testing.T, d *dash, sub, key string) string {
 	t.Helper()
-	got, err := store.GetSecret(d.secretStore(), store.ScopeUser, sub, key)
-	if errors.Is(err, store.ErrSecretNotFound) {
+	got, err := secrets.GetSecret(d.secretStore(), secrets.ScopeUser, sub, key)
+	if errors.Is(err, secrets.ErrSecretNotFound) {
 		return ""
 	}
 	if err != nil {
@@ -217,7 +217,7 @@ func TestMeEnv_CrossGuard(t *testing.T) {
 	}
 
 	// Every env-profile key is refused by /dash/me/secrets, pointed at /dash/me/env.
-	for key := range store.EnvProfileKeys {
+	for key := range secrets.EnvProfileKeys {
 		w := envReq(t, mux, "POST", "/dash/me/secrets", "github:alice",
 			`{"key":"`+key+`","value":"sk-x"}`)
 		if w.Code != http.StatusBadRequest {
@@ -241,20 +241,20 @@ func TestMeEnv_ScopeValidationRejectsBadScope(t *testing.T) {
 	ss := d.secretStore()
 	cases := []struct {
 		name    string
-		scope   store.SecretScope
+		scope   secrets.SecretScope
 		scopeID string
 		key     string
 	}{
-		{"env-profile key at folder scope", store.ScopeFolder, "team", "ANTHROPIC_API_KEY"},
-		{"unknown scope kind", store.SecretScope("group"), "team", "SOME_KEY"},
-		{"empty scope id", store.ScopeUser, "", "ANTHROPIC_API_KEY"},
-		{"empty key", store.ScopeUser, "github:alice", ""},
+		{"env-profile key at folder scope", secrets.ScopeFolder, "team", "ANTHROPIC_API_KEY"},
+		{"unknown scope kind", secrets.SecretScope("group"), "team", "SOME_KEY"},
+		{"empty scope id", secrets.ScopeUser, "", "ANTHROPIC_API_KEY"},
+		{"empty key", secrets.ScopeUser, "github:alice", ""},
 	}
 	for _, c := range cases {
-		if err := store.PutSecretRow(ss, c.scope, c.scopeID, c.key, "sk-rejected"); err == nil {
+		if err := secrets.PutSecretRow(ss, c.scope, c.scopeID, c.key, "sk-rejected"); err == nil {
 			t.Errorf("%s: PutSecretRow accepted a bad scope", c.name)
 		}
-		if err := store.DeleteSecretRow(ss, c.scope, c.scopeID, c.key); err == nil {
+		if err := secrets.DeleteSecretRow(ss, c.scope, c.scopeID, c.key); err == nil {
 			t.Errorf("%s: DeleteSecretRow accepted a bad scope", c.name)
 		}
 	}
@@ -321,7 +321,7 @@ func TestMeEnv_SealsAtRest(t *testing.T) {
 	}
 	// Read the blob raw: this test is about the at-rest encoding, so it must not
 	// go through secretValue, which decrypts.
-	raw := rawSecretValue(t, d.routd, store.ScopeUser, "github:alice", "CLAUDE_CODE_OAUTH_TOKEN")
+	raw := rawSecretValue(t, d.routd, secrets.ScopeUser, "github:alice", "CLAUDE_CODE_OAUTH_TOKEN")
 	if !strings.HasPrefix(raw, "v2:") || strings.Contains(raw, "oauth-plaintext") {
 		t.Errorf("stored value not sealed: %q", raw)
 	}
@@ -391,7 +391,7 @@ func TestMeEnv_HTMLPage(t *testing.T) {
 		t.Fatalf("GET html = %d body=%q", w.Code, w.Body.String())
 	}
 	body := w.Body.String()
-	for key := range store.EnvProfileKeys {
+	for key := range secrets.EnvProfileKeys {
 		if !strings.Contains(body, key) {
 			t.Errorf("html page omits %s", key)
 		}

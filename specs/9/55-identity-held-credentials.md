@@ -68,7 +68,7 @@ contracts differ from the filing in these places:
   deletes every env-profile key and leaves the gateway credential active.
   `routd/gateway.go:84` attributes a virtual key to `user_id`; it does not bind
   that key to the user's upstream token. Attribution does not select billing.
-- `store.EnvProfileKeys` at `store/secrets.go:248` includes
+- `store.EnvProfileKeys` at `store/secrets/secrets.go:248` includes
   `ANTHROPIC_OAUTH_TOKEN` as well as the Claude and API-key names.
   It has no Codex subscription-cache or OpenRouter key entry.
   `runed/mounts.go:176` lends configured operator Codex login files when no
@@ -186,7 +186,7 @@ assertions in the acceptance section.
   job: carry the payer through the existing turn-context facade
   names: [DB.TurnContextOf]
   never: maintain another identity table
-- path: store/secrets.go (changed)
+- path: store/secrets/secrets.go (changed)
   job: declare model keys and share native-cache validation and sealing across writes
   names: [EnvProfileKeys, SetSecret, PutSecretRow]
   never: store a native refresh token or accept model keys at folder scope
@@ -274,7 +274,7 @@ assertions in the acceptance section.
   job: prove payer binding, checked reads, acquisition ordering and tool-account isolation
   names: [TestModelCredentialDispatch]
   never: verify only the resolver in isolation
-- path: store/secrets_test.go (changed)
+- path: store/secrets/secrets_test.go (changed)
   job: prove both write operations reject invalid native caches and strip refresh tokens
   names: [SetSecret, PutSecretRow]
   never: rely on dashboard validation
@@ -629,7 +629,7 @@ versions as the release contract.
 Extend `EnvProfileKeys` once with `CODEX_AUTH_JSON` and `OPENROUTER_API_KEY`.
 The former contains a native ChatGPT auth cache, not an arizuko wrapper. Reject
 API-key mode, empty access tokens, and malformed native tokens on import.
-`store/secrets.go` owns one shared write preparation operation used by
+`store/secrets/secrets.go` owns one shared write preparation operation used by
 `SetSecret` and `PutSecretRow` before sealing. It validates `CODEX_AUTH_JSON`
 and removes its refresh token. Dashboard, REST, derived MCP and CLI writes
 all use that operation; dashboard validation alone is insufficient.

@@ -1,6 +1,8 @@
-package store
+package secrets
 
 import (
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 	"strings"
 	"testing"
 	"time"
@@ -10,9 +12,9 @@ import (
 // half is four attributes secrets_oauth.go writes, so nothing has to be added
 // beside the entity every opener already creates — and an entity opener rather
 // than the frozen chain, so these run on both engines (entities_test.go).
-func oauthStore(t *testing.T) *Store {
+func oauthStore(t *testing.T) *store.Store {
 	t.Helper()
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	s.SetSecretKeys([]byte("oauth-test-key"))
 	return s
 }

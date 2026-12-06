@@ -12,7 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/types"
 )
 
@@ -63,7 +63,7 @@ func write(t *testing.T, p, body string) {
 // at the mercy of the developer's own shell (readSecrets reads them all).
 func noHostSecrets(t *testing.T) {
 	t.Helper()
-	for k := range store.EnvProfileKeys {
+	for k := range secrets.EnvProfileKeys {
 		t.Setenv(k, "")
 	}
 }

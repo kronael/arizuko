@@ -1,4 +1,4 @@
-package store
+package secrets
 
 // secrets_oauth.go is the surrogate-OAuth half of the `secrets` entity (spec
 // store/README.md): `provider`, `refresh_val`, `expires_at` and `scope_list`. value and
@@ -16,6 +16,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // OAuthSecret is a user-scoped surrogate-OAuth credential. Value + Refresh are
@@ -34,7 +35,7 @@ type OAuthSecret struct {
 // audit-free, like PutSecretRow). A zero expiry writes NO `expires_at` and an
 // empty scope no `scope_list`. The upsert owns all six attributes, so a PAT
 // this call replaces becomes an OAuth row whole.
-func PutOAuthSecret(s *Store, userSub, key, value, provider, refresh string, expiresAt time.Time, scope string) error {
+func PutOAuthSecret(s *store.Store, userSub, key, value, provider, refresh string, expiresAt time.Time, scope string) error {
 	if err := validateScope(ScopeUser, userSub, key); err != nil {
 		return err
 	}
@@ -42,13 +43,13 @@ func PutOAuthSecret(s *Store, userSub, key, value, provider, refresh string, exp
 	if err != nil {
 		return err
 	}
-	SetAttr(owned, attrSecProvider, provider)
+	store.SetAttr(owned, attrSecProvider, provider)
 	owned[attrSecCreatedAt] = core.NowTS()
 	w, err := secretUpsert(ScopeUser, userSub, key, owned)
 	if err != nil {
 		return err
 	}
-	w.Remove = MissingAttrs(owned, attrSecExpiresAt, attrSecScopeList)
+	w.Remove = store.MissingAttrs(owned, attrSecExpiresAt, attrSecScopeList)
 	return s.WriteEntities(context.Background(), nil, w)
 }
 
@@ -57,7 +58,7 @@ func PutOAuthSecret(s *Store, userSub, key, value, provider, refresh string, exp
 // ErrSecretNotFound when there is no such row. A zero expiry or an empty scope
 // TAKES THE ATTRIBUTE AWAY rather than writing an empty one. `created_at` is
 // NOT touched: a refresh is not a new connection.
-func UpdateOAuthSecret(s *Store, userSub, key, value, refresh string, expiresAt time.Time, scope string) error {
+func UpdateOAuthSecret(s *store.Store, userSub, key, value, refresh string, expiresAt time.Time, scope string) error {
 	k, err := secretKey(ScopeUser, userSub, key)
 	if err != nil {
 		return err
@@ -66,7 +67,7 @@ func UpdateOAuthSecret(s *Store, userSub, key, value, refresh string, expiresAt 
 	if err != nil {
 		return err
 	}
-	w := objstore.Write{Op: objstore.Update, Entity: Secrets, Key: k, Attrs: attrs}
+	w := objstore.Write{Op: objstore.Update, Entity: store.Secrets, Key: k, Attrs: attrs}
 	for _, name := range []string{attrSecExpiresAt, attrSecScopeList} {
 		if _, ok := attrs[name]; !ok {
 			w.Remove = append(w.Remove, name)
@@ -87,13 +88,13 @@ func UpdateOAuthSecret(s *Store, userSub, key, value, refresh string, expiresAt 
 // connections page can show a stale link. ONE write: a reset that left one
 // behind is a row the broker still reads as refreshable. A row that is not
 // there is an ERROR: the refresh path read it a moment ago.
-func ClearOAuthSecret(s *Store, userSub, key string) error {
+func ClearOAuthSecret(s *store.Store, userSub, key string) error {
 	k, err := secretKey(ScopeUser, userSub, key)
 	if err != nil {
 		return err
 	}
 	err = s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: Secrets, Key: k,
+		Op: objstore.Update, Entity: store.Secrets, Key: k,
 		Remove: []string{attrSecExpiresAt, attrSecRefreshVal},
 	})
 	return err
@@ -101,7 +102,7 @@ func ClearOAuthSecret(s *Store, userSub, key string) error {
 
 // UserOAuthSecrets returns the user-scoped OAuth rows (provider set) among
 // `keys`; PAT rows carry no provider and are skipped. Value + Refresh decrypted.
-func UserOAuthSecrets(s *Store, userSub string, keys []string) ([]OAuthSecret, error) {
+func UserOAuthSecrets(s *store.Store, userSub string, keys []string) ([]OAuthSecret, error) {
 	if len(keys) == 0 {
 		return nil, nil
 	}
@@ -111,14 +112,14 @@ func UserOAuthSecrets(s *Store, userSub string, keys []string) ([]OAuthSecret, e
 // ListUserConnections returns every user-scoped OAuth row for the connections
 // page, in key order. Values decrypted; the page shows only key, provider and
 // expiry, never the token.
-func ListUserConnections(s *Store, userSub string) ([]OAuthSecret, error) {
+func ListUserConnections(s *store.Store, userSub string) ([]OAuthSecret, error) {
 	return oauthSecrets(s, userSub, func(string) bool { return true })
 }
 
 // oauthSecrets is the ONE read both callers above share, so they cannot
 // disagree about which rows count as OAuth. A begins_with on the scope, in key
 // order.
-func oauthSecrets(s *Store, userSub string, want func(key string) bool) ([]OAuthSecret, error) {
+func oauthSecrets(s *store.Store, userSub string, want func(key string) bool) ([]OAuthSecret, error) {
 	items, err := secretsIn(context.Background(), s, ScopeUser, userSub)
 	if err != nil {
 		return nil, err
@@ -154,7 +155,7 @@ func oauthSecrets(s *Store, userSub string, want func(key string) bool) ([]OAuth
 }
 
 // oauthAttrs seals the two credentials and renders the metadata beside them.
-func oauthAttrs(s *Store, value, refresh string, expiresAt time.Time, scope string) (map[string]string, error) {
+func oauthAttrs(s *store.Store, value, refresh string, expiresAt time.Time, scope string) (map[string]string, error) {
 	sealedVal, err := s.StoreValue(value)
 	if err != nil {
 		return nil, err
@@ -170,7 +171,7 @@ func oauthAttrs(s *Store, value, refresh string, expiresAt time.Time, scope stri
 	if !expiresAt.IsZero() {
 		attrs[attrSecExpiresAt] = expiresAt.UTC().Format(time.RFC3339)
 	}
-	SetAttr(attrs, attrSecScopeList, scope)
+	store.SetAttr(attrs, attrSecScopeList, scope)
 	return attrs, nil
 }
 

@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -610,9 +611,9 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			for _, k := range required {
 				scope := scopes[k]
 				if scope == "" {
-					scope = store.ScopeMissing
+					scope = secrets.ScopeMissing
 				}
-				if lerr := store.LogSecretUse(st, store.SecretUseRow{
+				if lerr := secrets.LogSecretUse(st, secrets.SecretUseRow{
 					SpawnID: t.turnID, CallerSub: callerSub, Folder: folder,
 					Tool: tool, Key: k, Scope: string(scope), Status: status,
 				}); lerr != nil {

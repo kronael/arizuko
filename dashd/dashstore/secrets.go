@@ -2,9 +2,8 @@ package dashstore
 
 import (
 	"errors"
+	"github.com/kronael/arizuko/store/secrets"
 	"slices"
-
-	"github.com/kronael/arizuko/store"
 )
 
 // SecretKey names a stored secret without its value. The /dash/me surfaces
@@ -53,7 +52,7 @@ func (s *Store) UserSecretExists(sub, key string) error {
 // `only` when the caller passes a list. The order is the coordinate's — `key` is
 // the last of the three fields secrets are addressed by — so nothing sorts here.
 func (s *Store) secretKeys(sub string, only []string) ([]SecretKey, error) {
-	rows, err := store.SecretKeysIn(s.st(), store.ScopeUser, sub)
+	rows, err := secrets.SecretKeysIn(s.st(), secrets.ScopeUser, sub)
 	if err != nil {
 		return nil, err
 	}

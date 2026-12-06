@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/secrets"
 )
 
 // fakeMCP starts a real streamable-HTTP MCP server whose one tool echoes the
@@ -146,10 +147,10 @@ func TestFolderSecrets_DecryptsV2(t *testing.T) {
 	s := seedSecretsStore(t, db, "test-secrets-key-0123456789")
 
 	// PutSecretRow with a keyring seals it as "v2:..." — verify it really is.
-	if err := store.PutSecretRow(s, store.ScopeFolder, "main/trading", "GITHUB_TOKEN", "ghp_plaintext42"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "main/trading", "GITHUB_TOKEN", "ghp_plaintext42"); err != nil {
 		t.Fatalf("PutSecretRow: %v", err)
 	}
-	raw := rawSecret(t, db, store.ScopeFolder, "main/trading", "GITHUB_TOKEN").Attrs["value"]
+	raw := rawSecret(t, db, secrets.ScopeFolder, "main/trading", "GITHUB_TOKEN").Attrs["value"]
 	if !strings.HasPrefix(raw, "v2:") {
 		t.Fatalf("stored value not encrypted: %q", raw)
 	}
@@ -182,13 +183,13 @@ func TestEnvProfileSecrets_OnlyUserModelCredentials(t *testing.T) {
 	db := memDB(t)
 	s := seedSecretsStore(t, db, "byoa-routd-key")
 
-	if err := store.PutSecretRow(s, store.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "atlas", "GITHUB_TOKEN", "ghp_folder"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "GITHUB_TOKEN", "ghp_user7"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeUser, "telegram:user/7", "GITHUB_TOKEN", "ghp_user7"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutSecretRow(s, store.ScopeUser, "telegram:user/7", "ANTHROPIC_API_KEY", "sk-user7"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeUser, "telegram:user/7", "ANTHROPIC_API_KEY", "sk-user7"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{
@@ -241,7 +242,7 @@ func TestSecretsReadOwnDB(t *testing.T) {
 
 	// A key in routd's OWN db DOES resolve, decrypted.
 	own := seedSecretsStore(t, db, "k")
-	if err := store.PutSecretRow(own, store.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_own"); err != nil {
+	if err := secrets.PutSecretRow(own, secrets.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_own"); err != nil {
 		t.Fatalf("seed own secret: %v", err)
 	}
 	if got := db.folderSecrets("main")["GITHUB_TOKEN"]; got != "ghp_own" {
@@ -264,7 +265,7 @@ func TestConnectorCall_ReceivesResolvedSecret(t *testing.T) {
 
 	db := memDB(t)
 	s := seedSecretsStore(t, db, "test-secrets-key-0123456789")
-	if err := store.PutSecretRow(s, store.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_livetoken"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_livetoken"); err != nil {
 		t.Fatalf("PutSecretRow: %v", err)
 	}
 	// Connector tool visibility is db.Authorize-gated on the folder principal, and
@@ -305,7 +306,7 @@ func TestConnectorSecrets_GracefulWhenUnset(t *testing.T) {
 	// Arm 2: a v2: row in routd.db, NO keyring → reads as ciphertext, not
 	// plaintext, and no panic. Seed with a key, then clear routd's keyring.
 	seed := seedSecretsStore(t, db, "seed-key")
-	if err := store.PutSecretRow(seed, store.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_secret"); err != nil {
+	if err := secrets.PutSecretRow(seed, secrets.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_secret"); err != nil {
 		t.Fatalf("PutSecretRow: %v", err)
 	}
 	db.SetSecretKeys() // clear the keyring routd uses for reads
@@ -349,11 +350,11 @@ func TestConnectorSecrets_UserBYOAWins(t *testing.T) {
 
 	seed := seedSecretsStore(t, db, "connector-byoa-key")
 	// folder default
-	if err := store.PutSecretRow(seed, store.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_folder"); err != nil {
+	if err := secrets.PutSecretRow(seed, secrets.ScopeFolder, "main", "GITHUB_TOKEN", "ghp_folder"); err != nil {
 		t.Fatal(err)
 	}
 	// alice's personal override
-	if err := store.PutSecretRow(seed, store.ScopeUser, "github:alice", "GITHUB_TOKEN", "ghp_alice"); err != nil {
+	if err := secrets.PutSecretRow(seed, secrets.ScopeUser, "github:alice", "GITHUB_TOKEN", "ghp_alice"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -390,13 +391,13 @@ func TestSecretUseLogRecordsScopeAndTool(t *testing.T) {
 
 	// SHARED lives only at folder scope; MINE exists at BOTH and the user row
 	// must win (BYOA) — that is the shadowing case the old code mislabelled.
-	if err := store.PutSecretRow(s, store.ScopeFolder, "main", "SHARED", "folder-shared"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "main", "SHARED", "folder-shared"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutSecretRow(s, store.ScopeFolder, "main", "MINE", "folder-mine"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeFolder, "main", "MINE", "folder-mine"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutSecretRow(s, store.ScopeUser, "google:alice", "MINE", "alice-mine"); err != nil {
+	if err := secrets.PutSecretRow(s, secrets.ScopeUser, "google:alice", "MINE", "alice-mine"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -412,7 +413,7 @@ func TestSecretUseLogRecordsScopeAndTool(t *testing.T) {
 		t.Fatalf("MINE = %q, want the user row to shadow the folder default", got["MINE"])
 	}
 
-	// secret_use_log is an objstore entity (store/secret_use_log.go), so the
+	// secret_use_log is an objstore entity (store/secrets/secret_use_log.go), so the
 	// items are read through the driver and the attribute names are the stored
 	// contract this test is about.
 	items, err := db.Obj().Query(t.Context(), objstore.Query{
