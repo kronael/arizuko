@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -115,14 +116,14 @@ func TestImportRouteTokensIsIdempotent(t *testing.T) {
 func TestExportInvitesCarriesTheRefAndImportRestoresIt(t *testing.T) {
 	src := archiveStore(t)
 	ctx := context.Background()
-	seed := []store.ArchiveInviteRow{{
+	seed := []invites.ArchiveInviteRow{{
 		Ref: "ref1", TargetGlob: "atlas/*", IssuedBySub: "user:admin",
 		IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 5, UsedCount: 1,
 	}}
-	if _, err := store.ImportInvites(ctx, src, seed); err != nil {
+	if _, err := invites.ImportInvites(ctx, src, seed); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := store.ExportInvites(ctx, src)
+	rows, err := invites.ExportInvites(ctx, src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,14 +132,14 @@ func TestExportInvitesCarriesTheRefAndImportRestoresIt(t *testing.T) {
 	}
 
 	dstSt := archiveStore(t)
-	n, err := store.ImportInvites(ctx, dstSt, rows)
+	n, err := invites.ImportInvites(ctx, dstSt, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 1 {
 		t.Fatalf("imported %d, want 1", n)
 	}
-	back, err := store.ExportInvites(ctx, dstSt)
+	back, err := invites.ExportInvites(ctx, dstSt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +155,7 @@ func TestExportInvitesCarriesTheRefAndImportRestoresIt(t *testing.T) {
 	if err := invitesCarryNoExpiry(t, dstSt); err != nil {
 		t.Error(err)
 	}
-	count, err := store.CountInvites(ctx, dstSt)
+	count, err := invites.CountInvites(ctx, dstSt)
 	if err != nil {
 		t.Fatal(err)
 	}

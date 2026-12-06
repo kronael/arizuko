@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -376,7 +377,7 @@ func stubOnbod(t *testing.T, db objstore.Store) string {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/invites", func(w http.ResponseWriter, _ *http.Request) {
-		invs, err := store.ListInvites(store.NewOver(db), "")
+		invs, err := invites.ListInvites(store.NewOver(db), "")
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

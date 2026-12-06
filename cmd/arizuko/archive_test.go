@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -112,7 +113,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 		}
 	}
 
-	if _, err := store.ImportInvites(t.Context(), srcOnbod, []store.ArchiveInviteRow{{
+	if _, err := invites.ImportInvites(t.Context(), srcOnbod, []invites.ArchiveInviteRow{{
 		Ref: "ref1", TargetGlob: "atlas/*", IssuedBySub: "user:admin",
 		IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 5,
 	}}); err != nil {
@@ -210,7 +211,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 		t.Errorf("apply report should report the restore:\n%s", applyReport)
 	}
 	dstOnbod := dstStores[resreg.SubsystemOnbod]
-	restored, err := store.ListInvites(dstOnbod, "")
+	restored, err := invites.ListInvites(dstOnbod, "")
 	if err != nil {
 		t.Fatalf("read the restored invites: %v", err)
 	}
@@ -290,7 +291,7 @@ func TestArchive_Apply_ForceRestoresTokensOntoEmptyTarget(t *testing.T) {
 		RouteTokens: []store.ArchiveRouteTokenRow{
 			{TokenHash: "aabbcc", JID: "web:atlas", OwnerFolder: "atlas", CreatedAt: "2026-01-01T00:00:00Z"},
 		},
-		Invites: []store.ArchiveInviteRow{
+		Invites: []invites.ArchiveInviteRow{
 			{Ref: "ref1", TargetGlob: "atlas/*", IssuedBySub: "user:admin", IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 5},
 		},
 	}

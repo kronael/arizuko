@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 )
 
 // testDBWithInvites is a migrated routd.db plus onbod's entities, because these
@@ -162,7 +163,7 @@ func TestHandleInviteRevokeAndGone(t *testing.T) {
 	// the would-be bearer, never itself persisted (long enough for the [:8]
 	// display slice).
 	const token = "tok-abcdef0123456789abcdef0123456789"
-	if _, err := store.ImportInvites(t.Context(), store.NewOver(db), []store.ArchiveInviteRow{{
+	if _, err := invites.ImportInvites(t.Context(), store.NewOver(db), []invites.ArchiveInviteRow{{
 		Ref: store.TokenRef(token), TargetGlob: "carol", IssuedBySub: "github:operator",
 		IssuedAt: time.Now().UTC().Format(time.RFC3339), MaxUses: 1,
 	}}); err != nil {
@@ -214,7 +215,7 @@ func TestHandleInviteRevokeAndGone(t *testing.T) {
 func TestInviteRevoke_Audited(t *testing.T) {
 	db := testDBWithInvites(t)
 	const token = "tok-abcdef0123456789abcdef0123456789"
-	if _, err := store.ImportInvites(t.Context(), store.NewOver(db), []store.ArchiveInviteRow{{
+	if _, err := invites.ImportInvites(t.Context(), store.NewOver(db), []invites.ArchiveInviteRow{{
 		Ref: store.TokenRef(token), TargetGlob: "carol", IssuedBySub: "github:operator",
 		IssuedAt: time.Now().UTC().Format(time.RFC3339), MaxUses: 1,
 	}}); err != nil {

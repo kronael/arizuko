@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -156,12 +157,12 @@ func seedGateRow(t *testing.T, db *store.Store, gate string, limit int, enabled 
 
 // seedInviteRow stores one invite at a chosen ref, for a fixture that has to
 // name the coordinate it will assert on.
-func seedInviteRow(t *testing.T, db *store.Store, r store.ArchiveInviteRow) {
+func seedInviteRow(t *testing.T, db *store.Store, r invites.ArchiveInviteRow) {
 	t.Helper()
 	if r.IssuedAt == "" {
 		r.IssuedAt = fixtureTS
 	}
-	if _, err := store.ImportInvites(t.Context(), db, []store.ArchiveInviteRow{r}); err != nil {
+	if _, err := invites.ImportInvites(t.Context(), db, []invites.ArchiveInviteRow{r}); err != nil {
 		t.Fatalf("seed invite %s: %v", r.Ref, err)
 	}
 }
@@ -196,9 +197,9 @@ func allAdmissions(t *testing.T, db *store.Store) []onboarding.OnboardingRow {
 }
 
 // invite reads one invite back by ref.
-func invite(t *testing.T, db *store.Store, ref string) store.ArchiveInviteRow {
+func invite(t *testing.T, db *store.Store, ref string) invites.ArchiveInviteRow {
 	t.Helper()
-	rows, err := store.ExportInvites(t.Context(), db)
+	rows, err := invites.ExportInvites(t.Context(), db)
 	if err != nil {
 		t.Fatalf("read invites: %v", err)
 	}
@@ -208,7 +209,7 @@ func invite(t *testing.T, db *store.Store, ref string) store.ArchiveInviteRow {
 		}
 	}
 	t.Fatalf("no invite at ref %s", ref)
-	return store.ArchiveInviteRow{}
+	return invites.ArchiveInviteRow{}
 }
 
 // inviteUsed is one invite's redemption counter, by ref.
@@ -1102,7 +1103,7 @@ func TestNoGatesLegacyBehavior(t *testing.T) {
 // returning the raw bearer (I1: the DB stores only its hash).
 func createInvite(t *testing.T, db *store.Store, targetGlob, issuedBy string, maxUses int) string {
 	t.Helper()
-	_, token, err := store.CreateInvite(db, targetGlob, issuedBy, maxUses, nil)
+	_, token, err := invites.CreateInvite(db, targetGlob, issuedBy, maxUses, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
@@ -1178,7 +1179,7 @@ func TestInviteConsume(t *testing.T) {
 func TestInviteExpired(t *testing.T) {
 	db := testDB(t)
 	past := "2020-01-01T00:00:00Z"
-	seedInviteRow(t, db, store.ArchiveInviteRow{Ref: store.TokenRef("expired-tok"),
+	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: store.TokenRef("expired-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1, ExpiresAt: past})
 
 	req := httptest.NewRequest("GET", "/invite/expired-tok", nil)
@@ -1198,7 +1199,7 @@ func TestInviteExpired(t *testing.T) {
 
 func TestInviteMaxUses(t *testing.T) {
 	db := testDB(t)
-	seedInviteRow(t, db, store.ArchiveInviteRow{Ref: store.TokenRef("used-tok"),
+	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: store.TokenRef("used-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1, UsedCount: 1})
 
 	req := httptest.NewRequest("GET", "/invite/used-tok", nil)
@@ -1218,7 +1219,7 @@ func TestInviteMaxUses(t *testing.T) {
 
 func TestInviteAuthRequired(t *testing.T) {
 	db := testDB(t)
-	seedInviteRow(t, db, store.ArchiveInviteRow{Ref: store.TokenRef("auth-tok"),
+	seedInviteRow(t, db, invites.ArchiveInviteRow{Ref: store.TokenRef("auth-tok"),
 		TargetGlob: "alice", IssuedBySub: "telegram:1", MaxUses: 1})
 
 	req := httptest.NewRequest("GET", "/invite/auth-tok", nil)

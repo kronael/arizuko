@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 	"gopkg.in/yaml.v3"
@@ -38,7 +39,7 @@ const (
 type archiveSecretsDoc struct {
 	Secrets     []store.ArchiveSecretRow     `yaml:"secrets,omitempty"`
 	RouteTokens []store.ArchiveRouteTokenRow `yaml:"route_tokens,omitempty"`
-	Invites     []store.ArchiveInviteRow     `yaml:"invites,omitempty"`
+	Invites     []invites.ArchiveInviteRow   `yaml:"invites,omitempty"`
 	Onboarding  []onboarding.OnboardingRow   `yaml:"onboarding,omitempty"`
 }
 
@@ -204,7 +205,7 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 	if err != nil {
 		return report.String(), err
 	}
-	inviteRows, err := store.ExportInvites(ctx, stores[resreg.SubsystemOnbod])
+	inviteRows, err := invites.ExportInvites(ctx, stores[resreg.SubsystemOnbod])
 	if err != nil {
 		return "", fmt.Errorf("export invites: %w", err)
 	}
@@ -484,8 +485,8 @@ func applySecretsDoc(ctx context.Context, stores map[string]*store.Store, doc ar
 		return err
 	}
 	if err := restoreGated(report, "invites", len(doc.Invites), force,
-		func() (int, error) { return store.CountInvites(ctx, onbodSt) },
-		func() (int, error) { return store.ImportInvites(ctx, onbodSt, doc.Invites) }); err != nil {
+		func() (int, error) { return invites.CountInvites(ctx, onbodSt) },
+		func() (int, error) { return invites.ImportInvites(ctx, onbodSt, doc.Invites) }); err != nil {
 		return err
 	}
 	if err := restoreGated(report, "onboarding", len(doc.Onboarding), force,

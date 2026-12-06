@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 
 	"github.com/kronael/arizuko/objstore"
@@ -128,7 +129,7 @@ func countTokens(t *testing.T, s *store.Store) int {
 
 func countInvites(t *testing.T, s *store.Store) int {
 	t.Helper()
-	rows, err := store.ListInvites(s, "")
+	rows, err := invites.ListInvites(s, "")
 	if err != nil {
 		t.Fatalf("ListInvites: %v", err)
 	}

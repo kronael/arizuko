@@ -134,7 +134,7 @@ gate or holding an invite to `/`. A world has no grant root of its own:
 An invite is a bearer link to `/invite/<token>` that grants a place in the
 tree. onbod stores `hex(sha256(token))` as the invite's key, never the raw
 token. `target_glob` decides the mode (`store.MintInvite`,
-`store/invites.go`):
+`store/invites/invites.go`):
 
 - **No trailing slash is a join.** Redemption writes an `admin` row on that
   folder for the caller.

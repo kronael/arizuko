@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -93,7 +94,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			return nil
 		},
 		CreateInvite: func(targetGlob string, maxUses int, expiresAt *time.Time) (ipc.InviteInfo, error) {
-			inv, rawToken, err := store.CreateInvite(s, targetGlob, "agent:"+folder, maxUses, expiresAt)
+			inv, rawToken, err := invites.CreateInvite(s, targetGlob, "agent:"+folder, maxUses, expiresAt)
 			if err != nil {
 				return ipc.InviteInfo{}, err
 			}
@@ -102,7 +103,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			return info, nil
 		},
 		ListInvites: func(issuedBy string) ([]ipc.InviteInfo, error) {
-			invs, err := store.ListInvites(s, issuedBy)
+			invs, err := invites.ListInvites(s, issuedBy)
 			if err != nil {
 				return nil, err
 			}
@@ -112,7 +113,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			}
 			return out, nil
 		},
-		RevokeInvite:       func(ref string) error { return store.RevokeInviteByRef(s, ref) },
+		RevokeInvite:       func(ref string) error { return invites.RevokeInviteByRef(s, ref) },
 		AddGroupWatcher:    func(observer, source string) error { return groups.AddGroupWatcher(s, observer, source) },
 		RemoveGroupWatcher: func(observer, source string) error { return groups.RemoveGroupWatcher(s, observer, source) },
 	}
@@ -167,7 +168,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 // Token stays unset here — the Create closure fills it in from the raw
 // bearer CreateInvite returns separately; a row read back via ListInvites
 // never has one to fill.
-func inviteToInfo(inv *store.Invite) ipc.InviteInfo {
+func inviteToInfo(inv *invites.Invite) ipc.InviteInfo {
 	return ipc.InviteInfo{
 		Ref:         inv.Ref,
 		TargetGlob:  inv.TargetGlob,
@@ -266,7 +267,7 @@ func TestMCP_InviteTools(t *testing.T) {
 		if token == "" {
 			t.Fatalf("invite_create returned an empty token: %v", res.Content)
 		}
-		invs, err := store.ListInvites(h.S, "agent:hq")
+		invs, err := invites.ListInvites(h.S, "agent:hq")
 		if err != nil || len(invs) != 1 {
 			t.Fatalf("invite not persisted: invs=%+v err=%v", invs, err)
 		}
@@ -289,7 +290,7 @@ func TestMCP_InviteTools(t *testing.T) {
 
 	t.Run("invite_revoke", func(t *testing.T) {
 		h.call(t, "invite_revoke", map[string]any{"ref": store.TokenRef(token)})
-		invs, _ := store.ListInvites(h.S, "agent:hq")
+		invs, _ := invites.ListInvites(h.S, "agent:hq")
 		if len(invs) != 0 {
 			t.Fatalf("invite still present after revoke: %+v", invs)
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 )
 
 // listInvites reads onbod's own /v1, not onbod's tables: the rows belong to
@@ -146,7 +147,7 @@ func (d *dash) handleInviteCreate(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	inv, rawToken, err := store.CreateInvite(s, targetGlob, sub, maxUses, expiresAt)
+	inv, rawToken, err := invites.CreateInvite(s, targetGlob, sub, maxUses, expiresAt)
 	if err != nil {
 		slog.Warn("invites: create", "err", err)
 		http.Error(w, "create failed: "+err.Error(), http.StatusBadRequest)
@@ -187,8 +188,8 @@ func (d *dash) handleInviteRevoke(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invites store unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	if err := store.RevokeInviteByRef(s.AsUser(sub), ref); err != nil {
-		if errors.Is(err, store.ErrInviteRefUnknown) {
+	if err := invites.RevokeInviteByRef(s.AsUser(sub), ref); err != nil {
+		if errors.Is(err, invites.ErrInviteRefUnknown) {
 			http.Error(w, "not found", http.StatusNotFound)
 			return
 		}

@@ -149,10 +149,10 @@ The verbs each adapter supports are in [EXTENDING.md § Verb support matrix](EXT
 
 | Feature          | Behaviour today                                                                                     | Evidence                                                                       |
 | ---------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Invite create    | The store keeps only the hash of an invite token, and the list shows the invites of the issuer.     | `store/invites_test.go::TestInviteCRUD`                                        |
-| Invite use limit | An invite refuses use when `used_count` reaches `max_uses`.                                         | `store/invites_test.go::TestConsumeInviteExhausted`                            |
+| Invite create    | The store keeps only the hash of an invite token, and the list shows the invites of the issuer.     | `store/invites/invites_test.go::TestInviteCRUD`                                |
+| Invite use limit | An invite refuses use when `used_count` reaches `max_uses`.                                         | `store/invites/invites_test.go::TestConsumeInviteExhausted`                    |
 | Invite revoke    | A revoked invite does not redeem.                                                                   | `tests/feat_onboarding_test.go::TestFeature_Onboarding/invite-revoke`          |
-| Invite expiry    | An invite whose `expires_at` is past does not redeem.                                               | `store/invites_test.go::TestConsumeInviteExpired`                              |
+| Invite expiry    | An invite whose `expires_at` is past does not redeem.                                               | `store/invites/invites_test.go::TestConsumeInviteExpired`                      |
 | Subgroup invite  | An invite whose target ends in `/` creates the new folder under its parent.                         | `onbod/invite_parent_test.go::TestRedeemedSubgroupInviteCreatesUnderItsParent` |
 | Gate match       | onbod queues a paired chat when a gate matches the identity.                                        | `onbod/main_test.go::TestAdmitJIDWithGatesQueues`                              |
 | No gates         | With no gates, onbod approves the chat.                                                             | `onbod/main_test.go::TestAdmitJIDApprovesAndWritesNoEdge`                      |

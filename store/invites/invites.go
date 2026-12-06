@@ -1,4 +1,4 @@
-package store
+package invites
 
 // invites.go holds every read and write of `invites`: one item per live invite,
 // minted once and consumed up to max_uses times.
@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // Invite is one invite row. It carries no raw-token field: the bearer is
@@ -65,7 +66,7 @@ func inviteKey(ref string) (objstore.Key, error) {
 	if ref == "" {
 		return objstore.Key{}, errors.New("invite carries no ref, which is its coordinate")
 	}
-	return objstore.Key{Partition: OwnerOnbod, Sort: ref}, nil
+	return objstore.Key{Partition: store.OwnerOnbod, Sort: ref}, nil
 }
 
 // inviteFrom renders one stored item as the row a caller reads. The two COUNTS
@@ -74,23 +75,23 @@ func inviteKey(ref string) (objstore.Key, error) {
 // read leniently: an unparseable expires_at reads as already expired, which
 // fails closed.
 func inviteFrom(it objstore.Item) (*Invite, error) {
-	maxUses, err := IntAttr(Invites, it, attrInvMaxUses)
+	maxUses, err := store.IntAttr(store.Invites, it, attrInvMaxUses)
 	if err != nil {
 		return nil, err
 	}
-	usedCount, err := IntAttr(Invites, it, attrInvUsedCount)
+	usedCount, err := store.IntAttr(store.Invites, it, attrInvUsedCount)
 	if err != nil {
 		return nil, err
 	}
 	inv := &Invite{
 		Ref:         it.Key.Sort,
-		TargetGlob:  it.Attrs[AttrInvTargetGlob],
+		TargetGlob:  it.Attrs[store.AttrInvTargetGlob],
 		IssuedBySub: it.Attrs[attrInvIssuedBySub],
 		MaxUses:     maxUses,
 		UsedCount:   usedCount,
 	}
-	inv.IssuedAt, _ = time.Parse(time.RFC3339, it.Attrs[AttrInvIssuedAt])
-	if expires, ok := it.Attrs[AttrInvExpiresAt]; ok {
+	inv.IssuedAt, _ = time.Parse(time.RFC3339, it.Attrs[store.AttrInvIssuedAt])
+	if expires, ok := it.Attrs[store.AttrInvExpiresAt]; ok {
 		t, _ := time.Parse(time.RFC3339, expires)
 		inv.ExpiresAt = &t
 	}
@@ -111,14 +112,14 @@ func invitePut(inv Invite) (objstore.Write, error) {
 		attrInvMaxUses:   strconv.Itoa(inv.MaxUses),
 		attrInvUsedCount: strconv.Itoa(inv.UsedCount),
 	}
-	SetAttr(attrs, AttrInvTargetGlob, inv.TargetGlob)
-	SetAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
-	SetAttr(attrs, AttrInvIssuedAt, OnbodTS(inv.IssuedAt))
+	store.SetAttr(attrs, store.AttrInvTargetGlob, inv.TargetGlob)
+	store.SetAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
+	store.SetAttr(attrs, store.AttrInvIssuedAt, store.OnbodTS(inv.IssuedAt))
 	if inv.ExpiresAt != nil {
-		attrs[AttrInvExpiresAt] = OnbodTS(*inv.ExpiresAt)
+		attrs[store.AttrInvExpiresAt] = store.OnbodTS(*inv.ExpiresAt)
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: Invites, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.Invites, Key: key, Attrs: attrs,
 	}, nil
 }
 
@@ -145,7 +146,7 @@ func MintInvite(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Tim
 	}
 	token := core.GenHexToken()
 	return Invite{
-		Ref:         TokenRef(token),
+		Ref:         store.TokenRef(token),
 		TargetGlob:  targetGlob,
 		IssuedBySub: issuedBySub,
 		IssuedAt:    time.Now().UTC(),
@@ -158,7 +159,7 @@ func MintInvite(targetGlob, issuedBySub string, maxUses int, expiresAt *time.Tim
 // is create-if-absent and its refusal is an ERROR: a ref is 256 bits of hash,
 // so a collision means two callers minted the same bearer, and overwriting
 // would revoke the first one's live invite.
-func InsertInviteInto(s *Store, ws *WriteSet, inv Invite, refused error) error {
+func InsertInviteInto(s *store.Store, ws *store.WriteSet, inv Invite, refused error) error {
 	w, err := inviteCreateWrite(inv)
 	if err != nil {
 		return err
@@ -183,7 +184,7 @@ func errInviteRefTaken(ref string) error {
 
 // CreateInvite mints an invite and returns the row plus the raw bearer, shown
 // to the caller exactly once and never stored.
-func CreateInvite(s *Store, targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (*Invite, string, error) {
+func CreateInvite(s *store.Store, targetGlob, issuedBySub string, maxUses int, expiresAt *time.Time) (*Invite, string, error) {
 	inv, token, err := MintInvite(targetGlob, issuedBySub, maxUses, expiresAt)
 	if err != nil {
 		return nil, "", err
@@ -219,13 +220,13 @@ func CreateInvite(s *Store, targetGlob, issuedBySub string, maxUses int, expires
 // readInvite is the point lookup behind every ref-addressed operation, so
 // "which invite is this" cannot mean one thing to the reader and another to
 // the redemption. A ref that matches nothing is ErrInviteRefUnknown.
-func readInvite(ctx context.Context, s *Store, ref string) (*Invite, error) {
+func readInvite(ctx context.Context, s *store.Store, ref string) (*Invite, error) {
 	key, err := inviteKey(ref)
 	if err != nil {
 		return nil, err
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Invites, Partition: key.Partition,
+		Entity: store.Invites, Partition: key.Partition,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -238,21 +239,21 @@ func readInvite(ctx context.Context, s *Store, ref string) (*Invite, error) {
 }
 
 // GetInvite resolves the raw bearer token presented at redemption to its row.
-func GetInvite(s *Store, token string) (*Invite, error) {
-	return readInvite(context.Background(), s, TokenRef(token))
+func GetInvite(s *store.Store, token string) (*Invite, error) {
+	return readInvite(context.Background(), s, store.TokenRef(token))
 }
 
 // ListInvites reads every invite, newest first, optionally narrowed to one
 // issuer. The order is an ATTRIBUTE's, so it is applied here over a
 // whole-collection read.
-func ListInvites(s *Store, forIssuer string) ([]Invite, error) {
+func ListInvites(s *store.Store, forIssuer string) ([]Invite, error) {
 	var where []objstore.Cmp
 	if forIssuer != "" {
 		where = append(where, objstore.Cmp{
 			Attr: attrInvIssuedBySub, Op: objstore.Eq, Value: forIssuer})
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Invites, Partition: OwnerOnbod, Where: where,
+		Entity: store.Invites, Partition: store.OwnerOnbod, Where: where,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the invites: %w", err)
@@ -274,7 +275,7 @@ func ListInvites(s *Store, forIssuer string) ([]Invite, error) {
 // a direct delete. It is conditioned on the invite being there, so a caller
 // cannot mistake a no-op for a revocation; refused is the "no such ref" the
 // surface answers.
-func RevokeInviteByRefInto(s *Store, ws *WriteSet, ref string, refused error) error {
+func RevokeInviteByRefInto(s *store.Store, ws *store.WriteSet, ref string, refused error) error {
 	w, err := inviteRevokeWrite(ref)
 	if err != nil {
 		return err
@@ -290,14 +291,14 @@ func inviteRevokeWrite(ref string) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Delete, Entity: Invites, Key: key,
+		Op: objstore.Delete, Entity: store.Invites, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	}, nil
 }
 
 // RevokeInviteByRef is RevokeInviteByRefInto with an audit row of its own, for
 // the CLI and the chat command.
-func RevokeInviteByRef(s *Store, ref string) error {
+func RevokeInviteByRef(s *store.Store, ref string) error {
 	revoked, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w, err := inviteRevokeWrite(ref)
 		if err != nil {
@@ -316,7 +317,7 @@ func RevokeInviteByRef(s *Store, ref string) error {
 }
 
 // ConsumeInviteNoGrant claims one use without writing an ACL row.
-func ConsumeInviteNoGrant(s *Store, token, userSub string) (*Invite, error) {
+func ConsumeInviteNoGrant(s *store.Store, token, userSub string) (*Invite, error) {
 	return consumeInvite(s, token, userSub)
 }
 
@@ -327,7 +328,7 @@ func ConsumeInviteNoGrant(s *Store, token, userSub string) (*Invite, error) {
 // increment).
 func usedCountWrite(key objstore.Key, was, next int) objstore.Write {
 	return objstore.Write{
-		Op: objstore.Update, Entity: Invites, Key: key,
+		Op: objstore.Update, Entity: store.Invites, Key: key,
 		Attrs: map[string]string{attrInvUsedCount: strconv.Itoa(next)},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
 			{Attr: attrInvUsedCount, Op: objstore.Eq, Value: strconv.Itoa(was)},
@@ -340,13 +341,13 @@ func usedCountWrite(key objstore.Key, was, next int) objstore.Write {
 // burned with no grant and the user is locked out. It goes through the counter
 // PROTOCOL so a lost race cannot become a lost decrement. `!= 0` because the
 // counter is never negative.
-func RestoreInvite(s *Store, token string) error {
-	key, err := inviteKey(TokenRef(token))
+func RestoreInvite(s *store.Store, token string) error {
+	key, err := inviteKey(store.TokenRef(token))
 	if err != nil {
 		return err
 	}
 	// A refusal is NOT an error: the counter is already zero.
-	if _, _, err := s.IncrementEntity(context.Background(), Invites, key,
+	if _, _, err := s.IncrementEntity(context.Background(), store.Invites, key,
 		attrInvUsedCount, -1,
 		[]objstore.Cmp{{Attr: attrInvUsedCount, Op: objstore.Ne, Value: "0"}}, nil); err != nil {
 		return fmt.Errorf("release a use of invite %s: %w", key.Sort, err)
@@ -354,12 +355,12 @@ func RestoreInvite(s *Store, token string) error {
 	return nil
 }
 
-func consumeInvite(s *Store, token, userSub string) (*Invite, error) {
+func consumeInvite(s *store.Store, token, userSub string) (*Invite, error) {
 	if userSub == "" {
 		return nil, errors.New("user_sub required")
 	}
 	ctx := context.Background()
-	ref := TokenRef(token)
+	ref := store.TokenRef(token)
 	key, err := inviteKey(ref)
 	if err != nil {
 		return nil, err
@@ -383,7 +384,7 @@ func consumeInvite(s *Store, token, userSub string) (*Invite, error) {
 
 	// The claim is the one write that may refuse; winning it is what gives
 	// this caller the right to everything below.
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	if err := ws.AddGuarded(ErrInviteUnavailable,
 		usedCountWrite(key, inv.UsedCount, inv.UsedCount+1)); err != nil {
 		return nil, err
@@ -455,38 +456,38 @@ func ArchiveInvitePut(r ArchiveInviteRow) (objstore.Write, error) {
 		attrInvMaxUses:   strconv.Itoa(r.MaxUses),
 		attrInvUsedCount: strconv.Itoa(r.UsedCount),
 	}
-	SetAttr(attrs, AttrInvTargetGlob, r.TargetGlob)
-	SetAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
-	SetAttr(attrs, AttrInvIssuedAt, r.IssuedAt)
-	SetAttr(attrs, AttrInvExpiresAt, r.ExpiresAt)
+	store.SetAttr(attrs, store.AttrInvTargetGlob, r.TargetGlob)
+	store.SetAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
+	store.SetAttr(attrs, store.AttrInvIssuedAt, r.IssuedAt)
+	store.SetAttr(attrs, store.AttrInvExpiresAt, r.ExpiresAt)
 	return objstore.Write{
-		Op: objstore.Put, Entity: Invites, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.Invites, Key: key, Attrs: attrs,
 	}, nil
 }
 
 // readArchiveInvites is the whole collection as the archive spells it, in ref
 // order.
-func readArchiveInvites(ctx context.Context, s *Store) ([]ArchiveInviteRow, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Invites, Partition: OwnerOnbod})
+func readArchiveInvites(ctx context.Context, s *store.Store) ([]ArchiveInviteRow, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.Invites, Partition: store.OwnerOnbod})
 	if err != nil {
 		return nil, fmt.Errorf("query invites: %w", err)
 	}
 	out := make([]ArchiveInviteRow, 0, len(items))
 	for _, it := range items {
-		maxUses, err := IntAttr(Invites, it, attrInvMaxUses)
+		maxUses, err := store.IntAttr(store.Invites, it, attrInvMaxUses)
 		if err != nil {
 			return nil, err
 		}
-		usedCount, err := IntAttr(Invites, it, attrInvUsedCount)
+		usedCount, err := store.IntAttr(store.Invites, it, attrInvUsedCount)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, ArchiveInviteRow{
 			Ref:         it.Key.Sort,
-			TargetGlob:  it.Attrs[AttrInvTargetGlob],
+			TargetGlob:  it.Attrs[store.AttrInvTargetGlob],
 			IssuedBySub: it.Attrs[attrInvIssuedBySub],
-			IssuedAt:    it.Attrs[AttrInvIssuedAt],
-			ExpiresAt:   it.Attrs[AttrInvExpiresAt],
+			IssuedAt:    it.Attrs[store.AttrInvIssuedAt],
+			ExpiresAt:   it.Attrs[store.AttrInvExpiresAt],
 			MaxUses:     maxUses,
 			UsedCount:   usedCount,
 		})
@@ -495,7 +496,7 @@ func readArchiveInvites(ctx context.Context, s *Store) ([]ArchiveInviteRow, erro
 }
 
 // ExportInvites reads every invite with its ref hash-at-rest coordinate.
-func ExportInvites(ctx context.Context, s *Store) ([]ArchiveInviteRow, error) {
+func ExportInvites(ctx context.Context, s *store.Store) ([]ArchiveInviteRow, error) {
 	rows, err := readArchiveInvites(ctx, s)
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -508,7 +509,7 @@ func ExportInvites(ctx context.Context, s *Store) ([]ArchiveInviteRow, error) {
 // redemption, not restore. It performs NO gating. The present set is read
 // first (ImportOnboarding's reason): a batch is all-or-nothing, so one
 // create-if-absent that lost would refuse every row riding with it.
-func ImportInvites(ctx context.Context, s *Store, rows []ArchiveInviteRow) (int, error) {
+func ImportInvites(ctx context.Context, s *store.Store, rows []ArchiveInviteRow) (int, error) {
 	if len(rows) == 0 {
 		return 0, nil
 	}
@@ -541,7 +542,7 @@ func ImportInvites(ctx context.Context, s *Store, rows []ArchiveInviteRow) (int,
 
 // CountInvites counts every invite: the proven-empty-target gate's onbod-side
 // twin of CountRouteTokens.
-func CountInvites(ctx context.Context, s *Store) (int, error) {
+func CountInvites(ctx context.Context, s *store.Store) (int, error) {
 	rows, err := readArchiveInvites(ctx, s)
 	return len(rows), err
 }

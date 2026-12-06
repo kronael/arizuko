@@ -6,6 +6,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 )
 
 // admin serves onbod's bearer-gated /v1/* surface: the invite + gate writers
@@ -30,7 +31,7 @@ type inviteCreatedJSON struct {
 	Token string `json:"token"`
 }
 
-func toInviteJSON(inv store.Invite) resources.InvitesRow {
+func toInviteJSON(inv invites.Invite) resources.InvitesRow {
 	out := resources.InvitesRow{
 		Ref: inv.Ref, TargetGlob: inv.TargetGlob, IssuedBySub: inv.IssuedBySub,
 		IssuedAt: inv.IssuedAt.Format(time.RFC3339), MaxUses: inv.MaxUses, UsedCount: inv.UsedCount,

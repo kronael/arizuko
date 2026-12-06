@@ -1,4 +1,4 @@
-package store
+package invites
 
 // invite_redemptions_test.go proves the two properties the create-world path
 // rests on: the redemption a caller reads is their MOST RECENT one, and spending
@@ -6,11 +6,13 @@ package store
 
 import (
 	"context"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
 
 // seedRedemption records one redemption through the writer the invite path uses.
-func seedRedemption(t *testing.T, s *Store, userSub, glob string) {
+func seedRedemption(t *testing.T, s *store.Store, userSub, glob string) {
 	t.Helper()
 	at, err := redemptionNowStamp()
 	if err != nil {
@@ -30,7 +32,7 @@ func seedRedemption(t *testing.T, s *Store, userSub, glob string) {
 // so the read answers the most recent — and the position is what orders them,
 // which is why the instant is the identity.
 func TestARedemptionReadAnswersTheMostRecentOne(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	seedRedemption(t, s, "github:bob", "first/")
 	seedRedemption(t, s, "github:bob", "second/")
@@ -58,7 +60,7 @@ func TestARedemptionReadAnswersTheMostRecentOne(t *testing.T) {
 // cannot both spend it, so one invite redemption is one world. The delete's own
 // refusal is the answer, and it is what a resubmitted form meets.
 func TestARedemptionIsSpentExactlyOnce(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	seedRedemption(t, s, "github:bob", "acme/")
 	r, held, err := LatestRedemption(ctx, s, "github:bob")
@@ -87,7 +89,7 @@ func TestARedemptionIsSpentExactlyOnce(t *testing.T) {
 // Two redemptions are two worlds: spending one leaves the other, so a caller who
 // followed two invites still gets both.
 func TestSpendingOneRedemptionLeavesTheOther(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	seedRedemption(t, s, "github:bob", "first/")
 	seedRedemption(t, s, "github:bob", "second/")
@@ -112,19 +114,19 @@ func TestSpendingOneRedemptionLeavesTheOther(t *testing.T) {
 // so the only Redemption a caller holds is one the read handed it, and the zero
 // value names no item.
 func TestAZeroRedemptionSpendsNothing(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	seedRedemption(t, s, "github:bob", "acme/")
 	if _, err := SpendRedemption(ctx, s, "github:bob", Redemption{}); err == nil {
 		t.Fatal("a redemption nobody read was accepted for spending")
 	}
-	if n := countItems(t, s, InviteRedemptions, "github:bob"); n != 1 {
+	if n := storetest.CountItems(t, s, store.InviteRedemptions, "github:bob"); n != 1 {
 		t.Fatalf("%d redemptions left, want the one that was never spent", n)
 	}
 }
 
 func TestConsumedSubgroupInviteRecordsIssuer(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	_, token, err := CreateInvite(s, "acme/", "github:issuer", 1, nil)
 	if err != nil {
 		t.Fatal(err)

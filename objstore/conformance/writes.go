@@ -24,7 +24,7 @@ const onboarding = "onboarding"
 // loss rather than a shortcut.
 const secrets = "secrets"
 
-// invites is the entity the counter bodies write: store/invites.go's row, whose
+// invites is the entity the counter bodies write: store/invites/invites.go's row, whose
 // used_count is the increment the interface deliberately does not carry.
 const invites = "invites"
 
@@ -132,7 +132,7 @@ func RemovalTakesTheAttributeAwayRatherThanEmptyingIt(t *testing.T, newStore Fac
 // CountersAreACompareAndSwapProtocol is the decision about the atomic
 // increment, run as a test rather than written down as an intention.
 //
-// store/invites.go does `used_count = used_count + 1 WHERE used_count <
+// store/invites/invites.go does `used_count = used_count + 1 WHERE used_count <
 // max_uses … RETURNING`, and routd's RecordDeliveryFailure does the same shape
 // with the comment "One statement does both, so a crash between them is
 // impossible". Neither goes on the interface: every attribute value is a string,
@@ -238,7 +238,7 @@ func CountersAreACompareAndSwapProtocol(t *testing.T, newStore Factory) {
 // CountersCarryTheirCompanionWrites is the other half of a redemption, and the
 // reason Increment takes companion actions at all.
 //
-// store/invites.go:265 increments `used_count` and writes the redemption, ACL
+// store/invites/invites.go:265 increments `used_count` and writes the redemption, ACL
 // and audit state in the SAME transaction. A counter helper that committed only
 // the counter would burn an invite with no grant — the failure
 // store.RestoreInvite exists to compensate for across two databases, by

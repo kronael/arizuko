@@ -6,7 +6,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 )
 
-// InvitesRow mirrors the invites entity (store/invites.go): sort key Ref,
+// InvitesRow mirrors the invites entity (store/invites/invites.go): sort key Ref,
 // every other db:-tagged field one attribute. This row drives the
 // /openapi.json schema and is the row onbod's handler answers.
 // `ref` is hex(sha256(token)): the raw bearer is never persisted, so there is

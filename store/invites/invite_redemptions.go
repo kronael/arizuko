@@ -1,4 +1,4 @@
-package store
+package invites
 
 // invite_redemptions.go holds every read and write of `invite_redemptions`: one
 // item per subgroup invite a person has followed and not yet spent, carrying the
@@ -26,6 +26,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // redemptionSuffixHex is how many hex digits separate two redemptions recorded
@@ -34,7 +35,7 @@ const redemptionSuffixHex = 8
 
 // RedemptionStampWidth is the width of a redemption's position. Exported
 // because the move that carries these rows builds one from a legacy row's id.
-const RedemptionStampWidth = TsWidth + 1 + redemptionSuffixHex
+const RedemptionStampWidth = store.TsWidth + 1 + redemptionSuffixHex
 
 // Redemption is one unspent subgroup-invite redemption. `at` is unexported: a
 // caller that could name one could spend a redemption it never read, and the
@@ -77,12 +78,12 @@ func redemptionKey(userSub, at string) (objstore.Key, error) {
 // redemption, and whether they hold one. Most recent, because a caller holding
 // two is answering the invite they just followed. It FAILS CLOSED: an
 // unreadable partition is no authority.
-func LatestRedemption(ctx context.Context, s *Store, userSub string) (Redemption, bool, error) {
+func LatestRedemption(ctx context.Context, s *store.Store, userSub string) (Redemption, bool, error) {
 	if userSub == "" {
 		return Redemption{}, false, nil
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: InviteRedemptions, Partition: userSub,
+		Entity: store.InviteRedemptions, Partition: userSub,
 		Descending: true, Limit: 1,
 	})
 	if err != nil {
@@ -92,7 +93,7 @@ func LatestRedemption(ctx context.Context, s *Store, userSub string) (Redemption
 		return Redemption{}, false, nil
 	}
 	return Redemption{
-		TargetGlob: items[0].Attrs[AttrRedemptionGlob],
+		TargetGlob: items[0].Attrs[store.AttrRedemptionGlob],
 		IssuedBy:   items[0].Attrs["issued_by_sub"],
 		at:         items[0].Key.Sort,
 	}, true, nil
@@ -101,13 +102,13 @@ func LatestRedemption(ctx context.Context, s *Store, userSub string) (Redemption
 // SpendRedemption consumes the redemption a read produced, and answers whether
 // THIS call is the one that spent it: a replay (a resubmitted form, a second
 // tab) finds nothing to derive a parent from and creates no second world.
-func SpendRedemption(ctx context.Context, s *Store, userSub string, r Redemption) (bool, error) {
+func SpendRedemption(ctx context.Context, s *store.Store, userSub string, r Redemption) (bool, error) {
 	key, err := redemptionKey(userSub, r.at)
 	if err != nil {
 		return false, err
 	}
 	spent, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Delete, Entity: InviteRedemptions, Key: key,
+		Op: objstore.Delete, Entity: store.InviteRedemptions, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 	if err != nil {
@@ -124,10 +125,10 @@ func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, 
 		return objstore.Write{}, err
 	}
 	attrs := map[string]string{}
-	SetAttr(attrs, AttrRedemptionGlob, targetGlob)
-	SetAttr(attrs, "issued_by_sub", issuedBy)
+	store.SetAttr(attrs, store.AttrRedemptionGlob, targetGlob)
+	store.SetAttr(attrs, "issued_by_sub", issuedBy)
 	return objstore.Write{
-		Op: objstore.Put, Entity: InviteRedemptions, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.InviteRedemptions, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
 }

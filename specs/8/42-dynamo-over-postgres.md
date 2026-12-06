@@ -488,7 +488,7 @@ needs from a remote engine.
   `SET … + :n`, which the reference restricts to `Number`.
 
 One thing changes in arizuko's favour. `store.RestoreInvite`
-(`store/invites.go`) exists because an invite's counter lives in `onbod.db` and
+(`store/invites/invites.go`) exists because an invite's counter lives in `onbod.db` and
 its ACL grant in `routd.db`, "a separate DB so the two can't share a tx". Under
 one server they can. This spec keeps the compensation — a batch stays inside
 one owner prefix (§5) — and records the collapse as a follow-up.

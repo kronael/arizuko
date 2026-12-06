@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resregtest"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 
 	"github.com/kronael/arizuko/objstore/dynstore"
@@ -801,7 +802,7 @@ func seedInvite(t *testing.T, db *dynstore.Store) string {
 	t.Helper()
 	const token = "live-bearer-do-not-export"
 	now := time.Now().UTC()
-	if _, err := store.ImportInvites(context.Background(), store.NewOver(db), []store.ArchiveInviteRow{{
+	if _, err := invites.ImportInvites(context.Background(), store.NewOver(db), []invites.ArchiveInviteRow{{
 		Ref: store.TokenRef(token), TargetGlob: "atlas/**", IssuedBySub: "agent:atlas",
 		IssuedAt:  now.Format(time.RFC3339),
 		ExpiresAt: now.Add(24 * time.Hour).Format(time.RFC3339),
@@ -816,7 +817,7 @@ func seedInvite(t *testing.T, db *dynstore.Store) string {
 // survived an apply without reaching past the owner into the item shape.
 func liveInvites(t *testing.T, db *dynstore.Store) map[string]bool {
 	t.Helper()
-	rows, err := store.ExportInvites(context.Background(), store.NewOver(db))
+	rows, err := invites.ExportInvites(context.Background(), store.NewOver(db))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 )
 
 // servedEnv points this process's environment at the endpoint, exactly as
@@ -238,11 +239,11 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 	}
 
 	obst := store.NewOver(d)
-	inv, _, err := store.CreateInvite(obst, "acme/", "cli", 3, nil)
+	inv, _, err := invites.CreateInvite(obst, "acme/", "cli", 3, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite: %v", err)
 	}
-	invites, err := store.ListInvites(obst, "")
+	invites, err := invites.ListInvites(obst, "")
 	if err != nil {
 		t.Fatalf("ListInvites: %v", err)
 	}
@@ -466,11 +467,11 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("dashd's door onto onbod over the endpoint: %v", err)
 	}
 	defer ost.Close() //nolint:errcheck // the test is ending
-	inv, _, err := store.CreateInvite(ost, "acme/", "github:op", 3, nil)
+	inv, _, err := invites.CreateInvite(ost, "acme/", "github:op", 3, nil)
 	if err != nil {
 		t.Fatalf("CreateInvite through the invites page's store: %v", err)
 	}
-	invites, err := store.ListInvites(ost, "")
+	invites, err := invites.ListInvites(ost, "")
 	if err != nil {
 		t.Fatalf("ListInvites: %v", err)
 	}

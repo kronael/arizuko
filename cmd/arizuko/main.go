@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -841,7 +842,7 @@ func cmdInvite(args []string) {
 		if err != nil {
 			usage(err, "arizuko invite [-i instance] create <target_glob> [--max-uses|-n N] [--expires|-e DURATION]")
 		}
-		inv, rawToken, err := store.CreateInvite(s, glob, "cli", maxUses, expiresAt)
+		inv, rawToken, err := invites.CreateInvite(s, glob, "cli", maxUses, expiresAt)
 		if err != nil {
 			die("Failed: %v", err)
 		}
@@ -860,7 +861,7 @@ func cmdInvite(args []string) {
 		if err := flexParse(fs, args[2:]); err != nil || fs.NArg() != 0 {
 			usage(err, "arizuko invite [-i instance] list [--issued-by|-b SUB]")
 		}
-		invs, err := store.ListInvites(s, *issuedBy)
+		invs, err := invites.ListInvites(s, *issuedBy)
 		if err != nil {
 			die("Failed: %v", err)
 		}
@@ -884,7 +885,7 @@ func cmdInvite(args []string) {
 
 	case "revoke":
 		args = need(args, 3, 3, "arizuko invite [-i instance] revoke <ref>")
-		if err := store.RevokeInviteByRef(s, args[2]); err != nil {
+		if err := invites.RevokeInviteByRef(s, args[2]); err != nil {
 			die("Failed: %v", err)
 		}
 		auditCLI(s, "invite revoke", []string{args[2]})

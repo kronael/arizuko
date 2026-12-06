@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 )
 
 // mountInvites wires the /v1/invites REST surface (create/list/revoke) onto the
@@ -49,7 +50,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 	st := a.st
 	switch x.Action {
 	case resreg.ActionList:
-		invs, err := store.ListInvites(st, x.Args.Str("issued_by"))
+		invs, err := invites.ListInvites(st, x.Args.Str("issued_by"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -75,7 +76,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 		// delete conditions on the invite being there, and that refusal is the
 		// only "no such ref" this surface gets — it reaches the caller from the
 		// batch, which is why the 404 is declared here rather than tested for.
-		if err := store.RevokeInviteByRefInto(st, x.Writes, ref, resreg.Errorf(http.StatusNotFound, "no invite with ref %q", ref)); err != nil {
+		if err := invites.RevokeInviteByRefInto(st, x.Writes, ref, resreg.Errorf(http.StatusNotFound, "no invite with ref %q", ref)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		return map[string]bool{"ok": true}, nil
@@ -95,7 +96,7 @@ func (a *admin) invitesHandler(ctx context.Context, x resreg.Execution) (any, er
 // it is a 400 — the same answer the validation this delegates to used to give
 // inline.
 func bufferInvite(st *store.Store, ws *store.WriteSet,
-	args resreg.Args) (store.Invite, string, error) {
+	args resreg.Args) (invites.Invite, string, error) {
 	issuedBySub := args.Str("issued_by_sub")
 	if issuedBySub == "" {
 		issuedBySub = "onbod"
@@ -104,21 +105,21 @@ func bufferInvite(st *store.Store, ws *store.WriteSet,
 	if s := args.Str("expires_at"); s != "" {
 		t, err := time.Parse(time.RFC3339, s)
 		if err != nil {
-			return store.Invite{}, "", resreg.Errorf(http.StatusBadRequest, "expires_at: %v", err)
+			return invites.Invite{}, "", resreg.Errorf(http.StatusBadRequest, "expires_at: %v", err)
 		}
 		expiresAt = &t
 	}
-	inv, token, err := store.MintInvite(args.Str("target_glob"), issuedBySub,
+	inv, token, err := invites.MintInvite(args.Str("target_glob"), issuedBySub,
 		int(args.Int("max_uses")), expiresAt)
 	if err != nil {
-		return store.Invite{}, "", resreg.Errorf(http.StatusBadRequest, "%v", err)
+		return invites.Invite{}, "", resreg.Errorf(http.StatusBadRequest, "%v", err)
 	}
 	// A ref is 256 bits of hash, so a refused create is not a race to absorb: it
 	// means two callers minted the same bearer, and the batch refusing is what
 	// stops the second one revoking the first one's live invite.
-	if err := store.InsertInviteInto(st, ws, inv, resreg.Errorf(http.StatusInternalServerError,
+	if err := invites.InsertInviteInto(st, ws, inv, resreg.Errorf(http.StatusInternalServerError,
 		"an invite already exists at ref %s", inv.Ref)); err != nil {
-		return store.Invite{}, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
+		return invites.Invite{}, "", resreg.Errorf(http.StatusInternalServerError, "%v", err)
 	}
 	return inv, token, nil
 }

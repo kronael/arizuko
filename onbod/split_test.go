@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 )
 
 // In the split topology onbod opens TWO DBs: obdb (its OWNED tables —
@@ -268,12 +269,12 @@ func TestWorldInviteWithoutIssuerStaysUnspent(t *testing.T) {
 	db := testDB(t)
 	seedFolder(t, db, "acme")
 	token := "issuerless-world-invite"
-	if _, err := store.ImportInvites(t.Context(), db, []store.ArchiveInviteRow{{
+	if _, err := invites.ImportInvites(t.Context(), db, []invites.ArchiveInviteRow{{
 		Ref: store.TokenRef(token), TargetGlob: "acme/", IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 1,
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ConsumeInviteNoGrant(db, token, "github:bob"); err != nil {
+	if _, err := invites.ConsumeInviteNoGrant(db, token, "github:bob"); err != nil {
 		t.Fatal(err)
 	}
 	w := postCreateWorld(db, "github:bob", "bob", "")

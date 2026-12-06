@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 )
 
 // BUGS F50. handleCreateWorld took the parent folder from the `pending_target`
@@ -309,7 +310,7 @@ func TestInviteRedemptionsEntityIsServedByARealOnbodDB(t *testing.T) {
 
 	st := db
 	seedRedemption(t, db, "github:bob", "acme/")
-	r, held, err := store.LatestRedemption(t.Context(), st, "github:bob")
+	r, held, err := invites.LatestRedemption(t.Context(), st, "github:bob")
 	if err != nil || !held {
 		t.Fatalf("read back: held=%v err=%v", held, err)
 	}

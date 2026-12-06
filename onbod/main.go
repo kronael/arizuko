@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/theme"
@@ -583,11 +584,11 @@ func mayCreateFirstWorld(db, obdb *store.Store, userSub string) bool {
 	return n > 0 && len(userFolders(db, userSub)) == 0
 }
 
-func latestRedemption(obdb *store.Store, userSub string) (store.Redemption, bool) {
-	r, held, err := store.LatestRedemption(context.Background(), obdb, userSub)
+func latestRedemption(obdb *store.Store, userSub string) (invites.Redemption, bool) {
+	r, held, err := invites.LatestRedemption(context.Background(), obdb, userSub)
 	if err != nil {
 		slog.Error("invite redemption lookup", "user", userSub, "err", err)
-		return store.Redemption{}, false
+		return invites.Redemption{}, false
 	}
 	return r, held
 }
@@ -677,7 +678,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	}
 
 	if invited {
-		spent, err := store.SpendRedemption(context.Background(), obdb, userSub, redemption)
+		spent, err := invites.SpendRedemption(context.Background(), obdb, userSub, redemption)
 		if err != nil {
 			slog.Error("create world: spend invite redemption", "user", userSub, "err", err)
 			http.Error(w, "create world failed", http.StatusInternalServerError)
@@ -912,7 +913,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 		return
 	}
 
-	inv, err := store.GetInvite(obdb, token)
+	inv, err := invites.GetInvite(obdb, token)
 	if err != nil {
 		slog.Warn("invite invalid", "reason", "not_found",
 			"token_hash", chanlib.ShortHash(token), "user", userSub)
@@ -939,7 +940,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 		renderPage(w, "Invitation Expired", template.HTML("<p>The invitation no longer grants access.</p>"))
 		return
 	}
-	consumed, err := store.ConsumeInviteNoGrant(obdb, token, userSub)
+	consumed, err := invites.ConsumeInviteNoGrant(obdb, token, userSub)
 	if err != nil {
 		slog.Warn("invite invalid", "reason", "exhausted",
 			"token_hash", chanlib.ShortHash(token), "user", userSub, "err", err)
@@ -955,7 +956,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 
 			slog.Error("invite acl grant failed; rolling back consume",
 				"user", userSub, "scope", target, "err", perr)
-			if rerr := store.RestoreInvite(obdb, token); rerr != nil {
+			if rerr := invites.RestoreInvite(obdb, token); rerr != nil {
 				slog.Error("invite rollback FAILED — invite burned without grant",
 					"token_hash", chanlib.ShortHash(token), "err", rerr)
 			}

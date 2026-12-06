@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -34,7 +35,7 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 			},
 		},
 		Gates: []OnboardingGate{{Gate: "github:org=co", LimitPerDay: 10, Enabled: true}},
-		Invites: []store.ArchiveInviteRow{{
+		Invites: []invites.ArchiveInviteRow{{
 			Ref: "ref1", TargetGlob: "atlas/**", IssuedBySub: "github:alice",
 			IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 3, UsedCount: 1,
 		}},
@@ -74,7 +75,7 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 	if len(gates) != 1 || gates[0].LimitPerDay != 10 {
 		t.Errorf("gates = %+v", gates)
 	}
-	invs, err := store.ListInvites(s, "")
+	invs, err := invites.ListInvites(s, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestCheckOnbodSnapshotNamesEveryUnaddressableRow(t *testing.T) {
 			{JID: "telegram:2", Status: store.StatusAwaitingMessage, Created: "2026-01-01"},
 		},
 		Gates:   []OnboardingGate{{Gate: "", LimitPerDay: 1}},
-		Invites: []store.ArchiveInviteRow{{Ref: "", TargetGlob: "atlas"}},
+		Invites: []invites.ArchiveInviteRow{{Ref: "", TargetGlob: "atlas"}},
 	})
 	if err == nil {
 		t.Fatal("the rehearsal accepted four rows the entities cannot address")
@@ -144,7 +145,7 @@ func TestImportOnbodAcceptsAnEmptySet(t *testing.T) {
 type OnbodSnapshot struct {
 	Admissions  []OnboardingRow
 	Gates       []OnboardingGate
-	Invites     []store.ArchiveInviteRow
+	Invites     []invites.ArchiveInviteRow
 	Redemptions []RedemptionRow
 }
 
@@ -245,7 +246,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		if inv.Ref != "" && !take(store.Invites, inv.Ref, "invite") {
 			continue
 		}
-		if add(store.ArchiveInvitePut(inv)) {
+		if add(invites.ArchiveInvitePut(inv)) {
 			counts.Invites++
 		}
 	}
@@ -297,7 +298,7 @@ func redemptionRowPut(r RedemptionRow) (objstore.Write, error) {
 		return objstore.Write{}, fmt.Errorf("invite redemption id %d is not a row number, "+
 			"and it is what keeps two redemptions of one second apart", r.RowID)
 	}
-	return store.RedemptionWrite(r.UserSub, store.RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)),
+	return invites.RedemptionWrite(r.UserSub, invites.RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)),
 		r.TargetGlob, "")
 }
 
@@ -331,7 +332,7 @@ func TestTheCarriedRedemptionsKeepTheirOrder(t *testing.T) {
 	}}); err != nil {
 		t.Fatalf("carry the redemptions: %v", err)
 	}
-	r, held, err := store.LatestRedemption(ctx, s, "github:bob")
+	r, held, err := invites.LatestRedemption(ctx, s, "github:bob")
 	if err != nil || !held {
 		t.Fatalf("held=%v err=%v", held, err)
 	}
