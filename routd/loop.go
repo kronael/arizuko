@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/tasks"
@@ -569,11 +570,11 @@ func (l *Loop) resolveRows(chatJID string, rows []core.Message) []resolution {
 
 	direct := l.directFolder(chatJID)
 	isDirect := direct != "" && l.db.GroupExists(direct)
-	var routes []core.Route
+	var table []core.Route
 	routesOK := false
 	if !isDirect {
 		var err error
-		routes, err = l.db.RouteTable()
+		table, err = store.RouteTable(l.db.Store)
 		if err != nil {
 
 			slog.Error("resolve: route table read failed; message dropped as route-miss",
@@ -587,7 +588,7 @@ func (l *Loop) resolveRows(chatJID string, rows []core.Message) []resolution {
 
 			out[i] = resolution{Folder: direct, ok: true, Addressed: core.JidPlatform(chatJID) == "web"}
 		} else {
-			out[i] = l.resolveFolder(reads, m, routes, routesOK)
+			out[i] = l.resolveFolder(reads, m, table, routesOK)
 		}
 		if isSystemTrigger(m.Sender) || !conversational(m.Verb) {
 			out[i].Addressed = false

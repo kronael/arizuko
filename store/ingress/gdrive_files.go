@@ -127,16 +127,16 @@ func AddGDriveFileInto(ctx context.Context, s *store.Store, ws *store.WriteSet, 
 	if f.OwnerFolder == "" || f.TargetFolder == "" {
 		return errors.New("owner_folder and target_folder required")
 	}
-	routes, err := GDriveFileRoutes(f.FileID, f.TargetFolder)
+	rows, err := GDriveFileRoutes(f.FileID, f.TargetFolder)
 	if err != nil {
 		return err
 	}
-	ids, err := s.MintRouteIDs(ctx, len(routes))
+	ids, err := store.MintRouteIDs(ctx, s, len(rows))
 	if err != nil {
 		return err
 	}
-	for i := range routes {
-		routes[i].ID = ids[i]
+	for i := range rows {
+		rows[i].ID = ids[i]
 	}
 	ts := f.CreatedAt
 	if ts.IsZero() {
@@ -157,7 +157,7 @@ func AddGDriveFileInto(ctx context.Context, s *store.Store, ws *store.WriteSet, 
 	}); err != nil {
 		return err
 	}
-	for _, r := range routes {
+	for _, r := range rows {
 		w, werr := store.RouteCreateWrite(r, "", "")
 		if werr != nil {
 			return werr
@@ -180,11 +180,11 @@ func RemoveGDriveFileInto(ctx context.Context, s *store.Store, ws *store.WriteSe
 		return false, nil
 	}
 	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.GDriveFiles, Key: it.Key})
-	routes, err := GDriveFileRoutes(fileID, it.Attrs[store.AttrGDTargetFolder])
+	rows, err := GDriveFileRoutes(fileID, it.Attrs[store.AttrGDTargetFolder])
 	if err != nil {
 		return false, err
 	}
-	if err := deleteRoutesMatchingInto(ctx, s, ws, routes); err != nil {
+	if err := deleteRoutesMatchingInto(ctx, s, ws, rows); err != nil {
 		return false, err
 	}
 	return true, nil

@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 )
@@ -25,7 +26,7 @@ func TestGroupsMCPGitHubIngress(t *testing.T) {
 	if _, err := ingress.AddGitHubSource(db.Store, ingress.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Seq: 30, Match: "chat_jid=github:victim/private/pr/*", Target: "bob"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 30, Match: "chat_jid=github:victim/private/pr/*", Target: "bob"}); err != nil {
 		t.Fatal(err)
 	}
 	before := mustRoutes(t, db)

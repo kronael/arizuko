@@ -82,7 +82,7 @@ func TestTurnSSE_JidSuffixToken(t *testing.T) {
 
 	raw := store.GenRouteToken()
 	rt := store.RouteToken{JID: "web:main/widget", OwnerFolder: "main", TargetFolder: "main"}
-	if err := st.InsertRouteToken(raw, rt); err != nil {
+	if err := store.InsertRouteToken(st, raw, rt); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 

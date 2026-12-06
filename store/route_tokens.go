@@ -32,12 +32,8 @@ import (
 )
 
 const (
-	AttrTokJID          = "jid"
-	AttrTokOwnerFolder  = "owner_folder"
-	attrTokTargetFolder = "target_folder"
-	AttrTokCreatedAt    = "created_at"
-	attrTokContext      = "context"
-	attrTokKind         = "kind"
+	AttrTokCreatedAt = "created_at"
+	attrTokContext   = "context"
 )
 
 // RouteToken maps a bearer token to a single inbound JID + admin folder (spec
@@ -75,18 +71,10 @@ func (t RouteToken) Folder() string {
 var ErrRouteTokenTargetTaken = errors.New("jid already delivers to a different folder")
 
 // The JID-derived kind of a route token: which inbound surface its JID names.
-// Distinct from the stored `kind` attribute below.
+// Distinct from the stored `kind` attribute, AttrTokKind.
 const (
 	RouteTokenJIDKindChat = "chat"
 	RouteTokenJIDKindHook = "hook"
-)
-
-// The stored `kind` attribute (ROUTING.md). Route delivery resolves only
-// KindRoute rows and pairing redemption only KindPair rows, so neither
-// credential can be redeemed as the other.
-const (
-	RouteTokenKindRoute = "route"
-	RouteTokenKindPair  = "pair"
 )
 
 func RouteTokenKey(rawToken string) (objstore.Key, error) {
@@ -100,7 +88,7 @@ func routeTokenFrom(it objstore.Item) RouteToken {
 	t := RouteToken{
 		JID:          it.Attrs[AttrTokJID],
 		OwnerFolder:  it.Attrs[AttrTokOwnerFolder],
-		TargetFolder: it.Attrs[attrTokTargetFolder],
+		TargetFolder: it.Attrs[AttrTokTargetFolder],
 		Context:      it.Attrs[attrTokContext],
 	}
 	t.CreatedAt, _ = time.Parse(core.TSLayout, it.Attrs[AttrTokCreatedAt])
@@ -110,7 +98,7 @@ func routeTokenFrom(it objstore.Item) RouteToken {
 func routeTokensOfKind(ctx context.Context, q EntityQuerier, kind string) ([]objstore.Item, error) {
 	items, err := q.Query(ctx, objstore.Query{
 		Entity: RouteTokens, Partition: OwnerRoutd,
-		Where: []objstore.Cmp{{Attr: attrTokKind, Op: objstore.Eq, Value: kind}},
+		Where: []objstore.Cmp{{Attr: AttrTokKind, Op: objstore.Eq, Value: kind}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read route tokens: %w", err)
@@ -149,7 +137,7 @@ func CheckRouteTokenTarget(ctx context.Context, s objstore.Store, jid, target st
 		return err
 	}
 	for _, it := range items {
-		other := it.Attrs[attrTokTargetFolder]
+		other := it.Attrs[AttrTokTargetFolder]
 		if it.Attrs[AttrTokJID] == jid && other != "" && other != target {
 			return fmt.Errorf("%w: %s delivers to %s", ErrRouteTokenTargetTaken, jid, other)
 		}
@@ -168,8 +156,8 @@ func RouteTokenTargetByJID(ctx context.Context, s objstore.Store, jid string) (s
 		return "", err
 	}
 	for _, it := range items {
-		if it.Attrs[attrTokKind] == RouteTokenKindRoute && it.Attrs[AttrTokJID] == jid && it.Attrs[attrTokTargetFolder] != "" {
-			return it.Attrs[attrTokTargetFolder], nil
+		if it.Attrs[AttrTokKind] == RouteTokenKindRoute && it.Attrs[AttrTokJID] == jid && it.Attrs[AttrTokTargetFolder] != "" {
+			return it.Attrs[AttrTokTargetFolder], nil
 		}
 	}
 	return "", nil
@@ -187,10 +175,10 @@ func RouteTokenPut(rawToken string, t RouteToken, kind string) (objstore.Write, 
 	attrs := map[string]string{
 		AttrTokJID:       t.JID,
 		AttrTokCreatedAt: core.TS(ts),
-		attrTokKind:      kind,
+		AttrTokKind:      kind,
 	}
 	SetAttr(attrs, AttrTokOwnerFolder, t.OwnerFolder)
-	SetAttr(attrs, attrTokTargetFolder, t.TargetFolder)
+	SetAttr(attrs, AttrTokTargetFolder, t.TargetFolder)
 	SetAttr(attrs, attrTokContext, t.Context)
 	return objstore.Write{Op: objstore.Put, Entity: RouteTokens, Key: key, Attrs: attrs}, nil
 }
@@ -200,7 +188,7 @@ func RouteTokenPut(rawToken string, t RouteToken, kind string) (objstore.Write, 
 // sha256(raw). Every mint MUST set TargetFolder: only the mint knows it, and a
 // token carrying none reads back through the ambiguous JID grammar (ROUTING.md
 // § Resolution).
-func (s *Store) InsertRouteToken(rawToken string, t RouteToken) error {
+func InsertRouteToken(s *Store, rawToken string, t RouteToken) error {
 	if rawToken == "" {
 		return fmt.Errorf("empty token")
 	}
@@ -240,7 +228,7 @@ func RouteTokenItem(ctx context.Context, s objstore.Store, rawToken, kind string
 	if err != nil {
 		return objstore.Item{}, false, fmt.Errorf("resolve route token: %w", err)
 	}
-	if len(items) == 0 || items[0].Attrs[attrTokKind] != kind {
+	if len(items) == 0 || items[0].Attrs[AttrTokKind] != kind {
 		return objstore.Item{}, false, nil
 	}
 	return items[0], true, nil
@@ -249,7 +237,7 @@ func RouteTokenItem(ctx context.Context, s objstore.Store, rawToken, kind string
 // LookupRouteToken resolves a raw DELIVERY bearer token to its row. (zero,
 // false) when the token is unknown or is not a route-kind row: a pairing token
 // (ROUTING.md) never resolves here.
-func (s *Store) LookupRouteToken(rawToken string) (RouteToken, bool) {
+func LookupRouteToken(s *Store, rawToken string) (RouteToken, bool) {
 	it, ok, err := RouteTokenItem(context.Background(), s.Obj(), rawToken, RouteTokenKindRoute)
 	if err != nil || !ok {
 		return RouteToken{}, false
@@ -260,7 +248,7 @@ func (s *Store) LookupRouteToken(rawToken string) (RouteToken, bool) {
 // ListRouteTokens returns the DELIVERY tokens owned by ownerFolder, newest
 // first. Pairing rows are excluded: enumerating ten-minute bearer attempts is
 // surface nobody needs (ROUTING.md).
-func (s *Store) ListRouteTokens(ownerFolder string) []RouteToken {
+func ListRouteTokens(s *Store, ownerFolder string) []RouteToken {
 	items, err := routeTokensOfKind(context.Background(), s.Obj(), RouteTokenKindRoute)
 	if err != nil {
 		return nil
@@ -280,7 +268,7 @@ func (s *Store) ListRouteTokens(ownerFolder string) []RouteToken {
 // The owner is an ATTRIBUTE of the row, never parsed back out of the JID:
 // `web:<folder>/<suffix>` parses to `<folder>/<suffix>`, which is not a folder
 // and matches no row (BUGS L52).
-func (s *Store) RouteTokenOwner(jid string) (string, bool) {
+func RouteTokenOwner(s *Store, jid string) (string, bool) {
 	items, err := routeTokensOfKind(context.Background(), s.Obj(), RouteTokenKindRoute)
 	if err != nil {
 		return "", false
@@ -297,7 +285,7 @@ func (s *Store) RouteTokenOwner(jid string) (string, bool) {
 // ownerFolder. Returns (true, nil) if at least one went, (false, nil) when no
 // matching row existed. ACL scope: the caller's `owner_folder` MUST match;
 // agents in folder A cannot revoke folder B's tokens.
-func (s *Store) RevokeRouteToken(jid, ownerFolder string) (bool, error) {
+func RevokeRouteToken(s *Store, jid, ownerFolder string) (bool, error) {
 	ctx := context.Background()
 	items, err := routeTokensOfKind(ctx, s.Obj(), RouteTokenKindRoute)
 	if err != nil {
@@ -343,7 +331,7 @@ type ArchiveRouteTokenRow struct {
 
 // ExportRouteTokens reads every kind='route' row with its token_hash verifier,
 // which IS the item's coordinate, already in the form YAML carries.
-func (s *Store) ExportRouteTokens(ctx context.Context) ([]ArchiveRouteTokenRow, error) {
+func ExportRouteTokens(ctx context.Context, s *Store) ([]ArchiveRouteTokenRow, error) {
 	items, err := routeTokensOfKind(ctx, s.Obj(), RouteTokenKindRoute)
 	if err != nil {
 		return nil, err
@@ -371,7 +359,7 @@ func (s *Store) ExportRouteTokens(ctx context.Context) ([]ArchiveRouteTokenRow, 
 // `apply` orchestration in cmd/arizuko. The rows already there are read
 // FIRST and left out of the batch: a batch is all-or-nothing, so one
 // create-if-absent whose item exists would refuse every other write.
-func (s *Store) ImportRouteTokens(ctx context.Context, rows []ArchiveRouteTokenRow) (int, error) {
+func ImportRouteTokens(ctx context.Context, s *Store, rows []ArchiveRouteTokenRow) (int, error) {
 	if len(rows) == 0 {
 		return 0, nil
 	}
@@ -395,10 +383,10 @@ func (s *Store) ImportRouteTokens(ctx context.Context, rows []ArchiveRouteTokenR
 		attrs := map[string]string{
 			AttrTokJID:       r.JID,
 			AttrTokCreatedAt: r.CreatedAt,
-			attrTokKind:      RouteTokenKindRoute,
+			AttrTokKind:      RouteTokenKindRoute,
 		}
 		SetAttr(attrs, AttrTokOwnerFolder, r.OwnerFolder)
-		SetAttr(attrs, attrTokTargetFolder, r.TargetFolder)
+		SetAttr(attrs, AttrTokTargetFolder, r.TargetFolder)
 		SetAttr(attrs, attrTokContext, r.Context)
 		writes = append(writes, objstore.Write{
 			Op: objstore.Put, Entity: RouteTokens,
@@ -416,7 +404,7 @@ func (s *Store) ImportRouteTokens(ctx context.Context, rows []ArchiveRouteTokenR
 // CountRouteTokens counts EVERY item, kind='route' and kind='pair' alike: the
 // proven-empty-target gate (SECURITY.md (2)) wants a
 // genuinely fresh table, not merely zero route-kind rows.
-func (s *Store) CountRouteTokens(ctx context.Context) (int, error) {
+func CountRouteTokens(ctx context.Context, s *Store) (int, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: RouteTokens, Partition: OwnerRoutd})
 	if err != nil {
 		return 0, err
@@ -432,7 +420,7 @@ func (s *Store) CountRouteTokens(ctx context.Context) (int, error) {
 // render through routeTokenPut. target is the folder the token DELIVERS to:
 // the JID grammar cannot recover it once a suffix is present (ROUTING.md), so
 // the mint is the only place it is known.
-func (s *Store) MintRouteTokenInto(ctx context.Context, ws *WriteSet, jid, ownerFolder,
+func MintRouteTokenInto(ctx context.Context, s *Store, ws *WriteSet, jid, ownerFolder,
 	targetFolder, linkContext string) (string, error) {
 	if jid == "" {
 		return "", errors.New("route token: jid required")
@@ -462,7 +450,7 @@ func (s *Store) MintRouteTokenInto(ctx context.Context, ws *WriteSet, jid, owner
 // an audit row saying the jid was revoked. Past objstore.MaxBatchActions the
 // batch is refused naming the count, a loud answer; the largest live instance
 // holds 43 route tokens over 27 jids (2026-09-07).
-func (s *Store) RevokeRouteTokenInto(ctx context.Context, ws *WriteSet,
+func RevokeRouteTokenInto(ctx context.Context, s *Store, ws *WriteSet,
 	jid, ownerFolder string) (bool, error) {
 	items, err := routeTokensOfKind(ctx, s.Obj(), RouteTokenKindRoute)
 	if err != nil {

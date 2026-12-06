@@ -94,7 +94,7 @@ func main() {
 	// would report an empty page as a product bug.
 	rst := store.NewOver(rdb.Obj())
 
-	if _, err := rst.PutRouteRow(core.Route{
+	if _, err := store.PutRouteRow(rst, core.Route{
 		Seq: 0, Match: "chat_jid=telegram:user/seed", Target: "inbox",
 	}); err != nil {
 		log.Fatalf("seed: insert route: %v", err)
@@ -130,7 +130,7 @@ func main() {
 	// through the import path rather than minting a token nothing reads back:
 	// the page lists and revokes by owner folder, and InsertRouteToken would add
 	// an audit row this fixture never had.
-	if _, err := rst.ImportRouteTokens(context.Background(), []store.ArchiveRouteTokenRow{{
+	if _, err := store.ImportRouteTokens(context.Background(), rst, []store.ArchiveRouteTokenRow{{
 		TokenHash:   "seed-token-hash-32-bytes-padding",
 		JID:         "web:inbox",
 		OwnerFolder: "inbox",

@@ -24,6 +24,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -133,7 +134,7 @@ func TestInboundDispatchAuthorizedWithValidToken(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 
@@ -175,7 +176,7 @@ func TestInboundDispatchDeniedMissingScope(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 
@@ -225,7 +226,7 @@ func TestInboundDispatchIngressFolderNotBound(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 

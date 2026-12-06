@@ -76,7 +76,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		}
 		var targetFolder string
 		if strings.Contains(targetJid, ":") {
-			targetFolder = s.db.DefaultFolderForJID(targetJid)
+			targetFolder = store.DefaultFolderForJID(s.db.Store, targetJid)
 		} else if s.db.GroupExists(targetJid) {
 			targetFolder = targetJid
 		}

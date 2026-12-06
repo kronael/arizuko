@@ -120,7 +120,7 @@ func countMessages(t *testing.T, s *store.Store, chatJID string) int {
 
 func countTokens(t *testing.T, s *store.Store) int {
 	t.Helper()
-	n, err := s.CountRouteTokens(context.Background())
+	n, err := store.CountRouteTokens(context.Background(), s)
 	if err != nil {
 		t.Fatalf("CountRouteTokens: %v", err)
 	}

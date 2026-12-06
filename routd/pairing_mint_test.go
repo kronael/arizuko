@@ -33,7 +33,7 @@ func pairingFixture(t *testing.T, folder, match string) (*DB, string) {
 		t.Fatal(err)
 	}
 	if match != "" {
-		if _, err := db.PutRouteRow(core.Route{Match: match, Target: folder}); err != nil {
+		if _, err := store.PutRouteRow(db.Store, core.Route{Match: match, Target: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -103,7 +103,7 @@ func TestPairingMint_ForeignJIDRefused(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "rival"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Match: "room=user/99", Target: "rival"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "room=user/99", Target: "rival"}); err != nil {
 		t.Fatal(err)
 	}
 	seedPairingInbound(t, db, "telegram:user/99", "telegram:user/99")
@@ -159,7 +159,7 @@ func TestPairingMint_DefaultDeny(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "https://x.test")
@@ -191,7 +191,7 @@ func TestIssuedURLsCarrySchemeForBareWebHost(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	grantMCPTools(t, db, "hq", "issue_pairing_link", "issue_chat_link", "issue_webhook")
@@ -255,7 +255,7 @@ func TestPairingMintDiscordChatBindsExplicitSender(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "rival"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Match: "room=dm/100", Target: "rival"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "room=dm/100", Target: "rival"}); err != nil {
 		t.Fatal(err)
 	}
 	const sender = "discord:user/newest"
@@ -310,7 +310,7 @@ func TestPairingMintDiscordChatBindsExplicitSender(t *testing.T) {
 
 func TestPairingMintRequiresInboundSender(t *testing.T) {
 	db, sock := pairingFixture(t, "hq", "room=dm/200")
-	if _, err := db.PutRouteRow(core.Route{Match: "room=user/999", Target: "hq"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Match: "room=user/999", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, sender := range []string{"discord:dm/200", "discord:user/999"} {

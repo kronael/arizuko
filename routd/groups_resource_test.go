@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -113,7 +114,7 @@ func TestGroupsMCP_RegisterCreatesChild(t *testing.T) {
 	if !db.GroupExists("world/team/child") {
 		t.Fatal("group row not persisted")
 	}
-	routes, _ := db.RouteTable()
+	routes, _ := store.RouteTable(db.Store)
 	var found bool
 	for _, r := range routes {
 		if r.Match == "platform=telegram room=900" && r.Target == "world/team/child" {

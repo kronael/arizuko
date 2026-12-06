@@ -226,7 +226,7 @@ type MessageOptions struct {
 
 func AppendMessageWith(ctx context.Context, s *store.Store, m core.Message, status string, options MessageOptions) (core.Message, error) {
 	if !m.BotMsg && !options.hasRoutes {
-		routes, err := s.RouteTable()
+		routes, err := store.RouteTable(s)
 		if err != nil {
 			return m, err
 		}

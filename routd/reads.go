@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -39,7 +40,7 @@ func (d *DB) MessagesByThread(jid, topic, before string, limit int) ([]core.Mess
 // JIDRoutedToFolder reports whether jid's default route target is folder or a
 // descendant of it.
 func (d *DB) JIDRoutedToFolder(jid, folder string) bool {
-	target := d.DefaultFolderForJID(jid)
+	target := store.DefaultFolderForJID(d.Store, jid)
 	if target == "" {
 		return false
 	}
@@ -50,7 +51,7 @@ func (d *DB) JIDRoutedToFolder(jid, folder string) bool {
 // of any route matching jid with the verb predicate ignored — what lets a
 // mention-only sub-folder agent reply.
 func (d *DB) JIDRoutableToFolder(jid, folder string) bool {
-	routes, err := d.RouteTable()
+	routes, err := store.RouteTable(d.Store)
 	if err != nil {
 		return false
 	}
@@ -74,7 +75,7 @@ var ErrNoRoute = errors.New("routd: no such route")
 // store error (500) — callers MUST distinguish them with errors.Is, and
 // store.ErrRouteIDAmbiguous is a third answer they owe a 409.
 func (d *DB) GetRoute(id int64) (core.Route, error) {
-	r, ok, err := d.RouteByID(id)
+	r, ok, err := store.RouteByID(d.Store, id)
 	if err != nil {
 		return core.Route{}, err
 	}
@@ -110,7 +111,7 @@ func (d *DB) ErroredChats(folder string, isRoot bool) ([]ipc.ErroredChat, error)
 	}
 	var out []ipc.ErroredChat
 	for _, jid := range jids {
-		ec := ipc.ErroredChat{ChatJID: jid, RoutedTo: d.DefaultFolderForJID(jid)}
+		ec := ipc.ErroredChat{ChatJID: jid, RoutedTo: store.DefaultFolderForJID(d.Store, jid)}
 		if !isRoot && ec.RoutedTo != folder && !strings.HasPrefix(ec.RoutedTo, folder+"/") {
 			continue
 		}

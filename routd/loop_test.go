@@ -399,7 +399,7 @@ func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
 	// A token whose mint recorded no target: the shape every row carried before
 	// the mint started recording one, and the shape the JID grammar has to answer
 	// for.
-	if err := db.InsertRouteToken(store.GenRouteToken(), store.RouteToken{
+	if err := store.InsertRouteToken(db.Store, store.GenRouteToken(), store.RouteToken{
 		JID: "hook:acme/github", OwnerFolder: "acme",
 	}); err != nil {
 		t.Fatalf("seed a token with no recorded target: %v", err)
@@ -521,11 +521,11 @@ func TestSweepChatsGatesCurrentChat(t *testing.T) {
 // doSetRoutes replaces the whole route table through
 // store.ReplaceFolderRoutesInto, the writer the routes resource uses. routd.DB's
 // SetRoutes twin had no production caller and is gone (BUGS L14).
-func doSetRoutes(t *testing.T, db *DB, routes []core.Route) {
+func doSetRoutes(t *testing.T, db *DB, rows []core.Route) {
 	t.Helper()
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	if err := db.ReplaceFolderRoutesInto(ctx, ws, "", routes, "test", "test"); err != nil {
+	if err := store.ReplaceFolderRoutesInto(ctx, db.Store, ws, "", rows, "test", "test"); err != nil {
 		t.Fatalf("set routes: %v", err)
 	}
 	if err := db.Apply(ctx, ws); err != nil {

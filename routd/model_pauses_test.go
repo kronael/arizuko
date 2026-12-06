@@ -132,7 +132,7 @@ func processPauseChat(t *testing.T, l *Loop, jid string) {
 
 func pauseChatInFolder(t *testing.T, db *DB, jid, folder string) {
 	t.Helper()
-	if err := db.InsertRouteToken("pause-"+jid, store.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder}); err != nil {
+	if err := store.InsertRouteToken(db.Store, "pause-"+jid, store.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder}); err != nil {
 		t.Fatal(err)
 	}
 }

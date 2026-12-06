@@ -185,7 +185,7 @@ func TestFeature_Secrets(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "vault"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "platform=slack", Target: "vault"}); err != nil {
+		if _, err := store.PutRouteRow(f.routdDB.Store, core.Route{Match: "platform=slack", Target: "vault"}); err != nil {
 			t.Fatal(err)
 		}
 		// A folder capability credential, a user capability credential, and the

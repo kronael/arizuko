@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -155,7 +156,7 @@ func (s *Server) handleRoutingResolve(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, apiv1.RoutingResolveResponse{Routed: s.db.JIDRoutedToFolder(jid, folder)})
 		return
 	}
-	writeJSON(w, 200, apiv1.RoutingResolveResponse{Folder: s.db.DefaultFolderForJID(jid)})
+	writeJSON(w, 200, apiv1.RoutingResolveResponse{Folder: store.DefaultFolderForJID(s.db.Store, jid)})
 }
 
 func (s *Server) handleErroredChats(w http.ResponseWriter, r *http.Request) {

@@ -40,7 +40,7 @@ func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
 	case RoutdWork:
 		return []objstore.Key{objstore.DueIndexKey("routd_work/"+it.Key.Partition, it.Attrs["due"], entity, it.Key)}
 	case RouteTokens:
-		if it.Attrs[attrTokKind] == RouteTokenKindRoute && it.Attrs[attrTokTargetFolder] != "" {
+		if it.Attrs[AttrTokKind] == RouteTokenKindRoute && it.Attrs[AttrTokTargetFolder] != "" {
 			return []objstore.Key{{Partition: IndexPartition("route_tokens/jid", it.Attrs[AttrTokJID]), Sort: it.Key.Sort}}
 		}
 		return nil

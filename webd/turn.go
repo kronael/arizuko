@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -149,7 +150,7 @@ func (s *server) activeProgressEvent(chatJID, topic, msg string) bool {
 func (s *server) authorizeTurn(w http.ResponseWriter, r *http.Request) (folder, chatJID, turnID string) {
 	token := r.PathValue("token")
 	turnID = r.PathValue("id")
-	row, ok := s.stRoutd.LookupRouteToken(token)
+	row, ok := store.LookupRouteToken(s.stRoutd, token)
 	if !ok {
 		http.Error(w, "not found", http.StatusNotFound)
 		return "", "", ""

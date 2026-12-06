@@ -49,7 +49,7 @@ func anonSender(r *http.Request) string {
 // is lost in a queue instead of being rejected (BUGS L5). The caller still gets a
 // plain 404; the operator gets the reason.
 func (s *server) lookupRouteToken(w http.ResponseWriter, r *http.Request, token string) (store.RouteToken, bool) {
-	row, ok := s.stRoutd.LookupRouteToken(token)
+	row, ok := store.LookupRouteToken(s.stRoutd, token)
 	if !ok {
 		slog.Warn("route token not found",
 			"path", r.URL.Path, "token_hash", chanlib.ShortHash(token))

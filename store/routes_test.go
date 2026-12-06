@@ -24,7 +24,7 @@ func TestAddRoute_RejectsWebJIDPredicate(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s := openMem(t)
-			_, err := s.AddRoute(core.Route{Match: c.match, Target: "atlas/strengths"})
+			_, err := AddRoute(s, core.Route{Match: c.match, Target: "atlas/strengths"})
 			if !errors.Is(err, ErrWebJIDRouted) {
 				t.Errorf("AddRoute(%q) err = %v, want ErrWebJIDRouted", c.match, err)
 			}
@@ -34,11 +34,11 @@ func TestAddRoute_RejectsWebJIDPredicate(t *testing.T) {
 
 func TestUpdateRoute_RejectsWebJIDPredicate(t *testing.T) {
 	s := openMem(t)
-	id, err := s.AddRoute(core.Route{Match: "chat_jid=telegram:1", Target: "alpha"})
+	id, err := AddRoute(s, core.Route{Match: "chat_jid=telegram:1", Target: "alpha"})
 	if err != nil {
 		t.Fatalf("AddRoute: %v", err)
 	}
-	_, err = s.UpdateRoute(id, core.Route{Match: "chat_jid=web:alpha", Target: "alpha"}, "")
+	_, err = UpdateRoute(s, id, core.Route{Match: "chat_jid=web:alpha", Target: "alpha"}, "")
 	if !errors.Is(err, ErrWebJIDRouted) {
 		t.Errorf("UpdateRoute(web jid) err = %v, want ErrWebJIDRouted", err)
 	}
@@ -47,7 +47,7 @@ func TestUpdateRoute_RejectsWebJIDPredicate(t *testing.T) {
 // An update that matches no row is not a mutation: no rows, no audit row.
 func TestUpdateRoute_MissingIDRecordsNothing(t *testing.T) {
 	s := openMem(t)
-	n, err := s.UpdateRoute(404, core.Route{Match: "chat_jid=telegram:1", Target: "alpha"}, "")
+	n, err := UpdateRoute(s, 404, core.Route{Match: "chat_jid=telegram:1", Target: "alpha"}, "")
 	if err != nil || n != 0 {
 		t.Fatalf("UpdateRoute(missing) = %d, %v; want 0, nil", n, err)
 	}
@@ -62,11 +62,11 @@ func TestUpdateRoute_MissingIDRecordsNothing(t *testing.T) {
 func TestAddRoute_DuplicateCreatesNothingAndRecordsNothing(t *testing.T) {
 	s := openMem(t)
 	r := core.Route{Match: "chat_jid=telegram:1", Target: "alpha"}
-	first, err := s.AddRoute(r)
+	first, err := AddRoute(s, r)
 	if err != nil {
 		t.Fatalf("AddRoute: %v", err)
 	}
-	again, err := s.AddRoute(r)
+	again, err := AddRoute(s, r)
 	if err != nil {
 		t.Fatalf("AddRoute(duplicate): %v", err)
 	}
@@ -91,7 +91,7 @@ func TestAddRoute_AllowsNonWebJID(t *testing.T) {
 	for _, m := range cases {
 		t.Run(m, func(t *testing.T) {
 			s := openMem(t)
-			if _, err := s.AddRoute(core.Route{Match: m, Target: "alpha"}); err != nil {
+			if _, err := AddRoute(s, core.Route{Match: m, Target: "alpha"}); err != nil {
 				t.Errorf("AddRoute(%q) err = %v, want nil", m, err)
 			}
 		})
@@ -125,7 +125,7 @@ func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
 		}
 	}
 
-	if _, err := s.DeleteRoute(37, ""); err == nil {
+	if _, err := DeleteRoute(s, 37, ""); err == nil {
 		t.Fatal("a duplicate id must be refused: deleting the first match destroys an arbitrary rule")
 	} else if !strings.Contains(err.Error(), "names two rules") {
 		t.Errorf("the refusal must say the id is ambiguous, got: %v", err)
@@ -155,12 +155,12 @@ func TestAddRoute_NeverMintsAnIDARuleAlreadyHolds(t *testing.T) {
 		{ID: 1, Seq: 0, Target: "main/main", Match: "room=group/1"},
 		{ID: 2, Seq: 0, Target: "main/main?observe", Match: "room=group/1"},
 	} {
-		if _, err := s.PutRouteRow(r); err != nil {
+		if _, err := PutRouteRow(s, r); err != nil {
 			t.Fatalf("seed %q: %v", r.Target, err)
 		}
 	}
 
-	id, err := s.AddRoute(core.Route{Seq: 0, Target: "main/other", Match: "room=group/2"})
+	id, err := AddRoute(s, core.Route{Seq: 0, Target: "main/other", Match: "room=group/2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestAddRoute_NeverMintsAnIDARuleAlreadyHolds(t *testing.T) {
 
 	// The rule the mint just wrote is addressable. This is the assertion the old
 	// code failed: it wrote a rule nothing could delete.
-	if _, ok, err := s.RouteByID(id); err != nil || !ok {
+	if _, ok, err := RouteByID(s, id); err != nil || !ok {
 		t.Fatalf("RouteByID(%d) = ok %v, err %v; the minted rule must be addressable", id, ok, err)
 	}
 }
@@ -181,7 +181,7 @@ func TestAddRoute_NeverMintsAnIDARuleAlreadyHolds(t *testing.T) {
 // replaced folder holds ids the counter does not know about.
 func TestReplaceFolderRoutes_MintsAroundHeldIDs(t *testing.T) {
 	s := openMem(t)
-	if _, err := s.PutRouteRow(core.Route{ID: 1, Seq: 0, Target: "other/keep", Match: "room=group/9"}); err != nil {
+	if _, err := PutRouteRow(s, core.Route{ID: 1, Seq: 0, Target: "other/keep", Match: "room=group/9"}); err != nil {
 		t.Fatal(err)
 	}
 	ws := &WriteSet{}
@@ -189,13 +189,13 @@ func TestReplaceFolderRoutes_MintsAroundHeldIDs(t *testing.T) {
 		{Seq: 0, Target: "main/main", Match: "room=group/1"},
 		{Seq: 0, Target: "main/main?observe", Match: "room=group/1"},
 	}
-	if err := s.ReplaceFolderRoutesInto(t.Context(), ws, "main", set, "test", "test"); err != nil {
+	if err := ReplaceFolderRoutesInto(t.Context(), s, ws, "main", set, "test", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Apply(t.Context(), ws); err != nil {
 		t.Fatal(err)
 	}
-	table, err := s.RouteTable()
+	table, err := RouteTable(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,11 +217,11 @@ func TestReplaceFolderRoutes_MintsAroundHeldIDs(t *testing.T) {
 func TestRouteTableReadsEqualSeqInIdOrder(t *testing.T) {
 	s := openEntities(t)
 	for _, target := range []string{"zeta", "alpha"} {
-		if _, err := s.PutRouteRow(core.Route{Seq: 0, Target: target, Match: "platform=slack"}); err != nil {
+		if _, err := PutRouteRow(s, core.Route{Seq: 0, Target: target, Match: "platform=slack"}); err != nil {
 			t.Fatalf("write the rule for %s: %v", target, err)
 		}
 	}
-	rs, err := s.RouteTable()
+	rs, err := RouteTable(s)
 	if err != nil {
 		t.Fatalf("read the route table: %v", err)
 	}

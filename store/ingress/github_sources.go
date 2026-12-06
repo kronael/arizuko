@@ -174,16 +174,16 @@ func AddGitHubSourceInto(ctx context.Context, s *store.Store, ws *store.WriteSet
 	if src.OwnerFolder == "" || target == "" {
 		return "", errors.New("owner_folder and target required")
 	}
-	routes, err := GitHubSourceRoutes(src.Source, target)
+	rows, err := GitHubSourceRoutes(src.Source, target)
 	if err != nil {
 		return "", err
 	}
-	ids, err := s.MintRouteIDs(ctx, len(routes))
+	ids, err := store.MintRouteIDs(ctx, s, len(rows))
 	if err != nil {
 		return "", err
 	}
-	for i := range routes {
-		routes[i].ID = ids[i]
+	for i := range rows {
+		rows[i].ID = ids[i]
 	}
 	routeIDs, err := json.Marshal(ids)
 	if err != nil {
@@ -217,7 +217,7 @@ func AddGitHubSourceInto(ctx context.Context, s *store.Store, ws *store.WriteSet
 	}); err != nil {
 		return "", err
 	}
-	for _, r := range routes {
+	for _, r := range rows {
 		w, werr := store.RouteCreateWrite(r, "", "")
 		if werr != nil {
 			return "", werr
@@ -264,21 +264,21 @@ func removeGitHubSourceInto(ctx context.Context, s *store.Store, ws *store.Write
 	if err := json.Unmarshal([]byte(it.Attrs[attrGHRouteIDs]), &ids); err != nil {
 		return false, fmt.Errorf("github source %q has no route identities; remove its routes and source manually", key)
 	}
-	routes, err := GitHubSourceRoutes(key, target)
+	rows, err := GitHubSourceRoutes(key, target)
 	if err != nil {
 		return false, err
 	}
-	if len(ids) != len(routes) {
+	if len(ids) != len(rows) {
 		return false, fmt.Errorf("github source %q has invalid route identities; remove its routes and source manually", key)
 	}
-	for i := range routes {
+	for i := range rows {
 		if ids[i] <= 0 {
 			return false, fmt.Errorf("github source %q has invalid route identities; remove its routes and source manually", key)
 		}
-		routes[i].ID = ids[i]
+		rows[i].ID = ids[i]
 	}
 	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.GitHubSources, Key: it.Key})
-	if err := deleteRoutesMatchingInto(ctx, s, ws, routes); err != nil {
+	if err := deleteRoutesMatchingInto(ctx, s, ws, rows); err != nil {
 		return false, err
 	}
 	return true, nil

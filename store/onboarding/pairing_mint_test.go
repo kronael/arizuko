@@ -96,10 +96,10 @@ func TestIssuePairingLink_NullOwnerStaysHiddenFromDelivery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.LookupRouteToken(raw); ok {
+	if _, ok := store.LookupRouteToken(s, raw); ok {
 		t.Error("an owner-less pairing resolved as a delivery bearer")
 	}
-	if got := s.ListRouteTokens(""); len(got) != 0 {
+	if got := store.ListRouteTokens(s, ""); len(got) != 0 {
 		t.Errorf(`ListRouteTokens("") returned %+v; a NULL owner must match no folder`, got)
 	}
 }
@@ -116,7 +116,7 @@ func TestIssuePairingLink_RejectsEmptyJID(t *testing.T) {
 	if _, err := IssuePairingLink(context.Background(), s, "", "acme"); err == nil {
 		t.Fatal("minting a pairing for no jid must fail")
 	}
-	n, err := s.CountRouteTokens(context.Background())
+	n, err := store.CountRouteTokens(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}

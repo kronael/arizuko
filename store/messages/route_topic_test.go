@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -23,7 +24,7 @@ func TestRouteTopicUsesNativeThreadBeforeSticky(t *testing.T) {
 			if err := s.SetStickyTopic("slack:channel", "sticky"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.PutRouteRow(core.Route{Match: "platform=slack", Target: tc.target}); err != nil {
+			if _, err := store.PutRouteRow(s, core.Route{Match: "platform=slack", Target: tc.target}); err != nil {
 				t.Fatal(err)
 			}
 			m, err := AppendMessage(s, core.Message{ID: "in", ChatJID: "slack:channel", Sender: "user", Topic: tc.native, Timestamp: time.Now()})

@@ -119,7 +119,7 @@ func TestRouteTokenMint_NotInCockpit(t *testing.T) {
 	if w.Code == http.StatusOK {
 		t.Fatalf("POST /dash/tokens/{folder}/ returned 200 — the mint route is back")
 	}
-	n, err := d.routdStore().CountRouteTokens(t.Context())
+	n, err := store.CountRouteTokens(t.Context(), d.routdStore())
 	if err != nil {
 		t.Fatalf("count the route tokens: %v", err)
 	}

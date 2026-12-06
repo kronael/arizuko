@@ -93,7 +93,7 @@ func TestFeature_ForkContinuity(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
+		if _, err := store.PutRouteRow(f.routdDB.Store, core.Route{Match: "", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 
@@ -173,7 +173,7 @@ func TestFeature_ForkContinuity(t *testing.T) {
 		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
+		if _, err := store.PutRouteRow(f.routdDB.Store, core.Route{Match: "", Target: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 

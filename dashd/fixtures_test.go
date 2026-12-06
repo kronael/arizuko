@@ -116,7 +116,7 @@ func seedScheduledTask(t *testing.T, h objstore.Store, task core.Task) {
 // the handle every route handler is addressed by.
 func seedRoute(t *testing.T, h objstore.Store, r core.Route) int64 {
 	t.Helper()
-	id, err := store.NewOver(h).PutRouteRow(r)
+	id, err := store.PutRouteRow(store.NewOver(h), r)
 	if err != nil {
 		t.Fatalf("seed route %d %s -> %s: %v", r.Seq, r.Match, r.Target, err)
 	}
@@ -131,7 +131,7 @@ func seedRouteToken(t *testing.T, h objstore.Store, tok store.RouteToken) {
 	if tok.CreatedAt.IsZero() {
 		tok.CreatedAt = time.Now().UTC()
 	}
-	if err := store.NewOver(h).InsertRouteToken("raw-"+tok.JID, tok); err != nil {
+	if err := store.InsertRouteToken(store.NewOver(h), "raw-"+tok.JID, tok); err != nil {
 		t.Fatalf("seed route token %s: %v", tok.JID, err)
 	}
 }
@@ -156,7 +156,7 @@ func countGrants(t *testing.T, h objstore.Store, principal, action string) int {
 // router resolves.
 func countRoutes(t *testing.T, h objstore.Store, match func(core.Route) bool) int {
 	t.Helper()
-	routes, err := store.NewOver(h).RouteTable()
+	routes, err := store.RouteTable(store.NewOver(h))
 	if err != nil {
 		t.Fatalf("read the route table: %v", err)
 	}
@@ -185,7 +185,7 @@ func countTasks(t *testing.T, h objstore.Store, match func(core.Task) bool) int 
 func countRouteTokens(t *testing.T, h objstore.Store, folder string, match func(store.RouteToken) bool) int {
 	t.Helper()
 	n := 0
-	for _, tok := range store.NewOver(h).ListRouteTokens(folder) {
+	for _, tok := range store.ListRouteTokens(store.NewOver(h), folder) {
 		if match(tok) {
 			n++
 		}

@@ -121,7 +121,7 @@ func TestApply_FullRebuild(t *testing.T) {
 	// through routes' own writer, which is where a rule an operator did not
 	// declare actually comes from — add_route, a package install, a seed.
 	r := resreg.Lookup("routes")
-	if _, err := st.PutRouteRow(core.Route{
+	if _, err := store.PutRouteRow(st, core.Route{
 		Seq: 99, Match: "stale", Target: "atlas",
 	}); err != nil {
 		t.Fatal(err)

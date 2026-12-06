@@ -71,7 +71,7 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 		if id == 0 {
 			return false, resreg.Errorf(http.StatusBadRequest, "id required")
 		}
-		route, found, version, err := s.db.RouteByIDVersion(id)
+		route, found, version, err := store.RouteByIDVersion(s.db.Store, id)
 		if err == nil && !found {
 			return false, resreg.Errorf(http.StatusNotFound, "route not found: %d", id)
 		}
@@ -84,21 +84,21 @@ func (s *Server) routesNeedGitHubOperator(x resreg.Execution) (bool, error) {
 		x.Writes.Prove(version)
 		return router.HasGitHubIngress(route.Match), nil
 	case routesActionSet:
-		var routes []core.Route
-		if err := json.Unmarshal([]byte(argJSONString(x.Args, "routes")), &routes); err != nil {
+		var rows []core.Route
+		if err := json.Unmarshal([]byte(argJSONString(x.Args, "routes")), &rows); err != nil {
 			return false, resreg.Errorf(http.StatusBadRequest, "invalid routes json: %v", err)
 		}
 		var existing []core.Route
 		version, err := objstore.ReadConsistent(context.Background(), s.db.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			existing, err = s.db.RouteTable()
+			existing, err = store.RouteTable(s.db.Store)
 			return err
 		})
 		if err != nil {
 			return false, resreg.Errorf(http.StatusInternalServerError, "store_error")
 		}
 		x.Writes.Prove(version)
-		for _, route := range routes {
+		for _, route := range rows {
 			if router.HasGitHubIngress(route.Match) {
 				return true, nil
 			}
@@ -119,17 +119,17 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 	folder := x.Caller.Folder
 	switch x.Action {
 	case resreg.ActionList:
-		routes, err := s.db.RouteTable()
+		rows, err := store.RouteTable(s.db.Store)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "store_error")
 		}
 		if x.Surface != audit.SurfaceREST {
-			return map[string]any{"routes": router.Describe(routes)}, nil
+			return map[string]any{"routes": router.Describe(rows)}, nil
 		}
 		// Operator (REST): scoped to the caller's subtree. The leak guard keys
 		// on the EMPTY folder claim (root / service token), never on folder
 		// depth; shadowed_by is computed over the full table first.
-		views := router.Describe(routes)
+		views := router.Describe(rows)
 		out := make([]router.RouteView, 0, len(views))
 		for _, v := range views {
 			if routeTargetOwned(folder, v.Target) {
@@ -156,8 +156,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		raced := resreg.Errorf(http.StatusConflict,
 			"route seq=%d target=%q match=%q was created under this call; ask again for its id",
 			route.Seq, route.Target, route.Match)
-		rid, err := s.db.PutRouteInto(ctx, x.Writes, route, x.Caller.Sub,
-			resources.RoutesMCPNames[routesActionAdd], raced)
+		rid, err := store.PutRouteInto(ctx, s.db.Store, x.Writes, route, x.Caller.Sub, resources.RoutesMCPNames[routesActionAdd], raced)
 		if errors.Is(err, store.ErrWebJIDRouted) {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
@@ -173,15 +172,15 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		if err := contain(x.Caller, routesActionSet, folder); err != nil {
 			return nil, err
 		}
-		var routes []core.Route
-		if err := json.Unmarshal([]byte(argJSONString(x.Args, "routes")), &routes); err != nil {
+		var rows []core.Route
+		if err := json.Unmarshal([]byte(argJSONString(x.Args, "routes")), &rows); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "invalid routes json: %v", err)
 		}
 		// Every target must be the own folder or a descendant. Skipped for the
 		// empty folder (root via REST), which replaces the whole table; the agent
 		// socket folder is never empty.
 		if folder != "" {
-			for _, r := range routes {
+			for _, r := range rows {
 				if !routeTargetWithin(r.Target, folder) {
 					return nil, resreg.Errorf(http.StatusForbidden, "route target outside own folder: %s", r.Target)
 				}
@@ -189,7 +188,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		}
 		// Invariant 2: if the live table holds a seq-0 route at this folder, the
 		// replacement must keep one.
-		existing, err := s.db.RouteTable()
+		existing, err := store.RouteTable(s.db.Store)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -202,7 +201,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		}
 		if hadDefault {
 			keepsDefault := false
-			for _, r := range routes {
+			for _, r := range rows {
 				if isSelfDefault(r, folder) {
 					keepsDefault = true
 					break
@@ -212,15 +211,14 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 				return nil, resreg.Errorf(http.StatusForbidden, "cannot delete own default route")
 			}
 		}
-		if err := s.db.ReplaceFolderRoutesInto(ctx, x.Writes, folder, routes,
-			x.Caller.Sub, resources.RoutesMCPNames[routesActionSet]); err != nil {
+		if err := store.ReplaceFolderRoutesInto(ctx, s.db.Store, x.Writes, folder, rows, x.Caller.Sub, resources.RoutesMCPNames[routesActionSet]); err != nil {
 			if errors.Is(err, store.ErrWebJIDRouted) {
 				return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 			}
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
-		slog.Info("routes set", "folder", folder, "count", len(routes))
-		return map[string]any{"updated": true, "count": len(routes)}, nil
+		slog.Info("routes set", "folder", folder, "count", len(rows))
+		return map[string]any{"updated": true, "count": len(rows)}, nil
 
 	case routesActionDelete:
 		rid := x.Args.Int("id")
@@ -250,7 +248,7 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 			return nil, err
 		}
 		notFound := resreg.Errorf(http.StatusNotFound, "route not found: %d", rid)
-		gone, err := s.db.DeleteRouteInto(ctx, x.Writes, rid, notFound)
+		gone, err := store.DeleteRouteInto(ctx, s.db.Store, x.Writes, rid, notFound)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

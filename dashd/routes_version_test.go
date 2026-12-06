@@ -59,7 +59,7 @@ func TestRouteMutationRejectsReassignment(t *testing.T) {
 				}
 				d.routd = &routeSlip{Store: raw, entity: entity, count: count, at: func() {
 					fired = true
-					_, mutationErr = store.NewOver(raw).UpdateRoute(id, operator, "")
+					_, mutationErr = store.UpdateRoute(store.NewOver(raw), id, operator, "")
 				}}
 				path := "/dash/routes/" + strconv.FormatInt(id, 10)
 				form := url.Values{"seq": {"1"}, "match": {"platform=slack"}, "target": {"mallory"}}.Encode()
@@ -70,11 +70,11 @@ func TestRouteMutationRejectsReassignment(t *testing.T) {
 				}
 				w := httptest.NewRecorder()
 				newMux(d).ServeHTTP(w, adminReq(verb, path, form, "mallory@x"))
-				got, found, err := store.NewOver(raw).RouteByID(id)
+				got, found, err := store.RouteByID(store.NewOver(raw), id)
 				if !fired || mutationErr != nil || err != nil || !found || !reflect.DeepEqual(got, operator) || w.Code != http.StatusConflict {
 					t.Fatalf("fired=%v mutation=%v status=%d route=%+v found=%v err=%v", fired, mutationErr, w.Code, got, found, err)
 				}
-				all, err := store.NewOver(raw).RouteTable()
+				all, err := store.RouteTable(store.NewOver(raw))
 				if err != nil || len(all) != 1 || !reflect.DeepEqual(all[0], operator) {
 					t.Fatalf("routes=%+v err=%v", all, err)
 				}

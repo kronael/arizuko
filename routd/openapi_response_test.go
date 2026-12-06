@@ -26,6 +26,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg/resregtest"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -39,7 +40,7 @@ func documentedBodyFixture(t *testing.T) *http.ServeMux {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "hq"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	next := time.Now().Add(time.Hour)

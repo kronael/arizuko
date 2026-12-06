@@ -63,7 +63,7 @@ func TestRoutesMCP_SetStampsEveryReplacedRow(t *testing.T) {
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", routeToolNames...)
 	// An unstamped rule, written the way every live instance's rows were.
-	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "platform=old", Target: "hq"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "platform=old", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	sock := serveRoutesMCP(t, db, "hq", "folder:hq")
@@ -113,7 +113,7 @@ func TestRESTRouteStampsAttribution(t *testing.T) {
 // this model has — and that must not be mistaken for an actor.
 func TestUnattributedRoutesCarryNoActor(t *testing.T) {
 	db := memDB(t)
-	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "platform=legacy", Target: "hq"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 0, Match: "platform=legacy", Target: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	items, err := db.Obj().Query(context.Background(), objstore.Query{

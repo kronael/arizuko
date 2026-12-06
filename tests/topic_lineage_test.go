@@ -72,7 +72,7 @@ func newMCPHarness(t *testing.T, folder string) *mcpHarness {
 	}
 	db := ipc.StoreFns{
 		PutMessage:          func(m core.Message) error { return messages.PutMessage(s, m) },
-		DefaultFolderForJID: s.DefaultFolderForJID,
+		DefaultFolderForJID: func(jid string) string { return store.DefaultFolderForJID(s, jid) },
 		// 5/33-paths-roles: authz is auth.Authorize on the ACTUAL target scope. The harness folder is
 		// delegated admin over its OWN subtree (granted below), so it manages itself and
 		// descendants but nothing outside — the containment is the grant scope, not tier.

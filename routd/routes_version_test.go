@@ -50,7 +50,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 					if err := groups.PutGroupRow(db.Store, core.Group{Folder: "alice"}); err != nil {
 						t.Fatal(err)
 					}
-					id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "alice"})
+					id, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "alice"})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -72,7 +72,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 					}
 					db.setRaw(&routeVersionSlip{Store: raw, entity: entity, count: count, at: func() {
 						fired = true
-						_, mutationErr = store.NewOver(raw).UpdateRoute(id, operator, "")
+						_, mutationErr = store.UpdateRoute(store.NewOver(raw), id, operator, "")
 					}})
 					failure := false
 					if surface != "mcp" {
@@ -98,11 +98,11 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 						}
 						failure = strings.Contains(result, objstore.ErrScopeMoved.Error())
 					}
-					got, found, err := store.NewOver(raw).RouteByID(id)
+					got, found, err := store.RouteByID(store.NewOver(raw), id)
 					if !fired || mutationErr != nil || err != nil || !found || !reflect.DeepEqual(got, operator) || !failure {
 						t.Fatalf("fired=%v mutation=%v failure=%v route=%+v found=%v err=%v", fired, mutationErr, failure, got, found, err)
 					}
-					all, err := store.NewOver(raw).RouteTable()
+					all, err := store.RouteTable(store.NewOver(raw))
 					if err != nil || len(all) != 1 || !reflect.DeepEqual(all[0], operator) {
 						t.Fatalf("routes=%+v err=%v", all, err)
 					}

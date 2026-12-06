@@ -198,7 +198,7 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 	if err != nil {
 		return "", fmt.Errorf("export secrets: %w", err)
 	}
-	tokenRows, err := stores[resreg.SubsystemRoutd].ExportRouteTokens(ctx)
+	tokenRows, err := store.ExportRouteTokens(ctx, stores[resreg.SubsystemRoutd])
 	if err != nil {
 		return "", fmt.Errorf("export route_tokens: %w", err)
 	}
@@ -481,8 +481,8 @@ func applySecretsDoc(ctx context.Context, stores map[string]*store.Store, doc ar
 	fmt.Fprintf(report, "secrets: %d rows validated + imported\n", n)
 
 	if err := restoreGated(report, "route_tokens", len(doc.RouteTokens), force,
-		func() (int, error) { return routdSt.CountRouteTokens(ctx) },
-		func() (int, error) { return routdSt.ImportRouteTokens(ctx, doc.RouteTokens) }); err != nil {
+		func() (int, error) { return store.CountRouteTokens(ctx, routdSt) },
+		func() (int, error) { return store.ImportRouteTokens(ctx, routdSt, doc.RouteTokens) }); err != nil {
 		return err
 	}
 	if err := restoreGated(report, "invites", len(doc.Invites), force,

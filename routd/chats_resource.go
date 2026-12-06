@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/store"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 )
 
@@ -18,7 +19,7 @@ func (s *Server) chatsResource() resreg.Resource {
 		if jid == "" {
 			return "", nil, resreg.Errorf(http.StatusBadRequest, "jid required")
 		}
-		folder := s.db.DefaultFolderForJID(jid)
+		folder := store.DefaultFolderForJID(s.db.Store, jid)
 		if folder == "" {
 			return "", nil, resreg.Errorf(http.StatusNotFound, "no route for chat %s", jid)
 		}

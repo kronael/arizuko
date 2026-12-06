@@ -104,7 +104,7 @@ func tokenIssue(st *store.Store, args []string) {
 	raw := store.GenRouteToken()
 	rt := store.RouteToken{JID: jid, OwnerFolder: folder, TargetFolder: folder,
 		CreatedAt: time.Now(), Context: context}
-	if err := st.InsertRouteToken(raw, rt); err != nil {
+	if err := store.InsertRouteToken(st, raw, rt); err != nil {
 		die("Failed: insert token: %v", err)
 	}
 	auditCLI(st, "token issue", []string{kind, folder})
@@ -178,7 +178,7 @@ func mintBearer(folder, sub string, scopes []string, ttl time.Duration) (string,
 func tokenList(st *store.Store, args []string) {
 	args = need(args, 1, 1, "arizuko token [-i instance] list <folder>")
 	folder := args[0]
-	tokens := st.ListRouteTokens(folder)
+	tokens := store.ListRouteTokens(st, folder)
 	if len(tokens) == 0 {
 		fmt.Println("(no tokens)")
 		return
@@ -204,7 +204,7 @@ func tokenRevoke(st *store.Store, args []string) {
 	var folder string
 	if len(args) >= 2 {
 		folder = args[1]
-	} else if owner, ok := st.RouteTokenOwner(jid); ok {
+	} else if owner, ok := store.RouteTokenOwner(st, jid); ok {
 		folder = owner
 	} else {
 		die("Failed: no delivery token for JID %q", jid)
@@ -212,7 +212,7 @@ func tokenRevoke(st *store.Store, args []string) {
 	if folder == "" {
 		die("Failed: token for JID %q has no owner folder", jid)
 	}
-	revoked, err := st.RevokeRouteToken(jid, folder)
+	revoked, err := store.RevokeRouteToken(st, jid, folder)
 	if err != nil {
 		die("Failed: %v", err)
 	}

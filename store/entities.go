@@ -241,10 +241,10 @@ func ensureCounters(ctx context.Context, d Driver, owner string) error {
 	return nil
 }
 
-// nextNumber hands out the next value of one counter, or fails. It is the
+// NextNumber hands out the next value of one counter, or fails. It is the
 // AUTOINCREMENT of a single imperative write; the apply path mints from the
 // whole row set instead (resreg/entity.go mintNumbers).
-func (s *Store) nextNumber(ctx context.Context, owner, name string) (int, error) {
+func (s *Store) NextNumber(ctx context.Context, owner, name string) (int, error) {
 	n, committed, err := s.IncrementEntity(ctx, Counters,
 		objstore.Key{Partition: owner, Sort: name}, counterAttr, 1, nil, nil)
 	if err != nil {

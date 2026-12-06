@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
@@ -359,7 +360,7 @@ func (s *Server) ownsJID(tokenFolder, jid string) bool {
 	if tokenFolder == "" {
 		return true
 	}
-	target := s.db.DefaultFolderForJID(jid)
+	target := store.DefaultFolderForJID(s.db.Store, jid)
 	// No route row: read the folder the MINT recorded, never the JID grammar —
 	// `web:T/S` is byte-identical to a plain token at a folder named `T/S`
 	// (BUGS L4). The grammar is the last resort.

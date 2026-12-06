@@ -272,7 +272,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 		}
 	}
 	match := groupRouteMatch(jid)
-	if _, err := s.db.PutRouteRow(core.Route{Seq: 0, Match: match, Target: g.Folder}); err != nil {
+	if _, err := store.PutRouteRow(s.db.Store, core.Route{Seq: 0, Match: match, Target: g.Folder}); err != nil {
 		if !existed {
 			// A rollback that ALSO fails leaves the orphan this rollback exists
 			// to prevent, and the next register sees existed==true; the caller
@@ -542,8 +542,10 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		// The route CRUD tools live on the routes resreg seam. The read is
 		// scoped and propagates the error: unscoped let inspect see other
 		// groups' routes and hid a DB error as an empty list (BUGS A3).
-		ListRoutes:          s.db.ListRoutes,
-		DefaultFolderForJID: s.db.DefaultFolderForJID,
+		ListRoutes: func(folder string, isRoot bool) ([]core.Route, error) {
+			return store.ListRoutes(s.db.Store, folder, isRoot)
+		},
+		DefaultFolderForJID: func(jid string) string { return store.DefaultFolderForJID(s.db.Store, jid) },
 		RouteTokenTarget:    s.db.RouteTokenTarget,
 		JIDRoutedToFolder: func(jid, folder string) bool {
 			if folder == t.folder && jid != "" && jid == discordThreadJID(t.chatJID, t.topic) {

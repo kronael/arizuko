@@ -29,6 +29,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -58,7 +59,7 @@ func TestRoutesMCPGitHubOperator(t *testing.T) {
 func TestRoutesMCPGitHubReplacementDenied(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
-	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
+	id, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +88,7 @@ func TestRoutesMCPReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 	for _, folder := range []string{"alice", "bob"} {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	}
-	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=github", Target: "bob"})
+	id, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=github", Target: "bob"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +133,7 @@ func serveRoutesMCPElevated(t *testing.T, db *DB, folder string) string {
 // the test if none exists.
 func findRouteID(t *testing.T, db *DB, target string) int64 {
 	t.Helper()
-	rows, err := db.RouteTable()
+	rows, err := store.RouteTable(db.Store)
 	if err != nil {
 		t.Fatalf("Routes: %v", err)
 	}
@@ -163,7 +164,7 @@ func TestRoutesMCP_AddListDeleteOwn(t *testing.T) {
 	if !ok || int64(rid) == 0 {
 		t.Fatalf("add_route returned no id: %v", res)
 	}
-	if got, _ := db.RouteTable(); len(got) != 1 || got[0].Target != "hq" {
+	if got, _ := store.RouteTable(db.Store); len(got) != 1 || got[0].Target != "hq" {
 		t.Fatalf("route not persisted: %+v", got)
 	}
 
@@ -178,7 +179,7 @@ func TestRoutesMCP_AddListDeleteOwn(t *testing.T) {
 	if _, e := callToolOverSock(t, sock, "delete_route", map[string]any{"id": rid}); e != "" {
 		t.Fatalf("delete_route errored: %s", e)
 	}
-	if got, _ := db.RouteTable(); len(got) != 0 {
+	if got, _ := store.RouteTable(db.Store); len(got) != 0 {
 		t.Fatalf("route still present after delete: %+v", got)
 	}
 }
@@ -205,7 +206,7 @@ func TestRoutesMCP_SetRoutesBulkReplace(t *testing.T) {
 	if res["count"].(float64) != 2 {
 		t.Fatalf("count = %v, want 2", res["count"])
 	}
-	rows, _ := db.RouteTable()
+	rows, _ := store.RouteTable(db.Store)
 	if len(rows) != 2 {
 		t.Fatalf("routes after set = %d, want 2: %+v", len(rows), rows)
 	}
@@ -232,7 +233,7 @@ func TestRoutesMCP_SetRoutesCrossFolderDenied(t *testing.T) {
 	}); e == "" {
 		t.Fatal("set_routes with a cross-folder target must be denied")
 	}
-	rows, _ := db.RouteTable()
+	rows, _ := store.RouteTable(db.Store)
 	for _, r := range rows {
 		if r.Target == "other" {
 			t.Fatalf("denied set_routes still wrote a cross-folder route: %+v", r)
@@ -275,7 +276,7 @@ func TestRoutesMCP_AddCrossFolderDenied(t *testing.T) {
 	}); e == "" {
 		t.Fatal("add_route to the parent folder must be denied")
 	}
-	rows, _ := db.RouteTable()
+	rows, _ := store.RouteTable(db.Store)
 	for _, r := range rows {
 		if r.Target == "world/b" || r.Target == "world" {
 			t.Fatalf("denied add_route still wrote a cross-folder route: %+v", r)
@@ -356,7 +357,7 @@ func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
 	}); e == "" {
 		t.Fatal("set_routes that drops the seq-0 default must be refused")
 	}
-	rows, _ := db.RouteTable()
+	rows, _ := store.RouteTable(db.Store)
 	if len(rows) != 1 || rows[0].Seq != 0 || rows[0].Match != "room=hq" {
 		t.Fatalf("refused set_routes still mutated the default route: %+v", rows)
 	}
@@ -367,7 +368,7 @@ func TestRoutesMCP_SetRoutesSelfDefaultGuard(t *testing.T) {
 	}); e != "" {
 		t.Fatalf("set_routes keeping the default should be allowed: %s", e)
 	}
-	if rows, _ := db.RouteTable(); len(rows) != 2 {
+	if rows, _ := store.RouteTable(db.Store); len(rows) != 2 {
 		t.Fatalf("routes after keep-default set = %d, want 2", len(rows))
 	}
 }
@@ -413,7 +414,7 @@ func TestRoutesMCP_GateDenies(t *testing.T) {
 	}); e == "" {
 		t.Fatal("add_route should be denied by the deny row")
 	}
-	if rows, _ := db.RouteTable(); len(rows) != 0 {
+	if rows, _ := store.RouteTable(db.Store); len(rows) != 0 {
 		t.Fatalf("denied add_route still wrote a route: %+v", rows)
 	}
 }
@@ -592,7 +593,7 @@ func TestRoutesMCP_WebJIDRuleIsRefusedOnBothWriters(t *testing.T) {
 	}); e == "" {
 		t.Error("set_routes accepted a chat_jid=web: rule that can never fire")
 	}
-	if got, _ := db.RouteTable(); len(got) != 0 {
+	if got, _ := store.RouteTable(db.Store); len(got) != 0 {
 		t.Fatalf("a refused web-JID rule was still written: %+v", got)
 	}
 }
@@ -609,7 +610,7 @@ func TestRoutesMCPRejectInvalidTargets(t *testing.T) {
 			t.Errorf("route %s: %s", route, msg)
 		}
 	}
-	if rows, err := db.RouteTable(); err != nil || len(rows) != 0 {
+	if rows, err := store.RouteTable(db.Store); err != nil || len(rows) != 0 {
 		t.Fatalf("routes = %+v, %v", rows, err)
 	}
 }

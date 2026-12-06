@@ -123,7 +123,7 @@ func seedChatToken(t *testing.T, st *store.Store, folder string) string {
 	t.Helper()
 	raw := store.GenRouteToken()
 	rt := store.RouteToken{JID: "web:" + folder, OwnerFolder: folder}
-	if err := st.InsertRouteToken(raw, rt); err != nil {
+	if err := store.InsertRouteToken(st, raw, rt); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 	return raw

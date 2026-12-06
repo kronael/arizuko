@@ -62,7 +62,7 @@ func (d *dash) handleTokensRevoke(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	hit, err := d.routdStore().AsUser(sub).RevokeRouteToken(jid, folder)
+	hit, err := store.RevokeRouteToken(d.routdStore().AsUser(sub), jid, folder)
 	if err != nil || !hit {
 		http.Error(w, "revoke failed", http.StatusInternalServerError)
 		return

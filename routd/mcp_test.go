@@ -64,7 +64,7 @@ func TestRegisterGroupAddsRoute(t *testing.T) {
 	if !db.GroupExists("ops") {
 		t.Fatal("group not persisted")
 	}
-	routes, _ := db.RouteTable()
+	routes, _ := store.RouteTable(db.Store)
 	var found bool
 	for _, r := range routes {
 		if r.Match == "platform=telegram room=777" && r.Target == "ops" {

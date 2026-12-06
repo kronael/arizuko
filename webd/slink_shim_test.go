@@ -20,7 +20,7 @@ func TestSlinkShimPreservesPOSTAndCarriesCORS(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	raw := store.GenRouteToken()
-	if err := st.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{
 		JID: "web:main", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -59,7 +59,7 @@ func TestSlinkShimSendSurvivesTheHop(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	raw := store.GenRouteToken()
-	if err := st.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{
 		JID: "web:main", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)

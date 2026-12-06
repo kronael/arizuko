@@ -35,6 +35,7 @@ import (
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -126,7 +127,7 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 	if err := groups.PutGroupRow(rodb.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
-	if _, err := rodb.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
+	if _, err := store.PutRouteRow(rodb.Store, core.Route{Match: "", Target: "demo"}); err != nil {
 		t.Fatalf("add route: %v", err)
 	}
 

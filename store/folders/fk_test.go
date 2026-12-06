@@ -86,23 +86,23 @@ func TestRouteTokens_PurgedOnGroupDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := store.GenRouteToken()
-	if err := s.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(s, raw, store.RouteToken{
 		JID:         "web:acme",
 		OwnerFolder: "acme",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.ListRouteTokens("acme"); len(got) != 1 {
+	if got := store.ListRouteTokens(s, "acme"); len(got) != 1 {
 		t.Fatalf("seed: want 1 route_token, got %d", len(got))
 	}
 
 	if _, _, err := DeleteGroup(s, "acme"); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.ListRouteTokens("acme"); len(got) != 0 {
+	if got := store.ListRouteTokens(s, "acme"); len(got) != 0 {
 		t.Fatalf("after group delete: want 0 route_tokens, got %d", len(got))
 	}
-	if _, ok := s.LookupRouteToken(raw); ok {
+	if _, ok := store.LookupRouteToken(s, raw); ok {
 		t.Fatal("after group delete: token still resolves (the purge did not fire)")
 	}
 }

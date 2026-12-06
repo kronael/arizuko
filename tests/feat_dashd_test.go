@@ -27,7 +27,7 @@ func TestFeature_DashdAdminPlane(t *testing.T) {
 		if rec.StatusCode != 200 && rec.StatusCode != 201 {
 			t.Fatalf("route create = %d, want 2xx", rec.StatusCode)
 		}
-		routes, err := f.routdDB.RouteTable()
+		routes, err := store.RouteTable(f.routdDB.Store)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -14,11 +14,11 @@ func TestListRoutesIsNotWidenedByLikeMetacharacters(t *testing.T) {
 	defer s.Close()
 	targets := []string{"a_b", "a_b/one", "a_b#t", "aXb", "aXb/two", "aXb#t"}
 	for _, target := range targets {
-		if _, err := s.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: target}); err != nil {
+		if _, err := PutRouteRow(s, core.Route{Seq: 1, Match: "platform=slack", Target: target}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	scoped, err := s.ListRoutes("a_b", false)
+	scoped, err := ListRoutes(s, "a_b", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestListRoutesIsNotWidenedByLikeMetacharacters(t *testing.T) {
 	if len(scoped) != 3 {
 		t.Errorf("ListRoutes(a_b) returned %d rows, want its own 3", len(scoped))
 	}
-	root, err := s.ListRoutes("a_b", true)
+	root, err := ListRoutes(s, "a_b", true)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"gopkg.in/yaml.v3"
@@ -210,7 +211,7 @@ func (l *Loop) observeWindow(folder string) (int, int) {
 	if gc >= 0 {
 		maxC = gc
 	}
-	routes, _ := l.db.RouteTable()
+	routes, _ := store.RouteTable(l.db.Store)
 	for _, r := range routes {
 		if core.ParseRouteTarget(r.Target).Folder != folder {
 			continue

@@ -365,7 +365,7 @@ func TestDispatch_AnAgentsOwnOutputIsDroppedQuietly(t *testing.T) {
 func TestDispatch_ARouteTokenChatsOwnReplyIsNotADelegation(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	const jid = "web:acme/tok"
-	if err := db.InsertRouteToken("raw-token-acme", store.RouteToken{
+	if err := store.InsertRouteToken(db.Store, "raw-token-acme", store.RouteToken{
 		JID: jid, OwnerFolder: "acme", TargetFolder: "acme",
 	}); err != nil {
 		t.Fatalf("mint: %v", err)

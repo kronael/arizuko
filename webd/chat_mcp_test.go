@@ -31,7 +31,7 @@ func seedTokenRow(t *testing.T, st *store.Store, jid, owner, target, linkContext
 		JID: jid, OwnerFolder: owner, TargetFolder: target,
 		Context: linkContext, CreatedAt: time.Now(),
 	}
-	if err := st.InsertRouteToken(raw, rt); err != nil {
+	if err := store.InsertRouteToken(st, raw, rt); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 	return raw

@@ -40,7 +40,7 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 	ctx := context.Background()
 	seedArchiveGroup(t, src, "atlas")
 	delivery := store.GenRouteToken()
-	if err := src.InsertRouteToken(delivery, store.RouteToken{
+	if err := store.InsertRouteToken(src, delivery, store.RouteToken{
 		JID: "web:atlas", OwnerFolder: "atlas", TargetFolder: "atlas",
 	}); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 	if _, err := onboarding.IssuePairingLink(ctx, src, "telegram:user/1", "atlas"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := src.ExportRouteTokens(ctx)
+	rows, err := store.ExportRouteTokens(ctx, src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 
 	dstSt := archiveStore(t)
 	seedArchiveGroup(t, dstSt, "atlas")
-	n, err := dstSt.ImportRouteTokens(ctx, rows)
+	n, err := store.ImportRouteTokens(ctx, dstSt, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,14 +71,14 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 	}
 	// The verifier travelled, so the ORIGINAL bearer resolves on the target —
 	// and it resolves as a delivery token, which is kind-scoped.
-	got, ok := dstSt.LookupRouteToken(delivery)
+	got, ok := store.LookupRouteToken(dstSt, delivery)
 	if !ok {
 		t.Fatal("the imported verifier does not resolve the bearer it was minted for")
 	}
 	if got.JID != "web:atlas" {
 		t.Errorf("restored row = jid=%q, want web:atlas", got.JID)
 	}
-	count, err := dstSt.CountRouteTokens(ctx)
+	count, err := store.CountRouteTokens(ctx, dstSt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,13 +101,13 @@ func TestImportRouteTokensIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 	seedArchiveGroup(t, st, "atlas")
 	rows := []store.ArchiveRouteTokenRow{{TokenHash: "aabbcc", JID: "web:atlas", OwnerFolder: "atlas", CreatedAt: "2026-01-01T00:00:00Z"}}
-	if _, err := st.ImportRouteTokens(ctx, rows); err != nil {
+	if _, err := store.ImportRouteTokens(ctx, st, rows); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ImportRouteTokens(ctx, rows); err != nil {
+	if _, err := store.ImportRouteTokens(ctx, st, rows); err != nil {
 		t.Fatalf("re-import errored: %v", err)
 	}
-	n, _ := st.CountRouteTokens(ctx)
+	n, _ := store.CountRouteTokens(ctx, st)
 	if n != 1 {
 		t.Errorf("count = %d, want 1 (no duplicate)", n)
 	}

@@ -10,11 +10,11 @@ func TestRouteTokenTargetReadsOnlyMatchingKeys(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	for i := range 40 {
-		if err := s.InsertRouteToken(fmt.Sprint(i), RouteToken{JID: fmt.Sprintf("web:noise%d", i), OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+		if err := InsertRouteToken(s, fmt.Sprint(i), RouteToken{JID: fmt.Sprintf("web:noise%d", i), OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.InsertRouteToken("wanted", RouteToken{JID: "web:world/chat", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+	if err := InsertRouteToken(s, "wanted", RouteToken{JID: "web:world/chat", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 		t.Fatal(err)
 	}
 	c := &stateReadCounter{Store: s.Obj()}
@@ -22,7 +22,7 @@ func TestRouteTokenTargetReadsOnlyMatchingKeys(t *testing.T) {
 	if err != nil || got != "world" || c.rows != 2 {
 		t.Fatalf("target=%s rows=%d err=%v", got, c.rows, err)
 	}
-	if ok, err := s.RevokeRouteToken("web:world/chat", "world"); err != nil || !ok {
+	if ok, err := RevokeRouteToken(s, "web:world/chat", "world"); err != nil || !ok {
 		t.Fatalf("revoke: %v %v", ok, err)
 	}
 	c.rows = 0

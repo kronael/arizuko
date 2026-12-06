@@ -59,7 +59,7 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 	seedFolder(t, s, "acme")
 
 	pair := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
-	if _, ok := s.LookupRouteToken(pair); ok {
+	if _, ok := store.LookupRouteToken(s, pair); ok {
 		t.Error("pairing token resolved as a route token")
 	}
 	if _, err := RedeemPairing(s, pair, "google:alice"); err != nil {
@@ -67,7 +67,7 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 	}
 
 	route := store.GenRouteToken()
-	if err := s.InsertRouteToken(route, store.RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
+	if err := store.InsertRouteToken(s, route, store.RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := PeekPairing(s, route); !errors.Is(err, ErrPairingUnavailable) {
@@ -77,7 +77,7 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 		t.Errorf("RedeemPairing(route token) = %v, want ErrPairingUnavailable", err)
 	}
 	// The route token survived the failed redemption attempt.
-	if _, ok := s.LookupRouteToken(route); !ok {
+	if _, ok := store.LookupRouteToken(s, route); !ok {
 		t.Error("route token consumed by a pairing redemption")
 	}
 }
@@ -89,10 +89,10 @@ func TestPairing_HiddenFromRouteTokenSurfaces(t *testing.T) {
 	seedFolder(t, s, "acme")
 	pair := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
 
-	if got := s.ListRouteTokens("acme"); len(got) != 0 {
+	if got := store.ListRouteTokens(s, "acme"); len(got) != 0 {
 		t.Errorf("ListRouteTokens leaked pairing rows: %+v", got)
 	}
-	if hit, err := s.RevokeRouteToken("telegram:user/1", "acme"); err != nil || hit {
+	if hit, err := store.RevokeRouteToken(s, "telegram:user/1", "acme"); err != nil || hit {
 		t.Errorf("RevokeRouteToken(pairing) = (%v, %v), want (false, nil)", hit, err)
 	}
 	if _, err := PeekPairing(s, pair); err != nil {

@@ -151,7 +151,7 @@ func TestIso_Routes_AliceScoped(t *testing.T) {
 		{Seq: 2, Match: "room=sre", Target: folderSre},
 		{Seq: 3, Match: "room=sales", Target: folderSales},
 	} {
-		if _, err := inst.Store.AddRoute(rt); err != nil {
+		if _, err := store.AddRoute(inst.Store, rt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -274,7 +274,7 @@ func TestIso_Operator_FullView(t *testing.T) {
 		{Seq: 1, Match: "room=eng", Target: folderEng},
 		{Seq: 3, Match: "room=sales", Target: folderSales},
 	} {
-		if _, err := inst.Store.AddRoute(rt); err != nil {
+		if _, err := store.AddRoute(inst.Store, rt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -317,7 +317,7 @@ func TestIso_Bob_SeesSalesNotEng(t *testing.T) {
 		{Seq: 1, Match: "room=eng", Target: folderEng},
 		{Seq: 3, Match: "room=sales", Target: folderSales},
 	} {
-		if _, err := inst.Store.AddRoute(rt); err != nil {
+		if _, err := store.AddRoute(inst.Store, rt); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -75,14 +75,14 @@ func TestDash_RouteCreateAndDelete(t *testing.T) {
 	}
 
 	var got core.Route
-	for _, r := range s.AllRoutes() {
+	for _, r := range store.AllRoutes(s) {
 		if r.Match == "room=42" {
 			got = r
 			break
 		}
 	}
 	if got.ID == 0 || got.Target != "world/sub" {
-		t.Fatalf("route not stored: %+v", s.AllRoutes())
+		t.Fatalf("route not stored: %+v", store.AllRoutes(s))
 	}
 
 	delURL := srv.URL + "/dash/routes/" + strconv.FormatInt(got.ID, 10) + "/delete"
@@ -96,7 +96,7 @@ func TestDash_RouteCreateAndDelete(t *testing.T) {
 	if resp.StatusCode != http.StatusSeeOther {
 		t.Fatalf("delete status = %d", resp.StatusCode)
 	}
-	for _, r := range s.AllRoutes() {
+	for _, r := range store.AllRoutes(s) {
 		if r.ID == got.ID {
 			t.Errorf("route %d still present after delete", got.ID)
 		}

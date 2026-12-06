@@ -20,7 +20,7 @@ func liveStore(d *routd.DB) *store.Store { return store.NewOver(d.Obj()) }
 func mintToken(t *testing.T, d *routd.DB, jid, owner, target, linkContext string) string {
 	t.Helper()
 	raw := store.GenRouteToken()
-	err := liveStore(d).InsertRouteToken(raw, store.RouteToken{
+	err := store.InsertRouteToken(liveStore(d), raw, store.RouteToken{
 		JID: jid, OwnerFolder: owner, TargetFolder: target,
 		CreatedAt: time.Now(), Context: linkContext,
 	})
@@ -32,7 +32,7 @@ func mintToken(t *testing.T, d *routd.DB, jid, owner, target, linkContext string
 
 // resolveToken is the webd/proxyd resolution: raw token → row.
 func resolveToken(d *routd.DB, raw string) (store.RouteToken, bool) {
-	return liveStore(d).LookupRouteToken(raw)
+	return store.LookupRouteToken(liveStore(d), raw)
 }
 
 // revokeTokens drops every delivery token for jid under owner and reports how
@@ -41,12 +41,12 @@ func resolveToken(d *routd.DB, raw string) (store.RouteToken, bool) {
 func revokeTokens(t *testing.T, d *routd.DB, jid, owner string) int {
 	t.Helper()
 	want := 0
-	for _, row := range liveStore(d).ListRouteTokens(owner) {
+	for _, row := range store.ListRouteTokens(liveStore(d), owner) {
 		if row.JID == jid {
 			want++
 		}
 	}
-	hit, err := liveStore(d).RevokeRouteToken(jid, owner)
+	hit, err := store.RevokeRouteToken(liveStore(d), jid, owner)
 	if err != nil {
 		t.Fatalf("revoke %s: %v", jid, err)
 	}

@@ -40,7 +40,7 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 	// minted from onbod's process too; kind-scoping is what keeps them apart.
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	route, err := db.MintRouteTokenInto(ctx, ws, "web:acme", "acme", "acme", "")
+	route, err := store.MintRouteTokenInto(ctx, db.Store, ws, "web:acme", "acme", "acme", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestRouteTokenTargetConflict(t *testing.T) {
 	mintToken(t, db, "hook:a/b/c", "a", "a", "")
 	// folder a/b would mint the SAME jid as (source c) — rejected. Minted
 	// through the live store writer so the guard's error reaches the test.
-	err := liveStore(db).InsertRouteToken(store.GenRouteToken(), store.RouteToken{
+	err := store.InsertRouteToken(liveStore(db), store.GenRouteToken(), store.RouteToken{
 		JID: "hook:a/b/c", OwnerFolder: "a/b", TargetFolder: "a/b"})
 	if !errors.Is(err, store.ErrRouteTokenTargetTaken) {
 		t.Fatalf("second folder minted the same jid: err = %v, want ErrRouteTokenTargetTaken", err)

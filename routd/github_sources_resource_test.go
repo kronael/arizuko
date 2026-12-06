@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 )
@@ -183,7 +184,7 @@ func TestGitHubSources_NoSecretsKeyRefuses(t *testing.T) {
 
 func routeCount(t *testing.T, db *DB) int {
 	t.Helper()
-	rows, err := db.RouteTable()
+	rows, err := store.RouteTable(db.Store)
 	if err != nil {
 		t.Fatal(err)
 	}

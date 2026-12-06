@@ -625,7 +625,7 @@ func TestDeleteGroup_CascadesRoutes(t *testing.T) {
 	if db.GroupExists("atlas") {
 		t.Fatal("group not deleted")
 	}
-	routes, _ := db.RouteTable()
+	routes, _ := store.RouteTable(db.Store)
 	if len(routes) != 1 || routes[0].Target != "atlaswhatever" {
 		t.Fatalf("expected only the sibling route to survive, got %+v", routes)
 	}
@@ -920,7 +920,7 @@ func statusOf(t *testing.T, db *DB, id string) string {
 func TestRoutesReplaceScopedToSubtree(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:write:own_group"}, folder: "a"})
 	// Seed folder B's route directly (a different owner put it there).
-	if _, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "b"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "platform=slack", Target: "b"}); err != nil {
 		t.Fatal(err)
 	}
 	// Folder A replaces ITS routes.
@@ -929,7 +929,7 @@ func TestRoutesReplaceScopedToSubtree(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("scoped replace = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
-	routes, err := db.RouteTable()
+	routes, err := store.RouteTable(db.Store)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -954,13 +954,13 @@ func TestRoutesReplaceScopedToSubtree(t *testing.T) {
 // subtree's routes, not the whole table (info-leak fix; matches gated /me).
 func TestRoutesListScopedToSubtree(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:a", scope: []string{"routes:read:own_group"}, folder: "a"})
-	if _, err := db.PutRouteRow(core.Route{Seq: 1, Match: "m", Target: "a"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 1, Match: "m", Target: "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Seq: 2, Match: "m", Target: "a/sub"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 2, Match: "m", Target: "a/sub"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Seq: 3, Match: "m", Target: "b"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 3, Match: "m", Target: "b"}); err != nil {
 		t.Fatal(err)
 	}
 	rec := doJSON(t, h, "GET", "/v1/routes", "", nil)

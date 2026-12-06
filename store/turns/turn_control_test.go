@@ -451,7 +451,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	routeID, err := s.AddRoute(core.Route{Match: "chat_jid=telegram:save", Target: "demo"})
+	routeID, err := store.AddRoute(s, core.Route{Match: "chat_jid=telegram:save", Target: "demo"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,7 +493,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	if ok, err := OpenTurnContext(s, tc.TurnID, "demo", "changed", input.ChatJID, "other", "web:other", nil); (err != nil && !errors.Is(err, ErrTurnDeferred)) || ok {
 		t.Fatalf("reopen deferred: %v %v", ok, err)
 	}
-	if _, err := s.UpdateRoute(routeID, core.Route{Match: "chat_jid=telegram:save", Target: "other"}, ""); err != nil {
+	if _, err := store.UpdateRoute(s, routeID, core.Route{Match: "chat_jid=telegram:save", Target: "other"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.BumpEngagement(input.ChatJID, "topic", "demo", now); err != nil {

@@ -77,18 +77,18 @@ func (d *dash) jidFolder(jid string) string {
 		}
 		return groupfolder.JidFolder(jid)
 	}
-	var routes []core.Route
+	var table []core.Route
 	_, err := objstore.ReadConsistent(context.Background(), d.routd,
 		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			routes, err = d.routdStore().RouteTable()
+			table, err = store.RouteTable(d.routdStore())
 			return err
 		})
 	if err != nil {
 		slog.Error("read dashboard routes", "err", err)
 		return ""
 	}
-	return core.ParseRouteTarget(router.ResolveRoute(core.Message{ChatJID: jid, Verb: "message"}, routes)).Folder
+	return core.ParseRouteTarget(router.ResolveRoute(core.Message{ChatJID: jid, Verb: "message"}, table)).Folder
 }
 
 func (d *dash) countVisible(name string, p auth.Policy,

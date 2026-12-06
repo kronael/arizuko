@@ -194,14 +194,14 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 	// The read is ExportRouteTokens', which is kind-scoped to 'route' — so the
 	// count below is the whole table, and the two together say the delivery
 	// bearer came back and the pairing credential did not.
-	tokens, err := dstRoutd.ExportRouteTokens(t.Context())
+	tokens, err := store.ExportRouteTokens(t.Context(), dstRoutd)
 	if err != nil {
 		t.Fatalf("route_token not restored: %v", err)
 	}
 	if len(tokens) != 1 || tokens[0].JID != "web:atlas" {
 		t.Errorf("restored route_tokens = %v, want one web:atlas delivery bearer", tokens)
 	}
-	tokenCount, err := dstRoutd.CountRouteTokens(t.Context())
+	tokenCount, err := store.CountRouteTokens(t.Context(), dstRoutd)
 	if err != nil {
 		t.Fatal(err)
 	}

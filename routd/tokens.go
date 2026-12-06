@@ -40,7 +40,7 @@ type RouteTokenRow struct {
 // ListRouteTokens returns the delivery tokens owned by ownerFolder (no raw
 // token), newest first. Pairing rows are excluded — see store.ListRouteTokens.
 func (d *DB) ListRouteTokens(ownerFolder string) ([]RouteTokenRow, error) {
-	tokens := d.Store.ListRouteTokens(ownerFolder)
+	tokens := store.ListRouteTokens(d.Store, ownerFolder)
 	out := make([]RouteTokenRow, 0, len(tokens))
 	for _, t := range tokens {
 		out = append(out, RouteTokenRow{

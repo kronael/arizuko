@@ -5,11 +5,12 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // erroredDB opens a routd DB, routes each chat to its folder and flags it
 // errored — the state an operator's inspection reads.
-func erroredDB(t *testing.T, routes map[string]string) *DB {
+func erroredDB(t *testing.T, folders map[string]string) *DB {
 	t.Helper()
 	db, err := OpenMem()
 	if err != nil {
@@ -17,8 +18,8 @@ func erroredDB(t *testing.T, routes map[string]string) *DB {
 	}
 	t.Cleanup(func() { db.Close() })
 	seq := 1
-	for jid, folder := range routes {
-		if _, err := db.PutRouteRow(core.Route{Seq: seq, Match: "chat_jid=" + jid, Target: folder}); err != nil {
+	for jid, folder := range folders {
+		if _, err := store.PutRouteRow(db.Store, core.Route{Seq: seq, Match: "chat_jid=" + jid, Target: folder}); err != nil {
 			t.Fatal(err)
 		}
 		seq++

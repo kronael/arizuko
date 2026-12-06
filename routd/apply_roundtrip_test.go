@@ -60,7 +60,7 @@ func TestApply_RoundTripsEveryColumnItRebuilds(t *testing.T) {
 	// with the notice it waits on — each written by the face production writes it
 	// with.
 	ws := &store.WriteSet{}
-	if _, err := db.PutRouteInto(ctx, ws, core.Route{
+	if _, err := store.PutRouteInto(ctx, db.Store, ws, core.Route{
 		Seq: 0, Match: "platform=telegram", Target: "atlas/main",
 	}, "google:alice", "chat", errors.New("the rule was created under this call")); err != nil {
 		t.Fatal(err)

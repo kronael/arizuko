@@ -11,14 +11,14 @@ func TestRouteToken_InsertLookup(t *testing.T) {
 	defer s.Close()
 
 	raw := GenRouteToken()
-	if err := s.InsertRouteToken(raw, RouteToken{
+	if err := InsertRouteToken(s, raw, RouteToken{
 		JID:         "web:acme",
 		OwnerFolder: "acme",
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	got, ok := s.LookupRouteToken(raw)
+	got, ok := LookupRouteToken(s, raw)
 	if !ok {
 		t.Fatal("lookup failed")
 	}
@@ -30,10 +30,10 @@ func TestRouteToken_InsertLookup(t *testing.T) {
 func TestRouteToken_LookupUnknown(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	if _, ok := s.LookupRouteToken("bogus"); ok {
+	if _, ok := LookupRouteToken(s, "bogus"); ok {
 		t.Fatal("unknown token returned ok")
 	}
-	if _, ok := s.LookupRouteToken(""); ok {
+	if _, ok := LookupRouteToken(s, ""); ok {
 		t.Fatal("empty token returned ok")
 	}
 }
@@ -41,13 +41,13 @@ func TestRouteToken_LookupUnknown(t *testing.T) {
 func TestRouteToken_Validation(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	if err := s.InsertRouteToken("", RouteToken{JID: "web:a", OwnerFolder: "a"}); err == nil {
+	if err := InsertRouteToken(s, "", RouteToken{JID: "web:a", OwnerFolder: "a"}); err == nil {
 		t.Fatal("empty token accepted")
 	}
-	if err := s.InsertRouteToken(GenRouteToken(), RouteToken{JID: "", OwnerFolder: "a"}); err == nil {
+	if err := InsertRouteToken(s, GenRouteToken(), RouteToken{JID: "", OwnerFolder: "a"}); err == nil {
 		t.Fatal("empty jid accepted")
 	}
-	if err := s.InsertRouteToken(GenRouteToken(), RouteToken{JID: "bogus:foo", OwnerFolder: "a"}); err == nil {
+	if err := InsertRouteToken(s, GenRouteToken(), RouteToken{JID: "bogus:foo", OwnerFolder: "a"}); err == nil {
 		t.Fatal("non-web/hook jid accepted")
 	}
 }
@@ -57,7 +57,7 @@ func TestRouteToken_List(t *testing.T) {
 	defer s.Close()
 
 	mustInsert := func(jid, owner string) {
-		if err := s.InsertRouteToken(GenRouteToken(), RouteToken{JID: jid, OwnerFolder: owner}); err != nil {
+		if err := InsertRouteToken(s, GenRouteToken(), RouteToken{JID: jid, OwnerFolder: owner}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,11 +65,11 @@ func TestRouteToken_List(t *testing.T) {
 	mustInsert("hook:acme/github", "acme")
 	mustInsert("web:other", "other")
 
-	got := s.ListRouteTokens("acme")
+	got := ListRouteTokens(s, "acme")
 	if len(got) != 2 {
 		t.Fatalf("want 2 tokens, got %d", len(got))
 	}
-	other := s.ListRouteTokens("other")
+	other := ListRouteTokens(s, "other")
 	if len(other) != 1 {
 		t.Fatalf("want 1 token for other, got %d", len(other))
 	}
@@ -82,29 +82,29 @@ func TestRouteToken_ContextRoundTrip(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	if err := s.InsertRouteToken("raw-ctx", RouteToken{
+	if err := InsertRouteToken(s, "raw-ctx", RouteToken{
 		JID: "web:acme", OwnerFolder: "acme",
 		Context: "bug reports; triage, don't chat",
 	}); err != nil {
 		t.Fatalf("insert with context: %v", err)
 	}
-	if err := s.InsertRouteToken("raw-plain", RouteToken{
+	if err := InsertRouteToken(s, "raw-plain", RouteToken{
 		JID: "hook:acme/github", OwnerFolder: "acme",
 	}); err != nil {
 		t.Fatalf("insert without context: %v", err)
 	}
 
-	row, ok := s.LookupRouteToken("raw-ctx")
+	row, ok := LookupRouteToken(s, "raw-ctx")
 	if !ok || row.Context != "bug reports; triage, don't chat" {
 		t.Fatalf("lookup = (%+v, %v)", row, ok)
 	}
-	row, ok = s.LookupRouteToken("raw-plain")
+	row, ok = LookupRouteToken(s, "raw-plain")
 	if !ok || row.Context != "" {
 		t.Fatalf("context-less lookup = (%+v, %v)", row, ok)
 	}
 
 	byJID := map[string]string{}
-	for _, r := range s.ListRouteTokens("acme") {
+	for _, r := range ListRouteTokens(s, "acme") {
 		byJID[r.JID] = r.Context
 	}
 	if byJID["web:acme"] != "bug reports; triage, don't chat" || byJID["hook:acme/github"] != "" {
@@ -117,31 +117,31 @@ func TestRouteToken_Revoke(t *testing.T) {
 	defer s.Close()
 
 	raw := GenRouteToken()
-	if err := s.InsertRouteToken(raw, RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
+	if err := InsertRouteToken(s, raw, RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 
 	// Wrong owner — no rows deleted, no error.
-	ok, err := s.RevokeRouteToken("web:acme", "intruder")
+	ok, err := RevokeRouteToken(s, "web:acme", "intruder")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if ok {
 		t.Fatal("wrong-owner revoke should not succeed")
 	}
-	if _, ok := s.LookupRouteToken(raw); !ok {
+	if _, ok := LookupRouteToken(s, raw); !ok {
 		t.Fatal("token disappeared after wrong-owner revoke")
 	}
 
 	// Correct owner — row deleted, lookup fails.
-	ok, err = s.RevokeRouteToken("web:acme", "acme")
+	ok, err = RevokeRouteToken(s, "web:acme", "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !ok {
 		t.Fatal("correct-owner revoke returned false")
 	}
-	if _, ok := s.LookupRouteToken(raw); ok {
+	if _, ok := LookupRouteToken(s, raw); ok {
 		t.Fatal("token still resolves after revoke")
 	}
 }
@@ -170,17 +170,17 @@ func TestRouteTokenOwner_ReadsTheColumnForASuffixedJID(t *testing.T) {
 	defer s.Close()
 
 	for _, jid := range []string{"web:eval", "web:eval/egress624"} {
-		if err := s.InsertRouteToken(GenRouteToken(), RouteToken{
+		if err := InsertRouteToken(s, GenRouteToken(), RouteToken{
 			JID: jid, OwnerFolder: "eval",
 		}); err != nil {
 			t.Fatal(err)
 		}
-		owner, ok := s.RouteTokenOwner(jid)
+		owner, ok := RouteTokenOwner(s, jid)
 		if !ok || owner != "eval" {
 			t.Errorf("RouteTokenOwner(%q) = %q, %v; want \"eval\", true", jid, owner, ok)
 		}
 		// The owner it reports is the one RevokeRouteToken needs.
-		revoked, err := s.RevokeRouteToken(jid, owner)
+		revoked, err := RevokeRouteToken(s, jid, owner)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -189,7 +189,7 @@ func TestRouteTokenOwner_ReadsTheColumnForASuffixedJID(t *testing.T) {
 		}
 	}
 
-	if _, ok := s.RouteTokenOwner("web:eval/gone"); ok {
+	if _, ok := RouteTokenOwner(s, "web:eval/gone"); ok {
 		t.Error("an absent JID reported an owner")
 	}
 

@@ -903,7 +903,7 @@ func TestRouteTokens_PairingExcludedFromExport(t *testing.T) {
 	db := openMem(t)
 	seedGroup(t, db, "atlas")
 	s := store.NewOver(db)
-	if err := s.InsertRouteToken(store.GenRouteToken(), store.RouteToken{
+	if err := store.InsertRouteToken(s, store.GenRouteToken(), store.RouteToken{
 		JID: "web:atlas", OwnerFolder: "atlas", TargetFolder: "atlas",
 	}); err != nil {
 		t.Fatal(err)
@@ -985,7 +985,7 @@ func TestRouteTokens_ManyTokensOnOneJIDStayDistinct(t *testing.T) {
 	s := store.NewOver(db)
 	// Three tokens on ONE jid, one on another: the krons shape in miniature.
 	for _, jid := range []string{"web:eval", "web:eval", "web:eval", "hook:eval/github"} {
-		if err := s.InsertRouteToken(store.GenRouteToken(), store.RouteToken{
+		if err := store.InsertRouteToken(s, store.GenRouteToken(), store.RouteToken{
 			JID: jid, OwnerFolder: "eval", TargetFolder: "eval",
 		}); err != nil {
 			t.Fatalf("seed %s: %v", jid, err)

@@ -29,7 +29,7 @@ func TestChatToken_SuffixedJIDServesTheMintedFolder(t *testing.T) {
 		}
 	}
 	raw := store.GenRouteToken()
-	if err := st.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{
 		JID: "web:a/b", OwnerFolder: "a", TargetFolder: "a",
 	}); err != nil {
 		t.Fatal(err)

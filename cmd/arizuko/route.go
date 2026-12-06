@@ -71,7 +71,7 @@ func parseRouteAdd(args []string) (seq int, match, target string, err error) {
 }
 
 func runRouteList(s *store.Store, w io.Writer) error {
-	routes, err := s.RouteTable()
+	routes, err := store.RouteTable(s)
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func runRouteAdd(s *store.Store, seq int, match, target string, w io.Writer) err
 	if match == "*" {
 		match = ""
 	}
-	id, err := s.AddRoute(core.Route{Seq: seq, Match: match, Target: target})
+	id, err := store.AddRoute(s, core.Route{Seq: seq, Match: match, Target: target})
 	if err != nil {
 		return err
 	}
@@ -114,14 +114,14 @@ func runRouteAdd(s *store.Store, seq int, match, target string, w io.Writer) err
 // `L364` run: 37 was still in the table and another rule was gone. The read also
 // puts an ambiguous id's refusal before the write.
 func runRouteRm(s *store.Store, id int64, w io.Writer) error {
-	r, ok, err := s.RouteByID(id)
+	r, ok, err := store.RouteByID(s, id)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return fmt.Errorf("no route %d", id)
 	}
-	n, err := s.DeleteRoute(id, "")
+	n, err := store.DeleteRoute(s, id, "")
 	if err != nil {
 		return err
 	}

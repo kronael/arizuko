@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // JIDRoutableToFolder authorizes a mention-only sub-folder to send to a chat
@@ -12,15 +13,15 @@ import (
 func TestJIDRoutableToFolder_MentionOnlySubfolder(t *testing.T) {
 	db := memDB(t)
 	jid := "slack:T4PNSRSP7/channel/C0B4JMQ8X89"
-	if _, err := db.PutRouteRow(core.Route{Seq: 10, Match: "chat_jid=" + jid + " verb=mention", Target: "atlas/support"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 10, Match: "chat_jid=" + jid + " verb=mention", Target: "atlas/support"}); err != nil {
 		t.Fatalf("AddRoute mention: %v", err)
 	}
-	if _, err := db.PutRouteRow(core.Route{Seq: 100, Match: "chat_jid=slack:*/channel/*", Target: "atlas?observe"}); err != nil {
+	if _, err := store.PutRouteRow(db.Store, core.Route{Seq: 100, Match: "chat_jid=slack:*/channel/*", Target: "atlas?observe"}); err != nil {
 		t.Fatalf("AddRoute wildcard: %v", err)
 	}
 
 	// The default resolution forces verb="message" → the wildcard wins → parent.
-	if got := db.DefaultFolderForJID(jid); got != "atlas" {
+	if got := store.DefaultFolderForJID(db.Store, jid); got != "atlas" {
 		t.Fatalf("DefaultFolderForJID = %q, want atlas", got)
 	}
 	// The sub-folder is still a legitimate verb-agnostic route target.

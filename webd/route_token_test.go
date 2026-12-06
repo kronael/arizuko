@@ -168,7 +168,7 @@ func TestChatTokenPost_WaitSuffixedToken(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	raw := store.GenRouteToken()
-	if err := st.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{
 		JID: "web:main/widget", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -187,7 +187,7 @@ func TestChatTokenPost_WaitHookToken(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	raw := store.GenRouteToken()
-	if err := st.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{
 		JID: "hook:main/github", OwnerFolder: "main", TargetFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -562,7 +562,7 @@ func TestE2EHookTokenPost(t *testing.T) {
 	seedGroup(t, st, "main", "Main")
 	// Seed a hook: token directly via the store helper.
 	raw := "hooktok1234"
-	if err := st.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{
 		JID: "hook:main/webhook", OwnerFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -594,13 +594,13 @@ func TestHandleChatTokenPost_LinkContext(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	withCtx, plain := store.GenRouteToken(), store.GenRouteToken()
-	if err := st.InsertRouteToken(withCtx, store.RouteToken{
+	if err := store.InsertRouteToken(st, withCtx, store.RouteToken{
 		JID: "web:main", OwnerFolder: "main",
 		Context: "bug reports from the acme site; triage, don't chat",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
-	if err := st.InsertRouteToken(plain, store.RouteToken{
+	if err := store.InsertRouteToken(st, plain, store.RouteToken{
 		JID: "web:main", OwnerFolder: "main",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
@@ -643,7 +643,7 @@ func TestHandleHookTokenPost_LinkContext(t *testing.T) {
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	raw := "hooktok-ctx"
-	if err := st.InsertRouteToken(raw, store.RouteToken{
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{
 		JID: "hook:main/github", OwnerFolder: "main",
 		Context: "github push events; summarize, no replies",
 	}); err != nil {
@@ -816,13 +816,13 @@ func TestRouteToken_DeletedTargetFolderRefusedAtIngress(t *testing.T) {
 
 	// keeper OWNS both tokens; both DELIVER to doomed.
 	hookTok := "hooktokdeleted"
-	if err := st.InsertRouteToken(hookTok, store.RouteToken{
+	if err := store.InsertRouteToken(st, hookTok, store.RouteToken{
 		JID: "hook:doomed/github", OwnerFolder: "keeper", TargetFolder: "doomed",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken hook: %v", err)
 	}
 	chatTok := "chattokdeleted"
-	if err := st.InsertRouteToken(chatTok, store.RouteToken{
+	if err := store.InsertRouteToken(st, chatTok, store.RouteToken{
 		JID: "web:doomed", OwnerFolder: "keeper", TargetFolder: "doomed",
 	}); err != nil {
 		t.Fatalf("InsertRouteToken chat: %v", err)
@@ -832,7 +832,7 @@ func TestRouteToken_DeletedTargetFolderRefusedAtIngress(t *testing.T) {
 	if _, _, err := folders.DeleteGroup(st, "doomed"); err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
-	if _, ok := st.LookupRouteToken(hookTok); !ok {
+	if _, ok := store.LookupRouteToken(st, hookTok); !ok {
 		t.Fatal("token vanished with the folder: this test no longer covers the gap it was written for")
 	}
 

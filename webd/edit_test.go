@@ -105,7 +105,7 @@ func TestEdit_SuffixedChatReachesTurnSSE(t *testing.T) {
 	seedGroup(t, st, "main", "Main")
 	const jid = "web:main/widget"
 	raw := store.GenRouteToken()
-	if err := st.InsertRouteToken(raw, store.RouteToken{JID: jid, OwnerFolder: "main", TargetFolder: "main"}); err != nil {
+	if err := store.InsertRouteToken(st, raw, store.RouteToken{JID: jid, OwnerFolder: "main", TargetFolder: "main"}); err != nil {
 		t.Fatalf("InsertRouteToken: %v", err)
 	}
 	if err := messages.PutMessage(st, core.Message{

@@ -922,7 +922,7 @@ func TestGroupRenameLegacyLocalFeedsAndRouting(t *testing.T) {
 	}
 	renameSeed(t, &inventory, drivers, "routd", store.Routes, objstore.Key{Partition: "routd", Sort: strings.Join([]string{"0000000016", "main/main", "room=main"}, store.KeySep)}, map[string]string{"id": "16"})
 	db := store.NewOver(drivers["routd"])
-	if rt := router.ResolveRouteTarget(core.Message{ChatJID: "local:main"}, db.AllRoutes()); rt.Folder != "main/main" {
+	if rt := router.ResolveRouteTarget(core.Message{ChatJID: "local:main"}, store.AllRoutes(db)); rt.Folder != "main/main" {
 		t.Fatalf("fixture route: %#v", rt)
 	}
 	plan, err := renamePreflight(ctx, "fixture", "", mapping, inventory, drivers)
@@ -932,7 +932,7 @@ func TestGroupRenameLegacyLocalFeedsAndRouting(t *testing.T) {
 	if err = renameExecute(ctx, filepath.Join(t.TempDir(), "journal"), plan, drivers, false, false); err != nil {
 		t.Fatal(err)
 	}
-	if rt := router.ResolveRouteTarget(core.Message{ChatJID: "local:main"}, db.AllRoutes()); rt.Folder != "sloth/discord" {
+	if rt := router.ResolveRouteTarget(core.Message{ChatJID: "local:main"}, store.AllRoutes(db)); rt.Folder != "sloth/discord" {
 		t.Fatalf("legacy route lost: %#v", rt)
 	}
 	bare := mapping.identity("main")

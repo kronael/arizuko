@@ -92,8 +92,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		raw, err := s.db.MintRouteTokenInto(ctx, x.Writes, jid, folder, target,
-			strings.TrimSpace(x.Args.Str("context")))
+		raw, err := store.MintRouteTokenInto(ctx, s.db.Store, x.Writes, jid, folder, target, strings.TrimSpace(x.Args.Str("context")))
 		if errors.Is(err, store.ErrRouteTokenTargetTaken) {
 			return nil, resreg.Errorf(http.StatusConflict, "%v", err)
 		}
@@ -142,7 +141,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		}
 		// DELETE scoped to owner_folder = the caller's folder: a cross-folder
 		// JID matches zero rows, never another folder's token.
-		deleted, err := s.db.RevokeRouteTokenInto(ctx, x.Writes, jid, folder)
+		deleted, err := store.RevokeRouteTokenInto(ctx, s.db.Store, x.Writes, jid, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -200,7 +199,7 @@ func pairingTargetFolder(db *DB, jid string) (string, error) {
 		return "", resreg.Errorf(http.StatusBadRequest,
 			"%s is an ingress surface, not a channel identity — pair the person's platform identity", jid)
 	}
-	target := db.DefaultFolderForJID(jid)
+	target := store.DefaultFolderForJID(db.Store, jid)
 	if target == "" {
 		return "", resreg.Errorf(http.StatusForbidden,
 			"forbidden: chat %s has no route in this instance", jid)
