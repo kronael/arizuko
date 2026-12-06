@@ -68,7 +68,7 @@ func TestPairingExplicitSender(t *testing.T) {
 					t.Fatal(err)
 				}
 				raw := strings.TrimPrefix(out.URL, "https://x.test/pair/")
-				got, err := db.PeekPairing(raw)
+				got, err := store.PeekPairing(db.Store, raw)
 				if err != nil || got != sender {
 					t.Fatalf("pairing bound %q, want %q (A spoke before B): %v", got, sender, err)
 				}

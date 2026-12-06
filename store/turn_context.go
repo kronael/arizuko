@@ -127,8 +127,8 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 		State:                  it.Attrs[AttrTurnState],
 		RunID:                  it.Attrs[attrTurnRunID],
 		SessionID:              it.Attrs["session_id"],
-		RunReturned:            it.Attrs[attrTurnRunReturned] == flagSet,
-		Addressed:              it.Attrs[attrTurnAddressed] == flagSet,
+		RunReturned:            it.Attrs[attrTurnRunReturned] == FlagSet,
+		Addressed:              it.Attrs[attrTurnAddressed] == FlagSet,
 	}
 	if kind, present := it.Attrs["provider_failure_kind"]; present {
 		if kind != "transient" && kind != "permanent" {
@@ -199,12 +199,12 @@ func (s *Store) OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnT
 	if err := s.checkAdmissionGroup(ctx, group); err != nil {
 		return false, err
 	}
-	prior, exists, err := s.itemAt(ctx, TurnContexts, key)
+	prior, exists, err := s.ItemAt(ctx, TurnContexts, key)
 	if err != nil {
 		return false, err
 	}
 	if !exists {
-		archived, ok, err := s.itemAt(ctx, TurnArchive, key)
+		archived, ok, err := s.ItemAt(ctx, TurnArchive, key)
 		if err != nil {
 			return false, err
 		}
@@ -258,7 +258,7 @@ func (s *Store) prepareTurnBinding(ctx context.Context, binding TurnContext,
 		if admission.AttemptID != "" {
 			bound["attempt_id"] = admission.AttemptID
 		}
-		setAttr(bound, "input_last", admission.InputLast)
+		SetAttr(bound, "input_last", admission.InputLast)
 		if admission.InputKeys != nil {
 			input, err := json.Marshal(admission.InputKeys)
 			if err != nil {
@@ -274,13 +274,13 @@ func (s *Store) prepareTurnBinding(ctx context.Context, binding TurnContext,
 			bound["ambient_keys"] = string(ambient)
 		}
 		setFlag(bound, attrTurnAddressed, admission.Addressed)
-		setAttr(bound, attrTurnTriggerMsg, admission.TriggerMsgID)
+		SetAttr(bound, attrTurnTriggerMsg, admission.TriggerMsgID)
 	}
-	setAttr(bound, attrTurnFolder, binding.Folder)
-	setAttr(bound, attrTurnTopic, binding.Topic)
-	setAttr(bound, attrTurnChatJID, binding.ChatJID)
-	setAttr(bound, attrTurnTrigger, binding.Trigger)
-	setAttr(bound, attrTurnReturnTo, binding.ReturnTo)
+	SetAttr(bound, attrTurnFolder, binding.Folder)
+	SetAttr(bound, attrTurnTopic, binding.Topic)
+	SetAttr(bound, attrTurnChatJID, binding.ChatJID)
+	SetAttr(bound, attrTurnTrigger, binding.Trigger)
+	SetAttr(bound, attrTurnReturnTo, binding.ReturnTo)
 
 	checks := []objstore.Check{{Entity: Groups, Key: group,
 		Cond: objstore.Cond{Item: objstore.ItemPresent}}}
@@ -290,7 +290,7 @@ func (s *Store) prepareTurnBinding(ctx context.Context, binding TurnContext,
 		if err != nil {
 			return objstore.Write{}, nil, nil, err
 		}
-		_, exists, err := s.itemAt(ctx, Chats, chat)
+		_, exists, err := s.ItemAt(ctx, Chats, chat)
 		if err != nil {
 			return objstore.Write{}, nil, nil, err
 		}
@@ -311,7 +311,7 @@ func (s *Store) prepareTurnBinding(ctx context.Context, binding TurnContext,
 }
 
 func (s *Store) checkAdmissionGroup(ctx context.Context, group objstore.Key) error {
-	_, exists, err := s.itemAt(ctx, Groups, group)
+	_, exists, err := s.ItemAt(ctx, Groups, group)
 	if err != nil {
 		return err
 	}
@@ -410,7 +410,7 @@ func (s *Store) SetTurnAddressed(turnID string, addressed bool) error {
 	}
 	write := objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key}
 	if addressed {
-		write.Attrs = map[string]string{attrTurnAddressed: flagSet}
+		write.Attrs = map[string]string{attrTurnAddressed: FlagSet}
 	} else {
 		write.Remove = []string{attrTurnAddressed}
 	}
@@ -425,7 +425,7 @@ func (s *Store) SetTurnAddressed(turnID string, addressed bool) error {
 // this a late callback is answered turn_done; before it, trailing frames from
 // a still-live run stay valid even past an early submit_turn.
 func (s *Store) SetRunReturned(turnID, runID string) error {
-	attrs := map[string]string{attrTurnRunReturned: flagSet}
+	attrs := map[string]string{attrTurnRunReturned: FlagSet}
 	if runID != "" {
 		attrs[attrTurnRunID] = runID
 	}

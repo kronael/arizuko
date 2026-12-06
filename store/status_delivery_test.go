@@ -132,7 +132,7 @@ func TestStatusDeliveryReadRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, ok, err := s.itemAt(t.Context(), MessageDelivery, deliveryKey(core.MessageStatusPending, key))
+	old, ok, err := s.ItemAt(t.Context(), MessageDelivery, DeliveryKey(core.MessageStatusPending, key))
 	if err != nil || !ok {
 		t.Fatalf("pointer %v %v", ok, err)
 	}

@@ -327,7 +327,7 @@ func TestATurnWithNoAddressedAttributeReadsFalse(t *testing.T) {
 		t.Fatalf("a turn with no addressed attribute reads ok=%v addressed=%v, want false",
 			ok, tc.Addressed)
 	}
-	it, _, err := s.itemAt(context.Background(), TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: "old"})
+	it, _, err := s.ItemAt(context.Background(), TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: "old"})
 	if err != nil {
 		t.Fatal(err)
 	}

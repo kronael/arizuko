@@ -77,9 +77,16 @@ func (s *Store) SetSecretKeys(raws ...[]byte) {
 // OpenMem hands ONE test its own private namespace with BOTH owners' entities
 // made in it. Close drops the namespace.
 func OpenMem() (*Store, error) {
+	s, _, err := OpenMemRaw()
+	return s, err
+}
+
+// OpenMemRaw is OpenMem that also answers the namespace's handle beneath the
+// state indexes Obj adds, for a test that injects a fault below them.
+func OpenMemRaw() (*Store, objstore.Store, error) {
 	h, release, err := TestNamespace()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ctx := context.Background()
 	for _, owner := range []string{OwnerRoutd, OwnerOnbod} {
@@ -89,12 +96,12 @@ func OpenMem() (*Store, error) {
 		}
 		if err != nil {
 			if rerr := release(); rerr != nil {
-				return nil, fmt.Errorf("%w (and dropping the namespace: %v)", err, rerr)
+				return nil, nil, fmt.Errorf("%w (and dropping the namespace: %v)", err, rerr)
 			}
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return &Store{obj: h, release: release}, nil
+	return &Store{obj: h, release: release}, h, nil
 }
 
 // Close drops the namespace OpenMem reserved; a store over a caller-owned
@@ -114,7 +121,7 @@ func NewOver(obj objstore.Store) *Store {
 // Obj is this database through objstore's two primitives (store/README.md).
 func (s *Store) Obj() objstore.Store { return objstore.WithIndexes(s.obj, stateIndexes{}) }
 
-func btoi(b bool) int {
+func Btoi(b bool) int {
 	if b {
 		return 1
 	}

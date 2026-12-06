@@ -48,7 +48,7 @@ func TestOnboardingEndToEnd(t *testing.T) {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		created, err := onbodStore.InsertOnboarding(body.JID, body.Sender)
+		created, err := store.InsertOnboarding(onbodStore, body.JID, body.Sender)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -74,7 +74,7 @@ func TestOnboardingEndToEnd(t *testing.T) {
 	// onbod-owned store with status awaiting_message (the dashboard queue +
 	// greeting tick both key on it). This is the step that was dead live.
 	testutils.WaitFor(t, "the awaiting_message admission for "+jid, 5*time.Second, func() bool {
-		rows, err := onbodStore.ListOnboarding("awaiting_message")
+		rows, err := store.ListOnboarding(onbodStore, "awaiting_message")
 		if err != nil {
 			return false
 		}
@@ -97,7 +97,7 @@ func TestOnboardingEndToEnd(t *testing.T) {
 	// 2. Operator admits: approve the queue row, then register the group +
 	// route — the `arizuko group add <jid> <folder>` shape (PutGroup + a
 	// room= route on the chat's JID).
-	if err := onbodStore.ApproveOnboarding(jid); err != nil {
+	if err := store.ApproveOnboarding(onbodStore, jid); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	if err := f.routdDB.PutGroupRow(core.Group{Folder: "niki"}); err != nil {

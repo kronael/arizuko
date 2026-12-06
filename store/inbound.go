@@ -102,7 +102,7 @@ func inboundDelete(chatJID, id string) (objstore.Write, error) {
 	return objstore.Write{Op: objstore.Delete, Entity: Inbound, Key: key}, err
 }
 
-func (s *Store) settleInbound(ctx context.Context, options messageOptions) error {
+func (s *Store) settleInbound(ctx context.Context, options MessageOptions) error {
 	if options.inbound == nil {
 		return nil
 	}
@@ -127,7 +127,7 @@ func (s *Store) AppendInbound(ctx context.Context, m core.Message, isGroup *bool
 	if err != nil {
 		return err
 	}
-	_, err = s.putMessage(ctx, m, core.MessageStatusSent,
-		messageOptions{inbound: &drop, isGroup: isGroup, routes: routes, hasRoutes: true})
+	_, err = s.AppendMessageWith(ctx, m, core.MessageStatusSent,
+		MessageOptions{inbound: &drop, isGroup: isGroup, routes: routes, hasRoutes: true})
 	return err
 }

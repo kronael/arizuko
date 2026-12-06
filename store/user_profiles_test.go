@@ -58,7 +58,7 @@ func TestUncappingLeavesNoAttributeBehind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	it, ok, err := s.itemAt(context.Background(), UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), UserProfiles, key)
 	if err != nil || !ok {
 		t.Fatalf("the profile is gone: ok=%v err=%v", ok, err)
 	}

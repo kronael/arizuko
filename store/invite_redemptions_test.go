@@ -16,7 +16,7 @@ func seedRedemption(t *testing.T, s *Store, userSub, glob string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, err := redemptionWrite(userSub, at, glob, "")
+	w, err := RedemptionWrite(userSub, at, glob, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,30 +120,6 @@ func TestAZeroRedemptionSpendsNothing(t *testing.T) {
 	}
 	if n := countItems(t, s, InviteRedemptions, "github:bob"); n != 1 {
 		t.Fatalf("%d redemptions left, want the one that was never spent", n)
-	}
-}
-
-// The move that carries a legacy row builds the position out of the instant it
-// was redeemed at and the row number that broke a tie, so two redemptions of one
-// second keep the order the read answered them in.
-func TestTheCarriedRedemptionsKeepTheirOrder(t *testing.T) {
-	s := openEntities(t)
-	ctx := context.Background()
-	if _, err := s.ImportOnbod(ctx, OnbodSnapshot{Redemptions: []RedemptionRow{
-		{RowID: 1, UserSub: "github:bob", TargetGlob: "first/",
-			RedeemedAt: "2026-08-07T00:00:00Z"},
-		{RowID: 2, UserSub: "github:bob", TargetGlob: "second/",
-			RedeemedAt: "2026-08-07T00:00:00Z"},
-	}}); err != nil {
-		t.Fatalf("carry the redemptions: %v", err)
-	}
-	r, held, err := s.LatestRedemption(ctx, "github:bob")
-	if err != nil || !held {
-		t.Fatalf("held=%v err=%v", held, err)
-	}
-	if r.TargetGlob != "second/" {
-		t.Fatalf("the most recent carried redemption is %q, want second/: two rows of one "+
-			"second lost the order their ids gave them", r.TargetGlob)
 	}
 }
 

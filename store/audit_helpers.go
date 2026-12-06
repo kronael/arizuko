@@ -7,9 +7,9 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// writeAudited sends a mutation and the row that records it as ONE batch.
+// WriteAudited sends a mutation and the row that records it as ONE batch.
 // build may read before it decides.
-func (s *Store) writeAudited(build func() ([]objstore.Write, audit.Event, error)) error {
+func (s *Store) WriteAudited(build func() ([]objstore.Write, audit.Event, error)) error {
 	writes, ev, err := build()
 	if err != nil {
 		return err
@@ -21,9 +21,9 @@ func (s *Store) writeAudited(build func() ([]objstore.Write, audit.Event, error)
 	return s.WriteEntities(context.Background(), nil, append(writes, rec)...)
 }
 
-// tryWriteAudited is writeAudited where a refused condition is an ANSWER. The
+// TryWriteAudited is writeAudited where a refused condition is an ANSWER. The
 // record rides the same batch, so a refused mutation records nothing.
-func (s *Store) tryWriteAudited(build func() ([]objstore.Write, audit.Event, error)) (bool, error) {
+func (s *Store) TryWriteAudited(build func() ([]objstore.Write, audit.Event, error)) (bool, error) {
 	writes, ev, err := build()
 	if err != nil {
 		return false, err

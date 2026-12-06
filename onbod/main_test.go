@@ -100,8 +100,7 @@ func seedAdmission(t *testing.T, db *store.Store, r store.OnboardingRow) {
 	if r.Created == "" {
 		r.Created = fixtureTS
 	}
-	if _, err := db.ImportOnboarding(t.Context(),
-		[]store.OnboardingRow{r}); err != nil {
+	if _, err := store.ImportOnboarding(t.Context(), db, []store.OnboardingRow{r}); err != nil {
 		t.Fatalf("seed admission %s: %v", r.JID, err)
 	}
 }
@@ -110,7 +109,7 @@ func seedAdmission(t *testing.T, db *store.Store, r store.OnboardingRow) {
 // caller asserting on a status reads "" rather than failing on a missing row.
 func admission(t *testing.T, db *store.Store, jid string) store.OnboardingRow {
 	t.Helper()
-	rows, err := db.ListOnboarding("")
+	rows, err := store.ListOnboarding(db, "")
 	if err != nil {
 		t.Fatalf("read admissions: %v", err)
 	}
@@ -132,7 +131,7 @@ func admissionStatus(t *testing.T, db *store.Store, jid string) string {
 // every one.
 func countAdmissions(t *testing.T, db *store.Store, status string) int {
 	t.Helper()
-	rows, err := db.ListOnboarding(status)
+	rows, err := store.ListOnboarding(db, status)
 	if err != nil {
 		t.Fatalf("count admissions: %v", err)
 	}
@@ -143,11 +142,11 @@ func countAdmissions(t *testing.T, db *store.Store, status string) int {
 func seedGateRow(t *testing.T, db *store.Store, gate string, limit int, enabled bool) {
 	t.Helper()
 	st := db
-	if err := st.PutGate(gate, limit); err != nil {
+	if err := store.PutGate(st, gate, limit); err != nil {
 		t.Fatalf("seed gate %s: %v", gate, err)
 	}
 	if !enabled {
-		if err := st.EnableGate(gate, false); err != nil {
+		if err := store.EnableGate(st, gate, false); err != nil {
 			t.Fatalf("disable gate %s: %v", gate, err)
 		}
 	}
@@ -188,7 +187,7 @@ func setAdmissionAttr(t *testing.T, db *store.Store, jid, attr, value string) {
 // attribute at once.
 func allAdmissions(t *testing.T, db *store.Store) []store.OnboardingRow {
 	t.Helper()
-	rows, err := db.ListOnboarding("")
+	rows, err := store.ListOnboarding(db, "")
 	if err != nil {
 		t.Fatalf("read admissions: %v", err)
 	}
@@ -263,7 +262,7 @@ func TestPromptUnpromptedLinkRedeemsAsAPairing(t *testing.T) {
 	if !found {
 		t.Fatalf("greeting carried no /pair/ link: %q", sent)
 	}
-	jid, err := db.PeekPairing(strings.TrimSpace(raw))
+	jid, err := store.PeekPairing(db, strings.TrimSpace(raw))
 	if err != nil || jid != "telegram:1" {
 		t.Fatalf("the link the chat received does not redeem: PeekPairing = (%q, %v)", jid, err)
 	}
@@ -698,7 +697,7 @@ func TestRepromptLeavesAnAdmittableRow(t *testing.T) {
 		AdmittedAt: "2026-01-02T00:00:00Z", PromptedAt: "2026-01-02T00:00:00Z"})
 	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
 
-	if err := db.RepromptOnboarding("telegram:1"); err != nil {
+	if err := store.RepromptOnboarding(db, "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	observePairings(db, db, config{}, awaitingRows(t, db))

@@ -29,7 +29,7 @@ func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
 	if got, err := NewOver(c).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 || c.rows != 0 {
 		t.Fatalf("future %v rows=%d %v", got, c.rows, err)
 	}
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: objstore.Key{Partition: OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnRunReturned: flagSet}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: objstore.Key{Partition: OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnRunReturned: FlagSet}}); err != nil {
 		t.Fatal(err)
 	}
 	next := open
@@ -141,4 +141,20 @@ func TestInterruptTurnKeepsConcurrentCompletion(t *testing.T) {
 	if _, exists, err := s.ReadTurnControl(t.Context()); err != nil || exists {
 		t.Fatalf("completion reopened %v %v", exists, err)
 	}
+}
+
+type onboardingRace struct {
+	objstore.Store
+	fire func(context.Context) error
+}
+
+func (r *onboardingRace) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	if r.fire != nil {
+		fire := r.fire
+		r.fire = nil
+		if err := fire(ctx); err != nil {
+			return false, err
+		}
+	}
+	return r.Store.GuardedBatch(ctx, checks, writes)
 }

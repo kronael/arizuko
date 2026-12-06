@@ -12,7 +12,7 @@ import (
 func liveTurn(t *testing.T, s *Store, turnID string) (objstore.Item, bool) {
 	t.Helper()
 	key, _ := turnKey(turnID)
-	it, ok, err := s.itemAt(t.Context(), TurnContexts, key)
+	it, ok, err := s.ItemAt(t.Context(), TurnContexts, key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func liveTurn(t *testing.T, s *Store, turnID string) (objstore.Item, bool) {
 func archivedTurn(t *testing.T, s *Store, turnID string) (objstore.Item, bool) {
 	t.Helper()
 	key, _ := turnKey(turnID)
-	it, ok, err := s.itemAt(t.Context(), TurnArchive, key)
+	it, ok, err := s.ItemAt(t.Context(), TurnArchive, key)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -143,8 +143,8 @@ func routeAttrs(r core.Route, addedBy, addedVia string) map[string]string {
 	if r.ObserveWindowChars != 0 {
 		attrs[attrRouteObsChars] = strconv.Itoa(r.ObserveWindowChars)
 	}
-	setAttr(attrs, attrRouteAddedBy, addedBy)
-	setAttr(attrs, attrRouteAddedVia, addedVia)
+	SetAttr(attrs, attrRouteAddedBy, addedBy)
+	SetAttr(attrs, attrRouteAddedVia, addedVia)
 	return attrs
 }
 
@@ -381,7 +381,7 @@ func (s *Store) AddRoute(r core.Route) (int64, error) {
 		"target": r.Target,
 		"seq":    r.Seq,
 	}
-	created, err := s.tryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
+	created, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{
 			Op: objstore.Put, Entity: Routes, Key: key, Attrs: routeAttrs(r, "", ""),
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},

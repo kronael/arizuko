@@ -33,7 +33,7 @@ func TestRouteTokenTargetReadsOnlyMatchingKeys(t *testing.T) {
 func TestRouteTokenStateMigrationRunsOnce(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	w, err := routeTokenPut("legacy", RouteToken{JID: "web:world/chat", OwnerFolder: "world", TargetFolder: "world"}, RouteTokenKindRoute)
+	w, err := RouteTokenPut("legacy", RouteToken{JID: "web:world/chat", OwnerFolder: "world", TargetFolder: "world"}, RouteTokenKindRoute)
 	if err != nil {
 		t.Fatal(err)
 	}

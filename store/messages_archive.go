@@ -59,7 +59,7 @@ var deliveryWorkAttrs = []string{"operation", "queued_at", "next_attempt_at", "e
 // rows carry a hand-written `2026-04-02 12:38:47`, the choice is to read them
 // or drop two messages, and the instance has always written UTC.
 func ReadMessageInstant(raw string) (time.Time, error) {
-	for _, layout := range instantLayouts {
+	for _, layout := range InstantLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return t.UTC(), nil
 		}
@@ -101,7 +101,7 @@ func (s *Store) undeliveredStatus(ctx context.Context) (map[string]undelivered, 
 			}
 			work := map[string]string{}
 			for _, name := range deliveryWorkAttrs {
-				setAttr(work, name, it.Attrs[name])
+				SetAttr(work, name, it.Attrs[name])
 			}
 			out[it.Key.Sort] = undelivered{status: status, attempts: n, work: work}
 		}
@@ -161,8 +161,8 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 		SenderName:      it.Attrs[attrMsgSenderName],
 		Content:         it.Attrs[attrMsgContent],
 		Timestamp:       ts,
-		IsFromMe:        it.Attrs[attrMsgFromMe] == flagSet,
-		IsBotMessage:    it.Attrs[attrMsgBot] == flagSet,
+		IsFromMe:        it.Attrs[attrMsgFromMe] == FlagSet,
+		IsBotMessage:    it.Attrs[attrMsgBot] == FlagSet,
 		ForwardedFrom:   it.Attrs[attrMsgForwardedFrom],
 		ReplyToID:       it.Attrs[attrMsgReplyToID],
 		ReplyToText:     it.Attrs[attrMsgReplyToText],
@@ -173,11 +173,11 @@ func archiveRowFrom(it objstore.Item) ArchiveMessageRow {
 		Verb:            it.Attrs[attrMsgVerb],
 		Attachments:     it.Attrs[attrMsgAttachments],
 		Source:          it.Attrs[attrMsgSource],
-		IsObserved:      it.Attrs[attrMsgObserved] == flagSet,
+		IsObserved:      it.Attrs[attrMsgObserved] == FlagSet,
 		TurnID:          it.Attrs[attrMsgTurnID],
 		PlatformID:      it.Attrs[AttrMsgPlatformID],
 		ChatName:        it.Attrs[attrMsgChatName],
-		Errored:         it.Attrs[attrMsgErrored] == flagSet,
+		Errored:         it.Attrs[attrMsgErrored] == FlagSet,
 		LinkContext:     it.Attrs[attrMsgLinkContext],
 	}
 }
@@ -352,7 +352,7 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 	}
 	if counted {
 		if m.IsObserved {
-			feed.Attrs[attrFeedObserved] = flagSet
+			feed.Attrs[attrFeedObserved] = FlagSet
 		}
 
 		writes = append(writes, feed)
@@ -362,7 +362,7 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 			if !slices.Contains(deliveryWorkAttrs, name) {
 				return nil, fmt.Errorf("unknown delivery work attribute %q", name)
 			}
-			setAttr(w.Attrs, name, value)
+			SetAttr(w.Attrs, name, value)
 		}
 		item := objstore.Item{Attrs: w.Attrs}
 		if m.Status == core.MessageStatusPending || w.Attrs["next_attempt_at"] != "" {

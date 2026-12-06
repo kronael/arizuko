@@ -41,7 +41,7 @@ func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
 		return []objstore.Key{objstore.DueIndexKey("routd_work/"+it.Key.Partition, it.Attrs["due"], entity, it.Key)}
 	case RouteTokens:
 		if it.Attrs[attrTokKind] == RouteTokenKindRoute && it.Attrs[attrTokTargetFolder] != "" {
-			return []objstore.Key{{Partition: indexPartition("route_tokens/jid", it.Attrs[attrTokJID]), Sort: it.Key.Sort}}
+			return []objstore.Key{{Partition: IndexPartition("route_tokens/jid", it.Attrs[AttrTokJID]), Sort: it.Key.Sort}}
 		}
 		return nil
 	case Onboarding:
@@ -51,7 +51,7 @@ func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
 	case OnboardingWork:
 		return []objstore.Key{objstore.DueIndexKey("onboarding/gates/due", it.Attrs["due"], entity, it.Key)}
 	case ACLMembership:
-		if it.Attrs[attrMemAddedBy] == PairingAddedBy && it.Attrs["_onboarding_ack"] == "" {
+		if it.Attrs[AttrMemAddedBy] == PairingAddedBy && it.Attrs["_onboarding_ack"] == "" {
 			return []objstore.Key{{Partition: "onboarding/pairings", Sort: it.Key.Sort}}
 		}
 		return nil
@@ -113,7 +113,7 @@ func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 		return err
 	}
 	marker := objstore.Key{Partition: "migrations", Sort: "messages-v1"}
-	if _, done, err := s.itemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
+	if _, done, err := s.ItemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
 		return err
 	}
 	jids, err := s.ChatJIDs(ctx)
@@ -127,7 +127,7 @@ func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 	return objstore.Reindex(ctx, s.Obj(), marker.Sort, partitions)
 }
 
-func indexPartition(kind string, values ...string) string {
+func IndexPartition(kind string, values ...string) string {
 	data, _ := json.Marshal(values)
 	return fmt.Sprintf("%s/%x", kind, sha256.Sum256(data))
 }
@@ -138,12 +138,12 @@ func messageIndexes(it objstore.Item) []objstore.Key {
 		return nil
 	}
 	jid, a := it.Key.Partition, it.Attrs
-	keys := []objstore.Key{{Partition: indexPartition("message/id", jid, id), Sort: it.Key.Sort}}
+	keys := []objstore.Key{{Partition: IndexPartition("message/id", jid, id), Sort: it.Key.Sort}}
 	if a[attachmentState] == "pending" && a[attachmentRetryAt] != "" {
 		keys = append(keys, objstore.DueIndexKey("attachments/due", a[attachmentRetryAt], Messages, it.Key))
 	}
 	add := func(kind string, values ...string) {
-		keys = append(keys, objstore.Key{Partition: indexPartition("message/"+kind, append([]string{jid}, values...)...), Sort: it.Key.Sort})
+		keys = append(keys, objstore.Key{Partition: IndexPartition("message/"+kind, append([]string{jid}, values...)...), Sort: it.Key.Sort})
 	}
 	if v := a[AttrMsgPlatformID]; v != "" {
 		add("platform", v)

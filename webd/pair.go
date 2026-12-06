@@ -86,7 +86,7 @@ func (s *server) handlePairPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sub := userSub(r)
-	jid, err := s.stRoutd.RedeemPairing(r.PathValue("token"), auth.BareSub(sub))
+	jid, err := store.RedeemPairing(s.stRoutd, r.PathValue("token"), auth.BareSub(sub))
 	switch {
 	case errors.Is(err, store.ErrPairingConflict):
 		// The ONE distinct error: it is the only one the user can act on.
@@ -116,7 +116,7 @@ the ones you already have.</p>`, htmlEscape(jid), pairContinueURL))
 // peekPairing resolves the URL's token without consuming it, writing the
 // response itself when it cannot.
 func (s *server) peekPairing(w http.ResponseWriter, r *http.Request) (string, bool) {
-	jid, err := s.stRoutd.PeekPairing(r.PathValue("token"))
+	jid, err := store.PeekPairing(s.stRoutd, r.PathValue("token"))
 	switch {
 	case err == nil:
 		return jid, true

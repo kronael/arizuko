@@ -48,7 +48,7 @@ const (
 	attrChatInputLast   = "input_last"
 )
 
-const flagSet = "1"
+const FlagSet = "1"
 
 func chatKey(jid string) (objstore.Key, error) {
 	if jid == "" {
@@ -152,7 +152,7 @@ func (s *Store) MarkChatErrored(jid string) error {
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Merge, Entity: Chats, Key: key,
-		Attrs: map[string]string{attrChatErrored: flagSet},
+		Attrs: map[string]string{attrChatErrored: FlagSet},
 	}); err != nil {
 		return fmt.Errorf("flag %s errored: %w", jid, err)
 	}
@@ -180,7 +180,7 @@ func (s *Store) ClearChatErrored(jid string) error {
 func (s *Store) ErroredChatJIDs() ([]string, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: Chats, Partition: OwnerRoutd,
-		Where: []objstore.Cmp{{Attr: attrChatErrored, Op: objstore.Eq, Value: flagSet}},
+		Where: []objstore.Cmp{{Attr: attrChatErrored, Op: objstore.Eq, Value: FlagSet}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the errored chats: %w", err)
@@ -202,7 +202,7 @@ func (s *Store) SetChatIsGroup(jid string, isGroup bool) error {
 	}
 	write := objstore.Write{Op: objstore.Merge, Entity: Chats, Key: key}
 	if isGroup {
-		write.Attrs = map[string]string{attrChatIsGroup: flagSet}
+		write.Attrs = map[string]string{attrChatIsGroup: FlagSet}
 	} else {
 		write.Remove = []string{attrChatIsGroup}
 	}
@@ -218,7 +218,7 @@ func (s *Store) ChatIsGroup(jid string) (bool, error) {
 	if err != nil || !ok {
 		return false, err
 	}
-	return it.Attrs[attrChatIsGroup] == flagSet, nil
+	return it.Attrs[attrChatIsGroup] == FlagSet, nil
 }
 
 // ChatThreadReplies returns the chat's preference or its group-chat default.
@@ -237,7 +237,7 @@ func (s *Store) ChatThreadReplies(jid string) (bool, error) {
 			return false, fmt.Errorf("chat %s has invalid thread_replies %q", jid, value)
 		}
 	}
-	return it.Attrs[attrChatIsGroup] == flagSet, nil
+	return it.Attrs[attrChatIsGroup] == FlagSet, nil
 }
 
 // SetChatThreadRepliesInto buffers a preference or clears it to use the default.

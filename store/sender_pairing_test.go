@@ -11,33 +11,33 @@ func TestOnboardingSenderPersistsAndArchives(t *testing.T) {
 	s := openEntities(t)
 	const chat = "discord:dm/456"
 	const sender = "discord:user/123"
-	if _, err := s.InsertOnboarding(chat, ""); err == nil {
+	if _, err := InsertOnboarding(s, chat, ""); err == nil {
 		t.Fatal("empty sender accepted")
 	}
-	if _, err := s.InsertOnboarding(chat, sender); err != nil {
+	if _, err := InsertOnboarding(s, chat, sender); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AdmitOnboarding(chat, "github:alice"); err != nil {
+	if err := AdmitOnboarding(s, chat, "github:alice"); err != nil {
 		t.Fatal(err)
 	}
 	before := maps.Clone(admissionItem(t, s, chat).Attrs)
 	delete(before, objstore.IndexRevision)
-	if _, err := s.InsertOnboarding(chat, "discord:user/other"); err != nil {
+	if _, err := InsertOnboarding(s, chat, "discord:user/other"); err != nil {
 		t.Fatal(err)
 	}
 	if after := withoutIndexRevision(admissionItem(t, s, chat).Attrs); !maps.Equal(before, after) {
 		t.Fatalf("repeat miss changed sender or verdict: %v -> %v", before, after)
 	}
-	rows, err := s.ListOnboarding("")
+	rows, err := ListOnboarding(s, "")
 	if err != nil || len(rows) != 1 || rows[0].Sender != sender {
 		t.Fatalf("onboarding rows = %v, %v", rows, err)
 	}
-	archive, err := s.ExportOnboarding(t.Context())
+	archive, err := ExportOnboarding(t.Context(), s)
 	if err != nil || len(archive) != 1 || archive[0].Sender != sender {
 		t.Fatalf("onboarding archive = %v, %v", archive, err)
 	}
 	restored := openEntities(t)
-	if _, err := restored.ImportOnboarding(t.Context(), archive); err != nil {
+	if _, err := ImportOnboarding(t.Context(), restored, archive); err != nil {
 		t.Fatal(err)
 	}
 	if got := withoutIndexRevision(admissionItem(t, restored, chat).Attrs); !maps.Equal(before, got) {
@@ -46,26 +46,26 @@ func TestOnboardingSenderPersistsAndArchives(t *testing.T) {
 }
 
 func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
-	for _, status := range []string{statusAwaitingMessage, statusQueued, statusApproved, statusRefused} {
+	for _, status := range []string{StatusAwaitingMessage, StatusQueued, StatusApproved, statusRefused} {
 		t.Run(status, func(t *testing.T) {
 			s := openEntities(t)
 			row := OnboardingRow{
 				JID: "discord:dm/456", Status: status, UserSub: "github:alice", Gate: "*",
-				Created: onbodTS(time.Now()), PromptedAt: onbodTS(time.Now()),
-				QueuedAt: onbodTS(time.Now()), AdmittedAt: onbodTS(time.Now()),
+				Created: OnbodTS(time.Now()), PromptedAt: OnbodTS(time.Now()),
+				QueuedAt: OnbodTS(time.Now()), AdmittedAt: OnbodTS(time.Now()),
 			}
-			if _, err := s.ImportOnboarding(t.Context(), []OnboardingRow{row}); err != nil {
+			if _, err := ImportOnboarding(t.Context(), s, []OnboardingRow{row}); err != nil {
 				t.Fatal(err)
 			}
 			want := withoutIndexRevision(admissionItem(t, s, row.JID).Attrs)
-			want[attrOnbSender] = "discord:user/123"
-			if status == statusAwaitingMessage {
-				delete(want, attrOnbPromptedAt)
+			want[AttrOnbSender] = "discord:user/123"
+			if status == StatusAwaitingMessage {
+				delete(want, AttrOnbPromptedAt)
 			}
-			if _, err := s.InsertOnboarding(row.JID, "discord:user/123"); err != nil {
+			if _, err := InsertOnboarding(s, row.JID, "discord:user/123"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := s.InsertOnboarding(row.JID, "discord:user/other"); err != nil {
+			if _, err := InsertOnboarding(s, row.JID, "discord:user/other"); err != nil {
 				t.Fatal(err)
 			}
 			if got := withoutIndexRevision(admissionItem(t, s, row.JID).Attrs); !maps.Equal(got, want) {
@@ -78,17 +78,17 @@ func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
 func TestInsertOnboardingResolvesSenderAndRearmsGreeting(t *testing.T) {
 	s := openEntities(t)
 	row := OnboardingRow{
-		JID: "discord:dm/456", Status: statusAwaitingMessage,
-		Created: onbodTS(time.Now()), PromptedAt: onbodTS(time.Now()),
+		JID: "discord:dm/456", Status: StatusAwaitingMessage,
+		Created: OnbodTS(time.Now()), PromptedAt: OnbodTS(time.Now()),
 	}
-	if _, err := s.ImportOnboarding(t.Context(), []OnboardingRow{row}); err != nil {
+	if _, err := ImportOnboarding(t.Context(), s, []OnboardingRow{row}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.InsertOnboarding(row.JID, "discord:user/123"); err != nil {
+	if _, err := InsertOnboarding(s, row.JID, "discord:user/123"); err != nil {
 		t.Fatal(err)
 	}
 	got := admissionItem(t, s, row.JID).Attrs
-	if _, prompted := got[attrOnbPromptedAt]; prompted || got[attrOnbSender] != "discord:user/123" {
+	if _, prompted := got[AttrOnbPromptedAt]; prompted || got[AttrOnbSender] != "discord:user/123" {
 		t.Fatalf("resolved admission = %v", got)
 	}
 }

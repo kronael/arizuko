@@ -60,8 +60,8 @@ func (s *Store) CreateUserProfile(sub, username, name string) error {
 	// core.TS, not time.Now().Format: fixed-width UTC, so two hosts agree
 	// (BUGS L97 is what a local-time stamp costs).
 	attrs := map[string]string{attrProfCreated: core.TS(time.Now())}
-	setAttr(attrs, attrProfUsername, username)
-	setAttr(attrs, AttrProfileName, name)
+	SetAttr(attrs, attrProfUsername, username)
+	SetAttr(attrs, AttrProfileName, name)
 	created, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Put, Entity: UserProfiles, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
@@ -105,7 +105,7 @@ func (s *Store) Username(sub string) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	it, ok, err := s.itemAt(context.Background(), UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), UserProfiles, key)
 	if err != nil || !ok {
 		return "", false, err
 	}
@@ -188,7 +188,7 @@ func (s *Store) UserCap(userSub string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	it, ok, err := s.itemAt(context.Background(), UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), UserProfiles, key)
 	if err != nil || !ok {
 		return 0, err
 	}

@@ -59,10 +59,10 @@ type ActivityRow struct {
 // rides the message's own create-if-absent.
 func activityWrite(msgKey objstore.Key, m core.Message) objstore.Write {
 	attrs := map[string]string{attrActChatJID: m.ChatJID}
-	setAttr(attrs, attrActSender, m.Sender)
-	setAttr(attrs, attrActSource, m.Source)
-	setAttr(attrs, attrActVerb, defaultVerb(m.Verb))
-	setAttr(attrs, attrActPreview, truncateRunes(m.Content, activityPreviewChars))
+	SetAttr(attrs, attrActSender, m.Sender)
+	SetAttr(attrs, attrActSource, m.Source)
+	SetAttr(attrs, attrActVerb, defaultVerb(m.Verb))
+	SetAttr(attrs, attrActPreview, truncateRunes(m.Content, activityPreviewChars))
 	setFlag(attrs, attrActBot, m.BotMsg)
 	return objstore.Write{
 		Op: objstore.Put, Entity: MessageActivity,

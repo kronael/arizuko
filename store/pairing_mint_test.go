@@ -21,12 +21,12 @@ func TestIssuePairingLink_MintsIntoBothBatchAndSet(t *testing.T) {
 	defer s.Close()
 	seedFolder(t, s, "acme")
 
-	alone, err := s.IssuePairingLink(context.Background(), "telegram:user/1", "acme")
+	alone, err := IssuePairingLink(context.Background(), s, "telegram:user/1", "acme")
 	if err != nil {
 		t.Fatalf("mint in a batch of its own: %v", err)
 	}
 	ws := &WriteSet{}
-	buffered, err := s.IssuePairingLinkInto(ws, "telegram:user/2", "acme")
+	buffered, err := IssuePairingLinkInto(s, ws, "telegram:user/2", "acme")
 	if err != nil {
 		t.Fatalf("mint onto a write set: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestIssuePairingLink_MintsIntoBothBatchAndSet(t *testing.T) {
 	}
 
 	for raw, want := range map[string]string{alone: "telegram:user/1", buffered: "telegram:user/2"} {
-		got, err := s.PeekPairing(raw)
+		got, err := PeekPairing(s, raw)
 		if err != nil || got != want {
 			t.Errorf("PeekPairing = (%q, %v), want (%q, nil)", got, err, want)
 		}
@@ -49,7 +49,7 @@ func TestIssuePairingLink_StoresOnlyTheHash(t *testing.T) {
 	defer s.Close()
 	seedFolder(t, s, "acme")
 
-	raw, err := s.IssuePairingLink(context.Background(), "telegram:user/1", "acme")
+	raw, err := IssuePairingLink(context.Background(), s, "telegram:user/1", "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestIssuePairingLink_StoresOnlyTheHash(t *testing.T) {
 	if stored == raw {
 		t.Fatal("the bearer itself was stored")
 	}
-	if _, err := s.PeekPairing(stored); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := PeekPairing(s, stored); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("the stored hash redeemed as if it were the bearer: %v", err)
 	}
 }
@@ -69,17 +69,17 @@ func TestIssuePairingLink_EmptyOwnerFolderStoresNull(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	raw, err := s.IssuePairingLink(context.Background(), "telegram:user/1", "")
+	raw, err := IssuePairingLink(context.Background(), s, "telegram:user/1", "")
 	if err != nil {
 		t.Fatalf("mint with no owner folder: %v", err)
 	}
-	if owner, ok := onlyRouteTokenItem(t, s).Attrs[attrTokOwnerFolder]; ok {
+	if owner, ok := onlyRouteTokenItem(t, s).Attrs[AttrTokOwnerFolder]; ok {
 		t.Errorf("owner_folder = %q, want the attribute absent", owner)
 	}
-	if jid, err := s.PeekPairing(raw); err != nil || jid != "telegram:user/1" {
+	if jid, err := PeekPairing(s, raw); err != nil || jid != "telegram:user/1" {
 		t.Errorf("an owner-less pairing did not resolve: (%q, %v)", jid, err)
 	}
-	if _, err := s.RedeemPairing(raw, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, raw, "google:alice"); err != nil {
 		t.Errorf("an owner-less pairing did not redeem: %v", err)
 	}
 }
@@ -90,7 +90,7 @@ func TestIssuePairingLink_NullOwnerStaysHiddenFromDelivery(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	raw, err := s.IssuePairingLink(context.Background(), "telegram:user/1", "")
+	raw, err := IssuePairingLink(context.Background(), s, "telegram:user/1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestIssuePairingLink_RejectsEmptyJID(t *testing.T) {
 	// reject is the jid.
 	seedFolder(t, s, "acme")
 
-	if _, err := s.IssuePairingLink(context.Background(), "", "acme"); err == nil {
+	if _, err := IssuePairingLink(context.Background(), s, "", "acme"); err == nil {
 		t.Fatal("minting a pairing for no jid must fail")
 	}
 	n, err := s.CountRouteTokens(context.Background())

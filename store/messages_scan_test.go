@@ -26,8 +26,8 @@ func scanSeed(t *testing.T, s *Store, chat, folder, id string, minute int) {
 		ID: id, ChatJID: chat, Sender: "u", Content: "body " + id, RoutedTo: folder,
 		Timestamp: scanEpoch.Add(time.Duration(minute) * time.Minute),
 	}
-	if _, err := s.putMessage(t.Context(), m, core.MessageStatusSent,
-		messageOptions{exact: true}); err != nil {
+	if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusSent,
+		MessageOptions{Exact: true}); err != nil {
 		t.Fatalf("seed %s: %v", id, err)
 	}
 }

@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"crypto/rand"
 	"fmt"
 	"slices"
 	"sort"
@@ -13,78 +12,11 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-func onboardingIndexes(it objstore.Item) []objstore.Key {
-	a := it.Attrs
-	var keys []objstore.Key
-	add := func(kind string, order string, values ...string) {
-		keys = append(keys, objstore.DueIndexKey(indexPartition("onboarding/"+kind, values...), order, Onboarding, it.Key))
-	}
-	if a["_notice_id"] != "" && a["_notice_queued"] == "" && a["_notice_state"] == a[attrOnbStatus] {
-		keys = append(keys, objstore.DueIndexKey("onboarding/notices", a["_notice_retry_at"], Onboarding, it.Key))
-	}
-	switch a[attrOnbStatus] {
-	case statusAwaitingMessage:
-		if a[attrOnbUserSub] != "" || a[attrOnbSender] == "" {
-			break
-		}
-		add("sender", "", a[attrOnbSender])
-		if a[attrOnbPromptedAt] == "" || a["_prompt_id"] != "" && a["_prompt_queued"] == "" {
-			due := a["_prompt_retry_at"]
-			if due == "" {
-				due = core.TS(time.Time{})
-			}
-			keys = append(keys, objstore.DueIndexKey("onboarding/prompts", due, Onboarding, it.Key))
-		}
-	case statusQueued:
-		add("queue", a[attrOnbQueuedAt], a[attrOnbGate])
-		add("queued_user", "", a[attrOnbUserSub])
-	case statusApproved:
-		add("approved_user", "", a[attrOnbUserSub])
-		if at := a[attrOnbAdmittedAt]; at != "" && a[attrOnbGate] != "" {
-			add("admitted", at, a[attrOnbGate], strings.SplitN(at, "T", 2)[0])
-		}
-	}
-	return keys
-}
-
-func onboardingCompanions(entity string, before, after objstore.Item) []objstore.Write {
-	var gates []string
-	switch entity {
-	case OnboardingGates:
-		if before.Attrs[objstore.IndexRevision] != "" && before.Key == after.Key && before.Attrs[attrGateEnabled] == after.Attrs[attrGateEnabled] && before.Attrs[attrGateLimitPerDay] == after.Attrs[attrGateLimitPerDay] {
-			return nil
-		}
-		gates = []string{before.Key.Sort, after.Key.Sort}
-	case Onboarding:
-		changed := before.Attrs[objstore.IndexRevision] == ""
-		for _, field := range []string{attrOnbStatus, attrOnbGate, attrOnbQueuedAt, attrOnbAdmittedAt} {
-			changed = changed || before.Attrs[field] != after.Attrs[field]
-		}
-		if !changed {
-			return nil
-		}
-		for _, it := range []objstore.Item{before, after} {
-			if it.Attrs[attrOnbStatus] == statusQueued || it.Attrs[attrOnbStatus] == statusApproved {
-				gates = append(gates, it.Attrs[attrOnbGate])
-			}
-		}
-	}
-	slices.Sort(gates)
-	var writes []objstore.Write
-	for _, gate := range slices.Compact(gates) {
-		if gate != "" {
-			writes = append(writes, objstore.Write{Op: objstore.Merge, Entity: OnboardingWork,
-				Key: objstore.Key{Partition: OwnerOnbod, Sort: gate}, Attrs: map[string]string{"generation": rand.Text(), "due": core.TS(time.Time{})}})
-		}
-	}
-	return writes
-}
-
-func (s *Store) MigrateOnboardingIndexes(ctx context.Context) error {
+func MigrateOnboardingIndexes(ctx context.Context, s *Store) error {
 	return objstore.Reindex(ctx, s.Obj(), "onboarding-v1", []objstore.Query{{Entity: Onboarding, Partition: OwnerOnbod}, {Entity: OnboardingGates, Partition: OwnerOnbod}, {Entity: OnboardingWork, Partition: OwnerOnbod}})
 }
 
-func (s *Store) indexedOnboarding(ctx context.Context, partition string) ([]OnboardingRow, error) {
+func indexedOnboarding(ctx context.Context, s *Store, partition string) ([]OnboardingRow, error) {
 	items, err := objstore.IndexItems(ctx, s.Obj(), partition, objstore.KeyPredicate{}, 0)
 	if err != nil {
 		return nil, err
@@ -97,17 +29,17 @@ func (s *Store) indexedOnboarding(ctx context.Context, partition string) ([]Onbo
 	return out, nil
 }
 
-func (s *Store) AwaitingSender(ctx context.Context, sender string) ([]OnboardingRow, error) {
-	return s.indexedOnboarding(ctx, indexPartition("onboarding/sender", sender))
+func AwaitingSender(ctx context.Context, s *Store, sender string) ([]OnboardingRow, error) {
+	return indexedOnboarding(ctx, s, IndexPartition("onboarding/sender", sender))
 }
 
-func (s *Store) DueAdmissionGates(ctx context.Context, now time.Time) ([]objstore.Item, error) {
+func DueAdmissionGates(ctx context.Context, s *Store, now time.Time) ([]objstore.Item, error) {
 	return objstore.IndexItems(ctx, s.Obj(), "onboarding/gates/due", objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(now) + "\x7f"}, 0)
 }
 
 // AdmitGate reads one gate's quota and commits against the same owner version.
 // A refused batch leaves its durable work pending for the next pass.
-func (s *Store) AdmitGate(ctx context.Context, work objstore.Item, now time.Time) ([]string, error) {
+func AdmitGate(ctx context.Context, s *Store, work objstore.Item, now time.Time) ([]string, error) {
 	var gate OnboardingGate
 	var exists bool
 	var ids []string
@@ -115,16 +47,16 @@ func (s *Store) AdmitGate(ctx context.Context, work objstore.Item, now time.Time
 	version, err := objstore.ReadConsistent(ctx, s.Obj(), OwnerScope(OwnerOnbod), func(context.Context) error {
 		var err error
 		ids, next = nil, time.Time{}
-		gate, exists, err = s.Gate(work.Key.Sort)
+		gate, exists, err = Gate(s, work.Key.Sort)
 		if err != nil || !exists || !gate.Enabled {
 			return err
 		}
-		queued, err := s.Obj().Query(ctx, objstore.Query{Entity: objstore.IndexEntity, Partition: indexPartition("onboarding/queue", gate.Gate), Limit: 1})
+		queued, err := s.Obj().Query(ctx, objstore.Query{Entity: objstore.IndexEntity, Partition: IndexPartition("onboarding/queue", gate.Gate), Limit: 1})
 		if err != nil || len(queued) == 0 {
 			return err
 		}
 		day := now.UTC().Truncate(24 * time.Hour)
-		admitted, err := s.AdmittedInWindow(gate.Gate, onbodTS(day), onbodTS(day.Add(24*time.Hour)))
+		admitted, err := AdmittedInWindow(s, gate.Gate, OnbodTS(day), OnbodTS(day.Add(24*time.Hour)))
 		if err != nil {
 			return err
 		}
@@ -132,7 +64,7 @@ func (s *Store) AdmitGate(ctx context.Context, work objstore.Item, now time.Time
 			next = day.Add(24 * time.Hour)
 			return nil
 		}
-		ids, err = s.QueuedJIDs(gate.Gate, min(gate.LimitPerDay-admitted, objstore.IndexBatchSize))
+		ids, err = QueuedJIDs(s, gate.Gate, min(gate.LimitPerDay-admitted, objstore.IndexBatchSize))
 		return err
 	})
 	if err != nil {
@@ -145,8 +77,8 @@ func (s *Store) AdmitGate(ctx context.Context, work objstore.Item, now time.Time
 			return nil, err
 		}
 		writes = append(writes, objstore.Write{Op: objstore.Update, Entity: Onboarding, Key: key,
-			Attrs: map[string]string{attrOnbStatus: statusApproved, attrOnbAdmittedAt: onbodTS(now)},
-			Cond:  objstore.Cond{Where: []objstore.Cmp{{Attr: attrOnbStatus, Op: objstore.Eq, Value: statusQueued}, {Attr: attrOnbGate, Op: objstore.Eq, Value: gate.Gate}}}})
+			Attrs: map[string]string{AttrOnbStatus: StatusApproved, AttrOnbAdmittedAt: OnbodTS(now)},
+			Cond:  objstore.Cond{Where: []objstore.Cmp{{Attr: AttrOnbStatus, Op: objstore.Eq, Value: StatusQueued}, {Attr: AttrOnbGate, Op: objstore.Eq, Value: gate.Gate}}}})
 	}
 	if len(writes) == 0 {
 		write := objstore.Write{Op: objstore.Delete, Entity: OnboardingWork, Key: work.Key,
@@ -160,7 +92,7 @@ func (s *Store) AdmitGate(ctx context.Context, work objstore.Item, now time.Time
 	if len(ids) == 0 {
 		ok, err = s.TryWriteEntities(ctx, nil, writes...)
 	} else {
-		ok, err = s.tryWriteOwnerEntitiesAt(ctx, OwnerOnbod, version, writes)
+		ok, err = s.TryWriteOwnerEntitiesAt(ctx, OwnerOnbod, version, writes)
 	}
 	if err != nil || !ok {
 		return nil, err
@@ -168,29 +100,29 @@ func (s *Store) AdmitGate(ctx context.Context, work objstore.Item, now time.Time
 	return ids, nil
 }
 
-func (s *Store) PairingWork(ctx context.Context) ([]objstore.Item, error) {
+func PairingWork(ctx context.Context, s *Store) ([]objstore.Item, error) {
 	return objstore.IndexItems(ctx, s.Obj(), "onboarding/pairings", objstore.KeyPredicate{}, 0)
 }
 
-func (s *Store) AcknowledgePairing(ctx context.Context, work objstore.Item) error {
+func AcknowledgePairing(ctx context.Context, s *Store, work objstore.Item) error {
 	// A refused acknowledgement leaves a replacement edge pending.
 	_, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: ACLMembership, Key: work.Key,
-		Attrs: map[string]string{"_onboarding_ack": flagSet}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
+		Attrs: map[string]string{"_onboarding_ack": FlagSet}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
 			{Attr: objstore.IndexRevision, Op: objstore.Eq, Value: work.Attrs[objstore.IndexRevision]},
-			{Attr: attrMemAddedBy, Op: objstore.Eq, Value: PairingAddedBy},
+			{Attr: AttrMemAddedBy, Op: objstore.Eq, Value: PairingAddedBy},
 		}}})
 	return err
 }
 
 func PairingWorkIdentity(work objstore.Item) (string, string, error) {
-	child, parent, err := membershipEdgeOf(work)
+	child, parent, err := MembershipEdgeOf(work)
 	if err != nil {
 		return "", "", fmt.Errorf("pairing work: %w", err)
 	}
 	return child, parent, nil
 }
 
-func (s *Store) ReadyOnboardingPrompts(ctx context.Context, now time.Time) ([]OnboardingRow, error) {
+func ReadyOnboardingPrompts(ctx context.Context, s *Store, now time.Time) ([]OnboardingRow, error) {
 	items, err := objstore.IndexItems(ctx, s.Obj(), "onboarding/prompts", objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(now) + "\x7f"}, 0)
 	if err != nil {
 		return nil, err
@@ -202,39 +134,39 @@ func (s *Store) ReadyOnboardingPrompts(ctx context.Context, now time.Time) ([]On
 	return rows, nil
 }
 
-func (s *Store) OnboardingPrompt(ctx context.Context, jid string) (id string, at time.Time, err error) {
+func OnboardingPrompt(ctx context.Context, s *Store, jid string) (id string, at time.Time, err error) {
 	key, err := onboardingKey(jid)
 	if err != nil {
 		return "", at, err
 	}
-	it, exists, err := s.itemAt(ctx, Onboarding, key)
+	it, exists, err := s.ItemAt(ctx, Onboarding, key)
 	if err != nil || !exists {
 		return "", at, err
 	}
 	id = it.Attrs["_prompt_id"]
-	if id == "" || it.Attrs["_prompt_queued"] != "" || it.Attrs[attrOnbStatus] != statusAwaitingMessage || it.Attrs[attrOnbUserSub] != "" {
+	if id == "" || it.Attrs["_prompt_queued"] != "" || it.Attrs[AttrOnbStatus] != StatusAwaitingMessage || it.Attrs[AttrOnbUserSub] != "" {
 		return "", at, nil
 	}
-	at, err = time.Parse(time.RFC3339, it.Attrs[attrOnbPromptedAt])
+	at, err = time.Parse(time.RFC3339, it.Attrs[AttrOnbPromptedAt])
 	return id, at, err
 }
 
-func (s *Store) CompleteOnboardingPrompt(ctx context.Context, jid, id string, queued bool) error {
-	return s.completeOnboardingOutput(ctx, jid, "prompt", id, statusAwaitingMessage, queued)
+func CompleteOnboardingPrompt(ctx context.Context, s *Store, jid, id string, queued bool) error {
+	return completeOnboardingOutput(ctx, s, jid, "prompt", id, StatusAwaitingMessage, queued)
 }
 
-func (s *Store) ReadyOnboardingNotices(ctx context.Context, now time.Time) ([]objstore.Item, error) {
+func ReadyOnboardingNotices(ctx context.Context, s *Store, now time.Time) ([]objstore.Item, error) {
 	items, err := objstore.IndexItems(ctx, s.Obj(), "onboarding/notices", objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(now) + "\x7f"}, 0)
 	return slices.DeleteFunc(items, func(it objstore.Item) bool {
-		return it.Attrs["_notice_queued"] != "" || it.Attrs["_notice_id"] == "" || it.Attrs["_notice_state"] != it.Attrs[attrOnbStatus] || it.Attrs["_notice_retry_at"] > core.TS(now)
+		return it.Attrs["_notice_queued"] != "" || it.Attrs["_notice_id"] == "" || it.Attrs["_notice_state"] != it.Attrs[AttrOnbStatus] || it.Attrs["_notice_retry_at"] > core.TS(now)
 	}), err
 }
 
-func (s *Store) CompleteOnboardingNotice(ctx context.Context, work objstore.Item, queued bool) error {
-	return s.completeOnboardingOutput(ctx, work.Key.Sort, "notice", work.Attrs["_notice_id"], work.Attrs["_notice_state"], queued)
+func CompleteOnboardingNotice(ctx context.Context, s *Store, work objstore.Item, queued bool) error {
+	return completeOnboardingOutput(ctx, s, work.Key.Sort, "notice", work.Attrs["_notice_id"], work.Attrs["_notice_state"], queued)
 }
 
-func (s *Store) completeOnboardingOutput(ctx context.Context, jid, kind, id, status string, queued bool) error {
+func completeOnboardingOutput(ctx context.Context, s *Store, jid, kind, id, status string, queued bool) error {
 	key, err := onboardingKey(jid)
 	if err != nil {
 		return err
@@ -242,25 +174,25 @@ func (s *Store) completeOnboardingOutput(ctx context.Context, jid, kind, id, sta
 	prefix := "_" + kind
 	attrs := map[string]string{prefix + "_retry_at": core.TS(time.Now().Add(30 * time.Second))}
 	if queued {
-		attrs = map[string]string{prefix + "_queued": flagSet}
+		attrs = map[string]string{prefix + "_queued": FlagSet}
 	}
 	// A refused acknowledgement belongs to a superseded generation.
 	_, err = s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: Onboarding, Key: key, Attrs: attrs,
-		Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: prefix + "_id", Op: objstore.Eq, Value: id}, {Attr: attrOnbStatus, Op: objstore.Eq, Value: status}}}})
+		Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: prefix + "_id", Op: objstore.Eq, Value: id}, {Attr: AttrOnbStatus, Op: objstore.Eq, Value: status}}}})
 	return err
 }
 
 // QueuePairingGreeting commits the credential hash and its single outbound
 // message together. Repeating a generation does not mint another credential.
-func (s *Store) QueuePairingGreeting(ctx context.Context, id, jid, sender string, at time.Time, base, greeting string) error {
-	if _, exists, err := s.messageAt(ctx, jid, id); err != nil || exists {
+func QueuePairingGreeting(ctx context.Context, s *Store, id, jid, sender string, at time.Time, base, greeting string) error {
+	if _, exists, err := s.MessageAt(ctx, jid, id); err != nil || exists {
 		return err
 	}
 	token, credential, err := pairingMint(sender, "")
 	if err != nil {
 		return err
 	}
-	minted, err := time.Parse(time.RFC3339Nano, credential.Attrs[attrTokCreatedAt])
+	minted, err := time.Parse(time.RFC3339Nano, credential.Attrs[AttrTokCreatedAt])
 	if err != nil {
 		return err
 	}
@@ -269,12 +201,12 @@ func (s *Store) QueuePairingGreeting(ctx context.Context, id, jid, sender string
 		content = greeting + "\n" + content
 	}
 	m := core.Message{ID: id, ChatJID: jid, Timestamp: at, Sender: SystemSender, BotMsg: true, Content: content}
-	_, err = s.putMessage(ctx, m, core.MessageStatusPending, messageOptions{exact: true,
-		delivery: map[string]string{"next_attempt_at": core.NowTS(), "expires_at": core.TS(minted.Add(PairingTTL))}, also: []objstore.Write{credential}})
+	_, err = s.AppendMessageWith(ctx, m, core.MessageStatusPending, MessageOptions{Exact: true,
+		Delivery: map[string]string{"next_attempt_at": core.NowTS(), "expires_at": core.TS(minted.Add(PairingTTL))}, Also: []objstore.Write{credential}})
 	if err != nil {
 		return err
 	}
-	_, exists, err := s.messageAt(ctx, jid, id)
+	_, exists, err := s.MessageAt(ctx, jid, id)
 	if err != nil {
 		return err
 	}

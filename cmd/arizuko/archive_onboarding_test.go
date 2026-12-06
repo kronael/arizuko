@@ -25,16 +25,10 @@ import (
 func seedAdmission(t *testing.T, db *store.Store, jid string) {
 	t.Helper()
 	st := db
-	if _, err := st.ImportOnboarding(t.Context(), []store.OnboardingRow{{
-		JID:      jid,
-		Status:   "queued",
-		Created:  "2026-08-06T00:00:00Z",
-		Gate:     "invite_required",
-		QueuedAt: "2026-08-06T00:01:00Z",
-	}}); err != nil {
+	if _, err := store.ImportOnboarding(t.Context(), st, []store.OnboardingRow{{JID: jid, Status: "queued", Created: "2026-08-06T00:00:00Z", Gate: "invite_required", QueuedAt: "2026-08-06T00:01:00Z"}}); err != nil {
 		t.Fatalf("seed admission: %v", err)
 	}
-	rows, err := st.ListOnboarding("")
+	rows, err := store.ListOnboarding(st, "")
 	if err != nil {
 		t.Fatalf("read the seeded admission back: %v", err)
 	}
@@ -54,7 +48,7 @@ func countAdmissions(t *testing.T, db *store.Store) int {
 // itself calls.
 func admissions(t *testing.T, db *store.Store) []store.OnboardingRow {
 	t.Helper()
-	rows, err := db.ListOnboarding("")
+	rows, err := store.ListOnboarding(db, "")
 	if err != nil {
 		t.Fatalf("ListOnboarding: %v", err)
 	}

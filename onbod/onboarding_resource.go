@@ -66,7 +66,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 	s := a.st
 	switch x.Action {
 	case resreg.ActionList:
-		rows, err := s.ListOnboarding(x.Args.Str("status"))
+		rows, err := store.ListOnboarding(s, x.Args.Str("status"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -78,7 +78,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		if jid == "" || sender == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "jid and sender required")
 		}
-		created, err := s.InsertOnboarding(jid, sender)
+		created, err := store.InsertOnboarding(s, jid, sender)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -91,7 +91,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		}
 		// ApproveOnboarding returns an error for an unknown jid — surface it as
 		// 404 rather than letting a typo look like a successful admission.
-		if err := s.ApproveOnboarding(jid); err != nil {
+		if err := store.ApproveOnboarding(s, jid); err != nil {
 			return nil, resreg.Errorf(http.StatusNotFound, "%v", err)
 		}
 		return map[string]bool{"ok": true}, nil
@@ -104,7 +104,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		// The Update requires the row to exist, so its refusal is an unknown jid —
 		// the same 404 the approve branch above gives, rather than a typo reading
 		// as a successful re-greeting (BUGS L268).
-		switch err := s.RepromptOnboarding(jid); {
+		switch err := store.RepromptOnboarding(s, jid); {
 		case errors.Is(err, store.ErrRefused):
 			return nil, resreg.Errorf(http.StatusNotFound, "no chat awaiting onboarding at %q", jid)
 		case err != nil:
@@ -117,7 +117,7 @@ func (a *admin) onboardingHandler(_ context.Context, x resreg.Execution) (any, e
 		if jid == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "jid required")
 		}
-		if err := s.DenyOnboarding(jid); err != nil {
+		if err := store.DenyOnboarding(s, jid); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		return map[string]bool{"ok": true}, nil

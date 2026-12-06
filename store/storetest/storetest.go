@@ -14,7 +14,15 @@ import (
 // in a private test namespace, dropped when the test ends.
 func OpenMem(t *testing.T) *store.Store {
 	t.Helper()
-	s, err := store.OpenMem()
+	s, _ := OpenRaw(t)
+	return s
+}
+
+// OpenRaw is OpenMem that also answers the handle beneath the state indexes,
+// for a test that wraps it to inject a fault below them.
+func OpenRaw(t *testing.T) (*store.Store, objstore.Store) {
+	t.Helper()
+	s, raw, err := store.OpenMemRaw()
 	if err != nil {
 		t.Fatalf("open a test namespace: %v", err)
 	}
@@ -23,7 +31,28 @@ func OpenMem(t *testing.T) *store.Store {
 			t.Errorf("release the test namespace: %v", err)
 		}
 	})
-	return s
+	return s, raw
+}
+
+// ReadCounter counts the items every Query reads, for a test that bounds how
+// much a read touches. A filtered query counts what it read before the filter.
+type ReadCounter struct {
+	objstore.Store
+	Rows int
+}
+
+func (c *ReadCounter) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
+	measured := q
+	measured.Where, measured.Project = nil, nil
+	if len(q.Where) > 0 {
+		measured.Limit = 0
+	}
+	items, err := c.Store.Query(ctx, measured)
+	if err != nil {
+		return nil, err
+	}
+	c.Rows += len(items)
+	return c.Store.Query(ctx, q)
 }
 
 // Seed writes one item with the attributes verbatim, for a fixture no live

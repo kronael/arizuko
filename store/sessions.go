@@ -62,7 +62,7 @@ func (s *Store) sessionItem(ctx context.Context, folder, topic string) (objstore
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
-	return s.itemAt(ctx, Sessions, key)
+	return s.ItemAt(ctx, Sessions, key)
 }
 
 // GetSession answers the agent session id persisted for (folder, topic), and
@@ -86,7 +86,7 @@ func (s *Store) SetSession(folder, topic, id string) error {
 		return err
 	}
 	attrs := map[string]string{}
-	setAttr(attrs, attrSessID, id)
+	SetAttr(attrs, attrSessID, id)
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Merge, Entity: Sessions, Key: key, Attrs: attrs,
 	}); err != nil {
@@ -116,12 +116,12 @@ func (s *Store) EnsureTopicLineage(folder, topic, parentTopic, newSessionID stri
 	}
 	ctx := context.Background()
 	attrs := map[string]string{attrSessForked: core.NowTS()}
-	setAttr(attrs, attrSessID, newSessionID)
-	setAttr(attrs, attrSessParent, parentTopic)
+	SetAttr(attrs, attrSessID, newSessionID)
+	SetAttr(attrs, attrSessParent, parentTopic)
 	if parent, ok, perr := s.sessionItem(ctx, folder, parentTopic); perr != nil {
 		return false, perr
 	} else if ok {
-		setAttr(attrs, attrSessObservedCursor, parent.Attrs[attrSessObservedCursor])
+		SetAttr(attrs, attrSessObservedCursor, parent.Attrs[attrSessObservedCursor])
 	}
 	created, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Put, Entity: Sessions, Key: key, Attrs: attrs,
@@ -222,8 +222,8 @@ func (s *Store) ForkTopic(folder, parent, child, newSessionID string, force bool
 	}
 	now := core.NowTS()
 	attrs := map[string]string{attrSessForked: now, attrSessObservedCursor: now}
-	setAttr(attrs, attrSessID, newSessionID)
-	setAttr(attrs, attrSessParent, parent)
+	SetAttr(attrs, attrSessID, newSessionID)
+	SetAttr(attrs, attrSessParent, parent)
 	w := objstore.Write{Op: objstore.Put, Entity: Sessions, Key: key, Attrs: attrs}
 	if !force {
 		w.Cond = objstore.Cond{Item: objstore.ItemAbsent}

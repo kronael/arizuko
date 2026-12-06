@@ -67,7 +67,7 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 		t.Fatal("invalid legacy coordinate accepted")
 	}
 	marker := objstore.Key{Partition: "migrations", Sort: "acl-wildcard-v1"}
-	if _, done, err := s.itemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
+	if _, done, err := s.ItemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
 		t.Fatalf("invalid migration marked done=%v err=%v", done, err)
 	}
 	row := aclDefaults(core.ACLRow{Principal: "google:*", Action: "interact", Scope: "demo"})

@@ -77,11 +77,11 @@ func inviteKey(ref string) (objstore.Key, error) {
 // read leniently: an unparseable expires_at reads as already expired, which
 // fails closed.
 func inviteFrom(it objstore.Item) (*Invite, error) {
-	maxUses, err := intAttr(Invites, it, attrInvMaxUses)
+	maxUses, err := IntAttr(Invites, it, attrInvMaxUses)
 	if err != nil {
 		return nil, err
 	}
-	usedCount, err := intAttr(Invites, it, attrInvUsedCount)
+	usedCount, err := IntAttr(Invites, it, attrInvUsedCount)
 	if err != nil {
 		return nil, err
 	}
@@ -114,11 +114,11 @@ func invitePut(inv Invite) (objstore.Write, error) {
 		attrInvMaxUses:   strconv.Itoa(inv.MaxUses),
 		attrInvUsedCount: strconv.Itoa(inv.UsedCount),
 	}
-	setAttr(attrs, attrInvTargetGlob, inv.TargetGlob)
-	setAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
-	setAttr(attrs, attrInvIssuedAt, onbodTS(inv.IssuedAt))
+	SetAttr(attrs, attrInvTargetGlob, inv.TargetGlob)
+	SetAttr(attrs, attrInvIssuedBySub, inv.IssuedBySub)
+	SetAttr(attrs, attrInvIssuedAt, OnbodTS(inv.IssuedAt))
 	if inv.ExpiresAt != nil {
-		attrs[attrInvExpiresAt] = onbodTS(*inv.ExpiresAt)
+		attrs[attrInvExpiresAt] = OnbodTS(*inv.ExpiresAt)
 	}
 	return objstore.Write{
 		Op: objstore.Put, Entity: Invites, Key: key, Attrs: attrs,
@@ -191,7 +191,7 @@ func (s *Store) CreateInvite(targetGlob, issuedBySub string, maxUses int, expire
 	if err != nil {
 		return nil, "", err
 	}
-	stored, err := s.tryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
+	stored, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w, err := inviteCreateWrite(inv)
 		if err != nil {
 			return nil, audit.Event{}, err
@@ -301,7 +301,7 @@ func inviteRevokeWrite(ref string) (objstore.Write, error) {
 // RevokeInviteByRef is RevokeInviteByRefInto with an audit row of its own, for
 // the CLI and the chat command.
 func (s *Store) RevokeInviteByRef(ref string) error {
-	revoked, err := s.tryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
+	revoked, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w, err := inviteRevokeWrite(ref)
 		if err != nil {
 			return nil, audit.Event{}, err
@@ -405,7 +405,7 @@ func (s *Store) consumeInvite(token, userSub string) (*Invite, error) {
 		if err != nil {
 			return nil, err
 		}
-		w, err := redemptionWrite(userSub, at, inv.TargetGlob, inv.IssuedBySub)
+		w, err := RedemptionWrite(userSub, at, inv.TargetGlob, inv.IssuedBySub)
 		if err != nil {
 			return nil, err
 		}
@@ -446,10 +446,10 @@ type ArchiveInviteRow struct {
 	UsedCount   int    `yaml:"used_count"`
 }
 
-// archiveInvitePut renders one archive row as the item that stores it, through
+// ArchiveInvitePut renders one archive row as the item that stores it, through
 // the raw attributes rather than Invite: the archive holds the instants as the
 // TEXT they are stored as, and a parse round trip would silently rewrite them.
-func archiveInvitePut(r ArchiveInviteRow) (objstore.Write, error) {
+func ArchiveInvitePut(r ArchiveInviteRow) (objstore.Write, error) {
 	key, err := inviteKey(r.Ref)
 	if err != nil {
 		return objstore.Write{}, err
@@ -458,10 +458,10 @@ func archiveInvitePut(r ArchiveInviteRow) (objstore.Write, error) {
 		attrInvMaxUses:   strconv.Itoa(r.MaxUses),
 		attrInvUsedCount: strconv.Itoa(r.UsedCount),
 	}
-	setAttr(attrs, attrInvTargetGlob, r.TargetGlob)
-	setAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
-	setAttr(attrs, attrInvIssuedAt, r.IssuedAt)
-	setAttr(attrs, attrInvExpiresAt, r.ExpiresAt)
+	SetAttr(attrs, attrInvTargetGlob, r.TargetGlob)
+	SetAttr(attrs, attrInvIssuedBySub, r.IssuedBySub)
+	SetAttr(attrs, attrInvIssuedAt, r.IssuedAt)
+	SetAttr(attrs, attrInvExpiresAt, r.ExpiresAt)
 	return objstore.Write{
 		Op: objstore.Put, Entity: Invites, Key: key, Attrs: attrs,
 	}, nil
@@ -476,11 +476,11 @@ func (s *Store) readArchiveInvites(ctx context.Context) ([]ArchiveInviteRow, err
 	}
 	out := make([]ArchiveInviteRow, 0, len(items))
 	for _, it := range items {
-		maxUses, err := intAttr(Invites, it, attrInvMaxUses)
+		maxUses, err := IntAttr(Invites, it, attrInvMaxUses)
 		if err != nil {
 			return nil, err
 		}
-		usedCount, err := intAttr(Invites, it, attrInvUsedCount)
+		usedCount, err := IntAttr(Invites, it, attrInvUsedCount)
 		if err != nil {
 			return nil, err
 		}
@@ -529,7 +529,7 @@ func (s *Store) ImportInvites(ctx context.Context, rows []ArchiveInviteRow) (int
 			continue
 		}
 		seen[r.Ref] = true
-		w, err := archiveInvitePut(r)
+		w, err := ArchiveInvitePut(r)
 		if err != nil {
 			return 0, fmt.Errorf("insert invite %s: %w", r.Ref, err)
 		}

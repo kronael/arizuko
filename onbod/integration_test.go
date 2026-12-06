@@ -112,10 +112,10 @@ func TestOnboardingFlow(t *testing.T) {
 	if err := inst.X.CreateUserProfile(sub, sub, "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
-	if peeked, err := st.PeekPairing(token); err != nil || peeked != jid {
+	if peeked, err := store.PeekPairing(st, token); err != nil || peeked != jid {
 		t.Fatalf("PeekPairing = (%q, %v), want (%q, nil)", peeked, err, jid)
 	}
-	if paired, err := st.RedeemPairing(token, sub); err != nil || paired != jid {
+	if paired, err := store.RedeemPairing(st, token, sub); err != nil || paired != jid {
 		t.Fatalf("RedeemPairing = (%q, %v)", paired, err)
 	}
 	if addedBy := edgeAddedBy(t, inst.X, jid); addedBy != store.PairingAddedBy {

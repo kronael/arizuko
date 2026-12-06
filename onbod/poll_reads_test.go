@@ -11,7 +11,7 @@ import (
 
 func awaitingRows(t *testing.T, db *store.Store) []store.OnboardingRow {
 	t.Helper()
-	rows, err := db.ListOnboarding("awaiting_message")
+	rows, err := store.ListOnboarding(db, "awaiting_message")
 	if err != nil {
 		t.Fatalf("read awaiting admissions: %v", err)
 	}
@@ -34,7 +34,7 @@ func (s unreadableGates) Query(ctx context.Context, q objstore.Query) ([]objstor
 
 func TestAdmissionKeepsWorkOnUnreadableGates(t *testing.T) {
 	s := testDB(t)
-	if _, err := s.InsertOnboarding("chat", "sender"); err != nil {
+	if _, err := store.InsertOnboarding(s, "chat", "sender"); err != nil {
 		t.Fatal(err)
 	}
 	broken := store.NewOver(unreadableGates{s.Obj()})
@@ -71,7 +71,7 @@ func TestPairingBeforeOnboardingAndReprompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	consumePairings(xdb, obdb, config{})
-	if _, err := obdb.InsertOnboarding("chat", "sender"); err != nil {
+	if _, err := store.InsertOnboarding(obdb, "chat", "sender"); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -80,7 +80,7 @@ func TestPairingBeforeOnboardingAndReprompt(t *testing.T) {
 		if row.Status != "approved" || row.UserSub != "github:user" {
 			t.Fatalf("known pairing lost: %+v", row)
 		}
-		if err := obdb.RepromptOnboarding("chat"); err != nil {
+		if err := store.RepromptOnboarding(obdb, "chat"); err != nil {
 			t.Fatal(err)
 		}
 	}

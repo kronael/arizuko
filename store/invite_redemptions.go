@@ -120,16 +120,16 @@ func (s *Store) SpendRedemption(ctx context.Context, userSub string, r Redemptio
 	return spent, nil
 }
 
-// redemptionWrite renders the item a consumed subgroup invite records, so the
+// RedemptionWrite renders the item a consumed subgroup invite records, so the
 // live path and the move build one shape.
-func redemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, error) {
+func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, error) {
 	key, err := redemptionKey(userSub, at)
 	if err != nil {
 		return objstore.Write{}, err
 	}
 	attrs := map[string]string{}
-	setAttr(attrs, attrRedemptionGlob, targetGlob)
-	setAttr(attrs, "issued_by_sub", issuedBy)
+	SetAttr(attrs, attrRedemptionGlob, targetGlob)
+	SetAttr(attrs, "issued_by_sub", issuedBy)
 	return objstore.Write{
 		Op: objstore.Put, Entity: InviteRedemptions, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},

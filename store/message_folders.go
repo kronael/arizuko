@@ -35,7 +35,7 @@ func folderFeedWrite(msgKey objstore.Key, m core.Message) (objstore.Write, bool,
 		return objstore.Write{}, false, err
 	}
 	attrs := map[string]string{attrFeedChatJID: m.ChatJID}
-	setAttr(attrs, attrFeedSender, m.Sender)
+	SetAttr(attrs, attrFeedSender, m.Sender)
 	setFlag(attrs, attrFeedBot, m.BotMsg)
 	return objstore.Write{
 		Op: objstore.Put, Entity: MessageFolders, Key: key, Attrs: attrs,
@@ -81,7 +81,7 @@ func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 		}
 		committed := false
 		for range 16 {
-			item, ok, err := s.itemAt(ctx, Messages, msgKey)
+			item, ok, err := s.ItemAt(ctx, Messages, msgKey)
 			if err != nil {
 				return err
 			}
@@ -91,14 +91,14 @@ func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 			from := item.Attrs[attrMsgRoutedTo]
 			writes := []objstore.Write{{
 				Op: objstore.Update, Entity: Messages, Key: msgKey,
-				Attrs: map[string]string{attrMsgRoutedTo: folder, attrMsgObserved: flagSet},
+				Attrs: map[string]string{attrMsgRoutedTo: folder, attrMsgObserved: FlagSet},
 				Cond: objstore.Cond{Where: []objstore.Cmp{
 					attrIs(attrMsgRoutedTo, from),
 				}},
 			}}
 			if from == folder {
 				writes = append(writes, objstore.Write{Op: objstore.Update, Entity: MessageFolders,
-					Key: feedKey, Attrs: map[string]string{attrFeedObserved: flagSet}})
+					Key: feedKey, Attrs: map[string]string{attrFeedObserved: FlagSet}})
 				committed, err = s.TryWriteEntities(ctx, nil, writes...)
 			} else {
 				if from != "" {
@@ -109,9 +109,9 @@ func (s *Store) MarkMessagesObserved(ctx context.Context, folder string,
 					writes = append(writes,
 						objstore.Write{Op: objstore.Delete, Entity: MessageFolders, Key: oldKey})
 				}
-				attrs := map[string]string{attrFeedChatJID: m.ChatJID, attrFeedObserved: flagSet}
-				setAttr(attrs, attrFeedSender, item.Attrs[attrMsgSender])
-				setAttr(attrs, attrFeedBot, item.Attrs[attrMsgBot])
+				attrs := map[string]string{attrFeedChatJID: m.ChatJID, attrFeedObserved: FlagSet}
+				SetAttr(attrs, attrFeedSender, item.Attrs[attrMsgSender])
+				SetAttr(attrs, attrFeedBot, item.Attrs[attrMsgBot])
 				writes = append(writes, objstore.Write{
 					Op: objstore.Put, Entity: MessageFolders, Key: feedKey, Attrs: attrs,
 				})
@@ -218,7 +218,7 @@ func (s *Store) messageBehind(ctx context.Context, it objstore.Item, chatAttr st
 		return core.Message{}, false, fmt.Errorf("item %s/%s names no chat, so the message "+
 			"it points at cannot be read", it.Key.Partition, it.Key.Sort)
 	}
-	found, ok, err := s.itemAt(ctx, Messages, objstore.Key{Partition: chatJID, Sort: it.Key.Sort})
+	found, ok, err := s.ItemAt(ctx, Messages, objstore.Key{Partition: chatJID, Sort: it.Key.Sort})
 	if err != nil || !ok {
 		return core.Message{}, false, err
 	}

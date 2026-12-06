@@ -74,8 +74,8 @@ func aclAttrs(r core.ACLRow) map[string]string {
 	if r.GrantOption {
 		attrs[attrACLGrantOption] = "1"
 	}
-	setAttr(attrs, attrACLGrantedBy, r.GrantedBy)
-	setAttr(attrs, attrACLGrantedAt, r.GrantedAt)
+	SetAttr(attrs, attrACLGrantedBy, r.GrantedBy)
+	SetAttr(attrs, attrACLGrantedAt, r.GrantedAt)
 	return attrs
 }
 
@@ -394,7 +394,7 @@ func (s *Store) RemoveACLRowInto(ws *WriteSet, row core.ACLRow, refused error) e
 // MigrateStateIndexes.
 func (s *Store) MigrateACLWildcard(ctx context.Context) error {
 	marker := objstore.Key{Partition: "migrations", Sort: aclWildcardMigration}
-	if _, done, err := s.itemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
+	if _, done, err := s.ItemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
 		return err
 	}
 	q := objstore.Query{Entity: ACL, Partition: OwnerRoutd}

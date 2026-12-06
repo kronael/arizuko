@@ -80,11 +80,11 @@ func proxydRouteAttrs(r ProxydRoute) (map[string]string, error) {
 	if r.StripPrefix {
 		attrs[attrPxStrip] = "1"
 	}
-	setAttr(attrs, attrPxBackend, r.Backend)
-	setAttr(attrs, attrPxAuth, r.Auth)
-	setAttr(attrs, attrPxGatedBy, r.GatedBy)
-	setAttr(attrs, attrPxRedirectTo, r.RedirectTo)
-	setAttr(attrs, attrPxOwner, r.Owner)
+	SetAttr(attrs, attrPxBackend, r.Backend)
+	SetAttr(attrs, attrPxAuth, r.Auth)
+	SetAttr(attrs, attrPxGatedBy, r.GatedBy)
+	SetAttr(attrs, attrPxRedirectTo, r.RedirectTo)
+	SetAttr(attrs, attrPxOwner, r.Owner)
 	return attrs, nil
 }
 

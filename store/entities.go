@@ -259,10 +259,10 @@ func (s *Store) nextNumber(ctx context.Context, owner, name string) (int, error)
 // tsWidth is core.TS's width. A test checks it against core.TS itself.
 const tsWidth = 30
 
-// setAttr records one optional attribute, leaving it off the item when the
+// SetAttr records one optional attribute, leaving it off the item when the
 // caller does not carry it. Absent is the only null this model has, so an empty
 // string must never be written where a reader tests for presence.
-func setAttr(attrs map[string]string, name, value string) {
+func SetAttr(attrs map[string]string, name, value string) {
 	if value != "" {
 		attrs[name] = value
 	}
@@ -297,16 +297,16 @@ func (s *Store) ApplyInChunks(ctx context.Context, what string,
 func init() {
 	objstore.OrderedAttr(ChatReplyState, AttrReplyEngagedUntil, tsWidth)
 	objstore.OrderedLead(Chats, AttrChatAgentCursor, tsWidth)
-	objstore.OrderedAttr(Invites, attrInvIssuedAt, onbodTSWidth)
-	objstore.OrderedAttr(Invites, attrInvExpiresAt, onbodTSWidth)
+	objstore.OrderedAttr(Invites, attrInvIssuedAt, OnbodTSWidth)
+	objstore.OrderedAttr(Invites, attrInvExpiresAt, OnbodTSWidth)
 	objstore.OrderedLead(MessageActivity, "", tsWidth)
 	objstore.OrderedLead(MessageDelivery, "", tsWidth)
 	objstore.OrderedLead(MessageFolders, "", tsWidth)
 	objstore.OrderedLead(Messages, "", tsWidth)
-	objstore.OrderedAttr(Onboarding, attrOnbCreated, onbodTSWidth)
-	objstore.OrderedAttr(Onboarding, attrOnbPromptedAt, onbodTSWidth)
-	objstore.OrderedAttr(Onboarding, attrOnbQueuedAt, onbodTSWidth)
-	objstore.OrderedAttr(Onboarding, attrOnbAdmittedAt, onbodTSWidth)
+	objstore.OrderedAttr(Onboarding, AttrOnbCreated, OnbodTSWidth)
+	objstore.OrderedAttr(Onboarding, AttrOnbPromptedAt, OnbodTSWidth)
+	objstore.OrderedAttr(Onboarding, AttrOnbQueuedAt, OnbodTSWidth)
+	objstore.OrderedAttr(Onboarding, AttrOnbAdmittedAt, OnbodTSWidth)
 	objstore.OrderedAttr(PaneSessions, attrPaneOpenedAt, tsWidth)
 	objstore.OrderedSort(SecretUseLog, SecretUseIDWidth)
 	objstore.OrderedAttr(Sessions, attrSessObservedCursor, tsWidth)

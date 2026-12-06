@@ -122,10 +122,10 @@ func (s *Store) RecordTaskRun(l TaskRunLog) error {
 		return err
 	}
 	attrs := map[string]string{}
-	setAttr(attrs, attrRunTask, l.TaskID)
-	setAttr(attrs, attrRunStatus, l.Status)
-	setAttr(attrs, attrRunResult, l.Result)
-	setAttr(attrs, attrRunError, l.Error)
+	SetAttr(attrs, attrRunTask, l.TaskID)
+	SetAttr(attrs, attrRunStatus, l.Status)
+	SetAttr(attrs, attrRunResult, l.Result)
+	SetAttr(attrs, attrRunError, l.Error)
 	if l.DurationMS != 0 {
 		attrs[attrRunDurationMS] = strconv.FormatInt(l.DurationMS, 10)
 	}

@@ -117,31 +117,31 @@ func messageKeyOf(m core.Message) (objstore.Key, error) {
 
 func messageAttrs(m core.Message) map[string]string {
 	attrs := map[string]string{}
-	setAttr(attrs, "status_send_key", m.StatusSendKey)
-	setAttr(attrs, "status_phase", m.StatusPhase)
+	SetAttr(attrs, "status_send_key", m.StatusSendKey)
+	SetAttr(attrs, "status_phase", m.StatusPhase)
 	if m.StatusRevision > 0 {
 		attrs["status_revision"] = strconv.Itoa(m.StatusRevision)
 	}
 	if m.Hops > 0 {
 		attrs[attrMsgHops] = strconv.Itoa(m.Hops)
 	}
-	setAttr(attrs, attrMsgSender, m.Sender)
-	setAttr(attrs, attrMsgSenderName, m.Name)
-	setAttr(attrs, attrMsgContent, m.Content)
-	setAttr(attrs, attrMsgForwardedFrom, m.ForwardedFrom)
-	setAttr(attrs, attrMsgReplyToID, m.ReplyToID)
-	setAttr(attrs, attrMsgReplyToText, m.ReplyToText)
-	setAttr(attrs, attrMsgReplyToSender, m.ReplyToSender)
-	setAttr(attrs, attrMsgTopic, m.Topic)
-	setAttr(attrs, attrMsgTitle, m.Title)
-	setAttr(attrs, attrMsgRoutedTo, m.RoutedTo)
-	setAttr(attrs, attrMsgVerb, defaultVerb(m.Verb))
-	setAttr(attrs, attrMsgAttachments, m.Attachments)
-	setAttr(attrs, attrMsgSource, m.Source)
-	setAttr(attrs, attrMsgTurnID, m.TurnID)
-	setAttr(attrs, attrMsgChatName, m.ChatName)
-	setAttr(attrs, attrMsgLinkContext, m.LinkContext)
-	setAttr(attrs, AttrMsgPlatformID, m.PlatformID)
+	SetAttr(attrs, attrMsgSender, m.Sender)
+	SetAttr(attrs, attrMsgSenderName, m.Name)
+	SetAttr(attrs, attrMsgContent, m.Content)
+	SetAttr(attrs, attrMsgForwardedFrom, m.ForwardedFrom)
+	SetAttr(attrs, attrMsgReplyToID, m.ReplyToID)
+	SetAttr(attrs, attrMsgReplyToText, m.ReplyToText)
+	SetAttr(attrs, attrMsgReplyToSender, m.ReplyToSender)
+	SetAttr(attrs, attrMsgTopic, m.Topic)
+	SetAttr(attrs, attrMsgTitle, m.Title)
+	SetAttr(attrs, attrMsgRoutedTo, m.RoutedTo)
+	SetAttr(attrs, attrMsgVerb, defaultVerb(m.Verb))
+	SetAttr(attrs, attrMsgAttachments, m.Attachments)
+	SetAttr(attrs, attrMsgSource, m.Source)
+	SetAttr(attrs, attrMsgTurnID, m.TurnID)
+	SetAttr(attrs, attrMsgChatName, m.ChatName)
+	SetAttr(attrs, attrMsgLinkContext, m.LinkContext)
+	SetAttr(attrs, AttrMsgPlatformID, m.PlatformID)
 	setFlag(attrs, attrMsgFromMe, m.FromMe)
 	setFlag(attrs, attrMsgBot, m.BotMsg)
 	setFlag(attrs, attrMsgErrored, m.Errored)
@@ -172,9 +172,9 @@ func messageFrom(it objstore.Item) core.Message {
 		ChatName:      it.Attrs[attrMsgChatName],
 		LinkContext:   it.Attrs[attrMsgLinkContext],
 		PlatformID:    it.Attrs[AttrMsgPlatformID],
-		FromMe:        it.Attrs[attrMsgFromMe] == flagSet,
-		BotMsg:        it.Attrs[attrMsgBot] == flagSet,
-		Errored:       it.Attrs[attrMsgErrored] == flagSet,
+		FromMe:        it.Attrs[attrMsgFromMe] == FlagSet,
+		BotMsg:        it.Attrs[attrMsgBot] == FlagSet,
+		Errored:       it.Attrs[attrMsgErrored] == FlagSet,
 	}
 	m.StatusRevision, _ = strconv.Atoi(it.Attrs["status_revision"])
 	m.Hops, _ = strconv.Atoi(it.Attrs[attrMsgHops])
@@ -192,7 +192,7 @@ func messagesFrom(items []objstore.Item) []core.Message {
 
 func setFlag(attrs map[string]string, name string, on bool) {
 	if on {
-		attrs[name] = flagSet
+		attrs[name] = FlagSet
 	}
 }
 
@@ -216,13 +216,13 @@ func (s *Store) PutMessage(m core.Message) error {
 // the instant when the caller's own would bury the row, and a caller that
 // addresses the row afterwards has to hold the one the append took.
 func (s *Store) AppendMessage(m core.Message) (core.Message, error) {
-	return s.putMessage(context.Background(), m, core.MessageStatusSent, messageOptions{})
+	return s.AppendMessageWith(context.Background(), m, core.MessageStatusSent, MessageOptions{})
 }
 
-type messageOptions struct {
-	exact    bool
-	delivery map[string]string
-	also     []objstore.Write
+type MessageOptions struct {
+	Exact    bool
+	Delivery map[string]string
+	Also     []objstore.Write
 	// inbound removes the accepted row this append consumes: with the batch,
 	// and alone when the id is already stored.
 	inbound *objstore.Write
@@ -233,7 +233,7 @@ type messageOptions struct {
 	hasRoutes bool
 }
 
-func (s *Store) putMessage(ctx context.Context, m core.Message, status string, options messageOptions) (core.Message, error) {
+func (s *Store) AppendMessageWith(ctx context.Context, m core.Message, status string, options MessageOptions) (core.Message, error) {
 	if !m.BotMsg && !options.hasRoutes {
 		routes, err := s.RouteTable()
 		if err != nil {
@@ -250,13 +250,13 @@ func (s *Store) putMessage(ctx context.Context, m core.Message, status string, o
 	return m, fmt.Errorf("append message %s: chat changed during every attempt", m.ID)
 }
 
-func (s *Store) appendMessage(ctx context.Context, m core.Message, status string, options messageOptions) (core.Message, bool, error) {
+func (s *Store) appendMessage(ctx context.Context, m core.Message, status string, options MessageOptions) (core.Message, bool, error) {
 	if m.Timestamp.IsZero() {
 		return m, false, fmt.Errorf("message %s in %s carries no instant, and the instant is half its "+
 			"position", m.ID, m.ChatJID)
 	}
-	if !options.exact {
-		if existing, ok, err := s.messageAt(ctx, m.ChatJID, m.ID); err != nil {
+	if !options.Exact {
+		if existing, ok, err := s.MessageAt(ctx, m.ChatJID, m.ID); err != nil {
 			return m, false, err
 		} else if ok {
 			return messageFrom(existing), false, s.settleInbound(ctx, options)
@@ -282,7 +282,7 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 	if err != nil {
 		return m, false, err
 	}
-	if !options.exact {
+	if !options.Exact {
 		m.Timestamp, err = s.appendInstant(ctx, m)
 		if err != nil {
 			return m, false, err
@@ -300,9 +300,9 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 		}
 	}
 	var chatDrops []string
-	if options.isGroup != nil && *options.isGroup != (chat.Attrs[attrChatIsGroup] == flagSet) {
+	if options.isGroup != nil && *options.isGroup != (chat.Attrs[attrChatIsGroup] == FlagSet) {
 		if *options.isGroup {
-			chatFlags[attrChatIsGroup] = flagSet
+			chatFlags[attrChatIsGroup] = FlagSet
 		} else {
 			chatDrops = []string{attrChatIsGroup}
 		}
@@ -323,13 +323,13 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 	}
 	writes = append(writes, activityWrite(key, m))
 	if w, ok := deliveryWrite(key, m, status, 0); ok {
-		maps.Copy(w.Attrs, options.delivery)
-		if options.delivery != nil && status == core.MessageStatusFailed {
+		maps.Copy(w.Attrs, options.Delivery)
+		if options.Delivery != nil && status == core.MessageStatusFailed {
 			delete(w.Attrs, "next_attempt_at")
 		}
 		writes = append(writes, w)
 	}
-	writes = append(writes, options.also...)
+	writes = append(writes, options.Also...)
 	if options.inbound != nil {
 		writes = append(writes, *options.inbound)
 	}
@@ -344,7 +344,7 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 	if err != nil || committed {
 		return m, false, err
 	}
-	if existing, ok, err := s.messageAt(ctx, m.ChatJID, m.ID); err != nil || ok {
+	if existing, ok, err := s.MessageAt(ctx, m.ChatJID, m.ID); err != nil || ok {
 		if err != nil {
 			return m, false, err
 		}
@@ -528,7 +528,7 @@ func (s *Store) ActiveProgress(chatJID, topic, turnID string) ([]core.Message, e
 	var items []objstore.Item
 	var err error
 	if turnID != "" {
-		items, err = objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: indexPartition("message/status", chatJID, turnID), Descending: true})
+		items, err = objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: IndexPartition("message/status", chatJID, turnID), Descending: true})
 	} else {
 		items, err = s.Obj().Query(context.Background(), objstore.Query{Entity: Messages, Partition: chatJID,
 			Where: []objstore.Cmp{{Attr: attrMsgBot, Op: objstore.Present}, {Attr: attrMsgVerb, Op: objstore.Eq, Value: verbStatus}, {Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}}, Descending: true})
@@ -554,7 +554,7 @@ func (s *Store) ActiveProgress(chatJID, topic, turnID string) ([]core.Message, e
 		if err != nil {
 			return nil, err
 		}
-		item, ok, err := s.itemAt(context.Background(), TurnContexts, key)
+		item, ok, err := s.ItemAt(context.Background(), TurnContexts, key)
 		if err != nil {
 			return nil, err
 		}
@@ -571,7 +571,7 @@ func (s *Store) BotRepliesSince(jid string, since time.Time, limit int) ([]core.
 	if limit <= 0 || limit > 100 {
 		limit = 100
 	}
-	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: indexPartition("message/bot", jid), Key: objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampPast(since)}, Limit: limit})
+	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: IndexPartition("message/bot", jid), Key: objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampPast(since)}, Limit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("read %s's bot replies since %s: %w", jid, core.TS(since), err)
 	}
@@ -645,14 +645,14 @@ func truncateRunes(s string, n int) string {
 	return string(r[:n])
 }
 
-// messageAt reads one message of a chat by its id. The id is the TAIL of the
+// MessageAt reads one message of a chat by its id. The id is the TAIL of the
 // key, so this is a partition read with the id compared in the reader; the
 // chat bounds it at 10,688 on krons.
-func (s *Store) messageAt(ctx context.Context, jid, id string) (objstore.Item, bool, error) {
+func (s *Store) MessageAt(ctx context.Context, jid, id string) (objstore.Item, bool, error) {
 	if jid == "" || id == "" {
 		return objstore.Item{}, false, nil
 	}
-	items, err := objstore.IndexItems(ctx, s.Obj(), indexPartition("message/id", jid, id), objstore.KeyPredicate{}, 1)
+	items, err := objstore.IndexItems(ctx, s.Obj(), IndexPartition("message/id", jid, id), objstore.KeyPredicate{}, 1)
 	if err != nil || len(items) == 0 {
 		return objstore.Item{}, false, err
 	}
@@ -669,7 +669,7 @@ func (s *Store) MessageByID(chatJID, id string) (core.Message, bool) {
 	find := func(keys [][2]string) (core.Message, bool) {
 		var first objstore.Item
 		for _, key := range keys {
-			items, err := objstore.IndexItems(ctx, s.Obj(), indexPartition("message/"+key[0], chatJID, key[1]), objstore.KeyPredicate{}, 1)
+			items, err := objstore.IndexItems(ctx, s.Obj(), IndexPartition("message/"+key[0], chatJID, key[1]), objstore.KeyPredicate{}, 1)
 			if err != nil {
 				return core.Message{}, false
 			}
@@ -692,7 +692,7 @@ func (s *Store) MessageByID(chatJID, id string) (core.Message, bool) {
 // TopicByMessageID answers the topic of one message, so a reply to a threaded
 // row forks lineage from the parent's topic rather than from the main one.
 func (s *Store) TopicByMessageID(id, jid string) string {
-	it, ok, err := s.messageAt(context.Background(), jid, id)
+	it, ok, err := s.MessageAt(context.Background(), jid, id)
 	if err != nil || !ok {
 		return ""
 	}
@@ -701,7 +701,7 @@ func (s *Store) TopicByMessageID(id, jid string) string {
 
 // MessageTimestampByID answers when one message of a chat was appended.
 func (s *Store) MessageTimestampByID(id, jid string) (time.Time, bool) {
-	it, ok, err := s.messageAt(context.Background(), jid, id)
+	it, ok, err := s.MessageAt(context.Background(), jid, id)
 	if err != nil || !ok {
 		return time.Time{}, false
 	}
@@ -730,7 +730,7 @@ func (s *Store) MarkMessagesErrored(ctx context.Context, msgs []core.Message) er
 		}
 		writes = append(writes, objstore.Write{
 			Op: objstore.Update, Entity: Messages, Key: key,
-			Attrs: map[string]string{attrMsgErrored: flagSet},
+			Attrs: map[string]string{attrMsgErrored: FlagSet},
 		})
 	}
 	if len(writes) == 0 {
@@ -789,11 +789,11 @@ func (s *Store) TurnFrames(chatJID, turnID, afterID string, limit int) ([]core.M
 	ctx := context.Background()
 	key := objstore.KeyPredicate{}
 	if afterID != "" {
-		if it, ok, err := s.messageAt(ctx, chatJID, afterID); err == nil && ok {
+		if it, ok, err := s.MessageAt(ctx, chatJID, afterID); err == nil && ok {
 			key = objstore.KeyPredicate{Op: objstore.GtKey, Value: it.Key.Sort}
 		}
 	}
-	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: indexPartition("message/reply", chatJID, turnID), Key: key, Limit: limit})
+	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: IndexPartition("message/reply", chatJID, turnID), Key: key, Limit: limit})
 	if err != nil {
 		return nil, fmt.Errorf("read turn %s's frames in %s: %w", turnID, chatJID, err)
 	}
@@ -805,13 +805,13 @@ func (s *Store) TurnFrames(chatJID, turnID, afterID string, limit int) ([]core.M
 func (s *Store) TurnHasBotReply(chatJID, turnID string) bool {
 	ctx := context.Background()
 	pointers, err := s.Obj().Query(ctx, objstore.Query{Entity: objstore.IndexEntity,
-		Partition: indexPartition("message/reply", chatJID, turnID)})
+		Partition: IndexPartition("message/reply", chatJID, turnID)})
 	if err != nil {
 		return false
 	}
 	for _, pointer := range pointers {
 		key := objstore.Key{Partition: pointer.Attrs["source_partition"], Sort: pointer.Attrs["source_sort"]}
-		_, failed, err := s.itemAt(ctx, MessageDelivery, deliveryKey(core.MessageStatusFailed, key))
+		_, failed, err := s.ItemAt(ctx, MessageDelivery, DeliveryKey(core.MessageStatusFailed, key))
 		if err != nil {
 			return false
 		}
@@ -827,7 +827,7 @@ const verbStatus = "status"
 
 // LastStatusRow includes undelivered status rows, preventing duplicate sends.
 func (s *Store) LastStatusRow(chatJID, turnID string) (core.Message, bool) {
-	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: indexPartition("message/status", chatJID, turnID), Descending: true, Limit: 1})
+	items, err := objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: IndexPartition("message/status", chatJID, turnID), Descending: true, Limit: 1})
 	if err != nil || len(items) == 0 {
 		return core.Message{}, false
 	}
@@ -838,7 +838,7 @@ func (s *Store) LastStatusRow(chatJID, turnID string) (core.Message, bool) {
 // of a chat, so the Deliverer sends an outbound back the way the conversation
 // came in. Empty when the chat has none.
 func (s *Store) LatestSource(ctx context.Context, jid string) string {
-	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: indexPartition("message/source", jid), Descending: true, Limit: 1})
+	items, err := objstore.QueryIndex(ctx, s.Obj(), objstore.Query{Partition: IndexPartition("message/source", jid), Descending: true, Limit: 1})
 	if err != nil || len(items) == 0 {
 		return ""
 	}
@@ -857,7 +857,7 @@ func (s *Store) ChatActivity(ctx context.Context, jid string) (int, time.Time, e
 	}
 	inbound := 0
 	for _, it := range items {
-		if it.Attrs[attrMsgFromMe] != flagSet {
+		if it.Attrs[attrMsgFromMe] != FlagSet {
 			inbound++
 		}
 	}

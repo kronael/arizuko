@@ -126,7 +126,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if err != nil {
 			return nil, err
 		}
-		raw, err := s.db.IssuePairingLinkInto(x.Writes, sender, target)
+		raw, err := store.IssuePairingLinkInto(s.db.Store, x.Writes, sender, target)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

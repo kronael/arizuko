@@ -105,8 +105,8 @@ func (s *Store) AddNetworkRule(folder, target, by string) error {
 		return err
 	}
 	attrs := map[string]string{AttrNetCreatedAt: core.NowTS()}
-	setAttr(attrs, AttrNetCreatedBy, by)
-	_, err = s.tryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
+	SetAttr(attrs, AttrNetCreatedBy, by)
+	_, err = s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		// A refusal is the host already being allowed, which is the state the
 		// caller asked for.
 		w := objstore.Write{
@@ -133,7 +133,7 @@ func (s *Store) RemoveNetworkRule(folder, target string) error {
 	if err != nil {
 		return err
 	}
-	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
+	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{Op: objstore.Delete, Entity: NetworkRules, Key: key}
 		ev := s.AuditEvent(audit.CategoryNetwork, "egress.allow.remove", "network_rules/"+folder+"/"+target, folder)
 		ev.ParamsSummary = map[string]any{"target": target}
@@ -216,7 +216,7 @@ func (s *Store) AddNetworkRuleInto(ws *WriteSet, folder, target, by string) erro
 		return err
 	}
 	born := map[string]string{AttrNetCreatedAt: core.NowTS()}
-	setAttr(born, AttrNetCreatedBy, by)
+	SetAttr(born, AttrNetCreatedBy, by)
 	ws.Add(objstore.Write{
 		Op: objstore.Merge, Entity: NetworkRules, Key: key, Init: born,
 	})

@@ -26,11 +26,11 @@ func TestPairedDiscordDMDoesNotOwnSharedChannel(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("onboarding: %d %s", w.Code, w.Body.String())
 	}
-	raw, err := xdb.IssuePairingLink(t.Context(), sender, "")
+	raw, err := store.IssuePairingLink(t.Context(), xdb, sender, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := xdb.RedeemPairing(raw, sub); err != nil {
+	if _, err := store.RedeemPairing(xdb, raw, sub); err != nil {
 		t.Fatal(err)
 	}
 	if err := xdb.CreateUserProfile(sub, "alice", "Alice"); err != nil {
@@ -78,9 +78,7 @@ func TestPairedDiscordDMDoesNotOwnSharedChannel(t *testing.T) {
 func TestUnresolvedOnboardingSenderWaitsForInbound(t *testing.T) {
 	xdb, obdb := migratedDB(t)
 	const chat = "discord:dm/456"
-	if _, err := obdb.ImportOnboarding(t.Context(), []store.OnboardingRow{
-		{JID: chat, Status: "awaiting_message", Created: fixtureTS},
-	}); err != nil {
+	if _, err := store.ImportOnboarding(t.Context(), obdb, []store.OnboardingRow{{JID: chat, Status: "awaiting_message", Created: fixtureTS}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := xdb.PutMembership(chat, "github:alice", store.PairingAddedBy); err != nil {
@@ -98,7 +96,7 @@ func TestUnresolvedOnboardingSenderWaitsForInbound(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := obdb.InsertOnboarding(chat, "discord:user/123"); err != nil {
+	if _, err := store.InsertOnboarding(obdb, chat, "discord:user/123"); err != nil {
 		t.Fatal(err)
 	}
 	observePairings(xdb, obdb, cfg, awaitingRows(t, obdb))

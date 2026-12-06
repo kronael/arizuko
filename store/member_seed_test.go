@@ -76,7 +76,7 @@ func TestSeedMemberRoleCarriesTheCreationItBelongsTo(t *testing.T) {
 // edgesTo counts the membership items at one (child, parent) coordinate.
 func edgesTo(t *testing.T, q EntityQuerier, child, parent string) int {
 	t.Helper()
-	key, err := membershipKey(child, parent)
+	key, err := MembershipKey(child, parent)
 	if err != nil {
 		t.Fatal(err)
 	}

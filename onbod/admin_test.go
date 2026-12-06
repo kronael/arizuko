@@ -249,7 +249,7 @@ func TestEnablingAGateThatIsNotThereIsNotASuccess(t *testing.T) {
 			"(BUGS L268)", w.Code, strings.TrimSpace(w.Body.String()))
 	}
 
-	gates, err := db.ListGates()
+	gates, err := store.ListGates(db)
 	if err != nil {
 		t.Fatalf("list gates: %v", err)
 	}

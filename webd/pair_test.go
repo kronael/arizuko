@@ -25,7 +25,7 @@ import (
 // redeems.
 func seedPairingToken(t *testing.T, st *store.Store, jid, folder string, created time.Time) string {
 	t.Helper()
-	raw, err := st.IssuePairingLink(t.Context(), jid, folder)
+	raw, err := store.IssuePairingLink(t.Context(), st, jid, folder)
 	if err != nil {
 		t.Fatalf("seed pairing token: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestPair_CSRFRequired(t *testing.T) {
 	if got := parentsOf(t, st, "telegram:user/1"); len(got) != 0 {
 		t.Fatalf("a CSRF-less POST wrote %v", got)
 	}
-	if _, err := st.PeekPairing(token); err != nil {
+	if _, err := store.PeekPairing(st, token); err != nil {
 		t.Errorf("a rejected POST consumed the token: %v", err)
 	}
 }

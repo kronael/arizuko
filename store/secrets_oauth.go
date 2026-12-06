@@ -42,7 +42,7 @@ func (s *Store) PutOAuthSecret(userSub, key, value, provider, refresh string, ex
 	if err != nil {
 		return err
 	}
-	setAttr(owned, attrSecProvider, provider)
+	SetAttr(owned, attrSecProvider, provider)
 	owned[attrSecCreatedAt] = core.NowTS()
 	w, err := secretUpsert(ScopeUser, userSub, key, owned)
 	if err != nil {
@@ -170,7 +170,7 @@ func (s *Store) oauthAttrs(value, refresh string, expiresAt time.Time, scope str
 	if !expiresAt.IsZero() {
 		attrs[attrSecExpiresAt] = expiresAt.UTC().Format(time.RFC3339)
 	}
-	setAttr(attrs, attrSecScopeList, scope)
+	SetAttr(attrs, attrSecScopeList, scope)
 	return attrs, nil
 }
 

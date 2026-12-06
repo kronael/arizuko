@@ -60,22 +60,22 @@ func setAdmission(t *testing.T, s *Store, jid string, attrs map[string]string) {
 // setPrompted stamps a greeting `ago` in the past and answers what it wrote.
 func setPrompted(t *testing.T, s *Store, jid string, ago time.Duration) string {
 	t.Helper()
-	ts := onbodTS(time.Now().Add(-ago))
-	setAdmission(t, s, jid, map[string]string{attrOnbPromptedAt: ts})
+	ts := OnbodTS(time.Now().Add(-ago))
+	setAdmission(t, s, jid, map[string]string{AttrOnbPromptedAt: ts})
 	return ts
 }
 
 func TestInsertOnboarding_CreatesAnUnpromptedRow(t *testing.T) {
 	s := openEntities(t)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	it := admissionItem(t, s, "telegram:1")
-	if got := it.Attrs[attrOnbStatus]; got != statusAwaitingMessage {
-		t.Errorf("status = %q, want %q", got, statusAwaitingMessage)
+	if got := it.Attrs[AttrOnbStatus]; got != StatusAwaitingMessage {
+		t.Errorf("status = %q, want %q", got, StatusAwaitingMessage)
 	}
-	if got, ok := it.Attrs[attrOnbPromptedAt]; ok {
+	if got, ok := it.Attrs[AttrOnbPromptedAt]; ok {
 		t.Errorf("prompted_at = %q, want the attribute absent", got)
 	}
 }
@@ -87,15 +87,15 @@ func TestInsertOnboarding_CreatesAnUnpromptedRow(t *testing.T) {
 func TestInsertOnboarding_ReGreetsAfterPairingTTL(t *testing.T) {
 	s := openEntities(t)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	setPrompted(t, s, "telegram:1", PairingTTL+time.Minute)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := admissionItem(t, s, "telegram:1").Attrs[attrOnbPromptedAt]; ok {
+	if got, ok := admissionItem(t, s, "telegram:1").Attrs[AttrOnbPromptedAt]; ok {
 		t.Errorf("prompted_at = %q after a miss past the cooldown; want the attribute "+
 			"REMOVED (re-armed)", got)
 	}
@@ -106,15 +106,15 @@ func TestInsertOnboarding_ReGreetsAfterPairingTTL(t *testing.T) {
 func TestInsertOnboarding_DoesNotReGreetWithinPairingTTL(t *testing.T) {
 	s := openEntities(t)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	stamped := setPrompted(t, s, "telegram:1", PairingTTL/2)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := admissionItem(t, s, "telegram:1").Attrs[attrOnbPromptedAt]
+	got, ok := admissionItem(t, s, "telegram:1").Attrs[AttrOnbPromptedAt]
 	if !ok || got != stamped {
 		t.Errorf("prompted_at = (%q, present=%v), want it untouched at %q", got, ok, stamped)
 	}
@@ -126,25 +126,25 @@ func TestInsertOnboarding_DoesNotReGreetWithinPairingTTL(t *testing.T) {
 func TestInsertOnboarding_NeverReArmsAnAdmittedRow(t *testing.T) {
 	s := openEntities(t)
 
-	for _, status := range []string{statusQueued, statusApproved, statusRefused} {
+	for _, status := range []string{StatusQueued, StatusApproved, statusRefused} {
 		jid := "telegram:" + status
-		if _, err := s.InsertOnboarding(jid, jid); err != nil {
+		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 		stamped := setPrompted(t, s, jid, PairingTTL+time.Hour)
 		setAdmission(t, s, jid, map[string]string{
-			attrOnbStatus:  status,
-			attrOnbUserSub: "github:alice",
+			AttrOnbStatus:  status,
+			AttrOnbUserSub: "github:alice",
 		})
 
-		if _, err := s.InsertOnboarding(jid, jid); err != nil {
+		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 		it := admissionItem(t, s, jid)
-		if got := it.Attrs[attrOnbStatus]; got != status {
+		if got := it.Attrs[AttrOnbStatus]; got != status {
 			t.Errorf("%s row moved to %q", status, got)
 		}
-		got, ok := it.Attrs[attrOnbPromptedAt]
+		got, ok := it.Attrs[AttrOnbPromptedAt]
 		if !ok || got != stamped {
 			t.Errorf("%s row re-armed: prompted_at %q -> (%q, present=%v)",
 				status, stamped, got, ok)
@@ -157,16 +157,16 @@ func TestInsertOnboarding_NeverReArmsAnAdmittedRow(t *testing.T) {
 func TestInsertOnboarding_ReGreetKeepsCreated(t *testing.T) {
 	s := openEntities(t)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	created := admissionItem(t, s, "telegram:1").Attrs[attrOnbCreated]
+	created := admissionItem(t, s, "telegram:1").Attrs[AttrOnbCreated]
 	setPrompted(t, s, "telegram:1", PairingTTL+time.Minute)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	if after := admissionItem(t, s, "telegram:1").Attrs[attrOnbCreated]; after != created {
+	if after := admissionItem(t, s, "telegram:1").Attrs[AttrOnbCreated]; after != created {
 		t.Errorf("created moved: %q -> %q", created, after)
 	}
 }
@@ -178,34 +178,34 @@ func TestInsertOnboarding_ReGreetKeepsCreated(t *testing.T) {
 func TestRepromptOnboarding_ClearsEveryVerdictAttribute(t *testing.T) {
 	s := openEntities(t)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	setAdmission(t, s, "telegram:1", map[string]string{
-		attrOnbStatus:     statusApproved,
-		attrOnbPromptedAt: onbodTS(time.Now()),
-		attrOnbUserSub:    "github:alice",
-		attrOnbGate:       "github:org=co",
-		attrOnbQueuedAt:   onbodTS(time.Now()),
-		attrOnbAdmittedAt: onbodTS(time.Now()),
+		AttrOnbStatus:     StatusApproved,
+		AttrOnbPromptedAt: OnbodTS(time.Now()),
+		AttrOnbUserSub:    "github:alice",
+		AttrOnbGate:       "github:org=co",
+		AttrOnbQueuedAt:   OnbodTS(time.Now()),
+		AttrOnbAdmittedAt: OnbodTS(time.Now()),
 	})
 
-	if err := s.RepromptOnboarding("telegram:1"); err != nil {
+	if err := RepromptOnboarding(s, "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	it := admissionItem(t, s, "telegram:1")
-	if got := it.Attrs[attrOnbStatus]; got != statusAwaitingMessage {
-		t.Errorf("status = %q, want %q", got, statusAwaitingMessage)
+	if got := it.Attrs[AttrOnbStatus]; got != StatusAwaitingMessage {
+		t.Errorf("status = %q, want %q", got, StatusAwaitingMessage)
 	}
 	for _, attr := range []string{
-		attrOnbPromptedAt, attrOnbUserSub, attrOnbGate, attrOnbQueuedAt, attrOnbAdmittedAt,
+		AttrOnbPromptedAt, AttrOnbUserSub, AttrOnbGate, AttrOnbQueuedAt, AttrOnbAdmittedAt,
 	} {
 		if got, ok := it.Attrs[attr]; ok {
 			t.Errorf("%s = %q after a reprompt; want it removed — one verdict attribute "+
 				"left behind re-greets the chat and never admits it (BUGS O1)", attr, got)
 		}
 	}
-	if it.Attrs[attrOnbCreated] == "" {
+	if it.Attrs[AttrOnbCreated] == "" {
 		t.Error("created was cleared; the reset must not move when the chat first appeared")
 	}
 }
@@ -217,11 +217,11 @@ func TestRepromptOnboarding_ClearsEveryVerdictAttribute(t *testing.T) {
 func TestOrderedInstantsRefuseAnotherWidth(t *testing.T) {
 	s := openEntities(t)
 
-	if _, err := s.InsertOnboarding("telegram:1", "telegram:1"); err != nil {
+	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	for _, attr := range []string{
-		attrOnbCreated, attrOnbPromptedAt, attrOnbQueuedAt, attrOnbAdmittedAt,
+		AttrOnbCreated, AttrOnbPromptedAt, AttrOnbQueuedAt, AttrOnbAdmittedAt,
 	} {
 		_, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
 			Op: objstore.Update, Entity: Onboarding,
@@ -243,8 +243,8 @@ func TestOrderedInstantsRefuseAnotherWidth(t *testing.T) {
 // the layout produces — a constant that drifted from the format would refuse
 // every write instead of guarding one.
 func TestOnbodTSWidthMatchesTheLayout(t *testing.T) {
-	if got := len(onbodTS(time.Now())); got != onbodTSWidth {
-		t.Errorf("onbodTS renders %d bytes, declared %d", got, onbodTSWidth)
+	if got := len(OnbodTS(time.Now())); got != OnbodTSWidth {
+		t.Errorf("onbodTS renders %d bytes, declared %d", got, OnbodTSWidth)
 	}
 }
 
@@ -255,15 +255,15 @@ func TestListOnboardingOrdersByCreatedDescending(t *testing.T) {
 	s := openEntities(t)
 
 	for _, jid := range []string{"telegram:a", "telegram:b", "telegram:c"} {
-		if _, err := s.InsertOnboarding(jid, jid); err != nil {
+		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 	}
-	setAdmission(t, s, "telegram:a", map[string]string{attrOnbCreated: "2026-03-01T00:00:00Z"})
-	setAdmission(t, s, "telegram:b", map[string]string{attrOnbCreated: "2026-01-01T00:00:00Z"})
-	setAdmission(t, s, "telegram:c", map[string]string{attrOnbCreated: "2026-02-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:a", map[string]string{AttrOnbCreated: "2026-03-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:b", map[string]string{AttrOnbCreated: "2026-01-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:c", map[string]string{AttrOnbCreated: "2026-02-01T00:00:00Z"})
 
-	rows, err := s.ListOnboarding("")
+	rows, err := ListOnboarding(s, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,10 +283,10 @@ func TestListOnboardingOrdersByCreatedDescending(t *testing.T) {
 func TestGateEnablementRoundTrips(t *testing.T) {
 	s := openEntities(t)
 
-	if err := s.PutGate("github:org=co", 10); err != nil {
+	if err := PutGate(s, "github:org=co", 10); err != nil {
 		t.Fatal(err)
 	}
-	gates, err := s.EnabledGates()
+	gates, err := EnabledGates(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,20 +295,20 @@ func TestGateEnablementRoundTrips(t *testing.T) {
 	}
 	// A second Put moves the LIMIT and must leave enablement alone, which is
 	// what carrying `enabled` as the merge's Init half buys.
-	if err := s.EnableGate("github:org=co", false); err != nil {
+	if err := EnableGate(s, "github:org=co", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutGate("github:org=co", 25); err != nil {
+	if err := PutGate(s, "github:org=co", 25); err != nil {
 		t.Fatal(err)
 	}
-	all, err := s.ListGates()
+	all, err := ListGates(s)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(all) != 1 || all[0].Enabled || all[0].LimitPerDay != 25 {
 		t.Errorf("gates = %+v, want one DISABLED gate at 25/day", all)
 	}
-	enabled, err := s.EnabledGates()
+	enabled, err := EnabledGates(s)
 	if err != nil {
 		t.Fatal(err)
 	}

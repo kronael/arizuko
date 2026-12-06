@@ -467,7 +467,7 @@ func (s *Store) ValidateAndImportSecrets(ctx context.Context, rows []ArchiveSecr
 	}
 	for _, r := range rows {
 		owned := map[string]string{attrSecValue: r.Value}
-		setAttr(owned, attrSecCreatedAt, r.CreatedAt)
+		SetAttr(owned, attrSecCreatedAt, r.CreatedAt)
 		if err := s.putSecret(ctx, SecretScope(r.ScopeKind), r.ScopeID, r.Key, owned); err != nil {
 			return 0, fmt.Errorf("secret %s/%s/%s: %w", r.ScopeKind, r.ScopeID, r.Key, err)
 		}

@@ -17,17 +17,17 @@ import (
 func seedPairing(t *testing.T, s *Store, jid, ownerFolder string, created time.Time) string {
 	t.Helper()
 	ctx := context.Background()
-	raw, err := s.IssuePairingLink(ctx, jid, ownerFolder)
+	raw, err := IssuePairingLink(ctx, s, jid, ownerFolder)
 	if err != nil {
 		t.Fatalf("seed pairing token: %v", err)
 	}
-	key, err := routeTokenKey(raw)
+	key, err := RouteTokenKey(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Update, Entity: RouteTokens, Key: key,
-		Attrs: map[string]string{attrTokCreatedAt: core.TS(created)},
+		Attrs: map[string]string{AttrTokCreatedAt: core.TS(created)},
 	}); err != nil {
 		t.Fatalf("age the pairing token: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 	if _, ok := s.LookupRouteToken(pair); ok {
 		t.Error("pairing token resolved as a route token")
 	}
-	if _, err := s.RedeemPairing(pair, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, pair, "google:alice"); err != nil {
 		t.Fatalf("RedeemPairing: %v", err)
 	}
 
@@ -67,10 +67,10 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 	if err := s.InsertRouteToken(route, RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.PeekPairing(route); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := PeekPairing(s, route); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("PeekPairing(route token) = %v, want ErrPairingUnavailable", err)
 	}
-	if _, err := s.RedeemPairing(route, "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := RedeemPairing(s, route, "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("RedeemPairing(route token) = %v, want ErrPairingUnavailable", err)
 	}
 	// The route token survived the failed redemption attempt.
@@ -92,7 +92,7 @@ func TestPairing_HiddenFromRouteTokenSurfaces(t *testing.T) {
 	if hit, err := s.RevokeRouteToken("telegram:user/1", "acme"); err != nil || hit {
 		t.Errorf("RevokeRouteToken(pairing) = (%v, %v), want (false, nil)", hit, err)
 	}
-	if _, err := s.PeekPairing(pair); err != nil {
+	if _, err := PeekPairing(s, pair); err != nil {
 		t.Errorf("pairing token was destroyed by a route-token revoke: %v", err)
 	}
 }
@@ -106,12 +106,12 @@ func TestPairing_PeekDoesNotConsume(t *testing.T) {
 	raw := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
 
 	for i := range 2 {
-		jid, err := s.PeekPairing(raw)
+		jid, err := PeekPairing(s, raw)
 		if err != nil || jid != "telegram:user/1" {
 			t.Fatalf("peek %d = (%q, %v)", i, jid, err)
 		}
 	}
-	if _, err := s.RedeemPairing(raw, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, raw, "google:alice"); err != nil {
 		t.Fatalf("redeem after two peeks: %v", err)
 	}
 	if got := parentOf(t, s, "telegram:user/1"); len(got) != 1 || got[0] != "google:alice" {
@@ -127,13 +127,13 @@ func TestPairing_RedeemConsumes(t *testing.T) {
 	seedFolder(t, s, "acme")
 	raw := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
 
-	if _, err := s.RedeemPairing(raw, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, raw, "google:alice"); err != nil {
 		t.Fatalf("redeem: %v", err)
 	}
-	if _, err := s.PeekPairing(raw); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := PeekPairing(s, raw); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("peek after redeem = %v, want ErrPairingUnavailable", err)
 	}
-	if _, err := s.RedeemPairing(GenRouteToken(), "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := RedeemPairing(s, GenRouteToken(), "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
 		t.Error("an unknown token must report ErrPairingUnavailable too")
 	}
 }
@@ -145,10 +145,10 @@ func TestPairing_Expired(t *testing.T) {
 	seedFolder(t, s, "acme")
 	old := seedPairing(t, s, "telegram:user/1", "acme", time.Now().Add(-PairingTTL-time.Second))
 
-	if _, err := s.PeekPairing(old); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := PeekPairing(s, old); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("peek expired = %v, want ErrPairingUnavailable", err)
 	}
-	if _, err := s.RedeemPairing(old, "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := RedeemPairing(s, old, "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("redeem expired = %v, want ErrPairingUnavailable", err)
 	}
 	if got := parentOf(t, s, "telegram:user/1"); len(got) != 0 {
@@ -156,7 +156,7 @@ func TestPairing_Expired(t *testing.T) {
 	}
 	// Just inside the window still works.
 	fresh := seedPairing(t, s, "telegram:user/2", "acme", time.Now().Add(-PairingTTL+time.Minute))
-	if _, err := s.RedeemPairing(fresh, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, fresh, "google:alice"); err != nil {
 		t.Errorf("redeem inside TTL: %v", err)
 	}
 }
@@ -169,24 +169,24 @@ func TestPairing_OneParent(t *testing.T) {
 	seedFolder(t, s, "acme")
 
 	first := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
-	if _, err := s.RedeemPairing(first, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, first, "google:alice"); err != nil {
 		t.Fatalf("first pairing: %v", err)
 	}
 
 	second := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
-	if _, err := s.RedeemPairing(second, "google:mallory"); !errors.Is(err, ErrPairingConflict) {
+	if _, err := RedeemPairing(s, second, "google:mallory"); !errors.Is(err, ErrPairingConflict) {
 		t.Fatalf("second parent = %v, want ErrPairingConflict", err)
 	}
 	if got := parentOf(t, s, "telegram:user/1"); len(got) != 1 || got[0] != "google:alice" {
 		t.Fatalf("parents after refused pairing = %v", got)
 	}
 	// The refused redemption did not consume its token.
-	if _, err := s.PeekPairing(second); err != nil {
+	if _, err := PeekPairing(s, second); err != nil {
 		t.Errorf("conflicting redemption consumed the token: %v", err)
 	}
 
 	// Re-pairing the SAME parent is a no-op that still succeeds.
-	if _, err := s.RedeemPairing(second, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, second, "google:alice"); err != nil {
 		t.Fatalf("re-pair same parent: %v", err)
 	}
 	if got := parentOf(t, s, "telegram:user/1"); len(got) != 1 {
@@ -205,7 +205,7 @@ func TestPairing_RoleParentDoesNotBlock(t *testing.T) {
 	}
 
 	raw := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
-	if _, err := s.RedeemPairing(raw, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, raw, "google:alice"); err != nil {
 		t.Fatalf("pairing blocked by a role membership: %v", err)
 	}
 	got := parentOf(t, s, "telegram:user/1")
@@ -221,7 +221,7 @@ func TestPairing_EdgeStampedAddedBy(t *testing.T) {
 	defer s.Close()
 	seedFolder(t, s, "acme")
 	raw := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
-	if _, err := s.RedeemPairing(raw, "google:alice"); err != nil {
+	if _, err := RedeemPairing(s, raw, "google:alice"); err != nil {
 		t.Fatal(err)
 	}
 	edges, err := s.ParentEdges("telegram:user/1")

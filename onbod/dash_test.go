@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/auth/authtest"
+	"github.com/kronael/arizuko/store"
 )
 
 // dashBearer is the proxyd service bearer the current test's admin verifies
@@ -25,7 +26,7 @@ func newDashAdmin(t *testing.T) *admin {
 // the queue page with the freshly inserted onboarding row in the table.
 func TestDashOperatorRendersQueue(t *testing.T) {
 	a := newDashAdmin(t)
-	if _, err := a.st.InsertOnboarding("telegram:user/42", "telegram:user/42"); err != nil {
+	if _, err := store.InsertOnboarding(a.st, "telegram:user/42", "telegram:user/42"); err != nil {
 		t.Fatalf("seed onboarding: %v", err)
 	}
 
@@ -68,7 +69,7 @@ func TestDashNonOperatorForbidden(t *testing.T) {
 // same store writer the /v1 handler uses, then redirects to the queue.
 func TestDashApproveFlipsRow(t *testing.T) {
 	a := newDashAdmin(t)
-	if _, err := a.st.InsertOnboarding("telegram:user/7", "telegram:user/7"); err != nil {
+	if _, err := store.InsertOnboarding(a.st, "telegram:user/7", "telegram:user/7"); err != nil {
 		t.Fatalf("seed onboarding: %v", err)
 	}
 
@@ -86,7 +87,7 @@ func TestDashApproveFlipsRow(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("approve status=%d, want 303", w.Code)
 	}
-	rows, err := a.st.ListOnboarding("approved")
+	rows, err := store.ListOnboarding(a.st, "approved")
 	if err != nil {
 		t.Fatalf("list approved: %v", err)
 	}
@@ -115,7 +116,7 @@ func TestDashWritesRefuseCrossOrigin(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newDashAdmin(t)
-			if _, err := a.st.InsertOnboarding("telegram:user/9", "telegram:user/9"); err != nil {
+			if _, err := store.InsertOnboarding(a.st, "telegram:user/9", "telegram:user/9"); err != nil {
 				t.Fatalf("seed onboarding: %v", err)
 			}
 			r := httptest.NewRequest("POST", "/dash/onbod/"+tc.target+"/telegram:user/9", nil)
@@ -131,7 +132,7 @@ func TestDashWritesRefuseCrossOrigin(t *testing.T) {
 			}
 			// And it changed nothing: a refused write must not have run the writer.
 			// A fresh row is awaiting_message, which is what InsertOnboarding writes.
-			rows, err := a.st.ListOnboarding("")
+			rows, err := store.ListOnboarding(a.st, "")
 			if err != nil {
 				t.Fatalf("list onboarding: %v", err)
 			}

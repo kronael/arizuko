@@ -95,9 +95,9 @@ func (s *Store) EnqueueSystemMessage(folder, source, kind, body string) error {
 		return err
 	}
 	attrs := map[string]string{}
-	setAttr(attrs, attrSysSource, source)
-	setAttr(attrs, attrSysKind, kind)
-	setAttr(attrs, attrSysBody, body)
+	SetAttr(attrs, attrSysSource, source)
+	SetAttr(attrs, attrSysKind, kind)
+	SetAttr(attrs, attrSysBody, body)
 	queued, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Put, Entity: SystemMessages, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},

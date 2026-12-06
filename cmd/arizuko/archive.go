@@ -198,7 +198,7 @@ func buildArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 	if err != nil {
 		return "", fmt.Errorf("export route_tokens: %w", err)
 	}
-	onboardingRows, err := stores[resreg.SubsystemOnbod].ExportOnboarding(ctx)
+	onboardingRows, err := store.ExportOnboarding(ctx, stores[resreg.SubsystemOnbod])
 	if err != nil {
 		return report.String(), err
 	}
@@ -487,8 +487,8 @@ func applySecretsDoc(ctx context.Context, stores map[string]*store.Store, doc ar
 		return err
 	}
 	if err := restoreGated(report, "onboarding", len(doc.Onboarding), force,
-		func() (int, error) { return onbodSt.CountOnboarding(ctx) },
-		func() (int, error) { return onbodSt.ImportOnboarding(ctx, doc.Onboarding) }); err != nil {
+		func() (int, error) { return store.CountOnboarding(ctx, onbodSt) },
+		func() (int, error) { return store.ImportOnboarding(ctx, onbodSt, doc.Onboarding) }); err != nil {
 		return err
 	}
 	return nil

@@ -48,8 +48,8 @@ func scannedFrom(it objstore.Item) (ScannedMessage, error) {
 		Sender:    it.Attrs[attrMsgSender],
 		RoutedTo:  it.Attrs[attrMsgRoutedTo],
 		Content:   it.Attrs[attrMsgContent],
-		FromMe:    it.Attrs[attrMsgFromMe] == flagSet,
-		BotMsg:    it.Attrs[attrMsgBot] == flagSet,
+		FromMe:    it.Attrs[attrMsgFromMe] == FlagSet,
+		BotMsg:    it.Attrs[attrMsgBot] == FlagSet,
 	}, nil
 }
 

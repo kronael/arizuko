@@ -33,11 +33,11 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 	obj := s.Obj()
 	sc := OwnerScope(OwnerRoutd)
 
-	edgeBA, err := membershipPut("b", "a", "test")
+	edgeBA, err := MembershipPut("b", "a", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	edgeAB, err := membershipPut("a", "b", "test")
+	edgeAB, err := MembershipPut("a", "b", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,12 +107,12 @@ func TestEveryEdgeWriterRefusesAGraphWithNoMarker(t *testing.T) {
 			return s.PutGroupRow(core.Group{Folder: "atlas", AddedAt: time.Now()})
 		}},
 		{"RedeemPairing", func(t *testing.T, s *Store) error {
-			raw, err := s.IssuePairingLink(context.Background(), "telegram:user/7", "")
+			raw, err := IssuePairingLink(context.Background(), s, "telegram:user/7", "")
 			if err != nil {
 				t.Fatalf("mint the pairing link: %v", err)
 			}
 			dropMarker(t, s)
-			_, err = s.RedeemPairing(raw, "google:u1")
+			_, err = RedeemPairing(s, raw, "google:u1")
 			return err
 		}},
 	} {

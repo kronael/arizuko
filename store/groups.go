@@ -339,7 +339,7 @@ func (s *Store) SetGroupOpen(folder string, open bool) error {
 	if err != nil {
 		return err
 	}
-	cfg[cfgOpen] = btoi(open)
+	cfg[cfgOpen] = Btoi(open)
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("group %q settings: %w", folder, err)
@@ -429,7 +429,7 @@ func (s *Store) SetGroupSettings(folder string, settings map[string]json.RawMess
 	if len(settings) == 0 {
 		return nil
 	}
-	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
+	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		it, ok, err := s.groupItem(context.Background(), folder)
 		if err != nil {
 			return nil, audit.Event{}, err

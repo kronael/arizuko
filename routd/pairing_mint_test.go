@@ -73,7 +73,7 @@ func TestPairingMint_RoutedJID(t *testing.T) {
 	}
 
 	st := store.NewOver(db.Obj())
-	got, err := st.PeekPairing(raw)
+	got, err := store.PeekPairing(st, raw)
 	if err != nil || got != "telegram:user/42" {
 		t.Fatalf("PeekPairing = (%q, %v)", got, err)
 	}
@@ -282,7 +282,7 @@ func TestPairingMintDiscordChatBindsExplicitSender(t *testing.T) {
 	if got != "discord:dm/200" {
 		t.Fatalf("response chat = %q", got)
 	}
-	if _, err := db.RedeemPairing(strings.TrimPrefix(url, "https://x.test/pair/"), "github:alice"); err != nil {
+	if _, err := store.RedeemPairing(db.Store, strings.TrimPrefix(url, "https://x.test/pair/"), "github:alice"); err != nil {
 		t.Fatal(err)
 	}
 	if !hasEdge(db, sender, "github:alice") || hasEdge(db, "discord:dm/200", "github:alice") {

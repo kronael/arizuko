@@ -40,13 +40,13 @@ var ErrSelfMembership = errors.New("acl_membership: self")
 // answers no comparison, so an edge that left it off would write itself out of
 // its own projection.
 const (
-	attrMemAddedBy = "added_by"
+	AttrMemAddedBy = "added_by"
 	attrMemAddedAt = "added_at"
 )
 
-// membershipKey is the coordinate of one edge. A value carrying the separator
+// MembershipKey is the coordinate of one edge. A value carrying the separator
 // is refused: two different edges would address one item.
-func membershipKey(child, parent string) (objstore.Key, error) {
+func MembershipKey(child, parent string) (objstore.Key, error) {
 	if child == "" || parent == "" {
 		return objstore.Key{}, fmt.Errorf("membership edge carries child=%q parent=%q; "+
 			"an edge with an empty end joins nothing", child, parent)
@@ -54,10 +54,10 @@ func membershipKey(child, parent string) (objstore.Key, error) {
 	return routdKey("membership edge", "child,parent", child, parent)
 }
 
-// membershipEdgeOf splits one item's key back into the edge it names. A key
+// MembershipEdgeOf splits one item's key back into the edge it names. A key
 // that does not split is a LOUD fault: an authorize walk reading it would
 // confer authority nobody granted.
-func membershipEdgeOf(it objstore.Item) (child, parent string, err error) {
+func MembershipEdgeOf(it objstore.Item) (child, parent string, err error) {
 	child, parent, ok := strings.Cut(it.Key.Sort, KeySep)
 	if !ok {
 		return "", "", fmt.Errorf("membership item %q does not split into (child, parent)",
@@ -66,20 +66,20 @@ func membershipEdgeOf(it objstore.Item) (child, parent string, err error) {
 	return child, parent, nil
 }
 
-// membershipPut renders the create-if-absent write every edge writer issues:
+// MembershipPut renders the create-if-absent write every edge writer issues:
 // re-adding an edge must not restamp who added it or when. Both attributes
 // are Init, and it is a Merge rather than a guarded Put so the write has
 // NOTHING TO REFUSE and can ride beside the token a pairing spends or the
 // groups row a folder creation writes (BUGS L256).
-func membershipPut(child, parent, addedBy string) (objstore.Write, error) {
-	key, err := membershipKey(child, parent)
+func MembershipPut(child, parent, addedBy string) (objstore.Write, error) {
+	key, err := MembershipKey(child, parent)
 	if err != nil {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
 		Op: objstore.Merge, Entity: ACLMembership, Key: key,
 		Init: map[string]string{
-			attrMemAddedBy: addedBy,
+			AttrMemAddedBy: addedBy,
 			attrMemAddedAt: core.NowTS(),
 		},
 	}, nil
@@ -100,7 +100,7 @@ func MembershipParents(q EntityQuerier) objstore.ParentsFunc {
 		}
 		out := make([]string, 0, len(items))
 		for _, it := range items {
-			_, parent, err := membershipEdgeOf(it)
+			_, parent, err := MembershipEdgeOf(it)
 			if err != nil {
 				return nil, err
 			}
@@ -127,7 +127,7 @@ func (s *Store) AddMembership(child, parent, addedBy string) error {
 	if child == parent {
 		return ErrSelfMembership
 	}
-	edge, err := membershipPut(child, parent, addedBy)
+	edge, err := MembershipPut(child, parent, addedBy)
 	if err != nil {
 		return err
 	}
@@ -173,7 +173,7 @@ func (s *Store) AddEdgeWith(ctx context.Context, child, parent, addedBy string, 
 		return false, ErrSelfMembership
 	}
 	if addedBy != "" {
-		edge, err := membershipPut(child, parent, addedBy)
+		edge, err := MembershipPut(child, parent, addedBy)
 		if err != nil {
 			return false, err
 		}
@@ -188,12 +188,12 @@ func (s *Store) AddEdgeWith(ctx context.Context, child, parent, addedBy string, 
 }
 
 func (s *Store) RemoveMembership(child, parent string) error {
-	key, err := membershipKey(child, parent)
+	key, err := MembershipKey(child, parent)
 	if err != nil {
 		return err
 	}
 	ev := s.AuditEvent(audit.CategoryAuthZ, "membership.remove", "acl_membership/"+child+"/"+parent, "")
-	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
+	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{Op: objstore.Delete, Entity: ACLMembership, Key: key}
 		return []objstore.Write{w}, ev, nil
 	})
@@ -207,7 +207,7 @@ const RoleMember = "role:member"
 const RoleWorld = "role:world"
 
 func WorldEdgeWrite(folder string) (objstore.Write, error) {
-	return membershipPut("folder:"+folder, RoleWorld, "onbod")
+	return MembershipPut("folder:"+folder, RoleWorld, "onbod")
 }
 
 // SeedMemberRole binds a new folder to RoleMember, with the creation's own
@@ -227,7 +227,7 @@ func (s *Store) PutMembership(child, parent, addedBy string) error {
 	if child == parent {
 		return ErrSelfMembership
 	}
-	edge, err := membershipPut(child, parent, addedBy)
+	edge, err := MembershipPut(child, parent, addedBy)
 	if err != nil {
 		return err
 	}
@@ -254,7 +254,7 @@ func (s *Store) PutMembershipInto(ctx context.Context, ws *WriteSet, child, pare
 	if cycles {
 		return ErrCycle
 	}
-	w, err := membershipPut(child, parent, addedBy)
+	w, err := MembershipPut(child, parent, addedBy)
 	if err != nil {
 		return err
 	}
@@ -280,14 +280,14 @@ type MembershipEdge struct {
 func edgesFrom(items []objstore.Item) ([]MembershipEdge, error) {
 	out := make([]MembershipEdge, 0, len(items))
 	for _, it := range items {
-		child, parent, err := membershipEdgeOf(it)
+		child, parent, err := MembershipEdgeOf(it)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, MembershipEdge{
 			Child:   child,
 			Parent:  parent,
-			AddedBy: it.Attrs[attrMemAddedBy],
+			AddedBy: it.Attrs[AttrMemAddedBy],
 			AddedAt: it.Attrs[attrMemAddedAt],
 		})
 	}
@@ -382,7 +382,7 @@ func (s *Store) Ancestors(child string) ([]string, error) {
 // condition: this reaches role membership, which is what the operator
 // overload writes.
 func (s *Store) RemoveMembershipInto(ws *WriteSet, child, parent string, refused error) error {
-	key, err := membershipKey(child, parent)
+	key, err := MembershipKey(child, parent)
 	if err != nil {
 		return err
 	}

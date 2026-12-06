@@ -248,7 +248,7 @@ func TestRollback_SuccessfulApplyKeepsBothSubsystems(t *testing.T) {
 	// The gate is an item, so it is read through the method onbod calls. This is
 	// the one assertion in this file that reaches an entity-backed resource, and
 	// it is what proves an apply on the OBJECT path landed rows a reader sees.
-	gates, err := onbodDB.ListGates()
+	gates, err := store.ListGates(onbodDB)
 	if err != nil {
 		t.Fatalf("ListGates: %v", err)
 	}

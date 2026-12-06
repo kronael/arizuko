@@ -215,7 +215,7 @@ func TestIndexUpdatePreservesUntouchedLegacyData(t *testing.T) {
 	}
 	legacy := NewOver(legacyTurnData{s.obj})
 	if err := legacy.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts,
-		Key: objstore.Key{Partition: OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{attrTurnRunReturned: flagSet}}); err != nil {
+		Key: objstore.Key{Partition: OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{attrTurnRunReturned: FlagSet}}); err != nil {
 		t.Fatal(err)
 	}
 }

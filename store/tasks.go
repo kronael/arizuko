@@ -92,11 +92,11 @@ func taskAttrs(t core.Task) map[string]string {
 		attrTaskCreatedAt:   core.TS(created),
 		attrTaskContextMode: mode,
 	}
-	setAttr(attrs, attrTaskOwner, t.Owner)
-	setAttr(attrs, attrTaskChatJID, t.ChatJID)
-	setAttr(attrs, attrTaskPrompt, t.Prompt)
-	setAttr(attrs, attrTaskStatus, t.Status)
-	setAttr(attrs, attrTaskCron, t.Cron)
+	SetAttr(attrs, attrTaskOwner, t.Owner)
+	SetAttr(attrs, attrTaskChatJID, t.ChatJID)
+	SetAttr(attrs, attrTaskPrompt, t.Prompt)
+	SetAttr(attrs, attrTaskStatus, t.Status)
+	SetAttr(attrs, attrTaskCron, t.Cron)
 	if t.NextRun != nil {
 		attrs[attrTaskNextRun] = t.NextRun.Format(time.RFC3339)
 	}
@@ -516,8 +516,8 @@ func (s *Store) PatchTaskInto(ws *WriteSet, id, status, nextRun string, refused 
 		return err
 	}
 	attrs := map[string]string{}
-	setAttr(attrs, attrTaskStatus, status)
-	setAttr(attrs, attrTaskNextRun, nextRun)
+	SetAttr(attrs, attrTaskStatus, status)
+	SetAttr(attrs, attrTaskNextRun, nextRun)
 	if len(attrs) == 0 {
 		return nil
 	}

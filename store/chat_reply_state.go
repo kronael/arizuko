@@ -70,7 +70,7 @@ func (s *Store) replyStateItem(ctx context.Context, jid, topic string) (objstore
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
-	return s.itemAt(ctx, ChatReplyState, key)
+	return s.ItemAt(ctx, ChatReplyState, key)
 }
 
 // LastReplyID answers the message a reply into (jid, topic) threads onto.
@@ -93,9 +93,9 @@ func (s *Store) SetLastReply(jid, topic, replyID, folder string) error {
 		return err
 	}
 	anchor := map[string]string{}
-	setAttr(anchor, attrReplyLastID, replyID)
+	SetAttr(anchor, attrReplyLastID, replyID)
 	born := map[string]string{}
-	setAttr(born, AttrReplyEngagedFolder, folder)
+	SetAttr(born, AttrReplyEngagedFolder, folder)
 	if len(anchor) == 0 && len(born) == 0 {
 		return nil
 	}

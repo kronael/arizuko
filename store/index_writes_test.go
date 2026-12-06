@@ -94,7 +94,7 @@ func TestIndexWritePutsOnlyNewPointers(t *testing.T) {
 			deletes = append(deletes, w.Key.Partition)
 		}
 	}
-	platform := indexPartition("message/platform", "web:a", "platform-9")
+	platform := IndexPartition("message/platform", "web:a", "platform-9")
 	if len(puts) != 1 || puts[0] != platform {
 		t.Fatalf("pointer puts = %v, want only the new platform pointer %s", puts, platform)
 	}
@@ -125,7 +125,7 @@ func TestReindexRestoresAMissingPointer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pointer := objstore.Key{Partition: indexPartition("message/id", "web:a", "m1"), Sort: key.Sort}
+	pointer := objstore.Key{Partition: IndexPartition("message/id", "web:a", "m1"), Sort: key.Sort}
 	if _, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: pointer}}); err != nil {
 		t.Fatal(err)
 	}

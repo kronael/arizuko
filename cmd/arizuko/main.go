@@ -741,7 +741,7 @@ func cmdGate(args []string) {
 	switch action {
 	case "list":
 		need(args, 2, 2, "arizuko gate [-i instance] list")
-		gates, err := s.ListGates()
+		gates, err := store.ListGates(s)
 		if err != nil {
 			die("Failed: list gates: %v", err)
 		}
@@ -768,28 +768,28 @@ func cmdGate(args []string) {
 		if err != nil || limit <= 0 {
 			die("Failed: invalid limit %q", args[3])
 		}
-		if err := s.PutGate(spec, limit); err != nil {
+		if err := store.PutGate(s, spec, limit); err != nil {
 			die("Failed: add gate: %v", err)
 		}
 		fmt.Printf("gate added: %s %d/day\n", spec, limit)
 
 	case "rm":
 		args = need(args, 3, 3, "arizuko gate [-i instance] rm <spec>")
-		if err := s.DeleteGate(args[2]); err != nil {
+		if err := store.DeleteGate(s, args[2]); err != nil {
 			die("Failed: rm gate: %v", err)
 		}
 		fmt.Printf("gate removed: %s\n", args[2])
 
 	case "enable":
 		args = need(args, 3, 3, "arizuko gate [-i instance] enable <spec>")
-		if err := s.EnableGate(args[2], true); err != nil {
+		if err := store.EnableGate(s, args[2], true); err != nil {
 			die("Failed: enable gate: %v", err)
 		}
 		fmt.Printf("gate enabled: %s\n", args[2])
 
 	case "disable":
 		args = need(args, 3, 3, "arizuko gate [-i instance] disable <spec>")
-		if err := s.EnableGate(args[2], false); err != nil {
+		if err := store.EnableGate(s, args[2], false); err != nil {
 			die("Failed: disable gate: %v", err)
 		}
 		fmt.Printf("gate disabled: %s\n", args[2])

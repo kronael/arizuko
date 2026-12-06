@@ -17,7 +17,7 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pair, err := db.IssuePairingLink(context.Background(), "telegram:user/1", "acme")
+	pair, err := store.IssuePairingLink(context.Background(), db.Store, "telegram:user/1", "acme")
 	if err != nil {
 		t.Fatal(err)
 	}

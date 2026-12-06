@@ -101,7 +101,7 @@ func TestOutboundFailureRespectsRetryAtAndExpiry(t *testing.T) {
 	retryAt := now.Add(2 * time.Hour).Truncate(time.Millisecond)
 	for _, expiry := range []time.Time{retryAt.Add(time.Hour), retryAt} {
 		m := core.Message{ID: expiry.String(), ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now}
-		if _, err := s.putMessage(t.Context(), m, core.MessageStatusPending, messageOptions{exact: true, delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
+		if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
 			t.Fatal(err)
 		}
 		n, dead, err := s.RecordDeliveryFailure(t.Context(), pendingForTest(t, s, m), retry.Failure{Kind: "transient", RetryAt: retryAt})
@@ -262,11 +262,11 @@ func TestFirstOutboundFailure(t *testing.T) {
 	if err != nil || !d.Stop || d.Failures != 1 || !d.NextAt.IsZero() {
 		t.Fatalf("terminal=%+v err=%v", d, err)
 	}
-	key, err := s.deliveryMessageKey(t.Context(), terminal)
+	key, err := s.DeliveryMessageKey(t.Context(), terminal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, ok, err := s.itemAt(t.Context(), MessageDelivery, deliveryKey(core.MessageStatusFailed, key))
+	item, ok, err := s.ItemAt(t.Context(), MessageDelivery, DeliveryKey(core.MessageStatusFailed, key))
 	if err != nil || !ok || item.Attrs["next_attempt_at"] != "" {
 		t.Fatalf("terminal item=%+v ok=%v err=%v", item, ok, err)
 	}

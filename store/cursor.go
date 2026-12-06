@@ -50,7 +50,7 @@ func (s *Store) advanceCursor(ctx context.Context, entity string, key objstore.K
 		// Every shape refused: a cursor already at or past the target is the
 		// idempotent re-call and is done; an item that appeared under the
 		// attempts is what the next round takes.
-		it, ok, err := s.itemAt(ctx, entity, key)
+		it, ok, err := s.ItemAt(ctx, entity, key)
 		if err != nil {
 			return false, err
 		}
@@ -63,8 +63,8 @@ func (s *Store) advanceCursor(ctx context.Context, entity string, key objstore.K
 		attr, entity, key.Sort, to, cursorRounds)
 }
 
-// itemAt reads one item by its whole coordinate.
-func (s *Store) itemAt(ctx context.Context, entity string, key objstore.Key) (objstore.Item, bool, error) {
+// ItemAt reads one item by its whole coordinate.
+func (s *Store) ItemAt(ctx context.Context, entity string, key objstore.Key) (objstore.Item, bool, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: entity, Partition: key.Partition,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},

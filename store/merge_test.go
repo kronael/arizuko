@@ -240,14 +240,14 @@ func TestAMergeOpensTheChatWithoutRefusingTheBatch(t *testing.T) {
 // other write's condition decides.
 func TestACreateOnlyMergeIsIdempotentOnTheEdgeItDraws(t *testing.T) {
 	s := openEntities(t)
-	first, err := membershipPut("folder:atlas", RoleMember, "system:first")
+	first, err := MembershipPut("folder:atlas", RoleMember, "system:first")
 	if err != nil {
 		t.Fatalf("render the edge: %v", err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, first); err != nil {
 		t.Fatalf("draw the edge: %v", err)
 	}
-	second, err := membershipPut("folder:atlas", RoleMember, "system:second")
+	second, err := MembershipPut("folder:atlas", RoleMember, "system:second")
 	if err != nil {
 		t.Fatalf("render the edge again: %v", err)
 	}

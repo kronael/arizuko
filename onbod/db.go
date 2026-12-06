@@ -17,7 +17,7 @@ func openOwned() (*store.Store, error) {
 		return nil, err
 	}
 	s := store.NewOver(d)
-	if err := s.MigrateOnboardingIndexes(context.Background()); err != nil {
+	if err := store.MigrateOnboardingIndexes(context.Background(), s); err != nil {
 		closeStore() //nolint:errcheck // the migration already failed
 		return nil, err
 	}

@@ -249,7 +249,7 @@ func TestMCPSendFailureLeavesPendingRowForSweep(t *testing.T) {
 func TestExpiredPairingGreetingIsNeverDelivered(t *testing.T) {
 	db := memDB(t)
 	now := time.Now()
-	if err := db.QueuePairingGreeting(t.Context(), "expired-pair", "chat", "sender", now, "https://example.com", ""); err != nil {
+	if err := store.QueuePairingGreeting(t.Context(), db.Store, "expired-pair", "chat", "sender", now, "https://example.com", ""); err != nil {
 		t.Fatal(err)
 	}
 	dl := &recDeliverer{}

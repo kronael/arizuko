@@ -29,10 +29,6 @@ import (
 // browser step is (SECURITY.md is the security boundary).
 const PairingTTL = 10 * time.Minute
 
-// PairingAddedBy stamps acl_membership.added_by on every edge pairing writes.
-// Unpair is scoped to it so it can never reach role membership.
-const PairingAddedBy = "pairing"
-
 // ErrPairingUnavailable is the ONE error for a missing, expired, consumed or
 // malformed pairing token. Callers must not let a redeemer tell those apart.
 var ErrPairingUnavailable = errors.New("pairing: link unavailable")
@@ -49,7 +45,7 @@ var ErrPairingConflict = errors.New("pairing: channel identity is linked to anot
 // ownerFolder is the CALLER's: routd binds it to the folder the JID already
 // routes to, onbod passes "" because a greeting is sent before any human is
 // known. Empty writes NO owner_folder attribute, and nothing reads it.
-func (s *Store) IssuePairingLink(ctx context.Context, jid, ownerFolder string) (string, error) {
+func IssuePairingLink(ctx context.Context, s *Store, jid, ownerFolder string) (string, error) {
 	raw, w, err := pairingMint(jid, ownerFolder)
 	if err != nil {
 		return "", err
@@ -63,7 +59,7 @@ func (s *Store) IssuePairingLink(ctx context.Context, jid, ownerFolder string) (
 // IssuePairingLinkInto mints a pairing token and buffers its write on the
 // caller's set: routd's issue_pairing_link, whose token lands in the batch
 // that carries that call's audit row.
-func (s *Store) IssuePairingLinkInto(ws *WriteSet, jid, ownerFolder string) (string, error) {
+func IssuePairingLinkInto(s *Store, ws *WriteSet, jid, ownerFolder string) (string, error) {
 	raw, w, err := pairingMint(jid, ownerFolder)
 	if err != nil {
 		return "", err
@@ -80,7 +76,7 @@ func pairingMint(jid, ownerFolder string) (string, objstore.Write, error) {
 		return "", objstore.Write{}, fmt.Errorf("pairing: jid required")
 	}
 	raw := core.GenHexToken()
-	w, err := routeTokenPut(raw, RouteToken{JID: jid, OwnerFolder: ownerFolder}, RouteTokenKindPair)
+	w, err := RouteTokenPut(raw, RouteToken{JID: jid, OwnerFolder: ownerFolder}, RouteTokenKindPair)
 	if err != nil {
 		return "", objstore.Write{}, fmt.Errorf("pairing: mint token for %s: %w", jid, err)
 	}
@@ -90,33 +86,33 @@ func pairingMint(jid, ownerFolder string) (string, objstore.Write, error) {
 // PeekPairing resolves a live pairing token to the channel JID it binds WITHOUT
 // consuming it. GET on the pairing URL must be side-effect-free: chat platforms
 // unfurl links, and an unfurl bot must not spend a pairing.
-func (s *Store) PeekPairing(rawToken string) (string, error) {
-	_, jid, err := s.pairingItem(context.Background(), rawToken)
+func PeekPairing(s *Store, rawToken string) (string, error) {
+	_, jid, err := pairingItem(context.Background(), s, rawToken)
 	return jid, err
 }
 
 // pairingItem resolves a raw token to its item and the JID it binds,
 // kind-scoped to 'pair' and bounded by PairingTTL. An exact key read.
-func (s *Store) pairingItem(ctx context.Context, rawToken string) (objstore.Item, string, error) {
+func pairingItem(ctx context.Context, s *Store, rawToken string) (objstore.Item, string, error) {
 	if rawToken == "" {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	it, ok, err := routeTokenItem(ctx, s.Obj(), rawToken, RouteTokenKindPair)
+	it, ok, err := RouteTokenItem(ctx, s.Obj(), rawToken, RouteTokenKindPair)
 	if err != nil {
 		return objstore.Item{}, "", fmt.Errorf("resolve pairing token: %w", err)
 	}
 	if !ok {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	ts, err := time.Parse(core.TSLayout, it.Attrs[attrTokCreatedAt])
+	ts, err := time.Parse(core.TSLayout, it.Attrs[AttrTokCreatedAt])
 	if err != nil {
 		return objstore.Item{}, "", fmt.Errorf("parse pairing created_at %q: %w",
-			it.Attrs[attrTokCreatedAt], err)
+			it.Attrs[AttrTokCreatedAt], err)
 	}
 	if time.Since(ts) > PairingTTL {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	return it, it.Attrs[attrTokJID], nil
+	return it, it.Attrs[AttrTokJID], nil
 }
 
 // RedeemPairing binds the channel identity named by rawToken to parentSub and
@@ -128,12 +124,12 @@ func (s *Store) pairingItem(ctx context.Context, rawToken string) (objstore.Item
 // The consume is CONDITIONAL on the token still being there, so two redeemers
 // racing on one link cannot both win: the loser's whole batch is refused, edge
 // included, and it gets the same ErrPairingUnavailable an expired link gets.
-func (s *Store) RedeemPairing(rawToken, parentSub string) (string, error) {
+func RedeemPairing(s *Store, rawToken, parentSub string) (string, error) {
 	if parentSub == "" {
 		return "", ErrPairingUnavailable
 	}
 	ctx := context.Background()
-	it, jid, err := s.pairingItem(ctx, rawToken)
+	it, jid, err := pairingItem(ctx, s, rawToken)
 	if err != nil {
 		return "", err
 	}
@@ -177,15 +173,15 @@ func (s *Store) RedeemPairing(rawToken, parentSub string) (string, error) {
 // tool call (auth/README.md caching). `added_by` is an attribute rather than
 // part of the coordinate, so it is the write's CONDITION; refused is the "no
 // such edge" that refusal means.
-func (s *Store) UnpairInto(ws *WriteSet, child, parent string, refused error) error {
-	key, err := membershipKey(child, parent)
+func UnpairInto(s *Store, ws *WriteSet, child, parent string, refused error) error {
+	key, err := MembershipKey(child, parent)
 	if err != nil {
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
 		Op: objstore.Delete, Entity: ACLMembership, Key: key,
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: attrMemAddedBy, Op: objstore.Eq, Value: PairingAddedBy},
+			{Attr: AttrMemAddedBy, Op: objstore.Eq, Value: PairingAddedBy},
 		}},
 	})
 }

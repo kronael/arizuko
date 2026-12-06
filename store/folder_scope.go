@@ -68,7 +68,7 @@ var EntityScopePurge = []FolderScope{
 
 	// Reaches the next tenant.
 	{Entity: WebRoutes, FolderOf: attrScope(AttrWebFolder)},
-	{Entity: RouteTokens, FolderOf: attrScope(attrTokOwnerFolder)},
+	{Entity: RouteTokens, FolderOf: attrScope(AttrTokOwnerFolder)},
 	{Entity: GitHubSources, FolderOf: attrScope(attrGHOwnerFolder)},
 	{Entity: GDriveFiles, FolderOf: attrScope(attrGDOwnerFolder)},
 	{Entity: GDriveFiles, FolderOf: attrScope(attrGDTargetFolder)},

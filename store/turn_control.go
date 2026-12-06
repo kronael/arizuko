@@ -55,7 +55,7 @@ func controlAdmission(before, after *TurnControlState) ([]objstore.Check, []objs
 func turnControlKey() objstore.Key { return objstore.Key{Partition: OwnerRoutd, Sort: "singleton"} }
 
 func (s *Store) ReadTurnControl(ctx context.Context) (TurnControlState, bool, error) {
-	it, ok, err := s.itemAt(ctx, TurnControl, turnControlKey())
+	it, ok, err := s.ItemAt(ctx, TurnControl, turnControlKey())
 	if err != nil || !ok {
 		return TurnControlState{}, ok, err
 	}
@@ -66,7 +66,7 @@ func (s *Store) ReadTurnControl(ctx context.Context) (TurnControlState, bool, er
 	return TurnControlState{Phase: it.Attrs["phase"], Episode: it.Attrs["episode"],
 		Folder: it.Attrs["folder"], Reason: it.Attrs["reason"], NextProbeAt: at,
 		ProbeTurnID: it.Attrs["probe_turn_id"], ProbeAttemptID: it.Attrs["probe_attempt_id"],
-		Successor: it.Attrs["successor"] == flagSet}, true, nil
+		Successor: it.Attrs["successor"] == FlagSet}, true, nil
 }
 
 func controlAttrs(state TurnControlState) map[string]string {
@@ -74,12 +74,12 @@ func controlAttrs(state TurnControlState) map[string]string {
 	if !state.NextProbeAt.IsZero() {
 		attrs["next_probe_at"] = core.TS(state.NextProbeAt)
 	}
-	setAttr(attrs, "folder", state.Folder)
-	setAttr(attrs, "reason", state.Reason)
-	setAttr(attrs, "probe_turn_id", state.ProbeTurnID)
-	setAttr(attrs, "probe_attempt_id", state.ProbeAttemptID)
+	SetAttr(attrs, "folder", state.Folder)
+	SetAttr(attrs, "reason", state.Reason)
+	SetAttr(attrs, "probe_turn_id", state.ProbeTurnID)
+	SetAttr(attrs, "probe_attempt_id", state.ProbeAttemptID)
 	if state.Successor {
-		attrs["successor"] = flagSet
+		attrs["successor"] = FlagSet
 	}
 	return attrs
 }
@@ -167,13 +167,13 @@ func (s *Store) SavePendingTurn(ctx context.Context, tc TurnContext, priorCursor
 		"ambient_keys": string(ambient), "next_attempt_at": core.TS(tc.NextAttemptAt),
 		AttrTurnStartedAt: core.TS(tc.NextAttemptAt),
 	}
-	setAttr(attrs, attrTurnTopic, tc.Topic)
-	setAttr(attrs, attrTurnTrigger, tc.Trigger)
-	setAttr(attrs, attrTurnTriggerMsg, tc.TriggerMsgID)
-	setAttr(attrs, "session_id", tc.SessionID)
-	setAttr(attrs, attrTurnReturnTo, tc.ReturnTo)
+	SetAttr(attrs, attrTurnTopic, tc.Topic)
+	SetAttr(attrs, attrTurnTrigger, tc.Trigger)
+	SetAttr(attrs, attrTurnTriggerMsg, tc.TriggerMsgID)
+	SetAttr(attrs, "session_id", tc.SessionID)
+	SetAttr(attrs, attrTurnReturnTo, tc.ReturnTo)
 	if tc.Addressed {
-		attrs[attrTurnAddressed] = flagSet
+		attrs[attrTurnAddressed] = FlagSet
 	}
 	cursor := objstore.Cmp{Attr: AttrChatAgentCursor, Op: objstore.Eq, Value: priorCursor}
 	if priorCursor == "" {
@@ -234,7 +234,7 @@ func (s *Store) FinishControlledTurn(ctx context.Context, tc TurnContext, before
 	}
 	checks, writes := controlAdmission(before, after)
 	checks = append(checks, objstore.Check{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}})
-	attrs := map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: flagSet}
+	attrs := map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: FlagSet}
 	if tc.FailureCause != "" {
 		attrs["failure_cause"] = tc.FailureCause
 		attrs["status_owed"] = "final"
@@ -266,7 +266,7 @@ func (s *Store) DeferredTurns(ctx context.Context, now time.Time) ([]TurnContext
 func (s *Store) DeferredMessages(ctx context.Context, keys []objstore.Key) ([]core.Message, error) {
 	messages := make([]core.Message, 0, len(keys))
 	for _, key := range keys {
-		item, ok, err := s.itemAt(ctx, Messages, key)
+		item, ok, err := s.ItemAt(ctx, Messages, key)
 		if err != nil {
 			return nil, err
 		}
@@ -412,7 +412,7 @@ func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
 		if err != nil {
 			return false, err
 		}
-		item, exists, err := s.itemAt(ctx, Chats, chat)
+		item, exists, err := s.ItemAt(ctx, Chats, chat)
 		if err != nil {
 			return false, err
 		}

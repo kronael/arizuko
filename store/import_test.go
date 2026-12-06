@@ -24,9 +24,9 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 	s := openEntities(t)
 	snap := OnbodSnapshot{
 		Admissions: []OnboardingRow{
-			{JID: "telegram:user/1", Status: statusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:user/1", Status: StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
 			{
-				JID: "telegram:user/2", Status: statusQueued, UserSub: "github:alice",
+				JID: "telegram:user/2", Status: StatusQueued, UserSub: "github:alice",
 				Gate: "github:org=co", Created: "2026-01-02T00:00:00Z",
 				PromptedAt: "2026-01-02T00:01:00Z", QueuedAt: "2026-01-02T00:02:00Z",
 			},
@@ -45,7 +45,7 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 		t.Errorf("rehearsal counted %+v", counts)
 	}
 
-	got, err := s.ImportOnbod(t.Context(), snap)
+	got, err := ImportOnbod(t.Context(), s, snap)
 	if err != nil {
 		t.Fatalf("ImportOnbod: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 		t.Errorf("import wrote %+v, the rehearsal promised %+v", got, counts)
 	}
 
-	rows, err := s.ListOnboarding("")
+	rows, err := ListOnboarding(s, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 	if rows[1].PromptedAt != "" || rows[1].UserSub != "" {
 		t.Errorf("a pending admission came back with a verdict: %+v", rows[1])
 	}
-	gates, err := s.EnabledGates()
+	gates, err := EnabledGates(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,10 +82,10 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 
 	// Re-runnable: the same source writes the same items, so a retry after a
 	// partial run is a retry and not a failure.
-	if _, err := s.ImportOnbod(t.Context(), snap); err != nil {
+	if _, err := ImportOnbod(t.Context(), s, snap); err != nil {
 		t.Fatalf("re-import: %v", err)
 	}
-	if n, _ := s.CountOnboarding(t.Context()); n != 2 {
+	if n, _ := CountOnboarding(t.Context(), s); n != 2 {
 		t.Errorf("re-import duplicated admissions: %d", n)
 	}
 }
@@ -98,10 +98,10 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 func TestCheckOnbodSnapshotNamesEveryUnaddressableRow(t *testing.T) {
 	_, err := CheckOnbodSnapshot(OnbodSnapshot{
 		Admissions: []OnboardingRow{
-			{JID: "", Status: statusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:1", Status: statusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:1", Status: statusQueued, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:2", Status: statusAwaitingMessage, Created: "2026-01-01"},
+			{JID: "", Status: StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:1", Status: StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:1", Status: StatusQueued, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:2", Status: StatusAwaitingMessage, Created: "2026-01-01"},
 		},
 		Gates:   []OnboardingGate{{Gate: "", LimitPerDay: 1}},
 		Invites: []ArchiveInviteRow{{Ref: "", TargetGlob: "atlas"}},
@@ -128,7 +128,7 @@ func TestCheckOnbodSnapshotNamesEveryUnaddressableRow(t *testing.T) {
 // reported rather than checked.
 func TestImportOnbodAcceptsAnEmptySet(t *testing.T) {
 	s := openEntities(t)
-	counts, err := s.ImportOnbod(t.Context(), OnbodSnapshot{})
+	counts, err := ImportOnbod(t.Context(), s, OnbodSnapshot{})
 	if err != nil {
 		t.Fatalf("ImportOnbod on an empty snapshot: %v", err)
 	}
@@ -178,7 +178,7 @@ func CheckOnbodSnapshot(snap OnbodSnapshot) (OnbodCounts, error) {
 // writes are UNCONDITIONAL, for Import's reason. ImportOnboarding and
 // ImportInvites, the archive lane, deliberately do NOT overwrite: a jid the
 // target already holds is a live admission a restore must not walk backwards.
-func (s *Store) ImportOnbod(ctx context.Context, snap OnbodSnapshot) (OnbodCounts, error) {
+func ImportOnbod(ctx context.Context, s *Store, snap OnbodSnapshot) (OnbodCounts, error) {
 	writes, counts, err := onbodWrites(snap)
 	if err != nil {
 		return OnbodCounts{}, err
@@ -243,7 +243,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		if inv.Ref != "" && !take(Invites, inv.Ref, "invite") {
 			continue
 		}
-		if add(archiveInvitePut(inv)) {
+		if add(ArchiveInvitePut(inv)) {
 			counts.Invites++
 		}
 	}
@@ -275,7 +275,7 @@ func normaliseInstant(entity, attr, raw string) (string, error) {
 	if raw == "" {
 		return "", nil
 	}
-	for _, layout := range instantLayouts {
+	for _, layout := range InstantLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return core.TS(t), nil
 		}
@@ -295,7 +295,7 @@ func redemptionRowPut(r RedemptionRow) (objstore.Write, error) {
 		return objstore.Write{}, fmt.Errorf("invite redemption id %d is not a row number, "+
 			"and it is what keeps two redemptions of one second apart", r.RowID)
 	}
-	return redemptionWrite(r.UserSub, RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)),
+	return RedemptionWrite(r.UserSub, RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)),
 		r.TargetGlob, "")
 }
 
@@ -309,8 +309,32 @@ func gatePut(g OnboardingGate) (objstore.Write, error) {
 	return objstore.Write{
 		Op: objstore.Put, Entity: OnboardingGates, Key: key,
 		Attrs: map[string]string{
-			attrGateLimitPerDay: strconv.Itoa(g.LimitPerDay),
-			attrGateEnabled:     strconv.Itoa(btoi(g.Enabled)),
+			AttrGateLimitPerDay: strconv.Itoa(g.LimitPerDay),
+			AttrGateEnabled:     strconv.Itoa(Btoi(g.Enabled)),
 		},
 	}, nil
+}
+
+// The move that carries a legacy row builds the position out of the instant it
+// was redeemed at and the row number that broke a tie, so two redemptions of one
+// second keep the order the read answered them in.
+func TestTheCarriedRedemptionsKeepTheirOrder(t *testing.T) {
+	s := openEntities(t)
+	ctx := context.Background()
+	if _, err := ImportOnbod(ctx, s, OnbodSnapshot{Redemptions: []RedemptionRow{
+		{RowID: 1, UserSub: "github:bob", TargetGlob: "first/",
+			RedeemedAt: "2026-08-07T00:00:00Z"},
+		{RowID: 2, UserSub: "github:bob", TargetGlob: "second/",
+			RedeemedAt: "2026-08-07T00:00:00Z"},
+	}}); err != nil {
+		t.Fatalf("carry the redemptions: %v", err)
+	}
+	r, held, err := s.LatestRedemption(ctx, "github:bob")
+	if err != nil || !held {
+		t.Fatalf("held=%v err=%v", held, err)
+	}
+	if r.TargetGlob != "second/" {
+		t.Fatalf("the most recent carried redemption is %q, want second/: two rows of one "+
+			"second lost the order their ids gave them", r.TargetGlob)
+	}
 }

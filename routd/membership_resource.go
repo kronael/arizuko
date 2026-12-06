@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/store"
 )
 
 // membershipResource is the single renderer for both unpair faces. contain
@@ -69,9 +70,7 @@ func (s *Server) membershipHandler(ctx context.Context, x resreg.Execution, cont
 	// added_by='pairing' is the whole scope: a role or manifest edge matches
 	// zero rows. The delete conditions on the edge being pairing's, so its
 	// refusal IS the not-found answer, reached from the batch.
-	if err := s.db.UnpairInto(x.Writes, child, parent,
-		resreg.Errorf(http.StatusNotFound,
-			"no pairing between %s and %s to remove", child, parent)); err != nil {
+	if err := store.UnpairInto(s.db.Store, x.Writes, child, parent, resreg.Errorf(http.StatusNotFound, "no pairing between %s and %s to remove", child, parent)); err != nil {
 		return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 	}
 	slog.Info("unpair", "child", child, "parent", parent, "surface", x.Surface)

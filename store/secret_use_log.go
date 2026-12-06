@@ -91,9 +91,9 @@ func secretUseWrite(id string, r SecretUseRow) objstore.Write {
 		attrUseScope:  r.Scope,
 		attrUseStatus: r.Status,
 	}
-	setAttr(attrs, attrUseSpawnID, r.SpawnID)
-	setAttr(attrs, attrUseCallerSub, r.CallerSub)
-	setAttr(attrs, attrUseFolder, r.Folder)
+	SetAttr(attrs, attrUseSpawnID, r.SpawnID)
+	SetAttr(attrs, attrUseCallerSub, r.CallerSub)
+	SetAttr(attrs, attrUseFolder, r.Folder)
 	if r.LatencyMS != 0 {
 		attrs[attrUseLatency] = strconv.FormatInt(r.LatencyMS, 10)
 	}

@@ -40,7 +40,7 @@ func moveWrites(from, to string, key objstore.Key, cond objstore.Cond, attrs map
 
 func (s *Store) findTurn(ctx context.Context, key objstore.Key) (string, objstore.Item, bool, error) {
 	for _, entity := range []string{TurnContexts, TurnArchive} {
-		it, ok, err := s.itemAt(ctx, entity, key)
+		it, ok, err := s.ItemAt(ctx, entity, key)
 		if err != nil || ok {
 			return entity, it, ok, err
 		}
@@ -79,7 +79,7 @@ func (s *Store) writeTurn(ctx context.Context, checks []objstore.Check, others [
 		if err != nil || written {
 			return written, err
 		}
-		again, ok, err := s.itemAt(ctx, from, w.Key)
+		again, ok, err := s.ItemAt(ctx, from, w.Key)
 		if err != nil {
 			return false, err
 		}
@@ -132,7 +132,7 @@ func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, erro
 			}
 			writes := []objstore.Write{{
 				Op: objstore.Update, Entity: TurnContexts, Key: item.Key,
-				Attrs: map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: flagSet},
+				Attrs: map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: FlagSet},
 				Cond:  objstore.Cond{Where: where},
 			}}
 			if tc.InputLast != "" {
@@ -140,7 +140,7 @@ func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, erro
 				if err != nil {
 					return 0, err
 				}
-				chat, exists, err := s.itemAt(ctx, Chats, key)
+				chat, exists, err := s.ItemAt(ctx, Chats, key)
 				if err != nil {
 					return 0, err
 				}
@@ -170,7 +170,7 @@ func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, erro
 				return 0, fmt.Errorf("retire turn %s: binding changed during %d writes", tc.TurnID, retryRounds)
 			}
 			var exists bool
-			item, exists, err = s.itemAt(ctx, TurnContexts, item.Key)
+			item, exists, err = s.ItemAt(ctx, TurnContexts, item.Key)
 			if err != nil {
 				return 0, err
 			}

@@ -93,13 +93,13 @@ func (s *Store) RecordTurnResult(folder, turnID, sessionID, status, failure stri
 		return false, err
 	}
 	attrs := map[string]string{AttrTurnRecordedAt: core.NowTS()}
-	setAttr(attrs, attrTurnSessionID, sessionID)
-	setAttr(attrs, attrTurnStatus, status)
-	setAttr(attrs, attrTurnError, failure)
-	setAttr(attrs, attrTurnHarness, usage.Harness)
-	setAttr(attrs, attrTurnModels, usage.Models)
+	SetAttr(attrs, attrTurnSessionID, sessionID)
+	SetAttr(attrs, attrTurnStatus, status)
+	SetAttr(attrs, attrTurnError, failure)
+	SetAttr(attrs, attrTurnHarness, usage.Harness)
+	SetAttr(attrs, attrTurnModels, usage.Models)
 	if usage.Metered {
-		attrs[attrTurnMetered] = flagSet
+		attrs[attrTurnMetered] = FlagSet
 	}
 	first, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Put, Entity: TurnResults, Key: key, Attrs: attrs,
@@ -120,7 +120,7 @@ func (s *Store) GetTurnResult(folder, turnID string) (TurnInfo, error) {
 	if err != nil {
 		return TurnInfo{}, err
 	}
-	it, ok, err := s.itemAt(context.Background(), TurnResults, key)
+	it, ok, err := s.ItemAt(context.Background(), TurnResults, key)
 	if err != nil {
 		return TurnInfo{}, err
 	}
@@ -143,7 +143,7 @@ func (s *Store) TurnResultRecorded(folder, turnID string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, ok, err := s.itemAt(context.Background(), TurnResults, key)
+	_, ok, err := s.ItemAt(context.Background(), TurnResults, key)
 	return ok, err
 }
 
@@ -173,7 +173,7 @@ func (s *Store) ListTurnUsage(ctx context.Context, since string) ([]TurnUsage, e
 		out = append(out, TurnUsage{
 			Folder: folder, TurnID: turnID, RecordedAt: at,
 			Harness: it.Attrs[attrTurnHarness],
-			Metered: it.Attrs[attrTurnMetered] == flagSet,
+			Metered: it.Attrs[attrTurnMetered] == FlagSet,
 			Models:  it.Attrs[attrTurnModels],
 		})
 	}
