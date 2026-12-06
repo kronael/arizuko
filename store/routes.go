@@ -31,6 +31,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/router"
 )
 
 // ErrWebJIDRouted is returned by AddRoute when the operator tries to register
@@ -661,4 +662,10 @@ func (s *Store) ReplaceFolderRoutesInto(ctx context.Context, ws *WriteSet, folde
 	}
 	ws.Add(append(writes, puts...)...)
 	return nil
+}
+
+func (s *Store) DefaultFolderForJID(jid string) string {
+	msg := core.Message{ChatJID: jid, Verb: "message"}
+	t := router.ResolveRoute(msg, s.AllRoutes())
+	return core.ParseRouteTarget(t).Folder
 }

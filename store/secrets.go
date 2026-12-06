@@ -16,10 +16,6 @@ package store
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
@@ -140,73 +136,6 @@ func (s *Store) deleteSecret(ctx context.Context, scope SecretScope, scopeID, ke
 		return ErrSecretNotFound
 	}
 	return nil
-}
-
-// secretV2Prefix marks an AES-256-GCM value: "v2:" + base64(nonce||ciphertext)
-// (SECURITY.md § "SECRETS_KEY seals every row"). A value without it is legacy plaintext from before BUGS S2: the
-// read path opens it, no write path creates one.
-const secretV2Prefix = "v2:"
-
-// seal encrypts plaintext under the active key (secretKeys[0]). Only valid when
-// the keyring is non-empty.
-func (s *Store) seal(plaintext string) (string, error) {
-	gcm, err := s.gcm(s.secretKeys[0])
-	if err != nil {
-		return "", err
-	}
-	nonce := make([]byte, gcm.NonceSize())
-	if _, err := rand.Read(nonce); err != nil {
-		return "", err
-	}
-	ct := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
-	return secretV2Prefix + base64.StdEncoding.EncodeToString(ct), nil
-}
-
-// open decrypts a "v2:" value, trying each keyring key so a value sealed under
-// a retired key still reads. Legacy plaintext is returned as-is.
-func (s *Store) open(stored string) (string, error) {
-	if len(s.secretKeys) == 0 || !strings.HasPrefix(stored, secretV2Prefix) {
-		return stored, nil
-	}
-	raw, err := base64.StdEncoding.DecodeString(stored[len(secretV2Prefix):])
-	if err != nil {
-		return "", err
-	}
-	for _, key := range s.secretKeys {
-		gcm, err := s.gcm(key)
-		if err != nil {
-			return "", err
-		}
-		if len(raw) < gcm.NonceSize() {
-			return "", errors.New("secret ciphertext too short")
-		}
-		if pt, err := gcm.Open(nil, raw[:gcm.NonceSize()], raw[gcm.NonceSize():], nil); err == nil {
-			return string(pt), nil
-		}
-	}
-	return "", errors.New("secret decrypt failed: no configured key authenticates this value")
-}
-
-func (s *Store) gcm(key [32]byte) (cipher.AEAD, error) {
-	block, err := aes.NewCipher(key[:])
-	if err != nil {
-		return nil, err
-	}
-	return cipher.NewGCM(block)
-}
-
-// ErrNoSecretsKey reports that the caller tried to write a secret before an
-// operator configured SECRETS_KEY.
-var ErrNoSecretsKey = errors.New("SECRETS_KEY is not configured: refusing to write a secret in plaintext")
-
-// storeValue returns the at-rest form of plaintext; every write path calls it.
-// It MUST NOT return the plaintext on an empty keyring: that fallback persisted
-// every secret readable on disk while healthchecks stayed green (BUGS S2).
-func (s *Store) storeValue(plaintext string) (string, error) {
-	if len(s.secretKeys) == 0 {
-		return "", ErrNoSecretsKey
-	}
-	return s.seal(plaintext)
 }
 
 // SecretScope is the kind of scope a secret is bound to: a folder path glob

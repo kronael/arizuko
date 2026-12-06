@@ -64,23 +64,10 @@ const (
 	AttrMsgPlatformID    = "platform_id"
 )
 
-// MsgStamp assembles a message's position from a rendered instant and its id,
-// so every writer of one builds one shape.
-func MsgStamp(ts, id string) string { return ts + KeySep + id }
-
 // MsgCoord splits a position back into the instant and the id. A key that does
 // not split names an item nobody wrote.
 func MsgCoord(sortKey string) (ts, id string, ok bool) {
 	return strings.Cut(sortKey, KeySep)
-}
-
-func requireMessageCursor(cursor string) error {
-	if len(cursor) <= tsWidth || cursor[tsWidth] != KeySep[0] {
-		return fmt.Errorf("%q is not a message position: a cursor carries the instant, the "+
-			"separator and the id, and a bare instant sorts below every message at it, so the "+
-			"poll loop would feed that instant again on every tick", cursor)
-	}
-	return nil
 }
 
 // MessageCursor is the position a consumer records after it has taken a
@@ -845,19 +832,6 @@ func (s *Store) LastStatusRow(chatJID, turnID string) (core.Message, bool) {
 		return core.Message{}, false
 	}
 	return messageFrom(items[0]), true
-}
-
-func (s *Store) newestMessageKey(ctx context.Context, jid string) (string, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Messages, Partition: jid, Descending: true, Limit: 1, Project: []string{},
-	})
-	if err != nil {
-		return "", fmt.Errorf("newest message in %s: %w", jid, err)
-	}
-	if len(items) == 0 {
-		return "", nil
-	}
-	return items[0].Key.Sort, nil
 }
 
 // LatestSource answers which adapter delivered the newest sourced inbound row

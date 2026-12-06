@@ -315,3 +315,16 @@ func init() {
 	objstore.OrderedAttr(TurnContexts, AttrTurnStartedAt, tsWidth)
 	objstore.OrderedAttr(TurnContexts, "next_attempt_at", tsWidth)
 }
+
+// MsgStamp assembles a message's position from a rendered instant and its id,
+// so every writer of one builds one shape.
+func MsgStamp(ts, id string) string { return ts + KeySep + id }
+
+func requireMessageCursor(cursor string) error {
+	if len(cursor) <= tsWidth || cursor[tsWidth] != KeySep[0] {
+		return fmt.Errorf("%q is not a message position: a cursor carries the instant, the "+
+			"separator and the id, and a bare instant sorts below every message at it, so the "+
+			"poll loop would feed that instant again on every tick", cursor)
+	}
+	return nil
+}

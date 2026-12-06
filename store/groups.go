@@ -27,7 +27,6 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/router"
 )
 
 // The attributes a group item carries. `folder` is NOT among them: it is the
@@ -370,12 +369,6 @@ func (s *Store) AllGroups() map[string]core.Group {
 		out[g.Folder] = g
 	}
 	return out
-}
-
-func (s *Store) DefaultFolderForJID(jid string) string {
-	msg := core.Message{ChatJID: jid, Verb: "message"}
-	t := router.ResolveRoute(msg, s.AllRoutes())
-	return core.ParseRouteTarget(t).Folder
 }
 
 func (s *Store) GroupByFolder(folder string) (core.Group, bool) {

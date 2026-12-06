@@ -75,14 +75,6 @@ func (s *Store) chatItem(ctx context.Context, jid string) (objstore.Item, bool, 
 	return items[0], true, nil
 }
 
-func (s *Store) allChats(ctx context.Context) ([]objstore.Item, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Chats, Partition: OwnerRoutd})
-	if err != nil {
-		return nil, fmt.Errorf("read the chats: %w", err)
-	}
-	return items, nil
-}
-
 // AgentCursor answers how far the dispatch feed has consumed a chat. Empty means
 // no turn has ever run on it, which the poll loop reads as "feed from the start".
 func (s *Store) AgentCursor(jid string) (string, error) {
@@ -123,23 +115,6 @@ func (s *Store) AdvanceAgentCursor(jid, cursor string) error {
 
 	_, err = s.advanceCursor(context.Background(), Chats, key, AttrChatAgentCursor, cursor, nil)
 	return err
-}
-
-// ChatJIDs answers every chat the instance has seen, in jid order. IT IS THE
-// PARTITION LIST every whole-history reader walks: PutMessage opens a chat item
-// before the first message of a chat, so no message sits in a partition this
-// list does not name.
-func (s *Store) ChatJIDs(ctx context.Context) ([]string, error) {
-	items, err := s.allChats(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(items))
-	for _, it := range items {
-		out = append(out, it.Key.Sort)
-	}
-	sort.Strings(out)
-	return out, nil
 }
 
 // InputCursorsBefore answers, jid to agent cursor, the chats whose unconsumed

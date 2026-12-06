@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"sort"
 
 	"github.com/kronael/arizuko/objstore"
 )
@@ -75,4 +76,42 @@ func (s *Store) itemAt(ctx context.Context, entity string, key objstore.Key) (ob
 		return objstore.Item{}, false, nil
 	}
 	return items[0], true, nil
+}
+
+func (s *Store) allChats(ctx context.Context) ([]objstore.Item, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Chats, Partition: OwnerRoutd})
+	if err != nil {
+		return nil, fmt.Errorf("read the chats: %w", err)
+	}
+	return items, nil
+}
+
+// ChatJIDs answers every chat the instance has seen, in jid order. IT IS THE
+// PARTITION LIST every whole-history reader walks: PutMessage opens a chat item
+// before the first message of a chat, so no message sits in a partition this
+// list does not name.
+func (s *Store) ChatJIDs(ctx context.Context) ([]string, error) {
+	items, err := s.allChats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		out = append(out, it.Key.Sort)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+func (s *Store) newestMessageKey(ctx context.Context, jid string) (string, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{
+		Entity: Messages, Partition: jid, Descending: true, Limit: 1, Project: []string{},
+	})
+	if err != nil {
+		return "", fmt.Errorf("newest message in %s: %w", jid, err)
+	}
+	if len(items) == 0 {
+		return "", nil
+	}
+	return items[0].Key.Sort, nil
 }
