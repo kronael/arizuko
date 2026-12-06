@@ -13,6 +13,19 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.43] — 2026-12-06
+
+> arizuko v0.75.43 — short answers to short questions
+>
+> An agent's reply now fits the question: a short question gets a short answer, and the store and routd are split into small packages.
+>
+> • Short answers — a question of 15 words or fewer gets at most 200 characters; an explicit ask for detail gets up to 1,500.
+> • Improver package — one pull request a day that makes a repository simpler, faster or better tested.
+> • Isolation fixes — routes, web routes, held-call verdicts, principals and shell secrets stay inside the caller's folder.
+> • Discord catch-up — a message sent into a bot thread while the adapter was down is no longer lost.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
 ### Changed
 
 - **The reply ceiling follows the question.** The core `ant/hooks/reply_lint.py`
@@ -21,6 +34,44 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   1,500 / 20, anything else, a cron or GitHub event included, keeps 500 / 6.
   The ceiling counts every `reply` and `send` of the turn, and the denial names
   the grade (`specs/9/65-graded-replies.md`).
+- **store and routd are split into small packages.** The store is 16
+  packages of 300 to 1,620 production lines (`store/schema` holds the
+  declarations; `store/messages`, `store/turns`, `store/groups`, ...), and the
+  turn engine lives in `routd/turn` behind a four-method `Host`. routd has
+  13,219 production lines; a test fails any package over 15,000. Stored data
+  and wire shapes do not change.
+- **A channel seam replaces routd's 20-verb `Deliverer`** (BUGS L1001 item 2).
+
+### Added
+
+- **The `improver` package** (`packages/improver`): a daily `/improver run
+OWNER/REPO` opens one simplify, speed or tests pull request with its
+  measurement, never a feature, and holds while its last pull request is open
+  (`specs/9/64-repo-improver.md`).
+
+### Removed
+
+- routd's unused `POST /v1/tasks/runlog`, `POST /v1/tasks/{id}/reschedule`,
+  `GET /v1/tasks/runs` and `GET /v1/web_routes/owner` (BUGS L1002).
+
+### Fixed
+
+- **Isolation review fixes.** A route's match and `register_group` bind to the
+  caller (L1005); proxyd strips client identity headers on `/auth/forward`
+  (L1006); a folder bearer's `POST /v1/messages`, a pending-action verdict and
+  `GET /v1/principals` bind to the caller (L1007, L1013, L1014); `engage`
+  needs a route to the caller's folder (L1008); web routes refuse a foreign
+  slot (L1009); a `shell:env` grant reads folder secrets only (L1012);
+  `root` is a reserved folder name (L1015); an injected message carries the
+  turn's own sender (L431); an allow-all turn cannot reach compose-internal
+  services (L1010); a stray vsock connect no longer fails another turn's boot
+  (L1011); runed refuses symlinks a turn plants in its home.
+- **Discord catch-up fetches a thread only the bot posted in** (L1019).
+- **`fetch_history` no longer claims a cache, and the digest merges its rows**
+  (L1020).
+- **The packaged mutation checker fails on suspicious, timed-out and crashed
+  mutants** (L1021).
+- **The onbod tests no longer write groups into the source tree** (L1024).
 
 ## [v0.75.42] — 2026-12-06
 
