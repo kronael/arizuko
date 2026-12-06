@@ -14,19 +14,16 @@ import (
 )
 
 const (
-	attrTaskOwner       = "owner"
 	attrTaskChatJID     = "chat_jid"
 	attrTaskPrompt      = "prompt"
 	attrTaskCron        = "cron"
-	attrTaskNextRun     = "next_run"
-	attrTaskStatus      = "status"
 	attrTaskCreatedAt   = "created_at"
 	attrTaskContextMode = "context_mode"
 )
 
 const TaskContextGroup = "group"
 
-func (s *Store) ResumeTaskInto(ws *WriteSet, t core.Task, refused error) error {
+func ResumeTaskInto(s *Store, ws *WriteSet, t core.Task, refused error) error {
 	if t.Status != core.TaskPaused {
 		return nil
 	}
@@ -35,10 +32,8 @@ func (s *Store) ResumeTaskInto(ws *WriteSet, t core.Task, refused error) error {
 		cleared := ""
 		next = &cleared
 	}
-	return s.MoveTaskInto(ws, t, core.TaskActive, next, refused)
+	return MoveTaskInto(s, ws, t, core.TaskActive, next, refused)
 }
-
-const TaskStatusFiring = "firing"
 
 func taskKey(id string) (objstore.Key, error) {
 	if id == "" {
@@ -50,33 +45,21 @@ func taskKey(id string) (objstore.Key, error) {
 func taskFrom(it objstore.Item) core.Task {
 	t := core.Task{
 		ID:          it.Key.Sort,
-		Owner:       it.Attrs[attrTaskOwner],
+		Owner:       it.Attrs[AttrTaskOwner],
 		ChatJID:     it.Attrs[attrTaskChatJID],
 		Prompt:      it.Attrs[attrTaskPrompt],
 		Cron:        it.Attrs[attrTaskCron],
-		Status:      it.Attrs[attrTaskStatus],
+		Status:      it.Attrs[AttrTaskStatus],
 		ContextMode: it.Attrs[attrTaskContextMode],
 	}
 	t.Created, _ = time.Parse(core.TSLayout, it.Attrs[attrTaskCreatedAt])
-	if run, ok := taskNextRun(it); ok {
+	if run, ok := TaskNextRun(it); ok {
 		t.NextRun = &run
 	}
 	if t.ContextMode == "" {
 		t.ContextMode = TaskContextGroup
 	}
 	return t
-}
-
-func taskNextRun(it objstore.Item) (time.Time, bool) {
-	raw := it.Attrs[attrTaskNextRun]
-	if raw == "" {
-		return time.Time{}, false
-	}
-	run, err := time.Parse(time.RFC3339, raw)
-	if err != nil {
-		return time.Time{}, false
-	}
-	return run, true
 }
 
 func taskAttrs(t core.Task) map[string]string {
@@ -92,18 +75,18 @@ func taskAttrs(t core.Task) map[string]string {
 		attrTaskCreatedAt:   core.TS(created),
 		attrTaskContextMode: mode,
 	}
-	SetAttr(attrs, attrTaskOwner, t.Owner)
+	SetAttr(attrs, AttrTaskOwner, t.Owner)
 	SetAttr(attrs, attrTaskChatJID, t.ChatJID)
 	SetAttr(attrs, attrTaskPrompt, t.Prompt)
-	SetAttr(attrs, attrTaskStatus, t.Status)
+	SetAttr(attrs, AttrTaskStatus, t.Status)
 	SetAttr(attrs, attrTaskCron, t.Cron)
 	if t.NextRun != nil {
-		attrs[attrTaskNextRun] = t.NextRun.Format(time.RFC3339)
+		attrs[AttrTaskNextRun] = t.NextRun.Format(time.RFC3339)
 	}
 	return attrs
 }
 
-func (s *Store) allTasks(ctx context.Context) ([]objstore.Item, error) {
+func allTasks(ctx context.Context, s *Store) ([]objstore.Item, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: ScheduledTasks, Partition: OwnerRoutd,
 	})
@@ -118,7 +101,7 @@ func (s *Store) allTasks(ctx context.Context) ([]objstore.Item, error) {
 // their own. A refusal is an ERROR: the id is a caller-chosen handle, and a
 // create that silently replaced one would take over a live schedule's prompt
 // and cron under the operator who owns it.
-func (s *Store) CreateTask(t core.Task) error {
+func CreateTask(s *Store, t core.Task) error {
 	w, err := taskCreate(t)
 	if err != nil {
 		return err
@@ -152,14 +135,14 @@ func taskCreateRefusal(committed bool, id string) error {
 // the DueTasks contract (a paused task leaves the due set, a resumed one
 // returns); the agent's pause and resume reach routd's `/v1` resource. A
 // missing task is an ERROR: it has not been paused.
-func (s *Store) SetTaskStatus(id, status string) error {
+func SetTaskStatus(s *Store, id, status string) error {
 	key, err := taskKey(id)
 	if err != nil {
 		return err
 	}
 	err = s.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Update, Entity: ScheduledTasks, Key: key,
-		Attrs: map[string]string{attrTaskStatus: status},
+		Attrs: map[string]string{AttrTaskStatus: status},
 	})
 	return err
 }
@@ -173,8 +156,8 @@ func (s *Store) SetTaskStatus(id, status string) error {
 // 'firing': a task deleted since the claim stays deleted, and a pause_task or a
 // reschedule_task written in the window between the claim and this re-arm is the
 // job's word and is not undone.
-func (s *Store) RescheduleTask(id, nextRun string) error {
-	t, ok, err := s.TaskByID(id)
+func RescheduleTask(s *Store, id, nextRun string) error {
+	t, ok, err := TaskByID(s, id)
 	if err != nil || !ok {
 		return err
 	}
@@ -184,31 +167,31 @@ func (s *Store) RescheduleTask(id, nextRun string) error {
 	}
 	w := objstore.Write{
 		Op: objstore.Update, Entity: ScheduledTasks, Key: key,
-		Attrs: map[string]string{attrTaskStatus: core.TaskActive},
+		Attrs: map[string]string{AttrTaskStatus: core.TaskActive},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: attrTaskStatus, Op: objstore.Eq, Value: TaskStatusFiring},
+			{Attr: AttrTaskStatus, Op: objstore.Eq, Value: TaskStatusFiring},
 		}},
 	}
 	if nextRun != "" {
-		w.Attrs[attrTaskNextRun] = nextRun
-		return s.writeRearm(w)
+		w.Attrs[AttrTaskNextRun] = nextRun
+		return writeRearm(s, w)
 	}
 	next, err := core.NextRun(t.Cron, core.Timezone())
 	switch {
 	case errors.Is(err, core.ErrNoSchedule):
-		w.Attrs[attrTaskStatus] = core.TaskCompleted
-		w.Remove = []string{attrTaskNextRun}
+		w.Attrs[AttrTaskStatus] = core.TaskCompleted
+		w.Remove = []string{AttrTaskNextRun}
 	case err != nil:
-		w.Attrs[attrTaskStatus] = core.TaskError
-		w.Remove = []string{attrTaskNextRun}
+		w.Attrs[AttrTaskStatus] = core.TaskError
+		w.Remove = []string{AttrTaskNextRun}
 		logBadCron(t)
 	default:
-		w.Attrs[attrTaskNextRun] = next.Format(time.RFC3339)
+		w.Attrs[AttrTaskNextRun] = next.Format(time.RFC3339)
 	}
-	return s.writeRearm(w)
+	return writeRearm(s, w)
 }
 
-func (s *Store) writeRearm(w objstore.Write) error {
+func writeRearm(s *Store, w objstore.Write) error {
 	// A refusal is the task having left 'firing'; its new state stands.
 	_, err := s.TryWriteEntities(context.Background(), nil, w)
 	return err
@@ -242,7 +225,7 @@ func AttrIs(name, value string) objstore.Cmp {
 // it. nextRun nil leaves the fire time alone; a non-nil empty one TAKES THE
 // ATTRIBUTE AWAY. Which statuses a task may move FROM is the caller's state
 // machine; refused is what the CONDITION failing means.
-func (s *Store) MoveTaskInto(ws *WriteSet, t core.Task, to string,
+func MoveTaskInto(s *Store, ws *WriteSet, t core.Task, to string,
 	nextRun *string, refused error) error {
 	key, err := taskKey(t.ID)
 	if err != nil {
@@ -250,17 +233,17 @@ func (s *Store) MoveTaskInto(ws *WriteSet, t core.Task, to string,
 	}
 	w := objstore.Write{
 		Op: objstore.Update, Entity: ScheduledTasks, Key: key,
-		Attrs: map[string]string{attrTaskStatus: to},
+		Attrs: map[string]string{AttrTaskStatus: to},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			AttrIs(attrTaskStatus, t.Status),
+			AttrIs(AttrTaskStatus, t.Status),
 			AttrIs(attrTaskCron, t.Cron),
 		}},
 	}
 	if nextRun != nil {
 		if *nextRun == "" {
-			w.Remove = []string{attrTaskNextRun}
+			w.Remove = []string{AttrTaskNextRun}
 		} else {
-			w.Attrs[attrTaskNextRun] = *nextRun
+			w.Attrs[AttrTaskNextRun] = *nextRun
 		}
 	}
 	return ws.AddGuarded(refused, w)
@@ -271,7 +254,7 @@ func (s *Store) MoveTaskInto(ws *WriteSet, t core.Task, to string,
 // never fires again (main/trading's daily compaction stayed stranded for days
 // after a restart storm). Call ONLY at startup: nothing is legitimately
 // mid-fire then, which is what makes the unconditional write safe.
-func (s *Store) RecoverFiringTasks() (int64, error) {
+func RecoverFiringTasks(s *Store) (int64, error) {
 	ctx := context.Background()
 	items, err := objstore.IndexItems(ctx, s.Obj(), "tasks/firing", objstore.KeyPredicate{}, 0)
 	if err != nil {
@@ -281,7 +264,7 @@ func (s *Store) RecoverFiringTasks() (int64, error) {
 	for _, it := range items {
 		writes = append(writes, objstore.Write{
 			Op: objstore.Update, Entity: ScheduledTasks, Key: it.Key,
-			Attrs: map[string]string{attrTaskStatus: core.TaskActive},
+			Attrs: map[string]string{AttrTaskStatus: core.TaskActive},
 		})
 	}
 	if len(writes) == 0 {
@@ -296,7 +279,7 @@ func (s *Store) RecoverFiringTasks() (int64, error) {
 // the scheduler, behind GET /v1/tasks/due. The claim is per task and
 // CONDITIONAL on the status still being 'active', so a task another poller
 // took in between is dropped from the answer rather than fired twice.
-func (s *Store) DueTasks(now time.Time) ([]core.Task, error) {
+func DueTasks(s *Store, now time.Time) ([]core.Task, error) {
 	ctx := context.Background()
 	items, err := objstore.IndexItems(ctx, s.Obj(), "tasks/due",
 		objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(now) + "\x7f"}, 0)
@@ -305,25 +288,25 @@ func (s *Store) DueTasks(now time.Time) ([]core.Task, error) {
 	}
 	var out []core.Task
 	for _, it := range items {
-		if it.Attrs[attrTaskStatus] != core.TaskActive {
+		if it.Attrs[AttrTaskStatus] != core.TaskActive {
 			continue
 		}
-		if it.Attrs[attrTaskNextRun] == "" {
-			if err := s.fillNextRun(ctx, it); err != nil {
+		if it.Attrs[AttrTaskNextRun] == "" {
+			if err := fillNextRun(ctx, s, it); err != nil {
 				slog.Error("fill next_run failed; the task waits for the next poll", "err", err)
 			}
 			continue
 		}
-		run, ok := taskNextRun(it)
+		run, ok := TaskNextRun(it)
 		if !ok || run.After(now) {
 			continue
 		}
 		claimed, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 			Op: objstore.Update, Entity: ScheduledTasks, Key: it.Key,
-			Attrs: map[string]string{attrTaskStatus: TaskStatusFiring},
+			Attrs: map[string]string{AttrTaskStatus: TaskStatusFiring},
 			Cond: objstore.Cond{Where: []objstore.Cmp{
-				{Attr: attrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
-				AttrIs(attrTaskNextRun, it.Attrs[attrTaskNextRun]),
+				{Attr: AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
+				AttrIs(AttrTaskNextRun, it.Attrs[AttrTaskNextRun]),
 			}},
 		})
 		if err != nil {
@@ -339,26 +322,26 @@ func (s *Store) DueTasks(now time.Time) ([]core.Task, error) {
 	return out, nil
 }
 
-func (s *Store) fillNextRun(ctx context.Context, it objstore.Item) error {
+func fillNextRun(ctx context.Context, s *Store, it objstore.Item) error {
 	t := taskFrom(it)
 	w := objstore.Write{
 		Op: objstore.Update, Entity: ScheduledTasks, Key: it.Key,
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: attrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
-			AttrIs(attrTaskNextRun, ""),
+			{Attr: AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive},
+			AttrIs(AttrTaskNextRun, ""),
 		}},
 	}
 	next, err := core.NextRun(t.Cron, core.Timezone())
 	switch {
 	case errors.Is(err, core.ErrNoSchedule):
-		w.Attrs = map[string]string{attrTaskStatus: core.TaskError}
+		w.Attrs = map[string]string{AttrTaskStatus: core.TaskError}
 		slog.Error("active task has no cron and no next_run, so it can never fire; marking it error",
 			"task", t.ID, "jid", t.ChatJID)
 	case err != nil:
-		w.Attrs = map[string]string{attrTaskStatus: core.TaskError}
+		w.Attrs = map[string]string{AttrTaskStatus: core.TaskError}
 		logBadCron(t)
 	default:
-		w.Attrs = map[string]string{attrTaskNextRun: next.Format(time.RFC3339)}
+		w.Attrs = map[string]string{AttrTaskNextRun: next.Format(time.RFC3339)}
 	}
 	// A refusal is a concurrent poller's fill, an explicit next_run or a status
 	// change winning the race: the task is no longer this poll's to fill.
@@ -368,8 +351,8 @@ func (s *Store) fillNextRun(ctx context.Context, it objstore.Item) error {
 	return nil
 }
 
-func (s *Store) GetTask(id string) (core.Task, bool) {
-	t, ok, err := s.TaskByID(id)
+func GetTask(s *Store, id string) (core.Task, bool) {
+	t, ok, err := TaskByID(s, id)
 	if err != nil {
 		return core.Task{}, false
 	}
@@ -379,7 +362,7 @@ func (s *Store) GetTask(id string) (core.Task, bool) {
 // TaskByID answers the task one id names, and SEPARATES "no such task" from
 // "the partition could not be read": an operator told "no such task" about
 // one that still fires goes and creates a second.
-func (s *Store) TaskByID(id string) (core.Task, bool, error) {
+func TaskByID(s *Store, id string) (core.Task, bool, error) {
 	key, err := taskKey(id)
 	if err != nil {
 		return core.Task{}, false, err
@@ -400,24 +383,24 @@ func (s *Store) TaskByID(id string) (core.Task, bool, error) {
 // ListTasks returns one owner's tasks, newest first, or every task for a root
 // caller. `owner` is an attribute, so this reads the partition and filters;
 // `created_at` DESC is applied after the read.
-func (s *Store) ListTasks(folder string, isRoot bool) []core.Task {
-	tasks, _ := s.ListTasksChecked(folder, isRoot)
+func ListTasks(s *Store, folder string, isRoot bool) []core.Task {
+	tasks, _ := ListTasksChecked(s, folder, isRoot)
 	return tasks
 }
 
 // ListTasksChecked returns the task list or its read failure.
-func (s *Store) ListTasksChecked(folder string, isRoot bool) ([]core.Task, error) {
+func ListTasksChecked(s *Store, folder string, isRoot bool) ([]core.Task, error) {
 	owner := folder
 	if isRoot {
 		owner = ""
 	}
-	items, err := s.allTasks(context.Background())
+	items, err := allTasks(context.Background(), s)
 	if err != nil {
 		return nil, err
 	}
 	var out []core.Task
 	for _, it := range items {
-		if owner != "" && it.Attrs[attrTaskOwner] != owner {
+		if owner != "" && it.Attrs[AttrTaskOwner] != owner {
 			continue
 		}
 		out = append(out, taskFrom(it))
@@ -427,10 +410,10 @@ func (s *Store) ListTasksChecked(folder string, isRoot bool) ([]core.Task, error
 	return out, nil
 }
 
-func (s *Store) CountActiveTasks() int {
+func CountActiveTasks(s *Store) int {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: ScheduledTasks, Partition: OwnerRoutd,
-		Where: []objstore.Cmp{{Attr: attrTaskStatus, Op: objstore.Eq, Value: core.TaskActive}},
+		Where: []objstore.Cmp{{Attr: AttrTaskStatus, Op: objstore.Eq, Value: core.TaskActive}},
 	})
 	if err != nil {
 		return 0
@@ -451,7 +434,7 @@ var defaultTasks = [...]struct{ prompt, cron string }{
 // edited survives a re-seed. One write per task rather than one batch: a batch
 // is all-or-nothing, so a single task already there would refuse the four that
 // are not.
-func (s *Store) SeedDefaultTasks(folder, chatJID string) error {
+func SeedDefaultTasks(s *Store, folder, chatJID string) error {
 	ctx := context.Background()
 	now := time.Now()
 	for i, t := range defaultTasks {
@@ -484,7 +467,7 @@ func (s *Store) SeedDefaultTasks(folder, chatJID string) error {
 
 // CreateTaskInto buffers one scheduled task's creation: CreateTask's write-set
 // twin, refusing a taken id for the same reason.
-func (s *Store) CreateTaskInto(ws *WriteSet, t core.Task, refused error) error {
+func CreateTaskInto(s *Store, ws *WriteSet, t core.Task, refused error) error {
 	w, err := taskCreate(t)
 	if err != nil {
 		return err
@@ -495,14 +478,14 @@ func (s *Store) CreateTaskInto(ws *WriteSet, t core.Task, refused error) error {
 // SetTaskStatusInto buffers one task's status flip (pause and resume). An
 // Update writes nothing when the task is missing, and refused is what that
 // means.
-func (s *Store) SetTaskStatusInto(ws *WriteSet, id, status string, refused error) error {
+func SetTaskStatusInto(s *Store, ws *WriteSet, id, status string, refused error) error {
 	key, err := taskKey(id)
 	if err != nil {
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
 		Op: objstore.Update, Entity: ScheduledTasks, Key: key,
-		Attrs: map[string]string{attrTaskStatus: status},
+		Attrs: map[string]string{AttrTaskStatus: status},
 	})
 }
 
@@ -510,14 +493,14 @@ func (s *Store) SetTaskStatusInto(ws *WriteSet, id, status string, refused error
 // at least one non-empty. `next_run` is stored VERBATIM; the operator hands it
 // in and the read parses it as RFC3339 (file header). A patch naming no field
 // buffers nothing.
-func (s *Store) PatchTaskInto(ws *WriteSet, id, status, nextRun string, refused error) error {
+func PatchTaskInto(s *Store, ws *WriteSet, id, status, nextRun string, refused error) error {
 	key, err := taskKey(id)
 	if err != nil {
 		return err
 	}
 	attrs := map[string]string{}
-	SetAttr(attrs, attrTaskStatus, status)
-	SetAttr(attrs, attrTaskNextRun, nextRun)
+	SetAttr(attrs, AttrTaskStatus, status)
+	SetAttr(attrs, AttrTaskNextRun, nextRun)
 	if len(attrs) == 0 {
 		return nil
 	}
@@ -528,7 +511,7 @@ func (s *Store) PatchTaskInto(ws *WriteSet, id, status, nextRun string, refused 
 
 // DeleteTaskInto buffers one task's removal (cancel). Unconditional: asking
 // twice is the same answer.
-func (s *Store) DeleteTaskInto(ws *WriteSet, id string) error {
+func DeleteTaskInto(s *Store, ws *WriteSet, id string) error {
 	key, err := taskKey(id)
 	if err != nil {
 		return err

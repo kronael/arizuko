@@ -635,7 +635,7 @@ func (s *Server) handleTaskRunLog(w http.ResponseWriter, r *http.Request) {
 	if !s.canAccessTask(w, folder, body.TaskID) {
 		return
 	}
-	if err := s.db.RecordTaskRun(store.TaskRunLog{
+	if err := store.RecordTaskRun(s.db.Store, store.TaskRunLog{
 		TaskID: body.TaskID, Status: body.Status, Error: body.Error, DurationMS: body.DurationMS,
 	}); err != nil {
 		writeErr(w, 500, "db_error", err.Error())
@@ -671,7 +671,7 @@ func (s *Server) handleTaskReschedule(w http.ResponseWriter, r *http.Request) {
 	if !s.canAccessTask(w, folder, id) {
 		return
 	}
-	if err := s.db.RescheduleTask(id, body.NextRun); err != nil {
+	if err := store.RescheduleTask(s.db.Store, id, body.NextRun); err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return
 	}

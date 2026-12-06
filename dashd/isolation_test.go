@@ -366,7 +366,7 @@ func TestIso_PortalCounts_Scoped(t *testing.T) {
 		{"ft-eng", folderEng}, {"ft-sre", folderSre}, {"ft-sales", folderSales},
 	} {
 		seedTask(t, inst, ft.taskID, ft.owner)
-		if err := store.NewOver(inst.Store.Obj()).RecordTaskRun(store.TaskRunLog{
+		if err := store.RecordTaskRun(store.NewOver(inst.Store.Obj()), store.TaskRunLog{
 			TaskID: ft.taskID, Status: "error",
 		}); err != nil {
 			t.Fatal(err)

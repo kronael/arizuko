@@ -220,10 +220,10 @@ func TestSiblingTasks_RootVsChild(t *testing.T) {
 	for _, r := range [][2]string{{"t-main", "main"}, {"t-sub", "main/sub"}} {
 		seedTask(t, db, r[0], r[1], "jid", "do it")
 	}
-	if got := db.ListTasks("main", true); len(got) != 2 {
+	if got := store.ListTasks(db.Store, "main", true); len(got) != 2 {
 		t.Errorf("root: want 2 tasks, got %d", len(got))
 	}
-	got := db.ListTasks("main/sub", false)
+	got := store.ListTasks(db.Store, "main/sub", false)
 	if len(got) != 1 || got[0].ID != "t-sub" {
 		t.Errorf("child: want [t-sub], got %+v", got)
 	}
@@ -268,13 +268,13 @@ func TestTasksReadOwnDB(t *testing.T) {
 	db := memDB(t)
 
 	// Empty routd.db → no tasks (no cross-DB read to leak a sibling task).
-	if got := db.ListTasks("main", true); len(got) != 0 {
+	if got := store.ListTasks(db.Store, "main", true); len(got) != 0 {
 		t.Errorf("empty routd.db must surface no tasks, got %+v", got)
 	}
 
 	// A task in routd's OWN db DOES surface.
 	seedTask(t, db, "own-task", "main", "jid", "from routd")
-	got := db.ListTasks("main", true)
+	got := store.ListTasks(db.Store, "main", true)
 	if len(got) != 1 || got[0].ID != "own-task" {
 		t.Errorf("routd.db task should surface, got %+v", got)
 	}
@@ -285,7 +285,7 @@ func TestTasksReadOwnDB(t *testing.T) {
 // sibling DB; the tables are its own and just empty.
 func TestSiblings_EmptyOwnDB(t *testing.T) {
 	db := memDB(t)
-	if got := db.ListTasks("main", true); got != nil {
+	if got := store.ListTasks(db.Store, "main", true); got != nil {
 		t.Errorf("empty routd.db: want nil tasks, got %+v", got)
 	}
 	if _, ok := db.PaneContextJID("D0XY"); ok {

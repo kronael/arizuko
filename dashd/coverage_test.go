@@ -535,7 +535,7 @@ func TestPortalFailedTasksDot(t *testing.T) {
 		ID: "t", Owner: "op", ChatJID: "web:a", Prompt: "p",
 	})
 	for range 3 {
-		if err := store.NewOver(db).RecordTaskRun(store.TaskRunLog{
+		if err := store.RecordTaskRun(store.NewOver(db), store.TaskRunLog{
 			TaskID: "t", Status: "error",
 		}); err != nil {
 			t.Fatal(err)

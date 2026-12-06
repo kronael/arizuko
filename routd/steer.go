@@ -321,7 +321,7 @@ func (l *Loop) cmdStatus(chatJID, folder, sender string) {
 	nGroups := len(groups.AllGroups(l.db.Store))
 	active := l.q.ActiveCount()
 	errored := l.db.CountErroredChats()
-	tasks := l.db.CountActiveTasks()
+	tasks := store.CountActiveTasks(l.db.Store)
 	l.ack(chatJID, fmt.Sprintf(
 		"status\nchannels: %d\ngroups: %d\nactive turns: %d\nerrored chats: %d\nactive tasks: %d",
 		nChannels, nGroups, active, errored, tasks))

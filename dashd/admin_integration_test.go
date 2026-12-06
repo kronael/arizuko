@@ -472,7 +472,7 @@ func TestDash_TaskDetail_RunLogs(t *testing.T) {
 		Cron: "0 8 * * *", Status: "active",
 	})
 	for i := range 3 {
-		if err := store.NewOver(inst.Store.Obj()).RecordTaskRun(store.TaskRunLog{
+		if err := store.RecordTaskRun(store.NewOver(inst.Store.Obj()), store.TaskRunLog{
 			TaskID: "t4", DurationMS: int64((i + 1) * 100), Status: "ok",
 		}); err != nil {
 			t.Fatal(err)

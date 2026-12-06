@@ -101,13 +101,13 @@ func TestFeature_DashdAdminPlane(t *testing.T) {
 		s, _ := openSharedDB(t)
 		now := time.Now()
 		next := now.Add(time.Hour)
-		if err := s.CreateTask(core.Task{
+		if err := store.CreateTask(s, core.Task{
 			ID: "dash-t1", Owner: "main", ChatJID: "tg:1", Prompt: "daily brief",
 			Cron: "0 8 * * *", NextRun: &next, Status: "active", Created: now,
 		}); err != nil {
 			t.Fatal(err)
 		}
-		got, ok := s.GetTask("dash-t1")
+		got, ok := store.GetTask(s, "dash-t1")
 		if !ok || got.Owner != "main" || got.Cron != "0 8 * * *" {
 			t.Fatalf("task = %+v ok=%v", got, ok)
 		}

@@ -297,7 +297,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	})
 
 	mux.HandleFunc("GET /v1/tasks/{id}", func(w http.ResponseWriter, r *http.Request) {
-		t, ok, err := store.NewOver(db).TaskByID(r.PathValue("id"))
+		t, ok, err := store.TaskByID(store.NewOver(db), r.PathValue("id"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

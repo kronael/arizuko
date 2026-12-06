@@ -76,10 +76,10 @@ func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
 		}
 		return []objstore.Key{objstore.DueIndexKey("outbound/due", core.TS(due), entity, it.Key)}
 	}
-	switch it.Attrs[attrTaskStatus] {
+	switch it.Attrs[AttrTaskStatus] {
 	case core.TaskActive:
 		due := time.Time{}
-		if at, ok := taskNextRun(it); ok {
+		if at, ok := TaskNextRun(it); ok {
 			due = at
 		}
 		return []objstore.Key{objstore.DueIndexKey("tasks/due", core.TS(due), entity, it.Key)}

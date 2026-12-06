@@ -66,11 +66,11 @@ func TestSeedDefaultTasks(t *testing.T) {
 	}
 	defer s.Close()
 
-	if err := s.SeedDefaultTasks("alice", "alice"); err != nil {
+	if err := SeedDefaultTasks(s, "alice", "alice"); err != nil {
 		t.Fatal(err)
 	}
 
-	seeded := s.ListTasks("alice", false)
+	seeded := ListTasks(s, "alice", false)
 	if len(seeded) != len(defaultTasks) {
 		t.Fatalf("want %d tasks, got %d", len(defaultTasks), len(seeded))
 	}
@@ -96,14 +96,14 @@ func TestSeedDefaultTasks(t *testing.T) {
 	}
 
 	// Idempotent: second seed does not duplicate.
-	if err := s.SeedDefaultTasks("alice", "alice"); err != nil {
+	if err := SeedDefaultTasks(s, "alice", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if again := s.ListTasks("alice", false); len(again) != len(defaultTasks) {
+	if again := ListTasks(s, "alice", false); len(again) != len(defaultTasks) {
 		t.Fatalf("after re-seed want %d, got %d", len(defaultTasks), len(again))
 	}
 
-	first, ok := s.GetTask("alice-mem-0")
+	first, ok := GetTask(s, "alice-mem-0")
 	if !ok {
 		t.Fatal("alice-mem-0 missing after the re-seed")
 	}
@@ -142,19 +142,19 @@ func TestSeedDefaultTasks_FirstRunFollowsItsCron(t *testing.T) {
 		t.Fatal(err)
 	}
 	seededAt := time.Now()
-	if err := s.SeedDefaultTasks("alice", "alice"); err != nil {
+	if err := SeedDefaultTasks(s, "alice", "alice"); err != nil {
 		t.Fatal(err)
 	}
 	for i := range defaultTasks {
 		id := "alice-mem-" + strconv.Itoa(i)
-		if task, _ := s.GetTask(id); task.NextRun != nil {
+		if task, _ := GetTask(s, id); task.NextRun != nil {
 			t.Fatalf("%s: seeded with next_run %v, want it left to the scheduler", id, task.NextRun)
 		}
 	}
 
 	// The behaviour that cost the five turns: the fire loop's own reader must
 	// claim nothing from a group that was just created, and fills each run.
-	due, err := s.DueTasks(time.Now())
+	due, err := DueTasks(s, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestSeedDefaultTasks_FirstRunFollowsItsCron(t *testing.T) {
 	}
 	for i, dt := range defaultTasks {
 		id := "alice-mem-" + strconv.Itoa(i)
-		task, ok := s.GetTask(id)
+		task, ok := GetTask(s, id)
 		if !ok {
 			t.Fatalf("%s missing after seeding", id)
 		}
@@ -194,18 +194,18 @@ func TestDueTasks_FillsAMissingNextRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err := s.CreateTask(core.Task{
+	if err := CreateTask(s, core.Task{
 		ID: "fill", Owner: "main", ChatJID: "tg:1", Prompt: "p",
 		Cron: "0 9 * * *", Status: core.TaskActive, Created: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
 
-	due, err := s.DueTasks(time.Now().Add(72 * time.Hour))
+	due, err := DueTasks(s, time.Now().Add(72*time.Hour))
 	if err != nil || len(due) != 0 {
 		t.Fatalf("first poll = %d tasks, err %v; it fills next_run and fires nothing", len(due), err)
 	}
-	got, _ := s.GetTask("fill")
+	got, _ := GetTask(s, "fill")
 	if got.NextRun == nil || !got.NextRun.After(time.Now()) ||
 		got.NextRun.Hour() != 9 || got.NextRun.Minute() != 0 {
 		t.Fatalf("next_run = %v, want the next 09:00", got.NextRun)
@@ -215,7 +215,7 @@ func TestDueTasks_FillsAMissingNextRun(t *testing.T) {
 	}
 	filled := *got.NextRun
 
-	due, err = s.DueTasks(time.Now().Add(72 * time.Hour))
+	due, err = DueTasks(s, time.Now().Add(72*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,16 +233,16 @@ func TestDueTasks_FillKeepsAnExplicitNextRun(t *testing.T) {
 	}
 	defer s.Close()
 	explicit := time.Now().Add(240 * time.Hour).Truncate(time.Second)
-	if err := s.CreateTask(core.Task{
+	if err := CreateTask(s, core.Task{
 		ID: "kept", Owner: "main", ChatJID: "tg:1", Prompt: "p",
 		Cron: "0 9 * * *", NextRun: &explicit, Status: core.TaskActive, Created: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DueTasks(time.Now()); err != nil {
+	if _, err := DueTasks(s, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.GetTask("kept"); got.NextRun == nil || !got.NextRun.Equal(explicit) {
+	if got, _ := GetTask(s, "kept"); got.NextRun == nil || !got.NextRun.Equal(explicit) {
 		t.Fatalf("next_run = %v, want the explicit %v", got.NextRun, explicit)
 	}
 }
@@ -258,21 +258,21 @@ func TestDueTasks_BadCronIsAnError(t *testing.T) {
 	}
 	defer s.Close()
 	for id, cron := range map[string]string{"bad": "not a cron", "bare": ""} {
-		if err := s.CreateTask(core.Task{
+		if err := CreateTask(s, core.Task{
 			ID: id, Owner: "main", ChatJID: "tg:1", Prompt: "p",
 			Cron: cron, Status: core.TaskActive, Created: time.Now(),
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	due, err := s.DueTasks(time.Now().Add(72 * time.Hour))
+	due, err := DueTasks(s, time.Now().Add(72*time.Hour))
 	if err != nil || len(due) != 0 {
 		t.Fatalf("DueTasks = %d tasks, err %v; want none", len(due), err)
 	}
-	if got, _ := s.GetTask("bad"); got.Status != core.TaskError || got.NextRun != nil {
+	if got, _ := GetTask(s, "bad"); got.Status != core.TaskError || got.NextRun != nil {
 		t.Fatalf("bad cron: status %q next_run %v, want error with no next_run", got.Status, got.NextRun)
 	}
-	if got, _ := s.GetTask("bare"); got.Status != core.TaskError || got.NextRun != nil {
+	if got, _ := GetTask(s, "bare"); got.Status != core.TaskError || got.NextRun != nil {
 		t.Fatalf("no cron: status %q next_run %v, want error with no next_run", got.Status, got.NextRun)
 	}
 }
@@ -289,44 +289,44 @@ func TestRescheduleTask_ReadsTheCron(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	for id, cron := range map[string]string{"rec": "0 9 * * *", "once": "", "bad": "not a cron"} {
-		if err := s.CreateTask(core.Task{
+		if err := CreateTask(s, core.Task{
 			ID: id, Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: cron,
 			NextRun: &now, Status: TaskStatusFiring, Created: now,
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.RescheduleTask(id, ""); err != nil {
+		if err := RescheduleTask(s, id, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
-	rec, _ := s.GetTask("rec")
+	rec, _ := GetTask(s, "rec")
 	if rec.Status != core.TaskActive || rec.NextRun == nil || !rec.NextRun.After(now) ||
 		rec.NextRun.Hour() != 9 || rec.NextRun.Minute() != 0 {
 		t.Errorf("recurring: status %q next_run %v, want active at the next 09:00", rec.Status, rec.NextRun)
 	}
-	once, _ := s.GetTask("once")
+	once, _ := GetTask(s, "once")
 	if once.Status != core.TaskCompleted || once.NextRun != nil {
 		t.Errorf("one-shot: status %q next_run %v, want completed with none", once.Status, once.NextRun)
 	}
-	bad, _ := s.GetTask("bad")
+	bad, _ := GetTask(s, "bad")
 	if bad.Status != core.TaskError || bad.NextRun != nil {
 		t.Errorf("bad cron: status %q next_run %v, want error with none", bad.Status, bad.NextRun)
 	}
 
 	explicit := now.Add(time.Hour).Truncate(time.Second)
-	if err := s.SetTaskStatus("rec", TaskStatusFiring); err != nil {
+	if err := SetTaskStatus(s, "rec", TaskStatusFiring); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RescheduleTask("rec", explicit.Format(time.RFC3339)); err != nil {
+	if err := RescheduleTask(s, "rec", explicit.Format(time.RFC3339)); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.GetTask("rec"); got.NextRun == nil || !got.NextRun.Equal(explicit) {
+	if got, _ := GetTask(s, "rec"); got.NextRun == nil || !got.NextRun.Equal(explicit) {
 		t.Errorf("explicit: next_run %v, want %v", got.NextRun, explicit)
 	}
-	if err := s.RescheduleTask("gone", ""); err != nil {
+	if err := RescheduleTask(s, "gone", ""); err != nil {
 		t.Errorf("a deleted task: %v, want nothing written and no error", err)
 	}
-	if _, ok := s.GetTask("gone"); ok {
+	if _, ok := GetTask(s, "gone"); ok {
 		t.Error("RescheduleTask created the deleted task")
 	}
 }
@@ -342,7 +342,7 @@ func TestDueTasks_ClaimsOnce(t *testing.T) {
 	defer s.Close()
 
 	past := time.Now().Add(-time.Hour)
-	if err := s.CreateTask(core.Task{
+	if err := CreateTask(s, core.Task{
 		ID: "t1", Owner: "alice", ChatJID: "alice", Prompt: "/ping",
 		NextRun: &past, Status: core.TaskActive, Created: time.Now(),
 	}); err != nil {
@@ -350,7 +350,7 @@ func TestDueTasks_ClaimsOnce(t *testing.T) {
 	}
 
 	now := time.Now()
-	first, err := s.DueTasks(now)
+	first, err := DueTasks(s, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -362,7 +362,7 @@ func TestDueTasks_ClaimsOnce(t *testing.T) {
 	}
 
 	// Second poll of the same due set claims nothing — t1 is already 'firing'.
-	second, err := s.DueTasks(now)
+	second, err := DueTasks(s, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,27 +381,27 @@ func TestRecoverFiringTasks(t *testing.T) {
 	defer s.Close()
 
 	past := time.Now().Add(-time.Hour)
-	if err := s.CreateTask(core.Task{
+	if err := CreateTask(s, core.Task{
 		ID: "stuck", Owner: "a", ChatJID: "a", Prompt: "/ping",
 		NextRun: &past, Status: core.TaskActive, Created: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
 	// Claim it → 'firing', then simulate a crash before reschedule.
-	if _, err := s.DueTasks(time.Now()); err != nil {
+	if _, err := DueTasks(s, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	// Stuck: the next poll claims nothing (it's 'firing').
-	if due, _ := s.DueTasks(time.Now()); len(due) != 0 {
+	if due, _ := DueTasks(s, time.Now()); len(due) != 0 {
 		t.Fatalf("expected stuck task, got %v", due)
 	}
 	// Startup recovery re-arms it.
-	n, err := s.RecoverFiringTasks()
+	n, err := RecoverFiringTasks(s)
 	if err != nil || n != 1 {
 		t.Fatalf("RecoverFiringTasks = %d, %v; want 1, nil", n, err)
 	}
 	// Now it fires again.
-	due, err := s.DueTasks(time.Now())
+	due, err := DueTasks(s, time.Now())
 	if err != nil || len(due) != 1 || due[0].ID != "stuck" {
 		t.Fatalf("after recovery: want [stuck], got %v (err %v)", due, err)
 	}
@@ -415,13 +415,13 @@ func TestFillNextRun_LosesToAWriteAfterTheRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err := s.CreateTask(core.Task{
+	if err := CreateTask(s, core.Task{
 		ID: "race", Owner: "main", ChatJID: "tg:1", Prompt: "p",
 		Cron: "0 9 * * *", Status: core.TaskActive, Created: time.Now(),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	items, err := s.allTasks(context.Background())
+	items, err := allTasks(context.Background(), s)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("read tasks: %d items, err %v", len(items), err)
 	}
@@ -429,17 +429,17 @@ func TestFillNextRun_LosesToAWriteAfterTheRead(t *testing.T) {
 
 	explicit := time.Now().Add(100 * time.Hour).Truncate(time.Second)
 	ws := &WriteSet{}
-	if err := s.PatchTaskInto(ws, "race", "", explicit.Format(time.RFC3339), errors.New("gone")); err != nil {
+	if err := PatchTaskInto(s, ws, "race", "", explicit.Format(time.RFC3339), errors.New("gone")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Apply(context.Background(), ws); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.fillNextRun(context.Background(), stale); err != nil {
+	if err := fillNextRun(context.Background(), s, stale); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.GetTask("race"); got.NextRun == nil || !got.NextRun.Equal(explicit) {
+	if got, _ := GetTask(s, "race"); got.NextRun == nil || !got.NextRun.Equal(explicit) {
 		t.Fatalf("next_run = %v, the fill overwrote the write that came after its read (want %v)",
 			got.NextRun, explicit)
 	}
@@ -456,20 +456,20 @@ func TestRescheduleTask_OnlyReArmsAFiringTask(t *testing.T) {
 	now := time.Now()
 	moved := now.Add(72 * time.Hour).Truncate(time.Second)
 	for id, st := range map[string]string{"paused": core.TaskPaused, "moved": core.TaskActive} {
-		if err := s.CreateTask(core.Task{
+		if err := CreateTask(s, core.Task{
 			ID: id, Owner: "main", ChatJID: "tg:1", Prompt: "p", Cron: "0 9 * * *",
 			NextRun: &moved, Status: st, Created: now,
 		}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.RescheduleTask(id, ""); err != nil {
+		if err := RescheduleTask(s, id, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, _ := s.GetTask("paused"); got.Status != core.TaskPaused || !got.NextRun.Equal(moved) {
+	if got, _ := GetTask(s, "paused"); got.Status != core.TaskPaused || !got.NextRun.Equal(moved) {
 		t.Errorf("paused: status %q next_run %v, want untouched", got.Status, got.NextRun)
 	}
-	if got, _ := s.GetTask("moved"); !got.NextRun.Equal(moved) {
+	if got, _ := GetTask(s, "moved"); !got.NextRun.Equal(moved) {
 		t.Errorf("job-moved: next_run %v, want the job's %v", got.NextRun, moved)
 	}
 }
@@ -492,25 +492,182 @@ func TestResumeTaskInto(t *testing.T) {
 	for id, task := range seeds {
 		task.ID, task.Owner, task.ChatJID, task.Prompt = id, "main", "tg:1", "p"
 		task.NextRun, task.Created = &stale, time.Now()
-		if err := s.CreateTask(task); err != nil {
+		if err := CreateTask(s, task); err != nil {
 			t.Fatal(err)
 		}
-		cur, _ := s.GetTask(id)
+		cur, _ := GetTask(s, id)
 		ws := &WriteSet{}
-		if err := s.ResumeTaskInto(ws, cur, errors.New("refused")); err != nil {
+		if err := ResumeTaskInto(s, ws, cur, errors.New("refused")); err != nil {
 			t.Fatal(err)
 		}
 		if err := s.Apply(context.Background(), ws); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, _ := s.GetTask("cron"); got.Status != core.TaskActive || got.NextRun != nil {
+	if got, _ := GetTask(s, "cron"); got.Status != core.TaskActive || got.NextRun != nil {
 		t.Errorf("cron: status %q next_run %v, want active with none", got.Status, got.NextRun)
 	}
-	if got, _ := s.GetTask("shot"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(stale) {
+	if got, _ := GetTask(s, "shot"); got.Status != core.TaskActive || got.NextRun == nil || !got.NextRun.Equal(stale) {
 		t.Errorf("one-shot: status %q next_run %v, want active keeping %v", got.Status, got.NextRun, stale)
 	}
-	if got, _ := s.GetTask("active"); got.NextRun == nil || !got.NextRun.Equal(stale) {
+	if got, _ := GetTask(s, "active"); got.NextRun == nil || !got.NextRun.Equal(stale) {
 		t.Errorf("active: next_run %v, want untouched", got.NextRun)
+	}
+}
+
+func TestTaskCRUD(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	now := time.Now()
+	next := now.Add(time.Hour)
+	task := core.Task{
+		ID:      "t1",
+		Owner:   "main",
+		ChatJID: "tg:1",
+		Prompt:  "check weather",
+		Cron:    "0 9 * * *",
+		NextRun: &next,
+		Status:  "active",
+		Created: now,
+	}
+	if err := CreateTask(s, task); err != nil {
+		t.Fatal(err)
+	}
+
+	got, ok := GetTask(s, "t1")
+	if !ok {
+		t.Fatal("task not found")
+	}
+	if got.Prompt != "check weather" {
+		t.Fatalf("unexpected prompt: %q", got.Prompt)
+	}
+	if got.Cron != "0 9 * * *" {
+		t.Fatalf("cron = %q, want '0 9 * * *'", got.Cron)
+	}
+	if got.Owner != "main" {
+		t.Fatalf("owner = %q, want 'main'", got.Owner)
+	}
+	if got.Status != "active" {
+		t.Fatalf("status = %q, want 'active'", got.Status)
+	}
+	if got.NextRun == nil {
+		t.Fatal("next_run is nil")
+	}
+
+	past := now.Add(-time.Hour)
+	if err := SetTaskStatus(s, "t1", TaskStatusFiring); err != nil {
+		t.Fatal(err)
+	}
+	if err := RescheduleTask(s, "t1", past.Format(time.RFC3339)); err != nil {
+		t.Fatal("RescheduleTask:", err)
+	}
+	got, ok = GetTask(s, "t1")
+	if !ok {
+		t.Fatal("task not found after update")
+	}
+	if got.NextRun == nil || got.NextRun.After(now) {
+		t.Fatal("next_run should be in the past after update")
+	}
+}
+
+func TestTaskGetNonexistent(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	_, ok := GetTask(s, "does-not-exist")
+	if ok {
+		t.Fatal("expected not found for nonexistent task")
+	}
+}
+
+func TestTaskDuplicateID(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	now := time.Now()
+	task := core.Task{
+		ID: "dup-1", Owner: "main", ChatJID: "tg:1",
+		Prompt: "first", Status: "active", Created: now,
+	}
+	if err := CreateTask(s, task); err != nil {
+		t.Fatal(err)
+	}
+	task.Prompt = "second"
+	err := CreateTask(s, task)
+	if err == nil {
+		t.Fatal("expected error on duplicate task ID")
+	}
+}
+
+func TestTaskListByFolder(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	now := time.Now()
+	CreateTask(s, core.Task{
+		ID: "lf-1", Owner: "alpha", ChatJID: "tg:1",
+		Prompt: "alpha task", Status: "active", Created: now,
+	})
+	CreateTask(s, core.Task{
+		ID: "lf-2", Owner: "beta", ChatJID: "tg:2",
+		Prompt: "beta task", Status: "active", Created: now.Add(time.Second),
+	})
+	CreateTask(s, core.Task{
+		ID: "lf-3", Owner: "alpha", ChatJID: "tg:3",
+		Prompt: "alpha task 2", Status: "active", Created: now.Add(2 * time.Second),
+	})
+
+	// non-root: filter by folder
+	alpha := ListTasks(s, "alpha", false)
+	if len(alpha) != 2 {
+		t.Fatalf("expected 2 alpha tasks, got %d", len(alpha))
+	}
+
+	beta := ListTasks(s, "beta", false)
+	if len(beta) != 1 {
+		t.Fatalf("expected 1 beta task, got %d", len(beta))
+	}
+
+	// root: all tasks
+	all := ListTasks(s, "", true)
+	if len(all) != 3 {
+		t.Fatalf("expected 3 total tasks, got %d", len(all))
+	}
+}
+
+func TestTaskListEmpty(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	tasks := ListTasks(s, "main", false)
+	if len(tasks) != 0 {
+		t.Fatalf("expected 0 tasks, got %d", len(tasks))
+	}
+
+	all := ListTasks(s, "", true)
+	if len(all) != 0 {
+		t.Fatalf("expected 0 tasks (root), got %d", len(all))
+	}
+}
+
+func TestTaskOneShotNoCron(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	now := time.Now()
+	next := now.Add(time.Hour)
+	CreateTask(s, core.Task{
+		ID: "os-1", Owner: "main", ChatJID: "tg:1",
+		Prompt: "run once", NextRun: &next,
+		Status: "active", Created: now,
+	})
+
+	got, ok := GetTask(s, "os-1")
+	if !ok {
+		t.Fatal("task not found")
+	}
+	if got.Cron != "" {
+		t.Fatalf("cron should be empty for one-shot, got %q", got.Cron)
 	}
 }

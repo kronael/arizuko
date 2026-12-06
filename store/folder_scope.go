@@ -63,7 +63,7 @@ var EntityScopePurge = []FolderScope{
 		}
 		return core.ParseRouteTarget(parts[1]).Folder, true
 	}},
-	{Entity: ScheduledTasks, FolderOf: attrScope(attrTaskOwner)},
+	{Entity: ScheduledTasks, FolderOf: attrScope(AttrTaskOwner)},
 	{Entity: PendingActions, FolderOf: attrScope(AttrPendGroupFolder)},
 
 	// Reaches the next tenant.

@@ -91,10 +91,10 @@ func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
 	if _, err := s.PutRouteRow(core.Route{Seq: 2, Match: "room=z", Target: "keeper"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SeedDefaultTasks("doomed", "doomed"); err != nil {
+	if err := store.SeedDefaultTasks(s, "doomed", "doomed"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SeedDefaultTasks("keeper", "keeper"); err != nil {
+	if err := store.SeedDefaultTasks(s, "keeper", "keeper"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -248,7 +248,7 @@ func routesTo(t *testing.T, s *store.Store, folder string) int {
 func tasksOwnedBy(t *testing.T, s *store.Store, folder string) int {
 	t.Helper()
 	n := 0
-	for _, task := range s.ListTasks("", true) {
+	for _, task := range store.ListTasks(s, "", true) {
 		if task.Owner == folder {
 			n++
 		}

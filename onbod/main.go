@@ -724,7 +724,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		return
 	}
 
-	if err := db.SeedDefaultTasks(folder, folder); err != nil {
+	if err := store.SeedDefaultTasks(db, folder, folder); err != nil {
 		slog.Warn("create world: seed default tasks", "folder", folder, "err", err)
 	}
 

@@ -19,7 +19,7 @@ import (
 func recordRuns(t *testing.T, s *Store, taskID string, n int) {
 	t.Helper()
 	for i := range n {
-		if err := s.RecordTaskRun(TaskRunLog{
+		if err := RecordTaskRun(s, TaskRunLog{
 			TaskID: taskID, DurationMS: int64(100 + i), Status: "ok",
 		}); err != nil {
 			t.Fatalf("record run %d of %s: %v", i, taskID, err)
@@ -33,7 +33,7 @@ func TestTheRunFeedIsNewestFirstWithoutASortInTheReader(t *testing.T) {
 	s := openEntities(t)
 	recordRuns(t, s, "t1", 3)
 
-	all := s.AllRunLogs(10)
+	all := AllRunLogs(s, 10)
 	if len(all) != 3 {
 		t.Fatalf("AllRunLogs = %d runs, want 3", len(all))
 	}
@@ -63,16 +63,16 @@ func TestThePerTaskHistoryNamesOneTaskAndHonoursItsLimit(t *testing.T) {
 	recordRuns(t, s, "t1", 3)
 	recordRuns(t, s, "t2", 2)
 
-	if got := s.TaskRunLogs("t1", 10); len(got) != 3 {
+	if got := ReadTaskRunLogs(s, "t1", 10); len(got) != 3 {
 		t.Errorf("t1 has %d runs, want 3", len(got))
 	}
-	if got := s.TaskRunLogs("t1", 2); len(got) != 2 {
+	if got := ReadTaskRunLogs(s, "t1", 2); len(got) != 2 {
 		t.Errorf("with limit 2, t1 answered %d runs", len(got))
 	}
-	if got := s.TaskRunLogs("t2", 10); len(got) != 2 {
+	if got := ReadTaskRunLogs(s, "t2", 10); len(got) != 2 {
 		t.Errorf("t2 has %d runs, want 2: the filter reached another task's runs", len(got))
 	}
-	if got := s.TaskRunLogs("missing", 10); len(got) != 0 {
+	if got := ReadTaskRunLogs(s, "missing", 10); len(got) != 0 {
 		t.Errorf("a task nobody ran answered %d runs", len(got))
 	}
 }
@@ -86,10 +86,10 @@ func TestThePerTaskHistoryNamesOneTaskAndHonoursItsLimit(t *testing.T) {
 func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
 	s := openEntities(t)
 	ctx := context.Background()
-	if err := s.RecordTaskRun(TaskRunLog{TaskID: "t1", Status: "error"}); err != nil {
+	if err := RecordTaskRun(s, TaskRunLog{TaskID: "t1", Status: "error"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RecordTaskRun(TaskRunLog{TaskID: "t1", Status: "ok"}); err != nil {
+	if err := RecordTaskRun(s, TaskRunLog{TaskID: "t1", Status: "ok"}); err != nil {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-48 * time.Hour)
@@ -100,7 +100,7 @@ func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
 	seed(t, s, TaskRunLogs, key, map[string]string{"task_id": "t1", "status": "error"})
 
 	since := time.Now().Add(-24 * time.Hour)
-	got, err := s.FailedRunsSince(ctx, since, 1000)
+	got, err := FailedRunsSince(ctx, s, since, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestTheFailedRunWindowIsARangeAndNotAFilter(t *testing.T) {
 	}
 	// Widen the window and the older failure arrives, so the test above is not
 	// passing because the read returns nothing.
-	wider, err := s.FailedRunsSince(ctx, time.Now().Add(-72*time.Hour), 1000)
+	wider, err := FailedRunsSince(ctx, s, time.Now().Add(-72*time.Hour), 1000)
 	if err != nil {
 		t.Fatal(err)
 	}

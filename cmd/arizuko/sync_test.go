@@ -142,7 +142,7 @@ func seedPackageInstance(t *testing.T, name string, sources map[string]string) (
 }
 
 func taskCount(st *store.Store, id string) int {
-	if _, ok := st.GetTask(id); ok {
+	if _, ok := store.GetTask(st, id); ok {
 		return 1
 	}
 	return 0

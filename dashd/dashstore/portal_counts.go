@@ -63,7 +63,7 @@ func (s *Store) FailedTaskOwners() ([]string, error) {
 	for _, id := range ids {
 		owner, known := owners[id]
 		if !known {
-			t, ok, err := st.TaskByID(id)
+			t, ok, err := store.TaskByID(st, id)
 			if err != nil {
 				return nil, err
 			}
@@ -81,6 +81,5 @@ func (s *Store) FailedTaskOwners() ([]string, error) {
 // failedRuns is the window both halves of the dot read, so neither can drift
 // from the other about which runs it counts.
 func (s *Store) failedRuns() ([]store.TaskRunLog, error) {
-	return s.st().FailedRunsSince(context.Background(),
-		time.Now().Add(-failedRunWindow), failedRunCeiling)
+	return store.FailedRunsSince(context.Background(), s.st(), time.Now().Add(-failedRunWindow), failedRunCeiling)
 }

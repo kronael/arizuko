@@ -51,7 +51,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		if _, rest := x.Caller.Claims["jwt_folder"]; rest {
 			all = x.Caller.Folder == ""
 		}
-		tasks, err := s.db.ListTasksChecked(x.Caller.Folder, all)
+		tasks, err := store.ListTasksChecked(s.db.Store, x.Caller.Folder, all)
 		if err != nil {
 			return nil, err
 		}
@@ -95,14 +95,14 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		prompt := x.Args.Str("prompt")
 
 		if cronStore != "" {
-			for _, t := range s.db.ListTasks(targetFolder, false) {
+			for _, t := range store.ListTasks(s.db.Store, targetFolder, false) {
 				if t.Status == core.TaskActive && t.Cron == cronStore && t.Prompt == prompt {
 					return map[string]any{"taskId": t.ID, "owner": targetFolder}, nil
 				}
 			}
 		}
 		taskID := fmt.Sprintf("task-%d-%s", time.Now().UnixMilli(), uuid.New().String()[:8])
-		if err := s.db.CreateTaskInto(x.Writes, core.Task{
+		if err := store.CreateTaskInto(s.db.Store, x.Writes, core.Task{
 			ID: taskID, Owner: targetFolder, ChatJID: targetJid,
 			Prompt: prompt, Cron: cronStore, NextRun: nextRun,
 			Status: core.TaskActive, Created: time.Now(), ContextMode: contextMode,
@@ -113,7 +113,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 
 	case tasksActionPause, tasksActionResume, tasksActionCancel:
 		taskID := x.Args.Str("taskId")
-		task, ok := s.db.GetTask(taskID)
+		task, ok := store.GetTask(s.db.Store, taskID)
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "task not found")
 		}
@@ -126,11 +126,11 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		var err error
 		switch x.Action {
 		case tasksActionPause:
-			err = s.db.SetTaskStatusInto(x.Writes, taskID, core.TaskPaused, gone)
+			err = store.SetTaskStatusInto(s.db.Store, x.Writes, taskID, core.TaskPaused, gone)
 		case tasksActionResume:
-			err = s.db.ResumeTaskInto(x.Writes, task, gone)
+			err = store.ResumeTaskInto(s.db.Store, x.Writes, task, gone)
 		case tasksActionCancel:
-			err = s.db.DeleteTaskInto(x.Writes, taskID)
+			err = store.DeleteTaskInto(s.db.Store, x.Writes, taskID)
 		}
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
@@ -139,7 +139,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 
 	case resreg.ActionGet:
 
-		task, ok := s.db.GetTask(x.Args.Str("taskId"))
+		task, ok := store.GetTask(s.db.Store, x.Args.Str("taskId"))
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "task not found")
 		}
@@ -151,7 +151,7 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 	case tasksActionPatch:
 
 		taskID := x.Args.Str("taskId")
-		task, ok := s.db.GetTask(taskID)
+		task, ok := store.GetTask(s.db.Store, taskID)
 		if !ok {
 			return nil, resreg.Errorf(http.StatusNotFound, "task not found")
 		}
@@ -170,14 +170,14 @@ func (s *Server) scheduledTasksHandler(ctx context.Context, x resreg.Execution, 
 		var err error
 		switch {
 		case status == core.TaskActive && nextRun == "" && task.Status == core.TaskPaused:
-			err = s.db.ResumeTaskInto(x.Writes, task, gone)
+			err = store.ResumeTaskInto(s.db.Store, x.Writes, task, gone)
 		default:
 
 			if status == "" && nextRun != "" &&
 				(task.Status == core.TaskCompleted || task.Status == store.TaskStatusFiring) {
 				status = core.TaskActive
 			}
-			err = s.db.PatchTaskInto(x.Writes, taskID, status, nextRun, gone)
+			err = store.PatchTaskInto(s.db.Store, x.Writes, taskID, status, nextRun, gone)
 		}
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)

@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
+	"github.com/kronael/arizuko/store"
 )
 
 // Task REST operations share scheduledTasksHandler with MCP and inject
@@ -76,7 +77,7 @@ func (s *Server) handleTaskRunLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	logs := s.db.TaskRunLogs(r.PathValue("id"), limit)
+	logs := store.ReadTaskRunLogs(s.db.Store, r.PathValue("id"), limit)
 	writeJSON(w, 200, map[string]any{"runs": logs})
 }
 
@@ -92,7 +93,7 @@ func (s *Server) handleAllRunLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	logs := s.db.AllRunLogs(limit)
+	logs := store.AllRunLogs(s.db.Store, limit)
 	writeJSON(w, 200, map[string]any{"runs": logs})
 }
 
@@ -100,7 +101,7 @@ func (s *Server) canAccessTask(w http.ResponseWriter, folder, id string) bool {
 	if folder == "" {
 		return true
 	}
-	task, ok := s.db.GetTask(id)
+	task, ok := store.GetTask(s.db.Store, id)
 	if !ok {
 		writeErr(w, 404, "not_found", "task not found")
 		return false

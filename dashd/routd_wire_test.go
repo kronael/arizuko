@@ -36,7 +36,7 @@ func TestReadersDecodeRoutdsOwnAnswer(t *testing.T) {
 	seedRouteToken(t, db, store.RouteToken{JID: "web:other", OwnerFolder: "other", TargetFolder: "other"})
 	seedScheduledTask(t, db, core.Task{ID: "t-1", Owner: "team", ChatJID: "web:team",
 		Prompt: "p", Cron: "0 9 * * *", Status: core.TaskActive})
-	if err := store.NewOver(db).RecordTaskRun(store.TaskRunLog{
+	if err := store.RecordTaskRun(store.NewOver(db), store.TaskRunLog{
 		TaskID: "t-1", RunAt: time.Now().UTC(), DurationMS: 12, Status: "ok",
 	}); err != nil {
 		t.Fatalf("seed run log: %v", err)

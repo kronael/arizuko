@@ -468,7 +468,7 @@ func cmdGroup(args []string) {
 		if err := container.SetupGroup(cfg, folder); err != nil {
 			die("Failed: setup group dir: %v", err)
 		}
-		if err := s.SeedDefaultTasks(folder, folder); err != nil {
+		if err := store.SeedDefaultTasks(s, folder, folder); err != nil {
 			slog.Warn("failed to seed default tasks", "folder", folder, "err", err)
 		}
 		if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {

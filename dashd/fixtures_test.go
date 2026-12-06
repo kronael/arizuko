@@ -105,7 +105,7 @@ func seedScheduledTask(t *testing.T, h objstore.Store, task core.Task) {
 	if task.Created.IsZero() {
 		task.Created = time.Now().UTC()
 	}
-	if err := store.NewOver(h).CreateTask(task); err != nil {
+	if err := store.CreateTask(store.NewOver(h), task); err != nil {
 		t.Fatalf("seed task %s: %v", task.ID, err)
 	}
 }
@@ -171,7 +171,7 @@ func countRoutes(t *testing.T, h objstore.Store, match func(core.Route) bool) in
 func countTasks(t *testing.T, h objstore.Store, match func(core.Task) bool) int {
 	t.Helper()
 	n := 0
-	for _, task := range store.NewOver(h).ListTasks("", true) {
+	for _, task := range store.ListTasks(store.NewOver(h), "", true) {
 		if match(task) {
 			n++
 		}

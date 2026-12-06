@@ -417,7 +417,7 @@ func TestDashdBootsFromTheEnvironment(t *testing.T) {
 	// routd's boot seeds `main`'s default tasks, so the one just created is
 	// among them rather than alone (store.SeedDefaultGroup).
 	var found bool
-	tasks := st.ListTasks("", true)
+	tasks := store.ListTasks(st, "", true)
 	for _, task := range tasks {
 		if task.ID == id {
 			found = true

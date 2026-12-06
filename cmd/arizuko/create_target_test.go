@@ -247,7 +247,7 @@ func TestAFreshInstanceIsBornWithMain(t *testing.T) {
 	if _, ok := groups.AllGroups(s)["main"]; !ok {
 		t.Errorf("default group `main` missing; got %v", keysOf(groups.AllGroups(s)))
 	}
-	if n := len(s.ListTasks("main", false)); n == 0 {
+	if n := len(store.ListTasks(s, "main", false)); n == 0 {
 		t.Error("scheduled_tasks for `main` = 0, want the seeded defaults")
 	}
 }

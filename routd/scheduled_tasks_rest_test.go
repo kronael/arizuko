@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -37,7 +38,7 @@ func TestRESTTaskScopedSelfService(t *testing.T) {
 	if r := doJSON(t, h, "DELETE", "/v1/tasks/own", "", nil); r.Code != 200 {
 		t.Fatalf("own cancel = %d want 200 body=%s", r.Code, r.Body.String())
 	}
-	if _, ok := db.GetTask("own"); ok {
+	if _, ok := store.GetTask(db.Store, "own"); ok {
 		t.Fatal("own task not cancelled")
 	}
 
@@ -45,7 +46,7 @@ func TestRESTTaskScopedSelfService(t *testing.T) {
 	if r := doJSON(t, h, "DELETE", "/v1/tasks/sibling", "", nil); r.Code != 403 {
 		t.Fatalf("sibling cancel = %d want 403 body=%s", r.Code, r.Body.String())
 	}
-	if _, ok := db.GetTask("sibling"); !ok {
+	if _, ok := store.GetTask(db.Store, "sibling"); !ok {
 		t.Fatal("denied cross-folder cancel still deleted the sibling task")
 	}
 
@@ -54,7 +55,7 @@ func TestRESTTaskScopedSelfService(t *testing.T) {
 		map[string]string{"status": core.TaskPaused}); r.Code != 403 {
 		t.Fatalf("sibling patch = %d want 403 body=%s", r.Code, r.Body.String())
 	}
-	if got, _ := db.GetTask("sibling"); got.Status != core.TaskActive {
+	if got, _ := store.GetTask(db.Store, "sibling"); got.Status != core.TaskActive {
 		t.Fatalf("denied cross-folder patch changed sibling status to %q", got.Status)
 	}
 }
@@ -71,7 +72,7 @@ func TestRESTTaskScopedPatchOwn(t *testing.T) {
 		map[string]string{"status": core.TaskPaused}); r.Code != 200 {
 		t.Fatalf("own patch = %d want 200 body=%s", r.Code, r.Body.String())
 	}
-	if got, _ := db.GetTask("own"); got.Status != core.TaskPaused {
+	if got, _ := store.GetTask(db.Store, "own"); got.Status != core.TaskPaused {
 		t.Fatalf("own patch: status=%q want paused", got.Status)
 	}
 }
@@ -121,14 +122,14 @@ func TestRESTTaskTier0NoCrossTenant(t *testing.T) {
 	if r := doJSON(t, h, "DELETE", "/v1/tasks/bob-1", "", nil); r.Code != 403 {
 		t.Fatalf("cross-tenant cancel = %d want 403 body=%s", r.Code, r.Body.String())
 	}
-	if _, ok := db.GetTask("bob-1"); !ok {
+	if _, ok := store.GetTask(db.Store, "bob-1"); !ok {
 		t.Fatal("cross-tenant cancel deleted another tenant's task")
 	}
 	// own DELETE → 200, gone.
 	if r := doJSON(t, h, "DELETE", "/v1/tasks/alice-1", "", nil); r.Code != 200 {
 		t.Fatalf("own cancel = %d want 200 body=%s", r.Code, r.Body.String())
 	}
-	if _, ok := db.GetTask("alice-1"); ok {
+	if _, ok := store.GetTask(db.Store, "alice-1"); ok {
 		t.Fatal("own task not cancelled")
 	}
 }
@@ -176,7 +177,7 @@ func TestRESTTaskTier1NoWorldLeak(t *testing.T) {
 	if r := doJSON(t, h, "DELETE", "/v1/tasks/world-sib", "", nil); r.Code != 403 {
 		t.Fatalf("world-sibling cancel = %d want 403 body=%s", r.Code, r.Body.String())
 	}
-	if _, ok := db.GetTask("world-sib"); !ok {
+	if _, ok := store.GetTask(db.Store, "world-sib"); !ok {
 		t.Fatal("world-sibling cancel deleted a same-world task outside the subtree")
 	}
 	// same-world sibling PATCH → 403, status untouched.
@@ -184,7 +185,7 @@ func TestRESTTaskTier1NoWorldLeak(t *testing.T) {
 		map[string]string{"status": core.TaskPaused}); r.Code != 403 {
 		t.Fatalf("world-sibling patch = %d want 403 body=%s", r.Code, r.Body.String())
 	}
-	if got, _ := db.GetTask("world-sib"); got.Status != core.TaskActive {
+	if got, _ := store.GetTask(db.Store, "world-sib"); got.Status != core.TaskActive {
 		t.Fatalf("world-sibling patch changed status to %q", got.Status)
 	}
 	// own DELETE → 200.
@@ -217,14 +218,14 @@ func TestRESTTaskTier2Descendant(t *testing.T) {
 	if r := doJSON(t, h, "DELETE", "/v1/tasks/child", "", nil); r.Code != 200 {
 		t.Fatalf("descendant cancel = %d want 200 body=%s", r.Code, r.Body.String())
 	}
-	if _, ok := db.GetTask("child"); ok {
+	if _, ok := store.GetTask(db.Store, "child"); ok {
 		t.Fatal("descendant task not cancelled")
 	}
 	// sibling cancel → 403, untouched.
 	if r := doJSON(t, h, "DELETE", "/v1/tasks/sibling", "", nil); r.Code != 403 {
 		t.Fatalf("sibling cancel = %d want 403 body=%s", r.Code, r.Body.String())
 	}
-	if _, ok := db.GetTask("sibling"); !ok {
+	if _, ok := store.GetTask(db.Store, "sibling"); !ok {
 		t.Fatal("sibling cancel deleted a task outside the subtree")
 	}
 	// own cancel → 200.

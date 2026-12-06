@@ -27,16 +27,16 @@ func TestApplyScheduledTaskDueIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := store.NewOver(db)
-	tasks, err := st.DueTasks(now)
-	if err != nil || len(tasks) != 1 || tasks[0].ID != "0" {
-		t.Fatalf("applied work missing: %v %v", tasks, err)
+	due, err := store.DueTasks(st, now)
+	if err != nil || len(due) != 1 || due[0].ID != "0" {
+		t.Fatalf("applied work missing: %v %v", due, err)
 	}
 	if _, err := resreg.Apply(t.Context(), backend, resreg.SubsystemRoutd,
 		routdChecksum(t, db), false, map[string]any{"scheduled_tasks": []ScheduledTasksRow{}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if tasks, err := st.DueTasks(now.Add(2 * time.Hour)); err != nil || len(tasks) != 0 {
-		t.Fatalf("deleted work remains: %v %v", tasks, err)
+	if due, err := store.DueTasks(st, now.Add(2*time.Hour)); err != nil || len(due) != 0 {
+		t.Fatalf("deleted work remains: %v %v", due, err)
 	}
 }
 
@@ -56,21 +56,21 @@ func TestApplyLeavesNextRunToTheScheduler(t *testing.T) {
 		t.Fatalf("Apply: %v", err)
 	}
 	st := store.NewOver(db)
-	if bare, _ := st.GetTask("bare"); bare.NextRun != nil {
+	if bare, _ := store.GetTask(st, "bare"); bare.NextRun != nil {
 		t.Fatalf("Apply wrote next_run %v for a bare cron row", bare.NextRun)
 	}
-	if _, err := st.DueTasks(time.Now()); err != nil {
+	if _, err := store.DueTasks(st, time.Now()); err != nil {
 		t.Fatalf("DueTasks: %v", err)
 	}
-	bare, _ := st.GetTask("bare")
+	bare, _ := store.GetTask(st, "bare")
 	if bare.NextRun == nil || time.Until(*bare.NextRun) > time.Minute {
 		t.Errorf("bare cron row next_run = %v, want filled within a minute", bare.NextRun)
 	}
-	stated, _ := st.GetTask("stated")
+	stated, _ := store.GetTask(st, "stated")
 	if stated.NextRun == nil || stated.NextRun.Year() != 2030 {
 		t.Errorf("stated next_run = %v, want kept", stated.NextRun)
 	}
-	if one, _ := st.GetTask("oneshot"); one.NextRun != nil {
+	if one, _ := store.GetTask(st, "oneshot"); one.NextRun != nil {
 		t.Errorf("row without cron got next_run %v", one.NextRun)
 	}
 }

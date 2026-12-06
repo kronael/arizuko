@@ -69,7 +69,7 @@ func SeedDefaultGroup(ctx context.Context, d objstore.Store, product string) err
 	}); err != nil {
 		return fmt.Errorf("seed the %s group: %w", DefaultFolder, err)
 	}
-	if err := s.SeedDefaultTasks(DefaultFolder, DefaultFolder); err != nil {
+	if err := store.SeedDefaultTasks(s, DefaultFolder, DefaultFolder); err != nil {
 		return fmt.Errorf("seed %s's default tasks: %w", DefaultFolder, err)
 	}
 	return nil

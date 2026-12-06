@@ -282,7 +282,7 @@ func TestTaskResume_ClearsNextRun(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("POST task resume = %d body=%q", w.Code, w.Body.String())
 	}
-	got, _, _ := store.NewOver(routd).TaskByID("t-resume")
+	got, _, _ := store.TaskByID(store.NewOver(routd), "t-resume")
 	if got.Status != "active" || got.NextRun != nil {
 		t.Errorf("after resume: status %q next_run %v, want active with no next_run", got.Status, got.NextRun)
 	}
@@ -324,7 +324,7 @@ func TestTaskList_ReadsRoutdDB(t *testing.T) {
 
 func statusOf(t *testing.T, db objstore.Store, id string) string {
 	t.Helper()
-	task, ok, err := store.NewOver(db).TaskByID(id)
+	task, ok, err := store.TaskByID(store.NewOver(db), id)
 	if err != nil || !ok {
 		t.Fatalf("status of %s: ok=%v err=%v", id, ok, err)
 	}
@@ -474,7 +474,7 @@ func TestTaskResume_OneShotKeepsNextRun(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("POST task resume = %d body=%q", w.Code, w.Body.String())
 	}
-	got, _, _ := store.NewOver(routd).TaskByID("t-shot")
+	got, _, _ := store.TaskByID(store.NewOver(routd), "t-shot")
 	if got.Status != "active" || got.NextRun == nil || !got.NextRun.Equal(at) {
 		t.Errorf("after resume: status %q next_run %v, want active keeping %v", got.Status, got.NextRun, at)
 	}

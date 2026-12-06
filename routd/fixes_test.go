@@ -1099,7 +1099,7 @@ func TestDeleteGroup_CascadesTasks(t *testing.T) {
 		{"atlaswhatever-mem-0", "atlaswhatever"},
 	} {
 		next := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-		if err := db.CreateTask(core.Task{
+		if err := store.CreateTask(db.Store, core.Task{
 			ID: tk.id, Owner: tk.owner, ChatJID: tk.owner, Prompt: "/compact-memories",
 			Cron: "0 2 * * *", NextRun: &next, Status: "active",
 			Created: next, ContextMode: "isolated",
@@ -1113,7 +1113,7 @@ func TestDeleteGroup_CascadesTasks(t *testing.T) {
 	}
 
 	var ids []string
-	for _, task := range db.ListTasks("", true) {
+	for _, task := range store.ListTasks(db.Store, "", true) {
 		ids = append(ids, task.ID)
 	}
 	slices.Sort(ids)
