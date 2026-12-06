@@ -13,26 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1010 — an allow-all egress turn reaches every compose-internal service (2026-12-06, open)
-
-`runed/vmnet.go:232-245` never passes `--deny-private`
-(`egress/cmd/egress/main.go:37`); `egress/address.go:36-49` blocks only
-loopback, link-local, multicast, unspecified and IMDS.
-
-- **Input:** `CONNECT routd:8080`, `CONNECT 10.97.0.2:8080`, the store database.
-- **Fix:** pass `--deny-private` whenever `allowAll` is set.
-- **Status:** open
-
-## L1011 — one stray vsock connect fails another turn's boot (2026-12-06, open)
-
-`runed/qemu.go:398-411` accepts once on a `VMADDR_CID_ANY` listener; a peer with
-the wrong CID calls `fail`. The vsock port space is host-wide, so this crosses
-instances.
-
-- **Fix:** close the wrong peer and keep accepting until the boot deadline, as
-  `runed/vmctl.go:276-285` does.
-- **Status:** open
-
 ## 📋 RECORD L1016 — a parent folder holds its children's homes read-write, by design (2026-12-06)
 
 The child's dir sits inside the parent's home (`groupfolder/folder.go:206-211`,
@@ -985,7 +965,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
-- `L1010`, `L1011` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
+- `L1011` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
