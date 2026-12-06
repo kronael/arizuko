@@ -74,7 +74,7 @@ func TestAgentHopsBound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := db.DeferredMessages(context.Background(), keys)
+	saved, err := store.DeferredMessages(context.Background(), db.Store, keys)
 	if err != nil || len(saved) != 1 || saved[0].Hops != 1 {
 		t.Fatalf("saved input = %+v %v, want hop 1", saved, err)
 	}

@@ -139,7 +139,7 @@ func TestModelPauseNoticeDurableBeyondAppendWindow(t *testing.T) {
 	dl.failSend = true
 	pauseInput(t, db, "web:a", "held", "u", "keep", time.Now())
 	processPauseChat(t, l, "web:a")
-	tc, _ := db.TurnContextOf("held")
+	tc, _ := store.TurnContextOf(db.Store, "held")
 	for i := range 260 {
 		pauseInput(t, db, "web:a", fmt.Sprintf("extra-%d", i), "u", "extra", time.Now())
 	}

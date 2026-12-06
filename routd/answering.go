@@ -157,7 +157,7 @@ func (s *Server) handleAnswering(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "unavailable", "routing loop not running")
 		return
 	}
-	turns, err := s.db.TurnsSince(since)
+	turns, err := store.TurnsSince(s.db.Store, since)
 	if err != nil {
 		writeErr(w, 500, "store_error", err.Error())
 		return

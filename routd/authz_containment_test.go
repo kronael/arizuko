@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // The REST read/manage surface must enforce the SAME folder containment the MCP
@@ -89,10 +90,10 @@ func TestRESTCostRead(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.OpenTurnContext("t1", "alice", "", "web:alice", "user:u", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "alice", "", "web:alice", "user:u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t2", "bob", "", "web:bob", "user:v", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t2", "bob", "", "web:bob", "user:v", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -233,7 +233,7 @@ type TurnContext = store.TurnContext
 // for (folder, turn_id), so the run-response backstop lets submit_turn's value
 // win. A FAILED read answers false and says so: both consumers act on a false.
 func (d *DB) TurnResultRecorded(folder, turnID string) bool {
-	recorded, err := d.Store.TurnResultRecorded(folder, turnID)
+	recorded, err := store.TurnResultRecorded(d.Store, folder, turnID)
 	if err != nil {
 		slog.Error("turn result lookup", "folder", folder, "turn_id", turnID, "err", err)
 		return false

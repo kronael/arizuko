@@ -45,7 +45,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 				t.Fatal(err)
 			}
 			keys, _ := turnMessageKeys(msgs)
-			live, err := db.OpenTurnContext("held", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "old", InputLast: store.MessageCursor(msgs[0]), InputKeys: keys})
+			live, err := store.OpenTurnContext(db.Store, "held", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "old", InputLast: store.MessageCursor(msgs[0]), InputKeys: keys})
 			if err != nil || !live {
 				t.Fatalf("open: %v %v", live, err)
 			}
@@ -53,7 +53,7 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			old, _ := db.TurnContextOf("held")
+			old, _ := store.TurnContextOf(db.Store, "held")
 			if _, err := l.q.complete(l, old, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
 				t.Fatal(err)
 			}
@@ -74,8 +74,8 @@ func TestModelPauseStaleCallbackAcrossRebind(t *testing.T) {
 			<-p.started
 			close(gate.release)
 			callbackErr := <-done
-			tc, ok := db.TurnContextOf("held")
-			control, _, err := db.ReadTurnControl(t.Context())
+			tc, ok := store.TurnContextOf(db.Store, "held")
+			control, _, err := store.ReadTurnControl(t.Context(), db.Store)
 			if err != nil {
 				t.Fatal(err)
 			}

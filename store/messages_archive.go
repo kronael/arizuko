@@ -286,7 +286,7 @@ func (s *Store) openChatsFor(ctx context.Context, chats map[string]bool) (
 	}
 	sort.Strings(jids)
 	for _, jid := range jids {
-		key, err := chatKey(jid)
+		key, err := ChatKey(jid)
 		if err != nil {
 			return nil, err
 		}
@@ -340,7 +340,7 @@ func importedMessageWrites(m ArchiveMessageRow) ([]objstore.Write, error) {
 	if _, err := AttachmentRetryFrom(objstore.Item{Key: key, Attrs: attrs}); err != nil {
 		return nil, err
 	}
-	setFlag(attrs, AttrMsgObserved, m.IsObserved)
+	SetFlag(attrs, AttrMsgObserved, m.IsObserved)
 	writes := []objstore.Write{
 		{Op: objstore.Put, Entity: Messages, Key: key, Attrs: attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent}},

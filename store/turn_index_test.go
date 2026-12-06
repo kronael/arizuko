@@ -14,7 +14,7 @@ func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 	s := openTurnEntities(t)
 	now := time.Now()
 	for i := range 40 {
-		if _, err := s.OpenTurnContext(fmt.Sprint(i), "demo", "", "chat", "u", "", nil); err != nil {
+		if _, err := OpenTurnContext(s, fmt.Sprint(i), "demo", "", "chat", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -28,7 +28,7 @@ func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 	write("0", map[string]string{AttrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(-time.Second))})
 	write("1", map[string]string{AttrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(time.Hour))})
 	write("2", map[string]string{"status_owed": "running"})
-	if err := s.SetRunReturned("3", ""); err != nil {
+	if err := SetRunReturned(s, "3", ""); err != nil {
 		t.Fatal(err)
 	}
 	write("4", map[string]string{AttrTurnStartedAt: core.TS(now.Add(-2 * time.Hour))})
@@ -38,9 +38,9 @@ func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 		name, id string
 		fn       func() ([]TurnContext, error)
 	}{
-		{"retry", "0", func() ([]TurnContext, error) { return reader.DeferredTurns(t.Context(), now) }},
-		{"status", "2", func() ([]TurnContext, error) { return reader.OwedTurnStatuses(t.Context()) }},
-		{"recovery", "3", func() ([]TurnContext, error) { return reader.RecoverableTurns(t.Context()) }},
+		{"retry", "0", func() ([]TurnContext, error) { return DeferredTurns(t.Context(), reader, now) }},
+		{"status", "2", func() ([]TurnContext, error) { return OwedTurnStatuses(t.Context(), reader) }},
+		{"recovery", "3", func() ([]TurnContext, error) { return RecoverableTurns(t.Context(), reader) }},
 	} {
 		t.Run(read.name, func(t *testing.T) {
 			c.rows = 0
@@ -51,24 +51,24 @@ func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 		})
 	}
 	c.rows = 0
-	if n, err := reader.SweepExpiredRunning(time.Hour); err != nil || n != 1 || c.rows > 44 {
+	if n, err := SweepExpiredRunning(reader, time.Hour); err != nil || n != 1 || c.rows > 44 {
 		t.Fatalf("expiry=%d err=%v rows=%d", n, err, c.rows)
 	}
-	if err := s.SetTurnState("0", TurnDone); err != nil {
+	if err := SetTurnState(s, "0", TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnState("3", TurnDone); err != nil {
+	if err := SetTurnState(s, "3", TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := s.TurnContextOf("2")
-	if err := s.AcknowledgeTurnStatus(t.Context(), tc); err != nil {
+	tc, _ := TurnContextOf(s, "2")
+	if err := AcknowledgeTurnStatus(t.Context(), s, tc); err != nil {
 		t.Fatal(err)
 	}
 	c.rows = 0
-	a, e1 := reader.DeferredTurns(t.Context(), now)
-	b, e2 := reader.OwedTurnStatuses(t.Context())
-	d, e3 := reader.RecoverableTurns(t.Context())
-	n, e4 := reader.SweepExpiredRunning(time.Hour)
+	a, e1 := DeferredTurns(t.Context(), reader, now)
+	b, e2 := OwedTurnStatuses(t.Context(), reader)
+	d, e3 := RecoverableTurns(t.Context(), reader)
+	n, e4 := SweepExpiredRunning(reader, time.Hour)
 	if len(a)+len(b)+len(d) != 0 || n != 0 || e1 != nil || e2 != nil || e3 != nil || e4 != nil {
 		t.Fatalf("acknowledged work remains: %v %v %v %v rows=%d", e1, e2, e3, e4, c.rows)
 	}
@@ -90,7 +90,7 @@ func TestTurnHistoryReadsOnlyWindow(t *testing.T) {
 		}
 	}
 	c := &stateReadCounter{Store: s.obj}
-	turns, err := NewOver(c).TurnsSince(now)
+	turns, err := TurnsSince(NewOver(c), now)
 	if err != nil || len(turns) != 1 || turns[0].TurnID != "0" || c.rows != 2 {
 		t.Fatalf("history=%v err=%v rows=%d", turns, err, c.rows)
 	}
@@ -121,8 +121,8 @@ func TestExpiryKeepsConcurrentRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	reader := NewOver(&expiryRace{Store: s.obj, other: s})
-	n, err := reader.SweepExpiredRunning(time.Hour)
-	tc, _ := s.TurnContextOf("race")
+	n, err := SweepExpiredRunning(reader, time.Hour)
+	tc, _ := TurnContextOf(s, "race")
 	if err != nil || n != 0 || tc.State != TurnRunning {
 		t.Fatalf("fresh turn expired: n=%d err=%v turn=%+v", n, err, tc)
 	}
@@ -143,8 +143,8 @@ func TestTurnIndexMigrationPreservesLegacyWork(t *testing.T) {
 	if err := s.MigrateStateIndexes(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	turns, err := s.DeferredTurns(t.Context(), now)
-	history, historyErr := s.TurnsSince(now)
+	turns, err := DeferredTurns(t.Context(), s, now)
+	history, historyErr := TurnsSince(s, now)
 	if err != nil || historyErr != nil || len(turns) != 1 || len(history) != 2 {
 		t.Fatalf("lost legacy work: %v %v %v %v", turns, history, err, historyErr)
 	}

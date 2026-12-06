@@ -27,7 +27,7 @@ func watcherKey(observer, source string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("group watcher carries observer=%q source=%q, and "+
 			"both are its coordinate", observer, source)
 	}
-	return routdKey("group watcher", "observer,source", observer, source)
+	return RoutdKey("group watcher", "observer,source", observer, source)
 }
 
 // watcherCoord splits a sort key back into (observer, source). A key that does

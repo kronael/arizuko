@@ -74,7 +74,7 @@ func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]store
 			continue
 		}
 		if it.Key.Sort <= chat.Attrs[store.AttrChatAgentCursor] {
-			turns, err := s.LiveTurnsInChat(ctx, it.Key.Partition)
+			turns, err := store.LiveTurnsInChat(ctx, s, it.Key.Partition)
 			if err != nil {
 				return nil, err
 			}

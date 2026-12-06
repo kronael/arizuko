@@ -44,8 +44,8 @@ func TestInputIndexHandlesLongCursorTies(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	cursor := MsgStamp(core.TS(now), strings.Repeat("z", 993))
-	key, _ := chatKey("chat:wide")
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: Chats, Key: key, Attrs: map[string]string{attrChatInputFirst: cursor, attrChatInputLast: cursor}}); err != nil {
+	key, _ := ChatKey("chat:wide")
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: Chats, Key: key, Attrs: map[string]string{AttrChatInputFirst: cursor, AttrChatInputLast: cursor}}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.InputCursorsBefore(t.Context(), MsgStamp(core.TS(now), "a"))
@@ -66,13 +66,13 @@ func TestLiveTurnsInFolderReadTheLivePartitionOnce(t *testing.T) {
 		if i == 0 {
 			folder = "mine"
 		}
-		key, _ := turnKey(fmt.Sprint(i))
-		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: key, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnFolder: folder}}); err != nil {
+		key, _ := TurnKey(fmt.Sprint(i))
+		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: key, Attrs: map[string]string{AttrTurnState: TurnRunning, AttrTurnFolder: folder}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	c := &stateReadCounter{Store: s.Obj()}
-	turns, err := NewOver(c).LiveTurnsInFolder(t.Context(), "mine")
+	turns, err := LiveTurnsInFolder(t.Context(), NewOver(c), "mine")
 	if err != nil || len(turns) != 1 || turns[0].Folder != "mine" || c.rows != 41 {
 		t.Fatalf("turns=%v rows=%d err=%v", turns, c.rows, err)
 	}
@@ -81,11 +81,11 @@ func TestInputIndexMigrationRunsOnce(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	cursor := MsgStamp(core.TS(time.Now()), "legacy")
-	key, _ := chatKey("chat:legacy")
-	tk, _ := turnKey("legacy")
+	key, _ := ChatKey("chat:legacy")
+	tk, _ := TurnKey("legacy")
 	ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{
-		{Op: objstore.Put, Entity: Chats, Key: key, Attrs: map[string]string{attrChatInputFirst: cursor, attrChatInputLast: cursor}},
-		{Op: objstore.Put, Entity: TurnContexts, Key: tk, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnFolder: "mine"}},
+		{Op: objstore.Put, Entity: Chats, Key: key, Attrs: map[string]string{AttrChatInputFirst: cursor, AttrChatInputLast: cursor}},
+		{Op: objstore.Put, Entity: TurnContexts, Key: tk, Attrs: map[string]string{AttrTurnState: TurnRunning, AttrTurnFolder: "mine"}},
 	})
 	if err != nil || !ok {
 		t.Fatalf("legacy %v %v", ok, err)
@@ -96,7 +96,7 @@ func TestInputIndexMigrationRunsOnce(t *testing.T) {
 	if got, err := s.InputCursorsBefore(t.Context(), cursor); err != nil || len(got) != 1 {
 		t.Fatalf("migrated chat %v %v", got, err)
 	}
-	if got, err := s.LiveTurnsInFolder(t.Context(), "mine"); err != nil || len(got) != 1 {
+	if got, err := LiveTurnsInFolder(t.Context(), s, "mine"); err != nil || len(got) != 1 {
 		t.Fatalf("migrated turn %v %v", got, err)
 	}
 	c := &stateReadCounter{Store: s.Obj()}

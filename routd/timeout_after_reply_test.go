@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestTimeoutAfterReplyRecordsFailureAndNotifiesOnce(t *testing.T) {
@@ -21,8 +22,8 @@ func TestTimeoutAfterReplyRecordsFailureAndNotifiesOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, err := db.GetTurnResult("demo", "t1")
-	if err != nil || result.Status != "error" || db.TurnFailure("demo", "t1") != renderTurnStatus(turnStatus{phase: "timeout"}) {
+	result, err := store.GetTurnResult(db.Store, "demo", "t1")
+	if err != nil || result.Status != "error" || store.TurnFailure(db.Store, "demo", "t1") != renderTurnStatus(turnStatus{phase: "timeout"}) {
 		t.Fatalf("timeout completion = %+v, %v", result, err)
 	}
 	row, ok := db.LastStatusRow(progressJID, "t1")
@@ -52,8 +53,8 @@ func TestTimeoutAfterReplyKeepsRecordedCompletion(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	result, err := db.GetTurnResult("demo", "t1")
-	if err != nil || result.Status != "success" || db.TurnFailure("demo", "t1") != "" {
+	result, err := store.GetTurnResult(db.Store, "demo", "t1")
+	if err != nil || result.Status != "success" || store.TurnFailure(db.Store, "demo", "t1") != "" {
 		t.Fatalf("recorded completion = %+v, %v", result, err)
 	}
 	for _, send := range dl.sentMsgs() {

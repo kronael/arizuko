@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -105,10 +106,10 @@ func TestStatus_AnsweringSectionCountsExpiredTurns(t *testing.T) {
 	for id, state := range map[string]string{
 		"t1": "done", "t2": "done", "t3": "expired",
 	} {
-		if _, err := db.OpenTurnContext(id, "demo", "", "telegram:user/1", "u", "", nil); err != nil {
+		if _, err := store.OpenTurnContext(db.Store, id, "demo", "", "telegram:user/1", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.SetTurnState(id, state); err != nil {
+		if err := store.SetTurnState(db.Store, id, state); err != nil {
 			t.Fatal(err)
 		}
 	}

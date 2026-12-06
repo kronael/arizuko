@@ -79,14 +79,14 @@ func turnResultKey(folder, turnID string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("turn result carries folder=%q turn_id=%q, and both "+
 			"are its coordinate", folder, turnID)
 	}
-	return routdKey("turn result", "folder,turn_id", folder, turnID)
+	return RoutdKey("turn result", "folder,turn_id", folder, turnID)
 }
 
 // RecordTurnResult records the agent-submitted outcome and usage for one turn,
 // and answers whether THIS call is the one that recorded it (file header).
 // usage's Folder, TurnID and RecordedAt are ignored: the coordinate is folder
 // and turnID, and the instant is now.
-func (s *Store) RecordTurnResult(folder, turnID, sessionID, status, failure string,
+func RecordTurnResult(s *Store, folder, turnID, sessionID, status, failure string,
 	usage TurnUsage) (bool, error) {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
@@ -115,7 +115,7 @@ func (s *Store) RecordTurnResult(folder, turnID, sessionID, status, failure stri
 // item is "pending", DISTINCT from a read that failed: an error read as
 // pending is a browser stream that never ends, and an error read as finished
 // is one that closes on a live turn (BUGS L83).
-func (s *Store) GetTurnResult(folder, turnID string) (TurnInfo, error) {
+func GetTurnResult(s *Store, folder, turnID string) (TurnInfo, error) {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
 		return TurnInfo{}, err
@@ -138,7 +138,7 @@ func (s *Store) GetTurnResult(folder, turnID string) (TurnInfo, error) {
 // TurnResultRecorded reports whether an outcome has been recorded for one turn.
 // A read that FAILED is not "not recorded": the session-id backstop and the
 // silent-turn alarm both act on a false, so the error travels.
-func (s *Store) TurnResultRecorded(folder, turnID string) (bool, error) {
+func TurnResultRecorded(s *Store, folder, turnID string) (bool, error) {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
 		return false, err
@@ -150,7 +150,7 @@ func (s *Store) TurnResultRecorded(folder, turnID string) (bool, error) {
 // ListTurnUsage answers the usage of every turn recorded at or after since, a
 // core.TS instant; "" reads them all. A turn whose harness reported no usage
 // is not listed.
-func (s *Store) ListTurnUsage(ctx context.Context, since string) ([]TurnUsage, error) {
+func ListTurnUsage(ctx context.Context, s *Store, since string) ([]TurnUsage, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
 		Entity: TurnResults, Partition: OwnerRoutd,
 		Where: []objstore.Cmp{{Attr: attrTurnModels, Op: objstore.Present}},
@@ -182,7 +182,7 @@ func (s *Store) ListTurnUsage(ctx context.Context, since string) ([]TurnUsage, e
 
 // TurnFailure answers the agent's own report of why a turn failed, or "" when
 // it reported none.
-func (s *Store) TurnFailure(folder, turnID string) string {
+func TurnFailure(s *Store, folder, turnID string) string {
 	key, err := turnResultKey(folder, turnID)
 	if err != nil {
 		return ""

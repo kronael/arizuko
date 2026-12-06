@@ -142,9 +142,9 @@ func MessageAttrs(m core.Message) map[string]string {
 	SetAttr(attrs, attrMsgChatName, m.ChatName)
 	SetAttr(attrs, attrMsgLinkContext, m.LinkContext)
 	SetAttr(attrs, AttrMsgPlatformID, m.PlatformID)
-	setFlag(attrs, AttrMsgFromMe, m.FromMe)
-	setFlag(attrs, AttrMsgBot, m.BotMsg)
-	setFlag(attrs, attrMsgErrored, m.Errored)
+	SetFlag(attrs, AttrMsgFromMe, m.FromMe)
+	SetFlag(attrs, AttrMsgBot, m.BotMsg)
+	SetFlag(attrs, attrMsgErrored, m.Errored)
 	return attrs
 }
 
@@ -190,7 +190,7 @@ func messagesFrom(items []objstore.Item) []core.Message {
 	return out
 }
 
-func setFlag(attrs map[string]string, name string, on bool) {
+func SetFlag(attrs map[string]string, name string, on bool) {
 	if on {
 		attrs[name] = FlagSet
 	}
@@ -278,7 +278,7 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 			m.Topic = target.Topic
 		}
 	}
-	chatKey, err := chatKey(m.ChatJID)
+	chatKey, err := ChatKey(m.ChatJID)
 	if err != nil {
 		return m, false, err
 	}
@@ -294,9 +294,9 @@ func (s *Store) appendMessage(ctx context.Context, m core.Message, status string
 	}
 	chatFlags := map[string]string{}
 	if !m.BotMsg {
-		chatFlags[attrChatInputLast] = key.Sort
-		if chat.Attrs[attrChatInputLast] <= chat.Attrs[AttrChatAgentCursor] {
-			chatFlags[attrChatInputFirst] = key.Sort
+		chatFlags[AttrChatInputLast] = key.Sort
+		if chat.Attrs[AttrChatInputLast] <= chat.Attrs[AttrChatAgentCursor] {
+			chatFlags[AttrChatInputFirst] = key.Sort
 		}
 	}
 	var chatDrops []string
@@ -550,7 +550,7 @@ func (s *Store) ActiveProgress(chatJID, topic, turnID string) ([]core.Message, e
 		case "cleared":
 			continue
 		}
-		key, err := turnKey(msg.TurnID)
+		key, err := TurnKey(msg.TurnID)
 		if err != nil {
 			return nil, err
 		}
@@ -1026,7 +1026,7 @@ func activityWrite(msgKey objstore.Key, m core.Message) objstore.Write {
 	SetAttr(attrs, AttrActSource, m.Source)
 	SetAttr(attrs, AttrActVerb, defaultVerb(m.Verb))
 	SetAttr(attrs, AttrActPreview, TruncateRunes(m.Content, ActivityPreviewChars))
-	setFlag(attrs, AttrActBot, m.BotMsg)
+	SetFlag(attrs, AttrActBot, m.BotMsg)
 	return objstore.Write{
 		Op: objstore.Put, Entity: MessageActivity,
 		Key:   objstore.Key{Partition: ActivityPartition, Sort: msgKey.Sort},
@@ -1086,7 +1086,7 @@ func folderFeedWrite(msgKey objstore.Key, m core.Message) (objstore.Write, bool,
 	}
 	attrs := map[string]string{AttrFeedChatJID: m.ChatJID}
 	SetAttr(attrs, AttrFeedSender, m.Sender)
-	setFlag(attrs, AttrFeedBot, m.BotMsg)
+	SetFlag(attrs, AttrFeedBot, m.BotMsg)
 	return objstore.Write{
 		Op: objstore.Put, Entity: MessageFolders, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},

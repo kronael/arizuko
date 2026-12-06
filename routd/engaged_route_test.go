@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -162,7 +163,7 @@ func TestEngagedRoute_TheCITurnOfAMixedBatchIsNotAddressed(t *testing.T) {
 		t.Fatalf("turns=%d want 2 (one per sender): %+v", len(rr.runs), rr.runs)
 	}
 	for id, want := range map[string]bool{"gh-rc1": true, "gh-ci1": false} {
-		tc, ok := db.TurnContextOf(id)
+		tc, ok := store.TurnContextOf(db.Store, id)
 		if !ok || tc.Addressed != want {
 			t.Errorf("turn %s: bound=%v addressed=%v, want addressed=%v", id, ok, tc.Addressed, want)
 		}

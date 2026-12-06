@@ -11,7 +11,7 @@ import (
 
 func liveTurn(t *testing.T, s *Store, turnID string) (objstore.Item, bool) {
 	t.Helper()
-	key, _ := turnKey(turnID)
+	key, _ := TurnKey(turnID)
 	it, ok, err := s.ItemAt(t.Context(), TurnContexts, key)
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +21,7 @@ func liveTurn(t *testing.T, s *Store, turnID string) (objstore.Item, bool) {
 
 func archivedTurn(t *testing.T, s *Store, turnID string) (objstore.Item, bool) {
 	t.Helper()
-	key, _ := turnKey(turnID)
+	key, _ := TurnKey(turnID)
 	it, ok, err := s.ItemAt(t.Context(), TurnArchive, key)
 	if err != nil {
 		t.Fatal(err)
@@ -34,24 +34,23 @@ func archivedTurn(t *testing.T, s *Store, turnID string) (objstore.Item, bool) {
 // never see it and a read by id still does.
 func TestFinishedTurnMovesToTheArchiveWhole(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "topic", "tg:1", "u1", "tg:origin",
-		&TurnAdmission{InputLast: "cursor"}); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "topic", "tg:1", "u1", "tg:origin", &TurnAdmission{InputLast: "cursor"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, set := range []error{
-		s.SetTurnGatewayKey("t1", "sha256:k"),
-		s.SetTurnTriggerMsg("t1", "pm-1"), s.SetRunReturned("t1", "run-1"),
+		SetTurnGatewayKey(s, "t1", "sha256:k"),
+		SetTurnTriggerMsg(s, "t1", "pm-1"), SetRunReturned(s, "t1", "run-1"),
 	} {
 		if set != nil {
 			t.Fatal(set)
 		}
 	}
-	key, _ := turnKey("t1")
+	key, _ := TurnKey("t1")
 	if ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: map[string]string{"provider_failure_kind": "transient", "provider_failure_attempt": "attempt"}}); err != nil || !ok {
 		t.Fatalf("write provider facts: %v %v", ok, err)
 	}
 	before, _ := liveTurn(t, s, "t1")
-	if err := s.SetTurnState("t1", TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := liveTurn(t, s, "t1"); ok {
@@ -64,22 +63,22 @@ func TestFinishedTurnMovesToTheArchiveWhole(t *testing.T) {
 	if !ok || !maps.Equal(archived.Attrs, want) {
 		t.Fatalf("archive holds %v, want %v", archived.Attrs, want)
 	}
-	tc, ok := s.TurnContextOf("t1")
+	tc, ok := TurnContextOf(s, "t1")
 	if !ok || tc.State != TurnDone || tc.ReturnTo != "tg:origin" || tc.ProviderFailureKind != "transient" {
 		t.Fatalf("by id: %+v ok=%v", tc, ok)
 	}
-	if hash, err := s.TurnGatewayKey("t1"); err != nil || hash != "sha256:k" {
+	if hash, err := TurnGatewayKey(s, "t1"); err != nil || hash != "sha256:k" {
 		t.Fatalf("gateway key of an archived turn: %q %v", hash, err)
 	}
-	running, err := s.RunningTurns()
+	running, err := RunningTurns(s)
 	if err != nil || len(running) != 0 {
 		t.Fatalf("running turns = %v err %v", running, err)
 	}
-	since, err := s.TurnsSince(tc.StartedAt)
+	since, err := TurnsSince(s, tc.StartedAt)
 	if err != nil || len(since) != 1 || since[0].TurnID != "t1" {
 		t.Fatalf("TurnsSince = %+v err %v", since, err)
 	}
-	if live, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil || live {
+	if live, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil || live {
 		t.Fatalf("an archived done turn opened again: live=%v err=%v", live, err)
 	}
 }
@@ -88,19 +87,19 @@ func TestFinishedTurnMovesToTheArchiveWhole(t *testing.T) {
 // return still write it.
 func TestDoneTurnStaysLiveUntilItsRunReturns(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnState("t1", TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := liveTurn(t, s, "t1"); !ok {
 		t.Fatal("a done turn left turn_context before its run returned")
 	}
-	if err := s.SetRunReturned("t1", ""); err != nil {
+	if err := SetRunReturned(s, "t1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnState("t1", TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := liveTurn(t, s, "t1"); ok {
@@ -112,24 +111,24 @@ func TestDoneTurnStaysLiveUntilItsRunReturns(t *testing.T) {
 // clears it, which moves it.
 func TestOwedStatusKeepsTheTurnLiveUntilAcknowledged(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRunReturned("t1", ""); err != nil {
+	if err := SetRunReturned(s, "t1", ""); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := s.TurnContextOf("t1")
-	if ok, err := s.FinishTurnStatus(t.Context(), tc); err != nil || !ok {
+	tc, _ := TurnContextOf(s, "t1")
+	if ok, err := FinishTurnStatus(t.Context(), s, tc); err != nil || !ok {
 		t.Fatalf("finish status: %v %v", ok, err)
 	}
 	if _, ok := liveTurn(t, s, "t1"); !ok {
 		t.Fatal("a turn that owes its status left turn_context")
 	}
-	owed, err := s.OwedTurnStatuses(t.Context())
+	owed, err := OwedTurnStatuses(t.Context(), s)
 	if err != nil || len(owed) != 1 {
 		t.Fatalf("owed = %v err %v", owed, err)
 	}
-	if err := s.AcknowledgeTurnStatus(t.Context(), owed[0]); err != nil {
+	if err := AcknowledgeTurnStatus(t.Context(), s, owed[0]); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := liveTurn(t, s, "t1"); ok {
@@ -144,10 +143,10 @@ func TestOwedStatusKeepsTheTurnLiveUntilAcknowledged(t *testing.T) {
 func TestExpiredTurnMovesToTheArchive(t *testing.T) {
 	s := openTurnEntities(t)
 	seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: "stale"}, map[string]string{
-		attrTurnFolder: "demo", AttrTurnState: TurnRunning, "attempt_id": "a",
+		AttrTurnFolder: "demo", AttrTurnState: TurnRunning, "attempt_id": "a",
 		AttrTurnStartedAt: "2026-01-01T00:00:00.000000000Z",
 	})
-	if n, err := s.SweepExpiredRunning(0); err != nil || n != 1 {
+	if n, err := SweepExpiredRunning(s, 0); err != nil || n != 1 {
 		t.Fatalf("swept %d err %v", n, err)
 	}
 	if _, ok := liveTurn(t, s, "stale"); ok {
@@ -162,13 +161,13 @@ func TestExpiredTurnMovesToTheArchive(t *testing.T) {
 func TestAnArchivedExpiredTurnBindsAgain(t *testing.T) {
 	s := openTurnEntities(t)
 	seed(t, s, TurnArchive, objstore.Key{Partition: OwnerRoutd, Sort: "stale"}, map[string]string{
-		attrTurnFolder: "demo", AttrTurnState: TurnExpired,
+		AttrTurnFolder: "demo", AttrTurnState: TurnExpired,
 	})
-	live, err := s.OpenTurnContext("stale", "demo", "", "tg:1", "u1", "", nil)
+	live, err := OpenTurnContext(s, "stale", "demo", "", "tg:1", "u1", "", nil)
 	if err != nil || !live {
 		t.Fatalf("rebind of an expired turn: live=%v err=%v", live, err)
 	}
-	if tc, ok := s.TurnContextOf("stale"); !ok || tc.State != TurnRunning {
+	if tc, ok := TurnContextOf(s, "stale"); !ok || tc.State != TurnRunning {
 		t.Fatalf("by id: %+v", tc)
 	}
 }
@@ -184,7 +183,7 @@ func (r *turnWriteRace) GuardedBatch(ctx context.Context, checks []objstore.Chec
 	for _, w := range writes {
 		if w.Entity == TurnArchive {
 			r.once.Do(func() {
-				_ = r.s.SetTurnGatewayKey(w.Key.Sort, "sha256:late")
+				_ = SetTurnGatewayKey(r.s, w.Key.Sort, "sha256:late")
 			})
 		}
 	}
@@ -195,14 +194,14 @@ func (r *turnWriteRace) GuardedBatch(ctx context.Context, checks []objstore.Chec
 // move requires the item unchanged and reads it again.
 func TestArchiveMoveKeepsAConcurrentWrite(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRunReturned("t1", ""); err != nil {
+	if err := SetRunReturned(s, "t1", ""); err != nil {
 		t.Fatal(err)
 	}
 	racy := NewOver(&turnWriteRace{Store: s.Obj(), s: s})
-	if err := racy.SetTurnState("t1", TurnDone); err != nil {
+	if err := SetTurnState(racy, "t1", TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	it, ok := archivedTurn(t, s, "t1")

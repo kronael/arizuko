@@ -23,3 +23,12 @@ func TestStatusExcludedFromDispatchFeed(t *testing.T) {
 		t.Fatalf("status entered dispatch feed: %+v %v", rows, err)
 	}
 }
+
+func openTurnEntities(t *testing.T) *Store {
+	t.Helper()
+	s := openEntities(t)
+	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}

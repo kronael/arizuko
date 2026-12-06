@@ -309,7 +309,7 @@ func TestFetchHistory_AdapterRows(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -357,7 +357,7 @@ func TestFetchHistory_AdapterFailFallsBackToCache(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutMessage(core.Message{

@@ -11,7 +11,7 @@ import (
 
 func engagementTurn(t *testing.T, s *Store, turnID string) EngagementTurn {
 	t.Helper()
-	tc, ok := s.TurnContextOf(turnID)
+	tc, ok := TurnContextOf(s, turnID)
 	if !ok {
 		t.Fatalf("turn %s is not bound", turnID)
 	}
@@ -27,7 +27,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 		t.Fatal(err)
 	}
 	until := time.Now().Add(time.Hour)
-	if _, err := s.OpenTurnContext("old", folder, "one", jid, "user", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "old", folder, "one", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.BumpEngagement(jid, "one", folder, time.Time{}); err != nil {
@@ -41,7 +41,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 			t.Fatalf("old turn reopened %v", pair)
 		}
 	}
-	if _, err := s.OpenTurnContext("other-topic", folder, "two", jid, "user", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "other-topic", folder, "two", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RenewEngagement(engagementTurn(t, s, "other-topic"), jid, "two", folder, until); err != nil {
@@ -50,7 +50,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	if _, live := s.Engagement(jid, "two"); !live {
 		t.Fatal("disengage leaked into another topic")
 	}
-	if _, err := s.OpenTurnContext("other-jid", folder, "one", "slack:T/OTHER", "user", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "other-jid", folder, "one", "slack:T/OTHER", "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RenewEngagement(engagementTurn(t, s, "other-jid"), "slack:T/OTHER", "one", folder, until); err != nil {
@@ -65,7 +65,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	if _, live := s.Engagement(jid, "one"); !live {
 		t.Fatal("explicit engage failed")
 	}
-	if _, err := s.OpenTurnContext("timed", folder, "idle", jid, "timed-isolated:task", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "timed", folder, "idle", jid, "timed-isolated:task", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RenewEngagement(engagementTurn(t, s, "timed"), jid, "idle", folder, until); err != nil {
@@ -118,7 +118,7 @@ func TestEngagementRenewalLosesToConcurrentDisengage(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := s.OpenTurnContext("turn", folder, "root", jid, "user", "", nil); err != nil {
+			if _, err := OpenTurnContext(s, "turn", folder, "root", jid, "user", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.SetLastReply(jid, destination, "reply", folder); err != nil {
@@ -158,14 +158,14 @@ func TestFreshEngagementRetiresDisengageAfterExpiry(t *testing.T) {
 						t.Fatal(err)
 					}
 				} else {
-					if _, err := s.OpenTurnContext("fresh", folder, topic, jid, "user", "", nil); err != nil {
+					if _, err := OpenTurnContext(s, "fresh", folder, topic, jid, "user", "", nil); err != nil {
 						t.Fatal(err)
 					}
 					if err := s.RenewEngagement(engagementTurn(t, s, "fresh"), jid, topic, folder, until); err != nil {
 						t.Fatal(err)
 					}
 				}
-				key, err := replyStateKey(jid, topic)
+				key, err := ReplyStateKey(jid, topic)
 				if err != nil {
 					t.Fatal(err)
 				}

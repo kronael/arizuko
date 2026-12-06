@@ -26,8 +26,7 @@ func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	msg, _ := db.MessageByID("web:a", "refused")
 	keys, _ := turnMessageKeys([]core.Message{msg})
-	ok, err := db.OpenTurnContext("refused", "a", "", "web:a", "u", "",
-		&store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys})
+	ok, err := store.OpenTurnContext(db.Store, "refused", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg), InputKeys: keys})
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
@@ -39,14 +38,14 @@ func providerRefusal(t *testing.T, db *DB, p *pauseProvider) TurnContext {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.TurnContextOf("refused")
+	tc, _ := store.TurnContextOf(db.Store, "refused")
 	return tc
 }
 
 func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	db, _, p, dl := pauseFixture(t)
 	tc := providerRefusal(t, db, p)
-	if err := db.SetRunReturned(tc.TurnID, ""); err != nil {
+	if err := store.SetRunReturned(db.Store, tc.TurnID, ""); err != nil {
 		t.Fatal(err)
 	}
 	p.stopErr = context.DeadlineExceeded
@@ -68,8 +67,8 @@ func TestTurnControlPollContinuesAfterProviderRecoveryError(t *testing.T) {
 	if polled.Load() == 0 {
 		t.Fatal("recovery error suppressed independent command polling")
 	}
-	after, _ := db.TurnContextOf(tc.TurnID)
-	control, _, _ := db.ReadTurnControl(t.Context())
+	after, _ := store.TurnContextOf(db.Store, tc.TurnID)
+	control, _, _ := store.ReadTurnControl(t.Context(), db.Store)
 	if after.State != store.TurnRunning || control.Phase != "probe" || len(p.kills) != 1 {
 		t.Fatalf("failed recovery released ownership: turn=%+v control=%+v kills=%v", after, control, p.kills)
 	}
@@ -85,14 +84,14 @@ func TestTurnControlRefusedInputSurvivesGCBeforeRuntimeReturn(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.SweepExpiredRunning(time.Second); err != nil {
+	if _, err := store.SweepExpiredRunning(db.Store, time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if err := l.q.recover(l, true); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := db.TurnContextOf(tc.TurnID)
-	control, _, _ := db.ReadTurnControl(t.Context())
+	after, _ := store.TurnContextOf(db.Store, tc.TurnID)
+	control, _, _ := store.ReadTurnControl(t.Context(), db.Store)
 	l.q.now = func() time.Time { return control.NextProbeAt }
 	processPauseChat(t, l, tc.ChatJID)
 	if after.State == store.TurnExpired || len(p.kills) == 0 || len(p.runs) != 0 {

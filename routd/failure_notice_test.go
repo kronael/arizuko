@@ -21,7 +21,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 	cause := ""
 	runner := runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		if cause == "" {
-			if _, err := db.RecordTurnResult(string(req.Folder), req.TurnID, "session", "success", "", store.TurnUsage{}); err != nil {
+			if _, err := store.RecordTurnResult(db.Store, string(req.Folder), req.TurnID, "session", "success", "", store.TurnUsage{}); err != nil {
 				t.Fatal(err)
 			}
 			return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK, RunID: "success-run"}, nil
@@ -49,7 +49,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 			loop.StopQueue()
 		}
 		cause = step.cause
-		control, _, err := db.ReadTurnControl(t.Context())
+		control, _, err := store.ReadTurnControl(t.Context(), db.Store)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +64,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 		if err := loop.processGroupMessages(step.jid); err != nil {
 			t.Fatal(err)
 		}
-		if control, _, err := db.ReadTurnControl(t.Context()); err != nil || control.Holds("other") {
+		if control, _, err := store.ReadTurnControl(t.Context(), db.Store); err != nil || control.Holds("other") {
 			t.Fatalf("raw failure prose paused the instance: %+v %v", control, err)
 		}
 		var got []string
@@ -98,7 +98,7 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	for i := range 2 {
-		control, _, err := db.ReadTurnControl(t.Context())
+		control, _, err := store.ReadTurnControl(t.Context(), db.Store)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,7 +142,7 @@ func TestFailedRunHoldsNoFolder(t *testing.T) {
 			if err := loop.processGroupMessages(jid); err != nil {
 				t.Fatal(err)
 			}
-			control, _, err := db.ReadTurnControl(t.Context())
+			control, _, err := store.ReadTurnControl(t.Context(), db.Store)
 			if err != nil || control.Holds("demo") {
 				t.Fatalf("terminal=%v: a failed run holds the folder: %+v %v", terminal, control, err)
 			}

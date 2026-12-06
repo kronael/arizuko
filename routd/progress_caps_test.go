@@ -6,6 +6,7 @@ import (
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestProgress_GitdCapsPostNoProgress(t *testing.T) {
@@ -22,7 +23,7 @@ func TestProgress_GitdCapsPostNoProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, newChanDeliverer(reg, nil, nil), nil, 0, "")
-	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -43,7 +43,7 @@ func sessionKey(folder, topic string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("session row carries no folder, which is half "+
 			"its coordinate (topic %q)", topic)
 	}
-	return routdKey("session", "folder,topic", folder, topic)
+	return RoutdKey("session", "folder,topic", folder, topic)
 }
 
 // sessionCoord splits a sort key back into (folder, topic). A key that does

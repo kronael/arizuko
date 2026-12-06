@@ -219,7 +219,7 @@ func TestTurnSSEReportsReplayFailure(t *testing.T) {
 	if err := st.PutMessage(core.Message{ID: "turn", ChatJID: "web:main", Content: "q", Timestamp: time.Now(), Topic: "tt", TurnID: "turn"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.RecordTurnResult("main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
+	if _, err := store.RecordTurnResult(st, "main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
 	s.stRoutd = store.NewOver(replayFailStore{st.Obj()})

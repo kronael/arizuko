@@ -332,7 +332,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 	}
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		tc, ok := db.TurnContextOf("a")
+		tc, ok := store.TurnContextOf(db.Store, "a")
 		if ok && tc.State == store.TurnPendingRetry {
 			l.q.now = func() time.Time { return tc.NextAttemptAt }
 			break
@@ -418,7 +418,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	_ = db.PutGroupRow(core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	open := store.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(time.Hour)}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, open); err != nil || !ok {
 		t.Fatalf("open the breaker: %v %v", ok, err)
 	}
 	runner := &chanRunner{runs: make(chan string, 4)}
@@ -452,14 +452,13 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	clock.Store(open.NextProbeAt.Add(time.Second).UnixNano())
 	probe := open
 	probe.Phase, probe.ProbeTurnID, probe.ProbeAttemptID = "probe", "active-probe", "probe-attempt"
-	if ok, err := db.OpenTurnContext(probe.ProbeTurnID, "demo", "", "web:probe", "u", "",
-		&store.TurnAdmission{AttemptID: probe.ProbeAttemptID}); err != nil || !ok {
+	if ok, err := store.OpenTurnContext(db.Store, probe.ProbeTurnID, "demo", "", "web:probe", "u", "", &store.TurnAdmission{AttemptID: probe.ProbeAttemptID}); err != nil || !ok {
 		t.Fatalf("probe turn: %v %v", ok, err)
 	}
 	l.q.mu.Lock()
 	l.q.activeTopics[topicKey{folder: "demo"}] = "web:probe"
 	l.q.mu.Unlock()
-	if ok, err := db.WriteTurnControl(t.Context(), &open, probe); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, &open, probe); err != nil || !ok {
 		t.Fatalf("start a probe: %v %v", ok, err)
 	}
 	l.q.tick(l)
@@ -469,13 +468,13 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	l.q.mu.Lock()
 	delete(l.q.activeTopics, topicKey{folder: "demo"})
 	l.q.mu.Unlock()
-	if err := db.SetTurnState(probe.ProbeTurnID, store.TurnDone); err != nil {
+	if err := store.SetTurnState(db.Store, probe.ProbeTurnID, store.TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetRunReturned(probe.ProbeTurnID, ""); err != nil {
+	if err := store.SetRunReturned(db.Store, probe.ProbeTurnID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := db.WriteTurnControl(t.Context(), &probe, open); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, &probe, open); err != nil || !ok {
 		t.Fatalf("reopen the breaker: %v %v", ok, err)
 	}
 	l.q.tick(l)
@@ -526,7 +525,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 		}
 	}
 	open := store.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(-time.Second)}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, open); err != nil || !ok {
 		t.Fatalf("open the breaker: %v %v", ok, err)
 	}
 	if err := db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
@@ -609,17 +608,17 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	const finished = 40
 	for i := range finished {
 		id := fmt.Sprintf("done-%d", i)
-		if _, err := base.OpenTurnContext(id, "demo", "", "web:demo", "u", "", nil); err != nil {
+		if _, err := store.OpenTurnContext(base.Store, id, "demo", "", "web:demo", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := base.SetRunReturned(id, ""); err != nil {
+		if err := store.SetRunReturned(base.Store, id, ""); err != nil {
 			t.Fatal(err)
 		}
-		if err := base.SetTurnState(id, store.TurnDone); err != nil {
+		if err := store.SetTurnState(base.Store, id, store.TurnDone); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := base.OpenTurnContext("live", "demo", "", "web:demo", "u", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(base.Store, "live", "demo", "", "web:demo", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	counter := &scanStore{Store: base.raw(), scanned: map[string]int{}}
@@ -646,7 +645,7 @@ func TestRuntimeRecoveryReadsTheLivePartitionOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range 40 {
-		if _, err := db.OpenTurnContext(fmt.Sprint(i), "eng", "", "chat", "u", "", nil); err != nil {
+		if _, err := store.OpenTurnContext(db.Store, fmt.Sprint(i), "eng", "", "chat", "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}

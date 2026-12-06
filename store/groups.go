@@ -48,8 +48,8 @@ const (
 	cfgObserveWinChar = "observe_window_chars"
 )
 
-// groupKey is the coordinate of one group.
-func groupKey(folder string) (objstore.Key, error) {
+// GroupKey is the coordinate of one group.
+func GroupKey(folder string) (objstore.Key, error) {
 	if folder == "" {
 		return objstore.Key{}, errors.New("group row carries no folder, which is its coordinate")
 	}
@@ -172,7 +172,7 @@ func groupFrom(it objstore.Item) (core.Group, error) {
 
 // groupItem reads one group's item by its folder.
 func (s *Store) groupItem(ctx context.Context, folder string) (objstore.Item, bool, error) {
-	key, err := groupKey(folder)
+	key, err := GroupKey(folder)
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
@@ -213,7 +213,7 @@ func groupAttrs(g core.Group) (map[string]string, error) {
 // and the ONLY guarded write in either batch, so a refused batch is the folder
 // ALREADY BEING THERE; PutGroupRow is an upsert and would hand it over silently.
 func GroupCreateWrite(g core.Group) (objstore.Write, error) {
-	key, err := groupKey(g.Folder)
+	key, err := GroupKey(g.Folder)
 	if err != nil {
 		return objstore.Write{}, err
 	}
@@ -232,7 +232,7 @@ func GroupCreateWrite(g core.Group) (objstore.Write, error) {
 // is the instant the folder APPEARED, and every caller but the CLI's
 // `group add` passes time.Now().
 func groupUpsert(g core.Group) (objstore.Write, error) {
-	key, err := groupKey(g.Folder)
+	key, err := GroupKey(g.Folder)
 	if err != nil {
 		return objstore.Write{}, err
 	}
@@ -269,7 +269,7 @@ func (s *Store) PutGroupRow(g core.Group) error {
 // operator placed under the folder before it existed stays (BUGS L669). A
 // folder that is not there is not an error.
 func (s *Store) DeleteGroupRow(folder string) error {
-	key, err := groupKey(folder)
+	key, err := GroupKey(folder)
 	if err != nil {
 		return err
 	}
@@ -488,7 +488,7 @@ func (s *Store) FolderCap(folder string) (int, error) {
 // missing group is an ERROR: `arizuko budget set` must not print success over
 // a cap that was never stored.
 func (s *Store) SetFolderCap(folder string, cents int) error {
-	key, err := groupKey(folder)
+	key, err := GroupKey(folder)
 	if err != nil {
 		return err
 	}

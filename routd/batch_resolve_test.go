@@ -148,7 +148,7 @@ func TestBatchResolve_ABusyRefusalThenANewerCIRowStillRunsTheMention(t *testing.
 	if err := loop.processGroupMessages(prJID); err != nil {
 		t.Fatalf("busy attempt: %v", err)
 	}
-	if tc, ok := db.TurnContextOf("gh-rc1"); !ok || tc.State != store.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
+	if tc, ok := store.TurnContextOf(db.Store, "gh-rc1"); !ok || tc.State != store.TurnPendingRetry || db.GetAgentCursor(prJID) != tc.InputLast {
 		t.Fatalf("busy refusal did not save the input: %+v", tc)
 	}
 

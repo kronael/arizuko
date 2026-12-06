@@ -333,7 +333,7 @@ func (l *Loop) retryOutbound(now time.Time, p feeds.PendingMessage) {
 		return
 	}
 	place := deliveryPlace{jid: m.ChatJID, threadID: m.Topic}
-	if tc, ok := l.db.TurnContextOf(m.TurnID); ok {
+	if tc, ok := store.TurnContextOf(l.db.Store, m.TurnID); ok {
 		if m.Verb == "reply" && m.ChatJID == tc.ChatJID {
 			place.jid = returnTarget(tc, m.ChatJID)
 		}
@@ -371,7 +371,7 @@ func (l *Loop) maybeGC(now time.Time) {
 	}
 	l.nextGCAt = now.Add(gcEvery)
 	if l.runTimeout > 0 {
-		if n, err := l.db.SweepExpiredRunning(l.runTimeout); err != nil {
+		if n, err := store.SweepExpiredRunning(l.db.Store, l.runTimeout); err != nil {
 			slog.Warn("gc: sweep expired running", "err", err)
 		} else if n > 0 {
 			slog.Info("gc: swept stale running turns", "count", n)

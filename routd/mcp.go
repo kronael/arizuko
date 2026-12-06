@@ -46,11 +46,11 @@ type turnMCP struct {
 func (s *Server) putAgentMessage(t turnMCP, m core.Message) error {
 	hops := 0
 	if t.turnID != "" {
-		tc, ok := s.db.TurnContextOf(t.turnID)
+		tc, ok := store.TurnContextOf(s.db.Store, t.turnID)
 		if !ok {
 			return fmt.Errorf("no turn context for turn %q", t.turnID)
 		}
-		inputs, err := s.db.DeferredMessages(context.Background(), tc.InputKeys)
+		inputs, err := store.DeferredMessages(context.Background(), s.db.Store, tc.InputKeys)
 		if err != nil {
 			return err
 		}
@@ -77,7 +77,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			return fmt.Errorf("turn_id does not match this socket")
 		}
 		if t.attempt != "" {
-			tc, ok := s.db.TurnContextOf(turnID)
+			tc, ok := store.TurnContextOf(s.db.Store, turnID)
 			if !ok || tc.AttemptID != t.attempt || s.callbackClosed(tc) {
 				return fmt.Errorf("turn attempt is closed")
 			}
@@ -311,7 +311,7 @@ func (s *Server) mcpDeliver(turnID, folder, jid, text, replyTo, msgID, title str
 		return "", "", nil
 	}
 	topic, threadRoot := "", ""
-	if tc, ok := s.db.TurnContextOf(turnID); threaded && ok {
+	if tc, ok := store.TurnContextOf(s.db.Store, turnID); threaded && ok {
 		place, err := placeTurnDelivery(s.db, tc, jid, "", true)
 		if err != nil {
 			return "", "", err
@@ -348,7 +348,7 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 		return "", "", nil
 	}
 	place := deliveryPlace{jid: jid, threadID: threadID}
-	if tc, ok := s.db.TurnContextOf(turnID); ok {
+	if tc, ok := store.TurnContextOf(s.db.Store, turnID); ok {
 		var err error
 		place, err = placeTurnDelivery(s.db, tc, jid, threadID, true)
 		if err != nil {
@@ -369,7 +369,7 @@ func (s *Server) mcpAppendDoc(turnID, folder, jid, path, name, caption, replyTo,
 // its origin, as in mcpDeliver.
 func (s *Server) mcpSendVoice(turnID, jid, text, voice, folder, threadID, title string) (string, string, error) {
 	place := deliveryPlace{jid: jid, threadID: threadID}
-	if tc, ok := s.db.TurnContextOf(turnID); ok {
+	if tc, ok := store.TurnContextOf(s.db.Store, turnID); ok {
 		var err error
 		place, err = placeTurnDelivery(s.db, tc, jid, threadID, false)
 		if err != nil {
@@ -389,7 +389,7 @@ func (s *Server) mcpSendVoice(turnID, jid, text, voice, folder, threadID, title 
 func (s *Server) mcpCheckTurn(turnID string) (ipc.TurnCheck, error) {
 	unlock := lockTurn(turnID)
 	defer unlock()
-	tc, ok := s.db.TurnContextOf(turnID)
+	tc, ok := store.TurnContextOf(s.db.Store, turnID)
 	if !ok {
 		return ipc.TurnCheck{}, fmt.Errorf("no turn context for turn_id")
 	}
@@ -408,7 +408,7 @@ func (s *Server) checkTurn(tc TurnContext) (ipc.TurnCheck, error) {
 	}
 	if !check.Delivered && check.Owed && tc.Nudged == 0 && tc.State == "running" && !s.callbackClosed(tc) {
 		check.Nudge = deliverNudge
-		if err := s.db.IncrementNudged(tc.TurnID); err != nil {
+		if err := store.IncrementNudged(s.db.Store, tc.TurnID); err != nil {
 			return ipc.TurnCheck{}, err
 		}
 	}
@@ -430,7 +430,7 @@ func (s *Server) mcpSubmitTurnAttempt(t ipc.TurnResult, attempt string) (ipc.Tur
 func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) {
 	unlock := lockTurn(status.TurnID)
 	defer unlock()
-	tc, ok := s.db.TurnContextOf(status.TurnID)
+	tc, ok := store.TurnContextOf(s.db.Store, status.TurnID)
 	if !ok {
 		return ipc.TurnStatusAck{}, fmt.Errorf("no turn context for turn_id")
 	}
@@ -440,7 +440,7 @@ func (s *Server) submitStatus(status ipc.TurnStatus) (ipc.TurnStatusAck, error) 
 	if status.SessionID != "" {
 		var err error
 		if core.IsIsolatedSender(tc.Trigger) {
-			err = s.db.SetTurnSessionID(tc.TurnID, status.SessionID)
+			err = store.SetTurnSessionID(s.db.Store, tc.TurnID, status.SessionID)
 		} else {
 			err = s.db.SetSession(tc.Folder, tc.Topic, status.SessionID)
 		}
@@ -570,7 +570,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		SetLastReply:   s.db.SetLastReply,
 		SetEngagement:  s.db.BumpEngagement,
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
-			tc, _ := s.db.TurnContextOf(t.turnID)
+			tc, _ := store.TurnContextOf(s.db.Store, t.turnID)
 			return s.db.RenewEngagement(store.EngagementTurn{
 				TurnID: t.turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic,
 			}, jid, topic, folder, until)

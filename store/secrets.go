@@ -44,7 +44,7 @@ const (
 // REFUSED: two secrets would address one item. resreg/entity.go sortKeyFor
 // makes the same refusal over the same three fields.
 func secretKey(scope SecretScope, scopeID, key string) (objstore.Key, error) {
-	return routdKey("secret", "scope_kind,scope_id,key", string(scope), scopeID, key)
+	return RoutdKey("secret", "scope_kind,scope_id,key", string(scope), scopeID, key)
 }
 
 // secretScopePrefix is the leading fragment every one-scope read selects on.

@@ -22,12 +22,12 @@ func TestTurnControlBusyProbeSpendsRetry(t *testing.T) {
 	db, l, p, _ := pauseFixture(t, "outage")
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 	processPauseChat(t, l, "web:a")
-	before, _ := db.TurnContextOf("refused")
-	prior, _, _ := db.ReadTurnControl(t.Context())
+	before, _ := store.TurnContextOf(db.Store, "refused")
+	prior, _, _ := store.ReadTurnControl(t.Context(), db.Store)
 	p.busy = true
 	providerDue(t, l, "refused")
-	after, _ := db.TurnContextOf("refused")
-	control, _, err := db.ReadTurnControl(t.Context())
+	after, _ := store.TurnContextOf(db.Store, "refused")
+	control, _, err := store.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount+1 ||
 		control.Phase != "open" || control.ProbeAttemptID != "" || after.NextAttemptAt.IsZero() ||
 		control.Episode != prior.Episode || control.ProbeTurnID != before.TurnID || control.Reason != "outage" ||
@@ -41,12 +41,11 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	pauseInput(t, db, "web:a", "running", "u", "private input", time.Now())
 	msg, _ := db.MessageByID("web:a", "running")
-	ok, err := db.OpenTurnContext("running", "a", "", "web:a", "u", "",
-		&store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
+	ok, err := store.OpenTurnContext(db.Store, "running", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt", InputLast: store.MessageCursor(msg)})
 	if err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := db.TurnContextOf("running")
+	tc, _ := store.TurnContextOf(db.Store, "running")
 	_, _, err = folders.DeleteGroupStopping(t.Context(), db.Store, "a", func(context.Context, string) error {
 		_, err := p.srv.recordTurnResultAttempt(tc.TurnID, tc.AttemptID,
 			apiv1.TurnResult{Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}})
@@ -61,7 +60,7 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := db.TurnContextOf(tc.TurnID)
+	after, _ := store.TurnContextOf(db.Store, tc.TurnID)
 	if after.State != store.TurnDone || !after.RunReturned || db.GetAgentCursor(tc.ChatJID) != tc.InputLast {
 		t.Fatalf("retired input survived recreation: %+v", after)
 	}
@@ -168,7 +167,7 @@ func TestTurnControlProviderReplaySessionAndAddressed(t *testing.T) {
 	}
 	pauseInput(t, db, jid, "refused", "u", "saved", time.Now())
 	processPauseChat(t, l, jid)
-	before, _ := db.TurnContextOf("refused")
+	before, _ := store.TurnContextOf(db.Store, "refused")
 	if !before.Addressed || p.runs[0].SessionID != "original-session" {
 		t.Fatalf("initial binding: turn=%+v run=%+v", before, p.runs[0])
 	}
@@ -177,7 +176,7 @@ func TestTurnControlProviderReplaySessionAndAddressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	providerDue(t, l, "refused")
-	after, _ := db.TurnContextOf("refused")
+	after, _ := store.TurnContextOf(db.Store, "refused")
 	if len(p.runs) != 2 || p.runs[1].SessionID != p.runs[0].SessionID || after.Addressed != before.Addressed {
 		t.Fatalf("replay lost session or Addressed: turn=%+v runs=%+v", after, p.runs)
 	}
@@ -190,7 +189,7 @@ func TestTurnControlRecoveryDoesNotStopOccupiedFolder(t *testing.T) {
 		if err := l.q.recover(l, true); err != nil {
 			return err
 		}
-		after, _ := db.TurnContextOf(tc.TurnID)
+		after, _ := store.TurnContextOf(db.Store, tc.TurnID)
 		if len(p.kills) != 0 || p.stops != 0 || after.RunReturned || after.State != store.TurnRunning {
 			t.Fatalf("recovery stopped an occupied folder: turn=%+v kills=%v stops=%d", after, p.kills, p.stops)
 		}
@@ -213,7 +212,7 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			db, l, p, dl := pauseFixture(t, "outage")
 			pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
 			processPauseChat(t, l, "web:a")
-			saved, _ := db.TurnContextOf("refused")
+			saved, _ := store.TurnContextOf(db.Store, "refused")
 			l.q.now = func() time.Time { return saved.NextAttemptAt }
 			_, ok, err := l.q.admit(l, saved, &store.TurnAdmission{AttemptID: "probe"}, &saved)
 			if err != nil || !ok {
@@ -228,7 +227,7 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := db.SetRunReturned("refused", ""); err != nil {
+			if err := store.SetRunReturned(db.Store, "refused", ""); err != nil {
 				t.Fatal(err)
 			}
 			p.stopErr = fmt.Errorf("kill: %w", &runedv1.APIError{Status: http.StatusNotFound, Code: "unknown_run"})
@@ -248,8 +247,8 @@ func TestTurnControlMissingCapturedRunRecovery(t *testing.T) {
 			for queueHasWorker(poller.q) {
 				runtime.Gosched()
 			}
-			after, _ := db.TurnContextOf("refused")
-			control, _, _ := db.ReadTurnControl(t.Context())
+			after, _ := store.TurnContextOf(db.Store, "refused")
+			control, _, _ := store.ReadTurnControl(t.Context(), db.Store)
 			want := store.TurnPendingRetry
 			if completed {
 				want = store.TurnDone

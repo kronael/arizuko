@@ -16,17 +16,17 @@ import (
 var errModelInputOrder = errors.New("older model input pending")
 
 func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (core.Message, error) {
-	turns, err := l.db.LiveTurnsInFolder(context.Background(), folder)
+	live, err := store.LiveTurnsInFolder(context.Background(), l.db.Store, folder)
 	if err != nil {
 		return core.Message{}, err
 	}
 	var oldest core.Message
-	for _, tc := range turns {
+	for _, tc := range live {
 		if tc.Folder != folder || tc.State != store.TurnPendingRetry ||
 			l.q.isTopicHeldByOther(workKey, folder, tc.Topic) {
 			continue
 		}
-		msgs, err := l.db.DeferredMessages(context.Background(), tc.InputKeys)
+		msgs, err := store.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
 		if err != nil {
 			return core.Message{}, err
 		}
@@ -39,7 +39,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 		return core.Message{}, err
 	}
 	for jid, cursor := range cursors {
-		admittedTurns, err := l.db.LiveTurnsInChat(context.Background(), jid)
+		admittedTurns, err := store.LiveTurnsInChat(context.Background(), l.db.Store, jid)
 		if err != nil {
 			return core.Message{}, err
 		}

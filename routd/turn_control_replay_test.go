@@ -36,24 +36,24 @@ func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, TurnContext, time.Ti
 		Topic: "bound-topic", Trigger: "bound-sender", ReturnTo: "web:return",
 		InputLast: store.MessageCursor(input), InputKeys: keys, AmbientKeys: contextKeys,
 		NextAttemptAt: now.Add(time.Minute)}
-	if ok, err := db.SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
+	if ok, err := store.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
-	tc, _ = db.TurnContextOf(tc.TurnID)
+	tc, _ = store.TurnContextOf(db.Store, tc.TurnID)
 	return db, loop, runner, tc, now
 }
 
 func TestTurnControlSavedReplay(t *testing.T) {
 	db, loop, runner, tc, now := deferredFixture(t)
-	if ok, err := db.ClaimDeferredTurn(t.Context(), tc, "failed", tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := store.ClaimDeferredTurn(t.Context(), db.Store, tc, "failed", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	tc, _ = db.TurnContextOf(tc.TurnID)
+	tc, _ = store.TurnContextOf(db.Store, tc.TurnID)
 	tc.NextAttemptAt = now.Add(2 * time.Minute)
-	if ok, err := db.DeferTurn(t.Context(), store.DeferredTurn{Turn: tc, PriorCursor: tc.InputLast}); err != nil || !ok {
+	if ok, err := store.DeferTurn(t.Context(), db.Store, store.DeferredTurn{Turn: tc, PriorCursor: tc.InputLast}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	tc, _ = db.TurnContextOf(tc.TurnID)
+	tc, _ = store.TurnContextOf(db.Store, tc.TurnID)
 	if err := loop.replay(tc.TurnID); err != nil || len(runner.runs) != 0 {
 		t.Fatalf("early replay: runs=%d err=%v", len(runner.runs), err)
 	}
@@ -136,7 +136,7 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	if err := restarted.q.recover(restarted, true); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := db.ClaimDeferredTurn(context.Background(), tc, "interrupted", now); err != nil || !ok {
+	if ok, err := store.ClaimDeferredTurn(context.Background(), db.Store, tc, "interrupted", now); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
 	if err := setRunID(db, tc.TurnID, "captured"); err != nil {
@@ -154,7 +154,7 @@ func TestTurnControlExecutionRestart(t *testing.T) {
 	if err := restarted.q.recover(restarted, true); err != nil {
 		t.Fatal(err)
 	}
-	bound, _ := db.TurnContextOf(tc.TurnID)
+	bound, _ := store.TurnContextOf(db.Store, tc.TurnID)
 	if bound.State != store.TurnPendingRetry || bound.RetryCount != 1 || !bound.NextAttemptAt.Equal(now.Add(30*time.Second)) {
 		t.Fatalf("recovery binding: %+v", bound)
 	}
@@ -171,12 +171,12 @@ func testTurnControlProbeRestart(t *testing.T) {
 	ctx := context.Background()
 	before := store.TurnControlState{Phase: "open", Episode: "outage", NextProbeAt: now, ProbeTurnID: tc.TurnID}
 	before.Successor = strings.HasSuffix(t.Name(), "hourly_successor")
-	if ok, err := db.WriteTurnControl(ctx, nil, before); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(ctx, db.Store, nil, before); err != nil || !ok {
 		t.Fatalf("open control: %v %v", ok, err)
 	}
 	probe := before
 	probe.Phase, probe.ProbeAttemptID = "probe", "interrupted"
-	if ok, err := db.ClaimControlledTurn(ctx, tc, &store.TurnAdmission{AttemptID: probe.ProbeAttemptID, ControlBefore: &before, ControlAfter: &probe}, now); err != nil || !ok {
+	if ok, err := store.ClaimControlledTurn(ctx, db.Store, tc, &store.TurnAdmission{AttemptID: probe.ProbeAttemptID, ControlBefore: &before, ControlAfter: &probe}, now); err != nil || !ok {
 		t.Fatalf("claim probe: %v %v", ok, err)
 	}
 	early := strings.HasSuffix(t.Name(), "early_submission")
@@ -187,7 +187,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	if early {
-		if _, err := db.RecordTurnResult(tc.Folder, tc.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
+		if _, err := store.RecordTurnResult(db.Store, tc.Folder, tc.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
 			t.Fatal(err)
 		}
 		finishTurn(db, nil, tc.TurnID, endDone)
@@ -210,8 +210,8 @@ func testTurnControlProbeRestart(t *testing.T) {
 	if err := loop.q.recover(loop, true); err != nil {
 		t.Fatal(err)
 	}
-	current, _, _ := db.ReadTurnControl(ctx)
-	bound, _ := db.TurnContextOf(tc.TurnID)
+	current, _, _ := store.ReadTurnControl(ctx, db.Store)
+	bound, _ := store.TurnContextOf(db.Store, tc.TurnID)
 	if early && (current.Phase != "open" || bound.State != store.TurnDone || bound.RetryCount != 0) ||
 		!early && current.Phase != "closed" {
 		t.Fatalf("reconciled early submission: turn=%+v control=%+v", bound, current)
@@ -256,7 +256,7 @@ func TestTurnControlExecutionTransport(t *testing.T) {
 	if err := loop.q.recover(loop, false); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.TurnContextOf("uncertain")
+	tc, _ := store.TurnContextOf(db.Store, "uncertain")
 	if tc.State != store.TurnPendingRetry || tc.RetryCount != 1 {
 		t.Fatalf("transport recovery: %+v", tc)
 	}
@@ -280,7 +280,7 @@ func (s failProbeOwnerRead) Query(ctx context.Context, q objstore.Query) ([]objs
 func TestTurnControlEmptyOwnerAdmission(t *testing.T) {
 	db, loop, _, tc, now := deferredFixture(t)
 	state := store.TurnControlState{Phase: "open", Episode: "outage", NextProbeAt: now.Add(time.Minute)}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, state); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, state); err != nil || !ok {
 		t.Fatalf("open control: %v %v", ok, err)
 	}
 	if _, ok, err := loop.q.admit(loop, tc, &store.TurnAdmission{AttemptID: "early"}, &tc); ok || !errors.Is(err, errTurnBlocked) {
@@ -288,7 +288,7 @@ func TestTurnControlEmptyOwnerAdmission(t *testing.T) {
 	}
 	withOwner := state
 	withOwner.ProbeTurnID = "owner"
-	if ok, err := db.WriteTurnControl(t.Context(), &state, withOwner); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, &state, withOwner); err != nil || !ok {
 		t.Fatalf("set owner: %v %v", ok, err)
 	}
 	wantErr := errors.New("owner read failed")

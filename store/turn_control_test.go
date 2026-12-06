@@ -28,10 +28,10 @@ func TestControlledRefusalExpiry(t *testing.T) {
 			attrs["provider_failure_attempt"] = sample.marker
 		}
 		seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: sample.id}, attrs)
-		if _, err := s.SweepExpiredRunning(time.Hour); err != nil {
+		if _, err := SweepExpiredRunning(s, time.Hour); err != nil {
 			t.Fatal(err)
 		}
-		tc, _ := s.TurnContextOf(sample.id)
+		tc, _ := TurnContextOf(s, sample.id)
 		if tc.State != sample.want {
 			t.Fatalf("%s state=%s, want %s", sample.id, tc.State, sample.want)
 		}
@@ -42,7 +42,7 @@ func TestControlledEightConcurrentProbeClaims(t *testing.T) {
 	s := openTurnEntities(t)
 	now := time.Now().UTC()
 	before := TurnControlState{Phase: "open", Episode: "outage", NextProbeAt: now}
-	if ok, err := s.WriteTurnControl(t.Context(), nil, before); err != nil || !ok {
+	if ok, err := WriteTurnControl(t.Context(), s, nil, before); err != nil || !ok {
 		t.Fatalf("open breaker: %v %v", ok, err)
 	}
 	start := make(chan struct{})
@@ -53,7 +53,7 @@ func TestControlledEightConcurrentProbeClaims(t *testing.T) {
 			"folder": "demo", "state": TurnPendingRetry, "attempt_id": "waiting",
 			"next_attempt_at": core.TS(now),
 		})
-		tc, ok, err := s.ReadTurnContext(t.Context(), id)
+		tc, ok, err := ReadTurnContext(t.Context(), s, id)
 		if err != nil || !ok {
 			t.Fatalf("read %s: %v", id, err)
 		}
@@ -61,7 +61,7 @@ func TestControlledEightConcurrentProbeClaims(t *testing.T) {
 			<-start
 			after := before
 			after.Phase, after.ProbeTurnID, after.ProbeAttemptID = "probe", id, "probe"
-			ok, err := s.ClaimControlledTurn(t.Context(), tc, &TurnAdmission{AttemptID: "probe", ControlBefore: &before, ControlAfter: &after}, now)
+			ok, err := ClaimControlledTurn(t.Context(), s, tc, &TurnAdmission{AttemptID: "probe", ControlBefore: &before, ControlAfter: &after}, now)
 			if err != nil {
 				t.Errorf("claim %s: %v", id, err)
 			}
@@ -75,7 +75,7 @@ func TestControlledEightConcurrentProbeClaims(t *testing.T) {
 			winners++
 		}
 	}
-	control, _, err := s.ReadTurnControl(t.Context())
+	control, _, err := ReadTurnControl(t.Context(), s)
 	if err != nil || winners != 1 || control.Phase != "probe" || control.ProbeTurnID == "" {
 		t.Fatalf("probe winners=%d control=%+v err=%v", winners, control, err)
 	}
@@ -93,10 +93,10 @@ func TestDeferredTurnGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.OpenTurnContext("turn", "demo", "topic", "web:1", "sender", "web:return", nil); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "turn", "demo", "topic", "web:1", "sender", "web:return", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, ok := s.TurnContextOf("turn")
+	tc, ok := TurnContextOf(s, "turn")
 	if !ok {
 		t.Fatal("missing turn")
 	}
@@ -106,41 +106,41 @@ func TestDeferredTurnGuards(t *testing.T) {
 	tc.FailureCause = "failure"
 	stale := tc
 	stale.AttemptID = "stale"
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: stale}); err != nil || ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: stale}); err != nil || ok {
 		t.Fatalf("stale defer: %v %v", ok, err)
 	}
 	if cursor, _ := s.AgentCursor(msg.ChatJID); cursor != "" {
 		t.Fatalf("cursor advanced on refused defer: %q", cursor)
 	}
 	control := TurnControlState{Phase: "open", Episode: "episode", NextProbeAt: tc.NextAttemptAt}
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc, ControlAfter: &control}); err != nil || !ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, ControlAfter: &control}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
 	if cursor, _ := s.AgentCursor(msg.ChatJID); cursor != tc.InputLast {
 		t.Fatalf("cursor %q", cursor)
 	}
-	saved, ok, err := s.ReadTurnContext(ctx, tc.TurnID)
+	saved, ok, err := ReadTurnContext(ctx, s, tc.TurnID)
 	if err != nil || !ok || len(saved.InputKeys) != 1 || saved.InputKeys[0] != key || saved.ReturnTo != "web:return" {
 		t.Fatalf("binding: %+v %v", saved, err)
 	}
-	messages, err := s.DeferredMessages(ctx, saved.InputKeys)
+	messages, err := DeferredMessages(ctx, s, saved.InputKeys)
 	if err != nil || len(messages) != 1 || messages[0].Content != "input" {
 		t.Fatalf("messages: %+v %v", messages, err)
 	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", now); err != nil || ok {
+	if ok, err := ClaimDeferredTurn(ctx, s, saved, "new", now); err != nil || ok {
 		t.Fatalf("early claim: %v %v", ok, err)
 	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("due claim: %v %v", ok, err)
 	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "other", tc.NextAttemptAt); err != nil || ok {
+	if ok, err := ClaimDeferredTurn(ctx, s, saved, "other", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("duplicate claim: %v %v", ok, err)
 	}
-	got, exists, err := s.ReadTurnControl(ctx)
+	got, exists, err := ReadTurnControl(ctx, s)
 	if err != nil || !exists || got.Episode != control.Episode {
 		t.Fatalf("control: %+v %v", got, err)
 	}
-	if ok, err := s.WriteTurnControl(ctx, nil, control); err != nil || ok {
+	if ok, err := WriteTurnControl(ctx, s, nil, control); err != nil || ok {
 		t.Fatalf("duplicate control: %v %v", ok, err)
 	}
 }
@@ -161,16 +161,16 @@ func TestSavePendingTurnGuards(t *testing.T) {
 		InputLast: MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now,
 		RetryCount: 3, FailureCause: "ignored", ReturnTo: "web:return"}
 	wrong := MsgStamp(core.TS(now), "wrong")
-	if ok, err := s.SavePendingTurn(ctx, tc, wrong); err != nil || ok {
+	if ok, err := SavePendingTurn(ctx, s, tc, wrong); err != nil || ok {
 		t.Fatalf("cursor guard: %v %v", ok, err)
 	}
-	if _, exists := s.TurnContextOf(tc.TurnID); exists {
+	if _, exists := TurnContextOf(s, tc.TurnID); exists {
 		t.Fatal("partial save")
 	}
 	if err := s.DeleteGroupRow("demo"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.SavePendingTurn(ctx, tc, ""); err != nil || ok {
+	if ok, err := SavePendingTurn(ctx, s, tc, ""); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
@@ -180,10 +180,10 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	if err := s.SetAgentCursor(msg.ChatJID, prior); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.SavePendingTurn(ctx, tc, prior); err != nil || !ok {
+	if ok, err := SavePendingTurn(ctx, s, tc, prior); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
-	saved, exists := s.TurnContextOf(tc.TurnID)
+	saved, exists := TurnContextOf(s, tc.TurnID)
 	if !exists || saved.State != TurnPendingRetry || saved.AttemptID == "" || saved.RetryCount != 0 ||
 		saved.FailureCause != "" || saved.ReturnTo != tc.ReturnTo || len(saved.InputKeys) != 1 || saved.InputKeys[0] != key || !saved.NextAttemptAt.Equal(now) {
 		t.Fatalf("binding: %+v", saved)
@@ -191,7 +191,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	if cursor, _ := s.AgentCursor(msg.ChatJID); cursor != prior {
 		t.Fatalf("cursor rewound: %q", cursor)
 	}
-	if ok, err := s.SavePendingTurn(ctx, tc, prior); err != nil || ok {
+	if ok, err := SavePendingTurn(ctx, s, tc, prior); err != nil || ok {
 		t.Fatalf("duplicate save: %v %v", ok, err)
 	}
 }
@@ -200,58 +200,58 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	if ok, err := s.OpenTurnContext("provider", "demo", "", "web:provider", "u", "", nil); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "provider", "demo", "", "web:provider", "u", "", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := s.TurnContextOf("provider")
+	tc, _ := TurnContextOf(s, "provider")
 	tc.ProviderFailureKind = "transient"
 	tc.NextAttemptAt = now.Add(4 * time.Hour)
 	before := TurnControlState{Phase: "closed", Episode: "one"}
-	if ok, err := s.WriteTurnControl(ctx, nil, before); err != nil || !ok {
+	if ok, err := WriteTurnControl(ctx, s, nil, before); err != nil || !ok {
 		t.Fatalf("control: %v %v", ok, err)
 	}
 	after := TurnControlState{Phase: "open", Episode: "two", Reason: "outage", NextProbeAt: now}
 	stale := before
 	stale.Episode = "stale"
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &stale, &after); err != nil || ok {
+	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &stale, &after); err != nil || ok {
 		t.Fatalf("singleton guard: %v %v", ok, err)
 	}
-	current, _ := s.TurnContextOf(tc.TurnID)
-	if control, _, err := s.ReadTurnControl(ctx); err != nil || control != before || current.ProviderFailureAttempt != "" {
+	current, _ := TurnContextOf(s, tc.TurnID)
+	if control, _, err := ReadTurnControl(ctx, s); err != nil || control != before || current.ProviderFailureAttempt != "" {
 		t.Fatalf("partial refusal: %+v %+v %v", current, control, err)
 	}
 	wrong := tc
 	wrong.AttemptID = "stale"
-	if ok, err := s.RecordControlledProviderFailure(ctx, wrong, &before, &after); err != nil || ok {
+	if ok, err := RecordControlledProviderFailure(ctx, s, wrong, &before, &after); err != nil || ok {
 		t.Fatalf("attempt guard: %v %v", ok, err)
 	}
-	if err := s.SetTurnState(tc.TurnID, TurnPendingRetry); err != nil {
+	if err := SetTurnState(s, tc.TurnID, TurnPendingRetry); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || ok {
+	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &before, &after); err != nil || ok {
 		t.Fatalf("state guard: %v %v", ok, err)
 	}
-	if err := s.SetTurnState(tc.TurnID, TurnRunning); err != nil {
+	if err := SetTurnState(s, tc.TurnID, TurnRunning); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteGroupRow(tc.Folder); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || ok {
+	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &before, &after); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: tc.Folder}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &before, &after); err != nil || !ok {
+	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &before, &after); err != nil || !ok {
 		t.Fatalf("record: %v %v", ok, err)
 	}
-	current, _ = s.TurnContextOf(tc.TurnID)
-	control, exists, err := s.ReadTurnControl(ctx)
+	current, _ = TurnContextOf(s, tc.TurnID)
+	control, exists, err := ReadTurnControl(ctx, s)
 	if err != nil || !exists || control != after || current.State != TurnRunning || current.ProviderFailureAttempt != tc.AttemptID || current.ProviderFailureKind != "transient" || !current.NextAttemptAt.Equal(tc.NextAttemptAt) {
 		t.Fatalf("refusal: %+v %+v %v", current, control, err)
 	}
-	if ok, err := s.RecordControlledProviderFailure(ctx, tc, &after, &after); err != nil || ok {
+	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &after, &after); err != nil || ok {
 		t.Fatalf("duplicate guard: %v %v", ok, err)
 	}
 }
@@ -259,52 +259,52 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 func TestControlledFinishGuards(t *testing.T) {
 	ctx := t.Context()
 	s := openTurnEntities(t)
-	if ok, err := s.OpenTurnContext("finish", "demo", "", "web:finish", "u", "", nil); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "finish", "demo", "", "web:finish", "u", "", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := s.TurnContextOf("finish")
+	tc, _ := TurnContextOf(s, "finish")
 	before := TurnControlState{Phase: "probe", Episode: "one", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID}
-	if ok, err := s.WriteTurnControl(ctx, nil, before); err != nil || !ok {
+	if ok, err := WriteTurnControl(ctx, s, nil, before); err != nil || !ok {
 		t.Fatalf("control: %v %v", ok, err)
 	}
 	after := TurnControlState{Phase: "closed", Episode: "one"}
 	stale := before
 	stale.Episode = "stale"
-	if ok, err := s.FinishControlledTurn(ctx, tc, &stale, &after); err != nil || ok {
+	if ok, err := FinishControlledTurn(ctx, s, tc, &stale, &after); err != nil || ok {
 		t.Fatalf("singleton guard: %v %v", ok, err)
 	}
-	current, _ := s.TurnContextOf(tc.TurnID)
+	current, _ := TurnContextOf(s, tc.TurnID)
 	if current.State != TurnRunning {
 		t.Fatalf("partial finish: %+v", current)
 	}
 	wrong := tc
 	wrong.AttemptID = "stale"
-	if ok, err := s.FinishControlledTurn(ctx, wrong, &before, &after); err != nil || ok {
+	if ok, err := FinishControlledTurn(ctx, s, wrong, &before, &after); err != nil || ok {
 		t.Fatalf("attempt guard: %v %v", ok, err)
 	}
 	wrong = tc
 	wrong.State = TurnPendingRetry
-	if ok, err := s.FinishControlledTurn(ctx, wrong, &before, &after); err != nil || ok {
+	if ok, err := FinishControlledTurn(ctx, s, wrong, &before, &after); err != nil || ok {
 		t.Fatalf("state guard: %v %v", ok, err)
 	}
 	if err := s.DeleteGroupRow(tc.Folder); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.FinishControlledTurn(ctx, tc, &before, &after); err != nil || ok {
+	if ok, err := FinishControlledTurn(ctx, s, tc, &before, &after); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: tc.Folder}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.FinishControlledTurn(ctx, tc, &before, &after); err != nil || !ok {
+	if ok, err := FinishControlledTurn(ctx, s, tc, &before, &after); err != nil || !ok {
 		t.Fatalf("finish: %v %v", ok, err)
 	}
-	current, _ = s.TurnContextOf(tc.TurnID)
-	control, exists, err := s.ReadTurnControl(ctx)
+	current, _ = TurnContextOf(s, tc.TurnID)
+	control, exists, err := ReadTurnControl(ctx, s)
 	if current.State != TurnDone || !current.RunReturned || err != nil || !exists || control.Phase != "closed" {
 		t.Fatalf("finished: %+v %+v %v", current, control, err)
 	}
-	if ok, err := s.FinishControlledTurn(ctx, tc, &after, nil); err != nil || ok {
+	if ok, err := FinishControlledTurn(ctx, s, tc, &after, nil); err != nil || ok {
 		t.Fatalf("duplicate finish: %v %v", ok, err)
 	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -318,28 +318,28 @@ func TestControlledFinishGuards(t *testing.T) {
 	}
 	pending := TurnContext{TurnID: "cancel", Folder: "demo", ChatJID: msg.ChatJID,
 		InputLast: MessageCursor(msg), InputKeys: []objstore.Key{key}, NextAttemptAt: now}
-	if ok, err := s.SavePendingTurn(ctx, pending, ""); err != nil || !ok {
+	if ok, err := SavePendingTurn(ctx, s, pending, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
-	pending, _ = s.TurnContextOf(pending.TurnID)
-	if ok, err := s.FinishControlledTurn(ctx, pending, &after, nil); err != nil || !ok {
+	pending, _ = TurnContextOf(s, pending.TurnID)
+	if ok, err := FinishControlledTurn(ctx, s, pending, &after, nil); err != nil || !ok {
 		t.Fatalf("cancel: %v %v", ok, err)
 	}
-	cancelled, _ := s.TurnContextOf(pending.TurnID)
+	cancelled, _ := TurnContextOf(s, pending.TurnID)
 	if cancelled.State != TurnDone || !cancelled.RunReturned || !cancelled.NextAttemptAt.IsZero() {
 		t.Fatalf("cancelled: %+v", cancelled)
 	}
-	if ok, err := s.OpenTurnContext("submitted", "demo", "", "web:submitted", "u", "", nil); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "submitted", "demo", "", "web:submitted", "u", "", nil); err != nil || !ok {
 		t.Fatalf("open submitted: %v %v", ok, err)
 	}
-	if err := s.SetTurnState("submitted", TurnDone); err != nil {
+	if err := SetTurnState(s, "submitted", TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	submitted, _ := s.TurnContextOf("submitted")
-	if ok, err := s.FinishControlledTurn(ctx, submitted, &after, nil); err != nil || !ok {
+	submitted, _ := TurnContextOf(s, "submitted")
+	if ok, err := FinishControlledTurn(ctx, s, submitted, &after, nil); err != nil || !ok {
 		t.Fatalf("close submitted execution: %v %v", ok, err)
 	}
-	if ok, err := s.FinishControlledTurn(ctx, submitted, &after, nil); err != nil || ok {
+	if ok, err := FinishControlledTurn(ctx, s, submitted, &after, nil); err != nil || ok {
 		t.Fatalf("closed execution accepted duplicate finish: %v %v", ok, err)
 	}
 }
@@ -352,16 +352,16 @@ func TestDeferredTurnCursorNeverRewinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.OpenTurnContext("cursor", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "cursor", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := s.TurnContextOf("cursor")
+	tc, _ := TurnContextOf(s, "cursor")
 	tc.InputLast, tc.NextAttemptAt = MessageCursor(msg), now.Add(time.Hour)
 	prior := MsgStamp(core.TS(now.Add(time.Minute)), "later")
 	if err := s.SetAgentCursor(msg.ChatJID, prior); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc, PriorCursor: prior}); err != nil || !ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, PriorCursor: prior}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
 	if cursor, _ := s.AgentCursor(msg.ChatJID); cursor != prior {
@@ -377,7 +377,7 @@ func TestControlledAdmissionGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := TurnControlState{Phase: "open", Episode: "one", NextProbeAt: now}
-	if ok, err := s.WriteTurnControl(ctx, nil, before); err != nil || !ok {
+	if ok, err := WriteTurnControl(ctx, s, nil, before); err != nil || !ok {
 		t.Fatalf("control: %v %v", ok, err)
 	}
 	stale := before
@@ -386,33 +386,33 @@ func TestControlledAdmissionGuards(t *testing.T) {
 	admission := &TurnAdmission{Controlled: true, AttemptID: "attempt", InputLast: MsgStamp(core.TS(now), "last"),
 		InputKeys:   []objstore.Key{{Partition: "input", Sort: "one"}},
 		AmbientKeys: []objstore.Key{{Partition: "ambient", Sort: "one"}}, ControlBefore: &stale, ControlAfter: &after}
-	if ok, _ := s.OpenTurnContext("admit", "demo", "", "web:admit", "u", "", admission); ok {
+	if ok, _ := OpenTurnContext(s, "admit", "demo", "", "web:admit", "u", "", admission); ok {
 		t.Fatal("stale singleton admitted")
 	}
 	admission.ControlBefore = &before
-	if ok, err := s.OpenTurnContext("admit", "demo", "", "web:admit", "u", "", admission); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "admit", "demo", "", "web:admit", "u", "", admission); err != nil || !ok {
 		t.Fatalf("admit: %v %v", ok, err)
 	}
-	tc, ok := s.TurnContextOf("admit")
+	tc, ok := TurnContextOf(s, "admit")
 	if !ok || len(tc.InputKeys) != 1 || tc.InputKeys[0] != admission.InputKeys[0] || len(tc.AmbientKeys) != 1 || tc.AmbientKeys[0] != admission.AmbientKeys[0] {
 		t.Fatalf("binding: %+v", tc)
 	}
-	got, exists, err := s.ReadTurnControl(ctx)
+	got, exists, err := ReadTurnControl(ctx, s)
 	if err != nil || !exists || got.Phase != "probe" || got.ProbeAttemptID != "attempt" {
 		t.Fatalf("probe: %+v %v", got, err)
 	}
 	tc.NextAttemptAt = now.Add(time.Hour)
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc}); err != nil || !ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	saved, _ := s.TurnContextOf(tc.TurnID)
-	if ok, err := s.ClaimControlledTurn(ctx, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &stale}, tc.NextAttemptAt); err != nil || ok {
+	saved, _ := TurnContextOf(s, tc.TurnID)
+	if ok, err := ClaimControlledTurn(ctx, s, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &stale}, tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("stale control claim: %v %v", ok, err)
 	}
-	if ok, err := s.ClaimControlledTurn(ctx, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, now); err != nil || ok {
+	if ok, err := ClaimControlledTurn(ctx, s, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, now); err != nil || ok {
 		t.Fatalf("early claim: %v %v", ok, err)
 	}
-	if ok, err := s.ClaimControlledTurn(ctx, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := ClaimControlledTurn(ctx, s, saved, &TurnAdmission{AttemptID: "next", ControlBefore: &after}, tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
 }
@@ -461,32 +461,32 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	}
 	inputKey, _ := MessageKeyOf(input)
 	ambientKey, _ := MessageKeyOf(ambient)
-	if ok, err := s.OpenTurnContext("saved", "demo", "topic", input.ChatJID, "sender", "web:return", nil); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "saved", "demo", "topic", input.ChatJID, "sender", "web:return", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := s.TurnContextOf("saved")
+	tc, _ := TurnContextOf(s, "saved")
 	tc.InputLast, tc.NextAttemptAt = MessageCursor(input), now.Add(time.Hour)
 	tc.InputKeys, tc.AmbientKeys = []objstore.Key{inputKey}, []objstore.Key{ambientKey}
 	control := TurnControlState{Phase: "open", Episode: "one"}
-	if ok, err := s.WriteTurnControl(ctx, nil, control); err != nil || !ok {
+	if ok, err := WriteTurnControl(ctx, s, nil, control); err != nil || !ok {
 		t.Fatalf("control: %v %v", ok, err)
 	}
 	stale := TurnControlState{Phase: "open", Episode: "stale"}
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc, ControlBefore: &stale, ControlAfter: &control}); err != nil || ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, ControlBefore: &stale, ControlAfter: &control}); err != nil || ok {
 		t.Fatalf("stale control: %v %v", ok, err)
 	}
-	current, _ := s.TurnContextOf(tc.TurnID)
+	current, _ := TurnContextOf(s, tc.TurnID)
 	cursor, _ := s.AgentCursor(input.ChatJID)
 	if current.State != TurnRunning || cursor != "" {
 		t.Fatalf("partial deferral: %+v cursor=%q", current, cursor)
 	}
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc, ControlBefore: &control, ControlAfter: &control}); err != nil || !ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, ControlBefore: &control, ControlAfter: &control}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	if _, err := s.SweepExpiredRunning(0); err != nil {
+	if _, err := SweepExpiredRunning(s, 0); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.OpenTurnContext(tc.TurnID, "demo", "changed", input.ChatJID, "other", "web:other", nil); (err != nil && !errors.Is(err, ErrTurnDeferred)) || ok {
+	if ok, err := OpenTurnContext(s, tc.TurnID, "demo", "changed", input.ChatJID, "other", "web:other", nil); (err != nil && !errors.Is(err, ErrTurnDeferred)) || ok {
 		t.Fatalf("reopen deferred: %v %v", ok, err)
 	}
 	if _, err := s.UpdateRoute(routeID, core.Route{Match: "chat_jid=telegram:save", Target: "other"}, ""); err != nil {
@@ -500,19 +500,19 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopened := NewOver(reopenedHandle)
-	saved, ok, err := reopened.ReadTurnContext(ctx, tc.TurnID)
+	saved, ok, err := ReadTurnContext(ctx, reopened, tc.TurnID)
 	if err != nil || !ok || saved.State != TurnPendingRetry || saved.Topic != "topic" || saved.Trigger != "sender" || saved.ReturnTo != "web:return" {
 		t.Fatalf("binding: %+v %v", saved, err)
 	}
-	inputs, err := reopened.DeferredMessages(ctx, saved.InputKeys)
+	inputs, err := DeferredMessages(ctx, reopened, saved.InputKeys)
 	if err != nil || len(inputs) != 1 || inputs[0].Content != input.Content || inputs[0].Attachments != input.Attachments {
 		t.Fatalf("input: %+v %v", inputs, err)
 	}
-	contextMessages, err := reopened.DeferredMessages(ctx, saved.AmbientKeys)
+	contextMessages, err := DeferredMessages(ctx, reopened, saved.AmbientKeys)
 	if err != nil || len(contextMessages) != 1 || contextMessages[0].Content != ambient.Content {
 		t.Fatalf("ambient: %+v %v", contextMessages, err)
 	}
-	if _, err := reopened.DeferredMessages(ctx, []objstore.Key{{Partition: "missing", Sort: "missing"}}); err == nil {
+	if _, err := DeferredMessages(ctx, reopened, []objstore.Key{{Partition: "missing", Sort: "missing"}}); err == nil {
 		t.Fatal("missing input accepted")
 	}
 }
@@ -525,21 +525,21 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.OpenTurnContext("guards", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "guards", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := s.TurnContextOf("guards")
+	tc, _ := TurnContextOf(s, "guards")
 	tc.InputLast, tc.NextAttemptAt = MessageCursor(msg), now.Add(time.Hour)
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc, PriorCursor: MsgStamp(core.TS(now), "wrong")}); err != nil || ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, PriorCursor: MsgStamp(core.TS(now), "wrong")}); err != nil || ok {
 		t.Fatalf("cursor guard: %v %v", ok, err)
 	}
 	if err := s.DeleteGroupRow("demo"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc}); err != nil || ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc}); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
-	current, _ := s.TurnContextOf(tc.TurnID)
+	current, _ := TurnContextOf(s, tc.TurnID)
 	cursor, _ := s.AgentCursor(msg.ChatJID)
 	if current.State != TurnRunning || cursor != "" {
 		t.Fatalf("partial write: %+v cursor=%q", current, cursor)
@@ -547,19 +547,19 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc}); err != nil || !ok {
+	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	saved, _ := s.TurnContextOf(tc.TurnID)
+	saved, _ := TurnContextOf(s, tc.TurnID)
 	stale := saved
 	stale.AttemptID = "stale"
-	if ok, err := s.ClaimDeferredTurn(ctx, stale, "new", tc.NextAttemptAt); err != nil || ok {
+	if ok, err := ClaimDeferredTurn(ctx, s, stale, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim attempt guard: %v %v", ok, err)
 	}
 	if err := s.DeleteGroupRow("demo"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || ok {
+	if ok, err := ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim group guard: %v %v", ok, err)
 	}
 }

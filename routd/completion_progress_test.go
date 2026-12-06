@@ -63,7 +63,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 				rows := statusRows(t, db, req.ChatJID)
 				failed := mode != "delivered" && mode != "social"
 				if mode == "timeout" {
-					current, _ := db.TurnContextOf(req.TurnID)
+					current, _ := store.TurnContextOf(db.Store, req.TurnID)
 					if current.State != store.TurnRunning || len(rows) != 1 ||
 						rows[0].StatusPhase != "progress" || len(dl.edits) != 0 || len(dl.deletes) != 0 {
 						t.Fatalf("checkpoint closed before run return: turn=%+v rows=%+v", current, rows)
@@ -96,9 +96,9 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 			if mode == "delivered" || mode == "social" {
 				wantMark, wantStatus, wantFailure = "✓ working", "success", ""
 			}
-			result, err := db.GetTurnResult("demo", "t1")
-			if err != nil || result.Status != wantStatus || db.TurnFailure("demo", "t1") != wantFailure {
-				t.Fatalf("persisted completion=%+v failure=%q err=%v", result, db.TurnFailure("demo", "t1"), err)
+			result, err := store.GetTurnResult(db.Store, "demo", "t1")
+			if err != nil || result.Status != wantStatus || store.TurnFailure(db.Store, "demo", "t1") != wantFailure {
+				t.Fatalf("persisted completion=%+v failure=%q err=%v", result, store.TurnFailure(db.Store, "demo", "t1"), err)
 			}
 			rows := statusRows(t, db, progressJID)
 			failed := mode == "continued silence"
@@ -148,7 +148,7 @@ func TestCompletionReadFailureDoesNotFinishTurn(t *testing.T) {
 	if err := srv.loop.processGroupMessages(progressJID); !errors.Is(err, wantErr) {
 		t.Fatalf("completion read error=%v, want %v", err, wantErr)
 	}
-	turn, _ := db.TurnContextOf("t1")
+	turn, _ := store.TurnContextOf(db.Store, "t1")
 	rows := statusRows(t, db, progressJID)
 	if turn.State != store.TurnRunning || db.GetAgentCursor(progressJID) != "" ||
 		len(dl.deletes) != 0 || len(rows) != 1 || rows[0].Content != "⏳ working" {

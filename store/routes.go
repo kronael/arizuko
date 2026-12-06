@@ -75,7 +75,7 @@ func RouteKey(r core.Route) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("route carries no target, which is part of its "+
 			"coordinate (seq=%d match=%q)", r.Seq, r.Match)
 	}
-	key, err := routdKey("route", "seq,target,match", seq, r.Target, r.Match)
+	key, err := RoutdKey("route", "seq,target,match", seq, r.Target, r.Match)
 	if err != nil {
 		return key, err
 	}

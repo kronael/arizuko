@@ -17,7 +17,7 @@ func TestRunUsageSumsPerFolderAndLeavesMeteredCostToTheGateway(t *testing.T) {
 	record := func(folder, turn string, metered bool, models string) {
 		t.Helper()
 		usage := store.TurnUsage{Harness: "codex", Metered: metered, Models: models}
-		if _, err := s.RecordTurnResult(folder, turn, "", "success", "", usage); err != nil {
+		if _, err := store.RecordTurnResult(s.Store, folder, turn, "", "success", "", usage); err != nil {
 			t.Fatal(err)
 		}
 	}

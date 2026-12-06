@@ -98,7 +98,7 @@ func purgeFolder(ctx context.Context, s *store.Store, folder string) ([]string, 
 			return nil, 0, 0, err
 		}
 		if e.Entity == store.Groups {
-			retired, err := s.RetireFolderTurns(ctx, folder)
+			retired, err := store.RetireFolderTurns(ctx, s, folder)
 			if err != nil {
 				return nil, 0, 0, err
 			}

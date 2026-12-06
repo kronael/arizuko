@@ -44,7 +44,7 @@ func NetworkRuleKey(folder, target string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("network rule for %q carries no target, "+
 			"which is half its coordinate", folder)
 	}
-	return routdKey("network rule", "folder,target", folder, target)
+	return RoutdKey("network rule", "folder,target", folder, target)
 }
 
 // networkRuleFrom reads one item back. A key that does not split into two is a

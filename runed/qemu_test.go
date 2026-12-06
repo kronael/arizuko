@@ -812,7 +812,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("router did not finish consuming the input")
 			}
-			tc, _ := routerDB.TurnContextOf("ending")
+			tc, _ := store.TurnContextOf(routerDB.Store, "ending")
 			want := store.TurnDone
 			retried := name == "crash" || name == "preparation"
 			if retried {
@@ -823,7 +823,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 				t.Fatalf("ending %s: %+v", name, tc)
 			}
 			if name == "stop" {
-				control, exists, err := store.NewOver(routerDB.Obj()).ReadTurnControl(t.Context())
+				control, exists, err := store.ReadTurnControl(t.Context(), store.NewOver(routerDB.Obj()))
 				if err != nil || (exists && control.Phase != "closed") {
 					t.Fatalf("stop opened breaker: %+v %v", control, err)
 				}

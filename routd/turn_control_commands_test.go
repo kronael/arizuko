@@ -17,7 +17,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	}
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	runner := &recoveryRunner{run: runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		if _, err := db.RecordTurnResult("demo", req.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
+		if _, err := store.RecordTurnResult(db.Store, "demo", req.TurnID, "", "success", "", store.TurnUsage{}); err != nil {
 			t.Error(err)
 		}
 		finishTurn(db, nil, req.TurnID, endDone)
@@ -49,7 +49,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	put("ping", "/ping", 2*time.Second)
 	l.Enqueue("web:demo")
 	awaitCond(t, "command waited for active execution", func() bool {
-		fresh, ok := db.TurnContextOf("fresh")
+		fresh, ok := store.TurnContextOf(db.Store, "fresh")
 		return ok && fresh.State == store.TurnPendingRetry && fresh.RetryCount == 0 &&
 			len(dl.sentMsgs()) == 1 && l.q.ActiveCount() == 1
 	})
@@ -60,7 +60,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 		return topic == "next" && len(dl.sentMsgs()) == 2
 	})
 	l.cmdStop("web:demo", "demo")
-	closed, _ := db.TurnContextOf("active")
+	closed, _ := store.TurnContextOf(db.Store, "active")
 	if !closed.RunReturned || runner.killed != "demo" || l.q.ActiveCount() != 1 {
 		t.Error("stop did not close the submitted attempt before kill")
 	}
@@ -73,7 +73,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	if db.GetAgentCursor("web:demo") != cursor {
 		t.Fatal("active completion rewound command cursor")
 	}
-	control, exists, err := db.ReadTurnControl(t.Context())
+	control, exists, err := store.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || (exists && control.Phase != "closed") {
 		t.Fatalf("intentional stop opened breaker: %+v %v", control, err)
 	}
@@ -87,8 +87,8 @@ type cancelObserver struct {
 }
 
 func (r *cancelObserver) StopFolder(_ context.Context, _, _ string) (runedv1.StopRunResponse, error) {
-	tc, ok := r.db.TurnContextOf(r.turnID)
-	control, _, err := r.db.ReadTurnControl(context.Background())
+	tc, ok := store.TurnContextOf(r.db.Store, r.turnID)
+	control, _, err := store.ReadTurnControl(context.Background(), r.db.Store)
 	r.canceled = ok && tc.State == store.TurnDone && tc.RunReturned && control.ProbeTurnID == ""
 	return runedv1.StopRunResponse{Killed: true}, err
 }
@@ -103,18 +103,18 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 	if err := l.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	before, _, _ := db.ReadTurnControl(t.Context())
+	before, _, _ := store.ReadTurnControl(t.Context(), db.Store)
 	r := &cancelObserver{db: db, turnID: tc.TurnID}
 	l.runner = r
 	l.cmdStop(tc.ChatJID, tc.Folder)
 	if !r.canceled {
 		t.Fatal("kill preceded deferred cancellation")
 	}
-	canceled, _ := db.TurnContextOf(tc.TurnID)
+	canceled, _ := store.TurnContextOf(db.Store, tc.TurnID)
 	if _, err := l.q.complete(l, canceled, runedv1.RunOutcome{Outcome: runedv1.OutcomeError}, nil, turnWork{}); err != nil {
 		t.Fatal(err)
 	}
-	after, _, _ := db.ReadTurnControl(t.Context())
+	after, _, _ := store.ReadTurnControl(t.Context(), db.Store)
 	if !after.NextProbeAt.Equal(before.NextProbeAt) || after.ProbeTurnID != "" {
 		t.Fatalf("cancel changed cooldown or retained ownership: %+v", after)
 	}

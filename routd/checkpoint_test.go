@@ -58,7 +58,7 @@ func TestCheckpointContinuation(t *testing.T) {
 						t.Fatal(err)
 					}
 					if harness == "isolated" {
-						current, _ := db.TurnContextOf(req.TurnID)
+						current, _ := store.TurnContextOf(db.Store, req.TurnID)
 						if current.SessionID != native || db.SessionID("demo", topic) != "chat-session" {
 							t.Fatal("isolated session changed chat lineage")
 						}
@@ -95,7 +95,7 @@ func TestCheckpointContinuation(t *testing.T) {
 					t.Fatal(err)
 				}
 				id := checkpointTurnID("work")
-				next, ok := db.TurnContextOf(id)
+				next, ok := store.TurnContextOf(db.Store, id)
 				if mode == "normal" {
 					if ok {
 						t.Fatal("normal completion enqueued a continuation")
@@ -108,7 +108,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				if len(loop.q.waitingGroups) != 2 || loop.q.waitingGroups[0] != "waiting-chat" || loop.q.waitingGroups[1] != deferredWorkPrefix+id {
 					t.Fatalf("queue = %q", loop.q.waitingGroups)
 				}
-				current, _ := db.TurnContextOf("work")
+				current, _ := store.TurnContextOf(db.Store, "work")
 				if _, err := loop.q.complete(loop, current, runedv1.RunOutcome{TimedOut: true}, nil, turnWork{}); err != nil {
 					t.Fatal(err)
 				}
@@ -123,7 +123,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				}
 				wantRuns := 2
 				if mode == "busy" {
-					pending, _ := db.TurnContextOf(id)
+					pending, _ := store.TurnContextOf(db.Store, id)
 					if pending.State != store.TurnPendingRetry || pending.RetryCount != 1 {
 						t.Fatalf("busy continuation=%+v", pending)
 					}
@@ -140,7 +140,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				if db.GetAgentCursor(jid) >= store.MessageCursor(unread) {
 					t.Fatal("continuation consumed unread input")
 				}
-				if control, exists, err := db.ReadTurnControl(context.Background()); err != nil || exists && control.Phase != "closed" {
+				if control, exists, err := store.ReadTurnControl(context.Background(), db.Store); err != nil || exists && control.Phase != "closed" {
 					t.Fatalf("checkpoint opened failure circuit: %+v, %v", control, err)
 				}
 			})
@@ -174,7 +174,7 @@ func TestCheckpointGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tc, _ := db.TurnContextOf("t1")
+	tc, _ := store.TurnContextOf(db.Store, "t1")
 	start, _ := db.MessageByID(progressJID, "start")
 	tc.InputLast = store.MessageCursor(start)
 	if count, err := loop.continuationCount(tc); err != nil || count != 8 {
@@ -186,7 +186,7 @@ func TestCheckpointGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, ok := db.TurnContextOf(checkpointTurnID("t1")); ok {
+	if _, ok := store.TurnContextOf(db.Store, checkpointTurnID("t1")); ok {
 		t.Fatal("guard enqueued ninth continuation")
 	}
 	notices := 0
@@ -209,7 +209,7 @@ func TestCheckpointGuard(t *testing.T) {
 	if err := loop.continueTurn(tc); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := db.TurnContextOf(checkpointTurnID("t1")); !ok {
+	if _, ok := store.TurnContextOf(db.Store, checkpointTurnID("t1")); !ok {
 		t.Fatal("new message did not reset guard")
 	}
 }
@@ -220,14 +220,14 @@ func TestCheckpointAfterStop(t *testing.T) {
 	db, _ := newProgressTurn(t, dl, "")
 	loop := NewLoop(db, &recoveryRunner{}, LoopConfig{Deliver: dl})
 	loop.StopQueue()
-	tc, _ := db.TurnContextOf("t1")
+	tc, _ := store.TurnContextOf(db.Store, "t1")
 	if _, err := loop.q.cancel(loop, tc.Folder); err != nil {
 		t.Fatal(err)
 	}
 	if err := loop.continueTurn(tc); err != nil {
 		t.Fatal(err)
 	}
-	if _, exists := db.TurnContextOf(checkpointTurnID(tc.TurnID)); exists {
+	if _, exists := store.TurnContextOf(db.Store, checkpointTurnID(tc.TurnID)); exists {
 		t.Fatal("stopped work continued")
 	}
 }
@@ -235,7 +235,7 @@ func TestCheckpointAfterStop(t *testing.T) {
 // Restart recovery schedules an acknowledged checkpoint once while retaining its bound topic and caller.
 func TestCheckpointRecovery(t *testing.T) {
 	db, _, _, tc, _ := deferredFixture(t)
-	if ok, err := db.ClaimDeferredTurn(t.Context(), tc, "attempt", tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := store.ClaimDeferredTurn(t.Context(), db.Store, tc, "attempt", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim=%t, %v", ok, err)
 	}
 	loop := NewLoop(db, &recoveryRunner{}, LoopConfig{})
@@ -245,7 +245,7 @@ func TestCheckpointRecovery(t *testing.T) {
 	if _, err := srv.recordTurnResult(tc.TurnID, apiv1.TurnResult{Status: "success", Checkpoint: true, SessionID: "native"}); err != nil {
 		t.Fatal(err)
 	}
-	current, _ := db.TurnContextOf(tc.TurnID)
+	current, _ := store.TurnContextOf(db.Store, tc.TurnID)
 	if current.State != store.TurnRunning {
 		t.Fatalf("checkpoint closed before successor save: %+v", current)
 	}
@@ -254,7 +254,7 @@ func TestCheckpointRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	next, ok := db.TurnContextOf(checkpointTurnID(tc.TurnID))
+	next, ok := store.TurnContextOf(db.Store, checkpointTurnID(tc.TurnID))
 	if !ok || next.Topic != tc.Topic || next.Trigger != tc.Trigger || next.ReturnTo != tc.ReturnTo {
 		t.Fatalf("recovered continuation=%+v", next)
 	}
@@ -271,9 +271,9 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	if err := db.PutMessage(message); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.TurnContextOf("t1")
+	tc, _ := store.TurnContextOf(db.Store, "t1")
 	tc.InputLast, tc.TriggerMsgID = store.MessageCursor(message), message.ID
-	if err := db.SetTurnTriggerMsg(tc.TurnID, message.ID); err != nil {
+	if err := store.SetTurnTriggerMsg(db.Store, tc.TurnID, message.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetChatIsGroup(progressJID, true); err != nil {
@@ -285,7 +285,7 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	runs := 0
 	loop := NewLoop(db, runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		runs++
-		current, _ := db.TurnContextOf(req.TurnID)
+		current, _ := store.TurnContextOf(db.Store, req.TurnID)
 		place, err := placeTurnDelivery(db, current, progressJID, "", true)
 		if err != nil || place.threadRoot != message.ID {
 			t.Fatalf("reply anchor=%+v, %v", place, err)

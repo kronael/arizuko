@@ -15,7 +15,7 @@ func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	open := TurnControlState{Phase: "open", Episode: "one", NextProbeAt: now.Add(time.Hour)}
-	if ok, err := s.WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
+	if ok, err := WriteTurnControl(t.Context(), s, nil, open); err != nil || !ok {
 		t.Fatalf("open %v %v", ok, err)
 	}
 	work, err := s.DueWork(t.Context(), "control", now)
@@ -29,13 +29,13 @@ func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
 	if got, err := NewOver(c).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 || c.rows != 0 {
 		t.Fatalf("future %v rows=%d %v", got, c.rows, err)
 	}
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: objstore.Key{Partition: OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnRunReturned: FlagSet}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: objstore.Key{Partition: OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{AttrTurnState: TurnRunning, AttrTurnRunReturned: FlagSet}}); err != nil {
 		t.Fatal(err)
 	}
 	next := open
 	next.Episode = "two"
 	next.NextProbeAt = now.Add(2 * time.Hour)
-	if ok, err := s.WriteTurnControl(t.Context(), &open, next); err != nil || !ok {
+	if ok, err := WriteTurnControl(t.Context(), s, &open, next); err != nil || !ok {
 		t.Fatalf("update %v %v", ok, err)
 	}
 	if err := s.RescheduleWork(t.Context(), work[0], now.Add(3*time.Hour)); err != nil {
@@ -88,7 +88,7 @@ func TestControlWorkChecksHydratedDeadline(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	now := time.Now()
-	if ok, err := s.WriteTurnControl(t.Context(), nil, TurnControlState{Phase: "closed"}); err != nil || !ok {
+	if ok, err := WriteTurnControl(t.Context(), s, nil, TurnControlState{Phase: "closed"}); err != nil || !ok {
 		t.Fatalf("seed %v %v", ok, err)
 	}
 	work, err := s.DueWork(t.Context(), "control", now)
@@ -126,19 +126,19 @@ func TestInterruptTurnKeepsConcurrentCompletion(t *testing.T) {
 	if err := s.PutGroupRow(core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.OpenTurnContext("probe", "a", "", "web:a", "u", "", &TurnAdmission{AttemptID: "attempt"}); err != nil || !ok {
+	if ok, err := OpenTurnContext(s, "probe", "a", "", "web:a", "u", "", &TurnAdmission{AttemptID: "attempt"}); err != nil || !ok {
 		t.Fatalf("turn %v %v", ok, err)
 	}
-	tc, _, err := s.ReadTurnContext(t.Context(), "probe")
+	tc, _, err := ReadTurnContext(t.Context(), s, "probe")
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &onboardingRace{Store: s.Obj(), fire: func(context.Context) error { return s.SetTurnState("probe", TurnDone) }}
-	ok, err := NewOver(r).InterruptTurn(t.Context(), tc, nil, TurnControlState{Phase: "probe", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID})
+	r := &onboardingRace{Store: s.Obj(), fire: func(context.Context) error { return SetTurnState(s, "probe", TurnDone) }}
+	ok, err := InterruptTurn(t.Context(), NewOver(r), tc, nil, TurnControlState{Phase: "probe", ProbeTurnID: tc.TurnID, ProbeAttemptID: tc.AttemptID})
 	if err != nil || ok {
 		t.Fatalf("stale interruption %v %v", ok, err)
 	}
-	if _, exists, err := s.ReadTurnControl(t.Context()); err != nil || exists {
+	if _, exists, err := ReadTurnControl(t.Context(), s); err != nil || exists {
 		t.Fatalf("completion reopened %v %v", exists, err)
 	}
 }

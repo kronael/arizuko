@@ -54,7 +54,7 @@ func controlAdmission(before, after *TurnControlState) ([]objstore.Check, []objs
 
 func turnControlKey() objstore.Key { return objstore.Key{Partition: OwnerRoutd, Sort: "singleton"} }
 
-func (s *Store) ReadTurnControl(ctx context.Context) (TurnControlState, bool, error) {
+func ReadTurnControl(ctx context.Context, s *Store) (TurnControlState, bool, error) {
 	it, ok, err := s.ItemAt(ctx, TurnControl, turnControlKey())
 	if err != nil || !ok {
 		return TurnControlState{}, ok, err
@@ -98,22 +98,22 @@ func controlWrite(before *TurnControlState, after TurnControlState) objstore.Wri
 			}
 			write.Cond.Where = append(write.Cond.Where, cmp)
 		}
-		write.Remove = missingAttrs(attrs, "folder", "reason", "next_probe_at", "probe_turn_id", "probe_attempt_id", "successor")
+		write.Remove = MissingAttrs(attrs, "folder", "reason", "next_probe_at", "probe_turn_id", "probe_attempt_id", "successor")
 	}
 	return write
 }
 
-func (s *Store) WriteTurnControl(ctx context.Context, before *TurnControlState, after TurnControlState) (bool, error) {
+func WriteTurnControl(ctx context.Context, s *Store, before *TurnControlState, after TurnControlState) (bool, error) {
 	return s.TryWriteEntities(ctx, nil, controlWrite(before, after))
 }
 
 // InterruptTurn fences recovery against the observed turn lifecycle and control.
-func (s *Store) InterruptTurn(ctx context.Context, tc TurnContext, before *TurnControlState, after TurnControlState) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+func InterruptTurn(ctx context.Context, s *Store, tc TurnContext, before *TurnControlState, after TurnControlState) (bool, error) {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
-	entity, it, exists, err := s.findTurn(ctx, key)
+	entity, it, exists, err := findTurn(ctx, s, key)
 	if err != nil || !exists {
 		return false, err
 	}
@@ -136,16 +136,16 @@ type DeferredTurn struct {
 	ControlAfter  *TurnControlState
 }
 
-func (s *Store) SavePendingTurn(ctx context.Context, tc TurnContext, priorCursor string) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+func SavePendingTurn(ctx context.Context, s *Store, tc TurnContext, priorCursor string) (bool, error) {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
-	group, err := groupKey(tc.Folder)
+	group, err := GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
-	chat, err := chatKey(tc.ChatJID)
+	chat, err := ChatKey(tc.ChatJID)
 	if err != nil {
 		return false, err
 	}
@@ -162,7 +162,7 @@ func (s *Store) SavePendingTurn(ctx context.Context, tc TurnContext, priorCursor
 	}
 	attrs := map[string]string{
 		AttrTurnState: TurnPendingRetry, "attempt_id": rand.Text(),
-		attrTurnFolder: tc.Folder, attrTurnChatJID: tc.ChatJID,
+		AttrTurnFolder: tc.Folder, attrTurnChatJID: tc.ChatJID,
 		"input_last": tc.InputLast, "input_keys": string(input),
 		"ambient_keys": string(ambient), "next_attempt_at": core.TS(tc.NextAttemptAt),
 		AttrTurnStartedAt: core.TS(tc.NextAttemptAt),
@@ -184,12 +184,12 @@ func (s *Store) SavePendingTurn(ctx context.Context, tc TurnContext, priorCursor
 		objstore.Write{Op: objstore.Update, Entity: Chats, Key: chat, Attrs: map[string]string{AttrChatAgentCursor: max(priorCursor, tc.InputLast)}, Cond: objstore.Cond{Where: []objstore.Cmp{cursor}}})
 }
 
-func (s *Store) RecordControlledProviderFailure(ctx context.Context, tc TurnContext, controlBefore, controlAfter *TurnControlState) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+func RecordControlledProviderFailure(ctx context.Context, s *Store, tc TurnContext, controlBefore, controlAfter *TurnControlState) (bool, error) {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
-	group, err := groupKey(tc.Folder)
+	group, err := GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -213,19 +213,19 @@ func (s *Store) RecordControlledProviderFailure(ctx context.Context, tc TurnCont
 			Attrs: attrs, Remove: remove,
 			Cond: objstore.Cond{Where: []objstore.Cmp{
 				{Attr: AttrTurnState, Op: objstore.Eq, Value: TurnRunning},
-				{Attr: attrTurnRunReturned, Op: objstore.Absent},
-				{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
+				{Attr: AttrTurnRunReturned, Op: objstore.Absent},
+				{Attr: AttrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 				{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID}, marker,
 			}},
 		})
 }
 
-func (s *Store) FinishControlledTurn(ctx context.Context, tc TurnContext, before, after *TurnControlState) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+func FinishControlledTurn(ctx context.Context, s *Store, tc TurnContext, before, after *TurnControlState) (bool, error) {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
-	group, err := groupKey(tc.Folder)
+	group, err := GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -234,7 +234,7 @@ func (s *Store) FinishControlledTurn(ctx context.Context, tc TurnContext, before
 	}
 	checks, writes := controlAdmission(before, after)
 	checks = append(checks, objstore.Check{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}})
-	attrs := map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: FlagSet}
+	attrs := map[string]string{AttrTurnState: TurnDone, AttrTurnRunReturned: FlagSet}
 	if tc.FailureCause != "" {
 		attrs["failure_cause"] = tc.FailureCause
 		attrs["status_owed"] = "final"
@@ -246,24 +246,24 @@ func (s *Store) FinishControlledTurn(ctx context.Context, tc TurnContext, before
 		Attrs:  attrs,
 		Remove: []string{"next_attempt_at"}, Cond: objstore.Cond{Where: []objstore.Cmp{
 			{Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State},
-			{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
+			{Attr: AttrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID},
 		}}}
 	if tc.State == TurnDone {
-		write.Cond.Where = append(write.Cond.Where, objstore.Cmp{Attr: attrTurnRunReturned, Op: objstore.Absent})
+		write.Cond.Where = append(write.Cond.Where, objstore.Cmp{Attr: AttrTurnRunReturned, Op: objstore.Absent})
 	}
-	return s.writeTurn(ctx, checks, writes, write)
+	return writeTurn(ctx, s, checks, writes, write)
 }
 
-func (s *Store) DeferredTurns(ctx context.Context, now time.Time) ([]TurnContext, error) {
-	turns, err := s.liveTurns(ctx, func(tc TurnContext) bool {
+func DeferredTurns(ctx context.Context, s *Store, now time.Time) ([]TurnContext, error) {
+	turns, err := liveTurns(ctx, s, func(tc TurnContext) bool {
 		return tc.State == TurnPendingRetry && !tc.NextAttemptAt.IsZero() && !tc.NextAttemptAt.After(now)
 	})
 	slices.SortStableFunc(turns, func(a, b TurnContext) int { return a.NextAttemptAt.Compare(b.NextAttemptAt) })
 	return turns, err
 }
 
-func (s *Store) DeferredMessages(ctx context.Context, keys []objstore.Key) ([]core.Message, error) {
+func DeferredMessages(ctx context.Context, s *Store, keys []objstore.Key) ([]core.Message, error) {
 	messages := make([]core.Message, 0, len(keys))
 	for _, key := range keys {
 		item, ok, err := s.ItemAt(ctx, Messages, key)
@@ -278,17 +278,17 @@ func (s *Store) DeferredMessages(ctx context.Context, keys []objstore.Key) ([]co
 	return messages, nil
 }
 
-func (s *Store) DeferTurn(ctx context.Context, d DeferredTurn) (bool, error) {
+func DeferTurn(ctx context.Context, s *Store, d DeferredTurn) (bool, error) {
 	tc := d.Turn
-	key, err := turnKey(tc.TurnID)
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
-	group, err := groupKey(tc.Folder)
+	group, err := GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
-	chat, err := chatKey(tc.ChatJID)
+	chat, err := ChatKey(tc.ChatJID)
 	if err != nil {
 		return false, err
 	}
@@ -319,7 +319,7 @@ func (s *Store) DeferTurn(ctx context.Context, d DeferredTurn) (bool, error) {
 		}, Cond: objstore.Cond{Where: []objstore.Cmp{
 			{Attr: AttrTurnState, Op: objstore.Eq, Value: TurnRunning},
 			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID},
-			{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
+			{Attr: AttrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			{Attr: attrTurnChatJID, Op: objstore.Eq, Value: tc.ChatJID},
 			count,
 		}}},
@@ -336,17 +336,17 @@ func (s *Store) DeferTurn(ctx context.Context, d DeferredTurn) (bool, error) {
 	return s.TryWriteEntities(ctx, []objstore.Check{{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}}}, writes...)
 }
 
-func (s *Store) ClaimDeferredTurn(ctx context.Context, tc TurnContext, attemptID string, now time.Time) (bool, error) {
-	return s.claimDeferredTurn(ctx, tc, &TurnAdmission{AttemptID: attemptID}, now, nil, nil)
+func ClaimDeferredTurn(ctx context.Context, s *Store, tc TurnContext, attemptID string, now time.Time) (bool, error) {
+	return claimDeferredTurn(ctx, s, tc, &TurnAdmission{AttemptID: attemptID}, now, nil, nil)
 }
 
-func (s *Store) RequeueDeferredTurn(ctx context.Context, tc TurnContext, due time.Time) (bool, error) {
-	return s.requeueTurn(ctx, tc, due, nil)
+func RequeueDeferredTurn(ctx context.Context, s *Store, tc TurnContext, due time.Time) (bool, error) {
+	return requeueTurn(ctx, s, tc, due, nil)
 }
 
 // RetryNow makes the breaker, tc, or both due at now in one guarded batch. A
 // nil control leaves the breaker as it is; a nil tc requeues no turn.
-func (s *Store) RetryNow(ctx context.Context, control *TurnControlState, tc *TurnContext, now time.Time) (bool, error) {
+func RetryNow(ctx context.Context, s *Store, control *TurnControlState, tc *TurnContext, now time.Time) (bool, error) {
 	var writes []objstore.Write
 	if control != nil {
 		due := *control
@@ -356,22 +356,22 @@ func (s *Store) RetryNow(ctx context.Context, control *TurnControlState, tc *Tur
 	if tc == nil {
 		return s.TryWriteEntities(ctx, nil, writes...)
 	}
-	return s.requeueTurn(ctx, *tc, now, writes)
+	return requeueTurn(ctx, s, *tc, now, writes)
 }
 
-func (s *Store) requeueTurn(ctx context.Context, tc TurnContext, due time.Time, others []objstore.Write) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+func requeueTurn(ctx context.Context, s *Store, tc TurnContext, due time.Time, others []objstore.Write) (bool, error) {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
-	group, err := groupKey(tc.Folder)
+	group, err := GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
 	where := []objstore.Cmp{
 		AttrIs(objstore.IndexRevision, tc.Revision),
 		AttrIs("attempt_id", tc.AttemptID),
-		AttrIs(attrTurnFolder, tc.Folder),
+		AttrIs(AttrTurnFolder, tc.Folder),
 	}
 	if tc.State == TurnPendingRetry {
 		where = append(where, AttrIs("next_attempt_at", core.TS(tc.NextAttemptAt)))
@@ -384,31 +384,31 @@ func (s *Store) requeueTurn(ctx context.Context, tc TurnContext, due time.Time, 
 	})...)
 }
 
-func (s *Store) ClaimControlledTurn(ctx context.Context, tc TurnContext,
+func ClaimControlledTurn(ctx context.Context, s *Store, tc TurnContext,
 	admission *TurnAdmission, now time.Time) (bool, error) {
 	if admission == nil {
 		return false, fmt.Errorf("claim turn %s: missing admission", tc.TurnID)
 	}
 	checks, writes := controlAdmission(admission.ControlBefore, admission.ControlAfter)
-	return s.claimDeferredTurn(ctx, tc, admission, now, checks, writes)
+	return claimDeferredTurn(ctx, s, tc, admission, now, checks, writes)
 }
 
-func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
+func claimDeferredTurn(ctx context.Context, s *Store, tc TurnContext,
 	admission *TurnAdmission, now time.Time, checks []objstore.Check, writes []objstore.Write) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
 	if admission == nil || admission.AttemptID == "" || tc.AttemptID == "" || tc.State != TurnPendingRetry {
 		return false, fmt.Errorf("claim turn %s: invalid binding", tc.TurnID)
 	}
-	group, err := groupKey(tc.Folder)
+	group, err := GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
 	checks = append(checks, objstore.Check{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}})
 	if tc.InputLast != "" {
-		chat, err := chatKey(tc.ChatJID)
+		chat, err := ChatKey(tc.ChatJID)
 		if err != nil {
 			return false, err
 		}
@@ -430,10 +430,10 @@ func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
 	}
 	update := objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key,
 		Attrs:  map[string]string{AttrTurnState: TurnRunning, "attempt_id": admission.AttemptID, AttrTurnStartedAt: core.TS(now)},
-		Remove: []string{attrTurnRunReturned, attrTurnRunID, "next_attempt_at"},
+		Remove: []string{AttrTurnRunReturned, attrTurnRunID, "next_attempt_at"},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
 			AttrIs(objstore.IndexRevision, tc.Revision),
-			{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
+			{Attr: AttrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID},
 			AttrIs("next_attempt_at", core.TS(tc.NextAttemptAt)),
 			{Attr: "next_attempt_at", Op: objstore.Le, Value: core.TS(now)},
@@ -445,12 +445,12 @@ func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
 }
 
 // OwedTurnStatuses includes completed turns whose lifecycle status still needs publication.
-func (s *Store) OwedTurnStatuses(ctx context.Context) ([]TurnContext, error) {
-	return s.liveTurns(ctx, func(tc TurnContext) bool { return tc.StatusOwed != "" })
+func OwedTurnStatuses(ctx context.Context, s *Store) ([]TurnContext, error) {
+	return liveTurns(ctx, s, func(tc TurnContext) bool { return tc.StatusOwed != "" })
 }
 
-func (s *Store) AcknowledgeTurnStatus(ctx context.Context, tc TurnContext) error {
-	key, err := turnKey(tc.TurnID)
+func AcknowledgeTurnStatus(ctx context.Context, s *Store, tc TurnContext) error {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return err
 	}
@@ -463,31 +463,24 @@ func (s *Store) AcknowledgeTurnStatus(ctx context.Context, tc TurnContext) error
 		attempt.Op = objstore.Absent
 	}
 
-	_, err = s.writeTurn(ctx, nil, nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Remove: []string{"status_owed"}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
-		attempt, {Attr: "status_owed", Op: objstore.Eq, Value: tc.StatusOwed}, {Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State}, count,
-	}}})
+	_, err = writeTurn(ctx, s, nil, nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Remove: []string{"status_owed"}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{attempt, {Attr: "status_owed", Op: objstore.Eq, Value: tc.StatusOwed}, {Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State}, count}}})
 	return err
 }
 
-func (s *Store) RecordControlledStatus(ctx context.Context, tc TurnContext, before *TurnControlState, after TurnControlState) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+func RecordControlledStatus(ctx context.Context, s *Store, tc TurnContext, before *TurnControlState, after TurnControlState) (bool, error) {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
-	group, err := groupKey(tc.Folder)
+	group, err := GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
-	return s.writeTurn(ctx, []objstore.Check{{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}}},
-		[]objstore.Write{controlWrite(before, after)},
-		objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: map[string]string{"status_owed": "final", "failure_cause": tc.FailureCause}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
-			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID}, {Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State},
-		}}},
-	)
+	return writeTurn(ctx, s, []objstore.Check{{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}}}, []objstore.Write{controlWrite(before, after)}, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: map[string]string{"status_owed": "final", "failure_cause": tc.FailureCause}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID}, {Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State}}}})
 }
 
-func (s *Store) FinishTurnStatus(ctx context.Context, tc TurnContext) (bool, error) {
-	key, err := turnKey(tc.TurnID)
+func FinishTurnStatus(ctx context.Context, s *Store, tc TurnContext) (bool, error) {
+	key, err := TurnKey(tc.TurnID)
 	if err != nil {
 		return false, err
 	}
@@ -503,8 +496,5 @@ func (s *Store) FinishTurnStatus(ctx context.Context, tc TurnContext) (bool, err
 	if tc.AttemptID == "" {
 		attempt.Op = objstore.Absent
 	}
-	return s.writeTurn(ctx, nil, nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key,
-		Attrs: map[string]string{AttrTurnState: TurnDone, "status_owed": phase}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
-			{Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State}, attempt, owed,
-		}}})
+	return writeTurn(ctx, s, nil, nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: map[string]string{AttrTurnState: TurnDone, "status_owed": phase}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{{Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State}, attempt, owed}}})
 }

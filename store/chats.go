@@ -44,13 +44,13 @@ const (
 	AttrChatAgentCursor = "agent_cursor"
 	AttrChatStickyGroup = "sticky_group"
 	AttrChatStickyTopic = "sticky_topic"
-	attrChatInputFirst  = "input_first"
-	attrChatInputLast   = "input_last"
+	AttrChatInputFirst  = "input_first"
+	AttrChatInputLast   = "input_last"
 )
 
 const FlagSet = "1"
 
-func chatKey(jid string) (objstore.Key, error) {
+func ChatKey(jid string) (objstore.Key, error) {
 	if jid == "" {
 		return objstore.Key{}, fmt.Errorf("chat row carries no jid, which is its coordinate")
 	}
@@ -58,7 +58,7 @@ func chatKey(jid string) (objstore.Key, error) {
 }
 
 func (s *Store) ChatItem(ctx context.Context, jid string) (objstore.Item, bool, error) {
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
@@ -91,7 +91,7 @@ func (s *Store) SetAgentCursor(jid, cursor string) error {
 	if err := requireMessageCursor(cursor); err != nil {
 		return fmt.Errorf("set the agent cursor of %s: %w", jid, err)
 	}
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
@@ -108,7 +108,7 @@ func (s *Store) AdvanceAgentCursor(jid, cursor string) error {
 	if err := requireMessageCursor(cursor); err != nil {
 		return err
 	}
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
@@ -132,10 +132,10 @@ func (s *Store) InputCursorsBefore(ctx context.Context, before string) (map[stri
 	out := map[string]string{}
 	for _, it := range items {
 		cursor := it.Attrs[AttrChatAgentCursor]
-		if it.Attrs[attrChatInputLast] <= cursor {
+		if it.Attrs[AttrChatInputLast] <= cursor {
 			continue
 		}
-		if max(it.Attrs[attrChatInputFirst], cursor) <= before {
+		if max(it.Attrs[AttrChatInputFirst], cursor) <= before {
 			out[it.Key.Sort] = cursor
 		}
 	}
@@ -146,7 +146,7 @@ func (s *Store) InputCursorsBefore(ctx context.Context, before string) (map[stri
 // surfaces in inspection; it does not block a re-feed, because the cursor
 // advancing past the failed batch is the starvation guard.
 func (s *Store) MarkChatErrored(jid string) error {
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
@@ -164,7 +164,7 @@ func (s *Store) MarkChatErrored(jid string) error {
 // path also takes. Without a clearer the flag is monotonic for the life of the
 // instance (BUGS L304).
 func (s *Store) ClearChatErrored(jid string) error {
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
@@ -196,7 +196,7 @@ func (s *Store) ErroredChatJIDs() ([]string, error) {
 // SetChatIsGroup records whether a chat is multi-party. False REMOVES the
 // attribute rather than writing "0".
 func (s *Store) SetChatIsGroup(jid string, isGroup bool) error {
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
@@ -242,7 +242,7 @@ func (s *Store) ChatThreadReplies(jid string) (bool, error) {
 
 // SetChatThreadRepliesInto buffers a preference or clears it to use the default.
 func (s *Store) SetChatThreadRepliesInto(ws *WriteSet, jid string, on *bool) error {
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
@@ -280,7 +280,7 @@ func (s *Store) SetStickyTopic(jid, topic string) error {
 }
 
 func (s *Store) setChatPin(jid, attr, value string) error {
-	key, err := chatKey(jid)
+	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
@@ -333,7 +333,7 @@ func (s *Store) DeriveAgentCursors(ctx context.Context, touched map[string]bool)
 		if newest == "" {
 			continue
 		}
-		key, err := chatKey(jid)
+		key, err := ChatKey(jid)
 		if err != nil {
 			failed = append(failed, fmt.Sprintf("%s (%v)", jid, err))
 			continue

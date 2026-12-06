@@ -35,7 +35,7 @@ func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 			t.Fatal(err)
 		}
 		threadTurn(t, db, tc.turn, "demo", tc.jid, "trigger")
-		turn, _ := db.TurnContextOf(tc.turn)
+		turn, _ := store.TurnContextOf(db.Store, tc.turn)
 		place, err := placeTurnDelivery(db, turn, tc.jid, "", true)
 		if err != nil {
 			t.Fatal(err)
@@ -57,7 +57,7 @@ func (s chatQueryFailure) Query(ctx context.Context, q objstore.Query) ([]objsto
 
 func TestChatThreadRepliesReadFailureAndExistingTopic(t *testing.T) {
 	db, srv := newProgressTurn(t, &recDeliverer{canThread: true}, "")
-	tc, _ := db.TurnContextOf("t1")
+	tc, _ := store.TurnContextOf(db.Store, "t1")
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: progressJID}, Attrs: map[string]string{"thread_replies": "invalid"}}); err != nil {
 		t.Fatal(err)
 	}

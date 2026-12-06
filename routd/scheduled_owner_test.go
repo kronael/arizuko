@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 const nemoChat = "telegram:group/5229089286"
@@ -83,14 +84,14 @@ func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t-1", "a/b", "", "a/b", core.ScheduledSender, nemoChat, nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t-1", "a/b", "", "a/b", core.ScheduledSender, nemoChat, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutMessage(core.Message{ID: "out-1", ChatJID: nemoChat, Sender: "a/b", Content: "done",
 		Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true, TurnID: "t-1"}); err != nil {
 		t.Fatal(err)
 	}
-	tc, _ := db.TurnContextOf("t-1")
+	tc, _ := store.TurnContextOf(db.Store, "t-1")
 	delivered, err := srv.turnDelivered(tc)
 	if err != nil || !delivered {
 		t.Fatalf("turnDelivered = %v, %v; the reply sits in %s", delivered, err, nemoChat)
@@ -116,14 +117,14 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 			if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.OpenTurnContext("t-1", "a/b", "th1", parent, "u1", "", nil); err != nil {
+			if _, err := store.OpenTurnContext(db.Store, "t-1", "a/b", "th1", parent, "u1", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			if err := db.PutMessage(core.Message{ID: "out-1", ChatJID: test.replyJID, Sender: "a/b", Content: "hi",
 				Timestamp: time.Now().UTC(), BotMsg: true, FromMe: true, TurnID: "t-1"}); err != nil {
 				t.Fatal(err)
 			}
-			tc, _ := db.TurnContextOf("t-1")
+			tc, _ := store.TurnContextOf(db.Store, "t-1")
 			if got, err := srv.turnDelivered(tc); err != nil || got != test.want {
 				t.Fatalf("turnDelivered = %v, %v; want %v", got, err, test.want)
 			}

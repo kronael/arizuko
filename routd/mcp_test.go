@@ -24,7 +24,7 @@ func TestBuildRoutdFnsSendReply(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t1", "demo", "", "tg:42", "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "tg:42", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

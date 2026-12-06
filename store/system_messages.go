@@ -73,7 +73,7 @@ func sysMsgKey(folder, at string) (objstore.Key, error) {
 			"a position is %d; the folder's queue is read in position order, so a short one "+
 			"sorts into the wrong place instead of failing (BUGS L97)", at, len(at), SysStampWidth)
 	}
-	return routdKey("system message", "folder,at", folder, at)
+	return RoutdKey("system message", "folder,at", folder, at)
 }
 
 // SysMsgFolder reads the folder out of one item's coordinate. Exported because

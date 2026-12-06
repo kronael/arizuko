@@ -237,7 +237,7 @@ func TestServerWiresDelivererViaRegistry(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	db.OpenTurnContext("t1", "demo", "", "slack:T1/C/U", "u1", "", nil)
+	store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T1/C/U", "u1", "", nil)
 	srv.replyForTest(t, "t1", "slack:T1/C/U", "answer")
 	if a.count() != 1 {
 		t.Fatalf("adapter delivered=%d want 1", a.count())

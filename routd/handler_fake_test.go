@@ -109,11 +109,11 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if len(sends) != 1 || sends[0].jid != "web:demo" || !strings.Contains(sends[0].text, "fake: ") || !strings.Contains(sends[0].text, "question") {
 		t.Fatalf("replies = %+v", sends)
 	}
-	info, err := db.GetTurnResult("demo", "fake-turn")
+	info, err := store.GetTurnResult(db.Store, "demo", "fake-turn")
 	if err != nil || info.Status != "success" {
 		t.Fatalf("turn result %+v, %v, want success", info, err)
 	}
-	tc, _ := db.TurnContextOf("fake-turn")
+	tc, _ := store.TurnContextOf(db.Store, "fake-turn")
 	if tc.State != store.TurnDone || tc.RetryCount != 0 {
 		t.Fatalf("turn = %+v", tc)
 	}

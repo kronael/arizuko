@@ -147,7 +147,7 @@ func TestServeTurnMCP_OperatorDenyBlocksTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})
-	if _, err := db.OpenTurnContext("t1", folder, "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", folder, "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	addACL(t, db, "folder:"+folder, "mcp:reply", "**", "deny")
@@ -184,7 +184,7 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})
-	if _, err := db.OpenTurnContext("t1", folder, "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", folder, "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if holdsAction(db, folder, "mcp:send") {

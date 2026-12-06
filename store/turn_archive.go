@@ -21,7 +21,7 @@ import (
 const retryRounds = 8
 
 func isFinished(attrs map[string]string) bool {
-	_, returned := attrs[attrTurnRunReturned]
+	_, returned := attrs[AttrTurnRunReturned]
 	return isSettled(attrs) && (returned || attrs[AttrTurnState] == TurnExpired)
 }
 
@@ -38,7 +38,7 @@ func moveWrites(from, to string, key objstore.Key, cond objstore.Cond, attrs map
 	}
 }
 
-func (s *Store) findTurn(ctx context.Context, key objstore.Key) (string, objstore.Item, bool, error) {
+func findTurn(ctx context.Context, s *Store, key objstore.Key) (string, objstore.Item, bool, error) {
 	for _, entity := range []string{TurnContexts, TurnArchive} {
 		it, ok, err := s.ItemAt(ctx, entity, key)
 		if err != nil || ok {
@@ -48,10 +48,10 @@ func (s *Store) findTurn(ctx context.Context, key objstore.Key) (string, objstor
 	return "", objstore.Item{}, false, nil
 }
 
-func (s *Store) writeTurn(ctx context.Context, checks []objstore.Check, others []objstore.Write,
+func writeTurn(ctx context.Context, s *Store, checks []objstore.Check, others []objstore.Write,
 	w objstore.Write) (bool, error) {
 	for range retryRounds {
-		from, it, ok, err := s.findTurn(ctx, w.Key)
+		from, it, ok, err := findTurn(ctx, s, w.Key)
 		if err != nil {
 			return false, err
 		}
@@ -90,21 +90,21 @@ func (s *Store) writeTurn(ctx context.Context, checks []objstore.Check, others [
 	return false, fmt.Errorf("write turn %s: the turn changed during %d writes", w.Key.Sort, retryRounds)
 }
 
-func (s *Store) turnItem(ctx context.Context, turnID string) (objstore.Item, bool, error) {
-	key, err := turnKey(turnID)
+func turnItem(ctx context.Context, s *Store, turnID string) (objstore.Item, bool, error) {
+	key, err := TurnKey(turnID)
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
-	_, it, ok, err := s.findTurn(ctx, key)
+	_, it, ok, err := findTurn(ctx, s, key)
 	return it, ok, err
 }
 
-func (s *Store) archivedTurnsSince(ctx context.Context, since string) ([]objstore.Item, error) {
+func archivedTurnsSince(ctx context.Context, s *Store, since string) ([]objstore.Item, error) {
 	return objstore.IndexItems(ctx, s.Obj(), TurnArchive+"/started",
 		objstore.KeyPredicate{Op: objstore.GeKey, Value: since}, 0)
 }
 
-func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, error) {
+func RetireFolderTurns(ctx context.Context, s *Store, folder string) (int, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: TurnContexts, Partition: OwnerRoutd})
 	if err != nil {
 		return 0, err
@@ -121,7 +121,7 @@ func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, erro
 			}
 			where := []objstore.Cmp{
 				{Attr: AttrTurnState, Op: objstore.Eq, Value: item.Attrs[AttrTurnState]},
-				{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
+				{Attr: AttrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			}
 			for attr, value := range map[string]string{"attempt_id": tc.AttemptID, "input_last": tc.InputLast} {
 				cmp := objstore.Cmp{Attr: attr, Op: objstore.Eq, Value: value}
@@ -132,11 +132,11 @@ func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, erro
 			}
 			writes := []objstore.Write{{
 				Op: objstore.Update, Entity: TurnContexts, Key: item.Key,
-				Attrs: map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: FlagSet},
+				Attrs: map[string]string{AttrTurnState: TurnDone, AttrTurnRunReturned: FlagSet},
 				Cond:  objstore.Cond{Where: where},
 			}}
 			if tc.InputLast != "" {
-				key, err := chatKey(tc.ChatJID)
+				key, err := ChatKey(tc.ChatJID)
 				if err != nil {
 					return 0, err
 				}
@@ -158,7 +158,7 @@ func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, erro
 						Cond:  objstore.Cond{Where: []objstore.Cmp{cmp}}})
 				}
 			}
-			retired, err := s.writeTurn(ctx, nil, writes[1:], writes[0])
+			retired, err := writeTurn(ctx, s, nil, writes[1:], writes[0])
 			if err != nil {
 				return 0, err
 			}

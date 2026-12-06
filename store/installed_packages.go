@@ -41,7 +41,7 @@ func InstalledPackageKey(folder, name string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("installed package in %q carries no name, "+
 			"which is half its coordinate", folder)
 	}
-	return routdKey("installed package", "folder,name", folder, name)
+	return RoutdKey("installed package", "folder,name", folder, name)
 }
 
 // InstalledPackageCoord splits one item's key back into (folder, name). A key

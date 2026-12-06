@@ -27,10 +27,10 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "demo"}})
 			const jid = "telegram:555"
-			if _, err := db.OpenTurnContext("turn", "demo", "", jid, "human", "", nil); err != nil {
+			if _, err := store.OpenTurnContext(db.Store, "turn", "demo", "", jid, "human", "", nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := db.SetTurnAddressed("turn", true); err != nil {
+			if err := store.SetTurnAddressed(db.Store, "turn", true); err != nil {
 				t.Fatal(err)
 			}
 			var requests []chanlib.SendRequest

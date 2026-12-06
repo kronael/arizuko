@@ -100,20 +100,20 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Two chats with running turns; one with a terminal turn (must NOT re-feed).
-	if _, err := db.OpenTurnContext("t1", "demo", "", "tg:100", "u", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "tg:100", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t2", "demo", "", "discord:200", "u", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t2", "demo", "", "discord:200", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t3", "demo", "", "tg:300", "u", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t3", "demo", "", "tg:300", "u", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	// t3 reached a terminal state and its cursor passed the input.
-	if _, err := db.RecordTurnResult("demo", "t3", "s", "success", "", store.TurnUsage{}); err != nil {
+	if _, err := store.RecordTurnResult(db.Store, "demo", "t3", "s", "success", "", store.TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetTurnState("t3", "done"); err != nil {
+	if err := store.SetTurnState(db.Store, "t3", "done"); err != nil {
 		t.Fatal(err)
 	}
 	for i, jid := range []string{"tg:100", "discord:200", "tg:300"} {

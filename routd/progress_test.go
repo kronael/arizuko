@@ -46,10 +46,10 @@ func newProgressTurn(t *testing.T, dl *recDeliverer, returnTo string) (*DB, *Ser
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if _, err := db.OpenTurnContext("t1", "demo", "", progressJID, "u1", returnTo, nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", progressJID, "u1", returnTo, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetTurnAddressed("t1", true); err != nil {
+	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 	return db, srv
@@ -58,7 +58,7 @@ func newProgressTurn(t *testing.T, dl *recDeliverer, returnTo string) (*DB, *Ser
 func TestProgress_UnaddressedTurnDoesNotPublish(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if err := db.SetTurnAddressed("t1", false); err != nil {
+	if err := store.SetTurnAddressed(db.Store, "t1", false); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
@@ -167,10 +167,10 @@ func TestProgress_HardEditErrorSurfaces(t *testing.T) {
 func TestProgress_ThreadContextReachesUpdatesAndCompletion(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if _, err := db.OpenTurnContext("threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetTurnAddressed("threaded", true); err != nil {
+	if err := store.SetTurnAddressed(db.Store, "threaded", true); err != nil {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"first", "second"} {
@@ -373,7 +373,7 @@ func TestProgress_EndDeletesTheLine(t *testing.T) {
 	if rows := statusRows(t, db, progressJID); rows[0].Content != "✓ working" {
 		t.Fatalf("row after the delete = %q, want %q", rows[0].Content, "✓ working")
 	}
-	if tc, _ := db.TurnContextOf("t1"); tc.State != store.TurnDone {
+	if tc, _ := store.TurnContextOf(db.Store, "t1"); tc.State != store.TurnDone {
 		t.Fatalf("turn state = %q, want done", tc.State)
 	}
 	if len(dl.typings) != 1 || dl.typings[0] != (typingEvent{progressJID, "", false}) {
@@ -426,7 +426,7 @@ func TestProgress_ClosedEndOnlyMarksTheTurnDone(t *testing.T) {
 	if len(dl.deletes) != 0 || len(dl.typings) != 0 {
 		t.Fatalf("a turn closed under its run ended the run's progress: deletes=%+v typings=%+v", dl.deletes, dl.typings)
 	}
-	if tc, _ := db.TurnContextOf("t1"); tc.State != store.TurnDone {
+	if tc, _ := store.TurnContextOf(db.Store, "t1"); tc.State != store.TurnDone {
 		t.Fatalf("turn state = %q, want done", tc.State)
 	}
 }
@@ -442,7 +442,7 @@ func TestProgress_FailedDeleteStillFinishesTheTurn(t *testing.T) {
 	dl.deleteErr = errSend
 
 	finishTurn(db, dl, "t1", endDone)
-	if tc, _ := db.TurnContextOf("t1"); tc.State != store.TurnDone {
+	if tc, _ := store.TurnContextOf(db.Store, "t1"); tc.State != store.TurnDone {
 		t.Fatalf("a failed delete left the turn %q, want done", tc.State)
 	}
 	if rows := statusRows(t, db, progressJID); rows[0].StatusPhase != "cleared" {
@@ -483,7 +483,7 @@ func (r *reportingRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv
 	}
 	switch r.mode {
 	case "ok":
-		_, _ = r.srv.db.RecordTurnResult(string(req.Folder), req.TurnID, "s", "success", "", store.TurnUsage{})
+		_, _ = store.RecordTurnResult(r.srv.db.Store, string(req.Folder), req.TurnID, "s", "success", "", store.TurnUsage{})
 		return runedv1.RunOutcome{RunID: "run-r", Outcome: runedv1.OutcomeOK}, nil
 	case "error":
 		return runedv1.RunOutcome{RunID: "run-r", Outcome: runedv1.OutcomeError, Error: "boom", Terminal: true}, nil
@@ -538,10 +538,10 @@ func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := &recDeliverer{}
-	if _, err := db.OpenTurnContext("t1", "demo", "", progressJID, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetTurnAddressed("t1", true); err != nil {
+	if err := store.SetTurnAddressed(db.Store, "t1", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := NewServer(db, nil, before, nil, 0, "").mcpSubmitStatus("t1", "working"); err != nil {
@@ -619,10 +619,10 @@ func TestFinishTurn_IsTheOnlyDoneWriter(t *testing.T) {
 func TestProgress_EndDeleteCarriesTheStatusThread(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if _, err := db.OpenTurnContext("threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetTurnAddressed("threaded", true); err != nil {
+	if err := store.SetTurnAddressed(db.Store, "threaded", true); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.mcpSubmitStatus("threaded", "working"); err != nil {

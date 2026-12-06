@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -22,7 +23,7 @@ import (
 // an explicit delivery. It replaces the retired prose-output callback.
 func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 	t.Helper()
-	tc, ok := s.db.TurnContextOf(turnID)
+	tc, ok := store.TurnContextOf(s.db.Store, turnID)
 	if !ok {
 		t.Fatalf("missing turn %s", turnID)
 	}
@@ -54,7 +55,7 @@ func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
 	// so seed a route (mirrors the other routd tests) and use a slack jid.
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -160,7 +161,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 

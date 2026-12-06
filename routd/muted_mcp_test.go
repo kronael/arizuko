@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -19,7 +20,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	if _, err := db.OpenTurnContext("t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	deliver := &muteDeliverer{recDeliverer: &recDeliverer{pid: "pid"}}
@@ -108,7 +109,7 @@ func TestMutedCreationPaths(t *testing.T) {
 	d := &muteDeliverer{recDeliverer: &recDeliverer{pid: "pid"}}
 	s := NewServer(db, nil, d, nil, 0, "")
 	s.SetDisabledGroups([]string{"DeMo"})
-	if _, err := db.OpenTurnContext("t", "demo", "", "slack:foreign", "existing", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t", "demo", "", "slack:foreign", "existing", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	f := s.buildRoutdFns(turnMCP{folder: "demo", turnID: "t"})

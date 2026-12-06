@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // Message actions (audit/README.md) mutate an already-delivered platform message and
@@ -64,7 +65,7 @@ func socialSrv(t *testing.T) (*DB, *recDeliverer, *Server) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t1", "demo", "", "slack:T/C/U", "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	return db, dl, srv

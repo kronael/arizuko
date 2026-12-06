@@ -154,7 +154,7 @@ func (r *attachmentOwnerRace) Query(ctx context.Context, q objstore.Query) ([]ob
 		r.fired = true
 		admission := &store.TurnAdmission{InputLast: store.MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
 		var ok bool
-		ok, r.err = r.owner.OpenTurnContext("turn", "demo", "", r.message.ChatJID, r.message.Sender, "", admission)
+		ok, r.err = store.OpenTurnContext(r.owner, "turn", "demo", "", r.message.ChatJID, r.message.Sender, "", admission)
 		if r.err == nil && !ok {
 			r.err = fmt.Errorf("turn acquisition refused")
 		}

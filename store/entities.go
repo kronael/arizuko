@@ -139,10 +139,10 @@ const (
 // measurement, is the guarantee.
 const KeySep = "\x1f"
 
-// routdKey joins values into one routd coordinate. A value carrying KeySep is
+// RoutdKey joins values into one routd coordinate. A value carrying KeySep is
 // REFUSED: two items would address one coordinate. fields names the values,
 // comma-separated, for the error.
-func routdKey(what, fields string, values ...string) (objstore.Key, error) {
+func RoutdKey(what, fields string, values ...string) (objstore.Key, error) {
 	for i, v := range values {
 		if strings.Contains(v, KeySep) {
 			return objstore.Key{}, fmt.Errorf("%s carries %s=%q, and that byte separates "+

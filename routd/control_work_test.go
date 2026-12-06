@@ -16,7 +16,7 @@ func TestControlWorkReadsOnlyDueState(t *testing.T) {
 	now := time.Now()
 	l.q.now = func() time.Time { return now }
 	open := store.TurnControlState{Phase: "open", Episode: "test", NextProbeAt: now.Add(time.Hour)}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, open); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, open); err != nil || !ok {
 		t.Fatalf("seed %v %v", ok, err)
 	}
 	l.q.tick(l)
@@ -47,7 +47,7 @@ func archivedProbe(t *testing.T, db *DB) store.TurnControlState {
 		t.Fatal(err)
 	}
 	state := store.TurnControlState{Phase: "probe", Episode: "one", ProbeTurnID: "probe", ProbeAttemptID: "attempt", NextProbeAt: time.Now().Add(time.Hour)}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, state); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, state); err != nil || !ok {
 		t.Fatalf("probe %v %v", ok, err)
 	}
 	return state
@@ -56,12 +56,12 @@ func TestControlWorkDoesNotReopenCompletedProbe(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	probe := archivedProbe(t, db)
 	db.setRaw(&controlReadRace{Store: db.raw(), hook: func() {
-		if ok, err := db.WriteTurnControl(t.Context(), &probe, store.TurnControlState{Phase: "closed", Episode: probe.Episode}); err != nil || !ok {
+		if ok, err := store.WriteTurnControl(t.Context(), db.Store, &probe, store.TurnControlState{Phase: "closed", Episode: probe.Episode}); err != nil || !ok {
 			t.Fatalf("close %v %v", ok, err)
 		}
 	}})
 	_ = l.q.recover(l, false)
-	state, _, err := db.ReadTurnControl(t.Context())
+	state, _, err := store.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || state.Phase != "closed" || p.stops != 0 {
 		t.Fatalf("completed probe reopened: %+v stops=%d err=%v", state, p.stops, err)
 	}
@@ -88,14 +88,14 @@ func TestControlWorkRetriesArchivedProbe(t *testing.T) {
 	if err := l.q.recover(l, false); err == nil {
 		t.Fatal("expected rearm failure")
 	}
-	state, _, _ := db.ReadTurnControl(t.Context())
+	state, _, _ := store.ReadTurnControl(t.Context(), db.Store)
 	if state.Phase != "probe" {
 		t.Fatalf("lost failed recovery %+v", state)
 	}
 	if err := l.q.recover(l, false); err != nil {
 		t.Fatal(err)
 	}
-	state, _, _ = db.ReadTurnControl(t.Context())
+	state, _, _ = store.ReadTurnControl(t.Context(), db.Store)
 	if state.Phase != "open" || p.stops != 2 {
 		t.Fatalf("archived retry %+v stops=%d", state, p.stops)
 	}
@@ -132,7 +132,7 @@ func TestControlWakeRetainsInFlightCandidate(t *testing.T) {
 	l.q.shuttingDown = false
 	defer l.StopQueue()
 	closed := store.TurnControlState{Phase: "closed", Episode: "closed"}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, closed); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, closed); err != nil || !ok {
 		t.Fatalf("close %v %v", ok, err)
 	}
 	l.q.getGroup("web:a").active = true
@@ -195,26 +195,26 @@ func (r *recoveryReadRace) Query(ctx context.Context, q objstore.Query) ([]objst
 }
 func TestControlWorkRechecksHydratedTurn(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
-	if ok, err := db.OpenTurnContext("probe", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt"}); err != nil || !ok {
+	if ok, err := store.OpenTurnContext(db.Store, "probe", "a", "", "web:a", "u", "", &store.TurnAdmission{AttemptID: "attempt"}); err != nil || !ok {
 		t.Fatalf("turn %v %v", ok, err)
 	}
-	if err := db.SetRunReturned("probe", ""); err != nil {
+	if err := store.SetRunReturned(db.Store, "probe", ""); err != nil {
 		t.Fatal(err)
 	}
 	probe := store.TurnControlState{Phase: "probe", Episode: "one", ProbeTurnID: "probe", ProbeAttemptID: "attempt"}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, probe); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, probe); err != nil || !ok {
 		t.Fatalf("probe %v %v", ok, err)
 	}
 	db.setRaw(&recoveryReadRace{Store: db.raw(), hook: func() {
-		if err := db.SetTurnState("probe", store.TurnDone); err != nil {
+		if err := store.SetTurnState(db.Store, "probe", store.TurnDone); err != nil {
 			t.Fatal(err)
 		}
-		if ok, err := db.WriteTurnControl(t.Context(), &probe, store.TurnControlState{Phase: "closed", Episode: "one"}); err != nil || !ok {
+		if ok, err := store.WriteTurnControl(t.Context(), db.Store, &probe, store.TurnControlState{Phase: "closed", Episode: "one"}); err != nil || !ok {
 			t.Fatalf("close %v %v", ok, err)
 		}
 	}})
 	_ = l.q.recover(l, false)
-	state, _, err := db.ReadTurnControl(t.Context())
+	state, _, err := store.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || state.Phase != "closed" || p.stops != 0 {
 		t.Fatalf("stale turn reopened %+v stops=%d err=%v", state, p.stops, err)
 	}
@@ -223,17 +223,17 @@ func TestControlWorkRechecksHydratedTurn(t *testing.T) {
 func TestControlWorkRearmsUnownedProbe(t *testing.T) {
 	db, l, p, _ := pauseFixture(t)
 	tc := providerRefusal(t, db, p)
-	before, _, err := db.ReadTurnControl(t.Context())
+	before, _, err := store.ReadTurnControl(t.Context(), db.Store)
 	if err != nil {
 		t.Fatal(err)
 	}
 	unowned := before
 	unowned.ProbeTurnID = ""
 	unowned.ProbeAttemptID = ""
-	if ok, err := db.WriteTurnControl(t.Context(), &before, unowned); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, &before, unowned); err != nil || !ok {
 		t.Fatalf("unowned %v %v", ok, err)
 	}
-	if err := db.SetRunReturned(tc.TurnID, ""); err != nil {
+	if err := store.SetRunReturned(db.Store, tc.TurnID, ""); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -241,7 +241,7 @@ func TestControlWorkRearmsUnownedProbe(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	after, _, err := db.ReadTurnControl(t.Context())
+	after, _, err := store.ReadTurnControl(t.Context(), db.Store)
 	if err != nil || after.Phase != "open" {
 		t.Fatalf("unowned probe stranded %+v %v", after, err)
 	}

@@ -192,33 +192,33 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.OpenTurnContext("retire", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
+	if ok, err := store.OpenTurnContext(s, "retire", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
 		t.Fatalf("open: %v %v", ok, err)
 	}
-	tc, _ := s.TurnContextOf("retire")
+	tc, _ := store.TurnContextOf(s, "retire")
 	tc.InputLast, tc.NextAttemptAt = store.MessageCursor(msg), now.Add(time.Hour)
-	if ok, err := s.DeferTurn(ctx, store.DeferredTurn{Turn: tc}); err != nil || !ok {
+	if ok, err := store.DeferTurn(ctx, s, store.DeferredTurn{Turn: tc}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	saved, _ := s.TurnContextOf(tc.TurnID)
+	saved, _ := store.TurnContextOf(s, tc.TurnID)
 	if _, _, err := DeleteGroup(s, "demo"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || ok {
+	if ok, err := store.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim after deletion: %v %v", ok, err)
 	}
 	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || ok {
+	if ok, err := store.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim after recreation: %v %v", ok, err)
 	}
 	late := tc
 	late.RetryCount = saved.RetryCount
-	if ok, err := s.DeferTurn(ctx, store.DeferredTurn{Turn: late, PriorCursor: tc.InputLast}); err != nil || ok {
+	if ok, err := store.DeferTurn(ctx, s, store.DeferredTurn{Turn: late, PriorCursor: tc.InputLast}); err != nil || ok {
 		t.Fatalf("late defer: %v %v", ok, err)
 	}
-	retired, _ := s.TurnContextOf(tc.TurnID)
+	retired, _ := store.TurnContextOf(s, tc.TurnID)
 	if retired.State != store.TurnDone {
 		t.Fatalf("retired turn: %+v", retired)
 	}

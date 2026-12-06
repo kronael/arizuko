@@ -149,7 +149,7 @@ func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
 	putBareGroup(t, s, "rhias")
 	// core.GroupConfig cannot render the leftover key, so the fixture writes the
 	// attribute groups.go declares for the spawn document.
-	key, err := groupKey("rhias")
+	key, err := GroupKey("rhias")
 	if err != nil {
 		t.Fatal(err)
 	}

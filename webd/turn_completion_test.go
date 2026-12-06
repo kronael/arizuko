@@ -28,7 +28,7 @@ func (s *completingReplayStore) Query(ctx context.Context, q objstore.Query) ([]
 			return nil, err
 		}
 		s.server.hub.publish("web:main", "tt", "message", `{"id":"late-reply","turn_id":"turn","content":"answer"}`)
-		if _, err := s.st.RecordTurnResult("main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
+		if _, err := store.RecordTurnResult(s.st, "main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
 			return nil, err
 		}
 		s.server.hub.publish("web:main", "tt", "round_done", `{"turn_id":"turn","status":"success"}`)

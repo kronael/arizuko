@@ -29,7 +29,7 @@ func inboundKey(chatJID, id string) (objstore.Key, error) {
 	if chatJID == "" || id == "" {
 		return objstore.Key{}, fmt.Errorf("inbound row carries no chat or no id, and the two are its coordinate")
 	}
-	return routdKey("inbound row", "chat_jid,id", chatJID, id)
+	return RoutdKey("inbound row", "chat_jid,id", chatJID, id)
 }
 
 // PutInbound stores an accepted message in ONE write and answers false when

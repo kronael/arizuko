@@ -95,7 +95,7 @@ func (d *DB) TurnUsage(ctx context.Context, since time.Time) ([]resources.TurnUs
 	if !since.IsZero() {
 		from = core.TS(since)
 	}
-	turns, err := d.ListTurnUsage(ctx, from)
+	turns, err := store.ListTurnUsage(ctx, d.Store, from)
 	if err != nil {
 		return nil, err
 	}

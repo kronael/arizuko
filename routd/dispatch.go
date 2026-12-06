@@ -107,11 +107,11 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		return nil
 	}
 	owned := map[string]bool{}
-	turns, err := l.db.LiveTurnsInChat(context.Background(), chatJID)
+	live, err := store.LiveTurnsInChat(context.Background(), l.db.Store, chatJID)
 	if err != nil {
 		return err
 	}
-	for _, tc := range turns {
+	for _, tc := range live {
 		if tc.State == store.TurnPendingRetry {
 			for _, key := range tc.InputKeys {
 				owned[key.Sort] = true
@@ -122,7 +122,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		l.q.mu.Lock()
 		turnID := l.q.reservations[chatJID].turnID
 		l.q.mu.Unlock()
-		tc, ok := l.db.TurnContextOf(turnID)
+		tc, ok := store.TurnContextOf(l.db.Store, turnID)
 		if ok && !tc.RunReturned {
 			for _, key := range tc.InputKeys {
 				owned[key.Sort] = true
@@ -466,7 +466,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 					if saved.NextAttemptAt.After(due) {
 						due = saved.NextAttemptAt
 					}
-					if _, err := l.db.RequeueDeferredTurn(ctx, *saved, due); err != nil {
+					if _, err := store.RequeueDeferredTurn(ctx, l.db.Store, *saved, due); err != nil {
 						return "", err
 					}
 				}
@@ -500,9 +500,9 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	requeueAt := l.q.now()
 	if saved != nil {
 		defer func() {
-			current, ok := l.db.TurnContextOf(turnID)
+			current, ok := store.TurnContextOf(l.db.Store, turnID)
 			if ok && current.State == store.TurnRunning && current.AttemptID == admission.AttemptID && !launched {
-				_, err := l.db.RequeueDeferredTurn(ctx, current, requeueAt)
+				_, err := store.RequeueDeferredTurn(ctx, l.db.Store, current, requeueAt)
 				if err != nil {
 					rerr = err
 				}
@@ -521,7 +521,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	started := false
 	defer func() {
 		if !started && errors.Is(rerr, ErrDependencyDown) {
-			current, _ := l.db.TurnContextOf(turnID)
+			current, _ := store.TurnContextOf(l.db.Store, turnID)
 			_, err := l.q.complete(l, current, runedv1.RunOutcome{}, rerr, work)
 			if err != nil {
 				rerr = err
@@ -538,7 +538,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
 	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil)
 
-	if tc, ok := l.db.TurnContextOf(turnID); ok && tc.RetryCount > 0 {
+	if tc, ok := store.TurnContextOf(l.db.Store, turnID); ok && tc.RetryCount > 0 {
 		rendered = retryNoteBlock(tc.RetryCount) + rendered
 	}
 
@@ -597,7 +597,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}
 		gwKey = k
 
-		if err := l.db.SetTurnGatewayKey(turnID, gwKey.Hash); err != nil {
+		if err := store.SetTurnGatewayKey(l.db.Store, turnID, gwKey.Hash); err != nil {
 			slog.Error("turn's gateway key not recorded; its cost becomes unreadable",
 				"folder", folder, "turn_id", turnID, "err", err)
 		}
@@ -617,14 +617,14 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	l.beginProgress(replyJID, topic)
 
 	progress := addressed && canShowProgress(l.deliver, replyJID)
-	currentStatus, _ := l.db.TurnContextOf(turnID)
+	currentStatus, _ := store.TurnContextOf(l.db.Store, turnID)
 	if err := l.publishOwedStatus(currentStatus); err != nil {
 		return "", err
 	}
 	started = true
 	launched = true
 	out, derr := l.dispatchRun(ctx, folder, topic, replyJID, turnID, last.Sender, rendered, elevated, progress, gwKey.Key)
-	closed, closedOK := l.db.TurnContextOf(turnID)
+	closed, closedOK := store.TurnContextOf(l.db.Store, turnID)
 	if closedOK && closed.State == store.TurnDone && closed.RunReturned {
 		finishTurn(l.db, l.deliver, turnID, endClosed)
 		return "", nil
@@ -632,11 +632,11 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	tc.RunID = out.RunID
 	if derr != nil {
 		l.pauseProgress(replyJID, topic)
-		if err := l.db.SetRunReturned(turnID, out.RunID); err != nil {
+		if err := store.SetRunReturned(l.db.Store, turnID, out.RunID); err != nil {
 			return "", err
 		}
-		current, _ := l.db.TurnContextOf(turnID)
-		result, err := l.db.GetTurnResult(folder, turnID)
+		current, _ := store.TurnContextOf(l.db.Store, turnID)
+		result, err := store.GetTurnResult(l.db.Store, folder, turnID)
 		if err != nil {
 			return "", err
 		}
@@ -674,7 +674,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		out.Outcome = runedv1.OutcomeError
 	}
 
-	current, exists, err := l.db.ReadTurnContext(ctx, turnID)
+	current, exists, err := store.ReadTurnContext(ctx, l.db.Store, turnID)
 	if err != nil {
 		return "", err
 	}
@@ -684,7 +684,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if current.AttemptID != admission.AttemptID {
 		return "", store.ErrRefused
 	}
-	if err := l.db.SetRunReturned(turnID, out.RunID); err != nil {
+	if err := store.SetRunReturned(l.db.Store, turnID, out.RunID); err != nil {
 		return "", err
 	}
 	current.RunReturned = true
@@ -699,7 +699,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return "", nil
 	}
 	if out.Outcome == runedv1.OutcomeError {
-		tc, _ := l.db.TurnContextOf(turnID)
+		tc, _ := store.TurnContextOf(l.db.Store, turnID)
 
 		slog.Warn("run outcome error", "folder", folder, "turn_id", turnID, "err", out.Error,
 			"retry_count", tc.RetryCount)
@@ -711,7 +711,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		return "", nil
 	}
 	end := endDone
-	result, err := l.db.GetTurnResult(folder, turnID)
+	result, err := store.GetTurnResult(l.db.Store, folder, turnID)
 	if err != nil {
 		return "", err
 	}
@@ -730,7 +730,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			"folder", folder, "turn_id", turnID, "jid", chatJID)
 		obs.RecordSilentTurn(folder)
 		end = endFailed
-		current, _ := l.db.TurnContextOf(turnID)
+		current, _ := store.TurnContextOf(l.db.Store, turnID)
 		if err := l.publishStatus(current, turnStatus{phase: "silent"}); err != nil {
 			return "", err
 		}
@@ -887,7 +887,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	isolated := core.IsIsolatedSender(trigger)
 	sessionID := ""
 	if isolated {
-		if tc, ok := l.db.TurnContextOf(turnID); ok {
+		if tc, ok := store.TurnContextOf(l.db.Store, turnID); ok {
 			sessionID = tc.SessionID
 		}
 	} else {

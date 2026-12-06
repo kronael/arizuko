@@ -170,7 +170,7 @@ func (s *Server) flushProgress(now time.Time) {
 		if progress.pendingText == "" || !progressDue(progress, now) {
 			return true
 		}
-		tc, ok := s.db.TurnContextOf(turnID)
+		tc, ok := store.TurnContextOf(s.db.Store, turnID)
 		if !ok || !store.IsActiveTurnState(tc.State) || s.callbackClosed(tc) {
 			return true
 		}
@@ -212,7 +212,7 @@ func (l *Loop) noteParked(folder, chatJID, reply, topic string) {
 	if l.deliver == nil {
 		return
 	}
-	control, _, err := l.db.ReadTurnControl(context.Background())
+	control, _, err := store.ReadTurnControl(context.Background(), l.db.Store)
 	if err != nil || control.Holds(folder) {
 		return
 	}
@@ -236,19 +236,19 @@ func finishTurn(db *DB, dl Deliverer, turnID string, end turnEnd) {
 func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 	db.progress.Delete(turnID)
 	if end == endClosed {
-		if err := db.SetRunReturned(turnID, ""); err != nil {
+		if err := store.SetRunReturned(db.Store, turnID, ""); err != nil {
 			slog.Error("finish turn without status", "turn_id", turnID, "err", err)
 		}
-		if err := db.SetTurnState(turnID, store.TurnDone); err != nil {
+		if err := store.SetTurnState(db.Store, turnID, store.TurnDone); err != nil {
 			slog.Error("finish turn without status", "turn_id", turnID, "err", err)
 		}
 		return
 	}
-	tc, ok := db.TurnContextOf(turnID)
+	tc, ok := store.TurnContextOf(db.Store, turnID)
 	if !ok {
 		return
 	}
-	committed, err := db.FinishTurnStatus(context.Background(), tc)
+	committed, err := store.FinishTurnStatus(context.Background(), db.Store, tc)
 	if err != nil || !committed {
 		slog.Error("persist turn completion", "turn_id", turnID, "err", err)
 		return
@@ -261,7 +261,7 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 		slog.Error("queue status cleanup", "turn_id", turnID, "err", err)
 		return
 	}
-	if err := db.AcknowledgeTurnStatus(context.Background(), tc); err != nil {
+	if err := store.AcknowledgeTurnStatus(context.Background(), db.Store, tc); err != nil {
 		slog.Error("acknowledge status cleanup", "turn_id", turnID, "err", err)
 	}
 }
@@ -305,7 +305,7 @@ func (l *Loop) retryProgress(now time.Time, pending feeds.PendingMessage) bool {
 }
 
 func endProgress(db *DB, dl Deliverer, turnID string, end turnEnd) error {
-	tc, ok := db.TurnContextOf(turnID)
+	tc, ok := store.TurnContextOf(db.Store, turnID)
 	if !ok {
 		return fmt.Errorf("no turn context for %s", turnID)
 	}
@@ -477,7 +477,7 @@ func executeStatus(db *DB, dl Deliverer, pending feeds.PendingMessage) error {
 		}
 	default:
 		place := deliveryPlace{jid: row.ChatJID, threadID: row.Topic}
-		if tc, ok := db.TurnContextOf(row.TurnID); ok {
+		if tc, ok := store.TurnContextOf(db.Store, row.TurnID); ok {
 			place, err = placeStatus(db, dl, tc, row.ChatJID, row.Topic)
 		}
 		if err == nil {
@@ -545,7 +545,7 @@ func (l *Loop) publishOwedStatus(tc TurnContext) error {
 }
 
 func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
-	current, ok, err := l.db.ReadTurnContext(context.Background(), tc.TurnID)
+	current, ok, err := store.ReadTurnContext(context.Background(), l.db.Store, tc.TurnID)
 	if err != nil {
 		return err
 	}
@@ -571,11 +571,11 @@ func (l *Loop) publishOwedStatusLocked(tc TurnContext) error {
 	if err := l.publishStatusLocked(current, status); err != nil {
 		return err
 	}
-	return l.db.AcknowledgeTurnStatus(context.Background(), current)
+	return store.AcknowledgeTurnStatus(context.Background(), l.db.Store, current)
 }
 
 func (l *Loop) recoverStatuses() {
-	turns, err := l.db.OwedTurnStatuses(context.Background())
+	turns, err := store.OwedTurnStatuses(context.Background(), l.db.Store)
 	if err != nil {
 		slog.Error("read owed turn statuses", "err", err)
 		return

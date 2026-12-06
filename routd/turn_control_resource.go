@@ -51,15 +51,15 @@ func (s *Server) turnControlPostBuild(folder, caller string, authorize authorize
 }
 
 func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (any, error) {
-	control, _, err := s.db.ReadTurnControl(ctx)
+	control, _, err := store.ReadTurnControl(ctx, s.db.Store)
 	if err != nil {
 		return nil, err
 	}
-	turns, err := s.db.RunningTurns()
+	running, err := store.RunningTurns(s.db.Store)
 	if err != nil {
 		return nil, err
 	}
-	turns = slices.DeleteFunc(turns, func(tc TurnContext) bool { return tc.State != store.TurnPendingRetry })
+	running = slices.DeleteFunc(running, func(tc TurnContext) bool { return tc.State != store.TurnPendingRetry })
 	switch x.Action {
 	case resreg.ActionList:
 		rows := []resources.TurnControlRow{}
@@ -67,7 +67,7 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 			rows = append(rows, resources.TurnControlRow{Folder: control.Folder, Cause: control.Reason,
 				NextAttemptAt: core.TS(control.NextProbeAt)})
 		}
-		for _, tc := range turns {
+		for _, tc := range running {
 			rows = append(rows, resources.TurnControlRow{TurnID: tc.TurnID, Folder: tc.Folder,
 				ChatJID: tc.ChatJID, Cause: tc.FailureCause, RetryCount: tc.RetryCount,
 				NextAttemptAt: core.TS(tc.NextAttemptAt)})
@@ -80,11 +80,11 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 		}
 		var tc *TurnContext
 		if id := x.Args.Str("turn_id"); id != "" {
-			i := slices.IndexFunc(turns, func(tc TurnContext) bool { return tc.TurnID == id })
+			i := slices.IndexFunc(running, func(tc TurnContext) bool { return tc.TurnID == id })
 			if i < 0 {
 				return nil, resreg.Errorf(http.StatusConflict, "turn %s is not deferred; list turn control again", id)
 			}
-			tc = &turns[i]
+			tc = &running[i]
 		}
 		var hold *store.TurnControlState
 		if control.Phase == "open" && now.Before(control.NextProbeAt) && (tc == nil || control.Holds(tc.Folder)) {
@@ -93,7 +93,7 @@ func (s *Server) turnControlHandler(ctx context.Context, x resreg.Execution) (an
 		if hold == nil && tc == nil {
 			return nil, resreg.Errorf(http.StatusConflict, "the breaker holds nothing for a later time")
 		}
-		ok, err := s.db.RetryNow(ctx, hold, tc, now)
+		ok, err := store.RetryNow(ctx, s.db.Store, hold, tc, now)
 		if err != nil {
 			return nil, err
 		}

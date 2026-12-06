@@ -90,14 +90,14 @@ func TestSavedTurnAttachmentPostponesWithoutSpendingRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	tc := store.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now}
-	if ok, err := db.SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
+	if ok, err := store.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 		t.Fatalf("save: %v %v", ok, err)
 	}
-	before, _ := db.TurnContextOf(tc.TurnID)
+	before, _ := store.TurnContextOf(db.Store, tc.TurnID)
 	if err := srv.loop.replay(tc.TurnID); err != nil {
 		t.Fatal(err)
 	}
-	after, _ := db.TurnContextOf(tc.TurnID)
+	after, _ := store.TurnContextOf(db.Store, tc.TurnID)
 	if after.State != store.TurnPendingRetry || after.RetryCount != before.RetryCount || !after.NextAttemptAt.After(before.NextAttemptAt) || runner.gotTurn != "" {
 		t.Fatalf("saved turn: before=%+v after=%+v ran=%q", before, after, runner.gotTurn)
 	}
@@ -225,7 +225,7 @@ func TestLegacyAttachmentStartupDiscovery(t *testing.T) {
 					t.Fatal(err)
 				}
 				tc := store.TurnContext{TurnID: msg.ID, Folder: "demo", ChatJID: msg.ChatJID, Trigger: msg.Sender, InputLast: store.MessageCursor(msg), InputKeys: keys, NextAttemptAt: now.Add(-time.Second)}
-				if ok, err := db.SavePendingTurn(context.Background(), tc, ""); err != nil || !ok {
+				if ok, err := store.SavePendingTurn(context.Background(), db.Store, tc, ""); err != nil || !ok {
 					t.Fatalf("save: %v %v", ok, err)
 				}
 			}

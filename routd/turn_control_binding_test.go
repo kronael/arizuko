@@ -60,7 +60,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			if len(runner.runs) != 0 {
 				t.Errorf("runner started: %+v", runner.runs)
 			}
-			current, ok := db.TurnContextOf(tc.TurnID)
+			current, ok := store.TurnContextOf(db.Store, tc.TurnID)
 			if !ok || current.State == store.TurnRunning {
 				t.Errorf("turn not settled: %+v", current)
 			}
@@ -102,7 +102,7 @@ func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 		}
 	}
 	runner := runnerFn(func(ctx context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
-		tc, ok, err := db.ReadTurnContext(ctx, input.ID)
+		tc, ok, err := store.ReadTurnContext(ctx, db.Store, input.ID)
 		if err != nil || !ok {
 			t.Fatalf("read binding: ok=%v err=%v", ok, err)
 		}

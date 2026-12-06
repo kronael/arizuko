@@ -104,7 +104,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	const jid = "slack:T/C/U1"
 	seedTypingMsg(t, db, srv, jid)
 	held := store.TurnControlState{Phase: "open", Episode: "e", NextProbeAt: time.Now().Add(time.Hour)}
-	if ok, err := db.WriteTurnControl(t.Context(), nil, held); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, nil, held); err != nil || !ok {
 		t.Fatalf("hold every folder: %v %v", ok, err)
 	}
 	srv.loop.noteParked("demo", jid, jid, "")
@@ -113,7 +113,7 @@ func TestTyping_ParkedChatInAHeldFolderStaysQuiet(t *testing.T) {
 	}
 	elsewhere := held
 	elsewhere.Folder = "other"
-	if ok, err := db.WriteTurnControl(t.Context(), &held, elsewhere); err != nil || !ok {
+	if ok, err := store.WriteTurnControl(t.Context(), db.Store, &held, elsewhere); err != nil || !ok {
 		t.Fatalf("hold another folder: %v %v", ok, err)
 	}
 	srv.loop.noteParked("demo", jid, jid, "")

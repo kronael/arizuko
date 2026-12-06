@@ -48,7 +48,7 @@ func (s *Store) PutOAuthSecret(userSub, key, value, provider, refresh string, ex
 	if err != nil {
 		return err
 	}
-	w.Remove = missingAttrs(owned, attrSecExpiresAt, attrSecScopeList)
+	w.Remove = MissingAttrs(owned, attrSecExpiresAt, attrSecScopeList)
 	return s.WriteEntities(context.Background(), nil, w)
 }
 

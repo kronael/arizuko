@@ -10,15 +10,6 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-func openTurnEntities(t *testing.T) *Store {
-	t.Helper()
-	s := openEntities(t)
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
-
 // A turn that has already finished must NOT be re-opened. When an earlier batch
 // completes and a later batch in the same poll steers, the cursor does not
 // advance and the next poll re-feeds the completed batch; re-dispatching it
@@ -28,14 +19,14 @@ func openTurnEntities(t *testing.T) *Store {
 // answers live.
 func TestAFinishedTurnIsNotReopened(t *testing.T) {
 	s := openTurnEntities(t)
-	live, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil)
+	live, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil)
 	if err != nil || !live {
 		t.Fatalf("the first open answered live=%v err=%v", live, err)
 	}
-	if err := s.SetTurnState("t1", TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	live, err = s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil)
+	live, err = OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,20 +34,20 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 		t.Fatal("a turn that already reported its outcome was re-opened; the completed " +
 			"batch is dispatched again and its answer is delivered twice")
 	}
-	if tc, ok := s.TurnContextOf("t1"); !ok || tc.State != TurnDone {
+	if tc, ok := TurnContextOf(s, "t1"); !ok || tc.State != TurnDone {
 		t.Errorf("the turn reads back state=%q, want %q: the refused open still wrote",
 			tc.State, TurnDone)
 	}
 
 	// A turn that is NOT done still re-opens, or the guard would pass by
 	// refusing everything.
-	if _, err := s.OpenTurnContext("t2", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t2", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnState("t2", TurnExpired); err != nil {
+	if err := SetTurnState(s, "t2", TurnExpired); err != nil {
 		t.Fatal(err)
 	}
-	live, err = s.OpenTurnContext("t2", "demo", "", "tg:1", "u1", "", nil)
+	live, err = OpenTurnContext(s, "t2", "demo", "", "tg:1", "u1", "", nil)
 	if err != nil || !live {
 		t.Fatalf("an expired turn answered live=%v err=%v; expired is terminal for crash "+
 			"recovery and NOT for re-dispatch", live, err)
@@ -68,16 +59,16 @@ func TestAFinishedTurnIsNotReopened(t *testing.T) {
 // callback of the new attempt with turn_done.
 func TestAReopenedTurnCarriesNothingFromItsLastAttempt(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "#old", "tg:1", "u1", "tg:origin", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "#old", "tg:1", "u1", "tg:origin", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetRunReturned("t1", ""); err != nil {
+	if err := SetRunReturned(s, "t1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u2", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u2", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, ok := s.TurnContextOf("t1")
+	tc, ok := TurnContextOf(s, "t1")
 	if !ok {
 		t.Fatal("the turn lost its item")
 	}
@@ -99,7 +90,7 @@ func TestAReopenedTurnCarriesNothingFromItsLastAttempt(t *testing.T) {
 
 func deferTurnForTest(t *testing.T, s *Store, turnID string) TurnContext {
 	t.Helper()
-	tc, _ := s.TurnContextOf(turnID)
+	tc, _ := TurnContextOf(s, turnID)
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	if len(tc.InputKeys) == 0 {
 		msg, err := s.AppendMessage(core.Message{ID: turnID, ChatJID: tc.ChatJID, Timestamp: now})
@@ -117,16 +108,16 @@ func deferTurnForTest(t *testing.T, s *Store, turnID string) TurnContext {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.DeferTurn(t.Context(), DeferredTurn{Turn: tc, PriorCursor: cursor}); err != nil || !ok {
+	if ok, err := DeferTurn(t.Context(), s, DeferredTurn{Turn: tc, PriorCursor: cursor}); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	tc, _ = s.TurnContextOf(turnID)
+	tc, _ = TurnContextOf(s, turnID)
 	return tc
 }
 
 func TestDeferredTurnCountAndState(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	for want := 1; want <= 3; want++ {
@@ -139,7 +130,7 @@ func TestDeferredTurnCountAndState(t *testing.T) {
 		if tc.RetryCount != want {
 			t.Fatalf("the turn reads back %d attempts, want %d", tc.RetryCount, want)
 		}
-		if ok, err := s.ClaimDeferredTurn(t.Context(), tc, tc.AttemptID+"next", tc.NextAttemptAt); err != nil || !ok {
+		if ok, err := ClaimDeferredTurn(t.Context(), s, tc, tc.AttemptID+"next", tc.NextAttemptAt); err != nil || !ok {
 			t.Fatalf("claim: %v %v", ok, err)
 		}
 	}
@@ -147,20 +138,20 @@ func TestDeferredTurnCountAndState(t *testing.T) {
 
 func TestDeferredTurnStaleCount(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	tc := deferTurnForTest(t, s, "t1")
-	if ok, err := s.ClaimDeferredTurn(t.Context(), tc, "next", tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := ClaimDeferredTurn(t.Context(), s, tc, "next", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	tc, _ = s.TurnContextOf("t1")
+	tc, _ = TurnContextOf(s, "t1")
 	tc.RetryCount, tc.NextAttemptAt = 0, time.Date(2026, 1, 1, 2, 0, 0, 0, time.UTC)
 	cursor, err := s.AgentCursor(tc.ChatJID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.DeferTurn(t.Context(), DeferredTurn{Turn: tc, PriorCursor: cursor}); err != nil || ok {
+	if ok, err := DeferTurn(t.Context(), s, DeferredTurn{Turn: tc, PriorCursor: cursor}); err != nil || ok {
 		t.Fatalf("stale count committed: %v %v", ok, err)
 	}
 	next := deferTurnForTest(t, s, "t1")
@@ -186,11 +177,11 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 			"started_at": stale,
 		})
 	}
-	if _, err := s.OpenTurnContext("fresh", "demo", "", "tg:3", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "fresh", "demo", "", "tg:3", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 
-	swept, err := s.SweepExpiredRunning(time.Hour)
+	swept, err := SweepExpiredRunning(s, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +192,7 @@ func TestTheExpirySweepMovesOnlyTheStaleRunningTurns(t *testing.T) {
 	for id, want := range map[string]string{
 		"stale": TurnExpired, "stale-but-done": TurnDone, "fresh": TurnRunning,
 	} {
-		tc, ok := s.TurnContextOf(id)
+		tc, ok := TurnContextOf(s, id)
 		if !ok {
 			t.Fatalf("%s lost its item", id)
 		}
@@ -220,14 +211,14 @@ func TestCrashRecoveryFeedsOnlyTheTwoLiveStates(t *testing.T) {
 	for id, state := range map[string]string{
 		"a": TurnRunning, "b": TurnPendingRetry, "c": TurnDone, "d": TurnExpired,
 	} {
-		if _, err := s.OpenTurnContext(id, "demo", "", "tg:"+id, "u1", "", nil); err != nil {
+		if _, err := OpenTurnContext(s, id, "demo", "", "tg:"+id, "u1", "", nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetTurnState(id, state); err != nil {
+		if err := SetTurnState(s, id, state); err != nil {
 			t.Fatal(err)
 		}
 	}
-	live, err := s.RunningTurns()
+	live, err := RunningTurns(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,27 +238,27 @@ func TestCrashRecoveryFeedsOnlyTheTwoLiveStates(t *testing.T) {
 // endpoint reports as a 404 rather than a zero.
 func TestTheGatewayKeyPointerSurvivesTheTurnsWholeLifecycle(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if hash, err := s.TurnGatewayKey("t1"); err != nil || hash != "" {
+	if hash, err := TurnGatewayKey(s, "t1"); err != nil || hash != "" {
 		t.Fatalf("a turn that ran with no gateway answered %q err=%v, want empty", hash, err)
 	}
-	if err := s.SetTurnGatewayKey("t1", "sha256:abc"); err != nil {
+	if err := SetTurnGatewayKey(s, "t1", "sha256:abc"); err != nil {
 		t.Fatal(err)
 	}
 	// Every later write on this turn is a MERGE, so none of them may drop it.
-	if err := s.SetRunReturned("t1", "run-1"); err != nil {
+	if err := SetRunReturned(s, "t1", "run-1"); err != nil {
 		t.Fatal(err)
 	}
 	tc := deferTurnForTest(t, s, "t1")
-	if ok, err := s.ClaimDeferredTurn(t.Context(), tc, "next", tc.NextAttemptAt); err != nil || !ok {
+	if ok, err := ClaimDeferredTurn(t.Context(), s, tc, "next", tc.NextAttemptAt); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	if err := s.SetTurnState("t1", TurnDone); err != nil {
+	if err := SetTurnState(s, "t1", TurnDone); err != nil {
 		t.Fatal(err)
 	}
-	hash, err := s.TurnGatewayKey("t1")
+	hash, err := TurnGatewayKey(s, "t1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +272,7 @@ func TestTheGatewayKeyPointerSurvivesTheTurnsWholeLifecycle(t *testing.T) {
 // with no id has none.
 func TestATurnWithNoIdIsRefused(t *testing.T) {
 	s := openEntities(t)
-	if _, err := s.OpenTurnContext("", "demo", "", "tg:1", "u1", "", nil); err == nil {
+	if _, err := OpenTurnContext(s, "", "demo", "", "tg:1", "u1", "", nil); err == nil {
 		t.Error("a turn with no id was bound")
 	}
 	if n := countItems(t, s, TurnContexts, OwnerRoutd); n != 0 {
@@ -293,22 +284,22 @@ func TestATurnWithNoIdIsRefused(t *testing.T) {
 // that run through the turn itself.
 func TestATurnReadsBackItsRunID(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if tc, _ := s.TurnContextOf("t1"); tc.RunID != "" {
+	if tc, _ := TurnContextOf(s, "t1"); tc.RunID != "" {
 		t.Fatalf("a turn nobody ran reads run id %q, want empty", tc.RunID)
 	}
-	if err := s.SetRunReturned("t1", "run-1"); err != nil {
+	if err := SetRunReturned(s, "t1", "run-1"); err != nil {
 		t.Fatal(err)
 	}
-	if tc, _ := s.TurnContextOf("t1"); tc.RunID != "run-1" || !tc.RunReturned {
+	if tc, _ := TurnContextOf(s, "t1"); tc.RunID != "run-1" || !tc.RunReturned {
 		t.Fatalf("run id = %q, want run-1", tc.RunID)
 	}
-	if _, err := s.OpenTurnContext("t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if tc, _ := s.TurnContextOf("t1"); tc.RunID != "" {
+	if tc, _ := TurnContextOf(s, "t1"); tc.RunID != "" {
 		t.Fatalf("rebound turn retained run id %q", tc.RunID)
 	}
 }
@@ -319,10 +310,10 @@ func TestATurnReadsBackItsRunID(t *testing.T) {
 // Make turnFrom read the absence as true and the first read answers addressed.
 func TestATurnWithNoAddressedAttributeReadsFalse(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("old", "demo", "", "web:demo", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "old", "demo", "", "web:demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	tc, ok := s.TurnContextOf("old")
+	tc, ok := TurnContextOf(s, "old")
 	if !ok || tc.Addressed {
 		t.Fatalf("a turn with no addressed attribute reads ok=%v addressed=%v, want false",
 			ok, tc.Addressed)
@@ -338,23 +329,23 @@ func TestATurnWithNoAddressedAttributeReadsFalse(t *testing.T) {
 
 func TestATurnReadsBackAddressed(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "web:demo", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "web:demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnAddressed("t1", true); err != nil {
+	if err := SetTurnAddressed(s, "t1", true); err != nil {
 		t.Fatal(err)
 	}
-	if tc, _ := s.TurnContextOf("t1"); !tc.Addressed {
+	if tc, _ := TurnContextOf(s, "t1"); !tc.Addressed {
 		t.Fatal("a turn marked addressed reads false")
 	}
 
-	if _, err := s.OpenTurnContext("t2", "demo", "", "web:demo", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t2", "demo", "", "web:demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnAddressed("t2", false); err != nil {
+	if err := SetTurnAddressed(s, "t2", false); err != nil {
 		t.Fatal(err)
 	}
-	if tc, _ := s.TurnContextOf("t2"); tc.Addressed {
+	if tc, _ := TurnContextOf(s, "t2"); tc.Addressed {
 		t.Fatal("a turn marked not addressed reads true")
 	}
 }
@@ -363,19 +354,19 @@ func TestATurnReadsBackAddressed(t *testing.T) {
 // from the first attempt must not survive a second that resolves to false.
 func TestARetryReplacesTheAddressedFactOfItsLastAttempt(t *testing.T) {
 	s := openTurnEntities(t)
-	if _, err := s.OpenTurnContext("t1", "demo", "", "web:demo", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "web:demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnAddressed("t1", true); err != nil {
+	if err := SetTurnAddressed(s, "t1", true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.OpenTurnContext("t1", "demo", "", "web:demo", "u1", "", nil); err != nil {
+	if _, err := OpenTurnContext(s, "t1", "demo", "", "web:demo", "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTurnAddressed("t1", false); err != nil {
+	if err := SetTurnAddressed(s, "t1", false); err != nil {
 		t.Fatal(err)
 	}
-	if tc, _ := s.TurnContextOf("t1"); tc.Addressed {
+	if tc, _ := TurnContextOf(s, "t1"); tc.Addressed {
 		t.Fatal("a re-dispatch that resolved to not addressed still reads addressed")
 	}
 }
@@ -384,10 +375,10 @@ func TestARetryReplacesTheAddressedFactOfItsLastAttempt(t *testing.T) {
 func TestMarkingAnUnboundTurnAddressedBindsNothing(t *testing.T) {
 	s := openEntities(t)
 	for _, addressed := range []bool{true, false} {
-		if err := s.SetTurnAddressed("ghost", addressed); !errors.Is(err, ErrRefused) {
+		if err := SetTurnAddressed(s, "ghost", addressed); !errors.Is(err, ErrRefused) {
 			t.Fatalf("marking an unbound turn addressed=%v returned %v, want ErrRefused", addressed, err)
 		}
-		if _, ok := s.TurnContextOf("ghost"); ok {
+		if _, ok := TurnContextOf(s, "ghost"); ok {
 			t.Fatalf("marking an unbound turn addressed=%v created a context", addressed)
 		}
 	}

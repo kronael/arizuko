@@ -22,10 +22,10 @@ func (s *Server) replyThreadRoot(tc TurnContext, jid string) string {
 // trigger message id the dispatch path records via SetTurnTriggerMsg.
 func threadTurn(t *testing.T, db *DB, turnID, folder, jid, trigger string) {
 	t.Helper()
-	if _, err := db.OpenTurnContext(turnID, folder, "", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, turnID, folder, "", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetTurnTriggerMsg(turnID, trigger); err != nil {
+	if err := store.SetTurnTriggerMsg(db.Store, turnID, trigger); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -65,11 +65,11 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.OpenTurnContext("t-th", "demo", "th-9", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t-th", "demo", "th-9", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	_ = db.SetTurnTriggerMsg("t-th", "root-1")
-	tc, _ := db.TurnContextOf("t-th")
+	_ = store.SetTurnTriggerMsg(db.Store, "t-th", "root-1")
+	tc, _ := store.TurnContextOf(db.Store, "t-th")
 	if got := srv.replyThreadRoot(tc, jid); got != "" {
 		t.Errorf("in-thread turn: threadRoot = %q, want empty", got)
 	}
@@ -77,7 +77,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	// DM: chat not multi-user.
 	dm := "discord:dm/d-1"
 	threadTurn(t, db, "t-dm", "demo", dm, "root-2")
-	tc, _ = db.TurnContextOf("t-dm")
+	tc, _ = store.TurnContextOf(db.Store, "t-dm")
 	if got := srv.replyThreadRoot(tc, dm); got != "" {
 		t.Errorf("dm turn: threadRoot = %q, want empty", got)
 	}
@@ -95,7 +95,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t-off", "demo", jid, "root-3")
-	tc, _ = db.TurnContextOf("t-off")
+	tc, _ = store.TurnContextOf(db.Store, "t-off")
 	if got := srv.replyThreadRoot(tc, jid); got != "" {
 		t.Errorf("pref off: threadRoot = %q, want empty", got)
 	}
@@ -110,17 +110,17 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t-on", "demo", dm, "root-4")
-	tc, _ = db.TurnContextOf("t-on")
+	tc, _ = store.TurnContextOf(db.Store, "t-on")
 	if got := srv.replyThreadRoot(tc, dm); got != "root-4" {
 		t.Errorf("pref on: threadRoot = %q, want root-4", got)
 	}
 
 	// Delegated turn: delivery redirected off the trigger chat.
-	if _, err := db.OpenTurnContext("t-del", "child", "", "web:child", "u1", "slack:T/C/ORIGIN", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t-del", "child", "", "web:child", "u1", "slack:T/C/ORIGIN", nil); err != nil {
 		t.Fatal(err)
 	}
-	_ = db.SetTurnTriggerMsg("t-del", "fwd-1")
-	tc, _ = db.TurnContextOf("t-del")
+	_ = store.SetTurnTriggerMsg(db.Store, "t-del", "fwd-1")
+	tc, _ = store.TurnContextOf(db.Store, "t-del")
 	if got := srv.replyThreadRoot(tc, returnTarget(tc, "web:child")); got != "" {
 		t.Errorf("delegated turn: threadRoot = %q, want empty", got)
 	}
@@ -200,10 +200,10 @@ func TestReplyThreadPrefOffKeepsThreadID(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Turn is IN a thread: topic = existing thread_ts.
-	if _, err := db.OpenTurnContext("t1", "atlas", "1700000100.000100", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "atlas", "1700000100.000100", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	_ = db.SetTurnTriggerMsg("t1", "1700000200.000200")
+	_ = store.SetTurnTriggerMsg(db.Store, "t1", "1700000200.000200")
 
 	srv.replyForTest(t, "t1", jid, "answer")
 	if len(dl.sends) != 1 {
@@ -269,7 +269,7 @@ func TestDocumentThreadsOnTopic(t *testing.T) {
 	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.OpenTurnContext("t1", "demo", "th-9", jid, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t1", "demo", "th-9", jid, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := srv.mcpAppendDoc("t1", "demo", jid, "/tmp/report.pdf", "report.pdf", "", "", "", "mcp-3", ""); err != nil {

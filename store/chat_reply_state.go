@@ -45,14 +45,14 @@ type Engagement struct {
 	Until  time.Time
 }
 
-// replyStateKey is the coordinate of one (jid, topic) pair. A topic may be
+// ReplyStateKey is the coordinate of one (jid, topic) pair. A topic may be
 // empty: that is the chat's main timeline.
-func replyStateKey(jid, topic string) (objstore.Key, error) {
+func ReplyStateKey(jid, topic string) (objstore.Key, error) {
 	if jid == "" {
 		return objstore.Key{}, fmt.Errorf("reply state carries no jid, which is half its "+
 			"coordinate (topic %q)", topic)
 	}
-	return routdKey("reply state", "jid,topic", jid, topic)
+	return RoutdKey("reply state", "jid,topic", jid, topic)
 }
 
 // replyStateCoord splits a sort key back into (jid, topic).
@@ -66,7 +66,7 @@ func replyStateCoord(sortKey string) (jid, topic string, err error) {
 
 // replyStateItem reads one pair's row.
 func (s *Store) replyStateItem(ctx context.Context, jid, topic string) (objstore.Item, bool, error) {
-	key, err := replyStateKey(jid, topic)
+	key, err := ReplyStateKey(jid, topic)
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
@@ -88,7 +88,7 @@ func (s *Store) LastReplyID(jid, topic string) string {
 // take the window over. Only BumpEngagement moves it. An empty anchor leaves
 // the stored one alone.
 func (s *Store) SetLastReply(jid, topic, replyID, folder string) error {
-	key, err := replyStateKey(jid, topic)
+	key, err := ReplyStateKey(jid, topic)
 	if err != nil {
 		return err
 	}
@@ -125,7 +125,7 @@ func (s *Store) BumpEngagementWith(ctx context.Context, jid, topic, folder strin
 
 func (s *Store) bumpEngagement(ctx context.Context,
 	jid, topic, folder string, until time.Time, also ...objstore.Write) error {
-	key, err := replyStateKey(jid, topic)
+	key, err := ReplyStateKey(jid, topic)
 	if err != nil {
 		return err
 	}
@@ -179,7 +179,7 @@ func (s *Store) RenewEngagement(tc EngagementTurn, jid, topic, folder string, un
 	if strings.HasPrefix(tc.Trigger, "timed-") {
 		return nil
 	}
-	key, err := replyStateKey(jid, topic)
+	key, err := ReplyStateKey(jid, topic)
 	if err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func (s *Store) RenewEngagement(tc EngagementTurn, jid, topic, folder string, un
 		if err != nil || blocked {
 			return err
 		}
-		sourceKey, err := replyStateKey(tc.ChatJID, tc.Topic)
+		sourceKey, err := ReplyStateKey(tc.ChatJID, tc.Topic)
 		if err != nil {
 			return err
 		}

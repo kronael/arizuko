@@ -95,12 +95,12 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	}
 	jid, topic := "web:tenant-a", "thread"
 	for _, turn := range []string{"live", "retry", "done", "expired"} {
-		if _, err := s.OpenTurnContext(turn, "demo", topic, jid, "u", "", nil); err != nil {
+		if _, err := OpenTurnContext(s, turn, "demo", topic, jid, "u", "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for turn, state := range map[string]string{"retry": TurnPendingRetry, "done": TurnDone, "expired": TurnExpired} {
-		if err := s.SetTurnState(turn, state); err != nil {
+		if err := SetTurnState(s, turn, state); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -134,7 +134,7 @@ func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	if err != nil || len(foreign) != 0 {
 		t.Fatalf("foreign: %+v %v", foreign, err)
 	}
-	if err := s.SetTurnState("live", TurnDone); err != nil {
+	if err := SetTurnState(s, "live", TurnDone); err != nil {
 		t.Fatal(err)
 	}
 	active, err = s.ActiveProgress(jid, "", "live")

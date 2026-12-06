@@ -21,14 +21,14 @@ import (
 
 func TestTheSecondReportOfOneTurnClaimsNothing(t *testing.T) {
 	s := openEntities(t)
-	first, err := s.RecordTurnResult("g1", "msg-1", "sess-a", "success", "", TurnUsage{})
+	first, err := RecordTurnResult(s, "g1", "msg-1", "sess-a", "success", "", TurnUsage{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !first {
 		t.Error("the first report did not claim the turn, so nothing delivers its answer")
 	}
-	second, err := s.RecordTurnResult("g1", "msg-1", "sess-b", "error", "", TurnUsage{})
+	second, err := RecordTurnResult(s, "g1", "msg-1", "sess-b", "error", "", TurnUsage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestTheSecondReportOfOneTurnClaimsNothing(t *testing.T) {
 	// A REFUSED CLAIM WRITES NOTHING. There is no merge on the refusal here,
 	// unlike every other create-if-absent in this package: the outcome a caller
 	// acted on is the one that stays.
-	info, err := s.GetTurnResult("g1", "msg-1")
+	info, err := GetTurnResult(s, "g1", "msg-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,11 +51,11 @@ func TestTheSecondReportOfOneTurnClaimsNothing(t *testing.T) {
 
 func TestOneTurnIdInTwoFoldersIsTwoTurns(t *testing.T) {
 	s := openEntities(t)
-	a, err := s.RecordTurnResult("g1", "msg-1", "", "success", "", TurnUsage{})
+	a, err := RecordTurnResult(s, "g1", "msg-1", "", "success", "", TurnUsage{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := s.RecordTurnResult("g2", "msg-1", "", "success", "", TurnUsage{})
+	b, err := RecordTurnResult(s, "g2", "msg-1", "", "success", "", TurnUsage{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestOneTurnIdInTwoFoldersIsTwoTurns(t *testing.T) {
 func TestDistinctTurnsInOneFolderEachClaimOnce(t *testing.T) {
 	s := openEntities(t)
 	for _, id := range []string{"m1", "m2", "m3"} {
-		ok, err := s.RecordTurnResult("g1", id, "s", "success", "", TurnUsage{})
+		ok, err := RecordTurnResult(s, "g1", id, "s", "success", "", TurnUsage{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,7 +83,7 @@ func TestDistinctTurnsInOneFolderEachClaimOnce(t *testing.T) {
 // (BUGS L83).
 func TestAnUnreportedTurnIsPending(t *testing.T) {
 	s := openEntities(t)
-	info, err := s.GetTurnResult("g1", "never-ran")
+	info, err := GetTurnResult(s, "g1", "never-ran")
 	if err != nil {
 		t.Fatalf("an unreported turn must not error: %v", err)
 	}
@@ -97,14 +97,14 @@ func TestAnUnreportedTurnIsPending(t *testing.T) {
 // the silent-turn alarm fires at an operator.
 func TestTurnResultRecordedSeparatesRecordedFromAbsent(t *testing.T) {
 	s := openEntities(t)
-	if _, err := s.RecordTurnResult("g1", "msg-1", "sess-a", "success", "", TurnUsage{}); err != nil {
+	if _, err := RecordTurnResult(s, "g1", "msg-1", "sess-a", "success", "", TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
-	recorded, err := s.TurnResultRecorded("g1", "msg-1")
+	recorded, err := TurnResultRecorded(s, "g1", "msg-1")
 	if err != nil || !recorded {
 		t.Fatalf("recorded=%v err=%v, want true", recorded, err)
 	}
-	recorded, err = s.TurnResultRecorded("g1", "other")
+	recorded, err = TurnResultRecorded(s, "g1", "other")
 	if err != nil || recorded {
 		t.Fatalf("recorded=%v err=%v on a turn nobody reported, want false and no error",
 			recorded, err)
@@ -116,10 +116,10 @@ func TestTurnResultRecordedSeparatesRecordedFromAbsent(t *testing.T) {
 // REFUSED rather than written.
 func TestACoordinateFieldCarryingTheSeparatorIsRefused(t *testing.T) {
 	s := openEntities(t)
-	if _, err := s.RecordTurnResult("g1"+KeySep+"x", "msg-1", "", "ok", "", TurnUsage{}); err == nil {
+	if _, err := RecordTurnResult(s, "g1"+KeySep+"x", "msg-1", "", "ok", "", TurnUsage{}); err == nil {
 		t.Error("a folder carrying the coordinate separator was accepted")
 	}
-	if _, err := s.RecordTurnResult("g1", "msg"+KeySep+"1", "", "ok", "", TurnUsage{}); err == nil {
+	if _, err := RecordTurnResult(s, "g1", "msg"+KeySep+"1", "", "ok", "", TurnUsage{}); err == nil {
 		t.Error("a turn id carrying the coordinate separator was accepted")
 	}
 	if n := countItems(t, s, TurnResults, OwnerRoutd); n != 0 {
@@ -133,21 +133,21 @@ func TestACoordinateFieldCarryingTheSeparatorIsRefused(t *testing.T) {
 // "ake says no" for an API Error: 400 (BUGS L349).
 func TestTurnFailureKeepsTheAgentsOwnReport(t *testing.T) {
 	s := openEntities(t)
-	if _, err := s.RecordTurnResult("g1", "msg-1", "sess", "error", "API Error: 400 fake says no", TurnUsage{}); err != nil {
+	if _, err := RecordTurnResult(s, "g1", "msg-1", "sess", "error", "API Error: 400 fake says no", TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.TurnFailure("g1", "msg-1"); got != "API Error: 400 fake says no" {
+	if got := TurnFailure(s, "g1", "msg-1"); got != "API Error: 400 fake says no" {
 		t.Errorf("TurnFailure = %q; the user sees the stderr tail instead", got)
 	}
 	// A turn that reported none answers empty, so the caller falls back rather
 	// than telling the user nothing at all.
-	if _, err := s.RecordTurnResult("g1", "msg-2", "sess", "error", "", TurnUsage{}); err != nil {
+	if _, err := RecordTurnResult(s, "g1", "msg-2", "sess", "error", "", TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.TurnFailure("g1", "msg-2"); got != "" {
+	if got := TurnFailure(s, "g1", "msg-2"); got != "" {
 		t.Errorf("TurnFailure = %q, want empty", got)
 	}
-	if got := s.TurnFailure("g1", "never-recorded"); got != "" {
+	if got := TurnFailure(s, "g1", "never-recorded"); got != "" {
 		t.Errorf("TurnFailure for an unrecorded turn = %q, want empty", got)
 	}
 }
@@ -159,17 +159,16 @@ func TestTurnUsageReadsBackWhatTheClaimRecorded(t *testing.T) {
 	s := openEntities(t)
 	ctx := context.Background()
 	usage := TurnUsage{Harness: "codex", Metered: true, Models: `{"gpt-5":{"input":7}}`}
-	if _, err := s.RecordTurnResult("g1", "msg-1", "sess", "success", "", usage); err != nil {
+	if _, err := RecordTurnResult(s, "g1", "msg-1", "sess", "success", "", usage); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.RecordTurnResult("g1", "msg-1", "sess", "success", "",
-		TurnUsage{Harness: "pi", Models: `{"x":{"input":1}}`}); err != nil {
+	if _, err := RecordTurnResult(s, "g1", "msg-1", "sess", "success", "", TurnUsage{Harness: "pi", Models: `{"x":{"input":1}}`}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.RecordTurnResult("g1", "msg-2", "sess", "success", "", TurnUsage{Harness: "claude"}); err != nil {
+	if _, err := RecordTurnResult(s, "g1", "msg-2", "sess", "success", "", TurnUsage{Harness: "claude"}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.ListTurnUsage(ctx, "")
+	got, err := ListTurnUsage(ctx, s, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +180,7 @@ func TestTurnUsageReadsBackWhatTheClaimRecorded(t *testing.T) {
 		u.Models != usage.Models || u.RecordedAt == "" {
 		t.Errorf("ListTurnUsage = %+v, want the first report %+v with its coordinate and instant", u, usage)
 	}
-	later, err := s.ListTurnUsage(ctx, core.TS(time.Now().Add(time.Hour)))
+	later, err := ListTurnUsage(ctx, s, core.TS(time.Now().Add(time.Hour)))
 	if err != nil {
 		t.Fatal(err)
 	}

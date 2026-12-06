@@ -43,7 +43,7 @@ func aclKey(r core.ACLRow) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("acl row carries principal=%q action=%q scope=%q; "+
 			"a grant with an empty one of those names nothing", r.Principal, r.Action, r.Scope)
 	}
-	return routdKey("acl row", aclKeyFields, r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect)
+	return RoutdKey("acl row", aclKeyFields, r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect)
 }
 
 func aclRowFrom(it objstore.Item) (core.ACLRow, error) {

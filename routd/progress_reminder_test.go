@@ -13,7 +13,7 @@ import (
 
 func TestProgress_ReminderCountsParentCalls(t *testing.T) {
 	db, srv := newProgressTurn(t, &recDeliverer{}, "")
-	if err := db.SetTurnAddressed("t1", false); err != nil {
+	if err := store.SetTurnAddressed(db.Store, "t1", false); err != nil {
 		t.Fatal(err)
 	}
 	send := func(id, agent, event string) ipc.TurnStatusAck {
@@ -85,7 +85,7 @@ func TestProgress_ReminderRetainsTurnStateAndSuppressesClearedChecklist(t *testi
 	if err != nil || ack.Remind || ack.ReminderAfterMS != nil {
 		t.Fatalf("cleared checklist: %+v %v", ack, err)
 	}
-	if _, err := db.OpenTurnContext("t2", "demo", "", progressJID, "u1", "", nil); err != nil {
+	if _, err := store.OpenTurnContext(db.Store, "t2", "demo", "", progressJID, "u1", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	ack, err = srv.submitStatus(ipc.TurnStatus{TurnID: "t2"})
@@ -151,7 +151,7 @@ func TestProgress_ReminderTimeAndCallRace(t *testing.T) {
 func TestProgress_ExpiredTurnDropsStatusAndReminder(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
-	if err := db.SetTurnState("t1", store.TurnExpired); err != nil {
+	if err := store.SetTurnState(db.Store, "t1", store.TurnExpired); err != nil {
 		t.Fatal(err)
 	}
 	ack, err := srv.submitStatus(ipc.TurnStatus{TurnID: "t1", Text: "late"})

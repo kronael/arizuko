@@ -29,7 +29,7 @@ func TestTurnSSEReplaysEveryPage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.RecordTurnResult("main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
+	if _, err := store.RecordTurnResult(st, "main", "turn", "", "success", "", store.TurnUsage{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, after := range []string{"", "reply-199"} {

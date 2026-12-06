@@ -52,7 +52,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	loop.Enqueue("web:demo")
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		if tc, ok := db.TurnContextOf("missing-handler"); ok && tc.State == store.TurnDone && tc.RunReturned {
+		if tc, ok := store.TurnContextOf(db.Store, "missing-handler"); ok && tc.State == store.TurnDone && tc.RunReturned {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -63,7 +63,7 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	loop.Enqueue("web:demo")
 	time.Sleep(time.Second)
 
-	tc, _ := db.TurnContextOf("missing-handler")
+	tc, _ := store.TurnContextOf(db.Store, "missing-handler")
 	if tc.RetryCount != 0 || launches.Load() != 1 || agent.Load() != "missing" {
 		t.Fatalf("turn=%+v launches=%d agent=%v, want one run of agent missing and no retry", tc, launches.Load(), agent.Load())
 	}
