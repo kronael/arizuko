@@ -9,6 +9,15 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
+func engagementTurn(t *testing.T, s *Store, turnID string) EngagementTurn {
+	t.Helper()
+	tc, ok := s.TurnContextOf(turnID)
+	if !ok {
+		t.Fatalf("turn %s is not bound", turnID)
+	}
+	return EngagementTurn{TurnID: turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic}
+}
+
 func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	s := openMem(t)
 	t.Cleanup(func() { s.Close() })
@@ -25,7 +34,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, pair := range [][2]string{{jid, "one"}, {jid, "two"}, {"slack:T/OTHER", "one"}} {
-		if err := s.RenewEngagement("old", pair[0], pair[1], folder, until); err != nil {
+		if err := s.RenewEngagement(engagementTurn(t, s, "old"), pair[0], pair[1], folder, until); err != nil {
 			t.Fatal(err)
 		}
 		if _, live := s.Engagement(pair[0], pair[1]); live {
@@ -35,7 +44,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	if _, err := s.OpenTurnContext("other-topic", folder, "two", jid, "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RenewEngagement("other-topic", jid, "two", folder, until); err != nil {
+	if err := s.RenewEngagement(engagementTurn(t, s, "other-topic"), jid, "two", folder, until); err != nil {
 		t.Fatal(err)
 	}
 	if _, live := s.Engagement(jid, "two"); !live {
@@ -44,7 +53,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	if _, err := s.OpenTurnContext("other-jid", folder, "one", "slack:T/OTHER", "user", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RenewEngagement("other-jid", "slack:T/OTHER", "one", folder, until); err != nil {
+	if err := s.RenewEngagement(engagementTurn(t, s, "other-jid"), "slack:T/OTHER", "one", folder, until); err != nil {
 		t.Fatal(err)
 	}
 	if _, live := s.Engagement("slack:T/OTHER", "one"); !live {
@@ -59,7 +68,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	if _, err := s.OpenTurnContext("timed", folder, "idle", jid, "timed-isolated:task", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RenewEngagement("timed", jid, "idle", folder, until); err != nil {
+	if err := s.RenewEngagement(engagementTurn(t, s, "timed"), jid, "idle", folder, until); err != nil {
 		t.Fatal(err)
 	}
 	if _, live := s.Engagement(jid, "idle"); live {
@@ -116,7 +125,7 @@ func TestEngagementRenewalLosesToConcurrentDisengage(t *testing.T) {
 				t.Fatal(err)
 			}
 			concurrent := &disengageBeforeRenewal{Store: s.Obj(), jid: jid, topic: "root", folder: folder}
-			if err := NewOver(concurrent).RenewEngagement("turn", jid, destination, folder, time.Now().Add(time.Hour)); err != nil {
+			if err := NewOver(concurrent).RenewEngagement(engagementTurn(t, s, "turn"), jid, destination, folder, time.Now().Add(time.Hour)); err != nil {
 				t.Fatal(err)
 			}
 			if !concurrent.cleared {
@@ -152,7 +161,7 @@ func TestFreshEngagementRetiresDisengageAfterExpiry(t *testing.T) {
 					if _, err := s.OpenTurnContext("fresh", folder, topic, jid, "user", "", nil); err != nil {
 						t.Fatal(err)
 					}
-					if err := s.RenewEngagement("fresh", jid, topic, folder, until); err != nil {
+					if err := s.RenewEngagement(engagementTurn(t, s, "fresh"), jid, topic, folder, until); err != nil {
 						t.Fatal(err)
 					}
 				}

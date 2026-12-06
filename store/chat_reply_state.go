@@ -162,13 +162,22 @@ func (s *Store) bumpEngagement(ctx context.Context,
 	return nil
 }
 
+// EngagementTurn is what RenewEngagement reads of the turn that answered:
+// when it started, what triggered it, and the conversation it answers.
+type EngagementTurn struct {
+	TurnID    string
+	StartedAt time.Time
+	Trigger   string
+	ChatJID   string
+	Topic     string
+}
+
 // RenewEngagement extends a delivered answer's window unless its turn started
 // before an explicit disengage. The source conversation also gates replies
 // that create a thread. Timed turns never renew engagement.
-func (s *Store) RenewEngagement(turnID, jid, topic, folder string, until time.Time) error {
-	tc, ok := s.TurnContextOf(turnID)
-	if !ok || tc.StartedAt.IsZero() {
-		return fmt.Errorf("renew engagement: turn %q has no dispatch time", turnID)
+func (s *Store) RenewEngagement(tc EngagementTurn, jid, topic, folder string, until time.Time) error {
+	if tc.StartedAt.IsZero() {
+		return fmt.Errorf("renew engagement: turn %q has no dispatch time", tc.TurnID)
 	}
 	if strings.HasPrefix(tc.Trigger, "timed-") {
 		return nil

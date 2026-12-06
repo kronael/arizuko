@@ -568,7 +568,10 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		SetLastReply:   s.db.SetLastReply,
 		SetEngagement:  s.db.BumpEngagement,
 		BumpEngagement: func(jid, topic, folder string, until time.Time) error {
-			return s.db.RenewEngagement(t.turnID, jid, topic, folder, until)
+			tc, _ := s.db.TurnContextOf(t.turnID)
+			return s.db.RenewEngagement(store.EngagementTurn{
+				TurnID: t.turnID, StartedAt: tc.StartedAt, Trigger: tc.Trigger, ChatJID: tc.ChatJID, Topic: tc.Topic,
+			}, jid, topic, folder, until)
 		},
 		EngagedFolder:        func(jid, topic string) string { f, _ := s.db.Engaged(jid, topic); return f },
 		CurrentTriggerSender: t.trigger,
