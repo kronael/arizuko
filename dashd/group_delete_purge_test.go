@@ -37,7 +37,7 @@ func TestGroupDelete_RemovesNothing(t *testing.T) {
 		if !hasFolder(t, routd, f) {
 			t.Errorf("groups row %s was removed", f)
 		}
-		if edges, err := st.ParentEdges("folder:" + f); err != nil || len(edges) == 0 {
+		if edges, err := store.ParentEdges(st, "folder:"+f); err != nil || len(edges) == 0 {
 			t.Errorf("membership edge of %s was removed: %v %v", f, edges, err)
 		}
 	}

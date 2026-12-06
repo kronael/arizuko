@@ -14,10 +14,10 @@ func TestRecordPerson_CreatesThenRenames(t *testing.T) {
 	ctx := context.Background()
 	const sub = "github:42"
 
-	if err := s.RecordPerson(ctx, sub, "nikol", "Nikol"); err != nil {
+	if err := RecordPerson(ctx, s, sub, "nikol", "Nikol"); err != nil {
 		t.Fatalf("first admission: %v", err)
 	}
-	name, known, err := s.Username(sub)
+	name, known, err := Username(s, sub)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,10 +26,10 @@ func TestRecordPerson_CreatesThenRenames(t *testing.T) {
 	}
 
 	// The same person comes back with a different name.
-	if err := s.RecordPerson(ctx, sub, "nikol2", "Nikol"); err != nil {
+	if err := RecordPerson(ctx, s, sub, "nikol2", "Nikol"); err != nil {
 		t.Fatalf("second admission: %v", err)
 	}
-	name, known, err = s.Username(sub)
+	name, known, err = Username(s, sub)
 	if err != nil {
 		t.Fatal(err)
 	}

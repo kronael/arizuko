@@ -24,12 +24,12 @@ func TestWriteSet_RefusesASecondGuardedWrite(t *testing.T) {
 
 	ws := &WriteSet{}
 	first := errors.New("the first condition")
-	if err := s.RemoveACLRowInto(ws, core.ACLRow{
+	if err := RemoveACLRowInto(s, ws, core.ACLRow{
 		Principal: "user:a", Action: "mcp:fetch_history", Scope: "acme",
 	}, first); err != nil {
 		t.Fatalf("the first guarded write: %v", err)
 	}
-	err := s.RemoveACLRowInto(ws, core.ACLRow{
+	err := RemoveACLRowInto(s, ws, core.ACLRow{
 		Principal: "user:b", Action: "mcp:fetch_history", Scope: "acme",
 	}, errors.New("the second condition"))
 	if err == nil {
@@ -51,12 +51,12 @@ func TestWriteSet_RefusedBatchAnswersTheCallerAndWritesNothing(t *testing.T) {
 	notFound := errors.New("no matching grant")
 	ws := &WriteSet{}
 	// A companion that cannot refuse, beside a revoke of a grant nobody holds.
-	if err := s.PutACLRowInto(ws, core.ACLRow{
+	if err := PutACLRowInto(s, ws, core.ACLRow{
 		Principal: "user:companion", Action: "mcp:fetch_history", Scope: "acme", GrantedBy: "test",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveACLRowInto(ws, core.ACLRow{
+	if err := RemoveACLRowInto(s, ws, core.ACLRow{
 		Principal: "user:absent", Action: "mcp:fetch_history", Scope: "acme",
 	}, notFound); err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestWriteSet_RefusedBatchAnswersTheCallerAndWritesNothing(t *testing.T) {
 	if err := s.Apply(ctx, ws); !errors.Is(err, notFound) {
 		t.Fatalf("Apply = %v, want the caller's own refusal", err)
 	}
-	rows, err := s.ListACL("user:companion")
+	rows, err := ListACL(s, "user:companion")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestWriteSet_ApplySendsTheCompanionOfAnEmptySet(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Apply with an empty set: %v", err)
 	}
-	rows, err := s.ListACL("user:alone")
+	rows, err := ListACL(s, "user:alone")
 	if err != nil || len(rows) != 1 {
 		t.Errorf("the companion write landed %d rows (%v), want 1", len(rows), err)
 	}
@@ -111,17 +111,17 @@ func TestWriteSetProof(t *testing.T) {
 		t.Fatal(err)
 	}
 	ws := &WriteSet{}
-	if err := s.PutACLRowInto(ws, core.ACLRow{Principal: "user:proof", Action: "mcp:send", Scope: "acme"}); err != nil {
+	if err := PutACLRowInto(s, ws, core.ACLRow{Principal: "user:proof", Action: "mcp:send", Scope: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	ws.Prove(version)
-	if err := s.PutACLRow(core.ACLRow{Principal: "user:move", Action: "mcp:send", Scope: "acme"}); err != nil {
+	if err := PutACLRow(s, core.ACLRow{Principal: "user:move", Action: "mcp:send", Scope: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Apply(ctx, ws); !errors.Is(err, objstore.ErrScopeMoved) {
 		t.Fatalf("Apply = %v", err)
 	}
-	rows, err := s.ListACL("user:proof")
+	rows, err := ListACL(s, "user:proof")
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("rows = %v, %v", rows, err)
 	}
@@ -131,7 +131,7 @@ func TestWriteSetProof(t *testing.T) {
 	}
 	absent := errors.New("absent")
 	ws = &WriteSet{}
-	if err := s.RemoveACLRowInto(ws, core.ACLRow{Principal: "user:absent", Action: "mcp:send", Scope: "acme"}, absent); err != nil {
+	if err := RemoveACLRowInto(s, ws, core.ACLRow{Principal: "user:absent", Action: "mcp:send", Scope: "acme"}, absent); err != nil {
 		t.Fatal(err)
 	}
 	ws.Prove(version)

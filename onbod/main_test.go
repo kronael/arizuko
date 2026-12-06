@@ -272,7 +272,7 @@ func TestPromptUnpromptedLinkRedeemsAsAPairing(t *testing.T) {
 
 func TestDashboardShowsUsernamePicker(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:new", "github:new", "New User"); err != nil {
+	if err := store.CreateUserProfile(db, "github:new", "github:new", "New User"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 
@@ -300,7 +300,7 @@ func TestDashboardShowsUsernamePicker(t *testing.T) {
 // catch a form that omits the field — which is how BUGS F1 shipped.
 func TestUsernamePickerFormSatisfiesCSRFCheck(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:new", "newbie", "New User"); err != nil {
+	if err := store.CreateUserProfile(db, "github:new", "newbie", "New User"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 
@@ -370,7 +370,7 @@ func formInputs(page string) url.Values {
 func twoWorldUser(t *testing.T) *store.Store {
 	t.Helper()
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:alice", "alice", "Alice"); err != nil {
+	if err := store.CreateUserProfile(db, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, db, "acme")
@@ -482,7 +482,7 @@ func TestSingleWorldRoutesWithoutAsking(t *testing.T) {
 // nowhere to go.
 func TestNoAdminWorldIsAnExplicitDeadEnd(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:alice", "alice", "Alice"); err != nil {
+	if err := store.CreateUserProfile(db, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	// alice holds a scope (so she is past the invite gate) but administers
@@ -503,7 +503,7 @@ func TestNoAdminWorldIsAnExplicitDeadEnd(t *testing.T) {
 
 func TestCreateWorldValidUsername(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:new", "github:new", "New User"); err != nil {
+	if err := store.CreateUserProfile(db, "github:new", "github:new", "New User"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 
@@ -533,7 +533,7 @@ func TestCreateWorldValidUsername(t *testing.T) {
 		t.Errorf("creator grant should be subtree-scoped, got %q", ug)
 	}
 
-	un, _, err := db.Username("github:new")
+	un, _, err := store.Username(db, "github:new")
 	if err != nil {
 		t.Fatalf("read the username back: %v", err)
 	}
@@ -748,7 +748,7 @@ func TestObservePairingsIgnoresAgentMintedPairings(t *testing.T) {
 // to routes the ONE unrouted JID, and the next landing the next.
 func TestCreateWorldRoutesNoJIDs(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:new", "github:new", "New User"); err != nil {
+	if err := store.CreateUserProfile(db, "github:new", "github:new", "New User"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedMembership(t, db, "telegram:10", "github:new", "")
@@ -794,7 +794,7 @@ func TestCreateWorldRoutesNoJIDs(t *testing.T) {
 
 func TestCreateWorldNoLinkedJIDs(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:lonely", "github:lonely", "Lonely"); err != nil {
+	if err := store.CreateUserProfile(db, "github:lonely", "github:lonely", "Lonely"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 
@@ -833,7 +833,7 @@ func TestCreateWorldNoLinkedJIDs(t *testing.T) {
 // The world is the assertion; routes are not written here at all (onbod/README.md).
 func TestCreateWorldOperatorAllowed(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:op", "op", "Op"); err != nil {
+	if err := store.CreateUserProfile(db, "github:op", "op", "Op"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedGrant(t, db, "github:op", "admin", "**")
@@ -1060,7 +1060,7 @@ func TestQueuePositionRendering(t *testing.T) {
 		Gate: "*", QueuedAt: "2026-04-17T10:00:00Z", UserSub: "github:first"})
 	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:2", Status: "queued",
 		Gate: "*", QueuedAt: "2026-04-17T10:01:00Z", UserSub: "github:second"})
-	if err := db.CreateUserProfile("github:second", "second", "Second"); err != nil {
+	if err := store.CreateUserProfile(db, "github:second", "second", "Second"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 
@@ -1136,7 +1136,7 @@ func TestInviteCreation(t *testing.T) {
 
 func TestInviteConsume(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:bob", "bob", "Bob"); err != nil {
+	if err := store.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, db, "alice")
@@ -1402,7 +1402,7 @@ func TestCSRFRejected(t *testing.T) {
 // after the first returns the "used" page.
 func TestInviteAtomicConsume(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:bob", "bob", "Bob"); err != nil {
+	if err := store.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, db, "alice")
@@ -1419,7 +1419,7 @@ func TestInviteAtomicConsume(t *testing.T) {
 	}
 
 	// Second consume — uses is now 1 == max_uses; must fail.
-	if err := db.CreateUserProfile("github:eve", "eve", "Eve"); err != nil {
+	if err := store.CreateUserProfile(db, "github:eve", "eve", "Eve"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	req2 := httptest.NewRequest("GET", "/invite/"+tok, nil)
@@ -1463,7 +1463,7 @@ func TestAddRouteWrongTarget(t *testing.T) {
 func TestDashboardXSSEscape(t *testing.T) {
 	db := testDB(t)
 	attacker := `<script>alert(1)</script>`
-	if err := db.CreateUserProfile(attacker, attacker, ""); err != nil {
+	if err := store.CreateUserProfile(db, attacker, attacker, ""); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedGrant(t, db, attacker, "admin", "room")
@@ -1487,7 +1487,7 @@ func TestDashboardXSSEscape(t *testing.T) {
 // Queue position render must escape the gate string (user-controlled via DB).
 func TestQueuePositionXSSEscape(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:x", "x", "X"); err != nil {
+	if err := store.CreateUserProfile(db, "github:x", "x", "X"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	// gate value itself is stored, but the eta-msg is server-side formatted;
@@ -1664,7 +1664,7 @@ func TestLoadGatesEnabledFilter(t *testing.T) {
 func TestStateMachineMigrated(t *testing.T) {
 	xdb, obdb := migratedDB(t)
 	// Seed auth user + existing world for the JID to link to.
-	if err := xdb.CreateUserProfile("github:alice", "alice", "Alice"); err != nil {
+	if err := store.CreateUserProfile(xdb, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedGateRow(t, obdb, "*", 5, true)
@@ -1828,7 +1828,7 @@ func TestUserOwnsMatchRejectsNonRoomPrefix(t *testing.T) {
 // "hours" wording (covers the >=60min branch).
 func TestQueuePositionETAHours(t *testing.T) {
 	db := testDB(t)
-	if err := db.CreateUserProfile("github:x", "x", "X"); err != nil {
+	if err := store.CreateUserProfile(db, "github:x", "x", "X"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedGateRow(t, db, "*", 1, true)

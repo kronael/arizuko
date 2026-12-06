@@ -155,7 +155,7 @@ func RedeemPairing(s *store.Store, rawToken, parentSub string) (string, error) {
 	// THE EDGE AND THE TOKEN GO IN ONE BATCH, under the cycle guard. The token
 	// delete is the only guarded write in it, so a false is the token being
 	// spent between the read above and this write (BUGS L256).
-	spent, err := s.AddEdgeWith(ctx, jid, parentSub, store.PairingAddedBy, "", objstore.Write{
+	spent, err := store.AddEdgeWith(ctx, s, jid, parentSub, store.PairingAddedBy, "", objstore.Write{
 		Op: objstore.Delete, Entity: store.RouteTokens, Key: it.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})

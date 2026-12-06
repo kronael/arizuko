@@ -60,7 +60,7 @@ func allFolders(t *testing.T, db *store.Store) []string {
 // because the escalation was the pair.
 func aclScopes(t *testing.T, db *store.Store, principal string) []string {
 	t.Helper()
-	rows, err := db.ListACL(principal)
+	rows, err := store.ListACL(db, principal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func seedTenant(t *testing.T, db *store.Store, folder, owner string) {
 
 func seedProfile(t *testing.T, db *store.Store, sub string) {
 	t.Helper()
-	if err := db.CreateUserProfile(sub, sub, "User"); err != nil {
+	if err := store.CreateUserProfile(db, sub, sub, "User"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 }

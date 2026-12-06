@@ -24,7 +24,7 @@ func TestACLWriteProvesDoorVersion(t *testing.T) {
 		if err != nil {
 			return v, err
 		}
-		err = db.AddACLRow(core.ACLRow{Principal: "folder:a", Action: "mcp:add_acl", Scope: "a", Effect: "deny"}, "")
+		err = store.AddACLRow(db.Store, core.ACLRow{Principal: "folder:a", Action: "mcp:add_acl", Scope: "a", Effect: "deny"}, "")
 		return v, err
 	}
 	if _, err := s.aclHandler(context.Background(), x, check); err != nil {

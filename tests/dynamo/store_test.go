@@ -75,12 +75,12 @@ func TestStoreRunsOverDynamo(t *testing.T) {
 		t.Errorf("the duplicate answered %d, want the rule's own id %d", again, id)
 	}
 
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "user:u1", Action: "admin", Scope: "acme", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatalf("AddACLRow: %v", err)
 	}
-	rows, err := s.ACLRowsFor([]string{"user:u1"})
+	rows, err := store.ACLRowsFor(s, []string{"user:u1"})
 	if err != nil {
 		t.Fatalf("ACLRowsFor: %v", err)
 	}

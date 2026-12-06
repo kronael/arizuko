@@ -36,7 +36,7 @@ func seedFolder(t *testing.T, db *store.Store, folder string) {
 // to record the act.
 func seedGrant(t *testing.T, db *store.Store, principal, action, scope string) {
 	t.Helper()
-	if err := db.PutACLRow(core.ACLRow{
+	if err := store.PutACLRow(db, core.ACLRow{
 		Principal: principal, Action: action, Scope: scope, Effect: "allow",
 	}); err != nil {
 		t.Fatalf("seed grant %s %s on %s: %v", principal, action, scope, err)
@@ -46,7 +46,7 @@ func seedGrant(t *testing.T, db *store.Store, principal, action, scope string) {
 // seedMembership links one principal under another.
 func seedMembership(t *testing.T, db *store.Store, child, parent, addedBy string) {
 	t.Helper()
-	if err := db.PutMembership(child, parent, addedBy); err != nil {
+	if err := store.PutMembership(db, child, parent, addedBy); err != nil {
 		t.Fatalf("seed membership %s under %s: %v", child, parent, err)
 	}
 }
@@ -216,7 +216,7 @@ func folderName(t *testing.T, db *store.Store, folder string) string {
 // callers grant exactly one, so which one is not a question they ask.
 func firstScope(t *testing.T, db *store.Store, principal string) string {
 	t.Helper()
-	rows, err := db.ListACL(principal)
+	rows, err := store.ListACL(db, principal)
 	if err != nil {
 		t.Fatalf("read the grants of %s: %v", principal, err)
 	}
@@ -229,7 +229,7 @@ func firstScope(t *testing.T, db *store.Store, principal string) string {
 // parentCount is how many principals one child sits under.
 func parentCount(t *testing.T, db *store.Store, child string) int {
 	t.Helper()
-	edges, err := db.ParentEdges(child)
+	edges, err := store.ParentEdges(db, child)
 	if err != nil {
 		t.Fatalf("read the parents of %s: %v", child, err)
 	}
@@ -258,7 +258,7 @@ func countRouteTokens(t *testing.T, db *store.Store) int {
 // adminScopes lists the scopes one principal administers.
 func adminScopes(t *testing.T, db *store.Store, principal string) []string {
 	t.Helper()
-	rows, err := db.ListACL(principal)
+	rows, err := store.ListACL(db, principal)
 	if err != nil {
 		t.Fatalf("read the grants of %s: %v", principal, err)
 	}
@@ -276,7 +276,7 @@ func adminScopes(t *testing.T, db *store.Store, principal string) []string {
 // callers ask.
 func edgeAddedBy(t *testing.T, db *store.Store, child string) string {
 	t.Helper()
-	edges, err := db.ParentEdges(child)
+	edges, err := store.ParentEdges(db, child)
 	if err != nil {
 		t.Fatalf("read the parents of %s: %v", child, err)
 	}

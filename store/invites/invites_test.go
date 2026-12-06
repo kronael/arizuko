@@ -152,7 +152,7 @@ func TestConsumeInviteNoGrantSkipsACL(t *testing.T) {
 	}
 
 	// No acl row written by the no-grant path.
-	rows, err := s.ListACL("github:bob")
+	rows, err := store.ListACL(s, "github:bob")
 	if err != nil {
 		t.Fatalf("ListACL: %v", err)
 	}

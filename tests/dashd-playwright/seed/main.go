@@ -99,7 +99,7 @@ func main() {
 		log.Fatalf("seed: insert route: %v", err)
 	}
 
-	if err := rst.PutACLRow(core.ACLRow{
+	if err := store.PutACLRow(rst, core.ACLRow{
 		Principal: "testadmin", Action: "admin", Scope: "**",
 		Effect: "allow", GrantedAt: core.TS(now), GrantedBy: "seed",
 	}); err != nil {

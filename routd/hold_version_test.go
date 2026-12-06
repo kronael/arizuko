@@ -16,7 +16,7 @@ func TestAlwaysProvesReviewerVersion(t *testing.T) {
 	if _, err := db.resolveHoldInto(context.Background(), ws, id, PendingApproved, "google:op", "", true, errVerdictLost(id)); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AddACLRow(core.ACLRow{Principal: "google:op", Action: "admin", Scope: "atlas", Effect: "deny"}, ""); err != nil {
+	if err := store.AddACLRow(db.Store, core.ACLRow{Principal: "google:op", Action: "admin", Scope: "atlas", Effect: "deny"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Apply(context.Background(), ws); !errors.Is(err, objstore.ErrScopeMoved) {

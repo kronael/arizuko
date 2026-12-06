@@ -66,7 +66,7 @@ func isoEnv(t *testing.T) (*http.ServeMux, *testutils.Inst) {
 		{Principal: "alice@x", Action: "admin", Scope: folderEngTree, Effect: "allow"},
 		{Principal: "bob@x", Action: "admin", Scope: folderSales, Effect: "allow"},
 	} {
-		if err := inst.Store.AddACLRow(g, ""); err != nil {
+		if err := store.AddACLRow(inst.Store, g, ""); err != nil {
 			t.Fatalf("seed acl %+v: %v", g, err)
 		}
 	}
@@ -404,13 +404,13 @@ func TestIso_PortalCounts_Scoped(t *testing.T) {
 func TestIso_InteractDenyHidesPageRowAndCount(t *testing.T) {
 	mux, inst := isoEnv(t)
 	d := &dash{routd: inst.Store.Obj()}
-	if err := inst.Store.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(inst.Store, core.ACLRow{
 		Principal: "reader@x", Action: "interact", Scope: folderEngTree, Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, sub := range []string{"reader@x", "op@x"} {
-		if err := inst.Store.AddACLRow(core.ACLRow{
+		if err := store.AddACLRow(inst.Store, core.ACLRow{
 			Principal: sub, Action: "interact", Scope: folderSre, Effect: "deny",
 		}, ""); err != nil {
 			t.Fatal(err)

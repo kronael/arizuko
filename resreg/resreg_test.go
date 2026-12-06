@@ -38,7 +38,7 @@ func withAuditDB(t *testing.T) *store.Store {
 	}
 	t.Cleanup(func() { st.Close() })
 	ws := &store.WriteSet{}
-	if err := st.PutACLRowInto(ws, core.ACLRow{
+	if err := store.PutACLRowInto(st, ws, core.ACLRow{
 		Principal: "google:op", Action: "*", Scope: "**", Effect: "allow",
 	}); err != nil {
 		t.Fatal(err)
@@ -60,7 +60,7 @@ var markerRow = core.ACLRow{
 // markerRows counts the marker rows in the store.
 func markerRows(t *testing.T, st *store.Store) int {
 	t.Helper()
-	rows, err := st.ListACL(markerRow.Principal)
+	rows, err := store.ListACL(st, markerRow.Principal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func fakeResource(st *store.Store, s *fakeState) Resource {
 			// Buffer a marker row so we can prove the batch carries the
 			// handler's writes and the audit row together.
 			if x.Writes != nil {
-				if err := st.PutACLRowInto(x.Writes, markerRow); err != nil {
+				if err := store.PutACLRowInto(st, x.Writes, markerRow); err != nil {
 					return nil, err
 				}
 			}
@@ -332,10 +332,10 @@ func TestRESTHandler_RefusedBatchAnswersTheHandlersError(t *testing.T) {
 	r.Handler = func(_ context.Context, x Execution) (any, error) {
 		// The marker, which cannot refuse, beside a revoke of a grant nobody
 		// holds, which must.
-		if err := st.PutACLRowInto(x.Writes, markerRow); err != nil {
+		if err := store.PutACLRowInto(st, x.Writes, markerRow); err != nil {
 			return nil, err
 		}
-		if err := st.RemoveACLRowInto(x.Writes, core.ACLRow{
+		if err := store.RemoveACLRowInto(st, x.Writes, core.ACLRow{
 			Principal: "test:absent", Action: "read", Scope: "**",
 		}, Errorf(http.StatusNotFound, "no matching grant")); err != nil {
 			return nil, err
@@ -379,10 +379,10 @@ func TestReadOnly_NoAuditRow(t *testing.T) {
 func TestMCPTools_PerInvocationCallerResolver(t *testing.T) {
 	st := withAuditDB(t)
 	// Seed two ACL rows so both alice and bob can access.
-	if err := st.AddACLRow(core.ACLRow{Principal: "alice", Action: "*", Scope: "**", Effect: "allow"}, ""); err != nil {
+	if err := store.AddACLRow(st, core.ACLRow{Principal: "alice", Action: "*", Scope: "**", Effect: "allow"}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddACLRow(core.ACLRow{Principal: "bob", Action: "*", Scope: "**", Effect: "allow"}, ""); err != nil {
+	if err := store.AddACLRow(st, core.ACLRow{Principal: "bob", Action: "*", Scope: "**", Effect: "allow"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	s := &fakeState{}
@@ -708,11 +708,11 @@ func TestRESTHandlerScopeMoved(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		if err := st.PutACLRowInto(x.Writes, markerRow); err != nil {
+		if err := store.PutACLRowInto(st, x.Writes, markerRow); err != nil {
 			return nil, err
 		}
 		x.Writes.Prove(v)
-		if err := st.PutACLRow(core.ACLRow{Principal: "test:move", Action: "mcp:send", Scope: "**"}); err != nil {
+		if err := store.PutACLRow(st, core.ACLRow{Principal: "test:move", Action: "mcp:send", Scope: "**"}); err != nil {
 			return nil, err
 		}
 		return nil, nil

@@ -39,14 +39,14 @@ func TestACLLists_FailClosedOnStoreError(t *testing.T) {
 		{Principal: "*", Action: "mcp:send", Scope: "atlas/**", Effect: "allow"},
 	}
 	for _, r := range rows {
-		if err := s.AddACLRow(r, ""); err != nil {
+		if err := AddACLRow(s, r, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 	readers := map[string]func() ([]core.ACLRow, error){
-		"ACLRowsFor":      func() ([]core.ACLRow, error) { return s.ACLRowsFor([]string{"google:alice"}) },
-		"ListACL":         func() ([]core.ACLRow, error) { return s.ListACL("") },
-		"ACLWildcardRows": func() ([]core.ACLRow, error) { return s.ACLWildcardRows() },
+		"ACLRowsFor":      func() ([]core.ACLRow, error) { return ACLRowsFor(s, []string{"google:alice"}) },
+		"ListACL":         func() ([]core.ACLRow, error) { return ListACL(s, "") },
+		"ACLWildcardRows": func() ([]core.ACLRow, error) { return ACLWildcardRows(s) },
 	}
 	for name, read := range readers {
 		got, err := read()

@@ -68,7 +68,7 @@ func pairPOST(t *testing.T, s *server, token, sub, csrf string) *httptest.Respon
 
 func parentsOf(t *testing.T, st *store.Store, child string) []string {
 	t.Helper()
-	edges, err := st.ParentEdges(child)
+	edges, err := store.ParentEdges(st, child)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestPair_SuccessPageContinuesToOnboard(t *testing.T) {
 func TestPair_RoleMembershipDoesNotBlock(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "hq", "hq")
-	if err := st.PutMembership("telegram:user/1", "role:member", "seed"); err != nil {
+	if err := store.PutMembership(st, "telegram:user/1", "role:member", "seed"); err != nil {
 		t.Fatal(err)
 	}
 	token := seedPairingToken(t, st, "telegram:user/1", "hq", time.Now())

@@ -17,7 +17,7 @@ func TestWorldPolicyRows(t *testing.T) {
 	if err := writeWorld(db, "world", "alice", "user:alice", ""); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := db.ListACL("")
+	rows, err := store.ListACL(db, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,11 +34,11 @@ func TestWorldPolicyRows(t *testing.T) {
 			t.Errorf("missing world grant %+v: %+v", want, rows)
 		}
 	}
-	parents, err := db.Ancestors("folder:world")
+	parents, err := store.Ancestors(db, "folder:world")
 	if err != nil || !slices.Contains(parents, store.RoleWorld) || !slices.Contains(parents, store.RoleMember) {
 		t.Fatalf("world roles = %v, %v", parents, err)
 	}
-	if err := db.AddMembership("user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := store.AddMembership(db, "user:operator", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(userFolders(db, "user:operator"), "**") {
@@ -48,14 +48,14 @@ func TestWorldPolicyRows(t *testing.T) {
 
 func TestWorldWriteRejectsMovedScope(t *testing.T) {
 	db := testDB(t)
-	if err := db.AddMembership("user:op", folders.RoleOperator, "test"); err != nil {
+	if err := store.AddMembership(db, "user:op", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	version, err := checkIssuer(db, "user:op", store.WorldGrantRows("user:bob", "world"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.PutACLRow(core.ACLRow{Principal: "user:other", Action: "admin", Scope: "other", Effect: "allow"}); err != nil {
+	if err := store.PutACLRow(db, core.ACLRow{Principal: "user:other", Action: "admin", Scope: "other", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := writeWorld(db, "world", "bob", "user:bob", version); !errors.Is(err, objstore.ErrScopeMoved) {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 )
 
 // buildRoutdFns.RevokeInvite enforces folder ownership: onbod's DELETE is
@@ -51,13 +52,13 @@ func TestBuildRoutdFns_InviteCreateList(t *testing.T) {
 	srv := NewServer(db, loop, nil, nil, 0, "")
 	fns := srv.buildRoutdFns(turnMCP{folder: "demo"})
 
-	if err := db.PutACLRow(core.ACLRow{Principal: "folder:demo", Action: "mcp:*", Scope: "demo/**", Effect: "allow"}); err != nil {
+	if err := store.PutACLRow(db.Store, core.ACLRow{Principal: "folder:demo", Action: "mcp:*", Scope: "demo/**", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fns.CreateInvite("demo/sub", 1, &exp); err == nil {
 		t.Fatal("invite without grant option succeeded")
 	}
-	if err := db.PutACLRow(core.ACLRow{Principal: "folder:demo", Action: "admin", Scope: "demo/**", Effect: "allow", GrantOption: true}); err != nil {
+	if err := store.PutACLRow(db.Store, core.ACLRow{Principal: "folder:demo", Action: "admin", Scope: "demo/**", Effect: "allow", GrantOption: true}); err != nil {
 		t.Fatal(err)
 	}
 	inv, err := fns.CreateInvite("demo/sub", 1, &exp)
@@ -102,7 +103,7 @@ func TestBuildRoutdFns_InviteNoOnbod(t *testing.T) {
 
 func TestInviteElevatedUsesSender(t *testing.T) {
 	db := memDB(t)
-	if err := db.AddMembership("github:op", "role:operator", "test"); err != nil {
+	if err := store.AddMembership(db.Store, "github:op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	fo := &fakeOnbod{}

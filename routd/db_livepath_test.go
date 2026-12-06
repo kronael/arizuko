@@ -19,11 +19,11 @@ import (
 // them without becoming a second implementation of the write.
 
 func addACLRow(d *DB, row core.ACLRow) error {
-	return store.NewOver(d.Obj()).AddACLRow(row, "")
+	return store.AddACLRow(store.NewOver(d.Obj()), row, "")
 }
 
 func addMembership(d *DB, child, parent, addedBy string) error {
-	return store.NewOver(d.Obj()).PutMembership(child, parent, addedBy)
+	return store.PutMembership(store.NewOver(d.Obj()), child, parent, addedBy)
 }
 
 func messageExists(d *DB, chatJID, id string) bool {
@@ -133,7 +133,7 @@ func revokeACL(d *DB, row core.ACLRow) (bool, error) {
 // coordinate, so counting rows means reading them.
 func aclRows(t *testing.T, d *DB, principal string) []core.ACLRow {
 	t.Helper()
-	rows, err := store.NewOver(d.Obj()).ListACL(principal)
+	rows, err := store.ListACL(store.NewOver(d.Obj()), principal)
 	if err != nil {
 		t.Fatalf("read %s's grants: %v", principal, err)
 	}
@@ -144,5 +144,5 @@ func aclRows(t *testing.T, d *DB, principal string) []core.ACLRow {
 // answers the one direction the projection cares about; Ancestors would answer
 // about the transitive closure, which is a different question.
 func hasEdge(d *DB, child, parent string) bool {
-	return slices.Contains(store.NewOver(d.Obj()).Members(parent), child)
+	return slices.Contains(store.Members(store.NewOver(d.Obj()), parent), child)
 }

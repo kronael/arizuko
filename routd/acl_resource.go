@@ -75,7 +75,7 @@ func (s *Server) aclHandler(ctx context.Context, x resreg.Execution, check grant
 		if gf == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "folder required")
 		}
-		rows, err := s.db.ListACL("")
+		rows, err := store.ListACL(s.db.Store, "")
 		if err != nil {
 			// A 200 with an empty `acl` would read as "no grants" (BUGS A4).
 			return nil, resreg.Errorf(http.StatusInternalServerError, "acl read failed: %v", err)
@@ -232,11 +232,11 @@ func (d *DB) grantACLInto(ctx context.Context, ws *store.WriteSet, row core.ACLR
 	if store.OperatorShape(row) {
 		// The edge is the operator role itself, so the cycle walk runs here too
 		// (store.PutMembershipInto).
-		return d.PutMembershipInto(ctx, ws, row.Principal, "role:operator", grantedBy)
+		return store.PutMembershipInto(ctx, d.Store, ws, row.Principal, "role:operator", grantedBy)
 	}
 	row = store.GrantDefaults(row)
 	row.GrantedBy = grantedBy
-	return d.PutACLRowInto(ws, row)
+	return store.PutACLRowInto(d.Store, ws, row)
 }
 
 // revokeACLInto is the remove_acl/DELETE twin of grantACLInto. Its write is
@@ -248,8 +248,8 @@ func (d *DB) revokeACLInto(ws *store.WriteSet, row core.ACLRow, refused error) e
 	// Same raw-row test as the grant guard: keying on scope alone let a
 	// narrow-row revoke strip an operator membership granted separately.
 	if store.OperatorShape(row) {
-		return d.RemoveMembershipInto(ws, row.Principal, "role:operator", refused)
+		return store.RemoveMembershipInto(d.Store, ws, row.Principal, "role:operator", refused)
 	}
 	// The six coordinate fields address exactly one grant.
-	return d.RemoveACLRowInto(ws, store.GrantDefaults(row), refused)
+	return store.RemoveACLRowInto(d.Store, ws, store.GrantDefaults(row), refused)
 }

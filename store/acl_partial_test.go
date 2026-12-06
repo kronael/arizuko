@@ -25,11 +25,11 @@ func TestACLReadRefusesToReturnAPartialPolicy(t *testing.T) {
 		{Principal: "google:alice", Action: "mcp:send", Scope: "atlas/secret", Effect: "deny"},
 	}
 	for _, r := range rows {
-		if err := s.AddACLRow(r, ""); err != nil {
+		if err := AddACLRow(s, r, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := s.ACLRowsFor([]string{"google:alice"})
+	got, err := ACLRowsFor(s, []string{"google:alice"})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("fixture: rows=%d err=%v, want 2 rows", len(got), err)
 	}
@@ -48,7 +48,7 @@ func TestACLReadRefusesToReturnAPartialPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err = s.ACLRowsFor([]string{"google:alice"})
+	got, err = ACLRowsFor(s, []string{"google:alice"})
 	if err == nil {
 		t.Fatalf("a row that would not scan was silently dropped: got %d rows, no error", len(got))
 	}

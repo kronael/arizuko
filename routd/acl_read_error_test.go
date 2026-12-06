@@ -63,7 +63,7 @@ func TestListACLToolReportsAReadFailure(t *testing.T) {
 	db := memDB(t)
 	dropACL(t, db)
 
-	if _, err := db.ListACL(""); err == nil {
+	if _, err := store.ListACL(db.Store, ""); err == nil {
 		t.Fatal("ListACL on an unreadable store returned no error")
 	} else if !strings.Contains(err.Error(), "acl") {
 		t.Errorf("error should name the acl read, got: %v", err)

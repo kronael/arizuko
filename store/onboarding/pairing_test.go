@@ -38,7 +38,7 @@ func seedPairing(t *testing.T, s *store.Store, jid, ownerFolder string, created 
 
 func parentOf(t *testing.T, s *store.Store, child string) []string {
 	t.Helper()
-	edges, err := s.ParentEdges(child)
+	edges, err := store.ParentEdges(s, child)
 	if err != nil {
 		t.Fatalf("read parents: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestPairing_RoleParentDoesNotBlock(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
-	if err := s.PutMembership("telegram:user/1", "role:member", "seed"); err != nil {
+	if err := store.PutMembership(s, "telegram:user/1", "role:member", "seed"); err != nil {
 		t.Fatalf("seed role membership: %v", err)
 	}
 
@@ -226,7 +226,7 @@ func TestPairing_EdgeStampedAddedBy(t *testing.T) {
 	if _, err := RedeemPairing(s, raw, "google:alice"); err != nil {
 		t.Fatal(err)
 	}
-	edges, err := s.ParentEdges("telegram:user/1")
+	edges, err := store.ParentEdges(s, "telegram:user/1")
 	if err != nil {
 		t.Fatal(err)
 	}

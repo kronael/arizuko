@@ -53,7 +53,7 @@ func noFollow() *http.Client {
 func TestDash_RouteCreateAndDelete(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -137,7 +137,7 @@ func TestDash_NestedFolderRouting(t *testing.T) {
 	if err := routd.OpenOver(s.Obj()).PutInstalledPackage(routd.InstalledPackage{Name: "core", Manifest: map[string][]string{"skill": {}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -187,14 +187,14 @@ func TestDash_NestedFolderRouting(t *testing.T) {
 func TestDash_GrantsView(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
 	}
 	folder := "world"
 	// Seed a grant row for this folder.
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "bob@x", Action: "mcp:send", Scope: folder, Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestDash_GrantsView(t *testing.T) {
 func TestDash_GrantAdd(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow", GrantOption: true,
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -262,13 +262,13 @@ func TestDash_GrantAdd(t *testing.T) {
 func TestDash_GrantRevoke(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow", GrantOption: true,
 	}, ""); err != nil {
 		t.Fatal(err)
 	}
 	folder := "world"
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "dave@x", Action: "mcp:send", Scope: folder, Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -327,7 +327,7 @@ func TestDash_GrantAdd_DenyNonAdmin(t *testing.T) {
 func TestDash_TaskCreate(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -380,7 +380,7 @@ func TestDash_TaskCreate(t *testing.T) {
 func TestDash_TaskPauseResume(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -420,7 +420,7 @@ func TestDash_TaskPauseResume(t *testing.T) {
 func TestDash_TaskCancel(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -531,7 +531,7 @@ func TestDash_TasksPage_PromptColumn(t *testing.T) {
 func TestDash_GrantAdd_DelegatesSubsetOfHeld(t *testing.T) {
 	srv, inst, _ := newRWDashServer(t)
 	s := inst.Store
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "world", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)

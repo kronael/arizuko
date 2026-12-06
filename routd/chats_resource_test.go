@@ -79,7 +79,7 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 		}
 	}
 	row := core.ACLRow{Principal: "service:dashd", Action: "chats:update", Scope: "**", Effect: store.EffectDeny}
-	if err := db.AddACLRow(row, ""); err != nil {
+	if err := store.AddACLRow(db.Store, row, ""); err != nil {
 		t.Fatal(err)
 	}
 	if code := put(token, map[string]any{"jid": jid, "thread_replies": false}); code != 403 {
@@ -89,7 +89,7 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 		t.Fatalf("GET after revoke = %d", code)
 	}
 	row.Action, row.Effect = "chats:get", store.EffectDeny
-	if err := db.AddACLRow(row, ""); err != nil {
+	if err := store.AddACLRow(db.Store, row, ""); err != nil {
 		t.Fatal(err)
 	}
 	if code := read(token); code != 403 {

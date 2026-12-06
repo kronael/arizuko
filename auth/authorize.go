@@ -175,7 +175,7 @@ func routePrincipals(s *store.Store, caller Caller) ([]string, error) {
 		return nil, nil
 	}
 	p := FolderPrincipal(caller.Route)
-	anc, err := s.Ancestors(p)
+	anc, err := store.Ancestors(s, p)
 	if err != nil {
 		return nil, err
 	}
@@ -313,11 +313,11 @@ func UserScopes(s *store.Store, sub string) ([]string, error) {
 // half of it. Counting them here is what rots; the guarantee is that they share
 // this one.
 func policyRows(s *store.Store, expanded []string) ([]core.ACLRow, error) {
-	rows, err := s.ACLRowsFor(expanded)
+	rows, err := store.ACLRowsFor(s, expanded)
 	if err != nil {
 		return nil, err
 	}
-	wild, err := s.ACLWildcardRows()
+	wild, err := store.ACLWildcardRows(s)
 	if err != nil {
 		return nil, err
 	}
@@ -352,7 +352,7 @@ func expandPrincipals(s *store.Store, caller Caller, route []string) ([]string, 
 		add(p)
 	}
 	for _, p := range frontier {
-		ancs, err := s.Ancestors(p)
+		ancs, err := store.Ancestors(s, p)
 		if err != nil {
 			return nil, err
 		}

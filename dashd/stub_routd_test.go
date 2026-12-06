@@ -27,7 +27,7 @@ import (
 )
 
 func aclAtScope(s *store.Store, scope string) ([]core.ACLRow, error) {
-	all, err := s.ListACL("")
+	all, err := store.ListACL(s, "")
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +153,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	// TWO reads and a merge, exactly as routd's handlePrincipals does it: two
 	// entities and no join to run. A `role:` child is a role, not a person.
 	mux.HandleFunc("GET /v1/principals", func(w http.ResponseWriter, r *http.Request) {
-		names, err := store.NewOver(db).ProfileNames(r.Context())
+		names, err := store.ProfileNames(r.Context(), store.NewOver(db))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

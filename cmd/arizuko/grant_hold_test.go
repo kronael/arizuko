@@ -26,7 +26,7 @@ const (
 // something to except.
 func seedHold(t *testing.T, s *store.Store) {
 	t.Helper()
-	if err := s.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(s, core.ACLRow{
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
 		Effect: auth.EffectHoldBlock, GrantedBy: "test",
 	}, ""); err != nil {
@@ -61,7 +61,7 @@ func TestUngrantRemovesTheRowAlwaysWrote(t *testing.T) {
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
 		Effect: auth.EffectSkipApproval, Params: holdMatcher, GrantedBy: "always:operator",
 	}
-	if err := s.AddACLRow(skip, ""); err != nil {
+	if err := store.AddACLRow(s, skip, ""); err != nil {
 		t.Fatalf("write the row /always writes: %v", err)
 	}
 	if held(s) {
@@ -139,7 +139,7 @@ func TestUngrantRejectsUnknownEffect(t *testing.T) {
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
 		Effect: auth.EffectSkipApproval, Params: holdMatcher, GrantedBy: "always:operator",
 	}
-	if err := s.AddACLRow(skip, ""); err != nil {
+	if err := store.AddACLRow(s, skip, ""); err != nil {
 		t.Fatalf("write the row the revoke will miss: %v", err)
 	}
 
@@ -214,7 +214,7 @@ func TestUngrantOfAGlobRuleKeepsTheOperatorRole(t *testing.T) {
 }
 
 func hasOperator(s *store.Store, sub string) bool {
-	ancs, err := s.Ancestors(sub)
+	ancs, err := store.Ancestors(s, sub)
 	if err != nil {
 		panic(err)
 	}

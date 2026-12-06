@@ -18,7 +18,7 @@ func TestACLApplyRejectsBareToolAction(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "action") {
 		t.Errorf("bare tool accepted: %v", err)
 	}
-	if rows, err := store.NewOver(db).ListACL("bob"); err != nil || len(rows) != 0 {
+	if rows, err := store.ListACL(store.NewOver(db), "bob"); err != nil || len(rows) != 0 {
 		t.Errorf("refused action persisted: %+v, %v", rows, err)
 	}
 	if got := routdChecksum(t, db); got != checksum {

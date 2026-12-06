@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"github.com/kronael/arizuko/store"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,7 @@ func TestACLRESTRejectsBareToolAction(t *testing.T) {
 	if rec.Code < 400 || !strings.Contains(rec.Body.String(), "action") {
 		t.Errorf("bare tool accepted: %d %s", rec.Code, rec.Body)
 	}
-	if rows, err := db.ListACL("google:bob"); err != nil || len(rows) != 0 {
+	if rows, err := store.ListACL(db.Store, "google:bob"); err != nil || len(rows) != 0 {
 		t.Fatalf("refused action persisted: %+v, %v", rows, err)
 	}
 }
@@ -27,7 +28,7 @@ func TestACLMCPRejectsBareToolAction(t *testing.T) {
 	if toolErr == "" || !strings.Contains(toolErr, "action") {
 		t.Errorf("bare tool accepted: %s", toolErr)
 	}
-	if rows, err := db.ListACL("google:bob"); err != nil || len(rows) != 0 {
+	if rows, err := store.ListACL(db.Store, "google:bob"); err != nil || len(rows) != 0 {
 		t.Fatalf("refused action persisted: %+v, %v", rows, err)
 	}
 }

@@ -403,7 +403,7 @@ func observePairings(xdb, obdb *store.Store, cfg config, awaiting []onboarding.O
 		}
 		jid := row.JID
 
-		edges, err := xdb.ParentEdges(row.Sender)
+		edges, err := store.ParentEdges(xdb, row.Sender)
 		if err != nil {
 			slog.Error("observePairings read pairing edge", "jid", jid, "err", err)
 			return false
@@ -486,7 +486,7 @@ func handleOnboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store
 }
 
 func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, userSub, csrf string) {
-	username, known, err := db.Username(userSub)
+	username, known, err := store.Username(db, userSub)
 	if err != nil {
 
 		slog.Error("username lookup", "user", userSub, "err", err)
@@ -740,7 +740,7 @@ func membershipJIDs(db, obdb *store.Store, userSub string) []string {
 		slog.Error("read paired sender chats", "err", err)
 		return nil
 	}
-	senders := db.Members(userSub)
+	senders := store.Members(db, userSub)
 	var chats []string
 	for _, row := range rows {
 		if row.Sender != "" && slices.Contains(senders, row.Sender) {
@@ -780,7 +780,7 @@ func writeWorld(db *store.Store, folder, username, userSub string, version objst
 	if !created {
 		return fmt.Errorf("folder %q already exists", folder)
 	}
-	return db.RecordPerson(ctx, userSub, username, username)
+	return store.RecordPerson(ctx, db, userSub, username, username)
 }
 
 func loadGates(db *store.Store) ([]gate, error) {
@@ -953,7 +953,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 	target := consumed.TargetGlob
 
 	if !strings.HasSuffix(target, "/") {
-		if perr := db.AddACLRow(row, version); perr != nil {
+		if perr := store.AddACLRow(db, row, version); perr != nil {
 
 			slog.Error("invite acl grant failed; rolling back consume",
 				"user", userSub, "scope", target, "err", perr)
@@ -1024,7 +1024,7 @@ func renderNoWorld(w http.ResponseWriter, jid string) {
 func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, username string) {
 
 	var jidsHTML string
-	if edges, err := db.MemberEdges(userSub); err == nil {
+	if edges, err := store.MemberEdges(db, userSub); err == nil {
 
 		slices.SortStableFunc(edges, func(a, b store.MembershipEdge) int {
 			return strings.Compare(a.AddedAt, b.AddedAt)

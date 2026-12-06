@@ -80,7 +80,7 @@ func runBudgetSet(s *routd.DB, scope, target string, daily int, w io.Writer) err
 			return err
 		}
 	case "user":
-		if err := s.SetUserCap(target, daily); err != nil {
+		if err := store.SetUserCap(s.Store, target, daily); err != nil {
 			return err
 		}
 	default:
@@ -101,7 +101,7 @@ func runBudgetShow(s *routd.DB, scope, target string, w io.Writer) error {
 	case "folder":
 		cap, err = groups.FolderCap(s.Store, target)
 	case "user":
-		cap, err = s.UserCap(target)
+		cap, err = store.UserCap(s.Store, target)
 	default:
 		return fmt.Errorf("scope must be 'folder' or 'user', got %q", scope)
 	}

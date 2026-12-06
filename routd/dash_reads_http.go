@@ -116,7 +116,7 @@ func (s *Server) handlePrincipals(w http.ResponseWriter, r *http.Request) {
 	if !s.authed(w, r, "grants:read", "messages:read") {
 		return
 	}
-	names, err := s.db.ProfileNames(r.Context())
+	names, err := store.ProfileNames(r.Context(), s.db.Store)
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return

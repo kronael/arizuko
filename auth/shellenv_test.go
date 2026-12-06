@@ -65,7 +65,7 @@ func TestShellEnvKeys_DenyWins(t *testing.T) {
 func TestShellEnvKeys_OperatorStarGrantsNothing(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := s.AddMembership("folder:atlas", "role:operator", "test"); err != nil {
+	if err := store.AddMembership(s, "folder:atlas", "role:operator", "test"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
 	if auth.Authorize(s, auth.Caller{Principal: "folder:atlas"}, "anything", "atlas", nil) != true {

@@ -15,24 +15,24 @@ func TestACL_CRUD(t *testing.T) {
 		Scope:     "atlas/**",
 		Effect:    "allow",
 	}
-	if err := s.AddACLRow(row, ""); err != nil {
+	if err := AddACLRow(s, row, ""); err != nil {
 		t.Fatal(err)
 	}
 	// Idempotent.
-	if err := s.AddACLRow(row, ""); err != nil {
+	if err := AddACLRow(s, row, ""); err != nil {
 		t.Fatal(err)
 	}
-	got := mustACL(s.ACLRowsFor([]string{"google:alice"}))
+	got := mustACL(ACLRowsFor(s, []string{"google:alice"}))
 	if len(got) != 1 {
 		t.Fatalf("ACLRowsFor: %d rows %+v", len(got), got)
 	}
 	if got[0].Action != "admin" || got[0].Scope != "atlas/**" {
 		t.Fatalf("row contents: %+v", got[0])
 	}
-	if err := s.RemoveACLRow(row, ""); err != nil {
+	if err := RemoveACLRow(s, row, ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := mustACL(s.ACLRowsFor([]string{"google:alice"})); len(got) != 0 {
+	if got := mustACL(ACLRowsFor(s, []string{"google:alice"})); len(got) != 0 {
 		t.Fatalf("after remove: %v", got)
 	}
 }
@@ -40,21 +40,21 @@ func TestACL_CRUD(t *testing.T) {
 // spec 5/33-paths-roles: grant_option round-trips; default is false (WITHOUT grant option).
 func TestACL_GrantOption(t *testing.T) {
 	s := openMem(t)
-	if err := s.AddACLRow(core.ACLRow{
+	if err := AddACLRow(s, core.ACLRow{
 		Principal: "role:owner", Action: "admin", Scope: "acme/**", GrantOption: true,
 	}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddACLRow(core.ACLRow{
+	if err := AddACLRow(s, core.ACLRow{
 		Principal: "role:member", Action: "mcp:send", Scope: "acme/eng",
 	}, ""); err != nil {
 		t.Fatal(err)
 	}
-	owner := mustACL(s.ACLRowsFor([]string{"role:owner"}))
+	owner := mustACL(ACLRowsFor(s, []string{"role:owner"}))
 	if len(owner) != 1 || !owner[0].GrantOption {
 		t.Fatalf("owner grant_option not persisted: %+v", owner)
 	}
-	member := mustACL(s.ACLRowsFor([]string{"role:member"}))
+	member := mustACL(ACLRowsFor(s, []string{"role:member"}))
 	if len(member) != 1 || member[0].GrantOption {
 		t.Fatalf("member default grant_option must be false: %+v", member)
 	}
@@ -67,10 +67,10 @@ func TestACL_DefaultEffectAllow(t *testing.T) {
 		Action:    "interact",
 		Scope:     "f",
 	}
-	if err := s.AddACLRow(row, ""); err != nil {
+	if err := AddACLRow(s, row, ""); err != nil {
 		t.Fatal(err)
 	}
-	got := mustACL(s.ACLRowsFor([]string{"p"}))
+	got := mustACL(ACLRowsFor(s, []string{"p"}))
 	if len(got) != 1 || got[0].Effect != "allow" {
 		t.Fatalf("default effect: %+v", got)
 	}
@@ -80,18 +80,18 @@ func TestACL_WildcardRows(t *testing.T) {
 	s := openMem(t)
 	exact := core.ACLRow{Principal: "google:alice", Action: "admin", Scope: "f"}
 	wild := core.ACLRow{Principal: "discord:user/*", Action: "interact", Scope: "f"}
-	if err := s.AddACLRow(exact, ""); err != nil {
+	if err := AddACLRow(s, exact, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddACLRow(wild, ""); err != nil {
+	if err := AddACLRow(s, wild, ""); err != nil {
 		t.Fatal(err)
 	}
-	w := mustACL(s.ACLWildcardRows())
+	w := mustACL(ACLWildcardRows(s))
 	if len(w) != 1 || w[0].Principal != "discord:user/*" {
 		t.Fatalf("wildcards: %+v", w)
 	}
 	// Exact-only path should not return wildcards.
-	got := mustACL(s.ACLRowsFor([]string{"google:alice"}))
+	got := mustACL(ACLRowsFor(s, []string{"google:alice"}))
 	if len(got) != 1 || got[0].Principal != "google:alice" {
 		t.Fatalf("exact-only: %+v", got)
 	}
@@ -101,13 +101,13 @@ func TestACL_DenyCoexistsWithAllow(t *testing.T) {
 	s := openMem(t)
 	allow := core.ACLRow{Principal: "p", Action: "admin", Scope: "f", Effect: "allow"}
 	deny := core.ACLRow{Principal: "p", Action: "admin", Scope: "f", Effect: "deny"}
-	if err := s.AddACLRow(allow, ""); err != nil {
+	if err := AddACLRow(s, allow, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddACLRow(deny, ""); err != nil {
+	if err := AddACLRow(s, deny, ""); err != nil {
 		t.Fatal(err)
 	}
-	got := mustACL(s.ACLRowsFor([]string{"p"}))
+	got := mustACL(ACLRowsFor(s, []string{"p"}))
 	if len(got) != 2 {
 		t.Fatalf("expected 2 rows, got %d: %+v", len(got), got)
 	}
@@ -258,7 +258,7 @@ func TestGrantDefaultsFillsTheActionAndTheRowWriterDoesNot(t *testing.T) {
 // storing a row that reads like a grant and is not one.
 func TestAGrantWithNoActionIsRefused(t *testing.T) {
 	s := openMem(t)
-	err := s.AddACLRow(core.ACLRow{Principal: "github:bob", Scope: "main/**"}, "")
+	err := AddACLRow(s, core.ACLRow{Principal: "github:bob", Scope: "main/**"}, "")
 	if err == nil {
 		t.Fatal("a grant with no action was stored; it grants nothing and reads " +
 			"in the table like one that does")

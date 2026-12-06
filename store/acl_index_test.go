@@ -14,25 +14,25 @@ func TestACLWildcardIndexReadsOnlyWildcardRows(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	for i := range 40 {
-		if err := s.AddACLRow(core.ACLRow{Principal: fmt.Sprintf("google:user%d", i), Action: "mcp:*", Scope: "demo/**"}, ""); err != nil {
+		if err := AddACLRow(s, core.ACLRow{Principal: fmt.Sprintf("google:user%d", i), Action: "mcp:*", Scope: "demo/**"}, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 	wild := core.ACLRow{Principal: "google:*", Action: "interact", Scope: "demo", Effect: EffectDeny}
-	if err := s.AddACLRow(wild, ""); err != nil {
+	if err := AddACLRow(s, wild, ""); err != nil {
 		t.Fatal(err)
 	}
 	c := &stateReadCounter{Store: s.Obj()}
 	reader := NewOver(c)
-	rows, err := reader.ACLWildcardRows()
+	rows, err := ACLWildcardRows(reader)
 	if err != nil || len(rows) != 1 || rows[0].Principal != wild.Principal || rows[0].Effect != EffectDeny || c.rows != 2 {
 		t.Fatalf("wild rows=%v reads=%d err=%v", rows, c.rows, err)
 	}
-	if err := s.RemoveACLRow(wild, ""); err != nil {
+	if err := RemoveACLRow(s, wild, ""); err != nil {
 		t.Fatal(err)
 	}
 	c.rows = 0
-	rows, err = reader.ACLWildcardRows()
+	rows, err = ACLWildcardRows(reader)
 	if err != nil || len(rows) != 0 || c.rows != 0 {
 		t.Fatalf("revoked rows=%v reads=%d err=%v", rows, c.rows, err)
 	}
@@ -56,14 +56,14 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	ctx := t.Context()
-	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.Key{Partition: "migrations", Sort: aclWildcardMigration}}); err != nil {
+	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: objstore.Key{Partition: "migrations", Sort: ACLWildcardMigration}}); err != nil {
 		t.Fatal(err)
 	}
 	bad := objstore.Key{Partition: OwnerRoutd, Sort: "google:*"}
 	if ok, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Put, Entity: ACL, Key: bad, Attrs: map[string]string{}}}); err != nil || !ok {
 		t.Fatalf("seed %v %v", ok, err)
 	}
-	if err := s.MigrateACLWildcard(ctx); err == nil {
+	if err := MigrateACLWildcard(ctx, s); err == nil {
 		t.Fatal("invalid legacy coordinate accepted")
 	}
 	marker := objstore.Key{Partition: "migrations", Sort: "acl-wildcard-v1"}
@@ -76,18 +76,18 @@ func TestACLWildcardMigrationValidatesAndResumes(t *testing.T) {
 		t.Fatalf("repair %v %v", ok, err)
 	}
 	fault := &aclMigrationFault{Store: s.Obj(), fail: true}
-	if err := NewOver(fault).MigrateACLWildcard(ctx); err == nil {
+	if err := MigrateACLWildcard(ctx, NewOver(fault)); err == nil {
 		t.Fatal("marker failure hidden")
 	}
-	if err := NewOver(fault).MigrateACLWildcard(ctx); err != nil {
+	if err := MigrateACLWildcard(ctx, NewOver(fault)); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := s.ACLWildcardRows()
+	rows, err := ACLWildcardRows(s)
 	if err != nil || len(rows) != 1 || rows[0].Principal != row.Principal {
 		t.Fatalf("migrated rows=%v err=%v", rows, err)
 	}
 	c := &stateReadCounter{Store: s.Obj()}
-	if err := NewOver(c).MigrateACLWildcard(ctx); err != nil || c.rows != 1 {
+	if err := MigrateACLWildcard(ctx, NewOver(c)); err != nil || c.rows != 1 {
 		t.Fatalf("repeat reads=%d err=%v", c.rows, err)
 	}
 }
@@ -109,11 +109,11 @@ func TestACLWildcardIndexFailsClosed(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 	row := core.ACLRow{Principal: "google:*", Action: "interact", Scope: "demo", Effect: EffectDeny}
-	if err := s.AddACLRow(row, ""); err != nil {
+	if err := AddACLRow(s, row, ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, entity := range []string{objstore.IndexEntity, ACL} {
-		if rows, err := NewOver(aclReadFault{Store: s.Obj(), entity: entity}).ACLWildcardRows(); !errors.Is(err, errACLRead) || len(rows) != 0 {
+		if rows, err := ACLWildcardRows(NewOver(aclReadFault{Store: s.Obj(), entity: entity})); !errors.Is(err, errACLRead) || len(rows) != 0 {
 			t.Fatalf("%s rows=%v err=%v", entity, rows, err)
 		}
 	}
@@ -121,7 +121,7 @@ func TestACLWildcardIndexFailsClosed(t *testing.T) {
 	if ok, err := s.TryWriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: ACL, Key: key, Attrs: map[string]string{}, Cond: objstore.Cond{Item: objstore.ItemAbsent}}); err != nil || ok {
 		t.Fatalf("refused write %v %v", ok, err)
 	}
-	rows, err := s.ACLWildcardRows()
+	rows, err := ACLWildcardRows(s)
 	if err != nil || len(rows) != 1 || rows[0].Effect != EffectDeny {
 		t.Fatalf("refusal lost deny %v %v", rows, err)
 	}

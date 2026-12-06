@@ -114,7 +114,7 @@ func TestFolderScope_ClassifiesNothingUndeclared(t *testing.T) {
 // already deleted (BUGS L323).
 func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := s.PutACLRow(core.ACLRow{
+	if err := store.PutACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "ghost",
 		Effect: store.EffectAllow, GrantedBy: "test",
 	}); err != nil {
@@ -123,7 +123,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 	if _, ok := groups.GroupByFolder(s, "ghost"); ok {
 		t.Fatal("a groups row exists; this test checks nothing")
 	}
-	if pre, _ := s.ListACL("alice@x"); len(pre) == 0 {
+	if pre, _ := store.ListACL(s, "alice@x"); len(pre) == 0 {
 		t.Fatal("the seed did not land; this test checks nothing")
 	}
 
@@ -133,7 +133,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 	}
 
 	// The WORK happened.
-	rows, err := s.ListACL("alice@x")
+	rows, err := store.ListACL(s, "alice@x")
 	if err != nil {
 		t.Fatal(err)
 	}

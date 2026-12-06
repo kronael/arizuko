@@ -38,7 +38,7 @@ func TestGroupCreatePage_CommitsTheAdminGrantWithTheFolder(t *testing.T) {
 	// the creator already holds `**`, so the evaluator answers yes whether or
 	// not this transaction wrote anything — a mutation that scoped the grant to
 	// the wrong folder passed an Authorize-only assertion.
-	rows, err := store.NewOver(routd).ListACL("alice@x")
+	rows, err := store.ListACL(store.NewOver(routd), "alice@x")
 	if err != nil {
 		t.Fatalf("read back the creator's grants: %v", err)
 	}

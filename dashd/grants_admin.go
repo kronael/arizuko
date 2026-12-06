@@ -213,7 +213,7 @@ func (d *dash) handleGroupGrantAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	// AddACLRow is the audited writer: the grant lands with its audit row in one
 	// batch, and the actor comes from row.GrantedBy.
-	if err := s.AddACLRow(row, v); err != nil {
+	if err := store.AddACLRow(s, row, v); err != nil {
 		slog.Warn("grants add: insert", "folder", folder, "err", err)
 		if errors.Is(err, objstore.ErrScopeMoved) {
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -289,7 +289,7 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	// RemoveACLRow is the audited writer. AsUser attributes the revoke to the
 	// operator — unlike a grant, the row carries no field naming who removed it.
-	if err := s.AsUser(sub).RemoveACLRow(row, v); err != nil {
+	if err := store.RemoveACLRow(s.AsUser(sub), row, v); err != nil {
 		slog.Warn("grants revoke: delete", "folder", folder, "err", err)
 		if errors.Is(err, objstore.ErrScopeMoved) {
 			http.Error(w, err.Error(), http.StatusConflict)

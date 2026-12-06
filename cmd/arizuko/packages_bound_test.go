@@ -51,7 +51,7 @@ func assertNothingInstalled(t *testing.T, dataDir, name string) {
 	}
 	defer rdb.Close()
 	rst := store.NewOver(rdb.Obj())
-	grants, err := rst.ListACL("")
+	grants, err := store.ListACL(rst, "")
 	if err != nil {
 		t.Fatal(err)
 	}

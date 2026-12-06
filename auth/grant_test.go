@@ -20,7 +20,7 @@ func TestDelegate(t *testing.T) {
 		s := openMem(t)
 		// role:operator (*, **) WITH GRANT OPTION is seeded by
 		// routd/migrations/0022; a member inherits it transitively.
-		if err := s.AddMembership("google:alice", "role:operator", "test"); err != nil {
+		if err := store.AddMembership(s, "google:alice", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
 		if err := delegateForTest(s, "google:alice", []core.ACLRow{
@@ -186,7 +186,7 @@ func TestCheckGrantContainment(t *testing.T) {
 	})
 	t.Run("sender local decides", func(t *testing.T) {
 		s := openMem(t)
-		if err := s.AddMembership("folder:a", "role:operator", "test"); err != nil {
+		if err := store.AddMembership(s, "folder:a", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
 		addRowFull(t, s, core.ACLRow{Principal: "user:sender", Action: "mcp:X", Scope: "a", Effect: "allow"})
@@ -211,10 +211,10 @@ func TestCheckGrantContainment(t *testing.T) {
 	})
 	t.Run("removal reveals default", func(t *testing.T) {
 		s := openMem(t)
-		if err := s.AddMembership("folder:a", "role:operator", "test"); err != nil {
+		if err := store.AddMembership(s, "folder:a", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.AddMembership("user:operator", "role:operator", "test"); err != nil {
+		if err := store.AddMembership(s, "user:operator", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
 		for _, principal := range []string{"user:sender", "google:*", "role:target"} {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/secrets"
@@ -78,7 +79,7 @@ func TestRecreatedFolder_InheritsNoMembership(t *testing.T) {
 	if err := groups.PutGroupRow(s, core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	if err := s.PutMembership(auth.FolderPrincipal("acme"), "role:privileged", "test"); err != nil {
+	if err := store.PutMembership(s, auth.FolderPrincipal("acme"), "role:privileged", "test"); err != nil {
 		t.Fatalf("PutMembership: %v", err)
 	}
 	addRow(t, s, "role:privileged", "*", "**", "allow")

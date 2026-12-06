@@ -11,7 +11,7 @@ import (
 // every such turn to zero spend.
 func TestUserCap_NoProfileRowIsUncapped(t *testing.T) {
 	s := openEntities(t)
-	got, err := s.UserCap("telegram:user/999")
+	got, err := UserCap(s, "telegram:user/999")
 	if err != nil {
 		t.Fatalf("UserCap on an absent sub must not error: %v", err)
 	}
@@ -22,20 +22,20 @@ func TestUserCap_NoProfileRowIsUncapped(t *testing.T) {
 
 func TestUserCap_RoundTrip(t *testing.T) {
 	s := openEntities(t)
-	if err := s.CreateUserProfile("u1", "u1", "User One"); err != nil {
+	if err := CreateUserProfile(s, "u1", "u1", "User One"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetUserCap("u1", 250); err != nil {
+	if err := SetUserCap(s, "u1", 250); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.UserCap("u1")
+	got, err := UserCap(s, "u1")
 	if err != nil || got != 250 {
 		t.Fatalf("UserCap = %d err=%v, want 250", got, err)
 	}
-	if err := s.SetUserCap("u1", 0); err != nil {
+	if err := SetUserCap(s, "u1", 0); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.UserCap("u1"); got != 0 {
+	if got, _ := UserCap(s, "u1"); got != 0 {
 		t.Fatalf("after uncapping, UserCap = %d, want 0", got)
 	}
 }
@@ -45,13 +45,13 @@ func TestUserCap_RoundTrip(t *testing.T) {
 // and this is the read that would find it.
 func TestUncappingLeavesNoAttributeBehind(t *testing.T) {
 	s := openEntities(t)
-	if err := s.CreateUserProfile("u1", "u1", "User One"); err != nil {
+	if err := CreateUserProfile(s, "u1", "u1", "User One"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetUserCap("u1", 250); err != nil {
+	if err := SetUserCap(s, "u1", 250); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetUserCap("u1", 0); err != nil {
+	if err := SetUserCap(s, "u1", 0); err != nil {
 		t.Fatal(err)
 	}
 	key, err := profileKey("u1")
@@ -72,13 +72,13 @@ func TestUncappingLeavesNoAttributeBehind(t *testing.T) {
 // carries.
 func TestASecondProfileForOneSubIsRefused(t *testing.T) {
 	s := openEntities(t)
-	if err := s.CreateUserProfile("github:alice", "alice", "Alice"); err != nil {
+	if err := CreateUserProfile(s, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreateUserProfile("github:alice", "alice2", "Someone Else"); err == nil {
+	if err := CreateUserProfile(s, "github:alice", "alice2", "Someone Else"); err == nil {
 		t.Fatal("a second profile for one sub was accepted; it would have replaced the name")
 	}
-	name, _, err := s.Username("github:alice")
+	name, _, err := Username(s, "github:alice")
 	if err != nil || name != "alice" {
 		t.Fatalf("username = %q err=%v, want alice: the refused create still wrote", name, err)
 	}
@@ -90,22 +90,22 @@ func TestASecondProfileForOneSubIsRefused(t *testing.T) {
 // itself is taken. Drop the check in refuseTakenUsername and this goes red.
 func TestAUsernameAnotherSubHoldsIsRefused(t *testing.T) {
 	s := openEntities(t)
-	if err := s.CreateUserProfile("github:alice", "bob", "Alice"); err != nil {
+	if err := CreateUserProfile(s, "github:alice", "bob", "Alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreateUserProfile("github:bob", "bob", "Bob"); err == nil {
+	if err := CreateUserProfile(s, "github:bob", "bob", "Bob"); err == nil {
 		t.Fatal("two subs were given one username; the folder check does not catch that pair")
 	}
 	// The rename door is the one world creation uses, so it carries the same
 	// refusal — and it is the door that mattered, because a world is named after
 	// the username the picker takes.
-	if err := s.CreateUserProfile("github:bob", "bobby", "Bob"); err != nil {
+	if err := CreateUserProfile(s, "github:bob", "bobby", "Bob"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetUsername(context.Background(), "github:bob", "bob"); err == nil {
+	if err := SetUsername(context.Background(), s, "github:bob", "bob"); err == nil {
 		t.Fatal("a rename onto another sub's username was accepted")
 	}
-	name, _, err := s.Username("github:bob")
+	name, _, err := Username(s, "github:bob")
 	if err != nil || name != "bobby" {
 		t.Fatalf("username = %q err=%v, want bobby: the refused rename still wrote", name, err)
 	}
@@ -115,10 +115,10 @@ func TestAUsernameAnotherSubHoldsIsRefused(t *testing.T) {
 // the value, so an idempotent re-write of one's own name is not a collision.
 func TestASubKeepsItsOwnUsername(t *testing.T) {
 	s := openEntities(t)
-	if err := s.CreateUserProfile("github:alice", "alice", "Alice"); err != nil {
+	if err := CreateUserProfile(s, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetUsername(context.Background(), "github:alice", "alice"); err != nil {
+	if err := SetUsername(context.Background(), s, "github:alice", "alice"); err != nil {
 		t.Fatalf("a sub was refused its own username: %v", err)
 	}
 }
@@ -128,13 +128,13 @@ func TestASubKeepsItsOwnUsername(t *testing.T) {
 // dropping it would hide a person from the form that grants to them.
 func TestProfileNamesAnswersEveryProfileIncludingTheUnnamed(t *testing.T) {
 	s := openEntities(t)
-	if err := s.CreateUserProfile("github:alice", "alice", "Alice"); err != nil {
+	if err := CreateUserProfile(s, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreateUserProfile("github:bob", "bob", ""); err != nil {
+	if err := CreateUserProfile(s, "github:bob", "bob", ""); err != nil {
 		t.Fatal(err)
 	}
-	names, err := s.ProfileNames(context.Background())
+	names, err := ProfileNames(context.Background(), s)
 	if err != nil {
 		t.Fatal(err)
 	}

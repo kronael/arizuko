@@ -41,10 +41,10 @@ func TestReconcileCapsReadFailure(t *testing.T) {
 func seedUser(t *testing.T, db *DB, sub string, capCents int) {
 	t.Helper()
 	s := store.NewOver(db.Obj())
-	if err := s.CreateUserProfile(sub, sub, sub); err != nil {
+	if err := store.CreateUserProfile(s, sub, sub, sub); err != nil {
 		t.Fatalf("create auth user: %v", err)
 	}
-	if err := s.SetUserCap(sub, capCents); err != nil {
+	if err := store.SetUserCap(s, sub, capCents); err != nil {
 		t.Fatalf("set user cap: %v", err)
 	}
 }
@@ -141,7 +141,7 @@ func TestReconcileCaps_AdapterSenderFolderOnly(t *testing.T) {
 // on every single turn (BUGS L69).
 func TestUserCap_NoProfileRowIsUncapped(t *testing.T) {
 	db, _, _ := recLoop(t)
-	cap, err := db.UserCap("telegram:user/42")
+	cap, err := store.UserCap(db.Store, "telegram:user/42")
 	if err != nil {
 		t.Fatalf("UserCap of a sub with no profile row: %v", err)
 	}

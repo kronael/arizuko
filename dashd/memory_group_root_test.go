@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestMemoryGroupRootSymlinkConfined(t *testing.T) {
 	d, folder, mux := setupNestedMemoryTest(t)
-	err := d.routdStore().AddACLRow(core.ACLRow{
+	err := store.AddACLRow(d.routdStore(), core.ACLRow{
 		Principal: "admin@x", Action: "admin", Scope: folder + "/**", Effect: "allow",
 	}, "")
 	if err != nil {

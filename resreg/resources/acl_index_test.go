@@ -19,19 +19,19 @@ func TestApplyACLWildcardIndex(t *testing.T) {
 		}
 	}
 	apply()
-	got, err := s.ACLWildcardRows()
+	got, err := store.ACLWildcardRows(s)
 	if err != nil || len(got) != 1 || got[0].Effect != store.EffectAllow {
 		t.Fatalf("allow %v %v", got, err)
 	}
 	rows[0].Effect = store.EffectDeny
 	apply()
-	got, err = s.ACLWildcardRows()
+	got, err = store.ACLWildcardRows(s)
 	if err != nil || len(got) != 1 || got[0].Effect != store.EffectDeny {
 		t.Fatalf("deny %v %v", got, err)
 	}
 	rows = nil
 	apply()
-	got, err = s.ACLWildcardRows()
+	got, err = store.ACLWildcardRows(s)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("revoke %v %v", got, err)
 	}

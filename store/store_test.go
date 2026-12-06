@@ -112,3 +112,13 @@ func engagedNow(s *Store, jid, topic string) bool {
 	_, live := s.Engagement(jid, topic)
 	return live
 }
+
+func openMem(t *testing.T) *Store {
+	t.Helper()
+	s, err := OpenMem()
+	if err != nil {
+		t.Fatalf("OpenMem: %v", err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
+}

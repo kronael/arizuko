@@ -15,7 +15,7 @@ func TestPolicyLayers(t *testing.T) {
 	s := openMem(t)
 	c := auth.Caller{Principal: "folder:w"}
 	for _, role := range []string{store.RoleWorld, store.RoleMember} {
-		if err := s.AddMembership(c.Principal, role, "test"); err != nil {
+		if err := store.AddMembership(s, c.Principal, role, "test"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -27,11 +27,11 @@ func TestPolicyLayers(t *testing.T) {
 	}
 	check("reply", nil, false)
 	check("schedule_task", nil, true)
-	if err := s.RemoveMembership(c.Principal, store.RoleMember); err != nil {
+	if err := store.RemoveMembership(s, c.Principal, store.RoleMember); err != nil {
 		t.Fatal(err)
 	}
 	check("reply", nil, true)
-	if err := s.AddMembership(c.Principal, store.RoleMember, "test"); err != nil {
+	if err := store.AddMembership(s, c.Principal, store.RoleMember, "test"); err != nil {
 		t.Fatal(err)
 	}
 	addRow(t, s, c.Principal, auth.HoldPrefix+"reply", "w", store.EffectAllow)
@@ -47,7 +47,7 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 	if !auth.Authorize(s, auth.Caller{Principal: "service:dashd"}, "chats:update", "any/folder", nil) {
 		t.Fatal("dashd default missing")
 	}
-	if err := s.AddMembership("user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := store.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	c := auth.Caller{Principal: "user:operator"}
@@ -70,7 +70,7 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 func TestOperatorDelegatesInsideOwnLocalScope(t *testing.T) {
 	t.Skip("L937: checkAuthority reads only the local layer once a local row meets the grant")
 	s := openMem(t)
-	if err := s.AddMembership("user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := store.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	addRow(t, s, "user:operator", "admin", "rhias/**", store.EffectAllow)
@@ -84,7 +84,7 @@ func TestLocalHoldOverridesDefaultSkips(t *testing.T) {
 	s := openMem(t)
 	c := auth.Caller{Principal: "folder:w"}
 	for _, role := range []string{store.RoleWorld, store.RoleMember} {
-		if err := s.AddMembership(c.Principal, role, "test"); err != nil {
+		if err := store.AddMembership(s, c.Principal, role, "test"); err != nil {
 			t.Fatal(err)
 		}
 	}

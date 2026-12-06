@@ -647,7 +647,7 @@ func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 	warn := func(m string) { _, _ = fmt.Fprintln(w, "warning: "+m) }
 	if operator {
 		// Operator grant: add to role:operator instead of a per-folder row.
-		if err := s.AddMembership(row.Principal, "role:operator", "arizuko grant"); err != nil {
+		if err := store.AddMembership(s, row.Principal, "role:operator", "arizuko grant"); err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintf(w, "granted %s -> role:operator\n", row.Principal)
@@ -655,7 +655,7 @@ func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 		return nil
 	}
 	row.GrantedBy = "arizuko grant"
-	if err := s.AddACLRow(row, ""); err != nil {
+	if err := store.AddACLRow(s, row, ""); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(w, "granted "+describeGrant(row))
@@ -670,7 +670,7 @@ func runUngrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 	operator := store.OperatorShape(row)
 	row = store.GrantDefaults(row)
 	if err := checkGrantRow(row); err != nil {
-		stored, lookupErr := s.ListACL(row.Principal)
+		stored, lookupErr := store.ListACL(s, row.Principal)
 		if lookupErr != nil {
 			return lookupErr
 		}
@@ -682,13 +682,13 @@ func runUngrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 		}
 	}
 	if operator {
-		if err := s.RemoveMembership(row.Principal, "role:operator"); err != nil {
+		if err := store.RemoveMembership(s, row.Principal, "role:operator"); err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintf(w, "ungranted %s -> role:operator\n", row.Principal)
 		return nil
 	}
-	if err := s.RemoveACLRow(row, ""); err != nil {
+	if err := store.RemoveACLRow(s, row, ""); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(w, "ungranted "+describeGrant(row))
@@ -697,11 +697,11 @@ func runUngrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 
 func runGrants(s *store.Store, sub string, w io.Writer) error {
 	// "no grants" must mean no grants, not "could not read them" (BUGS A4).
-	rows, err := s.ListACL(sub)
+	rows, err := store.ListACL(s, sub)
 	if err != nil {
 		return err
 	}
-	anc, err := s.Ancestors(sub)
+	anc, err := store.Ancestors(s, sub)
 	if err != nil {
 		return err
 	}

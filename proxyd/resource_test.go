@@ -47,7 +47,7 @@ func testResourceMux(t *testing.T, callerBuild resreg.CallerFromHTTPFunc) (*http
 	st := testutils.NewRoutdStore(t)
 	// Seed ACL so the operator (predicate operator=1) admits everywhere.
 	// auth/README.md — operator is emergent from the `**` row, not a role.
-	if err := st.AddACLRow(core.ACLRow{
+	if err := store.AddACLRow(st, core.ACLRow{
 		Principal: "**", Action: "*", Scope: "**",
 		Effect: "allow", Predicate: "operator=1",
 	}, ""); err != nil {

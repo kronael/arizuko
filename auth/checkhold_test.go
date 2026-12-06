@@ -40,7 +40,7 @@ func TestCheckHold_OtherToolUnaffected(t *testing.T) {
 func TestCheckHold_OperatorStarDoesNotHoldEverything(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := s.AddMembership("google:alice", "role:operator", "test"); err != nil {
+	if err := store.AddMembership(s, "google:alice", "role:operator", "test"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
 	caller := auth.Caller{Principal: "google:alice"}
@@ -224,7 +224,7 @@ func TestCheckHold_InheritedSkipBeatsDirectHold(t *testing.T) {
 		Principal: "role:release", Action: auth.HoldPrefix + "deploy",
 		Scope: "atlas", Effect: auth.EffectSkipApproval,
 	})
-	if err := s.AddMembership("folder:atlas", "role:release", "test"); err != nil {
+	if err := store.AddMembership(s, "folder:atlas", "role:release", "test"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
 	if mustHold(t, s, auth.Caller{Principal: "folder:atlas"}, "deploy", "atlas", nil) {

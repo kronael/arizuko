@@ -38,10 +38,10 @@ func unpairFixture(t *testing.T) *DB {
 	}
 	st := store.NewOver(db.Obj())
 	seedPairingInbound(t, db, "telegram:user/42", "telegram:user/42")
-	if err := st.PutMembership("telegram:user/42", "google:alice", store.PairingAddedBy); err != nil {
+	if err := store.PutMembership(st, "telegram:user/42", "google:alice", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.PutMembership("telegram:user/42", "role:member", "seed"); err != nil {
+	if err := store.PutMembership(st, "telegram:user/42", "role:member", "seed"); err != nil {
 		t.Fatal(err)
 	}
 	grantMCPTools(t, db, "hq", "unpair")
@@ -164,7 +164,7 @@ func TestUnpairREST_CannotReachRoleMembership(t *testing.T) {
 func TestUnpair_LeavesManifestEdgesAlone(t *testing.T) {
 	db := unpairFixture(t)
 	st := store.NewOver(db.Obj())
-	if err := st.PutMembership("telegram:user/42", "google:applied", "manifest"); err != nil {
+	if err := store.PutMembership(st, "telegram:user/42", "google:applied", "manifest"); err != nil {
 		t.Fatal(err)
 	}
 	sock := serveMembershipMCP(t, db, "hq", "folder:hq")

@@ -111,7 +111,7 @@ func TestOnboardingFlow(t *testing.T) {
 	}
 
 	sub := "github:alice"
-	if err := inst.X.CreateUserProfile(sub, sub, "Alice"); err != nil {
+	if err := store.CreateUserProfile(inst.X, sub, sub, "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	if peeked, err := onboarding.PeekPairing(st, token); err != nil || peeked != jid {

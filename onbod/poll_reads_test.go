@@ -68,7 +68,7 @@ func TestIdleTickReadsNoOnboardingRows(t *testing.T) {
 
 func TestPairingBeforeOnboardingAndReprompt(t *testing.T) {
 	xdb, obdb := migratedDB(t)
-	if err := xdb.AddMembership("sender", "github:user", store.PairingAddedBy); err != nil {
+	if err := store.AddMembership(xdb, "sender", "github:user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	consumePairings(xdb, obdb, config{})

@@ -112,6 +112,6 @@ func TestOwner(owner string, extra ...string) (*dynstore.Store, func() error, er
 // markACLWildcard writes the ACL wildcard migration's marker into a fresh
 // namespace, which holds no ACL row to validate.
 func markACLWildcard(ctx context.Context, h objstore.Store) error {
-	return objstore.Reindex(ctx, NewOver(h).Obj(), aclWildcardMigration,
+	return objstore.Reindex(ctx, NewOver(h).Obj(), ACLWildcardMigration,
 		[]objstore.Query{{Entity: ACL, Partition: OwnerRoutd}})
 }

@@ -10,13 +10,14 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 )
 
 // aclRowGrantOption returns the grant option of the single row at scope+action.
 func aclRowGrantOption(t *testing.T, db *DB, scope, action string) (bool, bool) {
 	t.Helper()
-	rows, err := db.ListACL("")
+	rows, err := store.ListACL(db.Store, "")
 	if err != nil {
 		t.Fatal(err)
 	}

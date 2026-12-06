@@ -33,7 +33,7 @@ import (
 // asserting a refusal caused by an absent row rather than by the gate rule.
 func seedStranger(t *testing.T, db *store.Store, sub, status string) {
 	t.Helper()
-	if err := db.CreateUserProfile(sub, sub, "Stranger"); err != nil {
+	if err := store.CreateUserProfile(db, sub, sub, "Stranger"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedAdmission(t, db, onboarding.OnboardingRow{
@@ -253,7 +253,7 @@ func TestALostRaceForAFolderLeavesTheCallerUnnamed(t *testing.T) {
 		t.Fatal("creating a folder somebody else holds reported success")
 	}
 
-	name, _, err := db.Username("github:new")
+	name, _, err := store.Username(db, "github:new")
 	if err != nil {
 		t.Fatalf("read the caller's name back: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestTheWinnerIsNamedAndHoldsWhatTheFolderImplies(t *testing.T) {
 		t.Fatalf("create the world: %v", err)
 	}
 
-	name, _, err := db.Username("github:new")
+	name, _, err := store.Username(db, "github:new")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +289,7 @@ func TestTheWinnerIsNamedAndHoldsWhatTheFolderImplies(t *testing.T) {
 	}
 	// A groups row implies the member edge (BUGS L119): without it the world
 	// expands to nothing and comes up mute.
-	if up, err := db.Ancestors("folder:newworld"); err != nil || !slices.Contains(up, store.RoleMember) {
+	if up, err := store.Ancestors(db, "folder:newworld"); err != nil || !slices.Contains(up, store.RoleMember) {
 		t.Errorf("folder:newworld sits under %v, want role:member among them", up)
 	}
 }
@@ -302,7 +302,7 @@ func TestAWorldIsGrantedItsReachAndItsHold(t *testing.T) {
 		t.Fatalf("create the world: %v", err)
 	}
 
-	rows, err := db.ListACL("folder:newworld")
+	rows, err := store.ListACL(db, "folder:newworld")
 	if err != nil {
 		t.Fatal(err)
 	}

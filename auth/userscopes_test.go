@@ -13,7 +13,7 @@ func scopesEnv(t *testing.T, rows ...core.ACLRow) *store.Store {
 	t.Helper()
 	s := openMem(t)
 	for _, r := range rows {
-		if err := s.AddACLRow(r, ""); err != nil {
+		if err := store.AddACLRow(s, r, ""); err != nil {
 			t.Fatalf("seed %+v: %v", r, err)
 		}
 	}
@@ -46,7 +46,7 @@ func TestUserScopesSpecificFolders(t *testing.T) {
 		core.ACLRow{Principal: "u1", Action: "admin", Scope: "beta", Effect: "allow"},
 		core.ACLRow{Principal: "u1", Action: "admin", Scope: "alpha", Effect: "allow"},
 	)
-	s.CreateUserProfile("u1", "u1", "User One")
+	store.CreateUserProfile(s, "u1", "u1", "User One")
 	eqScopes(t, mustScopes(auth.UserScopes(s, "u1")), "alpha", "beta")
 }
 
@@ -54,8 +54,8 @@ func TestUserScopesOperatorViaMembership(t *testing.T) {
 	s := scopesEnv(t,
 		core.ACLRow{Principal: "role:operator", Action: "*", Scope: "**", Effect: "allow"},
 	)
-	s.CreateUserProfile("op", "op", "Operator")
-	if err := s.AddMembership("op", "role:operator", "test"); err != nil {
+	store.CreateUserProfile(s, "op", "op", "Operator")
+	if err := store.AddMembership(s, "op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	eqScopes(t, mustScopes(auth.UserScopes(s, "op")), "**")
@@ -212,7 +212,7 @@ func TestWildcardPolicyRevocationAndDeny(t *testing.T) {
 	if auth.Authorize(s, caller, "interact", "demo", nil) {
 		t.Fatal("wildcard deny lost")
 	}
-	if err := s.RemoveACLRow(deny, ""); err != nil {
+	if err := store.RemoveACLRow(s, deny, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !auth.Authorize(s, caller, "interact", "demo", nil) {

@@ -10,15 +10,15 @@ import (
 func TestACLActionEveryWriteDoor(t *testing.T) {
 	s := openMem(t)
 	doors := map[string]func(core.ACLRow) error{
-		"AddACLRow": func(row core.ACLRow) error { return s.AddACLRow(row, "") },
-		"PutACLRow": s.PutACLRow,
+		"AddACLRow": func(row core.ACLRow) error { return AddACLRow(s, row, "") },
+		"PutACLRow": func(row core.ACLRow) error { return PutACLRow(s, row) },
 		"ACLGrantWrite": func(row core.ACLRow) error {
 			_, err := ACLGrantWrite(row)
 			return err
 		},
 		"PutACLRowInto": func(row core.ACLRow) error {
 			var ws WriteSet
-			if err := s.PutACLRowInto(&ws, row); err != nil {
+			if err := PutACLRowInto(s, &ws, row); err != nil {
 				if ws.Len() != 0 {
 					t.Error("refused row buffered a write")
 				}
@@ -35,7 +35,7 @@ func TestACLActionEveryWriteDoor(t *testing.T) {
 				!strings.Contains(err.Error(), "mcp:") {
 				t.Errorf("bare send must explain the action namespace: %v", err)
 			}
-			if got := mustACL(s.ListACL(name)); len(got) != 0 {
+			if got := mustACL(ListACL(s, name)); len(got) != 0 {
 				t.Errorf("refused action persisted: %+v", got)
 			}
 			for _, action := range []string{"mcp:send", "egress"} {

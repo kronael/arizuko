@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -53,7 +54,7 @@ func serveACLMCPElevated(t *testing.T, db *DB, folder string) string {
 func aclRowCount(t *testing.T, db *DB, scope string) int {
 	t.Helper()
 	n := 0
-	allRows, err := db.ListACL("")
+	allRows, err := store.ListACL(db.Store, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -53,7 +53,7 @@ func TestGrantOperatorMembership(t *testing.T) {
 		t.Errorf("expected role:operator output, got %q", out.String())
 	}
 
-	ancs, err := s.Ancestors("github:1")
+	ancs, err := store.Ancestors(s, "github:1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestUngrantRemoves(t *testing.T) {
 		t.Errorf("ungrant output = %q", out.String())
 	}
 
-	if rows, err := s.ListACL("github:1"); err != nil || len(rows) != 0 {
+	if rows, err := store.ListACL(s, "github:1"); err != nil || len(rows) != 0 {
 		t.Fatalf("expected 0 rows after ungrant, got %d", len(rows))
 	}
 }

@@ -66,7 +66,7 @@ func openMem(t *testing.T) *dynstore.Store {
 	if err := store.NewOver(db).MigrateStateIndexes(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.NewOver(db).MigrateACLWildcard(ctx); err != nil {
+	if err := store.MigrateACLWildcard(ctx, store.NewOver(db)); err != nil {
 		t.Fatal(err)
 	}
 	return db
@@ -368,8 +368,7 @@ func TestMembership_PairingRowsExcludedFromChecksumAndRebuild(t *testing.T) {
 	// Write a pairing edge the imperative way, not through resreg.Insert —
 	// store's own membership writer, stamped added_by='pairing' exactly as the
 	// redemption stamps it.
-	if err := store.NewOver(db).PutMembership(
-		"telegram:user/1", "google:alice", store.PairingAddedBy); err != nil {
+	if err := store.PutMembership(store.NewOver(db), "telegram:user/1", "google:alice", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	c2 := routdChecksum(t, db)
@@ -392,7 +391,7 @@ func TestMembership_PairingRowsExcludedFromChecksumAndRebuild(t *testing.T) {
 	}, nil); err != nil {
 		t.Fatalf("rebuild apply: %v", err)
 	}
-	edges, err := store.NewOver(db).ParentEdges("telegram:user/1")
+	edges, err := store.ParentEdges(store.NewOver(db), "telegram:user/1")
 	if err != nil {
 		t.Fatal(err)
 	}

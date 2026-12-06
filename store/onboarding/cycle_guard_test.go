@@ -62,7 +62,7 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 			"first one's edge, so only the marker it compare-and-swaps can make it walk "+
 			"again (BUGS L256)", err)
 	}
-	edges, err := s.MemberEdges("a")
+	edges, err := store.MemberEdges(s, "a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,10 +101,10 @@ func TestEveryEdgeWriterRefusesAGraphWithNoMarker(t *testing.T) {
 		draw func(t *testing.T, s *store.Store) error
 	}{
 		{"AddMembership", func(t *testing.T, s *store.Store) error {
-			return s.AddMembership("jid:1", "google:u1", "test")
+			return store.AddMembership(s, "jid:1", "google:u1", "test")
 		}},
 		{"PutMembership", func(t *testing.T, s *store.Store) error {
-			return s.PutMembership("jid:1", "google:u1", "test")
+			return store.PutMembership(s, "jid:1", "google:u1", "test")
 		}},
 		{"PutGroupRow", func(t *testing.T, s *store.Store) error {
 			return groups.PutGroupRow(s, core.Group{Folder: "atlas", AddedAt: time.Now()})

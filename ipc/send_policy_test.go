@@ -17,7 +17,7 @@ func TestSendGroupRealPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err := s.PutMembership("folder:world/a", store.RoleMember, "test"); err != nil {
+	if err := store.PutMembership(s, "folder:world/a", store.RoleMember, "test"); err != nil {
 		t.Fatal(err)
 	}
 	var outbound []outboundRow
@@ -56,7 +56,7 @@ func TestSendGroupRealPolicy(t *testing.T) {
 	if errText == "" || sent != 1 {
 		t.Fatalf("unowned platform send: error %q, sent %d", errText, sent)
 	}
-	if err := s.PutACLRow(core.ACLRow{Principal: "folder:world/a", Action: "mcp:send", Scope: "world/b", Effect: store.EffectAllow}); err != nil {
+	if err := store.PutACLRow(s, core.ACLRow{Principal: "folder:world/a", Action: "mcp:send", Scope: "world/b", Effect: store.EffectAllow}); err != nil {
 		t.Fatal(err)
 	}
 	_, errText = callTool(t, sock, "send", map[string]any{"chatJid": "world/b", "text": "hi"})

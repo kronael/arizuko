@@ -316,7 +316,7 @@ func TestPairingMintRequiresInboundSender(t *testing.T) {
 		if _, e := callToolText(t, sock, "issue_pairing_link", map[string]any{"jid": sender, "sender": sender}); e == "" {
 			t.Errorf("pairing accepted unattested sender %s", sender)
 		}
-		if err := db.PutMembership(sender, "github:alice", store.PairingAddedBy); err != nil {
+		if err := store.PutMembership(db.Store, sender, "github:alice", store.PairingAddedBy); err != nil {
 			t.Fatal(err)
 		}
 	}

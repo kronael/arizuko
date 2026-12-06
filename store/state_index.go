@@ -12,7 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-const aclWildcardMigration = "acl-wildcard-v1"
+const ACLWildcardMigration = "acl-wildcard-v1"
 const InviteRedemptionsIndex = "invite_redemptions/all"
 
 type stateIndexes struct{}

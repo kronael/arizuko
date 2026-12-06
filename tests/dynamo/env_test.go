@@ -104,7 +104,7 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 
 	// The release policy grants operators access through their stored membership.
 	st := store.NewOver(db.Obj())
-	if err := st.AddMembership("user:operator", folders.RoleOperator, ""); err != nil {
+	if err := store.AddMembership(st, "user:operator", folders.RoleOperator, ""); err != nil {
 		t.Fatalf("add operator membership: %v", err)
 	}
 	if !auth.Authorize(st, auth.Caller{Principal: "user:operator"}, "admin", "acme", nil) {

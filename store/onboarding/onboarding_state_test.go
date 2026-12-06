@@ -323,7 +323,7 @@ func TestOnboardingQuotaKeepsConcurrentApproval(t *testing.T) {
 
 func TestPairingAcknowledgementKeepsNewEdge(t *testing.T) {
 	s, raw := storetest.OpenRaw(t)
-	if err := s.AddMembership("sender", "user", store.PairingAddedBy); err != nil {
+	if err := store.AddMembership(s, "sender", "user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	work, err := PairingWork(t.Context(), s)
@@ -334,7 +334,7 @@ func TestPairingAcknowledgementKeepsNewEdge(t *testing.T) {
 	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.ACLMembership, Key: key}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddMembership("sender", "user", store.PairingAddedBy); err != nil {
+	if err := store.AddMembership(s, "sender", "user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	if err := AcknowledgePairing(t.Context(), s, work[0]); err != nil {

@@ -36,11 +36,11 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 	bad := "corp" + store.KeySep + "eng"
 
 	t.Run("acl", func(t *testing.T) {
-		err := s.PutACLRow(core.ACLRow{Principal: bad, Action: "mcp:send", Scope: "**"})
+		err := store.PutACLRow(s, core.ACLRow{Principal: bad, Action: "mcp:send", Scope: "**"})
 		requireSeparatorRefusal(t, err)
 	})
 	t.Run("acl_membership", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.PutMembership("folder:"+bad, store.RoleMember, "test"))
+		requireSeparatorRefusal(t, store.PutMembership(s, "folder:"+bad, store.RoleMember, "test"))
 	})
 	t.Run("network_rules", func(t *testing.T) {
 		requireSeparatorRefusal(t, AddNetworkRule(s, bad, "example.com", "test"))
