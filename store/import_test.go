@@ -183,7 +183,7 @@ func (s *Store) ImportOnbod(ctx context.Context, snap OnbodSnapshot) (OnbodCount
 	if err != nil {
 		return OnbodCounts{}, err
 	}
-	if _, err := s.applyInChunks(ctx, "import onbod's tables", writes); err != nil {
+	if _, err := s.ApplyInChunks(ctx, "import onbod's tables", writes); err != nil {
 		return OnbodCounts{}, err
 	}
 	return counts, nil

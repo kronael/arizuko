@@ -417,46 +417,6 @@ func TestControlledAdmissionGuards(t *testing.T) {
 	}
 }
 
-func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
-	ctx := t.Context()
-	s := openTurnEntities(t)
-	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	msg, err := s.AppendMessage(core.Message{ID: "input", ChatJID: "web:retire", Timestamp: now})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ok, err := s.OpenTurnContext("retire", "demo", "", msg.ChatJID, "u", "", nil); err != nil || !ok {
-		t.Fatalf("open: %v %v", ok, err)
-	}
-	tc, _ := s.TurnContextOf("retire")
-	tc.InputLast, tc.NextAttemptAt = MessageCursor(msg), now.Add(time.Hour)
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: tc}); err != nil || !ok {
-		t.Fatalf("defer: %v %v", ok, err)
-	}
-	saved, _ := s.TurnContextOf(tc.TurnID)
-	if _, _, err := s.DeleteGroup("demo"); err != nil {
-		t.Fatal(err)
-	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || ok {
-		t.Fatalf("claim after deletion: %v %v", ok, err)
-	}
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
-		t.Fatal(err)
-	}
-	if ok, err := s.ClaimDeferredTurn(ctx, saved, "new", tc.NextAttemptAt); err != nil || ok {
-		t.Fatalf("claim after recreation: %v %v", ok, err)
-	}
-	late := tc
-	late.RetryCount = saved.RetryCount
-	if ok, err := s.DeferTurn(ctx, DeferredTurn{Turn: late, PriorCursor: tc.InputLast}); err != nil || ok {
-		t.Fatalf("late defer: %v %v", ok, err)
-	}
-	retired, _ := s.TurnContextOf(tc.TurnID)
-	if retired.State != TurnDone {
-		t.Fatalf("retired turn: %+v", retired)
-	}
-}
-
 func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 	ctx := t.Context()
 	cfg := dyntest.Config(t)

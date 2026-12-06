@@ -44,7 +44,7 @@ func (s *Store) AsCLI(osUser string) *Store {
 	return &cp
 }
 
-func (s *Store) auditEvent(category, action, resource, folder string) audit.Event {
+func (s *Store) AuditEvent(category, action, resource, folder string) audit.Event {
 	ev := audit.Event{
 		Category: category,
 		Action:   action,

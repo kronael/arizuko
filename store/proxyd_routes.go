@@ -301,10 +301,10 @@ func (s *Store) SyncProxydRoutes(routes []ProxydRoute) (written, kept int, err e
 			})
 			written++
 		}
-		if _, err := s.applyInChunks(ctx, "sync proxyd routes", writes); err != nil {
+		if _, err := s.ApplyInChunks(ctx, "sync proxyd routes", writes); err != nil {
 			return err
 		}
-		ev := s.auditEvent(audit.CategoryMutation, "proxyd_route.sync", "proxyd_routes", "")
+		ev := s.AuditEvent(audit.CategoryMutation, "proxyd_route.sync", "proxyd_routes", "")
 		ev.ParamsSummary = map[string]any{
 			"written":       written,
 			"kept_operator": kept,

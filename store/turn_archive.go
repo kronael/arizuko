@@ -22,12 +22,12 @@ const retryRounds = 8
 
 func isFinished(attrs map[string]string) bool {
 	_, returned := attrs[attrTurnRunReturned]
-	return isSettled(attrs) && (returned || attrs[attrTurnState] == TurnExpired)
+	return isSettled(attrs) && (returned || attrs[AttrTurnState] == TurnExpired)
 }
 
 func isSettled(attrs map[string]string) bool {
 	_, owed := attrs["status_owed"]
-	state := attrs[attrTurnState]
+	state := attrs[AttrTurnState]
 	return !owed && (state == TurnDone || state == TurnExpired)
 }
 
@@ -104,7 +104,7 @@ func (s *Store) archivedTurnsSince(ctx context.Context, since string) ([]objstor
 		objstore.KeyPredicate{Op: objstore.GeKey, Value: since}, 0)
 }
 
-func (s *Store) retireFolderTurns(ctx context.Context, folder string) (int, error) {
+func (s *Store) RetireFolderTurns(ctx context.Context, folder string) (int, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: TurnContexts, Partition: OwnerRoutd})
 	if err != nil {
 		return 0, err
@@ -120,7 +120,7 @@ func (s *Store) retireFolderTurns(ctx context.Context, folder string) (int, erro
 				break
 			}
 			where := []objstore.Cmp{
-				{Attr: attrTurnState, Op: objstore.Eq, Value: item.Attrs[attrTurnState]},
+				{Attr: AttrTurnState, Op: objstore.Eq, Value: item.Attrs[AttrTurnState]},
 				{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			}
 			for attr, value := range map[string]string{"attempt_id": tc.AttemptID, "input_last": tc.InputLast} {
@@ -132,7 +132,7 @@ func (s *Store) retireFolderTurns(ctx context.Context, folder string) (int, erro
 			}
 			writes := []objstore.Write{{
 				Op: objstore.Update, Entity: TurnContexts, Key: item.Key,
-				Attrs: map[string]string{attrTurnState: TurnDone, attrTurnRunReturned: flagSet},
+				Attrs: map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: flagSet},
 				Cond:  objstore.Cond{Where: where},
 			}}
 			if tc.InputLast != "" {

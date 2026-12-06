@@ -35,10 +35,7 @@ func TestDeleteGroupStopsBeforePurgeOnChildListError(t *testing.T) {
 	fault := &failGroupList{Store: base.Obj()}
 	s := NewOver(fault)
 	var stopped []string
-	removed, _, err := s.DeleteGroupStopping(t.Context(), "world", func(_ context.Context, folder string) error {
-		stopped = append(stopped, folder)
-		return nil
-	})
+	removed, _, err := DeleteGroupStopping(t.Context(), s, "world", func(_ context.Context, folder string) error { stopped = append(stopped, folder); return nil })
 	if err == nil || !fault.fired || removed != 0 || len(stopped) != 0 {
 		t.Fatalf("removed = %d, stopped = %v, error = %v", removed, stopped, err)
 	}
@@ -67,7 +64,7 @@ func TestDeleteGroupStoppingStopsEachFolderAfterThePurge(t *testing.T) {
 		return nil
 	}
 
-	removed, _, err := s.DeleteGroupStopping(context.Background(), "eval", stop)
+	removed, _, err := DeleteGroupStopping(context.Background(), s, "eval", stop)
 	if err != nil {
 		t.Fatalf("DeleteGroupStopping: %v", err)
 	}
@@ -107,7 +104,7 @@ func TestDeleteGroupStoppingReturnsStopErrorsAfterThePurge(t *testing.T) {
 		return nil
 	}
 
-	removed, _, err := s.DeleteGroupStopping(context.Background(), "eval", stop)
+	removed, _, err := DeleteGroupStopping(context.Background(), s, "eval", stop)
 
 	if err == nil || !strings.Contains(err.Error(), "stop eval: runed unreachable") {
 		t.Fatalf("err = %v, want it to name the failed stop of eval", err)

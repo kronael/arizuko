@@ -277,66 +277,6 @@ func (s *Store) DeleteGroupRow(folder string) error {
 		objstore.Write{Op: objstore.Delete, Entity: Groups, Key: key})
 }
 
-// DeleteGroup removes the folder's subtree and every row that confers on it or
-// routes into it: the ONE purge, behind `arizuko group rm`, with the scope
-// declared once in folder_scope.go.
-//
-// The purge has to be total. A bare delete of the groups item left tasks the scheduler
-// fired forever, each firing read by onbod as a new account to onboard (BUGS
-// L66, L67), and an acl row under the path administering the next tenant
-// (BUGS L198). The subtree, not the row: a child left behind is an orphan
-// holding grants of its own.
-//
-// It returns the `groups` rows deleted AND the orphan rows swept with them;
-// counting only the first made a sweep read as "no group at X" (BUGS L323). A
-// subtree holding nothing records no audit row.
-func (s *Store) DeleteGroup(folder string) (int, int, error) {
-	_, removed, swept, err := s.deleteGroup(context.Background(), folder)
-	return removed, swept, err
-}
-
-// DeleteGroupStopping is DeleteGroup plus a stop for the run in each folder the
-// purge removed, the folder itself and every folder under it. The purge
-// commits first: a folder that still resolves when its run is stopped can be
-// dispatched again, so the order is the contract. A stop error does not undo
-// the purge, because the rows are gone; the errors of every stop and of the
-// audit row come back joined, with the counts. A purge that fails stops
-// nothing. `stop` is the caller's, so store never imports the runed client.
-func (s *Store) DeleteGroupStopping(ctx context.Context, folder string, stop func(ctx context.Context, folder string) error) (int, int, error) {
-	owned, removed, swept, err := s.deleteGroup(ctx, folder)
-	if len(owned) == 0 {
-		return removed, swept, err
-	}
-	errs := []error{err}
-	for _, f := range owned {
-		if serr := stop(ctx, f); serr != nil {
-			errs = append(errs, fmt.Errorf("stop %s: %w", f, serr))
-		}
-	}
-	return removed, swept, errors.Join(errs...)
-}
-
-func (s *Store) deleteGroup(ctx context.Context, folder string) ([]string, int, int, error) {
-	// `groups` goes first, which makes the folder unreachable: a failure
-	// part-way leaves rows nothing can find, and the next run collects them.
-	owned, removed, swept, err := s.purgeFolder(ctx, folder)
-	// The error comes FIRST: testing the count first reported a failed query
-	// as an empty folder.
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	if removed == 0 && swept == 0 {
-		return owned, 0, 0, nil
-	}
-	ev := s.auditEvent(audit.CategoryMutation, "group.delete", "groups/"+folder, folder)
-	ev.ParamsSummary = map[string]any{"groups_removed": removed, "orphans_swept": swept}
-	_, rec := audit.WriteFor(ev)
-	if err := s.WriteEntities(ctx, nil, rec); err != nil {
-		return owned, removed, swept, err
-	}
-	return owned, removed, swept, nil
-}
-
 // GroupFolders lists every group's folder in path order, capped at limit (0 is
 // uncapped). It answers with an ERROR where AllGroups answers with a nil map:
 // dashd's portal dot must not print 0 for a store it could not reach, and
@@ -517,7 +457,7 @@ func (s *Store) SetGroupSettings(folder string, settings map[string]json.RawMess
 		return []objstore.Write{{Op: objstore.Update, Entity: Groups, Key: it.Key,
 			Attrs: map[string]string{attrGrpConfig: string(raw)},
 			Cond:  objstore.Cond{Where: []objstore.Cmp{attrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
-		}}, s.auditEvent(audit.CategoryMutation, "group.settings", "groups/"+folder, folder), nil
+		}}, s.AuditEvent(audit.CategoryMutation, "group.settings", "groups/"+folder, folder), nil
 	})
 }
 

@@ -227,7 +227,7 @@ func (s *Store) SetSecret(scope SecretScope, scopeID, key, value string) error {
 		folder = scopeID
 	}
 	// The row MUST NOT carry the value.
-	ev := s.auditEvent(audit.CategorySecret, "secret.set",
+	ev := s.AuditEvent(audit.CategorySecret, "secret.set",
 		fmt.Sprintf("secrets/%s/%s/%s", scope, scopeID, key), folder)
 	ev.Scope = string(scope)
 	ev.ParamsSummary = map[string]any{"encrypted": len(s.secretKeys) > 0}
@@ -355,7 +355,7 @@ func (s *Store) DeleteSecret(scope SecretScope, scopeID, key string) error {
 	if scope == ScopeFolder {
 		folder = scopeID
 	}
-	ev := s.auditEvent(audit.CategorySecret, "secret.delete",
+	ev := s.AuditEvent(audit.CategorySecret, "secret.delete",
 		fmt.Sprintf("secrets/%s/%s/%s", scope, scopeID, key), folder)
 	ev.Scope = string(scope)
 	_, rec := audit.WriteFor(ev)
@@ -414,7 +414,7 @@ func (s *Store) EncryptPlaintextSecrets(ctx context.Context) (int, error) {
 	if len(writes) == 0 {
 		return 0, nil
 	}
-	return s.applyInChunks(ctx, "seal legacy secrets", writes)
+	return s.ApplyInChunks(ctx, "seal legacy secrets", writes)
 }
 
 // ArchiveSecretRow is one row of the archive's routd.secrets.yaml document

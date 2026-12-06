@@ -40,7 +40,7 @@ const (
 	attrTurnTriggerMsg  = "trigger_msg_id"
 	attrTurnReturnTo    = "return_to"
 	attrTurnRunID       = "run_id"
-	attrTurnState       = "state"
+	AttrTurnState       = "state"
 	attrTurnRunReturned = "run_returned"
 	attrTurnRetryCount  = "retry_count"
 	attrTurnGatewayKey  = "gateway_key_hash"
@@ -124,7 +124,7 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 		Trigger:                it.Attrs[attrTurnTrigger],
 		TriggerMsgID:           it.Attrs[attrTurnTriggerMsg],
 		ReturnTo:               it.Attrs[attrTurnReturnTo],
-		State:                  it.Attrs[attrTurnState],
+		State:                  it.Attrs[AttrTurnState],
 		RunID:                  it.Attrs[attrTurnRunID],
 		SessionID:              it.Attrs["session_id"],
 		RunReturned:            it.Attrs[attrTurnRunReturned] == flagSet,
@@ -208,7 +208,7 @@ func (s *Store) OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnT
 		if err != nil {
 			return false, err
 		}
-		if ok && archived.Attrs[attrTurnState] == TurnDone {
+		if ok && archived.Attrs[AttrTurnState] == TurnDone {
 			return false, nil
 		}
 		if ok {
@@ -218,7 +218,7 @@ func (s *Store) OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnT
 			}
 		}
 	}
-	if exists && prior.Attrs[attrTurnState] == TurnDone {
+	if exists && prior.Attrs[AttrTurnState] == TurnDone {
 		return false, nil
 	}
 	// A re-dispatch REPLACES the binding and clears the run-returned flag in
@@ -227,7 +227,7 @@ func (s *Store) OpenTurnContext(turnID, folder, topic, chatJID, trigger, returnT
 	// are removed rather than left: a stale return address would deliver the
 	// next answer to the previous delegator.
 	binding.Cond = objstore.Cond{Where: []objstore.Cmp{
-		{Attr: attrTurnState, Op: objstore.Ne, Value: TurnDone},
+		{Attr: AttrTurnState, Op: objstore.Ne, Value: TurnDone},
 		{Attr: "next_attempt_at", Op: objstore.Absent},
 	}}
 	live, err := s.TryWriteEntities(ctx, checks, append(claim, binding)...)
@@ -253,7 +253,7 @@ func (s *Store) prepareTurnBinding(ctx context.Context, binding TurnContext,
 	if err != nil {
 		return objstore.Write{}, nil, nil, err
 	}
-	bound := map[string]string{attrTurnState: TurnRunning, "attempt_id": rand.Text()}
+	bound := map[string]string{AttrTurnState: TurnRunning, "attempt_id": rand.Text()}
 	if admission != nil {
 		if admission.AttemptID != "" {
 			bound["attempt_id"] = admission.AttemptID
@@ -383,7 +383,7 @@ func (s *Store) SetTurnState(turnID, state string) error {
 	}
 	if _, err := s.writeTurn(context.Background(), nil, nil, objstore.Write{
 		Op: objstore.Update, Entity: TurnContexts, Key: key,
-		Attrs: map[string]string{attrTurnState: state},
+		Attrs: map[string]string{AttrTurnState: state},
 	}); err != nil {
 		return fmt.Errorf("update turn %s: %w", turnID, err)
 	}
@@ -536,9 +536,9 @@ func (s *Store) SweepExpiredRunning(timeout time.Duration) (int64, error) {
 		}
 		moved, err := s.writeTurn(ctx, nil, nil, objstore.Write{
 			Op: objstore.Update, Entity: TurnContexts, Key: key,
-			Attrs: map[string]string{attrTurnState: TurnExpired},
+			Attrs: map[string]string{AttrTurnState: TurnExpired},
 			Cond: objstore.Cond{Where: []objstore.Cmp{
-				{Attr: attrTurnState, Op: objstore.Eq, Value: TurnRunning},
+				{Attr: AttrTurnState, Op: objstore.Eq, Value: TurnRunning},
 				{Attr: AttrTurnStartedAt, Op: objstore.Lt, Value: core.TS(cutoff)},
 				attrIs("provider_failure_attempt", tc.ProviderFailureAttempt),
 			}},

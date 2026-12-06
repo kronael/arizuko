@@ -15,7 +15,7 @@ func (stateIndexes) Companions(entity string, before, after objstore.Item) []obj
 	case TurnControl:
 		return []objstore.Write{routdWork("control", "singleton", time.Time{})}
 	case TurnContexts:
-		if before.Attrs[attrTurnState] != after.Attrs[attrTurnState] || before.Attrs[attrTurnRunReturned] != after.Attrs[attrTurnRunReturned] {
+		if before.Attrs[AttrTurnState] != after.Attrs[AttrTurnState] || before.Attrs[attrTurnRunReturned] != after.Attrs[attrTurnRunReturned] {
 			return []objstore.Write{routdWork("control", "singleton", time.Time{})}
 		}
 		return nil

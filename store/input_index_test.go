@@ -67,7 +67,7 @@ func TestLiveTurnsInFolderReadTheLivePartitionOnce(t *testing.T) {
 			folder = "mine"
 		}
 		key, _ := turnKey(fmt.Sprint(i))
-		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: key, Attrs: map[string]string{attrTurnState: TurnRunning, attrTurnFolder: folder}}); err != nil {
+		if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: key, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnFolder: folder}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,7 +85,7 @@ func TestInputIndexMigrationRunsOnce(t *testing.T) {
 	tk, _ := turnKey("legacy")
 	ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{
 		{Op: objstore.Put, Entity: Chats, Key: key, Attrs: map[string]string{attrChatInputFirst: cursor, attrChatInputLast: cursor}},
-		{Op: objstore.Put, Entity: TurnContexts, Key: tk, Attrs: map[string]string{attrTurnState: TurnRunning, attrTurnFolder: "mine"}},
+		{Op: objstore.Put, Entity: TurnContexts, Key: tk, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnFolder: "mine"}},
 	})
 	if err != nil || !ok {
 		t.Fatalf("legacy %v %v", ok, err)

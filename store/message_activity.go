@@ -161,7 +161,7 @@ func (s *Store) SweepActivity(ctx context.Context, now time.Time) (int, error) {
 	if len(writes) == 0 {
 		return 0, nil
 	}
-	return s.applyInChunks(ctx, "sweep the activity feed", writes)
+	return s.ApplyInChunks(ctx, "sweep the activity feed", writes)
 }
 
 // sortItemsDescending puts items in newest-first key order, for a reader that

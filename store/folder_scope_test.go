@@ -69,24 +69,24 @@ func TestFolderScope_ClassifiesNothingUndeclared(t *testing.T) {
 		}
 	}
 	var orphans []string
-	for table := range folderScopeKeep {
+	for table := range FolderScopeKeep {
 		if !declared[table] {
 			orphans = append(orphans, table)
 		}
 	}
-	for table := range folderScopeUnpurged {
+	for table := range FolderScopeUnpurged {
 		if !declared[table] {
 			orphans = append(orphans, table)
 		}
 	}
-	for _, e := range entityScopePurge {
-		if !declared[e.entity] {
-			orphans = append(orphans, e.entity)
+	for _, e := range EntityScopePurge {
+		if !declared[e.Entity] {
+			orphans = append(orphans, e.Entity)
 		}
 	}
-	for _, e := range inviteScopePurge {
-		if !declared[e.entity] {
-			orphans = append(orphans, e.entity)
+	for _, e := range InviteScopePurge {
+		if !declared[e.Entity] {
+			orphans = append(orphans, e.Entity)
 		}
 	}
 	for _, table := range folderPartitionPurge {
@@ -122,7 +122,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 		t.Fatal("the seed did not land; this test checks nothing")
 	}
 
-	removed, swept, err := s.DeleteGroup("ghost")
+	removed, swept, err := DeleteGroup(s, "ghost")
 	if err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
@@ -153,7 +153,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 // nothing under it reports nothing, so `swept > 0` still means work happened.
 func TestDeleteGroupReportsNothingForAFolderThatNeverExisted(t *testing.T) {
 	s := openMem(t)
-	removed, swept, err := s.DeleteGroup("no-such-folder")
+	removed, swept, err := DeleteGroup(s, "no-such-folder")
 	if err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
@@ -166,7 +166,7 @@ func TestDeleteGroupReportsNothingForAFolderThatNeverExisted(t *testing.T) {
 // the sweep must refuse.
 func TestDeleteGroupRefusesAnEmptyFolder(t *testing.T) {
 	s := openMem(t)
-	removed, _, err := s.DeleteGroup("")
+	removed, _, err := DeleteGroup(s, "")
 	if err != nil {
 		t.Fatalf("an empty folder should be swallowed, not an error: %v", err)
 	}
@@ -203,7 +203,7 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	if err := s.SetAgentCursor("web:ahead", later); err != nil {
 		t.Fatal(err)
 	}
-	_, swept, err := s.DeleteGroup("a")
+	_, swept, err := DeleteGroup(s, "a")
 	if err != nil || swept != 4 {
 		t.Fatalf("orphan retirement (two turns, two member edges): swept=%d err=%v", swept, err)
 	}
@@ -230,15 +230,15 @@ func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 // FolderScopeClassified reports whether table carries a verdict in the
 // folder-scope declaration; the completeness tests walk the schema through it.
 func FolderScopeClassified(table string) bool {
-	if _, ok := folderScopeKeep[table]; ok {
+	if _, ok := FolderScopeKeep[table]; ok {
 		return true
 	}
-	if _, ok := folderScopeUnpurged[table]; ok {
+	if _, ok := FolderScopeUnpurged[table]; ok {
 		return true
 	}
-	for _, scopes := range [][]entityScope{entityScopePurge, inviteScopePurge} {
+	for _, scopes := range [][]FolderScope{EntityScopePurge, InviteScopePurge} {
 		for _, e := range scopes {
-			if e.entity == table {
+			if e.Entity == table {
 				return true
 			}
 		}

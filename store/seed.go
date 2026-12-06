@@ -32,15 +32,15 @@ func SeedRoutdFloor(ctx context.Context, d objstore.Store) error {
 		return nil
 	}
 	for _, target := range baseAllowlist {
-		key, err := networkRuleKey("", target)
+		key, err := NetworkRuleKey("", target)
 		if err != nil {
 			return fmt.Errorf("seed the base allowlist: %w", err)
 		}
-		if err := putIfAbsent(ctx, d, objstore.Write{
+		if err := PutIfAbsent(ctx, d, objstore.Write{
 			Op: objstore.Put, Entity: NetworkRules, Key: key,
 			Attrs: map[string]string{
-				attrNetCreatedAt: core.TS(allowlistAddedAt),
-				attrNetCreatedBy: "system",
+				AttrNetCreatedAt: core.TS(allowlistAddedAt),
+				AttrNetCreatedBy: "system",
 			},
 		}); err != nil {
 			return fmt.Errorf("seed the base allowlist rule %s: %w", target, err)

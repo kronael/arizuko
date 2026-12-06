@@ -171,72 +171,6 @@ func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
 	}
 }
 
-// TestDeleteGroup_CascadesEveryPointerAtomically pins the ONE delete. The
-// operator's `arizuko group rm` used to call a bare `DELETE FROM groups`
-// (DeleteGroupRow) while routd's rollback called a cascading twin, so the only
-// delete an operator could actually run left routes aimed at a dead folder and
-// scheduled_tasks timed fired forever (BUGS L66/L67). marinade still carries 1
-// orphan route and 4 orphan engagement rows from that path.
-func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
-	s, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	if err := s.PutGroupRow(core.Group{Folder: "doomed", AddedAt: time.Now()}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.PutGroupRow(core.Group{Folder: "keeper", AddedAt: time.Now()}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.PutRouteRow(core.Route{Seq: 0, Match: "room=x", Target: "doomed"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.PutRouteRow(core.Route{Seq: 1, Match: "room=y", Target: "doomed?observe"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.PutRouteRow(core.Route{Seq: 2, Match: "room=z", Target: "keeper"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SeedDefaultTasks("doomed", "doomed"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SeedDefaultTasks("keeper", "keeper"); err != nil {
-		t.Fatal(err)
-	}
-
-	if _, _, err := s.DeleteGroup("doomed"); err != nil {
-		t.Fatalf("DeleteGroup: %v", err)
-	}
-
-	if _, ok := s.GroupByFolder("doomed"); ok {
-		t.Error("the groups row survived its own delete")
-	}
-	for _, c := range []struct {
-		what string
-		got  int
-		want int
-	}{
-		{"routes aimed at doomed", routesTo(t, s, "doomed"), 0},
-		{"doomed's tasks", tasksOwnedBy(t, s, "doomed"), 0},
-	} {
-		if c.got != c.want {
-			t.Errorf("%s left %d row(s), want %d", c.what, c.got, c.want)
-		}
-	}
-	// A sibling folder must not be touched: the purge keys on the exact
-	// folder, and `doomed` is a prefix of nothing here by accident.
-	if _, ok := s.GroupByFolder("keeper"); !ok {
-		t.Error("keeper's group row went with doomed's")
-	}
-	if kept := routesTo(t, s, "keeper"); kept != 1 {
-		t.Errorf("keeper's route count = %d, want 1", kept)
-	}
-	if keptTasks := tasksOwnedBy(t, s, "keeper"); keptTasks == 0 {
-		t.Error("keeper lost its tasks: the purge is not scoped to the deleted folder")
-	}
-}
-
 // The group row carries `open` and the observe windows so ONE read answers the
 // settings page, instead of a dashboard reaching into this DB for them
 // (dashd/README.md). Their defaults must match the accessors they replace, or a group with
@@ -301,35 +235,6 @@ func TestGroupRowTracksTheSetters(t *testing.T) {
 	if again.Open || again.ObserveWindowMessages != 12 {
 		t.Errorf("a PutGroup round-trip clobbered config values: %+v", again)
 	}
-}
-
-// routesTo counts the rules aimed at one folder, its topics included.
-func routesTo(t *testing.T, s *Store, folder string) int {
-	t.Helper()
-	rows, err := s.RouteTable()
-	if err != nil {
-		t.Fatalf("RouteTable: %v", err)
-	}
-	n := 0
-	for _, r := range rows {
-		if r.Target == folder || strings.HasPrefix(r.Target, folder+"#") {
-			n++
-		}
-	}
-	return n
-}
-
-// tasksOwnedBy counts one folder's scheduled tasks, read as root so the count
-// is the whole table's and not a scope's.
-func tasksOwnedBy(t *testing.T, s *Store, folder string) int {
-	t.Helper()
-	n := 0
-	for _, task := range s.ListTasks("", true) {
-		if task.Owner == folder {
-			n++
-		}
-	}
-	return n
 }
 
 // A group's config can set the turn effort beside the model; a value outside

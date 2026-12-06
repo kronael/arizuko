@@ -161,7 +161,7 @@ func (s *Store) SavePendingTurn(ctx context.Context, tc TurnContext, priorCursor
 		return false, err
 	}
 	attrs := map[string]string{
-		attrTurnState: TurnPendingRetry, "attempt_id": rand.Text(),
+		AttrTurnState: TurnPendingRetry, "attempt_id": rand.Text(),
 		attrTurnFolder: tc.Folder, attrTurnChatJID: tc.ChatJID,
 		"input_last": tc.InputLast, "input_keys": string(input),
 		"ambient_keys": string(ambient), "next_attempt_at": core.TS(tc.NextAttemptAt),
@@ -212,7 +212,7 @@ func (s *Store) RecordControlledProviderFailure(ctx context.Context, tc TurnCont
 			Op: objstore.Update, Entity: TurnContexts, Key: key,
 			Attrs: attrs, Remove: remove,
 			Cond: objstore.Cond{Where: []objstore.Cmp{
-				{Attr: attrTurnState, Op: objstore.Eq, Value: TurnRunning},
+				{Attr: AttrTurnState, Op: objstore.Eq, Value: TurnRunning},
 				{Attr: attrTurnRunReturned, Op: objstore.Absent},
 				{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 				{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID}, marker,
@@ -234,7 +234,7 @@ func (s *Store) FinishControlledTurn(ctx context.Context, tc TurnContext, before
 	}
 	checks, writes := controlAdmission(before, after)
 	checks = append(checks, objstore.Check{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}})
-	attrs := map[string]string{attrTurnState: TurnDone, attrTurnRunReturned: flagSet}
+	attrs := map[string]string{AttrTurnState: TurnDone, attrTurnRunReturned: flagSet}
 	if tc.FailureCause != "" {
 		attrs["failure_cause"] = tc.FailureCause
 		attrs["status_owed"] = "final"
@@ -245,7 +245,7 @@ func (s *Store) FinishControlledTurn(ctx context.Context, tc TurnContext, before
 	write := objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key,
 		Attrs:  attrs,
 		Remove: []string{"next_attempt_at"}, Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: attrTurnState, Op: objstore.Eq, Value: tc.State},
+			{Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State},
 			{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID},
 		}}}
@@ -313,11 +313,11 @@ func (s *Store) DeferTurn(ctx context.Context, d DeferredTurn) (bool, error) {
 	}
 	writes := []objstore.Write{
 		{Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: map[string]string{
-			attrTurnState: TurnPendingRetry, attrTurnRetryCount: strconv.Itoa(tc.RetryCount + 1),
+			AttrTurnState: TurnPendingRetry, attrTurnRetryCount: strconv.Itoa(tc.RetryCount + 1),
 			"input_keys": string(input), "ambient_keys": string(ambient), "input_last": tc.InputLast,
 			"next_attempt_at": core.TS(tc.NextAttemptAt), "failure_cause": tc.FailureCause,
 		}, Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: attrTurnState, Op: objstore.Eq, Value: TurnRunning},
+			{Attr: AttrTurnState, Op: objstore.Eq, Value: TurnRunning},
 			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID},
 			{Attr: attrTurnFolder, Op: objstore.Eq, Value: tc.Folder},
 			{Attr: attrTurnChatJID, Op: objstore.Eq, Value: tc.ChatJID},
@@ -379,7 +379,7 @@ func (s *Store) requeueTurn(ctx context.Context, tc TurnContext, due time.Time, 
 	return s.TryWriteEntities(ctx, []objstore.Check{{Entity: Groups, Key: group,
 		Cond: objstore.Cond{Item: objstore.ItemPresent}}}, append(others, objstore.Write{
 		Op: objstore.Update, Entity: TurnContexts, Key: key,
-		Attrs: map[string]string{attrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(due)},
+		Attrs: map[string]string{AttrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(due)},
 		Cond:  objstore.Cond{Where: where},
 	})...)
 }
@@ -429,7 +429,7 @@ func (s *Store) claimDeferredTurn(ctx context.Context, tc TurnContext,
 		}
 	}
 	update := objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key,
-		Attrs:  map[string]string{attrTurnState: TurnRunning, "attempt_id": admission.AttemptID, AttrTurnStartedAt: core.TS(now)},
+		Attrs:  map[string]string{AttrTurnState: TurnRunning, "attempt_id": admission.AttemptID, AttrTurnStartedAt: core.TS(now)},
 		Remove: []string{attrTurnRunReturned, attrTurnRunID, "next_attempt_at"},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
 			attrIs(objstore.IndexRevision, tc.Revision),
@@ -464,7 +464,7 @@ func (s *Store) AcknowledgeTurnStatus(ctx context.Context, tc TurnContext) error
 	}
 
 	_, err = s.writeTurn(ctx, nil, nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Remove: []string{"status_owed"}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
-		attempt, {Attr: "status_owed", Op: objstore.Eq, Value: tc.StatusOwed}, {Attr: attrTurnState, Op: objstore.Eq, Value: tc.State}, count,
+		attempt, {Attr: "status_owed", Op: objstore.Eq, Value: tc.StatusOwed}, {Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State}, count,
 	}}})
 	return err
 }
@@ -481,7 +481,7 @@ func (s *Store) RecordControlledStatus(ctx context.Context, tc TurnContext, befo
 	return s.writeTurn(ctx, []objstore.Check{{Entity: Groups, Key: group, Cond: objstore.Cond{Item: objstore.ItemPresent}}},
 		[]objstore.Write{controlWrite(before, after)},
 		objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key, Attrs: map[string]string{"status_owed": "final", "failure_cause": tc.FailureCause}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
-			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID}, {Attr: attrTurnState, Op: objstore.Eq, Value: tc.State},
+			{Attr: "attempt_id", Op: objstore.Eq, Value: tc.AttemptID}, {Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State},
 		}}},
 	)
 }
@@ -504,7 +504,7 @@ func (s *Store) FinishTurnStatus(ctx context.Context, tc TurnContext) (bool, err
 		attempt.Op = objstore.Absent
 	}
 	return s.writeTurn(ctx, nil, nil, objstore.Write{Op: objstore.Update, Entity: TurnContexts, Key: key,
-		Attrs: map[string]string{attrTurnState: TurnDone, "status_owed": phase}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
-			{Attr: attrTurnState, Op: objstore.Eq, Value: tc.State}, attempt, owed,
+		Attrs: map[string]string{AttrTurnState: TurnDone, "status_owed": phase}, Cond: objstore.Cond{Item: objstore.ItemPresent, Where: []objstore.Cmp{
+			{Attr: AttrTurnState, Op: objstore.Eq, Value: tc.State}, attempt, owed,
 		}}})
 }

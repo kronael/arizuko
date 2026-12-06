@@ -2,9 +2,6 @@ package store
 
 import (
 	"testing"
-	"time"
-
-	"github.com/kronael/arizuko/core"
 )
 
 // The read names the observer alone, so it is a begins_with over a leading
@@ -47,54 +44,6 @@ func TestSubscribingTwiceIsNotAnError(t *testing.T) {
 	// Cancelling one that is not there is the same shape from the other side.
 	if err := s.RemoveGroupWatcher("root", "never"); err != nil {
 		t.Fatalf("cancelling an absent subscription errored: %v", err)
-	}
-}
-
-// A subscription carries TWO folder coordinates, so the group delete purges by
-// EITHER end: leaving the observer's row hands the next tenant of that path
-// another folder's inbound messages, and leaving the source's row hands its
-// messages to whoever takes the observer's path.
-//
-// Drop either entityScopePurge entry for GroupWatchers and one half of this
-// goes red.
-func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
-	s := openEntities(t)
-	for _, f := range []string{"doomed", "keeper", "doomed/kid"} {
-		if err := s.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	subs := [][2]string{
-		{"doomed", "keeper"},     // the deleted folder observes
-		{"keeper", "doomed"},     // the deleted folder is observed
-		{"doomed/kid", "keeper"}, // a child of the deleted folder observes
-		{"keeper", "keeper"},     // neither end is inside the subtree
-	}
-	for _, pair := range subs {
-		if err := s.AddGroupWatcher(pair[0], pair[1]); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	if _, _, err := s.DeleteGroup("doomed"); err != nil {
-		t.Fatalf("DeleteGroup: %v", err)
-	}
-
-	if got := s.WatchedSources("doomed"); len(got) != 0 {
-		t.Errorf("the deleted folder still watches %v; the next tenant of that path reads "+
-			"another folder's messages as ambient context", got)
-	}
-	if got := s.WatchedSources("doomed/kid"); len(got) != 0 {
-		t.Errorf("a child of the deleted folder still watches %v", got)
-	}
-	watched := s.WatchedSources("keeper")
-	if len(watched) != 1 || watched[0] != "keeper" {
-		t.Errorf("keeper watches %v, want [keeper]: the subscription naming the deleted "+
-			"folder as its SOURCE survived, so its messages reach whoever takes that path — "+
-			"or the surviving pair went with it", watched)
-	}
-	if n := countItems(t, s, GroupWatchers, OwnerRoutd); n != 1 {
-		t.Fatalf("%d subscriptions left, want the one naming neither end", n)
 	}
 }
 

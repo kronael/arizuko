@@ -228,7 +228,7 @@ func ensureCounters(ctx context.Context, d Driver, owner string) error {
 		return err
 	}
 	for _, name := range names {
-		err := putIfAbsent(ctx, d, objstore.Write{
+		err := PutIfAbsent(ctx, d, objstore.Write{
 			Op:     objstore.Put,
 			Entity: Counters,
 			Key:    objstore.Key{Partition: owner, Sort: name},
@@ -268,10 +268,10 @@ func setAttr(attrs map[string]string, name, value string) {
 	}
 }
 
-// applyInChunks sends writes a batch at a time and answers how many landed.
+// ApplyInChunks sends writes a batch at a time and answers how many landed.
 // Each chunk commits on its own: the writes are independent, so a partial run
 // leaves work a re-run finishes.
-func (s *Store) applyInChunks(ctx context.Context, what string,
+func (s *Store) ApplyInChunks(ctx context.Context, what string,
 	writes []objstore.Write) (int, error) {
 	done := 0
 	for len(writes) > 0 {

@@ -209,7 +209,7 @@ func TestIndexUpdatePreservesUntouchedLegacyData(t *testing.T) {
 	s := openTurnEntities(t)
 	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: TurnContexts,
 		Key: objstore.Key{Partition: OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{
-			attrTurnState: TurnRunning, AttrTurnStartedAt: "2020-01-01T00:00:00.000000000Z",
+			AttrTurnState: TurnRunning, AttrTurnStartedAt: "2020-01-01T00:00:00.000000000Z",
 		}}}); err != nil || !ok {
 		t.Fatalf("seed: %v %v", ok, err)
 	}

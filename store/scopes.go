@@ -161,10 +161,10 @@ type EntityQuerier interface {
 	Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error)
 }
 
-// putIfAbsent is the create-if-absent for an opener holding a Driver. It is
+// PutIfAbsent is the create-if-absent for an opener holding a Driver. It is
 // HERE so the write is visible to every consistent read over the scope it
 // moves; a refusal is the item already being there.
-func putIfAbsent(ctx context.Context, d objstore.Store, w objstore.Write) error {
+func PutIfAbsent(ctx context.Context, d objstore.Store, w objstore.Write) error {
 
 	if w.Op != objstore.Merge {
 		w.Cond = objstore.Cond{Item: objstore.ItemAbsent}

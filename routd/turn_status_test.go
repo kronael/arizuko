@@ -461,7 +461,7 @@ func TestTurnStatusRetiredIntentDoesNotRetry(t *testing.T) {
 	if err := db.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.TurnContexts, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "t1"}, Attrs: map[string]string{"status_owed": "waiting", "failure_cause": "Model unavailable"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := db.DeleteGroup("demo"); err != nil {
+	if _, _, err := store.DeleteGroup(db.Store, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	loop := NewLoop(db, &recRunner{}, LoopConfig{Deliver: dl})

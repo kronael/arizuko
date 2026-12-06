@@ -266,14 +266,14 @@ func TestOnbodBootsFromTheEnvironment(t *testing.T) {
 		t.Fatalf("the reader door after routd's boot: %v", err)
 	}
 	defer xst.Close() //nolint:errcheck // the test is ending
-	folders, err := xst.GroupFolders(0)
+	groupFolders, err := xst.GroupFolders(0)
 	if err != nil {
 		t.Fatalf("GroupFolders through the reader: %v", err)
 	}
 	// routd's own boot seeds the group a new instance is born with, so a fresh
 	// endpoint holds `main` before this test adds anything (store.SeedDefaultGroup).
-	if len(folders) != 2 || folders[0] != "acme" || folders[1] != store.DefaultFolder {
-		t.Fatalf("the reader answers %v, want [acme %s]", folders, store.DefaultFolder)
+	if len(groupFolders) != 2 || groupFolders[0] != "acme" || groupFolders[1] != store.DefaultFolder {
+		t.Fatalf("the reader answers %v, want [acme %s]", groupFolders, store.DefaultFolder)
 	}
 }
 

@@ -144,7 +144,7 @@ func (s *Store) SetPaneContextByChannel(channelID, contextJID string) error {
 	for _, it := range items {
 		writes = append(writes, paneContextWrite(it.Key, contextJID))
 	}
-	if _, err := s.applyInChunks(ctx, "set the context of the panes in "+channelID, writes); err != nil {
+	if _, err := s.ApplyInChunks(ctx, "set the context of the panes in "+channelID, writes); err != nil {
 		return err
 	}
 	return nil

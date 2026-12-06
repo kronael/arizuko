@@ -25,8 +25,8 @@ func TestTurnWorkReadsTheLivePartitionOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("0", map[string]string{attrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(-time.Second))})
-	write("1", map[string]string{attrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(time.Hour))})
+	write("0", map[string]string{AttrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(-time.Second))})
+	write("1", map[string]string{AttrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now.Add(time.Hour))})
 	write("2", map[string]string{"status_owed": "running"})
 	if err := s.SetRunReturned("3", ""); err != nil {
 		t.Fatal(err)
@@ -84,7 +84,7 @@ func TestTurnHistoryReadsOnlyWindow(t *testing.T) {
 		}
 		if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Put, Entity: TurnArchive,
 			Key: objstore.Key{Partition: OwnerRoutd, Sort: fmt.Sprint(i)}, Attrs: map[string]string{
-				AttrTurnStartedAt: core.TS(at), attrTurnState: TurnDone,
+				AttrTurnStartedAt: core.TS(at), AttrTurnState: TurnDone,
 			}}); err != nil {
 			t.Fatal(err)
 		}
@@ -116,7 +116,7 @@ func TestExpiryKeepsConcurrentRestart(t *testing.T) {
 	s := openTurnEntities(t)
 	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts,
 		Key: objstore.Key{Partition: OwnerRoutd, Sort: "race"}, Attrs: map[string]string{
-			attrTurnState: TurnRunning, AttrTurnStartedAt: core.TS(time.Now().Add(-2 * time.Hour)),
+			AttrTurnState: TurnRunning, AttrTurnStartedAt: core.TS(time.Now().Add(-2 * time.Hour)),
 		}}); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestTurnIndexMigrationPreservesLegacyWork(t *testing.T) {
 	for _, entity := range []string{TurnContexts, TurnArchive} {
 		ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: entity,
 			Key: objstore.Key{Partition: OwnerRoutd, Sort: entity}, Attrs: map[string]string{
-				attrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now), AttrTurnStartedAt: core.TS(now),
+				AttrTurnState: TurnPendingRetry, "next_attempt_at": core.TS(now), AttrTurnStartedAt: core.TS(now),
 			}}})
 		if err != nil || !ok {
 			t.Fatalf("seed legacy: %v %v", ok, err)

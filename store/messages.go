@@ -558,7 +558,7 @@ func (s *Store) ActiveProgress(chatJID, topic, turnID string) ([]core.Message, e
 		if err != nil {
 			return nil, err
 		}
-		if ok && IsActiveTurnState(item.Attrs[attrTurnState]) {
+		if ok && IsActiveTurnState(item.Attrs[AttrTurnState]) {
 			out = append(out, msg)
 		}
 	}
@@ -736,7 +736,7 @@ func (s *Store) MarkMessagesErrored(ctx context.Context, msgs []core.Message) er
 	if len(writes) == 0 {
 		return nil
 	}
-	_, err := s.applyInChunks(ctx, "flag messages errored", writes)
+	_, err := s.ApplyInChunks(ctx, "flag messages errored", writes)
 	return err
 }
 
@@ -770,7 +770,7 @@ func (s *Store) ClearErrored(ctx context.Context, chatJID string) (int64, error)
 	if len(writes) == 0 {
 		return 0, nil
 	}
-	n, err := s.applyInChunks(ctx, "clear "+chatJID+"'s errored messages", writes)
+	n, err := s.ApplyInChunks(ctx, "clear "+chatJID+"'s errored messages", writes)
 	return int64(n), err
 }
 

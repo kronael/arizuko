@@ -375,7 +375,7 @@ func (s *Store) AddRoute(r core.Route) (int64, error) {
 		}
 		r.ID = id
 	}
-	ev := s.auditEvent(audit.CategoryMutation, "route.create", fmt.Sprintf("routes/%d", r.ID), r.Target)
+	ev := s.AuditEvent(audit.CategoryMutation, "route.create", fmt.Sprintf("routes/%d", r.ID), r.Target)
 	ev.ParamsSummary = map[string]any{
 		"match":  r.Match,
 		"target": r.Target,
@@ -448,7 +448,7 @@ func (s *Store) DeleteRoute(id int64, v objstore.Version) (int64, error) {
 	ws := &WriteSet{}
 	ws.Prove(v)
 	ws.Add(objstore.Write{Op: objstore.Delete, Entity: Routes, Key: it.Key})
-	_, rec := audit.WriteFor(s.auditEvent(audit.CategoryMutation, "route.delete",
+	_, rec := audit.WriteFor(s.AuditEvent(audit.CategoryMutation, "route.delete",
 		fmt.Sprintf("routes/%d", id), core.ParseRouteTarget(r.Target).Folder))
 	err = s.Apply(ctx, ws, rec)
 	if err != nil {
@@ -491,7 +491,7 @@ func (s *Store) UpdateRoute(id int64, r core.Route, v objstore.Version) (int64, 
 	ws := &WriteSet{}
 	ws.Prove(v)
 	ws.Add(writes...)
-	ev := s.auditEvent(audit.CategoryMutation, "route.update", fmt.Sprintf("routes/%d", id), r.Target)
+	ev := s.AuditEvent(audit.CategoryMutation, "route.update", fmt.Sprintf("routes/%d", id), r.Target)
 	ev.ParamsSummary = map[string]any{
 		"match":  r.Match,
 		"target": r.Target,

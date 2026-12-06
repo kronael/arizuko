@@ -46,7 +46,7 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 		t.Fatalf("open: %v %v", ok, err)
 	}
 	tc, _ := db.TurnContextOf("running")
-	_, _, err = db.DeleteGroupStopping(t.Context(), "a", func(context.Context, string) error {
+	_, _, err = store.DeleteGroupStopping(t.Context(), db.Store, "a", func(context.Context, string) error {
 		_, err := p.srv.recordTurnResultAttempt(tc.TurnID, tc.AttemptID,
 			apiv1.TurnResult{Status: "error", ProviderFailure: &apiv1.ProviderFailure{Reason: "outage"}})
 		if err == nil {

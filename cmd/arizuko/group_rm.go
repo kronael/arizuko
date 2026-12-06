@@ -56,14 +56,14 @@ func runGroupRm(
 	cfg *core.Config,
 	client *runedv1.Client, folder string, force bool, out io.Writer,
 ) error {
-	folders := []string{folder}
+	subtree := []string{folder}
 	for _, group := range s.AllGroups() {
 		if group.Folder != folder && groupfolder.Contains(folder, group.Folder) {
-			folders = append(folders, group.Folder)
+			subtree = append(subtree, group.Folder)
 		}
 	}
-	slices.SortFunc(folders, func(a, b string) int { return len(b) - len(a) })
-	for _, folder := range folders {
+	slices.SortFunc(subtree, func(a, b string) int { return len(b) - len(a) })
+	for _, folder := range subtree {
 		if !groupfolder.IsValidFolder(folder) || filepath.Clean(folder) != folder || folder == "." {
 			return fmt.Errorf("invalid group folder %q", folder)
 		}
@@ -99,7 +99,7 @@ func runGroupRm(
 		// Closing read-only directory handles cannot change the removal result.
 		defer root.Close() //nolint:errcheck
 		resolver := groupfolder.Resolver{GroupsDir: base}
-		for _, folder := range folders {
+		for _, folder := range subtree {
 			path, err := resolver.GroupPath(folder)
 			if err != nil {
 				return err
@@ -131,9 +131,9 @@ func runGroupRm(
 		purgeCompleted = true
 		return stop(ctx, folder)
 	}
-	removed, swept, err := s.DeleteGroupStopping(ctx, folder, stopAfterPurge)
+	removed, swept, err := store.DeleteGroupStopping(ctx, s, folder, stopAfterPurge)
 	if purgeCompleted {
-		inviteSwept, inviteErr := onbod.PurgeFolderInvites(ctx, folder)
+		inviteSwept, inviteErr := store.PurgeFolderInvites(ctx, onbod, folder)
 		swept += inviteSwept
 		err = errors.Join(err, inviteErr)
 	}

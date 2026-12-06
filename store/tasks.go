@@ -287,7 +287,7 @@ func (s *Store) RecoverFiringTasks() (int64, error) {
 	if len(writes) == 0 {
 		return 0, nil
 	}
-	n, err := s.applyInChunks(ctx, "recover firing tasks", writes)
+	n, err := s.ApplyInChunks(ctx, "recover firing tasks", writes)
 	return int64(n), err
 }
 

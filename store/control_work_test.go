@@ -29,7 +29,7 @@ func TestControlWorkKeepsConcurrentTransitions(t *testing.T) {
 	if got, err := NewOver(c).DueWork(t.Context(), "control", now); err != nil || len(got) != 0 || c.rows != 0 {
 		t.Fatalf("future %v rows=%d %v", got, c.rows, err)
 	}
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: objstore.Key{Partition: OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{attrTurnState: TurnRunning, attrTurnRunReturned: flagSet}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: TurnContexts, Key: objstore.Key{Partition: OwnerRoutd, Sort: "returned"}, Attrs: map[string]string{AttrTurnState: TurnRunning, attrTurnRunReturned: flagSet}}); err != nil {
 		t.Fatal(err)
 	}
 	next := open

@@ -59,7 +59,7 @@ func TestFinishedTurnMovesToTheArchiveWhole(t *testing.T) {
 	}
 	archived, ok := archivedTurn(t, s, "t1")
 	want := maps.Clone(before.Attrs)
-	want[attrTurnState] = TurnDone
+	want[AttrTurnState] = TurnDone
 	want["_index_revision"] = archived.Attrs["_index_revision"]
 	if !ok || !maps.Equal(archived.Attrs, want) {
 		t.Fatalf("archive holds %v, want %v", archived.Attrs, want)
@@ -135,7 +135,7 @@ func TestOwedStatusKeepsTheTurnLiveUntilAcknowledged(t *testing.T) {
 	if _, ok := liveTurn(t, s, "t1"); ok {
 		t.Fatal("the acknowledged turn is still in turn_context")
 	}
-	if it, ok := archivedTurn(t, s, "t1"); !ok || it.Attrs[attrTurnState] != TurnDone {
+	if it, ok := archivedTurn(t, s, "t1"); !ok || it.Attrs[AttrTurnState] != TurnDone {
 		t.Fatalf("archive: %v ok=%v", it.Attrs, ok)
 	}
 }
@@ -144,7 +144,7 @@ func TestOwedStatusKeepsTheTurnLiveUntilAcknowledged(t *testing.T) {
 func TestExpiredTurnMovesToTheArchive(t *testing.T) {
 	s := openTurnEntities(t)
 	seed(t, s, TurnContexts, objstore.Key{Partition: OwnerRoutd, Sort: "stale"}, map[string]string{
-		attrTurnFolder: "demo", attrTurnState: TurnRunning, "attempt_id": "a",
+		attrTurnFolder: "demo", AttrTurnState: TurnRunning, "attempt_id": "a",
 		AttrTurnStartedAt: "2026-01-01T00:00:00.000000000Z",
 	})
 	if n, err := s.SweepExpiredRunning(0); err != nil || n != 1 {
@@ -153,7 +153,7 @@ func TestExpiredTurnMovesToTheArchive(t *testing.T) {
 	if _, ok := liveTurn(t, s, "stale"); ok {
 		t.Fatal("the expired turn is still in turn_context")
 	}
-	if it, ok := archivedTurn(t, s, "stale"); !ok || it.Attrs[attrTurnState] != TurnExpired {
+	if it, ok := archivedTurn(t, s, "stale"); !ok || it.Attrs[AttrTurnState] != TurnExpired {
 		t.Fatalf("archive: %v ok=%v", it.Attrs, ok)
 	}
 }
@@ -162,7 +162,7 @@ func TestExpiredTurnMovesToTheArchive(t *testing.T) {
 func TestAnArchivedExpiredTurnBindsAgain(t *testing.T) {
 	s := openTurnEntities(t)
 	seed(t, s, TurnArchive, objstore.Key{Partition: OwnerRoutd, Sort: "stale"}, map[string]string{
-		attrTurnFolder: "demo", attrTurnState: TurnExpired,
+		attrTurnFolder: "demo", AttrTurnState: TurnExpired,
 	})
 	live, err := s.OpenTurnContext("stale", "demo", "", "tg:1", "u1", "", nil)
 	if err != nil || !live {

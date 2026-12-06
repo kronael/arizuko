@@ -26,8 +26,8 @@ import (
 // The attributes a rule item carries. `folder` and `target` are the
 // coordinate.
 const (
-	attrNetCreatedAt = "created_at"
-	attrNetCreatedBy = "created_by"
+	AttrNetCreatedAt = "created_at"
+	AttrNetCreatedBy = "created_by"
 )
 
 type NetworkRule struct {
@@ -37,9 +37,9 @@ type NetworkRule struct {
 	CreatedBy string
 }
 
-// networkRuleKey is the coordinate of one rule. The instance-wide rule spells
+// NetworkRuleKey is the coordinate of one rule. The instance-wide rule spells
 // its folder "", a legal coordinate: the separator still divides the parts.
-func networkRuleKey(folder, target string) (objstore.Key, error) {
+func NetworkRuleKey(folder, target string) (objstore.Key, error) {
 	if target == "" {
 		return objstore.Key{}, fmt.Errorf("network rule for %q carries no target, "+
 			"which is half its coordinate", folder)
@@ -55,8 +55,8 @@ func networkRuleFrom(it objstore.Item) (NetworkRule, error) {
 		return NetworkRule{}, fmt.Errorf("network rule %q does not split into "+
 			"(folder, target)", it.Key.Sort)
 	}
-	r := NetworkRule{Folder: folder, Target: target, CreatedBy: it.Attrs[attrNetCreatedBy]}
-	if ts := it.Attrs[attrNetCreatedAt]; ts != "" {
+	r := NetworkRule{Folder: folder, Target: target, CreatedBy: it.Attrs[AttrNetCreatedBy]}
+	if ts := it.Attrs[AttrNetCreatedAt]; ts != "" {
 		r.CreatedAt, _ = time.Parse(core.TSLayout, ts)
 	}
 	return r, nil
@@ -100,12 +100,12 @@ func (s *Store) AddNetworkRule(folder, target, by string) error {
 		}
 		target = match.NormalizeEntry(target)
 	}
-	key, err := networkRuleKey(folder, target)
+	key, err := NetworkRuleKey(folder, target)
 	if err != nil {
 		return err
 	}
-	attrs := map[string]string{attrNetCreatedAt: core.NowTS()}
-	setAttr(attrs, attrNetCreatedBy, by)
+	attrs := map[string]string{AttrNetCreatedAt: core.NowTS()}
+	setAttr(attrs, AttrNetCreatedBy, by)
 	_, err = s.tryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		// A refusal is the host already being allowed, which is the state the
 		// caller asked for.
@@ -113,7 +113,7 @@ func (s *Store) AddNetworkRule(folder, target, by string) error {
 			Op: objstore.Put, Entity: NetworkRules, Key: key, Attrs: attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}
-		ev := s.auditEvent(audit.CategoryNetwork, "egress.allow.add", "network_rules/"+folder+"/"+target, folder)
+		ev := s.AuditEvent(audit.CategoryNetwork, "egress.allow.add", "network_rules/"+folder+"/"+target, folder)
 		if by != "" {
 			ev.Actor, ev.ActorSub = by, by
 		}
@@ -129,13 +129,13 @@ func (s *Store) RemoveNetworkRule(folder, target string) error {
 	if target != "*" {
 		target = match.NormalizeEntry(target)
 	}
-	key, err := networkRuleKey(folder, target)
+	key, err := NetworkRuleKey(folder, target)
 	if err != nil {
 		return err
 	}
 	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{Op: objstore.Delete, Entity: NetworkRules, Key: key}
-		ev := s.auditEvent(audit.CategoryNetwork, "egress.allow.remove", "network_rules/"+folder+"/"+target, folder)
+		ev := s.AuditEvent(audit.CategoryNetwork, "egress.allow.remove", "network_rules/"+folder+"/"+target, folder)
 		ev.ParamsSummary = map[string]any{"target": target}
 		return []objstore.Write{w}, ev, nil
 	})
@@ -211,12 +211,12 @@ func (s *Store) AddNetworkRuleInto(ws *WriteSet, folder, target, by string) erro
 		}
 		target = match.NormalizeEntry(target)
 	}
-	key, err := networkRuleKey(folder, target)
+	key, err := NetworkRuleKey(folder, target)
 	if err != nil {
 		return err
 	}
-	born := map[string]string{attrNetCreatedAt: core.NowTS()}
-	setAttr(born, attrNetCreatedBy, by)
+	born := map[string]string{AttrNetCreatedAt: core.NowTS()}
+	setAttr(born, AttrNetCreatedBy, by)
 	ws.Add(objstore.Write{
 		Op: objstore.Merge, Entity: NetworkRules, Key: key, Init: born,
 	})
@@ -230,7 +230,7 @@ func (s *Store) RemoveNetworkRuleInto(ws *WriteSet, folder, target string) error
 	if target != "*" {
 		target = match.NormalizeEntry(target)
 	}
-	key, err := networkRuleKey(folder, target)
+	key, err := NetworkRuleKey(folder, target)
 	if err != nil {
 		return err
 	}

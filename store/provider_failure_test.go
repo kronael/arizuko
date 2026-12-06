@@ -62,7 +62,7 @@ func (s *refusalBeforeRetire) GuardedBatch(ctx context.Context, checks []objstor
 	if !s.fired {
 		for _, write := range writes {
 			retiring := write.Entity == TurnContexts || write.Entity == TurnArchive
-			if retiring && write.Attrs[attrTurnState] == TurnDone {
+			if retiring && write.Attrs[AttrTurnState] == TurnDone {
 				s.fired = true
 				tc, _ := NewOver(s.Store).TurnContextOf("running")
 				if _, err := recordRefusal(NewOver(s.Store), tc, time.Now()); err != nil {
@@ -92,7 +92,7 @@ func TestDeleteFolderRetriesRefusalAndKeepsCompletedTurn(t *testing.T) {
 	}
 	before, _ := s.TurnContextOf("completed")
 	gate := &refusalBeforeRetire{Store: s.Obj()}
-	if _, _, err := NewOver(gate).DeleteGroup("g"); err != nil {
+	if _, _, err := DeleteGroup(NewOver(gate), "g"); err != nil {
 		t.Fatal(err)
 	}
 	turn, ok := s.TurnContextOf("running")
@@ -115,7 +115,7 @@ func (s *deleteBeforeRefusal) GuardedBatch(ctx context.Context, checks []objstor
 	for _, write := range writes {
 		if !s.fired && write.Attrs["provider_failure_attempt"] != "" {
 			s.fired = true
-			if _, _, err := NewOver(s.Store).DeleteGroup("g"); err != nil {
+			if _, _, err := DeleteGroup(NewOver(s.Store), "g"); err != nil {
 				return false, err
 			}
 			break

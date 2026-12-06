@@ -306,7 +306,7 @@ func (s *Store) RevokeInviteByRef(ref string) error {
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		return []objstore.Write{w}, s.auditEvent(audit.CategoryAuthN, "invite.revoke",
+		return []objstore.Write{w}, s.AuditEvent(audit.CategoryAuthN, "invite.revoke",
 			"invites/"+ref[:min(len(ref), 8)], ""), nil
 	})
 	if err != nil {
@@ -536,7 +536,7 @@ func (s *Store) ImportInvites(ctx context.Context, rows []ArchiveInviteRow) (int
 		w.Cond = objstore.Cond{Item: objstore.ItemAbsent}
 		writes = append(writes, w)
 	}
-	if _, err := s.applyInChunks(ctx, "import the invites", writes); err != nil {
+	if _, err := s.ApplyInChunks(ctx, "import the invites", writes); err != nil {
 		return 0, err
 	}
 	return len(rows), nil

@@ -133,7 +133,7 @@ func (s *Store) AddMembership(child, parent, addedBy string) error {
 	}
 	// addedBy stands in as the actor for callers that never set AsUser/AsCLI,
 	// the fallback AddACLRow uses too.
-	ev := s.auditEvent(audit.CategoryAuthZ, "membership.add", "acl_membership/"+child+"/"+parent, "")
+	ev := s.AuditEvent(audit.CategoryAuthZ, "membership.add", "acl_membership/"+child+"/"+parent, "")
 	if s.auditSub == "" && addedBy != "" {
 		ev.Actor, ev.ActorSub = addedBy, addedBy
 	}
@@ -192,7 +192,7 @@ func (s *Store) RemoveMembership(child, parent string) error {
 	if err != nil {
 		return err
 	}
-	ev := s.auditEvent(audit.CategoryAuthZ, "membership.remove", "acl_membership/"+child+"/"+parent, "")
+	ev := s.AuditEvent(audit.CategoryAuthZ, "membership.remove", "acl_membership/"+child+"/"+parent, "")
 	return s.writeAudited(func() ([]objstore.Write, audit.Event, error) {
 		w := objstore.Write{Op: objstore.Delete, Entity: ACLMembership, Key: key}
 		return []objstore.Write{w}, ev, nil

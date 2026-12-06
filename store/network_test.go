@@ -1,9 +1,7 @@
 package store
 
 import (
-	"context"
 	"reflect"
-	"sort"
 	"testing"
 )
 
@@ -82,63 +80,6 @@ func TestAddNetworkRuleValidates(t *testing.T) {
 	}
 	if rules, _ := s.ListNetworkRules("acme"); len(rules) != 1 || rules[0].Target != "*" {
 		t.Fatalf("glob-syntax remove must hit the normalized row: %+v", rules)
-	}
-}
-
-func TestResolveAllowlistAncestry(t *testing.T) {
-	s, err := OpenMem()
-	if err != nil {
-		t.Fatalf("OpenMem: %v", err)
-	}
-	defer s.Close()
-	// The instance-wide floor a routd.db is born with (store.SeedRoutdFloor,
-	// which routd's opener calls): anthropic.com, api.anthropic.com.
-	if err := SeedRoutdFloor(context.Background(), s.Obj()); err != nil {
-		t.Fatalf("SeedRoutdFloor: %v", err)
-	}
-
-	if err := s.AddNetworkRule("acme", "github.com", "test"); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	if err := s.AddNetworkRule("acme/eng", "npmjs.org", "test"); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	if err := s.AddNetworkRule("acme/eng/sre", "pagerduty.com", "test"); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-
-	tests := []struct {
-		folder string
-		want   []string
-	}{
-		{
-			folder: "",
-			want:   []string{"anthropic.com", "api.anthropic.com"},
-		},
-		{
-			folder: "acme",
-			want:   []string{"anthropic.com", "api.anthropic.com", "github.com"},
-		},
-		{
-			folder: "acme/eng",
-			want:   []string{"anthropic.com", "api.anthropic.com", "github.com", "npmjs.org"},
-		},
-		{
-			folder: "acme/eng/sre",
-			want:   []string{"anthropic.com", "api.anthropic.com", "github.com", "npmjs.org", "pagerduty.com"},
-		},
-	}
-
-	for _, tc := range tests {
-		got, err := s.ResolveAllowlist(tc.folder)
-		if err != nil {
-			t.Fatalf("Resolve(%q): %v", tc.folder, err)
-		}
-		sort.Strings(got)
-		sort.Strings(tc.want)
-		if !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("Resolve(%q):\n got  %v\n want %v", tc.folder, got, tc.want)
-		}
 	}
 }
 

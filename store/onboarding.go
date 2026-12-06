@@ -345,7 +345,7 @@ func (s *Store) PutGate(gate string, limitPerDay int) error {
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		ev := s.auditEvent(audit.CategoryMutation, "gate.set", "onboarding_gates/"+gate, "")
+		ev := s.AuditEvent(audit.CategoryMutation, "gate.set", "onboarding_gates/"+gate, "")
 		ev.ParamsSummary = map[string]any{"gate": gate, "limit_per_day": limitPerDay}
 		return []objstore.Write{w}, ev, nil
 	})
@@ -358,7 +358,7 @@ func (s *Store) DeleteGate(gate string) error {
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		return []objstore.Write{w}, s.auditEvent(audit.CategoryMutation, "gate.delete", "onboarding_gates/"+gate, ""), nil
+		return []objstore.Write{w}, s.AuditEvent(audit.CategoryMutation, "gate.delete", "onboarding_gates/"+gate, ""), nil
 	})
 }
 
@@ -369,7 +369,7 @@ func (s *Store) EnableGate(gate string, enabled bool) error {
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		ev := s.auditEvent(audit.CategoryMutation, "gate.set", "onboarding_gates/"+gate, "")
+		ev := s.AuditEvent(audit.CategoryMutation, "gate.set", "onboarding_gates/"+gate, "")
 		ev.ParamsSummary = map[string]any{"enabled": enabled}
 		return []objstore.Write{w}, ev, nil
 	})
@@ -744,7 +744,7 @@ func (s *Store) ImportOnboarding(ctx context.Context, rows []OnboardingRow) (int
 		w.Cond = objstore.Cond{Item: objstore.ItemAbsent}
 		writes = append(writes, w)
 	}
-	if _, err := s.applyInChunks(ctx, "import the admissions", writes); err != nil {
+	if _, err := s.ApplyInChunks(ctx, "import the admissions", writes); err != nil {
 		return 0, err
 	}
 	return len(rows), nil

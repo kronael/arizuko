@@ -218,7 +218,7 @@ func (s *Store) InsertRouteToken(rawToken string, t RouteToken) error {
 	if err != nil {
 		return err
 	}
-	ev := s.auditEvent(audit.CategoryChannel, "route_token.mint", "route_tokens/"+t.JID, t.OwnerFolder)
+	ev := s.AuditEvent(audit.CategoryChannel, "route_token.mint", "route_tokens/"+t.JID, t.OwnerFolder)
 	ev.ParamsSummary = map[string]any{
 		"owner_folder": t.OwnerFolder,
 		"jid_kind":     RouteTokenJIDKind(t.JID),
@@ -316,10 +316,10 @@ func (s *Store) RevokeRouteToken(jid, ownerFolder string) (bool, error) {
 		return false, nil
 	}
 
-	if _, err := s.applyInChunks(ctx, "revoke "+jid, writes); err != nil {
+	if _, err := s.ApplyInChunks(ctx, "revoke "+jid, writes); err != nil {
 		return false, err
 	}
-	ev := s.auditEvent(audit.CategoryChannel, "route_token.revoke", "route_tokens/"+jid, ownerFolder)
+	ev := s.AuditEvent(audit.CategoryChannel, "route_token.revoke", "route_tokens/"+jid, ownerFolder)
 	_, rec := audit.WriteFor(ev)
 	if err := s.WriteEntities(ctx, nil, rec); err != nil {
 		return true, err
@@ -407,7 +407,7 @@ func (s *Store) ImportRouteTokens(ctx context.Context, rows []ArchiveRouteTokenR
 			Cond:  objstore.Cond{Item: objstore.ItemAbsent},
 		})
 	}
-	if _, err := s.applyInChunks(ctx, "import route tokens", writes); err != nil {
+	if _, err := s.ApplyInChunks(ctx, "import route tokens", writes); err != nil {
 		return 0, err
 	}
 	return len(rows), nil

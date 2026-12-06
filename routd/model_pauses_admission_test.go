@@ -24,7 +24,7 @@ func (s *admissionDeleteStore) GuardedBatch(ctx context.Context, checks []objsto
 	for _, w := range writes {
 		if !s.fired && w.Entity == store.TurnContexts && w.Op == objstore.Put {
 			s.fired = true
-			if _, _, err := store.NewOver(s.Store).DeleteGroup("a"); err != nil {
+			if _, _, err := store.DeleteGroup(store.NewOver(s.Store), "a"); err != nil {
 				return false, err
 			}
 			break

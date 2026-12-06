@@ -231,7 +231,7 @@ func (s *Store) AddACLRow(row core.ACLRow, v objstore.Version) error {
 		return err
 	}
 	// A refusal is the grant already being there, and it records nothing.
-	ev := s.auditEvent(audit.CategoryAuthZ, "acl.add",
+	ev := s.AuditEvent(audit.CategoryAuthZ, "acl.add",
 		fmt.Sprintf("acl/%s/%s/%s", row.Principal, row.Action, row.Scope), row.Scope)
 	if s.auditSub == "" && row.GrantedBy != "" {
 		ev.Actor, ev.ActorSub = row.GrantedBy, row.GrantedBy
@@ -259,7 +259,7 @@ func (s *Store) RemoveACLRow(row core.ACLRow, v objstore.Version) error {
 	if err != nil {
 		return err
 	}
-	ev := s.auditEvent(audit.CategoryAuthZ, "acl.remove",
+	ev := s.AuditEvent(audit.CategoryAuthZ, "acl.remove",
 		fmt.Sprintf("acl/%s/%s/%s", row.Principal, row.Action, row.Scope), row.Scope)
 	ev.ParamsSummary = map[string]any{
 		"principal": row.Principal,
