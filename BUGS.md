@@ -965,7 +965,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
-- `L1011` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
