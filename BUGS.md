@@ -13,52 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## ✅ FIXED 2026-12-06 fea0b77d79cc588ac7ff988da569962182366adb L1019 — discd catch-up skips a thread that has no cursor, so a message sent during downtime is lost (2026-12-06)
-
-**Measured** (sloth issue `sloth/sloth/20261103/thread-message-not-routed`, a
-direct instruction answered 15 h late): `onMessage` returns for bot authors
-(`discd/bot.go:180`) before `advanceCursor` (`discd/bot.go:236`), and `Send`
-never advances a cursor. `catchUp` skips every channel without a cursor
-(`discd/bot.go:306-308`). A thread where only the bot has posted, or one
-created while discd was down, is never fetched after a restart.
-**Fix:** `Send` advances the destination channel's cursor to the id of the
-message it sent. A test: a thread whose only message is the bot's own, a
-human message arrives while discd is down, catch-up delivers it.
-**Fixed:** `Send`, uploads, `Quote` and thread creation advance the
-destination channel's cursor (`discd/bot.go` `cursorJID`);
-`TestCatchUp_FetchesThreadOnlyTheBotPostedIn` fails without it.
-
-## ✅ FIXED 2026-12-06 a2510d52858dc319d0fc8ce050a566bebc168c0d L1020 — `fetch_history` says it caches the rows, and nothing stores them (2026-12-06)
-
-**Measured** (sloth issue, 2026-11-07, 25 human rows missing from a digest):
-the tool text says "Pull authoritative conversation history … and cache it"
-(`ipc/ipc.go:2269`); routd renders the rows and stores none, on purpose
-(`routd/mcp.go:476-480`, since `ba3f86154d8d776d054ab8b43c7b79e27838db5f`).
-The company-brain digest calls it as a "backfill into the local cache"
-(`packages/company-brain/skills/digest/scripts/gather_discord.py:18-19,255-257`),
-drops the result and reads `inspect_messages`, so an adapter outage leaves a
-hole in every digest.
-**Fix:** the tool text stops claiming a cache; `gather_discord.py` merges the
-`fetch_history` rows into the channel's rows, deduplicated by message id.
-**Fixed:** the tool text says it stores nothing; `add_missing` in
-`gather_discord.py` matches by `id` and a bot row's `platform_id`;
-`tests/digest_gather_test.go` fails without it.
-
-## ✅ FIXED 2026-12-06 e38d00987465e891cead16ad97c74a8a59a588d1 L1021 — the packaged mutation checker reports suspicious, timed-out and crashed mutants as clean (2026-12-06)
-
-**Measured** (sloth issues `mutation-status-false-clean`,
-`mutation-overload-mapping`): `ant/skills/software/mut_changed.py:21,326`
-counts suspicious, timeout and segfault mutants on changed lines as clean and
-exits 0; `:202-205` maps a function to its first `@overload` stub and stops
-with a false error. kronael/tools fixed both
-(`753a6b3430ac95b1f1a27e8f4c3abf9596677236`,
-`b6fe67d076b0304e3db1ce30141b53bc4b7c1fa9`); arizuko's copy predates them.
-**Fix:** take the tools version of `mut_changed.py` and its test.
-**Fixed:** `mut_changed.py` and the `dynamic-analysis.md` exit-status text are
-the tools version. arizuko ships no test beside the skill; the tools
-`test_mut_changed.py` status and overload cases fail on the old copy and pass
-on this one.
-
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
 **Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
