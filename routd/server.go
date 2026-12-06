@@ -381,7 +381,7 @@ func denyCrossFolder(w http.ResponseWriter, jid string) {
 
 func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
-	sub, _, ok := s.authz(w, r, "messages:write")
+	sub, folder, ok := s.authz(w, r, "messages:write")
 	if !ok {
 		return
 	}
@@ -389,6 +389,19 @@ func (s *Server) handleMessages(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&m); err != nil {
 		writeErr(w, 400, "bad_request", err.Error())
 		return
+	}
+	// A folder-bound bearer writes only into a chat its folder owns, as itself:
+	// Sender feeds the operator check in steer.go, so a free sender is a forged
+	// operator.
+	if folder != "" {
+		if !s.ownsJID(folder, m.ChatJID) {
+			denyCrossFolder(w, m.ChatJID)
+			return
+		}
+		if m.Sender != sub {
+			writeErr(w, 403, "forbidden", "sender must be the token's sub")
+			return
+		}
 	}
 	id, err := s.ingestMessage(m, sub, r.Header.Get("X-Idempotency-Key"))
 	status := 200
