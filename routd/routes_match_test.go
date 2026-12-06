@@ -50,6 +50,7 @@ func TestRoutesMCPForeignMatchRefused(t *testing.T) {
 		"platform=slack room=achat",
 		"chat_jid=slack:achat verb=mention",
 		"chat_jid=slack:ach*",
+		"chat_jid=hook:a/gh",
 		"platform=slack",
 		"verb=mention",
 		"",

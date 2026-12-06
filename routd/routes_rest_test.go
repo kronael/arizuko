@@ -104,7 +104,7 @@ func TestRESTRouteReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Seq: 2, Match: "platform=slack", Target: "alice"}}})
+	r := doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Seq: 2, Match: "platform=slack room=alicechat", Target: "alice"}}})
 	if r.Code != 200 {
 		t.Fatalf("status=%d body=%s", r.Code, r.Body.String())
 	}
@@ -123,7 +123,7 @@ func TestRESTRouteParity(t *testing.T) {
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 
 	// POST add (own subtree, seq 1 so it isn't a self-default) → 200 {id}.
-	r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 1, Match: "platform=slack", Target: "hq"}})
+	r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 1, Match: "chat_jid=slack:hqchat", Target: "hq"}})
 	if r.Code != 200 {
 		t.Fatalf("POST add = %d want 200 body=%s", r.Code, r.Body.String())
 	}
@@ -184,11 +184,11 @@ func TestRESTRouteTier0TenantContainment(t *testing.T) {
 		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	// own subtree: allowed.
-	if r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 1, Match: "platform=slack", Target: "alice/sub"}}); r.Code != 200 {
+	if r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 1, Match: "chat_jid=slack:alicechat", Target: "alice/sub"}}); r.Code != 200 {
 		t.Fatalf("own-subtree add = %d want 200 body=%s", r.Code, r.Body.String())
 	}
 	// sibling folder: 403, no row.
-	if r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 2, Match: "m", Target: "bob"}}); r.Code != 403 {
+	if r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 2, Match: "chat_jid=slack:bobchat", Target: "bob"}}); r.Code != 403 {
 		t.Fatalf("sibling add = %d want 403 body=%s", r.Code, r.Body.String())
 	}
 	for _, rt := range mustRoutes(t, db) {
@@ -282,7 +282,7 @@ func TestRESTRouteTier1OwnSubtree(t *testing.T) {
 	}
 	add := func(seq int, target string) int {
 		return doJSON(t, h, "POST", "/v1/routes", "",
-			map[string]any{"route": apiv1.Route{Seq: seq, Match: "platform=slack", Target: target}}).Code
+			map[string]any{"route": apiv1.Route{Seq: seq, Match: "chat_jid=slack:" + strconv.Itoa(seq), Target: target}}).Code
 	}
 	if c := add(1, "alice/team"); c != 200 { // own folder
 		t.Fatalf("own-folder add = %d want 200", c)
@@ -315,7 +315,7 @@ func TestRESTRouteTier2OperatorOwnSubtree(t *testing.T) {
 	}
 	add := func(seq int, target string) int {
 		return doJSON(t, h, "POST", "/v1/routes", "",
-			map[string]any{"route": apiv1.Route{Seq: seq, Match: "platform=slack", Target: target}}).Code
+			map[string]any{"route": apiv1.Route{Seq: seq, Match: "chat_jid=slack:" + strconv.Itoa(seq), Target: target}}).Code
 	}
 	if c := add(1, "alice/team/sub"); c != 200 { // own
 		t.Fatalf("own add = %d want 200", c)

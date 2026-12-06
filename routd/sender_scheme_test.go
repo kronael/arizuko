@@ -23,6 +23,8 @@ import (
 // chat and webd holds a registry entry for "web:", so constraining it took the
 // whole web-chat surface down on krons the first time the guard reached a
 // deployed instance (2026-08-05, "adapter may not assert sender anon:f883d5fa").
+// The adapter holds a folder-less service token: a folder-bound bearer sends
+// only as its own sub (TestInboundDispatchIngressFolderBound).
 func TestSenderSchemeGuard(t *testing.T) {
 	authd := newStubAuthd(t)
 	db, srv, _ := newVerifiedRoutd(t, authd)
@@ -45,7 +47,7 @@ func TestSenderSchemeGuard(t *testing.T) {
 		t.Fatalf("add route: %v", err)
 	}
 
-	tok := authd.mint(t, "service:slakd", "demo", "messages:write")
+	tok := authd.mint(t, "service:slakd", "", "messages:write")
 
 	cases := []struct {
 		name   string

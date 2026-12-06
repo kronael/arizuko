@@ -216,8 +216,9 @@ passes two checks. `routd` refuses the write with 403 when either fails.
 2. **The chat does not resolve outside the caller's subtree.** No rule that
    matches the chat (the verb, sender and `@name` predicates ignored) has a
    target folder outside the caller's folder and its descendants, and the
-   web token of the chat does not bind it to a folder outside. A chat that no
-   rule matches belongs to nobody, and the caller can claim it.
+   route token of the chat does not bind it to a folder outside. A chat with
+   no token is bound to the folder its `web:` or `hook:` name carries. A chat
+   that no rule matches belongs to nobody, and the caller can claim it.
 
 `register_group` writes the match `platform=<p> room=<r>`, so the same two
 checks run on its `jid`. An operator (an empty folder claim, or the `**`

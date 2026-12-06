@@ -13,8 +13,9 @@ package routd
 //     be shown to own, and is refused;
 //   - the pinned chat must not resolve outside the caller's folder subtree: no
 //     route that matches it (verb, sender and @name ignored) targets a folder
-//     outside the subtree, and its web token does not bind it there. A chat no
-//     route matches belongs to nobody and may be claimed.
+//     outside the subtree, and its route token (without one, the folder its
+//     web: or hook: name carries) does not bind it there. A chat no route
+//     matches belongs to nobody and may be claimed.
 //
 // An operator (an empty folder claim, or a turn holding the `**` admin grant)
 // is not bound.
@@ -72,9 +73,7 @@ func (s *Server) chatOutside(folder, jid string) (bool, error) {
 	}
 	target := s.db.RouteTokenTarget(jid)
 	if target == "" {
-		if f, ok := strings.CutPrefix(jid, "web:"); ok {
-			target = f
-		}
+		target = groupfolder.JidFolder(jid)
 	}
 	return target != "" && !groupfolder.Contains(folder, target), nil
 }
