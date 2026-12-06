@@ -119,7 +119,7 @@ func NewOver(obj objstore.Store) *Store {
 }
 
 // Obj is this database through objstore's two primitives (store/README.md).
-func (s *Store) Obj() objstore.Store { return objstore.WithIndexes(s.obj, stateIndexes{}) }
+func (s *Store) Obj() objstore.Store { return objstore.WithIndexes(s.obj, StateIndexes{}) }
 
 func Btoi(b bool) int {
 	if b {

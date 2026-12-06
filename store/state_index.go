@@ -2,92 +2,10 @@ package store
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
-	"fmt"
-	"strings"
-	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 )
-
-const ACLWildcardMigration = "acl-wildcard-v1"
-const InviteRedemptionsIndex = "invite_redemptions/all"
-
-type stateIndexes struct{}
-
-func (stateIndexes) Indexed(entity string) bool {
-	switch entity {
-	case InviteRedemptions, ScheduledTasks, TurnContexts, TurnArchive, MessageDelivery, Messages, Onboarding, OnboardingGates, OnboardingWork, ACLMembership, RouteTokens, PendingActions, RoutdWork, Chats, TurnControl, Routes, Groups, ACL:
-		return true
-	}
-	return false
-}
-
-func (stateIndexes) Keys(entity string, it objstore.Item) []objstore.Key {
-	switch entity {
-	case InviteRedemptions:
-		return []objstore.Key{objstore.DueIndexKey(InviteRedemptionsIndex, "", entity, it.Key)}
-	case ACL:
-		principal, _, _ := strings.Cut(it.Key.Sort, KeySep)
-		if strings.Contains(principal, "*") {
-			return []objstore.Key{{Partition: "acl/wildcard", Sort: it.Key.Sort}}
-		}
-		return nil
-	case Chats, TurnContexts, PendingActions, TurnControl, Routes, Groups:
-		return nil
-	case RoutdWork:
-		return []objstore.Key{objstore.DueIndexKey("routd_work/"+it.Key.Partition, it.Attrs["due"], entity, it.Key)}
-	case RouteTokens:
-		if it.Attrs[AttrTokKind] == RouteTokenKindRoute && it.Attrs[AttrTokTargetFolder] != "" {
-			return []objstore.Key{{Partition: IndexPartition("route_tokens/jid", it.Attrs[AttrTokJID]), Sort: it.Key.Sort}}
-		}
-		return nil
-	case Onboarding:
-		return onboardingIndexes(it)
-	case OnboardingGates:
-		return nil
-	case OnboardingWork:
-		return []objstore.Key{objstore.DueIndexKey("onboarding/gates/due", it.Attrs["due"], entity, it.Key)}
-	case ACLMembership:
-		if it.Attrs[AttrMemAddedBy] == PairingAddedBy && it.Attrs["_onboarding_ack"] == "" {
-			return []objstore.Key{{Partition: "onboarding/pairings", Sort: it.Key.Sort}}
-		}
-		return nil
-	}
-	if entity == Messages {
-		return messageIndexes(it)
-	}
-	if entity == TurnArchive {
-		at, err := time.Parse(time.RFC3339Nano, it.Attrs[AttrTurnStartedAt])
-		if err != nil {
-			return nil
-		}
-		return []objstore.Key{objstore.DueIndexKey(TurnArchive+"/started", core.TS(at), entity, it.Key)}
-	}
-	if entity == MessageDelivery {
-		if it.Key.Partition != core.MessageStatusPending {
-			return nil
-		}
-		due, _ := DeliveryDueAt(it)
-		if expires, err := time.Parse(time.RFC3339Nano, it.Attrs["expires_at"]); err == nil && expires.Before(due) {
-			due = expires
-		}
-		return []objstore.Key{objstore.DueIndexKey("outbound/due", core.TS(due), entity, it.Key)}
-	}
-	switch it.Attrs[AttrTaskStatus] {
-	case core.TaskActive:
-		due := time.Time{}
-		if at, ok := TaskNextRun(it); ok {
-			due = at
-		}
-		return []objstore.Key{objstore.DueIndexKey("tasks/due", core.TS(due), entity, it.Key)}
-	case TaskStatusFiring:
-		return []objstore.Key{{Partition: "tasks/firing", Sort: it.Key.Sort}}
-	}
-	return nil
-}
 
 func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 	if err := objstore.Reindex(ctx, s.Obj(), "tasks-v1", []objstore.Query{
@@ -125,42 +43,4 @@ func (s *Store) MigrateStateIndexes(ctx context.Context) error {
 		partitions = append(partitions, objstore.Query{Entity: Messages, Partition: jid})
 	}
 	return objstore.Reindex(ctx, s.Obj(), marker.Sort, partitions)
-}
-
-func IndexPartition(kind string, values ...string) string {
-	data, _ := json.Marshal(values)
-	return fmt.Sprintf("%s/%x", kind, sha256.Sum256(data))
-}
-
-func messageIndexes(it objstore.Item) []objstore.Key {
-	_, id, ok := MsgCoord(it.Key.Sort)
-	if !ok {
-		return nil
-	}
-	jid, a := it.Key.Partition, it.Attrs
-	keys := []objstore.Key{{Partition: IndexPartition("message/id", jid, id), Sort: it.Key.Sort}}
-	if a[AttachmentState] == "pending" && a[AttachmentRetryAt] != "" {
-		keys = append(keys, objstore.DueIndexKey("attachments/due", a[AttachmentRetryAt], Messages, it.Key))
-	}
-	add := func(kind string, values ...string) {
-		keys = append(keys, objstore.Key{Partition: IndexPartition("message/"+kind, append([]string{jid}, values...)...), Sort: it.Key.Sort})
-	}
-	if v := a[AttrMsgPlatformID]; v != "" {
-		add("platform", v)
-	}
-	if v := a["status_send_key"]; v != "" {
-		add("send", v)
-	}
-	if a[AttrMsgVerb] == VerbStatus {
-		add("status", a[AttrMsgTurnID])
-	}
-	if _, bot := a[AttrMsgBot]; bot {
-		add("bot")
-		if a[AttrMsgVerb] != VerbStatus {
-			add("reply", a[AttrMsgTurnID])
-		}
-	} else if _, source := a[AttrMsgSource]; source {
-		add("source")
-	}
-	return keys
 }

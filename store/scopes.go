@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -11,59 +10,10 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// ScopeEntity holds one item per subsystem: the version marker a replace claims
-// and a consistent read compares (objstore.Scope). An entity of its OWN,
-// because a marker inside a resource's partition would arrive in that
-// resource's ScanAll as an item it does not recognise.
-const ScopeEntity = "resreg_scopes"
-
-const scopePartition = "resreg"
-
-// OwnerScope names the item carrying one owner's version marker. The owner is
-// the unit because apply and export each operate on one subsystem, which IS an
-// owner database; a finer scope would let two applies to one database
-// interleave.
-func OwnerScope(owner string) objstore.Scope {
-	return objstore.Scope{
-		Entity: ScopeEntity,
-		Key:    objstore.Key{Partition: scopePartition, Sort: owner},
-	}
-}
-
-var scopedEntities = map[string]string{
-	Onboarding:      OwnerOnbod,
-	OnboardingGates: OwnerOnbod,
-	Invites:         OwnerOnbod,
-
-	ACL:               OwnerRoutd,
-	ACLMembership:     OwnerRoutd,
-	Groups:            OwnerRoutd,
-	Routes:            OwnerRoutd,
-	RouteTokens:       OwnerRoutd,
-	ScheduledTasks:    OwnerRoutd,
-	Secrets:           OwnerRoutd,
-	PendingActions:    OwnerRoutd,
-	NetworkRules:      OwnerRoutd,
-	ProxydRoutes:      OwnerRoutd,
-	WebRoutes:         OwnerRoutd,
-	InstalledPackages: OwnerRoutd,
-	GitHubSources:     OwnerRoutd,
-	GDriveFiles:       OwnerRoutd,
-}
-
-// EntityScope answers the scope an entity's writes move, and whether it has one.
-func EntityScope(entity string) (objstore.Scope, bool) {
-	owner, ok := scopedEntities[entity]
-	if !ok {
-		return objstore.Scope{}, false
-	}
-	return OwnerScope(owner), true
-}
-
 func scopeBumps(writes []objstore.Write) []objstore.Write {
 	var owners []string
 	for _, w := range writes {
-		owner, ok := scopedEntities[w.Entity]
+		owner, ok := ScopedEntities[w.Entity]
 		if ok && !slices.Contains(owners, owner) {
 			owners = append(owners, owner)
 		}
@@ -79,11 +29,6 @@ func scopeBumps(writes []objstore.Write) []objstore.Write {
 func withBumps(writes []objstore.Write) []objstore.Write {
 	return append(slices.Clone(writes), scopeBumps(writes)...)
 }
-
-// ErrRefused is what the must-commit writers answer when a batch's condition
-// did not hold. A sentinel because a caller one layer up reads it: onbod
-// answers 404 on a refused gate update (BUGS L268).
-var ErrRefused = errors.New("a condition did not hold, so the batch wrote nothing")
 
 // WriteEntities is the GuardedBatch every writer of a scoped entity issues: the
 // caller's writes plus the marker each scoped one moves, in one batch.
@@ -174,7 +119,7 @@ func PutIfAbsent(ctx context.Context, d objstore.Store, w objstore.Write) error 
 }
 
 func ensureScopes(ctx context.Context, d Driver, owner string) error {
-	if !slices.Contains(slices.Sorted(maps.Values(scopedEntities)), owner) {
+	if !slices.Contains(slices.Sorted(maps.Values(ScopedEntities)), owner) {
 		return nil
 	}
 	if err := d.CreateEntity(ctx, ScopeEntity); err != nil {

@@ -9,20 +9,3 @@ const (
 	OwnerRoutd = "routd"
 	OwnerRuned = "runed"
 )
-
-// owners is the registry every door validates against.
-var owners = map[string]bool{
-	OwnerAuthd: true,
-	OwnerOnbod: true,
-	OwnerRoutd: true,
-	OwnerRuned: true,
-}
-
-// mustOwner panics on an unregistered owner: a miss is a programming error,
-// and answering anyway would point a daemon at a prefix nobody serves.
-func mustOwner(owner string) string {
-	if !owners[owner] {
-		panic("store: unknown table owner " + owner)
-	}
-	return owner
-}
