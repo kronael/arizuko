@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -140,7 +141,7 @@ func OpenTurnContext(s *store.Store, turnID, folder, topic, chatJID, trigger, re
 	if err != nil {
 		return false, err
 	}
-	group, err := store.GroupKey(folder)
+	group, err := groups.GroupKey(folder)
 	if err != nil {
 		return false, err
 	}
@@ -221,7 +222,7 @@ func prepareTurnBinding(ctx context.Context, s *store.Store, binding TurnContext
 	if err != nil {
 		return objstore.Write{}, nil, nil, err
 	}
-	group, err := store.GroupKey(binding.Folder)
+	group, err := groups.GroupKey(binding.Folder)
 	if err != nil {
 		return objstore.Write{}, nil, nil, err
 	}

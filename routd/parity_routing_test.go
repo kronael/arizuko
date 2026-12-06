@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -210,7 +210,7 @@ func TestTopicByID_RoundTrip(t *testing.T) {
 // TestResolveGroup_WebStrict1to1).
 func TestResolveGroup_WebStrict1to1(t *testing.T) {
 	db, l := targetLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "atlas/strengths"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "atlas/strengths"})
 	last := core.Message{ChatJID: "web:atlas/strengths/submissions", Verb: "message"}
 	if _, ok := l.resolveGroup("web:atlas/strengths/submissions", last); ok {
 		t.Fatal("resolveGroup returned true for web JID with no matching group")
@@ -222,7 +222,7 @@ func TestResolveGroup_WebStrict1to1(t *testing.T) {
 // chat has a backing message row so folderForJid reaches resolveGroup.
 func TestFolderForJid_WebStrict1to1(t *testing.T) {
 	db, l := targetLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "atlas/strengths"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "atlas/strengths"})
 	jid := "web:atlas/strengths/submissions"
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: jid, Sender: "u",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
@@ -240,7 +240,7 @@ func TestFolderForJid_WebStrict1to1(t *testing.T) {
 func TestCmdNew_WithTopic_ClearsTopicSession(t *testing.T) {
 	db, l := targetLoop(t)
 	l.deliver = &recDeliverer{}
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "grp"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "grp"})
 	_ = db.SetSession("grp", "#deploy", "topic-sess-1")
 	_ = db.SetSession("grp", "", "root-sess-1")
 
@@ -284,7 +284,7 @@ func TestLookupCommand_BackslashAlias(t *testing.T) {
 func TestBackslashNewDispatches(t *testing.T) {
 	db, l, rr := recLoop(t)
 	l.deliver = &recDeliverer{}
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = db.SetSession("demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: `\new`, Timestamp: time.Now().UTC()})

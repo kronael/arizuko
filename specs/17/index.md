@@ -91,7 +91,7 @@ style but its four distinguishing claims are false against `main`:
   (`GetChatIsGroup == false` guard)" — **false**. `routd/dispatch.go:523`
   calls `FolderSecretsForUser(folder, caller)` unconditionally for every
   non-timed, non-system turn. `GetChatIsGroup` has zero production
-  callers (`store/groups.go:217`, referenced only from tests).
+  callers (`store/groups/groups.go:217`, referenced only from tests).
 - "`arizuko secret set` is spec'd but not shipped" — **false**.
   `cmd/arizuko/secret.go:36` (`secret`) and `:43` (`user-secret`).
 - "No dash UI to set a folder secret" — **false**. `dashd/me_secrets.go`

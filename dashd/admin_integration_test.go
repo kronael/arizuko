@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -141,7 +142,7 @@ func TestDash_NestedFolderRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := "corp/eng/sre"
-	if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(groupsDir, folder), 0o755); err != nil {
@@ -176,7 +177,7 @@ func TestDash_NestedFolderRouting(t *testing.T) {
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("nested delete status = %d, want 409", resp.StatusCode)
 	}
-	if _, ok := store.AllGroups(s)[folder]; !ok {
+	if _, ok := groups.AllGroups(s)[folder]; !ok {
 		t.Errorf("nested group row was removed")
 	}
 }

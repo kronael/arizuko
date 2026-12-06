@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -88,7 +89,7 @@ func seedAdmin(t *testing.T, h objstore.Store, principal, scope string) {
 // the row — the floor every folder is born holding.
 func seedFolder(t *testing.T, h objstore.Store, folder string) {
 	t.Helper()
-	if err := store.PutGroupRow(store.NewOver(h), core.Group{
+	if err := groups.PutGroupRow(store.NewOver(h), core.Group{
 		Folder: folder, AddedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed group %s: %v", folder, err)
@@ -192,7 +193,7 @@ func countRouteTokens(t *testing.T, h objstore.Store, folder string, match func(
 // hasFolder reports whether one group exists.
 func hasFolder(t *testing.T, h objstore.Store, folder string) bool {
 	t.Helper()
-	_, ok := store.GroupByFolder(store.NewOver(h), folder)
+	_, ok := groups.GroupByFolder(store.NewOver(h), folder)
 	return ok
 }
 

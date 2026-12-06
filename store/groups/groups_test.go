@@ -1,4 +1,4 @@
-package store
+package groups
 
 import (
 	"context"
@@ -10,17 +10,19 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 type concurrentGroupEdit struct {
 	objstore.Store
-	base  *Store
+	base  *store.Store
 	fired bool
 }
 
 func (s *concurrentGroupEdit) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	items, err := s.Store.Query(ctx, q)
-	if err == nil && q.Entity == Groups && !s.fired {
+	if err == nil && q.Entity == store.Groups && !s.fired {
 		s.fired = true
 		if err := SetGroupOpen(s.base, "world", false); err != nil {
 			return nil, err
@@ -30,18 +32,18 @@ func (s *concurrentGroupEdit) Query(ctx context.Context, q objstore.Query) ([]ob
 }
 
 func TestPartialGroupSettingsRefuseConcurrentEdit(t *testing.T) {
-	for name, edit := range map[string]func(*Store) error{
-		"open":   func(s *Store) error { return SetGroupOpen(s, "world", true) },
-		"window": func(s *Store) error { return SetGroupObserveWindow(s, "world", 2, 100) },
-		"settings": func(s *Store) error {
+	for name, edit := range map[string]func(*store.Store) error{
+		"open":   func(s *store.Store) error { return SetGroupOpen(s, "world", true) },
+		"window": func(s *store.Store) error { return SetGroupObserveWindow(s, "world", 2, 100) },
+		"settings": func(s *store.Store) error {
 			return SetGroupSettings(s, "world", map[string]json.RawMessage{"x": json.RawMessage(`1`)})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			base := openMem(t)
+			base := storetest.OpenMem(t)
 			putBareGroup(t, base, "world")
 			fault := &concurrentGroupEdit{Store: base.Obj(), base: base}
-			if err := edit(NewOver(fault)); err == nil || !fault.fired {
+			if err := edit(store.NewOver(fault)); err == nil || !fault.fired {
 				t.Fatalf("edit error = %v, concurrent edit = %v", err, fault.fired)
 			}
 			group, ok := GroupByFolder(base, "world")
@@ -54,7 +56,7 @@ func TestPartialGroupSettingsRefuseConcurrentEdit(t *testing.T) {
 
 // putBareGroup is a test helper: minimal PutGroup that lands a row with
 // the schema defaults applied (open=1, observe-window NULLs).
-func putBareGroup(t *testing.T, s *Store, folder string) {
+func putBareGroup(t *testing.T, s *store.Store, folder string) {
 	t.Helper()
 	if err := PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup(%q): %v", folder, err)
@@ -62,7 +64,7 @@ func putBareGroup(t *testing.T, s *Store, folder string) {
 }
 
 func TestSetGroupOpen_Flip(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +91,7 @@ func TestSetGroupOpen_Flip(t *testing.T) {
 }
 
 func TestGroupObserveWindow_NULLBehavior(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +111,7 @@ func TestGroupObserveWindow_NULLBehavior(t *testing.T) {
 }
 
 func TestSetGroupObserveWindow_ClearViaNegOne(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +143,7 @@ func TestSetGroupObserveWindow_ClearViaNegOne(t *testing.T) {
 // field, and the unknown key must neither error nor disturb Mounts. This
 // is why the removal shipped without a data migration.
 func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +156,7 @@ func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: Groups, Key: key,
+		Op: objstore.Update, Entity: store.Groups, Key: key,
 		Attrs: map[string]string{
 			attrGrpContainerConfig: `{"Mounts":null,"Timeout":90000000000,"MaxChildren":16}`,
 		},
@@ -176,7 +178,7 @@ func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
 // (dashd/README.md). Their defaults must match the accessors they replace, or a group with
 // no config key reads as closed and capped at nothing.
 func TestGroupRowProjectsConfigDefaultsLikeTheAccessors(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	if err := PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
@@ -206,7 +208,7 @@ func TestGroupRowProjectsConfigDefaultsLikeTheAccessors(t *testing.T) {
 
 // Set values reach the row, and the accessors and the row keep agreeing.
 func TestGroupRowTracksTheSetters(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	if err := PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
@@ -240,7 +242,7 @@ func TestGroupRowTracksTheSetters(t *testing.T) {
 // A group's config can set the turn effort beside the model; a value outside
 // the harness's levels counts as unset, so the instance default applies.
 func TestGroupHarnessWrite(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,23 +284,23 @@ func (p *harnessBatchProbe) GuardedBatch(ctx context.Context, checks []objstore.
 }
 
 func TestGroupHarnessAuditBatch(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
 	putBareGroup(t, s, "team")
 	probe := &harnessBatchProbe{Store: s.Obj()}
-	if err := SetGroupSettings(NewOver(probe).AsUser("alice"), "team", map[string]json.RawMessage{"harness": []byte(`{}`)}); err != nil {
+	if err := SetGroupSettings(store.NewOver(probe).AsUser("alice"), "team", map[string]json.RawMessage{"harness": []byte(`{}`)}); err != nil {
 		t.Fatal(err)
 	}
-	if len(probe.writes) < 2 || probe.writes[0].Entity != Groups || probe.writes[1].Entity != audit.Entity {
+	if len(probe.writes) < 2 || probe.writes[0].Entity != store.Groups || probe.writes[1].Entity != audit.Entity {
 		t.Fatalf("writes = %+v", probe.writes)
 	}
 }
 
 func TestGroupAgent(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +328,7 @@ func TestGroupAgent(t *testing.T) {
 		t.Fatalf("agent write changed open: %+v, ok=%v, err=%v", g, ok, err)
 	}
 	for _, raw := range []string{`{"agent":0}`, `{"agent":"../bad"}`, `{"agent":null}`} {
-		if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: Groups, Key: objstore.Key{Partition: OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": raw}}); err != nil {
+		if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": raw}}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := groupAgentForTest(s, "demo"); err == nil {
@@ -335,19 +337,19 @@ func TestGroupAgent(t *testing.T) {
 	}
 }
 
-func groupAgentForTest(s *Store, folder string) (string, error) {
+func groupAgentForTest(s *store.Store, folder string) (string, error) {
 	g, _, err := GroupByFolderChecked(s, folder)
 	return g.Agent, err
 }
 
-func putRawConfig(t *testing.T, s *Store, folder, raw string) {
+func putRawConfig(t *testing.T, s *store.Store, folder, raw string) {
 	t.Helper()
-	if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: Groups, Key: objstore.Key{Partition: OwnerRoutd, Sort: folder}, Attrs: map[string]string{"config": raw}}); err != nil {
+	if err := s.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: folder}, Attrs: map[string]string{"config": raw}}); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func storedConfig(t *testing.T, s *Store, folder string) string {
+func storedConfig(t *testing.T, s *store.Store, folder string) string {
 	t.Helper()
 	it, ok, err := groupItem(context.Background(), s, folder)
 	if err != nil || !ok {
@@ -359,7 +361,7 @@ func storedConfig(t *testing.T, s *Store, folder string) string {
 // A stored settings document that does not parse is a read failure for every
 // reader and setter, and a refused set leaves the stored bytes as they were.
 func TestMalformedSettingsFailVisibly(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +389,7 @@ func TestMalformedSettingsFailVisibly(t *testing.T) {
 
 // An absent settings document is the empty document, not a failure.
 func TestAbsentSettingsReadAsEmpty(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,14 +410,14 @@ func TestAbsentSettingsReadAsEmpty(t *testing.T) {
 // AllGroups is a visibility listing, and it must answer nil rather than a
 // truncated list when the store cannot be read.
 func TestAllGroups_FailsClosedOnStoreError(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	if err := PutGroupRow(s, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := AllGroups(s); len(got) != 1 {
 		t.Fatalf("precondition: AllGroups = %d, want 1", len(got))
 	}
-	dropEntity(t, s, Groups)
+	storetest.DropEntity(t, raw, store.Groups)
 	if got := AllGroups(s); got != nil {
 		t.Errorf("AllGroups on an unreadable store = %+v, want nil (fail closed)", got)
 	}
@@ -428,7 +430,7 @@ func TestAllGroups_FailsClosedOnStoreError(t *testing.T) {
 // instant of the newest write — and the operator's group page, which reads it,
 // would report every folder as created just now.
 func TestAnUpsertLeavesTheInstantTheFolderAppeared(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	born := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	if err := PutGroupRow(s, core.Group{Folder: "atlas/eng", AddedAt: born}); err != nil {
 		t.Fatalf("create the group: %v", err)
@@ -452,7 +454,7 @@ func TestAnUpsertLeavesTheInstantTheFolderAppeared(t *testing.T) {
 }
 
 func TestAnUpsertKeepsTheSettingsItDoesNotState(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := PutGroupRow(s, core.Group{Folder: "atlas", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("create the group: %v", err)
 	}
@@ -474,7 +476,7 @@ func TestAnUpsertKeepsTheSettingsItDoesNotState(t *testing.T) {
 }
 
 func TestGroupCRUD(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	g := core.Group{

@@ -29,6 +29,7 @@ import (
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/theme"
@@ -631,7 +632,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	}
 
 	if parent != "" {
-		if _, ok := store.GroupByFolder(db, parent); !ok {
+		if _, ok := groups.GroupByFolder(db, parent); !ok {
 			slog.Warn("invite names a folder that no longer exists; refusing",
 				"parent", parent, "user_sub", userSub)
 			renderPage(w, "Invitation Expired",
@@ -654,7 +655,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		folder = parent + "/" + username
 	}
 
-	if _, taken := store.GroupByFolder(db, folder); taken {
+	if _, taken := groups.GroupByFolder(db, folder); taken {
 		renderPage(w, "Username Taken",
 			template.HTML("<p>That username is already in use.</p>"+
 				`<p><a href="/onboard">Try again</a></p>`))
@@ -750,7 +751,7 @@ func membershipJIDs(db, obdb *store.Store, userSub string) []string {
 
 func writeWorld(db *store.Store, folder, username, userSub string, version objstore.Version) error {
 	ctx := context.Background()
-	row, err := store.GroupCreateWrite(core.Group{
+	row, err := groups.GroupCreateWrite(core.Group{
 		Folder: folder, AddedAt: time.Now(), Product: core.DefaultProduct,
 	})
 	if err != nil {
@@ -799,7 +800,7 @@ func gateFromKey(key string, limit int) gate {
 }
 
 func adminFolders(db *store.Store, userSub string) []string {
-	folders, err := store.GroupFolders(db, 0)
+	folders, err := groups.GroupFolders(db, 0)
 	if err != nil {
 		slog.Error("adminFolders groups", "err", err)
 		return nil

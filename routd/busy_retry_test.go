@@ -10,13 +10,14 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 	db, srv, runner := newTestRoutd(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	jid := "web:demo"
@@ -67,7 +68,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 
 func TestBusySharesExecutionRetryBudget(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	launches := 0

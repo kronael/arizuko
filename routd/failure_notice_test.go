@@ -9,13 +9,13 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestFailureNoticePerChat(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	dl := &recDeliverer{}
@@ -87,7 +87,7 @@ func TestFailureNoticePerChat(t *testing.T) {
 
 func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	recorded := &recDeliverer{}
@@ -124,7 +124,7 @@ func TestFailureNoticeDoesNotRetryFailedDelivery(t *testing.T) {
 func TestFailedRunHoldsNoFolder(t *testing.T) {
 	for _, terminal := range []bool{false, true} {
 		db := memDB(t)
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		launches := 0

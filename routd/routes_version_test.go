@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 type routeVersionSlip struct {
@@ -46,7 +47,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 			for _, point := range points {
 				t.Run(surface+"/"+action+"/"+point, func(t *testing.T) {
 					db := memDB(t)
-					if err := store.PutGroupRow(db.Store, core.Group{Folder: "alice"}); err != nil {
+					if err := groups.PutGroupRow(db.Store, core.Group{Folder: "alice"}); err != nil {
 						t.Fatal(err)
 					}
 					id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "alice"})

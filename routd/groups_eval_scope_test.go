@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // The scope string anteval's lifecycle mints for an eval bearer decides whether
@@ -16,7 +16,7 @@ import (
 func TestEvalBearerHarnessUpdate(t *testing.T) {
 	db := memDB(t)
 	for _, folder := range []string{"eval", "other"} {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -23,7 +24,7 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 	for _, recovery := range []string{"earlier reply", "same chat send", "queued transient"} {
 		t.Run(recovery, func(t *testing.T) {
 			db := memDB(t)
-			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "demo"}})

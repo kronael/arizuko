@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -31,7 +32,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 				loop.q.now = func() time.Time { return tc.NextAttemptAt }
 			} else {
 				db, loop, runner = recLoop(t)
-				if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+				if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 					t.Fatal(err)
 				}
 				msg := core.Message{ID: "fresh", ChatJID: "web:demo", Sender: "user", Content: "hello", Timestamp: time.Now().UTC()}
@@ -92,7 +93,7 @@ func (l *Loop) runTurn(folder, topic, chatJID, turnID string, addressed bool, tr
 
 func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()

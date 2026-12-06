@@ -16,7 +16,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // TestArchiveApply_RefusesFolderThatIsNotAGroup: an archive whose routd
@@ -29,7 +29,7 @@ func TestArchiveApply_RefusesFolderThatIsNotAGroup(t *testing.T) {
 	// A rule for a folder with no group. The writer accepts it, which is the
 	// whole point: nothing binds network_rules.folder to a group, so the refusal
 	// below has to come from the preflight rather than from storage.
-	if err := store.AddNetworkRule(srcDB, "corp/ghost", "api.example.com", "seed"); err != nil {
+	if err := groups.AddNetworkRule(srcDB, "corp/ghost", "api.example.com", "seed"); err != nil {
 		t.Fatal(err)
 	}
 	if got := ruleCount(t, srcDB, "corp/ghost", ""); got != 1 {

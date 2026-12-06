@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
@@ -119,7 +120,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed the orphan grant: %v", err)
 	}
-	if _, ok := store.GroupByFolder(s, "ghost"); ok {
+	if _, ok := groups.GroupByFolder(s, "ghost"); ok {
 		t.Fatal("a groups row exists; this test checks nothing")
 	}
 	if pre, _ := s.ListACL("alice@x"); len(pre) == 0 {
@@ -182,7 +183,7 @@ func TestDeleteGroupRefusesAnEmptyFolder(t *testing.T) {
 func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, folder := range []string{"a", "a/child", "ab"} {
-		if err := store.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

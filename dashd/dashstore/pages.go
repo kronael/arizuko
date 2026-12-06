@@ -6,6 +6,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // InstalledPackage is one installed_packages row (see compose/README.md). Folder is empty
@@ -36,16 +37,16 @@ func (s *Store) InstalledPackages() ([]InstalledPackage, error) {
 	}
 	out := make([]InstalledPackage, 0, len(items))
 	for _, it := range items {
-		folder, name, err := store.InstalledPackageCoord(it)
+		folder, name, err := groups.InstalledPackageCoord(it)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, InstalledPackage{
 			Folder:      folder,
 			Name:        name,
-			Source:      it.Attrs[store.AttrPkgSource],
-			Revision:    it.Attrs[store.AttrPkgRevision],
-			InstalledAt: it.Attrs[store.AttrPkgInstalledAt],
+			Source:      it.Attrs[groups.AttrPkgSource],
+			Revision:    it.Attrs[groups.AttrPkgRevision],
+			InstalledAt: it.Attrs[groups.AttrPkgInstalledAt],
 		})
 	}
 	return out, nil

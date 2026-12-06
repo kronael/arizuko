@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 type syncCandidate struct {
@@ -125,7 +126,7 @@ func cmdPackage(args []string) {
 		die("Failed: list packages: %v", err)
 	}
 	selections := map[string][]routd.InstalledPackage{routd.InstanceWide: nil}
-	groupFolders, err := store.GroupFolders(stores[resreg.SubsystemRoutd], 0)
+	groupFolders, err := groups.GroupFolders(stores[resreg.SubsystemRoutd], 0)
 	if err != nil {
 		die("Failed: list groups: %v", err)
 	}

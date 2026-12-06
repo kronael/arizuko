@@ -14,6 +14,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -31,7 +32,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 		jid, progress := tc.jid, tc.progress
 		t.Run(jid+"/"+map[bool]string{false: "first-failure", true: "progress-to-failure"}[progress], func(t *testing.T) {
 			db := memDB(t)
-			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			dl := &recDeliverer{}

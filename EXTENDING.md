@@ -27,7 +27,7 @@ where a change lands.
 | Skills        | `ant/skills/`                          | Agent          | File-based                                             |
 | Tasks         | `routd/schedule.go`                    | Agent          | IPC actions                                            |
 | Diary         | `diary/`                               | Agent          | File-based                                             |
-| Network rules | `store/network.go`                     | Operator       | CLI + DB rows                                          |
+| Network rules | `store/groups/network.go`              | Operator       | CLI + DB rows                                          |
 | Web routes    | `store/ingress/web_routes.go`          | Agent          | MCP tools (`set_web_route` / `del_web_route`)          |
 | Public pages  | `template/web/pub/`                    | Operator       | Plain HTML, copied into `<data-dir>/web/pub/`          |
 | Agent harness | the ant protocol (MCP socket)          | Developer      | Replace ant with a process that speaks it              |

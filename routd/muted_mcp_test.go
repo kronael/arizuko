@@ -9,15 +9,15 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestMutedFolderMCPText(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
@@ -105,7 +105,7 @@ func (d *muteDeliverer) Repost(_, _ string) (string, error)     { d.repost++; re
 
 func TestMutedCreationPaths(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	d := &muteDeliverer{recDeliverer: &recDeliverer{pid: "pid"}}

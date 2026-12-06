@@ -24,7 +24,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // groupsActionRegister is register_group's verb (not CRUD create): its FS
@@ -46,7 +46,7 @@ func (s *Server) groupsResource(authz func(resreg.Caller, resreg.Action, resreg.
 func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, error) {
 	switch x.Action {
 	case resreg.ActionList:
-		groups := store.AllGroups(s.db.Store)
+		groups := groups.AllGroups(s.db.Store)
 		out := make([]resources.GroupsFolderRef, 0, len(groups))
 		for _, g := range groups {
 			// The REST face scopes to the caller's subtree (the rest_listall leak
@@ -61,7 +61,7 @@ func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, erro
 
 	case resreg.ActionGet:
 		folder := x.Args.Str("folder")
-		group, ok, err := store.GroupByFolderChecked(s.db.Store, folder)
+		group, ok, err := groups.GroupByFolderChecked(s.db.Store, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -84,10 +84,10 @@ func (s *Server) groupsHandler(_ context.Context, x resreg.Execution) (any, erro
 				changes[key] = value
 			}
 		}
-		if err := store.SetGroupSettings(s.db.AsUser(x.Caller.Sub), x.Args.Str("folder"), changes); err != nil {
+		if err := groups.SetGroupSettings(s.db.AsUser(x.Caller.Sub), x.Args.Str("folder"), changes); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		group, ok, err := store.GroupByFolderChecked(s.db.Store, x.Args.Str("folder"))
+		group, ok, err := groups.GroupByFolderChecked(s.db.Store, x.Args.Str("folder"))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

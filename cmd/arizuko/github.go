@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -37,7 +37,7 @@ func cmdGithub(args []string) {
 		if !groupfolder.IsValidFolder(folder) {
 			die("Failed: invalid folder %q", folder)
 		}
-		if _, ok := store.GroupByFolder(s, folder); !ok {
+		if _, ok := groups.GroupByFolder(s, folder); !ok {
 			die("Failed: group %q not found", folder)
 		}
 		key, err := ingress.GitHubSourceKey(kind, name)

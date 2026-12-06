@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // BUGS L666: a /root row and another sender's row land in one web chat before
@@ -15,7 +15,7 @@ import (
 func TestRootTurnHoldsOnlyTheIssuersRow(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	loop.deliver = &recDeliverer{}
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}

@@ -20,6 +20,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -44,7 +45,7 @@ func newProgressTurn(t *testing.T, dl *recDeliverer, returnTo string) (*DB, *Ser
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, dl, nil, 0, "")
@@ -536,7 +537,7 @@ func TestProgress_DispatchEndsTheLineByOutcome(t *testing.T) {
 
 func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	before := &recDeliverer{}

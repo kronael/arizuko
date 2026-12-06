@@ -22,6 +22,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 const groupRmUsage = "arizuko group [-i instance] rm [-f|--force] <folder>"
@@ -58,7 +59,7 @@ func runGroupRm(
 	client *runedv1.Client, folder string, force bool, out io.Writer,
 ) error {
 	subtree := []string{folder}
-	for _, group := range store.AllGroups(s) {
+	for _, group := range groups.AllGroups(s) {
 		if group.Folder != folder && groupfolder.Contains(folder, group.Folder) {
 			subtree = append(subtree, group.Folder)
 		}

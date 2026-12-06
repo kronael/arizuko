@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -39,7 +40,7 @@ func (s *folderMessageReads) Query(ctx context.Context,
 func TestFolderForJidReadsThePendingBatchOnce(t *testing.T) {
 	db := memDB(t)
 	for _, folder := range []string{"old", "new", "direct"} {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

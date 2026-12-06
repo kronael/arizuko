@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/authd/authstore"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // cmdToken: arizuko token <instance> <subcommand> ...
@@ -96,7 +97,7 @@ func tokenIssue(st *store.Store, args []string) {
 		die("unknown kind %q; use chat or webhook", kind)
 	}
 
-	if _, ok := store.GroupByFolder(st, folder); !ok {
+	if _, ok := groups.GroupByFolder(st, folder); !ok {
 		die("Failed: group %q not found", folder)
 	}
 
@@ -132,7 +133,7 @@ func tokenIssueBearer(st *store.Store, args []string) {
 	}
 	// Folder must exist in routd.db — groups live there post-split; a token
 	// for a nonexistent folder would verify but own nothing.
-	if _, ok := store.GroupByFolder(st, folder); !ok {
+	if _, ok := groups.GroupByFolder(st, folder); !ok {
 		die("Failed: group %q not found", folder)
 	}
 	tok, exp, err := mintBearer(folder, sub, strings.Split(scope, ","), *ttl)

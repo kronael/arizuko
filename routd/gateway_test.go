@@ -15,7 +15,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -278,7 +278,7 @@ func gatewayLoop(t *testing.T, folder string) (*DB, *Loop, *keyRunner, *fakeGate
 		CostCapsEnabled: true,
 	})
 	loop.StopQueue()
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: folder})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:" + folder, Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()})
 	return db, loop, runner, fake
@@ -348,7 +348,7 @@ func TestMintOmitsAnEmptyCaller(t *testing.T) {
 // optimisation for capped folders.
 func TestGateCreatesTheTeamWhenTheGatewayHasNone(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
-	if err := store.SetFolderCap(db.Store, "demo", 500); err != nil {
+	if err := groups.SetFolderCap(db.Store, "demo", 500); err != nil {
 		t.Fatal(err)
 	}
 
@@ -369,7 +369,7 @@ func TestGateCreatesTheTeamWhenTheGatewayHasNone(t *testing.T) {
 func TestGateConvergesTheTeamOnTheOperatorsCap(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
 	fake.setTeam("demo", 0, 100)
-	if err := store.SetFolderCap(db.Store, "demo", 900); err != nil {
+	if err := groups.SetFolderCap(db.Store, "demo", 900); err != nil {
 		t.Fatal(err)
 	}
 
@@ -387,7 +387,7 @@ func TestGateConvergesTheTeamOnTheOperatorsCap(t *testing.T) {
 func TestGateClearsTheGatewayCapWhenTheOperatorRemovesIt(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
 	fake.setTeam("demo", 0, 400)
-	if err := store.SetFolderCap(db.Store, "demo", 0); err != nil {
+	if err := groups.SetFolderCap(db.Store, "demo", 0); err != nil {
 		t.Fatal(err)
 	}
 
@@ -408,7 +408,7 @@ func TestGateClearsTheGatewayCapWhenTheOperatorRemovesIt(t *testing.T) {
 func TestGateDoesNotRewriteAnUnchangedCap(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
 	fake.setTeam("demo", 0, 500)
-	if err := store.SetFolderCap(db.Store, "demo", 500); err != nil {
+	if err := groups.SetFolderCap(db.Store, "demo", 500); err != nil {
 		t.Fatal(err)
 	}
 
@@ -444,7 +444,7 @@ func TestGateReadsAnUncappedCallerWithoutWriting(t *testing.T) {
 func TestTurnFailsAsOutageWhenTheCapReconcileGetsNoAnswer(t *testing.T) {
 	db, loop, runner, fake := gatewayLoop(t, "demo")
 	fake.teamInfoStatus = http.StatusInternalServerError
-	if err := store.SetFolderCap(db.Store, "demo", 500); err != nil {
+	if err := groups.SetFolderCap(db.Store, "demo", 500); err != nil {
 		t.Fatal(err)
 	}
 
@@ -527,8 +527,8 @@ func TestNoGatewaySpawnsAndEnforcesNothing(t *testing.T) {
 	runner := &keyRunner{}
 	loop := NewLoop(db, runner, LoopConfig{GroupsDir: t.TempDir(), CostCapsEnabled: true})
 	loop.StopQueue()
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	_ = store.SetFolderCap(db.Store, "demo", 1)
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.SetFolderCap(db.Store, "demo", 1)
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()})
 

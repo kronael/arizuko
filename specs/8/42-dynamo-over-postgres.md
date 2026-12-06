@@ -825,7 +825,7 @@ a)` concurrently, a thousand times: the answer must be one commit and one
    it later starts from a measurement rather than a surprise.
 8. **Whether `ItemAbsent` on a `Check` joins the surface.** ANSWERED: it is on the
    surface. Production callers ask for it (`audit/audit_log.go:187`,
-   `authd/authstore/signing_keys.go:86`, `store/groups.go:245`) and the conformance
+   `authd/authstore/signing_keys.go:86`, `store/groups/groups.go:245`) and the conformance
    suite exercises it (`objstore/conformance/conformance.go:263`, `:300`).
 
 ## 13. Built and remaining

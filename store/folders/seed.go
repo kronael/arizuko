@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // RoleOperator is the delegation root (spec 5/33-paths-roles): it holds (*, **) WITH
@@ -33,15 +34,15 @@ func SeedRoutdFloor(ctx context.Context, d objstore.Store) error {
 		return nil
 	}
 	for _, target := range baseAllowlist {
-		key, err := store.NetworkRuleKey("", target)
+		key, err := groups.NetworkRuleKey("", target)
 		if err != nil {
 			return fmt.Errorf("seed the base allowlist: %w", err)
 		}
 		if err := store.PutIfAbsent(ctx, d, objstore.Write{
 			Op: objstore.Put, Entity: store.NetworkRules, Key: key,
 			Attrs: map[string]string{
-				store.AttrNetCreatedAt: core.TS(allowlistAddedAt),
-				store.AttrNetCreatedBy: "system",
+				groups.AttrNetCreatedAt: core.TS(allowlistAddedAt),
+				groups.AttrNetCreatedBy: "system",
 			},
 		}); err != nil {
 			return fmt.Errorf("seed the base allowlist rule %s: %w", target, err)
@@ -63,7 +64,7 @@ func SeedDefaultGroup(ctx context.Context, d objstore.Store, product string) err
 		return err
 	}
 	s := store.NewOver(d)
-	if err := store.PutGroupRow(s, core.Group{
+	if err := groups.PutGroupRow(s, core.Group{
 		Folder: DefaultFolder, AddedAt: time.Now(), Product: product,
 	}); err != nil {
 		return fmt.Errorf("seed the %s group: %w", DefaultFolder, err)

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func atLoop(t *testing.T, folders ...string) (*DB, *Loop) {
@@ -14,7 +14,7 @@ func atLoop(t *testing.T, folders ...string) (*DB, *Loop) {
 	db, loop, _ := recLoop(t)
 	loop.engagementTTL = time.Hour
 	for _, f := range folders {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -65,7 +65,7 @@ func atLoopRec(t *testing.T, folders ...string) (*DB, *Loop, *recRunner) {
 	db, loop, rr := recLoop(t)
 	loop.engagementTTL = time.Hour
 	for _, f := range folders {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

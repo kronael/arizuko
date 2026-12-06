@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
@@ -61,7 +62,7 @@ func countWebRoutes(t *testing.T, s *store.Store, folder string) int {
 // TestWebRoutes_PurgedOnGroupDelete: deleting a group removes its web_routes.
 func TestWebRoutes_PurgedOnGroupDelete(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	seedWebRoute(t, s, "/pub/acme/", "acme")
@@ -81,7 +82,7 @@ func TestWebRoutes_PurgedOnGroupDelete(t *testing.T) {
 // bearers it owns, so a revoked folder's token stops resolving.
 func TestRouteTokens_PurgedOnGroupDelete(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	raw := store.GenRouteToken()
@@ -111,7 +112,7 @@ func TestRouteTokens_PurgedOnGroupDelete(t *testing.T) {
 // must strand. This pins the absence of a FK on these tables.
 func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := messages.PutMessage(s, core.Message{
@@ -164,12 +165,12 @@ func TestFK_HistoryTablesStrandOnGroupDelete(t *testing.T) {
 func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 	s := storetest.OpenMem(t)
 	ctx := context.Background()
-	if err := store.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	// A sibling sharing the leading characters: a green result must mean the
 	// subtree went, not the table.
-	if err := store.PutGroupRow(s, core.Group{Folder: "acmeworks"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "acmeworks"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetSession("acme/inbox", "#deploy", "sess-1"); err != nil {
@@ -259,7 +260,7 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 func TestMessageFolders_ChildPartitionPurgedOnGroupDelete(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, f := range []string{"acme", "acme/support"} {
-		if err := store.PutGroupRow(s, core.Group{Folder: f}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

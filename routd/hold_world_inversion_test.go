@@ -9,11 +9,12 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func worldFolder(t *testing.T, d *DB, folder string) {
 	t.Helper()
-	if err := store.PutGroupRow(d.Store, core.Group{Folder: folder}); err != nil {
+	if err := groups.PutGroupRow(d.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatalf("create %s: %v", folder, err)
 	}
 	if err := addMembership(d, "folder:"+folder, store.RoleMember, "test"); err != nil {

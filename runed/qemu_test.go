@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 	"golang.org/x/sys/unix"
@@ -749,7 +750,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			input := core.Message{ID: "ending", ChatJID: "web:demo", Sender: "user", Content: "question", Timestamp: base}
 			completion := &cursorCompletion{Store: baseDB.Obj(), cursor: messages.MessageCursor(input), done: make(chan struct{}, 1)}
 			routerDB := routd.OpenOver(completion)
-			if err := store.PutGroupRow(routerDB.Store, core.Group{Folder: "demo"}); err != nil {
+			if err := groups.PutGroupRow(routerDB.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			var launches atomic.Int32

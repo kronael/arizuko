@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -16,7 +16,7 @@ import (
 // three weeks on sloth (BUGS L305).
 func TestDispatch_TwoThreadsOneSenderGetOneTurnEach(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "desk"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "desk"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=discord verb=mention", Target: "desk"}})
 	now := time.Now().UTC()
 	const jid = "discord:G/C"
@@ -49,7 +49,7 @@ func TestDispatch_TwoThreadsOneSenderGetOneTurnEach(t *testing.T) {
 // pinned topic.
 func TestDispatch_ARoutePinnedTopicStillTakesOneTurn(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "desk"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "desk"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=discord verb=mention", Target: "desk#pinned"}})
 	now := time.Now().UTC()
 	const jid = "discord:G/P"
@@ -73,7 +73,7 @@ func TestDispatch_ARoutePinnedTopicStillTakesOneTurn(t *testing.T) {
 // key the same way the route pin does.
 func TestDispatch_AStickyTopicStillTakesOneTurn(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "desk"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "desk"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=discord verb=mention", Target: "desk"}})
 	const jid = "discord:G/S"
 	if err := db.SetStickyTopic(jid, "stuck"); err != nil {
@@ -108,7 +108,7 @@ func TestDispatch_AStickyTopicStillTakesOneTurn(t *testing.T) {
 // question reads and only the wiring shows it.
 func TestDispatch_ACommandBeforeAMentionStillRoutes(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "desk"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "desk"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=discord verb=mention", Target: "desk"}})
 	now := time.Now().UTC()
 	const jid = "discord:G/C"
@@ -138,7 +138,7 @@ func TestDispatch_ACommandBeforeAMentionStillRoutes(t *testing.T) {
 
 func TestDispatch_GitHubRepositoriesHaveDistinctSessions(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "desk"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "desk"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github verb=mention", Target: "desk#{jid}"}})
@@ -173,7 +173,7 @@ func TestRouteTopicControlsEngagementAndObservation(t *testing.T) {
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			db, loop, _ := recLoop(t)
-			if err := store.PutGroupRow(db.Store, core.Group{Folder: "desk"}); err != nil {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "desk"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "desk" + tc.mode + "#{jid}"}})

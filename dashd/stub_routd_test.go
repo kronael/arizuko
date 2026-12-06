@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -55,7 +56,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	// table (BUGS L142).
 	mux.HandleFunc("GET /v1/groups", func(w http.ResponseWriter, _ *http.Request) {
 		// The folder IS the coordinate, so the read arrives in folder order.
-		folders, err := store.GroupFolders(store.NewOver(db), 0)
+		folders, err := groups.GroupFolders(store.NewOver(db), 0)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -286,7 +287,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 	// and 0 would let a page pass while showing every group as closed and capped
 	// at nothing.
 	mux.HandleFunc("GET /v1/groups/{folder...}", func(w http.ResponseWriter, r *http.Request) {
-		g, ok := store.GroupByFolder(store.NewOver(db), r.PathValue("folder"))
+		g, ok := groups.GroupByFolder(store.NewOver(db), r.PathValue("folder"))
 		if !ok {
 			http.NotFound(w, r)
 			return

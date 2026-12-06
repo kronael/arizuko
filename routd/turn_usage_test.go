@@ -13,7 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -22,7 +22,7 @@ import (
 // codex credits included, one per model.
 func TestTurnUsageIsOneRecordForTheLogAndTheRow(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t9", "demo", "main", "web:demo", "u1", "", nil); err != nil {

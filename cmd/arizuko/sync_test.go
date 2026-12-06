@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -134,7 +135,7 @@ func seedPackageInstance(t *testing.T, name string, sources map[string]string) (
 	}
 	db := mustOpenRoutd()
 	t.Cleanup(func() { _ = db.Close() })
-	if err := store.PutGroupRow(store.NewOver(db.Obj()), core.Group{Folder: "main"}); err != nil {
+	if err := groups.PutGroupRow(store.NewOver(db.Obj()), core.Group{Folder: "main"}); err != nil {
 		t.Fatal(err)
 	}
 	return dataDir, db

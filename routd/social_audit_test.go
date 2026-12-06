@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -63,7 +63,7 @@ func socialSrv(t *testing.T) (*DB, *recDeliverer, *Server) {
 	db := memDB(t)
 	dl := &recDeliverer{pid: "pid-1"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil); err != nil {

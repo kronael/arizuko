@@ -8,6 +8,7 @@ import (
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -41,7 +42,7 @@ func TestFeature_MessageRouting(t *testing.T) {
 
 	t.Run("inbound-to-dispatch", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
+		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {

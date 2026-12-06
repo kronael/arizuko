@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // store/README.md, "Group settings preserve the harness document": a group's harness document survives a bulk import of a
@@ -23,7 +23,7 @@ func TestApplyRows_CarriesHarnessDocument(t *testing.T) {
 	if _, err := applyRows(ctx, stores, dataDir, "rows.yml", []byte(file)); err != nil {
 		t.Fatalf("applyRows: %v", err)
 	}
-	got, _, _, err := store.GroupConfig(st, "atlas")
+	got, _, _, err := groups.GroupConfig(st, "atlas")
 	if err != nil {
 		t.Fatal(err)
 	}

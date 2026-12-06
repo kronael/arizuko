@@ -1,4 +1,4 @@
-package store
+package groups
 
 // network.go holds every read and write of `network_rules`: one item per egress
 // allowlist entry, addressed by (folder, target).
@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/egress/match"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a rule item carries. `folder` and `target` are the
@@ -44,13 +45,13 @@ func NetworkRuleKey(folder, target string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("network rule for %q carries no target, "+
 			"which is half its coordinate", folder)
 	}
-	return RoutdKey("network rule", "folder,target", folder, target)
+	return store.RoutdKey("network rule", "folder,target", folder, target)
 }
 
 // networkRuleFrom reads one item back. A key that does not split into two is a
 // LOUD fault: it names a row nobody wrote.
 func networkRuleFrom(it objstore.Item) (NetworkRule, error) {
-	folder, target, ok := strings.Cut(it.Key.Sort, KeySep)
+	folder, target, ok := strings.Cut(it.Key.Sort, store.KeySep)
 	if !ok {
 		return NetworkRule{}, fmt.Errorf("network rule %q does not split into "+
 			"(folder, target)", it.Key.Sort)
@@ -63,10 +64,10 @@ func networkRuleFrom(it objstore.Item) (NetworkRule, error) {
 }
 
 // networkRulesIn reads the rules of ONE folder, in target order.
-func networkRulesIn(ctx context.Context, s *Store, folder string) ([]NetworkRule, error) {
+func networkRulesIn(ctx context.Context, s *store.Store, folder string) ([]NetworkRule, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: NetworkRules, Partition: OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + KeySep},
+		Entity: store.NetworkRules, Partition: store.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: folder + store.KeySep},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read network rules of %q: %w", folder, err)
@@ -93,7 +94,7 @@ func collectNetworkRules(items []objstore.Item) ([]NetworkRule, error) {
 // Targets are stored normalized (lowercase, `*.` folded onto its apex), so a
 // rule added as *.example.com is removed as example.com. The write is
 // create-if-absent: re-adding a rule must not restamp who added it or when.
-func AddNetworkRule(s *Store, folder, target, by string) error {
+func AddNetworkRule(s *store.Store, folder, target, by string) error {
 	if target != "*" {
 		if err := match.ValidEntry(target); err != nil {
 			return fmt.Errorf("network rule: %w", err)
@@ -105,12 +106,12 @@ func AddNetworkRule(s *Store, folder, target, by string) error {
 		return err
 	}
 	attrs := map[string]string{AttrNetCreatedAt: core.NowTS()}
-	SetAttr(attrs, AttrNetCreatedBy, by)
+	store.SetAttr(attrs, AttrNetCreatedBy, by)
 	_, err = s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		// A refusal is the host already being allowed, which is the state the
 		// caller asked for.
 		w := objstore.Write{
-			Op: objstore.Put, Entity: NetworkRules, Key: key, Attrs: attrs,
+			Op: objstore.Put, Entity: store.NetworkRules, Key: key, Attrs: attrs,
 			Cond: objstore.Cond{Item: objstore.ItemAbsent},
 		}
 		ev := s.AuditEvent(audit.CategoryNetwork, "egress.allow.add", "network_rules/"+folder+"/"+target, folder)
@@ -125,7 +126,7 @@ func AddNetworkRule(s *Store, folder, target, by string) error {
 
 // RemoveNetworkRule normalizes target the same way AddNetworkRule stores it,
 // so a rule added as *.example.com is removable by the same syntax.
-func RemoveNetworkRule(s *Store, folder, target string) error {
+func RemoveNetworkRule(s *store.Store, folder, target string) error {
 	if target != "*" {
 		target = match.NormalizeEntry(target)
 	}
@@ -134,20 +135,20 @@ func RemoveNetworkRule(s *Store, folder, target string) error {
 		return err
 	}
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
-		w := objstore.Write{Op: objstore.Delete, Entity: NetworkRules, Key: key}
+		w := objstore.Write{Op: objstore.Delete, Entity: store.NetworkRules, Key: key}
 		ev := s.AuditEvent(audit.CategoryNetwork, "egress.allow.remove", "network_rules/"+folder+"/"+target, folder)
 		ev.ParamsSummary = map[string]any{"target": target}
 		return []objstore.Write{w}, ev, nil
 	})
 }
 
-func ListNetworkRules(s *Store, folder string) ([]NetworkRule, error) {
+func ListNetworkRules(s *store.Store, folder string) ([]NetworkRule, error) {
 	return networkRulesIn(context.Background(), s, folder)
 }
 
-func AllNetworkRules(s *Store) ([]NetworkRule, error) {
+func AllNetworkRules(s *store.Store) ([]NetworkRule, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: NetworkRules, Partition: OwnerRoutd,
+		Entity: store.NetworkRules, Partition: store.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read network rules: %w", err)
@@ -159,7 +160,7 @@ func AllNetworkRules(s *Store) ([]NetworkRule, error) {
 // every ancestor, including the instance-wide "" folder. One read per ancestor
 // rather than one of the whole entity; the union is de-duplicated and sorted
 // here.
-func ResolveAllowlist(s *Store, folder string) ([]string, error) {
+func ResolveAllowlist(s *store.Store, folder string) ([]string, error) {
 	ctx := context.Background()
 	seen := map[string]bool{}
 	for _, f := range folderAncestry(folder) {
@@ -204,7 +205,7 @@ func folderAncestry(folder string) []string {
 // twice is the state the caller asked for, and a refusal would take the audit
 // row down with it. It validates and normalizes through the same match grammar
 // as AddNetworkRule, so either writer stores the same string.
-func AddNetworkRuleInto(s *Store, ws *WriteSet, folder, target, by string) error {
+func AddNetworkRuleInto(s *store.Store, ws *store.WriteSet, folder, target, by string) error {
 	if target != "*" {
 		if err := match.ValidEntry(target); err != nil {
 			return fmt.Errorf("network rule: %w", err)
@@ -216,9 +217,9 @@ func AddNetworkRuleInto(s *Store, ws *WriteSet, folder, target, by string) error
 		return err
 	}
 	born := map[string]string{AttrNetCreatedAt: core.NowTS()}
-	SetAttr(born, AttrNetCreatedBy, by)
+	store.SetAttr(born, AttrNetCreatedBy, by)
 	ws.Add(objstore.Write{
-		Op: objstore.Merge, Entity: NetworkRules, Key: key, Init: born,
+		Op: objstore.Merge, Entity: store.NetworkRules, Key: key, Init: born,
 	})
 	return nil
 }
@@ -226,7 +227,7 @@ func AddNetworkRuleInto(s *Store, ws *WriteSet, folder, target, by string) error
 // RemoveNetworkRuleInto buffers one rule's removal on the caller's write set. A
 // rule that is not there is not an error: closing egress that is already
 // closed is the outcome the caller asked for.
-func RemoveNetworkRuleInto(s *Store, ws *WriteSet, folder, target string) error {
+func RemoveNetworkRuleInto(s *store.Store, ws *store.WriteSet, folder, target string) error {
 	if target != "*" {
 		target = match.NormalizeEntry(target)
 	}
@@ -234,6 +235,6 @@ func RemoveNetworkRuleInto(s *Store, ws *WriteSet, folder, target string) error 
 	if err != nil {
 		return err
 	}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: NetworkRules, Key: key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.NetworkRules, Key: key})
 	return nil
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/obs"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/types"
@@ -902,17 +903,17 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 			}
 		}
 	}
-	harness, agentValue, containerCfg, err := store.GroupConfig(l.db.Store, folder)
+	harness, agentValue, containerCfg, err := groups.GroupConfig(l.db.Store, folder)
 	if err != nil {
 		return runedv1.RunOutcome{}, err
 	}
-	agent, err := store.ParseGroupAgent(agentValue)
+	agent, err := groups.ParseGroupAgent(agentValue)
 	if err != nil {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Terminal: true,
 			Error: fmt.Sprintf("group %q agent %s: %v", folder, agentValue, err)}, nil
 	}
 
-	allowlist, _ := store.ResolveAllowlist(l.db.Store, folder)
+	allowlist, _ := groups.ResolveAllowlist(l.db.Store, folder)
 
 	secrets := l.db.EnvProfileSecrets(string(caller))
 

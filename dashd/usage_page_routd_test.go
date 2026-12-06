@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // TestUsagePageNumbersViaRealRoutd renders /dash/usage/ against routd's own
@@ -28,7 +28,7 @@ func TestUsagePageNumbersViaRealRoutd(t *testing.T) {
 	}
 	seedOperators(t, db.Obj())
 	for _, f := range []string{"alpha", "beta"} {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

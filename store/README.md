@@ -84,7 +84,7 @@ prompt assembly logs the error and uses its instance window.
 
 `routd/harness_carry_test.go` checks stored JSON through dispatch and the real
 HTTP client/server into `Turn.Env`. `cmd/arizuko/apply_harness_test.go` checks
-the same carry after import. `store/groups_test.go` covers preservation and
+the same carry after import. `store/groups/groups_test.go` covers preservation and
 audit atomicity; `routd/groups_detail_test.go` covers REST/MCP target denial.
 
 ## Multi-table writes are security invariants

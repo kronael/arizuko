@@ -43,6 +43,7 @@ import (
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -500,7 +501,7 @@ func (f *federation) agentReply(turn runed.Turn, frame turnFrame, text string) e
 func TestSplitFederation_InboundToTurnRoundTrip(t *testing.T) {
 	f := bootFederation(t)
 
-	if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := f.routdDB.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
@@ -543,7 +544,7 @@ func TestSplitFederation_InboundToTurnRoundTrip(t *testing.T) {
 // the live split (adapters had no service token); it would catch A1's return.
 func TestSplitFederation_InboundViaServiceToken(t *testing.T) {
 	f := bootFederation(t)
-	if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 
@@ -690,10 +691,10 @@ func TestSplitVsMonolithRoutingParity(t *testing.T) {
 			// the shared router.ResolveRouteTarget every dispatch path calls.
 			mono := testutils.NewRoutdStore(t)
 			for _, target := range distinctTargets(tc.routes) {
-				if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: target}); err != nil {
+				if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: target}); err != nil {
 					t.Fatalf("routd put group: %v", err)
 				}
-				if err := store.PutGroupRow(mono, core.Group{Folder: target}); err != nil {
+				if err := groups.PutGroupRow(mono, core.Group{Folder: target}); err != nil {
 					t.Fatalf("mono put group: %v", err)
 				}
 			}

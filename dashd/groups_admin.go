@@ -23,7 +23,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 var skillNameRe = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -374,7 +374,7 @@ func (d *dash) handleGroupSettingsSave(w http.ResponseWriter, r *http.Request) {
 		harness, _ = json.Marshal(doc)
 	}
 	settings := map[string]json.RawMessage{"agent": agentValue, "harness": harness, "open": open, "observe_window_messages": msgs, "observe_window_chars": chars}
-	if err := store.SetGroupSettings(d.routdStore().AsUser(sub), folder, settings); err != nil {
+	if err := groups.SetGroupSettings(d.routdStore().AsUser(sub), folder, settings); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

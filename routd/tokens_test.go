@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -14,7 +15,7 @@ import (
 // surfaces are scoped to kind='route' (ROUTING.md).
 func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,8 +60,8 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 // active tokens per JID.
 func TestRouteTokenTargetConflict(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "a"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "a/b"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "a"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "a/b"})
 
 	// folder a mints hook:a/b/c as (source b, suffix c).
 	mintToken(t, db, "hook:a/b/c", "a", "a", "")

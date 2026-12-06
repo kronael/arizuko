@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -122,7 +123,7 @@ func (d *DB) Close() error {
 
 // GroupExists reports whether folder is a registered group.
 func (d *DB) GroupExists(folder string) bool {
-	_, ok := store.GroupByFolder(d.Store, folder)
+	_, ok := groups.GroupByFolder(d.Store, folder)
 	return ok
 }
 

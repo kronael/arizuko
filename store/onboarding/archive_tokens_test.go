@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -89,7 +90,7 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 // creating caller reaches.
 func seedArchiveGroup(t *testing.T, s *store.Store, folder string) {
 	t.Helper()
-	if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatalf("seed group %s: %v", folder, err)
 	}
 }

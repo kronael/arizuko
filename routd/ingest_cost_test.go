@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -92,7 +93,7 @@ func TestStoreCallLatency(t *testing.T) {
 func acceptFixture(t *testing.T) (*DB, *Loop, *countingStore, *Server) {
 	t.Helper()
 	db, l, counter := countedLoop(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "eng?observe"}})
@@ -208,7 +209,7 @@ func TestAcceptDoesNotWaitForTheChat(t *testing.T) {
 // that failed, leaves a row that only the store names.
 func TestTickAppendsAnAcceptedRowNobodyWoke(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "eng?observe"}})

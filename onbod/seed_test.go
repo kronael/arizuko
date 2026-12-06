@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -24,7 +25,7 @@ import (
 // the row — the floor every folder is born holding.
 func seedFolder(t *testing.T, db *store.Store, folder string) {
 	t.Helper()
-	if err := store.PutGroupRow(db, core.Group{
+	if err := groups.PutGroupRow(db, core.Group{
 		Folder: folder, AddedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed group %s: %v", folder, err)
@@ -204,7 +205,7 @@ func pairingTokensFor(t *testing.T, db *store.Store, jid string) []objstore.Item
 // group — the shape a "does the world exist" read compares against.
 func folderName(t *testing.T, db *store.Store, folder string) string {
 	t.Helper()
-	g, ok := store.GroupByFolder(db, folder)
+	g, ok := groups.GroupByFolder(db, folder)
 	if !ok {
 		return ""
 	}

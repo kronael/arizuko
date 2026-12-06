@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -40,7 +40,7 @@ func TestReplyExcerptReadsBack(t *testing.T) {
 func TestIngestFillsReplyExcerptFromStoredParent(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Match: "platform=discord", Target: "demo"}}})
 	const jid = "discord:g/c1"
 	now := time.Now().UTC()
@@ -97,7 +97,7 @@ func TestTruncateKeepsRunesWhole(t *testing.T) {
 func TestPrefixedReferenceResolvesABotRow(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "nemo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "nemo"})
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{
 		"routes": []apiv1.Route{{Match: "platform=telegram", Target: "nemo"}}})
 	const jid = "telegram:group/5229089286"

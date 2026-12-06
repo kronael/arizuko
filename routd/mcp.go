@@ -23,6 +23,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -159,13 +160,13 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			}
 			return nil
 		},
-		SetGroupOpen: func(folder string, open bool) error { return store.SetGroupOpen(s.db.Store, folder, open) },
+		SetGroupOpen: func(folder string, open bool) error { return groups.SetGroupOpen(s.db.Store, folder, open) },
 		SetGroupObserveWindow: func(folder string, msgs, chars int) error {
-			return store.SetGroupObserveWindow(s.db.Store, folder, msgs, chars)
+			return groups.SetGroupObserveWindow(s.db.Store, folder, msgs, chars)
 		},
-		GroupObserveWindow: func(folder string) (int, int, error) { return store.GroupObserveWindow(s.db.Store, folder) },
-		AddGroupWatcher:    func(observer, source string) error { return store.AddGroupWatcher(s.db.Store, observer, source) },
-		RemoveGroupWatcher: func(observer, source string) error { return store.RemoveGroupWatcher(s.db.Store, observer, source) },
+		GroupObserveWindow: func(folder string) (int, int, error) { return groups.GroupObserveWindow(s.db.Store, folder) },
+		AddGroupWatcher:    func(observer, source string) error { return groups.AddGroupWatcher(s.db.Store, observer, source) },
+		RemoveGroupWatcher: func(observer, source string) error { return groups.RemoveGroupWatcher(s.db.Store, observer, source) },
 		InjectMessage: func(jid, content, sender, senderName string) (string, error) {
 			id := "in-" + randHex(8)
 			err := s.putAgentMessage(t, core.Message{
@@ -263,7 +264,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 	// g.Config, and a registration carries none, so an upsert would wipe the
 	// operator's Mounts (BUGS L656). Re-registering adds the route only.
 	if !existed {
-		if err := store.PutGroupRow(s.db.Store, g); err != nil {
+		if err := groups.PutGroupRow(s.db.Store, g); err != nil {
 			return err
 		}
 	}
@@ -273,7 +274,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 			// A rollback that ALSO fails leaves the orphan this rollback exists
 			// to prevent, and the next register sees existed==true; the caller
 			// gets both facts (BUGS L343).
-			if rerr := store.DeleteGroupRow(s.db.Store, g.Folder); rerr != nil {
+			if rerr := groups.DeleteGroupRow(s.db.Store, g.Folder); rerr != nil {
 				return fmt.Errorf("add route for %s: %w; the group row is still there: %w",
 					g.Folder, err, rerr)
 			}

@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -18,7 +18,7 @@ func TestDisengageSurvivesTrailingReply(t *testing.T) {
 				db := memDB(t)
 				const jid = "slack:T/C"
 				const folder = "eng"
-				if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+				if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)
 				}
 				srv := NewServer(db, nil, &recDeliverer{}, nil, time.Hour, "")
@@ -61,7 +61,7 @@ func TestMemberCanDisengageOwnConversation(t *testing.T) {
 	db := memDB(t)
 	const folder = "eng"
 	const jid = "slack:T/C"
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
@@ -124,7 +124,7 @@ func TestMemberDisengageRequiresOwnedConversation(t *testing.T) {
 	const folder = "eng"
 	const jid = "slack:T/C"
 	const foreign = "slack:T/FOREIGN"
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: "other"}, {Match: "chat_jid=" + foreign, Target: "other"}})

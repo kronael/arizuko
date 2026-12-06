@@ -1,7 +1,7 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"slices"
 	"testing"
 )
@@ -17,12 +17,12 @@ func TestResolveAllowlist(t *testing.T) {
 		{"acme", "acme.com"},
 		{"acme/eng", "github.com"},
 	} {
-		if err := store.AddNetworkRule(db.Store, r.folder, r.target, "test"); err != nil {
+		if err := groups.AddNetworkRule(db.Store, r.folder, r.target, "test"); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	got, err := store.ResolveAllowlist(db.Store, "acme/eng")
+	got, err := groups.ResolveAllowlist(db.Store, "acme/eng")
 	if err != nil {
 		t.Fatalf("ResolveAllowlist: %v", err)
 	}
@@ -34,7 +34,7 @@ func TestResolveAllowlist(t *testing.T) {
 	}
 
 	// a sibling folder must NOT see acme/eng's leaf rule.
-	other, _ := store.ResolveAllowlist(db.Store, "acme/ops")
+	other, _ := groups.ResolveAllowlist(db.Store, "acme/ops")
 	if slices.Contains(other, "github.com") {
 		t.Errorf("acme/ops leaked acme/eng rule: %v", other)
 	}

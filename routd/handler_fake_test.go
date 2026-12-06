@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -50,10 +51,10 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if err := db.PutInstalledPackage(InstalledPackage{Name: manifest.Name, Source: "ant", Revision: "release", Manifest: map[string][]string{"skill": skills}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetGroupSettings(db.Store, "demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
+	if err := groups.SetGroupSettings(db.Store, "demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
 		t.Fatal(err)
 	}
 	runDB, err := runed.OpenMem()

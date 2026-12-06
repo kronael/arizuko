@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func TestGDriveAddListRm(t *testing.T) {
 	s := routdStore(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "eng"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	cli := s.AsCLI("alice")
@@ -59,7 +59,7 @@ func TestGDriveAddListRm(t *testing.T) {
 
 func TestGDriveAddRefuses(t *testing.T) {
 	s := routdStore(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "eng"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer

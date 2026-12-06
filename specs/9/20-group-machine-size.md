@@ -129,7 +129,7 @@ which stores `container_config` as the raw JSON string
 
 **Its one caveat** is `BUGS L656`: `register_group` on a folder that already
 exists upserts it with an empty `container_config`
-(`routd/groups_resource.go:79`, `store/groups.go:153-166`), and an onboarded
+(`routd/groups_resource.go:79`, `store/groups/groups.go:153-166`), and an onboarded
 world's agent may name its own folder. That resets the group to the instance
 default, which enlarges a group the operator set below it. This spec does not
 build until `L656` closes.

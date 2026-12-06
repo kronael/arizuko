@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -21,7 +21,7 @@ import (
 func TestSteerReinjectionOutrunsAPlatformSecond(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	loop.deliver = &recDeliverer{}
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
 		t.Fatalf("membership: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestSteerReinjectionOutrunsAPlatformSecond(t *testing.T) {
 // documents. The window is the whole duration of the turn.
 func TestSameSecondArrivalDuringATurnIsNotSkipped(t *testing.T) {
 	db, loop, rr := recLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 
 	// One whole second, as an adapter writes it.
 	sec := time.Now().UTC().Truncate(time.Second)
@@ -125,7 +125,7 @@ func TestSteerLeavesOlderMessagesTheirTurn(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 
 	base := time.Now().UTC().Truncate(time.Second)
 	if err := db.PutMessage(core.Message{ID: "q1", ChatJID: "web:demo", Sender: "u",

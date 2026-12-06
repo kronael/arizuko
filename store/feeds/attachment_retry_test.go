@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 	"github.com/kronael/arizuko/store/turns"
@@ -173,7 +174,7 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 	if err := messages.PutMessage(s, msg); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	snapshot, _, err := ReadAttachmentRetry(ctx, s, msg)

@@ -16,7 +16,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -61,7 +61,7 @@ func TestSendVoice_SynthesizesAndDelivers(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	srv.SetTTS(TTSConfig(true, tts.URL, "af_bella", "kokoro", 5*time.Second, cache))
 
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "#deploy", "tg:42", "u1", "", nil); err != nil {

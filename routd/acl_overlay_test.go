@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -63,7 +64,7 @@ func TestOperatorOverlay(t *testing.T) {
 
 	const folder = "w/a/b/c"
 	const sub = "folder:" + folder
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil { // → role:member floor
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil { // → role:member floor
 		t.Fatal(err)
 	}
 	addACL(t, db, sub, "mcp:register_group", folder+"/**", "allow") // non-floor tool
@@ -95,10 +96,10 @@ func TestDBAuthorize_MagnitudeFromMembership(t *testing.T) {
 		t.Error("unregistered folder (no membership) must be denied — no tier fallback")
 	}
 	// Register two folders at different depths; each gets the SAME floor (no tier).
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "w/a/b/c"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "w/a/b/c"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []string{"demo", "w/a/b/c"} {
@@ -125,7 +126,7 @@ func TestACLReadsOwnDB(t *testing.T) {
 
 	const folder = "w/a/b/c"
 	const sub = "folder:" + folder
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	if !db.Authorize(sub, folder, "mcp:reply", nil) {
@@ -144,7 +145,7 @@ func TestServeTurnMCP_OperatorDenyBlocksTool(t *testing.T) {
 
 	const folder = "w/a/b/c"
 	const jid = "slack:team/channel/c1"
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil { // → role:member floor
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil { // → role:member floor
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})
@@ -178,7 +179,7 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 
 	const folder = "w/a/b/c"
 	const jid = "slack:team/channel/c1"
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.RemoveMembership("folder:"+folder, store.RoleMember); err != nil {

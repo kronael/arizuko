@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -70,7 +71,7 @@ func TestContractRoundTrip(t *testing.T) {
 	h := srv.Handler()
 
 	// register the target group and a single route rule.
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Seq: 0, Match: "platform=slack", Target: "demo"}}})
@@ -119,7 +120,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 	db := memDB(t)
 	dl := &fakeDeliverer{platformID: "1716.0042"}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -142,7 +143,7 @@ func TestTurnReplyAppendsAndDelivers(t *testing.T) {
 func TestResultRecordsOutcome(t *testing.T) {
 	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t9", "demo", "main", "web:demo", "u1", "", nil)
@@ -168,7 +169,7 @@ func TestResultRecordsOutcome(t *testing.T) {
 // exercises (ROUTING.md).
 func TestRouteTokenRoundTrip(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
 	h := srv.Handler()
 

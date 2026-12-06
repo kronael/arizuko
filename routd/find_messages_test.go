@@ -13,8 +13,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -166,7 +166,7 @@ func TestObservingPutsTheMessageInTheFolderScope(t *testing.T) {
 func putGroups(t *testing.T, db *DB, folders []string) {
 	t.Helper()
 	for _, folder := range folders {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 type fakeRuned struct {
@@ -51,7 +52,7 @@ func newFakeRuned(t *testing.T, s *store.Store) *fakeRuned {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		f.stopped = append(f.stopped, req.Folder)
-		_, f.stillResolved[req.Folder] = store.GroupByFolder(s, req.Folder)
+		_, f.stillResolved[req.Folder] = groups.GroupByFolder(s, req.Folder)
 		if f.dataDir != "" {
 			for _, base := range []string{"groups", "web/pub", "web/priv"} {
 				path := filepath.Join(f.dataDir, base, req.Folder, "content")
@@ -69,14 +70,14 @@ func newFakeRuned(t *testing.T, s *store.Store) *fakeRuned {
 func seedGroups(t *testing.T, s *store.Store, folders ...string) {
 	t.Helper()
 	for _, folder := range folders {
-		if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 			t.Fatalf("seed %s: %v", folder, err)
 		}
 	}
 }
 
 func hasGroup(s *store.Store, folder string) bool {
-	_, ok := store.GroupByFolder(s, folder)
+	_, ok := groups.GroupByFolder(s, folder)
 	return ok
 }
 

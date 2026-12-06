@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/runed"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func main() {
@@ -81,7 +82,7 @@ func main() {
 	now := time.Now().UTC()
 	nowS := now.Format(time.RFC3339)
 
-	if err := store.PutGroupRow(rdb.Store, core.Group{Folder: "inbox", AddedAt: now, Product: "assistant"}); err != nil {
+	if err := groups.PutGroupRow(rdb.Store, core.Group{Folder: "inbox", AddedAt: now, Product: "assistant"}); err != nil {
 		log.Fatalf("seed: put group: %v", err)
 	}
 

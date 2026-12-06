@@ -9,7 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -22,7 +22,7 @@ import (
 func TestAgentHopsBound(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	for _, folder := range []string{"a", "b", "c"} {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

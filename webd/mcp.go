@@ -14,7 +14,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -112,7 +112,7 @@ func (s *server) buildWebMCP(sub, name string, grants []string, pin *chatPin) *m
 		if !auth.MatchGroups(grants, folder) {
 			return core.Group{}, mcp.NewToolResultError("forbidden: no grant for folder")
 		}
-		g, ok := store.GroupByFolder(s.stRoutd, folder)
+		g, ok := groups.GroupByFolder(s.stRoutd, folder)
 		if !ok {
 			return core.Group{}, mcp.NewToolResultError("group not found")
 		}
@@ -122,7 +122,7 @@ func (s *server) buildWebMCP(sub, name string, grants []string, pin *chatPin) *m
 	srv.AddTool(mcp.NewTool("list_groups",
 		mcp.WithDescription("List groups (folders) this caller may reach. A route-token caller sees exactly one — the group its link is pinned to."),
 	), func(_ context.Context, _ mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		all := store.AllGroups(s.stRoutd)
+		all := groups.AllGroups(s.stRoutd)
 		type row struct {
 			Folder string `json:"folder"`
 		}

@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // ErrSeedMemberRole and ErrGrantAdmin name the two steps of a group create the
@@ -22,7 +23,7 @@ var (
 
 // GroupExists reports whether a folder already has a group row.
 func (s *Store) GroupExists(folder string) (bool, error) {
-	folders, err := store.GroupFolders(s.st(), 0)
+	folders, err := groups.GroupFolders(s.st(), 0)
 	if err != nil {
 		return false, err
 	}
@@ -53,7 +54,7 @@ func (s *Store) GroupExists(folder string) (bool, error) {
 // admin on somebody else's world.
 func (s *Store) CreateGroupWithAdmin(ctx context.Context, folder, product, admin string, ev audit.Event) error {
 	st := s.st()
-	row, err := store.GroupCreateWrite(core.Group{
+	row, err := groups.GroupCreateWrite(core.Group{
 		Folder: folder, AddedAt: time.Now(), Product: product,
 	})
 	if err != nil {

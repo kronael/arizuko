@@ -6,6 +6,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // TestNewGroupIsBornWithTheFloor pins the 5/33-paths-roles floor as DATA on the one path
@@ -22,7 +23,7 @@ import (
 func TestNewGroupIsBornWithTheFloor(t *testing.T) {
 	db := memDB(t)
 
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "fresh"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "fresh"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	held := auth.EffectiveActions(store.NewOver(db.Obj()), auth.Caller{Principal: "folder:fresh"})

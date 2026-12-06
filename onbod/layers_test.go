@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func TestWorldPolicyRows(t *testing.T) {
@@ -60,7 +61,7 @@ func TestWorldWriteRejectsMovedScope(t *testing.T) {
 	if err := writeWorld(db, "world", "bob", "user:bob", version); !errors.Is(err, objstore.ErrScopeMoved) {
 		t.Fatalf("write with stale version: %v", err)
 	}
-	if _, ok := store.GroupByFolder(db, "world"); ok {
+	if _, ok := groups.GroupByFolder(db, "world"); ok {
 		t.Fatal("world written with stale proof")
 	}
 }

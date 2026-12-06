@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func TestOwnerReadableEnrollment(t *testing.T) {
@@ -156,7 +157,7 @@ func TestSnapshotStartupWithSourceStopped(t *testing.T) {
 		t.Fatalf("destination owner boot with source stopped: %v", err)
 	}
 	defer db.Close()
-	if _, ok := store.AllGroups(store.NewOver(db.Obj()))["main"]; !ok {
+	if _, ok := groups.AllGroups(store.NewOver(db.Obj()))["main"]; !ok {
 		t.Fatal("destination owner did not seed main")
 	}
 	t.Setenv("DATA_DIR", dir)
@@ -243,8 +244,8 @@ func TestAFreshInstanceIsBornWithMain(t *testing.T) {
 	defer db.Close() //nolint:errcheck // the test is ending
 	s := store.NewOver(db.Obj())
 
-	if _, ok := store.AllGroups(s)["main"]; !ok {
-		t.Errorf("default group `main` missing; got %v", keysOf(store.AllGroups(s)))
+	if _, ok := groups.AllGroups(s)["main"]; !ok {
+		t.Errorf("default group `main` missing; got %v", keysOf(groups.AllGroups(s)))
 	}
 	if n := len(s.ListTasks("main", false)); n == 0 {
 		t.Error("scheduled_tasks for `main` = 0, want the seeded defaults")

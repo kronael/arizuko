@@ -16,8 +16,8 @@ import (
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
@@ -26,7 +26,7 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	if err := db.SetChatIsGroup(jid, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "root-1")

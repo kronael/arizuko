@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 var errUserSecrets = errors.New("user secret read failed")
@@ -27,7 +28,7 @@ func (s failUserSecrets) Query(ctx context.Context, q objstore.Query) ([]objstor
 func TestUserSecretReadFailure(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
 	s := seedSecretsStore(t, db, "secret-test-key")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "API_KEY", "folder-key"); err != nil {

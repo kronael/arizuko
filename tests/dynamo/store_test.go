@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -48,10 +49,10 @@ func openStore(t *testing.T) *store.Store {
 func TestStoreRunsOverDynamo(t *testing.T) {
 	s := openStore(t)
 
-	if err := store.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	folders, err := store.GroupFolders(s, 0)
+	folders, err := groups.GroupFolders(s, 0)
 	if err != nil {
 		t.Fatalf("GroupFolders: %v", err)
 	}
@@ -99,7 +100,7 @@ func TestStoreRunsOverDynamo(t *testing.T) {
 func TestRoutdRunsOverDynamo(t *testing.T) {
 	rdb := routd.OpenOver(routdHandle(t))
 
-	if err := store.PutGroupRow(rdb.Store, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(rdb.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup through routd: %v", err)
 	}
 	if _, err := rdb.PutRouteRow(core.Route{Match: "chat_jid=telegram:9", Target: "acme"}); err != nil {
@@ -112,7 +113,7 @@ func TestRoutdRunsOverDynamo(t *testing.T) {
 	if len(routes) != 1 || routes[0].Target != "acme" {
 		t.Fatalf("Routes = %+v, want one rule targeting acme", routes)
 	}
-	groups := store.AllGroups(rdb.Store)
+	groups := groups.AllGroups(rdb.Store)
 	if _, ok := groups["acme"]; !ok || len(groups) != 1 {
 		t.Fatalf("AllGroups = %v, want just acme", groups)
 	}

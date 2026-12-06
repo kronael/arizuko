@@ -5,7 +5,7 @@
 package tests
 
 import (
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"testing"
 )
 
@@ -17,7 +17,7 @@ func TestFeature_MCPTools(t *testing.T) {
 		if res.IsError {
 			t.Fatalf("set_observe_window: %+v", res.Content)
 		}
-		if m, c, err := store.GroupObserveWindow(h.S, "world/sub"); err != nil || m != 8 || c != 400 {
+		if m, c, err := groups.GroupObserveWindow(h.S, "world/sub"); err != nil || m != 8 || c != 400 {
 			t.Fatalf("window = %d,%d, %v; want 8,400", m, c, err)
 		}
 	})

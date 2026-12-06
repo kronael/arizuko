@@ -9,13 +9,13 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
 func TestKilledTurnResumesItsOwnSession(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 
 	var sent []string
 	runner := &recoveryRunner{run: runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {

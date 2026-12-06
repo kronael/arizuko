@@ -17,6 +17,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -236,7 +237,7 @@ func TestServerWiresDelivererViaRegistry(t *testing.T) {
 		t.Fatalf("register status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T1/C/U", "u1", "", nil)

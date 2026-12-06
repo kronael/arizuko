@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -40,7 +41,7 @@ func TestStore_WebRouteInventory(t *testing.T) {
 
 	now := time.Now()
 	for _, f := range []string{"a", "b"} {
-		if err := store.PutGroupRow(s, core.Group{Folder: f, AddedAt: now}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: f, AddedAt: now}); err != nil {
 			t.Fatal(err)
 		}
 	}

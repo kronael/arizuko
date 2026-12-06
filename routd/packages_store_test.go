@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // TestInstalledPackageCRUD exercises the installed-package record (see compose/README.md):
@@ -182,10 +183,10 @@ func TestInstalledPackageStoreDocuments(t *testing.T) {
 
 // Malformed stored documents fail through both readers; missing attributes retain the empty-document read behavior.
 func TestInstalledPackageStoreReadErrors(t *testing.T) {
-	for _, attribute := range []string{store.AttrPkgManifest, store.AttrPkgAssetHashes} {
+	for _, attribute := range []string{groups.AttrPkgManifest, groups.AttrPkgAssetHashes} {
 		t.Run(attribute, func(t *testing.T) {
 			database := memDB(t)
-			key, err := store.InstalledPackageKey("main", "tools")
+			key, err := groups.InstalledPackageKey("main", "tools")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -198,7 +199,7 @@ func TestInstalledPackageStoreReadErrors(t *testing.T) {
 			_, _, getErr := database.InstalledPackage("main", "tools")
 			_, listErr := database.InstalledPackages()
 			label := "manifest"
-			if attribute == store.AttrPkgAssetHashes {
+			if attribute == groups.AttrPkgAssetHashes {
 				label = "asset hashes"
 			}
 			for _, err := range []error{getErr, listErr} {

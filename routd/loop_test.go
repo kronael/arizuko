@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -46,7 +47,7 @@ func processChats(t *testing.T, l *Loop) {
 // duplicate submit_turn dedups on (folder, turn_id).
 func TestAtomicAppendRouteTurn(t *testing.T) {
 	db, srv, runner := newTestRoutd(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doJSON(t, srv.Handler(), "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Match: "platform=slack", Target: "demo"}}})
 
 	// append two inbound rows on one chat.
@@ -291,7 +292,7 @@ func TestHookJIDDispatchesToOwnerFolder(t *testing.T) {
 	runner.srv = srv
 	fo := &fakeOnbod{}
 	loop.SetOnbodClient(fo)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "eval"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "eval"})
 
 	// Build the JID with the mint's own builder so the test and the mint
 	// grammar cannot drift.
@@ -350,7 +351,7 @@ func TestSuffixedRouteTokenDispatchesToMintedFolder(t *testing.T) {
 			fo := &fakeOnbod{}
 			loop.SetOnbodClient(fo)
 			for _, g := range c.groups {
-				_ = store.PutGroupRow(db.Store, core.Group{Folder: g})
+				_ = groups.PutGroupRow(db.Store, core.Group{Folder: g})
 			}
 
 			// Build the JID with the mint's own builder so the test and the
@@ -393,7 +394,7 @@ func TestPreColumnRouteTokenResolvesByGrammar(t *testing.T) {
 	runner.srv = srv
 	fo := &fakeOnbod{}
 	loop.SetOnbodClient(fo)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
 
 	// A token whose mint recorded no target: the shape every row carried before
 	// the mint started recording one, and the shape the JID grammar has to answer
@@ -448,7 +449,7 @@ func TestRouteMissOnboardingFailureSurfaces(t *testing.T) {
 // A refused connection preserves the original error and the saved retry input.
 func TestTransportFailurePreservesInput(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	failing := failingRunner{}
 	loop := NewLoop(db, failing, LoopConfig{})
 	loop.StopQueue()
@@ -481,7 +482,7 @@ func (failingRunner) Run(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOu
 // The startup sweep must not enqueue a chat whose own cursor is current.
 func TestSweepChatsGatesCurrentChat(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	now := time.Now().UTC()
 	// chat A: already processed — its cursor is AT its latest msg.
@@ -567,7 +568,7 @@ func TestResolve_Addressed(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			db, srv, _ := newTestRoutd(t)
-			if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 				t.Fatal(err)
 			}
 			if tt.route != "" {
@@ -595,7 +596,7 @@ func TestResolve_Addressed(t *testing.T) {
 // chat with a timed sender reads not.
 func TestDispatchStoresAddressedOnTheTurn(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "eng"}})
@@ -636,7 +637,7 @@ func TestResolve_EngagedReplyToAnotherPerson(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			db, srv, _ := newTestRoutd(t)
-			if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 				t.Fatal(err)
 			}
 			if err := db.SetEngagement(jid, "", "eng", time.Hour); err != nil {

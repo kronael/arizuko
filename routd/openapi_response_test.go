@@ -26,7 +26,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg/resregtest"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // documentedBodyFixture seeds one row per read under test and returns routd's
@@ -35,7 +35,7 @@ import (
 func documentedBodyFixture(t *testing.T) *http.ServeMux {
 	t.Helper()
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "hq"}); err != nil {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -21,7 +22,7 @@ var scanEpoch = time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
 func scanSeed(t *testing.T, s *store.Store, chat, folder, id string, minute int) {
 	t.Helper()
 	if folder != "" {
-		if err := store.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

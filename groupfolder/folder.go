@@ -25,7 +25,7 @@ import (
 func Contains(parent, child string) bool { return ContainsSep(parent, child, "/") }
 
 // ContainsSep is Contains with the separator named, and it is the in-memory
-// half of the one containment predicate: store/groups.go asks the store the
+// half of the one containment predicate: store/groups/groups.go asks the store the
 // same rule as an `objstore.PrefixKey` read with the separator, and every read
 // that answers it in memory answers it here.
 //

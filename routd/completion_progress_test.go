@@ -12,6 +12,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -27,7 +28,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 			dl := &recDeliverer{}
 			srv.deliver = dl
 			srv.loop.deliver = dl
-			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
@@ -130,7 +131,7 @@ func TestCompletionReadFailureDoesNotFinishTurn(t *testing.T) {
 	dl := &recDeliverer{}
 	srv.deliver = dl
 	srv.loop.deliver = dl
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})

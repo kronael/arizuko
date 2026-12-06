@@ -1,6 +1,8 @@
-package store
+package groups
 
 import (
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
 
@@ -8,7 +10,7 @@ import (
 // fragment of the key. Another observer's subscriptions share the partition and
 // must not arrive in it.
 func TestWatchedSourcesAnswersOneObserversSubscriptions(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, pair := range [][2]string{{"root", "child"}, {"root", "other"}, {"stranger", "child"}} {
 		if err := AddGroupWatcher(s, pair[0], pair[1]); err != nil {
 			t.Fatal(err)
@@ -31,7 +33,7 @@ func TestWatchedSourcesAnswersOneObserversSubscriptions(t *testing.T) {
 // was the first, and the agent's observe_group tool asks for the subscription to
 // exist. A refused create is that state, so it is success.
 func TestSubscribingTwiceIsNotAnError(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := AddGroupWatcher(s, "root", "child"); err != nil {
 		t.Fatal(err)
 	}
@@ -50,14 +52,14 @@ func TestSubscribingTwiceIsNotAnError(t *testing.T) {
 // The coordinate joins two folders on one byte, so a folder carrying that byte
 // would split the key somewhere the read never puts it back together.
 func TestAWatcherCoordinateCarryingTheSeparatorIsRefused(t *testing.T) {
-	s := openEntities(t)
-	if err := AddGroupWatcher(s, "root"+KeySep+"x", "child"); err == nil {
+	s := storetest.OpenMem(t)
+	if err := AddGroupWatcher(s, "root"+store.KeySep+"x", "child"); err == nil {
 		t.Error("an observer carrying the coordinate separator was accepted")
 	}
-	if err := AddGroupWatcher(s, "root", "child"+KeySep+"y"); err == nil {
+	if err := AddGroupWatcher(s, "root", "child"+store.KeySep+"y"); err == nil {
 		t.Error("a source carrying the coordinate separator was accepted")
 	}
-	if n := countItems(t, s, GroupWatchers, OwnerRoutd); n != 0 {
+	if n := storetest.CountItems(t, s, store.GroupWatchers, store.OwnerRoutd); n != 0 {
 		t.Fatalf("%d items landed; a refused coordinate wrote one anyway", n)
 	}
 }

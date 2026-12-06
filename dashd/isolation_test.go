@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -52,7 +53,7 @@ func isoEnv(t *testing.T) (*http.ServeMux, *testutils.Inst) {
 
 	now := time.Now()
 	for _, f := range []string{"corp", folderEng, folderSre, folderSales} {
-		if err := store.PutGroupRow(inst.Store, core.Group{Folder: f, AddedAt: now}); err != nil {
+		if err := groups.PutGroupRow(inst.Store, core.Group{Folder: f, AddedAt: now}); err != nil {
 			t.Fatalf("seed group %s: %v", f, err)
 		}
 	}

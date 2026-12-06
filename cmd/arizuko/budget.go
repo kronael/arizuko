@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // cmdBudget manages per-folder and per-user cost caps. Spec 11/19-cost-caps, routd/README.md.
@@ -75,7 +76,7 @@ func parseBudgetSet(args []string) (scope, target string, daily int, err error) 
 func runBudgetSet(s *routd.DB, scope, target string, daily int, w io.Writer) error {
 	switch scope {
 	case "folder":
-		if err := store.SetFolderCap(s.Store, target, daily); err != nil {
+		if err := groups.SetFolderCap(s.Store, target, daily); err != nil {
 			return err
 		}
 	case "user":
@@ -98,7 +99,7 @@ func runBudgetShow(s *routd.DB, scope, target string, w io.Writer) error {
 	var err error
 	switch scope {
 	case "folder":
-		cap, err = store.FolderCap(s.Store, target)
+		cap, err = groups.FolderCap(s.Store, target)
 	case "user":
 		cap, err = s.UserCap(target)
 	default:

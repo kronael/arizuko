@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // routd hands ant the fact that a progress line can show, once, at dispatch: a
@@ -29,7 +29,7 @@ func TestDispatch_ProgressFlagNeedsAnAddressedTurnAndAShowingSink(t *testing.T) 
 			db, srv, _ := newTestRoutd(t)
 			srv.deliver = dl
 			srv.loop.deliver = dl
-			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})

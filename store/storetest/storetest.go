@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/store"
 )
 
@@ -85,6 +86,20 @@ func AuditRows(t *testing.T, s *store.Store) []audit.Row {
 		t.Fatalf("read the audit trail: %v", err)
 	}
 	return rows
+}
+
+// DropEntity takes one entity away from the raw handle under test, so a read
+// fails on purpose: the driver answers a missing entity the way it answers a
+// store that cannot be reached.
+func DropEntity(t *testing.T, raw objstore.Store, entity string) {
+	t.Helper()
+	d, ok := raw.(*dynstore.Store)
+	if !ok {
+		t.Fatalf("this fixture is not served: %T", raw)
+	}
+	if err := d.DropEntity(context.Background(), entity); err != nil {
+		t.Fatalf("drop %s: %v", entity, err)
+	}
 }
 
 // AuditRowsFor reads back every recorded row carrying one action.

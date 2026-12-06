@@ -17,7 +17,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // TestRESTTaskScopedSelfService: a scoped non-operator (tasks:write:own_group at
@@ -28,8 +28,8 @@ import (
 func TestRESTTaskScopedSelfService(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"tasks:write:own_group"}, folder: "world/a/b"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a/c"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a/c"})
 	seedTask(t, db, "own", "world/a/b", "web:own", "mine")
 	seedTask(t, db, "sibling", "world/a/c", "web:sib", "theirs")
 
@@ -64,7 +64,7 @@ func TestRESTTaskScopedSelfService(t *testing.T) {
 func TestRESTTaskScopedPatchOwn(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"tasks:write:own_group"}, folder: "world/a/b"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
 	seedTask(t, db, "own", "world/a/b", "web:own", "mine")
 
 	if r := doJSON(t, h, "PATCH", "/v1/tasks/own", "",
@@ -85,8 +85,8 @@ func TestRESTTaskScopedPatchOwn(t *testing.T) {
 func TestRESTTaskScopedListNoLeak(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"tasks:read:own_group"}, folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "bob"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	seedTask(t, db, "a-1", "alice", "web:alice", "mine")
 	seedTask(t, db, "b-1", "bob", "web:bob", "theirs")
 
@@ -112,8 +112,8 @@ func TestRESTTaskScopedListNoLeak(t *testing.T) {
 func TestRESTTaskTier0NoCrossTenant(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"tasks:write:own_group"}, folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "bob"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	seedTask(t, db, "alice-1", "alice", "web:alice", "mine")
 	seedTask(t, db, "bob-1", "bob", "web:bob", "theirs")
 
@@ -141,8 +141,8 @@ func TestRESTTaskTier0NoCrossTenant(t *testing.T) {
 func TestRESTTaskGetNoCrossTenant(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"tasks:read:own_group"}, folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "bob"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	seedTask(t, db, "alice-1", "alice", "web:alice", "mine")
 	seedTask(t, db, "bob-1", "bob", "web:bob", "theirs")
 
@@ -166,7 +166,7 @@ func TestRESTTaskTier1NoWorldLeak(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"tasks:write:own_group"}, folder: "alice/team"})
 	for _, f := range []string{"alice", "alice/team", "alice/team/sub", "alice/other"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	seedTask(t, db, "own", "alice/team", "web:own", "mine")
 	seedTask(t, db, "child", "alice/team/sub", "web:child", "descendant")
@@ -207,7 +207,7 @@ func TestRESTTaskTier2Descendant(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"tasks:write:own_group"}, folder: "world/a/b"})
 	for _, f := range []string{"world/a/b", "world/a/b/child", "world/a/c"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	seedTask(t, db, "own", "world/a/b", "web:own", "mine")
 	seedTask(t, db, "child", "world/a/b/child", "web:child", "descendant")
@@ -237,8 +237,8 @@ func TestRESTTaskTier2Descendant(t *testing.T) {
 // every folder's tasks — the other side of the list-all guard.
 func TestRESTTaskRootListsAll(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "service:routd", scope: []string{"tasks:read"}})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "bob"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	seedTask(t, db, "a-1", "alice", "web:alice", "mine")
 	seedTask(t, db, "b-1", "bob", "web:bob", "theirs")
 

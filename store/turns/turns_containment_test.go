@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -93,7 +94,7 @@ func TestTurnFrames_DoesNotCrossChats(t *testing.T) {
 
 func TestActiveProgressScopeLifecycleAndPageCapacity(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	jid, topic := "web:tenant-a", "thread"

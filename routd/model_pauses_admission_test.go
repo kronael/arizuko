@@ -14,6 +14,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -69,7 +70,7 @@ func TestAdmissionCannotRestoreDeletedInput(t *testing.T) {
 	if routes, err := db.RouteTable(); err != nil || len(routes) != 0 {
 		t.Fatalf("routes after deletion: %+v err=%v", routes, err)
 	}
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "a"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	processPauseChat(t, l, jid)

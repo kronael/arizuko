@@ -1,12 +1,13 @@
-package store
+package groups
 
 import (
+	"github.com/kronael/arizuko/store"
 	"reflect"
 	"testing"
 )
 
 func TestNetworkRulesAddRemoveList(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatalf("OpenMem: %v", err)
 	}
@@ -45,7 +46,7 @@ func TestNetworkRulesAddRemoveList(t *testing.T) {
 // stays writable as the folder's allow-all row (live rows exist on krons and
 // marinade), and a *.glob lands normalized so deny-by-same-syntax works.
 func TestAddNetworkRuleValidates(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatalf("OpenMem: %v", err)
 	}
@@ -84,7 +85,7 @@ func TestAddNetworkRuleValidates(t *testing.T) {
 }
 
 func TestResolveAllowlistDedup(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatalf("OpenMem: %v", err)
 	}

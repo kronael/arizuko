@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -110,10 +111,10 @@ func seedGroup(t *testing.T, st *store.Store, folder, name string) core.Group {
 	t.Helper()
 	_ = name
 	g := core.Group{Folder: folder, AddedAt: time.Now()}
-	if err := store.PutGroupRow(st, g); err != nil {
+	if err := groups.PutGroupRow(st, g); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	got, _ := store.GroupByFolder(st, folder)
+	got, _ := groups.GroupByFolder(st, folder)
 	return got
 }
 

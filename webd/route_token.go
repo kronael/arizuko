@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -67,7 +68,7 @@ func (s *server) lookupRouteToken(w http.ResponseWriter, r *http.Request, token 
 
 // groupExists reports whether the folder still has a group row in routd.db.
 func (s *server) groupExists(folder string) bool {
-	_, ok := store.GroupByFolder(s.stRoutd, folder)
+	_, ok := groups.GroupByFolder(s.stRoutd, folder)
 	return ok
 }
 

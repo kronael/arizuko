@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // aclDelegator stands up a folder that may delegate `mcp:fetch_history` over its own subtree
@@ -20,7 +21,7 @@ func aclDelegator(t *testing.T) (*DB, string) {
 	t.Helper()
 	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	if err := addACLRow(db, core.ACLRow{

@@ -14,6 +14,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // serveMembershipMCP stands up the agent socket with the unpair seam mounted.
@@ -29,7 +30,7 @@ func serveMembershipMCP(t *testing.T, db *DB, folder, callerSub string) string {
 func unpairFixture(t *testing.T) *DB {
 	t.Helper()
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
@@ -96,7 +97,7 @@ func TestUnpairMCP_CannotReachRoleMembership(t *testing.T) {
 // A folder that does not handle the chat cannot unpair it.
 func TestUnpairMCP_ForeignChatRefused(t *testing.T) {
 	db := unpairFixture(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "rival"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "rival"}); err != nil {
 		t.Fatal(err)
 	}
 	grantMCPTools(t, db, "rival", "unpair")

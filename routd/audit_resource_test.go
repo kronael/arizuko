@@ -16,7 +16,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 
 	"github.com/kronael/arizuko/audit"
 
@@ -31,7 +31,7 @@ func auditFixture(t *testing.T) *DB {
 	t.Helper()
 	db := memDB(t)
 	for _, f := range []string{"hq", "hq/support", "rival"} {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}

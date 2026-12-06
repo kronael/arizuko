@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -35,7 +36,7 @@ func TestTurnControlDashboardOperatorRetryAndAudit(t *testing.T) {
 	obj := routdDB(t)
 	db := routd.OpenOver(obj)
 	st := store.NewOver(obj)
-	if err := store.PutGroupRow(st, core.Group{Folder: "a"}); err != nil {
+	if err := groups.PutGroupRow(st, core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	msg := core.Message{ChatJID: "web:a", ID: "held", Sender: "u", Content: "saved", Timestamp: time.Now().UTC(), Verb: "message"}

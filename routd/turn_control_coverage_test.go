@@ -16,6 +16,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -59,7 +60,7 @@ func TestTurnControlDeleteClosesProviderCallbacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "a"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	after, _ := turns.TurnContextOf(db.Store, tc.TurnID)

@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func TestHarnessCarry(t *testing.T) {
@@ -40,14 +41,14 @@ func TestHarnessCarry(t *testing.T) {
 	if err := db.PutInstalledPackage(InstalledPackage{Name: manifest.Name, Source: "ant", Revision: "release", Manifest: map[string][]string{"skill": skills}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	const harness = `{ "z" : {"unknown": [9007199254740993, "\\u0061"]}, "backend" : "codex" }`
 	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"harness":` + harness + `}`, "container_config": `{"MaxChildren":16}`}}); err != nil {
 		t.Fatal(err)
 	}
-	_, _, containerCfg, err := store.GroupConfig(db.Store, "demo")
+	_, _, containerCfg, err := groups.GroupConfig(db.Store, "demo")
 	if err != nil || containerCfg["MaxChildren"] != float64(16) {
 		t.Fatalf("container config = %v, %v", containerCfg, err)
 	}
@@ -98,7 +99,7 @@ func TestHarnessCarry(t *testing.T) {
 			t.Fatalf("harness = %q, want %q", got, want.String())
 		}
 	}
-	if err := store.SetGroupSettings(db.Store, "demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
+	if err := groups.SetGroupSettings(db.Store, "demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
 		t.Fatal(err)
 	}
 	check()
@@ -108,15 +109,15 @@ func TestHarnessCarry(t *testing.T) {
 	if sentConfig["MaxChildren"] != float64(16) {
 		t.Fatalf("dispatched container config = %v", sentConfig)
 	}
-	if err := store.SetGroupOpen(db.Store, "demo", false); err != nil {
+	if err := groups.SetGroupOpen(db.Store, "demo", false); err != nil {
 		t.Fatal(err)
 	}
 	check()
-	if err := store.SetGroupObserveWindow(db.Store, "demo", 10, 20); err != nil {
+	if err := groups.SetGroupObserveWindow(db.Store, "demo", 10, 20); err != nil {
 		t.Fatal(err)
 	}
 	check()
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	check()
@@ -132,7 +133,7 @@ func TestHarnessCarry(t *testing.T) {
 	check()
 	// A group without a document runs on the instance defaults: its parent
 	// document and top-level model or effort settings select nothing.
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo/child"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo/child"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo/child"}, Attrs: map[string]string{"config": `{"model":"flat-model","effort":"flat-effort"}`}}); err != nil {

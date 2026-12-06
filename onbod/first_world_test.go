@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -244,7 +245,7 @@ func TestALostRaceForAFolderLeavesTheCallerUnnamed(t *testing.T) {
 	db := testDB(t)
 	seedStranger(t, db, "github:new", "approved")
 	// Somebody else got there first.
-	if err := store.PutGroupRow(db, core.Group{Folder: "taken", AddedAt: time.Now()}); err != nil {
+	if err := groups.PutGroupRow(db, core.Group{Folder: "taken", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("seed the folder the caller loses: %v", err)
 	}
 

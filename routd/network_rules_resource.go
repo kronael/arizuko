@@ -18,7 +18,7 @@ import (
 	"github.com/kronael/arizuko/egress/match"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // list reuses resreg.ActionList so it stays read-only (no tx); allow/deny are
@@ -44,7 +44,7 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 	switch x.Action {
 	case resreg.ActionList:
 		folder := x.Caller.Folder
-		resolved, err := store.ResolveAllowlist(s.db.Store, folder)
+		resolved, err := groups.ResolveAllowlist(s.db.Store, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -69,7 +69,7 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 				"%v — write a bare domain (example.com) or subdomain glob (*.example.com)", err)
 		}
 		host := match.NormalizeEntry(raw)
-		if err := store.AddNetworkRuleInto(s.db.Store, x.Writes, folder, host, x.Caller.Sub); err != nil {
+		if err := groups.AddNetworkRuleInto(s.db.Store, x.Writes, folder, host, x.Caller.Sub); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		slog.Info("egress allowed", "folder", folder, "host", host)
@@ -82,7 +82,7 @@ func (s *Server) networkRulesHandler(ctx context.Context, x resreg.Execution) (a
 		if host == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "host required")
 		}
-		if err := store.RemoveNetworkRuleInto(s.db.Store, x.Writes, folder, host); err != nil {
+		if err := groups.RemoveNetworkRuleInto(s.db.Store, x.Writes, folder, host); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		slog.Info("egress denied", "folder", folder, "host", host)

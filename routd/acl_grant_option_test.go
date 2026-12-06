@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // aclRowGrantOption returns the grant option of the single row at scope+action.
@@ -43,7 +43,7 @@ func TestACLMCP_AddWritesGrantOption(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			db := memDB(t)
 			for _, f := range []string{"root", "root/team"} {
-				_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+				_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 			}
 			grantMCPTools(t, db, "root", "add_acl")
 			grantWithOption(t, db, "folder:root", "mcp:fetch_history", "root/**", "")
@@ -76,7 +76,7 @@ func TestACLMCP_AddWritesGrantOption(t *testing.T) {
 func TestACLMCP_GrantedOptionLetsGranteeRegrant(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"root", "root/team", "root/team/sub"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	grantMCPTools(t, db, "root/team", "add_acl")
@@ -113,7 +113,7 @@ func TestACLMCP_GrantedOptionLetsGranteeRegrant(t *testing.T) {
 func TestACLMCP_NoOptionCannotDelegate(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	// `mcp:fetch_history` held with NO grant option.

@@ -1,4 +1,4 @@
-package store
+package groups
 
 // groups.go holds every read and write of `groups`: one item per group,
 // addressed by its folder.
@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a group item carries. `folder` is NOT among them: it is the
@@ -53,7 +54,7 @@ func GroupKey(folder string) (objstore.Key, error) {
 	if folder == "" {
 		return objstore.Key{}, errors.New("group row carries no folder, which is its coordinate")
 	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: folder}, nil
+	return objstore.Key{Partition: store.OwnerRoutd, Sort: folder}, nil
 }
 
 func decodeSettings(it objstore.Item) (map[string]any, error) {
@@ -78,7 +79,7 @@ func decodeSettings(it objstore.Item) (map[string]any, error) {
 	return out, nil
 }
 
-func GroupConfig(s *Store, folder string) (json.RawMessage, json.RawMessage, map[string]any, error) {
+func GroupConfig(s *store.Store, folder string) (json.RawMessage, json.RawMessage, map[string]any, error) {
 	it, ok, err := groupItem(context.Background(), s, folder)
 	if err != nil || !ok {
 		return nil, nil, nil, err
@@ -171,13 +172,13 @@ func groupFrom(it objstore.Item) (core.Group, error) {
 }
 
 // groupItem reads one group's item by its folder.
-func groupItem(ctx context.Context, s *Store, folder string) (objstore.Item, bool, error) {
+func groupItem(ctx context.Context, s *store.Store, folder string) (objstore.Item, bool, error) {
 	key, err := GroupKey(folder)
 	if err != nil {
 		return objstore.Item{}, false, err
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Groups, Partition: OwnerRoutd,
+		Entity: store.Groups, Partition: store.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -223,7 +224,7 @@ func GroupCreateWrite(g core.Group) (objstore.Write, error) {
 	}
 	attrs[attrGrpAddedAt] = core.TS(g.AddedAt)
 	return objstore.Write{
-		Op: objstore.Put, Entity: Groups, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.Groups, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
 }
@@ -241,7 +242,7 @@ func groupUpsert(g core.Group) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Merge, Entity: Groups, Key: key, Attrs: attrs,
+		Op: objstore.Merge, Entity: store.Groups, Key: key, Attrs: attrs,
 		Init: map[string]string{attrGrpAddedAt: core.TS(g.AddedAt)},
 	}, nil
 }
@@ -250,7 +251,7 @@ func groupUpsert(g core.Group) (objstore.Write, error) {
 // records its own act. A groups row implies the member edge, in the SAME batch
 // (BUGS L119): a folder with no edge expands to nothing and comes up with no
 // messaging tools at all.
-func PutGroupRow(s *Store, g core.Group) error {
+func PutGroupRow(s *store.Store, g core.Group) error {
 	ctx := context.Background()
 	row, err := groupUpsert(g)
 	if err != nil {
@@ -258,7 +259,7 @@ func PutGroupRow(s *Store, g core.Group) error {
 	}
 	// The upsert is a Merge and the edge is create-if-absent, so nothing in
 	// this batch can refuse and the verdict says only that it ran.
-	if _, err := SeedMemberRole(ctx, s, g.Folder, "", row); err != nil {
+	if _, err := store.SeedMemberRole(ctx, s, g.Folder, "", row); err != nil {
 		return err
 	}
 	return nil
@@ -268,22 +269,22 @@ func PutGroupRow(s *Store, g core.Group) error {
 // acl row, no edge. It undoes a row the caller itself just wrote, so a deny an
 // operator placed under the folder before it existed stays (BUGS L669). A
 // folder that is not there is not an error.
-func DeleteGroupRow(s *Store, folder string) error {
+func DeleteGroupRow(s *store.Store, folder string) error {
 	key, err := GroupKey(folder)
 	if err != nil {
 		return err
 	}
 	return s.WriteEntities(context.Background(), nil,
-		objstore.Write{Op: objstore.Delete, Entity: Groups, Key: key})
+		objstore.Write{Op: objstore.Delete, Entity: store.Groups, Key: key})
 }
 
 // GroupFolders lists every group's folder in path order, capped at limit (0 is
 // uncapped). It answers with an ERROR where AllGroups answers with a nil map:
 // dashd's portal dot must not print 0 for a store it could not reach, and
 // onbod's world picker must not offer an empty list it merely failed to read.
-func GroupFolders(s *Store, limit int) ([]string, error) {
+func GroupFolders(s *store.Store, limit int) ([]string, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Groups, Partition: OwnerRoutd, Limit: limit,
+		Entity: store.Groups, Partition: store.OwnerRoutd, Limit: limit,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read group folders: %w", err)
@@ -295,9 +296,9 @@ func GroupFolders(s *Store, limit int) ([]string, error) {
 	return out, nil
 }
 
-func AllGroups(s *Store) map[string]core.Group {
+func AllGroups(s *store.Store) map[string]core.Group {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Groups, Partition: OwnerRoutd,
+		Entity: store.Groups, Partition: store.OwnerRoutd,
 	})
 	if err != nil {
 		slog.Error("AllGroups read failed; failing closed", "err", err)
@@ -311,12 +312,12 @@ func AllGroups(s *Store) map[string]core.Group {
 	return out
 }
 
-func GroupByFolder(s *Store, folder string) (core.Group, bool) {
+func GroupByFolder(s *store.Store, folder string) (core.Group, bool) {
 	g, ok, _ := GroupByFolderChecked(s, folder)
 	return g, ok
 }
 
-func GroupByFolderChecked(s *Store, folder string) (core.Group, bool, error) {
+func GroupByFolderChecked(s *store.Store, folder string) (core.Group, bool, error) {
 	it, ok, err := groupItem(context.Background(), s, folder)
 	if err != nil || !ok {
 		return core.Group{}, ok, err
@@ -326,7 +327,7 @@ func GroupByFolderChecked(s *Store, folder string) (core.Group, bool, error) {
 }
 
 // SetGroupOpen flips the visibility bit. The group must exist.
-func SetGroupOpen(s *Store, folder string, open bool) error {
+func SetGroupOpen(s *store.Store, folder string, open bool) error {
 	ctx := context.Background()
 	it, ok, err := groupItem(ctx, s, folder)
 	if err != nil {
@@ -339,15 +340,15 @@ func SetGroupOpen(s *Store, folder string, open bool) error {
 	if err != nil {
 		return err
 	}
-	cfg[cfgOpen] = Btoi(open)
+	cfg[cfgOpen] = store.Btoi(open)
 	raw, err := json.Marshal(cfg)
 	if err != nil {
 		return fmt.Errorf("group %q settings: %w", folder, err)
 	}
 	err = s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: Groups, Key: it.Key,
+		Op: objstore.Update, Entity: store.Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
-		Cond:  objstore.Cond{Where: []objstore.Cmp{AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+		Cond:  objstore.Cond{Where: []objstore.Cmp{store.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
 	return err
 }
@@ -356,7 +357,7 @@ func SetGroupOpen(s *Store, folder string, open bool) error {
 // "not set; fall back to env defaults". Per-route caps win over per-group,
 // per-group over env. A store failure or a settings document that does not
 // parse is an error, never "not set". ROUTING.md.
-func GroupObserveWindow(s *Store, folder string) (msgs, chars int, err error) {
+func GroupObserveWindow(s *store.Store, folder string) (msgs, chars int, err error) {
 	msgs, chars = -1, -1
 	it, ok, err := groupItem(context.Background(), s, folder)
 	if err != nil || !ok {
@@ -377,7 +378,7 @@ func GroupObserveWindow(s *Store, folder string) (msgs, chars int, err error) {
 
 // SetGroupObserveWindow writes per-group caps; pass -1 to clear a field, which
 // is stored as JSON null.
-func SetGroupObserveWindow(s *Store, folder string, msgs, chars int) error {
+func SetGroupObserveWindow(s *store.Store, folder string, msgs, chars int) error {
 	ctx := context.Background()
 	it, ok, err := groupItem(ctx, s, folder)
 	if err != nil {
@@ -403,15 +404,15 @@ func SetGroupObserveWindow(s *Store, folder string, msgs, chars int) error {
 		return fmt.Errorf("group %q settings: %w", folder, err)
 	}
 	err = s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: Groups, Key: it.Key,
+		Op: objstore.Update, Entity: store.Groups, Key: it.Key,
 		Attrs: map[string]string{attrGrpConfig: string(raw)},
-		Cond:  objstore.Cond{Where: []objstore.Cmp{AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+		Cond:  objstore.Cond{Where: []objstore.Cmp{store.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 	})
 	return err
 }
 
 // SetGroupSettings writes the requested group settings in one audited mutation.
-func SetGroupSettings(s *Store, folder string, settings map[string]json.RawMessage) error {
+func SetGroupSettings(s *store.Store, folder string, settings map[string]json.RawMessage) error {
 	if value, ok := settings["agent"]; ok {
 		if len(value) == 0 {
 			return errors.New("agent value required")
@@ -454,9 +455,9 @@ func SetGroupSettings(s *Store, folder string, settings map[string]json.RawMessa
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		return []objstore.Write{{Op: objstore.Update, Entity: Groups, Key: it.Key,
+		return []objstore.Write{{Op: objstore.Update, Entity: store.Groups, Key: it.Key,
 			Attrs: map[string]string{attrGrpConfig: string(raw)},
-			Cond:  objstore.Cond{Where: []objstore.Cmp{AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
+			Cond:  objstore.Cond{Where: []objstore.Cmp{store.AttrIs(attrGrpConfig, it.Attrs[attrGrpConfig])}},
 		}}, s.AuditEvent(audit.CategoryMutation, "group.settings", "groups/"+folder, folder), nil
 	})
 }
@@ -473,7 +474,7 @@ func costCapOf(it objstore.Item) int {
 // FolderCap returns the folder's per-day spend cap in cents. Zero means
 // uncapped, also for an unknown group: inventing a cap would stop turns nobody
 // capped.
-func FolderCap(s *Store, folder string) (int, error) {
+func FolderCap(s *store.Store, folder string) (int, error) {
 	it, ok, err := groupItem(context.Background(), s, folder)
 	if err != nil || !ok {
 		return 0, err
@@ -487,13 +488,13 @@ func FolderCap(s *Store, folder string) (int, error) {
 // (resreg/entity.go itemFor) and the two writers must agree byte for byte. A
 // missing group is an ERROR: `arizuko budget set` must not print success over
 // a cap that was never stored.
-func SetFolderCap(s *Store, folder string, cents int) error {
+func SetFolderCap(s *store.Store, folder string, cents int) error {
 	key, err := GroupKey(folder)
 	if err != nil {
 		return err
 	}
 	err = s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: Groups, Key: key,
+		Op: objstore.Update, Entity: store.Groups, Key: key,
 		Attrs: map[string]string{attrGrpCostCap: strconv.Itoa(cents)},
 	})
 	return err

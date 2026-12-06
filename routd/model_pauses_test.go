@@ -17,6 +17,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -108,7 +109,7 @@ func pauseFixture(t *testing.T, reasons ...string) (*DB, *Loop, *pauseProvider, 
 	loop.runner, loop.deliver = provider, dl
 	provider.srv = NewServer(db, loop, dl, nil, 0, "")
 	for _, folder := range []string{"a", "b"} {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // InstalledPackage is one installed_packages record. Manifest maps an asset
@@ -44,7 +45,7 @@ const InstanceWide = ""
 // the encoding the resource's `db:` tags declare (resreg/codec.go); a null
 // where a document belongs is a record `remove` cannot reverse.
 func (d *DB) PutInstalledPackage(p InstalledPackage) error {
-	key, err := store.InstalledPackageKey(p.Folder, p.Name)
+	key, err := groups.InstalledPackageKey(p.Folder, p.Name)
 	if err != nil {
 		return err
 	}
@@ -57,12 +58,12 @@ func (d *DB) PutInstalledPackage(p InstalledPackage) error {
 		return fmt.Errorf("installed package %s asset hashes: %w", p.Name, err)
 	}
 	attrs := map[string]string{
-		store.AttrPkgManifest:    manifest,
-		store.AttrPkgAssetHashes: hashes,
+		groups.AttrPkgManifest:    manifest,
+		groups.AttrPkgAssetHashes: hashes,
 	}
-	setPkgAttr(attrs, store.AttrPkgSource, p.Source)
-	setPkgAttr(attrs, store.AttrPkgRevision, p.Revision)
-	setPkgAttr(attrs, store.AttrPkgInstalledAt, p.InstalledAt)
+	setPkgAttr(attrs, groups.AttrPkgSource, p.Source)
+	setPkgAttr(attrs, groups.AttrPkgRevision, p.Revision)
+	setPkgAttr(attrs, groups.AttrPkgInstalledAt, p.InstalledAt)
 	err = d.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Put, Entity: store.InstalledPackages, Key: key, Attrs: attrs,
 	})
@@ -100,7 +101,7 @@ func jsonDoc(v any) (string, error) {
 // InstalledPackage returns one record by its full key; ok=false when absent.
 // Pass InstanceWide for folder to reach a package installed instance-wide.
 func (d *DB) InstalledPackage(folder, name string) (InstalledPackage, bool, error) {
-	key, err := store.InstalledPackageKey(folder, name)
+	key, err := groups.InstalledPackageKey(folder, name)
 	if err != nil {
 		return InstalledPackage{}, false, err
 	}
@@ -145,7 +146,7 @@ func (d *DB) InstalledPackages() ([]InstalledPackage, error) {
 // conditions on the item being there, so `remove` never reports having
 // reversed an install nobody made.
 func (d *DB) DeleteInstalledPackage(folder, name string) (bool, error) {
-	key, err := store.InstalledPackageKey(folder, name)
+	key, err := groups.InstalledPackageKey(folder, name)
 	if err != nil {
 		return false, err
 	}
@@ -195,21 +196,21 @@ func (d *DB) SelectedPackages(folder string) (names, managed []string, err error
 // nobody ran, and `remove` reading it would reverse identities another package
 // owns.
 func installedPackageFrom(it objstore.Item) (InstalledPackage, error) {
-	folder, name, err := store.InstalledPackageCoord(it)
+	folder, name, err := groups.InstalledPackageCoord(it)
 	if err != nil {
 		return InstalledPackage{}, err
 	}
 	p := InstalledPackage{
 		Folder:      folder,
 		Name:        name,
-		Source:      it.Attrs[store.AttrPkgSource],
-		Revision:    it.Attrs[store.AttrPkgRevision],
-		InstalledAt: it.Attrs[store.AttrPkgInstalledAt],
+		Source:      it.Attrs[groups.AttrPkgSource],
+		Revision:    it.Attrs[groups.AttrPkgRevision],
+		InstalledAt: it.Attrs[groups.AttrPkgInstalledAt],
 	}
-	if err := readDoc(it.Attrs[store.AttrPkgManifest], &p.Manifest); err != nil {
+	if err := readDoc(it.Attrs[groups.AttrPkgManifest], &p.Manifest); err != nil {
 		return InstalledPackage{}, fmt.Errorf("installed package %s/%s manifest: %w", folder, name, err)
 	}
-	if err := readDoc(it.Attrs[store.AttrPkgAssetHashes], &p.AssetHashes); err != nil {
+	if err := readDoc(it.Attrs[groups.AttrPkgAssetHashes], &p.AssetHashes); err != nil {
 		return InstalledPackage{}, fmt.Errorf("installed package %s/%s asset hashes: %w", folder, name, err)
 	}
 	return p, nil

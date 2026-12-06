@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -28,10 +29,10 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetGroupSettings(store.NewOver(db.Obj()), "demo", map[string]json.RawMessage{"agent": json.RawMessage(`"missing"`)}); err != nil {
+	if err := groups.SetGroupSettings(store.NewOver(db.Obj()), "demo", map[string]json.RawMessage{"agent": json.RawMessage(`"missing"`)}); err != nil {
 		t.Fatal(err)
 	}
 	var launches atomic.Int32

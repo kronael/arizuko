@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -23,7 +24,7 @@ func openTurnEntities(t *testing.T) *store.Store {
 func openTurnRaw(t *testing.T) (*store.Store, objstore.Store) {
 	t.Helper()
 	s, raw := storetest.OpenRaw(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	return s, raw

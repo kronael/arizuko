@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -30,7 +31,7 @@ func (s *failGroupList) Query(ctx context.Context, q objstore.Query) ([]objstore
 func TestDeleteGroupStopsBeforePurgeOnChildListError(t *testing.T) {
 	base := storetest.OpenMem(t)
 	for _, folder := range []string{"world", "world/child"} {
-		if err := store.PutGroupRow(base, core.Group{Folder: folder}); err != nil {
+		if err := groups.PutGroupRow(base, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -42,7 +43,7 @@ func TestDeleteGroupStopsBeforePurgeOnChildListError(t *testing.T) {
 		t.Fatalf("removed = %d, stopped = %v, error = %v", removed, stopped, err)
 	}
 	for _, folder := range []string{"world", "world/child"} {
-		if _, ok := store.GroupByFolder(base, folder); !ok {
+		if _, ok := groups.GroupByFolder(base, folder); !ok {
 			t.Fatalf("group %s was deleted", folder)
 		}
 	}
@@ -54,7 +55,7 @@ func TestDeleteGroupStopsBeforePurgeOnChildListError(t *testing.T) {
 func TestDeleteGroupStoppingStopsEachFolderAfterThePurge(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, folder := range []string{"eval", "eval/child", "keeper"} {
-		if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 			t.Fatalf("seed %s: %v", folder, err)
 		}
 	}
@@ -62,7 +63,7 @@ func TestDeleteGroupStoppingStopsEachFolderAfterThePurge(t *testing.T) {
 	stillResolved := map[string]bool{}
 	stop := func(_ context.Context, folder string) error {
 		stopped = append(stopped, folder)
-		_, stillResolved[folder] = store.GroupByFolder(s, folder)
+		_, stillResolved[folder] = groups.GroupByFolder(s, folder)
 		return nil
 	}
 
@@ -83,7 +84,7 @@ func TestDeleteGroupStoppingStopsEachFolderAfterThePurge(t *testing.T) {
 			t.Errorf("%s still had a groups row when its run was stopped", folder)
 		}
 	}
-	if _, ok := store.GroupByFolder(s, "keeper"); !ok {
+	if _, ok := groups.GroupByFolder(s, "keeper"); !ok {
 		t.Error("keeper was deleted")
 	}
 }
@@ -93,7 +94,7 @@ func TestDeleteGroupStoppingStopsEachFolderAfterThePurge(t *testing.T) {
 func TestDeleteGroupStoppingReturnsStopErrorsAfterThePurge(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, folder := range []string{"eval", "eval/child"} {
-		if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 			t.Fatalf("seed %s: %v", folder, err)
 		}
 	}
@@ -117,7 +118,7 @@ func TestDeleteGroupStoppingReturnsStopErrorsAfterThePurge(t *testing.T) {
 	if len(stopped) != 2 {
 		t.Errorf("stopped = %v, want both folders tried", stopped)
 	}
-	if _, ok := store.GroupByFolder(s, "eval"); ok {
+	if _, ok := groups.GroupByFolder(s, "eval"); ok {
 		t.Error("the stop error undid the purge")
 	}
 }

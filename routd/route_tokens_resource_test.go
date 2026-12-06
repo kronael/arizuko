@@ -16,7 +16,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // serveRouteTokensMCP stands up the agent socket for folder + the route_tokens
@@ -54,7 +54,7 @@ func issueToken(t *testing.T, sock, tool string, args map[string]any) (token, ji
 // own token and the raw token stops resolving.
 func TestRouteTokensMCP_IssueListRevoke(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "https://x.test")
 
@@ -124,7 +124,7 @@ func TestRouteTokensMCP_IssueListRevoke(t *testing.T) {
 // empty, exactly the pre-context behavior.
 func TestRouteTokensMCP_IssueWithContext(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "")
 
@@ -170,8 +170,8 @@ func TestRouteTokensMCP_IssueWithContext(t *testing.T) {
 // deleted=true — so this test fails-on-broken, guarding the ownership containment.
 func TestRouteTokensMCP_RevokeCrossFolderDenied(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "other"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	// acme mints its own token out-of-band.
 	acmeTok := mintToken(t, db, "web:acme", "acme", "acme", "")
 
@@ -196,7 +196,7 @@ func TestRouteTokensMCP_RevokeCrossFolderDenied(t *testing.T) {
 // point at a descendant "acme/sub".
 func TestRouteTokensMCP_MintTargetContainment(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
 	grantMCPTools(t, db, "acme", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "acme", "folder:acme", "")
 
@@ -221,8 +221,8 @@ func TestRouteTokensMCP_MintTargetContainment(t *testing.T) {
 // was never delegated them sees no token tool at all.
 func TestRouteTokensMCP_Visibility(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 
 	granted := listToolNames(t, serveRouteTokensMCP(t, db, "hq", "folder:hq", ""))
@@ -247,7 +247,7 @@ func TestRouteTokensMCP_Visibility(t *testing.T) {
 // to the broken mcpc path.
 func TestServeTurnMCP_ElevatedMintsChatLink(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")
 	ipcDir := t.TempDir()
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "hq", turnID: "t1", elevated: true}, ipcDir)
@@ -273,7 +273,7 @@ func TestServeTurnMCP_ElevatedMintsChatLink(t *testing.T) {
 // (a floor verb) is asserted visible so this is a real gate, not a dead socket.
 func TestServeTurnMCP_UnelevatedHidesMint(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	ipcDir := t.TempDir()
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "hq", turnID: "t1"}, ipcDir)
@@ -298,7 +298,7 @@ func TestServeTurnMCP_UnelevatedHidesMint(t *testing.T) {
 // (auth.Authorize is deny-wins), before the mint runs.
 func TestRouteTokensMCP_GateDenies(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
 	if err := addACLRow(db, core.ACLRow{
@@ -325,7 +325,7 @@ func TestRouteTokensMCP_GateDenies(t *testing.T) {
 // resource route_tokens, surface mcp) vs the old flat "issue_chat_link" tool name.
 func TestRouteTokensMCP_AuditRowLands(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "issue_chat_link", "issue_webhook", "list_tokens", "revoke_token")
 	sock := serveRouteTokensMCP(t, db, "hq", "folder:hq", "")
 

@@ -1,4 +1,4 @@
-package store
+package groups
 
 // coordinates_test.go pins the two rules that make a composite coordinate safe,
 // on THIS package's writers.
@@ -19,6 +19,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // TestCoordinateRefusesTheSeparatorInAValue: a write whose value carries the
@@ -29,15 +31,15 @@ import (
 // only end that can see it — the read gets a key that splits cleanly into the
 // wrong parts.
 func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
-	s := openEntities(t)
-	bad := "corp" + KeySep + "eng"
+	s := storetest.OpenMem(t)
+	bad := "corp" + store.KeySep + "eng"
 
 	t.Run("acl", func(t *testing.T) {
 		err := s.PutACLRow(core.ACLRow{Principal: bad, Action: "mcp:send", Scope: "**"})
 		requireSeparatorRefusal(t, err)
 	})
 	t.Run("acl_membership", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.PutMembership("folder:"+bad, RoleMember, "test"))
+		requireSeparatorRefusal(t, s.PutMembership("folder:"+bad, store.RoleMember, "test"))
 	})
 	t.Run("network_rules", func(t *testing.T) {
 		requireSeparatorRefusal(t, AddNetworkRule(s, bad, "example.com", "test"))
@@ -50,9 +52,9 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 		// The keyring first: storeValue refuses a plaintext write before the
 		// coordinate is ever rendered, so without it this would pass on the
 		// wrong refusal.
-		sealed := openEntities(t)
+		sealed := storetest.OpenMem(t)
 		sealed.SetSecretKeys([]byte("coordinate-test-key"))
-		requireSeparatorRefusal(t, sealed.SetSecret(SecretScopeFolder, bad, "API_KEY", "v"))
+		requireSeparatorRefusal(t, sealed.SetSecret(store.SecretScopeFolder, bad, "API_KEY", "v"))
 	})
 
 	// The hot tier's three composite coordinates. A folder, a topic and a chat
@@ -80,7 +82,7 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 // attribute set: a writer that forgot a field would report success and lose it,
 // and only a read through the real method sees that.
 func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 
 	t.Run("chats", func(t *testing.T) {
@@ -100,7 +102,7 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 		if flagged, _ := s.ErroredChatJIDs(); len(flagged) != 1 || flagged[0] != jid {
 			t.Fatalf("precondition: errored chats = %v, want [%s]", flagged, jid)
 		}
-		if err := s.SetAgentCursor(jid, MsgStamp(core.NowTS(), "m1")); err != nil {
+		if err := s.SetAgentCursor(jid, store.MsgStamp(core.NowTS(), "m1")); err != nil {
 			t.Fatal(err)
 		}
 		group, topic, err := s.StickyPins(jid)
@@ -204,7 +206,7 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 					queued[i].Body, want)
 			}
 		}
-		if n := countItems(t, s, SystemMessages, OwnerRoutd); n != 4 {
+		if n := storetest.CountItems(t, s, store.SystemMessages, store.OwnerRoutd); n != 4 {
 			t.Errorf("the entity holds %d events, want 4", n)
 		}
 	})
@@ -232,14 +234,14 @@ func requireSeparatorRefusal(t *testing.T, err error) {
 // of the driver in the order the coordinate puts them, and a wrong rendering
 // there is a wrong answer everywhere the raw order is used.
 func TestRouteSeqSortsNumerically(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, seq := range []int{100, 2, 10, 0} {
 		if _, err := s.PutRouteRow(core.Route{Seq: seq, Target: "main", Match: "s"}); err != nil {
 			t.Fatalf("seed seq %d: %v", seq, err)
 		}
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Routes, Partition: OwnerRoutd,
+		Entity: store.Routes, Partition: store.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatalf("read the route items: %v", err)
@@ -248,7 +250,7 @@ func TestRouteSeqSortsNumerically(t *testing.T) {
 	var seqs []int
 	for _, it := range items {
 		keys = append(keys, it.Key.Sort)
-		n, aerr := strconv.Atoi(strings.SplitN(it.Key.Sort, KeySep, 2)[0])
+		n, aerr := strconv.Atoi(strings.SplitN(it.Key.Sort, store.KeySep, 2)[0])
 		if aerr != nil {
 			t.Fatalf("route key %q carries a seq that is not a number", it.Key.Sort)
 		}
@@ -279,7 +281,7 @@ func TestRouteSeqRefusesWhatItCannotOrder(t *testing.T) {
 		{"wider than the padding", 12345678901, "wider than the 10 digits"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := openEntities(t).PutRouteRow(core.Route{Seq: tc.seq, Target: "main", Match: "s"})
+			_, err := storetest.OpenMem(t).PutRouteRow(core.Route{Seq: tc.seq, Target: "main", Match: "s"})
 			if err == nil {
 				t.Fatal("the write rendered a seq that does not sort in numeric order")
 			}

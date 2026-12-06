@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // serveWebRoutesMCP stands up the agent socket for folder + the web_routes resreg
@@ -73,7 +73,7 @@ func listToolNames(t *testing.T, sock string) map[string]bool {
 // upserts into its own slot, list returns the row, delete removes it.
 func TestWebRoutesMCP_CreateListDelete(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 	sock := serveWebRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -108,8 +108,8 @@ func TestWebRoutesMCP_CreateListDelete(t *testing.T) {
 // by another folder can't be hijacked; the caller's own slot is always allowed.
 func TestWebRoutesMCP_SelfSlotAndPathClaim(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "other"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	// other already owns a top-level prefix.
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/shared", Access: "public", Folder: "other"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
@@ -143,8 +143,8 @@ func TestWebRoutesMCP_SelfSlotAndPathClaim(t *testing.T) {
 // the socket folder, never a client arg.
 func TestWebRoutesMCP_DeleteFolderBound(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/eng"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/ops"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/eng"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/ops"})
 	// Delegate world/eng the delete tool, scoped exactly to itself.
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "folder:world/eng", Action: "mcp:del_web_route",
@@ -180,8 +180,8 @@ func TestWebRoutesMCP_DeleteFolderBound(t *testing.T) {
 // set_web_route could re-claim it — cross-tenant DoS + hijack).
 func TestWebRoutesMCP_DeleteTenantNoCrossTenant(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "globex"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "globex"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/globex/landing", Access: "public", Folder: "globex"})
 	// acme is a tenant granted del_web_route — so the delete is permitted by the grant
 	// gate and only folder-containment can still block the cross-tenant hit.
@@ -201,8 +201,8 @@ func TestWebRoutesMCP_DeleteTenantNoCrossTenant(t *testing.T) {
 // ungranted folder sees none (no web_route tool is in the role:member floor).
 func TestWebRoutesMCP_Visibility(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 
 	granted := listToolNames(t, serveWebRoutesMCP(t, db, "hq", "folder:hq"))
@@ -224,7 +224,7 @@ func TestWebRoutesMCP_Visibility(t *testing.T) {
 // (auth.Authorize is deny-wins), not by resreg's operator default.
 func TestWebRoutesMCP_GateDenies(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route")
 	// A deny row on the same (tool, scope) wins over the allow — visible, uncallable.
 	if err := addACLRow(db, core.ACLRow{
@@ -253,7 +253,7 @@ func TestWebRoutesMCP_GateDenies(t *testing.T) {
 // resource web_routes, surface mcp) in the migration report.
 func TestWebRoutesMCP_AuditRowLands(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	grantMCPTools(t, db, "hq", "set_web_route", "del_web_route", "list_web_routes")
 	sock := serveWebRoutesMCP(t, db, "hq", "folder:hq")
 
@@ -279,7 +279,7 @@ func TestWebRoutesMCP_AuditRowLands(t *testing.T) {
 func TestWebRoutesMCP_RedirectShadowsAnotherSlot(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"atlas", "coach", "eval"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "atlas", "set_web_route")
 	sock := serveWebRoutesMCP(t, db, "atlas", "folder:atlas")

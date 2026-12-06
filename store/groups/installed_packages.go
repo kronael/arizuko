@@ -1,4 +1,4 @@
-package store
+package groups
 
 // installed_packages.go declares `installed_packages`: one item per install
 // record, addressed by (folder, name). This package declares the shape and
@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes an install record carries. `folder` and `name` are the
@@ -41,13 +42,13 @@ func InstalledPackageKey(folder, name string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("installed package in %q carries no name, "+
 			"which is half its coordinate", folder)
 	}
-	return RoutdKey("installed package", "folder,name", folder, name)
+	return store.RoutdKey("installed package", "folder,name", folder, name)
 }
 
 // InstalledPackageCoord splits one item's key back into (folder, name). A key
 // that does not split is a LOUD fault: it names an install nobody ran.
 func InstalledPackageCoord(it objstore.Item) (folder, name string, err error) {
-	folder, name, ok := strings.Cut(it.Key.Sort, KeySep)
+	folder, name, ok := strings.Cut(it.Key.Sort, store.KeySep)
 	if !ok {
 		return "", "", fmt.Errorf("installed package %q does not split into (folder, name)",
 			it.Key.Sort)

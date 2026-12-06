@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // seedGroup lands a groups row through store's own writer — the fixture must
@@ -23,13 +24,13 @@ import (
 func seedGroup(t *testing.T, db *dynstore.Store, folder string) {
 	t.Helper()
 	s := store.NewOver(db)
-	if err := store.PutGroupRow(s, core.Group{
+	if err := groups.PutGroupRow(s, core.Group{
 		Folder: folder, Product: "assistant",
 		AddedAt: time.Date(2026, 8, 6, 0, 0, 0, 0, time.UTC),
 	}); err != nil {
 		t.Fatalf("seed group %s: %v", folder, err)
 	}
-	if _, ok := store.GroupByFolder(s, folder); !ok {
+	if _, ok := groups.GroupByFolder(s, folder); !ok {
 		t.Fatalf("seed group %s did not land", folder)
 	}
 }
@@ -37,7 +38,7 @@ func seedGroup(t *testing.T, db *dynstore.Store, folder string) {
 // folderRules counts one folder's egress rules.
 func folderRules(t *testing.T, db *dynstore.Store, folder string) int {
 	t.Helper()
-	rules, err := store.ListNetworkRules(store.NewOver(db), folder)
+	rules, err := groups.ListNetworkRules(store.NewOver(db), folder)
 	if err != nil {
 		t.Fatalf("ListNetworkRules(%q): %v", folder, err)
 	}

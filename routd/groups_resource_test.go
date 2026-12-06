@@ -26,7 +26,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -184,8 +184,8 @@ func TestGroupsMCP_RootElevationRegistersUngranted(t *testing.T) {
 // with an existing child registers a second. Replaces TestGroupsMCP_SpawnCapFires.
 func TestGroupsMCP_NoSpawnCap(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/team"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/team/existing"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/team"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/team/existing"})
 	grantMCPTools(t, db, "world/team", "register_group")
 	sock := serveGroupsMCP(t, db, "world/team", "folder:world/team", t.TempDir())
 
@@ -206,7 +206,7 @@ func TestGroupsMCP_RegisterThenDelegate(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	dl := &recDeliverer{}
 	loop.deliver = dl
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/team"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/team"})
 	grantMCPTools(t, db, "world/team", "register_group")
 	sock := serveGroupsMCP(t, db, "world/team", "folder:world/team", t.TempDir())
 
@@ -235,9 +235,9 @@ func TestGroupsMCP_RegisterThenDelegate(t *testing.T) {
 // the list handler + forwarder read path are exercised.
 func TestGroupsMCP_RefreshGroupsLists(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "solo/inbox"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "solo/inbox"})
 	grantMCPTools(t, db, "world", "refresh_groups")
 	sock := serveGroupsMCP(t, db, "world", "folder:world", t.TempDir())
 
@@ -268,9 +268,9 @@ func TestGroupsMCP_RefreshGroupsLists(t *testing.T) {
 // no delegation (any depth) sees neither.
 func TestGroupsMCP_Visibility(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "world/a/b"})
 	grantMCPTools(t, db, "hq", "register_group", "refresh_groups")
 	grantMCPTools(t, db, "world/a", "refresh_groups")
 

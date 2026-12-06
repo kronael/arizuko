@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -56,7 +57,7 @@ func cmdSend(args []string) {
 	st := mustOpen(store.OwnerRoutd)
 	defer func() { _ = st.Close() }()
 
-	if _, ok := store.GroupByFolder(st, folder); !ok {
+	if _, ok := groups.GroupByFolder(st, folder); !ok {
 		die("Failed: group %q not found in instance %q", folder, instance)
 	}
 	if chatToken == "" {

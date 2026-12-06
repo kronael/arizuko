@@ -24,12 +24,13 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestRESTRouteGitHubIngressDenied(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 0, Match: "platform=github", Target: "alice"}})
 	if r.Code != http.StatusForbidden || routeCount(t, db) != 0 {
 		t.Fatalf("status=%d routes=%v", r.Code, mustRoutes(t, db))
@@ -40,7 +41,7 @@ func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	db.SetSecretKeys([]byte("k1"))
 	for _, folder := range []string{"alice", "bob"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: folder})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	}
 	if _, err := ingress.AddGitHubSource(db.Store, ingress.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
 		t.Fatal(err)
@@ -62,7 +63,7 @@ func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
 
 func TestRESTRouteGitHubOperator(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write"}})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	for i, match := range []string{"platform=github", "chat_jid=*:owner/repo", "verb=mention"} {
 		r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: i + 1, Match: match, Target: "alice"}})
 		if r.Code != 200 {
@@ -73,7 +74,7 @@ func TestRESTRouteGitHubOperator(t *testing.T) {
 
 func TestRESTRouteGitHubReplacementDenied(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "alice"})
 	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "chat_jid=github:owner/repo", Target: "alice"})
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +98,7 @@ func TestRESTRouteGitHubReplacementDenied(t *testing.T) {
 func TestRESTRouteReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	for _, folder := range []string{"alice", "bob"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: folder})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: folder})
 	}
 	id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=github", Target: "bob"})
 	if err != nil {
@@ -119,7 +120,7 @@ func TestRESTRouteReplacementIgnoresOtherFolderGitHub(t *testing.T) {
 func TestRESTRouteParity(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 
 	// POST add (own subtree, seq 1 so it isn't a self-default) → 200 {id}.
 	r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 1, Match: "platform=slack", Target: "hq"}})
@@ -180,7 +181,7 @@ func TestRESTRouteParity(t *testing.T) {
 func TestRESTRouteTier0TenantContainment(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
 	for _, f := range []string{"alice", "alice/sub", "bob"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	// own subtree: allowed.
 	if r := doJSON(t, h, "POST", "/v1/routes", "", map[string]any{"route": apiv1.Route{Seq: 1, Match: "platform=slack", Target: "alice/sub"}}); r.Code != 200 {
@@ -216,7 +217,7 @@ func TestRESTRouteTier0TenantContainment(t *testing.T) {
 func TestRESTRouteListScoping(t *testing.T) {
 	seed := func(db *DB) {
 		for _, f := range []string{"alice", "alice/sub", "bob"} {
-			_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+			_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 		}
 		_, _ = db.PutRouteRow(core.Route{Seq: 1, Match: "m", Target: "alice"})
 		_, _ = db.PutRouteRow(core.Route{Seq: 2, Match: "m", Target: "alice/sub"})
@@ -246,7 +247,7 @@ func TestRESTRouteListScoping(t *testing.T) {
 func TestRESTRouteSelfDefaultGuard(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	defID, err := db.PutRouteRow(core.Route{Seq: 0, Match: "room=hq", Target: "hq"})
 	if err != nil {
 		t.Fatal(err)
@@ -277,7 +278,7 @@ func TestRESTRouteTier1OwnSubtree(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "alice/team"})
 	for _, f := range []string{"alice", "alice/team", "alice/team/sub", "alice/other"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	add := func(seq int, target string) int {
 		return doJSON(t, h, "POST", "/v1/routes", "",
@@ -310,7 +311,7 @@ func TestRESTRouteTier2OperatorOwnSubtree(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group"}, folder: "alice/team/sub"})
 	for _, f := range []string{"alice/team/sub", "alice/team/sub/deep", "alice/team/other"} {
-		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
+		_ = groups.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	add := func(seq int, target string) int {
 		return doJSON(t, h, "POST", "/v1/routes", "",
@@ -365,7 +366,7 @@ func listTargets(t *testing.T, h http.Handler) map[string]bool {
 func TestRouteByIDAmbiguity_IsAConflictAndNotAnArbitraryRow(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	for _, r := range []core.Route{
 		{ID: 37, Seq: 1, Target: "hq", Match: "room=group/1"},
 		{ID: 37, Seq: 31, Target: "hq?observe", Match: "room=group/2"},
@@ -394,7 +395,7 @@ func TestRouteByIDAmbiguity_IsAConflictAndNotAnArbitraryRow(t *testing.T) {
 
 func TestRESTRoutesRejectInvalidTargets(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "hq"})
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, target := range []string{"hq?unknown", "hq#{unknown}"} {

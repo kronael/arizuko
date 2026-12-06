@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -37,7 +38,7 @@ func cursorSecondRow(t *testing.T, db *DB, chatJID string) core.Message {
 // routedChat stands up a group and the route that reaches it.
 func routedChat(t *testing.T, db *DB, srv *Server, chatJID string) {
 	t.Helper()
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	doJSON(t, srv.Handler(), "PUT", "/v1/routes", "",

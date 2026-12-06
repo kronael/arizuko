@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // BUGS F50. handleCreateWorld took the parent folder from the `pending_target`
@@ -46,7 +47,7 @@ func postCreateWorld(db *store.Store, sub, username, forgedTarget string) *httpt
 // "SELECT ... WHERE folder = 'newworld'" cannot see "victim/newworld".
 func allFolders(t *testing.T, db *store.Store) []string {
 	t.Helper()
-	folders, err := store.GroupFolders(db, 0)
+	folders, err := groups.GroupFolders(db, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // TestMintBearer mints against a fixture store holding the key the way authd
@@ -97,7 +98,7 @@ func seedAuthDB(t *testing.T, storeDir string, key *auth.SigningKey) {
 // a /chat or /hook URL against.
 func TestTokenLandsInRoutdDB(t *testing.T) {
 	s := routdStore(t)
-	if err := store.PutGroupRow(s, core.Group{Folder: "main", AddedAt: time.Now()}); err != nil {
+	if err := groups.PutGroupRow(s, core.Group{Folder: "main", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("seed group: %v", err)
 	}
 	tokenIssue(s, []string{"chat", "main"})

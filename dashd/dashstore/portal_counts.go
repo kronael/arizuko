@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // The portal's status dots. Each one comes as a pair: a total for an operator,
@@ -19,7 +20,7 @@ import (
 // GroupFolders lists group folders in path order, up to the dot's ceiling. The
 // folder IS the groups coordinate, so the read arrives in path order.
 func (s *Store) GroupFolders() ([]string, error) {
-	return store.GroupFolders(s.st(), 500)
+	return groups.GroupFolders(s.st(), 500)
 }
 
 // ErroredChatJIDs lists those chats' JIDs. The caller resolves each JID to the

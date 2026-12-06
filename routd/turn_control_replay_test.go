@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -18,7 +19,7 @@ import (
 func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, TurnContext, time.Time) {
 	t.Helper()
 	db, loop, runner := recLoop(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
@@ -234,7 +235,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 
 func TestTurnControlExecutionTransport(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)

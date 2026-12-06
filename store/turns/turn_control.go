@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -145,7 +146,7 @@ func SavePendingTurn(ctx context.Context, s *store.Store, tc TurnContext, priorC
 	if err != nil {
 		return false, err
 	}
-	group, err := store.GroupKey(tc.Folder)
+	group, err := groups.GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -193,7 +194,7 @@ func RecordControlledProviderFailure(ctx context.Context, s *store.Store, tc Tur
 	if err != nil {
 		return false, err
 	}
-	group, err := store.GroupKey(tc.Folder)
+	group, err := groups.GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -229,7 +230,7 @@ func FinishControlledTurn(ctx context.Context, s *store.Store, tc TurnContext, b
 	if err != nil {
 		return false, err
 	}
-	group, err := store.GroupKey(tc.Folder)
+	group, err := groups.GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -288,7 +289,7 @@ func DeferTurn(ctx context.Context, s *store.Store, d DeferredTurn) (bool, error
 	if err != nil {
 		return false, err
 	}
-	group, err := store.GroupKey(tc.Folder)
+	group, err := groups.GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -368,7 +369,7 @@ func requeueTurn(ctx context.Context, s *store.Store, tc TurnContext, due time.T
 	if err != nil {
 		return false, err
 	}
-	group, err := store.GroupKey(tc.Folder)
+	group, err := groups.GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -406,7 +407,7 @@ func claimDeferredTurn(ctx context.Context, s *store.Store, tc TurnContext,
 	if admission == nil || admission.AttemptID == "" || tc.AttemptID == "" || tc.State != store.TurnPendingRetry {
 		return false, fmt.Errorf("claim turn %s: invalid binding", tc.TurnID)
 	}
-	group, err := store.GroupKey(tc.Folder)
+	group, err := groups.GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}
@@ -476,7 +477,7 @@ func RecordControlledStatus(ctx context.Context, s *store.Store, tc TurnContext,
 	if err != nil {
 		return false, err
 	}
-	group, err := store.GroupKey(tc.Folder)
+	group, err := groups.GroupKey(tc.Folder)
 	if err != nil {
 		return false, err
 	}

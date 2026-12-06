@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 type chatTestVerifier struct{}
@@ -160,7 +161,7 @@ func TestGroupHarnessDashboard(t *testing.T) {
 		return w
 	}
 	stored := func() core.Group {
-		g, _ := store.GroupByFolder(s, "team")
+		g, _ := groups.GroupByFolder(s, "team")
 		return g
 	}
 	audits := func() int { return len(auditRowsFor(t, db, "group.settings")) }
@@ -181,7 +182,7 @@ func TestGroupHarnessDashboard(t *testing.T) {
 
 	// A stored document prefills the three fields and clears the control.
 	const document = `{"backend":"codex","model":"future-model","effort":"high","options":{"future_key":[1,true]}}`
-	if err := store.SetGroupSettings(s.AsUser("alice"), "team", map[string]json.RawMessage{"harness": json.RawMessage(document), "future_setting": json.RawMessage(`7`)}); err != nil {
+	if err := groups.SetGroupSettings(s.AsUser("alice"), "team", map[string]json.RawMessage{"harness": json.RawMessage(document), "future_setting": json.RawMessage(`7`)}); err != nil {
 		t.Fatal(err)
 	}
 	html = page()

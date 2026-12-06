@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -44,7 +45,7 @@ func TestFeature_Secrets(t *testing.T) {
 	// the table.
 	t.Run("user-secret-shadows-folder-for-that-caller-only", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
+		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme", key, "folder-value"); err != nil {
@@ -73,7 +74,7 @@ func TestFeature_Secrets(t *testing.T) {
 	t.Run("folder-secret-descends-the-subtree-but-not-sideways", func(t *testing.T) {
 		f := bootFederation(t)
 		for _, folder := range []string{"acme", "acme/eng", "acme/eng/sre", "other"} {
-			if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: folder}); err != nil {
+			if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: folder}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -94,7 +95,7 @@ func TestFeature_Secrets(t *testing.T) {
 	t.Run("deeper-folder-value-overrides-the-ancestor", func(t *testing.T) {
 		f := bootFederation(t)
 		for _, folder := range []string{"acme", "acme/eng"} {
-			if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: folder}); err != nil {
+			if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: folder}); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -117,7 +118,7 @@ func TestFeature_Secrets(t *testing.T) {
 	// turn for that user while the folder row sat there looking healthy.
 	t.Run("deleting-the-user-override-falls-back-to-the-folder-default", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
+		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := f.routdDB.SetSecret(store.ScopeFolder, "acme", key, "folder-value"); err != nil {
@@ -141,7 +142,7 @@ func TestFeature_Secrets(t *testing.T) {
 	// keyring; a store without one now refuses the write (BUGS S2).
 	t.Run("stored-row-does-not-hold-the-plaintext", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
+		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme"}); err != nil {
 			t.Fatal(err)
 		}
 		const plaintext = "sk-live-do-not-store-me"
@@ -180,7 +181,7 @@ func TestFeature_Secrets(t *testing.T) {
 	// call site is the failure the unit test cannot see, so it is pinned here.
 	t.Run("only-the-caller's-model-credentials-reach-the-container-env", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "vault"}); err != nil {
+		if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "vault"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "platform=slack", Target: "vault"}); err != nil {

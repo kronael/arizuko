@@ -6,7 +6,7 @@ import (
 	"net/url"
 
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 const htmlHead = `<!DOCTYPE html>
@@ -46,7 +46,7 @@ func (s *server) handleGroupsPage(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleChatPage(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
-	g, ok := store.GroupByFolder(s.stRoutd, folder)
+	g, ok := groups.GroupByFolder(s.stRoutd, folder)
 	if !ok {
 		http.NotFound(w, r)
 		return

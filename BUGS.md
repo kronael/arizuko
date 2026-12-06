@@ -2461,7 +2461,7 @@ READ at `98e73ea0a`, not run: `register_group` builds
 `core.Group{Folder, AddedAt}` (`routd/groups_resource.go:79`) and
 `registerGroup` upserts it whether or not the folder exists
 (`routd/mcp.go:221-226`). The upsert always writes `container_config` from
-`g.Config` (`store/groups.go:153-166`), so the stored document becomes
+`g.Config` (`store/groups/groups.go:153-166`), so the stored document becomes
 `{"Mounts":null}`. The authz check is `mcp:register_group` on the target
 (`routd/groups_resource.go:147`); onbod grants every world `mcp:*` on
 `<world>/**` (`onbod/main.go:927`), and `<world>/**` matches `<world>` itself
@@ -3014,7 +3014,7 @@ FOUND 2026-10-20 by the docs fold. `open` is set by the agent tool
 (`dashd/groups_admin.go:344-351`), and `SCREENS.md:623` and
 `ant/skills/self/mcp.md:73` tell the operator and the agent that it makes
 messages visible to sibling groups. The readers are `Store.IsGroupOpen`
-(`store/groups.go:391`) and `Store.SiblingFolders`, which skipped closed
+(`store/groups/groups.go:391`) and `Store.SiblingFolders`, which skipped closed
 siblings and was deleted as unused on 2026-11-30. `git grep -n 'IsGroupOpen('`
 finds no caller outside `store/*_test.go`, and the only other read is the
 dashd display (`dashd/groups_admin.go:260`). `ObservedSince`
@@ -4155,7 +4155,7 @@ correct and would leave a redeliver button in GitHub's UI.
 
 `store/ingress/github_sources.go:142,146` seed `chat_jid=github:*/*/pr/*` and the
 `issue/*` twin. `ipc/ipc.go:935` authorizes a `send` or `reply` JID through
-`DefaultFolderForJID` (`store/groups.go:374`), which is plain route
+`DefaultFolderForJID` (`store/groups/groups.go:374`), which is plain route
 resolution, so `github:victim/repo/issue/1` resolves to the folder and gitd
 posts with the instance token. A PAT can comment on any public repository.
 

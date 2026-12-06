@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -223,7 +224,7 @@ func TestSubmitStatusDeliversInterimWithoutEndingTurn(t *testing.T) {
 	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -262,7 +263,7 @@ func TestSubmitStatusEditsLiveMessageInPlace(t *testing.T) {
 	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -292,7 +293,7 @@ func TestSubmitStatusHardEditErrorSurfaces(t *testing.T) {
 	db := memDB(t)
 	dl := &recDeliverer{editErr: errSend}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -319,7 +320,7 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T/C/U", "u1", "", nil)
@@ -349,7 +350,7 @@ func TestStatusRowDoesNotSuppressReply(t *testing.T) {
 func TestDispatchTimedTriggerNoUserSecrets(t *testing.T) {
 	db := memDB(t)
 	db.SetSecretKeys([]byte("byoa-timed-key"))
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	_ = db.SetSecret(store.ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "alice-key")
 
 	var got map[string]string
@@ -380,7 +381,7 @@ func TestDispatchTimedTriggerNoUserSecrets(t *testing.T) {
 func TestDispatchShipsUserSecrets(t *testing.T) {
 	db := memDB(t)
 	db.SetSecretKeys([]byte("byoa-dispatch-key"))
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	// folder default (capability credential, allowed at folder scope) + user's BYOA override.
 	_ = db.SetSecret(store.ScopeFolder, "demo", "GITHUB_TOKEN", "ghp_folder")
 	_ = db.SetSecret(store.ScopeUser, "github:alice", "ANTHROPIC_API_KEY", "alice-key")
@@ -409,7 +410,7 @@ func TestDispatchShipsUserSecrets(t *testing.T) {
 // failure notice — not a silent success (routd/README.md).
 func TestRunErrorMarksAndNotifies(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "boom", Terminal: true}, nil
@@ -446,7 +447,7 @@ func TestRunErrorMarksAndNotifies(t *testing.T) {
 // reply schedules a retry (routd/README.md).
 func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	var attempts int
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
@@ -503,7 +504,7 @@ func TestTurnRetry_SchedulesRetryOnError(t *testing.T) {
 // Terminal still schedules a retry — the zero value must stay retryable.
 func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	const cause = "Container exited with code 125: pull access denied for arizuko-ant"
 	var attempts int
@@ -543,7 +544,7 @@ func TestTurnRetry_TerminalNotRetried(t *testing.T) {
 // without a reply, the user gets the exhausted notice (routd/README.md).
 func TestTurnRetry_ExhaustsAndNotifies(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	dl := &recDeliverer{}
 	runner := runnerFn(func(_ context.Context, _ runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "boom"}, nil
@@ -606,8 +607,8 @@ func TestGhostGroup_RefusesUnregistered(t *testing.T) {
 // keeps its own.
 func TestDeleteGroup_CascadesRoutes(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "atlas"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "atlaswhatever"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "atlas"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "atlaswhatever"})
 	doSetRoutes(t, db, []core.Route{
 		{Seq: 0, Match: "room=1", Target: "atlas"},
 		{Seq: 1, Match: "room=2", Target: "atlas?observe"},
@@ -788,7 +789,7 @@ func TestSweepExpiredRunning(t *testing.T) {
 		"state": "running", "started_at": core.TS(time.Now().Add(-2 * time.Hour)),
 	})
 	// a turn started just now, still running.
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "new", "demo", "", "slack:T/C/U2", "u1", "", nil)
@@ -824,7 +825,7 @@ func TestSweepExpiredRunning(t *testing.T) {
 // landed on the wrong key.
 func TestRoundDoneKeysOnChatJID(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "bob"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	// A routing rule maps the web submission JID to a DIFFERENT target group.
 	doSetRoutes(t, db, []core.Route{{Match: "platform=web", Target: "bob"}})
 
@@ -855,7 +856,7 @@ func TestRoundDoneKeysOnChatJID(t *testing.T) {
 // hook JID verbatim so webd's hub key matches its subscribers.
 func TestRoundDoneHookJIDVerbatim(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
 
 	dl := &recDeliverer{}
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{Deliver: dl})
@@ -1087,9 +1088,9 @@ func TestWhapdFlatAttachmentFolded(t *testing.T) {
 // its routes do.
 func TestDeleteGroup_CascadesTasks(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "atlas"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "atlas/support"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "atlaswhatever"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "atlas"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "atlas/support"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "atlaswhatever"})
 	for _, tk := range []struct{ id, owner string }{
 		{"atlas-mem-0", "atlas"},
 		{"atlas-mem-1", "atlas"},
@@ -1188,7 +1189,7 @@ func TestCleanRunClearsTheErroredFlag(t *testing.T) {
 	})
 	loop := NewLoop(db, runner, LoopConfig{Deliver: dl})
 	loop.StopQueue()
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: jid, Sender: "u1",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
@@ -1252,7 +1253,7 @@ func invalidGroupAgentFailsOnce(t *testing.T, agent string) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"agent":` + agent + `}`}}); err != nil {

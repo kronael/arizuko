@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -101,7 +102,7 @@ func TestOnboardingEndToEnd(t *testing.T) {
 	if err := onboarding.ApproveOnboarding(onbodStore, jid); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "niki"}); err != nil {
+	if err := groups.PutGroupRow(f.routdDB.Store, core.Group{Folder: "niki"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := f.routdDB.PutRouteRow(core.Route{Match: "room=" + core.JidRoom(jid), Target: "niki"}); err != nil {

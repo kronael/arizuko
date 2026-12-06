@@ -6,6 +6,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 func cmdNetwork(args []string) {
@@ -19,7 +20,7 @@ func cmdNetwork(args []string) {
 	case "allow":
 		args = need(args, 4, 4, "arizuko network [-i instance] allow <folder> <target>")
 		folder, target := args[2], args[3]
-		if err := store.AddNetworkRule(s, folder, target, "cli"); err != nil {
+		if err := groups.AddNetworkRule(s, folder, target, "cli"); err != nil {
 			die("Failed: add rule: %v", err)
 		}
 		auditCLI(s, "network allow", []string{folder, target})
@@ -28,20 +29,20 @@ func cmdNetwork(args []string) {
 	case "deny":
 		args = need(args, 4, 4, "arizuko network [-i instance] deny <folder> <target>")
 		folder, target := args[2], args[3]
-		if err := store.RemoveNetworkRule(s, folder, target); err != nil {
+		if err := groups.RemoveNetworkRule(s, folder, target); err != nil {
 			die("Failed: rm rule: %v", err)
 		}
 		auditCLI(s, "network deny", []string{folder, target})
 		fmt.Printf("rule removed: folder=%q target=%q\n", folder, target)
 
 	case "list":
-		var rules []store.NetworkRule
+		var rules []groups.NetworkRule
 		var err error
 		args = need(args, 2, 3, "arizuko network [-i instance] list [folder]")
 		if len(args) == 3 {
-			rules, err = store.ListNetworkRules(s, args[2])
+			rules, err = groups.ListNetworkRules(s, args[2])
 		} else {
-			rules, err = store.AllNetworkRules(s)
+			rules, err = groups.AllNetworkRules(s)
 		}
 		if err != nil {
 			die("Failed: list: %v", err)
@@ -64,7 +65,7 @@ func cmdNetwork(args []string) {
 
 	case "resolve":
 		args = need(args, 3, 3, "arizuko network [-i instance] resolve <folder>")
-		list, err := store.ResolveAllowlist(s, args[2])
+		list, err := groups.ResolveAllowlist(s, args[2])
 		if err != nil {
 			die("Failed: resolve: %v", err)
 		}

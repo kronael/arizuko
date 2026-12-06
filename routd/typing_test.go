@@ -10,7 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // typingDeliverer records Typing calls; all other Deliverer methods are no-ops.
@@ -116,7 +116,7 @@ func assertTypingCleared(t *testing.T, dl *typingDeliverer) {
 func seedTypingMsg(t *testing.T, db *DB, srv *Server, jid string) {
 	t.Helper()
 	h := srv.Handler()
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Seq: 0, Match: "platform=slack", Target: "demo"}}})

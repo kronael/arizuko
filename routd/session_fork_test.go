@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // newForkLoop builds a Loop on an in-memory DB with a temp groups dir so
@@ -223,7 +223,7 @@ func TestInheritParentSession_ExplicitForkWithNoParentKeepsObservedWindow(t *tes
 func TestReplyIntoBotRootedThreadCopiesParentSession(t *testing.T) {
 	db, loop := newForkLoop(t)
 	folder := "main"
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	jid := "telegram:group/100"

@@ -29,6 +29,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -436,7 +437,7 @@ func cmdGroup(args []string) {
 	switch action {
 	case "list":
 		need(args, 2, 2, "arizuko group [-i instance] list")
-		for _, g := range store.AllGroups(s) {
+		for _, g := range groups.AllGroups(s) {
 			fmt.Println(g.Folder)
 		}
 
@@ -469,7 +470,7 @@ func cmdGroup(args []string) {
 		if err := s.SeedDefaultTasks(folder, folder); err != nil {
 			slog.Warn("failed to seed default tasks", "folder", folder, "err", err)
 		}
-		if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+		if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 			die("Failed: add group: %v", err)
 		}
 		auditCLI(s, "group add", []string{jid, folder})

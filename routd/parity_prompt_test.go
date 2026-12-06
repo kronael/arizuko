@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // Tier-2 parity: prompt.go rendering shipped but under-tested vs gated. Mirrors
@@ -144,7 +144,7 @@ summary: |
 // block (gated TestBuildAgentPrompt_TopicEnvelope).
 func TestBuildAgentPrompt_TopicEnvelope(t *testing.T) {
 	db, l, _ := promptLoop(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "main"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "main"})
 	now := time.Now().UTC()
 	trigger := []core.Message{{ID: "t1", ChatJID: "tg:1", Sender: "alice",
 		Content: "hey", Timestamp: now, Verb: "message"}}

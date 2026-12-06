@@ -24,7 +24,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // stubAuthd is a minimal authd: one ES256 signing key, /v1/keys serving its
@@ -130,7 +130,7 @@ func TestInboundDispatchAuthorizedWithValidToken(t *testing.T) {
 	db, srv, runner := newVerifiedRoutd(t, authd)
 	h := srv.Handler()
 
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
@@ -172,7 +172,7 @@ func TestInboundDispatchDeniedMissingScope(t *testing.T) {
 	db, srv, _ := newVerifiedRoutd(t, authd)
 	h := srv.Handler()
 
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {
@@ -222,7 +222,7 @@ func TestInboundDispatchIngressFolderNotBound(t *testing.T) {
 	db, srv, _ := newVerifiedRoutd(t, authd)
 	h := srv.Handler()
 
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "platform=slack", Target: "demo"}); err != nil {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // BUGS Z5: `0005-network-rules.sql` seeded its two default rows with
@@ -46,7 +46,7 @@ func TestFreshInstancesAgreeOnSeedChecksum(t *testing.T) {
 // checksum test only while both bootstraps stayed inside one second.
 func TestNetworkRulesSeedStampIsLiteral(t *testing.T) {
 	_, stores := openInstance(t)
-	rules, err := store.ListNetworkRules(stores[resreg.SubsystemRoutd], "")
+	rules, err := groups.ListNetworkRules(stores[resreg.SubsystemRoutd], "")
 	if err != nil {
 		t.Fatal(err)
 	}

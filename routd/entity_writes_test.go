@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // A cap write must not take the settings document with it: the cap and the
@@ -27,19 +28,19 @@ import (
 // costCapOf answers 0 for both.
 func TestFolderCap_ClearedCapLeavesTheSettingsAlone(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.SetFolderCap(db.Store, "acme", 250); err != nil {
+	if err := groups.SetFolderCap(db.Store, "acme", 250); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := store.FolderCap(db.Store, "acme"); err != nil || got != 250 {
+	if got, err := groups.FolderCap(db.Store, "acme"); err != nil || got != 250 {
 		t.Fatalf("FolderCap = (%d, %v), want 250", got, err)
 	}
-	if err := store.SetFolderCap(db.Store, "acme", 0); err != nil {
+	if err := groups.SetFolderCap(db.Store, "acme", 0); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := store.FolderCap(db.Store, "acme"); err != nil || got != 0 {
+	if got, err := groups.FolderCap(db.Store, "acme"); err != nil || got != 0 {
 		t.Fatalf("FolderCap after the clear = (%d, %v), want uncapped", got, err)
 	}
 	items, err := db.Obj().Query(context.Background(), objstore.Query{

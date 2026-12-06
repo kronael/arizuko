@@ -7,13 +7,13 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestGDriveFiles_RESTRoundTrip(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "eng"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "eng"})
 	h := NewServer(db, nil, nil, nil, 0, "").Handler()
 
 	rec := doJSON(t, h, "POST", "/v1/gdrive_files", "",
@@ -112,8 +112,8 @@ func TestGDriveFiles_RESTRoundTrip(t *testing.T) {
 
 func TestGDriveFiles_RESTOwnerOutsideTokenFolderIs403(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "u", scope: []string{"routes:write"}, folder: "eng"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "eng"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "ops"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "eng"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "ops"})
 
 	rec := doJSON(t, h, "POST", "/v1/gdrive_files", "",
 		map[string]string{"owner_folder": "ops", "file_id": "f1"})
@@ -145,7 +145,7 @@ func serveGDriveFilesMCP(t *testing.T, db *DB, folder string) string {
 
 func TestGDriveFilesMCP_RegisterListRevoke(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file", "list_gdrive_files", "revoke_gdrive_file")
 	sock := serveGDriveFilesMCP(t, db, "acme")
 
@@ -177,8 +177,8 @@ func TestGDriveFilesMCP_RegisterListRevoke(t *testing.T) {
 // would let an agent route a file into a sibling folder.
 func TestGDriveFilesMCP_TargetOutsideTheGrantIsDenied(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "other"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file", "list_gdrive_files", "revoke_gdrive_file")
 	sock := serveGDriveFilesMCP(t, db, "acme")
 
@@ -197,8 +197,8 @@ func TestGDriveFilesMCP_TargetOutsideTheGrantIsDenied(t *testing.T) {
 
 func TestGDriveFilesMCP_UngrantedFolderSeesNoTool(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "other"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file", "list_gdrive_files", "revoke_gdrive_file")
 
 	granted := listToolNames(t, serveGDriveFilesMCP(t, db, "acme"))
@@ -215,7 +215,7 @@ func TestGDriveFilesMCP_UngrantedFolderSeesNoTool(t *testing.T) {
 
 func TestServeTurnMCP_ElevatedRegistersGDriveFile(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	ipcDir := t.TempDir()
 	stop, err := srv.ServeTurnMCP(turnMCP{folder: "hq", turnID: "t1", elevated: true}, ipcDir)
@@ -234,8 +234,8 @@ func TestServeTurnMCP_ElevatedRegistersGDriveFile(t *testing.T) {
 
 func TestGDriveFilesMCP_RevokeCrossFolderDeletesNothing(t *testing.T) {
 	db := memDB(t)
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "acme"})
-	_ = store.PutGroupRow(db.Store, core.Group{Folder: "other"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	grantMCPTools(t, db, "acme", "register_gdrive_file")
 	grantMCPTools(t, db, "other", "revoke_gdrive_file")
 	acme := serveGDriveFilesMCP(t, db, "acme")

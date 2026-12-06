@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // resreg/README.md: the /v1/groups REST list is scoped to the caller's subtree (closes
@@ -18,7 +19,7 @@ import (
 func TestGroupsList_RESTScopedMCPUnscoped(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"acme", "acme/eng", "other", "other/x"} {
-		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
+		if err := groups.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -59,7 +60,7 @@ func TestGroupsList_RESTScopedMCPUnscoped(t *testing.T) {
 
 func TestGroupSettingsAtomicAndAudited(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutGroupRow(db.Store, core.Group{Folder: "team"}); err != nil {
+	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "team"}); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")

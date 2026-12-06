@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 )
 
 // BUGS F49 / cmd/arizuko/README.md: `dump` must emit something that
@@ -115,7 +116,7 @@ func TestApplyStillStampsAFieldWithNoWriteHook(t *testing.T) {
 		t.Fatalf("apply: %v", err)
 	}
 
-	g, ok := store.GroupByFolder(st, "acme")
+	g, ok := groups.GroupByFolder(st, "acme")
 	if !ok {
 		t.Fatal("the applied group has no item")
 	}

@@ -55,7 +55,7 @@ contract that a command keeps.
 ## Module map
 
 ```yaml
-- path: store/groups.go (changed)
+- path: store/groups/groups.go (changed)
   job: reads and validates the `agent` key of the settings document
   names:
     - 'ParseGroupAgent(value json.RawMessage) (string, error)'
@@ -76,7 +76,7 @@ contract that a command keeps.
 | `0`, `1`, `null`, `true`, a path or another value | refused: `invalid group agent: <value>` |
 
 `SetGroupSettings` refuses an invalid value, so neither writer stores one
-(`store/groups.go`). A row that holds one anyway fails its turn once, with a
+(`store/groups/groups.go`). A row that holds one anyway fails its turn once, with a
 notice and no runner call (`routd/dispatch.go` `runTurn`,
 `TestInvalidGroupAgentFailsOnce`).
 

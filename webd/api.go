@@ -10,7 +10,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -82,7 +82,7 @@ func (s *server) handleAPITyping(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
-	if _, ok := store.GroupByFolder(s.stRoutd, folder); !ok {
+	if _, ok := groups.GroupByFolder(s.stRoutd, folder); !ok {
 		chanlib.WriteErr(w, 404, "group not found")
 		return
 	}
@@ -118,7 +118,7 @@ type groupOut struct {
 }
 
 func (s *server) groupList(grants []string) ([]groupOut, error) {
-	groups, err := store.GroupFolders(s.stRoutd, 0)
+	groups, err := groups.GroupFolders(s.stRoutd, 0)
 	if err != nil {
 		return nil, err
 	}
