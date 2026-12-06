@@ -95,6 +95,20 @@ func (s *Server) webRoutesHandler(ctx context.Context, x resreg.Execution) (any,
 					p, strings.Join(shadowed, ", "), pubSlot(shadowed[0]))
 			}
 		}
+		// Slot containment, every access value: proxyd serves the longest prefix
+		// whoever owns it, so a row inside or above another group's slot
+		// changes what that group serves. Operators (empty folder) are exempt.
+		if folder != "" {
+			foreign, err := s.foreignSlotFolders(p, folder)
+			if err != nil {
+				return nil, err
+			}
+			if len(foreign) > 0 {
+				return nil, resreg.Errorf(http.StatusForbidden,
+					"path %s is inside or above the slot of %s, outside this folder's subtree: a folder may only set access inside its own slot",
+					p, strings.Join(foreign, ", "))
+			}
+		}
 		// Path-claim (proxyd/README.md): the own slot is always allowed; another
 		// prefix only if unclaimed by another folder.
 		inOwnSlot := strings.HasPrefix(p, pubSlot(folder)) ||
@@ -158,6 +172,35 @@ func (s *Server) shadowedFolders(pathPrefix, caller string) ([]string, error) {
 			continue
 		}
 		out = append(out, f)
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// foreignSlotFolders names the groups outside caller's subtree whose pub or
+// priv slot pathPrefix lies inside, or is a prefix of (proxyd's raw string
+// match). A path inside the caller's own slot is never foreign: it is the
+// longer match, so it cannot reach the enclosing group's slot.
+func (s *Server) foreignSlotFolders(pathPrefix, caller string) ([]string, error) {
+	if strings.HasPrefix(pathPrefix, pubSlot(caller)) || strings.HasPrefix(pathPrefix, privSlot(caller)) {
+		return nil, nil
+	}
+	groups := s.db.AllGroups()
+	if groups == nil {
+		return nil, resreg.Errorf(http.StatusInternalServerError,
+			"cannot read the group list, so cannot tell whose slot %s touches", pathPrefix)
+	}
+	var out []string
+	for f := range groups {
+		if f == caller || strings.HasPrefix(f, caller+"/") {
+			continue
+		}
+		for _, slot := range []string{pubSlot(f), privSlot(f)} {
+			if strings.HasPrefix(pathPrefix, slot) || strings.HasPrefix(slot, pathPrefix) {
+				out = append(out, f)
+				break
+			}
+		}
 	}
 	sort.Strings(out)
 	return out, nil
