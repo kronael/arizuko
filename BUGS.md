@@ -70,15 +70,6 @@ instances.
   `runed/vmctl.go:276-285` does.
 - **Status:** open
 
-## L1012 — a `shell:env` grant resolves the trigger user's own secret into the folder shell (2026-12-06, open)
-
-`routd/sibling_db.go:63` calls `FolderSecretsResolvedForUser(folder, userSub)`
-and the user row wins, against spec 5/33 §"Where the axis deliberately does NOT
-reach". With L431's forged sender this crosses users.
-
-- **Fix:** read `FolderSecretsResolved(folder)`.
-- **Status:** open
-
 ## L1015 — a folder named `root` gets routing authority from its name (2026-12-06, open)
 
 `router/router.go:191-193`: a source whose first segment is `root` may target
@@ -110,6 +101,17 @@ From the same review, INFERRED only:
   `SECURITY.md:150` "append only"; `inspect_identity` resolves any sub
   (`ipc/inspect.go:107-121`); `GET /v1/web_routes/owner` is L1002 item 2.
 - **Status:** open — each needs a measurement before a fix
+
+## L1018 — an agent can inject `/approve` as the person who triggered its turn (2026-12-06, open — needs sign-off)
+
+After L431's fix (`69777ce81`) `inject_message` stamps the turn's own sender
+(`routd/mcp.go`, `t.trigger`). When an operator triggered the turn, the agent
+can still inject `/approve <id>` as that operator, and `handleCommand` resolves
+the hold — so a hold does not stop an agent acting inside an operator's turn.
+
+- **Fix proposal:** injected rows never run chat commands (`handleCommand`
+  skips a row `inject_message` wrote; L431 option (a)).
+- **Status:** open — needs sign-off
 
 ## L1003 — minimization round 4: six cuts that change a recorded field, live files, an audit row or the auth vocabulary wait for sign-off (2026-12-05, open — needs sign-off)
 
@@ -1029,7 +1031,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1005`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
+- `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
+- `L1005`, `L1008`, `L1009`, `L1010`, `L1011`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
@@ -4112,38 +4115,6 @@ while the set of chats widens to unrouted ones.
   state it in `specs/5/E-routd.md`.
 - **Default if nothing is decided:** the shape stands as shipped.
 - **Status:** open — needs a decision; no test — design
-
-## L431 — `inject_message` lets an agent write a `/approve` as any sender, so a folder holding that grant can answer its own held call (2026-10-16, open — signed off 2026-12-06)
-
-`ipc/ipc.go:1918` takes `sender` from the agent and `routd/mcp.go:113-116`
-stores the row with it. A row `Sender: telegram:user/<admin>`, content
-`/approve <id>`, reaches `handleCommand` at dispatch — the one path verdicts
-still take there after `5c096b17` consumed chat verdicts at ingress — and
-`resolveHoldInto` authorizes the forged sender against the held row's folder.
-Measured on an overlay test by the review sub: `status="approved"
-reviewed_by="telegram:user/operator"`. The same sender field authorizes
-`/root`, `/gate` and `/invite`. No default grant carries `inject_message`
-(`store/seed.go` seeds none); the grant is the only control. Predates the range.
-
-**2026-12-06 isolation review:** the premise "no default grant" is wrong.
-`store/acl.go:179` `WorldGrantRows` gives `folder:<world>` `mcp:*` on
-`<world>/**`, which covers `inject_message`, and `ipc/ipc.go:1987-1990` checks
-only the caller's own folder. The forged sender also becomes the turn's
-`user_sub` (`routd/dispatch.go:849-854`), which picks the user-scoped model
-credentials (`routd/sibling_db.go:31-46`) and `shell:env` secrets (L1012).
-Owner decision 2026-12-06: option (b) — `inject_message` always uses the
-calling turn's own sender; the `sender` argument goes.
-
-- **Severity:** high where the grant is held, none where it is not — a
-  hold is the gate that stops an agent acting alone, and this reopens it
-- **Scope:** `routd/mcp.go:113-116`, `routd/steer.go` `handleCommand`
-- **Options:** (a) mark injected rows (a `Sender` the agent cannot forge, e.g.
-  the `agent:` principal, or an attribute) and have `handleCommand` skip them;
-  (b) drop the `sender` parameter from `inject_message`.
-- **Default if nothing is decided:** no change; do not grant `inject_message`
-  to a folder that also holds admin-answerable holds.
-- **Status:** open — needs sign-off; a test asserting the injected `/approve`
-  leaves the hold `held` is the pin, written with the fix
 
 ## L432 — the declared session id holds for claude only; codex and pi start fresh under it and `submit_turn` overwrites it (2026-10-16, open)
 
