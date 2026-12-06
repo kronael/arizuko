@@ -39,9 +39,9 @@ func TestReadFileRefusesSymlinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	links := map[string]string{
-		"env.md":  secret,                         // out of the root
+		"env.md":  secret,                        // out of the root
 		"peer.md": filepath.Join(victim, "v.md"), // another tenant
-		"same.md": "own.md",                       // inside the home: still a link
+		"same.md": "own.md",                      // inside the home: still a link
 	}
 	for name, target := range links {
 		if err := os.Symlink(target, filepath.Join(home, name)); err != nil {
