@@ -28,19 +28,6 @@ any folder a matching route names, at `routd/server.go:374`, `ipc/ipc.go:941`,
   subtree is refused; operator (`**`) callers unchanged.
 - **Status:** open — signed off
 
-## L1007 — `POST /v1/messages` ignores the bearer's folder claim and takes any sender (2026-12-06, open)
-
-`routd/server.go:384` discards the folder; the adapter checks (`:436`, `:451`)
-run only with a registry entry. A folder bearer with `messages:write` is the
-documented CLI path (`cmd/arizuko/token.go:118-138`).
-
-- **Input:** `{"chat_jid":"web:a","sender":"<operator sub>","content":"/root ..."}`
-  starts a turn in tenant `a`; the forged sender passes `denyNonOperator`
-  (`routd/steer.go:297`).
-- **Fix:** with a folder claim, require `ownsJID(folder, chat_jid)` and
-  `sender == sub`.
-- **Status:** open
-
 ## L1008 — `engage` claims any chat with no live engagement window (2026-12-06, open)
 
 `ipc/ipc.go:1753-1755`: `action == "engage" && currentOwner == ""` returns nil.
@@ -90,24 +77,6 @@ and the user row wins, against spec 5/33 §"Where the axis deliberately does NOT
 reach". With L431's forged sender this crosses users.
 
 - **Fix:** read `FolderSecretsResolved(folder)`.
-- **Status:** open
-
-## L1013 — `GET /v1/principals` lists every sub to a folder-bound token (2026-12-06, open)
-
-`routd/dash_reads_http.go:115` has no folder test; its siblings refuse
-folder-bound tokens at `:28`, `:57`, `:87`. It supplies the operator sub L1007
-and L431 need.
-
-- **Fix:** the same `folder != ""` refusal.
-- **Status:** open
-
-## L1014 — a pending-action verdict trusts the `reviewer` argument and ignores the caller's folder (2026-12-06, open — low)
-
-`routd/pending_actions_http.go:90-93`; reachable by a folder bearer issued with
-`pending_actions:write`.
-
-- **Fix:** reviewer is the caller's `sub`; the held row must sit in the caller's
-  folder subtree.
 - **Status:** open
 
 ## L1015 — a folder named `root` gets routing authority from its name (2026-12-06, open)
@@ -1060,7 +1029,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1005`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
+- `L1005`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1015` — isolation review 2026-12-06: cross-tenant or cross-folder gaps; fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
