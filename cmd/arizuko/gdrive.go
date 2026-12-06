@@ -56,7 +56,7 @@ func runGDriveAdd(s *store.Store, fileID, folder string, w io.Writer) error {
 	if !groupfolder.IsValidFolder(folder) {
 		return fmt.Errorf("invalid folder %q", folder)
 	}
-	if _, ok := s.GroupByFolder(folder); !ok {
+	if _, ok := store.GroupByFolder(s, folder); !ok {
 		return fmt.Errorf("group %q not found", folder)
 	}
 	if err := ingress.AddGDriveFile(s, ingress.GDriveFile{FileID: fileID, OwnerFolder: folder, TargetFolder: folder}); err != nil {

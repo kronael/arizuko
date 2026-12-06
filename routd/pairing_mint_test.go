@@ -27,7 +27,7 @@ func pairingFixture(t *testing.T, folder, match string) (*DB, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	if match != "" {
@@ -98,7 +98,7 @@ func TestPairingMint_RoutedJID(t *testing.T) {
 func TestPairingMint_ForeignJIDRefused(t *testing.T) {
 	db, sock := pairingFixture(t, "hq", "room=user/42")
 	// A second folder handles a different chat; hq holds no grant over it.
-	if err := db.PutGroupRow(core.Group{Folder: "rival"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "rival"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "room=user/99", Target: "rival"}); err != nil {
@@ -154,7 +154,7 @@ func TestPairingMint_IngressSurfacesRefused(t *testing.T) {
 // default-deny, like the other token verbs.
 func TestPairingMint_DefaultDeny(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
@@ -186,7 +186,7 @@ func TestPairingMint_DefaultDeny(t *testing.T) {
 // pairing mint and the chat/webhook mints must emit a scheme.
 func TestIssuedURLsCarrySchemeForBareWebHost(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "room=user/42", Target: "hq"}); err != nil {
@@ -250,7 +250,7 @@ func seedPairingInbound(t *testing.T, db *DB, chat, sender string) {
 
 func TestPairingMintDiscordChatBindsExplicitSender(t *testing.T) {
 	db, sock := pairingFixture(t, "hq", "room=dm/200")
-	if err := db.PutGroupRow(core.Group{Folder: "rival"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "rival"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Match: "room=dm/100", Target: "rival"}); err != nil {

@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // ttsdRecord is the seeded installed-package row every test below reads back.
@@ -41,7 +42,7 @@ var ttsdRecord = InstalledPackage{
 func packagesFixture(t *testing.T) *DB {
 	t.Helper()
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "hq"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "hq"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutInstalledPackage(ttsdRecord); err != nil {

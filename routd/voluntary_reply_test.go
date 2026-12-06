@@ -29,7 +29,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := memDB(t)
 			srv := NewServer(db, nil, nil, nil, 0, "")
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -72,7 +72,7 @@ func TestCheckTurnDeliveryDecision(t *testing.T) {
 func TestCheckTurnConcurrentReadersShareOneNudge(t *testing.T) {
 	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -155,7 +155,7 @@ func TestCheckTurnReadsSocialDelivery(t *testing.T) {
 func TestCheckTurnSocketBinding(t *testing.T) {
 	db := memDB(t)
 	srv := NewServer(db, nil, nil, nil, 0, "")
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "other", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -173,7 +173,7 @@ func TestSubmitTurnHoldsBeforeRecording(t *testing.T) {
 	db := memDB(t)
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u1", "", nil); err != nil {
@@ -224,7 +224,7 @@ func TestSubmitTurnCompletionOutcomes(t *testing.T) {
 			db := memDB(t)
 			dl := &recDeliverer{}
 			srv := NewServer(db, nil, dl, nil, 0, "")
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", tt.trigger, "", nil); err != nil {

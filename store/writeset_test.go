@@ -46,7 +46,6 @@ func TestWriteSet_RefusesASecondGuardedWrite(t *testing.T) {
 func TestWriteSet_RefusedBatchAnswersTheCallerAndWritesNothing(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	seedFolder(t, s, "acme")
 	ctx := context.Background()
 
 	notFound := errors.New("no matching grant")

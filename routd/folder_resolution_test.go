@@ -39,7 +39,7 @@ func (s *folderMessageReads) Query(ctx context.Context,
 func TestFolderForJidReadsThePendingBatchOnce(t *testing.T) {
 	db := memDB(t)
 	for _, folder := range []string{"old", "new", "direct"} {
-		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

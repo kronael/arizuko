@@ -24,7 +24,7 @@ import (
 // the row — the floor every folder is born holding.
 func seedFolder(t *testing.T, db *store.Store, folder string) {
 	t.Helper()
-	if err := db.PutGroupRow(core.Group{
+	if err := store.PutGroupRow(db, core.Group{
 		Folder: folder, AddedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed group %s: %v", folder, err)
@@ -204,7 +204,7 @@ func pairingTokensFor(t *testing.T, db *store.Store, jid string) []objstore.Item
 // group — the shape a "does the world exist" read compares against.
 func folderName(t *testing.T, db *store.Store, folder string) string {
 	t.Helper()
-	g, ok := db.GroupByFolder(folder)
+	g, ok := store.GroupByFolder(db, folder)
 	if !ok {
 		return ""
 	}

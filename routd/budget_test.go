@@ -23,7 +23,7 @@ func (s capReadFailure) Query(ctx context.Context, q objstore.Query) ([]objstore
 func TestReconcileCapsReadFailure(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
 	fake.setTeam("demo", 0, 500)
-	if err := db.SetFolderCap("demo", 500); err != nil {
+	if err := store.SetFolderCap(db.Store, "demo", 500); err != nil {
 		t.Fatal(err)
 	}
 	db.setRaw(capReadFailure{db.raw()})
@@ -56,7 +56,7 @@ func TestReconcileCaps_HonorsOperatorSetCaps(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "team")
 
 	// Exactly what `arizuko budget set folder team --daily 40` does.
-	if err := db.SetFolderCap("team", 40); err != nil {
+	if err := store.SetFolderCap(db.Store, "team", 40); err != nil {
 		t.Fatalf("SetFolderCap: %v", err)
 	}
 	if err := loop.reconcileCaps(context.Background(), "team", ""); err != nil {
@@ -67,7 +67,7 @@ func TestReconcileCaps_HonorsOperatorSetCaps(t *testing.T) {
 	}
 
 	// And `arizuko budget set user google:bob --daily 10`.
-	_ = db.PutGroupRow(core.Group{Folder: "wide"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "wide"})
 	seedUser(t, db, "google:bob", 10)
 	if err := loop.reconcileCaps(context.Background(), "wide", "google:bob"); err != nil {
 		t.Fatal(err)
@@ -81,7 +81,7 @@ func TestReconcileCaps_HonorsOperatorSetCaps(t *testing.T) {
 // own row and enforces whichever binds first.
 func TestReconcileCaps_UserAndFolderBothPushed(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "f")
-	if err := db.SetFolderCap("f", 1000); err != nil {
+	if err := store.SetFolderCap(db.Store, "f", 1000); err != nil {
 		t.Fatal(err)
 	}
 	seedUser(t, db, "google:alice", 50)
@@ -102,7 +102,7 @@ func TestReconcileCaps_UserAndFolderBothPushed(t *testing.T) {
 // A JWT-derived sender activates the per-user branch.
 func TestReconcileCaps_JWTSenderActivatesUserCap(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "f")
-	if err := db.SetFolderCap("f", 1000); err != nil {
+	if err := store.SetFolderCap(db.Store, "f", 1000); err != nil {
 		t.Fatal(err)
 	}
 	seedUser(t, db, "github:carol", 25)
@@ -120,7 +120,7 @@ func TestReconcileCaps_JWTSenderActivatesUserCap(t *testing.T) {
 // verbatim (BUGS L69).
 func TestReconcileCaps_AdapterSenderFolderOnly(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "f")
-	if err := db.SetFolderCap("f", 100); err != nil {
+	if err := store.SetFolderCap(db.Store, "f", 100); err != nil {
 		t.Fatal(err)
 	}
 
@@ -155,7 +155,7 @@ func TestUserCap_NoProfileRowIsUncapped(t *testing.T) {
 func TestReconcileCaps_DisablingCapsClearsTheGatewaysBudget(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
 	loop.costCapsEnabled = false
-	if err := db.SetFolderCap("demo", 500); err != nil {
+	if err := store.SetFolderCap(db.Store, "demo", 500); err != nil {
 		t.Fatal(err)
 	}
 	fake.setTeam("demo", 900, 500)
@@ -173,7 +173,7 @@ func TestReconcileCaps_DisablingCapsClearsTheGatewaysBudget(t *testing.T) {
 // site passes turnCallerSub(last.Sender).
 func TestReconcileCaps_UserCapDispatchParity(t *testing.T) {
 	db, loop, runner, fake := gatewayLoop(t, "demo")
-	if err := db.SetFolderCap("demo", 1000); err != nil {
+	if err := store.SetFolderCap(db.Store, "demo", 1000); err != nil {
 		t.Fatal(err)
 	}
 	seedUser(t, db, "google:dave", 30)
@@ -244,7 +244,7 @@ func TestDispatch_AttributesScheduledTaskToRoutd(t *testing.T) {
 // left anywhere in arizuko to explain why. The sibling test above covers the folder.
 func TestReconcileCaps_RemovingAUserCapClearsItAtTheGateway(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
-	if err := db.SetFolderCap("demo", 1000); err != nil {
+	if err := store.SetFolderCap(db.Store, "demo", 1000); err != nil {
 		t.Fatal(err)
 	}
 	fake.setTeam("demo", 0, 1000)
@@ -264,7 +264,7 @@ func TestReconcileCaps_RemovingAUserCapClearsItAtTheGateway(t *testing.T) {
 // a budget, so an absent row plus an absent cap is the common path and must stay inert.
 func TestReconcileCaps_AnUncappedPersonGetsNoGatewayRow(t *testing.T) {
 	db, loop, _, fake := gatewayLoop(t, "demo")
-	if err := db.SetFolderCap("demo", 1000); err != nil {
+	if err := store.SetFolderCap(db.Store, "demo", 1000); err != nil {
 		t.Fatal(err)
 	}
 	fake.setTeam("demo", 0, 1000)

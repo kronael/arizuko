@@ -5,12 +5,13 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestFeature_Auth(t *testing.T) {
 	t.Run("inbound-valid-token", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		in := routdv1.Message{ID: "auth.ok.1", ChatJID: "slack:T/C/U", Sender: "u1", Content: "x", Verb: "message"}

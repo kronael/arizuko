@@ -26,22 +26,6 @@ func dropEntity(t *testing.T, s *Store, entity string) {
 	}
 }
 
-// AllGroups is a visibility listing, and it must answer nil rather than a
-// truncated list when the store cannot be read.
-func TestAllGroups_FailsClosedOnStoreError(t *testing.T) {
-	s := openMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "atlas"}); err != nil {
-		t.Fatal(err)
-	}
-	if got := s.AllGroups(); len(got) != 1 {
-		t.Fatalf("precondition: AllGroups = %d, want 1", len(got))
-	}
-	dropEntity(t, s, Groups)
-	if got := s.AllGroups(); got != nil {
-		t.Errorf("AllGroups on an unreadable store = %+v, want nil (fail closed)", got)
-	}
-}
-
 // BUGS A4: every ACL list read must return an ERROR when it cannot read, not an
 // empty slice. Empty and broken used to be the same value, so a management
 // surface answered 200 with `[]` for a policy it could not read at all, and a

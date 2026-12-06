@@ -10,11 +10,11 @@ import (
 func TestWatchedSourcesAnswersOneObserversSubscriptions(t *testing.T) {
 	s := openEntities(t)
 	for _, pair := range [][2]string{{"root", "child"}, {"root", "other"}, {"stranger", "child"}} {
-		if err := s.AddGroupWatcher(pair[0], pair[1]); err != nil {
+		if err := AddGroupWatcher(s, pair[0], pair[1]); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got := s.WatchedSources("root")
+	got := WatchedSources(s, "root")
 	if len(got) != 2 {
 		t.Fatalf("root watches %v, want two: the read reached another observer's rows or "+
 			"missed its own", got)
@@ -22,7 +22,7 @@ func TestWatchedSourcesAnswersOneObserversSubscriptions(t *testing.T) {
 	if got[0] != "child" || got[1] != "other" {
 		t.Errorf("root watches %v, want [child other] in key order", got)
 	}
-	if only := s.WatchedSources("stranger"); len(only) != 1 || only[0] != "child" {
+	if only := WatchedSources(s, "stranger"); len(only) != 1 || only[0] != "child" {
 		t.Errorf("stranger watches %v, want [child]", only)
 	}
 }
@@ -32,17 +32,17 @@ func TestWatchedSourcesAnswersOneObserversSubscriptions(t *testing.T) {
 // exist. A refused create is that state, so it is success.
 func TestSubscribingTwiceIsNotAnError(t *testing.T) {
 	s := openEntities(t)
-	if err := s.AddGroupWatcher("root", "child"); err != nil {
+	if err := AddGroupWatcher(s, "root", "child"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddGroupWatcher("root", "child"); err != nil {
+	if err := AddGroupWatcher(s, "root", "child"); err != nil {
 		t.Fatalf("a repeated subscription errored: %v", err)
 	}
-	if got := s.WatchedSources("root"); len(got) != 1 {
+	if got := WatchedSources(s, "root"); len(got) != 1 {
 		t.Fatalf("root watches %v, want one item", got)
 	}
 	// Cancelling one that is not there is the same shape from the other side.
-	if err := s.RemoveGroupWatcher("root", "never"); err != nil {
+	if err := RemoveGroupWatcher(s, "root", "never"); err != nil {
 		t.Fatalf("cancelling an absent subscription errored: %v", err)
 	}
 }
@@ -51,10 +51,10 @@ func TestSubscribingTwiceIsNotAnError(t *testing.T) {
 // would split the key somewhere the read never puts it back together.
 func TestAWatcherCoordinateCarryingTheSeparatorIsRefused(t *testing.T) {
 	s := openEntities(t)
-	if err := s.AddGroupWatcher("root"+KeySep+"x", "child"); err == nil {
+	if err := AddGroupWatcher(s, "root"+KeySep+"x", "child"); err == nil {
 		t.Error("an observer carrying the coordinate separator was accepted")
 	}
-	if err := s.AddGroupWatcher("root", "child"+KeySep+"y"); err == nil {
+	if err := AddGroupWatcher(s, "root", "child"+KeySep+"y"); err == nil {
 		t.Error("a source carrying the coordinate separator was accepted")
 	}
 	if n := countItems(t, s, GroupWatchers, OwnerRoutd); n != 0 {

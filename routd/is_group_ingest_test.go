@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 // stated is the classification an adapter gives; a caller with none gives nil.
@@ -22,7 +23,7 @@ func stated(v bool) *bool { return &v }
 func TestCronFireLeavesTheChatClassification(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{
 		"routes": []apiv1.Route{{Match: "platform=telegram", Target: "demo"}}})
 	const jid = "telegram:group/1003805633088"
@@ -75,7 +76,7 @@ func TestCronFireLeavesTheChatClassification(t *testing.T) {
 func TestCronFireOpensAnUnclassifiedChat(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{
 		"routes": []apiv1.Route{{Match: "platform=telegram", Target: "demo"}}})
 	const jid = "telegram:group/5125571890"

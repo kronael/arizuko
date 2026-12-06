@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -88,7 +89,7 @@ func (s *server) handleMeChats(w http.ResponseWriter, r *http.Request) {
 // groups lives in routd.db (stRoutd) — split ownership
 func (s *server) handleMeXFolders(w http.ResponseWriter, r *http.Request) {
 	grants := userGroups(r)
-	groups := s.stRoutd.AllGroups()
+	groups := store.AllGroups(s.stRoutd)
 	w.Header().Set("Content-Type", "text/html")
 
 	// collect allowed folders, sorted
@@ -138,7 +139,7 @@ func (s *server) handleMeXFolders(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleMeXChats(w http.ResponseWriter, r *http.Request) {
 	grants := userGroups(r)
 	filterFolder := r.URL.Query().Get("folder")
-	groups := s.stRoutd.AllGroups()
+	groups := store.AllGroups(s.stRoutd)
 	w.Header().Set("Content-Type", "text/html")
 
 	type chatRow struct {
@@ -339,7 +340,7 @@ func (s *server) handleMeSSE(w http.ResponseWriter, r *http.Request) {
 // GET /me/chats/new
 func (s *server) handleMeNewChat(w http.ResponseWriter, r *http.Request) {
 	grants := userGroups(r)
-	groups := s.stRoutd.AllGroups()
+	groups := store.AllGroups(s.stRoutd)
 
 	meShellOpen(w, r)
 	_, _ = fmt.Fprint(w, `<div style="padding:1rem;max-width:480px">
@@ -394,7 +395,7 @@ func (s *server) handleMeFolder(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
-	if _, ok := s.stRoutd.GroupByFolder(folder); !ok {
+	if _, ok := store.GroupByFolder(s.stRoutd, folder); !ok {
 		http.NotFound(w, r)
 		return
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 // TestRESTWebRouteParity: PUT create → GET list → DELETE all run the shared
@@ -25,7 +26,7 @@ import (
 func TestRESTWebRouteParity(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "hq"})
-	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 
 	// PUT create: own-slot public route → 200 {ok:true} + row under hq.
 	r := doJSON(t, h, "PUT", "/v1/web_routes", "", webRouteReq{Folder: "hq", Path: "/pub/hq/app", Access: "public"})
@@ -75,8 +76,8 @@ func TestRESTWebRouteParity(t *testing.T) {
 // delete is bound to its own folder (no tier-0 widening).
 func TestRESTWebRouteScopedManage(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "world/eng"})
-	_ = db.PutGroupRow(core.Group{Folder: "world/eng"})
-	_ = db.PutGroupRow(core.Group{Folder: "world/ops"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/eng"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "world/ops"})
 
 	// own folder: allowed, row lands under world/eng.
 	if r := doJSON(t, h, "PUT", "/v1/web_routes", "", webRouteReq{Folder: "world/eng", Path: "/pub/world/eng/app", Access: "public"}); r.Code != 200 {
@@ -110,7 +111,7 @@ func TestRESTWebRouteScopedManage(t *testing.T) {
 // the genuine operator path (the `arizuko` CLI + service tokens carry no folder).
 func TestRESTWebRouteRootDeletesAny(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:op", scope: []string{"routes:write"}, folder: ""})
-	_ = db.PutGroupRow(core.Group{Folder: "other"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/other/x", Access: "public", Folder: "other"})
 
 	if r := doJSON(t, h, "DELETE", "/v1/web_routes", "", webRouteReq{Path: "/pub/other/x"}); r.Code != 200 {
@@ -128,8 +129,8 @@ func TestRESTWebRouteRootDeletesAny(t *testing.T) {
 // TestRESTWebRouteScopedListNoLeak, which proves the same for list.
 func TestRESTWebRouteTier0TenantNoCrossDelete(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "hq"})
-	_ = db.PutGroupRow(core.Group{Folder: "hq"})
-	_ = db.PutGroupRow(core.Group{Folder: "other"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "other"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/other/x", Access: "public", Folder: "other"})
 
 	if r := doJSON(t, h, "DELETE", "/v1/web_routes", "", webRouteReq{Path: "/pub/other/x"}); r.Code == 200 {
@@ -148,8 +149,8 @@ func TestRESTWebRouteTier0TenantNoCrossDelete(t *testing.T) {
 // "own-only, 200" from "all, 200".
 func TestRESTWebRouteScopedListNoLeak(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read:own_group"}, folder: "alice"})
-	_ = db.PutGroupRow(core.Group{Folder: "alice"})
-	_ = db.PutGroupRow(core.Group{Folder: "bob"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/alice/a", Access: "public", Folder: "alice"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/pub/bob/b", Access: "public", Folder: "bob"})
 
@@ -171,7 +172,7 @@ func TestRESTWebRouteScopedListNoLeak(t *testing.T) {
 // to its owning folder (or "" when unclaimed).
 func TestRESTWebRouteOwnerLookup(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:read:own_group"}, folder: "hq"})
-	_ = db.PutGroupRow(core.Group{Folder: "hq"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "hq"})
 	putWebRoute(t, db, WebRouteRow{PathPrefix: "/shared", Access: "public", Folder: "hq"})
 
 	r := doJSON(t, h, "GET", "/v1/web_routes/owner?path_prefix=/shared", "", nil)
@@ -209,7 +210,7 @@ func TestRESTWebRouteRedirectShadowRefused(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u",
 		scope: []string{"routes:write:own_group", "routes:read:own_group"}, folder: "atlas"})
 	for _, f := range []string{"atlas", "coach", "eval"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 
 	r := doJSON(t, h, "PUT", "/v1/web_routes", "", webRouteReq{

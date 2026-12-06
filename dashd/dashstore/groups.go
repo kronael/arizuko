@@ -22,7 +22,7 @@ var (
 
 // GroupExists reports whether a folder already has a group row.
 func (s *Store) GroupExists(folder string) (bool, error) {
-	folders, err := s.st().GroupFolders(0)
+	folders, err := store.GroupFolders(s.st(), 0)
 	if err != nil {
 		return false, err
 	}

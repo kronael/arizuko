@@ -20,7 +20,7 @@ import (
 
 func TestTurnControlRetriesManagerCrash(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	runDB, err := runed.OpenMem()
@@ -71,7 +71,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 	for _, sender := range []string{"user", core.ScheduledSender} {
 		t.Run(sender, func(t *testing.T) {
 			db, loop, _ := recLoop(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
@@ -129,7 +129,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 	for _, exclusion := range []string{"terminal", "reply", "error", "success", "stop", "deadline", "silent"} {
 		t.Run(exclusion, func(t *testing.T) {
 			db, loop, _ := recLoop(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			now := time.Now().UTC()
@@ -186,7 +186,7 @@ func TestTurnControlExecutionFailureFacts(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db, loop, _ := recLoop(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)

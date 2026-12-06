@@ -20,6 +20,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -34,7 +35,7 @@ func deadLetterFixture(t *testing.T) (*DB, map[string]core.Message) {
 	t.Helper()
 	db := memDB(t)
 	for _, f := range []string{"hq", "hq/support", "rival"} {
-		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -290,7 +291,7 @@ func TestDeadLettersFolderScopeIsNotWidenedByLikeMetacharacters(t *testing.T) {
 	// and proves nothing.
 	folders := []string{"a_b", "a_b/one", "aXb", "aXb/two", "A_B", "A_B/three"}
 	for i, f := range folders {
-		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 		if err := feeds.PutOutbound(context.Background(), db.Store, core.Message{

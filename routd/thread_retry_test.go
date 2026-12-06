@@ -89,7 +89,7 @@ func TestThreadReplyRetryPreservesPlacement(t *testing.T) {
 			db := memDB(t)
 			dl := &recDeliverer{canThread: true}
 			srv := NewServer(db, nil, dl, nil, 0, "")
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=discord", Target: "demo"}})

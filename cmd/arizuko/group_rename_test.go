@@ -937,7 +937,7 @@ func TestGroupRenameLegacyLocalFeedsAndRouting(t *testing.T) {
 	if bare != "sloth" {
 		t.Fatalf("bare folder: %q", bare)
 	}
-	if group, ok := db.GroupByFolder(bare); !ok || group.Folder != "sloth" {
+	if group, ok := store.GroupByFolder(db, bare); !ok || group.Folder != "sloth" {
 		t.Fatalf("renamed direct folder absent: %#v %v", group, ok)
 	}
 	for _, jid := range []string{"local:main", "local:sloth"} {
@@ -1168,7 +1168,7 @@ func TestGroupRenameACLExactCoordinateMatchers(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), "coordinate ACL matcher") {
 					t.Fatalf("non-exact coordinate matcher accepted or wrong refusal: %v", err)
 				}
-				if _, ok := db.GroupByFolder("main"); !ok {
+				if _, ok := store.GroupByFolder(db, "main"); !ok {
 					t.Fatal("preflight changed group")
 				}
 				return

@@ -11,18 +11,19 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/resreg/resregtest"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestGroupDetailReadForDashboard(t *testing.T) {
 	db := memDB(t)
 	const folder = "team/child"
-	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetGroupOpen(folder, false); err != nil {
+	if err := store.SetGroupOpen(db.Store, folder, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetGroupObserveWindow(folder, 12, 400); err != nil {
+	if err := store.SetGroupObserveWindow(db.Store, folder, 12, 400); err != nil {
 		t.Fatal(err)
 	}
 	h := NewServer(db, nil, nil, nil, 0, "").Handler()
@@ -31,7 +32,7 @@ func TestGroupDetailReadForDashboard(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &g) != nil || g.Folder != folder || g.Open || g.ObserveWindowMessages != 12 || g.ObserveWindowChars != 400 {
 		t.Fatalf("dashboard group detail = %d %s", w.Code, w.Body.String())
 	}
-	if err := db.PutGroupRow(core.Group{Folder: "flat"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "flat"}); err != nil {
 		t.Fatal(err)
 	}
 	if !resregtest.AssertDocumentedResponse(t, "routd", h.(*http.ServeMux), httptest.NewRequest(http.MethodGet, "/v1/groups/flat", nil)) {
@@ -42,7 +43,7 @@ func TestGroupDetailReadForDashboard(t *testing.T) {
 func TestGroupDetailScopedRESTAndMCP(t *testing.T) {
 	db := memDB(t)
 	for _, folder := range []string{"team/child", "other"} {
-		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -92,7 +93,7 @@ func TestGroupDetailMetadata(t *testing.T) {
 func TestGroupHarnessUpdateScope(t *testing.T) {
 	db := memDB(t)
 	for _, folder := range []string{"team/child", "other"} {
-		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

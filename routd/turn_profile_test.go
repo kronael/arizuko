@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 // profileStore records every store call of a phase: reads per entity, and per
@@ -131,7 +132,7 @@ func TestTurnStoreProfile(t *testing.T) {
 	srv := NewServer(db, loop, &fakeDeliverer{platformID: "p1"}, nil, DefaultEngagementTTL, "https://example.test")
 	loop.BindServer(srv)
 	runner.srv = srv
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})

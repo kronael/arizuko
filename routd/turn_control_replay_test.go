@@ -18,7 +18,7 @@ import (
 func deferredFixture(t *testing.T) (*DB, *Loop, *recRunner, TurnContext, time.Time) {
 	t.Helper()
 	db, loop, runner := recLoop(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
@@ -234,7 +234,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 
 func TestTurnControlExecutionTransport(t *testing.T) {
 	db, loop, _ := recLoop(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)

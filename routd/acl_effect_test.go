@@ -20,7 +20,7 @@ func aclDelegator(t *testing.T) (*DB, string) {
 	t.Helper()
 	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	if err := addACLRow(db, core.ACLRow{

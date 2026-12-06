@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -31,7 +32,7 @@ func TestServeTurnMCP_RevokeAppliesToNextCallInSameTurn(t *testing.T) {
 	const jid = "slack:team/channel/c1"
 	// PutGroup binds the folder to role:member (the 5/33-paths-roles messaging floor), which
 	// is what makes reply visible — magnitude is role membership, not depth.
-	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})

@@ -436,7 +436,7 @@ func cmdGroup(args []string) {
 	switch action {
 	case "list":
 		need(args, 2, 2, "arizuko group [-i instance] list")
-		for _, g := range s.AllGroups() {
+		for _, g := range store.AllGroups(s) {
 			fmt.Println(g.Folder)
 		}
 
@@ -469,7 +469,7 @@ func cmdGroup(args []string) {
 		if err := s.SeedDefaultTasks(folder, folder); err != nil {
 			slog.Warn("failed to seed default tasks", "folder", folder, "err", err)
 		}
-		if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+		if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 			die("Failed: add group: %v", err)
 		}
 		auditCLI(s, "group add", []string{jid, folder})

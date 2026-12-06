@@ -75,7 +75,7 @@ func parseBudgetSet(args []string) (scope, target string, daily int, err error) 
 func runBudgetSet(s *routd.DB, scope, target string, daily int, w io.Writer) error {
 	switch scope {
 	case "folder":
-		if err := s.SetFolderCap(target, daily); err != nil {
+		if err := store.SetFolderCap(s.Store, target, daily); err != nil {
 			return err
 		}
 	case "user":
@@ -98,7 +98,7 @@ func runBudgetShow(s *routd.DB, scope, target string, w io.Writer) error {
 	var err error
 	switch scope {
 	case "folder":
-		cap, err = s.FolderCap(target)
+		cap, err = store.FolderCap(s.Store, target)
 	case "user":
 		cap, err = s.UserCap(target)
 	default:

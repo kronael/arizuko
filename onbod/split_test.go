@@ -258,7 +258,7 @@ func TestWorldInviteIssuerNarrowedBeforeCreation(t *testing.T) {
 	if n := redemptionCount(t, db, "github:bob"); n != 1 {
 		t.Fatalf("redemptions = %d", n)
 	}
-	if _, ok := db.GroupByFolder("acme/bob"); ok {
+	if _, ok := store.GroupByFolder(db, "acme/bob"); ok {
 		t.Fatal("world created")
 	}
 }

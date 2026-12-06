@@ -17,7 +17,7 @@ func TestPutGroupRowSeedsTheMemberEdge(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
 
-	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
+	if err := PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if n := edgesTo(t, s.Obj(), "folder:acme", RoleMember); n != 1 {
@@ -26,7 +26,7 @@ func TestPutGroupRowSeedsTheMemberEdge(t *testing.T) {
 
 	// Idempotent: the upsert path runs the same seed and must not fail or
 	// duplicate.
-	if err := s.PutGroupRow(core.Group{Folder: "acme", Product: "container"}); err != nil {
+	if err := PutGroupRow(s, core.Group{Folder: "acme", Product: "container"}); err != nil {
 		t.Fatalf("second PutGroupRow: %v", err)
 	}
 	if n := edgesTo(t, s.Obj(), "folder:acme", RoleMember); n != 1 {
@@ -54,7 +54,7 @@ func TestSeedMemberRoleCarriesTheCreationItBelongsTo(t *testing.T) {
 	if n := edgesTo(t, s.Obj(), "folder:world", RoleMember); n != 1 {
 		t.Fatalf("rows = %d, want 1", n)
 	}
-	if _, ok := s.GroupByFolder("world"); !ok {
+	if _, ok := GroupByFolder(s, "world"); !ok {
 		t.Fatal("the groups row did not land with the edge it implies")
 	}
 

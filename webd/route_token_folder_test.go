@@ -23,7 +23,7 @@ import (
 func TestChatToken_SuffixedJIDServesTheMintedFolder(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
 	for _, f := range []string{"a", "a/b"} {
-		if err := st.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
+		if err := store.PutGroupRow(st, core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -7,13 +7,14 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
 func TestFeature_AgentDispatch(t *testing.T) {
 	t.Run("spawn-persisted", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
@@ -28,13 +29,13 @@ func TestFeature_AgentDispatch(t *testing.T) {
 
 	t.Run("model-override", func(t *testing.T) {
 		s := testutils.NewRoutdStore(t)
-		if err := s.PutGroupRow(core.Group{Folder: "corp/eng"}); err != nil {
+		if err := store.PutGroupRow(s, core.Group{Folder: "corp/eng"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetGroupSettings("corp/eng", map[string]json.RawMessage{"harness": []byte(`{"backend":"claude","model":"claude-haiku"}`)}); err != nil {
+		if err := store.SetGroupSettings(s, "corp/eng", map[string]json.RawMessage{"harness": []byte(`{"backend":"claude","model":"claude-haiku"}`)}); err != nil {
 			t.Fatal(err)
 		}
-		g, ok := s.GroupByFolder("corp/eng")
+		g, ok := store.GroupByFolder(s, "corp/eng")
 		if !ok || string(g.Harness) != `{"backend":"claude","model":"claude-haiku"}` {
 			t.Fatalf("group model = %q (ok=%v), want claude-haiku", g.Harness, ok)
 		}
@@ -57,13 +58,13 @@ func TestFeature_AgentDispatch(t *testing.T) {
 
 	t.Run("observe-window", func(t *testing.T) {
 		s := testutils.NewRoutdStore(t)
-		if err := s.PutGroupRow(core.Group{Folder: "w"}); err != nil {
+		if err := store.PutGroupRow(s, core.Group{Folder: "w"}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetGroupObserveWindow("w", 5, 200); err != nil {
+		if err := store.SetGroupObserveWindow(s, "w", 5, 200); err != nil {
 			t.Fatal(err)
 		}
-		if m, c, err := s.GroupObserveWindow("w"); err != nil || m != 5 || c != 200 {
+		if m, c, err := store.GroupObserveWindow(s, "w"); err != nil || m != 5 || c != 200 {
 			t.Fatalf("window = %d,%d, %v; want 5,200", m, c, err)
 		}
 	})

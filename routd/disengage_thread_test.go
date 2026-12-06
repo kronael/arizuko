@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -61,7 +62,7 @@ func TestDisengagedThreadDoesNotInheritRootEngagement(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			db, loop := targetLoop(t)
 			const jid = "slack:T/C"
-			if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 				t.Fatal(err)
 			}
 			if route == "observe" {

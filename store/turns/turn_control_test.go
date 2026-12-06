@@ -170,13 +170,13 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	if _, exists := TurnContextOf(s, tc.TurnID); exists {
 		t.Fatal("partial save")
 	}
-	if err := s.DeleteGroupRow("demo"); err != nil {
+	if err := store.DeleteGroupRow(s, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := SavePendingTurn(ctx, s, tc, ""); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	prior := store.MsgStamp(core.TS(now.Add(time.Minute)), "later")
@@ -237,13 +237,13 @@ func TestControlledProviderFailureGuards(t *testing.T) {
 	if err := SetTurnState(s, tc.TurnID, store.TurnRunning); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteGroupRow(tc.Folder); err != nil {
+	if err := store.DeleteGroupRow(s, tc.Folder); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &before, &after); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: tc.Folder}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: tc.Folder}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := RecordControlledProviderFailure(ctx, s, tc, &before, &after); err != nil || !ok {
@@ -290,13 +290,13 @@ func TestControlledFinishGuards(t *testing.T) {
 	if ok, err := FinishControlledTurn(ctx, s, wrong, &before, &after); err != nil || ok {
 		t.Fatalf("state guard: %v %v", ok, err)
 	}
-	if err := s.DeleteGroupRow(tc.Folder); err != nil {
+	if err := store.DeleteGroupRow(s, tc.Folder); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := FinishControlledTurn(ctx, s, tc, &before, &after); err != nil || ok {
 		t.Fatalf("group guard: %v %v", ok, err)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: tc.Folder}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: tc.Folder}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := FinishControlledTurn(ctx, s, tc, &before, &after); err != nil || !ok {
@@ -446,7 +446,7 @@ func TestDeferredTurnSavedInputsAndAtomicRefusal(t *testing.T) {
 		}
 	})
 	s := store.NewOver(handle)
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -536,7 +536,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc, PriorCursor: store.MsgStamp(core.TS(now), "wrong")}); err != nil || ok {
 		t.Fatalf("cursor guard: %v %v", ok, err)
 	}
-	if err := s.DeleteGroupRow("demo"); err != nil {
+	if err := store.DeleteGroupRow(s, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc}); err != nil || ok {
@@ -547,7 +547,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	if current.State != store.TurnRunning || cursor != "" {
 		t.Fatalf("partial write: %+v cursor=%q", current, cursor)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := DeferTurn(ctx, s, DeferredTurn{Turn: tc}); err != nil || !ok {
@@ -559,7 +559,7 @@ func TestDeferredTurnRejectsChangedCursorAndMissingGroup(t *testing.T) {
 	if ok, err := ClaimDeferredTurn(ctx, s, stale, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim attempt guard: %v %v", ok, err)
 	}
-	if err := s.DeleteGroupRow("demo"); err != nil {
+	if err := store.DeleteGroupRow(s, "demo"); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {

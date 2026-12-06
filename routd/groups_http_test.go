@@ -18,7 +18,7 @@ import (
 func TestGroupsList_RESTScopedMCPUnscoped(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"acme", "acme/eng", "other", "other/x"} {
-		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -59,7 +59,7 @@ func TestGroupsList_RESTScopedMCPUnscoped(t *testing.T) {
 
 func TestGroupSettingsAtomicAndAudited(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "team"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "team"}); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, nil, nil, 0, "https://x.test")

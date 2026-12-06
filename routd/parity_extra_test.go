@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -21,7 +22,7 @@ import (
 // TestObserveWindow_FirstRouteWins).
 func TestObserveWindow_FirstRouteWins(t *testing.T) {
 	db, l := targetLoop(t)
-	_ = db.PutGroupRow(core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
 	if _, err := db.PutRouteRow(core.Route{Seq: 0, Match: "room=a", Target: "grp", ObserveWindowMessages: 5, ObserveWindowChars: 100}); err != nil {
 		t.Fatal(err)
 	}
@@ -58,8 +59,8 @@ func TestObserveWindow_GroupWindow(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			db, l := targetLoop(t)
 			l.observeMessages, l.observeChars = 20, 1000
-			_ = db.PutGroupRow(core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
-			if err := db.SetGroupObserveWindow("grp", c.groupMsgs, c.groupChars); err != nil {
+			_ = store.PutGroupRow(db.Store, core.Group{Folder: "grp", AddedAt: time.Now().UTC()})
+			if err := store.SetGroupObserveWindow(db.Store, "grp", c.groupMsgs, c.groupChars); err != nil {
 				t.Fatalf("set the group window: %v", err)
 			}
 			if c.route != nil {
@@ -97,7 +98,7 @@ func TestStartup_ReFeedsRunningTurns(t *testing.T) {
 		return nil
 	})
 
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	// Two chats with running turns; one with a terminal turn (must NOT re-feed).

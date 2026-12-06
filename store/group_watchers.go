@@ -30,20 +30,9 @@ func watcherKey(observer, source string) (objstore.Key, error) {
 	return RoutdKey("group watcher", "observer,source", observer, source)
 }
 
-// watcherCoord splits a sort key back into (observer, source). A key that does
-// not split is a LOUD fault: it names an item nobody wrote.
-func watcherCoord(sortKey string) (observer, source string, err error) {
-	observer, source, ok := strings.Cut(sortKey, KeySep)
-	if !ok {
-		return "", "", fmt.Errorf("group watcher %q does not split into (observer, source)",
-			sortKey)
-	}
-	return observer, source, nil
-}
-
 // AddGroupWatcher subscribes observer to source's inbound messages as ambient
 // context (ROUTING.md). Asking twice is asking for the same state.
-func (s *Store) AddGroupWatcher(observer, source string) error {
+func AddGroupWatcher(s *Store, observer, source string) error {
 	key, err := watcherKey(observer, source)
 	if err != nil {
 		return err
@@ -61,7 +50,7 @@ func (s *Store) AddGroupWatcher(observer, source string) error {
 
 // RemoveGroupWatcher cancels the subscription. Cancelling one that is not there
 // is not an error.
-func (s *Store) RemoveGroupWatcher(observer, source string) error {
+func RemoveGroupWatcher(s *Store, observer, source string) error {
 	key, err := watcherKey(observer, source)
 	if err != nil {
 		return err
@@ -76,15 +65,15 @@ func (s *Store) RemoveGroupWatcher(observer, source string) error {
 
 // WatchedSources answers the source folders observer is subscribed to, which
 // the prompt build splices into its ambient window as a second `messages` read.
-func (s *Store) WatchedSources(observer string) []string {
-	sources, err := s.watchedSources(context.Background(), observer)
+func WatchedSources(s *Store, observer string) []string {
+	sources, err := watchedSources(context.Background(), s, observer)
 	if err != nil {
 		return nil
 	}
 	return sources
 }
 
-func (s *Store) watchedSources(ctx context.Context, observer string) ([]string, error) {
+func watchedSources(ctx context.Context, s *Store, observer string) ([]string, error) {
 	if observer == "" || strings.Contains(observer, KeySep) {
 		return nil, fmt.Errorf("observer %q is not half a group-watcher coordinate", observer)
 	}
@@ -97,7 +86,7 @@ func (s *Store) watchedSources(ctx context.Context, observer string) ([]string, 
 	}
 	out := make([]string, 0, len(items))
 	for _, it := range items {
-		_, source, cerr := watcherCoord(it.Key.Sort)
+		_, source, cerr := WatcherCoord(it.Key.Sort)
 		if cerr != nil {
 			return nil, cerr
 		}

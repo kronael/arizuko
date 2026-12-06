@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 )
 
 // aclRowParams returns the params of the single non-seed row at scope.
@@ -46,7 +47,7 @@ func grantWithOption(t *testing.T, db *DB, principal, action, scope, params stri
 func TestACLMCP_AddWritesParams(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl", "remove_acl")
 	grantWithOption(t, db, "folder:root", "mcp:fetch_history", "root/**", "")
@@ -87,7 +88,7 @@ func TestACLMCP_AddWritesParams(t *testing.T) {
 func TestACLMCP_DelegateJudgesTheShapedRow(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	// The add_acl tool over the whole `world` subtree, so the FIRST gate passes
 	// and the refusal below can only come from auth.Delegate.
@@ -148,7 +149,7 @@ func TestGrantACLTx_NarrowedTreeScopeIsNotOperator(t *testing.T) {
 func TestACLMCP_AddRefusesUnreadableParams(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl")
 	grantWithOption(t, db, "folder:root", "mcp:fetch_history", "root/**", "")

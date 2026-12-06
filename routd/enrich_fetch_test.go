@@ -146,21 +146,21 @@ func TestDownloadFile_A4xxIsPermanentAnd5xxTransient(t *testing.T) {
 func attachmentRoutd(t *testing.T) (*DB, *Server, *stubRunner, string) {
 	t.Helper()
 	db := memDB(t)
-	groups := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(groups, "demo"), 0o755); err != nil {
+	groupsDir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(groupsDir, "demo"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	runner := &stubRunner{t: t}
-	loop := NewLoop(db, runner, LoopConfig{GroupsDir: groups,
+	loop := NewLoop(db, runner, LoopConfig{GroupsDir: groupsDir,
 		Media: mediaConfig{Enabled: true, MaxBytes: 1 << 20}})
 	loop.StopQueue()
 	srv := NewServer(db, loop, nil, nil, DefaultEngagementTTL, "https://example.test")
 	runner.srv = srv
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doJSON(t, srv.Handler(), "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{{Seq: 0, Match: "platform=telegram", Target: "demo"}}})
-	return db, srv, runner, groups
+	return db, srv, runner, groupsDir
 }
 
 func pdf(url string) apiv1.Attachment {
@@ -203,7 +203,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 		_, _ = w.Write([]byte("%PDF"))
 	}))
 	defer files.Close()
-	db, srv, runner, groups := attachmentRoutd(t)
+	db, srv, runner, groupsDir := attachmentRoutd(t)
 	cover := apiv1.Attachment{URL: files.URL + "/files/cover", Mime: "image/png", Filename: "cover.png"}
 	sendAttachments(t, srv, []apiv1.Attachment{cover, pdf(files.URL + "/files/abc")}, time.Now())
 	cursorBefore := db.GetAgentCursor("telegram:group/1")
@@ -239,7 +239,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 	if n := requests.Load(); n != 2 {
 		t.Errorf("file requests = %d, want 2", n)
 	}
-	media, _ := filepath.Glob(filepath.Join(groups, "demo", "media", "*", "*"))
+	media, _ := filepath.Glob(filepath.Join(groupsDir, "demo", "media", "*", "*"))
 	if len(media) != 2 || filepath.Base(media[0]) != "cover.png" || filepath.Base(media[1]) != "zmena.pdf" {
 		t.Errorf("media files = %v, want cover.png and zmena.pdf", media)
 	}

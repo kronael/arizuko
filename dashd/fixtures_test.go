@@ -88,7 +88,7 @@ func seedAdmin(t *testing.T, h objstore.Store, principal, scope string) {
 // the row — the floor every folder is born holding.
 func seedFolder(t *testing.T, h objstore.Store, folder string) {
 	t.Helper()
-	if err := store.NewOver(h).PutGroupRow(core.Group{
+	if err := store.PutGroupRow(store.NewOver(h), core.Group{
 		Folder: folder, AddedAt: time.Now().UTC(),
 	}); err != nil {
 		t.Fatalf("seed group %s: %v", folder, err)
@@ -192,7 +192,7 @@ func countRouteTokens(t *testing.T, h objstore.Store, folder string, match func(
 // hasFolder reports whether one group exists.
 func hasFolder(t *testing.T, h objstore.Store, folder string) bool {
 	t.Helper()
-	_, ok := store.NewOver(h).GroupByFolder(folder)
+	_, ok := store.GroupByFolder(store.NewOver(h), folder)
 	return ok
 }
 

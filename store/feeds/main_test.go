@@ -14,7 +14,7 @@ func TestMain(m *testing.M) { dyntest.Main(m) }
 func openTurnEntities(t *testing.T) *store.Store {
 	t.Helper()
 	s := storetest.OpenMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	return s

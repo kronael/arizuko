@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 	"github.com/kronael/arizuko/theme"
 )
@@ -50,7 +51,7 @@ func answeringDash(t *testing.T) (*dash, *routd.DB) {
 func TestStatus_AnsweringSectionSeparatesFaultFromConfiguration(t *testing.T) {
 	d, db := answeringDash(t)
 	for _, f := range []string{"rhias/nemo", "demo"} {
-		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -100,7 +101,7 @@ func TestVerdictClassesHaveAThemeRule(t *testing.T) {
 // other fact no surface reported, and an expired turn must colour the banner.
 func TestStatus_AnsweringSectionCountsExpiredTurns(t *testing.T) {
 	d, db := answeringDash(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	for id, state := range map[string]string{
@@ -136,7 +137,7 @@ func TestStatus_AnsweringSectionCountsExpiredTurns(t *testing.T) {
 // belongs to no folder. A folder admin has a claim to neither.
 func TestStatus_AnsweringSectionIsOperatorOnly(t *testing.T) {
 	d, db := answeringDash(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	seedRoutdMessage(t, db.Obj(), core.Message{ID: "h1", ChatJID: "telegram:user/7",

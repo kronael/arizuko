@@ -13,7 +13,7 @@ import (
 
 func worldFolder(t *testing.T, d *DB, folder string) {
 	t.Helper()
-	if err := d.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := store.PutGroupRow(d.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatalf("create %s: %v", folder, err)
 	}
 	if err := addMembership(d, "folder:"+folder, store.RoleMember, "test"); err != nil {

@@ -46,7 +46,7 @@ func archiveTestStore(t *testing.T) *store.Store {
 func TestExportSnapshot_MatchesChecksum(t *testing.T) {
 	st := archiveTestStore(t)
 	ctx := context.Background()
-	if err := st.PutGroupRow(core.Group{Folder: "atlas", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(st, core.Group{Folder: "atlas", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	manifest, checksum, snapshotAt, err := resreg.ExportSnapshot(ctx, resreg.On(st.Obj()), resreg.SubsystemRoutd)

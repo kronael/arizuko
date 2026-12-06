@@ -15,7 +15,7 @@ func TestFeature_DashdAdminPlane(t *testing.T) {
 	// Route create persists and is visible in the route table.
 	t.Run("routes-crud", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "world/sub"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "world/sub"}); err != nil {
 			t.Fatal(err)
 		}
 		tok := f.authd.mintService(t, "service:dashd", "routes:write")
@@ -42,7 +42,7 @@ func TestFeature_DashdAdminPlane(t *testing.T) {
 	// Route create without routes:write → 403.
 	t.Run("routes-crud-requires-scope", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "world/sub"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "world/sub"}); err != nil {
 			t.Fatal(err)
 		}
 		weak := f.authd.mintService(t, "service:rogue", "chats:read")

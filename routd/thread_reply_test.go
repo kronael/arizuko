@@ -41,7 +41,7 @@ func TestReplyThreadsOnTrigger(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
 	_ = db.SetChatIsGroup(jid, true)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "root-1")
@@ -63,7 +63,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	jid := "discord:g1/ch-1"
 	_ = db.SetChatIsGroup(jid, true)
 	for _, folder := range []string{"demo", "child"} {
-		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -85,7 +85,7 @@ func TestReplyThreadRootSuppressed(t *testing.T) {
 	}
 
 	// Preference off beats the group-chat default.
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	bFalse := false
@@ -135,7 +135,7 @@ func TestMcpDeliverReplyThreadsSendDoesNot(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
 	_ = db.SetChatIsGroup(jid, true)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "1700000111.000100")
@@ -164,7 +164,7 @@ func TestReplyStartsThreadSetsTopic(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "discord:g1/ch-1"
 	_ = db.SetChatIsGroup(jid, true)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "root-1")
@@ -190,7 +190,7 @@ func TestReplyThreadPrefOffKeepsThreadID(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
 	_ = db.SetChatIsGroup(jid, true)
-	if err := db.PutGroupRow(core.Group{Folder: "atlas"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
 	atlFalse := false
@@ -268,7 +268,7 @@ func TestDocumentThreadsOnTopic(t *testing.T) {
 	dl := &recDeliverer{}
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	jid := "slack:T/channel/C1"
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "th-9", jid, "u1", "", nil); err != nil {
@@ -290,7 +290,7 @@ func TestDocumentThreadsOnTrigger(t *testing.T) {
 	if err := db.SetChatIsGroup(jid, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	threadTurn(t, db, "t1", "demo", jid, "root-1")

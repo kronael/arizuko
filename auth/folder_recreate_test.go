@@ -18,15 +18,15 @@ import (
 // the test cannot pass by agreeing with a hand-written ACL query.
 func TestRecreatedFolder_InheritsNoGrant(t *testing.T) {
 	s := openMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: "acme/eng", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "acme/eng", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup child: %v", err)
 	}
 	// A sibling whose name starts with the same characters: the purge must not
 	// widen onto it, or a green result would only prove the table was emptied.
-	if err := s.PutGroupRow(core.Group{Folder: "acmecorp", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "acmecorp", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup sibling: %v", err)
 	}
 	addRow(t, s, "google:oldadmin", "*", "acme/**", "allow")
@@ -51,7 +51,7 @@ func TestRecreatedFolder_InheritsNoGrant(t *testing.T) {
 	}
 
 	// A different tenant takes the path.
-	if err := s.PutGroupRow(core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("re-create: %v", err)
 	}
 	if auth.Authorize(s, old, "interact", "acme/inbox", nil) {
@@ -74,7 +74,7 @@ func TestRecreatedFolder_InheritsNoGrant(t *testing.T) {
 // FolderPrincipal into whatever parents it names.
 func TestRecreatedFolder_InheritsNoMembership(t *testing.T) {
 	s := openMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
 	if err := s.PutMembership(auth.FolderPrincipal("acme"), "role:privileged", "test"); err != nil {
@@ -90,7 +90,7 @@ func TestRecreatedFolder_InheritsNoMembership(t *testing.T) {
 	if _, _, err := folders.DeleteGroup(s, "acme"); err != nil {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "acme", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("re-create: %v", err)
 	}
 	if auth.Authorize(s, route, "interact", "elsewhere", nil) {

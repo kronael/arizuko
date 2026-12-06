@@ -67,7 +67,7 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 	t.Cleanup(func() { s.Close() })
 
 	h := &fullMCPHarness{S: s, Folder: folder}
-	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -112,8 +112,8 @@ func newFullMCPHarness(t *testing.T, folder string) *fullMCPHarness {
 			return out, nil
 		},
 		RevokeInvite:       s.RevokeInviteByRef,
-		AddGroupWatcher:    s.AddGroupWatcher,
-		RemoveGroupWatcher: s.RemoveGroupWatcher,
+		AddGroupWatcher:    func(observer, source string) error { return store.AddGroupWatcher(s, observer, source) },
+		RemoveGroupWatcher: func(observer, source string) error { return store.RemoveGroupWatcher(s, observer, source) },
 	}
 
 	db := ipc.StoreFns{
@@ -340,7 +340,7 @@ func TestMCP_GroupObservation(t *testing.T) {
 
 	t.Run("observe_group", func(t *testing.T) {
 		h.call(t, "observe_group", map[string]any{"source": "world/other"})
-		got := h.S.WatchedSources("hq")
+		got := store.WatchedSources(h.S, "hq")
 		if len(got) != 1 || got[0] != "world/other" {
 			t.Fatalf("WatchedSources = %+v", got)
 		}
@@ -348,8 +348,8 @@ func TestMCP_GroupObservation(t *testing.T) {
 
 	t.Run("unobserve_group", func(t *testing.T) {
 		h.call(t, "unobserve_group", map[string]any{"source": "world/other"})
-		if len(h.S.WatchedSources("hq")) != 0 {
-			t.Fatalf("watcher still present: %+v", h.S.WatchedSources("hq"))
+		if len(store.WatchedSources(h.S, "hq")) != 0 {
+			t.Fatalf("watcher still present: %+v", store.WatchedSources(h.S, "hq"))
 		}
 	})
 }

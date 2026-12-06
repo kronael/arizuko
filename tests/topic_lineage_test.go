@@ -53,7 +53,7 @@ func newMCPHarness(t *testing.T, folder string) *mcpHarness {
 	h := &mcpHarness{S: s, Folder: folder, Tmp: tmp}
 
 	// Per-group ambient writes need a real row.
-	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,9 +62,11 @@ func newMCPHarness(t *testing.T, folder string) *mcpHarness {
 			h.ForkCalls = append(h.ForkCalls, forkCall{f, parent, child, force})
 			return s.ForkTopic(f, parent, child, core.NewSessionID(), force)
 		},
-		SetGroupOpen:          s.SetGroupOpen,
-		SetGroupObserveWindow: s.SetGroupObserveWindow,
-		GroupObserveWindow:    s.GroupObserveWindow,
+		SetGroupOpen: func(folder string, open bool) error { return store.SetGroupOpen(s, folder, open) },
+		SetGroupObserveWindow: func(folder string, msgs, chars int) error {
+			return store.SetGroupObserveWindow(s, folder, msgs, chars)
+		},
+		GroupObserveWindow: func(folder string) (int, int, error) { return store.GroupObserveWindow(s, folder) },
 	}
 	db := ipc.StoreFns{
 		PutMessage:          func(m core.Message) error { return messages.PutMessage(s, m) },
@@ -192,7 +194,7 @@ func TestSetObserveWindow_MCP_PersistsAndPreservesOmitted(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("set_observe_window: %+v", res.Content)
 	}
-	m, c, err := h.S.GroupObserveWindow("world/sub")
+	m, c, err := store.GroupObserveWindow(h.S, "world/sub")
 	if err != nil || m != 5 || c != 200 {
 		t.Errorf("after set: m=%d c=%d, %v; want 5,200", m, c, err)
 	}
@@ -201,7 +203,7 @@ func TestSetObserveWindow_MCP_PersistsAndPreservesOmitted(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("set_observe_window chars-only: %+v", res.Content)
 	}
-	m, c, err = h.S.GroupObserveWindow("world/sub")
+	m, c, err = store.GroupObserveWindow(h.S, "world/sub")
 	if err != nil || m != 5 || c != 400 {
 		t.Errorf("after partial: m=%d c=%d, %v; want 5,400", m, c, err)
 	}
@@ -221,7 +223,7 @@ func TestSetGroupOpen_MCP_FlipsAndContains(t *testing.T) {
 	}
 
 	// A folder outside the grant scope (an unrelated world) is denied.
-	if err := h.S.PutGroupRow(core.Group{Folder: "world/other", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(h.S, core.Group{Folder: "world/other", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res = h.call(t, "set_group_open", map[string]any{"open": false, "folder": "world/other"})
@@ -242,7 +244,7 @@ func TestSetGroupOpen_MCP_FlipsAndContains(t *testing.T) {
 func TestSetGroupOpen_MCP_CrossFolder_DescendantAllowed(t *testing.T) {
 	h := newMCPHarness(t, "world/parent") // tier 1
 	// Create a descendant row so SetGroupOpen has something to update.
-	if err := h.S.PutGroupRow(core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(h.S, core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res := h.call(t, "set_group_open", map[string]any{
@@ -266,7 +268,7 @@ func TestSetGroupOpen_MCP_CrossFolder_DescendantAllowed(t *testing.T) {
 // route exists for parent→descendant only.
 func TestSetGroupOpen_MCP_CrossFolder_OutsideSubtreeDenied(t *testing.T) {
 	h := newMCPHarness(t, "world/a") // tier 1
-	if err := h.S.PutGroupRow(core.Group{Folder: "world/b", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(h.S, core.Group{Folder: "world/b", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res := h.call(t, "set_group_open", map[string]any{
@@ -289,7 +291,7 @@ func TestSetGroupOpen_MCP_CrossFolder_OutsideSubtreeDenied(t *testing.T) {
 // window via the optional `folder` arg.
 func TestSetObserveWindow_MCP_CrossFolder_DescendantAllowed(t *testing.T) {
 	h := newMCPHarness(t, "world/parent")
-	if err := h.S.PutGroupRow(core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(h.S, core.Group{Folder: "world/parent/child", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	res := h.call(t, "set_observe_window", map[string]any{
@@ -300,12 +302,12 @@ func TestSetObserveWindow_MCP_CrossFolder_DescendantAllowed(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("parent → descendant: %+v", res.Content)
 	}
-	m, c, err := h.S.GroupObserveWindow("world/parent/child")
+	m, c, err := store.GroupObserveWindow(h.S, "world/parent/child")
 	if err != nil || m != 7 || c != 300 {
 		t.Errorf("descendant window m=%d c=%d, %v; want 7,300", m, c, err)
 	}
 	// Caller's own window should be untouched (still -1, -1).
-	mSelf, cSelf, err := h.S.GroupObserveWindow("world/parent")
+	mSelf, cSelf, err := store.GroupObserveWindow(h.S, "world/parent")
 	if err != nil || mSelf != -1 || cSelf != -1 {
 		t.Errorf("caller's own window leaked: m=%d c=%d, %v", mSelf, cSelf, err)
 	}

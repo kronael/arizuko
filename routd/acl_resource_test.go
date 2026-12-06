@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 )
 
 // serveACLMCP stands up the agent socket for folder + the acl resreg seam. Authz
@@ -81,7 +82,7 @@ func operatorMembershipExists(_ *testing.T, db *DB, child string) bool {
 func TestACLMCP_AddListRemove(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"root", "root/team"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	grantMCPTools(t, db, "root", "add_acl", "remove_acl", "list_acl")
 	// 5/33-paths-roles: folder:root was DELEGATED "mcp:fetch_history" over its subtree WITH the grant option,
@@ -127,7 +128,7 @@ func TestACLMCP_AddListRemove(t *testing.T) {
 // TestACLAddOperatorEndpoint on the REST twin.
 func TestACLMCP_OperatorGrantDeniedViaAgent(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "root"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "root"})
 	grantMCPTools(t, db, "root", "add_acl")
 	sock := serveACLMCP(t, db, "root", "folder:root")
 
@@ -149,7 +150,7 @@ func TestACLMCP_OperatorGrantDeniedViaAgent(t *testing.T) {
 func TestACLMCP_ContainmentDenied(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b", "other", "other/x"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	// Delegate folder:world/a the add_acl tool over the `world` subtree. That scope
 	// is exactly the caller's authority: the tool's `scope` arg must fall inside it.
@@ -204,7 +205,7 @@ func TestACLMCP_ContainmentDenied(t *testing.T) {
 // guard for the class of bug d452d6ef fixed.
 func TestACLMCP_RootElevationGrantsOperatorRole(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "root"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "root"})
 	sock := serveACLMCPElevated(t, db, "root")
 
 	if _, e := callToolOverSock(t, sock, "add_acl", map[string]any{
@@ -220,7 +221,7 @@ func TestACLMCP_RootElevationGrantsOperatorRole(t *testing.T) {
 func TestACLMCP_NonRootCanWriteADenyRow(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"world", "world/a", "world/b"} {
-		_ = db.PutGroupRow(core.Group{Folder: f})
+		_ = store.PutGroupRow(db.Store, core.Group{Folder: f})
 	}
 	if err := addACLRow(db, core.ACLRow{
 		Principal: "folder:world/a", Action: "mcp:add_acl", Scope: "world/**",

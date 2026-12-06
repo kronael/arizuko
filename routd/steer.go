@@ -240,7 +240,7 @@ func (l *Loop) handleCommand(chatJID string, msg core.Message, folder string) bo
 // "containers" until the substrate stopped having any (BUGS `L389`).
 func (l *Loop) cmdPing(chatJID, folder string) {
 	sessID, _ := l.db.GetSession(folder, "")
-	nGroups := len(l.db.AllGroups())
+	nGroups := len(store.AllGroups(l.db.Store))
 	active := l.q.ActiveCount()
 	sess := "none"
 	if sessID != "" {
@@ -317,7 +317,7 @@ func (l *Loop) cmdStatus(chatJID, folder, sender string) {
 	if l.srv != nil && l.srv.reg != nil {
 		nChannels = len(l.srv.reg.All())
 	}
-	nGroups := len(l.db.AllGroups())
+	nGroups := len(store.AllGroups(l.db.Store))
 	active := l.q.ActiveCount()
 	errored := l.db.CountErroredChats()
 	tasks := l.db.CountActiveTasks()

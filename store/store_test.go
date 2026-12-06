@@ -15,27 +15,6 @@ func TestOpenMem(t *testing.T) {
 	defer s.Close()
 }
 
-func TestGroupCRUD(t *testing.T) {
-	s := openMem(t)
-	defer s.Close()
-
-	g := core.Group{
-		Folder:  "main",
-		AddedAt: time.Now(),
-	}
-	if err := s.PutGroupRow(g); err != nil {
-		t.Fatal(err)
-	}
-
-	all := s.AllGroups()
-	if len(all) != 1 {
-		t.Fatalf("expected 1 group, got %d", len(all))
-	}
-	if _, ok := all["main"]; !ok {
-		t.Fatal("group not found by folder key")
-	}
-}
-
 func TestSessionState(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()

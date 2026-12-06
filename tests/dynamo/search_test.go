@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 func searched(t *testing.T, d *routd.DB, query, scope string) []apiv1.FoundMessage {
@@ -33,7 +34,7 @@ func TestSearchRunsOverDynamo(t *testing.T) {
 	rdb := routd.OpenOver(routdHandle(t))
 	defer rdb.Close() //nolint:errcheck // the test is ending
 	for _, folder := range []string{"acme/eng", "other"} {
-		if err := rdb.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(rdb.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -80,7 +81,7 @@ func TestSearchRunsOverDynamo(t *testing.T) {
 func TestASearchReadsTheEndpoint(t *testing.T) {
 	h := routdHandle(t)
 	writer := routd.OpenOver(h)
-	if err := writer.PutGroupRow(core.Group{Folder: "acme/eng"}); err != nil {
+	if err := store.PutGroupRow(writer.Store, core.Group{Folder: "acme/eng"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()

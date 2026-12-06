@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -35,7 +36,7 @@ func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
 	rr := &replyRunner{srv: NewServer(db, nil, dl, nil, 0, ""), t: t}
 	loop := NewLoop(db, rr, LoopConfig{})
 	t.Cleanup(loop.StopQueue)
-	_ = db.PutGroupRow(core.Group{Folder: "a/b"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "a/b"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "a/b?observe"}})
 
 	m := apiv1.Message{ID: "sched-t@1", ChatJID: "a/b", ForwardedFrom: nemoChat,
@@ -62,7 +63,7 @@ func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
 // starts no turn: the routing the scheduled fire no longer goes through.
 func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
-	_ = db.PutGroupRow(core.Group{Folder: "a/b"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "a/b"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "a/b?observe"}})
 	m := apiv1.Message{ID: "sched-t@1", ChatJID: nemoChat, Sender: core.ScheduledSender, Content: "Run /nemo skill"}
 	if err := db.PutMessage(buildMessageRow(m, time.Now().UTC(), "message")); err != nil {
@@ -81,7 +82,7 @@ func TestScheduledPromptInObserveChatStartsNoTurn(t *testing.T) {
 func TestTurnDeliveredLooksInTheReturnChat(t *testing.T) {
 	db := memDB(t)
 	srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
-	if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "a/b"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t-1", "a/b", "", "a/b", core.ScheduledSender, nemoChat, nil); err != nil {
@@ -114,7 +115,7 @@ func TestTurnDeliveredCountsDiscordThreadReply(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			db := memDB(t)
 			srv := NewServer(db, nil, &recDeliverer{}, nil, 0, "")
-			if err := db.PutGroupRow(core.Group{Folder: "a/b"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "a/b"}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := turns.OpenTurnContext(db.Store, "t-1", "a/b", "th1", parent, "u1", "", nil); err != nil {

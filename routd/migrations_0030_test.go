@@ -22,7 +22,7 @@ import (
 func TestNewGroupIsBornWithTheFloor(t *testing.T) {
 	db := memDB(t)
 
-	if err := db.PutGroupRow(core.Group{Folder: "fresh"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "fresh"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	held := auth.EffectiveActions(store.NewOver(db.Obj()), auth.Caller{Principal: "folder:fresh"})

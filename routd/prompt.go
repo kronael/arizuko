@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"gopkg.in/yaml.v3"
 )
@@ -198,7 +199,7 @@ func renderAutocalls(ctx autocallCtx) string {
 func (l *Loop) observeWindow(folder string) (int, int) {
 	maxN := l.observeMessages
 	maxC := l.observeChars
-	gn, gc, err := l.db.GroupObserveWindow(folder)
+	gn, gc, err := store.GroupObserveWindow(l.db.Store, folder)
 	if err != nil {
 		slog.Error("observe window: the group's stored window is unreadable; using the instance defaults",
 			"folder", folder, "err", err)

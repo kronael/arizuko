@@ -160,7 +160,7 @@ func TestGroupHarnessDashboard(t *testing.T) {
 		return w
 	}
 	stored := func() core.Group {
-		g, _ := s.GroupByFolder("team")
+		g, _ := store.GroupByFolder(s, "team")
 		return g
 	}
 	audits := func() int { return len(auditRowsFor(t, db, "group.settings")) }
@@ -181,7 +181,7 @@ func TestGroupHarnessDashboard(t *testing.T) {
 
 	// A stored document prefills the three fields and clears the control.
 	const document = `{"backend":"codex","model":"future-model","effort":"high","options":{"future_key":[1,true]}}`
-	if err := s.AsUser("alice").SetGroupSettings("team", map[string]json.RawMessage{"harness": json.RawMessage(document), "future_setting": json.RawMessage(`7`)}); err != nil {
+	if err := store.SetGroupSettings(s.AsUser("alice"), "team", map[string]json.RawMessage{"harness": json.RawMessage(document), "future_setting": json.RawMessage(`7`)}); err != nil {
 		t.Fatal(err)
 	}
 	html = page()

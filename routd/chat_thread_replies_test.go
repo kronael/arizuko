@@ -13,7 +13,7 @@ import (
 
 func TestChatThreadRepliesAreIndependentWithinFolder(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.WriteEntities(context.Background(), nil, objstore.Write{Op: objstore.Merge, Entity: store.Groups, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"thread_replies":0}`}}); err != nil {

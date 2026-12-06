@@ -23,7 +23,7 @@ func openTurnEntities(t *testing.T) *store.Store {
 func openTurnRaw(t *testing.T) (*store.Store, objstore.Store) {
 	t.Helper()
 	s, raw := storetest.OpenRaw(t)
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	return s, raw

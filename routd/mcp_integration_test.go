@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -48,7 +49,7 @@ func (s *Server) replyForTest(t *testing.T, turnID, jid, text string) {
 func TestServeTurnMCP_ReplyOverSocket(t *testing.T) {
 	db := memDB(t)
 	// PutGroup binds demo to role:member (5/33-paths-roles messaging floor) so reply is visible.
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	// The reply tool's authorizeJID requires the chat to resolve to the folder,
@@ -156,7 +157,7 @@ func callToolOverSock(t *testing.T, sock, name string, args map[string]any) (map
 // real socket, then sweeps the row it left behind and compares the two keys.
 func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
@@ -218,7 +219,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 
 func TestMCPFirstFailureKeepsThreadAndDue(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})

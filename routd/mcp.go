@@ -159,11 +159,13 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			}
 			return nil
 		},
-		SetGroupOpen:          s.db.SetGroupOpen,
-		SetGroupObserveWindow: s.db.SetGroupObserveWindow,
-		GroupObserveWindow:    s.db.GroupObserveWindow,
-		AddGroupWatcher:       s.db.AddGroupWatcher,
-		RemoveGroupWatcher:    s.db.RemoveGroupWatcher,
+		SetGroupOpen: func(folder string, open bool) error { return store.SetGroupOpen(s.db.Store, folder, open) },
+		SetGroupObserveWindow: func(folder string, msgs, chars int) error {
+			return store.SetGroupObserveWindow(s.db.Store, folder, msgs, chars)
+		},
+		GroupObserveWindow: func(folder string) (int, int, error) { return store.GroupObserveWindow(s.db.Store, folder) },
+		AddGroupWatcher:    func(observer, source string) error { return store.AddGroupWatcher(s.db.Store, observer, source) },
+		RemoveGroupWatcher: func(observer, source string) error { return store.RemoveGroupWatcher(s.db.Store, observer, source) },
 		InjectMessage: func(jid, content, sender, senderName string) (string, error) {
 			id := "in-" + randHex(8)
 			err := s.putAgentMessage(t, core.Message{
@@ -261,7 +263,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 	// g.Config, and a registration carries none, so an upsert would wipe the
 	// operator's Mounts (BUGS L656). Re-registering adds the route only.
 	if !existed {
-		if err := s.db.PutGroupRow(g); err != nil {
+		if err := store.PutGroupRow(s.db.Store, g); err != nil {
 			return err
 		}
 	}
@@ -271,7 +273,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 			// A rollback that ALSO fails leaves the orphan this rollback exists
 			// to prevent, and the next register sees existed==true; the caller
 			// gets both facts (BUGS L343).
-			if rerr := s.db.DeleteGroupRow(g.Folder); rerr != nil {
+			if rerr := store.DeleteGroupRow(s.db.Store, g.Folder); rerr != nil {
 				return fmt.Errorf("add route for %s: %w; the group row is still there: %w",
 					g.Folder, err, rerr)
 			}

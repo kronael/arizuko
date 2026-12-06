@@ -44,7 +44,7 @@ func newProgressTurn(t *testing.T, dl *recDeliverer, returnTo string) (*DB, *Ser
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, dl, nil, 0, "")
@@ -536,7 +536,7 @@ func TestProgress_DispatchEndsTheLineByOutcome(t *testing.T) {
 
 func TestProgress_RecoveredTurnEditsItsRowWhenItCompletes(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	before := &recDeliverer{}

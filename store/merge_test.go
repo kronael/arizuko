@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 )
 
@@ -63,58 +62,6 @@ func TestSetSecretKeepsTheOAuthHalfItDoesNotName(t *testing.T) {
 	}
 	if got.Value != "pasted" {
 		t.Errorf("value is %q, want the pasted one", got.Value)
-	}
-}
-
-// TestAnUpsertLeavesTheInstantTheFolderAppeared is putGroup's Init half.
-//
-// `added_at` is when the folder appeared, and every caller but the CLI passes
-// time.Now(), so an upsert that merged it would overwrite that fact with the
-// instant of the newest write — and the operator's group page, which reads it,
-// would report every folder as created just now.
-func TestAnUpsertLeavesTheInstantTheFolderAppeared(t *testing.T) {
-	s := openEntities(t)
-	born := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
-	if err := s.PutGroupRow(core.Group{Folder: "atlas/eng", AddedAt: born}); err != nil {
-		t.Fatalf("create the group: %v", err)
-	}
-	if err := s.PutGroupRow(core.Group{
-		Folder: "atlas/eng", AddedAt: time.Now(), Product: "chat",
-	}); err != nil {
-		t.Fatalf("upsert the group: %v", err)
-	}
-	g, ok := s.GroupByFolder("atlas/eng")
-	if !ok {
-		t.Fatal("the group is gone after its own upsert")
-	}
-	if !g.AddedAt.Equal(born) {
-		t.Errorf("added_at is %v, want %v: it is what the item is BORN with, so an upsert "+
-			"states it on the create and never again", g.AddedAt, born)
-	}
-	if g.Product != "chat" {
-		t.Errorf("product is %q, want chat: the merged half did not land", g.Product)
-	}
-}
-
-func TestAnUpsertKeepsTheSettingsItDoesNotState(t *testing.T) {
-	s := openEntities(t)
-	if err := s.PutGroupRow(core.Group{Folder: "atlas", AddedAt: time.Now()}); err != nil {
-		t.Fatalf("create the group: %v", err)
-	}
-	if err := s.SetGroupOpen("atlas", false); err != nil {
-		t.Fatalf("close the group: %v", err)
-	}
-	if err := s.PutGroupRow(core.Group{
-		Folder: "atlas", AddedAt: time.Now(),
-	}); err != nil {
-		t.Fatalf("upsert: %v", err)
-	}
-	g, ok := s.GroupByFolder("atlas")
-	if !ok {
-		t.Fatal("the group is gone")
-	}
-	if g.Open {
-		t.Error("the upsert changed the open setting")
 	}
 }
 

@@ -35,7 +35,7 @@ func (s failingWrites) GuardedBatch(context.Context, []objstore.Check, []objstor
 
 func TestProviderRefusalWriteErrorChangesNothing(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "g"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "g"}); err != nil {
 		t.Fatal(err)
 	}
 	broken := store.NewOver(failingWrites{s.Obj()})
@@ -79,7 +79,7 @@ func (s *refusalBeforeRetire) GuardedBatch(ctx context.Context, checks []objstor
 
 func TestDeleteFolderRetriesRefusalAndKeepsCompletedTurn(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "g"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "g"}); err != nil {
 		t.Fatal(err)
 	}
 	admission := &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MsgStamp(core.NowTS(), "saved-span")}
@@ -128,7 +128,7 @@ func (s *deleteBeforeRefusal) GuardedBatch(ctx context.Context, checks []objstor
 
 func TestDeleteFolderDefeatsInFlightRefusal(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "g"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "g"}); err != nil {
 		t.Fatal(err)
 	}
 	admission := &turns.TurnAdmission{AttemptID: "attempt", InputLast: store.MsgStamp(core.NowTS(), "saved-span")}
@@ -181,7 +181,7 @@ func TestAdmissionRequiresGroupDuringRebindAndProbe(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := storetest.OpenMem(t)
-			if err := s.PutGroupRow(core.Group{Folder: "g"}); err != nil {
+			if err := store.PutGroupRow(s, core.Group{Folder: "g"}); err != nil {
 				t.Fatal(err)
 			}
 			if tc.rebind {

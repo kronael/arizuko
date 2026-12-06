@@ -97,7 +97,7 @@ func seedAuthDB(t *testing.T, storeDir string, key *auth.SigningKey) {
 // a /chat or /hook URL against.
 func TestTokenLandsInRoutdDB(t *testing.T) {
 	s := routdStore(t)
-	if err := s.PutGroupRow(core.Group{Folder: "main", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "main", AddedAt: time.Now()}); err != nil {
 		t.Fatalf("seed group: %v", err)
 	}
 	tokenIssue(s, []string{"chat", "main"})

@@ -56,7 +56,7 @@ func cmdSend(args []string) {
 	st := mustOpen(store.OwnerRoutd)
 	defer func() { _ = st.Close() }()
 
-	if _, ok := st.GroupByFolder(folder); !ok {
+	if _, ok := store.GroupByFolder(st, folder); !ok {
 		die("Failed: group %q not found in instance %q", folder, instance)
 	}
 	if chatToken == "" {

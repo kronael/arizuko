@@ -119,7 +119,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed the orphan grant: %v", err)
 	}
-	if _, ok := s.GroupByFolder("ghost"); ok {
+	if _, ok := store.GroupByFolder(s, "ghost"); ok {
 		t.Fatal("a groups row exists; this test checks nothing")
 	}
 	if pre, _ := s.ListACL("alice@x"); len(pre) == 0 {
@@ -182,7 +182,7 @@ func TestDeleteGroupRefusesAnEmptyFolder(t *testing.T) {
 func TestDeleteGroupRetiresOnlyHeldSubtree(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, folder := range []string{"a", "a/child", "ab"} {
-		if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}

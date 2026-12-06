@@ -63,7 +63,7 @@ func SeedDefaultGroup(ctx context.Context, d objstore.Store, product string) err
 		return err
 	}
 	s := store.NewOver(d)
-	if err := s.PutGroupRow(core.Group{
+	if err := store.PutGroupRow(s, core.Group{
 		Folder: DefaultFolder, AddedAt: time.Now(), Product: product,
 	}); err != nil {
 		return fmt.Errorf("seed the %s group: %w", DefaultFolder, err)

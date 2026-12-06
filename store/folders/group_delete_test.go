@@ -25,7 +25,7 @@ import (
 func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
 	s := storetest.OpenMem(t)
 	for _, f := range []string{"doomed", "keeper", "doomed/kid"} {
-		if err := s.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
+		if err := store.PutGroupRow(s, core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -36,7 +36,7 @@ func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
 		{"keeper", "keeper"},     // neither end is inside the subtree
 	}
 	for _, pair := range subs {
-		if err := s.AddGroupWatcher(pair[0], pair[1]); err != nil {
+		if err := store.AddGroupWatcher(s, pair[0], pair[1]); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,14 +45,14 @@ func TestAGroupDeleteTakesTheSubscriptionsAtBothEnds(t *testing.T) {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
 
-	if got := s.WatchedSources("doomed"); len(got) != 0 {
+	if got := store.WatchedSources(s, "doomed"); len(got) != 0 {
 		t.Errorf("the deleted folder still watches %v; the next tenant of that path reads "+
 			"another folder's messages as ambient context", got)
 	}
-	if got := s.WatchedSources("doomed/kid"); len(got) != 0 {
+	if got := store.WatchedSources(s, "doomed/kid"); len(got) != 0 {
 		t.Errorf("a child of the deleted folder still watches %v", got)
 	}
-	watched := s.WatchedSources("keeper")
+	watched := store.WatchedSources(s, "keeper")
 	if len(watched) != 1 || watched[0] != "keeper" {
 		t.Errorf("keeper watches %v, want [keeper]: the subscription naming the deleted "+
 			"folder as its SOURCE survived, so its messages reach whoever takes that path — "+
@@ -75,10 +75,10 @@ func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	if err := s.PutGroupRow(core.Group{Folder: "doomed", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "doomed", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: "keeper", AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "keeper", AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.PutRouteRow(core.Route{Seq: 0, Match: "room=x", Target: "doomed"}); err != nil {
@@ -101,7 +101,7 @@ func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
 		t.Fatalf("DeleteGroup: %v", err)
 	}
 
-	if _, ok := s.GroupByFolder("doomed"); ok {
+	if _, ok := store.GroupByFolder(s, "doomed"); ok {
 		t.Error("the groups row survived its own delete")
 	}
 	for _, c := range []struct {
@@ -118,7 +118,7 @@ func TestDeleteGroup_CascadesEveryPointerAtomically(t *testing.T) {
 	}
 	// A sibling folder must not be touched: the purge keys on the exact
 	// folder, and `doomed` is a prefix of nothing here by accident.
-	if _, ok := s.GroupByFolder("keeper"); !ok {
+	if _, ok := store.GroupByFolder(s, "keeper"); !ok {
 		t.Error("keeper's group row went with doomed's")
 	}
 	if kept := routesTo(t, s, "keeper"); kept != 1 {
@@ -141,13 +141,13 @@ func TestResolveAllowlistAncestry(t *testing.T) {
 		t.Fatalf("SeedRoutdFloor: %v", err)
 	}
 
-	if err := s.AddNetworkRule("acme", "github.com", "test"); err != nil {
+	if err := store.AddNetworkRule(s, "acme", "github.com", "test"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if err := s.AddNetworkRule("acme/eng", "npmjs.org", "test"); err != nil {
+	if err := store.AddNetworkRule(s, "acme/eng", "npmjs.org", "test"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if err := s.AddNetworkRule("acme/eng/sre", "pagerduty.com", "test"); err != nil {
+	if err := store.AddNetworkRule(s, "acme/eng/sre", "pagerduty.com", "test"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
 
@@ -174,7 +174,7 @@ func TestResolveAllowlistAncestry(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		got, err := s.ResolveAllowlist(tc.folder)
+		got, err := store.ResolveAllowlist(s, tc.folder)
 		if err != nil {
 			t.Fatalf("Resolve(%q): %v", tc.folder, err)
 		}
@@ -209,7 +209,7 @@ func TestDeferredTurnRetirementFencesLateWrites(t *testing.T) {
 	if ok, err := turns.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {
 		t.Fatalf("claim after deletion: %v %v", ok, err)
 	}
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := turns.ClaimDeferredTurn(ctx, s, saved, "new", tc.NextAttemptAt); err != nil || ok {

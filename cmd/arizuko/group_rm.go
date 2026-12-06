@@ -58,7 +58,7 @@ func runGroupRm(
 	client *runedv1.Client, folder string, force bool, out io.Writer,
 ) error {
 	subtree := []string{folder}
-	for _, group := range s.AllGroups() {
+	for _, group := range store.AllGroups(s) {
 		if group.Folder != folder && groupfolder.Contains(folder, group.Folder) {
 			subtree = append(subtree, group.Folder)
 		}

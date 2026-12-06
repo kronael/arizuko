@@ -40,7 +40,7 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 		requireSeparatorRefusal(t, s.PutMembership("folder:"+bad, RoleMember, "test"))
 	})
 	t.Run("network_rules", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.AddNetworkRule(bad, "example.com", "test"))
+		requireSeparatorRefusal(t, AddNetworkRule(s, bad, "example.com", "test"))
 	})
 	t.Run("routes", func(t *testing.T) {
 		_, err := s.PutRouteRow(core.Route{Seq: 0, Target: bad, Match: "*"})

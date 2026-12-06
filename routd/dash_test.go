@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -81,7 +82,7 @@ func TestDashboardGateIsOperatorOnlyWhenArmed(t *testing.T) {
 func TestOverviewCountsRoutdsOwnState(t *testing.T) {
 	s, db, h := dashSrv(t)
 	for _, f := range []string{"acme", "acme/support"} {
-		if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -191,7 +192,7 @@ func TestDashboardServesTheControlsItTookOver(t *testing.T) {
 // redirect to a page that looks unchanged for no stated reason.
 func TestRetryClearsErroredRowsAndReportsAnEmptyRetry(t *testing.T) {
 	_, db, h := dashSrv(t)
-	if err := db.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	m := core.Message{ID: "m1", ChatJID: "tg:1", Sender: "u", Content: "x",

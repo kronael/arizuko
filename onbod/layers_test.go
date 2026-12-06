@@ -60,7 +60,7 @@ func TestWorldWriteRejectsMovedScope(t *testing.T) {
 	if err := writeWorld(db, "world", "bob", "user:bob", version); !errors.Is(err, objstore.ErrScopeMoved) {
 		t.Fatalf("write with stale version: %v", err)
 	}
-	if _, ok := db.GroupByFolder("world"); ok {
+	if _, ok := store.GroupByFolder(db, "world"); ok {
 		t.Fatal("world written with stale proof")
 	}
 }

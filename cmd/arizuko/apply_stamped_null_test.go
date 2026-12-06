@@ -115,7 +115,7 @@ func TestApplyStillStampsAFieldWithNoWriteHook(t *testing.T) {
 		t.Fatalf("apply: %v", err)
 	}
 
-	g, ok := st.GroupByFolder("acme")
+	g, ok := store.GroupByFolder(st, "acme")
 	if !ok {
 		t.Fatal("the applied group has no item")
 	}

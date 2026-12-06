@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -109,7 +110,7 @@ func TestEngagedRoute_TheWorkerFiresOnlyWhileEngaged(t *testing.T) {
 	}{{"engaged", true, 1}, {"unengaged", false, 0}} {
 		t.Run(c.name, func(t *testing.T) {
 			db := memDB(t)
-			if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, engagedCIRoutes(t))
@@ -142,7 +143,7 @@ func TestEngagedRoute_TheWorkerFiresOnlyWhileEngaged(t *testing.T) {
 // turn is owed an answer.
 func TestEngagedRoute_TheCITurnOfAMixedBatchIsNotAddressed(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, engagedCIRoutes(t))

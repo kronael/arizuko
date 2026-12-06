@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -54,7 +55,7 @@ func TestTurnMethodsCannotMutateForeignExistingContext(t *testing.T) {
 		t.Run(method, func(t *testing.T) {
 			db := memDB(t)
 			for _, folder := range []string{"demo", "other"} {
-				if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+				if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)
 				}
 			}

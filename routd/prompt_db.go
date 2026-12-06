@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -44,7 +45,7 @@ func (d *DB) FlushSysMsgs(folder string) string {
 // ALL (BUGS L54);
 // store owns that filter.
 func (d *DB) ObservedSince(folder, cursor string, maxMsgs, maxChars int) []core.Message {
-	msgs, err := feeds.ObservedSince(context.Background(), d.Store, folder, cursor, maxMsgs, maxChars, d.WatchedSources(folder))
+	msgs, err := feeds.ObservedSince(context.Background(), d.Store, folder, cursor, maxMsgs, maxChars, store.WatchedSources(d.Store, folder))
 	if err != nil {
 		slog.Error("ambient window", "folder", folder, "err", err)
 		return nil

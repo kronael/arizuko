@@ -110,10 +110,10 @@ func seedGroup(t *testing.T, st *store.Store, folder, name string) core.Group {
 	t.Helper()
 	_ = name
 	g := core.Group{Folder: folder, AddedAt: time.Now()}
-	if err := st.PutGroupRow(g); err != nil {
+	if err := store.PutGroupRow(st, g); err != nil {
 		t.Fatalf("PutGroup: %v", err)
 	}
-	got, _ := st.GroupByFolder(folder)
+	got, _ := store.GroupByFolder(st, folder)
 	return got
 }
 

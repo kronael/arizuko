@@ -902,7 +902,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 			}
 		}
 	}
-	harness, agentValue, containerCfg, err := l.db.GroupConfig(folder)
+	harness, agentValue, containerCfg, err := store.GroupConfig(l.db.Store, folder)
 	if err != nil {
 		return runedv1.RunOutcome{}, err
 	}
@@ -912,7 +912,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 			Error: fmt.Sprintf("group %q agent %s: %v", folder, agentValue, err)}, nil
 	}
 
-	allowlist, _ := l.db.ResolveAllowlist(folder)
+	allowlist, _ := store.ResolveAllowlist(l.db.Store, folder)
 
 	secrets := l.db.EnvProfileSecrets(string(caller))
 

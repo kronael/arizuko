@@ -89,7 +89,7 @@ func TestFeature_ForkContinuity(t *testing.T) {
 	t.Run("fork-with-parent-session-resumes-a-restamped-copy", func(t *testing.T) {
 		groupsDir := t.TempDir()
 		f := bootFederation(t, func(lc *routd.LoopConfig) { lc.GroupsDir = groupsDir })
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {
@@ -169,7 +169,7 @@ func TestFeature_ForkContinuity(t *testing.T) {
 	t.Run("fork-without-parent-session-keeps-the-observed-window", func(t *testing.T) {
 		groupsDir := t.TempDir()
 		f := bootFederation(t, func(lc *routd.LoopConfig) { lc.GroupsDir = groupsDir })
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := f.routdDB.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {

@@ -236,7 +236,7 @@ func TestServerWiresDelivererViaRegistry(t *testing.T) {
 		t.Fatalf("register status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	turns.OpenTurnContext(db.Store, "t1", "demo", "", "slack:T1/C/U", "u1", "", nil)

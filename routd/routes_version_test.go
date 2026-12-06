@@ -46,7 +46,7 @@ func TestRoutesRejectConcurrentReassignment(t *testing.T) {
 			for _, point := range points {
 				t.Run(surface+"/"+action+"/"+point, func(t *testing.T) {
 					db := memDB(t)
-					if err := db.PutGroupRow(core.Group{Folder: "alice"}); err != nil {
+					if err := store.PutGroupRow(db.Store, core.Group{Folder: "alice"}); err != nil {
 						t.Fatal(err)
 					}
 					id, err := db.PutRouteRow(core.Route{Seq: 1, Match: "platform=slack", Target: "alice"})

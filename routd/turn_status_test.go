@@ -31,7 +31,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 		jid, progress := tc.jid, tc.progress
 		t.Run(jid+"/"+map[bool]string{false: "first-failure", true: "progress-to-failure"}[progress], func(t *testing.T) {
 			db := memDB(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			dl := &recDeliverer{}

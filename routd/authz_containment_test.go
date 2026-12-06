@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -86,7 +87,7 @@ type webRouteReq struct {
 func TestRESTCostRead(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"cost:read:own_group"}, folder: "alice"})
 	for _, folder := range []string{"alice", "bob"} {
-		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -122,8 +123,8 @@ func TestRESTCostRead(t *testing.T) {
 // violation now surfaces the handler's 400 (was the old REST's 403).
 func TestRESTWebRoutePutContainment(t *testing.T) {
 	db, h := authSrv(t, fakeVerifier{sub: "user:u", scope: []string{"routes:write:own_group"}, folder: "alice"})
-	_ = db.PutGroupRow(core.Group{Folder: "alice"}) // web_routes.folder FKs groups
-	_ = db.PutGroupRow(core.Group{Folder: "bob"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "alice"}) // web_routes.folder FKs groups
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "bob"})
 	// own-slot public route: allowed.
 	if r := doJSON(t, h, "PUT", "/v1/web_routes", "", webRouteReq{Folder: "alice", Path: "/pub/alice/app", Access: "public"}); r.Code != 200 {
 		t.Fatalf("own-slot public = %d want 200 body=%s", r.Code, r.Body.String())

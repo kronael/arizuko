@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -17,7 +18,7 @@ func TestGroupsMCPGitHubIngress(t *testing.T) {
 	db := memDB(t)
 	db.SetSecretKeys([]byte("k1"))
 	for _, folder := range []string{"alice/existing", "bob"} {
-		if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -75,7 +76,7 @@ func TestGroupsMCPGitHubIngressOperator(t *testing.T) {
 // so a GitHub chat with the same room reaches no registered folder.
 func TestGroupsMCPWebChildNeedsNoOperator(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "alice/existing"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "alice/existing"}); err != nil {
 		t.Fatal(err)
 	}
 	groupsDir := t.TempDir()

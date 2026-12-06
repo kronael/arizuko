@@ -52,7 +52,7 @@ func isoEnv(t *testing.T) (*http.ServeMux, *testutils.Inst) {
 
 	now := time.Now()
 	for _, f := range []string{"corp", folderEng, folderSre, folderSales} {
-		if err := inst.Store.PutGroupRow(core.Group{Folder: f, AddedAt: now}); err != nil {
+		if err := store.PutGroupRow(inst.Store, core.Group{Folder: f, AddedAt: now}); err != nil {
 			t.Fatalf("seed group %s: %v", f, err)
 		}
 	}

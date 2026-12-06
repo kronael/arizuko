@@ -24,7 +24,7 @@ func TestCheckpointContinuation(t *testing.T) {
 		for _, harness := range []string{"claude", "codex", "pi", "isolated"} {
 			t.Run(mode+"/"+harness, func(t *testing.T) {
 				db := memDB(t)
-				if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+				if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 					t.Fatal(err)
 				}
 				doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})

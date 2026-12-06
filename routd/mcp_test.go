@@ -22,7 +22,7 @@ func TestBuildRoutdFnsSendReply(t *testing.T) {
 
 	deliver := &recDeliverer{pid: "pid-9"}
 	srv := NewServer(db, nil, deliver, nil, 0, "")
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:42", "u1", "", nil); err != nil {
@@ -84,13 +84,13 @@ func TestRegisterGroupKeepsContainerConfig(t *testing.T) {
 	srv := NewServer(db, nil, nil, nil, 0, "")
 	srv.SetDirs(t.TempDir(), "")
 	cfg := core.GroupConfig{Mounts: []core.Mount{{Host: "/srv/x", Container: "x"}}}
-	if err := db.PutGroupRow(core.Group{Folder: "ops", Config: cfg}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "ops", Config: cfg}); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.registerGroup("telegram:777", core.Group{Folder: "ops"}); err != nil {
 		t.Fatalf("registerGroup: %v", err)
 	}
-	got, ok := db.GroupByFolder("ops")
+	got, ok := store.GroupByFolder(db.Store, "ops")
 	if !ok || len(got.Config.Mounts) != 1 {
 		t.Fatalf("container_config wiped: ok=%v config=%+v", ok, got.Config)
 	}
@@ -127,10 +127,10 @@ func TestRegisterGroup_RollsBackOnlyWhatItCreated(t *testing.T) {
 	srv := &Server{db: d, groupsDir: t.TempDir()}
 
 	// A folder that is already there, with a child of its own.
-	if err := d.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
+	if err := store.PutGroupRow(d.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.PutGroupRow(core.Group{Folder: "acme/eng"}); err != nil {
+	if err := store.PutGroupRow(d.Store, core.Group{Folder: "acme/eng"}); err != nil {
 		t.Fatal(err)
 	}
 	// Make the route insert fail the way it fails in production: the store

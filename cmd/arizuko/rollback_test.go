@@ -35,14 +35,14 @@ import (
 func seedRoutdConfig(t *testing.T, db *store.Store) {
 	t.Helper()
 	st := db
-	if err := st.PutGroupRow(core.Group{
+	if err := store.PutGroupRow(st, core.Group{
 		Folder:  "corp/eng",
 		AddedAt: time.Date(2026, 8, 6, 0, 0, 0, 0, time.UTC),
 		Product: "assistant",
 	}); err != nil {
 		t.Fatalf("seed group: %v", err)
 	}
-	if err := st.AddNetworkRule("corp/eng", "original.example.com", "seed"); err != nil {
+	if err := store.AddNetworkRule(st, "corp/eng", "original.example.com", "seed"); err != nil {
 		t.Fatalf("seed rule: %v", err)
 	}
 	if got := groupCount(t, db, "corp/eng"); got != 1 {
@@ -58,7 +58,7 @@ func seedRoutdConfig(t *testing.T, db *store.Store) {
 // with a bug the daemon has.
 func groupCount(t *testing.T, db *store.Store, folder string) int {
 	t.Helper()
-	all := db.AllGroups()
+	all := store.AllGroups(db)
 	if folder == "" {
 		return len(all)
 	}
@@ -73,7 +73,7 @@ func groupCount(t *testing.T, db *store.Store, folder string) int {
 // clauses these replace left out.
 func ruleCount(t *testing.T, db *store.Store, folder, target string) int {
 	t.Helper()
-	rules, err := db.AllNetworkRules()
+	rules, err := store.AllNetworkRules(db)
 	if err != nil {
 		t.Fatalf("read network rules: %v", err)
 	}

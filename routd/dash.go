@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/theme"
@@ -46,7 +47,7 @@ type dashSnapshot struct {
 // already backs a /v1 handler, so the page cannot drift from the API.
 func (s *Server) snapshot() dashSnapshot {
 	snap := dashSnapshot{Instance: s.instanceName()}
-	snap.Groups = len(s.db.AllGroups())
+	snap.Groups = len(store.AllGroups(s.db.Store))
 	if routes, err := s.db.RouteTable(); err == nil {
 		snap.Routes = len(routes)
 	}

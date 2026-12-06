@@ -91,11 +91,11 @@ var EntityScopePurge = []FolderScope{
 
 	// Watches: whichever end the deleted folder is.
 	{Entity: GroupWatchers, FolderOf: func(it objstore.Item) (string, bool) {
-		observer, _, err := watcherCoord(it.Key.Sort)
+		observer, _, err := WatcherCoord(it.Key.Sort)
 		return observer, err == nil
 	}},
 	{Entity: GroupWatchers, FolderOf: func(it objstore.Item) (string, bool) {
-		_, source, err := watcherCoord(it.Key.Sort)
+		_, source, err := WatcherCoord(it.Key.Sort)
 		return source, err == nil
 	}},
 

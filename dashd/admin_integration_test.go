@@ -141,7 +141,7 @@ func TestDash_NestedFolderRouting(t *testing.T) {
 		t.Fatal(err)
 	}
 	folder := "corp/eng/sre"
-	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(groupsDir, folder), 0o755); err != nil {
@@ -176,7 +176,7 @@ func TestDash_NestedFolderRouting(t *testing.T) {
 	if resp.StatusCode != http.StatusConflict {
 		t.Fatalf("nested delete status = %d, want 409", resp.StatusCode)
 	}
-	if _, ok := s.AllGroups()[folder]; !ok {
+	if _, ok := store.AllGroups(s)[folder]; !ok {
 		t.Errorf("nested group row was removed")
 	}
 }

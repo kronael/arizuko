@@ -122,7 +122,7 @@ func (d *DB) Close() error {
 
 // GroupExists reports whether folder is a registered group.
 func (d *DB) GroupExists(folder string) bool {
-	_, ok := d.GroupByFolder(folder)
+	_, ok := store.GroupByFolder(d.Store, folder)
 	return ok
 }
 

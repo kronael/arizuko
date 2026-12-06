@@ -67,7 +67,7 @@ func (s *server) lookupRouteToken(w http.ResponseWriter, r *http.Request, token 
 
 // groupExists reports whether the folder still has a group row in routd.db.
 func (s *server) groupExists(folder string) bool {
-	_, ok := s.stRoutd.GroupByFolder(folder)
+	_, ok := store.GroupByFolder(s.stRoutd, folder)
 	return ok
 }
 

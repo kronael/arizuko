@@ -206,7 +206,7 @@ func (l legacyTurnData) Query(ctx context.Context, q objstore.Query) ([]objstore
 	return rows, err
 }
 func TestIndexUpdatePreservesUntouchedLegacyData(t *testing.T) {
-	s := openTurnEntities(t)
+	s := openEntities(t)
 	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Put, Entity: TurnContexts,
 		Key: objstore.Key{Partition: OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{
 			AttrTurnState: TurnRunning, AttrTurnStartedAt: "2020-01-01T00:00:00.000000000Z",
@@ -218,13 +218,4 @@ func TestIndexUpdatePreservesUntouchedLegacyData(t *testing.T) {
 		Key: objstore.Key{Partition: OwnerRoutd, Sort: "legacy"}, Attrs: map[string]string{AttrTurnRunReturned: FlagSet}}); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func openTurnEntities(t *testing.T) *Store {
-	t.Helper()
-	s := openEntities(t)
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
-		t.Fatal(err)
-	}
-	return s
 }

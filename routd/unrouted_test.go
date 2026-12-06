@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 func getUnrouted(t *testing.T, h http.Handler) (int, apiv1.UnroutedChatsResponse) {
@@ -33,7 +34,7 @@ func getUnrouted(t *testing.T, h http.Handler) (int, apiv1.UnroutedChatsResponse
 func TestUnroutedChats_HeldIsListedRoutedIsNot(t *testing.T) {
 	db, srv, runner := newTestRoutd(t)
 	h := srv.Handler()
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{
@@ -99,7 +100,7 @@ func TestUnroutedChats_HeldIsListedRoutedIsNot(t *testing.T) {
 func TestUnroutedChats_ObserveRouteIsAClaim(t *testing.T) {
 	db, srv, _ := newTestRoutd(t)
 	h := srv.Handler()
-	if err := db.PutGroupRow(core.Group{Folder: "staging"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "staging"}); err != nil {
 		t.Fatal(err)
 	}
 	doJSON(t, h, "PUT", "/v1/routes", "", map[string]any{"routes": []apiv1.Route{

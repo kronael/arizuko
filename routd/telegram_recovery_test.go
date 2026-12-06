@@ -23,7 +23,7 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 	for _, recovery := range []string{"earlier reply", "same chat send", "queued transient"} {
 		t.Run(recovery, func(t *testing.T) {
 			db := memDB(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "platform=telegram", Target: "demo"}})

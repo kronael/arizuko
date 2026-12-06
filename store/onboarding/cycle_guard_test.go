@@ -106,7 +106,7 @@ func TestEveryEdgeWriterRefusesAGraphWithNoMarker(t *testing.T) {
 			return s.PutMembership("jid:1", "google:u1", "test")
 		}},
 		{"PutGroupRow", func(t *testing.T, s *store.Store) error {
-			return s.PutGroupRow(core.Group{Folder: "atlas", AddedAt: time.Now()})
+			return store.PutGroupRow(s, core.Group{Folder: "atlas", AddedAt: time.Now()})
 		}},
 		{"RedeemPairing", func(t *testing.T, s *store.Store) error {
 			raw, err := IssuePairingLink(context.Background(), s, "telegram:user/7", "")
@@ -147,7 +147,7 @@ func TestTheFolderCreationRefusesAGraphWithNoMarker(t *testing.T) {
 		err, objstore.ErrNoMarker) {
 		t.Errorf("SeedMemberRole answered %v with routd's marker gone, want ErrNoMarker", err)
 	}
-	if _, ok := s.GroupByFolder("atlas"); ok {
+	if _, ok := store.GroupByFolder(s, "atlas"); ok {
 		t.Error("the groups row landed even though the edge it implies was refused; the two " +
 			"are one batch (BUGS L119)")
 	}

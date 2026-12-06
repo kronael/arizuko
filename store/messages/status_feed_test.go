@@ -5,12 +5,13 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestStatusExcludedFromDispatchFeed(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := s.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Date(2026, 11, 9, 3, 0, 0, 0, time.UTC)

@@ -34,7 +34,7 @@ func TestWakeDrainsObservationBatches(t *testing.T) {
 	for _, observations := range []int{200, 400} {
 		t.Run(fmt.Sprint(observations), func(t *testing.T) {
 			db := memDB(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "at=agent", Target: "demo"}, {Match: "platform=slack", Target: "demo?observe"}})
@@ -80,7 +80,7 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 	for _, mode := range []string{"busy", "steer"} {
 		t.Run(mode, func(t *testing.T) {
 			db := memDB(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			jid := "web:demo"
@@ -144,7 +144,7 @@ func TestCommandWithPendingSuffixContinues(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			db := memDB(t)
-			if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			jid := "web:demo"
@@ -221,7 +221,7 @@ func countedLoop(t *testing.T) (*DB, *Loop, *countingStore) {
 // a turn_context read per wake grew with every turn ever run (BUGS L823).
 func TestWakeReadsNoTurn(t *testing.T) {
 	db, l, counter := countedLoop(t)
-	_ = db.PutGroupRow(core.Group{Folder: "eng"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "eng"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=github", Target: "eng?observe"}})
 	srv := NewServer(db, l, nil, nil, 0, "")
 	clear(counter.reads)
@@ -318,7 +318,7 @@ func (r *chanRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 
 func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	runner := &chanRunner{runs: make(chan string, 4), busyFirst: true}
 	l := NewLoop(db, runner, LoopConfig{})
 	defer l.StopQueue()
@@ -355,7 +355,7 @@ func TestBusyRefusalWakesDeferredTurn(t *testing.T) {
 // An agent's inject_message or send to a group wakes the target chat itself.
 func TestAgentMessageWakesTheChat(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	runner := &chanRunner{runs: make(chan string, 4)}
 	l := NewLoop(db, runner, LoopConfig{})
 	defer l.StopQueue()
@@ -390,7 +390,7 @@ func (g *gatedStore) Query(ctx context.Context, q objstore.Query) ([]objstore.It
 // (BUGS L825).
 func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
 	base := memDB(t)
-	_ = base.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(base.Store, core.Group{Folder: "demo"})
 	if err := base.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
@@ -417,7 +417,7 @@ func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
 // opened, and nothing woke its chat again (BUGS L824).
 func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	open := turns.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(time.Hour)}
 	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, open); err != nil || !ok {
@@ -510,7 +510,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 	base := memDB(t)
 	counter := &partitionStore{Store: base.raw(), chats: map[string]int{}}
 	db := OpenOver(counter)
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	now := time.Now().UTC()
 	for i := range 5 {
 		if err := db.PutMessage(core.Message{ID: fmt.Sprintf("o%d", i), ChatJID: fmt.Sprintf("web:other%d", i),
@@ -604,7 +604,7 @@ func (c *scanStore) Query(ctx context.Context, q objstore.Query) ([]objstore.Ite
 // krons, read whole four times a pass).
 func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 	base := memDB(t)
-	if err := base.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(base.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
 	const finished = 40
@@ -643,7 +643,7 @@ func TestPassAndRunEndExamineOnlyLiveTurns(t *testing.T) {
 
 func TestRuntimeRecoveryReadsTheLivePartitionOnce(t *testing.T) {
 	db, l, c := countedLoop(t)
-	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	for i := range 40 {

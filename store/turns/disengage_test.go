@@ -25,7 +25,7 @@ func TestEngagementRenewalPreservesExplicitDisengage(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 	const jid = "slack:T/C"
 	const folder = "eng"
-	if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	until := time.Now().Add(time.Hour)
@@ -112,7 +112,7 @@ func TestEngagementRenewalLosesToConcurrentDisengage(t *testing.T) {
 			t.Cleanup(func() { s.Close() })
 			const jid = "slack:T/C"
 			const folder = "eng"
-			if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
+			if err := store.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
 				t.Fatal(err)
 			}
 			if test.cleared {
@@ -148,7 +148,7 @@ func TestFreshEngagementRetiresDisengageAfterExpiry(t *testing.T) {
 				t.Cleanup(func() { s.Close() })
 				const jid = "slack:T/C"
 				const folder = "eng"
-				if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
+				if err := store.PutGroupRow(s, core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)
 				}
 				if err := s.BumpEngagement(jid, topic, folder, time.Time{}); err != nil {

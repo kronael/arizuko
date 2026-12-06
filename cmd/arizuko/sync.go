@@ -125,7 +125,7 @@ func cmdPackage(args []string) {
 		die("Failed: list packages: %v", err)
 	}
 	selections := map[string][]routd.InstalledPackage{routd.InstanceWide: nil}
-	groupFolders, err := stores[resreg.SubsystemRoutd].GroupFolders(0)
+	groupFolders, err := store.GroupFolders(stores[resreg.SubsystemRoutd], 0)
 	if err != nil {
 		die("Failed: list groups: %v", err)
 	}

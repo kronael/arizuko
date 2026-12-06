@@ -19,7 +19,7 @@ import (
 // GroupFolders lists group folders in path order, up to the dot's ceiling. The
 // folder IS the groups coordinate, so the read arrives in path order.
 func (s *Store) GroupFolders() ([]string, error) {
-	return s.st().GroupFolders(500)
+	return store.GroupFolders(s.st(), 500)
 }
 
 // ErroredChatJIDs lists those chats' JIDs. The caller resolves each JID to the

@@ -28,7 +28,7 @@ func githubBatchLoop(t *testing.T, runner Runner) (*DB, *Loop) {
 		t.Fatalf("open mem: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
 	routes, err := ingress.GitHubSourceRoutes("repo/kronael/arizuko", "eng")

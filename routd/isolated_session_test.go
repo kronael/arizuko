@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 // captureRunner records the RunRequest routd builds, so a test can assert what
@@ -35,7 +36,7 @@ func newCaptureLoop(t *testing.T) (*DB, *Loop, *captureRunner) {
 func TestDispatchRun_IsolatedTaskGetsNoSession(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
 	folder := "main/trading"
-	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetSession(folder, "", "a2fb6376-30aa-498c-be8c-c13d58312ab1"); err != nil {
@@ -61,7 +62,7 @@ func TestDispatchRun_IsolatedTaskGetsNoSession(t *testing.T) {
 func TestDispatchRun_GroupTaskResumesSession(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
 	folder := "main/trading"
-	if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
 	const sid = "a2fb6376-30aa-498c-be8c-c13d58312ab1"

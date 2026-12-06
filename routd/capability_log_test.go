@@ -57,7 +57,7 @@ func dispatchOnce(t *testing.T, db *DB) runedv1.RunRequest {
 // attribution an operator can get is this line.
 func TestDispatchLogsDeniedWebPublish(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 
 	logged := captureInfoLog(t)
 	req := dispatchOnce(t, db)
@@ -85,7 +85,7 @@ func TestDispatchLogsDeniedWebPublish(t *testing.T) {
 // constant: granting web:publish must flip both the RunRequest and the log.
 func TestDispatchLogsGrantedWebPublish(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 
 	if err := grantACL(db, core.ACLRow{Principal: "folder:demo", Scope: "demo", Action: "web:publish", GrantedBy: "test"}); err != nil {
 		t.Fatalf("grant: %v", err)
@@ -128,7 +128,7 @@ func TestDispatchCapabilitiesNeedTheirOwnRow(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			db := memDB(t)
-			_ = db.PutGroupRow(core.Group{Folder: "demo"})
+			_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 			for _, row := range c.rows {
 				row.Principal, row.GrantedBy = "folder:demo", "test"
 				if err := grantACL(db, row); err != nil {

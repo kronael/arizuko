@@ -19,7 +19,7 @@ func cmdNetwork(args []string) {
 	case "allow":
 		args = need(args, 4, 4, "arizuko network [-i instance] allow <folder> <target>")
 		folder, target := args[2], args[3]
-		if err := s.AddNetworkRule(folder, target, "cli"); err != nil {
+		if err := store.AddNetworkRule(s, folder, target, "cli"); err != nil {
 			die("Failed: add rule: %v", err)
 		}
 		auditCLI(s, "network allow", []string{folder, target})
@@ -28,7 +28,7 @@ func cmdNetwork(args []string) {
 	case "deny":
 		args = need(args, 4, 4, "arizuko network [-i instance] deny <folder> <target>")
 		folder, target := args[2], args[3]
-		if err := s.RemoveNetworkRule(folder, target); err != nil {
+		if err := store.RemoveNetworkRule(s, folder, target); err != nil {
 			die("Failed: rm rule: %v", err)
 		}
 		auditCLI(s, "network deny", []string{folder, target})
@@ -39,9 +39,9 @@ func cmdNetwork(args []string) {
 		var err error
 		args = need(args, 2, 3, "arizuko network [-i instance] list [folder]")
 		if len(args) == 3 {
-			rules, err = s.ListNetworkRules(args[2])
+			rules, err = store.ListNetworkRules(s, args[2])
 		} else {
-			rules, err = s.AllNetworkRules()
+			rules, err = store.AllNetworkRules(s)
 		}
 		if err != nil {
 			die("Failed: list: %v", err)
@@ -64,7 +64,7 @@ func cmdNetwork(args []string) {
 
 	case "resolve":
 		args = need(args, 3, 3, "arizuko network [-i instance] resolve <folder>")
-		list, err := s.ResolveAllowlist(args[2])
+		list, err := store.ResolveAllowlist(s, args[2])
 		if err != nil {
 			die("Failed: resolve: %v", err)
 		}

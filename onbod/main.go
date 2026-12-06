@@ -631,7 +631,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	}
 
 	if parent != "" {
-		if _, ok := db.GroupByFolder(parent); !ok {
+		if _, ok := store.GroupByFolder(db, parent); !ok {
 			slog.Warn("invite names a folder that no longer exists; refusing",
 				"parent", parent, "user_sub", userSub)
 			renderPage(w, "Invitation Expired",
@@ -654,7 +654,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		folder = parent + "/" + username
 	}
 
-	if _, taken := db.GroupByFolder(folder); taken {
+	if _, taken := store.GroupByFolder(db, folder); taken {
 		renderPage(w, "Username Taken",
 			template.HTML("<p>That username is already in use.</p>"+
 				`<p><a href="/onboard">Try again</a></p>`))
@@ -799,7 +799,7 @@ func gateFromKey(key string, limit int) gate {
 }
 
 func adminFolders(db *store.Store, userSub string) []string {
-	folders, err := db.GroupFolders(0)
+	folders, err := store.GroupFolders(db, 0)
 	if err != nil {
 		slog.Error("adminFolders groups", "err", err)
 		return nil

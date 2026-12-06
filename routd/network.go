@@ -1,5 +1,7 @@
 package routd
 
+import "github.com/kronael/arizuko/store"
+
 // network.go is routd's read face onto `network_rules`. The reads live in
 // store/network.go: a second reader here would be a second spelling of a
 // format store owns, and the two would disagree about what a folder inherits.
@@ -15,7 +17,7 @@ type NetworkRule struct {
 // ListNetworkRules returns the explicit rules for folder only (not the resolved
 // ancestry — use ResolveAllowlist for the inherited set), in target order.
 func (d *DB) ListNetworkRules(folder string) ([]NetworkRule, error) {
-	rules, err := d.Store.ListNetworkRules(folder)
+	rules, err := store.ListNetworkRules(d.Store, folder)
 	if err != nil {
 		return nil, err
 	}

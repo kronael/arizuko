@@ -27,7 +27,7 @@ func (s failUserSecrets) Query(ctx context.Context, q objstore.Query) ([]objstor
 func TestUserSecretReadFailure(t *testing.T) {
 	db, loop, runner := newCaptureLoop(t)
 	s := seedSecretsStore(t, db, "secret-test-key")
-	if err := db.PutGroupRow(core.Group{Folder: "atlas"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.PutSecretRow(store.ScopeFolder, "atlas", "API_KEY", "folder-key"); err != nil {

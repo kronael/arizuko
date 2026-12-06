@@ -28,7 +28,7 @@ func (l *Loop) buildAgentPrompt(folder, topic string, trigger, ambient []core.Me
 // pane_sessions (migration 0010); it opens NO sibling messages.db.
 func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "main"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 
@@ -79,7 +79,7 @@ func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 // Newest trigger wins when a batch mixes tokens.
 func TestBuildAgentPrompt_LinkContext(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "main"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 	srv := NewServer(db, loop, nil, nil, 0, "")
@@ -131,7 +131,7 @@ func TestBuildAgentPrompt_LinkContext(t *testing.T) {
 // new_day system message that the next prompt flush renders.
 func TestEmitSystemEvents_NewDay(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "grp1"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "grp1"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 
@@ -170,7 +170,7 @@ func (s *stubSessions) RecentSessions(folder string, n int) []core.SessionRecord
 // SessionResolver stub bound via the Server) — NOT a cross-DB runed.db read.
 func TestEmitSystemEvents_NewSession(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "grp2"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "grp2"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
 	loop.StopQueue()
 
@@ -233,7 +233,7 @@ func TestSiblingTasks_RootVsChild(t *testing.T) {
 // snapshot, so the dispatch reads neither table.
 func TestRunTurnLeavesNoSnapshotFiles(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "demo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	seedTask(t, db, "t1", "demo", "jid", "do it")
 
 	ipcDir := t.TempDir()
@@ -303,7 +303,7 @@ func TestSiblings_EmptyOwnDB(t *testing.T) {
 // times, which is exactly what a re-fed turn does.
 func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "main"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
 	})
@@ -418,7 +418,7 @@ func TestObservedSinceExcludesIsolatedCronRuns(t *testing.T) {
 func TestObservedSince_WatchedSources(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"root", "child"} {
-		if err := db.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -436,7 +436,7 @@ func TestObservedSince_WatchedSources(t *testing.T) {
 		t.Fatalf("no watcher: got %d msgs, want 0", len(got))
 	}
 
-	if err := db.AddGroupWatcher("root", "child"); err != nil {
+	if err := store.AddGroupWatcher(db.Store, "root", "child"); err != nil {
 		t.Fatal(err)
 	}
 	got := db.ObservedSince("root", "", 10, 4000)
@@ -444,7 +444,7 @@ func TestObservedSince_WatchedSources(t *testing.T) {
 		t.Fatalf("after watching: got %+v, want [c-1]", got)
 	}
 
-	if err := db.RemoveGroupWatcher("root", "child"); err != nil {
+	if err := store.RemoveGroupWatcher(db.Store, "root", "child"); err != nil {
 		t.Fatal(err)
 	}
 	if got := db.ObservedSince("root", "", 10, 4000); len(got) != 0 {
@@ -458,7 +458,7 @@ func TestObservedSince_WatchedSources(t *testing.T) {
 func TestObservedSince_WatchedSourcesWithCursor(t *testing.T) {
 	db := memDB(t)
 	for _, f := range []string{"root", "child"} {
-		if err := db.PutGroupRow(core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
+		if err := store.PutGroupRow(db.Store, core.Group{Folder: f, AddedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -470,7 +470,7 @@ func TestObservedSince_WatchedSourcesWithCursor(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AddGroupWatcher("root", "child"); err != nil {
+	if err := store.AddGroupWatcher(db.Store, "root", "child"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -484,7 +484,7 @@ func TestObservedSince_WatchedSourcesWithCursor(t *testing.T) {
 // so the prompt carried it as <message> and again as <observed>.
 func TestBuildAgentPrompt_TriggerNotRepeatedAsObserved(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "main"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "main"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
 	})
@@ -519,7 +519,7 @@ func TestBuildAgentPrompt_TriggerNotRepeatedAsObserved(t *testing.T) {
 // observed rows are context.
 func TestBuildAgentPrompt_SiblingTopicReplyIsObservedBotRow(t *testing.T) {
 	db := memDB(t)
-	_ = db.PutGroupRow(core.Group{Folder: "nemo"})
+	_ = store.PutGroupRow(db.Store, core.Group{Folder: "nemo"})
 	loop := NewLoop(db, runnerFn(nil), LoopConfig{
 		ObserveWindowMessages: 10, ObserveWindowChars: 4000,
 	})

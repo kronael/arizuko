@@ -22,7 +22,7 @@ func (s *concurrentGroupEdit) Query(ctx context.Context, q objstore.Query) ([]ob
 	items, err := s.Store.Query(ctx, q)
 	if err == nil && q.Entity == Groups && !s.fired {
 		s.fired = true
-		if err := s.base.SetGroupOpen("world", false); err != nil {
+		if err := SetGroupOpen(s.base, "world", false); err != nil {
 			return nil, err
 		}
 	}
@@ -31,10 +31,10 @@ func (s *concurrentGroupEdit) Query(ctx context.Context, q objstore.Query) ([]ob
 
 func TestPartialGroupSettingsRefuseConcurrentEdit(t *testing.T) {
 	for name, edit := range map[string]func(*Store) error{
-		"open":   func(s *Store) error { return s.SetGroupOpen("world", true) },
-		"window": func(s *Store) error { return s.SetGroupObserveWindow("world", 2, 100) },
+		"open":   func(s *Store) error { return SetGroupOpen(s, "world", true) },
+		"window": func(s *Store) error { return SetGroupObserveWindow(s, "world", 2, 100) },
 		"settings": func(s *Store) error {
-			return s.SetGroupSettings("world", map[string]json.RawMessage{"x": json.RawMessage(`1`)})
+			return SetGroupSettings(s, "world", map[string]json.RawMessage{"x": json.RawMessage(`1`)})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -44,7 +44,7 @@ func TestPartialGroupSettingsRefuseConcurrentEdit(t *testing.T) {
 			if err := edit(NewOver(fault)); err == nil || !fault.fired {
 				t.Fatalf("edit error = %v, concurrent edit = %v", err, fault.fired)
 			}
-			group, ok := base.GroupByFolder("world")
+			group, ok := GroupByFolder(base, "world")
 			if !ok || group.Open {
 				t.Fatalf("concurrent visibility change lost: %+v", group)
 			}
@@ -56,7 +56,7 @@ func TestPartialGroupSettingsRefuseConcurrentEdit(t *testing.T) {
 // the schema defaults applied (open=1, observe-window NULLs).
 func putBareGroup(t *testing.T, s *Store, folder string) {
 	t.Helper()
-	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatalf("PutGroup(%q): %v", folder, err)
 	}
 }
@@ -68,21 +68,21 @@ func TestSetGroupOpen_Flip(t *testing.T) {
 	}
 	defer s.Close()
 	putBareGroup(t, s, "main/a")
-	group, ok := s.GroupByFolder("main/a")
+	group, ok := GroupByFolder(s, "main/a")
 	if !ok || !group.Open {
 		t.Fatal("fresh row should be open")
 	}
-	if err := s.SetGroupOpen("main/a", false); err != nil {
+	if err := SetGroupOpen(s, "main/a", false); err != nil {
 		t.Fatal(err)
 	}
-	group, ok = s.GroupByFolder("main/a")
+	group, ok = GroupByFolder(s, "main/a")
 	if !ok || group.Open {
 		t.Fatal("after SetGroupOpen(false) should be closed")
 	}
-	if err := s.SetGroupOpen("main/a", true); err != nil {
+	if err := SetGroupOpen(s, "main/a", true); err != nil {
 		t.Fatal(err)
 	}
-	group, ok = s.GroupByFolder("main/a")
+	group, ok = GroupByFolder(s, "main/a")
 	if !ok || !group.Open {
 		t.Fatal("after SetGroupOpen(true) should be open")
 	}
@@ -95,14 +95,14 @@ func TestGroupObserveWindow_NULLBehavior(t *testing.T) {
 	}
 	defer s.Close()
 	putBareGroup(t, s, "main/a")
-	m, c, err := s.GroupObserveWindow("main/a")
+	m, c, err := GroupObserveWindow(s, "main/a")
 	if err != nil || m != -1 || c != -1 {
 		t.Fatalf("NULL caps = (%d,%d), %v; want (-1,-1)", m, c, err)
 	}
-	if err := s.SetGroupObserveWindow("main/a", 25, 8000); err != nil {
+	if err := SetGroupObserveWindow(s, "main/a", 25, 8000); err != nil {
 		t.Fatal(err)
 	}
-	m, c, err = s.GroupObserveWindow("main/a")
+	m, c, err = GroupObserveWindow(s, "main/a")
 	if err != nil || m != 25 || c != 8000 {
 		t.Fatalf("after set = (%d,%d), %v; want (25,8000)", m, c, err)
 	}
@@ -115,22 +115,22 @@ func TestSetGroupObserveWindow_ClearViaNegOne(t *testing.T) {
 	}
 	defer s.Close()
 	putBareGroup(t, s, "main/a")
-	if err := s.SetGroupObserveWindow("main/a", 25, 8000); err != nil {
+	if err := SetGroupObserveWindow(s, "main/a", 25, 8000); err != nil {
 		t.Fatal(err)
 	}
 	// Clear messages, keep chars set.
-	if err := s.SetGroupObserveWindow("main/a", -1, 8000); err != nil {
+	if err := SetGroupObserveWindow(s, "main/a", -1, 8000); err != nil {
 		t.Fatal(err)
 	}
-	m, c, err := s.GroupObserveWindow("main/a")
+	m, c, err := GroupObserveWindow(s, "main/a")
 	if err != nil || m != -1 || c != 8000 {
 		t.Fatalf("partial clear = (%d,%d), %v; want (-1,8000)", m, c, err)
 	}
 	// Clear both.
-	if err := s.SetGroupObserveWindow("main/a", -1, -1); err != nil {
+	if err := SetGroupObserveWindow(s, "main/a", -1, -1); err != nil {
 		t.Fatal(err)
 	}
-	m, c, err = s.GroupObserveWindow("main/a")
+	m, c, err = GroupObserveWindow(s, "main/a")
 	if err != nil || m != -1 || c != -1 {
 		t.Fatalf("full clear = (%d,%d), %v; want (-1,-1)", m, c, err)
 	}
@@ -162,7 +162,7 @@ func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	g, ok := s.GroupByFolder("rhias")
+	g, ok := GroupByFolder(s, "rhias")
 	if !ok {
 		t.Fatal("group not found")
 	}
@@ -178,11 +178,11 @@ func TestGroupByFolder_IgnoresLeftoverMaxChildren(t *testing.T) {
 func TestGroupRowProjectsConfigDefaultsLikeTheAccessors(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
+	if err := PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 
-	g, ok := s.GroupByFolder("acme")
+	g, ok := GroupByFolder(s, "acme")
 	if !ok {
 		t.Fatal("group not found")
 	}
@@ -191,7 +191,7 @@ func TestGroupRowProjectsConfigDefaultsLikeTheAccessors(t *testing.T) {
 		t.Errorf("Open = %v; a group with no key is open", g.Open)
 	}
 	// An unset window is -1 (no cap), never 0 (a cap of nothing).
-	wantM, wantC, err := s.GroupObserveWindow("acme")
+	wantM, wantC, err := GroupObserveWindow(s, "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,17 +208,17 @@ func TestGroupRowProjectsConfigDefaultsLikeTheAccessors(t *testing.T) {
 func TestGroupRowTracksTheSetters(t *testing.T) {
 	s := openMem(t)
 	defer s.Close()
-	if err := s.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
+	if err := PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetGroupOpen("acme", false); err != nil {
+	if err := SetGroupOpen(s, "acme", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetGroupObserveWindow("acme", 12, 3400); err != nil {
+	if err := SetGroupObserveWindow(s, "acme", 12, 3400); err != nil {
 		t.Fatal(err)
 	}
 
-	g, _ := s.GroupByFolder("acme")
+	g, _ := GroupByFolder(s, "acme")
 	if g.Open {
 		t.Error("row still reports open after SetGroupOpen(false)")
 	}
@@ -228,10 +228,10 @@ func TestGroupRowTracksTheSetters(t *testing.T) {
 
 	// PutGroup writes container_config, never config — so a round-trip through
 	// core.Group must not clobber what the setters wrote.
-	if err := s.PutGroupRow(g); err != nil {
+	if err := PutGroupRow(s, g); err != nil {
 		t.Fatal(err)
 	}
-	again, _ := s.GroupByFolder("acme")
+	again, _ := GroupByFolder(s, "acme")
 	if again.Open || again.ObserveWindowMessages != 12 {
 		t.Errorf("a PutGroup round-trip clobbered config values: %+v", again)
 	}
@@ -246,26 +246,26 @@ func TestGroupHarnessWrite(t *testing.T) {
 	}
 	defer s.Close()
 	putBareGroup(t, s, "team")
-	if err := s.SetGroupOpen("team", false); err != nil {
+	if err := SetGroupOpen(s, "team", false); err != nil {
 		t.Fatal(err)
 	}
 	value := `{"backend":"codex","extra":9007199254740993}`
-	if err := s.AsUser("alice").SetGroupSettings("team", map[string]json.RawMessage{"harness": []byte(value)}); err != nil {
+	if err := SetGroupSettings(s.AsUser("alice"), "team", map[string]json.RawMessage{"harness": []byte(value)}); err != nil {
 		t.Fatal(err)
 	}
-	g, ok := s.GroupByFolder("team")
+	g, ok := GroupByFolder(s, "team")
 	if !ok || string(g.Harness) != value || g.Open {
 		t.Fatalf("group = %+v", g)
 	}
 	for _, invalid := range []string{`null`, `[]`, `1`, `{"bad"`} {
-		if s.SetGroupSettings("team", map[string]json.RawMessage{"harness": []byte(invalid)}) == nil {
+		if SetGroupSettings(s, "team", map[string]json.RawMessage{"harness": []byte(invalid)}) == nil {
 			t.Fatalf("accepted %s", invalid)
 		}
 	}
-	if err := s.SetGroupSettings("team", map[string]json.RawMessage{"harness": nil}); err != nil {
+	if err := SetGroupSettings(s, "team", map[string]json.RawMessage{"harness": nil}); err != nil {
 		t.Fatal(err)
 	}
-	g, _ = s.GroupByFolder("team")
+	g, _ = GroupByFolder(s, "team")
 	if len(g.Harness) != 0 || g.Open {
 		t.Fatalf("cleared group = %+v", g)
 	}
@@ -289,7 +289,7 @@ func TestGroupHarnessAuditBatch(t *testing.T) {
 	defer s.Close()
 	putBareGroup(t, s, "team")
 	probe := &harnessBatchProbe{Store: s.Obj()}
-	if err := NewOver(probe).AsUser("alice").SetGroupSettings("team", map[string]json.RawMessage{"harness": []byte(`{}`)}); err != nil {
+	if err := SetGroupSettings(NewOver(probe).AsUser("alice"), "team", map[string]json.RawMessage{"harness": []byte(`{}`)}); err != nil {
 		t.Fatal(err)
 	}
 	if len(probe.writes) < 2 || probe.writes[0].Entity != Groups || probe.writes[1].Entity != audit.Entity {
@@ -307,14 +307,14 @@ func TestGroupAgent(t *testing.T) {
 	if got, err := groupAgentForTest(s, "demo"); err != nil || got != "" {
 		t.Fatalf("default: %q %v", got, err)
 	}
-	if err := s.SetGroupOpen("demo", false); err != nil {
+	if err := SetGroupOpen(s, "demo", false); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
 		value string
 		valid bool
 	}{{`"ant"`, true}, {`"fake"`, true}, {`0`, false}, {`1`, false}, {`"../bad"`, false}, {`null`, false}, {`true`, false}, {`2`, false}} {
-		err := s.SetGroupSettings("demo", map[string]json.RawMessage{"agent": json.RawMessage(test.value)})
+		err := SetGroupSettings(s, "demo", map[string]json.RawMessage{"agent": json.RawMessage(test.value)})
 		if (err == nil) != test.valid || (err != nil && err.Error() != "invalid group agent: "+test.value) {
 			t.Errorf("set %s: %v", test.value, err)
 		}
@@ -322,7 +322,7 @@ func TestGroupAgent(t *testing.T) {
 	if got, err := groupAgentForTest(s, "demo"); err != nil || got != "fake" {
 		t.Fatalf("agent: %q %v", got, err)
 	}
-	if g, ok, err := s.GroupByFolderChecked("demo"); err != nil || !ok || g.Open {
+	if g, ok, err := GroupByFolderChecked(s, "demo"); err != nil || !ok || g.Open {
 		t.Fatalf("agent write changed open: %+v, ok=%v, err=%v", g, ok, err)
 	}
 	for _, raw := range []string{`{"agent":0}`, `{"agent":"../bad"}`, `{"agent":null}`} {
@@ -336,7 +336,7 @@ func TestGroupAgent(t *testing.T) {
 }
 
 func groupAgentForTest(s *Store, folder string) (string, error) {
-	g, _, err := s.GroupByFolderChecked(folder)
+	g, _, err := GroupByFolderChecked(s, folder)
 	return g.Agent, err
 }
 
@@ -349,7 +349,7 @@ func putRawConfig(t *testing.T, s *Store, folder, raw string) {
 
 func storedConfig(t *testing.T, s *Store, folder string) string {
 	t.Helper()
-	it, ok, err := s.groupItem(context.Background(), folder)
+	it, ok, err := groupItem(context.Background(), s, folder)
 	if err != nil || !ok {
 		t.Fatalf("group %q: ok=%v err=%v", folder, ok, err)
 	}
@@ -369,12 +369,12 @@ func TestMalformedSettingsFailVisibly(t *testing.T) {
 	malformed := `{"open":0,"future":{"x":1},"bad"`
 	putRawConfig(t, s, "main/b", malformed)
 
-	if m, c, err := s.GroupObserveWindow("main/b"); err == nil || !strings.Contains(err.Error(), "invalid settings JSON") {
+	if m, c, err := GroupObserveWindow(s, "main/b"); err == nil || !strings.Contains(err.Error(), "invalid settings JSON") {
 		t.Errorf("GroupObserveWindow over a malformed row = (%d,%d), err = %v", m, c, err)
 	}
 	for name, set := range map[string]func() error{
-		"SetGroupOpen":          func() error { return s.SetGroupOpen("main/b", true) },
-		"SetGroupObserveWindow": func() error { return s.SetGroupObserveWindow("main/b", 5, 6) },
+		"SetGroupOpen":          func() error { return SetGroupOpen(s, "main/b", true) },
+		"SetGroupObserveWindow": func() error { return SetGroupObserveWindow(s, "main/b", 5, 6) },
 	} {
 		if err := set(); err == nil || !strings.Contains(err.Error(), "invalid settings JSON") {
 			t.Errorf("%s over a malformed document: err = %v", name, err)
@@ -394,13 +394,102 @@ func TestAbsentSettingsReadAsEmpty(t *testing.T) {
 	defer s.Close()
 	putBareGroup(t, s, "main/a")
 	putBareGroup(t, s, "main/b")
-	if m, c, err := s.GroupObserveWindow("main/b"); err != nil || m != -1 || c != -1 {
+	if m, c, err := GroupObserveWindow(s, "main/b"); err != nil || m != -1 || c != -1 {
 		t.Fatalf("observe window = (%d,%d), %v", m, c, err)
 	}
-	if err := s.SetGroupOpen("main/b", false); err != nil {
+	if err := SetGroupOpen(s, "main/b", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetGroupObserveWindow("main/b", 5, 6); err != nil {
+	if err := SetGroupObserveWindow(s, "main/b", 5, 6); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// AllGroups is a visibility listing, and it must answer nil rather than a
+// truncated list when the store cannot be read.
+func TestAllGroups_FailsClosedOnStoreError(t *testing.T) {
+	s := openMem(t)
+	if err := PutGroupRow(s, core.Group{Folder: "atlas"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := AllGroups(s); len(got) != 1 {
+		t.Fatalf("precondition: AllGroups = %d, want 1", len(got))
+	}
+	dropEntity(t, s, Groups)
+	if got := AllGroups(s); got != nil {
+		t.Errorf("AllGroups on an unreadable store = %+v, want nil (fail closed)", got)
+	}
+}
+
+// TestAnUpsertLeavesTheInstantTheFolderAppeared is putGroup's Init half.
+//
+// `added_at` is when the folder appeared, and every caller but the CLI passes
+// time.Now(), so an upsert that merged it would overwrite that fact with the
+// instant of the newest write — and the operator's group page, which reads it,
+// would report every folder as created just now.
+func TestAnUpsertLeavesTheInstantTheFolderAppeared(t *testing.T) {
+	s := openEntities(t)
+	born := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	if err := PutGroupRow(s, core.Group{Folder: "atlas/eng", AddedAt: born}); err != nil {
+		t.Fatalf("create the group: %v", err)
+	}
+	if err := PutGroupRow(s, core.Group{
+		Folder: "atlas/eng", AddedAt: time.Now(), Product: "chat",
+	}); err != nil {
+		t.Fatalf("upsert the group: %v", err)
+	}
+	g, ok := GroupByFolder(s, "atlas/eng")
+	if !ok {
+		t.Fatal("the group is gone after its own upsert")
+	}
+	if !g.AddedAt.Equal(born) {
+		t.Errorf("added_at is %v, want %v: it is what the item is BORN with, so an upsert "+
+			"states it on the create and never again", g.AddedAt, born)
+	}
+	if g.Product != "chat" {
+		t.Errorf("product is %q, want chat: the merged half did not land", g.Product)
+	}
+}
+
+func TestAnUpsertKeepsTheSettingsItDoesNotState(t *testing.T) {
+	s := openEntities(t)
+	if err := PutGroupRow(s, core.Group{Folder: "atlas", AddedAt: time.Now()}); err != nil {
+		t.Fatalf("create the group: %v", err)
+	}
+	if err := SetGroupOpen(s, "atlas", false); err != nil {
+		t.Fatalf("close the group: %v", err)
+	}
+	if err := PutGroupRow(s, core.Group{
+		Folder: "atlas", AddedAt: time.Now(),
+	}); err != nil {
+		t.Fatalf("upsert: %v", err)
+	}
+	g, ok := GroupByFolder(s, "atlas")
+	if !ok {
+		t.Fatal("the group is gone")
+	}
+	if g.Open {
+		t.Error("the upsert changed the open setting")
+	}
+}
+
+func TestGroupCRUD(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	g := core.Group{
+		Folder:  "main",
+		AddedAt: time.Now(),
+	}
+	if err := PutGroupRow(s, g); err != nil {
+		t.Fatal(err)
+	}
+
+	all := AllGroups(s)
+	if len(all) != 1 {
+		t.Fatalf("expected 1 group, got %d", len(all))
+	}
+	if _, ok := all["main"]; !ok {
+		t.Fatal("group not found by folder key")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -39,7 +40,7 @@ func TestSteer_GitHubStickyTopicReadsPastTheHeader(t *testing.T) {
 func TestSteer_GitHubChildDelegationReadsPastTheHeader(t *testing.T) {
 	rr := &recRunner{}
 	db, loop := githubBatchLoop(t, rr)
-	if err := db.PutGroupRow(core.Group{Folder: "eng/child"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "eng/child"}); err != nil {
 		t.Fatal(err)
 	}
 	putPRRow(t, db, "gh-c1", "github:user/alice", "mention", ghHeader+"@child do X", time.Now().UTC())
@@ -77,7 +78,7 @@ func TestSteer_ABracketTagOutsideGitHubIsTypedText(t *testing.T) {
 			db, loop, rr := recLoop(t)
 			loop.deliver = &recDeliverer{}
 			for _, f := range []string{"eng", "eng/child"} {
-				if err := db.PutGroupRow(core.Group{Folder: f}); err != nil {
+				if err := store.PutGroupRow(db.Store, core.Group{Folder: f}); err != nil {
 					t.Fatal(err)
 				}
 			}

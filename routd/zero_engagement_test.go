@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -18,7 +19,7 @@ func TestZeroEngagementTTLDoesNotRenewReplies(t *testing.T) {
 				const folder = "eng"
 				const jid = "slack:T/C"
 				const topic = "thread"
-				if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+				if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 					t.Fatal(err)
 				}
 				doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})
@@ -65,7 +66,7 @@ func TestZeroEngagementTTLPreservesExistingLease(t *testing.T) {
 			const folder = "eng"
 			const jid = "slack:T/C"
 			const topic = "thread"
-			if err := db.PutGroupRow(core.Group{Folder: folder}); err != nil {
+			if err := store.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: folder}})

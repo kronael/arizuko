@@ -89,7 +89,7 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 // creating caller reaches.
 func seedArchiveGroup(t *testing.T, s *store.Store, folder string) {
 	t.Helper()
-	if err := s.PutGroupRow(core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+	if err := store.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
 		t.Fatalf("seed group %s: %v", folder, err)
 	}
 }

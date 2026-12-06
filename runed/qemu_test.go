@@ -749,7 +749,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			input := core.Message{ID: "ending", ChatJID: "web:demo", Sender: "user", Content: "question", Timestamp: base}
 			completion := &cursorCompletion{Store: baseDB.Obj(), cursor: messages.MessageCursor(input), done: make(chan struct{}, 1)}
 			routerDB := routd.OpenOver(completion)
-			if err := routerDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+			if err := store.PutGroupRow(routerDB.Store, core.Group{Folder: "demo"}); err != nil {
 				t.Fatal(err)
 			}
 			var launches atomic.Int32

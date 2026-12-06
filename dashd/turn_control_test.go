@@ -35,7 +35,7 @@ func TestTurnControlDashboardOperatorRetryAndAudit(t *testing.T) {
 	obj := routdDB(t)
 	db := routd.OpenOver(obj)
 	st := store.NewOver(obj)
-	if err := st.PutGroupRow(core.Group{Folder: "a"}); err != nil {
+	if err := store.PutGroupRow(st, core.Group{Folder: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	msg := core.Message{ChatJID: "web:a", ID: "held", Sender: "u", Content: "saved", Timestamp: time.Now().UTC(), Verb: "message"}

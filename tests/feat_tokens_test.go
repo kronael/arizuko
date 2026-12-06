@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestFeature_RouteTokens(t *testing.T) {
@@ -53,7 +54,7 @@ func TestFeature_RouteTokens(t *testing.T) {
 	// POST /v1/route_tokens/chat mints a web: token, gated by routes:write.
 	t.Run("http-create-chat", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		tok := f.authd.mintService(t, "service:dashd", "routes:write")
@@ -67,7 +68,7 @@ func TestFeature_RouteTokens(t *testing.T) {
 	// Hook source_label with path-traversal chars → 400; clean label → 201.
 	t.Run("hook-label-validation", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		tok := f.authd.mintService(t, "service:dashd", "routes:write")
@@ -84,7 +85,7 @@ func TestFeature_RouteTokens(t *testing.T) {
 	// Token issued without routes:write is rejected at 403.
 	t.Run("http-create-requires-scope", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		weak := f.authd.mintService(t, "service:rogue", "chats:read")
@@ -119,7 +120,7 @@ func TestFeature_RouteTokens(t *testing.T) {
 	// REST mint carries context onto the row (one writer, two faces).
 	t.Run("http-create-with-context", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		tok := f.authd.mintService(t, "service:dashd", "routes:write")
@@ -138,7 +139,7 @@ func TestFeature_RouteTokens(t *testing.T) {
 	// REST — a deep owner_folder (would resolve to tier 3) must still mint.
 	t.Run("http-deep-owner-mints", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "acme/eng/sre/oncall"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "acme/eng/sre/oncall"}); err != nil {
 			t.Fatal(err)
 		}
 		tok := f.authd.mintService(t, "service:dashd", "routes:write")
@@ -153,7 +154,7 @@ func TestFeature_RouteTokens(t *testing.T) {
 	// Issue → GET list ({tokens:[...]}) → DELETE revoke → row gone.
 	t.Run("http-list-and-revoke-folded", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		tok := f.authd.mintService(t, "service:dashd", "routes:write routes:read")
@@ -194,7 +195,7 @@ func TestFeature_RouteTokens(t *testing.T) {
 	// revokes `web:demo`, which has no slash — that is why this went uncaught.
 	t.Run("http-revoke-slash-bearing-hook-jid", func(t *testing.T) {
 		f := bootFederation(t)
-		if err := f.routdDB.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+		if err := store.PutGroupRow(f.routdDB.Store, core.Group{Folder: "demo"}); err != nil {
 			t.Fatal(err)
 		}
 		tok := f.authd.mintService(t, "service:dashd", "routes:write routes:read")
@@ -222,7 +223,7 @@ func mustRoutdDB(t *testing.T) *routd.DB {
 		t.Fatalf("routd.OpenMem: %v", err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := db.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("seed demo group: %v", err)
 	}
 	return db

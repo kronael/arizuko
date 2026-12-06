@@ -35,6 +35,7 @@ import (
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 // ---- inbound harness: routd (real Loop + enrich) + runed (FakeRuntime) ----
@@ -122,7 +123,7 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 	f.routdTS = httptest.NewServer(routdSrv.Handler())
 	t.Cleanup(f.routdTS.Close)
 
-	if err := rodb.PutGroupRow(core.Group{Folder: "demo"}); err != nil {
+	if err := store.PutGroupRow(rodb.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatalf("put group: %v", err)
 	}
 	if _, err := rodb.PutRouteRow(core.Route{Match: "", Target: "demo"}); err != nil {

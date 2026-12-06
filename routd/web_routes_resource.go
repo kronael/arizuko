@@ -147,7 +147,7 @@ func privSlot(folder string) string { return "/priv/" + folder + "/" }
 // shadowing; anything ABOVE it is. A nil group read is refused rather than read
 // as "this instance has no groups".
 func (s *Server) shadowedFolders(pathPrefix, caller string) ([]string, error) {
-	groups := s.db.AllGroups()
+	groups := store.AllGroups(s.db.Store)
 	if groups == nil {
 		return nil, resreg.Errorf(http.StatusInternalServerError,
 			"cannot read the group list, so cannot tell what %s would shadow", pathPrefix)

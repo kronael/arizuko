@@ -27,19 +27,19 @@ import (
 // costCapOf answers 0 for both.
 func TestFolderCap_ClearedCapLeavesTheSettingsAlone(t *testing.T) {
 	db := memDB(t)
-	if err := db.PutGroupRow(core.Group{Folder: "acme"}); err != nil {
+	if err := store.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetFolderCap("acme", 250); err != nil {
+	if err := store.SetFolderCap(db.Store, "acme", 250); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := db.FolderCap("acme"); err != nil || got != 250 {
+	if got, err := store.FolderCap(db.Store, "acme"); err != nil || got != 250 {
 		t.Fatalf("FolderCap = (%d, %v), want 250", got, err)
 	}
-	if err := db.SetFolderCap("acme", 0); err != nil {
+	if err := store.SetFolderCap(db.Store, "acme", 0); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := db.FolderCap("acme"); err != nil || got != 0 {
+	if got, err := store.FolderCap(db.Store, "acme"); err != nil || got != 0 {
 		t.Fatalf("FolderCap after the clear = (%d, %v), want uncapped", got, err)
 	}
 	items, err := db.Obj().Query(context.Background(), objstore.Query{
