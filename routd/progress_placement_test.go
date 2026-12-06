@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 	"strings"
@@ -14,7 +15,7 @@ import (
 func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 	dl := &recDeliverer{canThread: true}
 	db, srv := newProgressTurn(t, dl, "")
-	if err := db.SetChatIsGroup(progressJID, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "threaded", "demo", "th-7", progressJID, "u1", "", nil); err != nil {
@@ -51,7 +52,7 @@ func TestProgress_FirstStatusJoinsTheTurnsTopicWithoutAnOpener(t *testing.T) {
 func TestProgress_LineAndReplyShareOneThreadRoot(t *testing.T) {
 	dl := &recDeliverer{canThread: true}
 	db, srv := newProgressTurn(t, dl, "")
-	if err := db.SetChatIsGroup(progressJID, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := turns.SetTurnTriggerMsg(db.Store, "t1", "root-1"); err != nil {
@@ -72,7 +73,7 @@ func TestProgress_LineAndReplyShareOneThreadRoot(t *testing.T) {
 func TestProgress_LineNeverRootsAThreadThatNeedsATitle(t *testing.T) {
 	dl := &recDeliverer{canThread: true, titledThreads: true}
 	db, srv := newProgressTurn(t, dl, "")
-	if err := db.SetChatIsGroup(progressJID, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := turns.SetTurnTriggerMsg(db.Store, "t1", "root-1"); err != nil {

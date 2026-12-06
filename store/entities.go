@@ -309,7 +309,7 @@ func init() {
 	objstore.OrderedAttr(Onboarding, AttrOnbAdmittedAt, OnbodTSWidth)
 	objstore.OrderedAttr(PaneSessions, AttrPaneOpenedAt, TsWidth)
 	objstore.OrderedSort(SecretUseLog, SecretUseIDWidth)
-	objstore.OrderedAttr(Sessions, attrSessObservedCursor, TsWidth)
+	objstore.OrderedAttr(Sessions, AttrSessObservedCursor, TsWidth)
 	objstore.OrderedSort(TaskRunLogs, RunStampWidth)
 	objstore.OrderedAttr(TurnArchive, AttrTurnStartedAt, TsWidth)
 	objstore.OrderedAttr(TurnContexts, AttrTurnStartedAt, TsWidth)
@@ -320,7 +320,7 @@ func init() {
 // so every writer of one builds one shape.
 func MsgStamp(ts, id string) string { return ts + KeySep + id }
 
-func requireMessageCursor(cursor string) error {
+func RequireMessageCursor(cursor string) error {
 	if len(cursor) <= TsWidth || cursor[TsWidth] != KeySep[0] {
 		return fmt.Errorf("%q is not a message position: a cursor carries the instant, the "+
 			"separator and the id, and a bare instant sorts below every message at it, so the "+

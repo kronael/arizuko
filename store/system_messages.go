@@ -76,16 +76,9 @@ func sysMsgKey(folder, at string) (objstore.Key, error) {
 	return RoutdKey("system message", "folder,at", folder, at)
 }
 
-// SysMsgFolder reads the folder out of one item's coordinate. Exported because
-// folder_scope.go decides a purge from it.
-func SysMsgFolder(sortKey string) (string, bool) {
-	folder, _, ok := strings.Cut(sortKey, KeySep)
-	return folder, ok
-}
-
 // EnqueueSystemMessage appends one event to a folder's queue. emitSystemEvents
 // is the producer; the prompt build is the consumer.
-func (s *Store) EnqueueSystemMessage(folder, source, kind, body string) error {
+func EnqueueSystemMessage(s *Store, folder, source, kind, body string) error {
 	at, err := sysNowStamp()
 	if err != nil {
 		return err
@@ -113,7 +106,7 @@ func (s *Store) EnqueueSystemMessage(folder, source, kind, body string) error {
 }
 
 // QueuedSystemMessages reads a folder's queue in the order it was written.
-func (s *Store) QueuedSystemMessages(ctx context.Context, folder string) ([]SystemMessage, error) {
+func QueuedSystemMessages(ctx context.Context, s *Store, folder string) ([]SystemMessage, error) {
 	if folder == "" {
 		return nil, nil
 	}
@@ -146,8 +139,7 @@ func (s *Store) QueuedSystemMessages(ctx context.Context, folder string) ([]Syst
 
 // DrainSystemMessages removes exactly the events a read produced, and reports
 // whether it got them all. Delivery is at most once.
-func (s *Store) DrainSystemMessages(ctx context.Context,
-	folder string, msgs []SystemMessage) (bool, error) {
+func DrainSystemMessages(ctx context.Context, s *Store, folder string, msgs []SystemMessage) (bool, error) {
 	writes := make([]objstore.Write, 0, len(msgs))
 	for _, m := range msgs {
 		key, err := sysMsgKey(folder, m.at)

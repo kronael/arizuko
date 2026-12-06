@@ -21,16 +21,16 @@ import (
 // write an engagement decision made.
 func TestSetLastReplyNeverMovesTheEngagedFolder(t *testing.T) {
 	s := openEntities(t)
-	if err := s.SetLastReply("slack:T/C", "", "m-1", "atlas/eng"); err != nil {
+	if err := SetLastReply(s, "slack:T/C", "", "m-1", "atlas/eng"); err != nil {
 		t.Fatalf("record the first anchor: %v", err)
 	}
-	if err := s.SetLastReply("slack:T/C", "", "m-2", "other/team"); err != nil {
+	if err := SetLastReply(s, "slack:T/C", "", "m-2", "other/team"); err != nil {
 		t.Fatalf("record the second anchor: %v", err)
 	}
-	if got := s.LastReplyID("slack:T/C", ""); got != "m-2" {
+	if got := LastReplyID(s, "slack:T/C", ""); got != "m-2" {
 		t.Errorf("the anchor is %q, want m-2: it is the merged half and moves every time", got)
 	}
-	it, ok, err := s.replyStateItem(context.Background(), "slack:T/C", "")
+	it, ok, err := replyStateItem(context.Background(), s, "slack:T/C", "")
 	if err != nil || !ok {
 		t.Fatalf("read the reply state back: ok=%v err=%v", ok, err)
 	}
@@ -39,10 +39,10 @@ func TestSetLastReplyNeverMovesTheEngagedFolder(t *testing.T) {
 			"conversation over by answering into it", got)
 	}
 	// The engagement decision DOES move it.
-	if err := s.BumpEngagement("slack:T/C", "", "other/team", time.Now().Add(time.Hour)); err != nil {
+	if err := BumpEngagement(s, "slack:T/C", "", "other/team", time.Now().Add(time.Hour)); err != nil {
 		t.Fatalf("bump the window: %v", err)
 	}
-	e, live := s.Engagement("slack:T/C", "")
+	e, live := ReadEngagement(s, "slack:T/C", "")
 	if !live || e.Folder != "other/team" {
 		t.Errorf("after a bump the window is %+v live=%v, want other/team", e, live)
 	}
@@ -60,16 +60,16 @@ func TestSetLastReplyNeverMovesTheEngagedFolder(t *testing.T) {
 func TestADisengageTakesBothAttributesAwayInOneWrite(t *testing.T) {
 	s := openEntities(t)
 	ctx := context.Background()
-	if err := s.BumpEngagement("slack:T/C", "", "atlas", time.Now().Add(time.Hour)); err != nil {
+	if err := BumpEngagement(s, "slack:T/C", "", "atlas", time.Now().Add(time.Hour)); err != nil {
 		t.Fatalf("claim the window: %v", err)
 	}
-	if _, live := s.Engagement("slack:T/C", ""); !live {
+	if _, live := ReadEngagement(s, "slack:T/C", ""); !live {
 		t.Fatal("the window is not live after the claim")
 	}
-	if err := s.BumpEngagement("slack:T/C", "", "", time.Time{}); err != nil {
+	if err := BumpEngagement(s, "slack:T/C", "", "", time.Time{}); err != nil {
 		t.Fatalf("disengage: %v", err)
 	}
-	it, ok, err := s.replyStateItem(ctx, "slack:T/C", "")
+	it, ok, err := replyStateItem(ctx, s, "slack:T/C", "")
 	if err != nil || !ok {
 		t.Fatalf("the row is gone: ok=%v err=%v", ok, err)
 	}
@@ -81,7 +81,7 @@ func TestADisengageTakesBothAttributesAwayInOneWrite(t *testing.T) {
 	}
 	// The same write against a pair with NO row creates one and refuses nothing,
 	// which is what lets a disengage run before any reply ever landed.
-	if err := s.BumpEngagement("slack:T/NEW", "", "", time.Time{}); err != nil {
+	if err := BumpEngagement(s, "slack:T/NEW", "", "", time.Time{}); err != nil {
 		t.Fatalf("disengage a pair that has no row: %v", err)
 	}
 }

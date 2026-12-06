@@ -139,8 +139,8 @@ func TestEmitSystemEvents_NewDay(t *testing.T) {
 
 	// The cursor is a whole message key now, and the day is read off its lead.
 	yesterday := store.MsgStamp(core.TS(time.Now().AddDate(0, 0, -1)), "m0")
-	_ = db.SetAgentCursor("jid1", yesterday)
-	_ = db.SetSession("grp1", "", "sess-1") // a live session suppresses new_session
+	_ = store.SetAgentCursor(db.Store, "jid1", yesterday)
+	_ = store.SetSession(db.Store, "grp1", "", "sess-1") // a live session suppresses new_session
 
 	loop.emitSystemEvents("grp1", "jid1")
 
@@ -186,7 +186,7 @@ func TestEmitSystemEvents_NewSession(t *testing.T) {
 	srv.SetSessionResolver(sess)
 	loop.BindServer(srv)
 
-	_ = db.SetAgentCursor("jid2", core.NowTS())
+	_ = store.SetAgentCursor(db.Store, "jid2", core.NowTS())
 
 	loop.emitSystemEvents("grp2", "jid2")
 
@@ -348,7 +348,7 @@ func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
 
 	// Only an explicit advance consumes it — the caller's job, on the same
 	// success path that advances the message cursor.
-	if err := db.AdvanceObservedCursor("main", "", mark); err != nil {
+	if err := store.AdvanceObservedCursor(db.Store, "main", "", mark); err != nil {
 		t.Fatal(err)
 	}
 	third, mark3 := loop.buildAgentPrompt("main", "", trigger, nil)

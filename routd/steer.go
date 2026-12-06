@@ -83,7 +83,7 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
 	switch content[0] {
 	case '@':
 		if name == "" {
-			_ = l.db.SetStickyGroup(chatJID, "")
+			_ = store.SetStickyGroup(l.db.Store, chatJID, "")
 			l.ack(chatJID, "routing reset to default")
 			return true
 		}
@@ -91,11 +91,11 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
 			slog.Debug("@-prefix: unknown group, passing to agent", "chat_jid", chatJID, "name", name)
 			return false
 		}
-		_ = l.db.SetStickyGroup(chatJID, name)
+		_ = store.SetStickyGroup(l.db.Store, chatJID, name)
 		l.ack(chatJID, "routing → "+name)
 		return true
 	case '#':
-		_ = l.db.SetStickyTopic(chatJID, name)
+		_ = store.SetStickyTopic(l.db.Store, chatJID, name)
 		if name == "" {
 			l.ack(chatJID, "topic reset to default")
 		} else {
@@ -243,7 +243,7 @@ func (l *Loop) handleCommand(chatJID string, msg core.Message, folder string) bo
 // and one turn is one guest only while nothing is queued behind it. It said
 // "containers" until the substrate stopped having any (BUGS `L389`).
 func (l *Loop) cmdPing(chatJID, folder string) {
-	sessID, _ := l.db.GetSession(folder, "")
+	sessID, _ := store.GetSession(l.db.Store, folder, "")
 	nGroups := len(groups.AllGroups(l.db.Store))
 	active := l.q.ActiveCount()
 	sess := "none"
@@ -482,12 +482,12 @@ func (l *Loop) cmdNew(chatJID, folder, arg string) {
 	if strings.HasPrefix(strings.TrimSpace(arg), "#") {
 		label = "Topic session cleared."
 		name, rest, _ := parsePrefix(arg)
-		_ = l.db.DeleteSession(folder, "#"+name)
+		_ = store.DeleteSession(l.db.Store, folder, "#"+name)
 		if rest != "" {
 			followup = "#" + name + " " + rest
 		}
 	} else {
-		_ = l.db.DeleteSession(folder, "")
+		_ = store.DeleteSession(l.db.Store, folder, "")
 		followup = strings.TrimSpace(arg)
 	}
 	if followup == "" {

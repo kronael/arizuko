@@ -63,7 +63,7 @@ func newMCPHarness(t *testing.T, folder string) *mcpHarness {
 	gated := ipc.RoutdFns{
 		ForkTopic: func(f, parent, child string, force bool) error {
 			h.ForkCalls = append(h.ForkCalls, forkCall{f, parent, child, force})
-			return s.ForkTopic(f, parent, child, core.NewSessionID(), force)
+			return store.ForkTopic(s, f, parent, child, core.NewSessionID(), force)
 		},
 		SetGroupOpen: func(folder string, open bool) error { return groups.SetGroupOpen(s, folder, open) },
 		SetGroupObserveWindow: func(folder string, msgs, chars int) error {
@@ -143,7 +143,7 @@ func TestFork_MCP_InsertsLineageAndForceOverwrites(t *testing.T) {
 	// Store-layer fork is covered by store/sessions_test.go::TestForkTopic_*.
 	h := newMCPHarness(t, "world/sub")
 
-	if _, err := h.S.EnsureTopicLineage("world/sub", "main", "", "main-uuid"); err != nil {
+	if _, err := store.EnsureTopicLineage(h.S, "world/sub", "main", "", "main-uuid"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -154,11 +154,11 @@ func TestFork_MCP_InsertsLineageAndForceOverwrites(t *testing.T) {
 	if len(h.ForkCalls) != 1 || h.ForkCalls[0].Child != "deploy" {
 		t.Fatalf("ForkCalls = %+v", h.ForkCalls)
 	}
-	uuid, ok := h.S.GetSession("world/sub", "deploy")
+	uuid, ok := store.GetSession(h.S, "world/sub", "deploy")
 	if !ok || uuid == "" {
 		t.Fatalf("sessions row for deploy missing")
 	}
-	lin, ok := h.S.TopicLineage("world/sub", "deploy")
+	lin, ok := store.TopicLineage(h.S, "world/sub", "deploy")
 	if !ok || lin.ParentTopic == nil || *lin.ParentTopic != "main" {
 		t.Fatalf("lineage = %+v", lin)
 	}
@@ -180,7 +180,7 @@ func TestFork_MCP_InsertsLineageAndForceOverwrites(t *testing.T) {
 	if res.IsError {
 		t.Fatalf("force fork: %+v", res.Content)
 	}
-	uuid2, _ := h.S.GetSession("world/sub", "deploy")
+	uuid2, _ := store.GetSession(h.S, "world/sub", "deploy")
 	if uuid2 == uuid {
 		t.Errorf("force=true did not refresh session_id (still %s)", uuid)
 	}

@@ -15,7 +15,7 @@ import (
 
 func TestDashReadsFolderClaims(t *testing.T) {
 	db := memDB(t)
-	if err := db.SetSession("bob", "", "session"); err != nil {
+	if err := store.SetSession(db.Store, "bob", "", "session"); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.PutMessage(core.Message{ID: "m1", ChatJID: "web:bob", Sender: "bob", Content: "private", Timestamp: time.Now()}); err != nil {

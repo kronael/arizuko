@@ -30,10 +30,6 @@ import (
 const (
 	attrReplyLastID       = "last_reply_id"
 	attrReplyDisengagedAt = "disengaged_at"
-	// Exported because folder_scope.go reads the folder to decide a purge and
-	// the move that carries these rows names the instant it re-renders.
-	AttrReplyEngagedUntil  = "engaged_until"
-	AttrReplyEngagedFolder = "engaged_folder"
 )
 
 // Engagement is one live conversation window: which folder holds (jid, topic),
@@ -65,7 +61,7 @@ func replyStateCoord(sortKey string) (jid, topic string, err error) {
 }
 
 // replyStateItem reads one pair's row.
-func (s *Store) replyStateItem(ctx context.Context, jid, topic string) (objstore.Item, bool, error) {
+func replyStateItem(ctx context.Context, s *Store, jid, topic string) (objstore.Item, bool, error) {
 	key, err := ReplyStateKey(jid, topic)
 	if err != nil {
 		return objstore.Item{}, false, err
@@ -74,8 +70,8 @@ func (s *Store) replyStateItem(ctx context.Context, jid, topic string) (objstore
 }
 
 // LastReplyID answers the message a reply into (jid, topic) threads onto.
-func (s *Store) LastReplyID(jid, topic string) string {
-	it, ok, err := s.replyStateItem(context.Background(), jid, topic)
+func LastReplyID(s *Store, jid, topic string) string {
+	it, ok, err := replyStateItem(context.Background(), s, jid, topic)
 	if err != nil || !ok {
 		return ""
 	}
@@ -87,7 +83,7 @@ func (s *Store) LastReplyID(jid, topic string) string {
 // OVERWRITTEN: a later reply from a different group would otherwise silently
 // take the window over. Only BumpEngagement moves it. An empty anchor leaves
 // the stored one alone.
-func (s *Store) SetLastReply(jid, topic, replyID, folder string) error {
+func SetLastReply(s *Store, jid, topic, replyID, folder string) error {
 	key, err := ReplyStateKey(jid, topic)
 	if err != nil {
 		return err
@@ -111,20 +107,19 @@ func (s *Store) SetLastReply(jid, topic, replyID, folder string) error {
 // A zero `until` ENDS the window, and ending takes the attribute AWAY: absent
 // is the only null this model has, and a present cleared deadline would read
 // as a window with an unparseable end.
-func (s *Store) BumpEngagement(jid, topic, folder string, until time.Time) error {
-	return s.bumpEngagement(context.Background(), jid, topic, folder, until)
+func BumpEngagement(s *Store, jid, topic, folder string, until time.Time) error {
+	return bumpEngagement(context.Background(), s, jid, topic, folder, until)
 }
 
 // BumpEngagementWith is BumpEngagement carrying the caller's OWN writes in the
 // same batch, for the operator's /v1/engagement, whose audit row has to commit
 // with the window it records (store/README.md).
-func (s *Store) BumpEngagementWith(ctx context.Context, jid, topic, folder string,
+func BumpEngagementWith(ctx context.Context, s *Store, jid, topic, folder string,
 	until time.Time, also ...objstore.Write) error {
-	return s.bumpEngagement(ctx, jid, topic, folder, until, also...)
+	return bumpEngagement(ctx, s, jid, topic, folder, until, also...)
 }
 
-func (s *Store) bumpEngagement(ctx context.Context,
-	jid, topic, folder string, until time.Time, also ...objstore.Write) error {
+func bumpEngagement(ctx context.Context, s *Store, jid, topic, folder string, until time.Time, also ...objstore.Write) error {
 	key, err := ReplyStateKey(jid, topic)
 	if err != nil {
 		return err
@@ -172,7 +167,7 @@ type EngagementTurn struct {
 // RenewEngagement extends a delivered answer's window unless its turn started
 // before an explicit disengage. The source conversation also gates replies
 // that create a thread. Timed turns never renew engagement.
-func (s *Store) RenewEngagement(tc EngagementTurn, jid, topic, folder string, until time.Time) error {
+func RenewEngagement(s *Store, tc EngagementTurn, jid, topic, folder string, until time.Time) error {
 	if tc.StartedAt.IsZero() {
 		return fmt.Errorf("renew engagement: turn %q has no dispatch time", tc.TurnID)
 	}
@@ -184,7 +179,7 @@ func (s *Store) RenewEngagement(tc EngagementTurn, jid, topic, folder string, un
 		return err
 	}
 	ctx := context.Background()
-	it, exists, err := s.replyStateItem(ctx, jid, topic)
+	it, exists, err := replyStateItem(ctx, s, jid, topic)
 	if err != nil {
 		return err
 	}
@@ -209,7 +204,7 @@ func (s *Store) RenewEngagement(tc EngagementTurn, jid, topic, folder string, un
 	}
 	var checks []objstore.Check
 	if tc.ChatJID != jid || tc.Topic != topic {
-		source, _, err := s.replyStateItem(ctx, tc.ChatJID, tc.Topic)
+		source, _, err := replyStateItem(ctx, s, tc.ChatJID, tc.Topic)
 		if err != nil {
 			return err
 		}
@@ -246,9 +241,9 @@ func renewalCondition(it objstore.Item, startedAt time.Time) (objstore.Cond, boo
 
 // ThreadDisengaged reports whether an explicit stop blocks implicit thread
 // participation. A live thread window overrides a root stop.
-func (s *Store) ThreadDisengaged(jid, topic string) (bool, error) {
+func ThreadDisengaged(s *Store, jid, topic string) (bool, error) {
 	for _, keyTopic := range []string{topic, ""} {
-		it, _, err := s.replyStateItem(context.Background(), jid, keyTopic)
+		it, _, err := replyStateItem(context.Background(), s, jid, keyTopic)
 		if err != nil {
 			return false, err
 		}
@@ -265,10 +260,10 @@ func (s *Store) ThreadDisengaged(jid, topic string) (bool, error) {
 	return false, nil
 }
 
-// Engagement answers the LIVE window on (jid, topic). Not live is: no row, no
+// ReadEngagement answers the LIVE window on (jid, topic). Not live is: no row, no
 // deadline, a deadline this cannot read, or one already past.
-func (s *Store) Engagement(jid, topic string) (Engagement, bool) {
-	it, ok, err := s.replyStateItem(context.Background(), jid, topic)
+func ReadEngagement(s *Store, jid, topic string) (Engagement, bool) {
+	it, ok, err := replyStateItem(context.Background(), s, jid, topic)
 	if err != nil || !ok {
 		return Engagement{}, false
 	}
@@ -283,7 +278,7 @@ func (s *Store) Engagement(jid, topic string) (Engagement, bool) {
 // first, INCLUDING a window no folder has claimed: the caller decides who may
 // see it, and routd's containment test is descendant(row.folder, caller) rather
 // than ownsFolder, which counts an empty target as everyone's.
-func (s *Store) LiveEngagements(now time.Time) ([]Engagement, error) {
+func LiveEngagements(s *Store, now time.Time) ([]Engagement, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: ChatReplyState, Partition: OwnerRoutd,
 		Where: []objstore.Cmp{{Attr: AttrReplyEngagedUntil, Op: objstore.Present}},

@@ -343,7 +343,7 @@ func TestPutMessage_InheritsStickyTopic(t *testing.T) {
 	defer s.Close()
 
 	jid := "web:main"
-	if err := s.SetStickyTopic(jid, "support"); err != nil {
+	if err := store.SetStickyTopic(s, jid, "support"); err != nil {
 		t.Fatal(err)
 	}
 

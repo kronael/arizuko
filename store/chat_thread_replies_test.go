@@ -33,19 +33,19 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 	s := NewOver(h)
 	const jid = "discord:g/channel"
 	cursor := MsgStamp(at(12), "message")
-	if err := s.SetAgentCursor(jid, cursor); err != nil {
+	if err := SetAgentCursor(s, jid, cursor); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetStickyGroup(jid, "team"); err != nil {
+	if err := SetStickyGroup(s, jid, "team"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetStickyTopic(jid, "topic"); err != nil {
+	if err := SetStickyTopic(s, jid, "topic"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetChatIsGroup(jid, true); err != nil {
+	if err := SetChatIsGroup(s, jid, true); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.ChatThreadReplies("unseen"); err != nil || got {
+	if got, err := ChatThreadReplies(s, "unseen"); err != nil || got {
 		t.Fatalf("unseen = %v, %v", got, err)
 	}
 	for _, step := range []struct {
@@ -55,7 +55,7 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 		{new(false), false}, {new(true), true}, {nil, true},
 	} {
 		var ws WriteSet
-		if err := s.SetChatThreadRepliesInto(&ws, jid, step.value); err != nil {
+		if err := SetChatThreadRepliesInto(s, &ws, jid, step.value); err != nil {
 			t.Fatal(err)
 		}
 		if ws.Len() != 1 {
@@ -69,31 +69,31 @@ func TestChatThreadRepliesPreservesRowAcrossReopen(t *testing.T) {
 			t.Fatal(err)
 		}
 		s = NewOver(reopened)
-		got, err := s.ChatThreadReplies(jid)
+		got, err := ChatThreadReplies(s, jid)
 		if err != nil || got != step.want {
 			t.Fatalf("preference = %v, %v; want %v", got, err, step.want)
 		}
-		cur, err := s.AgentCursor(jid)
+		cur, err := AgentCursor(s, jid)
 		if err != nil || cur != cursor {
 			t.Fatalf("cursor = %q, %v", cur, err)
 		}
-		group, topic, err := s.StickyPins(jid)
+		group, topic, err := StickyPins(s, jid)
 		if err != nil || group != "team" || topic != "topic" {
 			t.Fatalf("pins = %q, %q, %v", group, topic, err)
 		}
-		isGroup, err := s.ChatIsGroup(jid)
+		isGroup, err := ChatIsGroup(s, jid)
 		if err != nil || !isGroup {
 			t.Fatalf("group = %v, %v", isGroup, err)
 		}
 	}
 	var bad WriteSet
-	if err := s.SetChatThreadRepliesInto(&bad, "", nil); err == nil || bad.Len() != 0 {
+	if err := SetChatThreadRepliesInto(s, &bad, "", nil); err == nil || bad.Len() != 0 {
 		t.Fatal("empty jid accepted")
 	}
 	if err := s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: Chats, Key: objstore.Key{Partition: OwnerRoutd, Sort: jid}, Attrs: map[string]string{attrChatThreadReplies: "invalid"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.ChatThreadReplies(jid); err == nil {
+	if _, err := ChatThreadReplies(s, jid); err == nil {
 		t.Fatal("invalid preference accepted")
 	}
 }

@@ -436,7 +436,7 @@ func applyArchive(ctx context.Context, stores map[string]*store.Store, dataDir s
 			if ierr != nil {
 				return report.String(), fmt.Errorf("messages: %w", ierr)
 			}
-			nc, cerr := routdSt.DeriveAgentCursors(ctx, chatJIDs)
+			nc, cerr := store.DeriveAgentCursors(ctx, routdSt, chatJIDs)
 			if cerr != nil {
 				return report.String(), fmt.Errorf("agent_cursor: %w", cerr)
 			}

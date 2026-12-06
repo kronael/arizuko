@@ -238,7 +238,7 @@ func importMessageBatch(ctx context.Context, s *store.Store, rows []ArchiveMessa
 	int, []UnorderableMessage, error) {
 	var refused []UnorderableMessage
 	rendered := make([][]objstore.Write, 0, len(rows))
-	chats := map[string]bool{}
+	touched := map[string]bool{}
 	for _, m := range rows {
 		writes, err := importedMessageWrites(m)
 		if err != nil {
@@ -249,13 +249,13 @@ func importMessageBatch(ctx context.Context, s *store.Store, rows []ArchiveMessa
 			return 0, refused, fmt.Errorf("import message %s: %w", m.ID, err)
 		}
 		rendered = append(rendered, writes)
-		chats[m.ChatJID] = true
+		touched[m.ChatJID] = true
 	}
 	if len(rendered) == 0 {
 		return 0, refused, nil
 	}
 
-	held, err := openChatsFor(ctx, s, chats)
+	held, err := openChatsFor(ctx, s, touched)
 	if err != nil {
 		return 0, refused, err
 	}
@@ -278,11 +278,11 @@ func importMessageBatch(ctx context.Context, s *store.Store, rows []ArchiveMessa
 	return staged, refused, nil
 }
 
-func openChatsFor(ctx context.Context, s *store.Store, chats map[string]bool) (
+func openChatsFor(ctx context.Context, s *store.Store, touched map[string]bool) (
 	map[string]map[string]bool, error) {
-	held := make(map[string]map[string]bool, len(chats))
-	jids := make([]string, 0, len(chats))
-	for jid := range chats {
+	held := make(map[string]map[string]bool, len(touched))
+	jids := make([]string, 0, len(touched))
+	for jid := range touched {
 		jids = append(jids, jid)
 	}
 	sort.Strings(jids)

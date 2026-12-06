@@ -14,6 +14,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 )
 
 func (s *Server) handleEngagementGet(w http.ResponseWriter, r *http.Request) {
@@ -33,8 +34,8 @@ func (s *Server) handleEngagementGet(w http.ResponseWriter, r *http.Request) {
 	topic := r.URL.Query().Get("topic")
 	// last_reply_id is the thread anchor, which outlives the window, so an idle
 	// pair still reports one.
-	out := apiv1.EngagementResponse{LastReplyID: s.db.LastReplyID(jid, topic)}
-	if e, live := s.db.Engagement(jid, topic); live {
+	out := apiv1.EngagementResponse{LastReplyID: store.LastReplyID(s.db.Store, jid, topic)}
+	if e, live := store.ReadEngagement(s.db.Store, jid, topic); live {
 		out.Folder = e.Folder
 		out.EngagedUntil = e.Until.UTC().Format(time.RFC3339Nano)
 	}
@@ -90,7 +91,7 @@ func (s *Server) handleEngagementSet(w http.ResponseWriter, r *http.Request) {
 	// contained on that owner — the same predicate the list read applies.
 	// ownsJID resolves the jid's ROUTE TARGET, so a folder that is merely a
 	// route target could otherwise clear a sibling's window.
-	if cur, live := s.db.Engagement(req.JID, req.Topic); live && !ownsFolder(folder, cur.Folder) {
+	if cur, live := store.ReadEngagement(s.db.Store, req.JID, req.Topic); live && !ownsFolder(folder, cur.Folder) {
 		denyCrossFolder(w, req.JID)
 		return
 	}

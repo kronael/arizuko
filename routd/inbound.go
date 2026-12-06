@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
 )
@@ -74,7 +75,7 @@ func (l *Loop) appendInbound(ctx context.Context, row messages.InboundRow, route
 			core.JidPlatform(m.ChatJID) != "slack")
 	threadMention := false
 	if verb != "untrusted" && verb != "mention" && !directReply && m.Topic != "" {
-		stopped, err := l.db.ThreadDisengaged(m.ChatJID, m.Topic)
+		stopped, err := store.ThreadDisengaged(l.db.Store, m.ChatJID, m.Topic)
 		if err != nil {
 			return err
 		}

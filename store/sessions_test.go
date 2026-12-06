@@ -14,10 +14,10 @@ func TestForkTopic_WritesLineage(t *testing.T) {
 	}
 	defer s.Close()
 
-	if err := s.ForkTopic("main", "", "#deploy", "child-uuid-1", false); err != nil {
+	if err := ForkTopic(s, "main", "", "#deploy", "child-uuid-1", false); err != nil {
 		t.Fatalf("ForkTopic: %v", err)
 	}
-	lin, ok := s.TopicLineage("main", "#deploy")
+	lin, ok := TopicLineage(s, "main", "#deploy")
 	if !ok {
 		t.Fatal("TopicLineage: row missing after fork")
 	}
@@ -28,7 +28,7 @@ func TestForkTopic_WritesLineage(t *testing.T) {
 		t.Errorf("forked_at=%q observed_cursor=%q both must be seeded",
 			lin.ForkedAt, lin.ObservedCursor)
 	}
-	sid, ok := s.GetSession("main", "#deploy")
+	sid, ok := GetSession(s, "main", "#deploy")
 	if !ok || sid != "child-uuid-1" {
 		t.Errorf("GetSession child: ok=%v sid=%q, want true/child-uuid-1", ok, sid)
 	}
@@ -41,14 +41,14 @@ func TestForkTopic_ErrExistsNoForce(t *testing.T) {
 	}
 	defer s.Close()
 
-	if err := s.ForkTopic("main", "", "#deploy", "uuid-a", false); err != nil {
+	if err := ForkTopic(s, "main", "", "#deploy", "uuid-a", false); err != nil {
 		t.Fatal(err)
 	}
-	err = s.ForkTopic("main", "", "#deploy", "uuid-b", false)
+	err = ForkTopic(s, "main", "", "#deploy", "uuid-b", false)
 	if !errors.Is(err, core.ErrTopicExists) {
 		t.Errorf("err = %v, want ErrTopicExists", err)
 	}
-	sid, _ := s.GetSession("main", "#deploy")
+	sid, _ := GetSession(s, "main", "#deploy")
 	if sid != "uuid-a" {
 		t.Errorf("session id changed: %q, want uuid-a", sid)
 	}
@@ -61,17 +61,17 @@ func TestForkTopic_ForceOverwrites(t *testing.T) {
 	}
 	defer s.Close()
 
-	if err := s.ForkTopic("main", "", "#deploy", "uuid-a", false); err != nil {
+	if err := ForkTopic(s, "main", "", "#deploy", "uuid-a", false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ForkTopic("main", "#hotfix", "#deploy", "uuid-b", true); err != nil {
+	if err := ForkTopic(s, "main", "#hotfix", "#deploy", "uuid-b", true); err != nil {
 		t.Fatal(err)
 	}
-	sid, _ := s.GetSession("main", "#deploy")
+	sid, _ := GetSession(s, "main", "#deploy")
 	if sid != "uuid-b" {
 		t.Errorf("session id = %q, want uuid-b after force", sid)
 	}
-	lin, _ := s.TopicLineage("main", "#deploy")
+	lin, _ := TopicLineage(s, "main", "#deploy")
 	if lin.ParentTopic == nil || *lin.ParentTopic != "#hotfix" {
 		t.Errorf("parent_topic = %v, want #hotfix after force", lin.ParentTopic)
 	}
@@ -87,17 +87,32 @@ func TestEnsureTopicLineage_InsertedFlag(t *testing.T) {
 	}
 	defer s.Close()
 
-	ins, err := s.EnsureTopicLineage("main", "#deploy", "", "uuid-1")
+	ins, err := EnsureTopicLineage(s, "main", "#deploy", "", "uuid-1")
 	if err != nil || !ins {
 		t.Fatalf("first call: inserted=%v err=%v, want true/nil", ins, err)
 	}
-	ins, err = s.EnsureTopicLineage("main", "#deploy", "", "uuid-2")
+	ins, err = EnsureTopicLineage(s, "main", "#deploy", "", "uuid-2")
 	if err != nil || ins {
 		t.Errorf("second call: inserted=%v err=%v, want false/nil", ins, err)
 	}
 	// Main topic ("") is skipped — no row, no insert.
-	ins, err = s.EnsureTopicLineage("main", "", "", "uuid-3")
+	ins, err = EnsureTopicLineage(s, "main", "", "", "uuid-3")
 	if err != nil || ins {
 		t.Errorf("main topic: inserted=%v err=%v, want false/nil", ins, err)
+	}
+}
+
+func TestSessionState(t *testing.T) {
+	s := openMem(t)
+	defer s.Close()
+
+	SetSession(s, "main", "", "sess-1")
+	if got, ok := GetSession(s, "main", ""); !ok || got != "sess-1" {
+		t.Fatalf("expected sess-1, got %q", got)
+	}
+
+	DeleteSession(s, "main", "")
+	if got, _ := GetSession(s, "main", ""); got != "" {
+		t.Fatalf("expected empty after delete, got %q", got)
 	}
 }

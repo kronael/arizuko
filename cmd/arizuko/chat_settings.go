@@ -38,7 +38,7 @@ func runChatThreadReplies(s *store.Store, user string, args []string, out io.Wri
 			return fmt.Errorf("expected on|off|default")
 		}
 		var ws store.WriteSet
-		if err := s.SetChatThreadRepliesInto(&ws, jid, pref); err != nil {
+		if err := store.SetChatThreadRepliesInto(s, &ws, jid, pref); err != nil {
 			return err
 		}
 		_, record := audit.WriteFor(audit.Event{
@@ -50,7 +50,7 @@ func runChatThreadReplies(s *store.Store, user string, args []string, out io.Wri
 			return err
 		}
 	}
-	on, err := s.ChatThreadReplies(jid)
+	on, err := store.ChatThreadReplies(s, jid)
 	if err != nil {
 		return err
 	}

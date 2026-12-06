@@ -36,7 +36,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 			oldest = msgs[0]
 		}
 	}
-	cursors, err := l.db.InputCursorsBefore(context.Background(), messages.MessageCursor(first))
+	cursors, err := store.InputCursorsBefore(context.Background(), l.db.Store, messages.MessageCursor(first))
 	if err != nil {
 		return core.Message{}, err
 	}

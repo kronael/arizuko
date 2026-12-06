@@ -14,11 +14,11 @@ import (
 // bound makes an infinite loop impossible.
 const cursorRounds = 4
 
-// advanceCursor moves one item's ordered attribute to `to` and only forward,
+// AdvanceCursor moves one item's ordered attribute to `to` and only forward,
 // and reports whether this call is what moved it. seed is what the item
 // carries when this call creates it; the cursor itself is added here, so a
 // caller cannot seed one value and guard on another.
-func (s *Store) advanceCursor(ctx context.Context, entity string, key objstore.Key,
+func (s *Store) AdvanceCursor(ctx context.Context, entity string, key objstore.Key,
 	attr, to string, seed map[string]string) (bool, error) {
 	if to == "" {
 		return false, fmt.Errorf("%s/%s: a cursor may not be advanced to nothing; "+
@@ -78,7 +78,7 @@ func (s *Store) ItemAt(ctx context.Context, entity string, key objstore.Key) (ob
 	return items[0], true, nil
 }
 
-func (s *Store) allChats(ctx context.Context) ([]objstore.Item, error) {
+func (s *Store) AllChats(ctx context.Context) ([]objstore.Item, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Chats, Partition: OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read the chats: %w", err)
@@ -91,7 +91,7 @@ func (s *Store) allChats(ctx context.Context) ([]objstore.Item, error) {
 // before the first message of a chat, so no message sits in a partition this
 // list does not name.
 func (s *Store) ChatJIDs(ctx context.Context) ([]string, error) {
-	items, err := s.allChats(ctx)
+	items, err := s.AllChats(ctx)
 	if err != nil {
 		return nil, err
 	}

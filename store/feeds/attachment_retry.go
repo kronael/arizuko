@@ -69,7 +69,7 @@ func DueAttachments(ctx context.Context, s *store.Store, now time.Time) ([]messa
 		if work.State != "pending" || work.NextAt.After(now) {
 			continue
 		}
-		chat, found, err := s.ChatItem(ctx, it.Key.Partition)
+		chat, found, err := store.ChatItem(ctx, s, it.Key.Partition)
 		if err != nil {
 			return nil, err
 		}

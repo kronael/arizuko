@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 )
 
@@ -20,10 +21,10 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 	db := memDB(t)
 	const jid = "discord:g/a"
 	doSetRoutes(t, db, []core.Route{{Match: "chat_jid=" + jid, Target: "demo"}})
-	if err := db.SetChatIsGroup(jid, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetChatIsGroup("discord:g/forged", true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, "discord:g/forged", true); err != nil {
 		t.Fatal(err)
 	}
 	key, err := auth.NewSigningKey("chat-test")
@@ -64,17 +65,17 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 	if code := put(token, map[string]any{"jid": jid, "thread_replies": "false"}); code != 400 {
 		t.Fatalf("wrong type = %d", code)
 	}
-	if got, err := db.ChatThreadReplies(jid); err != nil || got {
+	if got, err := store.ChatThreadReplies(db.Store, jid); err != nil || got {
 		t.Fatalf("saved preference = %v, %v", got, err)
 	}
-	if got, err := db.ChatThreadReplies("discord:g/forged"); err != nil || !got {
+	if got, err := store.ChatThreadReplies(db.Store, "discord:g/forged"); err != nil || !got {
 		t.Fatalf("body jid changed a different chat = %v, %v", got, err)
 	}
 	for _, value := range []map[string]any{{"thread_replies": nil}, {}} {
 		if code := put(token, value); code != 200 {
 			t.Fatalf("reset = %d", code)
 		}
-		if got, err := db.ChatThreadReplies(jid); err != nil || !got {
+		if got, err := store.ChatThreadReplies(db.Store, jid); err != nil || !got {
 			t.Fatalf("reset = %v, %v", got, err)
 		}
 	}
@@ -123,7 +124,7 @@ func TestChatSettingsAgentTargetScope(t *testing.T) {
 	if _, msg := callToolOverSock(t, sock, "set_chat", map[string]any{"jid": other, "thread_replies": true}); msg == "" {
 		t.Fatal("cross-folder mutation allowed")
 	}
-	if got, err := db.ChatThreadReplies(other); err != nil || got {
+	if got, err := store.ChatThreadReplies(db.Store, other); err != nil || got {
 		t.Fatalf("other chat changed = %v, %v", got, err)
 	}
 	if _, msg := callToolOverSock(t, sock, "get_chat", map[string]any{"jid": other}); msg == "" {

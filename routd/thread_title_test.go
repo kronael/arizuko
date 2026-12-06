@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 )
@@ -23,7 +24,7 @@ import (
 func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	db := memDB(t)
 	const jid = "discord:g1/ch-1"
-	if err := db.SetChatIsGroup(jid, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {

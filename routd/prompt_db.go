@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 )
@@ -21,12 +22,12 @@ import (
 // for the next flush instead of deleted unread.
 func (d *DB) FlushSysMsgs(folder string) string {
 	ctx := context.Background()
-	msgs, err := d.QueuedSystemMessages(ctx, folder)
+	msgs, err := store.QueuedSystemMessages(ctx, d.Store, folder)
 	if err != nil || len(msgs) == 0 {
 		return ""
 	}
 	// A refusal means another flush took one of them: render nothing.
-	claimed, err := d.DrainSystemMessages(ctx, folder, msgs)
+	claimed, err := store.DrainSystemMessages(ctx, d.Store, folder, msgs)
 	if err != nil || !claimed {
 		return ""
 	}

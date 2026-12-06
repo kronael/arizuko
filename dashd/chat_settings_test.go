@@ -41,7 +41,7 @@ func TestChatSettingsDashboardAuthorizationAndRoundTrip(t *testing.T) {
 	for _, route := range []core.Route{{Match: "chat_jid=" + own, Target: "team"}, {Match: "chat_jid=" + child, Target: "team/child"}, {Match: "chat_jid=" + other, Target: "other"}} {
 		seedRoute(t, db, route)
 	}
-	if err := s.SetChatIsGroup(own, true); err != nil {
+	if err := store.SetChatIsGroup(s, own, true); err != nil {
 		t.Fatal(err)
 	}
 	backend := routd.NewServer(routd.OpenOver(db), nil, nil, chatTestVerifier{}, 0, "").Handler()
@@ -90,7 +90,7 @@ func TestChatSettingsDashboardAuthorizationAndRoundTrip(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("save = %d %s", w.Code, w.Body.String())
 	}
-	if got, err := s.ChatThreadReplies(own); err != nil || got {
+	if got, err := store.ChatThreadReplies(s, own); err != nil || got {
 		t.Fatalf("stored = %v %v", got, err)
 	}
 	w = request("GET", "/dash/groups/team/settings?jid="+url.QueryEscape(own), "")
@@ -102,7 +102,7 @@ func TestChatSettingsDashboardAuthorizationAndRoundTrip(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("reset = %d %s", w.Code, w.Body.String())
 	}
-	if got, err := s.ChatThreadReplies(own); err != nil || !got {
+	if got, err := store.ChatThreadReplies(s, own); err != nil || !got {
 		t.Fatalf("reset stored = %v %v", got, err)
 	}
 	if err := acl.AddACLRow(s, core.ACLRow{Principal: "service:dashd", Action: "chats:get", Scope: "**", Effect: "deny"}, ""); err != nil {

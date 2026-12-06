@@ -254,7 +254,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 			return MessageFrom(existing), false, settleInbound(ctx, s, options)
 		}
 	}
-	chat, chatExists, err := s.ChatItem(ctx, m.ChatJID)
+	chat, chatExists, err := store.ChatItem(ctx, s, m.ChatJID)
 	if err != nil {
 		return m, false, err
 	}
@@ -342,7 +342,7 @@ func appendMessage(ctx context.Context, s *store.Store, m core.Message, status s
 		}
 		return MessageFrom(existing), false, settleInbound(ctx, s, options)
 	}
-	current, exists, err := s.ChatItem(ctx, m.ChatJID)
+	current, exists, err := store.ChatItem(ctx, s, m.ChatJID)
 	if err != nil {
 		return m, false, err
 	}

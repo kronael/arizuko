@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -152,7 +153,7 @@ func TestTyping_WaitingThreadSurvivesRootTurnStop(t *testing.T) {
 	const jid, thread = "slack:T/C/U1", "th-1"
 	seedThreadMsg(t, db, srv, jid, thread)
 	// tm1 (root) is consumed by the running turn; only the thread row waits.
-	if err := db.AdvanceAgentCursor(jid, messages.MessageCursor(core.Message{ID: "tm1"})); err != nil {
+	if err := store.AdvanceAgentCursor(db.Store, jid, messages.MessageCursor(core.Message{ID: "tm1"})); err != nil {
 		t.Fatal(err)
 	}
 	srv.loop.beginProgress(jid, "")

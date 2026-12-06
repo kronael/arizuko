@@ -81,7 +81,7 @@ var EntityScopePurge = []FolderScope{
 
 	// The hot tier: each would be inherited by the next tenant of the path.
 	{Entity: Sessions, FolderOf: func(it objstore.Item) (string, bool) {
-		folder, _, err := sessionCoord(it.Key.Sort)
+		folder, _, err := SessionCoord(it.Key.Sort)
 		return folder, err == nil
 	}},
 	{Entity: ChatReplyState, FolderOf: attrScope(AttrReplyEngagedFolder)},

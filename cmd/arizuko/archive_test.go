@@ -243,7 +243,7 @@ func TestArchive_RoundTrip_ConfigSecretsMessagesGroups(t *testing.T) {
 
 	// Finding 4: agent_cursor derived from the imported history's MAX
 	// timestamp for the touched chat.
-	cursor, err := dstMsgs.AgentCursor("web:atlas")
+	cursor, err := store.AgentCursor(dstMsgs, "web:atlas")
 	if err != nil {
 		t.Fatal(err)
 	}

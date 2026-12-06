@@ -34,7 +34,7 @@ func TestCheckpointContinuation(t *testing.T) {
 				sender := "slack:user"
 				if harness == "isolated" {
 					sender = core.IsolatedSenderPrefix + "task"
-					if err := db.SetSession("demo", topic, "chat-session"); err != nil {
+					if err := store.SetSession(db.Store, "demo", topic, "chat-session"); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -279,10 +279,10 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 	if err := turns.SetTurnTriggerMsg(db.Store, tc.TurnID, message.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetChatIsGroup(progressJID, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, progressJID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetStickyTopic(progressJID, "another-topic"); err != nil {
+	if err := store.SetStickyTopic(db.Store, progressJID, "another-topic"); err != nil {
 		t.Fatal(err)
 	}
 	runs := 0

@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
@@ -224,7 +225,7 @@ func TestMCPFirstFailureKeepsThreadAndDue(t *testing.T) {
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
 	const jid = "slack:team/channel/c1"
-	_ = db.SetChatIsGroup(jid, true)
+	_ = store.SetChatIsGroup(db.Store, jid, true)
 	threadTurn(t, db, "t1", "demo", jid, "root-9")
 	dl := &fakeDeliverer{sendErr: &retry.Error{Failure: retry.Failure{Kind: "transient"}, Err: errors.New("unavailable")}}
 	srv := NewServer(db, nil, dl, nil, 0, "")

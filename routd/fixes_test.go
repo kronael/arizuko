@@ -1008,7 +1008,7 @@ func TestUnsetTextFieldsReadAsEmpty(t *testing.T) {
 	// The cursor the loop would record has to be a whole position, or the next
 	// poll hands this instant back.
 	cursor := messages.MessageCursor(msgs[0])
-	if err := db.SetAgentCursor(jid, cursor); err != nil {
+	if err := store.SetAgentCursor(db.Store, jid, cursor); err != nil {
 		t.Fatalf("the row produced no cursor the loop could record: %v", err)
 	}
 	again, err := messages.NewMessagesForChat(context.Background(), db.Store, jid, cursor, 200)
@@ -1134,18 +1134,18 @@ func TestEnsureTopicLineage_InheritsParentObservedCursor(t *testing.T) {
 	db := memDB(t)
 
 	parentCursor := core.TS(time.Date(2026, 8, 23, 15, 10, 44, 0, time.UTC))
-	if err := db.SetSession("main/trading", "", "root-uuid"); err != nil {
+	if err := store.SetSession(db.Store, "main/trading", "", "root-uuid"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AdvanceObservedCursor("main/trading", "", parentCursor); err != nil {
+	if err := store.AdvanceObservedCursor(db.Store, "main/trading", "", parentCursor); err != nil {
 		t.Fatal(err)
 	}
 
-	inserted, err := db.EnsureTopicLineage("main/trading", "thread-1", "", "child-uuid")
+	inserted, err := store.EnsureTopicLineage(db.Store, "main/trading", "thread-1", "", "child-uuid")
 	if err != nil || !inserted {
 		t.Fatalf("EnsureTopicLineage: inserted=%v err=%v", inserted, err)
 	}
-	line, ok := db.TopicLineage("main/trading", "thread-1")
+	line, ok := store.TopicLineage(db.Store, "main/trading", "thread-1")
 	if !ok {
 		t.Fatal("no lineage row for the forked topic")
 	}
@@ -1156,10 +1156,10 @@ func TestEnsureTopicLineage_InheritsParentObservedCursor(t *testing.T) {
 
 	// No parent row: empty cursor, so the child reads the whole trailing window
 	// (already capped by observe_window_*), not nothing.
-	if _, err := db.EnsureTopicLineage("main/other", "thread-2", "", "child2"); err != nil {
+	if _, err := store.EnsureTopicLineage(db.Store, "main/other", "thread-2", "", "child2"); err != nil {
 		t.Fatal(err)
 	}
-	line2, ok := db.TopicLineage("main/other", "thread-2")
+	line2, ok := store.TopicLineage(db.Store, "main/other", "thread-2")
 	if !ok {
 		t.Fatal("no lineage row for the cold-parent fork")
 	}
@@ -1176,7 +1176,7 @@ func TestEnsureTopicLineage_InheritsParentObservedCursor(t *testing.T) {
 func TestCleanRunClearsTheErroredFlag(t *testing.T) {
 	db := memDB(t)
 	const jid = "slack:T/C/U"
-	if err := db.MarkChatErrored(jid); err != nil {
+	if err := store.MarkChatErrored(db.Store, jid); err != nil {
 		t.Fatal(err)
 	}
 	if errored, err := db.ErroredChats("", true); err != nil || len(errored) != 1 {

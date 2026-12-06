@@ -21,7 +21,7 @@ func TestInputCursorsReadTheChatsPartitionOnce(t *testing.T) {
 	for i := range 40 {
 		m := putInput(t, s, fmt.Sprintf("chat:%d", i), "noise", now.Add(time.Hour), false)
 		if i%2 == 0 {
-			if err := s.AdvanceAgentCursor(m.ChatJID, messages.MessageCursor(m)); err != nil {
+			if err := store.AdvanceAgentCursor(s, m.ChatJID, messages.MessageCursor(m)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -29,15 +29,15 @@ func TestInputCursorsReadTheChatsPartitionOnce(t *testing.T) {
 	m := putInput(t, s, "chat:due", "one", now, false)
 	c := &storetest.ReadCounter{Store: s.Obj()}
 	reader := store.NewOver(c)
-	got, err := reader.InputCursorsBefore(t.Context(), messages.MessageCursor(m))
+	got, err := store.InputCursorsBefore(t.Context(), reader, messages.MessageCursor(m))
 	if _, ok := got[m.ChatJID]; err != nil || len(got) != 1 || !ok || c.Rows != 41 {
 		t.Fatalf("candidates=%v rows=%d err=%v", got, c.Rows, err)
 	}
-	if err := s.AdvanceAgentCursor(m.ChatJID, messages.MessageCursor(m)); err != nil {
+	if err := store.AdvanceAgentCursor(s, m.ChatJID, messages.MessageCursor(m)); err != nil {
 		t.Fatal(err)
 	}
 	c.Rows = 0
-	got, err = reader.InputCursorsBefore(t.Context(), messages.MessageCursor(m))
+	got, err = store.InputCursorsBefore(t.Context(), reader, messages.MessageCursor(m))
 	if err != nil || len(got) != 0 || c.Rows != 41 {
 		t.Fatalf("consumed=%v rows=%d err=%v", got, c.Rows, err)
 	}
@@ -51,11 +51,11 @@ func TestInputIndexHandlesLongCursorTies(t *testing.T) {
 	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.Chats, Key: key, Attrs: map[string]string{store.AttrChatInputFirst: cursor, store.AttrChatInputLast: cursor}}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.InputCursorsBefore(t.Context(), store.MsgStamp(core.TS(now), "a"))
+	got, err := store.InputCursorsBefore(t.Context(), s, store.MsgStamp(core.TS(now), "a"))
 	if err != nil || len(got) != 0 {
 		t.Fatalf("later tie=%v err=%v", got, err)
 	}
-	got, err = s.InputCursorsBefore(t.Context(), cursor)
+	got, err = store.InputCursorsBefore(t.Context(), s, cursor)
 	if err != nil || len(got) != 1 {
 		t.Fatalf("same tie=%v err=%v", got, err)
 	}
@@ -96,7 +96,7 @@ func TestInputIndexMigrationRunsOnce(t *testing.T) {
 	if err := s.MigrateStateIndexes(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := s.InputCursorsBefore(t.Context(), cursor); err != nil || len(got) != 1 {
+	if got, err := store.InputCursorsBefore(t.Context(), s, cursor); err != nil || len(got) != 1 {
 		t.Fatalf("migrated chat %v %v", got, err)
 	}
 	if got, err := LiveTurnsInFolder(t.Context(), s, "mine"); err != nil || len(got) != 1 {
@@ -127,7 +127,7 @@ func TestInputSpanKeepsConcurrentAppend(t *testing.T) {
 	defer s.Close()
 	now := time.Now()
 	old := putInput(t, s, "chat:one", "old", now, false)
-	if err := s.AdvanceAgentCursor(old.ChatJID, messages.MessageCursor(old)); err != nil {
+	if err := store.AdvanceAgentCursor(s, old.ChatJID, messages.MessageCursor(old)); err != nil {
 		t.Fatal(err)
 	}
 	var earlier core.Message
@@ -142,14 +142,14 @@ func TestInputSpanKeepsConcurrentAppend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.InputCursorsBefore(t.Context(), messages.MessageCursor(earlier))
+	got, err := store.InputCursorsBefore(t.Context(), s, messages.MessageCursor(earlier))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("lost earlier input: %v %v", got, err)
 	}
-	if err := s.AdvanceAgentCursor(old.ChatJID, messages.MessageCursor(earlier)); err != nil {
+	if err := store.AdvanceAgentCursor(s, old.ChatJID, messages.MessageCursor(earlier)); err != nil {
 		t.Fatal(err)
 	}
-	got, err = s.InputCursorsBefore(t.Context(), messages.MessageCursor(later))
+	got, err = store.InputCursorsBefore(t.Context(), s, messages.MessageCursor(later))
 	if err != nil || len(got) != 1 {
 		t.Fatalf("lost later input: %v %v", got, err)
 	}

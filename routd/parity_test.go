@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -173,7 +174,7 @@ func TestSlashNewClearsSession(t *testing.T) {
 	dl := &recDeliverer{}
 	loop.deliver = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	_ = db.SetSession("demo", "", "sess-X")
+	_ = store.SetSession(db.Store, "demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u", Content: "/new", Timestamp: time.Now().UTC()})
 
 	if err := loop.processGroupMessages("web:demo"); err != nil {
@@ -461,7 +462,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 	dl := &recDeliverer{}
 	loop.deliver = dl
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	_ = db.SetSession("demo", "", "sess-X")
+	_ = store.SetSession(db.Store, "demo", "", "sess-X")
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "/new look into X", Timestamp: time.Now().UTC()})
 
@@ -500,7 +501,7 @@ func TestStickyTopicRoutesSubsequent(t *testing.T) {
 	db, loop, rr := recLoop(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo"}})
-	if err := db.SetStickyTopic("slack:T/C/X", "support"); err != nil {
+	if err := store.SetStickyTopic(db.Store, "slack:T/C/X", "support"); err != nil {
 		t.Fatalf("set sticky topic: %v", err)
 	}
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "slack:T/C/X", Sender: "u",
@@ -524,7 +525,7 @@ func TestStickyTopicRoutesSubsequent(t *testing.T) {
 func TestEngagementNormalizedOffEffectiveTopic(t *testing.T) {
 	db, loop, _ := recLoop(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "eng"})
-	_ = db.SetStickyTopic("slack:T/C/X", "support")
+	_ = store.SetStickyTopic(db.Store, "slack:T/C/X", "support")
 	// engagement claimed on the sticky topic for the chat → eng.
 	_ = db.SetEngagement("slack:T/C/X", "support", "eng", time.Hour)
 	// a bare inbound (empty own topic) — effectiveTopic resolves it to "support".
@@ -593,7 +594,7 @@ func TestSetLastReplyPreservesEngagement(t *testing.T) {
 		t.Fatal(err)
 	}
 	// happy's migration broadcast calls SetLastReply on the same DM with a different folder.
-	if err := db.SetLastReply(jid, "", "msg-broadcast", "happy"); err != nil {
+	if err := store.SetLastReply(db.Store, jid, "", "msg-broadcast", "happy"); err != nil {
 		t.Fatal(err)
 	}
 	// engaged_folder must still be "krons" — the broadcast must not hijack it.
@@ -602,7 +603,7 @@ func TestSetLastReplyPreservesEngagement(t *testing.T) {
 		t.Fatalf("Engaged=%q,%v after broadcast SetLastReply; want krons,true", folder, ok)
 	}
 	// but last_reply_id must have updated (that's SetLastReply's job).
-	if id := db.LastReplyID(jid, ""); id != "msg-broadcast" {
+	if id := store.LastReplyID(db.Store, jid, ""); id != "msg-broadcast" {
 		t.Fatalf("LastReplyID=%q after SetLastReply; want msg-broadcast", id)
 	}
 }

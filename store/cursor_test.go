@@ -36,13 +36,13 @@ func TestAnObservedCursorNeverWalksBackward(t *testing.T) {
 	s := openEntities(t)
 	const folder, topic = "team", "#deploy"
 
-	if err := s.AdvanceObservedCursor(folder, topic, at(12)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(12)); err != nil {
 		t.Fatalf("open the cursor: %v", err)
 	}
-	if err := s.AdvanceObservedCursor(folder, topic, at(10)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(10)); err != nil {
 		t.Fatalf("the losing advance must be a no-op, not an error: %v", err)
 	}
-	line, ok := s.TopicLineage(folder, topic)
+	line, ok := TopicLineage(s, folder, topic)
 	if !ok {
 		t.Fatal("the topic lost its row")
 	}
@@ -53,10 +53,10 @@ func TestAnObservedCursorNeverWalksBackward(t *testing.T) {
 	}
 
 	// Forward still moves, or the guard would pass by refusing everything.
-	if err := s.AdvanceObservedCursor(folder, topic, at(14)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(14)); err != nil {
 		t.Fatalf("advance forward: %v", err)
 	}
-	if line, _ := s.TopicLineage(folder, topic); line.ObservedCursor != at(14) {
+	if line, _ := TopicLineage(s, folder, topic); line.ObservedCursor != at(14) {
 		t.Fatalf("observed cursor = %q, want %q: the guard refuses a forward move too, so "+
 			"the test above would pass against a write that never happens",
 			line.ObservedCursor, at(14))
@@ -69,10 +69,10 @@ func TestAnObservedCursorNeverWalksBackward(t *testing.T) {
 // first turns and re-included the whole observed window every time.
 func TestAnObservedCursorOpensTheRowItNeedsTo(t *testing.T) {
 	s := openEntities(t)
-	if err := s.AdvanceObservedCursor("team", "#new", at(9)); err != nil {
+	if err := AdvanceObservedCursor(s, "team", "#new", at(9)); err != nil {
 		t.Fatalf("advance onto a topic with no row: %v", err)
 	}
-	line, ok := s.TopicLineage("team", "#new")
+	line, ok := TopicLineage(s, "team", "#new")
 	if !ok {
 		t.Fatal("the advance wrote no row, so the next prompt re-reads the whole window")
 	}
@@ -82,18 +82,18 @@ func TestAnObservedCursorOpensTheRowItNeedsTo(t *testing.T) {
 
 	// The other half: a row that exists and has never carried a cursor. That is
 	// what SetSession leaves behind, and it is a different attempt.
-	if err := s.SetSession("team", "#second", "sess-1"); err != nil {
+	if err := SetSession(s, "team", "#second", "sess-1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AdvanceObservedCursor("team", "#second", at(9)); err != nil {
+	if err := AdvanceObservedCursor(s, "team", "#second", at(9)); err != nil {
 		t.Fatalf("advance onto a row with no cursor: %v", err)
 	}
-	line, _ = s.TopicLineage("team", "#second")
+	line, _ = TopicLineage(s, "team", "#second")
 	if line.ObservedCursor != at(9) {
 		t.Fatalf("observed cursor = %q, want %q — the attempt for a row that carries no "+
 			"cursor did not fire", line.ObservedCursor, at(9))
 	}
-	if got, _ := s.GetSession("team", "#second"); got != "sess-1" {
+	if got, _ := GetSession(s, "team", "#second"); got != "sess-1" {
 		t.Errorf("session id = %q, want sess-1: the cursor write replaced the item instead "+
 			"of merging into it", got)
 	}
@@ -111,18 +111,18 @@ func TestAdvancingToACursorAlreadyHeldIsANoOpAndNotAnError(t *testing.T) {
 	s := openEntities(t)
 	const folder, topic = "team", "#deploy"
 
-	if err := s.AdvanceObservedCursor(folder, topic, at(12)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(12)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AdvanceObservedCursor(folder, topic, at(12)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(12)); err != nil {
 		t.Fatalf("advancing to the instant already held: %v", err)
 	}
-	if line, _ := s.TopicLineage(folder, topic); line.ObservedCursor != at(12) {
+	if line, _ := TopicLineage(s, folder, topic); line.ObservedCursor != at(12) {
 		t.Fatalf("observed cursor = %q, want %q", line.ObservedCursor, at(12))
 	}
 	// The same on a cursor that is behind, which is the other state the read
 	// finds: a losing advance is a no-op and not a fault either.
-	if err := s.AdvanceObservedCursor(folder, topic, at(10)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(10)); err != nil {
 		t.Fatalf("an advance that is already behind: %v", err)
 	}
 }
@@ -134,16 +134,16 @@ func TestAResetTopicKeepsTheResetRatherThanTheCursorItHeld(t *testing.T) {
 	s := openEntities(t)
 	const folder, topic = "team", "#deploy"
 
-	if err := s.AdvanceObservedCursor(folder, topic, at(12)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(12)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteSession(folder, topic); err != nil {
+	if err := DeleteSession(s, folder, topic); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AdvanceObservedCursor(folder, topic, at(10)); err != nil {
+	if err := AdvanceObservedCursor(s, folder, topic, at(10)); err != nil {
 		t.Fatalf("the advance that lost the race to the reset: %v", err)
 	}
-	line, ok := s.TopicLineage(folder, topic)
+	line, ok := TopicLineage(s, folder, topic)
 	if ok && line.ObservedCursor == at(12) {
 		t.Fatal("the reset topic came back carrying the cursor the reset removed")
 	}
@@ -162,32 +162,32 @@ func TestACursorRefusesAValueOfAnotherWidth(t *testing.T) {
 	s := openEntities(t)
 	const jid = "slack:T/C/U"
 
-	err := s.SetAgentCursor(jid, "2026-09-09T12:00:00Z")
+	err := SetAgentCursor(s, jid, "2026-09-09T12:00:00Z")
 	if err == nil {
 		t.Fatal("a twenty-byte cursor was accepted; it sorts before every padded row of its " +
 			"own second, so the poll loop skips them for good (BUGS L97)")
 	}
-	if got, _ := s.AgentCursor(jid); got != "" {
+	if got, _ := AgentCursor(s, jid); got != "" {
 		t.Errorf("the refused write still landed: cursor = %q", got)
 	}
 	// A BARE INSTANT of the declared width is refused too, and that is the half
 	// the composite key adds: it names the start of a second rather than a
 	// message in it.
-	if err := s.SetAgentCursor(jid, at(12)); err == nil {
+	if err := SetAgentCursor(s, jid, at(12)); err == nil {
 		t.Fatal("a bare instant was accepted as a dispatch cursor; it sorts below every " +
 			"message at its own instant, so the poll loop re-feeds that instant for ever")
 	}
 	// A WHOLE POSITION is accepted, or the two refusals above would prove nothing.
 	want := MsgStamp(at(12), "m1")
-	if err := s.SetAgentCursor(jid, want); err != nil {
+	if err := SetAgentCursor(s, jid, want); err != nil {
 		t.Fatalf("a whole message position was refused: %v", err)
 	}
-	if got, _ := s.AgentCursor(jid); got != want {
+	if got, _ := AgentCursor(s, jid); got != want {
 		t.Errorf("cursor = %q, want %q", got, want)
 	}
 
 	// The same rule on the other cursor, and on the two instants beside them.
-	if err := s.AdvanceObservedCursor("team", "#x", "2026-09-09T12:00:00Z"); err == nil {
+	if err := AdvanceObservedCursor(s, "team", "#x", "2026-09-09T12:00:00Z"); err == nil {
 		t.Error("sessions.observed_cursor accepted a twenty-byte value")
 	}
 }
@@ -205,16 +205,16 @@ func TestBumpEngagementWithNoFolderUnclaimsTheWindow(t *testing.T) {
 	const jid = "slack:c/1"
 	until := time.Now().Add(time.Hour)
 
-	if err := s.BumpEngagement(jid, "", "corp/eng", until); err != nil {
+	if err := BumpEngagement(s, jid, "", "corp/eng", until); err != nil {
 		t.Fatal(err)
 	}
-	if e, live := s.Engagement(jid, ""); !live || e.Folder != "corp/eng" {
+	if e, live := ReadEngagement(s, jid, ""); !live || e.Folder != "corp/eng" {
 		t.Fatalf("seed: %+v live=%v", e, live)
 	}
-	if err := s.BumpEngagement(jid, "", "", until); err != nil {
+	if err := BumpEngagement(s, jid, "", "", until); err != nil {
 		t.Fatal(err)
 	}
-	e, live := s.Engagement(jid, "")
+	e, live := ReadEngagement(s, jid, "")
 	if !live {
 		t.Fatal("the window ended; only a zero deadline ends one")
 	}
@@ -229,14 +229,14 @@ func TestBumpEngagementWithNoFolderUnclaimsTheWindow(t *testing.T) {
 // has never seen must still end up with a row.
 func TestRecordingADirectChatOpensItsRow(t *testing.T) {
 	s := openEntities(t)
-	if err := s.SetChatIsGroup("slack:NEW", false); err != nil {
+	if err := SetChatIsGroup(s, "slack:NEW", false); err != nil {
 		t.Fatal(err)
 	}
 	if n := countItems(t, s, Chats, OwnerRoutd); n != 1 {
 		t.Fatalf("the partition holds %d chats, want 1: recording a direct chat left no row, "+
 			"so the instance has no record it saw the chat", n)
 	}
-	if is, _ := s.ChatIsGroup("slack:NEW"); is {
+	if is, _ := ChatIsGroup(s, "slack:NEW"); is {
 		t.Error("a direct chat reads as multi-party")
 	}
 }

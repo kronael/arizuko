@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/storetest"
@@ -318,13 +319,13 @@ func TestSetLastReply_EmptyReplyIDPreservesExisting(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 
-	if err := s.SetLastReply("jid1", "", "rid-1", "folderA"); err != nil {
+	if err := store.SetLastReply(s, "jid1", "", "rid-1", "folderA"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetLastReply("jid1", "", "", "folderA"); err != nil {
+	if err := store.SetLastReply(s, "jid1", "", "", "folderA"); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.LastReplyID("jid1", ""); got != "rid-1" {
+	if got := store.LastReplyID(s, "jid1", ""); got != "rid-1" {
 		t.Errorf("last_reply_id = %q, want rid-1 (preserved)", got)
 	}
 }

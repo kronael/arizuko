@@ -12,6 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -23,7 +24,7 @@ func (l *Loop) buildBoundPrompt(folder, topic string, trigger, ambient []core.Me
 	maxN, maxC := l.observeWindow(folder)
 
 	var cursor string
-	if line, ok := l.db.TopicLineage(folder, topic); ok {
+	if line, ok := store.TopicLineage(l.db.Store, folder, topic); ok {
 		cursor = line.ObservedCursor
 	}
 	observed := ambient
@@ -241,14 +242,13 @@ func (l *Loop) emitSystemEvents(folder, chatJID string) {
 		// The cursor is a message key, so the day is read off its lead.
 		if t, ok := messages.CursorInstant(cur); ok &&
 			t.Format("2006-01-02") != today {
-			_ = l.db.EnqueueSystemMessage(folder, "gateway", "new_day",
-				fmt.Sprintf("Date changed to %s", today))
+			_ = store.EnqueueSystemMessage(l.db.Store, folder, "gateway", "new_day", fmt.Sprintf("Date changed to %s", today))
 		}
 	}
 
 	if l.db.SessionID(folder, "") == "" {
 		body := previousSessionXML(l.recentSessions(folder, 1))
-		_ = l.db.EnqueueSystemMessage(folder, "gateway", "new_session", body)
+		_ = store.EnqueueSystemMessage(l.db.Store, folder, "gateway", "new_session", body)
 	}
 }
 

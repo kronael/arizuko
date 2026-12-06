@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -70,7 +71,7 @@ func TestGitHubIngressResponsibilityMentionUsesRoute(t *testing.T) {
 	defer loop.StopQueue()
 	for i, stopped := range []bool{false, true} {
 		if stopped {
-			if err := db.BumpEngagement(jid, topic, "fallback", time.Time{}); err != nil {
+			if err := store.BumpEngagement(db.Store, jid, topic, "fallback", time.Time{}); err != nil {
 				t.Fatal(err)
 			}
 		}

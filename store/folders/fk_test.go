@@ -174,33 +174,33 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 	if err := groups.PutGroupRow(s, core.Group{Folder: "acmeworks"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSession("acme/inbox", "#deploy", "sess-1"); err != nil {
+	if err := store.SetSession(s, "acme/inbox", "#deploy", "sess-1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSession("acmeworks", "", "sess-2"); err != nil {
+	if err := store.SetSession(s, "acmeworks", "", "sess-2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetLastReply("web:acme", "", "m-1", "acme"); err != nil {
+	if err := store.SetLastReply(s, "web:acme", "", "m-1", "acme"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetLastReply("web:other", "", "m-2", "acmeworks"); err != nil {
+	if err := store.SetLastReply(s, "web:other", "", "m-2", "acmeworks"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.EnqueueSystemMessage("acme/inbox", "system", "note", "queued"); err != nil {
+	if err := store.EnqueueSystemMessage(s, "acme/inbox", "system", "note", "queued"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.EnqueueSystemMessage("acmeworks", "system", "note", "kept"); err != nil {
+	if err := store.EnqueueSystemMessage(s, "acmeworks", "system", "note", "kept"); err != nil {
 		t.Fatal(err)
 	}
 	const jid = "slack:T/C/A"
-	if err := s.SetStickyGroup(jid, "acme/inbox"); err != nil {
+	if err := store.SetStickyGroup(s, jid, "acme/inbox"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetStickyTopic(jid, "#deploy"); err != nil {
+	if err := store.SetStickyTopic(s, jid, "#deploy"); err != nil {
 		t.Fatal(err)
 	}
 	cursor := core.NowTS()
-	if err := s.SetAgentCursor(jid, store.MsgStamp(cursor, "m1")); err != nil {
+	if err := store.SetAgentCursor(s, jid, store.MsgStamp(cursor, "m1")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -208,14 +208,14 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if id, ok := s.GetSession("acme/inbox", "#deploy"); ok {
+	if id, ok := store.GetSession(s, "acme/inbox", "#deploy"); ok {
 		t.Errorf("the deleted subtree's session survived (%q): the next tenant resumes the "+
 			"last one's transcript", id)
 	}
-	if got := s.LastReplyID("web:acme", ""); got != "" {
+	if got := store.LastReplyID(s, "web:acme", ""); got != "" {
 		t.Errorf("the deleted folder's reply state survived: %q", got)
 	}
-	queued, err := s.QueuedSystemMessages(ctx, "acme/inbox")
+	queued, err := store.QueuedSystemMessages(ctx, s, "acme/inbox")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,7 +224,7 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 			"tenant's first prompt", len(queued))
 	}
 
-	group, topic, err := s.StickyPins(jid)
+	group, topic, err := store.StickyPins(s, jid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,20 +232,20 @@ func TestHotTier_PurgedOnGroupDelete(t *testing.T) {
 		t.Errorf("the chat still points at the deleted folder: (%q, %q)", group, topic)
 	}
 	want := store.MsgStamp(cursor, "m1")
-	if got, _ := s.AgentCursor(jid); got != want {
+	if got, _ := store.AgentCursor(s, jid); got != want {
 		t.Errorf("the chat's dispatch cursor = %q, want %q — the purge deleted the item "+
 			"instead of clearing the binding, and the chat re-feeds its whole history",
 			got, want)
 	}
 
 	// The sibling is untouched, or the purge widened onto the whole table.
-	if _, ok := s.GetSession("acmeworks", ""); !ok {
+	if _, ok := store.GetSession(s, "acmeworks", ""); !ok {
 		t.Error("the purge widened onto the sibling folder's session")
 	}
-	if got := s.LastReplyID("web:other", ""); got != "m-2" {
+	if got := store.LastReplyID(s, "web:other", ""); got != "m-2" {
 		t.Errorf("the purge widened onto the sibling folder's reply state: %q", got)
 	}
-	kept, err := s.QueuedSystemMessages(ctx, "acmeworks")
+	kept, err := store.QueuedSystemMessages(ctx, s, "acmeworks")
 	if err != nil {
 		t.Fatal(err)
 	}

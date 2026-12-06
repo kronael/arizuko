@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -87,7 +88,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 			t.Fatalf("muted row: %+v", row)
 		}
 	}
-	if _, ok := db.Engagement(jid, ""); ok {
+	if _, ok := store.ReadEngagement(db.Store, jid, ""); ok {
 		t.Fatal("muted send bumped engagement")
 	}
 }

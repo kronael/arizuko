@@ -64,19 +64,19 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 	// jid are all operator- or platform-supplied, so each is a value the byte
 	// can arrive in.
 	t.Run("sessions/folder", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.SetSession(bad, "#deploy", "sess-1"))
+		requireSeparatorRefusal(t, store.SetSession(s, bad, "#deploy", "sess-1"))
 	})
 	t.Run("sessions/topic", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.SetSession("team", bad, "sess-1"))
+		requireSeparatorRefusal(t, store.SetSession(s, "team", bad, "sess-1"))
 	})
 	t.Run("chat_reply_state/jid", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.SetLastReply(bad, "", "m1", "team"))
+		requireSeparatorRefusal(t, store.SetLastReply(s, bad, "", "m1", "team"))
 	})
 	t.Run("chat_reply_state/topic", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.SetLastReply("slack:c/1", bad, "m1", "team"))
+		requireSeparatorRefusal(t, store.SetLastReply(s, "slack:c/1", bad, "m1", "team"))
 	})
 	t.Run("system_messages/folder", func(t *testing.T) {
-		requireSeparatorRefusal(t, s.EnqueueSystemMessage(bad, "system", "note", "hi"))
+		requireSeparatorRefusal(t, store.EnqueueSystemMessage(s, bad, "system", "note", "hi"))
 	})
 }
 
@@ -90,55 +90,55 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 
 	t.Run("chats", func(t *testing.T) {
 		const jid = "slack:T/C/U"
-		if err := s.SetStickyGroup(jid, "corp/eng"); err != nil {
+		if err := store.SetStickyGroup(s, jid, "corp/eng"); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetStickyTopic(jid, "#deploy"); err != nil {
+		if err := store.SetStickyTopic(s, jid, "#deploy"); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetChatIsGroup(jid, true); err != nil {
+		if err := store.SetChatIsGroup(s, jid, true); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.MarkChatErrored(jid); err != nil {
+		if err := store.MarkChatErrored(s, jid); err != nil {
 			t.Fatal(err)
 		}
-		if flagged, _ := s.ErroredChatJIDs(); len(flagged) != 1 || flagged[0] != jid {
+		if flagged, _ := store.ErroredChatJIDs(s); len(flagged) != 1 || flagged[0] != jid {
 			t.Fatalf("precondition: errored chats = %v, want [%s]", flagged, jid)
 		}
-		if err := s.SetAgentCursor(jid, store.MsgStamp(core.NowTS(), "m1")); err != nil {
+		if err := store.SetAgentCursor(s, jid, store.MsgStamp(core.NowTS(), "m1")); err != nil {
 			t.Fatal(err)
 		}
-		group, topic, err := s.StickyPins(jid)
+		group, topic, err := store.StickyPins(s, jid)
 		if err != nil || group != "corp/eng" || topic != "#deploy" {
 			t.Errorf("pins = (%q, %q), err %v — a later write replaced the item", group, topic, err)
 		}
-		if is, _ := s.ChatIsGroup(jid); !is {
+		if is, _ := store.ChatIsGroup(s, jid); !is {
 			t.Error("the multi-party flag did not survive the writes after it")
 		}
-		if flagged, _ := s.ErroredChatJIDs(); len(flagged) != 1 || flagged[0] != jid {
+		if flagged, _ := store.ErroredChatJIDs(s); len(flagged) != 1 || flagged[0] != jid {
 			t.Errorf("errored chats = %v, want [%s]", flagged, jid)
 		}
-		if cur, _ := s.AgentCursor(jid); cur == "" {
+		if cur, _ := store.AgentCursor(s, jid); cur == "" {
 			t.Error("the dispatch cursor did not survive")
 		}
 		// The false flag is ABSENT and not "0", which is the only null this
 		// model has.
-		if err := s.SetChatIsGroup(jid, false); err != nil {
+		if err := store.SetChatIsGroup(s, jid, false); err != nil {
 			t.Fatal(err)
 		}
-		if is, _ := s.ChatIsGroup(jid); is {
+		if is, _ := store.ChatIsGroup(s, jid); is {
 			t.Error("a chat set back to direct still reads as a group")
 		}
 	})
 
 	t.Run("sessions", func(t *testing.T) {
-		if err := s.ForkTopic("team", "", "#deploy", "child-uuid", false); err != nil {
+		if err := store.ForkTopic(s, "team", "", "#deploy", "child-uuid", false); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetSession("team", "#deploy", "resumed-uuid"); err != nil {
+		if err := store.SetSession(s, "team", "#deploy", "resumed-uuid"); err != nil {
 			t.Fatal(err)
 		}
-		line, ok := s.TopicLineage("team", "#deploy")
+		line, ok := store.TopicLineage(s, "team", "#deploy")
 		if !ok {
 			t.Fatal("the forked topic has no lineage")
 		}
@@ -151,7 +151,7 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 			t.Errorf("fork instant %q / cursor %q: SetSession replaced the item instead of "+
 				"merging into it", line.ForkedAt, line.ObservedCursor)
 		}
-		if id, _ := s.GetSession("team", "#deploy"); id != "resumed-uuid" {
+		if id, _ := store.GetSession(s, "team", "#deploy"); id != "resumed-uuid" {
 			t.Errorf("session id = %q, want resumed-uuid", id)
 		}
 	})
@@ -159,41 +159,41 @@ func TestTheHotTierRoundTripsEveryAttributeItCarries(t *testing.T) {
 	t.Run("chat_reply_state", func(t *testing.T) {
 		const jid = "slack:T/C/E"
 		until := time.Now().Add(time.Hour)
-		if err := s.SetLastReply(jid, "", "m-1", "team"); err != nil {
+		if err := store.SetLastReply(s, jid, "", "m-1", "team"); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.BumpEngagement(jid, "", "team", until); err != nil {
+		if err := store.BumpEngagement(s, jid, "", "team", until); err != nil {
 			t.Fatal(err)
 		}
-		if got := s.LastReplyID(jid, ""); got != "m-1" {
+		if got := store.LastReplyID(s, jid, ""); got != "m-1" {
 			t.Errorf("reply anchor = %q, want m-1 — the engagement write replaced the item", got)
 		}
-		e, live := s.Engagement(jid, "")
+		e, live := store.ReadEngagement(s, jid, "")
 		if !live || e.Folder != "team" {
 			t.Errorf("engagement = %+v live=%v, want team", e, live)
 		}
 		// Ending it takes the deadline away and leaves the anchor.
-		if err := s.BumpEngagement(jid, "", "team", time.Time{}); err != nil {
+		if err := store.BumpEngagement(s, jid, "", "team", time.Time{}); err != nil {
 			t.Fatal(err)
 		}
-		if _, live := s.Engagement(jid, ""); live {
+		if _, live := store.ReadEngagement(s, jid, ""); live {
 			t.Error("the window is still live after it was ended")
 		}
-		if got := s.LastReplyID(jid, ""); got != "m-1" {
+		if got := store.LastReplyID(s, jid, ""); got != "m-1" {
 			t.Errorf("reply anchor = %q after the window ended, want m-1", got)
 		}
 	})
 
 	t.Run("system_messages", func(t *testing.T) {
 		for _, body := range []string{"first", "second", "third"} {
-			if err := s.EnqueueSystemMessage("team", "system", "note", body); err != nil {
+			if err := store.EnqueueSystemMessage(s, "team", "system", "note", body); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := s.EnqueueSystemMessage("other", "system", "note", "not ours"); err != nil {
+		if err := store.EnqueueSystemMessage(s, "other", "system", "note", "not ours"); err != nil {
 			t.Fatal(err)
 		}
-		queued, err := s.QueuedSystemMessages(ctx, "team")
+		queued, err := store.QueuedSystemMessages(ctx, s, "team")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -28,8 +28,7 @@ func cursorSecondRow(t *testing.T, db *DB, chatJID string) core.Message {
 	if err := db.PutMessage(m); err != nil {
 		t.Fatalf("put the row: %v", err)
 	}
-	if err := db.SetAgentCursor(chatJID,
-		store.MsgStamp(core.TS(m.Timestamp.Truncate(time.Second)), "platform-row")); err != nil {
+	if err := store.SetAgentCursor(db.Store, chatJID, store.MsgStamp(core.TS(m.Timestamp.Truncate(time.Second)), "platform-row")); err != nil {
 		t.Fatalf("set cursor: %v", err)
 	}
 	return m

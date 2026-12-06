@@ -255,14 +255,14 @@ func TestTickReadsNoChat(t *testing.T) {
 	base := memDB(t)
 	counter := &countingStore{Store: base.raw(), reads: map[string]int{}}
 	db := OpenOver(counter)
-	const chats = 5
-	for i := range chats {
+	const chatCount = 5
+	for i := range chatCount {
 		m := core.Message{ID: fmt.Sprintf("m%d", i), ChatJID: fmt.Sprintf("slack:T/C%d/U", i),
 			Sender: "u", Content: "old", Timestamp: time.Now().UTC(), Verb: "message"}
 		if err := db.PutMessage(m); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.SetAgentCursor(m.ChatJID, messages.MessageCursor(m)); err != nil {
+		if err := store.SetAgentCursor(db.Store, m.ChatJID, messages.MessageCursor(m)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -276,7 +276,7 @@ func TestTickReadsNoChat(t *testing.T) {
 	l.Run(ctx)
 
 	// ChatJIDs once, then a cursor and a message read per chat.
-	if got, startup := counter.chatReads(), 1+2*chats; got > startup {
+	if got, startup := counter.chatReads(), 1+2*chatCount; got > startup {
 		t.Fatalf("chat and message reads = %d over many ticks, want at most the startup sweep's %d", got, startup)
 	}
 }
@@ -523,7 +523,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 		if err := db.PutMessage(done); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.SetAgentCursor(done.ChatJID, messages.MessageCursor(done)); err != nil {
+		if err := store.SetAgentCursor(db.Store, done.ChatJID, messages.MessageCursor(done)); err != nil {
 			t.Fatal(err)
 		}
 	}

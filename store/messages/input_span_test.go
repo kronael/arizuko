@@ -21,7 +21,7 @@ func putInput(t *testing.T, s *store.Store, jid, id string, at time.Time, bot bo
 
 func hasInputBefore(t *testing.T, s *store.Store, jid string, before core.Message) bool {
 	t.Helper()
-	cursors, err := s.InputCursorsBefore(context.Background(), MessageCursor(before))
+	cursors, err := store.InputCursorsBefore(context.Background(), s, MessageCursor(before))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestInputSpanTracksTheOldestWaitingRow(t *testing.T) {
 	if hasInputBefore(t, s, jid, core.Message{ID: "early", Timestamp: now.Add(-time.Second)}) {
 		t.Fatal("a chat whose waiting rows all follow the bound was answered")
 	}
-	if err := s.SetAgentCursor(jid, MessageCursor(later)); err != nil {
+	if err := store.SetAgentCursor(s, jid, MessageCursor(later)); err != nil {
 		t.Fatal(err)
 	}
 	if hasInputBefore(t, s, jid, mid) {

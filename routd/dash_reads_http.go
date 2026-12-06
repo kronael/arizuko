@@ -30,7 +30,7 @@ func (s *Server) handleSessionCounts(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "forbidden", "aggregate requires unrestricted folder")
 		return
 	}
-	perFolder, err := s.db.TopicsPerFolder()
+	perFolder, err := store.TopicsPerFolder(s.db.Store)
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return

@@ -185,7 +185,7 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 	if ok, err := DeferAttachments(ctx, s, snapshot, decision, ""); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	if err := s.SetAgentCursor(msg.ChatJID, messages.MessageCursor(msg)); err != nil {
+	if err := store.SetAgentCursor(s, msg.ChatJID, messages.MessageCursor(msg)); err != nil {
 		t.Fatal(err)
 	}
 	race := &attachmentOwnerRace{Store: s.Obj(), owner: s, message: msg, key: snapshot.Observed.Key}

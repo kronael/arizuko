@@ -2,6 +2,7 @@ package routd
 
 import (
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/turns"
 	"testing"
 	"time"
@@ -59,7 +60,7 @@ func TestCrossChatReplyUsesTargetMessageThread(t *testing.T) {
 	dl := &recDeliverer{}
 	db, srv := newProgressTurn(t, dl, "")
 	const jid = "discord:guild/channel"
-	if err := db.SetChatIsGroup(jid, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := turns.OpenTurnContext(db.Store, "escalated", "demo", "", "demo", "u1", "", nil); err != nil {

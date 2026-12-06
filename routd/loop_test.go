@@ -492,7 +492,7 @@ func TestSweepChatsGatesCurrentChat(t *testing.T) {
 	_ = db.PutMessage(consumed)
 	// The cursor holds the consumed message's own KEY: a bare instant sorts
 	// below it and the chat would look like new work on every tick.
-	_ = db.SetAgentCursor("slack:T/CA/U", messages.MessageCursor(consumed))
+	_ = store.SetAgentCursor(db.Store, "slack:T/CA/U", messages.MessageCursor(consumed))
 	// chat B: genuinely new — cursor unset (behind its message).
 	_ = db.PutMessage(core.Message{ID: "b1", ChatJID: "slack:T/CB/U", Sender: "u", Content: "new", Timestamp: now.Add(time.Second), Verb: "message"})
 

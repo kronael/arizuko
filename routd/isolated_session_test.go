@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -39,7 +40,7 @@ func TestDispatchRun_IsolatedTaskGetsNoSession(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetSession(folder, "", "a2fb6376-30aa-498c-be8c-c13d58312ab1"); err != nil {
+	if err := store.SetSession(db.Store, folder, "", "a2fb6376-30aa-498c-be8c-c13d58312ab1"); err != nil {
 		t.Fatalf("put session: %v", err)
 	}
 
@@ -66,7 +67,7 @@ func TestDispatchRun_GroupTaskResumesSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	const sid = "a2fb6376-30aa-498c-be8c-c13d58312ab1"
-	if err := db.SetSession(folder, "", sid); err != nil {
+	if err := store.SetSession(db.Store, folder, "", sid); err != nil {
 		t.Fatalf("put session: %v", err)
 	}
 

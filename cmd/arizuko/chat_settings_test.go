@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestChatThreadRepliesDispatch(t *testing.T) {
@@ -19,7 +20,7 @@ func TestChatThreadRepliesDispatch(t *testing.T) {
 	}
 	s := instanceStore(t)
 	const jid = "discord:g/chat"
-	if err := s.SetChatIsGroup(jid, true); err != nil {
+	if err := store.SetChatIsGroup(s, jid, true); err != nil {
 		t.Fatal(err)
 	}
 	args, err := instanceArgs([]string{"-i", "demo", "thread-replies", jid, "off"})
@@ -27,7 +28,7 @@ func TestChatThreadRepliesDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmdChat(args)
-	if got, err := s.ChatThreadReplies(jid); err != nil || got {
+	if got, err := store.ChatThreadReplies(s, jid); err != nil || got {
 		t.Fatalf("thread replies = %v, err = %v; want false", got, err)
 	}
 }
@@ -52,7 +53,7 @@ func TestChatThreadRepliesUsage(t *testing.T) {
 func TestChatThreadRepliesCLI(t *testing.T) {
 	s := routdStore(t)
 	const jid = "discord:g/chat"
-	if err := s.SetChatIsGroup(jid, true); err != nil {
+	if err := store.SetChatIsGroup(s, jid, true); err != nil {
 		t.Fatal(err)
 	}
 	for _, test := range []struct {
@@ -65,7 +66,7 @@ func TestChatThreadRepliesCLI(t *testing.T) {
 		if err := runChatThreadReplies(s.AsCLI("alice"), "alice", test.args, &out); err != nil {
 			t.Fatal(err)
 		}
-		got, err := s.ChatThreadReplies(jid)
+		got, err := store.ChatThreadReplies(s, jid)
 		if err != nil || got != test.want || !strings.Contains(out.String(), map[bool]string{true: "true", false: "false"}[test.want]) {
 			t.Fatalf("args=%v value=%v output=%q err=%v", test.args, got, out.String(), err)
 		}

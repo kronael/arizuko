@@ -21,16 +21,16 @@ func TestChatUpsertsPreserveTheOtherColumns(t *testing.T) {
 	db := memDB(t)
 	const jid = "telegram:42"
 
-	if err := db.SetStickyGroup(jid, "support"); err != nil {
+	if err := store.SetStickyGroup(db.Store, jid, "support"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetStickyTopic(jid, "billing"); err != nil {
+	if err := store.SetStickyTopic(db.Store, jid, "billing"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetAgentCursor(jid, store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1")); err != nil {
+	if err := store.SetAgentCursor(db.Store, jid, store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetChatIsGroup(jid, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,7 +44,7 @@ func TestChatUpsertsPreserveTheOtherColumns(t *testing.T) {
 	if got := db.GetAgentCursor(jid); got != store.MsgStamp("2026-01-01T00:00:00.000000000Z", "m1") {
 		t.Errorf("agent_cursor = %q, want the value set — a later upsert cleared it", got)
 	}
-	isGroup, err := db.ChatIsGroup(jid)
+	isGroup, err := store.ChatIsGroup(db.Store, jid)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,16 +39,7 @@ const (
 	attrChatErrored       = "errored"
 	AttrChatIsGroup       = "is_group"
 	attrChatThreadReplies = "thread_replies"
-	// Exported: the move that carries these rows names the cursor it must NOT
-	// re-render, and folder_scope.go reads the group pin and clears both.
-	AttrChatAgentCursor = "agent_cursor"
-	AttrChatStickyGroup = "sticky_group"
-	AttrChatStickyTopic = "sticky_topic"
-	AttrChatInputFirst  = "input_first"
-	AttrChatInputLast   = "input_last"
 )
-
-const FlagSet = "1"
 
 func ChatKey(jid string) (objstore.Key, error) {
 	if jid == "" {
@@ -57,7 +48,7 @@ func ChatKey(jid string) (objstore.Key, error) {
 	return objstore.Key{Partition: OwnerRoutd, Sort: jid}, nil
 }
 
-func (s *Store) ChatItem(ctx context.Context, jid string) (objstore.Item, bool, error) {
+func ChatItem(ctx context.Context, s *Store, jid string) (objstore.Item, bool, error) {
 	key, err := ChatKey(jid)
 	if err != nil {
 		return objstore.Item{}, false, err
@@ -77,8 +68,8 @@ func (s *Store) ChatItem(ctx context.Context, jid string) (objstore.Item, bool, 
 
 // AgentCursor answers how far the dispatch feed has consumed a chat. Empty means
 // no turn has ever run on it, which the poll loop reads as "feed from the start".
-func (s *Store) AgentCursor(jid string) (string, error) {
-	it, ok, err := s.ChatItem(context.Background(), jid)
+func AgentCursor(s *Store, jid string) (string, error) {
+	it, ok, err := ChatItem(context.Background(), s, jid)
 	if err != nil || !ok {
 		return "", err
 	}
@@ -87,8 +78,8 @@ func (s *Store) AgentCursor(jid string) (string, error) {
 
 // SetAgentCursor writes a chat's dispatch watermark, whatever it held: the
 // seeding door for tests. The poll loop advances the cursor with a guard.
-func (s *Store) SetAgentCursor(jid, cursor string) error {
-	if err := requireMessageCursor(cursor); err != nil {
+func SetAgentCursor(s *Store, jid, cursor string) error {
+	if err := RequireMessageCursor(cursor); err != nil {
 		return fmt.Errorf("set the agent cursor of %s: %w", jid, err)
 	}
 	key, err := ChatKey(jid)
@@ -104,8 +95,8 @@ func (s *Store) SetAgentCursor(jid, cursor string) error {
 	return nil
 }
 
-func (s *Store) AdvanceAgentCursor(jid, cursor string) error {
-	if err := requireMessageCursor(cursor); err != nil {
+func AdvanceAgentCursor(s *Store, jid, cursor string) error {
+	if err := RequireMessageCursor(cursor); err != nil {
 		return err
 	}
 	key, err := ChatKey(jid)
@@ -113,7 +104,7 @@ func (s *Store) AdvanceAgentCursor(jid, cursor string) error {
 		return err
 	}
 
-	_, err = s.advanceCursor(context.Background(), Chats, key, AttrChatAgentCursor, cursor, nil)
+	_, err = s.AdvanceCursor(context.Background(), Chats, key, AttrChatAgentCursor, cursor, nil)
 	return err
 }
 
@@ -121,11 +112,11 @@ func (s *Store) AdvanceAgentCursor(jid, cursor string) error {
 // user rows may sort at or before `before`, a message cursor: every chat
 // holding such a row is in the answer. It reads the chats partition, which is
 // small, and compares each chat's input span with the bound.
-func (s *Store) InputCursorsBefore(ctx context.Context, before string) (map[string]string, error) {
+func InputCursorsBefore(ctx context.Context, s *Store, before string) (map[string]string, error) {
 	if _, _, ok := MsgCoord(before); !ok {
 		return nil, fmt.Errorf("invalid input bound %q", before)
 	}
-	items, err := s.allChats(ctx)
+	items, err := s.AllChats(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read the chats holding input: %w", err)
 	}
@@ -145,7 +136,7 @@ func (s *Store) InputCursorsBefore(ctx context.Context, before string) (map[stri
 // MarkChatErrored records that a run on this chat failed outright. The flag
 // surfaces in inspection; it does not block a re-feed, because the cursor
 // advancing past the failed batch is the starvation guard.
-func (s *Store) MarkChatErrored(jid string) error {
+func MarkChatErrored(s *Store, jid string) error {
 	key, err := ChatKey(jid)
 	if err != nil {
 		return err
@@ -163,7 +154,7 @@ func (s *Store) MarkChatErrored(jid string) error {
 // outcome (routd/dispatch.go), NOT at the cursor advance, which the failure
 // path also takes. Without a clearer the flag is monotonic for the life of the
 // instance (BUGS L304).
-func (s *Store) ClearChatErrored(jid string) error {
+func ClearChatErrored(s *Store, jid string) error {
 	key, err := ChatKey(jid)
 	if err != nil {
 		return err
@@ -177,7 +168,7 @@ func (s *Store) ClearChatErrored(jid string) error {
 }
 
 // ErroredChatJIDs answers which chats carry the errored flag, in jid order.
-func (s *Store) ErroredChatJIDs() ([]string, error) {
+func ErroredChatJIDs(s *Store) ([]string, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: Chats, Partition: OwnerRoutd,
 		Where: []objstore.Cmp{{Attr: attrChatErrored, Op: objstore.Eq, Value: FlagSet}},
@@ -195,7 +186,7 @@ func (s *Store) ErroredChatJIDs() ([]string, error) {
 
 // SetChatIsGroup records whether a chat is multi-party. False REMOVES the
 // attribute rather than writing "0".
-func (s *Store) SetChatIsGroup(jid string, isGroup bool) error {
+func SetChatIsGroup(s *Store, jid string, isGroup bool) error {
 	key, err := ChatKey(jid)
 	if err != nil {
 		return err
@@ -213,8 +204,8 @@ func (s *Store) SetChatIsGroup(jid string, isGroup bool) error {
 }
 
 // ChatIsGroup reports whether a chat is multi-party. A chat never seen is not.
-func (s *Store) ChatIsGroup(jid string) (bool, error) {
-	it, ok, err := s.ChatItem(context.Background(), jid)
+func ChatIsGroup(s *Store, jid string) (bool, error) {
+	it, ok, err := ChatItem(context.Background(), s, jid)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -222,8 +213,8 @@ func (s *Store) ChatIsGroup(jid string) (bool, error) {
 }
 
 // ChatThreadReplies returns the chat's preference or its group-chat default.
-func (s *Store) ChatThreadReplies(jid string) (bool, error) {
-	it, ok, err := s.ChatItem(context.Background(), jid)
+func ChatThreadReplies(s *Store, jid string) (bool, error) {
+	it, ok, err := ChatItem(context.Background(), s, jid)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -241,7 +232,7 @@ func (s *Store) ChatThreadReplies(jid string) (bool, error) {
 }
 
 // SetChatThreadRepliesInto buffers a preference or clears it to use the default.
-func (s *Store) SetChatThreadRepliesInto(ws *WriteSet, jid string, on *bool) error {
+func SetChatThreadRepliesInto(s *Store, ws *WriteSet, jid string, on *bool) error {
 	key, err := ChatKey(jid)
 	if err != nil {
 		return err
@@ -259,8 +250,8 @@ func (s *Store) SetChatThreadRepliesInto(ws *WriteSet, jid string, on *bool) err
 }
 
 // StickyPins answers the @group / #topic navigation pins a chat is steered by.
-func (s *Store) StickyPins(jid string) (group, topic string, err error) {
-	it, ok, err := s.ChatItem(context.Background(), jid)
+func StickyPins(s *Store, jid string) (group, topic string, err error) {
+	it, ok, err := ChatItem(context.Background(), s, jid)
 	if err != nil || !ok {
 		return "", "", err
 	}
@@ -269,24 +260,24 @@ func (s *Store) StickyPins(jid string) (group, topic string, err error) {
 
 // SetStickyGroup pins the @group a chat's messages route to, or clears the pin
 // when folder is empty.
-func (s *Store) SetStickyGroup(jid, folder string) error {
-	return s.setChatPin(jid, AttrChatStickyGroup, folder)
+func SetStickyGroup(s *Store, jid, folder string) error {
+	return setChatPin(s, jid, AttrChatStickyGroup, folder)
 }
 
 // SetStickyTopic pins the #topic a chat's messages land in, or clears the pin
 // when topic is empty.
-func (s *Store) SetStickyTopic(jid, topic string) error {
-	return s.setChatPin(jid, AttrChatStickyTopic, topic)
+func SetStickyTopic(s *Store, jid, topic string) error {
+	return setChatPin(s, jid, AttrChatStickyTopic, topic)
 }
 
-func (s *Store) setChatPin(jid, attr, value string) error {
+func setChatPin(s *Store, jid, attr, value string) error {
 	key, err := ChatKey(jid)
 	if err != nil {
 		return err
 	}
 	ctx := context.Background()
 	if value == "" {
-		if err := s.clearChatAttrs(ctx, key, attr); err != nil {
+		if err := clearChatAttrs(ctx, s, key, attr); err != nil {
 			return fmt.Errorf("clear %s on %s: %w", attr, jid, err)
 		}
 		return nil
@@ -300,7 +291,7 @@ func (s *Store) setChatPin(jid, attr, value string) error {
 	return nil
 }
 
-func (s *Store) clearChatAttrs(ctx context.Context, key objstore.Key, attrs ...string) error {
+func clearChatAttrs(ctx context.Context, s *Store, key objstore.Key, attrs ...string) error {
 	// A refusal is a chat nobody has seen, which is already clear.
 	_, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 		Op: objstore.Update, Entity: Chats, Key: key, Remove: attrs,
@@ -317,7 +308,7 @@ func (s *Store) clearChatAttrs(ctx context.Context, key objstore.Key, attrs ...s
 // finishes. ONE BAD CHAT DOES NOT STOP THE REST: the sweep runs every chat it
 // can and reports the failures at the end, or the poll loop treats the whole
 // remaining history as unread.
-func (s *Store) DeriveAgentCursors(ctx context.Context, touched map[string]bool) (int, error) {
+func DeriveAgentCursors(ctx context.Context, s *Store, touched map[string]bool) (int, error) {
 	jids := make([]string, 0, len(touched))
 	for jid := range touched {
 		jids = append(jids, jid)
@@ -338,7 +329,7 @@ func (s *Store) DeriveAgentCursors(ctx context.Context, touched map[string]bool)
 			failed = append(failed, fmt.Sprintf("%s (%v)", jid, err))
 			continue
 		}
-		did, err := s.advanceCursor(ctx, Chats, key, AttrChatAgentCursor, newest, nil)
+		did, err := s.AdvanceCursor(ctx, Chats, key, AttrChatAgentCursor, newest, nil)
 		if err != nil {
 			failed = append(failed, fmt.Sprintf("%s (%v)", jid, err))
 			continue

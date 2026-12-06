@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -78,7 +79,7 @@ func TestMemberCanDisengageOwnConversation(t *testing.T) {
 	if err := turns.SetTurnTriggerMsg(db.Store, "turn", "thread-root"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetChatIsGroup(jid, true); err != nil {
+	if err := store.SetChatIsGroup(db.Store, jid, true); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, nil, &recDeliverer{pid: "answer"}, nil, time.Hour, "")
@@ -146,7 +147,7 @@ func TestMemberDisengageRequiresOwnedConversation(t *testing.T) {
 	if _, errText := callToolOverSock(t, sock, "disengage", map[string]any{"jid": foreign, "topic": "thread"}); errText == "" {
 		t.Fatal("member cleared a fresh foreign thread")
 	}
-	if stopped, err := db.ThreadDisengaged(foreign, "thread"); err != nil || stopped {
+	if stopped, err := store.ThreadDisengaged(db.Store, foreign, "thread"); err != nil || stopped {
 		t.Fatalf("foreign thread changed: stopped=%v err=%v", stopped, err)
 	}
 	if _, errText := callToolOverSock(t, sock, "disengage", map[string]any{"jid": jid}); errText != "" {

@@ -107,7 +107,7 @@ func deferTurnForTest(t *testing.T, s *store.Store, turnID string) TurnContext {
 		tc.InputKeys, tc.InputLast = []objstore.Key{key}, messages.MessageCursor(msg)
 	}
 	tc.NextAttemptAt = now.Add(time.Duration(tc.RetryCount+1) * time.Hour)
-	cursor, err := s.AgentCursor(tc.ChatJID)
+	cursor, err := store.AgentCursor(s, tc.ChatJID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestDeferredTurnStaleCount(t *testing.T) {
 	}
 	tc, _ = TurnContextOf(s, "t1")
 	tc.RetryCount, tc.NextAttemptAt = 0, time.Date(2026, 1, 1, 2, 0, 0, 0, time.UTC)
-	cursor, err := s.AgentCursor(tc.ChatJID)
+	cursor, err := store.AgentCursor(s, tc.ChatJID)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -29,7 +30,7 @@ func (s *Store) GroupFolders() ([]string, error) {
 // IT READS THE CHAT'S OWN FLAG rather than its messages: the chat already
 // answers the question, and routd's own reader takes the same flag.
 func (s *Store) ErroredChatJIDs() ([]string, error) {
-	return s.st().ErroredChatJIDs()
+	return store.ErroredChatJIDs(s.st())
 }
 
 // failedRunWindow is how far back the failed-run dot looks.
