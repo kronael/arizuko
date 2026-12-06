@@ -13,29 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1004 — root runed follows symlinks a turn plants in its own home: a turn reads the instance `.env` and binds another tenant's tree (2026-12-06, open — critical)
-
-Isolation review 2026-12-06 (Fable, checked by Opus against v0.75.42). runed
-runs as `0:0` with the data dir mounted read-write (`compose/compose.go:1170`,
-`:1185`) and opens group-relative paths by string:
-`runed/render.go:190-191`, `:199` (`os.ReadFile` of `PERSONA.md`, `SYSTEM.md`),
-`runed/settings.go:25`, `:111-121` (`settings.json` read and rewrite),
-`runed/vmtree.go:254` (`unix.Mount(e.Host, ...)` bind), `runed/mounts.go:134-139`
-(share source `groups/<world>/share` sits in the world's own home),
-`container/runner.go:192-193` (`.gateway-caps` written as root every turn).
-
-- **Input:** `ln -sf /srv/app/home/.env ~/SYSTEM.md` gives the next turn the
-  platform `.env` as its system prompt. In top-level `corp`:
-  `mv ~/share ~/s; ln -s ../victim ~/share` binds the victim's home read-write.
-  `ln -s <victim file> ~/.gateway-caps` makes root overwrite it. A FIFO at
-  `SYSTEM.md` hangs runed.
-- **Fix:** open group-relative files through `os.OpenRoot`, regular files only,
-  size cap (`ipc/ipc.go:2321` does this); bind mount sources resolved with no
-  symlinks (`openat2 RESOLVE_BENEATH|RESOLVE_NO_SYMLINKS`, bind via
-  `/proc/self/fd/N`). Same class, unchecked: `routd/enrich.go:105-136`,
-  `ipc/ipc.go:1372`, `:1451` → `chanreg/httpchan.go:169`.
-- **Status:** open — fix in progress
-
 ## L1005 — a route's `match` is never bound to the caller: folder b routes folder a's chat to itself (2026-12-06, open — signed off 2026-12-06)
 
 `routd/routes_resource.go:150` contains only `route.Target`; `store/routes.go:557`
@@ -1096,7 +1073,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1004`, `L1005`, `L1006`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: twelve cross-tenant or cross-folder gaps (L1004 critical: runed follows agent symlinks); fixes in progress, L1005 and L1009 signed off.
+- `L1005`, `L1006`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: twelve cross-tenant or cross-folder gaps (L1004 critical: runed follows agent symlinks); fixes in progress, L1005 and L1009 signed off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
