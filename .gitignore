@@ -2,7 +2,7 @@ cfg/
 tmp/
 store/messages.db*
 store/auth/
-groups/
+/groups/
 data/
 .ship/
 .distill/
