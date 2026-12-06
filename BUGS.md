@@ -13,6 +13,22 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1025 — origin/main at 389221812 fails nine tests the isolation fixes changed (2026-12-06, open)
+
+**Measured** on `38922181265645c06189cf000d26b61f182ff159` alone, with nothing
+merged: `go test -short ./groupfolder ./routd` fails
+`TestSchemeLiteralsLiveHere` (`routd/routes_match.go:75` spells `"web:"`, added
+by `5f432c0eb`, L1005, and not in `schemeLiteralKeepers`); `TestRESTRouteParity`,
+`TestRESTRouteTier0TenantContainment`, `TestRESTRouteTier1OwnSubtree`,
+`TestRESTRouteTier2OperatorOwnSubtree` and
+`TestRESTRouteReplacementIgnoresOtherFolderGitHub` (a folder-bound REST caller
+adding `platform=slack` now gets 403 "does not name one chat", the L1005 rule);
+and `TestSenderSchemeGuard` (three subtests: `POST /v1/messages` with a sender
+other than the token's sub now gets 403, the L1007 rule).
+**Fix:** the tests follow the shipped rules: route matches name one chat the
+caller owns, a sender equals the token's sub; the `"web:"` site converts
+through `groupfolder` or is named in `schemeLiteralKeepers` with its reason.
+
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
 **Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
