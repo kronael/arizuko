@@ -7,11 +7,12 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
-func awaitingRows(t *testing.T, db *store.Store) []store.OnboardingRow {
+func awaitingRows(t *testing.T, db *store.Store) []onboarding.OnboardingRow {
 	t.Helper()
-	rows, err := store.ListOnboarding(db, "awaiting_message")
+	rows, err := onboarding.ListOnboarding(db, "awaiting_message")
 	if err != nil {
 		t.Fatalf("read awaiting admissions: %v", err)
 	}
@@ -34,7 +35,7 @@ func (s unreadableGates) Query(ctx context.Context, q objstore.Query) ([]objstor
 
 func TestAdmissionKeepsWorkOnUnreadableGates(t *testing.T) {
 	s := testDB(t)
-	if _, err := store.InsertOnboarding(s, "chat", "sender"); err != nil {
+	if _, err := onboarding.InsertOnboarding(s, "chat", "sender"); err != nil {
 		t.Fatal(err)
 	}
 	broken := store.NewOver(unreadableGates{s.Obj()})
@@ -56,7 +57,7 @@ func (c *onboardingReadCounter) Query(ctx context.Context, q objstore.Query) ([]
 func TestIdleTickReadsNoOnboardingRows(t *testing.T) {
 	db := testDB(t)
 	for i := range 40 {
-		seedAdmission(t, db, store.OnboardingRow{JID: fmt.Sprint(i), Status: "awaiting_message", PromptedAt: "2026-08-06T00:00:00Z"})
+		seedAdmission(t, db, onboarding.OnboardingRow{JID: fmt.Sprint(i), Status: "awaiting_message", PromptedAt: "2026-08-06T00:00:00Z"})
 	}
 	counter := &onboardingReadCounter{Store: db.Obj()}
 	pollOnboarding(db, store.NewOver(counter), config{})
@@ -71,7 +72,7 @@ func TestPairingBeforeOnboardingAndReprompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	consumePairings(xdb, obdb, config{})
-	if _, err := store.InsertOnboarding(obdb, "chat", "sender"); err != nil {
+	if _, err := onboarding.InsertOnboarding(obdb, "chat", "sender"); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -80,7 +81,7 @@ func TestPairingBeforeOnboardingAndReprompt(t *testing.T) {
 		if row.Status != "approved" || row.UserSub != "github:user" {
 			t.Fatalf("known pairing lost: %+v", row)
 		}
-		if err := store.RepromptOnboarding(obdb, "chat"); err != nil {
+		if err := onboarding.RepromptOnboarding(obdb, "chat"); err != nil {
 			t.Fatal(err)
 		}
 	}

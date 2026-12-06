@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 func TestMain(m *testing.M) {
@@ -85,14 +86,14 @@ func testDB(t *testing.T) *store.Store {
 // fixtureTS is the instant a fixture stamps when it does not care which. It is
 // 20 bytes because created/prompted_at/queued_at/admitted_at are DECLARED
 // ordered attributes and every driver refuses another width — a short value
-// would sort into the wrong place instead of failing (store/onboarding.go).
+// would sort into the wrong place instead of failing (store/onboarding/onboarding.go).
 const fixtureTS = "2026-01-01T00:00:00Z"
 
 // seedAdmission stores one admission. It writes through the owner's own
 // importer rather than a fixture of its own, so the item shape onbod reads is
 // the one store writes. An unset Created gets fixtureTS: every read that orders
 // admissions compares it.
-func seedAdmission(t *testing.T, db *store.Store, r store.OnboardingRow) {
+func seedAdmission(t *testing.T, db *store.Store, r onboarding.OnboardingRow) {
 	t.Helper()
 	if r.Sender == "" {
 		r.Sender = r.JID
@@ -100,16 +101,16 @@ func seedAdmission(t *testing.T, db *store.Store, r store.OnboardingRow) {
 	if r.Created == "" {
 		r.Created = fixtureTS
 	}
-	if _, err := store.ImportOnboarding(t.Context(), db, []store.OnboardingRow{r}); err != nil {
+	if _, err := onboarding.ImportOnboarding(t.Context(), db, []onboarding.OnboardingRow{r}); err != nil {
 		t.Fatalf("seed admission %s: %v", r.JID, err)
 	}
 }
 
 // admission reads one admission back. The zero row when there is none, so a
 // caller asserting on a status reads "" rather than failing on a missing row.
-func admission(t *testing.T, db *store.Store, jid string) store.OnboardingRow {
+func admission(t *testing.T, db *store.Store, jid string) onboarding.OnboardingRow {
 	t.Helper()
-	rows, err := store.ListOnboarding(db, "")
+	rows, err := onboarding.ListOnboarding(db, "")
 	if err != nil {
 		t.Fatalf("read admissions: %v", err)
 	}
@@ -118,7 +119,7 @@ func admission(t *testing.T, db *store.Store, jid string) store.OnboardingRow {
 			return r
 		}
 	}
-	return store.OnboardingRow{}
+	return onboarding.OnboardingRow{}
 }
 
 // admissionStatus is one admission's status, "" when there is none.
@@ -131,7 +132,7 @@ func admissionStatus(t *testing.T, db *store.Store, jid string) string {
 // every one.
 func countAdmissions(t *testing.T, db *store.Store, status string) int {
 	t.Helper()
-	rows, err := store.ListOnboarding(db, status)
+	rows, err := onboarding.ListOnboarding(db, status)
 	if err != nil {
 		t.Fatalf("count admissions: %v", err)
 	}
@@ -142,11 +143,11 @@ func countAdmissions(t *testing.T, db *store.Store, status string) int {
 func seedGateRow(t *testing.T, db *store.Store, gate string, limit int, enabled bool) {
 	t.Helper()
 	st := db
-	if err := store.PutGate(st, gate, limit); err != nil {
+	if err := onboarding.PutGate(st, gate, limit); err != nil {
 		t.Fatalf("seed gate %s: %v", gate, err)
 	}
 	if !enabled {
-		if err := store.EnableGate(st, gate, false); err != nil {
+		if err := onboarding.EnableGate(st, gate, false); err != nil {
 			t.Fatalf("disable gate %s: %v", gate, err)
 		}
 	}
@@ -185,9 +186,9 @@ func setAdmissionAttr(t *testing.T, db *store.Store, jid, attr, value string) {
 
 // allAdmissions is every admission, for a caller that counts by more than one
 // attribute at once.
-func allAdmissions(t *testing.T, db *store.Store) []store.OnboardingRow {
+func allAdmissions(t *testing.T, db *store.Store) []onboarding.OnboardingRow {
 	t.Helper()
-	rows, err := store.ListOnboarding(db, "")
+	rows, err := onboarding.ListOnboarding(db, "")
 	if err != nil {
 		t.Fatalf("read admissions: %v", err)
 	}
@@ -222,7 +223,7 @@ func inviteUsed(t *testing.T, db *store.Store, ref string) int {
 // any folder — is known, which is the constraint blocker 2 relaxed.
 func TestPromptUnpromptedMintsPairingTokenWithNullOwner(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 
 	cfg := config{greeting: "Welcome!", authBaseURL: "https://example.com"}
 	promptUnprompted(db, db, cfg, awaitingRows(t, db))
@@ -249,7 +250,7 @@ func TestPromptUnpromptedMintsPairingTokenWithNullOwner(t *testing.T) {
 // A greeting whose link does not resolve is the silence onbod/README.md opens with.
 func TestPromptUnpromptedLinkRedeemsAsAPairing(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 
 	cfg := config{authBaseURL: "https://example.com"}
 	promptUnprompted(db, db, cfg, awaitingRows(t, db))
@@ -262,7 +263,7 @@ func TestPromptUnpromptedLinkRedeemsAsAPairing(t *testing.T) {
 	if !found {
 		t.Fatalf("greeting carried no /pair/ link: %q", sent)
 	}
-	jid, err := store.PeekPairing(db, strings.TrimSpace(raw))
+	jid, err := onboarding.PeekPairing(db, strings.TrimSpace(raw))
 	if err != nil || jid != "telegram:1" {
 		t.Fatalf("the link the chat received does not redeem: PeekPairing = (%q, %v)", jid, err)
 	}
@@ -376,7 +377,7 @@ func twoWorldUser(t *testing.T) *store.Store {
 	seedGrant(t, db, "github:alice", "admin", "acme")
 	seedGrant(t, db, "github:alice", "admin", "beta")
 	seedMembership(t, db, "telegram:42", "github:alice", "")
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:42", Status: "approved"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:42", Status: "approved"})
 	return db
 }
 
@@ -487,7 +488,7 @@ func TestNoAdminWorldIsAnExplicitDeadEnd(t *testing.T) {
 	// nothing: her grant names a folder that is not a group.
 	seedGrant(t, db, "github:alice", "admin", "ghost")
 	seedMembership(t, db, "telegram:42", "github:alice", "")
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:42", Status: "approved"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:42", Status: "approved"})
 
 	w := getOnboard(db, "github:alice")
 	body := w.Body.String()
@@ -596,7 +597,7 @@ func TestUsernameValidation(t *testing.T) {
 // remove, so the absence is asserted, not just the admission verdict.
 func TestAdmitJIDApprovesAndWritesNoEdge(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 
 	admitJID(db, config{}, "telegram:1", "github:alice")
 
@@ -619,7 +620,7 @@ func TestAdmitJIDApprovesAndWritesNoEdge(t *testing.T) {
 // PairingAddedBy count — a role membership is not a pairing.
 func TestObservePairingsAdmitsAPairedJID(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
@@ -635,7 +636,7 @@ func TestObservePairingsAdmitsAPairedJID(t *testing.T) {
 // admission for a JID nobody has claimed.
 func TestObservePairingsLeavesUnpairedRowsAlone(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
 
@@ -650,7 +651,7 @@ func TestObservePairingsLeavesUnpairedRowsAlone(t *testing.T) {
 // once per poll interval.
 func TestObservePairingsAdmitsOnlyOnce(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
@@ -675,7 +676,7 @@ func TestObservePairingsAdmitsOnlyOnce(t *testing.T) {
 // and a message every pollInterval, forever.
 func TestObservePairingsSkipsARowThatAlreadyNamesAUser(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{
+	seedAdmission(t, db, onboarding.OnboardingRow{
 		JID: "telegram:1", Status: "awaiting_message", UserSub: "github:old"})
 	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
 
@@ -692,12 +693,12 @@ func TestObservePairingsSkipsARowThatAlreadyNamesAUser(t *testing.T) {
 // re-greets the chat and then strands it — the O1 shape, freshly minted.
 func TestRepromptLeavesAnAdmittableRow(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{
+	seedAdmission(t, db, onboarding.OnboardingRow{
 		JID: "telegram:1", Status: "approved", UserSub: "github:alice", Gate: "*",
 		AdmittedAt: "2026-01-02T00:00:00Z", PromptedAt: "2026-01-02T00:00:00Z"})
 	seedMembership(t, db, "telegram:1", "github:alice", store.PairingAddedBy)
 
-	if err := store.RepromptOnboarding(db, "telegram:1"); err != nil {
+	if err := onboarding.RepromptOnboarding(db, "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	observePairings(db, db, config{}, awaitingRows(t, db))
@@ -715,7 +716,7 @@ func TestRepromptLeavesAnAdmittableRow(t *testing.T) {
 // parent happens to be — `role:operator`, on the instances that have it.
 func TestObservePairingsIgnoresNonPairingEdges(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 	seedMembership(t, db, "telegram:1", "role:operator", "migration-0053")
 
 	observePairings(db, db, config{}, awaitingRows(t, db))
@@ -751,8 +752,8 @@ func TestCreateWorldRoutesNoJIDs(t *testing.T) {
 	}
 	seedMembership(t, db, "telegram:10", "github:new", "")
 	seedMembership(t, db, "discord:20", "github:new", "")
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:10", Status: "approved"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "discord:20", Status: "approved"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:10", Status: "approved"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "discord:20", Status: "approved"})
 
 	seedRedemption(t, db, "github:new", "/")
 
@@ -903,7 +904,7 @@ func TestMatchGateNoWildcard(t *testing.T) {
 
 func TestAdmitJIDWithGatesQueues(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 	seedGateRow(t, db, "github:org=co", 10, true)
 
 	admitJID(db, config{}, "telegram:1", "github:alice")
@@ -926,7 +927,7 @@ func TestAdmitJIDWithGatesQueues(t *testing.T) {
 // chat is told exactly once.
 func TestAdmitJIDWithGatesNoMatchIsRefusedTerminally(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 	seedGateRow(t, db, "github:org=co", 10, true)
 
 	admitJID(db, config{}, "telegram:1", "google:alice@other.com")
@@ -945,11 +946,11 @@ func TestAdmitFromQueue(t *testing.T) {
 	db := testDB(t)
 	now := "2026-04-17T10:00:00Z"
 	// 3 queued users under the same gate, limit=2
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:1", Status: "queued",
 		Gate: "github:org=co", QueuedAt: now, UserSub: "github:a"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:2", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:2", Status: "queued",
 		Gate: "github:org=co", QueuedAt: "2026-04-17T10:01:00Z", UserSub: "github:b"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:3", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:3", Status: "queued",
 		Gate: "github:org=co", QueuedAt: "2026-04-17T10:02:00Z", UserSub: "github:c"})
 
 	seedGateRow(t, db, "github:org=co", 2, true)
@@ -977,11 +978,11 @@ func TestAdmitFromQueueRespectsDaily(t *testing.T) {
 	// the suite runs past that day.
 	today := time.Now().UTC().Format("2006-01-02")
 	// 1 already admitted today (counted by admitted_at)
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:0", Status: "approved",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:0", Status: "approved",
 		Gate: "github:org=co", QueuedAt: today + "T08:00:00Z",
 		AdmittedAt: today + "T08:00:00Z", UserSub: "github:z"})
 	// 1 queued
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:1", Status: "queued",
 		Gate: "github:org=co", QueuedAt: today + "T10:00:00Z", UserSub: "github:a"})
 
 	seedGateRow(t, db, "github:org=co", 1, true)
@@ -1004,7 +1005,7 @@ func TestAdmitFromQueueCapHoldsAcrossDays(t *testing.T) {
 	yesterday := time.Now().Add(-24 * time.Hour).UTC().Format("2006-01-02")
 	// 3 users queued yesterday, all under the same gate, limit=2.
 	for i, jid := range []string{"t:1", "t:2", "t:3"} {
-		seedAdmission(t, db, store.OnboardingRow{JID: jid, Status: "queued",
+		seedAdmission(t, db, onboarding.OnboardingRow{JID: jid, Status: "queued",
 			Gate:     "github:org=co",
 			QueuedAt: yesterday + "T1" + strconv.Itoa(i) + ":00:00Z",
 			UserSub:  "github:" + jid})
@@ -1040,7 +1041,7 @@ func TestAdmitFromQueueCapHoldsAcrossDays(t *testing.T) {
 
 func TestAdmitFromQueueNoGates(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:1", Status: "queued",
 		Gate: "github:org=co", QueuedAt: "2026-04-17T10:00:00Z", UserSub: "github:a"})
 	// No gates in DB → noop
 	admitFromQueue(db)
@@ -1054,9 +1055,9 @@ func TestAdmitFromQueueNoGates(t *testing.T) {
 func TestQueuePositionRendering(t *testing.T) {
 	db := testDB(t)
 	// 2 users queued, test shows position for second one
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:1", Status: "queued",
 		Gate: "*", QueuedAt: "2026-04-17T10:00:00Z", UserSub: "github:first"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:2", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:2", Status: "queued",
 		Gate: "*", QueuedAt: "2026-04-17T10:01:00Z", UserSub: "github:second"})
 	if err := db.CreateUserProfile("github:second", "second", "Second"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
@@ -1084,7 +1085,7 @@ func TestQueuePositionRendering(t *testing.T) {
 
 func TestNoGatesLegacyBehavior(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 
 	// No gates → admitJID should set approved directly
 	admitJID(db, config{}, "telegram:1", "github:alice")
@@ -1324,7 +1325,7 @@ func TestAddRoute(t *testing.T) {
 	seedGrant(t, db, "alice", "admin", "myroom")
 	// Alice must own a JID whose room matches the add_route match pattern.
 	seedMembership(t, db, "telegram:999", "alice", "")
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:999", Status: "approved"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:999", Status: "approved"})
 
 	w := postOnboard(db, cfg, "alice", url.Values{
 		"action": {"add_route"},
@@ -1490,7 +1491,7 @@ func TestQueuePositionXSSEscape(t *testing.T) {
 	}
 	// gate value itself is stored, but the eta-msg is server-side formatted;
 	// ensure no raw DB reflection occurs in HTML without escape.
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:1", Status: "queued",
 		Gate: "<x>", QueuedAt: "2026-04-17T10:00:00Z", UserSub: "github:x"})
 
 	w := httptest.NewRecorder()
@@ -1602,9 +1603,9 @@ func TestNonOperatorNoGrantsDenied(t *testing.T) {
 // Admission queue FIFO: oldest queued_at admitted first.
 func TestAdmitFromQueueFIFO(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:late", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:late", Status: "queued",
 		Gate: "*", QueuedAt: "2026-04-17T12:00:00Z", UserSub: "u:late"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:early", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:early", Status: "queued",
 		Gate: "*", QueuedAt: "2026-04-17T09:00:00Z", UserSub: "u:early"})
 	seedGateRow(t, db, "*", 1, true)
 	admitFromQueue(db)
@@ -1622,9 +1623,9 @@ func TestAdmitFromQueueFIFO(t *testing.T) {
 // Two gates with independent daily limits.
 func TestAdmitFromQueueMultipleGates(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "g:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "g:1", Status: "queued",
 		Gate: "github:org=co", QueuedAt: "2026-04-17T10:00:00Z", UserSub: "gh:1"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "*:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "*:1", Status: "queued",
 		Gate: "*", QueuedAt: "2026-04-17T10:00:00Z", UserSub: "any:1"})
 	seedGateRow(t, db, "github:org=co", 5, true)
 	seedGateRow(t, db, "*", 5, true)
@@ -1666,7 +1667,7 @@ func TestStateMachineMigrated(t *testing.T) {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedGateRow(t, obdb, "*", 5, true)
-	seedAdmission(t, obdb, store.OnboardingRow{JID: "telegram:7", Status: "awaiting_message"})
+	seedAdmission(t, obdb, onboarding.OnboardingRow{JID: "telegram:7", Status: "awaiting_message"})
 
 	cfg := config{authBaseURL: "https://example.com"}
 
@@ -1728,7 +1729,7 @@ func TestDashboardUnauthenticated(t *testing.T) {
 
 func TestPromptUnpromptedSendsGreeting(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 	cfg := config{authBaseURL: "https://ex.com", greeting: "Welcome"}
 	promptUnprompted(db, db, cfg, awaitingRows(t, db))
 	rows, err := db.PendingOutbound(t.Context(), time.Now().Add(time.Second), 10)
@@ -1807,7 +1808,7 @@ func TestAddRouteNonOperatorForbiddenOnUnownedMatch(t *testing.T) {
 func TestUserOwnsMatchRejectsNonRoomPrefix(t *testing.T) {
 	db := testDB(t)
 	seedMembership(t, db, "telegram:42", "alice", "")
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:42", Status: "approved"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:42", Status: "approved"})
 	if userOwnsMatch(db, db, "alice", "peer=42") {
 		t.Error("non-room prefix must not match")
 	}
@@ -1832,12 +1833,12 @@ func TestQueuePositionETAHours(t *testing.T) {
 	seedGateRow(t, db, "*", 1, true)
 	// 4 earlier queued entries + the caller → position 5, 5*1440/1 = 7200 min.
 	for i, jid := range []string{"t:a", "t:b", "t:c", "t:d"} {
-		seedAdmission(t, db, store.OnboardingRow{JID: jid, Status: "queued",
+		seedAdmission(t, db, onboarding.OnboardingRow{JID: jid, Status: "queued",
 			Gate:     "*",
 			QueuedAt: "2026-04-17T0" + strconv.Itoa(i) + ":00:00Z",
 			UserSub:  "u:" + strconv.Itoa(i)})
 	}
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:me", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:me", Status: "queued",
 		Gate: "*", QueuedAt: "2026-04-17T09:00:00Z", UserSub: "github:x"})
 
 	req := httptest.NewRequest("GET", "/onboard", nil)
@@ -1855,10 +1856,10 @@ func TestAdmitFromQueueDailyLimitPersists(t *testing.T) {
 	db := testDB(t)
 	today := time.Now().Format("2006-01-02")
 	// Already-approved entry counts against today's budget (by admitted_at).
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:old", Status: "approved",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:old", Status: "approved",
 		Gate: "*", QueuedAt: today + "T02:00:00Z", AdmittedAt: today + "T02:00:00Z",
 		UserSub: "u:old"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:wait", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:wait", Status: "queued",
 		Gate: "*", QueuedAt: today + "T03:00:00Z", UserSub: "u:wait"})
 	seedGateRow(t, db, "*", 1, true)
 
@@ -1883,9 +1884,9 @@ func TestAdmitFromQueuePriorDayBacklogCounts(t *testing.T) {
 	_, db := migratedDB(t)
 	// Two entries queued yesterday, limit 1/day. First admit takes one.
 	yesterday := time.Now().Add(-24 * time.Hour).Format("2006-01-02")
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:1", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:1", Status: "queued",
 		Gate: "*", QueuedAt: yesterday + "T01:00:00Z", UserSub: "u:1"})
-	seedAdmission(t, db, store.OnboardingRow{JID: "t:2", Status: "queued",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "t:2", Status: "queued",
 		Gate: "*", QueuedAt: yesterday + "T02:00:00Z", UserSub: "u:2"})
 	seedGateRow(t, db, "*", 1, true)
 
@@ -2026,7 +2027,7 @@ func TestCSRFRejectedWhenFormMissing(t *testing.T) {
 func TestPromptUnprompted_DoesNotRegreetAPromptedRow(t *testing.T) {
 	db := testDB(t)
 	stale := time.Now().UTC().Add(-31 * time.Minute).Format(time.RFC3339)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1",
 		Status: "awaiting_message", PromptedAt: stale})
 
 	cfg := config{authBaseURL: "https://example.com"}
@@ -2046,7 +2047,7 @@ func TestPromptUnprompted_DoesNotRegreetAPromptedRow(t *testing.T) {
 func TestPromptUnprompted_DoesNotResetClaimedRow(t *testing.T) {
 	db := testDB(t)
 	stale := time.Now().UTC().Add(-31 * time.Minute).Format(time.RFC3339)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "approved",
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "approved",
 		UserSub: "github:alice", PromptedAt: stale})
 
 	cfg := config{authBaseURL: "https://example.com"}

@@ -6663,11 +6663,11 @@ matches it; what is open is a future policy choice, which is a backlog item.
 
 **Re-verified 2026-09-21 at `a388cad7` — the mechanism survived the DynamoDB
 move intact, and the question is still unanswered because nothing has asked
-it.** `store.InsertOnboarding` (`store/onboarding.go:138`) is now two conditional
+it.** `store.InsertOnboarding` (`store/onboarding/onboarding.go:138`) is now two conditional
 writes rather than SQL, but it re-arms on exactly the two bounds the entry
 credits: a create-if-absent (`Cond: ItemAbsent`), and on refusal an update that
 removes `prompted_at` only when `status = awaiting_message` AND
-`prompted_at < now - PairingTTL` (`store/onboarding.go:169`). The caller is still
+`prompted_at < now - PairingTTL` (`store/onboarding/onboarding.go:169`). The caller is still
 routd's route-MISS branch, so a routed chat and a silent chat are both never
 re-greeted. There is no `prompt_count` column anywhere in the tree.
 
@@ -6684,7 +6684,7 @@ does not credit, and a THIRD option cheaper than the one it names.**
 - **The mechanism is three conditional writes and NO read, which is the thing a
   back-off would spend.** Absence of `prompted_at` IS "due a greeting":
   `InsertOnboarding` re-arms by REMOVING the stamp once it is older than
-  `PairingTTL` (`store/onboarding.go:163-171`), `UnpromptedJIDs` lists rows
+  `PairingTTL` (`store/onboarding/onboarding.go:163-171`), `UnpromptedJIDs` lists rows
   where it is Absent (`:560`), and `ClaimOnboardingPrompt` sets it under
   `Absent` — "the condition IS the claim: two overlapping poll ticks cannot both
   win one jid" (`:651-668`). No path reads the row to decide.

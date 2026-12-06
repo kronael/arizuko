@@ -25,7 +25,7 @@ import (
 	"net/http"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // pairCSRFCookie is the double-submit cookie for the confirm form.
@@ -86,16 +86,16 @@ func (s *server) handlePairPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sub := userSub(r)
-	jid, err := store.RedeemPairing(s.stRoutd, r.PathValue("token"), auth.BareSub(sub))
+	jid, err := onboarding.RedeemPairing(s.stRoutd, r.PathValue("token"), auth.BareSub(sub))
 	switch {
-	case errors.Is(err, store.ErrPairingConflict):
+	case errors.Is(err, onboarding.ErrPairingConflict):
 		// The ONE distinct error: it is the only one the user can act on.
 		slog.Warn("pairing: identity already linked elsewhere", "sub", sub)
 		pairPage(w, http.StatusConflict, "Already linked", `
 <h1>That chat account is already linked</h1>
 <p>It belongs to a different account. Unlink it there first, then ask for a new
 pairing link.</p>`)
-	case errors.Is(err, store.ErrPairingUnavailable):
+	case errors.Is(err, onboarding.ErrPairingUnavailable):
 		pairUnavailable(w)
 	case err != nil:
 		slog.Error("pairing: redeem failed", "sub", sub, "err", err)
@@ -116,11 +116,11 @@ the ones you already have.</p>`, htmlEscape(jid), pairContinueURL))
 // peekPairing resolves the URL's token without consuming it, writing the
 // response itself when it cannot.
 func (s *server) peekPairing(w http.ResponseWriter, r *http.Request) (string, bool) {
-	jid, err := store.PeekPairing(s.stRoutd, r.PathValue("token"))
+	jid, err := onboarding.PeekPairing(s.stRoutd, r.PathValue("token"))
 	switch {
 	case err == nil:
 		return jid, true
-	case errors.Is(err, store.ErrPairingUnavailable):
+	case errors.Is(err, onboarding.ErrPairingUnavailable):
 		pairUnavailable(w)
 	default:
 		slog.Error("pairing: token lookup failed", "err", err)

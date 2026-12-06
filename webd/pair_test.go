@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // seedPairingToken mints one pairing credential through the SINGLE minter both
@@ -25,7 +26,7 @@ import (
 // redeems.
 func seedPairingToken(t *testing.T, st *store.Store, jid, folder string, created time.Time) string {
 	t.Helper()
-	raw, err := store.IssuePairingLink(t.Context(), st, jid, folder)
+	raw, err := onboarding.IssuePairingLink(t.Context(), st, jid, folder)
 	if err != nil {
 		t.Fatalf("seed pairing token: %v", err)
 	}
@@ -141,7 +142,7 @@ func TestPair_CSRFRequired(t *testing.T) {
 	if got := parentsOf(t, st, "telegram:user/1"); len(got) != 0 {
 		t.Fatalf("a CSRF-less POST wrote %v", got)
 	}
-	if _, err := store.PeekPairing(st, token); err != nil {
+	if _, err := onboarding.PeekPairing(st, token); err != nil {
 		t.Errorf("a rejected POST consumed the token: %v", err)
 	}
 }
@@ -251,7 +252,7 @@ func TestPair_UnavailableIsIndistinguishable(t *testing.T) {
 	seedGroup(t, st, "hq", "hq")
 
 	expired := seedPairingToken(t, st, "telegram:user/1", "hq",
-		time.Now().Add(-store.PairingTTL-time.Second))
+		time.Now().Add(-onboarding.PairingTTL-time.Second))
 	used := seedPairingToken(t, st, "telegram:user/2", "hq", time.Now())
 	csrf := csrfFromGet(t, s, used, "google:alice")
 	if w := pairPOST(t, s, used, "google:alice", csrf); w.Code != http.StatusOK {

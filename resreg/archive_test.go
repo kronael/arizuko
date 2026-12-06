@@ -9,7 +9,7 @@ package resreg_test
 // this file is the part of the archive that is not any one table: the
 // subsystem snapshot and the checksum it stamps. Each table's own export and
 // import lane is a method on the owner of that table (store/route_tokens.go,
-// store/invites.go, store/onboarding.go, store/messages.go), tested there.
+// store/invites.go, store/onboarding/onboarding.go, store/messages.go), tested there.
 
 import (
 	"context"

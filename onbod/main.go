@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -278,7 +279,7 @@ func emailDomain(sub string) string {
 }
 
 func pollOnboarding(xdb, obdb *store.Store, cfg config) {
-	awaiting, err := store.ReadyOnboardingPrompts(context.Background(), obdb, time.Now())
+	awaiting, err := onboarding.ReadyOnboardingPrompts(context.Background(), obdb, time.Now())
 	if err != nil {
 		slog.Error("onboarding poll query", "err", err)
 		return
@@ -289,38 +290,38 @@ func pollOnboarding(xdb, obdb *store.Store, cfg config) {
 	queueNotices(xdb, obdb, cfg)
 }
 
-func promptUnprompted(xdb, obdb *store.Store, cfg config, awaiting []store.OnboardingRow) {
+func promptUnprompted(xdb, obdb *store.Store, cfg config, awaiting []onboarding.OnboardingRow) {
 	ctx := context.Background()
 	for _, row := range awaiting {
 		if row.Sender == "" {
 			continue
 		}
-		if _, err := store.ClaimOnboardingPrompt(obdb, row.JID); err != nil {
+		if _, err := onboarding.ClaimOnboardingPrompt(obdb, row.JID); err != nil {
 			slog.Error("claim onboarding greeting", "jid", row.JID, "err", err)
 			continue
 		}
-		id, at, err := store.OnboardingPrompt(ctx, obdb, row.JID)
+		id, at, err := onboarding.OnboardingPrompt(ctx, obdb, row.JID)
 		if err != nil || id == "" {
 			if err != nil {
 				slog.Error("read onboarding greeting", "jid", row.JID, "err", err)
 			}
 			continue
 		}
-		if !observePairings(xdb, obdb, cfg, []store.OnboardingRow{row}) {
-			if err := store.CompleteOnboardingPrompt(ctx, obdb, row.JID, id, false); err != nil {
+		if !observePairings(xdb, obdb, cfg, []onboarding.OnboardingRow{row}) {
+			if err := onboarding.CompleteOnboardingPrompt(ctx, obdb, row.JID, id, false); err != nil {
 				slog.Error("defer pairing lookup", "err", err)
 			}
 			continue
 		}
-		current, _, err := store.OnboardingPrompt(ctx, obdb, row.JID)
+		current, _, err := onboarding.OnboardingPrompt(ctx, obdb, row.JID)
 		if err != nil || current != id {
 			continue
 		}
-		err = store.QueuePairingGreeting(ctx, xdb, id, row.JID, row.Sender, at, cfg.authBaseURL, cfg.greeting)
+		err = onboarding.QueuePairingGreeting(ctx, xdb, id, row.JID, row.Sender, at, cfg.authBaseURL, cfg.greeting)
 		if err != nil {
 			slog.Error("queue pairing greeting", "jid", row.JID, "err", err)
 		}
-		if ackErr := store.CompleteOnboardingPrompt(ctx, obdb, row.JID, id, err == nil); ackErr != nil {
+		if ackErr := onboarding.CompleteOnboardingPrompt(ctx, obdb, row.JID, id, err == nil); ackErr != nil {
 			slog.Error("acknowledge pairing greeting", "jid", row.JID, "err", ackErr)
 		}
 	}
@@ -328,7 +329,7 @@ func promptUnprompted(xdb, obdb *store.Store, cfg config, awaiting []store.Onboa
 
 func queueNotices(xdb, obdb *store.Store, cfg config) {
 	ctx := context.Background()
-	work, err := store.ReadyOnboardingNotices(ctx, obdb, time.Now())
+	work, err := onboarding.ReadyOnboardingNotices(ctx, obdb, time.Now())
 	if err != nil {
 		slog.Error("read onboarding notices", "err", err)
 		return
@@ -353,7 +354,7 @@ func queueNotices(xdb, obdb *store.Store, cfg config) {
 		if err != nil {
 			slog.Error("queue onboarding notice", "jid", item.Key.Sort, "err", err)
 		}
-		if ackErr := store.CompleteOnboardingNotice(ctx, obdb, item, err == nil); ackErr != nil {
+		if ackErr := onboarding.CompleteOnboardingNotice(ctx, obdb, item, err == nil); ackErr != nil {
 			slog.Error("acknowledge onboarding notice", "err", ackErr)
 		}
 	}
@@ -361,18 +362,18 @@ func queueNotices(xdb, obdb *store.Store, cfg config) {
 
 func consumePairings(xdb, obdb *store.Store, cfg config) {
 	ctx := context.Background()
-	work, err := store.PairingWork(ctx, xdb)
+	work, err := onboarding.PairingWork(ctx, xdb)
 	if err != nil {
 		slog.Error("read pairing work", "err", err)
 		return
 	}
 	for _, item := range work {
-		sender, _, err := store.PairingWorkIdentity(item)
+		sender, _, err := onboarding.PairingWorkIdentity(item)
 		if err != nil {
 			slog.Error("pairing work identity", "err", err)
 			continue
 		}
-		rows, err := store.AwaitingSender(ctx, obdb, sender)
+		rows, err := onboarding.AwaitingSender(ctx, obdb, sender)
 		if err != nil {
 			slog.Error("read paired sender", "err", err)
 			continue
@@ -380,17 +381,17 @@ func consumePairings(xdb, obdb *store.Store, cfg config) {
 		if !observePairings(xdb, obdb, cfg, rows) {
 			continue
 		}
-		left, err := store.AwaitingSender(ctx, obdb, sender)
+		left, err := onboarding.AwaitingSender(ctx, obdb, sender)
 		if err != nil || len(left) > 0 {
 			continue
 		}
-		if err := store.AcknowledgePairing(ctx, xdb, item); err != nil {
+		if err := onboarding.AcknowledgePairing(ctx, xdb, item); err != nil {
 			slog.Error("acknowledge pairing", "err", err)
 		}
 	}
 }
 
-func observePairings(xdb, obdb *store.Store, cfg config, awaiting []store.OnboardingRow) bool {
+func observePairings(xdb, obdb *store.Store, cfg config, awaiting []onboarding.OnboardingRow) bool {
 	for _, row := range awaiting {
 		if row.Sender == "" || row.UserSub != "" {
 			continue
@@ -425,7 +426,7 @@ func admitJID(obdb *store.Store, cfg config, jid, userSub string) error {
 	if len(gates) > 0 {
 		g := matchGate(gates, userSub)
 		if g == nil {
-			if err := store.RefuseOnboarding(obdb, jid, userSub); err != nil {
+			if err := onboarding.RefuseOnboarding(obdb, jid, userSub); err != nil {
 				slog.Error("refuse jid", "jid", jid, "err", err)
 				return err
 			}
@@ -435,7 +436,7 @@ func admitJID(obdb *store.Store, cfg config, jid, userSub string) error {
 			return nil
 		}
 		k := gateKey(*g)
-		if err := store.QueueOnboarding(obdb, jid, userSub, k); err != nil {
+		if err := onboarding.QueueOnboarding(obdb, jid, userSub, k); err != nil {
 			slog.Error("queue jid", "jid", jid, "err", err)
 			return err
 		}
@@ -445,7 +446,7 @@ func admitJID(obdb *store.Store, cfg config, jid, userSub string) error {
 		return nil
 	}
 
-	if err := store.AdmitOnboarding(obdb, jid, userSub); err != nil {
+	if err := onboarding.AdmitOnboarding(obdb, jid, userSub); err != nil {
 		slog.Error("approve jid", "jid", jid, "err", err)
 		return err
 	}
@@ -490,7 +491,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 		return
 	}
 
-	queued, isQueued, err := store.QueuedAdmission(obdb, userSub)
+	queued, isQueued, err := onboarding.QueuedAdmission(obdb, userSub)
 	if err != nil {
 		slog.Error("queued-admission lookup", "user", userSub, "err", err)
 	}
@@ -571,7 +572,7 @@ func mayCreateFirstWorld(db, obdb *store.Store, userSub string) bool {
 	if err != nil || userSub == "" || len(gates) == 0 {
 		return false
 	}
-	n, err := store.ApprovedAdmissions(obdb, userSub)
+	n, err := onboarding.ApprovedAdmissions(obdb, userSub)
 	if err != nil {
 		slog.Error("approved-admission lookup", "user", userSub, "err", err)
 		return false
@@ -729,7 +730,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 }
 
 func membershipJIDs(db, obdb *store.Store, userSub string) []string {
-	rows, err := store.ListOnboarding(obdb, "")
+	rows, err := onboarding.ListOnboarding(obdb, "")
 	if err != nil {
 		slog.Error("read paired sender chats", "err", err)
 		return nil
@@ -778,7 +779,7 @@ func writeWorld(db *store.Store, folder, username, userSub string, version objst
 }
 
 func loadGates(db *store.Store) ([]gate, error) {
-	rows, err := store.EnabledGates(db)
+	rows, err := onboarding.EnabledGates(db)
 	if err != nil {
 		slog.Error("loadGates query", "err", err)
 		return nil, err
@@ -840,14 +841,14 @@ func unroutedJID(db, obdb *store.Store, sub string) string {
 }
 
 func renderQueuePosition(w http.ResponseWriter, db *store.Store, gateStr, queuedAt string) {
-	pos, err := store.QueuePosition(db, gateStr, queuedAt)
+	pos, err := onboarding.QueuePosition(db, gateStr, queuedAt)
 	if err != nil {
 		slog.Error("queue-position count", "gate", gateStr, "err", err)
 	}
 	pos++
 
 	var etaMsg string
-	g, found, err := store.Gate(db, gateStr)
+	g, found, err := onboarding.Gate(db, gateStr)
 	if err != nil {
 		slog.Error("queue-position gate lookup", "gate", gateStr, "err", err)
 	}
@@ -873,14 +874,14 @@ func renderQueuePosition(w http.ResponseWriter, db *store.Store, gateStr, queued
 func admitFromQueue(db *store.Store) {
 	ctx := context.Background()
 	now := time.Now()
-	work, err := store.DueAdmissionGates(ctx, db, now)
+	work, err := onboarding.DueAdmissionGates(ctx, db, now)
 	if err != nil {
 		slog.Error("read due admissions", "err", err)
 		return
 	}
 	for _, item := range work {
 		for {
-			ids, err := store.AdmitGate(ctx, db, item, now)
+			ids, err := onboarding.AdmitGate(ctx, db, item, now)
 			if err != nil {
 				slog.Error("admit gate", "gate", item.Key.Sort, "err", err)
 				break

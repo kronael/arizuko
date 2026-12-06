@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 // cycle_guard_test.go is the adoption half of objstore's cycle-guard
 // conformance body. That one proves the PROTOCOL serialises two edges closing a
@@ -14,6 +14,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/conformance"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // TestTwoEdgesClosingARingAreSerialisedByTheMarker runs the guard over THIS
@@ -28,27 +30,27 @@ import (
 // the marker compare-and-swaps across. Raced, this collision falls in that
 // window a few times in twelve and the body stays green against broken code.
 func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	obj := s.Obj()
-	sc := OwnerScope(OwnerRoutd)
+	sc := store.OwnerScope(store.OwnerRoutd)
 
-	edgeBA, err := MembershipPut("b", "a", "test")
+	edgeBA, err := store.MembershipPut("b", "a", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	edgeAB, err := MembershipPut("a", "b", "test")
+	edgeAB, err := store.MembershipPut("a", "b", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	var firstOK bool
 	var firstErr error
-	second := conformance.SlipAt(obj, ACLMembership, 1, func() {
-		firstOK, firstErr = objstore.AddEdge(ctx, obj, sc, "", MembershipParents(obj),
+	second := conformance.SlipAt(obj, store.ACLMembership, 1, func() {
+		firstOK, firstErr = objstore.AddEdge(ctx, obj, sc, "", store.MembershipParents(obj),
 			"b", "a", []objstore.Write{edgeBA})
 	})
-	_, err = objstore.AddEdge(ctx, second, sc, "", MembershipParents(second),
+	_, err = objstore.AddEdge(ctx, second, sc, "", store.MembershipParents(second),
 		"a", "b", []objstore.Write{edgeAB})
 
 	if firstErr != nil || !firstOK {
@@ -71,9 +73,9 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 
 // dropMarker takes routd's scope marker away, so the next writer that walks the
 // graph has nothing to serialise two concurrent inserts on.
-func dropMarker(t *testing.T, s *Store) {
+func dropMarker(t *testing.T, s *store.Store) {
 	t.Helper()
-	sc := OwnerScope(OwnerRoutd)
+	sc := store.OwnerScope(store.OwnerRoutd)
 	committed, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
 		Op: objstore.Delete, Entity: sc.Entity, Key: sc.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
@@ -95,18 +97,18 @@ func dropMarker(t *testing.T, s *Store) {
 func TestEveryEdgeWriterRefusesAGraphWithNoMarker(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		draw func(t *testing.T, s *Store) error
+		draw func(t *testing.T, s *store.Store) error
 	}{
-		{"AddMembership", func(t *testing.T, s *Store) error {
+		{"AddMembership", func(t *testing.T, s *store.Store) error {
 			return s.AddMembership("jid:1", "google:u1", "test")
 		}},
-		{"PutMembership", func(t *testing.T, s *Store) error {
+		{"PutMembership", func(t *testing.T, s *store.Store) error {
 			return s.PutMembership("jid:1", "google:u1", "test")
 		}},
-		{"PutGroupRow", func(t *testing.T, s *Store) error {
+		{"PutGroupRow", func(t *testing.T, s *store.Store) error {
 			return s.PutGroupRow(core.Group{Folder: "atlas", AddedAt: time.Now()})
 		}},
-		{"RedeemPairing", func(t *testing.T, s *Store) error {
+		{"RedeemPairing", func(t *testing.T, s *store.Store) error {
 			raw, err := IssuePairingLink(context.Background(), s, "telegram:user/7", "")
 			if err != nil {
 				t.Fatalf("mint the pairing link: %v", err)
@@ -117,7 +119,7 @@ func TestEveryEdgeWriterRefusesAGraphWithNoMarker(t *testing.T) {
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			s := openEntities(t)
+			s := storetest.OpenMem(t)
 			if c.name != "RedeemPairing" {
 				dropMarker(t, s)
 			}
@@ -135,13 +137,13 @@ func TestEveryEdgeWriterRefusesAGraphWithNoMarker(t *testing.T) {
 // daemons that assemble the batch themselves. They live in their own packages,
 // so what is checked here is the door they call.
 func TestTheFolderCreationRefusesAGraphWithNoMarker(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	dropMarker(t, s)
-	row, err := GroupCreateWrite(core.Group{Folder: "atlas", AddedAt: time.Now()})
+	row, err := store.GroupCreateWrite(core.Group{Folder: "atlas", AddedAt: time.Now()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := SeedMemberRole(context.Background(), s, "atlas", "", row); !errors.Is(
+	if _, err := store.SeedMemberRole(context.Background(), s, "atlas", "", row); !errors.Is(
 		err, objstore.ErrNoMarker) {
 		t.Errorf("SeedMemberRole answered %v with routd's marker gone, want ErrNoMarker", err)
 	}

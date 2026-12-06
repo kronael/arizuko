@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 // onboarding.go holds every read and write of `onboarding` and
 // `onboarding_gates`: one item per unrouted chat waiting to be let in, and one
@@ -30,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 const (
@@ -42,21 +43,21 @@ func onboardingKey(jid string) (objstore.Key, error) {
 	if jid == "" {
 		return objstore.Key{}, errors.New("onboarding row carries no jid, which is its coordinate")
 	}
-	return objstore.Key{Partition: OwnerOnbod, Sort: jid}, nil
+	return objstore.Key{Partition: store.OwnerOnbod, Sort: jid}, nil
 }
 
 func gateKey(gate string) (objstore.Key, error) {
 	if gate == "" {
 		return objstore.Key{}, errors.New("gate row carries no gate, which is its coordinate")
 	}
-	return objstore.Key{Partition: OwnerOnbod, Sort: gate}, nil
+	return objstore.Key{Partition: store.OwnerOnbod, Sort: gate}, nil
 }
 
 // InsertOnboarding requires an inbound sender and preserves existing senders
 // and admission verdicts. A route miss can re-arm an awaiting greeting after
 // PairingTTL, or when the row's sender first becomes known. It returns true
 // only when this call created the row.
-func InsertOnboarding(s *Store, jid, sender string) (bool, error) {
+func InsertOnboarding(s *store.Store, jid, sender string) (bool, error) {
 	if sender == "" {
 		return false, errors.New("onboarding row carries no sender")
 	}
@@ -67,11 +68,11 @@ func InsertOnboarding(s *Store, jid, sender string) (bool, error) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	created, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: Onboarding, Key: key,
+		Op: objstore.Put, Entity: store.Onboarding, Key: key,
 		Attrs: map[string]string{
-			AttrOnbStatus:  StatusAwaitingMessage,
-			AttrOnbSender:  sender,
-			AttrOnbCreated: OnbodTS(now),
+			store.AttrOnbStatus:  store.StatusAwaitingMessage,
+			store.AttrOnbSender:  sender,
+			store.AttrOnbCreated: store.OnbodTS(now),
 		},
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
@@ -88,11 +89,11 @@ func InsertOnboarding(s *Store, jid, sender string) (bool, error) {
 	// comparison against an absent attribute is not TRUE on either engine. A
 	// refusal is that guard holding.
 	if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: Onboarding, Key: key,
-		Remove: []string{AttrOnbPromptedAt, "_prompt_id", "_prompt_queued", "_prompt_retry_at"},
+		Op: objstore.Update, Entity: store.Onboarding, Key: key,
+		Remove: []string{store.AttrOnbPromptedAt, "_prompt_id", "_prompt_queued", "_prompt_retry_at"},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: AttrOnbStatus, Op: objstore.Eq, Value: StatusAwaitingMessage},
-			{Attr: AttrOnbPromptedAt, Op: objstore.Lt, Value: OnbodTS(now.Add(-PairingTTL))},
+			{Attr: store.AttrOnbStatus, Op: objstore.Eq, Value: store.StatusAwaitingMessage},
+			{Attr: store.AttrOnbPromptedAt, Op: objstore.Lt, Value: store.OnbodTS(now.Add(-PairingTTL))},
 		}},
 	}); err != nil {
 		return false, fmt.Errorf("re-arm the greeting for %s: %w", jid, err)
@@ -102,7 +103,7 @@ func InsertOnboarding(s *Store, jid, sender string) (bool, error) {
 
 // BackfillOnboardingSender preserves resolved senders and admission verdicts.
 // Awaiting rows receive a fresh greeting when their sender becomes known.
-func BackfillOnboardingSender(s *Store, jid, sender string) error {
+func BackfillOnboardingSender(s *store.Store, jid, sender string) error {
 	if sender == "" {
 		return errors.New("onboarding row carries no sender")
 	}
@@ -111,12 +112,12 @@ func BackfillOnboardingSender(s *Store, jid, sender string) error {
 		return err
 	}
 	w := objstore.Write{
-		Op: objstore.Update, Entity: Onboarding, Key: key,
-		Attrs:  map[string]string{AttrOnbSender: sender},
-		Remove: []string{AttrOnbPromptedAt, "_prompt_id", "_prompt_queued", "_prompt_retry_at"},
+		Op: objstore.Update, Entity: store.Onboarding, Key: key,
+		Attrs:  map[string]string{store.AttrOnbSender: sender},
+		Remove: []string{store.AttrOnbPromptedAt, "_prompt_id", "_prompt_queued", "_prompt_retry_at"},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: AttrOnbSender, Op: objstore.Absent},
-			{Attr: AttrOnbStatus, Op: objstore.Eq, Value: StatusAwaitingMessage},
+			{Attr: store.AttrOnbSender, Op: objstore.Absent},
+			{Attr: store.AttrOnbStatus, Op: objstore.Eq, Value: store.StatusAwaitingMessage},
 		}},
 	}
 	filled, err := s.TryWriteEntities(context.Background(), nil, w)
@@ -127,7 +128,7 @@ func BackfillOnboardingSender(s *Store, jid, sender string) error {
 		return nil
 	}
 	w.Remove = nil
-	w.Cond.Where = []objstore.Cmp{{Attr: AttrOnbSender, Op: objstore.Absent}}
+	w.Cond.Where = []objstore.Cmp{{Attr: store.AttrOnbSender, Op: objstore.Absent}}
 	// A refusal means the sender is recorded or the row was removed.
 	if _, err := s.TryWriteEntities(context.Background(), nil, w); err != nil {
 		return fmt.Errorf("fill onboarding sender for %s: %w", jid, err)
@@ -142,11 +143,11 @@ type OnboardingGate struct {
 }
 
 func gateFrom(it objstore.Item) (OnboardingGate, error) {
-	limit, err := IntAttr(OnboardingGates, it, AttrGateLimitPerDay)
+	limit, err := store.IntAttr(store.OnboardingGates, it, store.AttrGateLimitPerDay)
 	if err != nil {
 		return OnboardingGate{}, err
 	}
-	enabled, err := IntAttr(OnboardingGates, it, AttrGateEnabled)
+	enabled, err := store.IntAttr(store.OnboardingGates, it, store.AttrGateEnabled)
 	if err != nil {
 		return OnboardingGate{}, err
 	}
@@ -154,9 +155,9 @@ func gateFrom(it objstore.Item) (OnboardingGate, error) {
 }
 
 // ListGates reads every gate, in key order.
-func ListGates(s *Store) ([]OnboardingGate, error) {
+func ListGates(s *store.Store) ([]OnboardingGate, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: OnboardingGates, Partition: OwnerOnbod,
+		Entity: store.OnboardingGates, Partition: store.OwnerOnbod,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the gates: %w", err)
@@ -174,10 +175,10 @@ func ListGates(s *Store) ([]OnboardingGate, error) {
 
 // EnabledGates reads the gates that admit: the set onbod's admission tick and
 // its first-world verdict both ask for.
-func EnabledGates(s *Store) ([]OnboardingGate, error) {
+func EnabledGates(s *store.Store) ([]OnboardingGate, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: OnboardingGates, Partition: OwnerOnbod,
-		Where: []objstore.Cmp{{Attr: AttrGateEnabled, Op: objstore.Eq, Value: "1"}},
+		Entity: store.OnboardingGates, Partition: store.OwnerOnbod,
+		Where: []objstore.Cmp{{Attr: store.AttrGateEnabled, Op: objstore.Eq, Value: "1"}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the enabled gates: %w", err)
@@ -195,13 +196,13 @@ func EnabledGates(s *Store) ([]OnboardingGate, error) {
 
 // Gate reads one gate by key. (zero, false) when the instance has none by that
 // name.
-func Gate(s *Store, gate string) (OnboardingGate, bool, error) {
+func Gate(s *store.Store, gate string) (OnboardingGate, bool, error) {
 	key, err := gateKey(gate)
 	if err != nil {
 		return OnboardingGate{}, false, err
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: OnboardingGates, Partition: key.Partition,
+		Entity: store.OnboardingGates, Partition: key.Partition,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -227,7 +228,7 @@ func Gate(s *Store, gate string) (OnboardingGate, bool, error) {
 // limit must not re-enable a gate the operator disabled. A call that only
 // flips the flag must FIND the gate, so it is an Update, and refused is the
 // "no such gate": dropping it answered 200 over zero rows (BUGS L268).
-func SetGateInto(s *Store, ws *WriteSet, gate string, limitPerDay int, enabled *bool,
+func SetGateInto(s *store.Store, ws *store.WriteSet, gate string, limitPerDay int, enabled *bool,
 	refused error) error {
 	if limitPerDay <= 0 {
 		if enabled == nil {
@@ -250,7 +251,7 @@ func SetGateInto(s *Store, ws *WriteSet, gate string, limitPerDay int, enabled *
 			return ferr
 		}
 		maps.Copy(w.Attrs, flip.Attrs)
-		delete(w.Init, AttrGateEnabled)
+		delete(w.Init, store.AttrGateEnabled)
 	}
 	ws.Add(w)
 	return nil
@@ -262,9 +263,9 @@ func gateUpsert(gate string, limitPerDay int) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Merge, Entity: OnboardingGates, Key: key,
-		Attrs: map[string]string{AttrGateLimitPerDay: strconv.Itoa(limitPerDay)},
-		Init:  map[string]string{AttrGateEnabled: "1"},
+		Op: objstore.Merge, Entity: store.OnboardingGates, Key: key,
+		Attrs: map[string]string{store.AttrGateLimitPerDay: strconv.Itoa(limitPerDay)},
+		Init:  map[string]string{store.AttrGateEnabled: "1"},
 	}, nil
 }
 
@@ -277,14 +278,14 @@ func gateEnableWrite(gate string, enabled bool) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Update, Entity: OnboardingGates, Key: key,
-		Attrs: map[string]string{AttrGateEnabled: strconv.Itoa(Btoi(enabled))},
+		Op: objstore.Update, Entity: store.OnboardingGates, Key: key,
+		Attrs: map[string]string{store.AttrGateEnabled: strconv.Itoa(store.Btoi(enabled))},
 	}, nil
 }
 
 // DeleteGateInto buffers one gate's removal on the caller's write set.
 // Unconditional: asking twice is the same answer.
-func DeleteGateInto(s *Store, ws *WriteSet, gate string) error {
+func DeleteGateInto(s *store.Store, ws *store.WriteSet, gate string) error {
 	w, err := gateDeleteWrite(gate)
 	if err != nil {
 		return err
@@ -298,12 +299,12 @@ func gateDeleteWrite(gate string) (objstore.Write, error) {
 	if err != nil {
 		return objstore.Write{}, err
 	}
-	return objstore.Write{Op: objstore.Delete, Entity: OnboardingGates, Key: key}, nil
+	return objstore.Write{Op: objstore.Delete, Entity: store.OnboardingGates, Key: key}, nil
 }
 
 // PutGate is gateUpsert with an audit row of its own, for the CLI and the chat
 // command.
-func PutGate(s *Store, gate string, limitPerDay int) error {
+func PutGate(s *store.Store, gate string, limitPerDay int) error {
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w, err := gateUpsert(gate, limitPerDay)
 		if err != nil {
@@ -316,7 +317,7 @@ func PutGate(s *Store, gate string, limitPerDay int) error {
 }
 
 // DeleteGate is gateDeleteWrite with an audit row of its own.
-func DeleteGate(s *Store, gate string) error {
+func DeleteGate(s *store.Store, gate string) error {
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w, err := gateDeleteWrite(gate)
 		if err != nil {
@@ -327,7 +328,7 @@ func DeleteGate(s *Store, gate string) error {
 }
 
 // EnableGate is gateEnableWrite with an audit row of its own.
-func EnableGate(s *Store, gate string, enabled bool) error {
+func EnableGate(s *store.Store, gate string, enabled bool) error {
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		w, err := gateEnableWrite(gate, enabled)
 		if err != nil {
@@ -365,14 +366,14 @@ var onboardingWorkAttrs = []string{"_prompt_id", "_prompt_retry_at", "_prompt_qu
 func onboardingFrom(it objstore.Item) OnboardingRow {
 	r := OnboardingRow{
 		JID:        it.Key.Sort,
-		Sender:     it.Attrs[AttrOnbSender],
-		Status:     it.Attrs[AttrOnbStatus],
-		UserSub:    it.Attrs[AttrOnbUserSub],
-		Gate:       it.Attrs[AttrOnbGate],
-		Created:    it.Attrs[AttrOnbCreated],
-		PromptedAt: it.Attrs[AttrOnbPromptedAt],
-		QueuedAt:   it.Attrs[AttrOnbQueuedAt],
-		AdmittedAt: it.Attrs[AttrOnbAdmittedAt],
+		Sender:     it.Attrs[store.AttrOnbSender],
+		Status:     it.Attrs[store.AttrOnbStatus],
+		UserSub:    it.Attrs[store.AttrOnbUserSub],
+		Gate:       it.Attrs[store.AttrOnbGate],
+		Created:    it.Attrs[store.AttrOnbCreated],
+		PromptedAt: it.Attrs[store.AttrOnbPromptedAt],
+		QueuedAt:   it.Attrs[store.AttrOnbQueuedAt],
+		AdmittedAt: it.Attrs[store.AttrOnbAdmittedAt],
 	}
 	for _, name := range onboardingWorkAttrs {
 		if value := it.Attrs[name]; value != "" {
@@ -391,28 +392,28 @@ func onboardingPut(r OnboardingRow) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	attrs := map[string]string{}
-	SetAttr(attrs, AttrOnbSender, r.Sender)
-	SetAttr(attrs, AttrOnbStatus, r.Status)
-	SetAttr(attrs, AttrOnbCreated, r.Created)
-	SetAttr(attrs, AttrOnbUserSub, r.UserSub)
-	SetAttr(attrs, AttrOnbGate, r.Gate)
-	SetAttr(attrs, AttrOnbPromptedAt, r.PromptedAt)
-	SetAttr(attrs, AttrOnbQueuedAt, r.QueuedAt)
-	SetAttr(attrs, AttrOnbAdmittedAt, r.AdmittedAt)
+	store.SetAttr(attrs, store.AttrOnbSender, r.Sender)
+	store.SetAttr(attrs, store.AttrOnbStatus, r.Status)
+	store.SetAttr(attrs, store.AttrOnbCreated, r.Created)
+	store.SetAttr(attrs, store.AttrOnbUserSub, r.UserSub)
+	store.SetAttr(attrs, store.AttrOnbGate, r.Gate)
+	store.SetAttr(attrs, store.AttrOnbPromptedAt, r.PromptedAt)
+	store.SetAttr(attrs, store.AttrOnbQueuedAt, r.QueuedAt)
+	store.SetAttr(attrs, store.AttrOnbAdmittedAt, r.AdmittedAt)
 	for name, value := range r.Work {
 		if !slices.Contains(onboardingWorkAttrs, name) {
 			return objstore.Write{}, fmt.Errorf("unknown onboarding work attribute %q", name)
 		}
-		SetAttr(attrs, name, value)
+		store.SetAttr(attrs, name, value)
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: Onboarding, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.Onboarding, Key: key, Attrs: attrs,
 	}, nil
 }
 
-func readOnboarding(ctx context.Context, s *Store, where ...objstore.Cmp) ([]OnboardingRow, error) {
+func readOnboarding(ctx context.Context, s *store.Store, where ...objstore.Cmp) ([]OnboardingRow, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Onboarding, Partition: OwnerOnbod, Where: where,
+		Entity: store.Onboarding, Partition: store.OwnerOnbod, Where: where,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the admissions: %w", err)
@@ -429,10 +430,10 @@ func readOnboarding(ctx context.Context, s *Store, where ...objstore.Cmp) ([]Onb
 // link is not in this projection: the bearer lives solely in the link the
 // user was sent (Z3, BUGS F40). A stable sort makes two rows created in one
 // second come back in a fixed order.
-func ListOnboarding(s *Store, statusFilter string) ([]OnboardingRow, error) {
+func ListOnboarding(s *store.Store, statusFilter string) ([]OnboardingRow, error) {
 	var where []objstore.Cmp
 	if statusFilter != "" {
-		where = append(where, objstore.Cmp{Attr: AttrOnbStatus, Op: objstore.Eq, Value: statusFilter})
+		where = append(where, objstore.Cmp{Attr: store.AttrOnbStatus, Op: objstore.Eq, Value: statusFilter})
 	}
 	out, err := readOnboarding(context.Background(), s, where...)
 	if err != nil {
@@ -444,17 +445,17 @@ func ListOnboarding(s *Store, statusFilter string) ([]OnboardingRow, error) {
 
 // QueuedJIDs names the chats queued behind one gate, oldest first, at most
 // limit of them: the batch a gate's remaining daily quota admits.
-func QueuedJIDs(s *Store, gate string, limit int) ([]string, error) {
+func QueuedJIDs(s *store.Store, gate string, limit int) ([]string, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
-	refs, err := s.Obj().Query(context.Background(), objstore.Query{Entity: objstore.IndexEntity, Partition: IndexPartition("onboarding/queue", gate)})
+	refs, err := s.Obj().Query(context.Background(), objstore.Query{Entity: objstore.IndexEntity, Partition: store.IndexPartition("onboarding/queue", gate)})
 	if err != nil {
 		return nil, err
 	}
 	sort.Slice(refs, func(i, j int) bool {
-		a, _, _ := strings.Cut(refs[i].Key.Sort, KeySep)
-		b, _, _ := strings.Cut(refs[j].Key.Sort, KeySep)
+		a, _, _ := strings.Cut(refs[i].Key.Sort, store.KeySep)
+		b, _, _ := strings.Cut(refs[j].Key.Sort, store.KeySep)
 		if a == b {
 			return refs[i].Attrs["source_sort"] < refs[j].Attrs["source_sort"]
 		}
@@ -469,8 +470,8 @@ func QueuedJIDs(s *Store, gate string, limit int) ([]string, error) {
 
 // QueuedAdmission answers which gate is holding a user and since when.
 // (zero, false) when the user is not queued.
-func QueuedAdmission(s *Store, userSub string) (OnboardingRow, bool, error) {
-	rows, err := indexedOnboarding(context.Background(), s, IndexPartition("onboarding/queued_user", userSub))
+func QueuedAdmission(s *store.Store, userSub string) (OnboardingRow, bool, error) {
+	rows, err := indexedOnboarding(context.Background(), s, store.IndexPartition("onboarding/queued_user", userSub))
 	if err != nil || len(rows) == 0 {
 		return OnboardingRow{}, false, err
 	}
@@ -479,22 +480,22 @@ func QueuedAdmission(s *Store, userSub string) (OnboardingRow, bool, error) {
 
 // ApprovedAdmissions counts a user's approved admissions: the second authority
 // an admitted stranger holds to create a first world (onbod/README.md).
-func ApprovedAdmissions(s *Store, userSub string) (int, error) {
-	rows, err := s.Obj().Query(context.Background(), objstore.Query{Entity: objstore.IndexEntity, Partition: IndexPartition("onboarding/approved_user", userSub)})
+func ApprovedAdmissions(s *store.Store, userSub string) (int, error) {
+	rows, err := s.Obj().Query(context.Background(), objstore.Query{Entity: objstore.IndexEntity, Partition: store.IndexPartition("onboarding/approved_user", userSub)})
 	return len(rows), err
 }
 
 // QueuePosition counts the chats queued behind one gate AHEAD of queuedAt: the
 // number the queue page turns into a position and an ETA. A byte comparison
 // on a declared 20-byte attribute (file header).
-func QueuePosition(s *Store, gate, queuedAt string) (int, error) {
-	rows, err := s.Obj().Query(context.Background(), objstore.Query{Entity: objstore.IndexEntity, Partition: IndexPartition("onboarding/queue", gate), Key: objstore.KeyPredicate{Op: objstore.LtKey, Value: queuedAt}})
+func QueuePosition(s *store.Store, gate, queuedAt string) (int, error) {
+	rows, err := s.Obj().Query(context.Background(), objstore.Query{Entity: objstore.IndexEntity, Partition: store.IndexPartition("onboarding/queue", gate), Key: objstore.KeyPredicate{Op: objstore.LtKey, Value: queuedAt}})
 	return len(rows), err
 }
 
 // AdmittedInWindow counts one gate's admissions inside a half-open instant
 // range: today's quota, so a backlog queued on a prior day does not evade it.
-func AdmittedInWindow(s *Store, gate, from, to string) (int, error) {
+func AdmittedInWindow(s *store.Store, gate, from, to string) (int, error) {
 	start, err := time.Parse(time.RFC3339, from)
 	if err != nil {
 		return 0, err
@@ -506,7 +507,7 @@ func AdmittedInWindow(s *Store, gate, from, to string) (int, error) {
 	n := 0
 	for day := start.UTC().Truncate(24 * time.Hour); day.Before(end); day = day.Add(24 * time.Hour) {
 		refs, err := s.Obj().Query(context.Background(), objstore.Query{Entity: objstore.IndexEntity,
-			Partition: IndexPartition("onboarding/admitted", gate, day.Format("2006-01-02")),
+			Partition: store.IndexPartition("onboarding/admitted", gate, day.Format("2006-01-02")),
 			Key:       objstore.KeyPredicate{Op: objstore.GeKey, Value: from}})
 		if err != nil {
 			return 0, err
@@ -524,18 +525,18 @@ func AdmittedInWindow(s *Store, gate, from, to string) (int, error) {
 // has not been. The condition IS the claim: two overlapping poll ticks cannot
 // both win one jid. The instant is rendered here rather than passed in, so the
 // declared width and the layout stay in one place.
-func ClaimOnboardingPrompt(s *Store, jid string) (bool, error) {
+func ClaimOnboardingPrompt(s *store.Store, jid string) (bool, error) {
 	key, err := onboardingKey(jid)
 	if err != nil {
 		return false, err
 	}
 	claimed, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: Onboarding, Key: key,
-		Attrs: map[string]string{AttrOnbPromptedAt: OnbodTS(time.Now()), "_prompt_id": core.MsgID("onboarding"), "_prompt_retry_at": core.TS(time.Now())},
+		Op: objstore.Update, Entity: store.Onboarding, Key: key,
+		Attrs: map[string]string{store.AttrOnbPromptedAt: store.OnbodTS(time.Now()), "_prompt_id": core.MsgID("onboarding"), "_prompt_retry_at": core.TS(time.Now())},
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: AttrOnbPromptedAt, Op: objstore.Absent},
-			{Attr: AttrOnbStatus, Op: objstore.Eq, Value: StatusAwaitingMessage},
-			{Attr: AttrOnbUserSub, Op: objstore.Absent},
+			{Attr: store.AttrOnbPromptedAt, Op: objstore.Absent},
+			{Attr: store.AttrOnbStatus, Op: objstore.Eq, Value: store.StatusAwaitingMessage},
+			{Attr: store.AttrOnbUserSub, Op: objstore.Absent},
 		}},
 	})
 	if err != nil {
@@ -545,39 +546,39 @@ func ClaimOnboardingPrompt(s *Store, jid string) (bool, error) {
 }
 
 // QueueOnboarding records that a gate matched and the chat is waiting its turn.
-func QueueOnboarding(s *Store, jid, userSub, gate string) error {
-	return setOnboarding(s, jid, "queue", map[string]string{AttrOnbStatus: StatusQueued, AttrOnbUserSub: userSub, AttrOnbGate: gate, AttrOnbQueuedAt: OnbodTS(time.Now())})
+func QueueOnboarding(s *store.Store, jid, userSub, gate string) error {
+	return setOnboarding(s, jid, "queue", map[string]string{store.AttrOnbStatus: store.StatusQueued, store.AttrOnbUserSub: userSub, store.AttrOnbGate: gate, store.AttrOnbQueuedAt: store.OnbodTS(time.Now())})
 }
 
 // RefuseOnboarding records that no gate matched. Terminal: user_sub is stamped
 // so observePairings stops admitting the row and the refusal is sent exactly once.
-func RefuseOnboarding(s *Store, jid, userSub string) error {
-	return setOnboarding(s, jid, "refuse", map[string]string{AttrOnbStatus: statusRefused, AttrOnbUserSub: userSub})
+func RefuseOnboarding(s *store.Store, jid, userSub string) error {
+	return setOnboarding(s, jid, "refuse", map[string]string{store.AttrOnbStatus: statusRefused, store.AttrOnbUserSub: userSub})
 }
 
 // AdmitOnboarding records the admission of a paired chat on an instance with no
 // gate configured. It is not ApproveOnboarding: that one is the OPERATOR's
 // fast-path and must leave user_sub alone, because the operator approving a
 // row says nothing about who the chat belongs to.
-func AdmitOnboarding(s *Store, jid, userSub string) error {
-	return setOnboarding(s, jid, "admit", map[string]string{AttrOnbStatus: StatusApproved, AttrOnbUserSub: userSub, AttrOnbAdmittedAt: OnbodTS(time.Now())})
+func AdmitOnboarding(s *store.Store, jid, userSub string) error {
+	return setOnboarding(s, jid, "admit", map[string]string{store.AttrOnbStatus: store.StatusApproved, store.AttrOnbUserSub: userSub, store.AttrOnbAdmittedAt: store.OnbodTS(time.Now())})
 }
 
-func setOnboarding(s *Store, jid, what string, attrs map[string]string) error {
+func setOnboarding(s *store.Store, jid, what string, attrs map[string]string) error {
 	key, err := onboardingKey(jid)
 	if err != nil {
 		return err
 	}
 	var remove []string
-	if status := attrs[AttrOnbStatus]; status == StatusQueued || status == statusRefused {
+	if status := attrs[store.AttrOnbStatus]; status == store.StatusQueued || status == statusRefused {
 		attrs["_notice_id"], attrs["_notice_state"] = core.MsgID("onboarding-notice"), status
 		attrs["_notice_at"], attrs["_notice_retry_at"] = core.NowTS(), core.NowTS()
 		remove = []string{"_notice_queued"}
 	}
 	// A refused verdict belongs to a row an operator already resolved.
 	if _, err := s.TryWriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: Onboarding, Key: key, Attrs: attrs, Remove: remove,
-		Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: AttrOnbStatus, Op: objstore.Eq, Value: StatusAwaitingMessage}, {Attr: AttrOnbUserSub, Op: objstore.Absent}}},
+		Op: objstore.Update, Entity: store.Onboarding, Key: key, Attrs: attrs, Remove: remove,
+		Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: store.AttrOnbStatus, Op: objstore.Eq, Value: store.StatusAwaitingMessage}, {Attr: store.AttrOnbUserSub, Op: objstore.Absent}}},
 	}); err != nil {
 		return fmt.Errorf("%s %s: %w", what, jid, err)
 	}
@@ -587,17 +588,17 @@ func setOnboarding(s *Store, jid, what string, attrs map[string]string) error {
 // ApproveOnboarding sets a row to approved immediately: the operator fast-path,
 // bypassing the gate's daily limit. An error when the row does not exist: the
 // refusal an Update reports for a missing item IS that answer.
-func ApproveOnboarding(s *Store, jid string) error {
+func ApproveOnboarding(s *store.Store, jid string) error {
 	approved, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		key, err := onboardingKey(jid)
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
 		w := objstore.Write{
-			Op: objstore.Update, Entity: Onboarding, Key: key,
+			Op: objstore.Update, Entity: store.Onboarding, Key: key,
 			Attrs: map[string]string{
-				AttrOnbStatus:     StatusApproved,
-				AttrOnbAdmittedAt: OnbodTS(time.Now()),
+				store.AttrOnbStatus:     store.StatusApproved,
+				store.AttrOnbAdmittedAt: store.OnbodTS(time.Now()),
 			},
 		}
 		return []objstore.Write{w}, audit.Event{
@@ -616,13 +617,13 @@ func ApproveOnboarding(s *Store, jid string) error {
 }
 
 // DenyOnboarding deletes the onboarding row for jid (operator deny).
-func DenyOnboarding(s *Store, jid string) error {
+func DenyOnboarding(s *store.Store, jid string) error {
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		key, err := onboardingKey(jid)
 		if err != nil {
 			return nil, audit.Event{}, err
 		}
-		w := objstore.Write{Op: objstore.Delete, Entity: Onboarding, Key: key}
+		w := objstore.Write{Op: objstore.Delete, Entity: store.Onboarding, Key: key}
 		return []objstore.Write{w}, audit.Event{
 			Category: audit.CategoryMutation, Action: "onboarding.deny",
 			Actor: "operator", Surface: audit.SurfaceREST,
@@ -639,17 +640,17 @@ func DenyOnboarding(s *Store, jid string) error {
 // five attributes go together; five writes could leave one behind, which is
 // O1. The pairing edge is untouched: it is the user's consent, not admission
 // state.
-func RepromptOnboarding(s *Store, jid string) error {
+func RepromptOnboarding(s *store.Store, jid string) error {
 	key, err := onboardingKey(jid)
 	if err != nil {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Update, Entity: Onboarding, Key: key,
-		Attrs: map[string]string{AttrOnbStatus: StatusAwaitingMessage},
+		Op: objstore.Update, Entity: store.Onboarding, Key: key,
+		Attrs: map[string]string{store.AttrOnbStatus: store.StatusAwaitingMessage},
 		Remove: []string{
-			AttrOnbPromptedAt, AttrOnbUserSub, AttrOnbGate, "_prompt_id", "_prompt_queued", "_prompt_retry_at",
-			AttrOnbQueuedAt, AttrOnbAdmittedAt,
+			store.AttrOnbPromptedAt, store.AttrOnbUserSub, store.AttrOnbGate, "_prompt_id", "_prompt_queued", "_prompt_retry_at",
+			store.AttrOnbQueuedAt, store.AttrOnbAdmittedAt,
 		},
 	}); err != nil {
 		return fmt.Errorf("reprompt %s: %w", jid, err)
@@ -660,7 +661,7 @@ func RepromptOnboarding(s *Store, jid string) error {
 // ExportOnboarding reads every admission row, in jid order (the coordinate's).
 // It rides the same off-by-default gate as route_tokens and invites: importing
 // admission verdicts onto a live instance is a merge, not a restore.
-func ExportOnboarding(ctx context.Context, s *Store) ([]OnboardingRow, error) {
+func ExportOnboarding(ctx context.Context, s *store.Store) ([]OnboardingRow, error) {
 	return readOnboarding(ctx, s)
 }
 
@@ -671,7 +672,7 @@ func ExportOnboarding(ctx context.Context, s *Store) ([]OnboardingRow, error) {
 // every other row; the write itself stays conditional, so a jid that appears
 // in between is a loud refusal. NO gating: that is `apply`
 // orchestration in cmd/arizuko.
-func ImportOnboarding(ctx context.Context, s *Store, rows []OnboardingRow) (int, error) {
+func ImportOnboarding(ctx context.Context, s *store.Store, rows []OnboardingRow) (int, error) {
 	if len(rows) == 0 {
 		return 0, nil
 	}
@@ -704,7 +705,7 @@ func ImportOnboarding(ctx context.Context, s *Store, rows []OnboardingRow) (int,
 
 // CountOnboarding counts every admission row: the proven-empty-target gate's
 // third twin, beside CountRouteTokens and CountInvites.
-func CountOnboarding(ctx context.Context, s *Store) (int, error) {
+func CountOnboarding(ctx context.Context, s *store.Store) (int, error) {
 	rows, err := readOnboarding(ctx, s)
 	return len(rows), err
 }

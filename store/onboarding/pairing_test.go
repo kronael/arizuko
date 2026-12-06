@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 import (
 	"context"
@@ -9,32 +9,34 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // seedPairing mints a pairing token through the one minter and dials its age,
 // returning the raw token. `created_at` is the only thing the minter does not
 // take, and it is what a TTL test has to move.
-func seedPairing(t *testing.T, s *Store, jid, ownerFolder string, created time.Time) string {
+func seedPairing(t *testing.T, s *store.Store, jid, ownerFolder string, created time.Time) string {
 	t.Helper()
 	ctx := context.Background()
 	raw, err := IssuePairingLink(ctx, s, jid, ownerFolder)
 	if err != nil {
 		t.Fatalf("seed pairing token: %v", err)
 	}
-	key, err := RouteTokenKey(raw)
+	key, err := store.RouteTokenKey(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: RouteTokens, Key: key,
-		Attrs: map[string]string{AttrTokCreatedAt: core.TS(created)},
+		Op: objstore.Update, Entity: store.RouteTokens, Key: key,
+		Attrs: map[string]string{store.AttrTokCreatedAt: core.TS(created)},
 	}); err != nil {
 		t.Fatalf("age the pairing token: %v", err)
 	}
 	return raw
 }
 
-func parentOf(t *testing.T, s *Store, child string) []string {
+func parentOf(t *testing.T, s *store.Store, child string) []string {
 	t.Helper()
 	edges, err := s.ParentEdges(child)
 	if err != nil {
@@ -51,7 +53,7 @@ func parentOf(t *testing.T, s *Store, child string) []string {
 // A pairing token is not a delivery credential and a delivery token is not a
 // pairing credential — resolution is kind-scoped in both directions.
 func TestPairing_KindScopedBothWays(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 
@@ -63,8 +65,8 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 		t.Fatalf("RedeemPairing: %v", err)
 	}
 
-	route := GenRouteToken()
-	if err := s.InsertRouteToken(route, RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
+	route := store.GenRouteToken()
+	if err := s.InsertRouteToken(route, store.RouteToken{JID: "web:acme", OwnerFolder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := PeekPairing(s, route); !errors.Is(err, ErrPairingUnavailable) {
@@ -81,7 +83,7 @@ func TestPairing_KindScopedBothWays(t *testing.T) {
 
 // A pairing row is not listed or revoked through the delivery-token surfaces.
 func TestPairing_HiddenFromRouteTokenSurfaces(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 	pair := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
@@ -100,7 +102,7 @@ func TestPairing_HiddenFromRouteTokenSurfaces(t *testing.T) {
 // Peek is side-effect-free: an unfurl bot hitting the URL twice must not spend
 // the pairing.
 func TestPairing_PeekDoesNotConsume(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 	raw := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
@@ -122,7 +124,7 @@ func TestPairing_PeekDoesNotConsume(t *testing.T) {
 // Redemption is single-use: the token is gone afterwards and reports the same
 // "link unavailable" as a token that never existed.
 func TestPairing_RedeemConsumes(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 	raw := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
@@ -133,14 +135,14 @@ func TestPairing_RedeemConsumes(t *testing.T) {
 	if _, err := PeekPairing(s, raw); !errors.Is(err, ErrPairingUnavailable) {
 		t.Errorf("peek after redeem = %v, want ErrPairingUnavailable", err)
 	}
-	if _, err := RedeemPairing(s, GenRouteToken(), "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
+	if _, err := RedeemPairing(s, store.GenRouteToken(), "google:alice"); !errors.Is(err, ErrPairingUnavailable) {
 		t.Error("an unknown token must report ErrPairingUnavailable too")
 	}
 }
 
 // An expired token fails with the SAME error as a missing one.
 func TestPairing_Expired(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 	old := seedPairing(t, s, "telegram:user/1", "acme", time.Now().Add(-PairingTTL-time.Second))
@@ -164,7 +166,7 @@ func TestPairing_Expired(t *testing.T) {
 // One parent per channel identity: a second, different parent is refused; the
 // same parent again is an idempotent no-op; a role membership does not block.
 func TestPairing_OneParent(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 
@@ -197,7 +199,7 @@ func TestPairing_OneParent(t *testing.T) {
 // A role membership on the same JID does NOT block pairing (4e831f10): the
 // one-parent rule excludes role: parents.
 func TestPairing_RoleParentDoesNotBlock(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 	if err := s.PutMembership("telegram:user/1", "role:member", "seed"); err != nil {
@@ -217,7 +219,7 @@ func TestPairing_RoleParentDoesNotBlock(t *testing.T) {
 // The edge pairing writes is stamped added_by='pairing' — the scope unpair
 // keys on so it can never reach role membership.
 func TestPairing_EdgeStampedAddedBy(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 	raw := seedPairing(t, s, "telegram:user/1", "acme", time.Now())
@@ -234,7 +236,7 @@ func TestPairing_EdgeStampedAddedBy(t *testing.T) {
 			addedBy = e.AddedBy
 		}
 	}
-	if addedBy != PairingAddedBy {
-		t.Errorf("added_by = %q, want %q (edges %+v)", addedBy, PairingAddedBy, edges)
+	if addedBy != store.PairingAddedBy {
+		t.Errorf("added_by = %q, want %q (edges %+v)", addedBy, store.PairingAddedBy, edges)
 	}
 }

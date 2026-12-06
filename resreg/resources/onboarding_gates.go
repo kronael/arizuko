@@ -6,7 +6,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 )
 
-// OnboardingGatesRow mirrors the onboarding_gates entity (store/onboarding.go):
+// OnboardingGatesRow mirrors the onboarding_gates entity (store/onboarding/onboarding.go):
 // sort key Gate. enabled stays an int so the engine's strconv rendering is
 // byte for byte the "0"/"1" store.PutGateTx writes; a `bool` would force a
 // rendering both readers have to agree on.

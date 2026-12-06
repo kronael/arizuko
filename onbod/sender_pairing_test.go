@@ -9,7 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 func TestPairingDiscordDMResolvesSender(t *testing.T) {
@@ -41,7 +41,7 @@ func TestPairingDiscordDMResolvesSender(t *testing.T) {
 		t.Fatalf("queued greeting: %v %v", deliveries, err)
 	}
 	raw := strings.TrimPrefix(deliveries[0].Content, "Set up your account: https://example.test/pair/")
-	got, err := store.RedeemPairing(xdb, raw, sub)
+	got, err := onboarding.RedeemPairing(xdb, raw, sub)
 	if err != nil {
 		t.Fatal(err)
 	}

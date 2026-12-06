@@ -52,7 +52,7 @@ contracts differ from the filing in these places:
   and maps timed/system triggers to `service:routd`. A trigger identifies a
   source, not necessarily a human. `webd/api.go:109` can emit `operator` without
   a user subject. `webd/route_token.go:300` makes a hook's source label its sender.
-- `store/pairing.go:153` writes a channel-sender edge in `acl_membership`,
+- `store/onboarding/pairing.go:153` writes a channel-sender edge in `acl_membership`,
   marked `added_by=pairing`. It does not populate authd's OAuth alias table.
   `authd/authstore/auth_users.go:26` resolves linked OAuth logins through
   `oauth_identities` to `auth_users`. Both relations are needed.

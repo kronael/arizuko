@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 // InsertOnboarding is both the row's creator and, since the fold (onbod/README.md
 // § Deleting "greet once, ever"), the re-greet trigger. It fires from routd's
@@ -22,13 +22,15 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // admissionItem reads one admission exactly as it is stored.
-func admissionItem(t *testing.T, s *Store, jid string) objstore.Item {
+func admissionItem(t *testing.T, s *store.Store, jid string) objstore.Item {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: Onboarding, Partition: OwnerOnbod,
+		Entity: store.Onboarding, Partition: store.OwnerOnbod,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: jid},
 	})
 	if err != nil {
@@ -42,11 +44,11 @@ func admissionItem(t *testing.T, s *Store, jid string) objstore.Item {
 
 // setAdmission merges attributes into one admission, for a fixture that has to
 // build a state no accessor writes in one step.
-func setAdmission(t *testing.T, s *Store, jid string, attrs map[string]string) {
+func setAdmission(t *testing.T, s *store.Store, jid string, attrs map[string]string) {
 	t.Helper()
 	committed, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: Onboarding,
-		Key:   objstore.Key{Partition: OwnerOnbod, Sort: jid},
+		Op: objstore.Update, Entity: store.Onboarding,
+		Key:   objstore.Key{Partition: store.OwnerOnbod, Sort: jid},
 		Attrs: attrs,
 	}})
 	if err != nil {
@@ -58,24 +60,24 @@ func setAdmission(t *testing.T, s *Store, jid string, attrs map[string]string) {
 }
 
 // setPrompted stamps a greeting `ago` in the past and answers what it wrote.
-func setPrompted(t *testing.T, s *Store, jid string, ago time.Duration) string {
+func setPrompted(t *testing.T, s *store.Store, jid string, ago time.Duration) string {
 	t.Helper()
-	ts := OnbodTS(time.Now().Add(-ago))
-	setAdmission(t, s, jid, map[string]string{AttrOnbPromptedAt: ts})
+	ts := store.OnbodTS(time.Now().Add(-ago))
+	setAdmission(t, s, jid, map[string]string{store.AttrOnbPromptedAt: ts})
 	return ts
 }
 
 func TestInsertOnboarding_CreatesAnUnpromptedRow(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	it := admissionItem(t, s, "telegram:1")
-	if got := it.Attrs[AttrOnbStatus]; got != StatusAwaitingMessage {
-		t.Errorf("status = %q, want %q", got, StatusAwaitingMessage)
+	if got := it.Attrs[store.AttrOnbStatus]; got != store.StatusAwaitingMessage {
+		t.Errorf("status = %q, want %q", got, store.StatusAwaitingMessage)
 	}
-	if got, ok := it.Attrs[AttrOnbPromptedAt]; ok {
+	if got, ok := it.Attrs[store.AttrOnbPromptedAt]; ok {
 		t.Errorf("prompted_at = %q, want the attribute absent", got)
 	}
 }
@@ -85,7 +87,7 @@ func TestInsertOnboarding_CreatesAnUnpromptedRow(t *testing.T) {
 // the greeter only ever claims an admission with no prompted_at. A miss after
 // PairingTTL now re-arms it.
 func TestInsertOnboarding_ReGreetsAfterPairingTTL(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
@@ -95,7 +97,7 @@ func TestInsertOnboarding_ReGreetsAfterPairingTTL(t *testing.T) {
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok := admissionItem(t, s, "telegram:1").Attrs[AttrOnbPromptedAt]; ok {
+	if got, ok := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbPromptedAt]; ok {
 		t.Errorf("prompted_at = %q after a miss past the cooldown; want the attribute "+
 			"REMOVED (re-armed)", got)
 	}
@@ -104,7 +106,7 @@ func TestInsertOnboarding_ReGreetsAfterPairingTTL(t *testing.T) {
 // Within the cooldown the live link is still redeemable, so a second one would
 // be pure noise. This is the spam bound: one live link at a time.
 func TestInsertOnboarding_DoesNotReGreetWithinPairingTTL(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
@@ -114,7 +116,7 @@ func TestInsertOnboarding_DoesNotReGreetWithinPairingTTL(t *testing.T) {
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := admissionItem(t, s, "telegram:1").Attrs[AttrOnbPromptedAt]
+	got, ok := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbPromptedAt]
 	if !ok || got != stamped {
 		t.Errorf("prompted_at = (%q, present=%v), want it untouched at %q", got, ok, stamped)
 	}
@@ -124,27 +126,27 @@ func TestInsertOnboarding_DoesNotReGreetWithinPairingTTL(t *testing.T) {
 // Re-arming it would greet a user who has been queued, approved, or refused —
 // and, worse, hand a fresh pairing link to a REFUSED identity.
 func TestInsertOnboarding_NeverReArmsAnAdmittedRow(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
-	for _, status := range []string{StatusQueued, StatusApproved, statusRefused} {
+	for _, status := range []string{store.StatusQueued, store.StatusApproved, statusRefused} {
 		jid := "telegram:" + status
 		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 		stamped := setPrompted(t, s, jid, PairingTTL+time.Hour)
 		setAdmission(t, s, jid, map[string]string{
-			AttrOnbStatus:  status,
-			AttrOnbUserSub: "github:alice",
+			store.AttrOnbStatus:  status,
+			store.AttrOnbUserSub: "github:alice",
 		})
 
 		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 		it := admissionItem(t, s, jid)
-		if got := it.Attrs[AttrOnbStatus]; got != status {
+		if got := it.Attrs[store.AttrOnbStatus]; got != status {
 			t.Errorf("%s row moved to %q", status, got)
 		}
-		got, ok := it.Attrs[AttrOnbPromptedAt]
+		got, ok := it.Attrs[store.AttrOnbPromptedAt]
 		if !ok || got != stamped {
 			t.Errorf("%s row re-armed: prompted_at %q -> (%q, present=%v)",
 				status, stamped, got, ok)
@@ -155,18 +157,18 @@ func TestInsertOnboarding_NeverReArmsAnAdmittedRow(t *testing.T) {
 // The re-greet must not resurrect the row's other facts. `created` is when the
 // chat first appeared, not when it last spoke.
 func TestInsertOnboarding_ReGreetKeepsCreated(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	created := admissionItem(t, s, "telegram:1").Attrs[AttrOnbCreated]
+	created := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbCreated]
 	setPrompted(t, s, "telegram:1", PairingTTL+time.Minute)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
-	if after := admissionItem(t, s, "telegram:1").Attrs[AttrOnbCreated]; after != created {
+	if after := admissionItem(t, s, "telegram:1").Attrs[store.AttrOnbCreated]; after != created {
 		t.Errorf("created moved: %q -> %q", created, after)
 	}
 }
@@ -176,36 +178,36 @@ func TestInsertOnboarding_ReGreetKeepsCreated(t *testing.T) {
 // user_sub, so a reset that left one behind would re-greet the chat forever and
 // never admit it (BUGS O1).
 func TestRepromptOnboarding_ClearsEveryVerdictAttribute(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	setAdmission(t, s, "telegram:1", map[string]string{
-		AttrOnbStatus:     StatusApproved,
-		AttrOnbPromptedAt: OnbodTS(time.Now()),
-		AttrOnbUserSub:    "github:alice",
-		AttrOnbGate:       "github:org=co",
-		AttrOnbQueuedAt:   OnbodTS(time.Now()),
-		AttrOnbAdmittedAt: OnbodTS(time.Now()),
+		store.AttrOnbStatus:     store.StatusApproved,
+		store.AttrOnbPromptedAt: store.OnbodTS(time.Now()),
+		store.AttrOnbUserSub:    "github:alice",
+		store.AttrOnbGate:       "github:org=co",
+		store.AttrOnbQueuedAt:   store.OnbodTS(time.Now()),
+		store.AttrOnbAdmittedAt: store.OnbodTS(time.Now()),
 	})
 
 	if err := RepromptOnboarding(s, "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	it := admissionItem(t, s, "telegram:1")
-	if got := it.Attrs[AttrOnbStatus]; got != StatusAwaitingMessage {
-		t.Errorf("status = %q, want %q", got, StatusAwaitingMessage)
+	if got := it.Attrs[store.AttrOnbStatus]; got != store.StatusAwaitingMessage {
+		t.Errorf("status = %q, want %q", got, store.StatusAwaitingMessage)
 	}
 	for _, attr := range []string{
-		AttrOnbPromptedAt, AttrOnbUserSub, AttrOnbGate, AttrOnbQueuedAt, AttrOnbAdmittedAt,
+		store.AttrOnbPromptedAt, store.AttrOnbUserSub, store.AttrOnbGate, store.AttrOnbQueuedAt, store.AttrOnbAdmittedAt,
 	} {
 		if got, ok := it.Attrs[attr]; ok {
 			t.Errorf("%s = %q after a reprompt; want it removed — one verdict attribute "+
 				"left behind re-greets the chat and never admits it (BUGS O1)", attr, got)
 		}
 	}
-	if it.Attrs[AttrOnbCreated] == "" {
+	if it.Attrs[store.AttrOnbCreated] == "" {
 		t.Error("created was cleared; the reset must not move when the chat first appeared")
 	}
 }
@@ -215,17 +217,17 @@ func TestRepromptOnboarding_ClearsEveryVerdictAttribute(t *testing.T) {
 // The re-greet, the queue position and the daily quota are all byte comparisons
 // on these attributes.
 func TestOrderedInstantsRefuseAnotherWidth(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if _, err := InsertOnboarding(s, "telegram:1", "telegram:1"); err != nil {
 		t.Fatal(err)
 	}
 	for _, attr := range []string{
-		AttrOnbCreated, AttrOnbPromptedAt, AttrOnbQueuedAt, AttrOnbAdmittedAt,
+		store.AttrOnbCreated, store.AttrOnbPromptedAt, store.AttrOnbQueuedAt, store.AttrOnbAdmittedAt,
 	} {
 		_, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-			Op: objstore.Update, Entity: Onboarding,
-			Key:   objstore.Key{Partition: OwnerOnbod, Sort: "telegram:1"},
+			Op: objstore.Update, Entity: store.Onboarding,
+			Key:   objstore.Key{Partition: store.OwnerOnbod, Sort: "telegram:1"},
 			Attrs: map[string]string{attr: "2026-01-01"},
 		}})
 		if err == nil {
@@ -243,8 +245,8 @@ func TestOrderedInstantsRefuseAnotherWidth(t *testing.T) {
 // the layout produces — a constant that drifted from the format would refuse
 // every write instead of guarding one.
 func TestOnbodTSWidthMatchesTheLayout(t *testing.T) {
-	if got := len(OnbodTS(time.Now())); got != OnbodTSWidth {
-		t.Errorf("onbodTS renders %d bytes, declared %d", got, OnbodTSWidth)
+	if got := len(store.OnbodTS(time.Now())); got != store.OnbodTSWidth {
+		t.Errorf("onbodTS renders %d bytes, declared %d", got, store.OnbodTSWidth)
 	}
 }
 
@@ -252,16 +254,16 @@ func TestOnbodTSWidthMatchesTheLayout(t *testing.T) {
 // a whole-collection read. Two admissions created in the same second come back
 // in the coordinate's order, which the ORDER BY it replaces did not promise.
 func TestListOnboardingOrdersByCreatedDescending(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	for _, jid := range []string{"telegram:a", "telegram:b", "telegram:c"} {
 		if _, err := InsertOnboarding(s, jid, jid); err != nil {
 			t.Fatal(err)
 		}
 	}
-	setAdmission(t, s, "telegram:a", map[string]string{AttrOnbCreated: "2026-03-01T00:00:00Z"})
-	setAdmission(t, s, "telegram:b", map[string]string{AttrOnbCreated: "2026-01-01T00:00:00Z"})
-	setAdmission(t, s, "telegram:c", map[string]string{AttrOnbCreated: "2026-02-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:a", map[string]string{store.AttrOnbCreated: "2026-03-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:b", map[string]string{store.AttrOnbCreated: "2026-01-01T00:00:00Z"})
+	setAdmission(t, s, "telegram:c", map[string]string{store.AttrOnbCreated: "2026-02-01T00:00:00Z"})
 
 	rows, err := ListOnboarding(s, "")
 	if err != nil {
@@ -281,7 +283,7 @@ func TestListOnboardingOrdersByCreatedDescending(t *testing.T) {
 // (resreg/entity.go itemFor), so the two readers of these items agree byte for
 // byte. A gate that read back disabled would silently stop admitting.
 func TestGateEnablementRoundTrips(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if err := PutGate(s, "github:org=co", 10); err != nil {
 		t.Fatal(err)

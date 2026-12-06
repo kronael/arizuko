@@ -103,7 +103,7 @@ The shapes on the interface, and the caller that keeps each:
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `<`, `<=`, `>`, `>=` on the sort key     | the poll cursor, history, bot activity and the retry feed in `routd`                                   |
 | `begins_with` on the sort key            | containment, in every folder-scoped read                                                               |
-| `Write.Remove`                           | `store/onboarding.go`: a status set and five admission fields removed in one write                     |
+| `Write.Remove`                           | `store/onboarding/onboarding.go`: a status set and five admission fields removed in one write          |
 | `Cond` on an item a batch does not touch | the family check of authd in `refresh_tokens.go`                                                       |
 | `ItemAbsent` on a `Put`                  | create-if-absent, in every conditional put of authd                                                    |
 | `Merge`                                  | create-or-merge, for callers that otherwise spell it as two actions on one item                        |

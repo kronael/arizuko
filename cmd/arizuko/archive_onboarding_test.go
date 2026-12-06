@@ -15,6 +15,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // seedAdmission writes one queued admission through the import the migration
@@ -25,10 +26,10 @@ import (
 func seedAdmission(t *testing.T, db *store.Store, jid string) {
 	t.Helper()
 	st := db
-	if _, err := store.ImportOnboarding(t.Context(), st, []store.OnboardingRow{{JID: jid, Status: "queued", Created: "2026-08-06T00:00:00Z", Gate: "invite_required", QueuedAt: "2026-08-06T00:01:00Z"}}); err != nil {
+	if _, err := onboarding.ImportOnboarding(t.Context(), st, []onboarding.OnboardingRow{{JID: jid, Status: "queued", Created: "2026-08-06T00:00:00Z", Gate: "invite_required", QueuedAt: "2026-08-06T00:01:00Z"}}); err != nil {
 		t.Fatalf("seed admission: %v", err)
 	}
-	rows, err := store.ListOnboarding(st, "")
+	rows, err := onboarding.ListOnboarding(st, "")
 	if err != nil {
 		t.Fatalf("read the seeded admission back: %v", err)
 	}
@@ -46,9 +47,9 @@ func countAdmissions(t *testing.T, db *store.Store) int {
 
 // admissions reads every admission one database holds, through the method onbod
 // itself calls.
-func admissions(t *testing.T, db *store.Store) []store.OnboardingRow {
+func admissions(t *testing.T, db *store.Store) []onboarding.OnboardingRow {
 	t.Helper()
-	rows, err := store.ListOnboarding(db, "")
+	rows, err := onboarding.ListOnboarding(db, "")
 	if err != nil {
 		t.Fatalf("ListOnboarding: %v", err)
 	}
@@ -57,14 +58,14 @@ func admissions(t *testing.T, db *store.Store) []store.OnboardingRow {
 
 // admission reads ONE admission by jid, and fails when it is not there — which
 // is what every raw `SELECT ... WHERE jid = ?` in this file used to do.
-func admission(t *testing.T, db *store.Store, jid string) (store.OnboardingRow, bool) {
+func admission(t *testing.T, db *store.Store, jid string) (onboarding.OnboardingRow, bool) {
 	t.Helper()
 	for _, r := range admissions(t, db) {
 		if r.JID == jid {
 			return r, true
 		}
 	}
-	return store.OnboardingRow{}, false
+	return onboarding.OnboardingRow{}, false
 }
 
 // TestArchiveOnboarding_TravelsAndRestores: the whole point — an admission

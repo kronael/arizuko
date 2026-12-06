@@ -5,6 +5,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 func openOwned() (*store.Store, error) {
@@ -17,7 +18,7 @@ func openOwned() (*store.Store, error) {
 		return nil, err
 	}
 	s := store.NewOver(d)
-	if err := store.MigrateOnboardingIndexes(context.Background(), s); err != nil {
+	if err := onboarding.MigrateOnboardingIndexes(context.Background(), s); err != nil {
 		closeStore() //nolint:errcheck // the migration already failed
 		return nil, err
 	}

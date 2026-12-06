@@ -16,7 +16,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // The registered row type must not carry the credential column at all —
@@ -39,7 +39,7 @@ func TestOnboardingRowHasNoTokenField(t *testing.T) {
 // different key, and counted first so an empty table cannot pass it vacuously.
 func TestOnboardingListLeaksNoToken(t *testing.T) {
 	db := testDB(t)
-	seedAdmission(t, db, store.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:1", Status: "awaiting_message"})
 
 	a := &admin{st: db}
 	mux := http.NewServeMux()

@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 // Identity pairing (SECURITY.md): redeeming a kind='pair' route token writes the
 // acl_membership edge that makes an anonymous channel identity resolve to a
@@ -22,6 +22,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // PairingTTL bounds redemption, measured from the token's created_at. Short,
@@ -45,7 +46,7 @@ var ErrPairingConflict = errors.New("pairing: channel identity is linked to anot
 // ownerFolder is the CALLER's: routd binds it to the folder the JID already
 // routes to, onbod passes "" because a greeting is sent before any human is
 // known. Empty writes NO owner_folder attribute, and nothing reads it.
-func IssuePairingLink(ctx context.Context, s *Store, jid, ownerFolder string) (string, error) {
+func IssuePairingLink(ctx context.Context, s *store.Store, jid, ownerFolder string) (string, error) {
 	raw, w, err := pairingMint(jid, ownerFolder)
 	if err != nil {
 		return "", err
@@ -59,7 +60,7 @@ func IssuePairingLink(ctx context.Context, s *Store, jid, ownerFolder string) (s
 // IssuePairingLinkInto mints a pairing token and buffers its write on the
 // caller's set: routd's issue_pairing_link, whose token lands in the batch
 // that carries that call's audit row.
-func IssuePairingLinkInto(s *Store, ws *WriteSet, jid, ownerFolder string) (string, error) {
+func IssuePairingLinkInto(s *store.Store, ws *store.WriteSet, jid, ownerFolder string) (string, error) {
 	raw, w, err := pairingMint(jid, ownerFolder)
 	if err != nil {
 		return "", err
@@ -76,7 +77,7 @@ func pairingMint(jid, ownerFolder string) (string, objstore.Write, error) {
 		return "", objstore.Write{}, fmt.Errorf("pairing: jid required")
 	}
 	raw := core.GenHexToken()
-	w, err := RouteTokenPut(raw, RouteToken{JID: jid, OwnerFolder: ownerFolder}, RouteTokenKindPair)
+	w, err := store.RouteTokenPut(raw, store.RouteToken{JID: jid, OwnerFolder: ownerFolder}, store.RouteTokenKindPair)
 	if err != nil {
 		return "", objstore.Write{}, fmt.Errorf("pairing: mint token for %s: %w", jid, err)
 	}
@@ -86,33 +87,33 @@ func pairingMint(jid, ownerFolder string) (string, objstore.Write, error) {
 // PeekPairing resolves a live pairing token to the channel JID it binds WITHOUT
 // consuming it. GET on the pairing URL must be side-effect-free: chat platforms
 // unfurl links, and an unfurl bot must not spend a pairing.
-func PeekPairing(s *Store, rawToken string) (string, error) {
+func PeekPairing(s *store.Store, rawToken string) (string, error) {
 	_, jid, err := pairingItem(context.Background(), s, rawToken)
 	return jid, err
 }
 
 // pairingItem resolves a raw token to its item and the JID it binds,
 // kind-scoped to 'pair' and bounded by PairingTTL. An exact key read.
-func pairingItem(ctx context.Context, s *Store, rawToken string) (objstore.Item, string, error) {
+func pairingItem(ctx context.Context, s *store.Store, rawToken string) (objstore.Item, string, error) {
 	if rawToken == "" {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	it, ok, err := RouteTokenItem(ctx, s.Obj(), rawToken, RouteTokenKindPair)
+	it, ok, err := store.RouteTokenItem(ctx, s.Obj(), rawToken, store.RouteTokenKindPair)
 	if err != nil {
 		return objstore.Item{}, "", fmt.Errorf("resolve pairing token: %w", err)
 	}
 	if !ok {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	ts, err := time.Parse(core.TSLayout, it.Attrs[AttrTokCreatedAt])
+	ts, err := time.Parse(core.TSLayout, it.Attrs[store.AttrTokCreatedAt])
 	if err != nil {
 		return objstore.Item{}, "", fmt.Errorf("parse pairing created_at %q: %w",
-			it.Attrs[AttrTokCreatedAt], err)
+			it.Attrs[store.AttrTokCreatedAt], err)
 	}
 	if time.Since(ts) > PairingTTL {
 		return objstore.Item{}, "", ErrPairingUnavailable
 	}
-	return it, it.Attrs[AttrTokJID], nil
+	return it, it.Attrs[store.AttrTokJID], nil
 }
 
 // RedeemPairing binds the channel identity named by rawToken to parentSub and
@@ -124,7 +125,7 @@ func pairingItem(ctx context.Context, s *Store, rawToken string) (objstore.Item,
 // The consume is CONDITIONAL on the token still being there, so two redeemers
 // racing on one link cannot both win: the loser's whole batch is refused, edge
 // included, and it gets the same ErrPairingUnavailable an expired link gets.
-func RedeemPairing(s *Store, rawToken, parentSub string) (string, error) {
+func RedeemPairing(s *store.Store, rawToken, parentSub string) (string, error) {
 	if parentSub == "" {
 		return "", ErrPairingUnavailable
 	}
@@ -138,7 +139,7 @@ func RedeemPairing(s *Store, rawToken, parentSub string) (string, error) {
 	// hold a pairing edge and a role membership at once (4e831f10). The rule
 	// is about what pairing may write, so it is enforced here and not by a
 	// table constraint.
-	parents, err := MembershipParents(s.Obj())(ctx, jid)
+	parents, err := store.MembershipParents(s.Obj())(ctx, jid)
 	if err != nil {
 		return "", fmt.Errorf("read existing parent of %s: %w", jid, err)
 	}
@@ -154,8 +155,8 @@ func RedeemPairing(s *Store, rawToken, parentSub string) (string, error) {
 	// THE EDGE AND THE TOKEN GO IN ONE BATCH, under the cycle guard. The token
 	// delete is the only guarded write in it, so a false is the token being
 	// spent between the read above and this write (BUGS L256).
-	spent, err := s.AddEdgeWith(ctx, jid, parentSub, PairingAddedBy, "", objstore.Write{
-		Op: objstore.Delete, Entity: RouteTokens, Key: it.Key,
+	spent, err := s.AddEdgeWith(ctx, jid, parentSub, store.PairingAddedBy, "", objstore.Write{
+		Op: objstore.Delete, Entity: store.RouteTokens, Key: it.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 	if err != nil {
@@ -173,15 +174,15 @@ func RedeemPairing(s *Store, rawToken, parentSub string) (string, error) {
 // tool call (auth/README.md caching). `added_by` is an attribute rather than
 // part of the coordinate, so it is the write's CONDITION; refused is the "no
 // such edge" that refusal means.
-func UnpairInto(s *Store, ws *WriteSet, child, parent string, refused error) error {
-	key, err := MembershipKey(child, parent)
+func UnpairInto(s *store.Store, ws *store.WriteSet, child, parent string, refused error) error {
+	key, err := store.MembershipKey(child, parent)
 	if err != nil {
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: ACLMembership, Key: key,
+		Op: objstore.Delete, Entity: store.ACLMembership, Key: key,
 		Cond: objstore.Cond{Where: []objstore.Cmp{
-			{Attr: AttrMemAddedBy, Op: objstore.Eq, Value: PairingAddedBy},
+			{Attr: store.AttrMemAddedBy, Op: objstore.Eq, Value: store.PairingAddedBy},
 		}},
 	})
 }

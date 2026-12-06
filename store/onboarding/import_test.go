@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 // import.go, exercised on the entities alone so the bodies run on BOTH engines
 // — a writer that only works on the engine it was written against is the drift
@@ -15,24 +15,26 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // The three sets land, and they land where their readers look — read back
 // through the very methods onbod calls, so an item written at a coordinate the
 // engine does not read would fail here rather than on a live instance.
 func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	snap := OnbodSnapshot{
 		Admissions: []OnboardingRow{
-			{JID: "telegram:user/1", Status: StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:user/1", Status: store.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
 			{
-				JID: "telegram:user/2", Status: StatusQueued, UserSub: "github:alice",
+				JID: "telegram:user/2", Status: store.StatusQueued, UserSub: "github:alice",
 				Gate: "github:org=co", Created: "2026-01-02T00:00:00Z",
 				PromptedAt: "2026-01-02T00:01:00Z", QueuedAt: "2026-01-02T00:02:00Z",
 			},
 		},
 		Gates: []OnboardingGate{{Gate: "github:org=co", LimitPerDay: 10, Enabled: true}},
-		Invites: []ArchiveInviteRow{{
+		Invites: []store.ArchiveInviteRow{{
 			Ref: "ref1", TargetGlob: "atlas/**", IssuedBySub: "github:alice",
 			IssuedAt: "2026-01-01T00:00:00Z", MaxUses: 3, UsedCount: 1,
 		}},
@@ -98,13 +100,13 @@ func TestImportOnbodLandsWhereTheReadersLook(t *testing.T) {
 func TestCheckOnbodSnapshotNamesEveryUnaddressableRow(t *testing.T) {
 	_, err := CheckOnbodSnapshot(OnbodSnapshot{
 		Admissions: []OnboardingRow{
-			{JID: "", Status: StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:1", Status: StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:1", Status: StatusQueued, Created: "2026-01-01T00:00:00Z"},
-			{JID: "telegram:2", Status: StatusAwaitingMessage, Created: "2026-01-01"},
+			{JID: "", Status: store.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:1", Status: store.StatusAwaitingMessage, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:1", Status: store.StatusQueued, Created: "2026-01-01T00:00:00Z"},
+			{JID: "telegram:2", Status: store.StatusAwaitingMessage, Created: "2026-01-01"},
 		},
 		Gates:   []OnboardingGate{{Gate: "", LimitPerDay: 1}},
-		Invites: []ArchiveInviteRow{{Ref: "", TargetGlob: "atlas"}},
+		Invites: []store.ArchiveInviteRow{{Ref: "", TargetGlob: "atlas"}},
 	})
 	if err == nil {
 		t.Fatal("the rehearsal accepted four rows the entities cannot address")
@@ -127,7 +129,7 @@ func TestCheckOnbodSnapshotNamesEveryUnaddressableRow(t *testing.T) {
 // instance. Nothing here can tell the two apart, which is why the count is
 // reported rather than checked.
 func TestImportOnbodAcceptsAnEmptySet(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	counts, err := ImportOnbod(t.Context(), s, OnbodSnapshot{})
 	if err != nil {
 		t.Fatalf("ImportOnbod on an empty snapshot: %v", err)
@@ -142,7 +144,7 @@ func TestImportOnbodAcceptsAnEmptySet(t *testing.T) {
 type OnbodSnapshot struct {
 	Admissions  []OnboardingRow
 	Gates       []OnboardingGate
-	Invites     []ArchiveInviteRow
+	Invites     []store.ArchiveInviteRow
 	Redemptions []RedemptionRow
 }
 
@@ -178,7 +180,7 @@ func CheckOnbodSnapshot(snap OnbodSnapshot) (OnbodCounts, error) {
 // writes are UNCONDITIONAL, for Import's reason. ImportOnboarding and
 // ImportInvites, the archive lane, deliberately do NOT overwrite: a jid the
 // target already holds is a live admission a restore must not walk backwards.
-func ImportOnbod(ctx context.Context, s *Store, snap OnbodSnapshot) (OnbodCounts, error) {
+func ImportOnbod(ctx context.Context, s *store.Store, snap OnbodSnapshot) (OnbodCounts, error) {
 	writes, counts, err := onbodWrites(snap)
 	if err != nil {
 		return OnbodCounts{}, err
@@ -199,7 +201,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 	)
 	// One claimed-coordinate set per entity: the three share a partition.
 	claimed := map[string]map[string]bool{
-		Onboarding: {}, OnboardingGates: {}, Invites: {}, InviteRedemptions: {},
+		store.Onboarding: {}, store.OnboardingGates: {}, store.Invites: {}, store.InviteRedemptions: {},
 	}
 	take := func(entity, sort, what string) bool {
 		if claimed[entity][sort] {
@@ -224,7 +226,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		return true
 	}
 	for _, r := range snap.Admissions {
-		if r.JID != "" && !take(Onboarding, r.JID, "onboarding") {
+		if r.JID != "" && !take(store.Onboarding, r.JID, "onboarding") {
 			continue
 		}
 		if add(onboardingPut(r)) {
@@ -232,7 +234,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		}
 	}
 	for _, g := range snap.Gates {
-		if g.Gate != "" && !take(OnboardingGates, g.Gate, "gate") {
+		if g.Gate != "" && !take(store.OnboardingGates, g.Gate, "gate") {
 			continue
 		}
 		if add(gatePut(g)) {
@@ -240,10 +242,10 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		}
 	}
 	for _, inv := range snap.Invites {
-		if inv.Ref != "" && !take(Invites, inv.Ref, "invite") {
+		if inv.Ref != "" && !take(store.Invites, inv.Ref, "invite") {
 			continue
 		}
-		if add(ArchiveInvitePut(inv)) {
+		if add(store.ArchiveInvitePut(inv)) {
 			counts.Invites++
 		}
 	}
@@ -255,7 +257,7 @@ func onbodWrites(snap OnbodSnapshot) ([]objstore.Write, OnbodCounts, error) {
 		}
 		// The person is the PARTITION, so only a repeat inside one partition
 		// is a collision.
-		if !take(InviteRedemptions, w.Key.Partition+KeySep+w.Key.Sort, "redemption") {
+		if !take(store.InviteRedemptions, w.Key.Partition+store.KeySep+w.Key.Sort, "redemption") {
 			continue
 		}
 		if add(w, nil) {
@@ -275,7 +277,7 @@ func normaliseInstant(entity, attr, raw string) (string, error) {
 	if raw == "" {
 		return "", nil
 	}
-	for _, layout := range InstantLayouts {
+	for _, layout := range store.InstantLayouts {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return core.TS(t), nil
 		}
@@ -287,7 +289,7 @@ func normaliseInstant(entity, attr, raw string) (string, error) {
 // is second-precision, so the row number is what keeps two redemptions of one
 // second in order.
 func redemptionRowPut(r RedemptionRow) (objstore.Write, error) {
-	at, err := normaliseInstant(InviteRedemptions, "redeemed_at", r.RedeemedAt)
+	at, err := normaliseInstant(store.InviteRedemptions, "redeemed_at", r.RedeemedAt)
 	if err != nil {
 		return objstore.Write{}, err
 	}
@@ -295,7 +297,7 @@ func redemptionRowPut(r RedemptionRow) (objstore.Write, error) {
 		return objstore.Write{}, fmt.Errorf("invite redemption id %d is not a row number, "+
 			"and it is what keeps two redemptions of one second apart", r.RowID)
 	}
-	return RedemptionWrite(r.UserSub, RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)),
+	return store.RedemptionWrite(r.UserSub, store.RedemptionStamp(at, fmt.Sprintf("%08x", r.RowID)),
 		r.TargetGlob, "")
 }
 
@@ -307,10 +309,10 @@ func gatePut(g OnboardingGate) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: OnboardingGates, Key: key,
+		Op: objstore.Put, Entity: store.OnboardingGates, Key: key,
 		Attrs: map[string]string{
-			AttrGateLimitPerDay: strconv.Itoa(g.LimitPerDay),
-			AttrGateEnabled:     strconv.Itoa(Btoi(g.Enabled)),
+			store.AttrGateLimitPerDay: strconv.Itoa(g.LimitPerDay),
+			store.AttrGateEnabled:     strconv.Itoa(store.Btoi(g.Enabled)),
 		},
 	}, nil
 }
@@ -319,7 +321,7 @@ func gatePut(g OnboardingGate) (objstore.Write, error) {
 // was redeemed at and the row number that broke a tie, so two redemptions of one
 // second keep the order the read answered them in.
 func TestTheCarriedRedemptionsKeepTheirOrder(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	if _, err := ImportOnbod(ctx, s, OnbodSnapshot{Redemptions: []RedemptionRow{
 		{RowID: 1, UserSub: "github:bob", TargetGlob: "first/",

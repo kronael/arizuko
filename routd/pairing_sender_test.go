@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 func TestPairingExplicitSender(t *testing.T) {
@@ -68,7 +69,7 @@ func TestPairingExplicitSender(t *testing.T) {
 					t.Fatal(err)
 				}
 				raw := strings.TrimPrefix(out.URL, "https://x.test/pair/")
-				got, err := store.PeekPairing(db.Store, raw)
+				got, err := onboarding.PeekPairing(db.Store, raw)
 				if err != nil || got != sender {
 					t.Fatalf("pairing bound %q, want %q (A spoke before B): %v", got, sender, err)
 				}

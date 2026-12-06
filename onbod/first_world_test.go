@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // onbod/README.md A chat-onboarded stranger who administers no world may
@@ -34,7 +35,7 @@ func seedStranger(t *testing.T, db *store.Store, sub, status string) {
 	if err := db.CreateUserProfile(sub, sub, "Stranger"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
-	seedAdmission(t, db, store.OnboardingRow{
+	seedAdmission(t, db, onboarding.OnboardingRow{
 		JID: "telegram:group/1", Status: status, UserSub: sub})
 	got := admissionStatus(t, db, "telegram:group/1")
 	if got != status {

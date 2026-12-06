@@ -244,7 +244,7 @@ persisted; `M` means memory. References name the implementation, not a second po
 | WhatsApp retention: `whapd/src/retain.ts`                                                                                         | Unbounded; fixed 30 s; any send error                                                              | Warning; payload P, timer/count M                                | Shared P count/deadline; terminal files retained                             |
 | IMAP reconnect/poll errors: `emaid/imap.go`                                                                                       | Unbounded; 1 s doubling to 60 s; authentication terminal                                           | Log and stop on authentication failure; platform UID plus M wait | Shared connection policy; IDLE renewal remains protocol work                 |
 | Google files: `googd/poll.go`, `googstore`                                                                                        | Unbounded; 30 s doubling to 15 min on 429/5xx/quota403; other failures use ordinary interval       | Log; P cursor/backoff/deadline                                   | Shared failed-attempt state; successful polling keeps its own interval       |
-| Onboarding output: `store/onboarding_state.go`, `onbod/main.go`                                                                   | Unbounded; 30 s; any failed enqueue                                                                | Log; P generation/deadline                                       | Shared P budget/cause; preserve generation and credential expiry             |
+| Onboarding output: `store/onboarding/onboarding_state.go`, `onbod/main.go`                                                        | Unbounded; 30 s; any failed enqueue                                                                | Log; P generation/deadline                                       | Shared P budget/cause; preserve generation and credential expiry             |
 | Approval read failure: `routd/pending_actions.go`, `approval_work.go`                                                             | Repeat after 2 s until hold/caller deadline                                                        | Caller error or verdict; M waiter, verdict work P                | Shared read policy; unchanged held rows still own no timer                   |
 | Auth refresh: `ipc/extcall.go`                                                                                                    | Once after 401, only with a changed credential                                                     | Agent sees final error; M                                        | Protocol repair exception; unchanged secret never retries                    |
 | CAS: `objstore/{protocol,consistent,reach,indexed}.go`                                                                            | 8 or 16 immediate conflicts; actual errors return                                                  | Refusal/error; M                                                 | Concurrency protocol exception: no failed external operation to reschedule   |
@@ -582,7 +582,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: notify registered waiters from durable verdict work
   names: [waitForApproval, publishApprovalWork]
   never: polls unchanged pending-action rows
-- path: store/onboarding_state.go (new)
+- path: store/onboarding/onboarding_state.go (new)
   job: schedule greetings, pairing acknowledgments, notices and gate admissions
   names:
     [

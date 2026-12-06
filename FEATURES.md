@@ -98,22 +98,22 @@ The verbs each adapter supports are in [EXTENDING.md § Verb support matrix](EXT
 
 ## An acl row is the only source of a permission
 
-| Feature          | Behaviour today                                                                                    | Evidence                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| ACL rows         | The store adds, reads and removes acl rows, and a repeated add changes nothing.                    | `store/acl_test.go::TestACL_CRUD`                                             |
-| Deny             | A deny row wins over an allow row for the same action and scope.                                   | `auth/authorize_test.go::TestAuthorize_DenyWinsSameTriple`                    |
-| Param glob       | The `params` glob of a row must match the call, and a missing param denies.                        | `auth/authorize_test.go::TestAuthorize_ParamGlob`                             |
-| Scope glob       | `**` covers descendants, and a row does not match outside its subtree.                             | `auth/authorize_test.go::TestAuthorize_WildcardScope`                         |
-| No fallback      | A principal with no matching row is denied.                                                        | `auth/authorize_test.go::TestAuthorizeWith_NoTierFallback`                    |
-| Action lattice   | A held `*` covers every action.                                                                    | `auth/authorize_test.go::TestAuthorize_ActionLatticeStarImpliesAll`           |
-| Delegation       | A granter gives only rows that it holds with the grant option.                                     | `auth/delegate_test.go::TestDelegate/no grant option → cannot delegate`       |
-| No wider scope   | A granter that holds `acme/*` cannot delegate `acme/**`.                                           | `auth/delegate_test.go::TestDelegate/cannot broaden the scope glob (F3)`      |
-| REST `acl:write` | `POST /v1/acl` answers 403 without the `acl:write` scope.                                          | `routd/acl_endpoint_test.go::TestACLEndpointRequiresScope`                    |
-| REST containment | A folder-scoped caller grants only inside its own subtree and never `**`.                          | `routd/acl_endpoint_test.go::TestACLRESTContainmentDenied`                    |
-| Role chain       | Grants flow through a chain of three roles.                                                        | `auth/authorize_test.go::TestAuthorize_RoleMembershipThreeDeep`               |
-| Role cycle       | The store refuses the second of two membership edges that close a ring.                            | `store/cycle_guard_test.go::TestTwoEdgesClosingARingAreSerialisedByTheMarker` |
-| Operator         | A member of `role:operator` holds `*` on `**`.                                                     | `auth/authorize_test.go::TestAuthorize_RoleMembershipOneDeep`                 |
-| Overlay          | Operator rows add to the `role:member` floor: an allow adds a tool and a deny blocks a floor verb. | `routd/acl_overlay_test.go::TestOperatorOverlay`                              |
+| Feature          | Behaviour today                                                                                    | Evidence                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| ACL rows         | The store adds, reads and removes acl rows, and a repeated add changes nothing.                    | `store/acl_test.go::TestACL_CRUD`                                                        |
+| Deny             | A deny row wins over an allow row for the same action and scope.                                   | `auth/authorize_test.go::TestAuthorize_DenyWinsSameTriple`                               |
+| Param glob       | The `params` glob of a row must match the call, and a missing param denies.                        | `auth/authorize_test.go::TestAuthorize_ParamGlob`                                        |
+| Scope glob       | `**` covers descendants, and a row does not match outside its subtree.                             | `auth/authorize_test.go::TestAuthorize_WildcardScope`                                    |
+| No fallback      | A principal with no matching row is denied.                                                        | `auth/authorize_test.go::TestAuthorizeWith_NoTierFallback`                               |
+| Action lattice   | A held `*` covers every action.                                                                    | `auth/authorize_test.go::TestAuthorize_ActionLatticeStarImpliesAll`                      |
+| Delegation       | A granter gives only rows that it holds with the grant option.                                     | `auth/delegate_test.go::TestDelegate/no grant option → cannot delegate`                  |
+| No wider scope   | A granter that holds `acme/*` cannot delegate `acme/**`.                                           | `auth/delegate_test.go::TestDelegate/cannot broaden the scope glob (F3)`                 |
+| REST `acl:write` | `POST /v1/acl` answers 403 without the `acl:write` scope.                                          | `routd/acl_endpoint_test.go::TestACLEndpointRequiresScope`                               |
+| REST containment | A folder-scoped caller grants only inside its own subtree and never `**`.                          | `routd/acl_endpoint_test.go::TestACLRESTContainmentDenied`                               |
+| Role chain       | Grants flow through a chain of three roles.                                                        | `auth/authorize_test.go::TestAuthorize_RoleMembershipThreeDeep`                          |
+| Role cycle       | The store refuses the second of two membership edges that close a ring.                            | `store/onboarding/cycle_guard_test.go::TestTwoEdgesClosingARingAreSerialisedByTheMarker` |
+| Operator         | A member of `role:operator` holds `*` on `**`.                                                     | `auth/authorize_test.go::TestAuthorize_RoleMembershipOneDeep`                            |
+| Overlay          | Operator rows add to the `role:member` floor: an allow adds a tool and a deny blocks a floor verb. | `routd/acl_overlay_test.go::TestOperatorOverlay`                                         |
 
 ## routd fires scheduled tasks
 

@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 import (
 	"bytes"
@@ -10,6 +10,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 type onboardingNoticeRace struct {
@@ -18,7 +20,7 @@ type onboardingNoticeRace struct {
 }
 
 func (r *onboardingNoticeRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
-	if q.Entity == Onboarding && q.Key.Op == objstore.ExactKey && r.approve != nil {
+	if q.Entity == store.Onboarding && q.Key.Op == objstore.ExactKey && r.approve != nil {
 		approve := r.approve
 		r.approve = nil
 		if err := approve(); err != nil {
@@ -29,16 +31,16 @@ func (r *onboardingNoticeRace) Query(ctx context.Context, q objstore.Query) ([]o
 }
 
 func TestOnboardingNoticeSkipsConcurrentApproval(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	queueAdmission(t, s, "chat", "*")
-	r := NewOver(&onboardingNoticeRace{Store: s.obj, approve: func() error { return ApproveOnboarding(s, "chat") }})
+	r := store.NewOver(&onboardingNoticeRace{Store: raw, approve: func() error { return ApproveOnboarding(s, "chat") }})
 	if work, err := ReadyOnboardingNotices(t.Context(), r, time.Now().Add(time.Second)); err != nil || len(work) != 0 {
 		t.Fatalf("stale notice: %v %v", work, err)
 	}
 }
 
 func TestOnboardingArchiveKeepsWork(t *testing.T) {
-	s, dst := openMem(t), openMem(t)
+	s, dst := storetest.OpenMem(t), storetest.OpenMem(t)
 	queueAdmission(t, s, "notice", "*")
 	if _, err := InsertOnboarding(s, "prompt", "sender"); err != nil {
 		t.Fatal(err)
@@ -68,7 +70,7 @@ func TestOnboardingArchiveKeepsWork(t *testing.T) {
 func TestOnboardingArchiveKeepsCredentialExpiry(t *testing.T) {
 	for _, failed := range []bool{false, true} {
 		t.Run(fmt.Sprint(failed), func(t *testing.T) {
-			s, dst := openMem(t), openMem(t)
+			s, dst := storetest.OpenMem(t), storetest.OpenMem(t)
 			now := time.Now()
 			if err := QueuePairingGreeting(t.Context(), s, "pair", "chat", "sender", now, "https://example.com", ""); err != nil {
 				t.Fatal(err)
@@ -89,7 +91,7 @@ func TestOnboardingArchiveKeepsCredentialExpiry(t *testing.T) {
 			if _, _, bad, err := dst.ImportMessagesJSONL(t.Context(), &archive, 1); err != nil || len(bad) != 0 {
 				t.Fatalf("restore: %v %v", bad, err)
 			}
-			var restored []PendingMessage
+			var restored []store.PendingMessage
 			if failed {
 				restored, err = dst.DeadLetters(t.Context(), "", 10)
 			} else {
@@ -105,7 +107,7 @@ func TestOnboardingArchiveKeepsCredentialExpiry(t *testing.T) {
 func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 	for _, replay := range []bool{false, true} {
 		t.Run(fmt.Sprint(replay), func(t *testing.T) {
-			s := openMem(t)
+			s, raw := storetest.OpenRaw(t)
 			if err := QueuePairingGreeting(t.Context(), s, "pair", "chat", "sender", time.Now(), "https://example.com", ""); err != nil {
 				t.Fatal(err)
 			}
@@ -124,10 +126,10 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			source := DeliveryKey(status, key)
+			source := store.DeliveryKey(status, key)
 			expiry := core.TS(time.Now().Add(-time.Second))
-			r := NewOver(&onboardingRace{Store: s.obj, fire: func(ctx context.Context) error {
-				return s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: MessageDelivery, Key: source, Attrs: map[string]string{"expires_at": expiry}})
+			r := store.NewOver(&onboardingRace{Store: raw, fire: func(ctx context.Context) error {
+				return s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.MessageDelivery, Key: source, Attrs: map[string]string{"expires_at": expiry}})
 			}})
 			if replay {
 				if ok, err := r.ReplayDeadLetter(t.Context(), m); err != nil || ok {
@@ -136,7 +138,7 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 			} else if err := r.DeadLetter(t.Context(), pendingForTest(t, s, m), 1); err != nil {
 				t.Fatal(err)
 			}
-			after, exists, err := s.ItemAt(t.Context(), MessageDelivery, source)
+			after, exists, err := s.ItemAt(t.Context(), store.MessageDelivery, source)
 			if err != nil || !exists || after.Attrs["expires_at"] != expiry {
 				t.Fatalf("new metadata lost: %v %v %v", after, exists, err)
 			}
@@ -145,11 +147,11 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 }
 
 func TestOnboardingReadsOnlyDueWork(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	now := time.Now()
 	var rows []OnboardingRow
 	for i := range 40 {
-		rows = append(rows, OnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: StatusAwaitingMessage, Created: OnbodTS(now), PromptedAt: OnbodTS(now)})
+		rows = append(rows, OnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: store.StatusAwaitingMessage, Created: store.OnbodTS(now), PromptedAt: store.OnbodTS(now)})
 	}
 	if _, err := ImportOnboarding(t.Context(), s, rows); err != nil {
 		t.Fatal(err)
@@ -157,11 +159,11 @@ func TestOnboardingReadsOnlyDueWork(t *testing.T) {
 	if _, err := InsertOnboarding(s, "ready", "sender"); err != nil {
 		t.Fatal(err)
 	}
-	c := &stateReadCounter{Store: s.obj}
-	reader := NewOver(c)
+	c := &storetest.ReadCounter{Store: raw}
+	reader := store.NewOver(c)
 	ready, err := ReadyOnboardingPrompts(t.Context(), reader, now.Add(time.Second))
-	if err != nil || len(ready) != 1 || ready[0].JID != "ready" || c.rows != 2 {
-		t.Fatalf("ready=%v err=%v rows=%d", ready, err, c.rows)
+	if err != nil || len(ready) != 1 || ready[0].JID != "ready" || c.Rows != 2 {
+		t.Fatalf("ready=%v err=%v rows=%d", ready, err, c.Rows)
 	}
 	if _, err := ClaimOnboardingPrompt(s, "ready"); err != nil {
 		t.Fatal(err)
@@ -173,19 +175,19 @@ func TestOnboardingReadsOnlyDueWork(t *testing.T) {
 	if err := CompleteOnboardingPrompt(t.Context(), s, "ready", id, true); err != nil {
 		t.Fatal(err)
 	}
-	c.rows = 0
-	if ready, err := ReadyOnboardingPrompts(t.Context(), reader, now.Add(time.Hour)); err != nil || len(ready) != 0 || c.rows != 0 {
-		t.Fatalf("acked prompts: %v %v rows=%d", ready, err, c.rows)
+	c.Rows = 0
+	if ready, err := ReadyOnboardingPrompts(t.Context(), reader, now.Add(time.Hour)); err != nil || len(ready) != 0 || c.Rows != 0 {
+		t.Fatalf("acked prompts: %v %v rows=%d", ready, err, c.Rows)
 	}
-	c.rows = 0
+	c.Rows = 0
 	awaiting, err := AwaitingSender(t.Context(), reader, "sender")
-	if err != nil || len(awaiting) != 1 || c.rows != 2 {
-		t.Fatalf("sender: %v %v rows=%d", awaiting, err, c.rows)
+	if err != nil || len(awaiting) != 1 || c.Rows != 2 {
+		t.Fatalf("sender: %v %v rows=%d", awaiting, err, c.Rows)
 	}
 }
 
 func TestOnboardingGreetingGenerationAndAtomicQueue(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if _, err := InsertOnboarding(s, "chat", "sender"); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +211,7 @@ func TestOnboardingGreetingGenerationAndAtomicQueue(t *testing.T) {
 	if sender, err := PeekPairing(s, token); err != nil || sender != "sender" {
 		t.Fatalf("credential: %s %v", sender, err)
 	}
-	tokens, err := s.Obj().Query(t.Context(), objstore.Query{Entity: RouteTokens, Partition: OwnerRoutd})
+	tokens, err := s.Obj().Query(t.Context(), objstore.Query{Entity: store.RouteTokens, Partition: store.OwnerRoutd})
 	if err != nil || len(tokens) != 1 {
 		t.Fatalf("credentials: %d %v", len(tokens), err)
 	}
@@ -236,7 +238,7 @@ func TestOnboardingGreetingGenerationAndAtomicQueue(t *testing.T) {
 	}
 }
 
-func queueAdmission(t *testing.T, s *Store, jid, gate string) {
+func queueAdmission(t *testing.T, s *store.Store, jid, gate string) {
 	t.Helper()
 	if _, err := InsertOnboarding(s, jid, jid); err != nil {
 		t.Fatal(err)
@@ -245,7 +247,7 @@ func queueAdmission(t *testing.T, s *Store, jid, gate string) {
 		t.Fatal(err)
 	}
 }
-func oneGateWork(t *testing.T, s *Store, now time.Time) objstore.Item {
+func oneGateWork(t *testing.T, s *store.Store, now time.Time) objstore.Item {
 	t.Helper()
 	work, err := DueAdmissionGates(t.Context(), s, now)
 	if err != nil || len(work) != 1 {
@@ -253,7 +255,7 @@ func oneGateWork(t *testing.T, s *Store, now time.Time) objstore.Item {
 	}
 	return work[0]
 }
-func runGate(t *testing.T, s *Store, now time.Time, want string) {
+func runGate(t *testing.T, s *store.Store, now time.Time, want string) {
 	t.Helper()
 	ids, err := AdmitGate(t.Context(), s, oneGateWork(t, s, now), now)
 	if err != nil || strings.Join(ids, ",") != want {
@@ -262,23 +264,23 @@ func runGate(t *testing.T, s *Store, now time.Time, want string) {
 }
 
 func TestOnboardingGateTransitionsAndQuotaKeys(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	now := time.Now().UTC()
 	if err := PutGate(s, "*", 1); err != nil {
 		t.Fatal(err)
 	}
 	var old []OnboardingRow
 	for i := range 40 {
-		old = append(old, OnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: StatusApproved, Gate: "*", Created: OnbodTS(now.Add(-48 * time.Hour)), AdmittedAt: OnbodTS(now.Add(-48 * time.Hour))})
+		old = append(old, OnboardingRow{JID: fmt.Sprint(i), Sender: fmt.Sprint(i), Status: store.StatusApproved, Gate: "*", Created: store.OnbodTS(now.Add(-48 * time.Hour)), AdmittedAt: store.OnbodTS(now.Add(-48 * time.Hour))})
 	}
 	if _, err := ImportOnboarding(t.Context(), s, old); err != nil {
 		t.Fatal(err)
 	}
-	c := &stateReadCounter{Store: s.obj}
-	r := NewOver(c)
+	c := &storetest.ReadCounter{Store: raw}
+	r := store.NewOver(c)
 	day := now.Truncate(24 * time.Hour)
-	if n, err := AdmittedInWindow(r, "*", OnbodTS(day), OnbodTS(day.Add(24*time.Hour))); err != nil || n != 0 || c.rows != 0 {
-		t.Fatalf("quota read historical rows: %d %v rows=%d", n, err, c.rows)
+	if n, err := AdmittedInWindow(r, "*", store.OnbodTS(day), store.OnbodTS(day.Add(24*time.Hour))); err != nil || n != 0 || c.Rows != 0 {
+		t.Fatalf("quota read historical rows: %d %v rows=%d", n, err, c.Rows)
 	}
 	queueAdmission(t, s, "first", "*")
 	queueAdmission(t, s, "second", "*")
@@ -303,34 +305,34 @@ func TestOnboardingGateTransitionsAndQuotaKeys(t *testing.T) {
 }
 
 func TestOnboardingQuotaKeepsConcurrentApproval(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	if err := PutGate(s, "*", 1); err != nil {
 		t.Fatal(err)
 	}
 	queueAdmission(t, s, "candidate", "*")
 	queueAdmission(t, s, "other", "*")
 	work := oneGateWork(t, s, time.Now())
-	raced := NewOver(&onboardingRace{Store: s.obj, fire: func(context.Context) error { return ApproveOnboarding(s, "other") }})
+	raced := store.NewOver(&onboardingRace{Store: raw, fire: func(context.Context) error { return ApproveOnboarding(s, "other") }})
 	ids, err := AdmitGate(t.Context(), raced, work, time.Now())
-	if err != nil || len(ids) != 0 || admissionItem(t, s, "candidate").Attrs[AttrOnbStatus] != StatusQueued {
+	if err != nil || len(ids) != 0 || admissionItem(t, s, "candidate").Attrs[store.AttrOnbStatus] != store.StatusQueued {
 		t.Fatalf("quota race admitted %v: %v", ids, err)
 	}
 }
 
 func TestPairingAcknowledgementKeepsNewEdge(t *testing.T) {
-	s := openMem(t)
-	if err := s.AddMembership("sender", "user", PairingAddedBy); err != nil {
+	s, raw := storetest.OpenRaw(t)
+	if err := s.AddMembership("sender", "user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	work, err := PairingWork(t.Context(), s)
 	if err != nil || len(work) != 1 {
 		t.Fatalf("pairing: %v %v", work, err)
 	}
-	key, _ := MembershipKey("sender", "user")
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: ACLMembership, Key: key}); err != nil {
+	key, _ := store.MembershipKey("sender", "user")
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.ACLMembership, Key: key}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddMembership("sender", "user", PairingAddedBy); err != nil {
+	if err := s.AddMembership("sender", "user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	if err := AcknowledgePairing(t.Context(), s, work[0]); err != nil {
@@ -343,16 +345,16 @@ func TestPairingAcknowledgementKeepsNewEdge(t *testing.T) {
 	if err := AcknowledgePairing(t.Context(), s, fresh[0]); err != nil {
 		t.Fatal(err)
 	}
-	c := &stateReadCounter{Store: s.obj}
-	if work, err := PairingWork(t.Context(), NewOver(c)); err != nil || len(work) != 0 || c.rows != 0 {
-		t.Fatalf("acked pairing: %v %v rows=%d", work, err, c.rows)
+	c := &storetest.ReadCounter{Store: raw}
+	if work, err := PairingWork(t.Context(), store.NewOver(c)); err != nil || len(work) != 0 || c.Rows != 0 {
+		t.Fatalf("acked pairing: %v %v rows=%d", work, err, c.Rows)
 	}
 }
 
 func TestExpiredCredentialCannotBeReplayed(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	m := core.Message{ID: "expired", ChatJID: "chat", Timestamp: time.Now().Add(-time.Hour), BotMsg: true}
-	if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(time.Now().Add(-time.Minute)), "next_attempt_at": core.TS(time.Now().Add(time.Hour))}}); err != nil {
+	if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(time.Now().Add(-time.Minute)), "next_attempt_at": core.TS(time.Now().Add(time.Hour))}}); err != nil {
 		t.Fatal(err)
 	}
 	due, err := s.PendingOutbound(t.Context(), time.Now(), 10)
@@ -368,9 +370,9 @@ func TestExpiredCredentialCannotBeReplayed(t *testing.T) {
 }
 
 func TestOnboardingWorkMigrationRunsOnce(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	now := time.Now()
-	primary, err := onboardingPut(OnboardingRow{JID: "legacy", Sender: "sender", Status: StatusQueued, Gate: "*", Created: OnbodTS(now), QueuedAt: OnbodTS(now)})
+	primary, err := onboardingPut(OnboardingRow{JID: "legacy", Sender: "sender", Status: store.StatusQueued, Gate: "*", Created: store.OnbodTS(now), QueuedAt: store.OnbodTS(now)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,21 +380,21 @@ func TestOnboardingWorkMigrationRunsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{primary, gate}); err != nil || !ok {
+	if ok, err := raw.GuardedBatch(t.Context(), nil, []objstore.Write{primary, gate}); err != nil || !ok {
 		t.Fatalf("legacy: %v %v", ok, err)
 	}
 	if err := MigrateOnboardingIndexes(t.Context(), s); err != nil {
 		t.Fatal(err)
 	}
 	runGate(t, s, now, "legacy")
-	c := &stateReadCounter{Store: s.obj}
-	if err := MigrateOnboardingIndexes(t.Context(), NewOver(c)); err != nil || c.rows != 1 {
-		t.Fatalf("repeat migration %v rows=%d", err, c.rows)
+	c := &storetest.ReadCounter{Store: raw}
+	if err := MigrateOnboardingIndexes(t.Context(), store.NewOver(c)); err != nil || c.Rows != 1 {
+		t.Fatalf("repeat migration %v rows=%d", err, c.Rows)
 	}
 }
 
 func TestOnboardingGateAcknowledgementKeepsQuotaRelease(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	now := time.Now()
 	if err := PutGate(s, "*", 1); err != nil {
 		t.Fatal(err)
@@ -401,7 +403,7 @@ func TestOnboardingGateAcknowledgementKeepsQuotaRelease(t *testing.T) {
 	queueAdmission(t, s, "second", "*")
 	runGate(t, s, now, "first")
 	work := oneGateWork(t, s, now)
-	raced := NewOver(&onboardingRace{Store: s.obj, fire: func(context.Context) error { return DenyOnboarding(s, "first") }})
+	raced := store.NewOver(&onboardingRace{Store: raw, fire: func(context.Context) error { return DenyOnboarding(s, "first") }})
 	if ids, err := AdmitGate(t.Context(), raced, work, now); err != nil || len(ids) != 0 {
 		t.Fatalf("old quota pass: %v %v", ids, err)
 	}
@@ -409,21 +411,21 @@ func TestOnboardingGateAcknowledgementKeepsQuotaRelease(t *testing.T) {
 }
 
 func TestOnboardingAdmissionKeepsChangedRow(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	if err := PutGate(s, "*", 1); err != nil {
 		t.Fatal(err)
 	}
 	queueAdmission(t, s, "candidate", "*")
 	work := oneGateWork(t, s, time.Now())
-	raced := NewOver(&onboardingRace{Store: s.obj, fire: func(ctx context.Context) error {
+	raced := store.NewOver(&onboardingRace{Store: raw, fire: func(ctx context.Context) error {
 		// Change only the row, independently exercising its state guard.
-		_, err := s.Obj().GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Update, Entity: Onboarding, Key: objstore.Key{Partition: OwnerOnbod, Sort: "candidate"}, Attrs: map[string]string{AttrOnbStatus: statusRefused}}})
+		_, err := s.Obj().GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Update, Entity: store.Onboarding, Key: objstore.Key{Partition: store.OwnerOnbod, Sort: "candidate"}, Attrs: map[string]string{store.AttrOnbStatus: statusRefused}}})
 		return err
 	}})
 	if ids, err := AdmitGate(t.Context(), raced, work, time.Now()); err != nil || len(ids) != 0 {
 		t.Fatalf("changed row admitted: %v %v", ids, err)
 	}
-	if state := admissionItem(t, s, "candidate").Attrs[AttrOnbStatus]; state != statusRefused {
+	if state := admissionItem(t, s, "candidate").Attrs[store.AttrOnbStatus]; state != statusRefused {
 		t.Fatalf("operator state overwritten: %s", state)
 	}
 }
@@ -431,20 +433,20 @@ func TestOnboardingAdmissionKeepsChangedRow(t *testing.T) {
 func TestOnboardingVerdictKeepsResolvedData(t *testing.T) {
 	for _, paired := range []bool{false, true} {
 		t.Run(fmt.Sprint(paired), func(t *testing.T) {
-			s := openMem(t)
+			s := storetest.OpenMem(t)
 			if _, err := InsertOnboarding(s, "chat", "sender"); err != nil {
 				t.Fatal(err)
 			}
 			if paired {
-				setAdmission(t, s, "chat", map[string]string{AttrOnbUserSub: "original"})
+				setAdmission(t, s, "chat", map[string]string{store.AttrOnbUserSub: "original"})
 			} else {
-				setAdmission(t, s, "chat", map[string]string{AttrOnbStatus: statusRefused})
+				setAdmission(t, s, "chat", map[string]string{store.AttrOnbStatus: statusRefused})
 			}
 			if err := QueueOnboarding(s, "chat", "replacement", "*"); err != nil {
 				t.Fatal(err)
 			}
 			after := admissionItem(t, s, "chat")
-			if paired && after.Attrs[AttrOnbUserSub] != "original" || !paired && after.Attrs[AttrOnbStatus] != statusRefused {
+			if paired && after.Attrs[store.AttrOnbUserSub] != "original" || !paired && after.Attrs[store.AttrOnbStatus] != statusRefused {
 				t.Fatalf("resolved data overwritten: %v", after.Attrs)
 			}
 		})
@@ -452,7 +454,7 @@ func TestOnboardingVerdictKeepsResolvedData(t *testing.T) {
 }
 
 func TestOnboardingNoticeRetainsGenerationAndCancelsOnAdmission(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	queueAdmission(t, s, "chat", "*")
 	first, err := ReadyOnboardingNotices(t.Context(), s, time.Now().Add(time.Second))
 	if err != nil || len(first) != 1 {
@@ -474,8 +476,8 @@ func TestOnboardingNoticeRetainsGenerationAndCancelsOnAdmission(t *testing.T) {
 	if err := ApproveOnboarding(s, "chat"); err != nil {
 		t.Fatal(err)
 	}
-	c := &stateReadCounter{Store: s.obj}
-	if work, err := ReadyOnboardingNotices(t.Context(), NewOver(c), time.Now().Add(time.Hour)); err != nil || len(work) != 0 || c.rows != 0 {
-		t.Fatalf("obsolete notice: %v %v rows=%d", work, err, c.rows)
+	c := &storetest.ReadCounter{Store: raw}
+	if work, err := ReadyOnboardingNotices(t.Context(), store.NewOver(c), time.Now().Add(time.Hour)); err != nil || len(work) != 0 || c.Rows != 0 {
+		t.Fatalf("obsolete notice: %v %v rows=%d", work, err, c.Rows)
 	}
 }

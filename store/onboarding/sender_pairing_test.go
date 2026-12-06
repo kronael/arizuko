@@ -1,14 +1,16 @@
-package store
+package onboarding
 
 import (
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 	"maps"
 	"testing"
 	"time"
 )
 
 func TestOnboardingSenderPersistsAndArchives(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	const chat = "discord:dm/456"
 	const sender = "discord:user/123"
 	if _, err := InsertOnboarding(s, chat, ""); err == nil {
@@ -36,7 +38,7 @@ func TestOnboardingSenderPersistsAndArchives(t *testing.T) {
 	if err != nil || len(archive) != 1 || archive[0].Sender != sender {
 		t.Fatalf("onboarding archive = %v, %v", archive, err)
 	}
-	restored := openEntities(t)
+	restored := storetest.OpenMem(t)
 	if _, err := ImportOnboarding(t.Context(), restored, archive); err != nil {
 		t.Fatal(err)
 	}
@@ -46,21 +48,21 @@ func TestOnboardingSenderPersistsAndArchives(t *testing.T) {
 }
 
 func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
-	for _, status := range []string{StatusAwaitingMessage, StatusQueued, StatusApproved, statusRefused} {
+	for _, status := range []string{store.StatusAwaitingMessage, store.StatusQueued, store.StatusApproved, statusRefused} {
 		t.Run(status, func(t *testing.T) {
-			s := openEntities(t)
+			s := storetest.OpenMem(t)
 			row := OnboardingRow{
 				JID: "discord:dm/456", Status: status, UserSub: "github:alice", Gate: "*",
-				Created: OnbodTS(time.Now()), PromptedAt: OnbodTS(time.Now()),
-				QueuedAt: OnbodTS(time.Now()), AdmittedAt: OnbodTS(time.Now()),
+				Created: store.OnbodTS(time.Now()), PromptedAt: store.OnbodTS(time.Now()),
+				QueuedAt: store.OnbodTS(time.Now()), AdmittedAt: store.OnbodTS(time.Now()),
 			}
 			if _, err := ImportOnboarding(t.Context(), s, []OnboardingRow{row}); err != nil {
 				t.Fatal(err)
 			}
 			want := withoutIndexRevision(admissionItem(t, s, row.JID).Attrs)
-			want[AttrOnbSender] = "discord:user/123"
-			if status == StatusAwaitingMessage {
-				delete(want, AttrOnbPromptedAt)
+			want[store.AttrOnbSender] = "discord:user/123"
+			if status == store.StatusAwaitingMessage {
+				delete(want, store.AttrOnbPromptedAt)
 			}
 			if _, err := InsertOnboarding(s, row.JID, "discord:user/123"); err != nil {
 				t.Fatal(err)
@@ -76,10 +78,10 @@ func TestInsertOnboardingSenderPreservesVerdicts(t *testing.T) {
 }
 
 func TestInsertOnboardingResolvesSenderAndRearmsGreeting(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	row := OnboardingRow{
-		JID: "discord:dm/456", Status: StatusAwaitingMessage,
-		Created: OnbodTS(time.Now()), PromptedAt: OnbodTS(time.Now()),
+		JID: "discord:dm/456", Status: store.StatusAwaitingMessage,
+		Created: store.OnbodTS(time.Now()), PromptedAt: store.OnbodTS(time.Now()),
 	}
 	if _, err := ImportOnboarding(t.Context(), s, []OnboardingRow{row}); err != nil {
 		t.Fatal(err)
@@ -88,7 +90,7 @@ func TestInsertOnboardingResolvesSenderAndRearmsGreeting(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := admissionItem(t, s, row.JID).Attrs
-	if _, prompted := got[AttrOnbPromptedAt]; prompted || got[AttrOnbSender] != "discord:user/123" {
+	if _, prompted := got[store.AttrOnbPromptedAt]; prompted || got[store.AttrOnbSender] != "discord:user/123" {
 		t.Fatalf("resolved admission = %v", got)
 	}
 }

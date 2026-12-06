@@ -1,4 +1,4 @@
-package store_test
+package onboarding_test
 
 // The archive lane of the three tables whose VALUES ride the archive rather
 // than the config manifest: route_tokens' verifier, invites' ref, and the
@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // archiveStore opens a *Store over both owners' tables. The archive lane is a
@@ -42,7 +43,7 @@ func TestExportRouteTokensExcludesPairingAndImportRestoresTheVerifier(t *testing
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.IssuePairingLink(ctx, src, "telegram:user/1", "atlas"); err != nil {
+	if _, err := onboarding.IssuePairingLink(ctx, src, "telegram:user/1", "atlas"); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := src.ExportRouteTokens(ctx)
@@ -188,10 +189,10 @@ func invitesCarryNoExpiry(t *testing.T, s *store.Store) error {
 func TestExportOnboardingRoundTripsTheEmptyTimestampsAsAbsent(t *testing.T) {
 	src := archiveStore(t)
 	ctx := context.Background()
-	if _, err := store.ImportOnboarding(ctx, src, []store.OnboardingRow{{JID: "telegram:user/7", Status: "pending", Created: "2026-01-01T00:00:00Z"}, {JID: "telegram:user/8", Status: "admitted", UserSub: "user:x", Gate: "g1", Created: "2026-01-01T00:00:00Z", PromptedAt: "2026-01-02T00:00:00Z", QueuedAt: "2026-01-03T00:00:00Z", AdmittedAt: "2026-01-04T00:00:00Z"}}); err != nil {
+	if _, err := onboarding.ImportOnboarding(ctx, src, []onboarding.OnboardingRow{{JID: "telegram:user/7", Status: "pending", Created: "2026-01-01T00:00:00Z"}, {JID: "telegram:user/8", Status: "admitted", UserSub: "user:x", Gate: "g1", Created: "2026-01-01T00:00:00Z", PromptedAt: "2026-01-02T00:00:00Z", QueuedAt: "2026-01-03T00:00:00Z", AdmittedAt: "2026-01-04T00:00:00Z"}}); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := store.ExportOnboarding(ctx, src)
+	rows, err := onboarding.ExportOnboarding(ctx, src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +207,7 @@ func TestExportOnboardingRoundTripsTheEmptyTimestampsAsAbsent(t *testing.T) {
 	}
 
 	dstSt := archiveStore(t)
-	n, err := store.ImportOnboarding(ctx, dstSt, rows)
+	n, err := onboarding.ImportOnboarding(ctx, dstSt, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +228,7 @@ func TestExportOnboardingRoundTripsTheEmptyTimestampsAsAbsent(t *testing.T) {
 		t.Errorf("%d admissions carry prompted_at, want only telegram:user/8: %+v",
 			len(prompted), prompted)
 	}
-	count, err := store.CountOnboarding(ctx, dstSt)
+	count, err := onboarding.CountOnboarding(ctx, dstSt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,21 +242,21 @@ func TestExportOnboardingRoundTripsTheEmptyTimestampsAsAbsent(t *testing.T) {
 func TestImportOnboardingLeavesALiveAdmissionAlone(t *testing.T) {
 	st := archiveStore(t)
 	ctx := context.Background()
-	live := store.OnboardingRow{
+	live := onboarding.OnboardingRow{
 		JID: "telegram:user/9", Status: "admitted",
 		Created: "2026-01-01T00:00:00Z", AdmittedAt: "2026-02-01T00:00:00Z",
 	}
-	if _, err := store.ImportOnboarding(ctx, st, []store.OnboardingRow{live}); err != nil {
+	if _, err := onboarding.ImportOnboarding(ctx, st, []onboarding.OnboardingRow{live}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := store.ImportOnboarding(ctx, st, []store.OnboardingRow{{JID: "telegram:user/9", Status: "pending", Created: "2025-01-01T00:00:00Z"}})
+	n, err := onboarding.ImportOnboarding(ctx, st, []onboarding.OnboardingRow{{JID: "telegram:user/9", Status: "pending", Created: "2025-01-01T00:00:00Z"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n != 1 {
 		t.Fatalf("reported %d rows, want 1", n)
 	}
-	back, err := store.ExportOnboarding(ctx, st)
+	back, err := onboarding.ExportOnboarding(ctx, st)
 	if err != nil {
 		t.Fatal(err)
 	}

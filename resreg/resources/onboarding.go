@@ -6,7 +6,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 )
 
-// OnboardingRow mirrors the onboarding entity (store/onboarding.go): sort key
+// OnboardingRow mirrors the onboarding entity (store/onboarding/onboarding.go): sort key
 // JID, every other db:-tagged field one attribute, and the whole row. It carries no credential
 // column; the live setup link is a route_tokens row (BUGS F40).
 type OnboardingRow struct {

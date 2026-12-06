@@ -29,6 +29,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 const mainUsage = `arizuko <command> [-i|--instance name] [arguments]
@@ -741,7 +742,7 @@ func cmdGate(args []string) {
 	switch action {
 	case "list":
 		need(args, 2, 2, "arizuko gate [-i instance] list")
-		gates, err := store.ListGates(s)
+		gates, err := onboarding.ListGates(s)
 		if err != nil {
 			die("Failed: list gates: %v", err)
 		}
@@ -768,28 +769,28 @@ func cmdGate(args []string) {
 		if err != nil || limit <= 0 {
 			die("Failed: invalid limit %q", args[3])
 		}
-		if err := store.PutGate(s, spec, limit); err != nil {
+		if err := onboarding.PutGate(s, spec, limit); err != nil {
 			die("Failed: add gate: %v", err)
 		}
 		fmt.Printf("gate added: %s %d/day\n", spec, limit)
 
 	case "rm":
 		args = need(args, 3, 3, "arizuko gate [-i instance] rm <spec>")
-		if err := store.DeleteGate(s, args[2]); err != nil {
+		if err := onboarding.DeleteGate(s, args[2]); err != nil {
 			die("Failed: rm gate: %v", err)
 		}
 		fmt.Printf("gate removed: %s\n", args[2])
 
 	case "enable":
 		args = need(args, 3, 3, "arizuko gate [-i instance] enable <spec>")
-		if err := store.EnableGate(s, args[2], true); err != nil {
+		if err := onboarding.EnableGate(s, args[2], true); err != nil {
 			die("Failed: enable gate: %v", err)
 		}
 		fmt.Printf("gate enabled: %s\n", args[2])
 
 	case "disable":
 		args = need(args, 3, 3, "arizuko gate [-i instance] disable <spec>")
-		if err := store.EnableGate(s, args[2], false); err != nil {
+		if err := onboarding.EnableGate(s, args[2], false); err != nil {
 			die("Failed: disable gate: %v", err)
 		}
 		fmt.Printf("gate disabled: %s\n", args[2])

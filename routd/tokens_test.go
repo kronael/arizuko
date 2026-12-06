@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // A pairing token is not a delivery credential: routd's own resolve/list/revoke
@@ -17,7 +18,7 @@ func TestRouteTokenResolve_RejectsPairingKind(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pair, err := store.IssuePairingLink(context.Background(), db.Store, "telegram:user/1", "acme")
+	pair, err := onboarding.IssuePairingLink(context.Background(), db.Store, "telegram:user/1", "acme")
 	if err != nil {
 		t.Fatal(err)
 	}

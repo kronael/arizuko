@@ -21,7 +21,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // gateJSON is the wire shape for one gate row. enabled is a bool (the routd
@@ -98,7 +98,7 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 	st := a.st
 	switch x.Action {
 	case resreg.ActionList:
-		gates, err := store.ListGates(st)
+		gates, err := onboarding.ListGates(st)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -127,7 +127,7 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 		// "no such gate" this surface gets — declared here because it reaches the
 		// caller from the batch. Dropping it answered 200 {"ok":true} over zero
 		// rows (BUGS L268).
-		if err := store.SetGateInto(st, x.Writes, gate, int(x.Args.Int("limit_per_day")), enabled, resreg.Errorf(http.StatusNotFound, "no gate %q: send limit_per_day to open one", gate)); err != nil {
+		if err := onboarding.SetGateInto(st, x.Writes, gate, int(x.Args.Int("limit_per_day")), enabled, resreg.Errorf(http.StatusNotFound, "no gate %q: send limit_per_day to open one", gate)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		slog.Info("gate set", "gate", gate)
@@ -138,7 +138,7 @@ func (a *admin) gatesHandler(ctx context.Context, x resreg.Execution) (any, erro
 		if gate == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "gate required")
 		}
-		if err := store.DeleteGateInto(st, x.Writes, gate); err != nil {
+		if err := onboarding.DeleteGateInto(st, x.Writes, gate); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
 		slog.Info("gate deleted", "gate", gate)

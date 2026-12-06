@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // ownedDB prepares onbod's OWNED entities in a namespace of this test's own —
@@ -249,7 +250,7 @@ func TestEnablingAGateThatIsNotThereIsNotASuccess(t *testing.T) {
 			"(BUGS L268)", w.Code, strings.TrimSpace(w.Body.String()))
 	}
 
-	gates, err := store.ListGates(db)
+	gates, err := onboarding.ListGates(db)
 	if err != nil {
 		t.Fatalf("list gates: %v", err)
 	}

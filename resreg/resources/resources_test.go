@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resregtest"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/folders"
+	"github.com/kronael/arizuko/store/onboarding"
 
 	"github.com/kronael/arizuko/objstore/dynstore"
 
@@ -905,7 +906,7 @@ func TestRouteTokens_PairingExcludedFromExport(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.IssuePairingLink(context.Background(), s, "telegram:user/1", "atlas"); err != nil {
+	if _, err := onboarding.IssuePairingLink(context.Background(), s, "telegram:user/1", "atlas"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := resreg.Lookup("route_tokens").ScanAll(resreg.On(db))

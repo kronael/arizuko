@@ -6,29 +6,30 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 func TestApplyGateWakesDeferredAdmission(t *testing.T) {
 	raw := openMem(t)
 	s := store.NewOver(raw)
-	if err := store.PutGate(s, "*", 0); err != nil {
+	if err := onboarding.PutGate(s, "*", 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.InsertOnboarding(s, "chat", "sender"); err != nil {
+	if _, err := onboarding.InsertOnboarding(s, "chat", "sender"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.QueueOnboarding(s, "chat", "user", "*"); err != nil {
+	if err := onboarding.QueueOnboarding(s, "chat", "user", "*"); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	work, err := store.DueAdmissionGates(t.Context(), s, now)
+	work, err := onboarding.DueAdmissionGates(t.Context(), s, now)
 	if err != nil || len(work) != 1 {
 		t.Fatalf("initial work: %v %v", work, err)
 	}
-	if ids, err := store.AdmitGate(t.Context(), s, work[0], now); err != nil || len(ids) != 0 {
+	if ids, err := onboarding.AdmitGate(t.Context(), s, work[0], now); err != nil || len(ids) != 0 {
 		t.Fatalf("closed quota: %v %v", ids, err)
 	}
-	if work, err := store.DueAdmissionGates(t.Context(), s, now); err != nil || len(work) != 0 {
+	if work, err := onboarding.DueAdmissionGates(t.Context(), s, now); err != nil || len(work) != 0 {
 		t.Fatalf("not deferred: %v %v", work, err)
 	}
 	backend := resreg.On(raw)
@@ -37,11 +38,11 @@ func TestApplyGateWakesDeferredAdmission(t *testing.T) {
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	work, err = store.DueAdmissionGates(t.Context(), s, now)
+	work, err = onboarding.DueAdmissionGates(t.Context(), s, now)
 	if err != nil || len(work) != 1 {
 		t.Fatalf("apply failed to wake gate: %v %v", work, err)
 	}
-	if ids, err := store.AdmitGate(t.Context(), s, work[0], now); err != nil || len(ids) != 1 || ids[0] != "chat" {
+	if ids, err := onboarding.AdmitGate(t.Context(), s, work[0], now); err != nil || len(ids) != 1 || ids[0] != "chat" {
 		t.Fatalf("admission: %v %v", ids, err)
 	}
 	if _, err := resreg.Apply(t.Context(), backend, resreg.SubsystemOnbod, onbodChecksum(t, raw), false, map[string]any{
@@ -49,14 +50,14 @@ func TestApplyGateWakesDeferredAdmission(t *testing.T) {
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
-	work, err = store.DueAdmissionGates(t.Context(), s, now)
+	work, err = onboarding.DueAdmissionGates(t.Context(), s, now)
 	if err != nil || len(work) != 1 {
 		t.Fatalf("delete failed to wake gate: %v %v", work, err)
 	}
-	if _, err := store.AdmitGate(t.Context(), s, work[0], now); err != nil {
+	if _, err := onboarding.AdmitGate(t.Context(), s, work[0], now); err != nil {
 		t.Fatal(err)
 	}
-	if work, err := store.DueAdmissionGates(t.Context(), s, now); err != nil || len(work) != 0 {
+	if work, err := onboarding.DueAdmissionGates(t.Context(), s, now); err != nil || len(work) != 0 {
 		t.Fatalf("deleted gate work remains: %v %v", work, err)
 	}
 }

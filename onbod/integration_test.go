@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 func tokenFromLink(t *testing.T, body string) string {
@@ -86,7 +87,7 @@ func TestOnboardingFlow(t *testing.T) {
 	srv, inst, cfg := newOnbodServer(t)
 
 	jid := "telegram:42"
-	seedAdmission(t, inst.Ob, store.OnboardingRow{JID: jid, Status: "awaiting_message"})
+	seedAdmission(t, inst.Ob, onboarding.OnboardingRow{JID: jid, Status: "awaiting_message"})
 
 	promptUnprompted(inst.X, inst.Ob, cfg, awaitingRows(t, inst.Ob))
 
@@ -112,10 +113,10 @@ func TestOnboardingFlow(t *testing.T) {
 	if err := inst.X.CreateUserProfile(sub, sub, "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
-	if peeked, err := store.PeekPairing(st, token); err != nil || peeked != jid {
+	if peeked, err := onboarding.PeekPairing(st, token); err != nil || peeked != jid {
 		t.Fatalf("PeekPairing = (%q, %v), want (%q, nil)", peeked, err, jid)
 	}
-	if paired, err := store.RedeemPairing(st, token, sub); err != nil || paired != jid {
+	if paired, err := onboarding.RedeemPairing(st, token, sub); err != nil || paired != jid {
 		t.Fatalf("RedeemPairing = (%q, %v)", paired, err)
 	}
 	if addedBy := edgeAddedBy(t, inst.X, jid); addedBy != store.PairingAddedBy {
@@ -230,7 +231,7 @@ func TestGateRateLimit(t *testing.T) {
 
 	for i, jid := range []string{"telegram:1", "telegram:2", "telegram:3"} {
 		sub := "github:u" + string(rune('a'+i))
-		seedAdmission(t, inst.Ob, store.OnboardingRow{JID: jid, Status: "awaiting_message"})
+		seedAdmission(t, inst.Ob, onboarding.OnboardingRow{JID: jid, Status: "awaiting_message"})
 		admitJID(inst.Ob, config{}, jid, sub)
 	}
 

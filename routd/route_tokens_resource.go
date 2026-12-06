@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // list reuses resreg.ActionList so it stays read-only (no tx); the rest are
@@ -126,7 +127,7 @@ func (s *Server) routeTokensHandler(ctx context.Context, x resreg.Execution) (an
 		if err != nil {
 			return nil, err
 		}
-		raw, err := store.IssuePairingLinkInto(s.db.Store, x.Writes, sender, target)
+		raw, err := onboarding.IssuePairingLinkInto(s.db.Store, x.Writes, sender, target)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

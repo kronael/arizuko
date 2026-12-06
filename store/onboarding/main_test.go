@@ -1,0 +1,45 @@
+package onboarding
+
+import (
+	"context"
+	"testing"
+
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
+	"github.com/kronael/arizuko/store"
+)
+
+func TestMain(m *testing.M) { dyntest.Main(m) }
+
+func seedFolder(t *testing.T, s *store.Store, folder string) {
+	t.Helper()
+	if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
+		t.Fatalf("PutGroup(%q): %v", folder, err)
+	}
+}
+
+func pendingForTest(t *testing.T, s *store.Store, m core.Message) store.PendingMessage {
+	t.Helper()
+	pending, ok, err := s.PendingDelivery(t.Context(), m)
+	if err != nil || !ok {
+		t.Fatalf("pending delivery: %v %v", ok, err)
+	}
+	return pending
+}
+
+type onboardingRace struct {
+	objstore.Store
+	fire func(context.Context) error
+}
+
+func (r *onboardingRace) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	if r.fire != nil {
+		fire := r.fire
+		r.fire = nil
+		if err := fire(ctx); err != nil {
+			return false, err
+		}
+	}
+	return r.Store.GuardedBatch(ctx, checks, writes)
+}

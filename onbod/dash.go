@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/onboarding"
 )
 
 // handleDash renders the operator admission-queue page: every onboarding row
@@ -23,7 +23,7 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 	if !auth.RequireOperator(w, r, a.ks, "onbod") {
 		return
 	}
-	rows, err := store.ListOnboarding(a.st, "")
+	rows, err := onboarding.ListOnboarding(a.st, "")
 	if err != nil {
 		slog.Error("dash: list onboarding", "err", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -75,15 +75,15 @@ func actionForms(jid string) string {
 // and runed have always used RequireWrite for their dashboard writes; onbod was the
 // daemon that read the scope and skipped the origin (BUGS `L403`).
 func (a *admin) handleDashApprove(w http.ResponseWriter, r *http.Request) {
-	a.dashAction(w, r, "approve", func(jid string) error { return store.ApproveOnboarding(a.st, jid) })
+	a.dashAction(w, r, "approve", func(jid string) error { return onboarding.ApproveOnboarding(a.st, jid) })
 }
 
 func (a *admin) handleDashDeny(w http.ResponseWriter, r *http.Request) {
-	a.dashAction(w, r, "deny", func(jid string) error { return store.DenyOnboarding(a.st, jid) })
+	a.dashAction(w, r, "deny", func(jid string) error { return onboarding.DenyOnboarding(a.st, jid) })
 }
 
 func (a *admin) handleDashReprompt(w http.ResponseWriter, r *http.Request) {
-	a.dashAction(w, r, "reprompt", func(jid string) error { return store.RepromptOnboarding(a.st, jid) })
+	a.dashAction(w, r, "reprompt", func(jid string) error { return onboarding.RepromptOnboarding(a.st, jid) })
 }
 
 func (a *admin) dashAction(w http.ResponseWriter, r *http.Request, action string, write func(jid string) error) {

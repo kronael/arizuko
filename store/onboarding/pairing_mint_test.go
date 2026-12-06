@@ -1,4 +1,4 @@
-package store
+package onboarding
 
 // The pairing MINT (ROUTING.md mint, per-caller target resolver). Redemption
 // lives in pairing_test.go; this file covers the half onbod's greeting needed and
@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // pairingMint is the one pairing minter, and both shapes of caller reach it:
@@ -17,7 +19,7 @@ import (
 // of its own. If the two ever drift into separate minters, one of these stops
 // compiling.
 func TestIssuePairingLink_MintsIntoBothBatchAndSet(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 
@@ -25,7 +27,7 @@ func TestIssuePairingLink_MintsIntoBothBatchAndSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mint in a batch of its own: %v", err)
 	}
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	buffered, err := IssuePairingLinkInto(s, ws, "telegram:user/2", "acme")
 	if err != nil {
 		t.Fatalf("mint onto a write set: %v", err)
@@ -45,7 +47,7 @@ func TestIssuePairingLink_MintsIntoBothBatchAndSet(t *testing.T) {
 // The raw token is never stored — only sha256(raw). Presenting the stored value
 // must not redeem: it is a verifier, not a second bearer.
 func TestIssuePairingLink_StoresOnlyTheHash(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
 
@@ -66,14 +68,14 @@ func TestIssuePairingLink_StoresOnlyTheHash(t *testing.T) {
 // owner_folder. An empty ownerFolder must write NO owner_folder attribute,
 // which is the only null this model has, and stay redeemable.
 func TestIssuePairingLink_EmptyOwnerFolderStoresNull(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	raw, err := IssuePairingLink(context.Background(), s, "telegram:user/1", "")
 	if err != nil {
 		t.Fatalf("mint with no owner folder: %v", err)
 	}
-	if owner, ok := onlyRouteTokenItem(t, s).Attrs[AttrTokOwnerFolder]; ok {
+	if owner, ok := onlyRouteTokenItem(t, s).Attrs[store.AttrTokOwnerFolder]; ok {
 		t.Errorf("owner_folder = %q, want the attribute absent", owner)
 	}
 	if jid, err := PeekPairing(s, raw); err != nil || jid != "telegram:user/1" {
@@ -87,7 +89,7 @@ func TestIssuePairingLink_EmptyOwnerFolderStoresNull(t *testing.T) {
 // A NULL owner_folder stays invisible to the delivery surfaces, exactly like an
 // owned pairing row. Nothing may treat it as a folder-less delivery token.
 func TestIssuePairingLink_NullOwnerStaysHiddenFromDelivery(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	raw, err := IssuePairingLink(context.Background(), s, "telegram:user/1", "")
@@ -105,7 +107,7 @@ func TestIssuePairingLink_NullOwnerStaysHiddenFromDelivery(t *testing.T) {
 // jid is the one thing a pairing cannot be minted without: the token names the
 // identity it binds, and a blank one would bind nothing.
 func TestIssuePairingLink_RejectsEmptyJID(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	// Seeded so the owner folder is a real group and the only thing left to
 	// reject is the jid.
@@ -125,10 +127,10 @@ func TestIssuePairingLink_RejectsEmptyJID(t *testing.T) {
 
 // onlyRouteTokenItem is the one credential the store holds, for the two
 // assertions that read what is AT REST rather than what a reader hands back.
-func onlyRouteTokenItem(t *testing.T, s *Store) objstore.Item {
+func onlyRouteTokenItem(t *testing.T, s *store.Store) objstore.Item {
 	t.Helper()
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: RouteTokens, Partition: OwnerRoutd,
+		Entity: store.RouteTokens, Partition: store.OwnerRoutd,
 	})
 	if err != nil {
 		t.Fatal(err)
