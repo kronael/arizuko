@@ -13,6 +13,171 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1004 — root runed follows symlinks a turn plants in its own home: a turn reads the instance `.env` and binds another tenant's tree (2026-12-06, open — critical)
+
+Isolation review 2026-12-06 (Fable, checked by Opus against v0.75.42). runed
+runs as `0:0` with the data dir mounted read-write (`compose/compose.go:1170`,
+`:1185`) and opens group-relative paths by string:
+`runed/render.go:190-191`, `:199` (`os.ReadFile` of `PERSONA.md`, `SYSTEM.md`),
+`runed/settings.go:25`, `:111-121` (`settings.json` read and rewrite),
+`runed/vmtree.go:254` (`unix.Mount(e.Host, ...)` bind), `runed/mounts.go:134-139`
+(share source `groups/<world>/share` sits in the world's own home),
+`container/runner.go:192-193` (`.gateway-caps` written as root every turn).
+
+- **Input:** `ln -sf /srv/app/home/.env ~/SYSTEM.md` gives the next turn the
+  platform `.env` as its system prompt. In top-level `corp`:
+  `mv ~/share ~/s; ln -s ../victim ~/share` binds the victim's home read-write.
+  `ln -s <victim file> ~/.gateway-caps` makes root overwrite it. A FIFO at
+  `SYSTEM.md` hangs runed.
+- **Fix:** open group-relative files through `os.OpenRoot`, regular files only,
+  size cap (`ipc/ipc.go:2321` does this); bind mount sources resolved with no
+  symlinks (`openat2 RESOLVE_BENEATH|RESOLVE_NO_SYMLINKS`, bind via
+  `/proc/self/fd/N`). Same class, unchecked: `routd/enrich.go:105-136`,
+  `ipc/ipc.go:1372`, `:1451` → `chanreg/httpchan.go:169`.
+- **Status:** open — fix in progress
+
+## L1005 — a route's `match` is never bound to the caller: folder b routes folder a's chat to itself (2026-12-06, open — signed off 2026-12-06)
+
+`routd/routes_resource.go:150` contains only `route.Target`; `store/routes.go:557`
+refuses only `web:` matches; `routd/reads.go:50-66` `JIDRoutableToFolder` admits
+any folder a matching route names, at `routd/server.go:374`, `ipc/ipc.go:941`,
+`routd/mcp.go:543`. `register_group` writes a seq-0 route for any jid
+(`routd/groups_resource.go:178`).
+
+- **Input:** from `b`, add `{"seq":-1,"match":"room=<a's room>","target":"b"}`,
+  then `GET /v1/messages/inspect?jid=<a's chat>`, send to it, or take its inbound.
+- **Fix (owner, 2026-12-06: "Yes, refuse"):** a folder-bound route add/set or
+  `register_group` whose match covers a chat that resolves outside the caller's
+  subtree is refused; operator (`**`) callers unchanged.
+- **Status:** open — signed off
+
+## L1006 — `/auth/forward` echoes client `X-User-*` headers with proxyd's transit bearer (2026-12-06, open)
+
+`proxyd/main.go:297` mounts it outside `route()`, so `stripClientHeaders`
+(`:430`) never runs. On an `optional` route `attachTransit`
+(`proxyd/main.go:816-826`) clones the forged headers and adds the bearer;
+`forward_auth.go:39-43` copies `auth.TransitHeaders` to the response. Behind the
+generated Caddyfile (`proxycfg/caddy.go:93-97` `copy_headers`) an anonymous
+`/chat/<token>` poster picks its own `X-User-Sub` (inferred end to end).
+
+- **Fix:** `stripClientHeaders` first in `handleForwardAuth`; answer only
+  `TRUSTED_PROXIES` peers.
+- **Status:** open
+
+## L1007 — `POST /v1/messages` ignores the bearer's folder claim and takes any sender (2026-12-06, open)
+
+`routd/server.go:384` discards the folder; the adapter checks (`:436`, `:451`)
+run only with a registry entry. A folder bearer with `messages:write` is the
+documented CLI path (`cmd/arizuko/token.go:118-138`).
+
+- **Input:** `{"chat_jid":"web:a","sender":"<operator sub>","content":"/root ..."}`
+  starts a turn in tenant `a`; the forged sender passes `denyNonOperator`
+  (`routd/steer.go:297`).
+- **Fix:** with a folder claim, require `ownsJID(folder, chat_jid)` and
+  `sender == sub`.
+- **Status:** open
+
+## L1008 — `engage` claims any chat with no live engagement window (2026-12-06, open)
+
+`ipc/ipc.go:1753-1755`: `action == "engage" && currentOwner == ""` returns nil.
+The engaged folder then overrides routing (`routd/loop.go:649`, `:659`, unchecked).
+
+- **Fix:** require `JIDRoutedToFolder`, as `disengage` does.
+- **Status:** open
+
+## L1009 — `web_routes` lets one folder open, gate or redirect paths inside another folder's `/pub` slot (2026-12-06, open — signed off 2026-12-06)
+
+`routd/web_routes_resource.go:86-103` runs the shadow check only for `redirect`
+and the first-claim check on the exact prefix only; `proxyd/main.go:137-148`
+takes the longest prefix whoever owns it (`:470-485`).
+
+- **Input from `b`:** `{"path":"/pub/a/private/r","access":"public"}` serves
+  `a`'s gated files without login; `{"path":"/pub/a/","access":"deny"}` takes
+  `a`'s site down.
+- **Fix (owner, 2026-12-06: "Yes, refuse"):** refuse any access value when the
+  path is inside, or a prefix of, a slot of a group outside the caller's
+  subtree; operators unchanged.
+- **Status:** open — signed off
+
+## L1010 — an allow-all egress turn reaches every compose-internal service (2026-12-06, open)
+
+`runed/vmnet.go:232-245` never passes `--deny-private`
+(`egress/cmd/egress/main.go:37`); `egress/address.go:36-49` blocks only
+loopback, link-local, multicast, unspecified and IMDS.
+
+- **Input:** `CONNECT routd:8080`, `CONNECT 10.97.0.2:8080`, the store database.
+- **Fix:** pass `--deny-private` whenever `allowAll` is set.
+- **Status:** open
+
+## L1011 — one stray vsock connect fails another turn's boot (2026-12-06, open)
+
+`runed/qemu.go:398-411` accepts once on a `VMADDR_CID_ANY` listener; a peer with
+the wrong CID calls `fail`. The vsock port space is host-wide, so this crosses
+instances.
+
+- **Fix:** close the wrong peer and keep accepting until the boot deadline, as
+  `runed/vmctl.go:276-285` does.
+- **Status:** open
+
+## L1012 — a `shell:env` grant resolves the trigger user's own secret into the folder shell (2026-12-06, open)
+
+`routd/sibling_db.go:63` calls `FolderSecretsResolvedForUser(folder, userSub)`
+and the user row wins, against spec 5/33 §"Where the axis deliberately does NOT
+reach". With L431's forged sender this crosses users.
+
+- **Fix:** read `FolderSecretsResolved(folder)`.
+- **Status:** open
+
+## L1013 — `GET /v1/principals` lists every sub to a folder-bound token (2026-12-06, open)
+
+`routd/dash_reads_http.go:115` has no folder test; its siblings refuse
+folder-bound tokens at `:28`, `:57`, `:87`. It supplies the operator sub L1007
+and L431 need.
+
+- **Fix:** the same `folder != ""` refusal.
+- **Status:** open
+
+## L1014 — a pending-action verdict trusts the `reviewer` argument and ignores the caller's folder (2026-12-06, open — low)
+
+`routd/pending_actions_http.go:90-93`; reachable by a folder bearer issued with
+`pending_actions:write`.
+
+- **Fix:** reviewer is the caller's `sub`; the held row must sit in the caller's
+  folder subtree.
+- **Status:** open
+
+## L1015 — a folder named `root` gets routing authority from its name (2026-12-06, open)
+
+`router/router.go:191-193`: a source whose first segment is `root` may target
+any folder. Whether onbod admits the name (`onbod/main.go:567`) is unchecked.
+
+- **Fix:** delete the branch and reserve `root` as a folder name.
+- **Status:** open
+
+## 📋 RECORD L1016 — a parent folder holds its children's homes read-write, by design (2026-12-06)
+
+The child's dir sits inside the parent's home (`groupfolder/folder.go:206-211`,
+`runed/mounts.go:59`), so a parent turn can edit a child's `settings.json` and
+`SYSTEM.md`. Owner, 2026-12-06: "Intended, record it" — a parent owns its
+subtree (5/33 path model). `SECURITY.md` states it. Separate defect:
+`IsValidFolder` accepts a `.` segment (`groupfolder/folder.go:79`) — fixed with
+L1015's folder-name change.
+
+## L1017 — isolation review leads not yet measured (2026-12-06, open — needs measurement)
+
+From the same review, INFERRED only:
+- virtiofsd runs `--sandbox=none` (`runed/qemu.go:192`); whether a raw FUSE `..`
+  leaves the share is unmeasured.
+- The CID window and port window are two knobs (`runed/qemuhost.go:121-124`);
+  moving one alone may deliver another instance's turn frame.
+- Two instances are separated only by the ExtendDB account; the policy ARN
+  wildcards the account (`cmd/arizuko/store.go:124`).
+- A guest can replace the operator's Codex `auth.json` (`runed/mounts.go:359-397`).
+- A route token reads history (`webd/route_token.go:113-134`), against
+  `SECURITY.md:150` "append only"; `inspect_identity` resolves any sub
+  (`ipc/inspect.go:107-121`); `GET /v1/web_routes/owner` is L1002 item 2.
+- **Status:** open — each needs a measurement before a fix
+
 ## L1003 — minimization round 4: six cuts that change a recorded field, live files, an audit row or the auth vocabulary wait for sign-off (2026-12-05, open — needs sign-off)
 
 Each item is a second mechanism or a reader-less value. Each changes what an
@@ -931,6 +1096,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1004`, `L1005`, `L1006`, `L1007`, `L1008`, `L1009`, `L1010`, `L1011`, `L1012`, `L1013`, `L1014`, `L1015` — isolation review 2026-12-06: twelve cross-tenant or cross-folder gaps (L1004 critical: runed follows agent symlinks); fixes in progress, L1005 and L1009 signed off.
+- `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
 - `L1001` — four minimization cuts (about 400 production lines) that change a test seam, a REST path or an operator setting; one decision per line.
@@ -4013,7 +4180,7 @@ while the set of chats widens to unrouted ones.
 - **Default if nothing is decided:** the shape stands as shipped.
 - **Status:** open — needs a decision; no test — design
 
-## L431 — `inject_message` lets an agent write a `/approve` as any sender, so a folder holding that grant can answer its own held call (2026-10-16, open — needs sign-off)
+## L431 — `inject_message` lets an agent write a `/approve` as any sender, so a folder holding that grant can answer its own held call (2026-10-16, open — signed off 2026-12-06)
 
 `ipc/ipc.go:1918` takes `sender` from the agent and `routd/mcp.go:113-116`
 stores the row with it. A row `Sender: telegram:user/<admin>`, content
@@ -4024,6 +4191,15 @@ Measured on an overlay test by the review sub: `status="approved"
 reviewed_by="telegram:user/operator"`. The same sender field authorizes
 `/root`, `/gate` and `/invite`. No default grant carries `inject_message`
 (`store/seed.go` seeds none); the grant is the only control. Predates the range.
+
+**2026-12-06 isolation review:** the premise "no default grant" is wrong.
+`store/acl.go:179` `WorldGrantRows` gives `folder:<world>` `mcp:*` on
+`<world>/**`, which covers `inject_message`, and `ipc/ipc.go:1987-1990` checks
+only the caller's own folder. The forged sender also becomes the turn's
+`user_sub` (`routd/dispatch.go:849-854`), which picks the user-scoped model
+credentials (`routd/sibling_db.go:31-46`) and `shell:env` secrets (L1012).
+Owner decision 2026-12-06: option (b) — `inject_message` always uses the
+calling turn's own sender; the `sender` argument goes.
 
 - **Severity:** high where the grant is held, none where it is not — a
   hold is the gate that stops an agent acting alone, and this reopens it
