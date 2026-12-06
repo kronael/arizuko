@@ -141,6 +141,7 @@ Line counts are production lines.
    never reaches it; only tests pass `nil`. Cut: the branches go and the tests
    carry a key set. About 15 lines; most `onbod/*_test.go` fixtures change.
 
+**Done 2026-12-06:** items 1 and 2 (owner sign-off 2026-12-06), `510af7a16ee3d12aad4f01f5964b90e9b35655d2`. Item 3 waits.
 **Measured:** `git grep` of each path and symbol over the repository,
 `deadcode ./...`, and a read of each handler on
 `fc4dd54810f5b6d3f344bcbeed8e57f4a1a85c96`.
@@ -180,6 +181,7 @@ operator setting, so none was built. Line counts are production lines.
    lines and seven rows of `reference/env.html`. An instance `.env` can set
    them; those files were not read.
 
+**Done 2026-12-06:** item 2 (owner sign-off 2026-12-06), `9119853ff372a307aea02528153c659943b9137d`: `routd/turn` `Channels` answers the channel for a JID. Items 1, 3 and 4 wait.
 **Measured:** go/packages use counts with test files split out, and gopls
 references on `6145af0b4f6f6a3bd470494ff492ae7c3a61baca`; each premise
 re-read in the code.
@@ -998,8 +1000,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
-- `L1002` — three minimization cuts (about 120 production lines): two REST paths no code calls and onbod's test-only open mode; one decision per line.
-- `L1001` — four minimization cuts (about 400 production lines) that change a test seam, a REST path or an operator setting; one decision per line.
+- `L1002` — onbod's test-only open mode (about 15 production lines); items 1 and 2 shipped.
+- `L1001` — three minimization cuts (about 220 production lines): ipc's callback structs, runed's plain sessions path, seven runed host settings; item 2 shipped.
 - `L1000` — six minimization cuts (about 400 production lines) that change a surface, a contract or a cross-daemon flow; one decision per line.
 - `L988` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
