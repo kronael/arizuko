@@ -57,7 +57,7 @@ OWNER/REPO` opens one simplify, speed or tests pull request with its
 ### Fixed
 
 - **Isolation review fixes.** A route's match and `register_group` bind to the
-  caller (L1005); proxyd strips client identity headers on `/auth/forward`
+  caller, and a `hook:<folder>/…` chat counts as that folder's (L1005, L1025); proxyd strips client identity headers on `/auth/forward`
   (L1006); a folder bearer's `POST /v1/messages`, a pending-action verdict and
   `GET /v1/principals` bind to the caller (L1007, L1013, L1014); `engage`
   needs a route to the caller's folder (L1008); web routes refuse a foreign
