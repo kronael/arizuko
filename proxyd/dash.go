@@ -100,7 +100,7 @@ func (s *server) writeRoute(ctx context.Context, rt store.ProxydRoute) error {
 }
 
 func (s *server) deleteRoute(ctx context.Context, path string) (bool, error) {
-	return s.stRoutd.DeleteProxydRoute(ctx, path)
+	return store.DeleteProxydRoute(ctx, s.stRoutd, path)
 }
 
 func proxydRouteTable(routes []store.ProxydRoute) string {

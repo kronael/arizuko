@@ -291,7 +291,7 @@ func TestRoutesResource_Durable(t *testing.T) {
 		t.Fatalf("create = %d", w.Code)
 	}
 	// simulate restart: rehydrate from db
-	stored, err := st.AllProxydRoutes()
+	stored, err := store.AllProxydRoutes(st)
 	if err != nil || len(stored) != 1 || stored[0].Path != "/api/" {
 		t.Fatalf("stored = %+v err=%v", stored, err)
 	}
@@ -360,7 +360,7 @@ func TestRoutesResource_CreateClaimsTheRouteForTheOperator(t *testing.T) {
 	if w.Code != http.StatusCreated {
 		t.Fatalf("POST = %d body=%s", w.Code, w.Body.String())
 	}
-	all, err := st.AllProxydRoutes()
+	all, err := store.AllProxydRoutes(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,16 +369,14 @@ func TestRoutesResource_CreateClaimsTheRouteForTheOperator(t *testing.T) {
 	}
 
 	// And a generate over the same path must not take it back.
-	written, kept, err := st.SyncProxydRoutes([]store.ProxydRoute{
-		{Path: "/my/", Backend: "http://arizuko:8080", Auth: "public"},
-	})
+	written, kept, err := store.SyncProxydRoutes(st, []store.ProxydRoute{{Path: "/my/", Backend: "http://arizuko:8080", Auth: "public"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if written != 0 || kept != 1 {
 		t.Fatalf("sync written=%d kept=%d, want 0/1", written, kept)
 	}
-	all, _ = st.AllProxydRoutes()
+	all, _ = store.AllProxydRoutes(st)
 	if all[0].Backend != "http://mine:8080" {
 		t.Errorf("route = %+v, want the operator's backend kept", all[0])
 	}
@@ -390,9 +388,7 @@ func TestRoutesResource_CreateClaimsTheRouteForTheOperator(t *testing.T) {
 // disappears is the failure class L45 is about.
 func TestRoutesResource_UpdateRefusedOnArizukoOwnedRoute(t *testing.T) {
 	mux, _, st := testResourceMux(t, nil)
-	if _, _, err := st.SyncProxydRoutes([]store.ProxydRoute{
-		{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"},
-	}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -405,7 +401,7 @@ func TestRoutesResource_UpdateRefusedOnArizukoOwnedRoute(t *testing.T) {
 	if !strings.Contains(w.Body.String(), "DELETE") {
 		t.Errorf("409 body must name the way to take the path over; got %s", w.Body.String())
 	}
-	all, _ := st.AllProxydRoutes()
+	all, _ := store.AllProxydRoutes(st)
 	if all[0].Backend != "http://dashd:8080" {
 		t.Errorf("route = %+v, want unchanged", all[0])
 	}
@@ -419,7 +415,7 @@ func TestRoutesResource_UpdateRefusedOnArizukoOwnedRoute(t *testing.T) {
 	}); w.Code != http.StatusCreated {
 		t.Fatalf("POST = %d body=%s", w.Code, w.Body.String())
 	}
-	all, _ = st.AllProxydRoutes()
+	all, _ = store.AllProxydRoutes(st)
 	if all[0].Owner != store.RouteOwnerOperator || all[0].Backend != "http://mine:8080" {
 		t.Errorf("route = %+v, want the operator's own row", all[0])
 	}

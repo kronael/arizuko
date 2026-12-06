@@ -29,6 +29,17 @@ type sourceReader interface {
 	ListGitHubSources(string) ([]store.GitHubSource, error)
 }
 
+// storeSources answers sourceReader and secretSource from routd's store.
+type storeSources struct{ st *store.Store }
+
+func (a storeSources) ListGitHubSources(ownerFolder string) ([]store.GitHubSource, error) {
+	return store.ListGitHubSources(a.st, ownerFolder)
+}
+
+func (a storeSources) GitHubSourceSecret(key string) (string, bool, error) {
+	return store.GitHubSourceSecret(a.st, key)
+}
+
 type bot struct {
 	chanlib.NoSocial
 	chanlib.NoVoiceSender

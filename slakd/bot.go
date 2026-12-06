@@ -46,6 +46,13 @@ type paneStore interface {
 	PaneInChannel(channelID string) (store.PaneSession, bool)
 }
 
+// storePanes answers paneStore from routd's store.
+type storePanes struct{ st *store.Store }
+
+func (a storePanes) PaneInChannel(channelID string) (store.PaneSession, bool) {
+	return store.PaneInChannel(a.st, channelID)
+}
+
 type bot struct {
 	chanlib.NoVoiceSender
 

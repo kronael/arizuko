@@ -95,18 +95,18 @@ func TestGDriveFile_AddListRemove(t *testing.T) {
 	seedFolder(t, s, "eng/docs")
 
 	f := GDriveFile{FileID: "fileA", OwnerFolder: "eng", TargetFolder: "eng/docs"}
-	if err := s.AddGDriveFile(f); err != nil {
+	if err := AddGDriveFile(s, f); err != nil {
 		t.Fatal(err)
 	}
-	list, err := s.ListGDriveFiles("eng")
+	list, err := ListGDriveFiles(s, "eng")
 	if err != nil || len(list) != 1 || list[0].FileID != "fileA" ||
 		list[0].OwnerFolder != "eng" || list[0].TargetFolder != "eng/docs" || list[0].CreatedAt.IsZero() {
 		t.Fatalf("list = %+v, %v", list, err)
 	}
-	if all, _ := s.ListGDriveFiles(""); len(all) != 1 {
+	if all, _ := ListGDriveFiles(s, ""); len(all) != 1 {
 		t.Fatalf("list all = %+v", all)
 	}
-	if other, _ := s.ListGDriveFiles("other"); len(other) != 0 {
+	if other, _ := ListGDriveFiles(s, "other"); len(other) != 0 {
 		t.Fatalf("list other = %+v", other)
 	}
 	routes := s.AllRoutes()
@@ -119,29 +119,29 @@ func TestGDriveFile_AddListRemove(t *testing.T) {
 			t.Errorf("route target %q is not the binding's target folder", r.Target)
 		}
 	}
-	if err := s.AddGDriveFile(f); !errors.Is(err, ErrGDriveFileExists) {
+	if err := AddGDriveFile(s, f); !errors.Is(err, ErrGDriveFileExists) {
 		t.Fatalf("duplicate bind err = %v", err)
 	}
 	if left := s.AllRoutes(); len(left) != 4 {
 		t.Fatalf("a refused bind changed the routes: %+v", left)
 	}
-	if hit, err := s.RemoveGDriveFile("fileA", "other"); hit || err != nil {
+	if hit, err := RemoveGDriveFile(s, "fileA", "other"); hit || err != nil {
 		t.Fatalf("cross-folder revoke = %v, %v", hit, err)
 	}
 	if left := s.AllRoutes(); len(left) != 4 {
 		t.Fatalf("a cross-folder revoke removed routes: %+v", left)
 	}
-	if hit, err := s.RemoveGDriveFile("nobody", "eng"); hit || err != nil {
+	if hit, err := RemoveGDriveFile(s, "nobody", "eng"); hit || err != nil {
 		t.Fatalf("unknown revoke = %v, %v", hit, err)
 	}
-	hit, err := s.RemoveGDriveFile("fileA", "eng")
+	hit, err := RemoveGDriveFile(s, "fileA", "eng")
 	if err != nil || !hit {
 		t.Fatalf("revoke = %v, %v", hit, err)
 	}
 	if left := s.AllRoutes(); len(left) != 0 {
 		t.Fatalf("routes left after revoke: %+v", left)
 	}
-	if left, _ := s.ListGDriveFiles(""); len(left) != 0 {
+	if left, _ := ListGDriveFiles(s, ""); len(left) != 0 {
 		t.Fatalf("file left after revoke: %+v", left)
 	}
 }
@@ -151,11 +151,11 @@ func TestGDriveFile_RevokeKeepsAnotherFilesRoutes(t *testing.T) {
 	defer s.Close()
 	seedFolder(t, s, "eng")
 	for _, id := range []string{"fileA", "fileB"} {
-		if err := s.AddGDriveFile(GDriveFile{FileID: id, OwnerFolder: "eng", TargetFolder: "eng"}); err != nil {
+		if err := AddGDriveFile(s, GDriveFile{FileID: id, OwnerFolder: "eng", TargetFolder: "eng"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if hit, err := s.RemoveGDriveFile("fileA", "eng"); err != nil || !hit {
+	if hit, err := RemoveGDriveFile(s, "fileA", "eng"); err != nil || !hit {
 		t.Fatalf("revoke = %v, %v", hit, err)
 	}
 	routes := s.AllRoutes()
@@ -177,11 +177,11 @@ func TestGDriveFile_AddRefusesWhatCannotRender(t *testing.T) {
 		{FileID: "abc", OwnerFolder: "", TargetFolder: "eng"},
 		{FileID: "abc", OwnerFolder: "eng", TargetFolder: ""},
 	} {
-		if err := s.AddGDriveFile(f); err == nil {
+		if err := AddGDriveFile(s, f); err == nil {
 			t.Errorf("AddGDriveFile(%+v) accepted", f)
 		}
 	}
-	if all, _ := s.ListGDriveFiles(""); len(all) != 0 {
+	if all, _ := ListGDriveFiles(s, ""); len(all) != 0 {
 		t.Fatalf("a refused bind left a file: %+v", all)
 	}
 	if routes := s.AllRoutes(); len(routes) != 0 {

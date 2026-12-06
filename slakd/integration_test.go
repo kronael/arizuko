@@ -338,9 +338,9 @@ func newRouterMock(t *testing.T, st *store.Store) *routerMock {
 		var err error
 		switch b.Op {
 		case "open":
-			err = r.st.OpenPane(b.TeamID, b.UserID, b.ThreadTS, b.Channel)
+			err = store.OpenPane(r.st, b.TeamID, b.UserID, b.ThreadTS, b.Channel)
 		case "context":
-			err = r.st.SetPaneContext(b.TeamID, b.UserID, b.ThreadTS, b.JID)
+			err = store.SetPaneContext(r.st, b.TeamID, b.UserID, b.ThreadTS, b.JID)
 		}
 		if err != nil {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
@@ -375,7 +375,7 @@ func setupBotOn(t *testing.T, mock *slackMock, st *chanstore.Store) (*bot, *rout
 		CacheTTL:      time.Minute,
 	}
 	b := newBotWithBase(cfg, mock.srv.URL+"/api")
-	b.store = routdStore
+	b.store = storePanes{routdStore}
 	rc := chanlib.NewRouterClient(rm.Srv.URL)
 	// Side calls to routd (/v1/pane, /v1/messages) present the adapter's
 	// service:<adapter> token. "tok" stands in for that ES256 JWT here.
@@ -1293,7 +1293,7 @@ func TestAssistantThreadContextChanged(t *testing.T) {
 	b, rm := setupBot(t, mock)
 
 	// Seed a pane row directly in the shared store (pane writes go via HTTP).
-	if err := rm.st.OpenPane("T012", "U99", "1700.001", "D0XY"); err != nil {
+	if err := store.OpenPane(rm.st, "T012", "U99", "1700.001", "D0XY"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1366,7 +1366,7 @@ func TestSend_PaneStagedPromptsFire(t *testing.T) {
 	b, rm := setupBot(t, mock)
 
 	// Seed pane row + stage prompts.
-	if err := rm.st.OpenPane("T012", "U99", "1700.001", "D0XY"); err != nil {
+	if err := store.OpenPane(rm.st, "T012", "U99", "1700.001", "D0XY"); err != nil {
 		t.Fatal(err)
 	}
 	b.setPanePending("T012", "U99", "1700.001",

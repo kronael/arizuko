@@ -49,7 +49,7 @@ func instanceRoutes(t *testing.T, dataDir string) map[string]store.ProxydRoute {
 		t.Fatal(err)
 	}
 	defer rdb.Close()
-	all, err := store.NewOver(rdb.Obj()).AllProxydRoutes()
+	all, err := store.AllProxydRoutes(store.NewOver(rdb.Obj()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,10 +119,7 @@ func TestGenerateKeepsOperatorRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := store.NewOver(rdb.Obj())
-	if _, _, err := st.SyncProxydRoutes([]store.ProxydRoute{
-		{Path: "/arizuko", RedirectTo: "/pub/arizuko/", Auth: "public", Owner: store.RouteOwnerOperator},
-		{Path: "/panel/", Backend: "http://my-panel:8080", Auth: "user", Owner: store.RouteOwnerOperator},
-	}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{{Path: "/arizuko", RedirectTo: "/pub/arizuko/", Auth: "public", Owner: store.RouteOwnerOperator}, {Path: "/panel/", Backend: "http://my-panel:8080", Auth: "user", Owner: store.RouteOwnerOperator}}); err != nil {
 		t.Fatal(err)
 	}
 	rdb.Close()
@@ -158,10 +155,7 @@ func TestGenerateRewritesChangedArizukoRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The row an older release left behind: same path, stale backend and auth.
-	if _, _, err := store.NewOver(rdb.Obj()).SyncProxydRoutes([]store.ProxydRoute{{
-		Path: "/chat/", Backend: "http://old-webd:8080", Auth: "user",
-		Owner: store.RouteOwnerArizuko,
-	}}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(store.NewOver(rdb.Obj()), []store.ProxydRoute{{Path: "/chat/", Backend: "http://old-webd:8080", Auth: "user", Owner: store.RouteOwnerArizuko}}); err != nil {
 		t.Fatal(err)
 	}
 	rdb.Close()

@@ -100,7 +100,7 @@ func (s *Store) putSecret(ctx context.Context, scope SecretScope, scopeID, key s
 
 // sealedAttrs is what a pasted secret owns: the blob and the instant it landed.
 func (s *Store) sealedAttrs(value string) (map[string]string, error) {
-	stored, err := s.storeValue(value)
+	stored, err := s.StoreValue(value)
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +275,7 @@ func (s *Store) GetSecret(scope SecretScope, scopeID, key string) (Secret, error
 	if len(items) == 0 {
 		return Secret{}, ErrSecretNotFound
 	}
-	value, err := s.open(items[0].Attrs[attrSecValue])
+	value, err := s.Open(items[0].Attrs[attrSecValue])
 	if err != nil {
 		return Secret{}, err
 	}
@@ -301,7 +301,7 @@ func (s *Store) ListSecrets(scope SecretScope, scopeID string) ([]Secret, error)
 		if err != nil {
 			return nil, err
 		}
-		value, err := s.open(it.Attrs[attrSecValue])
+		value, err := s.Open(it.Attrs[attrSecValue])
 		if err != nil {
 			return nil, err
 		}
@@ -371,7 +371,7 @@ func (s *Store) plaintextSecrets(ctx context.Context) ([]objstore.Item, error) {
 	}
 	out := make([]objstore.Item, 0, len(items))
 	for _, it := range items {
-		if !strings.HasPrefix(it.Attrs[attrSecValue], secretV2Prefix) {
+		if !strings.HasPrefix(it.Attrs[attrSecValue], SecretV2Prefix) {
 			out = append(out, it)
 		}
 	}
@@ -461,7 +461,7 @@ func (s *Store) ExportSecretRows(ctx context.Context) ([]ArchiveSecretRow, error
 // archive's own created_at is kept.
 func (s *Store) ValidateAndImportSecrets(ctx context.Context, rows []ArchiveSecretRow) (int, error) {
 	for _, r := range rows {
-		if _, err := s.open(r.Value); err != nil {
+		if _, err := s.Open(r.Value); err != nil {
 			return 0, fmt.Errorf("secret %s/%s/%s: %w", r.ScopeKind, r.ScopeID, r.Key, err)
 		}
 	}
@@ -512,7 +512,7 @@ func (s *Store) FolderSecretsResolved(folder string) (map[string]string, error) 
 			if _, seen := out[key]; seen {
 				continue
 			}
-			plain, err := s.open(it.Attrs[attrSecValue])
+			plain, err := s.Open(it.Attrs[attrSecValue])
 			if err != nil {
 				return nil, err
 			}
@@ -548,7 +548,7 @@ func (s *Store) FolderSecretsResolvedForUser(folder, userSub string) (map[string
 		if err != nil {
 			return nil, nil, err
 		}
-		plain, err := s.open(it.Attrs[attrSecValue])
+		plain, err := s.Open(it.Attrs[attrSecValue])
 		if err != nil {
 			return nil, nil, err
 		}

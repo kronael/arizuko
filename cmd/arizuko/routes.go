@@ -43,7 +43,7 @@ func syncProxydRoutes(dataDir string, routes []compose.ProxydRoute) {
 			Owner:           r.Owner,
 		})
 	}
-	written, kept, err := st.SyncProxydRoutes(rows)
+	written, kept, err := store.SyncProxydRoutes(st, rows)
 	if err != nil {
 		die("Failed: write proxyd routes: %v", err)
 	}
@@ -69,7 +69,7 @@ func cmdProxyConfig(args []string) {
 	mustInstanceDir(fs.Arg(0))
 	st := mustOpen(store.OwnerRoutd)
 	defer func() { _ = st.Close() }()
-	rows, err := st.AllProxydRoutes()
+	rows, err := store.AllProxydRoutes(st)
 	if err != nil {
 		die("Failed: read proxyd_routes: %v", err)
 	}

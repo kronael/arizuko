@@ -46,7 +46,7 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 	st := s.db.Store
 	switch x.Action {
 	case resreg.ActionList:
-		rows, err := st.ListGDriveFiles(folder)
+		rows, err := store.ListGDriveFiles(st, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -76,7 +76,7 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 		}
 		taken := resreg.Errorf(http.StatusConflict, "%v: %s", store.ErrGDriveFileExists, fileID)
 		bound := store.GDriveFile{FileID: fileID, OwnerFolder: folder, TargetFolder: target, CreatedAt: time.Now()}
-		if err := st.AddGDriveFileInto(ctx, x.Writes, bound, taken); err != nil {
+		if err := store.AddGDriveFileInto(ctx, st, x.Writes, bound, taken); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		slog.Info("register_gdrive_file", "folder", folder, "target", target, "file_id", fileID)
@@ -87,7 +87,7 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 		if err := store.CheckGDriveFileID(fileID); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		deleted, err := st.RemoveGDriveFileInto(ctx, x.Writes, fileID, folder)
+		deleted, err := store.RemoveGDriveFileInto(ctx, st, x.Writes, fileID, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

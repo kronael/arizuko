@@ -114,7 +114,7 @@ func TestRouteByID_RefusesADuplicateIDAndDeletesNothing(t *testing.T) {
 	early := core.Route{ID: 37, Seq: 0, Target: "main/main", Match: "room=group/5069669817 verb=mention"}
 	late := core.Route{ID: 37, Seq: 31, Target: "atlas/support?observe", Match: "room=group/1003805633088"}
 	for _, r := range []core.Route{early, late} {
-		key, err := routeKey(r)
+		key, err := RouteKey(r)
 		if err != nil {
 			t.Fatal(err)
 		}

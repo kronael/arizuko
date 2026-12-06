@@ -16,16 +16,12 @@ func TestSyncProxydRoutesRewritesPackageRoutesAndKeepsTheOwner(t *testing.T) {
 	defer s.Close()
 
 	pkg := RouteOwnerPackage("helpbot")
-	if _, _, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/helpbot/", Backend: "http://helpbot:8080", Auth: "public", Owner: pkg},
-	}); err != nil {
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/helpbot/", Backend: "http://helpbot:8080", Auth: "public", Owner: pkg}}); err != nil {
 		t.Fatal(err)
 	}
 
 	// The package is upgraded and its fragment now points somewhere else.
-	written, kept, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/helpbot/", Backend: "http://helpbot:9090", Auth: "user", Owner: pkg},
-	})
+	written, kept, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/helpbot/", Backend: "http://helpbot:9090", Auth: "user", Owner: pkg}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,13 +49,10 @@ func TestSyncProxydRoutesStillSkipsOperatorOwnedPackagePath(t *testing.T) {
 	}
 	defer s.Close()
 
-	if _, _, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/helpbot/", Backend: "http://mine:8080", Auth: "user", Owner: RouteOwnerOperator}}); err != nil {
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/helpbot/", Backend: "http://mine:8080", Auth: "user", Owner: RouteOwnerOperator}}); err != nil {
 		t.Fatal(err)
 	}
-	written, kept, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/helpbot/", Backend: "http://helpbot:8080", Auth: "public", Owner: RouteOwnerPackage("helpbot")},
-	})
+	written, kept, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/helpbot/", Backend: "http://helpbot:8080", Auth: "public", Owner: RouteOwnerPackage("helpbot")}})
 	if err != nil {
 		t.Fatal(err)
 	}

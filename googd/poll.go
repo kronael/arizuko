@@ -78,7 +78,7 @@ func (p *poller) sweep(ctx context.Context, now time.Time) {
 		var exists bool
 		var binding store.GDriveFile
 		_, err = objstore.ReadConsistent(ctx, p.bindings.Obj(), store.OwnerScope(store.OwnerRoutd), func(ctx context.Context) error {
-			binding, exists, err = p.bindings.GDriveFile(ctx, item.Key.Sort)
+			binding, exists, err = store.ReadGDriveFile(ctx, p.bindings, item.Key.Sort)
 			return err
 		})
 		if err != nil {

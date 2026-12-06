@@ -21,7 +21,7 @@ func TestGroupsMCPGitHubIngress(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.AddGitHubSource(store.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
+	if _, err := store.AddGitHubSource(db.Store, store.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.PutRouteRow(core.Route{Seq: 30, Match: "chat_jid=github:victim/private/pr/*", Target: "bob"}); err != nil {
@@ -53,7 +53,7 @@ func TestGroupsMCPGitHubIngress(t *testing.T) {
 	if !ok || core.ParseRouteTarget(target).Folder != "bob" {
 		t.Fatalf("target=%q ok=%v", target, ok)
 	}
-	rows, err := db.ListGitHubSources("")
+	rows, err := store.ListGitHubSources(db.Store, "")
 	if err != nil || len(rows) != 1 || rows[0].Source != "app/bot" || rows[0].OwnerFolder != "bob" {
 		t.Fatalf("sources=%v err=%v", rows, err)
 	}

@@ -35,7 +35,7 @@ func (p *poller) boundFiles(ctx context.Context) ([]store.GDriveFile, error) {
 	_, err := objstore.ReadConsistent(ctx, p.bindings.Obj(), store.OwnerScope(store.OwnerRoutd),
 		func(context.Context) error {
 			var err error
-			files, err = p.bindings.ListGDriveFiles("")
+			files, err = store.ListGDriveFiles(p.bindings, "")
 			return err
 		})
 	if err != nil {

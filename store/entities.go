@@ -256,8 +256,8 @@ func (s *Store) nextNumber(ctx context.Context, owner, name string) (int, error)
 	return n, nil
 }
 
-// tsWidth is core.TS's width. A test checks it against core.TS itself.
-const tsWidth = 30
+// TsWidth is core.TS's width. A test checks it against core.TS itself.
+const TsWidth = 30
 
 // SetAttr records one optional attribute, leaving it off the item when the
 // caller does not carry it. Absent is the only null this model has, so an empty
@@ -295,25 +295,25 @@ func (s *Store) ApplyInChunks(ctx context.Context, what string,
 // is what makes a cursor, a newest-first read and an expiry sweep a byte
 // comparison (BUGS L97). onboarding.go says why the onbod instants are 20.
 func init() {
-	objstore.OrderedAttr(ChatReplyState, AttrReplyEngagedUntil, tsWidth)
-	objstore.OrderedLead(Chats, AttrChatAgentCursor, tsWidth)
+	objstore.OrderedAttr(ChatReplyState, AttrReplyEngagedUntil, TsWidth)
+	objstore.OrderedLead(Chats, AttrChatAgentCursor, TsWidth)
 	objstore.OrderedAttr(Invites, attrInvIssuedAt, OnbodTSWidth)
 	objstore.OrderedAttr(Invites, attrInvExpiresAt, OnbodTSWidth)
-	objstore.OrderedLead(MessageActivity, "", tsWidth)
-	objstore.OrderedLead(MessageDelivery, "", tsWidth)
-	objstore.OrderedLead(MessageFolders, "", tsWidth)
-	objstore.OrderedLead(Messages, "", tsWidth)
+	objstore.OrderedLead(MessageActivity, "", TsWidth)
+	objstore.OrderedLead(MessageDelivery, "", TsWidth)
+	objstore.OrderedLead(MessageFolders, "", TsWidth)
+	objstore.OrderedLead(Messages, "", TsWidth)
 	objstore.OrderedAttr(Onboarding, AttrOnbCreated, OnbodTSWidth)
 	objstore.OrderedAttr(Onboarding, AttrOnbPromptedAt, OnbodTSWidth)
 	objstore.OrderedAttr(Onboarding, AttrOnbQueuedAt, OnbodTSWidth)
 	objstore.OrderedAttr(Onboarding, AttrOnbAdmittedAt, OnbodTSWidth)
-	objstore.OrderedAttr(PaneSessions, attrPaneOpenedAt, tsWidth)
+	objstore.OrderedAttr(PaneSessions, AttrPaneOpenedAt, TsWidth)
 	objstore.OrderedSort(SecretUseLog, SecretUseIDWidth)
-	objstore.OrderedAttr(Sessions, attrSessObservedCursor, tsWidth)
+	objstore.OrderedAttr(Sessions, attrSessObservedCursor, TsWidth)
 	objstore.OrderedSort(TaskRunLogs, RunStampWidth)
-	objstore.OrderedAttr(TurnArchive, AttrTurnStartedAt, tsWidth)
-	objstore.OrderedAttr(TurnContexts, AttrTurnStartedAt, tsWidth)
-	objstore.OrderedAttr(TurnContexts, "next_attempt_at", tsWidth)
+	objstore.OrderedAttr(TurnArchive, AttrTurnStartedAt, TsWidth)
+	objstore.OrderedAttr(TurnContexts, AttrTurnStartedAt, TsWidth)
+	objstore.OrderedAttr(TurnContexts, "next_attempt_at", TsWidth)
 }
 
 // MsgStamp assembles a message's position from a rendered instant and its id,
@@ -321,7 +321,7 @@ func init() {
 func MsgStamp(ts, id string) string { return ts + KeySep + id }
 
 func requireMessageCursor(cursor string) error {
-	if len(cursor) <= tsWidth || cursor[tsWidth] != KeySep[0] {
+	if len(cursor) <= TsWidth || cursor[TsWidth] != KeySep[0] {
 		return fmt.Errorf("%q is not a message position: a cursor carries the instant, the "+
 			"separator and the id, and a bare instant sorts below every message at it, so the "+
 			"poll loop would feed that instant again on every tick", cursor)

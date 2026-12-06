@@ -76,7 +76,7 @@ func TestPackageRoutesAudited(t *testing.T) {
 func TestPackageRouteAuditNamesBackendAndAuth(t *testing.T) {
 	s := installRoutePkg(t, "alice")
 
-	all, err := s.AllProxydRoutes()
+	all, err := store.AllProxydRoutes(s)
 	if err != nil {
 		t.Fatal(err)
 	}

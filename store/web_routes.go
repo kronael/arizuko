@@ -29,7 +29,6 @@ import (
 const (
 	AttrWebAccess     = "access"
 	AttrWebRedirectTo = "redirect_to"
-	AttrWebFolder     = "folder"
 	AttrWebCreatedAt  = "created_at"
 )
 
@@ -63,7 +62,7 @@ func WebRouteFrom(it objstore.Item) WebRoute {
 }
 
 // AllWebRoutes returns every web_route, ordered by prefix: proxyd's snapshot.
-func (s *Store) AllWebRoutes() ([]WebRoute, error) {
+func AllWebRoutes(s *Store) ([]WebRoute, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: WebRoutes, Partition: OwnerRoutd,
 	})

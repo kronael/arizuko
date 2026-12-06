@@ -77,7 +77,7 @@ func TestLogSecretUse_TheIDCarriesTheInstant(t *testing.T) {
 	if len(id) != SecretUseIDWidth {
 		t.Fatalf("id %q is %d bytes, want %d", id, len(id), SecretUseIDWidth)
 	}
-	if got := id[:tsWidth]; got != core.TS(ts) {
+	if got := id[:TsWidth]; got != core.TS(ts) {
 		t.Errorf("id carries the instant %q, want %q", got, core.TS(ts))
 	}
 	if _, stored := items[0].Attrs["ts"]; stored {
@@ -156,7 +156,7 @@ func TestLogSecretUse_AutoTimestamp(t *testing.T) {
 	if len(items) != 1 {
 		t.Fatalf("recorded %d uses, want 1", len(items))
 	}
-	if _, err := time.Parse(time.RFC3339Nano, items[0].Key.Sort[:tsWidth]); err != nil {
+	if _, err := time.Parse(time.RFC3339Nano, items[0].Key.Sort[:TsWidth]); err != nil {
 		t.Errorf("the id's instant is not a time: %q (%v)", items[0].Key.Sort, err)
 	}
 }

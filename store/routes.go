@@ -63,10 +63,10 @@ const (
 // own padWidth, and a test pins the two together.
 const routeSeqWidth = 10
 
-// routeKey is the coordinate of one rule. A negative or over-wide seq is
+// RouteKey is the coordinate of one rule. A negative or over-wide seq is
 // REFUSED rather than padded: "-1" sorts before "0" and then before "-2". A
 // value carrying the separator is refused: two rules would address one item.
-func routeKey(r core.Route) (objstore.Key, error) {
+func RouteKey(r core.Route) (objstore.Key, error) {
 	seq, err := padSeq(r.Seq)
 	if err != nil {
 		return objstore.Key{}, err
@@ -99,10 +99,10 @@ func padSeq(seq int) (string, error) {
 	return strings.Repeat("0", routeSeqWidth-len(text)) + text, nil
 }
 
-// routeFrom reads one item back. A key that does not split into three, or
+// RouteFrom reads one item back. A key that does not split into three, or
 // whose seq is not a number, is a LOUD fault: the router would dispatch on a
 // rule nobody wrote.
-func routeFrom(it objstore.Item) (core.Route, error) {
+func RouteFrom(it objstore.Item) (core.Route, error) {
 	parts := strings.SplitN(it.Key.Sort, KeySep, 3)
 	if len(parts) != 3 {
 		return core.Route{}, fmt.Errorf("route item %q splits into %d parts and its "+
@@ -158,7 +158,7 @@ func (s *Store) routeItems(ctx context.Context, q objstore.Query) ([]core.Route,
 	}
 	out := make([]core.Route, 0, len(items))
 	for _, it := range items {
-		r, err := routeFrom(it)
+		r, err := RouteFrom(it)
 		if err != nil {
 			return nil, err
 		}
@@ -200,7 +200,7 @@ func (s *Store) RouteTable() ([]core.Route, error) {
 	return s.allRoutes(context.Background())
 }
 
-// mintRouteIDs draws n ids NO rule holds. The counter is the arbiter between two
+// MintRouteIDs draws n ids NO rule holds. The counter is the arbiter between two
 // concurrent adds — it is a compare-and-swap — and the TABLE is what says which
 // numbers are taken, because every writer that STATES an id leaves the counter
 // where it was: a restore states the ids it exported (resreg's mintNumbers
@@ -211,14 +211,14 @@ func (s *Store) RouteTable() ([]core.Route, error) {
 //
 // The draw is bounded by the rows read: each draw burns one counter value and
 // the counter only rises, so at most len(held) draws can land on a held id.
-func (s *Store) mintRouteIDs(ctx context.Context, n int) ([]int64, error) {
+func (s *Store) MintRouteIDs(ctx context.Context, n int) ([]int64, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: Routes, Partition: OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read routes: %w", err)
 	}
 	held := make(map[int64]bool, len(items))
 	for _, it := range items {
-		r, err := routeFrom(it)
+		r, err := RouteFrom(it)
 		if err != nil {
 			return nil, err
 		}
@@ -246,7 +246,7 @@ func (s *Store) mintRouteIDs(ctx context.Context, n int) ([]int64, error) {
 
 // mintRouteID draws one id no rule holds.
 func (s *Store) mintRouteID(ctx context.Context) (int64, error) {
-	ids, err := s.mintRouteIDs(ctx, 1)
+	ids, err := s.MintRouteIDs(ctx, 1)
 	if err != nil {
 		return 0, err
 	}
@@ -276,7 +276,7 @@ func (s *Store) routeByID(ctx context.Context, id int64) (objstore.Item, core.Ro
 	var route core.Route
 	ok := false
 	for _, it := range items {
-		r, err := routeFrom(it)
+		r, err := RouteFrom(it)
 		if err != nil {
 			return objstore.Item{}, core.Route{}, false, err
 		}
@@ -318,7 +318,7 @@ func (s *Store) RouteByIDVersion(id int64) (core.Route, bool, objstore.Version, 
 // carries none. It answers the id the rule now holds, whether it minted one or
 // found the rule already there: what an idempotent add owes its caller.
 func (s *Store) putRoute(ctx context.Context, r core.Route, addedBy, addedVia string) (int64, error) {
-	key, err := routeKey(r)
+	key, err := RouteKey(r)
 	if err != nil {
 		return 0, err
 	}
@@ -344,12 +344,12 @@ func (s *Store) putRoute(ctx context.Context, r core.Route, addedBy, addedVia st
 	return s.routeIDAt(ctx, key.Sort)
 }
 
-// routeCreateWrite renders "this rule exists" as a write that CANNOT REFUSE:
+// RouteCreateWrite renders "this rule exists" as a write that CANNOT REFUSE:
 // every attribute is an Init, so a rule already there is left as it is. For a
 // caller buffering several rules beside a write whose own refusal is an answer
 // (AddGitHubSource).
-func routeCreateWrite(r core.Route, addedBy, addedVia string) (objstore.Write, error) {
-	key, err := routeKey(r)
+func RouteCreateWrite(r core.Route, addedBy, addedVia string) (objstore.Write, error) {
+	key, err := RouteKey(r)
 	if err != nil {
 		return objstore.Write{}, err
 	}
@@ -364,7 +364,7 @@ func (s *Store) AddRoute(r core.Route) (int64, error) {
 		return 0, ErrWebJIDRouted
 	}
 	ctx := context.Background()
-	key, err := routeKey(r)
+	key, err := RouteKey(r)
 	if err != nil {
 		return 0, err
 	}
@@ -474,7 +474,7 @@ func (s *Store) UpdateRoute(id int64, r core.Route, v objstore.Version) (int64, 
 		return 0, nil
 	}
 	r.ID = id
-	key, err := routeKey(r)
+	key, err := RouteKey(r)
 	if err != nil {
 		return 0, err
 	}
@@ -558,7 +558,7 @@ func (s *Store) PutRouteInto(ctx context.Context, ws *WriteSet, r core.Route,
 	if MatchesWebJID(r.Match) {
 		return 0, ErrWebJIDRouted
 	}
-	key, err := routeKey(r)
+	key, err := RouteKey(r)
 	if err != nil {
 		return 0, err
 	}
@@ -617,7 +617,7 @@ func (s *Store) ReplaceFolderRoutesInto(ctx context.Context, ws *WriteSet, folde
 	replaced := make(map[string]bool, len(routes))
 	// One draw for the whole set: the ids are read off the table once, not once
 	// per rule.
-	ids, err := s.mintRouteIDs(ctx, len(routes))
+	ids, err := s.MintRouteIDs(ctx, len(routes))
 	if err != nil {
 		return err
 	}
@@ -626,7 +626,7 @@ func (s *Store) ReplaceFolderRoutesInto(ctx context.Context, ws *WriteSet, folde
 			return ErrWebJIDRouted
 		}
 		r.ID = ids[i]
-		key, err := routeKey(r)
+		key, err := RouteKey(r)
 		if err != nil {
 			return err
 		}
@@ -649,7 +649,7 @@ func (s *Store) ReplaceFolderRoutesInto(ctx context.Context, ws *WriteSet, folde
 			continue
 		}
 		if folder != "" {
-			r, err := routeFrom(it)
+			r, err := RouteFrom(it)
 			if err != nil {
 				return err
 			}

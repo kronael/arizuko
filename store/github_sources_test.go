@@ -110,7 +110,7 @@ func keyedStore(t *testing.T) *Store {
 
 func TestGitHubSource_AddListSecretRemove(t *testing.T) {
 	s := keyedStore(t)
-	secret, err := s.AddGitHubSource(GitHubSource{Source: "org/kronael", OwnerFolder: "eng"}, "eng")
+	secret, err := AddGitHubSource(s, GitHubSource{Source: "org/kronael", OwnerFolder: "eng"}, "eng")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,44 +118,44 @@ func TestGitHubSource_AddListSecretRemove(t *testing.T) {
 		t.Fatalf("secret too short: %q", secret)
 	}
 	stored := storedGitHubSecret(t, s, "org/kronael")
-	if !strings.HasPrefix(stored, secretV2Prefix) || strings.Contains(stored, secret) {
+	if !strings.HasPrefix(stored, SecretV2Prefix) || strings.Contains(stored, secret) {
 		t.Fatalf("secret stored in plaintext: %q", stored)
 	}
-	got, ok, err := s.GitHubSourceSecret("org/kronael")
+	got, ok, err := GitHubSourceSecret(s, "org/kronael")
 	if err != nil || !ok || got != secret {
 		t.Fatalf("GitHubSourceSecret = %q, %v, %v", got, ok, err)
 	}
-	if _, ok, err := s.GitHubSourceSecret("org/nobody"); ok || err != nil {
+	if _, ok, err := GitHubSourceSecret(s, "org/nobody"); ok || err != nil {
 		t.Fatalf("unknown source = %v, %v", ok, err)
 	}
-	list, err := s.ListGitHubSources("eng")
+	list, err := ListGitHubSources(s, "eng")
 	if err != nil || len(list) != 1 || list[0].Source != "org/kronael" || list[0].OwnerFolder != "eng" {
 		t.Fatalf("list = %+v, %v", list, err)
 	}
-	if all, _ := s.ListGitHubSources(""); len(all) != 1 {
+	if all, _ := ListGitHubSources(s, ""); len(all) != 1 {
 		t.Fatalf("list all = %+v", all)
 	}
-	if other, _ := s.ListGitHubSources("other"); len(other) != 0 {
+	if other, _ := ListGitHubSources(s, "other"); len(other) != 0 {
 		t.Fatalf("list other = %+v", other)
 	}
 	routes := s.AllRoutes()
 	if len(routes) != 8 {
 		t.Fatalf("seeded routes = %d, want 8: %+v", len(routes), routes)
 	}
-	if _, err := s.AddGitHubSource(GitHubSource{Source: "org/kronael", OwnerFolder: "eng"}, "eng"); !errors.Is(err, ErrGitHubSourceExists) {
+	if _, err := AddGitHubSource(s, GitHubSource{Source: "org/kronael", OwnerFolder: "eng"}, "eng"); !errors.Is(err, ErrGitHubSourceExists) {
 		t.Fatalf("duplicate register err = %v", err)
 	}
-	if hit, err := s.RemoveGitHubSource("org/kronael", "other"); hit || err != nil {
+	if hit, err := RemoveGitHubSource(s, "org/kronael", "other"); hit || err != nil {
 		t.Fatalf("cross-folder revoke = %v, %v", hit, err)
 	}
-	hit, err := s.RemoveGitHubSource("org/kronael", "eng")
+	hit, err := RemoveGitHubSource(s, "org/kronael", "eng")
 	if err != nil || !hit {
 		t.Fatalf("revoke = %v, %v", hit, err)
 	}
 	if left := s.AllRoutes(); len(left) != 0 {
 		t.Fatalf("routes left after revoke: %+v", left)
 	}
-	if _, ok, _ := s.GitHubSourceSecret("org/kronael"); ok {
+	if _, ok, _ := GitHubSourceSecret(s, "org/kronael"); ok {
 		t.Fatal("source still resolves after revoke")
 	}
 }
@@ -165,9 +165,7 @@ func TestGitHubSource_NoKeyRefuses(t *testing.T) {
 	defer s.Close()
 	seedFolder(t, s, "eng")
 	ws := &WriteSet{}
-	if _, err := s.AddGitHubSourceInto(context.Background(), ws,
-		GitHubSource{Source: "app/x", OwnerFolder: "eng"}, "eng",
-		ErrGitHubSourceExists); !errors.Is(err, ErrNoSecretsKey) {
+	if _, err := AddGitHubSourceInto(context.Background(), s, ws, GitHubSource{Source: "app/x", OwnerFolder: "eng"}, "eng", ErrGitHubSourceExists); !errors.Is(err, ErrNoSecretsKey) {
 		t.Fatalf("err = %v, want ErrNoSecretsKey", err)
 	}
 }
@@ -200,17 +198,17 @@ func TestGitHubSourceRemoveKeepsOtherTargets(t *testing.T) {
 		{"app/one", "eng", "eng/sub"},
 		{"app/two", "other", "other/sub"},
 	} {
-		if _, err := s.AddGitHubSource(GitHubSource{Source: tc.source, OwnerFolder: tc.owner}, tc.target); err != nil {
+		if _, err := AddGitHubSource(s, GitHubSource{Source: tc.source, OwnerFolder: tc.owner}, tc.target); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if hit, err := s.RemoveGitHubSource("app/one", "eng"); err != nil || !hit {
+	if hit, err := RemoveGitHubSource(s, "app/one", "eng"); err != nil || !hit {
 		t.Fatalf("remove = %v, %v", hit, err)
 	}
-	if _, ok, err := s.GitHubSourceSecret("app/one"); err != nil || ok {
+	if _, ok, err := GitHubSourceSecret(s, "app/one"); err != nil || ok {
 		t.Fatalf("removed source remains: ok=%v err=%v", ok, err)
 	}
-	if _, ok, err := s.GitHubSourceSecret("app/two"); err != nil || !ok {
+	if _, ok, err := GitHubSourceSecret(s, "app/two"); err != nil || !ok {
 		t.Fatalf("other source missing: ok=%v err=%v", ok, err)
 	}
 	routes := s.AllRoutes()
@@ -231,24 +229,24 @@ func TestGitHubSourceRemoveKeepsOtherTargets(t *testing.T) {
 func TestGitHubSourceRemoveRefusesStaleBatch(t *testing.T) {
 	s := keyedStore(t)
 	ctx := context.Background()
-	if _, err := s.AddGitHubSource(GitHubSource{Source: "app/one", OwnerFolder: "eng"}, "eng"); err != nil {
+	if _, err := AddGitHubSource(s, GitHubSource{Source: "app/one", OwnerFolder: "eng"}, "eng"); err != nil {
 		t.Fatal(err)
 	}
 	stale := &WriteSet{}
-	if hit, err := s.RemoveGitHubSourceInto(ctx, stale, "app/one", "eng"); err != nil || !hit {
+	if hit, err := RemoveGitHubSourceInto(ctx, s, stale, "app/one", "eng"); err != nil || !hit {
 		t.Fatalf("buffer removal = %v, %v", hit, err)
 	}
-	if hit, err := s.RemoveGitHubSource("app/one", "eng"); err != nil || !hit {
+	if hit, err := RemoveGitHubSource(s, "app/one", "eng"); err != nil || !hit {
 		t.Fatalf("remove = %v, %v", hit, err)
 	}
-	if _, err := s.AddGitHubSource(GitHubSource{Source: "app/one", OwnerFolder: "other"}, "other"); err != nil {
+	if _, err := AddGitHubSource(s, GitHubSource{Source: "app/one", OwnerFolder: "other"}, "other"); err != nil {
 		t.Fatal(err)
 	}
 	before := s.AllRoutes()
 	if err := s.Apply(ctx, stale); !errors.Is(err, objstore.ErrScopeMoved) {
 		t.Fatalf("stale removal = %v, want scope moved", err)
 	}
-	sources, err := s.ListGitHubSources("other")
+	sources, err := ListGitHubSources(s, "other")
 	if err != nil || len(sources) != 1 || sources[0].Source != "app/one" {
 		t.Fatalf("new owner's source = %+v, %v", sources, err)
 	}
@@ -260,7 +258,7 @@ func TestGitHubSourceRemoveRefusesStaleBatch(t *testing.T) {
 func TestGitHubSourceRemoveLegacyKeepsSourceAndRoutes(t *testing.T) {
 	s := keyedStore(t)
 	for _, tc := range []struct{ source, owner string }{{"app/one", "eng"}, {"app/two", "other"}} {
-		if _, err := s.AddGitHubSource(GitHubSource{Source: tc.source, OwnerFolder: tc.owner}, tc.owner); err != nil {
+		if _, err := AddGitHubSource(s, GitHubSource{Source: tc.source, OwnerFolder: tc.owner}, tc.owner); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -273,10 +271,10 @@ func TestGitHubSourceRemoveLegacyKeepsSourceAndRoutes(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	if hit, err := s.RemoveGitHubSource("app/one", "eng"); err == nil || hit {
+	if hit, err := RemoveGitHubSource(s, "app/one", "eng"); err == nil || hit {
 		t.Fatalf("legacy removal = %v, %v; want error", hit, err)
 	}
-	if _, ok, err := s.GitHubSourceSecret("app/one"); err != nil || !ok {
+	if _, ok, err := GitHubSourceSecret(s, "app/one"); err != nil || !ok {
 		t.Fatalf("legacy source missing: %v, %v", ok, err)
 	}
 	if routes := s.AllRoutes(); len(routes) != 16 {
@@ -294,7 +292,7 @@ func TestGitHubSourceRemoveKeepsExistingAndReplacedRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddGitHubSource(GitHubSource{Source: "app/one", OwnerFolder: "eng"}, "eng"); err != nil {
+	if _, err := AddGitHubSource(s, GitHubSource{Source: "app/one", OwnerFolder: "eng"}, "eng"); err != nil {
 		t.Fatal(err)
 	}
 	var replaced core.Route
@@ -326,7 +324,7 @@ func TestGitHubSourceRemoveKeepsExistingAndReplacedRoutes(t *testing.T) {
 	if _, err := s.UpdateRoute(edited.ID, edited, ""); err != nil {
 		t.Fatal(err)
 	}
-	if hit, err := s.RemoveGitHubSource("app/one", "eng"); err != nil || !hit {
+	if hit, err := RemoveGitHubSource(s, "app/one", "eng"); err != nil || !hit {
 		t.Fatalf("remove = %v, %v", hit, err)
 	}
 	routes := s.AllRoutes()
@@ -341,10 +339,10 @@ func TestGitHubSourceRemoveKeepsExistingAndReplacedRoutes(t *testing.T) {
 
 func TestGitHubSourceRemoveRejectsTargetOutsideOwner(t *testing.T) {
 	s := keyedStore(t)
-	if _, err := s.AddGitHubSource(GitHubSource{Source: "app/one", OwnerFolder: "eng"}, "other"); err != nil {
+	if _, err := AddGitHubSource(s, GitHubSource{Source: "app/one", OwnerFolder: "eng"}, "other"); err != nil {
 		t.Fatal(err)
 	}
-	if hit, err := s.RemoveGitHubSource("app/one", "eng"); err == nil || hit {
+	if hit, err := RemoveGitHubSource(s, "app/one", "eng"); err == nil || hit {
 		t.Fatalf("remove outside target = %v, %v; want error", hit, err)
 	}
 	if routes := s.AllRoutes(); len(routes) != 8 {

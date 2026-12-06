@@ -37,7 +37,7 @@ const sysSuffixHex = 8
 
 // SysStampWidth is the width of the queue position. Exported because the move
 // that carries these rows builds one from a legacy row's id.
-const SysStampWidth = tsWidth + 1 + sysSuffixHex
+const SysStampWidth = TsWidth + 1 + sysSuffixHex
 
 // SystemMessage is one queued event, and the position it was queued at. The
 // position is unexported: a caller that could name one could delete an event

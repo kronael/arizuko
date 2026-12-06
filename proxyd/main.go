@@ -216,7 +216,7 @@ func loadInitialRoutes(st *store.Store) []store.ProxydRoute {
 	if st == nil {
 		return nil
 	}
-	routes, err := st.AllProxydRoutes()
+	routes, err := store.AllProxydRoutes(st)
 	if err != nil {
 		slog.Error("read proxyd_routes", "err", err)
 		os.Exit(1)

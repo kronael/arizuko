@@ -62,7 +62,7 @@ type WebRouteRow struct {
 // WebRoutes lists routes for a folder (or all when empty) in path-prefix
 // order — the coordinate's own order, which proxyd longest-prefix-matches.
 func (d *DB) WebRoutes(folder string) ([]WebRouteRow, error) {
-	routes, err := d.AllWebRoutes()
+	routes, err := store.AllWebRoutes(d.Store)
 	if err != nil {
 		return nil, err
 	}

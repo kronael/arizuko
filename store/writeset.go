@@ -54,6 +54,9 @@ func (w *WriteSet) Prove(v objstore.Version) { w.version = v }
 // none: a PATCH naming no field, a dedup that found the task it was to create.
 func (w *WriteSet) Len() int { return len(w.writes) }
 
+// Writes is what the set holds, for a caller that folds one set into another.
+func (w *WriteSet) Writes() []objstore.Write { return w.writes }
+
 // Apply sends the set together with `also` as ONE batch. A refusal answers what
 // the guarded write said it means, else the generic refusal naming the batch:
 // a marker nobody created refuses the whole batch (refusal, scopes.go).

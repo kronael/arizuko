@@ -19,9 +19,8 @@ const paneKeySep = "/"
 // The attributes an item carries. team_id, user_id and thread_ts ARE the sort
 // key.
 const (
-	attrPaneChannel  = "channel_id"
-	attrPaneContext  = "context_jid"
-	attrPaneOpenedAt = "opened_at"
+	attrPaneChannel = "channel_id"
+	attrPaneContext = "context_jid"
 )
 
 // PaneSession is a Slack assistant pane session, one per (team, user,
@@ -61,7 +60,7 @@ func paneFrom(it objstore.Item) PaneSession {
 	p := PaneSession{
 		ChannelID:  it.Attrs[attrPaneChannel],
 		ContextJID: it.Attrs[attrPaneContext],
-		OpenedAt:   it.Attrs[attrPaneOpenedAt],
+		OpenedAt:   it.Attrs[AttrPaneOpenedAt],
 	}
 	parts := strings.SplitN(it.Key.Sort, paneKeySep, 3)
 	if len(parts) == 3 {
@@ -72,7 +71,7 @@ func paneFrom(it objstore.Item) PaneSession {
 
 // OpenPane records that a pane is open, and in which channel. opened_at is set
 // ON CREATION ONLY and the channel is refreshed on every call.
-func (s *Store) OpenPane(teamID, userID, threadTS, channelID string) error {
+func OpenPane(s *Store, teamID, userID, threadTS, channelID string) error {
 	key, err := paneKey(teamID, userID, threadTS)
 	if err != nil {
 		return err
@@ -80,7 +79,7 @@ func (s *Store) OpenPane(teamID, userID, threadTS, channelID string) error {
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Merge, Entity: PaneSessions, Key: key,
 		Attrs: map[string]string{attrPaneChannel: channelID},
-		Init:  map[string]string{attrPaneOpenedAt: core.NowTS()},
+		Init:  map[string]string{AttrPaneOpenedAt: core.NowTS()},
 	}); err != nil {
 		return fmt.Errorf("open the pane in %s: %w", channelID, err)
 	}
@@ -91,14 +90,14 @@ func (s *Store) OpenPane(teamID, userID, threadTS, channelID string) error {
 // the channel names more than one. (zero, false) when it names none. The
 // winner is picked here because the sort key is the triple and the order
 // wanted is the instant.
-func (s *Store) PaneInChannel(channelID string) (PaneSession, bool) {
-	items, err := s.panesInChannel(context.Background(), channelID)
+func PaneInChannel(s *Store, channelID string) (PaneSession, bool) {
+	items, err := panesInChannel(context.Background(), s, channelID)
 	if err != nil || len(items) == 0 {
 		return PaneSession{}, false
 	}
 	newest := items[0]
 	for _, it := range items[1:] {
-		if it.Attrs[attrPaneOpenedAt] > newest.Attrs[attrPaneOpenedAt] {
+		if it.Attrs[AttrPaneOpenedAt] > newest.Attrs[AttrPaneOpenedAt] {
 			newest = it
 		}
 	}
@@ -106,7 +105,7 @@ func (s *Store) PaneInChannel(channelID string) (PaneSession, bool) {
 }
 
 // panesInChannel is the one read behind both channel-addressed operations.
-func (s *Store) panesInChannel(ctx context.Context, channelID string) ([]objstore.Item, error) {
+func panesInChannel(ctx context.Context, s *Store, channelID string) ([]objstore.Item, error) {
 	return s.Obj().Query(ctx, objstore.Query{
 		Entity: PaneSessions, Partition: panePartition,
 		Where: []objstore.Cmp{{Attr: attrPaneChannel, Op: objstore.Eq, Value: channelID}},
@@ -117,7 +116,7 @@ func (s *Store) panesInChannel(ctx context.Context, channelID string) ([]objstor
 // pane is open, addressed by the triple. An empty contextJID clears it. A pane
 // that is not there is NOT an error: slakd opens the pane and routd sets the
 // context, and the two arrive over different transports.
-func (s *Store) SetPaneContext(teamID, userID, threadTS, contextJID string) error {
+func SetPaneContext(s *Store, teamID, userID, threadTS, contextJID string) error {
 	key, err := paneKey(teamID, userID, threadTS)
 	if err != nil {
 		return err
@@ -134,9 +133,9 @@ func (s *Store) SetPaneContext(teamID, userID, threadTS, contextJID string) erro
 // routd's POST /v1/pane takes when slakd hands it a {channel_id, jid} and holds
 // no triple. It writes EVERY pane the channel names (a channel covering 31
 // panes is the live case); a channel that names none is a no-op.
-func (s *Store) SetPaneContextByChannel(channelID, contextJID string) error {
+func SetPaneContextByChannel(s *Store, channelID, contextJID string) error {
 	ctx := context.Background()
-	items, err := s.panesInChannel(ctx, channelID)
+	items, err := panesInChannel(ctx, s, channelID)
 	if err != nil {
 		return fmt.Errorf("read the panes in %s: %w", channelID, err)
 	}

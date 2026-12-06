@@ -128,10 +128,10 @@ func Btoi(b bool) int {
 	return 0
 }
 
-// secretV2Prefix marks an AES-256-GCM value: "v2:" + base64(nonce||ciphertext)
+// SecretV2Prefix marks an AES-256-GCM value: "v2:" + base64(nonce||ciphertext)
 // (SECURITY.md § "SECRETS_KEY seals every row"). A value without it is legacy plaintext from before BUGS S2: the
 // read path opens it, no write path creates one.
-const secretV2Prefix = "v2:"
+const SecretV2Prefix = "v2:"
 
 // seal encrypts plaintext under the active key (secretKeys[0]). Only valid when
 // the keyring is non-empty.
@@ -145,16 +145,16 @@ func (s *Store) seal(plaintext string) (string, error) {
 		return "", err
 	}
 	ct := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
-	return secretV2Prefix + base64.StdEncoding.EncodeToString(ct), nil
+	return SecretV2Prefix + base64.StdEncoding.EncodeToString(ct), nil
 }
 
-// open decrypts a "v2:" value, trying each keyring key so a value sealed under
+// Open decrypts a "v2:" value, trying each keyring key so a value sealed under
 // a retired key still reads. Legacy plaintext is returned as-is.
-func (s *Store) open(stored string) (string, error) {
-	if len(s.secretKeys) == 0 || !strings.HasPrefix(stored, secretV2Prefix) {
+func (s *Store) Open(stored string) (string, error) {
+	if len(s.secretKeys) == 0 || !strings.HasPrefix(stored, SecretV2Prefix) {
 		return stored, nil
 	}
-	raw, err := base64.StdEncoding.DecodeString(stored[len(secretV2Prefix):])
+	raw, err := base64.StdEncoding.DecodeString(stored[len(SecretV2Prefix):])
 	if err != nil {
 		return "", err
 	}
@@ -185,10 +185,10 @@ func (s *Store) gcm(key [32]byte) (cipher.AEAD, error) {
 // operator configured SECRETS_KEY.
 var ErrNoSecretsKey = errors.New("SECRETS_KEY is not configured: refusing to write a secret in plaintext")
 
-// storeValue returns the at-rest form of plaintext; every write path calls it.
+// StoreValue returns the at-rest form of plaintext; every write path calls it.
 // It MUST NOT return the plaintext on an empty keyring: that fallback persisted
 // every secret readable on disk while healthchecks stayed green (BUGS S2).
-func (s *Store) storeValue(plaintext string) (string, error) {
+func (s *Store) StoreValue(plaintext string) (string, error) {
 	if len(s.secretKeys) == 0 {
 		return "", ErrNoSecretsKey
 	}

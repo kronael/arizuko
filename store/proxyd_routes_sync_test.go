@@ -11,7 +11,7 @@ import "testing"
 
 func routeAt(t *testing.T, s *Store, path string) (ProxydRoute, bool) {
 	t.Helper()
-	all, err := s.AllProxydRoutes()
+	all, err := AllProxydRoutes(s)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,17 +34,12 @@ func TestSyncProxydRoutesWritesAndUpdatesArizukoRoutes(t *testing.T) {
 	defer s.Close()
 
 	// The instance as it stands: one route, pointing at the old backend.
-	if _, _, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"},
-	}); err != nil {
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"}}); err != nil {
 		t.Fatal(err)
 	}
 
 	// The next release moves /dash/ and adds /invite/.
-	written, kept, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/dash/", Backend: "http://dashd:9090", Auth: "operator"},
-		{Path: "/invite/", Backend: "http://onbod:8080", Auth: "public", GatedBy: "ONBOARDING_ENABLED"},
-	})
+	written, kept, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/dash/", Backend: "http://dashd:9090", Auth: "operator"}, {Path: "/invite/", Backend: "http://onbod:8080", Auth: "public", GatedBy: "ONBOARDING_ENABLED"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,14 +81,11 @@ func TestSyncProxydRoutesLeavesOperatorRoutesAlone(t *testing.T) {
 		Owner: RouteOwnerOperator}
 	override := ProxydRoute{Path: "/dash/", Backend: "http://my-dash:8080", Auth: "user",
 		Owner: RouteOwnerOperator}
-	if _, _, err := s.SyncProxydRoutes([]ProxydRoute{own, override}); err != nil {
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{own, override}); err != nil {
 		t.Fatal(err)
 	}
 
-	written, kept, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"},
-		{Path: "/me", Backend: "http://webd:8080", Auth: "user"},
-	})
+	written, kept, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"}, {Path: "/me", Backend: "http://webd:8080", Auth: "user"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,8 +121,7 @@ func TestSyncProxydRoutesDefaultsToArizukoOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if _, _, err := s.SyncProxydRoutes([]ProxydRoute{
-		{Path: "/rp/", Backend: "http://routepkg:8080", Auth: "public"}}); err != nil {
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{{Path: "/rp/", Backend: "http://routepkg:8080", Auth: "public"}}); err != nil {
 		t.Fatal(err)
 	}
 	r, ok := routeAt(t, s, "/rp/")
@@ -173,11 +164,11 @@ func TestSyncProxydRoutesRewritesAPathInPlace(t *testing.T) {
 
 	r := ProxydRoute{Path: "/slack/", Backend: "http://slakd:8080", Auth: "public",
 		GatedBy: "SLACK_BOT_TOKEN", PreserveHeaders: []string{"X-Slack-Signature"}}
-	if _, _, err := s.SyncProxydRoutes([]ProxydRoute{r}); err != nil {
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{r}); err != nil {
 		t.Fatal(err)
 	}
 	r.Backend = "http://slakd2:8080"
-	if _, _, err := s.SyncProxydRoutes([]ProxydRoute{r}); err != nil {
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{r}); err != nil {
 		t.Fatal(err)
 	}
 

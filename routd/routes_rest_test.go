@@ -41,7 +41,7 @@ func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
 	for _, folder := range []string{"alice", "bob"} {
 		_ = db.PutGroupRow(core.Group{Folder: folder})
 	}
-	if _, err := db.AddGitHubSource(store.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
+	if _, err := store.AddGitHubSource(db.Store, store.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
 		t.Fatal(err)
 	}
 	before := mustRoutes(t, db)
@@ -53,7 +53,7 @@ func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
 	if !ok || core.ParseRouteTarget(target).Folder != "bob" {
 		t.Fatalf("target=%q ok=%v", target, ok)
 	}
-	rows, err := db.ListGitHubSources("")
+	rows, err := store.ListGitHubSources(db.Store, "")
 	if err != nil || len(rows) != 1 || rows[0].Source != "app/bot" || rows[0].OwnerFolder != "bob" {
 		t.Fatalf("sources=%v err=%v", rows, err)
 	}

@@ -46,7 +46,7 @@ func (rr *routesResource) readRoutes() ([]store.ProxydRoute, error) {
 	_, err := objstore.ReadConsistent(context.Background(), rr.st.Obj(),
 		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			routes, err = rr.st.AllProxydRoutes()
+			routes, err = store.AllProxydRoutes(rr.st)
 			return err
 		})
 	if err != nil {
@@ -68,7 +68,7 @@ func (rr *routesResource) readWebRoutes() ([]store.WebRoute, error) {
 	_, err := objstore.ReadConsistent(context.Background(), rr.st.Obj(),
 		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			routes, err = rr.st.AllWebRoutes()
+			routes, err = store.AllWebRoutes(rr.st)
 			return err
 		})
 	if err != nil {
@@ -162,9 +162,7 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 
 		r.Owner = store.RouteOwnerOperator
 
-		if err := rr.st.CreateProxydRouteInto(x.Writes, r,
-			resreg.Errorf(http.StatusConflict,
-				"proxyd route %q is already taken", r.Path)); err != nil {
+		if err := store.CreateProxydRouteInto(rr.st, x.Writes, r, resreg.Errorf(http.StatusConflict, "proxyd route %q is already taken", r.Path)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "persist: %v", err)
 		}
 		return r, nil
@@ -223,8 +221,7 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 		if err := validateRoute(merged, routes, true); err != nil {
 			return nil, err
 		}
-		if err := rr.st.UpdateProxydRouteInto(x.Writes, merged,
-			resreg.Errorf(http.StatusNotFound, "route %q not found", path)); err != nil {
+		if err := store.UpdateProxydRouteInto(rr.st, x.Writes, merged, resreg.Errorf(http.StatusNotFound, "route %q not found", path)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "persist: %v", err)
 		}
 		return merged, nil
@@ -235,7 +232,7 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 			return nil, resreg.Errorf(http.StatusBadRequest, "path required")
 		}
 
-		if err := rr.st.DeleteProxydRouteInto(x.Writes, path); err != nil {
+		if err := store.DeleteProxydRouteInto(rr.st, x.Writes, path); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "delete: %v", err)
 		}
 		return nil, nil
@@ -301,7 +298,7 @@ func callerFromHTTP(ks *auth.KeySet) resreg.CallerFromHTTPFunc {
 }
 
 func insertProxydRoute(ctx context.Context, st *store.Store, r store.ProxydRoute) error {
-	created, err := st.CreateProxydRoute(ctx, r)
+	created, err := store.CreateProxydRoute(ctx, st, r)
 	if err != nil {
 		return err
 	}

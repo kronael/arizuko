@@ -34,7 +34,7 @@ func TestDispatchForwardsToTheBackendOfTheMatchedRoute(t *testing.T) {
 
 	st := testutils.NewRoutdStore(t)
 	route := store.ProxydRoute{Path: "/panel/", Backend: matched.URL, Auth: "public"}
-	if _, _, err := st.SyncProxydRoutes([]store.ProxydRoute{route}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{route}); err != nil {
 		t.Fatal(err)
 	}
 	s := &server{rr: newRoutesResource(st, nil)}
@@ -47,7 +47,7 @@ func TestDispatchForwardsToTheBackendOfTheMatchedRoute(t *testing.T) {
 		t.Fatal("fixture: /panel/ does not match")
 	}
 	route.Backend = other.URL
-	if _, _, err := st.SyncProxydRoutes([]store.ProxydRoute{route}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{route}); err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
@@ -69,7 +69,7 @@ func TestConcurrentRouteMutationNeverSplitsADispatch(t *testing.T) {
 
 	st := testutils.NewRoutdStore(t)
 	route := store.ProxydRoute{Path: "/panel/", Backend: up.URL, Auth: "public"}
-	if _, _, err := st.SyncProxydRoutes([]store.ProxydRoute{route}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{route}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -141,5 +141,5 @@ func churnRoute(st *store.Store, r store.ProxydRoute, add bool) {
 		_ = insertProxydRoute(context.Background(), st, r)
 		return
 	}
-	_, _ = st.DeleteProxydRoute(context.Background(), r.Path)
+	_, _ = store.DeleteProxydRoute(context.Background(), st, r.Path)
 }

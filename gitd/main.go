@@ -51,7 +51,7 @@ func main() {
 			// restarting must not lose the event: retain and re-deliver.
 			rc.RetainInbound(ctx, as.Chan)
 			b := newBot(cfg)
-			b.sources = st
+			b.sources = storeSources{st}
 			if cfg.AppID != "" || cfg.AppPrivateKey != "" {
 				key, err := base64.StdEncoding.DecodeString(cfg.AppPrivateKey)
 				if err != nil {
@@ -66,7 +66,7 @@ func main() {
 				go b.mark.Sweep(ctx)
 			}
 			verifyToken(ctx, b, rc, verifyEvery)
-			srv := newServer(cfg, b, st, as.Chan, rc)
+			srv := newServer(cfg, b, storeSources{st}, as.Chan, rc)
 			return srv.handler(), func() { b.stop(); _ = as.Close(); _ = st.Close() }, nil
 		},
 	})

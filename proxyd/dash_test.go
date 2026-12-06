@@ -108,7 +108,7 @@ func TestDashRouteIsStampedOperator(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("writeRoute: %v", err)
 	}
-	routes, err := st.AllProxydRoutes()
+	routes, err := store.AllProxydRoutes(st)
 	if err != nil {
 		t.Fatalf("read back: %v", err)
 	}

@@ -45,7 +45,7 @@ func main() {
 				slog.Error("slack store open failed", "err", err)
 				return nil, nil, err
 			}
-			b.store = st
+			b.store = storePanes{st}
 			// Outbound dedup is a delivery guarantee, not a nicety: without the
 			// DB routd's re-send of a still-pending row posts a second message.
 			as, err := chanlib.OpenAdapterStore("slakd")

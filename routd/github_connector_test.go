@@ -129,9 +129,7 @@ func TestGitHubConnectorTrustedRepository(t *testing.T) {
 					if source == "" {
 						continue
 					}
-					_, err := st.AddGitHubSource(store.GitHubSource{
-						Source: source, OwnerFolder: "eng",
-					}, "eng")
+					_, err := store.AddGitHubSource(st, store.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng")
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -228,7 +226,7 @@ func TestGitHubConnectorTrustedRepository(t *testing.T) {
 				if listToolNames(t, groupfolder.IpcSocket(nextDir))["github_echo_auth"] || discoveries.Load() != before {
 					t.Fatal("deleted source allowed connector discovery")
 				}
-				if _, err := st.AddGitHubSource(store.GitHubSource{Source: "app/bot", OwnerFolder: "eng"}, "eng"); err != nil {
+				if _, err := store.AddGitHubSource(st, store.GitHubSource{Source: "app/bot", OwnerFolder: "eng"}, "eng"); err != nil {
 					t.Fatal(err)
 				}
 				beforeInstallations := installationRequests.Load()

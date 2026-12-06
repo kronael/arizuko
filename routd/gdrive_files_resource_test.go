@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/store"
 )
 
 func TestGDriveFiles_RESTRoundTrip(t *testing.T) {
@@ -188,7 +189,7 @@ func TestGDriveFilesMCP_TargetOutsideTheGrantIsDenied(t *testing.T) {
 	if n := routeCount(t, db); n != 0 {
 		t.Fatalf("a denied register seeded routes: %d", n)
 	}
-	if rows, _ := db.ListGDriveFiles(""); len(rows) != 0 {
+	if rows, _ := store.ListGDriveFiles(db.Store, ""); len(rows) != 0 {
 		t.Fatalf("a denied register wrote a binding: %+v", rows)
 	}
 }

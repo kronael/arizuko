@@ -42,7 +42,7 @@ const runSuffixHex = 8
 
 // RunStampWidth is the width of a run's position. Exported because the move
 // that carries these rows builds one from a legacy row's id.
-const RunStampWidth = tsWidth + 1 + runSuffixHex
+const RunStampWidth = TsWidth + 1 + runSuffixHex
 
 // TaskRunLog is one recorded execution, as an operator and the agent read it.
 type TaskRunLog struct {
@@ -103,10 +103,10 @@ func runLogFrom(it objstore.Item) TaskRunLog {
 
 // runInstant is the instant half of a position.
 func runInstant(at string) string {
-	if len(at) < tsWidth {
+	if len(at) < TsWidth {
 		return ""
 	}
-	return at[:tsWidth]
+	return at[:TsWidth]
 }
 
 // RecordTaskRun appends one execution; the scheduler is the producer,

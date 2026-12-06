@@ -189,7 +189,7 @@ func TestPackageAddSyncRm(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dataDir, "services", "grp.yml")); err != nil {
 		t.Fatalf("group package service: %v", err)
 	}
-	routes, err := st.AllProxydRoutes()
+	routes, err := store.AllProxydRoutes(st)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestPackageAddSyncRm(t *testing.T) {
 	if ruleCount(t, st, "", "one.example") != 0 || ruleCount(t, st, "", "two.example") != 1 || ruleCount(t, st, "main", "other.example") != 1 {
 		t.Fatal("package update did not replace rows")
 	}
-	if routes, err = st.AllProxydRoutes(); err != nil || slices.ContainsFunc(routes, func(r store.ProxydRoute) bool { return r.Path == "/demo/" }) {
+	if routes, err = store.AllProxydRoutes(st); err != nil || slices.ContainsFunc(routes, func(r store.ProxydRoute) bool { return r.Path == "/demo/" }) {
 		t.Fatalf("package update retained the withdrawn route: %+v, %v", routes, err)
 	}
 	if updated := selection(t, db); updated["/demo"].InstalledAt != selected["/demo"].InstalledAt {

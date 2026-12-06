@@ -110,7 +110,7 @@ func TestPollUnbindPreservesCursorAndRebindWakes(t *testing.T) {
 	db.put("file", map[string]string{"cursor": "2026-01-02T00:00:00Z"})
 	now := time.Now()
 	p.sweep(t.Context(), now)
-	if ok, err := p.bindings.RemoveGDriveFile("file", "world"); err != nil || !ok {
+	if ok, err := store.RemoveGDriveFile(p.bindings, "file", "world"); err != nil || !ok {
 		t.Fatalf("unbind %v %v", ok, err)
 	}
 	p.sweep(t.Context(), now)
@@ -120,7 +120,7 @@ func TestPollUnbindPreservesCursorAndRebindWakes(t *testing.T) {
 	if work, err := googstore.Due(t.Context(), p.db, p.name, now.Add(time.Hour)); err != nil || len(work) != 0 {
 		t.Fatalf("unbound work %v %v", work, err)
 	}
-	if err := p.bindings.AddGDriveFile(store.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+	if err := store.AddGDriveFile(p.bindings, store.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 		t.Fatal(err)
 	}
 	p.sweep(t.Context(), now)
@@ -162,11 +162,11 @@ func TestPollChecksHydratedStateAndBinding(t *testing.T) {
 				case "inactive":
 					updatePoll(t, p, "file", map[string]string{"active": "0"})
 				default:
-					if ok, err := p.bindings.RemoveGDriveFile("file", "world"); err != nil || !ok {
+					if ok, err := store.RemoveGDriveFile(p.bindings, "file", "world"); err != nil || !ok {
 						t.Fatalf("remove %v %v", ok, err)
 					}
 					if change == "replaced" {
-						if err := p.bindings.AddGDriveFile(store.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+						if err := store.AddGDriveFile(p.bindings, store.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 							t.Fatal(err)
 						}
 					}

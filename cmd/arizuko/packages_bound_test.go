@@ -61,7 +61,7 @@ func assertNothingInstalled(t *testing.T, dataDir, name string) {
 			t.Errorf("a refused install left a grant behind: %+v", g)
 		}
 	}
-	routes, err := rst.AllProxydRoutes()
+	routes, err := store.AllProxydRoutes(rst)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -43,7 +43,7 @@ func seedWebRoute(t *testing.T, s *store.Store, prefix, folder string) {
 
 func countWebRoutes(t *testing.T, s *store.Store, folder string) int {
 	t.Helper()
-	all, err := s.AllWebRoutes()
+	all, err := store.AllWebRoutes(s)
 	if err != nil {
 		t.Fatalf("AllWebRoutes: %v", err)
 	}

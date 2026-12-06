@@ -137,11 +137,11 @@ func (s *Store) oauthSecrets(userSub string, want func(key string) bool) ([]OAut
 			continue
 		}
 		oa := OAuthSecret{Key: key, Provider: provider, Scope: it.Attrs[attrSecScopeList]}
-		if oa.Value, err = s.open(it.Attrs[attrSecValue]); err != nil {
+		if oa.Value, err = s.Open(it.Attrs[attrSecValue]); err != nil {
 			return nil, err
 		}
 		if ref := it.Attrs[attrSecRefreshVal]; ref != "" {
-			if oa.Refresh, err = s.open(ref); err != nil {
+			if oa.Refresh, err = s.Open(ref); err != nil {
 				return nil, err
 			}
 		}
@@ -155,11 +155,11 @@ func (s *Store) oauthSecrets(userSub string, want func(key string) bool) ([]OAut
 
 // oauthAttrs seals the two credentials and renders the metadata beside them.
 func (s *Store) oauthAttrs(value, refresh string, expiresAt time.Time, scope string) (map[string]string, error) {
-	sealedVal, err := s.storeValue(value)
+	sealedVal, err := s.StoreValue(value)
 	if err != nil {
 		return nil, err
 	}
-	sealedRef, err := s.storeValue(refresh)
+	sealedRef, err := s.StoreValue(refresh)
 	if err != nil {
 		return nil, err
 	}

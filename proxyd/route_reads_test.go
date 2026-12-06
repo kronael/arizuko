@@ -45,7 +45,7 @@ func routeKey(path string) objstore.Key {
 func TestRoutesAreReadFromTheStoreOnEachCall(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	row := store.ProxydRoute{Path: "/route/", Backend: "http://webd:8080", Auth: "public"}
-	if _, _, err := s.SyncProxydRoutes([]store.ProxydRoute{row}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(s, []store.ProxydRoute{row}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &routeReads{Store: s.Obj()}
@@ -123,13 +123,13 @@ func TestRouteReadsRefuseAHeldReplacement(t *testing.T) {
 func TestRouteReadRetriesAConcurrentMutation(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
 	row := store.ProxydRoute{Path: "/route/", Backend: "http://old:8080", Auth: "public"}
-	if _, _, err := s.SyncProxydRoutes([]store.ProxydRoute{row}); err != nil {
+	if _, _, err := store.SyncProxydRoutes(s, []store.ProxydRoute{row}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &routeReads{Store: s.Obj()}
 	counter.change = func() {
 		row.Backend = "http://new:8080"
-		if _, _, err := s.SyncProxydRoutes([]store.ProxydRoute{row}); err != nil {
+		if _, _, err := store.SyncProxydRoutes(s, []store.ProxydRoute{row}); err != nil {
 			t.Fatal(err)
 		}
 	}

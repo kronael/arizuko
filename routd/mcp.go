@@ -677,7 +677,7 @@ func (s *Server) derivedConnectorSecrets(t turnMCP, required []string) (map[stri
 	if !ok || j.Repo == "" {
 		return nil, fmt.Errorf("derived github credential requires a turn repository")
 	}
-	sources, err := s.db.ListGitHubSources("")
+	sources, err := store.ListGitHubSources(s.db.Store, "")
 	if err != nil {
 		return nil, err
 	}

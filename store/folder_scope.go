@@ -69,9 +69,9 @@ var EntityScopePurge = []FolderScope{
 	// Reaches the next tenant.
 	{Entity: WebRoutes, FolderOf: attrScope(AttrWebFolder)},
 	{Entity: RouteTokens, FolderOf: attrScope(AttrTokOwnerFolder)},
-	{Entity: GitHubSources, FolderOf: attrScope(attrGHOwnerFolder)},
-	{Entity: GDriveFiles, FolderOf: attrScope(attrGDOwnerFolder)},
-	{Entity: GDriveFiles, FolderOf: attrScope(attrGDTargetFolder)},
+	{Entity: GitHubSources, FolderOf: attrScope(AttrGHOwnerFolder)},
+	{Entity: GDriveFiles, FolderOf: attrScope(AttrGDOwnerFolder)},
+	{Entity: GDriveFiles, FolderOf: attrScope(AttrGDTargetFolder)},
 
 	// Owned assets.
 	{Entity: InstalledPackages, FolderOf: func(it objstore.Item) (string, bool) {

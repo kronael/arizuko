@@ -102,7 +102,7 @@ func TestReplySourceDeleted(t *testing.T) {
 			}
 			defer st.Close()
 			st.SetSecretKeys([]byte("reply-source-test-key"))
-			if _, err := st.AddGitHubSource(store.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
+			if _, err := store.AddGitHubSource(st, store.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
 				t.Fatal(err)
 			}
 			key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -128,7 +128,7 @@ func TestReplySourceDeleted(t *testing.T) {
 			}))
 			defer api.Close()
 			b := newBot(config{Token: "pat", APIBase: api.URL})
-			b.sources = st
+			b.sources = storeSources{st}
 			privateKey := string(pem.EncodeToMemory(&pem.Block{
 				Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key),
 			}))
@@ -140,14 +140,14 @@ func TestReplySourceDeleted(t *testing.T) {
 			if _, err := b.Send(req); err != nil {
 				t.Fatal(err)
 			}
-			if deleted, err := st.RemoveGitHubSource(source, "eng"); err != nil || !deleted {
+			if deleted, err := store.RemoveGitHubSource(st, source, "eng"); err != nil || !deleted {
 				t.Fatalf("source deletion = %v, %v", deleted, err)
 			}
 			if _, err := b.Send(req); err == nil || comments != 1 {
 				t.Fatalf("deleted source reply: err=%v, comments=%d", err, comments)
 			}
 			if source == "app/bot" {
-				if _, err := st.AddGitHubSource(store.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
+				if _, err := store.AddGitHubSource(st, store.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := b.Send(req); err != nil || mints != 2 {

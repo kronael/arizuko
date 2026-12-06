@@ -95,10 +95,10 @@ func MessageKey(chatJID, ts, id string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("message %q carries no chat, which is its "+
 			"partition", id)
 	}
-	if len(ts) != tsWidth {
+	if len(ts) != TsWidth {
 		return objstore.Key{}, fmt.Errorf("message %q carries the instant %q, which is %d "+
 			"bytes and a position's instant is %d; the chat is read in time order, so a short "+
-			"one sorts into the wrong place instead of failing (BUGS L97)", id, ts, len(ts), tsWidth)
+			"one sorts into the wrong place instead of failing (BUGS L97)", id, ts, len(ts), TsWidth)
 	}
 	if id == "" {
 		return objstore.Key{}, fmt.Errorf("message at %s carries no id, and the id is what "+

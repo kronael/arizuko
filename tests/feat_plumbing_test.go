@@ -49,7 +49,7 @@ func TestStore_WebRouteInventory(t *testing.T) {
 		putWebRouteItem(t, s.Obj(), r[0], "public", r[1])
 	}
 
-	all, err := s.AllWebRoutes()
+	all, err := store.AllWebRoutes(s)
 	if err != nil || len(all) != 3 {
 		t.Fatalf("AllWebRoutes = %d err=%v, want 3", len(all), err)
 	}

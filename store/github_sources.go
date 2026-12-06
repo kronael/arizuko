@@ -31,7 +31,6 @@ import (
 // The attributes a source item carries. `source` is the coordinate.
 const (
 	attrGHSecret       = "secret"
-	attrGHOwnerFolder  = "owner_folder"
 	attrGHTargetFolder = "target_folder"
 	attrGHRouteIDs     = "route_ids"
 	attrGHCreatedAt    = "created_at"
@@ -47,13 +46,13 @@ func githubSourceKey(source string) (objstore.Key, error) {
 
 // githubSourceFrom reads one item back.
 func githubSourceFrom(it objstore.Item) GitHubSource {
-	g := GitHubSource{Source: it.Key.Sort, OwnerFolder: it.Attrs[attrGHOwnerFolder]}
+	g := GitHubSource{Source: it.Key.Sort, OwnerFolder: it.Attrs[AttrGHOwnerFolder]}
 	g.CreatedAt, _ = time.Parse(core.TSLayout, it.Attrs[attrGHCreatedAt])
 	return g
 }
 
 // githubSourceItem reads the item one source key names.
-func (s *Store) githubSourceItem(ctx context.Context, key string) (objstore.Item, bool, error) {
+func githubSourceItem(ctx context.Context, s *Store, key string) (objstore.Item, bool, error) {
 	k, err := githubSourceKey(key)
 	if err != nil {
 		return objstore.Item{}, false, err
@@ -166,7 +165,7 @@ var ErrGitHubSourceExists = errors.New("github source already registered")
 // ErrGitHubSourceExists' place); the seeded rules are Merges that tolerate a
 // rule already there. Every route id is minted before anything is buffered
 // (mintRouteIDs).
-func (s *Store) AddGitHubSourceInto(ctx context.Context, ws *WriteSet, src GitHubSource,
+func AddGitHubSourceInto(ctx context.Context, s *Store, ws *WriteSet, src GitHubSource,
 	target string, refused error) (string, error) {
 	if _, _, err := ParseGitHubSourceKey(src.Source); err != nil {
 		return "", err
@@ -178,7 +177,7 @@ func (s *Store) AddGitHubSourceInto(ctx context.Context, ws *WriteSet, src GitHu
 	if err != nil {
 		return "", err
 	}
-	ids, err := s.mintRouteIDs(ctx, len(routes))
+	ids, err := s.MintRouteIDs(ctx, len(routes))
 	if err != nil {
 		return "", err
 	}
@@ -190,7 +189,7 @@ func (s *Store) AddGitHubSourceInto(ctx context.Context, ws *WriteSet, src GitHu
 		return "", err
 	}
 	secret := GenRouteToken()
-	sealed, err := s.storeValue(secret)
+	sealed, err := s.StoreValue(secret)
 	if err != nil {
 		return "", err
 	}
@@ -208,7 +207,7 @@ func (s *Store) AddGitHubSourceInto(ctx context.Context, ws *WriteSet, src GitHu
 		Op: objstore.Put, Entity: GitHubSources, Key: key,
 		Attrs: map[string]string{
 			attrGHSecret:       sealed,
-			attrGHOwnerFolder:  src.OwnerFolder,
+			AttrGHOwnerFolder:  src.OwnerFolder,
 			attrGHTargetFolder: target,
 			attrGHRouteIDs:     string(routeIDs),
 			attrGHCreatedAt:    core.TS(ts),
@@ -218,7 +217,7 @@ func (s *Store) AddGitHubSourceInto(ctx context.Context, ws *WriteSet, src GitHu
 		return "", err
 	}
 	for _, r := range routes {
-		w, werr := routeCreateWrite(r, "", "")
+		w, werr := RouteCreateWrite(r, "", "")
 		if werr != nil {
 			return "", werr
 		}
@@ -230,30 +229,30 @@ func (s *Store) AddGitHubSourceInto(ctx context.Context, ws *WriteSet, src GitHu
 // RemoveGitHubSourceInto buffers the deletion of the source owned by ownerFolder
 // and of the route rows its registration seeded. A cross-folder key matches
 // zero rows. A concurrent change to the owner scope refuses the batch.
-func (s *Store) RemoveGitHubSourceInto(ctx context.Context, ws *WriteSet, key, ownerFolder string) (bool, error) {
+func RemoveGitHubSourceInto(ctx context.Context, s *Store, ws *WriteSet, key, ownerFolder string) (bool, error) {
 	var pending WriteSet
 	var hit bool
 	version, err := objstore.ReadConsistent(ctx, s.Obj(), OwnerScope(OwnerRoutd), func(ctx context.Context) error {
 		pending = WriteSet{}
 		var err error
-		hit, err = s.removeGitHubSourceInto(ctx, &pending, key, ownerFolder)
+		hit, err = removeGitHubSourceInto(ctx, s, &pending, key, ownerFolder)
 		return err
 	})
 	if err != nil || !hit {
 		return false, err
 	}
-	ws.Add(pending.writes...)
+	ws.Add(pending.Writes()...)
 	ws.Prove(version)
 	return true, nil
 }
 
-func (s *Store) removeGitHubSourceInto(ctx context.Context, ws *WriteSet, key, ownerFolder string) (bool, error) {
-	it, ok, err := s.githubSourceItem(ctx, key)
+func removeGitHubSourceInto(ctx context.Context, s *Store, ws *WriteSet, key, ownerFolder string) (bool, error) {
+	it, ok, err := githubSourceItem(ctx, s, key)
 	if err != nil {
 		return false, err
 	}
 	// The owner is part of the predicate and not of the coordinate.
-	if !ok || it.Attrs[attrGHOwnerFolder] != ownerFolder {
+	if !ok || it.Attrs[AttrGHOwnerFolder] != ownerFolder {
 		return false, nil
 	}
 	target := it.Attrs[attrGHTargetFolder]
@@ -278,16 +277,16 @@ func (s *Store) removeGitHubSourceInto(ctx context.Context, ws *WriteSet, key, o
 		routes[i].ID = ids[i]
 	}
 	ws.Add(objstore.Write{Op: objstore.Delete, Entity: GitHubSources, Key: it.Key})
-	if err := s.deleteRoutesMatchingInto(ctx, ws, routes); err != nil {
+	if err := deleteRoutesMatchingInto(ctx, s, ws, routes); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func (s *Store) deleteRoutesMatchingInto(ctx context.Context, ws *WriteSet, seeded []core.Route) error {
+func deleteRoutesMatchingInto(ctx context.Context, s *Store, ws *WriteSet, seeded []core.Route) error {
 	wanted := make(map[objstore.Key]int64, len(seeded))
 	for _, r := range seeded {
-		key, err := routeKey(r)
+		key, err := RouteKey(r)
 		if err != nil {
 			return err
 		}
@@ -299,7 +298,7 @@ func (s *Store) deleteRoutesMatchingInto(ctx context.Context, ws *WriteSet, seed
 	}
 	var writes []objstore.Write
 	for _, it := range items {
-		r, err := routeFrom(it)
+		r, err := RouteFrom(it)
 		if err != nil {
 			return err
 		}
@@ -313,22 +312,21 @@ func (s *Store) deleteRoutesMatchingInto(ctx context.Context, ws *WriteSet, seed
 	return nil
 }
 
-func (s *Store) githubSourceEvent(action, key, owner string) audit.Event {
+func githubSourceEvent(s *Store, action, key, owner string) audit.Event {
 	return s.AuditEvent(audit.CategoryChannel, action, "github_sources/"+key, owner)
 }
 
 // AddGitHubSource registers a source and the rules that route it (the CLI
 // path), in ONE batch with the row that records them: a source is never
 // reachable by fewer rules than it asked for.
-func (s *Store) AddGitHubSource(src GitHubSource, target string) (string, error) {
+func AddGitHubSource(s *Store, src GitHubSource, target string) (string, error) {
 	ctx := context.Background()
 	ws := &WriteSet{}
-	secret, err := s.AddGitHubSourceInto(ctx, ws, src, target,
-		fmt.Errorf("%w: %s", ErrGitHubSourceExists, src.Source))
+	secret, err := AddGitHubSourceInto(ctx, s, ws, src, target, fmt.Errorf("%w: %s", ErrGitHubSourceExists, src.Source))
 	if err != nil {
 		return "", err
 	}
-	_, rec := audit.WriteFor(s.githubSourceEvent("github_source.register", src.Source, src.OwnerFolder))
+	_, rec := audit.WriteFor(githubSourceEvent(s, "github_source.register", src.Source, src.OwnerFolder))
 	if err := s.Apply(ctx, ws, rec); err != nil {
 		return "", err
 	}
@@ -337,14 +335,14 @@ func (s *Store) AddGitHubSource(src GitHubSource, target string) (string, error)
 
 // RemoveGitHubSource removes a source and the rules that routed it, in ONE
 // batch with the row that records it.
-func (s *Store) RemoveGitHubSource(key, ownerFolder string) (bool, error) {
+func RemoveGitHubSource(s *Store, key, ownerFolder string) (bool, error) {
 	ctx := context.Background()
 	ws := &WriteSet{}
-	hit, err := s.RemoveGitHubSourceInto(ctx, ws, key, ownerFolder)
+	hit, err := RemoveGitHubSourceInto(ctx, s, ws, key, ownerFolder)
 	if err != nil || !hit {
 		return hit, err
 	}
-	_, rec := audit.WriteFor(s.githubSourceEvent("github_source.revoke", key, ownerFolder))
+	_, rec := audit.WriteFor(githubSourceEvent(s, "github_source.revoke", key, ownerFolder))
 	if err := s.Apply(ctx, ws, rec); err != nil {
 		return true, err
 	}
@@ -352,7 +350,7 @@ func (s *Store) RemoveGitHubSource(key, ownerFolder string) (bool, error) {
 }
 
 // ListGitHubSources returns the sources owned by ownerFolder; "" lists all.
-func (s *Store) ListGitHubSources(ownerFolder string) ([]GitHubSource, error) {
+func ListGitHubSources(s *Store, ownerFolder string) ([]GitHubSource, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: GitHubSources, Partition: OwnerRoutd,
 	})
@@ -361,7 +359,7 @@ func (s *Store) ListGitHubSources(ownerFolder string) ([]GitHubSource, error) {
 	}
 	var out []GitHubSource
 	for _, it := range items {
-		if ownerFolder != "" && it.Attrs[attrGHOwnerFolder] != ownerFolder {
+		if ownerFolder != "" && it.Attrs[AttrGHOwnerFolder] != ownerFolder {
 			continue
 		}
 		out = append(out, githubSourceFrom(it))
@@ -371,12 +369,12 @@ func (s *Store) ListGitHubSources(ownerFolder string) ([]GitHubSource, error) {
 
 // GitHubSourceSecret returns the raw secret for key, unsealed. ok=false when no
 // such source exists.
-func (s *Store) GitHubSourceSecret(key string) (secret string, ok bool, err error) {
-	it, ok, err := s.githubSourceItem(context.Background(), key)
+func GitHubSourceSecret(s *Store, key string) (secret string, ok bool, err error) {
+	it, ok, err := githubSourceItem(context.Background(), s, key)
 	if err != nil || !ok {
 		return "", false, err
 	}
-	secret, err = s.open(it.Attrs[attrGHSecret])
+	secret, err = s.Open(it.Attrs[attrGHSecret])
 	if err != nil {
 		return "", false, err
 	}

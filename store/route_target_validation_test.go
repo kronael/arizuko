@@ -9,7 +9,7 @@ import (
 
 func TestRouteKeyValidatesTarget(t *testing.T) {
 	for _, target := range []string{"team?bad", "team#{unknown}"} {
-		if _, err := routeKey(core.Route{Target: target, Match: "platform=slack"}); err == nil {
+		if _, err := RouteKey(core.Route{Target: target, Match: "platform=slack"}); err == nil {
 			t.Errorf("accepted %q", target)
 		}
 	}
@@ -35,7 +35,7 @@ func TestRouteWritersRejectInvalidTargets(t *testing.T) {
 		if _, err := s.PutRouteInto(context.Background(), &WriteSet{}, r, "", "", nil); err == nil {
 			t.Errorf("PutRouteInto accepted %q", target)
 		}
-		if _, err := routeCreateWrite(r, "", ""); err == nil {
+		if _, err := RouteCreateWrite(r, "", ""); err == nil {
 			t.Errorf("seed accepted %q", target)
 		}
 	}

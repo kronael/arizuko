@@ -254,18 +254,18 @@ func TestStoreValue_NeverReturnsPlaintext(t *testing.T) {
 	defer s.Close()
 
 	const plaintext = "sk-live-never-at-rest"
-	if got, err := s.storeValue(plaintext); !errors.Is(err, ErrNoSecretsKey) {
+	if got, err := s.StoreValue(plaintext); !errors.Is(err, ErrNoSecretsKey) {
 		t.Errorf("no keyring: storeValue = %q, %v; want ErrNoSecretsKey", got, err)
 	} else if got != "" {
 		t.Errorf("no keyring: storeValue returned %q, want empty", got)
 	}
 
 	s.SetSecretKeys([]byte("k"))
-	got, err := s.storeValue(plaintext)
+	got, err := s.StoreValue(plaintext)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(got, secretV2Prefix) || strings.Contains(got, plaintext) {
+	if !strings.HasPrefix(got, SecretV2Prefix) || strings.Contains(got, plaintext) {
 		t.Errorf("keyed: storeValue = %q, want a v2: seal that hides the plaintext", got)
 	}
 }

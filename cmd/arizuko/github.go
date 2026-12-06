@@ -43,7 +43,7 @@ func cmdGithub(args []string) {
 		if err != nil {
 			die("Failed: %v", err)
 		}
-		secret, err := s.AddGitHubSource(store.GitHubSource{Source: key, OwnerFolder: folder}, folder)
+		secret, err := store.AddGitHubSource(s, store.GitHubSource{Source: key, OwnerFolder: folder}, folder)
 		if err != nil {
 			die("Failed: register %s: %v", key, err)
 		}
@@ -65,7 +65,7 @@ func cmdGithub(args []string) {
 		if len(args) == 3 {
 			folder = args[2]
 		}
-		rows, err := s.ListGitHubSources(folder)
+		rows, err := store.ListGitHubSources(s, folder)
 		if err != nil {
 			die("Failed: list: %v", err)
 		}
@@ -79,7 +79,7 @@ func cmdGithub(args []string) {
 	case "rm":
 		args = need(args, 4, 4, "arizuko github [-i instance] rm <kind>/<name> <folder>")
 		key, folder := args[2], args[3]
-		hit, err := s.RemoveGitHubSource(key, folder)
+		hit, err := store.RemoveGitHubSource(s, key, folder)
 		if err != nil {
 			die("Failed: revoke %s: %v", key, err)
 		}

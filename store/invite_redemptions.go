@@ -38,7 +38,7 @@ const redemptionSuffixHex = 8
 
 // RedemptionStampWidth is the width of a redemption's position. Exported
 // because the move that carries these rows builds one from a legacy row's id.
-const RedemptionStampWidth = tsWidth + 1 + redemptionSuffixHex
+const RedemptionStampWidth = TsWidth + 1 + redemptionSuffixHex
 
 // Redemption is one unspent subgroup-invite redemption. `at` is unexported: a
 // caller that could name one could spend a redemption it never read, and the

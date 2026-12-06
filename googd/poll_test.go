@@ -97,7 +97,7 @@ func newPollTest(t *testing.T, handler http.HandlerFunc, files ...string) (*poll
 	})
 	bindings := store.NewOver(raw)
 	for _, id := range files {
-		if err := bindings.AddGDriveFile(store.GDriveFile{FileID: id, OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+		if err := store.AddGDriveFile(bindings, store.GDriveFile{FileID: id, OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 			t.Fatal(err)
 		}
 	}

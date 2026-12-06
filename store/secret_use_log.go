@@ -30,7 +30,7 @@ const secretUsePartition = "secret_use"
 
 // SecretUseIDWidth is the width of one use's id, which is the sort key:
 // core.TS's thirty bytes, a separator, and eight hex digits.
-const SecretUseIDWidth = tsWidth + 1 + secretUseSuffixHex
+const SecretUseIDWidth = TsWidth + 1 + secretUseSuffixHex
 
 // secretUseSuffixHex is how many hex digits separate two uses that share an
 // instant. A turn resolves several keys in a loop (routd/mcp.go), so two

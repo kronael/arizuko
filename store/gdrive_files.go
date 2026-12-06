@@ -22,9 +22,7 @@ import (
 )
 
 const (
-	attrGDOwnerFolder  = "owner_folder"
-	attrGDTargetFolder = "target_folder"
-	attrGDCreatedAt    = "created_at"
+	attrGDCreatedAt = "created_at"
 )
 
 var gdriveFileIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -57,14 +55,14 @@ func gdriveFileKey(fileID string) (objstore.Key, error) {
 func gdriveFileFrom(it objstore.Item) GDriveFile {
 	f := GDriveFile{
 		FileID:       it.Key.Sort,
-		OwnerFolder:  it.Attrs[attrGDOwnerFolder],
-		TargetFolder: it.Attrs[attrGDTargetFolder],
+		OwnerFolder:  it.Attrs[AttrGDOwnerFolder],
+		TargetFolder: it.Attrs[AttrGDTargetFolder],
 	}
 	f.CreatedAt, _ = time.Parse(core.TSLayout, it.Attrs[attrGDCreatedAt])
 	return f
 }
 
-func (s *Store) gdriveFileItem(ctx context.Context, fileID string) (objstore.Item, bool, error) {
+func gdriveFileItem(ctx context.Context, s *Store, fileID string) (objstore.Item, bool, error) {
 	k, err := gdriveFileKey(fileID)
 	if err != nil {
 		return objstore.Item{}, false, err
@@ -82,9 +80,9 @@ func (s *Store) gdriveFileItem(ctx context.Context, fileID string) (objstore.Ite
 	return items[0], true, nil
 }
 
-// GDriveFile reads one binding by its file ID.
-func (s *Store) GDriveFile(ctx context.Context, fileID string) (GDriveFile, bool, error) {
-	it, exists, err := s.gdriveFileItem(ctx, fileID)
+// ReadGDriveFile reads one binding by its file ID.
+func ReadGDriveFile(ctx context.Context, s *Store, fileID string) (GDriveFile, bool, error) {
+	it, exists, err := gdriveFileItem(ctx, s, fileID)
 	if err != nil || !exists {
 		return GDriveFile{}, exists, err
 	}
@@ -124,7 +122,7 @@ var ErrGDriveFileExists = errors.New("gdrive file already bound")
 // ErrGDriveFileExists' place); the seeded rules are Merges that tolerate a rule
 // already there. Every route id is minted before anything is buffered
 // (mintRouteIDs).
-func (s *Store) AddGDriveFileInto(ctx context.Context, ws *WriteSet, f GDriveFile, refused error) error {
+func AddGDriveFileInto(ctx context.Context, s *Store, ws *WriteSet, f GDriveFile, refused error) error {
 	if f.OwnerFolder == "" || f.TargetFolder == "" {
 		return errors.New("owner_folder and target_folder required")
 	}
@@ -132,7 +130,7 @@ func (s *Store) AddGDriveFileInto(ctx context.Context, ws *WriteSet, f GDriveFil
 	if err != nil {
 		return err
 	}
-	ids, err := s.mintRouteIDs(ctx, len(routes))
+	ids, err := s.MintRouteIDs(ctx, len(routes))
 	if err != nil {
 		return err
 	}
@@ -150,8 +148,8 @@ func (s *Store) AddGDriveFileInto(ctx context.Context, ws *WriteSet, f GDriveFil
 	if err := ws.AddGuarded(refused, objstore.Write{
 		Op: objstore.Put, Entity: GDriveFiles, Key: key,
 		Attrs: map[string]string{
-			attrGDOwnerFolder:  f.OwnerFolder,
-			attrGDTargetFolder: f.TargetFolder,
+			AttrGDOwnerFolder:  f.OwnerFolder,
+			AttrGDTargetFolder: f.TargetFolder,
 			attrGDCreatedAt:    core.TS(ts),
 		},
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
@@ -159,7 +157,7 @@ func (s *Store) AddGDriveFileInto(ctx context.Context, ws *WriteSet, f GDriveFil
 		return err
 	}
 	for _, r := range routes {
-		w, werr := routeCreateWrite(r, "", "")
+		w, werr := RouteCreateWrite(r, "", "")
 		if werr != nil {
 			return werr
 		}
@@ -172,53 +170,52 @@ func (s *Store) AddGDriveFileInto(ctx context.Context, ws *WriteSet, f GDriveFil
 // of the route rows its binding seeded, rendered for the folder the BINDING
 // names. A cross-folder id matches zero rows, and the answer comes from the
 // READ; every write is unconditional, so the batch cannot refuse.
-func (s *Store) RemoveGDriveFileInto(ctx context.Context, ws *WriteSet, fileID, ownerFolder string) (bool, error) {
-	it, ok, err := s.gdriveFileItem(ctx, fileID)
+func RemoveGDriveFileInto(ctx context.Context, s *Store, ws *WriteSet, fileID, ownerFolder string) (bool, error) {
+	it, ok, err := gdriveFileItem(ctx, s, fileID)
 	if err != nil {
 		return false, err
 	}
-	if !ok || it.Attrs[attrGDOwnerFolder] != ownerFolder {
+	if !ok || it.Attrs[AttrGDOwnerFolder] != ownerFolder {
 		return false, nil
 	}
 	ws.Add(objstore.Write{Op: objstore.Delete, Entity: GDriveFiles, Key: it.Key})
-	routes, err := GDriveFileRoutes(fileID, it.Attrs[attrGDTargetFolder])
+	routes, err := GDriveFileRoutes(fileID, it.Attrs[AttrGDTargetFolder])
 	if err != nil {
 		return false, err
 	}
-	if err := s.deleteRoutesMatchingInto(ctx, ws, routes); err != nil {
+	if err := deleteRoutesMatchingInto(ctx, s, ws, routes); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func (s *Store) gdriveFileEvent(action, fileID, owner string) audit.Event {
+func gdriveFileEvent(s *Store, action, fileID, owner string) audit.Event {
 	return s.AuditEvent(audit.CategoryChannel, action, "gdrive_files/"+fileID, owner)
 }
 
 // AddGDriveFile binds a file and the rules that route it (the CLI path), in ONE
 // batch with the row that records them: a file is never reachable by fewer
 // rules than it asked for.
-func (s *Store) AddGDriveFile(f GDriveFile) error {
+func AddGDriveFile(s *Store, f GDriveFile) error {
 	ctx := context.Background()
 	ws := &WriteSet{}
-	if err := s.AddGDriveFileInto(ctx, ws, f,
-		fmt.Errorf("%w: %s", ErrGDriveFileExists, f.FileID)); err != nil {
+	if err := AddGDriveFileInto(ctx, s, ws, f, fmt.Errorf("%w: %s", ErrGDriveFileExists, f.FileID)); err != nil {
 		return err
 	}
-	_, rec := audit.WriteFor(s.gdriveFileEvent("gdrive_file.register", f.FileID, f.OwnerFolder))
+	_, rec := audit.WriteFor(gdriveFileEvent(s, "gdrive_file.register", f.FileID, f.OwnerFolder))
 	return s.Apply(ctx, ws, rec)
 }
 
 // RemoveGDriveFile unbinds a file and the rules that routed it, in ONE batch
 // with the row that records it.
-func (s *Store) RemoveGDriveFile(fileID, ownerFolder string) (bool, error) {
+func RemoveGDriveFile(s *Store, fileID, ownerFolder string) (bool, error) {
 	ctx := context.Background()
 	ws := &WriteSet{}
-	hit, err := s.RemoveGDriveFileInto(ctx, ws, fileID, ownerFolder)
+	hit, err := RemoveGDriveFileInto(ctx, s, ws, fileID, ownerFolder)
 	if err != nil || !hit {
 		return hit, err
 	}
-	_, rec := audit.WriteFor(s.gdriveFileEvent("gdrive_file.revoke", fileID, ownerFolder))
+	_, rec := audit.WriteFor(gdriveFileEvent(s, "gdrive_file.revoke", fileID, ownerFolder))
 	if err := s.Apply(ctx, ws, rec); err != nil {
 		return true, err
 	}
@@ -226,7 +223,7 @@ func (s *Store) RemoveGDriveFile(fileID, ownerFolder string) (bool, error) {
 }
 
 // ListGDriveFiles returns the files owned by ownerFolder; "" lists all.
-func (s *Store) ListGDriveFiles(ownerFolder string) ([]GDriveFile, error) {
+func ListGDriveFiles(s *Store, ownerFolder string) ([]GDriveFile, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: GDriveFiles, Partition: OwnerRoutd,
 	})
@@ -235,7 +232,7 @@ func (s *Store) ListGDriveFiles(ownerFolder string) ([]GDriveFile, error) {
 	}
 	var out []GDriveFile
 	for _, it := range items {
-		if ownerFolder != "" && it.Attrs[attrGDOwnerFolder] != ownerFolder {
+		if ownerFolder != "" && it.Attrs[AttrGDOwnerFolder] != ownerFolder {
 			continue
 		}
 		out = append(out, gdriveFileFrom(it))

@@ -16,7 +16,7 @@ import (
 // PaneContextJID returns (contextJID, true) when a Slack assistant pane exists
 // for the DM channelID.
 func (d *DB) PaneContextJID(channelID string) (string, bool) {
-	p, ok := d.PaneInChannel(channelID)
+	p, ok := store.PaneInChannel(d.Store, channelID)
 	if !ok {
 		return "", false
 	}
