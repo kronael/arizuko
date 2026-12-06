@@ -124,20 +124,19 @@ func (s *Server) routesHandler(ctx context.Context, x resreg.Execution, contain 
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "store_error")
 		}
-		if x.Surface != audit.SurfaceREST {
-			return map[string]any{"routes": router.Describe(routes)}, nil
-		}
-		// Operator (REST): scoped to the caller's subtree. The leak guard keys
-		// on the EMPTY folder claim (root / service token), never on folder
-		// depth; shadowed_by is computed over the full table first.
+		// A folder-bound caller sees its subtree's rules only, on both faces;
+		// the leak guard keys on the operator test, never on folder depth.
+		// shadowed_by is computed over the full table first.
 		views := router.Describe(routes)
-		out := make([]router.RouteView, 0, len(views))
-		for _, v := range views {
-			if routeTargetOwned(folder, v.Target) {
-				out = append(out, v)
-			}
+		if !operator(x.Caller) {
+			views = slices.DeleteFunc(views, func(v router.RouteView) bool {
+				return !routeTargetOwned(folder, v.Target)
+			})
 		}
-		return out, nil
+		if x.Surface != audit.SurfaceREST {
+			return map[string]any{"routes": views}, nil
+		}
+		return views, nil
 
 	case routesActionAdd:
 		var route core.Route

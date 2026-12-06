@@ -145,3 +145,29 @@ func TestGroupsMCPOperatorRegistersForeignJID(t *testing.T) {
 		t.Fatalf("operator register_group: %s", failure)
 	}
 }
+
+func listedTargets(t *testing.T, sock string) map[string]bool {
+	t.Helper()
+	out, failure := callToolOverSock(t, sock, "list_routes", nil)
+	if failure != "" {
+		t.Fatalf("list_routes: %s", failure)
+	}
+	rows, _ := out["routes"].([]any)
+	got := map[string]bool{}
+	for _, r := range rows {
+		m, _ := r.(map[string]any)
+		target, _ := m["target"].(string)
+		got[target] = true
+	}
+	return got
+}
+
+func TestRoutesMCPListScopedToSubtree(t *testing.T) {
+	db := matchFixture(t)
+	if got := listedTargets(t, serveRoutesMCP(t, db, "b", "folder:b")); got["a"] || !got["b"] {
+		t.Errorf("folder-bound list_routes targets = %v, want b only", got)
+	}
+	if got := listedTargets(t, serveRoutesMCPElevated(t, db, "b")); !got["a"] || !got["b"] {
+		t.Errorf("operator list_routes targets = %v, want a and b", got)
+	}
+}

@@ -222,7 +222,9 @@ passes two checks. `routd` refuses the write with 403 when either fails.
 `register_group` writes the match `platform=<p> room=<r>`, so the same two
 checks run on its `jid`. An operator (an empty folder claim, or the `**`
 admin grant) is not bound. `set_routes` accepts a rule the table already
-holds, because it grants nothing new. The code is `routd/routes_match.go`.
+holds, because it grants nothing new. `list_routes` and `GET /v1/routes` show a
+folder-bound caller only the rules whose target is in its subtree. The code is
+`routd/routes_match.go`.
 
 ### A target can name the sender
 
