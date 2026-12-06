@@ -24,6 +24,7 @@ local service discovery also wait here for explicit contract approval.
 | [60-world-memory.md](60-world-memory.md)                           | draft   | A world's shared facts live in `/var/lib/share/facts/`; `/recall-memories` reads them after the folder's own and `/find` writes there on request. Skills and the manual only; 1–2 days.                                                       |
 | [61-connectors-resource.md](61-connectors-resource.md)             | draft   | Connectors become rows of a routd resreg resource, so a package can ship one; `connectors.toml` is deleted. A contract change; 3–5 days; build when a package must install a connector.                                                       |
 | [62-whisper-package.md](62-whisper-package.md)                     | partial | Speech to text ships as the `whisper` service package on the in-repo `sidecar/whisper` image, replacing the host `whisper.service`. routd calls `/inference` (`L979` fixed); the package, `L514` and `L437` remain.                           |
+| [64-repo-improver.md](64-repo-improver.md)                         | planned | The `improver` package opens one simplify, speed or tests pull request a day on one repo, from the `improve` find mode in `kronael/tools`; no new arizuko code.                                                                               |
 
 ## The order of work
 

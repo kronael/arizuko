@@ -67,23 +67,23 @@ combination is the platform thesis arizuko ships toward.
 
 ## Phase table
 
-| Phase            | Description                                                                                                                                        | Status    |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| [3/](3/)         | permissions, cleanup, gaps                                                                                                                         | shipped   |
-| [4/](4/)         | dashboards, memory, scheduler, personas — core architecture (ACL → `5/33`)                                                                         | shipped   |
-| [5/](5/index.md) | platform core — surfaces, identity, routing, tenancy, runtime                                                                                      | shipped   |
-| [6/](6/index.md) | split arizuko into parts — the environment contracts, crackbox                                                                                     | shipped   |
-| [7/](7/index.md) | single-world deployment — one core process and the functional minimum                                                                              | shipped   |
-| [8/](8/)         | the QEMU substrate (`8/41`), DynamoDB over PostgreSQL (`8/42`), the core-only acceptance checks (`8/60`) and the group command (`8/40`)            | queued    |
-| [9/](9/index.md) | Later features: world memory, connectors as rows, the whisper package, persistent machines, personal accounts, local daemons, the data model.      | drafting  |
-| [10/](10/)       | self-healing — Aeon mechanism incorporation                                                                                                        | queued    |
-| [11/](11/)       | operator tools — branding, usage limits                                                                                                            | queued    |
-| [12/](12/)       | _dissolved 2026-07-14 → consolidated into [8/](8/) (`8/41`); self-learning (`ARCHITECTURE.md` § Decided, and why) and skill-guard → `SECURITY.md`_ | dissolved |
-| [13/](13/)       | standalone + reusable — ant, workflows, self-eval                                                                                                  | planned   |
-| [14/](14/)       | future features — pinned, CLI, dynamic channels                                                                                                    | planned   |
-| [15/](15/)       | later — committed direction, not scheduled                                                                                                         | planned   |
-| [16/](16/)       | multiplayer — shared sessions, durable streams, presence                                                                                           | drafting  |
-| [17/](17/)       | products — persona templates, publishing surface                                                                                                   | queued    |
+| Phase            | Description                                                                                                                                                      | Status    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| [3/](3/)         | permissions, cleanup, gaps                                                                                                                                       | shipped   |
+| [4/](4/)         | dashboards, memory, scheduler, personas — core architecture (ACL → `5/33`)                                                                                       | shipped   |
+| [5/](5/index.md) | platform core — surfaces, identity, routing, tenancy, runtime                                                                                                    | shipped   |
+| [6/](6/index.md) | split arizuko into parts — the environment contracts, crackbox                                                                                                   | shipped   |
+| [7/](7/index.md) | single-world deployment — one core process and the functional minimum                                                                                            | shipped   |
+| [8/](8/)         | the QEMU substrate (`8/41`), DynamoDB over PostgreSQL (`8/42`), the core-only acceptance checks (`8/60`) and the group command (`8/40`)                          | queued    |
+| [9/](9/index.md) | Later features: world memory, connectors as rows, the whisper package, the repo improver, persistent machines, personal accounts, local daemons, the data model. | drafting  |
+| [10/](10/)       | self-healing — Aeon mechanism incorporation                                                                                                                      | queued    |
+| [11/](11/)       | operator tools — branding, usage limits                                                                                                                          | queued    |
+| [12/](12/)       | _dissolved 2026-07-14 → consolidated into [8/](8/) (`8/41`); self-learning (`ARCHITECTURE.md` § Decided, and why) and skill-guard → `SECURITY.md`_               | dissolved |
+| [13/](13/)       | standalone + reusable — ant, workflows, self-eval                                                                                                                | planned   |
+| [14/](14/)       | future features — pinned, CLI, dynamic channels                                                                                                                  | planned   |
+| [15/](15/)       | later — committed direction, not scheduled                                                                                                                       | planned   |
+| [16/](16/)       | multiplayer — shared sessions, durable streams, presence                                                                                                         | drafting  |
+| [17/](17/)       | products — persona templates, publishing surface                                                                                                                 | queued    |
 
 **A retired spec number is burnt.** Numbering continues past the highest ID its
 phase has ever held; reusing one turns every old pointer to it into a
