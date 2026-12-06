@@ -82,12 +82,20 @@ func (s *Server) pendingActionsHandler(ctx context.Context, x resreg.Execution) 
 		if x.Action == actionReject {
 			verdict = PendingRejected
 		}
-		// reviewed_by records the HUMAN, not the transport: dashd forwards the
-		// proxyd-verified sub as `reviewer`. Trusting it is bounded by the scope
-		// gate (only service:dashd holds :write) and by resolveHoldInto, which
-		// authorizes this exact string on the held row's folder. Absent (curl,
+		// reviewed_by records the HUMAN, not the transport: dashd (unbound)
+		// forwards the proxyd-verified sub as `reviewer`. Trusting it is bounded
+		// by the scope gate and by resolveHoldInto, which authorizes this exact
+		// string on the held row's folder. A folder-bound bearer speaks only
+		// for its own sub, on rows inside its folder subtree. Absent (curl,
 		// local dev), the bearer's sub stands.
 		reviewer := x.Args.Str("reviewer")
+		if folder := x.Caller.Folder; folder != "" {
+			reviewer = x.Caller.Sub
+			if held, ok := s.db.GetPendingAction(id); ok && !ownsFolder(folder, held.GroupFolder) {
+				return nil, resreg.Errorf(http.StatusForbidden,
+					"pending action %q is outside your folder", id)
+			}
+		}
 		if reviewer == "" {
 			reviewer = x.Caller.Sub
 		}
