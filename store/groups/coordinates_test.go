@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -36,11 +37,11 @@ func TestCoordinateRefusesTheSeparatorInAValue(t *testing.T) {
 	bad := "corp" + store.KeySep + "eng"
 
 	t.Run("acl", func(t *testing.T) {
-		err := store.PutACLRow(s, core.ACLRow{Principal: bad, Action: "mcp:send", Scope: "**"})
+		err := acl.PutACLRow(s, core.ACLRow{Principal: bad, Action: "mcp:send", Scope: "**"})
 		requireSeparatorRefusal(t, err)
 	})
 	t.Run("acl_membership", func(t *testing.T) {
-		requireSeparatorRefusal(t, store.PutMembership(s, "folder:"+bad, store.RoleMember, "test"))
+		requireSeparatorRefusal(t, acl.PutMembership(s, "folder:"+bad, acl.RoleMember, "test"))
 	})
 	t.Run("network_rules", func(t *testing.T) {
 		requireSeparatorRefusal(t, AddNetworkRule(s, bad, "example.com", "test"))

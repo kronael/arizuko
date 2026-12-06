@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -399,7 +399,7 @@ func setupMemoryTest(t *testing.T) (*dash, string, *http.ServeMux) {
 		t.Fatal(err)
 	}
 	inst := testutils.NewRoutdInstance(t)
-	if err := store.AddACLRow(inst.Store, core.ACLRow{
+	if err := acl.AddACLRow(inst.Store, core.ACLRow{
 		Principal: "admin@x", Action: "admin", Scope: folder, Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)

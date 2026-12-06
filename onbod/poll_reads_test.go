@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -68,7 +69,7 @@ func TestIdleTickReadsNoOnboardingRows(t *testing.T) {
 
 func TestPairingBeforeOnboardingAndReprompt(t *testing.T) {
 	xdb, obdb := migratedDB(t)
-	if err := store.AddMembership(xdb, "sender", "github:user", store.PairingAddedBy); err != nil {
+	if err := acl.AddMembership(xdb, "sender", "github:user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	consumePairings(xdb, obdb, config{})

@@ -1,4 +1,4 @@
-package store
+package acl
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // BUGS A4, the sharp half: individual scan failures used to be SKIPPED
@@ -19,7 +21,7 @@ import (
 // fields are the key, so a short one names a grant nobody wrote and aclRowFrom
 // refuses that item and nothing else.
 func TestACLReadRefusesToReturnAPartialPolicy(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	rows := []core.ACLRow{
 		{Principal: "google:alice", Action: "*", Scope: "atlas/**", Effect: "allow"},
 		{Principal: "google:alice", Action: "mcp:send", Scope: "atlas/secret", Effect: "deny"},
@@ -38,11 +40,11 @@ func TestACLReadRefusesToReturnAPartialPolicy(t *testing.T) {
 	// is the one item ACLRowsFor's prefix read still reaches and cannot read.
 	deny := aclKeyOf(t, core.ACLRow{
 		Principal: "google:alice", Action: "mcp:send", Scope: "atlas/secret", Effect: "deny"})
-	short := strings.Join([]string{"google:alice", "mcp:send", "atlas/secret", "", "deny"}, KeySep)
+	short := strings.Join([]string{"google:alice", "mcp:send", "atlas/secret", "", "deny"}, store.KeySep)
 	if err := s.WriteEntities(context.Background(), nil,
-		objstore.Write{Op: objstore.Delete, Entity: ACL, Key: deny},
-		objstore.Write{Op: objstore.Put, Entity: ACL,
-			Key:   objstore.Key{Partition: OwnerRoutd, Sort: short},
+		objstore.Write{Op: objstore.Delete, Entity: store.ACL, Key: deny},
+		objstore.Write{Op: objstore.Put, Entity: store.ACL,
+			Key:   objstore.Key{Partition: store.OwnerRoutd, Sort: short},
 			Attrs: map[string]string{attrACLGrantOption: "0"}},
 	); err != nil {
 		t.Fatal(err)

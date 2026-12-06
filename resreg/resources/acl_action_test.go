@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestACLApplyRejectsBareToolAction(t *testing.T) {
@@ -18,7 +19,7 @@ func TestACLApplyRejectsBareToolAction(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "action") {
 		t.Errorf("bare tool accepted: %v", err)
 	}
-	if rows, err := store.ListACL(store.NewOver(db), "bob"); err != nil || len(rows) != 0 {
+	if rows, err := acl.ListACL(store.NewOver(db), "bob"); err != nil || len(rows) != 0 {
 		t.Errorf("refused action persisted: %+v, %v", rows, err)
 	}
 	if got := routdChecksum(t, db); got != checksum {

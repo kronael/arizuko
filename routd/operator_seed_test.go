@@ -6,19 +6,20 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestOperatorSeededWithGrantOption(t *testing.T) {
 	db := memDB(t)
 
-	rows, err := store.ListACL(store.NewOver(db.Obj()), "role:operator")
+	rows, err := acl.ListACL(store.NewOver(db.Obj()), "role:operator")
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("stored operator rows = %v, %v", rows, err)
 	}
 
 	// End-to-end: the operator (via membership) can delegate anything.
 	st := store.NewOver(db.Obj())
-	if err := store.AddMembership(st, "google:op", "role:operator", "test"); err != nil {
+	if err := acl.AddMembership(st, "google:op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if err := authDelegateForTest(st, "google:op", []core.ACLRow{

@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
@@ -403,7 +404,7 @@ func observePairings(xdb, obdb *store.Store, cfg config, awaiting []onboarding.O
 		}
 		jid := row.JID
 
-		edges, err := store.ParentEdges(xdb, row.Sender)
+		edges, err := acl.ParentEdges(xdb, row.Sender)
 		if err != nil {
 			slog.Error("observePairings read pairing edge", "jid", jid, "err", err)
 			return false
@@ -486,7 +487,7 @@ func handleOnboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store
 }
 
 func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, userSub, csrf string) {
-	username, known, err := store.Username(db, userSub)
+	username, known, err := acl.Username(db, userSub)
 	if err != nil {
 
 		slog.Error("username lookup", "user", userSub, "err", err)
@@ -667,7 +668,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	var version objstore.Version
 	if invited {
 		var err error
-		version, err = checkIssuer(db, redemption.IssuedBy, store.WorldGrantRows(userSub, folder))
+		version, err = checkIssuer(db, redemption.IssuedBy, acl.WorldGrantRows(userSub, folder))
 		if err != nil {
 			if !errors.Is(err, auth.ErrGrantRefused) {
 				http.Error(w, "grant check failed", http.StatusInternalServerError)
@@ -714,7 +715,7 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		if !invited || !errors.Is(writeErr, objstore.ErrScopeMoved) || attempt == createWorldAttempts-1 {
 			break
 		}
-		version, writeErr = checkIssuer(db, redemption.IssuedBy, store.WorldGrantRows(userSub, folder))
+		version, writeErr = checkIssuer(db, redemption.IssuedBy, acl.WorldGrantRows(userSub, folder))
 		if writeErr != nil {
 			break
 		}
@@ -740,7 +741,7 @@ func membershipJIDs(db, obdb *store.Store, userSub string) []string {
 		slog.Error("read paired sender chats", "err", err)
 		return nil
 	}
-	senders := store.Members(db, userSub)
+	senders := acl.Members(db, userSub)
 	var chats []string
 	for _, row := range rows {
 		if row.Sender != "" && slices.Contains(senders, row.Sender) {
@@ -760,27 +761,27 @@ func writeWorld(db *store.Store, folder, username, userSub string, version objst
 		return err
 	}
 
-	rows := store.WorldGrantRows(userSub, folder)
-	grant, err := store.ACLGrantWrite(rows[0])
+	rows := acl.WorldGrantRows(userSub, folder)
+	grant, err := acl.ACLGrantWrite(rows[0])
 	if err != nil {
 		return err
 	}
-	reach, err := store.ACLGrantWrite(rows[1])
+	reach, err := acl.ACLGrantWrite(rows[1])
 	if err != nil {
 		return err
 	}
-	world, err := store.WorldEdgeWrite(folder)
+	world, err := acl.WorldEdgeWrite(folder)
 	if err != nil {
 		return err
 	}
-	created, err := store.SeedMemberRole(ctx, db, folder, version, row, grant, reach, world)
+	created, err := acl.SeedMemberRole(ctx, db, folder, version, row, grant, reach, world)
 	if err != nil {
 		return err
 	}
 	if !created {
 		return fmt.Errorf("folder %q already exists", folder)
 	}
-	return store.RecordPerson(ctx, db, userSub, username, username)
+	return acl.RecordPerson(ctx, db, userSub, username, username)
 }
 
 func loadGates(db *store.Store) ([]gate, error) {
@@ -930,7 +931,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 		return
 	}
 
-	row := store.InviteGrantRow(inv.TargetGlob)
+	row := acl.InviteGrantRow(inv.TargetGlob)
 	row.Principal = userSub
 	version, err := checkIssuer(db, inv.IssuedBySub, []core.ACLRow{row})
 	if err != nil {
@@ -953,7 +954,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 	target := consumed.TargetGlob
 
 	if !strings.HasSuffix(target, "/") {
-		if perr := store.AddACLRow(db, row, version); perr != nil {
+		if perr := acl.AddACLRow(db, row, version); perr != nil {
 
 			slog.Error("invite acl grant failed; rolling back consume",
 				"user", userSub, "scope", target, "err", perr)
@@ -1024,9 +1025,9 @@ func renderNoWorld(w http.ResponseWriter, jid string) {
 func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, username string) {
 
 	var jidsHTML string
-	if edges, err := store.MemberEdges(db, userSub); err == nil {
+	if edges, err := acl.MemberEdges(db, userSub); err == nil {
 
-		slices.SortStableFunc(edges, func(a, b store.MembershipEdge) int {
+		slices.SortStableFunc(edges, func(a, b acl.MembershipEdge) int {
 			return strings.Compare(a.AddedAt, b.AddedAt)
 		})
 		for _, e := range edges {

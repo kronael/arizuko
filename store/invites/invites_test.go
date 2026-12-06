@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/conformance"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -152,7 +153,7 @@ func TestConsumeInviteNoGrantSkipsACL(t *testing.T) {
 	}
 
 	// No acl row written by the no-grant path.
-	rows, err := store.ListACL(s, "github:bob")
+	rows, err := acl.ListACL(s, "github:bob")
 	if err != nil {
 		t.Fatalf("ListACL: %v", err)
 	}

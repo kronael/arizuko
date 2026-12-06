@@ -18,7 +18,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -549,7 +549,7 @@ func TestTryAuth_ES256RejectedWhenKeySetNil(t *testing.T) {
 // `google:123` principal — the leading `user:` is stripped before lookup.
 func TestTryAuth_ES256SubPrefixGrantLookup(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.AddACLRow(st, core.ACLRow{
+	if err := acl.AddACLRow(st, core.ACLRow{
 		Principal: "google:123", Action: "*", Scope: "atlas", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -586,7 +586,7 @@ func TestTryAuth_ES256SubPrefixGrantLookup(t *testing.T) {
 func TestTryAuth_ES256OperatorGroupsFromDB(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
 	// Operator grant: bare sub `google:999` holds `**` (cross-folder operator).
-	if err := store.AddACLRow(st, core.ACLRow{
+	if err := acl.AddACLRow(st, core.ACLRow{
 		Principal: "google:999", Action: "*", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -628,7 +628,7 @@ func TestTryAuth_ES256OperatorGroupsFromDB(t *testing.T) {
 func TestGroupsForSub_ReadsFromRoutdNotMessages(t *testing.T) {
 	// stRoutd simulates the live routd.db — has grants.
 	stRoutd := testutils.NewRoutdStore(t)
-	if err := store.PutACLRow(stRoutd, core.ACLRow{
+	if err := acl.PutACLRow(stRoutd, core.ACLRow{
 		Principal: "google:split", Action: "*", Scope: "new-grant", Effect: "allow",
 	}); err != nil {
 		t.Fatal(err)

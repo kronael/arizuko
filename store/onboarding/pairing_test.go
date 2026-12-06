@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -38,7 +39,7 @@ func seedPairing(t *testing.T, s *store.Store, jid, ownerFolder string, created 
 
 func parentOf(t *testing.T, s *store.Store, child string) []string {
 	t.Helper()
-	edges, err := store.ParentEdges(s, child)
+	edges, err := acl.ParentEdges(s, child)
 	if err != nil {
 		t.Fatalf("read parents: %v", err)
 	}
@@ -202,7 +203,7 @@ func TestPairing_RoleParentDoesNotBlock(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "acme")
-	if err := store.PutMembership(s, "telegram:user/1", "role:member", "seed"); err != nil {
+	if err := acl.PutMembership(s, "telegram:user/1", "role:member", "seed"); err != nil {
 		t.Fatalf("seed role membership: %v", err)
 	}
 
@@ -226,7 +227,7 @@ func TestPairing_EdgeStampedAddedBy(t *testing.T) {
 	if _, err := RedeemPairing(s, raw, "google:alice"); err != nil {
 		t.Fatal(err)
 	}
-	edges, err := store.ParentEdges(s, "telegram:user/1")
+	edges, err := acl.ParentEdges(s, "telegram:user/1")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,9 @@
-package store
+package acl
 
 import (
 	"context"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
 
@@ -10,7 +12,7 @@ import (
 // attribution actually carries (BUGS L69) — returning an error here would gate
 // every such turn to zero spend.
 func TestUserCap_NoProfileRowIsUncapped(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	got, err := UserCap(s, "telegram:user/999")
 	if err != nil {
 		t.Fatalf("UserCap on an absent sub must not error: %v", err)
@@ -21,7 +23,7 @@ func TestUserCap_NoProfileRowIsUncapped(t *testing.T) {
 }
 
 func TestUserCap_RoundTrip(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := CreateUserProfile(s, "u1", "u1", "User One"); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +46,7 @@ func TestUserCap_RoundTrip(t *testing.T) {
 // null this model has, so a stored zero is a value every presence test finds —
 // and this is the read that would find it.
 func TestUncappingLeavesNoAttributeBehind(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := CreateUserProfile(s, "u1", "u1", "User One"); err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +60,7 @@ func TestUncappingLeavesNoAttributeBehind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	it, ok, err := s.ItemAt(context.Background(), UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), store.UserProfiles, key)
 	if err != nil || !ok {
 		t.Fatalf("the profile is gone: ok=%v err=%v", ok, err)
 	}
@@ -71,7 +73,7 @@ func TestUncappingLeavesNoAttributeBehind(t *testing.T) {
 // create must say so rather than overwrite the name and the cap the first one
 // carries.
 func TestASecondProfileForOneSubIsRefused(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := CreateUserProfile(s, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +91,7 @@ func TestASecondProfileForOneSubIsRefused(t *testing.T) {
 // `parent + "/" + username` collides for neither of them and only the username
 // itself is taken. Drop the check in refuseTakenUsername and this goes red.
 func TestAUsernameAnotherSubHoldsIsRefused(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := CreateUserProfile(s, "github:alice", "bob", "Alice"); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +116,7 @@ func TestAUsernameAnotherSubHoldsIsRefused(t *testing.T) {
 // A person may keep their own username: the check names the OTHER holder, not
 // the value, so an idempotent re-write of one's own name is not a collision.
 func TestASubKeepsItsOwnUsername(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := CreateUserProfile(s, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +129,7 @@ func TestASubKeepsItsOwnUsername(t *testing.T) {
 // nobody. A profile with no display name is still a principal a grant may name —
 // dropping it would hide a person from the form that grants to them.
 func TestProfileNamesAnswersEveryProfileIncludingTheUnnamed(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := CreateUserProfile(s, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatal(err)
 	}

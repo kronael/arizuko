@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -116,7 +117,7 @@ func (s *Server) handlePrincipals(w http.ResponseWriter, r *http.Request) {
 	if !s.authed(w, r, "grants:read", "messages:read") {
 		return
 	}
-	names, err := store.ProfileNames(r.Context(), s.db.Store)
+	names, err := acl.ProfileNames(r.Context(), s.db.Store)
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return

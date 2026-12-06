@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // BUGS N2: authd resolves a linked OAuth login to the account's CANONICAL sub at
@@ -113,14 +113,14 @@ func TestAddACLToAnAliasStillWritesTheRowAsAsked(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	rows, err := store.ListACL(db.Store, "github:Y")
+	rows, err := acl.ListACL(db.Store, "github:Y")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(rows) != 1 {
 		t.Fatalf("rows for the alias = %d, want 1 (the grant must land as asked)", len(rows))
 	}
-	if got, err := store.ListACL(db.Store, "google:X"); err != nil || len(got) != 0 {
+	if got, err := acl.ListACL(db.Store, "google:X"); err != nil || len(got) != 0 {
 		t.Errorf("the principal was silently rewritten to the canonical: %+v", got)
 	}
 }

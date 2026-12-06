@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // dropACL takes the acl entity away from the store under test. The store is a
@@ -63,7 +64,7 @@ func TestListACLToolReportsAReadFailure(t *testing.T) {
 	db := memDB(t)
 	dropACL(t, db)
 
-	if _, err := store.ListACL(db.Store, ""); err == nil {
+	if _, err := acl.ListACL(db.Store, ""); err == nil {
 		t.Fatal("ListACL on an unreadable store returned no error")
 	} else if !strings.Contains(err.Error(), "acl") {
 		t.Errorf("error should name the acl read, got: %v", err)

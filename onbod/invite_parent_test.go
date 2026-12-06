@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
@@ -60,7 +61,7 @@ func allFolders(t *testing.T, db *store.Store) []string {
 // because the escalation was the pair.
 func aclScopes(t *testing.T, db *store.Store, principal string) []string {
 	t.Helper()
-	rows, err := store.ListACL(db, principal)
+	rows, err := acl.ListACL(db, principal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func seedTenant(t *testing.T, db *store.Store, folder, owner string) {
 
 func seedProfile(t *testing.T, db *store.Store, sub string) {
 	t.Helper()
-	if err := store.CreateUserProfile(db, sub, sub, "User"); err != nil {
+	if err := acl.CreateUserProfile(db, sub, sub, "User"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 }

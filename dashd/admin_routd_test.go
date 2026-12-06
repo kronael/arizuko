@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/tests/testutils"
 	"time"
@@ -387,7 +388,7 @@ func TestErroredCount_ReadsRoutdDB(t *testing.T) {
 // (routd owns it post-split per routd/migrations 0011 + 0025), not messages.db.
 func TestProfile_ReadsRoutdDB(t *testing.T) {
 	d, routd := splitAdminDash(t, "alice@x")
-	if err := store.CreateUserProfile(store.NewOver(routd), "google:bob", "bob", "Bob Live"); err != nil {
+	if err := acl.CreateUserProfile(store.NewOver(routd), "google:bob", "bob", "Bob Live"); err != nil {
 		t.Fatal(err)
 	}
 	mux := newMux(d)

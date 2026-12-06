@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"golang.org/x/sys/unix"
@@ -173,7 +174,7 @@ func renameFixture(t *testing.T) (renameInventory, map[string]objstore.Store) {
 				if err := store.NewOver(driver).MigrateStateIndexes(context.Background()); err != nil {
 					t.Fatal(err)
 				}
-				if err := store.MigrateACLWildcard(context.Background(), store.NewOver(driver)); err != nil {
+				if err := acl.MigrateACLWildcard(context.Background(), store.NewOver(driver)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -777,8 +778,8 @@ func TestAstraACLParamsSchema(t *testing.T) {
 
 func TestGroupRenameACLMatcherKeepsAuthorization(t *testing.T) {
 	db := routdStore(t)
-	grant := core.ACLRow{Principal: auth.FolderPrincipal("main"), Action: "mcp:send", Scope: "main/**", Params: "folder=main/main,chat_jid=web:main/main", Predicate: "sub=main", Effect: store.EffectAllow}
-	if err := store.PutACLRow(db, grant); err != nil {
+	grant := core.ACLRow{Principal: auth.FolderPrincipal("main"), Action: "mcp:send", Scope: "main/**", Params: "folder=main/main,chat_jid=web:main/main", Predicate: "sub=main", Effect: acl.EffectAllow}
+	if err := acl.PutACLRow(db, grant); err != nil {
 		t.Fatal(err)
 	}
 	caller := auth.Caller{Route: "main", Claims: map[string]string{"sub": "main"}}
@@ -1356,8 +1357,8 @@ func TestGroupRenameMessageIndexes(t *testing.T) {
 
 func TestGroupRenameWildcardIndexRoundTrip(t *testing.T) {
 	db := routdStore(t)
-	grant := core.ACLRow{Principal: "google:*", Action: "interact", Scope: "main/**", Effect: store.EffectAllow}
-	if err := store.PutACLRow(db, grant); err != nil {
+	grant := core.ACLRow{Principal: "google:*", Action: "interact", Scope: "main/**", Effect: acl.EffectAllow}
+	if err := acl.PutACLRow(db, grant); err != nil {
 		t.Fatal(err)
 	}
 	items, err := db.Obj().Query(t.Context(), objstore.Query{Entity: store.ACL, Partition: store.OwnerRoutd, Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: grant.Principal + store.KeySep}})
@@ -1379,7 +1380,7 @@ func TestGroupRenameWildcardIndexRoundTrip(t *testing.T) {
 		if reverse {
 			want = "main/**"
 		}
-		rows, err := store.ACLWildcardRows(db)
+		rows, err := acl.ACLWildcardRows(db)
 		if err != nil || len(rows) != 1 || rows[0].Scope != want {
 			t.Fatalf("reverse=%v rows=%v err=%v", reverse, rows, err)
 		}

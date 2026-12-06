@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 )
 
@@ -75,7 +76,7 @@ func (s *Server) aclHandler(ctx context.Context, x resreg.Execution, check grant
 		if gf == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "folder required")
 		}
-		rows, err := store.ListACL(s.db.Store, "")
+		rows, err := acl.ListACL(s.db.Store, "")
 		if err != nil {
 			// A 200 with an empty `acl` would read as "no grants" (BUGS A4).
 			return nil, resreg.Errorf(http.StatusInternalServerError, "acl read failed: %v", err)
@@ -101,7 +102,7 @@ func (s *Server) aclHandler(ctx context.Context, x resreg.Execution, check grant
 		}
 		// Only ADD validates the narrowing: a remove must still address a row
 		// written before this check existed.
-		if err := store.ValidateACLAction(store.GrantDefaults(row).Action); err != nil {
+		if err := acl.ValidateACLAction(acl.GrantDefaults(row).Action); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		if err := auth.ValidateParams(row.Params); err != nil {
@@ -140,8 +141,8 @@ func (s *Server) aclHandler(ctx context.Context, x resreg.Execution, check grant
 }
 
 func proveACL(x resreg.Execution, check grantCheck, row core.ACLRow, remove bool) error {
-	m := auth.Mutation{Remove: remove, Row: store.GrantDefaults(row)}
-	if store.OperatorShape(row) {
+	m := auth.Mutation{Remove: remove, Row: acl.GrantDefaults(row)}
+	if acl.OperatorShape(row) {
 		m.Row = core.ACLRow{Principal: row.Principal}
 		m.Parent = folders.RoleOperator
 	}
@@ -229,14 +230,14 @@ func (d *DB) grantACLInto(ctx context.Context, ws *store.WriteSet, row core.ACLR
 	if grantedBy == "" {
 		grantedBy = "routd"
 	}
-	if store.OperatorShape(row) {
+	if acl.OperatorShape(row) {
 		// The edge is the operator role itself, so the cycle walk runs here too
 		// (store.PutMembershipInto).
-		return store.PutMembershipInto(ctx, d.Store, ws, row.Principal, "role:operator", grantedBy)
+		return acl.PutMembershipInto(ctx, d.Store, ws, row.Principal, "role:operator", grantedBy)
 	}
-	row = store.GrantDefaults(row)
+	row = acl.GrantDefaults(row)
 	row.GrantedBy = grantedBy
-	return store.PutACLRowInto(d.Store, ws, row)
+	return acl.PutACLRowInto(d.Store, ws, row)
 }
 
 // revokeACLInto is the remove_acl/DELETE twin of grantACLInto. Its write is
@@ -247,9 +248,9 @@ func (d *DB) grantACLInto(ctx context.Context, ws *store.WriteSet, row core.ACLR
 func (d *DB) revokeACLInto(ws *store.WriteSet, row core.ACLRow, refused error) error {
 	// Same raw-row test as the grant guard: keying on scope alone let a
 	// narrow-row revoke strip an operator membership granted separately.
-	if store.OperatorShape(row) {
-		return store.RemoveMembershipInto(d.Store, ws, row.Principal, "role:operator", refused)
+	if acl.OperatorShape(row) {
+		return acl.RemoveMembershipInto(d.Store, ws, row.Principal, "role:operator", refused)
 	}
 	// The six coordinate fields address exactly one grant.
-	return store.RemoveACLRowInto(d.Store, ws, store.GrantDefaults(row), refused)
+	return acl.RemoveACLRowInto(d.Store, ws, acl.GrantDefaults(row), refused)
 }

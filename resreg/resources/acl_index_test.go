@@ -5,13 +5,14 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestApplyACLWildcardIndex(t *testing.T) {
 	raw := openMem(t)
 	s := store.NewOver(raw)
 	backend := resreg.On(raw)
-	rows := []ACLRow{{Principal: "google:*", Action: "interact", Scope: "world", Effect: store.EffectAllow}}
+	rows := []ACLRow{{Principal: "google:*", Action: "interact", Scope: "world", Effect: acl.EffectAllow}}
 	apply := func() {
 		t.Helper()
 		if _, err := resreg.Apply(t.Context(), backend, resreg.SubsystemRoutd, routdChecksum(t, raw), false, map[string]any{ACLName: rows}, nil); err != nil {
@@ -19,19 +20,19 @@ func TestApplyACLWildcardIndex(t *testing.T) {
 		}
 	}
 	apply()
-	got, err := store.ACLWildcardRows(s)
-	if err != nil || len(got) != 1 || got[0].Effect != store.EffectAllow {
+	got, err := acl.ACLWildcardRows(s)
+	if err != nil || len(got) != 1 || got[0].Effect != acl.EffectAllow {
 		t.Fatalf("allow %v %v", got, err)
 	}
-	rows[0].Effect = store.EffectDeny
+	rows[0].Effect = acl.EffectDeny
 	apply()
-	got, err = store.ACLWildcardRows(s)
-	if err != nil || len(got) != 1 || got[0].Effect != store.EffectDeny {
+	got, err = acl.ACLWildcardRows(s)
+	if err != nil || len(got) != 1 || got[0].Effect != acl.EffectDeny {
 		t.Fatalf("deny %v %v", got, err)
 	}
 	rows = nil
 	apply()
-	got, err = store.ACLWildcardRows(s)
+	got, err = acl.ACLWildcardRows(s)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("revoke %v %v", got, err)
 	}

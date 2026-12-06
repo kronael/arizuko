@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // The `always` verdict writes THIS row (routd/pending_actions.go skipApprovalRow):
@@ -26,7 +27,7 @@ const (
 // something to except.
 func seedHold(t *testing.T, s *store.Store) {
 	t.Helper()
-	if err := store.AddACLRow(s, core.ACLRow{
+	if err := acl.AddACLRow(s, core.ACLRow{
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
 		Effect: auth.EffectHoldBlock, GrantedBy: "test",
 	}, ""); err != nil {
@@ -61,7 +62,7 @@ func TestUngrantRemovesTheRowAlwaysWrote(t *testing.T) {
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
 		Effect: auth.EffectSkipApproval, Params: holdMatcher, GrantedBy: "always:operator",
 	}
-	if err := store.AddACLRow(s, skip, ""); err != nil {
+	if err := acl.AddACLRow(s, skip, ""); err != nil {
 		t.Fatalf("write the row /always writes: %v", err)
 	}
 	if held(s) {
@@ -109,7 +110,7 @@ func TestGrantWritesAHoldRule(t *testing.T) {
 	var out bytes.Buffer
 	if err := runGrant(s, core.ACLRow{
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
-		Effect: store.EffectDeny, Params: holdMatcher,
+		Effect: acl.EffectDeny, Params: holdMatcher,
 	}, &out); err != nil {
 		t.Fatalf("grant a skip-approval rule: %v", err)
 	}
@@ -139,7 +140,7 @@ func TestUngrantRejectsUnknownEffect(t *testing.T) {
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
 		Effect: auth.EffectSkipApproval, Params: holdMatcher, GrantedBy: "always:operator",
 	}
-	if err := store.AddACLRow(s, skip, ""); err != nil {
+	if err := acl.AddACLRow(s, skip, ""); err != nil {
 		t.Fatalf("write the row the revoke will miss: %v", err)
 	}
 
@@ -167,7 +168,7 @@ func TestGrantsListsParams(t *testing.T) {
 	var sink bytes.Buffer
 	if err := runGrant(s, core.ACLRow{
 		Principal: holdAgent, Action: auth.HoldPrefix + holdTool, Scope: holdFolder,
-		Effect: store.EffectDeny, Params: holdMatcher,
+		Effect: acl.EffectDeny, Params: holdMatcher,
 	}, &sink); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
@@ -214,7 +215,7 @@ func TestUngrantOfAGlobRuleKeepsTheOperatorRole(t *testing.T) {
 }
 
 func hasOperator(s *store.Store, sub string) bool {
-	ancs, err := store.Ancestors(s, sub)
+	ancs, err := acl.Ancestors(s, sub)
 	if err != nil {
 		panic(err)
 	}
@@ -250,7 +251,7 @@ func TestParseGrantArgsReadsTheWholeCoordinate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parseGrantArgs two positionals: %v", err)
 	}
-	if got := store.GrantDefaults(row); got.Action != "admin" || got.Effect != store.EffectAllow {
+	if got := acl.GrantDefaults(row); got.Action != "admin" || got.Effect != acl.EffectAllow {
 		t.Errorf("defaults = %+v, want action=admin effect=allow", got)
 	}
 

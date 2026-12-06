@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -51,7 +52,7 @@ func assertNothingInstalled(t *testing.T, dataDir, name string) {
 	}
 	defer rdb.Close()
 	rst := store.NewOver(rdb.Obj())
-	grants, err := store.ListACL(rst, "")
+	grants, err := acl.ListACL(rst, "")
 	if err != nil {
 		t.Fatal(err)
 	}

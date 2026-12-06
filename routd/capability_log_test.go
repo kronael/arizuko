@@ -17,7 +17,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -123,7 +123,7 @@ func TestDispatchCapabilitiesNeedTheirOwnRow(t *testing.T) {
 		}, [3]bool{true, true, true}},
 		{"deny wins", []core.ACLRow{
 			{Action: "egress", Scope: "demo"},
-			{Action: "egress", Scope: "**", Effect: store.EffectDeny},
+			{Action: "egress", Scope: "**", Effect: acl.EffectDeny},
 			{Action: "gh:write", Scope: "demo"},
 		}, [3]bool{false, false, true}},
 	} {

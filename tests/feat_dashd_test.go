@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	routdv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/tasks"
 )
@@ -64,14 +65,14 @@ func TestFeature_DashdAdminPlane(t *testing.T) {
 				t.Fatalf("grant add with %s = %d, want 403", scope, rec.StatusCode)
 			}
 		}
-		rows, err := store.ListACL(f.routdDB.Store, "alice@x")
+		rows, err := acl.ListACL(f.routdDB.Store, "alice@x")
 		if err != nil {
 			t.Fatalf("ListACL: %v", err)
 		}
 		if len(rows) != 0 {
 			t.Fatalf("refused grant persisted: %+v", rows)
 		}
-		if err := store.PutACLRow(store.NewOver(f.routdDB.Obj()), core.ACLRow{
+		if err := acl.PutACLRow(store.NewOver(f.routdDB.Obj()), core.ACLRow{
 			Principal: "service:dashd", Scope: "world/sub", Action: "admin", Effect: "allow", GrantOption: true,
 		}); err != nil {
 			t.Fatal(err)
@@ -80,7 +81,7 @@ func TestFeature_DashdAdminPlane(t *testing.T) {
 		if rec := postBearer(t, f.routdTS.URL, "POST", "/v1/acl", tok, "", body); rec.StatusCode != 200 {
 			t.Fatalf("grant add = %d, want 200", rec.StatusCode)
 		}
-		rows, err = store.ListACL(f.routdDB.Store, "alice@x")
+		rows, err = acl.ListACL(f.routdDB.Store, "alice@x")
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("grant not persisted: %+v, err=%v", rows, err)
 		}

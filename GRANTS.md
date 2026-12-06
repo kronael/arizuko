@@ -46,4 +46,4 @@ pairing in a browser. `SECURITY.md` states the consent boundary.
   patterns (user-bot, channel-bot, hybrid) and anti-patterns.
 - **Code**: `auth/authorize.go` — the policy evaluator;
   `auth/defaults.go` — the default policy; `auth/grant.go` — `CheckGrant`;
-  `auth/acl.go`, `store/acl.go` and `store/membership.go`.
+  `auth/acl.go`, `store/acl/acl.go` and `store/acl/membership.go`.

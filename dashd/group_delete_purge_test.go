@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // TestGroupDelete_RemovesNothing is BUGS L669: admin on one folder does not
@@ -37,7 +38,7 @@ func TestGroupDelete_RemovesNothing(t *testing.T) {
 		if !hasFolder(t, routd, f) {
 			t.Errorf("groups row %s was removed", f)
 		}
-		if edges, err := store.ParentEdges(st, "folder:"+f); err != nil || len(edges) == 0 {
+		if edges, err := acl.ParentEdges(st, "folder:"+f); err != nil || len(edges) == 0 {
 			t.Errorf("membership edge of %s was removed: %v %v", f, edges, err)
 		}
 	}

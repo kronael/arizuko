@@ -94,7 +94,7 @@ want = 404
 # asserts — a revoked and a never-granted folder both end at "no acl row", and
 # the single check cannot see the interim published page, so revoked-then-
 # denied and never-worked were indistinguishable. remove_acl's row behavior is
-# pinned in Go (store/acl_test.go, routd/acl_endpoint_test.go).
+# pinned in Go (store/acl/acl_test.go, routd/acl_endpoint_test.go).
 
 [[case]]
 id = "priv-grant"

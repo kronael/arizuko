@@ -6,6 +6,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // spec 5/33-paths-roles: Delegate enforces subset-of-held-WITH-GRANT-OPTION. These cases
@@ -20,7 +21,7 @@ func TestDelegate(t *testing.T) {
 		s := openMem(t)
 		// role:operator (*, **) WITH GRANT OPTION is seeded by
 		// routd/migrations/0022; a member inherits it transitively.
-		if err := store.AddMembership(s, "google:alice", "role:operator", "test"); err != nil {
+		if err := acl.AddMembership(s, "google:alice", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
 		if err := delegateForTest(s, "google:alice", []core.ACLRow{
@@ -186,7 +187,7 @@ func TestCheckGrantContainment(t *testing.T) {
 	})
 	t.Run("sender local decides", func(t *testing.T) {
 		s := openMem(t)
-		if err := store.AddMembership(s, "folder:a", "role:operator", "test"); err != nil {
+		if err := acl.AddMembership(s, "folder:a", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
 		addRowFull(t, s, core.ACLRow{Principal: "user:sender", Action: "mcp:X", Scope: "a", Effect: "allow"})
@@ -211,10 +212,10 @@ func TestCheckGrantContainment(t *testing.T) {
 	})
 	t.Run("removal reveals default", func(t *testing.T) {
 		s := openMem(t)
-		if err := store.AddMembership(s, "folder:a", "role:operator", "test"); err != nil {
+		if err := acl.AddMembership(s, "folder:a", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.AddMembership(s, "user:operator", "role:operator", "test"); err != nil {
+		if err := acl.AddMembership(s, "user:operator", "role:operator", "test"); err != nil {
 			t.Fatal(err)
 		}
 		for _, principal := range []string{"user:sender", "google:*", "role:target"} {

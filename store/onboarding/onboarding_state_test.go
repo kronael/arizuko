@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
@@ -323,18 +324,18 @@ func TestOnboardingQuotaKeepsConcurrentApproval(t *testing.T) {
 
 func TestPairingAcknowledgementKeepsNewEdge(t *testing.T) {
 	s, raw := storetest.OpenRaw(t)
-	if err := store.AddMembership(s, "sender", "user", store.PairingAddedBy); err != nil {
+	if err := acl.AddMembership(s, "sender", "user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	work, err := PairingWork(t.Context(), s)
 	if err != nil || len(work) != 1 {
 		t.Fatalf("pairing: %v %v", work, err)
 	}
-	key, _ := store.MembershipKey("sender", "user")
+	key, _ := acl.MembershipKey("sender", "user")
 	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Delete, Entity: store.ACLMembership, Key: key}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddMembership(s, "sender", "user", store.PairingAddedBy); err != nil {
+	if err := acl.AddMembership(s, "sender", "user", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	if err := AcknowledgePairing(t.Context(), s, work[0]); err != nil {

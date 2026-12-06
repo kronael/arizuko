@@ -5,6 +5,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // ACLRow mirrors the acl entity: the six-field grant is its coordinate and the
@@ -108,7 +109,7 @@ func init() {
 				if r.Effect == "" {
 					r.Effect = "allow"
 				}
-				return store.ValidateACLAction(r.Action)
+				return acl.ValidateACLAction(r.Action)
 			},
 		},
 	})

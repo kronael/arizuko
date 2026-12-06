@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -54,7 +55,7 @@ func TestRunBudgetSet_ReachesEnforcementReads(t *testing.T) {
 	if err := groups.PutGroupRow(s.Store, core.Group{Folder: "team"}); err != nil {
 		t.Fatalf("seed group: %v", err)
 	}
-	if err := store.CreateUserProfile(store.NewOver(s.Obj()), "google:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(store.NewOver(s.Obj()), "google:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
 
@@ -69,7 +70,7 @@ func TestRunBudgetSet_ReachesEnforcementReads(t *testing.T) {
 	if got, err := groups.FolderCap(s.Store, "team"); err != nil || got != 250 {
 		t.Errorf("reconcileCaps's FolderCap = %d (err %v), want 250", got, err)
 	}
-	if got, err := store.UserCap(s.Store, "google:bob"); err != nil || got != 75 {
+	if got, err := acl.UserCap(s.Store, "google:bob"); err != nil || got != 75 {
 		t.Errorf("reconcileCaps's UserCap = %d (err %v), want 75", got, err)
 	}
 }
@@ -122,10 +123,10 @@ func TestRunBudgetShow_Folder(t *testing.T) {
 
 func TestRunBudgetShow_User(t *testing.T) {
 	s := budgetDB(t)
-	if err := store.CreateUserProfile(store.NewOver(s.Obj()), "google:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(store.NewOver(s.Obj()), "google:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user: %v", err)
 	}
-	if err := store.SetUserCap(s.Store, "google:bob", 200); err != nil {
+	if err := acl.SetUserCap(s.Store, "google:bob", 200); err != nil {
 		t.Fatalf("SetUserCap: %v", err)
 	}
 	var buf bytes.Buffer

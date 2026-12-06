@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
@@ -620,12 +621,12 @@ func checkGrantRow(row core.ACLRow) error {
 	if row.Principal == "" || row.Scope == "" {
 		return errEmptyGrant
 	}
-	if err := store.ValidateACLAction(row.Action); err != nil {
+	if err := acl.ValidateACLAction(row.Action); err != nil {
 		return err
 	}
-	if !store.EffectAllowed(row.Effect) {
+	if !acl.EffectAllowed(row.Effect) {
 		return fmt.Errorf("unknown effect %q — %q or %q; every other spelling reads as a "+
-			"grant to the evaluator", row.Effect, store.EffectAllow, store.EffectDeny)
+			"grant to the evaluator", row.Effect, acl.EffectAllow, acl.EffectDeny)
 	}
 	return nil
 }
@@ -636,8 +637,8 @@ func checkGrantRow(row core.ACLRow) error {
 // through dashd and MCP. Granting authority is the mutation an audit trail
 // exists for.
 func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
-	operator := store.OperatorShape(row)
-	row = store.GrantDefaults(row)
+	operator := acl.OperatorShape(row)
+	row = acl.GrantDefaults(row)
 	if err := checkGrantRow(row); err != nil {
 		return err
 	}
@@ -647,7 +648,7 @@ func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 	warn := func(m string) { _, _ = fmt.Fprintln(w, "warning: "+m) }
 	if operator {
 		// Operator grant: add to role:operator instead of a per-folder row.
-		if err := store.AddMembership(s, row.Principal, "role:operator", "arizuko grant"); err != nil {
+		if err := acl.AddMembership(s, row.Principal, "role:operator", "arizuko grant"); err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintf(w, "granted %s -> role:operator\n", row.Principal)
@@ -655,7 +656,7 @@ func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 		return nil
 	}
 	row.GrantedBy = "arizuko grant"
-	if err := store.AddACLRow(s, row, ""); err != nil {
+	if err := acl.AddACLRow(s, row, ""); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(w, "granted "+describeGrant(row))
@@ -667,10 +668,10 @@ func runGrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 // is stored: the checks guard what a grant may write, and a stored row is
 // removable whatever it carries, or only code can delete it (BUGS L814).
 func runUngrant(s *store.Store, row core.ACLRow, w io.Writer) error {
-	operator := store.OperatorShape(row)
-	row = store.GrantDefaults(row)
+	operator := acl.OperatorShape(row)
+	row = acl.GrantDefaults(row)
 	if err := checkGrantRow(row); err != nil {
-		stored, lookupErr := store.ListACL(s, row.Principal)
+		stored, lookupErr := acl.ListACL(s, row.Principal)
 		if lookupErr != nil {
 			return lookupErr
 		}
@@ -682,13 +683,13 @@ func runUngrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 		}
 	}
 	if operator {
-		if err := store.RemoveMembership(s, row.Principal, "role:operator"); err != nil {
+		if err := acl.RemoveMembership(s, row.Principal, "role:operator"); err != nil {
 			return err
 		}
 		_, _ = fmt.Fprintf(w, "ungranted %s -> role:operator\n", row.Principal)
 		return nil
 	}
-	if err := store.RemoveACLRow(s, row, ""); err != nil {
+	if err := acl.RemoveACLRow(s, row, ""); err != nil {
 		return err
 	}
 	_, _ = fmt.Fprintln(w, "ungranted "+describeGrant(row))
@@ -697,11 +698,11 @@ func runUngrant(s *store.Store, row core.ACLRow, w io.Writer) error {
 
 func runGrants(s *store.Store, sub string, w io.Writer) error {
 	// "no grants" must mean no grants, not "could not read them" (BUGS A4).
-	rows, err := store.ListACL(s, sub)
+	rows, err := acl.ListACL(s, sub)
 	if err != nil {
 		return err
 	}
-	anc, err := store.Ancestors(s, sub)
+	anc, err := acl.Ancestors(s, sub)
 	if err != nil {
 		return err
 	}

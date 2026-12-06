@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/tasks"
 )
 
@@ -260,7 +261,7 @@ func PutGroupRow(s *store.Store, g core.Group) error {
 	}
 	// The upsert is a Merge and the edge is create-if-absent, so nothing in
 	// this batch can refuse and the verdict says only that it ran.
-	if _, err := store.SeedMemberRole(ctx, s, g.Folder, "", row); err != nil {
+	if _, err := acl.SeedMemberRole(ctx, s, g.Folder, "", row); err != nil {
 		return err
 	}
 	return nil

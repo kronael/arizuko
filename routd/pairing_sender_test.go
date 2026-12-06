@@ -13,6 +13,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -39,7 +40,7 @@ func TestPairingExplicitSender(t *testing.T) {
 				grantMCPTools(t, db, "hq", tool)
 				sock = serveMembershipMCP(t, db, "hq", "folder:hq")
 				for _, child := range []string{sender, "discord:user/B", "discord:user/C"} {
-					if err := store.PutMembership(db.Store, child, parent, store.PairingAddedBy); err != nil {
+					if err := acl.PutMembership(db.Store, child, parent, store.PairingAddedBy); err != nil {
 						t.Fatal(err)
 					}
 				}

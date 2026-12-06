@@ -16,7 +16,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // aclReq is the /v1/acl POST(add)/DELETE(remove) body after the fold: the shared
@@ -45,7 +45,7 @@ func TestACLAddEndpoint(t *testing.T) {
 		t.Fatalf("POST /v1/acl = %d want 200 body=%s", rec.Code, rec.Body.String())
 	}
 
-	rows, err := store.ListACL(db.Store, "github:7")
+	rows, err := acl.ListACL(db.Store, "github:7")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,13 +59,13 @@ func TestACLAddEndpoint(t *testing.T) {
 
 func TestOperatorDeniedScopes(t *testing.T) {
 	db, _ := authSrv(t, fakeVerifier{})
-	if err := store.AddMembership(db.Store, "op", "role:operator", "test"); err != nil {
+	if err := acl.AddMembership(db.Store, "op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if !db.IsOperator("op") {
 		t.Fatal("operator membership must grant admin")
 	}
-	if err := store.AddACLRow(db.Store, core.ACLRow{Principal: "op", Action: "admin", Scope: "**", Effect: "deny"}, ""); err != nil {
+	if err := acl.AddACLRow(db.Store, core.ACLRow{Principal: "op", Action: "admin", Scope: "**", Effect: "deny"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if db.IsOperator("op") {
@@ -91,7 +91,7 @@ func TestACLAddOperatorEndpoint(t *testing.T) {
 	}
 	st := db.Store
 	found := false
-	ancs9, err := store.Ancestors(st, "github:9")
+	ancs9, err := acl.Ancestors(st, "github:9")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestACLRemoveEndpoint(t *testing.T) {
 		Principal: "u1", Scope: "main"}); rec.Code != 200 {
 		t.Fatalf("DELETE row = %d body=%s", rec.Code, rec.Body.String())
 	}
-	if rows, err := store.ListACL(db.Store, "u1"); err != nil || len(rows) != 0 {
+	if rows, err := acl.ListACL(db.Store, "u1"); err != nil || len(rows) != 0 {
 		t.Fatalf("acl rows after DELETE = %d, want 0", len(rows))
 	}
 
@@ -132,7 +132,7 @@ func TestACLRemoveEndpoint(t *testing.T) {
 		Principal: "u1", Scope: "**"}); rec.Code != 200 {
 		t.Fatalf("DELETE operator = %d body=%s", rec.Code, rec.Body.String())
 	}
-	ancsU1, err := store.Ancestors(db.Store, "u1")
+	ancsU1, err := acl.Ancestors(db.Store, "u1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestACLRESTOperatorRootOnly(t *testing.T) {
 	if !operatorMembershipExists(t, db, "google:op") {
 		t.Fatal("root ** POST did not write an operator membership edge")
 	}
-	rows, err := store.ListACL(db.Store, "google:op")
+	rows, err := acl.ListACL(db.Store, "google:op")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestACLRootTokenNeedsGrant(t *testing.T) {
 // and a dashd token without acl:read are refused (BUGS L964).
 func TestACLListEndpointIsOperatorOnly(t *testing.T) {
 	db := memDB(t)
-	if err := store.PutACLRow(db.Store, core.ACLRow{Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow"}); err != nil {
+	if err := acl.PutACLRow(db.Store, core.ACLRow{Principal: "bob@x", Action: "mcp:send", Scope: "team", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := addMembership(db, "op@x", "role:operator", "test"); err != nil {

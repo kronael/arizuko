@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func shellEnvKeys(t *testing.T, s *store.Store, caller auth.Caller, scope string, keys []string) []string {
@@ -65,7 +66,7 @@ func TestShellEnvKeys_DenyWins(t *testing.T) {
 func TestShellEnvKeys_OperatorStarGrantsNothing(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.AddMembership(s, "folder:atlas", "role:operator", "test"); err != nil {
+	if err := acl.AddMembership(s, "folder:atlas", "role:operator", "test"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
 	if auth.Authorize(s, auth.Caller{Principal: "folder:atlas"}, "anything", "atlas", nil) != true {

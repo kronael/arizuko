@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
@@ -27,14 +28,14 @@ func TestSplitDashboardReadsCrossFromRoutd(t *testing.T) {
 	xdb := testDB(t)  // routd.db side
 	obdb := testDB(t) // onbod.db side
 
-	if err := store.CreateUserProfile(xdb, "github:alice", "alice", "Alice"); err != nil {
+	if err := acl.CreateUserProfile(xdb, "github:alice", "alice", "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, xdb, "alice")
 	seedGrant(t, xdb, "github:alice", "admin", "alice")
 
 	// The onbod-owned DB must NOT carry the cross rows (proving the read is xdb).
-	if _, known, _ := store.Username(obdb, "github:alice"); known {
+	if _, known, _ := acl.Username(obdb, "github:alice"); known {
 		t.Fatalf("test setup: user_profiles leaked into obdb")
 	}
 
@@ -59,7 +60,7 @@ func TestSplitInviteGrantLandsInRoutd(t *testing.T) {
 	xdb := testDB(t)
 	obdb := testDB(t)
 
-	if err := store.CreateUserProfile(xdb, "github:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(xdb, "github:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, xdb, "alice")
@@ -107,7 +108,7 @@ func TestSplitCreateWorldWritesCrossToRoutd(t *testing.T) {
 	xdb := testDB(t)
 	obdb := testDB(t)
 
-	if err := store.CreateUserProfile(xdb, "github:new", "github:new", "New"); err != nil {
+	if err := acl.CreateUserProfile(xdb, "github:new", "github:new", "New"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedMembership(t, xdb, "telegram:10", "github:new", "")
@@ -162,7 +163,7 @@ func TestSplitInviteGrantAudited(t *testing.T) {
 	xdb := testDB(t)
 	obdb := testDB(t)
 
-	if err := store.CreateUserProfile(xdb, "github:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(xdb, "github:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, xdb, "alice")
@@ -247,10 +248,10 @@ func TestWorldInviteIssuerNarrowedBeforeCreation(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("redeem: %d %s", w.Code, w.Body.String())
 	}
-	if err := store.RemoveMembership(db, "github:issuer", folders.RoleOperator); err != nil {
+	if err := acl.RemoveMembership(db, "github:issuer", folders.RoleOperator); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutACLRow(db, core.ACLRow{Principal: "github:issuer", Action: "admin", Scope: "acme/bob", Effect: "allow", GrantOption: true}); err != nil {
+	if err := acl.PutACLRow(db, core.ACLRow{Principal: "github:issuer", Action: "admin", Scope: "acme/bob", Effect: "allow", GrantOption: true}); err != nil {
 		t.Fatal(err)
 	}
 	w = postCreateWorld(db, "github:bob", "bob", "")

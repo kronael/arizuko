@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // membershipRows reads the resource's manifest-visible projection.
@@ -114,7 +115,7 @@ func TestMembership_TransitiveCycleIsRefused(t *testing.T) {
 	if err := putEdge(t, db, "b", "c", "cli"); err != nil {
 		t.Fatalf("b -> c: %v", err)
 	}
-	if err := putEdge(t, db, "c", "a", "cli"); !errors.Is(err, store.ErrCycle) {
+	if err := putEdge(t, db, "c", "a", "cli"); !errors.Is(err, acl.ErrCycle) {
 		t.Errorf("c -> a returned %v, want store.ErrCycle: a is already two edges above c, "+
 			"and an edge that closes the loop hands every member of it the union of the "+
 			"whole ring's authority", err)
@@ -129,7 +130,7 @@ func putEdge(t *testing.T, db *DB, child, parent, addedBy string) error {
 	t.Helper()
 	ctx := context.Background()
 	ws := &store.WriteSet{}
-	if err := store.PutMembershipInto(ctx, db.Store, ws, child, parent, addedBy); err != nil {
+	if err := acl.PutMembershipInto(ctx, db.Store, ws, child, parent, addedBy); err != nil {
 		return err
 	}
 	return db.Apply(ctx, ws)

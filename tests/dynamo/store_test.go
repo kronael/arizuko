@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -75,12 +76,12 @@ func TestStoreRunsOverDynamo(t *testing.T) {
 		t.Errorf("the duplicate answered %d, want the rule's own id %d", again, id)
 	}
 
-	if err := store.AddACLRow(s, core.ACLRow{
+	if err := acl.AddACLRow(s, core.ACLRow{
 		Principal: "user:u1", Action: "admin", Scope: "acme", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatalf("AddACLRow: %v", err)
 	}
-	rows, err := store.ACLRowsFor(s, []string{"user:u1"})
+	rows, err := acl.ACLRowsFor(s, []string{"user:u1"})
 	if err != nil {
 		t.Fatalf("ACLRowsFor: %v", err)
 	}

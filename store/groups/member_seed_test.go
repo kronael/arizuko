@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -22,7 +23,7 @@ func TestPutGroupRowSeedsTheMemberEdge(t *testing.T) {
 	if err := PutGroupRow(s, core.Group{Folder: "acme"}); err != nil {
 		t.Fatal(err)
 	}
-	if n := edgesTo(t, s.Obj(), "folder:acme", store.RoleMember); n != 1 {
+	if n := edgesTo(t, s.Obj(), "folder:acme", acl.RoleMember); n != 1 {
 		t.Fatalf("acl_membership rows for folder:acme = %d, want 1", n)
 	}
 
@@ -31,7 +32,7 @@ func TestPutGroupRowSeedsTheMemberEdge(t *testing.T) {
 	if err := PutGroupRow(s, core.Group{Folder: "acme", Product: "container"}); err != nil {
 		t.Fatalf("second PutGroupRow: %v", err)
 	}
-	if n := edgesTo(t, s.Obj(), "folder:acme", store.RoleMember); n != 1 {
+	if n := edgesTo(t, s.Obj(), "folder:acme", acl.RoleMember); n != 1 {
 		t.Fatalf("after a re-put, rows = %d, want 1", n)
 	}
 }
@@ -49,11 +50,11 @@ func TestSeedMemberRoleCarriesTheCreationItBelongsTo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, err := store.SeedMemberRole(ctx, s, "world", "", row)
+	created, err := acl.SeedMemberRole(ctx, s, "world", "", row)
 	if err != nil || !created {
 		t.Fatalf("the first creation reported created=%v err=%v", created, err)
 	}
-	if n := edgesTo(t, s.Obj(), "folder:world", store.RoleMember); n != 1 {
+	if n := edgesTo(t, s.Obj(), "folder:world", acl.RoleMember); n != 1 {
 		t.Fatalf("rows = %d, want 1", n)
 	}
 	if _, ok := GroupByFolder(s, "world"); !ok {
@@ -62,7 +63,7 @@ func TestSeedMemberRoleCarriesTheCreationItBelongsTo(t *testing.T) {
 
 	// A second creation loses: the groups write is the only guarded one in the
 	// batch, so a false names exactly the folder already being someone's.
-	again, err := store.SeedMemberRole(ctx, s, "world", "", row)
+	again, err := acl.SeedMemberRole(ctx, s, "world", "", row)
 	if err != nil {
 		t.Fatalf("the second creation errored: %v", err)
 	}
@@ -70,7 +71,7 @@ func TestSeedMemberRoleCarriesTheCreationItBelongsTo(t *testing.T) {
 		t.Error("a second creation of the same folder reported success; the caller would be " +
 			"granted admin on somebody else's world")
 	}
-	if n := edgesTo(t, s.Obj(), "folder:world", store.RoleMember); n != 1 {
+	if n := edgesTo(t, s.Obj(), "folder:world", acl.RoleMember); n != 1 {
 		t.Errorf("rows = %d after a refused creation, want 1", n)
 	}
 }
@@ -78,7 +79,7 @@ func TestSeedMemberRoleCarriesTheCreationItBelongsTo(t *testing.T) {
 // edgesTo counts the membership items at one (child, parent) coordinate.
 func edgesTo(t *testing.T, q store.EntityQuerier, child, parent string) int {
 	t.Helper()
-	key, err := store.MembershipKey(child, parent)
+	key, err := acl.MembershipKey(child, parent)
 	if err != nil {
 		t.Fatal(err)
 	}

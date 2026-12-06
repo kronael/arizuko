@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestCheckHold_NoRowsRunInline(t *testing.T) {
@@ -40,7 +41,7 @@ func TestCheckHold_OtherToolUnaffected(t *testing.T) {
 func TestCheckHold_OperatorStarDoesNotHoldEverything(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.AddMembership(s, "google:alice", "role:operator", "test"); err != nil {
+	if err := acl.AddMembership(s, "google:alice", "role:operator", "test"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
 	caller := auth.Caller{Principal: "google:alice"}
@@ -224,7 +225,7 @@ func TestCheckHold_InheritedSkipBeatsDirectHold(t *testing.T) {
 		Principal: "role:release", Action: auth.HoldPrefix + "deploy",
 		Scope: "atlas", Effect: auth.EffectSkipApproval,
 	})
-	if err := store.AddMembership(s, "folder:atlas", "role:release", "test"); err != nil {
+	if err := acl.AddMembership(s, "folder:atlas", "role:release", "test"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
 	if mustHold(t, s, auth.Caller{Principal: "folder:atlas"}, "deploy", "atlas", nil) {
@@ -275,7 +276,7 @@ func addLegacyEffectRow(t *testing.T, s *store.Store, principal, action, scope, 
 // L134. The acl write refuses a predicate on a `shell:env:` row because that
 // resolver carries no claims, and it EXEMPTS `hold:` on the stated ground that
 // "CheckHold passes the caller's claims, so a hold: predicate is evaluated
-// rather than dead" (store/acl_test.go). CheckHold does pass them. Nothing
+// rather than dead" (store/acl/acl_test.go). CheckHold does pass them. Nothing
 // fills them: routd asks every hold question as auth.Caller{Principal: sub}
 // (routd/sibling_db.go CheckHold, from routd/pending_actions.go holdGate), and
 // the two sites that DO populate auth.Caller.Claims (resreg.authCaller, fed by

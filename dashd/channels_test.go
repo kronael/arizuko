@@ -13,7 +13,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestDash_WhatsappPair_NonAdminDenied(t *testing.T) {
@@ -67,7 +67,7 @@ func TestDash_WhatsappPairStart_AdminProxiesAndAudits(t *testing.T) {
 	audit.Init(inst.Store.Obj(), "test")
 	t.Cleanup(func() { audit.Init(nil, "") })
 	s := inst.Store
-	if err := store.AddACLRow(s, core.ACLRow{
+	if err := acl.AddACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)

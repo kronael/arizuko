@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 )
 
@@ -55,7 +56,7 @@ func TestGrantRejectsUnknownAction(t *testing.T) {
 	if !strings.Contains(err.Error(), "unknown action") {
 		t.Errorf("error does not name the problem: %v", err)
 	}
-	if rows, err := store.ListACL(s, "folder:demo"); err != nil || len(rows) != 0 {
+	if rows, err := acl.ListACL(s, "folder:demo"); err != nil || len(rows) != 0 {
 		t.Error("a rejected grant still wrote a row")
 	}
 }
@@ -68,7 +69,7 @@ func TestGrantRejectsUnknownAction(t *testing.T) {
 func TestUngrantRemovesAStoredRowOutsideTheVocabulary(t *testing.T) {
 	s := newMem(t)
 	row := core.ACLRow{Principal: "folder:coach", Scope: "coach", Action: "codex"}
-	sort := strings.Join([]string{row.Principal, row.Action, row.Scope, "", "", store.EffectAllow}, store.KeySep)
+	sort := strings.Join([]string{row.Principal, row.Action, row.Scope, "", "", acl.EffectAllow}, store.KeySep)
 	if err := s.WriteEntities(t.Context(), nil, objstore.Write{
 		Op: objstore.Merge, Entity: store.ACL,
 		Key:  objstore.Key{Partition: store.OwnerRoutd, Sort: sort},
@@ -76,7 +77,7 @@ func TestUngrantRemovesAStoredRowOutsideTheVocabulary(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("seed the legacy row: %v", err)
 	}
-	if rows, err := store.ListACL(s, row.Principal); err != nil || len(rows) != 1 {
+	if rows, err := acl.ListACL(s, row.Principal); err != nil || len(rows) != 1 {
 		t.Fatalf("seeded row not readable: %+v, %v", rows, err)
 	}
 
@@ -87,7 +88,7 @@ func TestUngrantRemovesAStoredRowOutsideTheVocabulary(t *testing.T) {
 	if err := runUngrant(s, row, &out); err != nil {
 		t.Fatalf("ungrant of a stored row refused: %v", err)
 	}
-	if rows, err := store.ListACL(s, row.Principal); err != nil || len(rows) != 0 {
+	if rows, err := acl.ListACL(s, row.Principal); err != nil || len(rows) != 0 {
 		t.Fatalf("the stored row survived its ungrant: %+v, %v", rows, err)
 	}
 	if err := runUngrant(s, row, &out); err == nil || !strings.Contains(err.Error(), "unknown action") {
@@ -105,7 +106,7 @@ func TestGrantToolActionNamespace(t *testing.T) {
 	if err := runUngrant(s, row, &out); err == nil || !strings.Contains(err.Error(), "unknown action") {
 		t.Fatalf("bare send revocation must be refused: %v", err)
 	}
-	if rows, err := store.ListACL(s, row.Principal); err != nil || len(rows) != 0 {
+	if rows, err := acl.ListACL(s, row.Principal); err != nil || len(rows) != 0 {
 		t.Fatalf("refused action persisted: %+v, %v", rows, err)
 	}
 	row.Action = "mcp:send"
@@ -185,7 +186,7 @@ func TestOperatorShortcutRequiresOmittedAction(t *testing.T) {
 	if err := runGrant(s, core.ACLRow{Principal: "operator", Scope: "**"}, &out); err != nil {
 		t.Fatal(err)
 	}
-	ancestors, err := store.Ancestors(s, "operator")
+	ancestors, err := acl.Ancestors(s, "operator")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,14 +196,14 @@ func TestOperatorShortcutRequiresOmittedAction(t *testing.T) {
 	if err := runGrant(s, core.ACLRow{Principal: "ordinary", Scope: "**", Action: "admin"}, &out); err != nil {
 		t.Fatal(err)
 	}
-	ancestors, err = store.Ancestors(s, "ordinary")
+	ancestors, err = acl.Ancestors(s, "ordinary")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if slices.Contains(ancestors, folders.RoleOperator) {
 		t.Fatalf("explicit admin made operator: %v", ancestors)
 	}
-	rows, err := store.ListACL(s, "ordinary")
+	rows, err := acl.ListACL(s, "ordinary")
 	if err != nil || len(rows) != 1 || rows[0].Action != "admin" {
 		t.Fatalf("admin row: %v, %v", rows, err)
 	}

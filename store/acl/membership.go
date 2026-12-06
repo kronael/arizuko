@@ -1,4 +1,4 @@
-package store
+package acl
 
 // membership.go holds every read and write of `acl_membership`: one item per
 // edge, addressed by (child, parent).
@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // ErrCycle: adding the edge would create a cycle in acl_membership.
@@ -45,14 +46,14 @@ func MembershipKey(child, parent string) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("membership edge carries child=%q parent=%q; "+
 			"an edge with an empty end joins nothing", child, parent)
 	}
-	return RoutdKey("membership edge", "child,parent", child, parent)
+	return store.RoutdKey("membership edge", "child,parent", child, parent)
 }
 
 // MembershipEdgeOf splits one item's key back into the edge it names. A key
 // that does not split is a LOUD fault: an authorize walk reading it would
 // confer authority nobody granted.
 func MembershipEdgeOf(it objstore.Item) (child, parent string, err error) {
-	child, parent, ok := strings.Cut(it.Key.Sort, KeySep)
+	child, parent, ok := strings.Cut(it.Key.Sort, store.KeySep)
 	if !ok {
 		return "", "", fmt.Errorf("membership item %q does not split into (child, parent)",
 			it.Key.Sort)
@@ -71,10 +72,10 @@ func MembershipPut(child, parent, addedBy string) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Merge, Entity: ACLMembership, Key: key,
+		Op: objstore.Merge, Entity: store.ACLMembership, Key: key,
 		Init: map[string]string{
-			AttrMemAddedBy: addedBy,
-			attrMemAddedAt: core.NowTS(),
+			store.AttrMemAddedBy: addedBy,
+			attrMemAddedAt:       core.NowTS(),
 		},
 	}, nil
 }
@@ -83,11 +84,11 @@ func MembershipPut(child, parent, addedBy string) (objstore.Write, error) {
 // callback objstore.Reachable walks. EXPORTED because the same guard decides
 // four writes, and four copies of one walk can disagree with each other (BUGS
 // L256).
-func MembershipParents(q EntityQuerier) objstore.ParentsFunc {
+func MembershipParents(q store.EntityQuerier) objstore.ParentsFunc {
 	return func(ctx context.Context, node string) ([]string, error) {
 		items, err := q.Query(ctx, objstore.Query{
-			Entity: ACLMembership, Partition: OwnerRoutd,
-			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: node + KeySep},
+			Entity: store.ACLMembership, Partition: store.OwnerRoutd,
+			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: node + store.KeySep},
 		})
 		if err != nil {
 			return nil, fmt.Errorf("read the parents of %q: %w", node, err)
@@ -109,7 +110,7 @@ func MembershipParents(q EntityQuerier) objstore.ParentsFunc {
 // already at or above it. Reachable seeds with the node itself, so a self edge
 // answers true too; callers check it first because ErrSelfMembership is a
 // different answer for the operator.
-func MembershipWouldCycle(ctx context.Context, q EntityQuerier, child, parent string) (bool, error) {
+func MembershipWouldCycle(ctx context.Context, q store.EntityQuerier, child, parent string) (bool, error) {
 	return objstore.Reachable(ctx, MembershipParents(q), parent, child)
 }
 
@@ -117,7 +118,7 @@ func MembershipWouldCycle(ctx context.Context, q EntityQuerier, child, parent st
 // close a cycle, and records it. The walk and the write are ONE decision
 // (objstore.AddEdge), and the audit row rides the same batch so it cannot
 // outlive a refused write.
-func AddMembership(s *Store, child, parent, addedBy string) error {
+func AddMembership(s *store.Store, child, parent, addedBy string) error {
 	if child == parent {
 		return ErrSelfMembership
 	}
@@ -146,7 +147,7 @@ func AddMembership(s *Store, child, parent, addedBy string) error {
 // move, which a plain bump would not catch (objstore/reach.go). Every entity
 // these batches touch is routd-scoped, so that one marker is the one a bump
 // would have moved.
-func addEdge(s *Store, child, parent string, writes ...objstore.Write) error {
+func addEdge(s *store.Store, child, parent string, writes ...objstore.Write) error {
 	_, err := AddEdgeWith(context.Background(), s, child, parent, "", "", writes...)
 	return err
 }
@@ -161,7 +162,7 @@ func addEdge(s *Store, child, parent string, writes ...objstore.Write) error {
 // FALSE IS A COMPANION'S CONDITION REFUSING, never this edge's: the edge write
 // is a Merge and has nothing to refuse, so a caller reads a false as its own
 // answer. addedBy empty means the caller rendered the edge write itself.
-func AddEdgeWith(ctx context.Context, s *Store, child, parent, addedBy string, at objstore.Version,
+func AddEdgeWith(ctx context.Context, s *store.Store, child, parent, addedBy string, at objstore.Version,
 	writes ...objstore.Write) (bool, error) {
 	if child == parent {
 		return false, ErrSelfMembership
@@ -173,7 +174,7 @@ func AddEdgeWith(ctx context.Context, s *Store, child, parent, addedBy string, a
 		}
 		writes = append([]objstore.Write{edge}, writes...)
 	}
-	ok, err := objstore.AddEdge(ctx, s.Obj(), OwnerScope(OwnerRoutd), at,
+	ok, err := objstore.AddEdge(ctx, s.Obj(), store.OwnerScope(store.OwnerRoutd), at,
 		MembershipParents(s.Obj()), child, parent, writes)
 	if errors.Is(err, objstore.ErrCycle) {
 		return false, ErrCycle
@@ -181,14 +182,14 @@ func AddEdgeWith(ctx context.Context, s *Store, child, parent, addedBy string, a
 	return ok, err
 }
 
-func RemoveMembership(s *Store, child, parent string) error {
+func RemoveMembership(s *store.Store, child, parent string) error {
 	key, err := MembershipKey(child, parent)
 	if err != nil {
 		return err
 	}
 	ev := s.AuditEvent(audit.CategoryAuthZ, "membership.remove", "acl_membership/"+child+"/"+parent, "")
 	return s.WriteAudited(func() ([]objstore.Write, audit.Event, error) {
-		w := objstore.Write{Op: objstore.Delete, Entity: ACLMembership, Key: key}
+		w := objstore.Write{Op: objstore.Delete, Entity: store.ACLMembership, Key: key}
 		return []objstore.Write{w}, ev, nil
 	})
 }
@@ -210,14 +211,14 @@ func WorldEdgeWrite(folder string) (objstore.Write, error) {
 // folder with no edge expands to nothing and has no messaging tools (BUGS
 // L119). Idempotent. A false is the CREATION's own condition: the folder is
 // already someone's (AddEdgeWith).
-func SeedMemberRole(ctx context.Context, s *Store, folder string, at objstore.Version,
+func SeedMemberRole(ctx context.Context, s *store.Store, folder string, at objstore.Version,
 	also ...objstore.Write) (bool, error) {
 	return AddEdgeWith(ctx, s, "folder:"+folder, RoleMember, "system:4r-member", at, also...)
 }
 
 // PutMembership is the audit-free twin of AddMembership, for an edge no
 // operator asked for. Same self/cycle rejection, same marker compare-and-swap.
-func PutMembership(s *Store, child, parent, addedBy string) error {
+func PutMembership(s *store.Store, child, parent, addedBy string) error {
 	if child == parent {
 		return ErrSelfMembership
 	}
@@ -237,7 +238,7 @@ func PutMembership(s *Store, child, parent, addedBy string) error {
 // write lock, which Postgres at READ COMMITTED does not give (BUGS L256). That
 // is why it has one caller and not four. The walk reads the LIVE table; a
 // caller buffers one edge per call, so there is no edge of its own to miss.
-func PutMembershipInto(ctx context.Context, s *Store, ws *WriteSet, child, parent, addedBy string) error {
+func PutMembershipInto(ctx context.Context, s *store.Store, ws *store.WriteSet, child, parent, addedBy string) error {
 	if child == parent {
 		return ErrSelfMembership
 	}
@@ -281,7 +282,7 @@ func edgesFrom(items []objstore.Item) ([]MembershipEdge, error) {
 		out = append(out, MembershipEdge{
 			Child:   child,
 			Parent:  parent,
-			AddedBy: it.Attrs[AttrMemAddedBy],
+			AddedBy: it.Attrs[store.AttrMemAddedBy],
 			AddedAt: it.Attrs[attrMemAddedAt],
 		})
 	}
@@ -291,9 +292,9 @@ func edgesFrom(items []objstore.Item) ([]MembershipEdge, error) {
 // MemberEdges returns the edges directly under `parent`, in child order. The
 // parent is the SECOND field of the coordinate, so this reads the partition
 // and filters.
-func MemberEdges(s *Store, parent string) ([]MembershipEdge, error) {
+func MemberEdges(s *store.Store, parent string) ([]MembershipEdge, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: ACLMembership, Partition: OwnerRoutd,
+		Entity: store.ACLMembership, Partition: store.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the members of %q: %w", parent, err)
@@ -316,10 +317,10 @@ func MemberEdges(s *Store, parent string) ([]MembershipEdge, error) {
 // in one begins_with. MembershipParents answers the same direction with names
 // only; this is for the caller that reads `added_by`, where a role membership
 // and a pairing are two different facts about one principal.
-func ParentEdges(s *Store, child string) ([]MembershipEdge, error) {
+func ParentEdges(s *store.Store, child string) ([]MembershipEdge, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: ACLMembership, Partition: OwnerRoutd,
-		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: child + KeySep},
+		Entity: store.ACLMembership, Partition: store.OwnerRoutd,
+		Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: child + store.KeySep},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the parents of %q: %w", child, err)
@@ -328,7 +329,7 @@ func ParentEdges(s *Store, child string) ([]MembershipEdge, error) {
 }
 
 // Members returns direct children of `parent`.
-func Members(s *Store, parent string) []string {
+func Members(s *store.Store, parent string) []string {
 	edges, err := MemberEdges(s, parent)
 	if err != nil {
 		return nil
@@ -343,7 +344,7 @@ func Members(s *Store, parent string) []string {
 // Ancestors returns the transitive closure of parents reachable from `child`,
 // excluding `child` itself. Cycle-safe by the visited set. A failed read is an
 // error, never a shorter closure: callers refuse on it (BUGS L92).
-func Ancestors(s *Store, child string) ([]string, error) {
+func Ancestors(s *store.Store, child string) ([]string, error) {
 	parents := MembershipParents(s.Obj())
 	ctx := context.Background()
 	seen := map[string]bool{child: true}
@@ -375,13 +376,13 @@ func Ancestors(s *Store, child string) ([]string, error) {
 // is the not-found answer. Unlike UnpairInto it carries no `added_by`
 // condition: this reaches role membership, which is what the operator
 // overload writes.
-func RemoveMembershipInto(s *Store, ws *WriteSet, child, parent string, refused error) error {
+func RemoveMembershipInto(s *store.Store, ws *store.WriteSet, child, parent string, refused error) error {
 	key, err := MembershipKey(child, parent)
 	if err != nil {
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: ACLMembership, Key: key,
+		Op: objstore.Delete, Entity: store.ACLMembership, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }

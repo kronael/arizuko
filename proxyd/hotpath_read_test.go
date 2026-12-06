@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -28,11 +28,11 @@ import (
 // (accessTTL, 15 minutes).
 func TestGroupsForSub_RevokedGrantDeniedDespiteTokenScope(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.CreateUserProfile(st, "local:dave", "dave", "Dave"); err != nil {
+	if err := acl.CreateUserProfile(st, "local:dave", "dave", "Dave"); err != nil {
 		t.Fatal(err)
 	}
 	row := core.ACLRow{Principal: "local:dave", Action: "*", Scope: "workspace-z", Effect: "allow"}
-	if err := store.PutACLRow(st, row); err != nil {
+	if err := acl.PutACLRow(st, row); err != nil {
 		t.Fatal(err)
 	}
 
@@ -49,7 +49,7 @@ func TestGroupsForSub_RevokedGrantDeniedDespiteTokenScope(t *testing.T) {
 	}
 
 	// Operator revokes. The token is untouched and still valid.
-	if err := store.RemoveACLRow(st, row, ""); err != nil {
+	if err := acl.RemoveACLRow(st, row, ""); err != nil {
 		t.Fatal(err)
 	}
 

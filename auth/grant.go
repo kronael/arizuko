@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 type Ask struct{ Action, Scope string }
@@ -55,10 +56,10 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 				local bool
 			}{{parent.local, true}, {parent.defaults, false}} {
 				for _, row := range layer.rows {
-					if !m.Remove && row.Effect == store.EffectDeny && !strings.HasPrefix(row.Action, HoldPrefix) {
+					if !m.Remove && row.Effect == acl.EffectDeny && !strings.HasPrefix(row.Action, HoldPrefix) {
 						continue
 					}
-					if m.Remove && row.Effect != store.EffectDeny && !layer.local && !strings.HasPrefix(row.Action, HoldPrefix) {
+					if m.Remove && row.Effect != acl.EffectDeny && !layer.local && !strings.HasPrefix(row.Action, HoldPrefix) {
 						continue
 					}
 					if err := p.checkRow(row, m.Remove, false); err != nil {
@@ -72,7 +73,7 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 }
 
 func (p Policy) checkRow(row core.ACLRow, remove, direct bool) error {
-	if direct && !remove && row.Effect != store.EffectDeny && strings.ContainsAny(row.Principal, `*?[\`) {
+	if direct && !remove && row.Effect != acl.EffectDeny && strings.ContainsAny(row.Principal, `*?[\`) {
 		return ErrGrantRefused
 	}
 	if strings.HasPrefix(row.Action, HoldPrefix) {
@@ -80,7 +81,7 @@ func (p Policy) checkRow(row core.ACLRow, remove, direct bool) error {
 		row.Params = ""
 		return p.checkAuthority(row, false)
 	}
-	if !remove && row.Effect == store.EffectDeny {
+	if !remove && row.Effect == acl.EffectDeny {
 		return nil
 	}
 	return p.checkAuthority(row, true)
@@ -99,7 +100,7 @@ func (p Policy) checkAuthority(row core.ACLRow, option bool) error {
 		if !grantActionsMeet(held.Action, row.Action) || !mayMeet(held.Scope, row.Scope) {
 			continue
 		}
-		if held.Effect == store.EffectDeny {
+		if held.Effect == acl.EffectDeny {
 			return ErrGrantRefused
 		}
 		if (!option || held.GrantOption) && held.Predicate == "" && (p.caller.Route == "" || anyPrincipalMatches(held.Principal, p.route)) {

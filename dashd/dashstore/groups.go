@@ -8,7 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -60,12 +60,12 @@ func (s *Store) CreateGroupWithAdmin(ctx context.Context, folder, product, admin
 	if err != nil {
 		return fmt.Errorf("insert group: %w", err)
 	}
-	grant, err := store.AdminGrantWrite(admin, folder, "dashd")
+	grant, err := acl.AdminGrantWrite(admin, folder, "dashd")
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrGrantAdmin, err)
 	}
 	_, rec := audit.WriteFor(ev)
-	created, err := store.SeedMemberRole(ctx, st, folder, "", row, grant, rec)
+	created, err := acl.SeedMemberRole(ctx, st, folder, "", row, grant, rec)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrSeedMemberRole, err)
 	}

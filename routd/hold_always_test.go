@@ -13,7 +13,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // holdOnce stands up a gated turn with a bare hold rule on tool and returns the
@@ -81,7 +81,7 @@ func TestAlways_PinsTheKindOfCall(t *testing.T) {
 	if !ok || row.Status != PendingApproved {
 		t.Fatalf("the call in hand must be approved exactly as yes, got %+v", row)
 	}
-	rows, err := store.ListACL(d.Store, "")
+	rows, err := acl.ListACL(d.Store, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestAlways_WritesExactlyTheDisplayedMatcher(t *testing.T) {
 	if err := always(t, d, id, "google:op"); err != nil {
 		t.Fatalf("always: %v", err)
 	}
-	rows, err := store.ListACL(d.Store, "")
+	rows, err := acl.ListACL(d.Store, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestAlways_RefusesAnUnstatableMatcher(t *testing.T) {
 	if !strings.Contains(err.Error(), "standing answer") {
 		t.Errorf("the refusal must say what it refused: %v", err)
 	}
-	rows, listErr := store.ListACL(d.Store, "")
+	rows, listErr := acl.ListACL(d.Store, "")
 	if listErr != nil {
 		t.Fatal(listErr)
 	}
@@ -196,7 +196,7 @@ func TestAlways_ToolWithoutKeysIsRefused(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), reason) {
 		t.Fatalf("always on a tool with no keys = %v, want a refusal naming %q", err, reason)
 	}
-	rows, listErr := store.ListACL(d.Store, "")
+	rows, listErr := acl.ListACL(d.Store, "")
 	if listErr != nil {
 		t.Fatal(listErr)
 	}

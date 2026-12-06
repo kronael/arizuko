@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -88,7 +89,7 @@ func Open() (*DB, error) {
 	if err := d.MigrateStateIndexes(ctx); err != nil {
 		return nil, err
 	}
-	if err := store.MigrateACLWildcard(ctx, d.Store); err != nil {
+	if err := acl.MigrateACLWildcard(ctx, d.Store); err != nil {
 		return nil, err
 	}
 	return d, nil

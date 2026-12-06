@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/tests/testutils"
@@ -80,7 +81,7 @@ func newMCPHarness(t *testing.T, folder string) *mcpHarness {
 		},
 	}
 	// Grant the folder admin (covers every mcp: tool) over its own subtree.
-	if err := store.AddACLRow(s, core.ACLRow{
+	if err := acl.AddACLRow(s, core.ACLRow{
 		Principal: "folder:" + folder, Action: "admin", Scope: folder + "/**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)

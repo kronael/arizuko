@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -64,7 +64,7 @@ func TestRequireSameOrigin(t *testing.T) {
 // caller without admin is denied.
 func TestRequireAdmin_Admitted(t *testing.T) {
 	inst := testutils.NewRoutdInstance(t)
-	if err := store.AddACLRow(inst.Store, core.ACLRow{
+	if err := acl.AddACLRow(inst.Store, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "mygroup", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestRequireAdmin_Denied(t *testing.T) {
 // Operator with ** grant is admitted for any scope.
 func TestRequireAdmin_OperatorGrant(t *testing.T) {
 	inst := testutils.NewRoutdInstance(t)
-	if err := store.AddACLRow(inst.Store, core.ACLRow{
+	if err := acl.AddACLRow(inst.Store, core.ACLRow{
 		Principal: "op@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestRequireAdmin_OperatorGrant(t *testing.T) {
 func TestRequireAdmin_GroupHeader(t *testing.T) {
 	inst := testutils.NewRoutdInstance(t)
 	// Grant is on "ops" principal; user's groups claim includes "ops".
-	if err := store.AddACLRow(inst.Store, core.ACLRow{
+	if err := acl.AddACLRow(inst.Store, core.ACLRow{
 		Principal: "ops", Action: "admin", Scope: "grp", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)
@@ -157,7 +157,7 @@ func TestRequireAdmin_NoSub(t *testing.T) {
 // Cross-origin POST is rejected by requireSameOrigin inside requireAdmin.
 func TestRequireAdmin_CrossOriginRejected(t *testing.T) {
 	inst := testutils.NewRoutdInstance(t)
-	if err := store.AddACLRow(inst.Store, core.ACLRow{
+	if err := acl.AddACLRow(inst.Store, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)

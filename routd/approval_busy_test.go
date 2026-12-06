@@ -13,7 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -134,7 +134,7 @@ func TestApprovalIngressWhileChatIsBusy(t *testing.T) {
 						t.Fatalf("consumed verdict %s enters turn feed", id)
 					}
 				}
-				acls, err := store.ListACL(db.Store, "")
+				acls, err := acl.ListACL(db.Store, "")
 				if err != nil {
 					t.Fatal(err)
 				}

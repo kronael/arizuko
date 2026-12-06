@@ -18,7 +18,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -158,7 +158,7 @@ func mustOpenRoutd() *routd.DB {
 func describeGrant(row core.ACLRow) string {
 	effect := row.Effect
 	if effect == "" {
-		effect = store.EffectAllow
+		effect = acl.EffectAllow
 	}
 	s := fmt.Sprintf("%s: %s %s on %s", effect, row.Principal, row.Action, row.Scope)
 	if row.Params != "" {

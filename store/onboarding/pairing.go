@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // PairingTTL bounds redemption, measured from the token's created_at. Short,
@@ -139,7 +140,7 @@ func RedeemPairing(s *store.Store, rawToken, parentSub string) (string, error) {
 	// hold a pairing edge and a role membership at once (4e831f10). The rule
 	// is about what pairing may write, so it is enforced here and not by a
 	// table constraint.
-	parents, err := store.MembershipParents(s.Obj())(ctx, jid)
+	parents, err := acl.MembershipParents(s.Obj())(ctx, jid)
 	if err != nil {
 		return "", fmt.Errorf("read existing parent of %s: %w", jid, err)
 	}
@@ -155,7 +156,7 @@ func RedeemPairing(s *store.Store, rawToken, parentSub string) (string, error) {
 	// THE EDGE AND THE TOKEN GO IN ONE BATCH, under the cycle guard. The token
 	// delete is the only guarded write in it, so a false is the token being
 	// spent between the read above and this write (BUGS L256).
-	spent, err := store.AddEdgeWith(ctx, s, jid, parentSub, store.PairingAddedBy, "", objstore.Write{
+	spent, err := acl.AddEdgeWith(ctx, s, jid, parentSub, store.PairingAddedBy, "", objstore.Write{
 		Op: objstore.Delete, Entity: store.RouteTokens, Key: it.Key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
@@ -175,7 +176,7 @@ func RedeemPairing(s *store.Store, rawToken, parentSub string) (string, error) {
 // part of the coordinate, so it is the write's CONDITION; refused is the "no
 // such edge" that refusal means.
 func UnpairInto(s *store.Store, ws *store.WriteSet, child, parent string, refused error) error {
-	key, err := store.MembershipKey(child, parent)
+	key, err := acl.MembershipKey(child, parent)
 	if err != nil {
 		return err
 	}

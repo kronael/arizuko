@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // Caller is the bearer of a request. Principal is the JWT subject as authd minted it:
@@ -121,7 +122,7 @@ func (p Policy) matching(rows []core.ACLRow, action, scope string, params map[st
 		if !matchPattern(r.Scope, scope) || !predicateMatches(r.Predicate, p.caller.Claims) || !paramsMatch(r.Params, params) {
 			continue
 		}
-		if r.Effect == store.EffectDeny || p.caller.Route == "" || anyPrincipalMatches(r.Principal, p.route) {
+		if r.Effect == acl.EffectDeny || p.caller.Route == "" || anyPrincipalMatches(r.Principal, p.route) {
 			if actionCovers(r.Action, action) {
 				out = append(out, r)
 			}
@@ -134,7 +135,7 @@ func (p Policy) matching(rows []core.ACLRow, action, scope string, params map[st
 
 func verdict(rows []core.ACLRow) bool {
 	for _, r := range rows {
-		if r.Effect == store.EffectDeny {
+		if r.Effect == acl.EffectDeny {
 			return false
 		}
 	}
@@ -175,7 +176,7 @@ func routePrincipals(s *store.Store, caller Caller) ([]string, error) {
 		return nil, nil
 	}
 	p := FolderPrincipal(caller.Route)
-	anc, err := store.Ancestors(s, p)
+	anc, err := acl.Ancestors(s, p)
 	if err != nil {
 		return nil, err
 	}
@@ -313,11 +314,11 @@ func UserScopes(s *store.Store, sub string) ([]string, error) {
 // half of it. Counting them here is what rots; the guarantee is that they share
 // this one.
 func policyRows(s *store.Store, expanded []string) ([]core.ACLRow, error) {
-	rows, err := store.ACLRowsFor(s, expanded)
+	rows, err := acl.ACLRowsFor(s, expanded)
 	if err != nil {
 		return nil, err
 	}
-	wild, err := store.ACLWildcardRows(s)
+	wild, err := acl.ACLWildcardRows(s)
 	if err != nil {
 		return nil, err
 	}
@@ -352,7 +353,7 @@ func expandPrincipals(s *store.Store, caller Caller, route []string) ([]string, 
 		add(p)
 	}
 	for _, p := range frontier {
-		ancs, err := store.Ancestors(s, p)
+		ancs, err := acl.Ancestors(s, p)
 		if err != nil {
 			return nil, err
 		}
@@ -605,7 +606,7 @@ func ParamsSpec(values map[string]string) (string, error) {
 // row would silently GRANT the tool it meant to gate (auth/README.md).
 //
 // store declares the wire prefix.
-const HoldPrefix = store.HoldPrefix
+const HoldPrefix = acl.HoldPrefix
 
 // EffectSkipApproval is the deny effect on a namespaced rule row — on a `hold:`
 // row it means "do not hold this shape", on a `shell:env:` row "do not grant
@@ -617,14 +618,14 @@ const HoldPrefix = store.HoldPrefix
 // The acl ROW is store's, so store declares the two spellings and this reads
 // one: a value the writer accepts and the evaluator does not is a row that
 // means one thing in the table and another in the gate (BUGS L272).
-const EffectSkipApproval = store.EffectDeny
+const EffectSkipApproval = acl.EffectDeny
 
 // EffectHoldBlock is a hold rule's allow spelling, and the ONLY thing a hold
 // rule can say: the tool call WAITS inside the agent's turn until a human
 // answers. A call worth gating is a call worth not proceeding without, so there
 // is no spelling for "return now and tell the agent later" — one let an agent
 // report an action it had not taken (auth/README.md, 2026-09-02).
-const EffectHoldBlock = store.EffectAllow
+const EffectHoldBlock = acl.EffectAllow
 
 // CheckHold returns whether a tool call requires approval, or an error if policy cannot be read.
 func CheckHold(s *store.Store, caller Caller, tool, scope string, params map[string]string) (bool, error) {
@@ -638,7 +639,7 @@ func CheckHold(s *store.Store, caller Caller, tool, scope string, params map[str
 	return p.Allows(HoldPrefix+tool, scope, params), nil
 }
 
-const ShellEnvPrefix = store.ShellEnvPrefix
+const ShellEnvPrefix = acl.ShellEnvPrefix
 
 // ExtScopePrefix opens the namespace an external connector's tools authorize
 // on. `routd.LoadExtProviders` carries each tool's `scope` from its TOML

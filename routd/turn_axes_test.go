@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // The turn-side half of spec 5/33-paths-roles §"Two axes": that the attested sender actually
@@ -19,7 +20,7 @@ func axesDB(t *testing.T, folder string) *DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	if err := store.PutMembership(store.NewOver(db.Obj()), "folder:"+folder, store.RoleMember, "test"); err != nil {
+	if err := acl.PutMembership(store.NewOver(db.Obj()), "folder:"+folder, acl.RoleMember, "test"); err != nil {
 		t.Fatal(err)
 	}
 	return db

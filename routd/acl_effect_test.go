@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -78,7 +79,7 @@ func TestACLMCP_DenyAndAllowStillWrite(t *testing.T) {
 func TestStoreACLWriter_RefusesJunkEffect(t *testing.T) {
 	db := memDB(t)
 	s := store.NewOver(db.Obj())
-	if err := store.PutACLRow(s, core.ACLRow{
+	if err := acl.PutACLRow(s, core.ACLRow{
 		Principal: "google:bob", Action: "mcp:fetch_history", Scope: "root", Effect: "denny",
 	}); err == nil {
 		t.Fatal("the store writer accepted an effect no evaluator understands")

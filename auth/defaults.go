@@ -4,7 +4,7 @@ import (
 	"slices"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 )
 
@@ -36,25 +36,25 @@ var defaultRows = func() []core.ACLRow {
 	rows := []core.ACLRow{
 		// The delegation root: an operator holds everything, with the option.
 		{Principal: folders.RoleOperator, Action: "*", Scope: "**",
-			Effect: store.EffectAllow, GrantOption: true},
+			Effect: acl.EffectAllow, GrantOption: true},
 		// dashd reads and writes chat settings on every folder.
-		{Principal: "service:dashd", Action: "chats:get", Scope: "**", Effect: store.EffectAllow},
-		{Principal: "service:dashd", Action: "chats:update", Scope: "**", Effect: store.EffectAllow},
+		{Principal: "service:dashd", Action: "chats:get", Scope: "**", Effect: acl.EffectAllow},
+		{Principal: "service:dashd", Action: "chats:update", Scope: "**", Effect: acl.EffectAllow},
 		// A world holds every call for a person to see before it runs.
-		{Principal: store.RoleWorld, Action: HoldPrefix + "*", Scope: "**",
-			Effect: store.EffectAllow},
+		{Principal: acl.RoleWorld, Action: HoldPrefix + "*", Scope: "**",
+			Effect: acl.EffectAllow},
 	}
 	for _, v := range memberVerbs {
-		row := core.ACLRow{Principal: store.RoleMember,
-			Action: "mcp:" + v, Scope: "**", Effect: store.EffectAllow}
+		row := core.ACLRow{Principal: acl.RoleMember,
+			Action: "mcp:" + v, Scope: "**", Effect: acl.EffectAllow}
 		if v == "send" {
 			row.Params = "jid"
 		}
 		rows = append(rows, row)
 	}
 	for _, tool := range skipApproval {
-		rows = append(rows, core.ACLRow{Principal: store.RoleMember,
-			Action: HoldPrefix + tool, Scope: "**", Effect: store.EffectDeny})
+		rows = append(rows, core.ACLRow{Principal: acl.RoleMember,
+			Action: HoldPrefix + tool, Scope: "**", Effect: acl.EffectDeny})
 	}
 	return rows
 }()

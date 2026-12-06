@@ -6,6 +6,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -13,7 +14,7 @@ func scopesEnv(t *testing.T, rows ...core.ACLRow) *store.Store {
 	t.Helper()
 	s := openMem(t)
 	for _, r := range rows {
-		if err := store.AddACLRow(s, r, ""); err != nil {
+		if err := acl.AddACLRow(s, r, ""); err != nil {
 			t.Fatalf("seed %+v: %v", r, err)
 		}
 	}
@@ -46,7 +47,7 @@ func TestUserScopesSpecificFolders(t *testing.T) {
 		core.ACLRow{Principal: "u1", Action: "admin", Scope: "beta", Effect: "allow"},
 		core.ACLRow{Principal: "u1", Action: "admin", Scope: "alpha", Effect: "allow"},
 	)
-	store.CreateUserProfile(s, "u1", "u1", "User One")
+	acl.CreateUserProfile(s, "u1", "u1", "User One")
 	eqScopes(t, mustScopes(auth.UserScopes(s, "u1")), "alpha", "beta")
 }
 
@@ -54,8 +55,8 @@ func TestUserScopesOperatorViaMembership(t *testing.T) {
 	s := scopesEnv(t,
 		core.ACLRow{Principal: "role:operator", Action: "*", Scope: "**", Effect: "allow"},
 	)
-	store.CreateUserProfile(s, "op", "op", "Operator")
-	if err := store.AddMembership(s, "op", "role:operator", "test"); err != nil {
+	acl.CreateUserProfile(s, "op", "op", "Operator")
+	if err := acl.AddMembership(s, "op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	eqScopes(t, mustScopes(auth.UserScopes(s, "op")), "**")
@@ -114,7 +115,7 @@ func TestUserScopesIgnoresActionSoTheGateMustNot(t *testing.T) {
 }
 
 // mustScopes unwraps UserScopes in a test that is not about read failures; the
-// error path itself is asserted in store/failclosed_test.go.
+// error path itself is asserted in store/acl/failclosed_test.go.
 func mustScopes(scopes []string, err error) []string {
 	if err != nil {
 		panic("UserScopes: " + err.Error())
@@ -204,15 +205,15 @@ func TestMembershipReadFailureRefuses(t *testing.T) {
 
 func TestWildcardPolicyRevocationAndDeny(t *testing.T) {
 	s := openMem(t)
-	allow := core.ACLRow{Principal: "google:alice", Action: "interact", Scope: "demo", Effect: store.EffectAllow}
-	deny := core.ACLRow{Principal: "google:*", Action: "interact", Scope: "demo", Effect: store.EffectDeny}
+	allow := core.ACLRow{Principal: "google:alice", Action: "interact", Scope: "demo", Effect: acl.EffectAllow}
+	deny := core.ACLRow{Principal: "google:*", Action: "interact", Scope: "demo", Effect: acl.EffectDeny}
 	addRowFull(t, s, allow)
 	addRowFull(t, s, deny)
 	caller := auth.Caller{Principal: "google:alice"}
 	if auth.Authorize(s, caller, "interact", "demo", nil) {
 		t.Fatal("wildcard deny lost")
 	}
-	if err := store.RemoveACLRow(s, deny, ""); err != nil {
+	if err := acl.RemoveACLRow(s, deny, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !auth.Authorize(s, caller, "interact", "demo", nil) {

@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,7 +17,7 @@ func profileTestDB(t *testing.T) *dash {
 
 func seedAuthUser(t *testing.T, d *dash, sub, name string) {
 	t.Helper()
-	if err := store.CreateUserProfile(d.routdStore(), sub, sub, name); err != nil {
+	if err := acl.CreateUserProfile(d.routdStore(), sub, sub, name); err != nil {
 		t.Fatal(err)
 	}
 }

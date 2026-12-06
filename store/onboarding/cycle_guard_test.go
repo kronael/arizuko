@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/conformance"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/storetest"
 )
@@ -36,11 +37,11 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 	obj := s.Obj()
 	sc := store.OwnerScope(store.OwnerRoutd)
 
-	edgeBA, err := store.MembershipPut("b", "a", "test")
+	edgeBA, err := acl.MembershipPut("b", "a", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	edgeAB, err := store.MembershipPut("a", "b", "test")
+	edgeAB, err := acl.MembershipPut("a", "b", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,10 +49,10 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 	var firstOK bool
 	var firstErr error
 	second := conformance.SlipAt(obj, store.ACLMembership, 1, func() {
-		firstOK, firstErr = objstore.AddEdge(ctx, obj, sc, "", store.MembershipParents(obj),
+		firstOK, firstErr = objstore.AddEdge(ctx, obj, sc, "", acl.MembershipParents(obj),
 			"b", "a", []objstore.Write{edgeBA})
 	})
-	_, err = objstore.AddEdge(ctx, second, sc, "", store.MembershipParents(second),
+	_, err = objstore.AddEdge(ctx, second, sc, "", acl.MembershipParents(second),
 		"a", "b", []objstore.Write{edgeAB})
 
 	if firstErr != nil || !firstOK {
@@ -62,7 +63,7 @@ func TestTwoEdgesClosingARingAreSerialisedByTheMarker(t *testing.T) {
 			"first one's edge, so only the marker it compare-and-swaps can make it walk "+
 			"again (BUGS L256)", err)
 	}
-	edges, err := store.MemberEdges(s, "a")
+	edges, err := acl.MemberEdges(s, "a")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,10 +102,10 @@ func TestEveryEdgeWriterRefusesAGraphWithNoMarker(t *testing.T) {
 		draw func(t *testing.T, s *store.Store) error
 	}{
 		{"AddMembership", func(t *testing.T, s *store.Store) error {
-			return store.AddMembership(s, "jid:1", "google:u1", "test")
+			return acl.AddMembership(s, "jid:1", "google:u1", "test")
 		}},
 		{"PutMembership", func(t *testing.T, s *store.Store) error {
-			return store.PutMembership(s, "jid:1", "google:u1", "test")
+			return acl.PutMembership(s, "jid:1", "google:u1", "test")
 		}},
 		{"PutGroupRow", func(t *testing.T, s *store.Store) error {
 			return groups.PutGroupRow(s, core.Group{Folder: "atlas", AddedAt: time.Now()})
@@ -144,7 +145,7 @@ func TestTheFolderCreationRefusesAGraphWithNoMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SeedMemberRole(context.Background(), s, "atlas", "", row); !errors.Is(
+	if _, err := acl.SeedMemberRole(context.Background(), s, "atlas", "", row); !errors.Is(
 		err, objstore.ErrNoMarker) {
 		t.Errorf("SeedMemberRole answered %v with routd's marker gone, want ErrNoMarker", err)
 	}

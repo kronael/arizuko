@@ -16,7 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // GET /dash/groups/{folder}/grants — read-only view + add/revoke forms.
@@ -130,7 +130,7 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 	actionInput.WriteString(`<input type="text" name="action" required list="actions" value="admin" ` +
 		`placeholder="mcp:send or shell:env:KEY">` +
 		`<datalist id="actions">`)
-	for _, action := range store.ACLActionChoices() {
+	for _, action := range acl.ACLActionChoices() {
 		fmt.Fprintf(&actionInput, `<option value="%s">`, esc(action))
 	}
 	for _, tool := range ipc.ListTools(folder, func(string) bool { return true }) {
@@ -176,7 +176,7 @@ func (d *dash) handleGroupGrantAdd(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "principal and action required", http.StatusBadRequest)
 		return
 	}
-	if err := store.ValidateACLAction(action); err != nil {
+	if err := acl.ValidateACLAction(action); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -184,7 +184,7 @@ func (d *dash) handleGroupGrantAdd(w http.ResponseWriter, r *http.Request) {
 	// take is a malformed submission, not a default.
 	if effect == "" {
 		effect = "allow"
-	} else if !store.EffectAllowed(effect) {
+	} else if !acl.EffectAllowed(effect) {
 		http.Error(w, "effect must be allow or deny", http.StatusBadRequest)
 		return
 	}
@@ -213,7 +213,7 @@ func (d *dash) handleGroupGrantAdd(w http.ResponseWriter, r *http.Request) {
 	}
 	// AddACLRow is the audited writer: the grant lands with its audit row in one
 	// batch, and the actor comes from row.GrantedBy.
-	if err := store.AddACLRow(s, row, v); err != nil {
+	if err := acl.AddACLRow(s, row, v); err != nil {
 		slog.Warn("grants add: insert", "folder", folder, "err", err)
 		if errors.Is(err, objstore.ErrScopeMoved) {
 			http.Error(w, err.Error(), http.StatusConflict)
@@ -289,7 +289,7 @@ func (d *dash) handleGroupGrantRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	// RemoveACLRow is the audited writer. AsUser attributes the revoke to the
 	// operator — unlike a grant, the row carries no field naming who removed it.
-	if err := store.RemoveACLRow(s.AsUser(sub), row, v); err != nil {
+	if err := acl.RemoveACLRow(s.AsUser(sub), row, v); err != nil {
 		slog.Warn("grants revoke: delete", "folder", folder, "err", err)
 		if errors.Is(err, objstore.ErrScopeMoved) {
 			http.Error(w, err.Error(), http.StatusConflict)

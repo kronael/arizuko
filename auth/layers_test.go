@@ -8,14 +8,15 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 )
 
 func TestPolicyLayers(t *testing.T) {
 	s := openMem(t)
 	c := auth.Caller{Principal: "folder:w"}
-	for _, role := range []string{store.RoleWorld, store.RoleMember} {
-		if err := store.AddMembership(s, c.Principal, role, "test"); err != nil {
+	for _, role := range []string{acl.RoleWorld, acl.RoleMember} {
+		if err := acl.AddMembership(s, c.Principal, role, "test"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -27,17 +28,17 @@ func TestPolicyLayers(t *testing.T) {
 	}
 	check("reply", nil, false)
 	check("schedule_task", nil, true)
-	if err := store.RemoveMembership(s, c.Principal, store.RoleMember); err != nil {
+	if err := acl.RemoveMembership(s, c.Principal, acl.RoleMember); err != nil {
 		t.Fatal(err)
 	}
 	check("reply", nil, true)
-	if err := store.AddMembership(s, c.Principal, store.RoleMember, "test"); err != nil {
+	if err := acl.AddMembership(s, c.Principal, acl.RoleMember, "test"); err != nil {
 		t.Fatal(err)
 	}
-	addRow(t, s, c.Principal, auth.HoldPrefix+"reply", "w", store.EffectAllow)
+	addRow(t, s, c.Principal, auth.HoldPrefix+"reply", "w", acl.EffectAllow)
 	check("reply", nil, true)
 	check("like", nil, false)
-	addRowFull(t, s, core.ACLRow{Principal: c.Principal, Action: auth.HoldPrefix + "like", Scope: "w", Effect: store.EffectDeny, Params: "reaction=👀"})
+	addRowFull(t, s, core.ACLRow{Principal: c.Principal, Action: auth.HoldPrefix + "like", Scope: "w", Effect: acl.EffectDeny, Params: "reaction=👀"})
 	check("like", map[string]string{"reaction": "👀"}, false)
 	check("like", map[string]string{"reaction": "❤️"}, false)
 }
@@ -47,7 +48,7 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 	if !auth.Authorize(s, auth.Caller{Principal: "service:dashd"}, "chats:update", "any/folder", nil) {
 		t.Fatal("dashd default missing")
 	}
-	if err := store.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := acl.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
 	c := auth.Caller{Principal: "user:operator"}
@@ -60,7 +61,7 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 	if keys := shellEnvKeys(t, s, c, "w", []string{"SECRET"}); len(keys) != 0 {
 		t.Fatalf("operator wildcard grants secrets: %v", keys)
 	}
-	if err := authDelegateForTest(s, c.Principal, []core.ACLRow{{Principal: "user:other", Action: "mcp:send", Scope: "w", Effect: store.EffectAllow}}); err != nil {
+	if err := authDelegateForTest(s, c.Principal, []core.ACLRow{{Principal: "user:other", Action: "mcp:send", Scope: "w", Effect: acl.EffectAllow}}); err != nil {
 		t.Fatalf("operator cannot delegate: %v", err)
 	}
 }
@@ -70,11 +71,11 @@ func TestPolicyDefaultsAndIsolation(t *testing.T) {
 func TestOperatorDelegatesInsideOwnLocalScope(t *testing.T) {
 	t.Skip("L937: checkAuthority reads only the local layer once a local row meets the grant")
 	s := openMem(t)
-	if err := store.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
+	if err := acl.AddMembership(s, "user:operator", folders.RoleOperator, "test"); err != nil {
 		t.Fatal(err)
 	}
-	addRow(t, s, "user:operator", "admin", "rhias/**", store.EffectAllow)
-	row := core.ACLRow{Principal: "user:other", Action: "mcp:send", Scope: "rhias/nemo", Effect: store.EffectAllow}
+	addRow(t, s, "user:operator", "admin", "rhias/**", acl.EffectAllow)
+	row := core.ACLRow{Principal: "user:other", Action: "mcp:send", Scope: "rhias/nemo", Effect: acl.EffectAllow}
 	if err := authDelegateForTest(s, "user:operator", []core.ACLRow{row}); err != nil {
 		t.Fatalf("operator with a local admin row cannot delegate inside it: %v", err)
 	}
@@ -83,15 +84,15 @@ func TestOperatorDelegatesInsideOwnLocalScope(t *testing.T) {
 func TestLocalHoldOverridesDefaultSkips(t *testing.T) {
 	s := openMem(t)
 	c := auth.Caller{Principal: "folder:w"}
-	for _, role := range []string{store.RoleWorld, store.RoleMember} {
-		if err := store.AddMembership(s, c.Principal, role, "test"); err != nil {
+	for _, role := range []string{acl.RoleWorld, acl.RoleMember} {
+		if err := acl.AddMembership(s, c.Principal, role, "test"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	addRow(t, s, c.Principal, auth.HoldPrefix+"*", "w", store.EffectAllow)
+	addRow(t, s, c.Principal, auth.HoldPrefix+"*", "w", acl.EffectAllow)
 	for _, tool := range auth.SkipApprovalTools() {
 		if tool != "delete" {
-			addRow(t, s, c.Principal, auth.HoldPrefix+tool, "w", store.EffectDeny)
+			addRow(t, s, c.Principal, auth.HoldPrefix+tool, "w", acl.EffectDeny)
 		}
 	}
 	if !mustHold(t, s, c, "delete", "w", nil) || mustHold(t, s, c, "reply", "w", nil) {

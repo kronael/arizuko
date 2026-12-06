@@ -570,7 +570,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: prepare the owner's internal index and bound bulk writes
   names: [EntitiesByOwner]
   never: registers internal work as a management resource
-- path: store/acl.go (changed)
+- path: store/acl/acl.go (changed)
   job: read current wildcard-principal policy only after its index is complete
   names: [ACLWildcardRows, aclRows]
   never: authorizes with a partial legacy backfill

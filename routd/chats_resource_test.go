@@ -13,7 +13,7 @@ import (
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
@@ -78,8 +78,8 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 			t.Fatalf("reset = %v, %v", got, err)
 		}
 	}
-	row := core.ACLRow{Principal: "service:dashd", Action: "chats:update", Scope: "**", Effect: store.EffectDeny}
-	if err := store.AddACLRow(db.Store, row, ""); err != nil {
+	row := core.ACLRow{Principal: "service:dashd", Action: "chats:update", Scope: "**", Effect: acl.EffectDeny}
+	if err := acl.AddACLRow(db.Store, row, ""); err != nil {
 		t.Fatal(err)
 	}
 	if code := put(token, map[string]any{"jid": jid, "thread_replies": false}); code != 403 {
@@ -88,8 +88,8 @@ func TestChatsRESTSignedServiceAuthorizationAndAudit(t *testing.T) {
 	if code := read(token); code != 200 {
 		t.Fatalf("GET after revoke = %d", code)
 	}
-	row.Action, row.Effect = "chats:get", store.EffectDeny
-	if err := store.AddACLRow(db.Store, row, ""); err != nil {
+	row.Action, row.Effect = "chats:get", acl.EffectDeny
+	if err := acl.AddACLRow(db.Store, row, ""); err != nil {
 		t.Fatal(err)
 	}
 	if code := read(token); code != 403 {

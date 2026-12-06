@@ -8,7 +8,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -17,16 +17,16 @@ func worldFolder(t *testing.T, d *DB, folder string) {
 	if err := groups.PutGroupRow(d.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatalf("create %s: %v", folder, err)
 	}
-	if err := addMembership(d, "folder:"+folder, store.RoleMember, "test"); err != nil {
+	if err := addMembership(d, "folder:"+folder, acl.RoleMember, "test"); err != nil {
 		t.Fatalf("bind %s to role:member: %v", folder, err)
 	}
-	if err := addMembership(d, "folder:"+folder, store.RoleWorld, "test"); err != nil {
+	if err := addMembership(d, "folder:"+folder, acl.RoleWorld, "test"); err != nil {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"mcp:*"} {
 		if err := addACLRow(d, core.ACLRow{
 			Principal: "folder:" + folder, Action: action,
-			Scope: folder + "/**", Effect: store.EffectAllow, GrantedBy: "onbod",
+			Scope: folder + "/**", Effect: acl.EffectAllow, GrantedBy: "onbod",
 		}); err != nil {
 			t.Fatalf("grant %s to %s: %v", action, folder, err)
 		}
@@ -45,7 +45,7 @@ func TestWorld_HoldsWhatTheOwnerShouldSeeAndRunsTheRest(t *testing.T) {
 	srv := &Server{db: d, deliver: dl}
 	worldFolder(t, d, "atlas")
 	// The world's creator, exactly as onbod grants them.
-	addACL(t, d, "owner", "admin", "atlas/**", store.EffectAllow)
+	addACL(t, d, "owner", "admin", "atlas/**", acl.EffectAllow)
 
 	gate := srv.holdGate(turnMCP{folder: "atlas", chatJID: "tg:1", turnID: "t1"})
 
@@ -152,7 +152,7 @@ func TestWorldHeldToolAsksFillPlaceholders(t *testing.T) {
 	d := memDB(t)
 	worldFolder(t, d, "atlas")
 	for name := range holdShapes {
-		if err := addACLRow(d, core.ACLRow{Principal: "folder:atlas", Action: auth.HoldPrefix + name, Scope: "atlas", Effect: store.EffectAllow}); err != nil {
+		if err := addACLRow(d, core.ACLRow{Principal: "folder:atlas", Action: auth.HoldPrefix + name, Scope: "atlas", Effect: acl.EffectAllow}); err != nil {
 			t.Fatal(err)
 		}
 	}

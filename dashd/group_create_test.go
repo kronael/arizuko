@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // TestGroupCreatePage_CommitsTheAdminGrantWithTheFolder is BUGS L247 stated as
@@ -38,7 +39,7 @@ func TestGroupCreatePage_CommitsTheAdminGrantWithTheFolder(t *testing.T) {
 	// the creator already holds `**`, so the evaluator answers yes whether or
 	// not this transaction wrote anything — a mutation that scoped the grant to
 	// the wrong folder passed an Authorize-only assertion.
-	rows, err := store.ListACL(store.NewOver(routd), "alice@x")
+	rows, err := acl.ListACL(store.NewOver(routd), "alice@x")
 	if err != nil {
 		t.Fatalf("read back the creator's grants: %v", err)
 	}

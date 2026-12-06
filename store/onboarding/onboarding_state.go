@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/messages"
 )
 
@@ -117,7 +118,7 @@ func AcknowledgePairing(ctx context.Context, s *store.Store, work objstore.Item)
 }
 
 func PairingWorkIdentity(work objstore.Item) (string, string, error) {
-	child, parent, err := store.MembershipEdgeOf(work)
+	child, parent, err := acl.MembershipEdgeOf(work)
 	if err != nil {
 		return "", "", fmt.Errorf("pairing work: %w", err)
 	}

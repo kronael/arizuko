@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/tasks"
@@ -377,7 +378,7 @@ func (l *Loop) cmdInvite(chatJID, folder, arg, sender string) {
 		l.ack(chatJID, "Invites are managed by onbod; run `arizuko invite` (ONBOD_URL not wired).")
 		return
 	}
-	if _, err := auth.CheckGrant(l.db.Store, auth.Caller{Principal: sender}, auth.Ask{}, auth.Mutation{Row: store.InviteGrantRow(folder + "/")}); err != nil {
+	if _, err := auth.CheckGrant(l.db.Store, auth.Caller{Principal: sender}, auth.Ask{}, auth.Mutation{Row: acl.InviteGrantRow(folder + "/")}); err != nil {
 		l.ack(chatJID, "Failed to create invite.")
 		return
 	}

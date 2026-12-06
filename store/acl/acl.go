@@ -1,4 +1,4 @@
-package store
+package acl
 
 // acl.go holds every read and write of `acl`: one item per grant, addressed by
 // the six fields that ARE the grant.
@@ -23,6 +23,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 const (
@@ -43,11 +44,11 @@ func aclKey(r core.ACLRow) (objstore.Key, error) {
 		return objstore.Key{}, fmt.Errorf("acl row carries principal=%q action=%q scope=%q; "+
 			"a grant with an empty one of those names nothing", r.Principal, r.Action, r.Scope)
 	}
-	return RoutdKey("acl row", aclKeyFields, r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect)
+	return store.RoutdKey("acl row", aclKeyFields, r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect)
 }
 
 func aclRowFrom(it objstore.Item) (core.ACLRow, error) {
-	parts := strings.Split(it.Key.Sort, KeySep)
+	parts := strings.Split(it.Key.Sort, store.KeySep)
 	if len(parts) != 6 {
 		return core.ACLRow{}, fmt.Errorf("acl item %q splits into %d parts and its "+
 			"coordinate (%s) has 6", it.Key.Sort, len(parts), aclKeyFields)
@@ -74,8 +75,8 @@ func aclAttrs(r core.ACLRow) map[string]string {
 	if r.GrantOption {
 		attrs[attrACLGrantOption] = "1"
 	}
-	SetAttr(attrs, attrACLGrantedBy, r.GrantedBy)
-	SetAttr(attrs, attrACLGrantedAt, r.GrantedAt)
+	store.SetAttr(attrs, attrACLGrantedBy, r.GrantedBy)
+	store.SetAttr(attrs, attrACLGrantedAt, r.GrantedAt)
 	return attrs
 }
 
@@ -158,7 +159,7 @@ func aclPut(r core.ACLRow) (objstore.Write, error) {
 	}
 
 	return objstore.Write{
-		Op: objstore.Merge, Entity: ACL, Key: key, Init: aclAttrs(r),
+		Op: objstore.Merge, Entity: store.ACL, Key: key, Init: aclAttrs(r),
 	}, nil
 }
 
@@ -224,7 +225,7 @@ func OperatorShape(row core.ACLRow) bool {
 }
 
 // AddACLRow grants a row idempotently and records it.
-func AddACLRow(s *Store, row core.ACLRow, v objstore.Version) error {
+func AddACLRow(s *store.Store, row core.ACLRow, v objstore.Version) error {
 	row = aclDefaults(row)
 	w, err := aclPut(row)
 	if err != nil {
@@ -245,13 +246,13 @@ func AddACLRow(s *Store, row core.ACLRow, v objstore.Version) error {
 		"granted_by": row.GrantedBy,
 	}
 	_, rec := audit.WriteFor(ev)
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	ws.Add(w)
 	ws.Prove(v)
 	return s.Apply(context.Background(), ws, rec)
 }
 
-func RemoveACLRow(s *Store, row core.ACLRow, v objstore.Version) error {
+func RemoveACLRow(s *store.Store, row core.ACLRow, v objstore.Version) error {
 	if row.Effect == "" {
 		row.Effect = EffectAllow
 	}
@@ -268,15 +269,15 @@ func RemoveACLRow(s *Store, row core.ACLRow, v objstore.Version) error {
 		"effect":    row.Effect,
 	}
 	_, rec := audit.WriteFor(ev)
-	ws := &WriteSet{}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: ACL, Key: key})
+	ws := &store.WriteSet{}
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.ACL, Key: key})
 	ws.Prove(v)
 	return s.Apply(context.Background(), ws, rec)
 }
 
 // PutACLRow is the audit-free twin of AddACLRow, for a caller with no audit
 // context of its own.
-func PutACLRow(s *Store, row core.ACLRow) error {
+func PutACLRow(s *store.Store, row core.ACLRow) error {
 	w, err := aclPut(aclDefaults(row))
 	if err != nil {
 		return err
@@ -286,7 +287,7 @@ func PutACLRow(s *Store, row core.ACLRow) error {
 	return err
 }
 
-func aclItems(s *Store, who string, q objstore.Query) ([]core.ACLRow, error) {
+func aclItems(s *store.Store, who string, q objstore.Query) ([]core.ACLRow, error) {
 	items, err := s.Obj().Query(context.Background(), q)
 	if err != nil {
 		return nil, fmt.Errorf("acl: %s: %w", who, err)
@@ -306,23 +307,23 @@ func aclRows(who string, items []objstore.Item) ([]core.ACLRow, error) {
 	return out, nil
 }
 
-func aclAll(s *Store, who string) ([]core.ACLRow, error) {
-	return aclItems(s, who, objstore.Query{Entity: ACL, Partition: OwnerRoutd})
+func aclAll(s *store.Store, who string) ([]core.ACLRow, error) {
+	return aclItems(s, who, objstore.Query{Entity: store.ACL, Partition: store.OwnerRoutd})
 }
 
 // ACLRowsFor returns rows whose principal EXACTLY matches any element of
 // principals; wildcard-bearing principals come from ACLWildcardRows. One
 // begins_with per principal, and the separator ends it, so `folder:a` cannot
 // reach `folder:ab`.
-func ACLRowsFor(s *Store, principals []string) ([]core.ACLRow, error) {
+func ACLRowsFor(s *store.Store, principals []string) ([]core.ACLRow, error) {
 	if len(principals) == 0 {
 		return nil, nil
 	}
 	var out []core.ACLRow
 	for _, p := range principals {
 		rows, err := aclItems(s, "read rows for principals", objstore.Query{
-			Entity: ACL, Partition: OwnerRoutd,
-			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: p + KeySep},
+			Entity: store.ACL, Partition: store.OwnerRoutd,
+			Key: objstore.KeyPredicate{Op: objstore.PrefixKey, Value: p + store.KeySep},
 		})
 		if err != nil {
 			return nil, err
@@ -335,7 +336,7 @@ func ACLRowsFor(s *Store, principals []string) ([]core.ACLRow, error) {
 }
 
 // ListACL returns every acl row, optionally filtered by principal.
-func ListACL(s *Store, principal string) ([]core.ACLRow, error) {
+func ListACL(s *store.Store, principal string) ([]core.ACLRow, error) {
 	if principal != "" {
 		return ACLRowsFor(s, []string{principal})
 	}
@@ -345,7 +346,7 @@ func ListACL(s *Store, principal string) ([]core.ACLRow, error) {
 // ACLWildcardRows returns rows whose stored principal contains a glob segment
 // (`*`); Authorize evaluates them as a second pass against the expanded
 // principal set.
-func ACLWildcardRows(s *Store) ([]core.ACLRow, error) {
+func ACLWildcardRows(s *store.Store) ([]core.ACLRow, error) {
 	items, err := objstore.IndexItems(context.Background(), s.Obj(), "acl/wildcard", objstore.KeyPredicate{}, 0)
 	if err != nil {
 		return nil, fmt.Errorf("acl: read wildcard rows: %w", err)
@@ -356,8 +357,8 @@ func ACLWildcardRows(s *Store) ([]core.ACLRow, error) {
 func aclOrder(rows []core.ACLRow) {
 	slices.SortFunc(rows, func(a, b core.ACLRow) int {
 		return strings.Compare(
-			strings.Join([]string{a.Principal, a.Action, a.Scope, a.Params, a.Predicate, a.Effect}, KeySep),
-			strings.Join([]string{b.Principal, b.Action, b.Scope, b.Params, b.Predicate, b.Effect}, KeySep))
+			strings.Join([]string{a.Principal, a.Action, a.Scope, a.Params, a.Predicate, a.Effect}, store.KeySep),
+			strings.Join([]string{b.Principal, b.Action, b.Scope, b.Params, b.Predicate, b.Effect}, store.KeySep))
 	})
 }
 
@@ -365,7 +366,7 @@ func aclOrder(rows []core.ACLRow) {
 // `/v1/acl` face: the grant rides the batch that carries resreg.invoke's one
 // audit_log row, and AddACLRow would record the act twice. aclPut is a Merge,
 // so it REFUSES NOTHING and can ride beside a write whose refusal is an answer.
-func PutACLRowInto(s *Store, ws *WriteSet, row core.ACLRow) error {
+func PutACLRowInto(s *store.Store, ws *store.WriteSet, row core.ACLRow) error {
 	w, err := aclPut(aclDefaults(row))
 	if err != nil {
 		return err
@@ -378,13 +379,13 @@ func PutACLRowInto(s *Store, ws *WriteSet, row core.ACLRow) error {
 // with the error its refusal means: a revoke that did nothing must never read
 // as success. All six coordinate fields address the row; a revoke that matched
 // on fewer removed a wider grant than the caller named (BUGS L79).
-func RemoveACLRowInto(s *Store, ws *WriteSet, row core.ACLRow, refused error) error {
+func RemoveACLRowInto(s *store.Store, ws *store.WriteSet, row core.ACLRow, refused error) error {
 	key, err := aclKey(aclDefaults(row))
 	if err != nil {
 		return err
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Delete, Entity: ACL, Key: key,
+		Op: objstore.Delete, Entity: store.ACL, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }
@@ -392,12 +393,12 @@ func RemoveACLRowInto(s *Store, ws *WriteSet, row core.ACLRow, refused error) er
 // MigrateACLWildcard indexes the wildcard ACL rows once, and refuses to mark
 // itself done while a row's coordinate does not parse. routd runs it after
 // MigrateStateIndexes.
-func MigrateACLWildcard(ctx context.Context, s *Store) error {
-	marker := objstore.Key{Partition: "migrations", Sort: ACLWildcardMigration}
+func MigrateACLWildcard(ctx context.Context, s *store.Store) error {
+	marker := objstore.Key{Partition: "migrations", Sort: store.ACLWildcardMigration}
 	if _, done, err := s.ItemAt(ctx, objstore.IndexEntity, marker); err != nil || done {
 		return err
 	}
-	q := objstore.Query{Entity: ACL, Partition: OwnerRoutd}
+	q := objstore.Query{Entity: store.ACL, Partition: store.OwnerRoutd}
 	items, err := s.Obj().Query(ctx, q)
 	if err != nil {
 		return err

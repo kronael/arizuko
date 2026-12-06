@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
 )
@@ -33,7 +34,7 @@ import (
 // asserting a refusal caused by an absent row rather than by the gate rule.
 func seedStranger(t *testing.T, db *store.Store, sub, status string) {
 	t.Helper()
-	if err := store.CreateUserProfile(db, sub, sub, "Stranger"); err != nil {
+	if err := acl.CreateUserProfile(db, sub, sub, "Stranger"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedAdmission(t, db, onboarding.OnboardingRow{
@@ -253,7 +254,7 @@ func TestALostRaceForAFolderLeavesTheCallerUnnamed(t *testing.T) {
 		t.Fatal("creating a folder somebody else holds reported success")
 	}
 
-	name, _, err := store.Username(db, "github:new")
+	name, _, err := acl.Username(db, "github:new")
 	if err != nil {
 		t.Fatalf("read the caller's name back: %v", err)
 	}
@@ -277,7 +278,7 @@ func TestTheWinnerIsNamedAndHoldsWhatTheFolderImplies(t *testing.T) {
 		t.Fatalf("create the world: %v", err)
 	}
 
-	name, _, err := store.Username(db, "github:new")
+	name, _, err := acl.Username(db, "github:new")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +290,7 @@ func TestTheWinnerIsNamedAndHoldsWhatTheFolderImplies(t *testing.T) {
 	}
 	// A groups row implies the member edge (BUGS L119): without it the world
 	// expands to nothing and comes up mute.
-	if up, err := store.Ancestors(db, "folder:newworld"); err != nil || !slices.Contains(up, store.RoleMember) {
+	if up, err := acl.Ancestors(db, "folder:newworld"); err != nil || !slices.Contains(up, acl.RoleMember) {
 		t.Errorf("folder:newworld sits under %v, want role:member among them", up)
 	}
 }
@@ -302,7 +303,7 @@ func TestAWorldIsGrantedItsReachAndItsHold(t *testing.T) {
 		t.Fatalf("create the world: %v", err)
 	}
 
-	rows, err := store.ListACL(db, "folder:newworld")
+	rows, err := acl.ListACL(db, "folder:newworld")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,7 +316,7 @@ func TestAWorldIsGrantedItsReachAndItsHold(t *testing.T) {
 			t.Errorf("the world was granted %q on %q, which nothing asked for", r.Action, r.Scope)
 			continue
 		}
-		if r.Scope != scope || r.Effect != store.EffectAllow {
+		if r.Scope != scope || r.Effect != acl.EffectAllow {
 			t.Errorf("%s = (%q, %q), want (%q, allow)", r.Action, r.Scope, r.Effect, scope)
 		}
 		delete(want, r.Action)

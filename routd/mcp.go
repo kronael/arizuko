@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/ingress"
@@ -200,7 +201,7 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 			if oc == nil {
 				return ipc.InviteInfo{}, fmt.Errorf("invites unavailable: onbod not wired (ONBOD_URL unset)")
 			}
-			if _, err := auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{}, auth.Mutation{Row: store.InviteGrantRow(targetGlob)}); err != nil {
+			if _, err := auth.CheckGrant(s.db.Store, turnGranter(t), auth.Ask{}, auth.Mutation{Row: acl.InviteGrantRow(targetGlob)}); err != nil {
 				return ipc.InviteInfo{}, err
 			}
 			issuedBySub := "agent:" + t.folder

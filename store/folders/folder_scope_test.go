@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/storetest"
@@ -114,16 +115,16 @@ func TestFolderScope_ClassifiesNothingUndeclared(t *testing.T) {
 // already deleted (BUGS L323).
 func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 	s := storetest.OpenMem(t)
-	if err := store.PutACLRow(s, core.ACLRow{
+	if err := acl.PutACLRow(s, core.ACLRow{
 		Principal: "alice@x", Action: "admin", Scope: "ghost",
-		Effect: store.EffectAllow, GrantedBy: "test",
+		Effect: acl.EffectAllow, GrantedBy: "test",
 	}); err != nil {
 		t.Fatalf("seed the orphan grant: %v", err)
 	}
 	if _, ok := groups.GroupByFolder(s, "ghost"); ok {
 		t.Fatal("a groups row exists; this test checks nothing")
 	}
-	if pre, _ := store.ListACL(s, "alice@x"); len(pre) == 0 {
+	if pre, _ := acl.ListACL(s, "alice@x"); len(pre) == 0 {
 		t.Fatal("the seed did not land; this test checks nothing")
 	}
 
@@ -133,7 +134,7 @@ func TestDeleteGroupReportsTheOrphansItSweeps(t *testing.T) {
 	}
 
 	// The WORK happened.
-	rows, err := store.ListACL(s, "alice@x")
+	rows, err := acl.ListACL(s, "alice@x")
 	if err != nil {
 		t.Fatal(err)
 	}

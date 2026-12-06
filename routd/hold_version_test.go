@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestAlwaysProvesReviewerVersion(t *testing.T) {
@@ -16,7 +17,7 @@ func TestAlwaysProvesReviewerVersion(t *testing.T) {
 	if _, err := db.resolveHoldInto(context.Background(), ws, id, PendingApproved, "google:op", "", true, errVerdictLost(id)); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddACLRow(db.Store, core.ACLRow{Principal: "google:op", Action: "admin", Scope: "atlas", Effect: "deny"}, ""); err != nil {
+	if err := acl.AddACLRow(db.Store, core.ACLRow{Principal: "google:op", Action: "admin", Scope: "atlas", Effect: "deny"}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Apply(context.Background(), ws); !errors.Is(err, objstore.ErrScopeMoved) {

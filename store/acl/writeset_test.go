@@ -1,4 +1,4 @@
-package store
+package acl
 
 // The write set is what a handler hands its writes to instead of performing
 // them, and these are the two rules that make a batch answerable: one guarded
@@ -12,6 +12,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // A set holds at most ONE guarded write. A driver answers a batch with one bit,
@@ -19,10 +21,10 @@ import (
 // caller that silently picked one would report the wrong thing on exactly the
 // race it was guarding against.
 func TestWriteSet_RefusesASecondGuardedWrite(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	first := errors.New("the first condition")
 	if err := RemoveACLRowInto(s, ws, core.ACLRow{
 		Principal: "user:a", Action: "mcp:fetch_history", Scope: "acme",
@@ -44,12 +46,12 @@ func TestWriteSet_RefusesASecondGuardedWrite(t *testing.T) {
 // writes nothing at all — the companion write goes with it. That is the whole
 // guarantee the transaction used to give.
 func TestWriteSet_RefusedBatchAnswersTheCallerAndWritesNothing(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
 
 	notFound := errors.New("no matching grant")
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	// A companion that cannot refuse, beside a revoke of a grant nobody holds.
 	if err := PutACLRowInto(s, ws, core.ACLRow{
 		Principal: "user:companion", Action: "mcp:fetch_history", Scope: "acme", GrantedBy: "test",
@@ -76,11 +78,11 @@ func TestWriteSet_RefusedBatchAnswersTheCallerAndWritesNothing(t *testing.T) {
 // Apply sends the set and the writes named beside it — resreg's audit row — as
 // ONE batch, so a caller that buffered nothing still records its call.
 func TestWriteSet_ApplySendsTheCompanionOfAnEmptySet(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
 
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	if ws.Len() != 0 {
 		t.Fatalf("a fresh set holds %d writes", ws.Len())
 	}
@@ -91,7 +93,7 @@ func TestWriteSet_ApplySendsTheCompanionOfAnEmptySet(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.Apply(ctx, ws, objstore.Write{
-		Op: objstore.Merge, Entity: ACL, Key: key,
+		Op: objstore.Merge, Entity: store.ACL, Key: key,
 		Init: map[string]string{attrACLGrantedBy: "test"},
 	}); err != nil {
 		t.Fatalf("Apply with an empty set: %v", err)
@@ -103,14 +105,14 @@ func TestWriteSet_ApplySendsTheCompanionOfAnEmptySet(t *testing.T) {
 }
 
 func TestWriteSetProof(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
-	version, err := objstore.ReadConsistent(ctx, s.Obj(), OwnerScope(OwnerRoutd), func(context.Context) error { return nil })
+	version, err := objstore.ReadConsistent(ctx, s.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
-	ws := &WriteSet{}
+	ws := &store.WriteSet{}
 	if err := PutACLRowInto(s, ws, core.ACLRow{Principal: "user:proof", Action: "mcp:send", Scope: "acme"}); err != nil {
 		t.Fatal(err)
 	}
@@ -125,12 +127,12 @@ func TestWriteSetProof(t *testing.T) {
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("rows = %v, %v", rows, err)
 	}
-	version, err = objstore.ReadConsistent(ctx, s.Obj(), OwnerScope(OwnerRoutd), func(context.Context) error { return nil })
+	version, err = objstore.ReadConsistent(ctx, s.Obj(), store.OwnerScope(store.OwnerRoutd), func(context.Context) error { return nil })
 	if err != nil {
 		t.Fatal(err)
 	}
 	absent := errors.New("absent")
-	ws = &WriteSet{}
+	ws = &store.WriteSet{}
 	if err := RemoveACLRowInto(s, ws, core.ACLRow{Principal: "user:absent", Action: "mcp:send", Scope: "acme"}, absent); err != nil {
 		t.Fatal(err)
 	}

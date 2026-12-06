@@ -65,7 +65,7 @@ That is the whole interface. What arizuko needs beyond it is a protocol: a packa
 | `Increment`             | `protocol.go`   | `store` counters, the `used_count` of an invite and the folder counts, which must see the new value |
 | `Replace`               | `replace.go`    | `resreg.Apply`, whose row set can be larger than one batch                                          |
 | `ReadConsistent`        | `consistent.go` | `resreg.ExportSnapshot`, N reads that have to describe one state                                    |
-| `AddEdge` / `Reachable` | `reach.go`      | the membership cycle check in `store/membership.go`                                                 |
+| `AddEdge` / `Reachable` | `reach.go`      | the membership cycle check in `store/acl/membership.go`                                             |
 
 `committed == false` with a nil error is a refused batch: a condition did not hold. That is a normal outcome and never an error. `authd` gives it as `won=false` in `ClaimAndRotateRefresh`.
 

@@ -1,14 +1,15 @@
-package store
+package acl
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestACL_CRUD(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	row := core.ACLRow{
 		Principal: "google:alice",
 		Action:    "admin",
@@ -39,7 +40,7 @@ func TestACL_CRUD(t *testing.T) {
 
 // spec 5/33-paths-roles: grant_option round-trips; default is false (WITHOUT grant option).
 func TestACL_GrantOption(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := AddACLRow(s, core.ACLRow{
 		Principal: "role:owner", Action: "admin", Scope: "acme/**", GrantOption: true,
 	}, ""); err != nil {
@@ -61,7 +62,7 @@ func TestACL_GrantOption(t *testing.T) {
 }
 
 func TestACL_DefaultEffectAllow(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	row := core.ACLRow{
 		Principal: "p",
 		Action:    "interact",
@@ -77,7 +78,7 @@ func TestACL_DefaultEffectAllow(t *testing.T) {
 }
 
 func TestACL_WildcardRows(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	exact := core.ACLRow{Principal: "google:alice", Action: "admin", Scope: "f"}
 	wild := core.ACLRow{Principal: "discord:user/*", Action: "interact", Scope: "f"}
 	if err := AddACLRow(s, exact, ""); err != nil {
@@ -98,7 +99,7 @@ func TestACL_WildcardRows(t *testing.T) {
 }
 
 func TestACL_DenyCoexistsWithAllow(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	allow := core.ACLRow{Principal: "p", Action: "admin", Scope: "f", Effect: "allow"}
 	deny := core.ACLRow{Principal: "p", Action: "admin", Scope: "f", Effect: "deny"}
 	if err := AddACLRow(s, allow, ""); err != nil {
@@ -115,7 +116,7 @@ func TestACL_DenyCoexistsWithAllow(t *testing.T) {
 
 // mustACL unwraps an ACL read in a test that is not about read failures. It
 // takes the call's two results directly, so a site reads as one expression;
-// store/failclosed_test.go is where the error path itself is asserted.
+// store/acl/failclosed_test.go is where the error path itself is asserted.
 func mustACL(rows []core.ACLRow, err error) []core.ACLRow {
 	if err != nil {
 		panic("acl read: " + err.Error())
@@ -257,7 +258,7 @@ func TestGrantDefaultsFillsTheActionAndTheRowWriterDoesNot(t *testing.T) {
 // request against an empty row action. The coordinate refuses it rather than
 // storing a row that reads like a grant and is not one.
 func TestAGrantWithNoActionIsRefused(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	err := AddACLRow(s, core.ACLRow{Principal: "github:bob", Scope: "main/**"}, "")
 	if err == nil {
 		t.Fatal("a grant with no action was stored; it grants nothing and reads " +

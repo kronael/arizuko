@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -18,7 +19,7 @@ import (
 // store.PutACLRow is the audit-free writer, so this does not depend on audit_log.
 func addACL(t *testing.T, d *DB, principal, action, scope, effect string) {
 	t.Helper()
-	if err := store.PutACLRow(store.NewOver(d.Obj()), core.ACLRow{
+	if err := acl.PutACLRow(store.NewOver(d.Obj()), core.ACLRow{
 		Principal: principal, Action: action, Scope: scope, Effect: effect,
 		GrantedAt: "2026-01-01T00:00:00.000000000Z",
 	}); err != nil {
@@ -44,7 +45,7 @@ func TestIntegration_RoleInheritedGrant(t *testing.T) {
 	// A role grants mcp:post; the folder agent is a member of that role.
 	addACL(t, db, "role:poster", "mcp:post", folder, "allow")
 	st := store.NewOver(db.Obj())
-	if err := store.AddMembership(st, "folder:"+folder, "role:poster", "test"); err != nil {
+	if err := acl.AddMembership(st, "folder:"+folder, "role:poster", "test"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -182,7 +183,7 @@ func TestServeTurnMCP_OperatorAllowGrantsTool(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: folder}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.RemoveMembership(db.Store, "folder:"+folder, store.RoleMember); err != nil {
+	if err := acl.RemoveMembership(db.Store, "folder:"+folder, acl.RoleMember); err != nil {
 		t.Fatal(err)
 	}
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: folder}})

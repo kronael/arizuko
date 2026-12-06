@@ -5,6 +5,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 // The two-axis tests (spec 5/33-paths-roles §"Two axes"). Caller.Route carries what reaching
@@ -17,7 +18,7 @@ func seedFolder(t *testing.T, s *store.Store, folder string) {
 	t.Helper()
 	addRow(t, s, "role:member", "mcp:send", "**", "allow")
 	addRow(t, s, "role:member", "mcp:reply", "**", "allow")
-	if err := store.PutMembership(s, auth.FolderPrincipal(folder), "role:member", "test"); err != nil {
+	if err := acl.PutMembership(s, auth.FolderPrincipal(folder), "role:member", "test"); err != nil {
 		t.Fatalf("PutMembership: %v", err)
 	}
 }
@@ -92,7 +93,7 @@ func TestAxes_NoReachOutsideTheSubtreeWhoeverSpeaks(t *testing.T) {
 	s := openMem(t)
 	seedFolder(t, s, "atlas/eng")
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
+	if err := acl.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	addRow(t, s, "google:bob", "mcp:register_group", "**", "allow")
@@ -126,7 +127,7 @@ func TestAxes_LatticeIsNotConferredByIdentity(t *testing.T) {
 	s := openMem(t)
 	seedFolder(t, s, "atlas/eng")
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
+	if err := acl.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -230,7 +231,7 @@ func TestAxes_SubtreeBoundIsSegmentwise(t *testing.T) {
 func TestAxes_SingleAxisCallersUnchanged(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
+	if err := acl.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	c := auth.Caller{Principal: "google:root"}
@@ -275,7 +276,7 @@ func TestAxes_VisibilityFollowsTheSameRule(t *testing.T) {
 	s := openMem(t)
 	seedFolder(t, s, "atlas/eng")
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
+	if err := acl.PutMembership(s, "google:root", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
 	addRow(t, s, "google:carol", "mcp:register_group", "atlas/**", "allow")

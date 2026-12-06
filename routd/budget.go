@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"log/slog"
 )
@@ -48,7 +48,7 @@ func (l *Loop) caps(folder, userSub string) (folderCap, userCap int, err error) 
 		return 0, 0, fmt.Errorf("read folder cap %s: %w", folder, err)
 	}
 	if userSub != "" {
-		userCap, err = store.UserCap(l.db.Store, userSub)
+		userCap, err = acl.UserCap(l.db.Store, userSub)
 		if err != nil {
 			return 0, 0, fmt.Errorf("read user cap %s: %w", userSub, err)
 		}

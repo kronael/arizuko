@@ -11,14 +11,14 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 )
 
 // aclRowParams returns the params of the single non-seed row at scope.
 func aclRowParams(t *testing.T, db *DB, scope, action string) (string, bool) {
 	t.Helper()
-	rows, err := store.ListACL(db.Store, "")
+	rows, err := acl.ListACL(db.Store, "")
 	if err != nil {
 		t.Fatal(err)
 	}

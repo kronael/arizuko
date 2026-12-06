@@ -1,7 +1,8 @@
-package store
+package acl
 
 import (
 	"context"
+	"github.com/kronael/arizuko/store/storetest"
 	"testing"
 )
 
@@ -10,7 +11,7 @@ import (
 // operator surface (BUGS L269). RecordPerson creates it, and renames it when the
 // person comes back.
 func TestRecordPerson_CreatesThenRenames(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	const sub = "github:42"
 

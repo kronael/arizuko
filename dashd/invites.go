@@ -12,7 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/invites"
 )
 
@@ -139,7 +139,7 @@ func (d *dash) handleInviteCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invites store unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	if _, err := auth.CheckGrant(d.routdStore(), auth.Caller{Principal: sub}, auth.Ask{}, auth.Mutation{Row: store.InviteGrantRow(targetGlob)}); err != nil {
+	if _, err := auth.CheckGrant(d.routdStore(), auth.Caller{Principal: sub}, auth.Ask{}, auth.Mutation{Row: acl.InviteGrantRow(targetGlob)}); err != nil {
 		if errors.Is(err, auth.ErrGrantRefused) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 		} else {

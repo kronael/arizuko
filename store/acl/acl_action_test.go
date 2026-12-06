@@ -1,14 +1,16 @@
-package store
+package acl
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestACLActionEveryWriteDoor(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	doors := map[string]func(core.ACLRow) error{
 		"AddACLRow": func(row core.ACLRow) error { return AddACLRow(s, row, "") },
 		"PutACLRow": func(row core.ACLRow) error { return PutACLRow(s, row) },
@@ -17,7 +19,7 @@ func TestACLActionEveryWriteDoor(t *testing.T) {
 			return err
 		},
 		"PutACLRowInto": func(row core.ACLRow) error {
-			var ws WriteSet
+			var ws store.WriteSet
 			if err := PutACLRowInto(s, &ws, row); err != nil {
 				if ws.Len() != 0 {
 					t.Error("refused row buffered a write")

@@ -1,4 +1,4 @@
-package store
+package acl
 
 // user_profiles.go holds every read and write of `user_profiles`: one item per
 // person the instance knows a name for, carrying the username their folder is
@@ -25,6 +25,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a profile item carries. `sub` is the coordinate.
@@ -42,13 +43,13 @@ func profileKey(sub string) (objstore.Key, error) {
 	if sub == "" {
 		return objstore.Key{}, fmt.Errorf("user profile carries no sub, which is its coordinate")
 	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: sub}, nil
+	return objstore.Key{Partition: store.OwnerRoutd, Sort: sub}, nil
 }
 
 // CreateUserProfile records a person: the username their folder is named after
 // and the display name an operator surface labels them with. It REFUSES an
 // existing sub and a username another sub already holds (file header).
-func CreateUserProfile(s *Store, sub, username, name string) error {
+func CreateUserProfile(s *store.Store, sub, username, name string) error {
 	key, err := profileKey(sub)
 	if err != nil {
 		return err
@@ -60,10 +61,10 @@ func CreateUserProfile(s *Store, sub, username, name string) error {
 	// core.TS, not time.Now().Format: fixed-width UTC, so two hosts agree
 	// (BUGS L97 is what a local-time stamp costs).
 	attrs := map[string]string{attrProfCreated: core.TS(time.Now())}
-	SetAttr(attrs, attrProfUsername, username)
-	SetAttr(attrs, AttrProfileName, name)
+	store.SetAttr(attrs, attrProfUsername, username)
+	store.SetAttr(attrs, AttrProfileName, name)
 	created, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Put, Entity: UserProfiles, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.UserProfiles, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	})
 	if err != nil {
@@ -84,7 +85,7 @@ var ErrProfileExists = errors.New("the sub already has a profile")
 // otherwise. It exists because NOTHING created a profile, so SetUsername was
 // an Update against an item that was never there and every admitted person
 // stayed nameless (BUGS L269).
-func RecordPerson(ctx context.Context, s *Store, sub, username, name string) error {
+func RecordPerson(ctx context.Context, s *store.Store, sub, username, name string) error {
 	err := CreateUserProfile(s, sub, username, name)
 	if err == nil {
 		return nil
@@ -100,12 +101,12 @@ func RecordPerson(ctx context.Context, s *Store, sub, username, name string) err
 // instance knows the person at all. The two are separated from a read FAILURE:
 // a page that cannot read the partition must not tell an existing user they do
 // not exist.
-func Username(s *Store, sub string) (string, bool, error) {
+func Username(s *store.Store, sub string) (string, bool, error) {
 	key, err := profileKey(sub)
 	if err != nil {
 		return "", false, err
 	}
-	it, ok, err := s.ItemAt(context.Background(), UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), store.UserProfiles, key)
 	if err != nil || !ok {
 		return "", false, err
 	}
@@ -122,7 +123,7 @@ func Username(s *Store, sub string) (string, bool, error) {
 // HERE would answer create_world 500 and roll the whole world back, which
 // blocks a signup instead of fixing the missing writer; the writer is the fix,
 // and it is a decision.
-func SetUsername(ctx context.Context, s *Store, sub, username string) error {
+func SetUsername(ctx context.Context, s *store.Store, sub, username string) error {
 	key, err := profileKey(sub)
 	if err != nil {
 		return err
@@ -132,7 +133,7 @@ func SetUsername(ctx context.Context, s *Store, sub, username string) error {
 	}
 	// A refusal is the missing item the doc above tolerates.
 	if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-		Op: objstore.Update, Entity: UserProfiles, Key: key,
+		Op: objstore.Update, Entity: store.UserProfiles, Key: key,
 		Attrs: map[string]string{attrProfUsername: username},
 	}); err != nil {
 		return fmt.Errorf("name %s %q: %w", sub, username, err)
@@ -141,12 +142,12 @@ func SetUsername(ctx context.Context, s *Store, sub, username string) error {
 }
 
 // refuseTakenUsername fails when another sub already holds username.
-func refuseTakenUsername(ctx context.Context, s *Store, sub, username string) error {
+func refuseTakenUsername(ctx context.Context, s *store.Store, sub, username string) error {
 	if username == "" {
 		return nil
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: UserProfiles, Partition: OwnerRoutd,
+		Entity: store.UserProfiles, Partition: store.OwnerRoutd,
 		Where:   []objstore.Cmp{{Attr: attrProfUsername, Op: objstore.Eq, Value: username}},
 		Project: []string{attrProfUsername},
 	})
@@ -164,9 +165,9 @@ func refuseTakenUsername(ctx context.Context, s *Store, sub, username string) er
 // ProfileNames answers every sub the instance knows a profile for and the
 // display name it holds: the principals datalist an operator's grant form
 // offers. The whole partition, because the question names nobody.
-func ProfileNames(ctx context.Context, s *Store) (map[string]string, error) {
+func ProfileNames(ctx context.Context, s *store.Store) (map[string]string, error) {
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: UserProfiles, Partition: OwnerRoutd,
+		Entity: store.UserProfiles, Partition: store.OwnerRoutd,
 		Project: []string{AttrProfileName},
 	})
 	if err != nil {
@@ -183,12 +184,12 @@ func ProfileNames(ctx context.Context, s *Store) (map[string]string, error) {
 // a sub with NO profile is uncapped rather than an error: platform senders
 // (telegram:user/…, anon:…) and service:routd never own one, and they are the
 // callers cost attribution actually sees (BUGS L69).
-func UserCap(s *Store, userSub string) (int, error) {
+func UserCap(s *store.Store, userSub string) (int, error) {
 	key, err := profileKey(userSub)
 	if err != nil {
 		return 0, err
 	}
-	it, ok, err := s.ItemAt(context.Background(), UserProfiles, key)
+	it, ok, err := s.ItemAt(context.Background(), store.UserProfiles, key)
 	if err != nil || !ok {
 		return 0, err
 	}
@@ -207,12 +208,12 @@ func UserCap(s *Store, userSub string) (int, error) {
 // SetUserCap writes the per-day cap for one person. Zero is uncapped, and it
 // TAKES THE ATTRIBUTE AWAY rather than storing "0": the read above answers
 // zero for an item that carries none.
-func SetUserCap(s *Store, userSub string, cents int) error {
+func SetUserCap(s *store.Store, userSub string, cents int) error {
 	key, err := profileKey(userSub)
 	if err != nil {
 		return err
 	}
-	w := objstore.Write{Op: objstore.Update, Entity: UserProfiles, Key: key}
+	w := objstore.Write{Op: objstore.Update, Entity: store.UserProfiles, Key: key}
 	if cents == 0 {
 		w.Remove = []string{attrProfCostCap}
 	} else {

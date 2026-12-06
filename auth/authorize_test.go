@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -30,7 +31,7 @@ func openMem(t *testing.T) *store.Store {
 
 func addRow(t *testing.T, s *store.Store, principal, action, scope, effect string) {
 	t.Helper()
-	if err := store.AddACLRow(s, core.ACLRow{
+	if err := acl.AddACLRow(s, core.ACLRow{
 		Principal: principal, Action: action, Scope: scope, Effect: effect,
 	}, ""); err != nil {
 		t.Fatalf("AddACLRow: %v", err)
@@ -39,7 +40,7 @@ func addRow(t *testing.T, s *store.Store, principal, action, scope, effect strin
 
 func addRowFull(t *testing.T, s *store.Store, r core.ACLRow) {
 	t.Helper()
-	if err := store.AddACLRow(s, r, ""); err != nil {
+	if err := acl.AddACLRow(s, r, ""); err != nil {
 		t.Fatalf("AddACLRow: %v", err)
 	}
 }
@@ -71,7 +72,7 @@ func TestAuthorize_DenyWinsSameTriple(t *testing.T) {
 func TestAuthorize_RoleMembershipOneDeep(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.AddMembership(s, "google:alice", "role:operator", ""); err != nil {
+	if err := acl.AddMembership(s, "google:alice", "role:operator", ""); err != nil {
 		t.Fatal(err)
 	}
 	if !auth.Authorize(s, auth.Caller{Principal: "google:alice"}, "admin", "anything", nil) {
@@ -82,13 +83,13 @@ func TestAuthorize_RoleMembershipOneDeep(t *testing.T) {
 func TestAuthorize_RoleMembershipThreeDeep(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "role:operator", "*", "**", "allow")
-	if err := store.AddMembership(s, "role:senior", "role:operator", ""); err != nil {
+	if err := acl.AddMembership(s, "role:senior", "role:operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddMembership(s, "role:eng", "role:senior", ""); err != nil {
+	if err := acl.AddMembership(s, "role:eng", "role:senior", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddMembership(s, "google:bob", "role:eng", ""); err != nil {
+	if err := acl.AddMembership(s, "google:bob", "role:eng", ""); err != nil {
 		t.Fatal(err)
 	}
 	if !auth.Authorize(s, auth.Caller{Principal: "google:bob"}, "interact", "x/y", nil) {
@@ -100,7 +101,7 @@ func TestAuthorize_JIDClaimViaMembership(t *testing.T) {
 	s := openMem(t)
 	addRow(t, s, "google:alice", "admin", "atlas/**", "allow")
 	// discord JID claims canonical sub.
-	if err := store.AddMembership(s, "discord:user/812", "google:alice", ""); err != nil {
+	if err := acl.AddMembership(s, "discord:user/812", "google:alice", ""); err != nil {
 		t.Fatal(err)
 	}
 	if !auth.Authorize(s, auth.Caller{Principal: "discord:user/812"}, "admin", "atlas/eng", nil) {
@@ -227,7 +228,7 @@ func TestAuthorizeWith_NoTierFallback(t *testing.T) {
 		t.Fatal("no fallback: mcp:send with no matching row must be denied")
 	}
 	// An explicit allow row grants it — the data path.
-	if err := store.PutACLRow(s, core.ACLRow{
+	if err := acl.PutACLRow(s, core.ACLRow{
 		Principal: "folder:atlas/eng", Action: "mcp:send", Scope: "atlas/eng", Effect: "allow",
 	}); err != nil {
 		t.Fatal(err)

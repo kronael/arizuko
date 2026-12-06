@@ -1,4 +1,4 @@
-package store
+package acl
 
 import (
 	"context"
@@ -6,10 +6,11 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestMembership_AddAndIndex(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := AddMembership(s, "alice", "role:operator", "admin"); err != nil {
 		t.Fatalf("AddMembership: %v", err)
 	}
@@ -28,7 +29,7 @@ func TestMembership_AddAndIndex(t *testing.T) {
 }
 
 func TestMembership_Idempotent(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := AddMembership(s, "a", "b", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestMembership_Idempotent(t *testing.T) {
 }
 
 func TestMembership_SelfRejected(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	err := AddMembership(s, "alice", "alice", "")
 	if !errors.Is(err, ErrSelfMembership) {
 		t.Fatalf("expected ErrSelfMembership, got %v", err)
@@ -49,7 +50,7 @@ func TestMembership_SelfRejected(t *testing.T) {
 }
 
 func TestMembership_CycleDirect(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := AddMembership(s, "a", "b", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestMembership_CycleDirect(t *testing.T) {
 }
 
 func TestMembership_CycleTransitive(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	// a→b→c
 	if err := AddMembership(s, "a", "b", ""); err != nil {
 		t.Fatal(err)
@@ -76,7 +77,7 @@ func TestMembership_CycleTransitive(t *testing.T) {
 }
 
 func TestMembership_AncestorsTransitive(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	if err := AddMembership(s, "a", "b", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +107,7 @@ func TestMembership_AncestorsTransitive(t *testing.T) {
 // making its row count an answer — which is what lets it ride in a batch some
 // other write's condition decides.
 func TestACreateOnlyMergeIsIdempotentOnTheEdgeItDraws(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	first, err := MembershipPut("folder:atlas", RoleMember, "system:first")
 	if err != nil {
 		t.Fatalf("render the edge: %v", err)

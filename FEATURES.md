@@ -100,7 +100,7 @@ The verbs each adapter supports are in [EXTENDING.md § Verb support matrix](EXT
 
 | Feature          | Behaviour today                                                                                    | Evidence                                                                                 |
 | ---------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| ACL rows         | The store adds, reads and removes acl rows, and a repeated add changes nothing.                    | `store/acl_test.go::TestACL_CRUD`                                                        |
+| ACL rows         | The store adds, reads and removes acl rows, and a repeated add changes nothing.                    | `store/acl/acl_test.go::TestACL_CRUD`                                                    |
 | Deny             | A deny row wins over an allow row for the same action and scope.                                   | `auth/authorize_test.go::TestAuthorize_DenyWinsSameTriple`                               |
 | Param glob       | The `params` glob of a row must match the call, and a missing param denies.                        | `auth/authorize_test.go::TestAuthorize_ParamGlob`                                        |
 | Scope glob       | `**` covers descendants, and a row does not match outside its subtree.                             | `auth/authorize_test.go::TestAuthorize_WildcardScope`                                    |

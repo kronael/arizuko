@@ -7,6 +7,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -17,7 +18,7 @@ func TestSendGroupRealPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if err := store.PutMembership(s, "folder:world/a", store.RoleMember, "test"); err != nil {
+	if err := acl.PutMembership(s, "folder:world/a", acl.RoleMember, "test"); err != nil {
 		t.Fatal(err)
 	}
 	var outbound []outboundRow
@@ -56,7 +57,7 @@ func TestSendGroupRealPolicy(t *testing.T) {
 	if errText == "" || sent != 1 {
 		t.Fatalf("unowned platform send: error %q, sent %d", errText, sent)
 	}
-	if err := store.PutACLRow(s, core.ACLRow{Principal: "folder:world/a", Action: "mcp:send", Scope: "world/b", Effect: store.EffectAllow}); err != nil {
+	if err := acl.PutACLRow(s, core.ACLRow{Principal: "folder:world/a", Action: "mcp:send", Scope: "world/b", Effect: acl.EffectAllow}); err != nil {
 		t.Fatal(err)
 	}
 	_, errText = callTool(t, sock, "send", map[string]any{"chatJid": "world/b", "text": "hi"})

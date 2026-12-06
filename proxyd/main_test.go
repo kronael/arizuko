@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
@@ -367,7 +368,7 @@ func TestProxydPrivPathWithJWTReachesUpstream(t *testing.T) {
 	defer up.Close()
 	st := testutils.NewRoutdStore(t)
 	// ES256 tokens carry no groups claim; the grant comes from the acl table.
-	if err := store.PutACLRow(st, core.ACLRow{Principal: "alice", Action: "*", Scope: "krons", Effect: "allow"}); err != nil {
+	if err := acl.PutACLRow(st, core.ACLRow{Principal: "alice", Action: "*", Scope: "krons", Effect: "allow"}); err != nil {
 		t.Fatal(err)
 	}
 	k, ks := es256KeySet(t)
@@ -543,7 +544,7 @@ func TestDavRouteForbidden(t *testing.T) {
 // login even though a matching user row exists.
 func TestProxydRequireAuthRefreshCookieIsNotIdentity(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.CreateUserProfile(st, "local:admin", "admin", "Admin"); err != nil {
+	if err := acl.CreateUserProfile(st, "local:admin", "admin", "Admin"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -573,7 +574,7 @@ func TestProxydRequireAuthRefreshCookieIsNotIdentity(t *testing.T) {
 // tryRefreshViaAuthd (authd's /v1/refresh) turns a refresh token into identity.
 func TestTryAuthRefreshCookieRejected(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -753,7 +754,7 @@ func TestMatchRouteMeBeatsSiblingPrefixes(t *testing.T) {
 // An ES256 access token minted by authd admits the request to the upstream.
 func TestProxydRouteWithES256BearerReachesUpstream(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -783,7 +784,7 @@ func TestProxydRouteWithES256BearerReachesUpstream(t *testing.T) {
 // gone, and with authd unconfigured there is nothing to trade the cookie for.
 func TestProxydRouteWithRefreshCookieRejected(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1685,7 +1686,7 @@ func aclStore(t *testing.T, principal string, scopes []string) *store.Store {
 	t.Helper()
 	st := testutils.NewRoutdStore(t)
 	for _, scope := range scopes {
-		if err := store.PutACLRow(st, core.ACLRow{Principal: principal, Action: "*", Scope: scope, Effect: "allow"}); err != nil {
+		if err := acl.PutACLRow(st, core.ACLRow{Principal: principal, Action: "*", Scope: scope, Effect: "allow"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1830,10 +1831,10 @@ func davES256Server(t *testing.T, st *store.Store) (*server, *httptest.Server, *
 func TestProxydDavAuthFlow_DBGroupLookup(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
 	// Create user + grant via acl row.
-	if err := store.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(st, "local:bob", "bob", "Bob"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutACLRow(st, core.ACLRow{
+	if err := acl.PutACLRow(st, core.ACLRow{
 		Principal: "local:bob",
 		Action:    "*",
 		Scope:     "workspace-x",
@@ -1866,10 +1867,10 @@ func TestProxydDavAuthFlow_DBGroupLookup(t *testing.T) {
 // DB grant for group A does not grant access to group B.
 func TestProxydDavAuthFlow_DBCrossGroupDenied(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.CreateUserProfile(st, "local:carol", "carol", "Carol"); err != nil {
+	if err := acl.CreateUserProfile(st, "local:carol", "carol", "Carol"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutACLRow(st, core.ACLRow{
+	if err := acl.PutACLRow(st, core.ACLRow{
 		Principal: "local:carol",
 		Action:    "*",
 		Scope:     "my-folder",

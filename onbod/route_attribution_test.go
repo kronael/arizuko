@@ -22,7 +22,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -95,7 +95,7 @@ func TestSoleWorldRouteCarriesAttribution(t *testing.T) {
 // claim, not "the dashboard does".
 func TestInviteRedemptionRouteCarriesAttribution(t *testing.T) {
 	db := testDB(t)
-	if err := store.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, db, "alice")
@@ -136,7 +136,7 @@ func TestInviteRedemptionRouteCarriesAttribution(t *testing.T) {
 // itself must write nothing.
 func TestCreateWorldRouteCarriesAttribution(t *testing.T) {
 	db := testDB(t)
-	if err := store.CreateUserProfile(db, "github:new", "github:new", "New"); err != nil {
+	if err := acl.CreateUserProfile(db, "github:new", "github:new", "New"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedMembership(t, db, "telegram:10", "github:new", "")
@@ -176,7 +176,7 @@ func TestCreateWorldRouteCarriesAttribution(t *testing.T) {
 // never mentioned into a world he had only just been invited to.
 func TestInviteRedemptionRoutesOnlyTheJIDItConcerns(t *testing.T) {
 	db := testDB(t)
-	if err := store.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
+	if err := acl.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	seedFolder(t, db, "alpha")

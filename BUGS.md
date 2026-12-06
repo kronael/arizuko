@@ -23,7 +23,7 @@ Line counts are production lines.
    `EffectHoldBlock`, `ShellEnvPrefix` and the test-only `ExtScopePrefix`
    (`auth/authorize.go:603-650`). Cut: callers name `store.HoldPrefix`,
    `store.EffectDeny`, `store.EffectAllow`, `store.ShellEnvPrefix`; the hold
-   note moves to `store/acl.go`. About 30 lines; 74 test sites in 16 files.
+   note moves to `store/acl/acl.go`. About 30 lines; 74 test sites in 16 files.
    Owner call: the "skip approval" and "hold block" names were kept so the
    operator wording and the wire spelling stay side by side.
 2. runed renames a group's `SOUL.md` to `PERSONA.md` on every prompt render
@@ -5495,7 +5495,7 @@ actually answers:
 | --- | --- | --- |
 | `messages.sender` | nothing, in one query | `sender` is an ATTRIBUTE (`store/messages/messages.go:66`), not part of the key, and `messages` is partitioned per chat JID — every read in the file names a `Partition`. The "one query" is a sweep of every chat partition on the instance. |
 | `message_activity.sender` | spoke in the last 30 days | This one IS a single query: one constant partition and `sender` is an attribute on it (`store/feeds/message_activity.go:46`, `:114`). But `ActivityRetention` is `30 * 24 * time.Hour` (`:59`) and the feed is swept to it, so a real person quiet for a month reads exactly like a typo. |
-| `user_profiles` | created a world through onbod | `RecordPerson` has ONE caller — `onbod/main.go:911`, the last write of `writeWorld`. A platform sender who only ever chats in an existing group never gets an item, which `UserCap` states outright (`store/user_profiles.go:236`: "platform senders (telegram:user/…, anon:…) and service:routd never own one"). |
+| `user_profiles` | created a world through onbod | `RecordPerson` has ONE caller — `onbod/main.go:911`, the last write of `writeWorld`. A platform sender who only ever chats in an existing group never gets an item, which `UserCap` states outright (`store/acl/user_profiles.go:236`: "platform senders (telegram:user/…, anon:…) and service:routd never own one"). |
 | `oauth_identities` | has linked an OAuth login | `OAuthIdentityForSub` (`authd/authstore/auth_users.go:33`) resolves only identities an account has LINKED. An unlinked `telegram:user/…` is genuinely unclaimed — which is precisely the `!claimed` branch `nonCanonicalWarning` already returns `""` on (`routd/acl_resource.go:224`). Warning there would fire on nearly every legitimate grant. |
 
 Nor is the krons case separable by shape: `telegram:user/1183985669` and
@@ -7307,7 +7307,7 @@ simply never appears in the shell.
   Today the failure is indistinguishable from "no grant".
 
 - **The SILENT half is fixed 2026-09-20 — the trap is now a loud refusal.**
-  `aclPut` (`store/acl.go`) refuses a `shell:env:` row carrying any predicate,
+  `aclPut` (`store/acl/acl.go`) refuses a `shell:env:` row carrying any predicate,
   and the message says what it would have done and what to write instead: "a
   predicate on %q can never match — the shell-secret resolver is keyed on the
   folder and carries no claims, so %q would revoke the key on every channel
@@ -7336,7 +7336,7 @@ simply never appears in the shell.
 - **RE-MEASURED 2026-09-21 at `b3b973e2`: the same trap is live in the `hold:`
   namespace, which the write-guard deliberately exempts — and there it fails
   OPEN.** The exemption's stated ground is false as a statement about the call
-  graph. `store/acl_test.go` justified it with "CheckHold passes the caller's
+  graph. `store/acl/acl_test.go` justified it with "CheckHold passes the caller's
   claims, so a hold: predicate is evaluated rather than dead". `auth.CheckHold`
   does forward `caller.Claims` (`auth/authorize.go:605`) — and nothing fills
   them. The only production caller is `routd/sibling_db.go:301`,
@@ -7464,7 +7464,7 @@ This entry is about the shape, not a live defect.
     namespace whose comment cites `L230`, not a security one — but it is the
     landmine in this proposal, and it is the one the entry does not name.
   - **The declaration has no home yet.** `HoldPrefix` and `ShellEnvPrefix` are
-    declared in `store` (`store/acl.go:141,148`); `ExtScopePrefix` is declared
+    declared in `store` (`store/acl/acl.go:141,148`); `ExtScopePrefix` is declared
     in `auth`. `grantableAction` already enumerates all four open-ended prefixes
     in ONE place, so the SET exists — what does not exist is the rule/grant bit,
     and `auth` cannot read it from `cmd/arizuko`. If this ships, the bit belongs

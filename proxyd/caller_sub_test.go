@@ -8,7 +8,7 @@ import (
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -23,7 +23,7 @@ func TestMain(m *testing.M) { dyntest.Main(m) }
 // for anything, so they could not see this. This one seeds a NAMED principal.
 func TestCallerSubIsBareSoANamedACLRowMatches(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
-	if err := store.AddACLRow(st, core.ACLRow{
+	if err := acl.AddACLRow(st, core.ACLRow{
 		Principal: "alice", Action: "*", Scope: "**", Effect: "allow",
 	}, ""); err != nil {
 		t.Fatal(err)

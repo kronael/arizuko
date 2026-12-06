@@ -10,6 +10,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/secrets"
 	"github.com/kronael/arizuko/store/tasks"
@@ -73,7 +74,7 @@ func seedOperators(t *testing.T, h objstore.Store) {
 // seedGrant grants one acl row.
 func seedGrant(t *testing.T, h objstore.Store, row core.ACLRow) {
 	t.Helper()
-	if err := store.PutACLRow(store.NewOver(h), row); err != nil {
+	if err := acl.PutACLRow(store.NewOver(h), row); err != nil {
 		t.Fatalf("seed grant %s %s on %s: %v", row.Principal, row.Action, row.Scope, err)
 	}
 }
@@ -138,7 +139,7 @@ func seedRouteToken(t *testing.T, h objstore.Store, tok store.RouteToken) {
 // countGrants counts the grants one principal holds for one action.
 func countGrants(t *testing.T, h objstore.Store, principal, action string) int {
 	t.Helper()
-	rows, err := store.ListACL(store.NewOver(h), principal)
+	rows, err := acl.ListACL(store.NewOver(h), principal)
 	if err != nil {
 		t.Fatalf("read the grants of %s: %v", principal, err)
 	}

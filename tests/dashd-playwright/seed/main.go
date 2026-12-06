@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/runed"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 )
 
@@ -99,7 +100,7 @@ func main() {
 		log.Fatalf("seed: insert route: %v", err)
 	}
 
-	if err := store.PutACLRow(rst, core.ACLRow{
+	if err := acl.PutACLRow(rst, core.ACLRow{
 		Principal: "testadmin", Action: "admin", Scope: "**",
 		Effect: "allow", GrantedAt: core.TS(now), GrantedBy: "seed",
 	}); err != nil {

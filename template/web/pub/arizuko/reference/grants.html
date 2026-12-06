@@ -43,7 +43,7 @@
 
     <p class="lede">One policy evaluator checks whether a principal may perform an action on a scope. Matching local ACL rows decide before the release defaults. A folder path grants no authority.</p>
 
-    <p>See <a href="../concepts/grants.html">concepts &rsaquo; authorization</a> for the mental model, <a href="https://github.com/kronael/arizuko/blob/main/GRANTS.md"><code>GRANTS.md</code></a> for the maintainer walkthrough, and <a href="https://github.com/kronael/arizuko/blob/main/auth/README.md"><code>auth/README.md</code></a> for the figure and every rule behind the evaluator. Code: <a href="https://github.com/kronael/arizuko/blob/main/auth/authorize.go"><code>auth/authorize.go</code></a> (the evaluator), <a href="https://github.com/kronael/arizuko/blob/main/auth/grant.go"><code>auth/grant.go</code></a> (delegation), <a href="https://github.com/kronael/arizuko/blob/main/auth/acl.go"><code>auth/acl.go</code></a> (scope matcher), <a href="https://github.com/kronael/arizuko/blob/main/store/acl.go"><code>store/acl.go</code></a> (reader / writer).</p>
+    <p>See <a href="../concepts/grants.html">concepts &rsaquo; authorization</a> for the mental model, <a href="https://github.com/kronael/arizuko/blob/main/GRANTS.md"><code>GRANTS.md</code></a> for the maintainer walkthrough, and <a href="https://github.com/kronael/arizuko/blob/main/auth/README.md"><code>auth/README.md</code></a> for the figure and every rule behind the evaluator. Code: <a href="https://github.com/kronael/arizuko/blob/main/auth/authorize.go"><code>auth/authorize.go</code></a> (the evaluator), <a href="https://github.com/kronael/arizuko/blob/main/auth/grant.go"><code>auth/grant.go</code></a> (delegation), <a href="https://github.com/kronael/arizuko/blob/main/auth/acl.go"><code>auth/acl.go</code></a> (scope matcher), <a href="https://github.com/kronael/arizuko/blob/main/store/acl/acl.go"><code>store/acl/acl.go</code></a> (reader / writer).</p>
 
     <h2>One acl row is one rule</h2>
 
@@ -257,7 +257,7 @@ grant_option: 0</code></pre>
       <li><a href="https://github.com/kronael/arizuko/blob/main/auth/authorize.go"><code>auth/authorize.go</code></a> &mdash; <code>Authorize</code>, <code>EffectiveActions</code></li>
       <li><a href="https://github.com/kronael/arizuko/blob/main/auth/grant.go"><code>auth/grant.go</code></a> &mdash; <code>CheckGrant</code>, rule containment</li>
       <li><a href="https://github.com/kronael/arizuko/blob/main/auth/acl.go"><code>auth/acl.go</code></a> &mdash; <code>MatchGroups</code> (pure scope matcher)</li>
-      <li><a href="https://github.com/kronael/arizuko/blob/main/store/acl.go"><code>store/acl.go</code></a> &mdash; row reader / writer</li>
+      <li><a href="https://github.com/kronael/arizuko/blob/main/store/acl/acl.go"><code>store/acl/acl.go</code></a> &mdash; row reader / writer</li>
       <li><a href="schema.html#acl">schema: acl, acl_membership</a></li>
       <li><a href="jid.html">jid format</a> &mdash; what the params in <code>send(jid=&hellip;)</code> look like</li>
     </ul>
@@ -268,7 +268,7 @@ grant_option: 0</code></pre>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/reference/grants.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-26">2026-11-26</time>
+        &middot; updated <time class="docs-updated" datetime="2026-12-01">2026-12-01</time>
       </div>
     </main>
 

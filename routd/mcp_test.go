@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -157,7 +158,7 @@ func TestRegisterGroup_RollbackLeavesAnOperatorDeny(t *testing.T) {
 	d := memDB(t)
 	srv := &Server{db: d, groupsDir: t.TempDir()}
 	deny := core.ACLRow{Principal: "google:bob", Action: "mcp:send", Scope: "acme/**", Effect: "deny"}
-	if err := store.PutACLRow(d.Store, deny); err != nil {
+	if err := acl.PutACLRow(d.Store, deny); err != nil {
 		t.Fatal(err)
 	}
 	dropEntity(t, d, store.Routes)
@@ -169,7 +170,7 @@ func TestRegisterGroup_RollbackLeavesAnOperatorDeny(t *testing.T) {
 	if d.GroupExists("acme") {
 		t.Error("the rollback left the groups row it wrote")
 	}
-	rows, err := store.ListACL(d.Store, "")
+	rows, err := acl.ListACL(d.Store, "")
 	rows = slices.DeleteFunc(rows, func(r core.ACLRow) bool { return r.Scope != "acme/**" })
 	if err != nil || len(rows) != 1 {
 		t.Errorf("the rollback removed the operator's deny: %v %v", rows, err)

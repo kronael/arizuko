@@ -1,30 +1,12 @@
-package store
+package acl
 
 import (
-	"context"
 	"testing"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/objstore/dynstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
-
-// dropEntity takes one entity away from the store under test, which is how a
-// test makes the read fail on purpose.
-//
-// The store is a network service, so "cannot answer" is an ordinary condition:
-// an endpoint that is down, a key whose policy no longer covers the table, an
-// owner that has never booted. A missing entity is the one a test can make
-// deterministic, and the driver answers it the same way it answers the others.
-func dropEntity(t *testing.T, s *Store, entity string) {
-	t.Helper()
-	d, ok := s.obj.(*dynstore.Store)
-	if !ok {
-		t.Fatalf("this fixture is not served: %T", s.Obj())
-	}
-	if err := d.DropEntity(context.Background(), entity); err != nil {
-		t.Fatalf("drop %s: %v", entity, err)
-	}
-}
 
 // BUGS A4: every ACL list read must return an ERROR when it cannot read, not an
 // empty slice. Empty and broken used to be the same value, so a management
@@ -33,7 +15,7 @@ func dropEntity(t *testing.T, s *Store, entity string) {
 // failed" — an operator acting on the first when the second is true re-grants
 // what is already denied.
 func TestACLLists_FailClosedOnStoreError(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	rows := []core.ACLRow{
 		{Principal: "google:alice", Action: "admin", Scope: "atlas", Effect: "allow"},
 		{Principal: "*", Action: "mcp:send", Scope: "atlas/**", Effect: "allow"},
@@ -58,7 +40,7 @@ func TestACLLists_FailClosedOnStoreError(t *testing.T) {
 		}
 	}
 
-	dropEntity(t, s, ACL)
+	storetest.DropEntity(t, raw, store.ACL)
 
 	for name, read := range readers {
 		got, err := read()

@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/onboarding"
 )
@@ -35,7 +36,7 @@ func TestPairedDiscordDMDoesNotOwnSharedChannel(t *testing.T) {
 	if _, err := onboarding.RedeemPairing(xdb, raw, sub); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.CreateUserProfile(xdb, sub, "alice", "Alice"); err != nil {
+	if err := acl.CreateUserProfile(xdb, sub, "alice", "Alice"); err != nil {
 		t.Fatal(err)
 	}
 	seedFolder(t, xdb, "alice")
@@ -83,7 +84,7 @@ func TestUnresolvedOnboardingSenderWaitsForInbound(t *testing.T) {
 	if _, err := onboarding.ImportOnboarding(t.Context(), obdb, []onboarding.OnboardingRow{{JID: chat, Status: "awaiting_message", Created: fixtureTS}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PutMembership(xdb, chat, "github:alice", store.PairingAddedBy); err != nil {
+	if err := acl.PutMembership(xdb, chat, "github:alice", store.PairingAddedBy); err != nil {
 		t.Fatal(err)
 	}
 	cfg := config{authBaseURL: "https://example.test"}

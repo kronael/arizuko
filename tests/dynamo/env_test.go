@@ -27,6 +27,7 @@ import (
 	"github.com/kronael/arizuko/runed"
 	"github.com/kronael/arizuko/runed/runstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/folders"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/invites"
@@ -104,7 +105,7 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 
 	// The release policy grants operators access through their stored membership.
 	st := store.NewOver(db.Obj())
-	if err := store.AddMembership(st, "user:operator", folders.RoleOperator, ""); err != nil {
+	if err := acl.AddMembership(st, "user:operator", folders.RoleOperator, ""); err != nil {
 		t.Fatalf("add operator membership: %v", err)
 	}
 	if !auth.Authorize(st, auth.Caller{Principal: "user:operator"}, "admin", "acme", nil) {

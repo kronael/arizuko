@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/onboarding"
 )
@@ -111,7 +112,7 @@ func TestOnboardingFlow(t *testing.T) {
 	}
 
 	sub := "github:alice"
-	if err := store.CreateUserProfile(inst.X, sub, sub, "Alice"); err != nil {
+	if err := acl.CreateUserProfile(inst.X, sub, sub, "Alice"); err != nil {
 		t.Fatalf("seed user_profiles: %v", err)
 	}
 	if peeked, err := onboarding.PeekPairing(st, token); err != nil || peeked != jid {
