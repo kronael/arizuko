@@ -1011,6 +1011,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1025` — nine tests the isolation fixes left red on origin/main; a fix is in progress.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
 - `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
