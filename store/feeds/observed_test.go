@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"context"
@@ -8,11 +8,12 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/store"
 )
 
 // observe puts a message and records it as ambient context for a folder — the
 // pair the poll loop performs when a route resolves to `folder?observe`.
-func observe(t *testing.T, s *Store, folder string, m core.Message) core.Message {
+func observe(t *testing.T, s *store.Store, folder string, m core.Message) core.Message {
 	t.Helper()
 	if err := s.PutMessage(m); err != nil {
 		t.Fatal(err)
@@ -24,7 +25,7 @@ func observe(t *testing.T, s *Store, folder string, m core.Message) core.Message
 }
 
 func TestObservedTail_PromptIncludesBlock(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +74,7 @@ func TestObservedTail_PromptIncludesBlock(t *testing.T) {
 // sloth (#general retold a link as observed, then a @mention turn
 // in the same channel landed with the link content invisible).
 func TestObservedTail_SameJIDAsTriggerSurfaces(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestObservedTail_SameJIDAsTriggerSurfaces(t *testing.T) {
 // Per ROUTING.md: two topics in same folder must both see ambient
 // observed messages. Cursor on topic A doesn't starve topic B.
 func TestObservedSince_PerTopicCursorIsolation(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +154,7 @@ func TestObservedSince_PerTopicCursorIsolation(t *testing.T) {
 }
 
 func TestObservedTail_CharCap(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func TestObservedTail_CharCap(t *testing.T) {
 // A scheduled task's prompt row is observed context for the folder but never
 // belongs in another chat's window: it takes slots the conversation needs.
 func TestObservedSince_DropsScheduledTaskPrompts(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +223,7 @@ func TestObservedSince_DropsScheduledTaskPrompts(t *testing.T) {
 // char cap, a 3000 char reply and a 3000 char observed row leave only the newer
 // one, and the reply of another folder never appears.
 func TestObservedSince_OwnReplyCountsAgainstTheWindow(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 const (
@@ -265,13 +266,13 @@ func finishTurnLocked(db *DB, dl Deliverer, turnID string, end turnEnd) {
 	}
 }
 
-func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
+func (l *Loop) retryProgress(now time.Time, pending feeds.PendingMessage) bool {
 	if pending.Verb != verbStatus {
 		return false
 	}
 	unlock := lockTurn(pending.TurnID)
 	defer unlock()
-	current, ok, err := store.PendingDelivery(context.Background(), l.db.Store, pending.Message)
+	current, ok, err := feeds.PendingDelivery(context.Background(), l.db.Store, pending.Message)
 	if err != nil {
 		slog.Error("read status delivery", "err", err)
 		return true
@@ -286,7 +287,7 @@ func (l *Loop) retryProgress(now time.Time, pending store.PendingMessage) bool {
 			return true
 		}
 		if len(active) == 0 {
-			if err := store.DeadLetter(context.Background(), l.db.Store, current, 0); err != nil {
+			if err := feeds.DeadLetter(context.Background(), l.db.Store, current, 0); err != nil {
 				slog.Error("retire status", "err", err)
 			}
 			return true
@@ -421,7 +422,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 			status = turnStatus{phase: "recovered"}
 		}
 		if row.PlatformID == "" {
-			if err := store.QueueStatus(context.Background(), db.Store, row, renderTurnStatus(turnStatus{phase: "cleared", text: row.Content}), "cleared"); err != nil {
+			if err := feeds.QueueStatus(context.Background(), db.Store, row, renderTurnStatus(turnStatus{phase: "cleared", text: row.Content}), "cleared"); err != nil {
 				return err
 			}
 			if err := flushStatus(db, dl, row); err != nil {
@@ -438,7 +439,7 @@ func applyStatus(db *DB, dl Deliverer, tc TurnContext, jid string, status turnSt
 	if phase == "timeout" || phase == "silent" || phase == "setup" || phase == "stopped" || phase == "recovered" {
 		phase = "final"
 	}
-	if err := store.QueueStatus(context.Background(), db.Store, row, content, phase); err != nil {
+	if err := feeds.QueueStatus(context.Background(), db.Store, row, content, phase); err != nil {
 		return err
 	}
 	if exists && row.PlatformID == "" && row.StatusRevision > 0 && row.StatusPhase != "cleared" && status.phase != "cleared" {
@@ -456,14 +457,14 @@ func flushStatus(db *DB, dl Deliverer, row core.Message) error {
 	if dl == nil {
 		return nil
 	}
-	pending, ok, err := store.PendingDelivery(context.Background(), db.Store, row)
+	pending, ok, err := feeds.PendingDelivery(context.Background(), db.Store, row)
 	if err != nil || !ok {
 		return err
 	}
 	return executeStatus(db, dl, pending)
 }
 
-func executeStatus(db *DB, dl Deliverer, pending store.PendingMessage) error {
+func executeStatus(db *DB, dl Deliverer, pending feeds.PendingMessage) error {
 	row := pending.Message
 	pid := ""
 	var err error
@@ -490,9 +491,9 @@ func executeStatus(db *DB, dl Deliverer, pending store.PendingMessage) error {
 		}
 	}
 	if err == nil {
-		return store.MarkDelivered(context.Background(), db.Store, row, pid)
+		return feeds.MarkDelivered(context.Background(), db.Store, row, pid)
 	}
-	if saveErr := store.FailStatus(context.Background(), db.Store, pending, retry.FromError(err, time.Now())); saveErr != nil {
+	if saveErr := feeds.FailStatus(context.Background(), db.Store, pending, retry.FromError(err, time.Now())); saveErr != nil {
 		return saveErr
 	}
 	return err

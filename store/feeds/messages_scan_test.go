@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 var scanEpoch = time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
@@ -15,7 +17,7 @@ var scanEpoch = time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
 // scanSeed writes one message at an exact instant, so two messages can share
 // one: the delivery and onboarding writers do the same. A folder scan lists
 // the groups, so the folder is registered as one.
-func scanSeed(t *testing.T, s *Store, chat, folder, id string, minute int) {
+func scanSeed(t *testing.T, s *store.Store, chat, folder, id string, minute int) {
 	t.Helper()
 	if folder != "" {
 		if err := s.PutGroupRow(core.Group{Folder: folder}); err != nil {
@@ -27,7 +29,7 @@ func scanSeed(t *testing.T, s *Store, chat, folder, id string, minute int) {
 		Timestamp: scanEpoch.Add(time.Duration(minute) * time.Minute),
 	}
 	if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusSent,
-		MessageOptions{Exact: true}); err != nil {
+		store.MessageOptions{Exact: true}); err != nil {
 		t.Fatalf("seed %s: %v", id, err)
 	}
 }
@@ -50,7 +52,7 @@ func drained(t *testing.T, scan scanner) [][]string {
 		}
 		var ids []string
 		for _, row := range rows {
-			_, id, _ := MsgCoord(row.Sort)
+			_, id, _ := store.MsgCoord(row.Sort)
 			if row.Content != "body "+id {
 				t.Errorf("row %s carries content %q", id, row.Content)
 			}
@@ -64,7 +66,7 @@ func flat(pages [][]string) string { return strings.Join(slices.Concat(pages...)
 
 // A chat is read newest first across page boundaries, each message one time.
 func TestChatScanReadsNewestFirstAcrossPages(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for i, id := range []string{"a", "b", "c", "d", "e", "f", "g"} {
 		scanSeed(t, s, "tg:1", "", id, i)
 	}
@@ -86,7 +88,7 @@ func TestChatScanReadsNewestFirstAcrossPages(t *testing.T) {
 // A search stops only between two instants, so a page that ended inside one
 // would make the continuation skip or repeat its siblings.
 func TestChatScanNeverEndsAPageInsideAnInstant(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for _, row := range []struct {
 		id     string
 		minute int
@@ -114,7 +116,7 @@ func TestChatScanNeverEndsAPageInsideAnInstant(t *testing.T) {
 
 // `before` is exclusive: a continuation from an instant reads nothing at it.
 func TestChatScanStartsStrictlyBefore(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for i, id := range []string{"a", "b", "c", "d"} {
 		scanSeed(t, s, "tg:1", "", id, i)
 	}
@@ -128,7 +130,7 @@ func TestChatScanStartsStrictlyBefore(t *testing.T) {
 // `worldly` shares a prefix with `world` and is not below it; an unrouted
 // message is in no folder.
 func TestFolderScanMergesTheSubtreeNewestFirst(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	scanSeed(t, s, "tg:a", "world", "a1", 1)
 	scanSeed(t, s, "tg:b", "world/eng", "b1", 2)
 	scanSeed(t, s, "tg:a", "world", "a2", 3)
@@ -169,7 +171,7 @@ func TestFolderScanMergesTheSubtreeNewestFirst(t *testing.T) {
 // One chat can feed two folders. The scan returns the rows its folder points
 // at and counts the rows it read between them.
 func TestFolderScanReturnsOnlyThePointedRowsOfASharedChat(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for i, id := range []string{"w1", "z1", "z2", "w2", "z3", "w3"} {
 		folder := "world"
 		if strings.HasPrefix(id, "z") {
@@ -194,7 +196,7 @@ func TestFolderScanReturnsOnlyThePointedRowsOfASharedChat(t *testing.T) {
 // Two chats can hold a message at one instant. Both come in one page, however
 // small the page is.
 func TestFolderScanNeverEndsAPageInsideAnInstant(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	scanSeed(t, s, "tg:a", "world", "a1", 1)
 	scanSeed(t, s, "tg:a", "world", "a2", 2)
 	scanSeed(t, s, "tg:b", "world/eng", "b2", 2)

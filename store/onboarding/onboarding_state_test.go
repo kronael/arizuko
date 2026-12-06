@@ -11,6 +11,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/storetest"
 )
 
@@ -75,12 +76,12 @@ func TestOnboardingArchiveKeepsCredentialExpiry(t *testing.T) {
 			if err := QueuePairingGreeting(t.Context(), s, "pair", "chat", "sender", now, "https://example.com", ""); err != nil {
 				t.Fatal(err)
 			}
-			work, err := store.PendingOutbound(t.Context(), s, now.Add(time.Second), 1)
+			work, err := feeds.PendingOutbound(t.Context(), s, now.Add(time.Second), 1)
 			if err != nil || len(work) != 1 {
 				t.Fatalf("pending: %v %v", work, err)
 			}
 			if failed {
-				if err := store.DeadLetter(t.Context(), s, work[0], 3); err != nil {
+				if err := feeds.DeadLetter(t.Context(), s, work[0], 3); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -91,11 +92,11 @@ func TestOnboardingArchiveKeepsCredentialExpiry(t *testing.T) {
 			if _, _, bad, err := dst.ImportMessagesJSONL(t.Context(), &archive, 1); err != nil || len(bad) != 0 {
 				t.Fatalf("restore: %v %v", bad, err)
 			}
-			var restored []store.PendingMessage
+			var restored []feeds.PendingMessage
 			if failed {
-				restored, err = store.DeadLetters(t.Context(), dst, "", 10)
+				restored, err = feeds.DeadLetters(t.Context(), dst, "", 10)
 			} else {
-				restored, err = store.PendingOutbound(t.Context(), dst, now.Add(time.Second), 10)
+				restored, err = feeds.PendingOutbound(t.Context(), dst, now.Add(time.Second), 10)
 			}
 			if err != nil || len(restored) != 1 || !restored[0].ExpiresAt.Equal(work[0].ExpiresAt) {
 				t.Fatalf("expiry lost: %v %v", restored, err)
@@ -117,12 +118,12 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 			}
 			status := core.MessageStatusPending
 			if replay {
-				if err := store.DeadLetter(t.Context(), s, pendingForTest(t, s, m), 1); err != nil {
+				if err := feeds.DeadLetter(t.Context(), s, pendingForTest(t, s, m), 1); err != nil {
 					t.Fatal(err)
 				}
 				status = core.MessageStatusFailed
 			}
-			key, err := store.DeliveryMessageKey(t.Context(), s, m)
+			key, err := feeds.DeliveryMessageKey(t.Context(), s, m)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,10 +133,10 @@ func TestOnboardingDeliveryKeepsConcurrentMetadata(t *testing.T) {
 				return s.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.MessageDelivery, Key: source, Attrs: map[string]string{"expires_at": expiry}})
 			}})
 			if replay {
-				if ok, err := store.ReplayDeadLetter(t.Context(), r, m); err != nil || ok {
+				if ok, err := feeds.ReplayDeadLetter(t.Context(), r, m); err != nil || ok {
 					t.Fatalf("stale replay: %v %v", ok, err)
 				}
-			} else if err := store.DeadLetter(t.Context(), r, pendingForTest(t, s, m), 1); err != nil {
+			} else if err := feeds.DeadLetter(t.Context(), r, pendingForTest(t, s, m), 1); err != nil {
 				t.Fatal(err)
 			}
 			after, exists, err := s.ItemAt(t.Context(), store.MessageDelivery, source)
@@ -215,7 +216,7 @@ func TestOnboardingGreetingGenerationAndAtomicQueue(t *testing.T) {
 	if err != nil || len(tokens) != 1 {
 		t.Fatalf("credentials: %d %v", len(tokens), err)
 	}
-	pending, ok, err := store.PendingDelivery(t.Context(), s, messages[0])
+	pending, ok, err := feeds.PendingDelivery(t.Context(), s, messages[0])
 	if err != nil || !ok || pending.ExpiresAt.IsZero() {
 		t.Fatalf("pending greeting: %v %v %v", pending, ok, err)
 	}
@@ -357,14 +358,14 @@ func TestExpiredCredentialCannotBeReplayed(t *testing.T) {
 	if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(time.Now().Add(-time.Minute)), "next_attempt_at": core.TS(time.Now().Add(time.Hour))}}); err != nil {
 		t.Fatal(err)
 	}
-	due, err := store.PendingOutbound(t.Context(), s, time.Now(), 10)
+	due, err := feeds.PendingOutbound(t.Context(), s, time.Now(), 10)
 	if err != nil || len(due) != 1 {
 		t.Fatalf("expiry not due: %v %v", due, err)
 	}
-	if err := store.DeadLetter(t.Context(), s, due[0], 0); err != nil {
+	if err := feeds.DeadLetter(t.Context(), s, due[0], 0); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := store.ReplayDeadLetter(t.Context(), s, m); err == nil || ok {
+	if ok, err := feeds.ReplayDeadLetter(t.Context(), s, m); err == nil || ok {
 		t.Fatalf("expired replay: %v %v", ok, err)
 	}
 }

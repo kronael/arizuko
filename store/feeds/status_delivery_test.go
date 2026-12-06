@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"context"
@@ -8,6 +8,8 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestStatusDeliveryRevision(t *testing.T) {
@@ -128,11 +130,11 @@ func TestStatusDeliveryReadRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	msg, _ = s.MessageByID(msg.ChatJID, msg.ID)
-	key, err := MessageKeyOf(msg)
+	key, err := store.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, ok, err := s.ItemAt(t.Context(), MessageDelivery, DeliveryKey(core.MessageStatusPending, key))
+	old, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, store.DeliveryKey(core.MessageStatusPending, key))
 	if err != nil || !ok {
 		t.Fatalf("pointer %v %v", ok, err)
 	}
@@ -153,9 +155,9 @@ type statusAckInterleave struct {
 
 func (s *statusAckInterleave) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, write := range writes {
-		if s.armed && write.Entity == MessageDelivery && write.Op == objstore.Delete {
+		if s.armed && write.Entity == store.MessageDelivery && write.Op == objstore.Delete {
 			s.armed = false
-			if err := QueueStatus(ctx, NewOver(s.Store), s.msg, "new", "waiting"); err != nil {
+			if err := QueueStatus(ctx, store.NewOver(s.Store), s.msg, "new", "waiting"); err != nil {
 				return false, err
 			}
 			break
@@ -171,7 +173,7 @@ func TestStatusDeliveryAckCAS(t *testing.T) {
 		t.Fatal(err)
 	}
 	msg, _ = s.MessageByID(msg.ChatJID, msg.ID)
-	injected := NewOver(&statusAckInterleave{Store: s.Obj(), msg: msg, armed: true})
+	injected := store.NewOver(&statusAckInterleave{Store: s.Obj(), msg: msg, armed: true})
 	if err := MarkDelivered(t.Context(), injected, msg, "platform"); err != nil {
 		t.Fatal(err)
 	}
@@ -190,9 +192,9 @@ type statusQueueInterleave struct {
 func (s *statusQueueInterleave) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	if s.armed {
 		for _, w := range writes {
-			if w.Entity == Messages && w.Attrs["status_revision"] != "" {
+			if w.Entity == store.Messages && w.Attrs["status_revision"] != "" {
 				s.armed = false
-				if err := MarkDelivered(ctx, NewOver(s.Store), s.msg, "platform"); err != nil {
+				if err := MarkDelivered(ctx, store.NewOver(s.Store), s.msg, "platform"); err != nil {
 					return false, err
 				}
 				break
@@ -208,7 +210,7 @@ func TestStatusDeliveryQueueTracksAcknowledgedID(t *testing.T) {
 		t.Fatal(err)
 	}
 	msg, _ = s.MessageByID(msg.ChatJID, msg.ID)
-	injected := NewOver(&statusQueueInterleave{Store: s.Obj(), msg: msg, armed: true})
+	injected := store.NewOver(&statusQueueInterleave{Store: s.Obj(), msg: msg, armed: true})
 	if err := QueueStatus(t.Context(), injected, msg, "new", "waiting"); err == nil {
 		t.Fatal("queued send after its platform acknowledgement")
 	}
@@ -225,7 +227,7 @@ func TestStatusDeliveryQueueTracksAcknowledgedID(t *testing.T) {
 // A status no sweep reads is refused rather than stored: a typo would park the
 // row in a partition nothing drains.
 func TestPutOutbound_RefusesAnUnknownStatus(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	err := PutOutbound(context.Background(), s, core.Message{ID: "m1", ChatJID: "tg:1", Sender: "bot", Content: "x", Timestamp: time.Now()}, "queued")
@@ -235,7 +237,7 @@ func TestPutOutbound_RefusesAnUnknownStatus(t *testing.T) {
 }
 
 func TestStatusRow_FoundBeforeDeliveryAndRewritten(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	owed := core.Message{

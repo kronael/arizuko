@@ -5,6 +5,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 // InstalledPackage is one installed_packages row (see compose/README.md). Folder is empty
@@ -97,7 +98,7 @@ func (s *Store) MessageActivityByFolder(folders []string) (map[string]MessageAct
 	ctx := context.Background()
 	out := make(map[string]MessageActivity, len(folders))
 	for _, folder := range folders {
-		n, lastAt, err := store.FolderActivity(ctx, s.st(), folder)
+		n, lastAt, err := feeds.FolderActivity(ctx, s.st(), folder)
 		if err != nil {
 			return nil, err
 		}

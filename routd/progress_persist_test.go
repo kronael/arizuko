@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 type progressInspectDeliverer struct {
@@ -55,7 +55,7 @@ func TestProgress_FirstSendIsStoredAndMarkedDelivered(t *testing.T) {
 	if !ok || row.PlatformID == "" {
 		t.Fatalf("delivered row: %+v", row)
 	}
-	pending, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(2*time.Hour), 100)
+	pending, err := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(2*time.Hour), 100)
 	if err != nil || len(pending) != 0 {
 		t.Fatalf("pending: %+v %v", pending, err)
 	}
@@ -126,7 +126,7 @@ func TestProgress_StaleSweepAfterEndDoesNotSend(t *testing.T) {
 	if err := srv.mcpSubmitStatus("t1", "working"); err != nil {
 		t.Fatal(err)
 	}
-	rows, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
+	rows, err := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("pending: %+v %v", rows, err)
 	}

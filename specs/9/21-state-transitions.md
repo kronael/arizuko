@@ -74,7 +74,7 @@ The Go source inventory searches `time.NewTicker`, `NewTimer`, `AfterFunc`,
 also includes `setInterval` and `setTimeout`.
 
 Sources: `routd/loop.go`, `routd/turn_control.go`, `routd/turn_status.go`,
-`routd/schedule.go`, `store/tasks.go`, `store/message_delivery.go`,
+`routd/schedule.go`, `store/tasks.go`, `store/feeds/message_delivery.go`,
 `onbod/main.go`, `chanlib/chanstore/inbound_pending.go`, `runed/runstore/spawns.go`,
 `googd/main.go`, `proxyd/main.go`, `webd/hub.go`, `webd/turn.go`.
 
@@ -227,7 +227,7 @@ persisted; `M` means memory. References name the implementation, not a second po
 | Retry / source                                                                                                                    | Before: budget; delay; classification                                                              | Exhaustion / notice; state                                       | Target                                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Attachment fetch: `routd/enrich.go`, `dispatch.go`                                                                                | Message age <30 min; busy 4–60 s; most 4xx permanent, other errors transient                       | Attachment unavailable text; M timer, persisted payload          | Shared decision; P due/count/cause; common notice                            |
-| Outbound and status: `store/message_delivery.go`, `routd/loop.go`, `turn_status.go`                                               | Default 10 retries; 30 s doubling to 1 h; delivery error markers                                   | Dead letter; operator/status surface; P                          | One shared budget, due time and notice; preserve revision fences             |
+| Outbound and status: `store/feeds/message_delivery.go`, `routd/loop.go`, `turn_status.go`                                         | Default 10 retries; 30 s doubling to 1 h; delivery error markers                                   | Dead letter; operator/status surface; P                          | One shared budget, due time and notice; preserve revision fences             |
 | Turn recovery: `routd/turn_control.go`                                                                                            | ≤3 retries; 30/120/300 s, scheduled 15/45/180 min; terminal/replied/deadline gates                 | Stop status; P                                                   | Shared decision and notice; saved input and replay gates retained            |
 | Busy run / processing error: `routd/turn_control.go`, `dispatch.go`                                                               | Unbounded; 4 s doubling to 60 s, processing errors fixed 4 s                                       | Log; mostly M, deferred-turn deadline P                          | Shared policy and durable input obligation                                   |
 | Startup chat read: `routd/loop.go`                                                                                                | Unbounded; 30 s; any read error                                                                    | Log until cancellation; M                                        | Caller-lifetime shared policy                                                |
@@ -527,7 +527,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   names:
     [MigrateStateIndexes, RecoverableTurns, LiveTurnsInFolder, LiveTurnsInChat]
   never: exposes an operator-managed resource
-- path: store/attachment_retry.go (new)
+- path: store/feeds/attachment_retry.go (new)
   job: persist attachment retry state on exact messages and select due work
   names:
     [
@@ -716,7 +716,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
       TestControlWakeRetainsInFlightCandidate,
     ]
   never: replaces actual saved-input replay or ingress with only a queue stub
-- path: store/messages_test.go and store/message_index_test.go (changed)
+- path: store/messages_test.go and store/feeds/message_index_test.go (changed)
   job: distinguish insertion from duplicate and concurrent guarded refusal
   names: [AppendMessage]
   never: treats an ambiguous committed write as confirmed insertion
@@ -873,7 +873,7 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: migrate runed work before serving
   names: [Open]
   never: migrates routd data
-- path: store/message_delivery.go (changed)
+- path: store/feeds/message_delivery.go (changed)
   job: commit common retry decisions and acknowledgments atomically
   names:
     - PendingOutbound

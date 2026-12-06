@@ -306,7 +306,7 @@ To add a block, emit it from the builder that holds its input, keep it XML-shape
 
 ## Message search
 
-A search is a bounded scan of the store, newest first (`search.go`, `msgsearch/`, `store/messages_scan.go`). routd keeps no index and no copy of a message, so a search reads what the store holds at the time of the call.
+A search is a bounded scan of the store, newest first (`search.go`, `msgsearch/`, `store/feeds/messages_scan.go`). routd keeps no index and no copy of a message, so a search reads what the store holds at the time of the call.
 
 - **One handler.** `find_messages` and `GET /v1/messages/find` both call `DB.FindMessages` with an `api/v1` `FindRequest` and return its `FindResponse`. Each surface confines the scope to the caller before the call, so `limit` counts hits that the caller can read.
 - **Scope.** A `scope` that holds `:` names a chat, and the scan reads that chat's `messages` partition. Any other scope names a folder subtree: the scan merges the `message_folders` feed of each folder below it and reads the messages behind the pointers. An empty scope is every folder. A message with no `routed_to` is in no feed, so only a chat scope finds it.

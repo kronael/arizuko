@@ -25,7 +25,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/retry"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 // mediaConfig is routd's slice of the media/transcription env.
@@ -76,7 +76,7 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	if !l.media.Enabled || msg.Attachments == "" {
 		return nil
 	}
-	snapshot, found, err := store.ReadAttachmentRetry(ctx, l.db.Store, *msg)
+	snapshot, found, err := feeds.ReadAttachmentRetry(ctx, l.db.Store, *msg)
 	if err != nil {
 		return err
 	}
@@ -158,7 +158,7 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 			}
 			if !decision.Stop {
 				cleanup()
-				committed, err := store.DeferAttachments(ctx, l.db.Store, snapshot, decision, "")
+				committed, err := feeds.DeferAttachments(ctx, l.db.Store, snapshot, decision, "")
 				if err != nil {
 					return err
 				}
@@ -196,9 +196,9 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	content := msg.Content + extra.String()
 	var committed bool
 	if terminal != nil {
-		committed, err = store.DeferAttachments(ctx, l.db.Store, snapshot, *terminal, content)
+		committed, err = feeds.DeferAttachments(ctx, l.db.Store, snapshot, *terminal, content)
 	} else {
-		committed, err = store.CompleteAttachments(ctx, l.db.Store, snapshot, content)
+		committed, err = feeds.CompleteAttachments(ctx, l.db.Store, snapshot, content)
 	}
 	if err != nil || !committed {
 		cleanup()

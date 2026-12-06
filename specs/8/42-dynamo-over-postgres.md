@@ -55,7 +55,7 @@ embeds `CREATE VIRTUAL TABLE messages_fts USING fts5(...)`, and
 `store/store.go:233` calls `EnsureMessageSearch` on every engine, which probes
 `sqlite_master` with a `?` placeholder (`store/messages_search.go:164-168`).
 Neither has a Postgres spelling and nothing gates either by engine. The panic
-is a second defect: `store/extra_test.go:37` writes `s, _ := OpenMem()` and
+is a second defect: `store/feeds/extra_test.go:37` writes `s, _ := OpenMem()` and
 dereferences the nil store.
 
 So the ACL failures, the onboarding flow and the world-creation race are not

@@ -1,16 +1,18 @@
-package store
+package feeds
 
 import (
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestTurnHasBotReplyRejectsFailedDelivery(t *testing.T) {
 	for _, status := range []string{core.MessageStatusFailed, core.MessageStatusPending, core.MessageStatusSent} {
 		t.Run(status, func(t *testing.T) {
-			s := openMem(t)
+			s := storetest.OpenMem(t)
 			defer s.Close()
 			row := core.Message{ID: "attempt", ChatJID: "telegram:555", TurnID: "turn", BotMsg: true, Content: "answer", Timestamp: time.Now()}
 			if err := PutOutbound(t.Context(), s, row, status); err != nil {
@@ -34,11 +36,11 @@ func TestTurnHasBotReplyRejectsFailedDelivery(t *testing.T) {
 }
 
 func TestLastBotMessageExcludesProgressOnlyRows(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	const jid = "telegram:555"
 	now := time.Now()
-	for i, verb := range []string{VerbStatus} {
+	for i, verb := range []string{store.VerbStatus} {
 		row := core.Message{ID: verb, ChatJID: jid, BotMsg: true,
 			Verb: verb, Content: "work announcement", Timestamp: now.Add(time.Duration(i) * time.Second)}
 		if err := PutOutbound(t.Context(), s, row, core.MessageStatusSent); err != nil {

@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"context"
@@ -9,9 +9,11 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
-func pendingForTest(t *testing.T, s *Store, m core.Message) PendingMessage {
+func pendingForTest(t *testing.T, s *store.Store, m core.Message) PendingMessage {
 	t.Helper()
 	pending, ok, err := PendingDelivery(t.Context(), s, m)
 	if err != nil || !ok {
@@ -21,7 +23,7 @@ func pendingForTest(t *testing.T, s *Store, m core.Message) PendingMessage {
 }
 
 func TestOutboundDueRowsCannotHideBehindBackoff(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	defer s.Close()
 	now := time.Now()
 	for i := range 201 {
@@ -38,22 +40,22 @@ func TestOutboundDueRowsCannotHideBehindBackoff(t *testing.T) {
 			}
 		}
 	}
-	c := &stateReadCounter{Store: s.obj}
-	reader := NewOver(c)
+	c := &storetest.ReadCounter{Store: raw}
+	reader := store.NewOver(c)
 	due, err := PendingOutbound(t.Context(), reader, now, 200)
-	if err != nil || len(due) != 1 || due[0].ID != "200" || c.rows != 3 {
-		t.Fatalf("due count=%d err=%v rows=%d", len(due), err, c.rows)
+	if err != nil || len(due) != 1 || due[0].ID != "200" || c.Rows != 3 {
+		t.Fatalf("due count=%d err=%v rows=%d", len(due), err, c.Rows)
 	}
 	if err := MarkDelivered(t.Context(), s, due[0].Message, "pid"); err != nil {
 		t.Fatal(err)
 	}
-	c.rows = 0
-	if due, err := PendingOutbound(t.Context(), reader, now, 200); err != nil || len(due) != 0 || c.rows != 0 {
-		t.Fatalf("acknowledged work: %v %v rows=%d", due, err, c.rows)
+	c.Rows = 0
+	if due, err := PendingOutbound(t.Context(), reader, now, 200); err != nil || len(due) != 0 || c.Rows != 0 {
+		t.Fatalf("acknowledged work: %v %v rows=%d", due, err, c.Rows)
 	}
 }
 func TestOutboundFailureSchedulesFromAttempt(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
 	m := core.Message{ID: "old", ChatJID: "chat", Sender: "bot", Content: "owed", BotMsg: true, Timestamp: now.Add(-24 * time.Hour)}
@@ -73,7 +75,7 @@ func TestOutboundFailureSchedulesFromAttempt(t *testing.T) {
 }
 
 func TestOutboundTenthFailureStops(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	m := core.Message{ID: "ten", ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: time.Now()}
 	if err := PutOutbound(t.Context(), s, m, core.MessageStatusPending); err != nil {
@@ -95,13 +97,13 @@ func TestOutboundTenthFailureStops(t *testing.T) {
 }
 
 func TestOutboundFailureRespectsRetryAtAndExpiry(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now().UTC()
 	retryAt := now.Add(2 * time.Hour).Truncate(time.Millisecond)
 	for _, expiry := range []time.Time{retryAt.Add(time.Hour), retryAt} {
 		m := core.Message{ID: expiry.String(), ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: now}
-		if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
+		if _, err := s.AppendMessageWith(t.Context(), m, core.MessageStatusPending, store.MessageOptions{Exact: true, Delivery: map[string]string{"expires_at": core.TS(expiry)}}); err != nil {
 			t.Fatal(err)
 		}
 		n, dead, err := RecordDeliveryFailure(t.Context(), s, pendingForTest(t, s, m), retry.Failure{Kind: "transient", RetryAt: retryAt})
@@ -119,7 +121,7 @@ func TestOutboundFailureRespectsRetryAtAndExpiry(t *testing.T) {
 
 type deliveryRace struct {
 	objstore.Store
-	other      *Store
+	other      *store.Store
 	m          core.Message
 	ack, fired bool
 }
@@ -146,14 +148,14 @@ func (r *deliveryRace) GuardedBatch(ctx context.Context, checks []objstore.Check
 func TestOutboundFailureKeepsConcurrentTransitions(t *testing.T) {
 	for _, ack := range []bool{false, true} {
 		t.Run(fmt.Sprint(ack), func(t *testing.T) {
-			s := openMem(t)
+			s, raw := storetest.OpenRaw(t)
 			defer s.Close()
 			m := core.Message{ID: "race", ChatJID: "chat", Sender: "bot", Content: "owed", BotMsg: true, Timestamp: time.Now().Add(-time.Hour)}
 			if err := PutOutbound(t.Context(), s, m, core.MessageStatusPending); err != nil {
 				t.Fatal(err)
 			}
 			pending := pendingForTest(t, s, m)
-			race := NewOver(&deliveryRace{Store: s.obj, other: s, m: m, ack: ack})
+			race := store.NewOver(&deliveryRace{Store: raw, other: s, m: m, ack: ack})
 			n, dead, err := RecordDeliveryFailure(t.Context(), race, pending, retry.Failure{Kind: "transient"})
 			if err != nil || dead {
 				t.Fatalf("concurrent transition lost: n=%d dead=%v err=%v", n, dead, err)
@@ -179,14 +181,14 @@ func TestOutboundFailureKeepsConcurrentTransitions(t *testing.T) {
 }
 
 func TestOutboundStaleSnapshotDoesNotReplaceDelivery(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	m := core.Message{ID: "stale", ChatJID: "chat", Sender: "bot", BotMsg: true, Timestamp: time.Now().Add(-time.Hour)}
 	if err := PutOutbound(t.Context(), s, m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	stale := pendingForTest(t, s, m)
 	due := time.Now().Add(3 * time.Hour).UTC().Truncate(time.Millisecond)
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: MessageDelivery, Key: stale.observed.Key, Attrs: map[string]string{"next_attempt_at": core.TS(due)}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Update, Entity: store.MessageDelivery, Key: stale.observed.Key, Attrs: map[string]string{"next_attempt_at": core.TS(due)}}); err != nil {
 		t.Fatal(err)
 	}
 	if n, dead, err := RecordDeliveryFailure(t.Context(), s, stale, retry.Failure{Kind: "permanent"}); err != nil || n != 0 || dead {
@@ -228,7 +230,7 @@ func TestStatusAcknowledgementClearsConcurrentFailure(t *testing.T) {
 }
 
 func TestFirstOutboundFailure(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now().UTC()
 	due := now.Add(time.Hour).Truncate(time.Millisecond)
@@ -266,7 +268,7 @@ func TestFirstOutboundFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, ok, err := s.ItemAt(t.Context(), MessageDelivery, DeliveryKey(core.MessageStatusFailed, key))
+	item, ok, err := s.ItemAt(t.Context(), store.MessageDelivery, store.DeliveryKey(core.MessageStatusFailed, key))
 	if err != nil || !ok || item.Attrs["next_attempt_at"] != "" {
 		t.Fatalf("terminal item=%+v ok=%v err=%v", item, ok, err)
 	}
@@ -283,7 +285,7 @@ func TestFirstOutboundFailure(t *testing.T) {
 // `sent` is the ABSENCE of a delivery item, so a plain append owes nothing and
 // a row that still owes one is what the retry sweep reads.
 func TestPutMessage_OwesNoDelivery(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	ctx := context.Background()
@@ -294,7 +296,7 @@ func TestPutMessage_OwesNoDelivery(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if n := countItems(t, s, MessageDelivery, core.MessageStatusPending); n != 0 {
+	if n := storetest.CountItems(t, s, store.MessageDelivery, core.MessageStatusPending); n != 0 {
 		t.Errorf("pending after a plain append = %d, want 0 (sent is the absence)", n)
 	}
 	dead, err := DeadLetters(ctx, s, "", 10)

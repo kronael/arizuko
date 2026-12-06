@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 // The chats row carries four independent pins — is_group, agent_cursor,
@@ -75,7 +76,7 @@ func TestMarkMessagesObservedMarksEveryIDInTheBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := store.MarkMessagesObserved(context.Background(), db.Store, "demo", batch); err != nil {
+	if err := feeds.MarkMessagesObserved(context.Background(), db.Store, "demo", batch); err != nil {
 		t.Fatalf("MarkMessagesObserved: %v", err)
 	}
 	for _, m := range batch {

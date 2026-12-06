@@ -1,4 +1,4 @@
-package store
+package feeds
 
 // message_activity.go holds the activity feed: the newest messages across every
 // chat, the one read that has no coordinate at all.
@@ -20,6 +20,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // ActivityRetention is how far back the feed keeps a message (file header).
@@ -37,7 +38,7 @@ type ActivityRow struct {
 
 // RecentActivity answers the newest messages across every chat, newest first,
 // optionally paged by an instant the caller has already read past.
-func RecentActivity(ctx context.Context, s *Store, before string, limit int) ([]ActivityRow, error) {
+func RecentActivity(ctx context.Context, s *store.Store, before string, limit int) ([]ActivityRow, error) {
 	if limit <= 0 || limit > 1000 {
 		limit = 1000
 	}
@@ -48,7 +49,7 @@ func RecentActivity(ctx context.Context, s *Store, before string, limit int) ([]
 		key = objstore.KeyPredicate{Op: objstore.LtKey, Value: before}
 	}
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageActivity, Partition: ActivityPartition, Key: key,
+		Entity: store.MessageActivity, Partition: store.ActivityPartition, Key: key,
 		Descending: true, Limit: limit,
 	})
 	if err != nil {
@@ -56,14 +57,14 @@ func RecentActivity(ctx context.Context, s *Store, before string, limit int) ([]
 	}
 	out := make([]ActivityRow, 0, len(items))
 	for _, it := range items {
-		ts, _, _ := MsgCoord(it.Key.Sort)
+		ts, _, _ := store.MsgCoord(it.Key.Sort)
 		out = append(out, ActivityRow{
 			Timestamp: ts,
-			Source:    it.Attrs[AttrActSource],
-			ChatJID:   it.Attrs[AttrActChatJID],
-			Sender:    it.Attrs[AttrActSender],
-			Verb:      it.Attrs[AttrActVerb],
-			Preview:   it.Attrs[AttrActPreview],
+			Source:    it.Attrs[store.AttrActSource],
+			ChatJID:   it.Attrs[store.AttrActChatJID],
+			Sender:    it.Attrs[store.AttrActSender],
+			Verb:      it.Attrs[store.AttrActVerb],
+			Preview:   it.Attrs[store.AttrActPreview],
 		})
 	}
 	return out, nil
@@ -73,15 +74,15 @@ func RecentActivity(ctx context.Context, s *Store, before string, limit int) ([]
 // carried, newest day first: the usage page's histogram. It reads the feed so
 // the window is a key range; bot rows are excluded HERE, by the owner, so no
 // caller can widen the count to the agent's own output.
-func DailyVolume(ctx context.Context, s *Store, days int) (map[string]int, error) {
+func DailyVolume(ctx context.Context, s *store.Store, days int) (map[string]int, error) {
 	if days <= 0 {
 		days = 7
 	}
 	from := time.Now().Add(-time.Duration(days) * 24 * time.Hour)
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageActivity, Partition: ActivityPartition,
+		Entity: store.MessageActivity, Partition: store.ActivityPartition,
 		Key:     objstore.KeyPredicate{Op: objstore.GeKey, Value: core.TS(from)},
-		Where:   []objstore.Cmp{{Attr: AttrActBot, Op: objstore.Absent}},
+		Where:   []objstore.Cmp{{Attr: store.AttrActBot, Op: objstore.Absent}},
 		Project: []string{},
 	})
 	if err != nil {
@@ -89,7 +90,7 @@ func DailyVolume(ctx context.Context, s *Store, days int) (map[string]int, error
 	}
 	out := map[string]int{}
 	for _, it := range items {
-		ts, _, ok := MsgCoord(it.Key.Sort)
+		ts, _, ok := store.MsgCoord(it.Key.Sort)
 		if !ok || len(ts) < len("2006-01-02") {
 			continue
 		}
@@ -101,10 +102,10 @@ func DailyVolume(ctx context.Context, s *Store, days int) (map[string]int, error
 // SweepActivity removes feed entries older than the retention window and
 // answers how many went. It runs on the hourly housekeeping tick; a delete
 // names one item, so the sweep reads the range and then removes it.
-func SweepActivity(ctx context.Context, s *Store, now time.Time) (int, error) {
+func SweepActivity(ctx context.Context, s *store.Store, now time.Time) (int, error) {
 	cutoff := now.Add(-ActivityRetention)
 	items, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: MessageActivity, Partition: ActivityPartition,
+		Entity: store.MessageActivity, Partition: store.ActivityPartition,
 		Key:     objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(cutoff)},
 		Project: []string{},
 	})
@@ -114,7 +115,7 @@ func SweepActivity(ctx context.Context, s *Store, now time.Time) (int, error) {
 	writes := make([]objstore.Write, 0, len(items))
 	for _, it := range items {
 		writes = append(writes, objstore.Write{
-			Op: objstore.Delete, Entity: MessageActivity, Key: it.Key,
+			Op: objstore.Delete, Entity: store.MessageActivity, Key: it.Key,
 		})
 	}
 	if len(writes) == 0 {

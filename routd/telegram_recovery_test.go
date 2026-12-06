@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
@@ -119,7 +120,7 @@ func TestMCPMissingTelegramReplyTargetRecovery(t *testing.T) {
 			if sent()[1].ReplyTo != wantReply {
 				t.Fatal("recovery target changed", sent()[1])
 			}
-			pendingRows, err := store.PendingOutbound(t.Context(), db.Store, time.Now().Add(time.Hour), 50)
+			pendingRows, err := feeds.PendingOutbound(t.Context(), db.Store, time.Now().Add(time.Hour), 50)
 			if err != nil || len(pendingRows) != 0 {
 				t.Fatalf("permanent failure queued duplicate retry: %+v %v", pendingRows, err)
 			}

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 const (
@@ -23,7 +23,7 @@ const (
 // scope is exhausted, and a page never ends inside an instant. Read is how many
 // rows the store has returned so far.
 type Pages interface {
-	Next(ctx context.Context) ([]store.ScannedMessage, error)
+	Next(ctx context.Context) ([]feeds.ScannedMessage, error)
 	Read() int
 }
 

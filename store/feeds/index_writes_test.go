@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 // indexTrace records, for one operation, the point reads of each entity and
@@ -33,22 +35,22 @@ func (c *indexTrace) GuardedBatch(ctx context.Context, checks []objstore.Check, 
 	return c.Store.GuardedBatch(ctx, checks, writes)
 }
 
-func tracedStore(s *Store) (*Store, *indexTrace) {
-	trace := &indexTrace{Store: s.obj, pointReads: map[string]int{}}
-	return NewOver(trace), trace
+func tracedStore(raw objstore.Store) (*store.Store, *indexTrace) {
+	trace := &indexTrace{Store: raw, pointReads: map[string]int{}}
+	return store.NewOver(trace), trace
 }
 
 // An append requires the message to be absent, and the batch's own condition
 // checks that. The index wrapper read the item first, one call for each
 // append.
 func TestAppendReadsNoMessageBeforeItsPut(t *testing.T) {
-	s := openMem(t)
-	traced, trace := tracedStore(s)
+	s, raw := storetest.OpenRaw(t)
+	traced, trace := tracedStore(raw)
 	m := core.Message{ID: "m1", ChatJID: "web:a", Sender: "u", Content: "q", Timestamp: time.Now().UTC()}
 	if err := traced.PutMessage(m); err != nil {
 		t.Fatal(err)
 	}
-	if n := trace.pointReads[Messages]; n != 0 {
+	if n := trace.pointReads[store.Messages]; n != 0 {
 		t.Fatalf("the append made %d point reads of messages, want 0", n)
 	}
 	if _, ok := s.MessageByID("web:a", "m1"); !ok {
@@ -57,14 +59,14 @@ func TestAppendReadsNoMessageBeforeItsPut(t *testing.T) {
 	if err := traced.PutMessage(m); err != nil {
 		t.Fatal(err)
 	}
-	if n := countMessagesIn(t, s, "web:a"); n != 1 {
+	if n := countMessagesIn(t, raw, "web:a"); n != 1 {
 		t.Fatalf("a repeated id stored %d messages, want 1", n)
 	}
 }
 
-func countMessagesIn(t *testing.T, s *Store, jid string) int {
+func countMessagesIn(t *testing.T, raw objstore.Store, jid string) int {
 	t.Helper()
-	items, err := s.obj.Query(context.Background(), objstore.Query{Entity: Messages, Partition: jid})
+	items, err := raw.Query(context.Background(), objstore.Query{Entity: store.Messages, Partition: jid})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,14 +77,14 @@ func countMessagesIn(t *testing.T, s *Store, jid string) int {
 // gains a platform id gets that one pointer; its id pointer is not written
 // again.
 func TestIndexWritePutsOnlyNewPointers(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	ctx := context.Background()
 	m := core.Message{ID: "out-1", ChatJID: "web:a", Sender: "bot", Content: "a", BotMsg: true,
 		TurnID: "t1", Timestamp: time.Now().UTC()}
 	if err := PutOutbound(ctx, s, m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
-	traced, trace := tracedStore(s)
+	traced, trace := tracedStore(raw)
 	if err := MarkDelivered(ctx, traced, m, "platform-9"); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +96,7 @@ func TestIndexWritePutsOnlyNewPointers(t *testing.T) {
 			deletes = append(deletes, w.Key.Partition)
 		}
 	}
-	platform := IndexPartition("message/platform", "web:a", "platform-9")
+	platform := store.IndexPartition("message/platform", "web:a", "platform-9")
 	if len(puts) != 1 || puts[0] != platform {
 		t.Fatalf("pointer puts = %v, want only the new platform pointer %s", puts, platform)
 	}
@@ -114,25 +116,25 @@ func TestIndexWritePutsOnlyNewPointers(t *testing.T) {
 // Reindex puts every pointer of a row, so a row whose pointer is missing gets
 // it back.
 func TestReindexRestoresAMissingPointer(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	ctx := context.Background()
 	m := core.Message{ID: "m1", ChatJID: "web:a", Sender: "u", Content: "q", Timestamp: time.Now().UTC()}
 	if err := s.PutMessage(m); err != nil {
 		t.Fatal(err)
 	}
 	stored, _ := s.MessageByID("web:a", "m1")
-	key, err := MessageKeyOf(stored)
+	key, err := store.MessageKeyOf(stored)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pointer := objstore.Key{Partition: IndexPartition("message/id", "web:a", "m1"), Sort: key.Sort}
-	if _, err := s.obj.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: pointer}}); err != nil {
+	pointer := objstore.Key{Partition: store.IndexPartition("message/id", "web:a", "m1"), Sort: key.Sort}
+	if _, err := raw.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: objstore.IndexEntity, Key: pointer}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := s.MessageByID("web:a", "m1"); ok {
 		t.Fatal("the message is still reachable with its pointer deleted")
 	}
-	if err := objstore.Reindex(ctx, s.Obj(), "test-restore", []objstore.Query{{Entity: Messages, Partition: "web:a"}}); err != nil {
+	if err := objstore.Reindex(ctx, s.Obj(), "test-restore", []objstore.Query{{Entity: store.Messages, Partition: "web:a"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := s.MessageByID("web:a", "m1"); !ok {

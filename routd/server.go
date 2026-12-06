@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -512,7 +513,7 @@ func (s *Server) handleOutbound(w http.ResponseWriter, r *http.Request) {
 	}
 	pid, sendErr := s.deliver.SendVia(req.Channel, req.JID, req.Text)
 	if sendErr != nil {
-		decision, err := store.PutOutboundFailure(context.Background(), s.db.Store, row, retry.Failure{Kind: "permanent"})
+		decision, err := feeds.PutOutboundFailure(context.Background(), s.db.Store, row, retry.Failure{Kind: "permanent"})
 		if err != nil {
 			writeErr(w, 400, "delivery_failed", fmt.Sprintf("%v; recording delivery failure: %v", sendErr, err))
 			return
@@ -521,7 +522,7 @@ func (s *Server) handleOutbound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	row.PlatformID = pid
-	if err := store.PutOutbound(context.Background(), s.db.Store, row, core.MessageStatusSent); err != nil {
+	if err := feeds.PutOutbound(context.Background(), s.db.Store, row, core.MessageStatusSent); err != nil {
 		slog.Error("outbound row not stored", "jid", req.JID, "sender", sub, "err", err)
 	}
 	writeJSON(w, 200, apiv1.OK{OK: true})

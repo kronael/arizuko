@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"fmt"
@@ -9,10 +9,12 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestMessageWorkReadsOnlyItsKeys(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	defer s.Close()
 	now := time.Now()
 	for i := range 40 {
@@ -30,8 +32,8 @@ func TestMessageWorkReadsOnlyItsKeys(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c := &stateReadCounter{Store: s.obj}
-	r := NewOver(c)
+	c := &storetest.ReadCounter{Store: raw}
+	r := store.NewOver(c)
 	checks := map[string]func() bool{
 		"identity": func() bool { m, ok := r.MessageByID("chat", "1"); return ok && m.ID == "1" },
 		"status":   func() bool { m, ok := r.LastStatusRow("chat", "turn"); return ok && m.ID == "1" },
@@ -46,16 +48,16 @@ func TestMessageWorkReadsOnlyItsKeys(t *testing.T) {
 	}
 	for name, check := range checks {
 		t.Run(name, func(t *testing.T) {
-			c.rows = 0
-			if !check() || c.rows > 2 {
-				t.Fatalf("%s read %d rows or returned wrong work", name, c.rows)
+			c.Rows = 0
+			if !check() || c.Rows > 2 {
+				t.Fatalf("%s read %d rows or returned wrong work", name, c.Rows)
 			}
 		})
 	}
 }
 
 func TestDeliveryUsesClampedMessageCoordinate(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	m := core.Message{ID: "z", ChatJID: "chat", Timestamp: time.Now().Add(-time.Hour), BotMsg: true}
 	if err := s.PutMessage(m); err != nil {
@@ -81,16 +83,16 @@ func TestDeliveryUsesClampedMessageCoordinate(t *testing.T) {
 }
 
 func TestMessageIndexMigrationPreservesLegacyRows(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	defer s.Close()
 	m := core.Message{ID: "legacy", ChatJID: "chat", Timestamp: time.Now(), BotMsg: true, PlatformID: "platform"}
-	key, err := MessageKeyOf(m)
+	key, err := store.MessageKeyOf(m)
 	if err != nil {
 		t.Fatal(err)
 	}
-	ok, err := s.obj.GuardedBatch(t.Context(), nil, []objstore.Write{
-		{Op: objstore.Put, Entity: Chats, Key: objstore.Key{Partition: OwnerRoutd, Sort: m.ChatJID}},
-		{Op: objstore.Put, Entity: Messages, Key: key, Attrs: MessageAttrs(m)},
+	ok, err := raw.GuardedBatch(t.Context(), nil, []objstore.Write{
+		{Op: objstore.Put, Entity: store.Chats, Key: objstore.Key{Partition: store.OwnerRoutd, Sort: m.ChatJID}},
+		{Op: objstore.Put, Entity: store.Messages, Key: key, Attrs: store.MessageAttrs(m)},
 	})
 	if err != nil || !ok {
 		t.Fatalf("seed legacy: %v %v", ok, err)
@@ -103,14 +105,14 @@ func TestMessageIndexMigrationPreservesLegacyRows(t *testing.T) {
 			t.Fatalf("legacy identity %s lost: %v", id, got)
 		}
 	}
-	c := &stateReadCounter{Store: s.obj}
-	if err := NewOver(c).MigrateStateIndexes(t.Context()); err != nil || c.rows != 7 {
-		t.Fatalf("repeat migration: %v rows=%d", err, c.rows)
+	c := &storetest.ReadCounter{Store: raw}
+	if err := store.NewOver(c).MigrateStateIndexes(t.Context()); err != nil || c.Rows != 7 {
+		t.Fatalf("repeat migration: %v rows=%d", err, c.Rows)
 	}
 }
 
 func TestMessageIndexKeepsKeyBudgetAndCursor(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
 	for _, id := range []string{"a", "a1", strings.Repeat("x", 512)} {
@@ -126,7 +128,7 @@ func TestMessageIndexKeepsKeyBudgetAndCursor(t *testing.T) {
 }
 
 func TestMessageObservationRespectsIndexedBatchLimit(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	var messages []core.Message
 	for i := range 49 {
@@ -142,7 +144,7 @@ func TestMessageObservationRespectsIndexedBatchLimit(t *testing.T) {
 }
 
 func TestMessageIndexKeepsPrefixCursor(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	now := time.Now()
 	for _, id := range []string{"a", "a1"} {
@@ -157,7 +159,7 @@ func TestMessageIndexKeepsPrefixCursor(t *testing.T) {
 }
 
 func TestMessageIndexAcceptsFullWidthKeys(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	m := core.Message{ID: strings.Repeat("x", 993), ChatJID: strings.Repeat("c", 1000), Timestamp: time.Now(), BotMsg: true}
 	if ok, err := PutOutboundOnce(t.Context(), s, m); err != nil || !ok {

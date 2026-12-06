@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -560,10 +561,10 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 		},
 		PutMessage: func(m core.Message) error { return s.putAgentMessage(t, m) },
 		PutOutbound: func(m core.Message, status string) error {
-			return store.PutOutbound(context.Background(), s.db.Store, m, status)
+			return feeds.PutOutbound(context.Background(), s.db.Store, m, status)
 		},
 		PutOutboundFailure: func(m core.Message, failure retry.Failure) (retry.Decision, error) {
-			return store.PutOutboundFailure(context.Background(), s.db.Store, m, failure)
+			return feeds.PutOutboundFailure(context.Background(), s.db.Store, m, failure)
 		},
 		GetLastReplyID: s.db.LastReplyID,
 		SetLastReply:   s.db.SetLastReply,

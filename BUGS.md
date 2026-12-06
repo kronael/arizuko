@@ -817,7 +817,7 @@ unchanged from origin/main.
 
 ## ✅ FIXED 2026-11-15 7a1ae6d28d3d64849ee83e2dcb35dc647c2f9389 L893 — an archived dead letter comes back with a retry deadline (2026-11-15)
 
-`store/message_delivery.go` `deliveryWrite` takes `statusDeliveryAttrs`, which
+`store/feeds/message_delivery.go` `deliveryWrite` takes `statusDeliveryAttrs`, which
 always sets `next_attempt_at`, for every unsent status. Importing an archived
 `failed` row (and `PutOutbound` with `failed`) therefore stores a due time on a
 stopped delivery, and the export no longer matches the source.
@@ -830,7 +830,7 @@ stopped delivery, and the export no longer matches the source.
 ## ✅ FIXED 2026-11-15 3a8c269ee33ca591cf61f2f9b94ef85bfb409ddb L892 — two candidate writes drop a `TryWriteEntities` verdict with no reason (2026-11-15)
 
 `store TestNoCallerDropsTheVerdict` (the BUGS L268 guard) fails:
-`store/attachment_retry.go:138` (the unowned-attachment cleanup) and
+`store/feeds/attachment_retry.go:138` (the unowned-attachment cleanup) and
 `store/state_index.go:300` (the `outbound-retry-v1` marker Put) discard the
 refusal without saying what a refusal means there.
 **Measured:** whole `./store` run at `8c93eea1af713c46c2fa9b6083441fd5f1264851` against a fresh DynamoDB Local,
@@ -904,7 +904,7 @@ at 321.319s. A fresh `TestApproval` slice passed in 16.678s. Evidence:
 
 At `635ca04ea3a5d1ed0de889d3b894d6167e8c3d57`, `chanlib/retry.go`
 repeats HTTP calls after 300/800 ms, `chanlib/inbound.go` doubles from 30 s
-to 15 min without exhaustion, and `store/message_delivery.go` doubles from
+to 15 min without exhaustion, and `store/feeds/message_delivery.go` doubles from
 30 s to one hour with a caller-supplied budget. `routd/turn_control.go`
 chooses different tables for ordinary and scheduled turns. Attachment
 deferral uses message age and an in-memory busy timer. These independent
@@ -2811,7 +2811,7 @@ delivers to the chat (`ROUTING.md` § A scheduled task runs in its owner folder)
 A later human correction is stored as observed but absent from the next native
 prompt. Its ten observed rows are newer CI events and an unrelated bot reply.
 `routd/prompt.go::buildAgentPrompt` calls the folder-wide
-`store/message_folders.go::ObservedSince`, which applies the newest-first limit.
+`store/feeds/message_folders.go::ObservedSince`, which applies the newest-first limit.
 No test — design; the captured message and actual native input establish the
 omission. **Options:** (a) retain relevant human conversation before machine
 events within the existing context budget; (b) retain the newest rows regardless
@@ -5494,7 +5494,7 @@ actually answers:
 | candidate | what it answers | why it is not "never seen" |
 | --- | --- | --- |
 | `messages.sender` | nothing, in one query | `sender` is an ATTRIBUTE (`store/messages.go:66`), not part of the key, and `messages` is partitioned per chat JID — every read in the file names a `Partition`. The "one query" is a sweep of every chat partition on the instance. |
-| `message_activity.sender` | spoke in the last 30 days | This one IS a single query: one constant partition and `sender` is an attribute on it (`store/message_activity.go:46`, `:114`). But `ActivityRetention` is `30 * 24 * time.Hour` (`:59`) and the feed is swept to it, so a real person quiet for a month reads exactly like a typo. |
+| `message_activity.sender` | spoke in the last 30 days | This one IS a single query: one constant partition and `sender` is an attribute on it (`store/feeds/message_activity.go:46`, `:114`). But `ActivityRetention` is `30 * 24 * time.Hour` (`:59`) and the feed is swept to it, so a real person quiet for a month reads exactly like a typo. |
 | `user_profiles` | created a world through onbod | `RecordPerson` has ONE caller — `onbod/main.go:911`, the last write of `writeWorld`. A platform sender who only ever chats in an existing group never gets an item, which `UserCap` states outright (`store/user_profiles.go:236`: "platform senders (telegram:user/…, anon:…) and service:routd never own one"). |
 | `oauth_identities` | has linked an OAuth login | `OAuthIdentityForSub` (`authd/authstore/auth_users.go:33`) resolves only identities an account has LINKED. An unlinked `telegram:user/…` is genuinely unclaimed — which is precisely the `!claimed` branch `nonCanonicalWarning` already returns `""` on (`routd/acl_resource.go:224`). Warning there would fire on nearly every legitimate grant. |
 
@@ -6054,7 +6054,7 @@ inline. `5/B` and `5/F` are the specs to amend.
 
 - **RE-MEASURED 2026-09-21 at `b3b973e2`: the defect is CONFIRMED and proposal 1
   is MIS-SCOPED in both directions.** `store.ObservedSince`
-  (`store/message_folders.go:337-356`) reads the observer's own folder with
+  (`store/feeds/message_folders.go:337-356`) reads the observer's own folder with
   `is_observed` **Present** and each watched folder with **Absent**. There is no
   intra-folder primary read, so the hole is real.
   - It is NARROWER than the entry implies. That read is partitioned by FOLDER,

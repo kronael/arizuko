@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // scanPage is how many rows one read of a scan asks the store for.
@@ -27,16 +28,16 @@ type ScannedMessage struct {
 }
 
 var scanProjection = []string{
-	AttrMsgContent, AttrMsgSender, AttrMsgRoutedTo, AttrMsgFromMe, AttrMsgBot,
+	store.AttrMsgContent, store.AttrMsgSender, store.AttrMsgRoutedTo, store.AttrMsgFromMe, store.AttrMsgBot,
 }
 
 func scannedFrom(it objstore.Item) (ScannedMessage, error) {
-	stamp, _, ok := MsgCoord(it.Key.Sort)
+	stamp, _, ok := store.MsgCoord(it.Key.Sort)
 	if !ok {
 		return ScannedMessage{}, fmt.Errorf("%q in %s is not a message position, so a search "+
 			"has no instant to order or filter it by", it.Key.Sort, it.Key.Partition)
 	}
-	ts, err := ReadMessageInstant(stamp)
+	ts, err := store.ReadMessageInstant(stamp)
 	if err != nil {
 		return ScannedMessage{}, fmt.Errorf("the position %q in %s: %w",
 			it.Key.Sort, it.Key.Partition, err)
@@ -45,16 +46,16 @@ func scannedFrom(it objstore.Item) (ScannedMessage, error) {
 		ChatJID:   it.Key.Partition,
 		Sort:      it.Key.Sort,
 		Timestamp: ts,
-		Sender:    it.Attrs[AttrMsgSender],
-		RoutedTo:  it.Attrs[AttrMsgRoutedTo],
-		Content:   it.Attrs[AttrMsgContent],
-		FromMe:    it.Attrs[AttrMsgFromMe] == FlagSet,
-		BotMsg:    it.Attrs[AttrMsgBot] == FlagSet,
+		Sender:    it.Attrs[store.AttrMsgSender],
+		RoutedTo:  it.Attrs[store.AttrMsgRoutedTo],
+		Content:   it.Attrs[store.AttrMsgContent],
+		FromMe:    it.Attrs[store.AttrMsgFromMe] == store.FlagSet,
+		BotMsg:    it.Attrs[store.AttrMsgBot] == store.FlagSet,
 	}, nil
 }
 
 func positionInstant(sortKey string) string {
-	stamp, _, _ := MsgCoord(sortKey)
+	stamp, _, _ := store.MsgCoord(sortKey)
 	return stamp
 }
 
@@ -65,7 +66,7 @@ func scanCursor(before time.Time) string {
 	return core.TS(before)
 }
 
-func pageBefore(ctx context.Context, s *Store, entity, partition, cursor string,
+func pageBefore(ctx context.Context, s *store.Store, entity, partition, cursor string,
 	limit int, project []string) ([]objstore.Item, error) {
 	key := objstore.KeyPredicate{}
 	if cursor != "" {
@@ -84,7 +85,7 @@ func pageBefore(ctx context.Context, s *Store, entity, partition, cursor string,
 // ChatScan reads one chat's messages newest first. It holds a position and
 // no message.
 type ChatScan struct {
-	s      *Store
+	s      *store.Store
 	jid    string
 	cursor string
 	page   int
@@ -94,7 +95,7 @@ type ChatScan struct {
 
 // ScanChat starts a scan of one chat at the messages strictly older than
 // before, or at the newest message when before is zero.
-func ScanChat(s *Store, jid string, before time.Time) *ChatScan {
+func ScanChat(s *store.Store, jid string, before time.Time) *ChatScan {
 	return &ChatScan{s: s, jid: jid, cursor: scanCursor(before), page: scanPage}
 }
 
@@ -107,7 +108,7 @@ func (c *ChatScan) Read() int { return c.read }
 func (c *ChatScan) Next(ctx context.Context) ([]ScannedMessage, error) {
 	var rows []ScannedMessage
 	for !c.done {
-		items, err := pageBefore(ctx, c.s, Messages, c.jid, c.cursor, c.page, scanProjection)
+		items, err := pageBefore(ctx, c.s, store.Messages, c.jid, c.cursor, c.page, scanProjection)
 		if err != nil {
 			return nil, err
 		}
@@ -146,7 +147,7 @@ type folderFeed struct {
 // FolderScan reads the messages routed to a folder subtree newest first. It
 // holds one position and at most one page of pointers for each folder.
 type FolderScan struct {
-	s     *Store
+	s     *store.Store
 	feeds []*folderFeed
 	page  int
 	read  int
@@ -155,14 +156,14 @@ type FolderScan struct {
 // ScanFolders starts a scan of scope and every folder below it at the messages
 // strictly older than before, or at the newest when before is zero. An empty
 // scope is every folder. A message with no routed_to is in no folder.
-func ScanFolders(ctx context.Context, s *Store, scope string,
+func ScanFolders(ctx context.Context, s *store.Store, scope string,
 	before time.Time) (*FolderScan, error) {
 	key := objstore.KeyPredicate{}
 	if scope != "" {
 		key = objstore.KeyPredicate{Op: objstore.PrefixKey, Value: scope, Sep: "/"}
 	}
 	groups, err := s.Obj().Query(ctx, objstore.Query{
-		Entity: Groups, Partition: OwnerRoutd, Key: key, Project: []string{},
+		Entity: store.Groups, Partition: store.OwnerRoutd, Key: key, Project: []string{},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read the folders under %q: %w", scope, err)
@@ -219,7 +220,7 @@ func (f *FolderScan) newestFeed(ctx context.Context) (*folderFeed, error) {
 	var newest *folderFeed
 	for _, feed := range f.feeds {
 		if len(feed.buf) == 0 && !feed.done {
-			items, err := pageBefore(ctx, f.s, MessageFolders, feed.folder, feed.cursor, f.page, []string{AttrFeedChatJID})
+			items, err := pageBefore(ctx, f.s, store.MessageFolders, feed.folder, feed.cursor, f.page, []string{store.AttrFeedChatJID})
 			if err != nil {
 				return nil, err
 			}
@@ -248,7 +249,7 @@ func (f *FolderScan) messagesBehind(ctx context.Context,
 	spans := map[string]*chatSpan{}
 	var chats []string
 	for _, p := range pointers {
-		chat := p.Attrs[AttrFeedChatJID]
+		chat := p.Attrs[store.AttrFeedChatJID]
 		if chat == "" {
 			return nil, fmt.Errorf("folder feed entry %s/%s names no chat, so the message it "+
 				"points at cannot be read", p.Key.Partition, p.Key.Sort)
@@ -280,7 +281,7 @@ func (f *FolderScan) spanRows(ctx context.Context, chat string,
 	var rows []ScannedMessage
 	for {
 		items, err := f.s.Obj().Query(ctx, objstore.Query{
-			Entity: Messages, Partition: chat, Key: key,
+			Entity: store.Messages, Partition: chat, Key: key,
 			Descending: true, Limit: f.page, Project: scanProjection,
 		})
 		if err != nil {

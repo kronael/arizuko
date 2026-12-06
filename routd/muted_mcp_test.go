@@ -9,7 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 func TestMutedFolderMCPText(t *testing.T) {
@@ -171,7 +171,7 @@ func TestMutedOutboundReplay(t *testing.T) {
 	d := &recDeliverer{failSend: true}
 	s := NewServer(db, nil, d, nil, 0, "")
 	m := core.Message{ID: "muted-replay", ChatJID: "slack:foreign", Sender: "demo", RoutedTo: "demo", Content: "x", Timestamp: time.Now().UTC(), BotMsg: true}
-	if err := store.PutOutbound(context.Background(), db.Store, m, core.MessageStatusPending); err != nil {
+	if err := feeds.PutOutbound(context.Background(), db.Store, m, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
 	pending := pendingDeliveryForTest(t, db, m)
@@ -180,7 +180,7 @@ func TestMutedOutboundReplay(t *testing.T) {
 	if len(d.sends) != 0 || statusOf(t, db, m.ID) != core.MessageStatusSent {
 		t.Fatalf("sends=%v status=%s", d.sends, statusOf(t, db, m.ID))
 	}
-	if _, ok, err := store.PendingDelivery(t.Context(), db.Store, m); err != nil || ok {
+	if _, ok, err := feeds.PendingDelivery(t.Context(), db.Store, m); err != nil || ok {
 		t.Fatalf("pending=%v err=%v", ok, err)
 	}
 }
@@ -203,7 +203,7 @@ func TestMutedStatusReplay(t *testing.T) {
 	if len(d.sends) != 1 {
 		t.Fatalf("replayed status: %+v", d.sends)
 	}
-	if _, ok, err := store.PendingDelivery(t.Context(), db.Store, row); err != nil || ok {
+	if _, ok, err := feeds.PendingDelivery(t.Context(), db.Store, row); err != nil || ok {
 		t.Fatalf("pending=%v err=%v", ok, err)
 	}
 }

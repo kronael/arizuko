@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"bytes"
@@ -11,10 +11,12 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestAttachmentRetryExactDueAndFence(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -71,9 +73,9 @@ func TestAttachmentRetryExactDueAndFence(t *testing.T) {
 }
 
 func TestAttachmentRetryArchive(t *testing.T) {
-	src := openMem(t)
+	src := storetest.OpenMem(t)
 	defer src.Close()
-	dst := openMem(t)
+	dst := storetest.OpenMem(t)
 	defer dst.Close()
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -117,7 +119,7 @@ func TestAttachmentRetryArchive(t *testing.T) {
 }
 
 func TestAttachmentRetryObservedRevision(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -129,7 +131,7 @@ func TestAttachmentRetryObservedRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: Messages, Key: stale.Observed.Key, Attrs: map[string]string{"test_change": "1"}}); err != nil || !ok {
+	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: stale.Observed.Key, Attrs: map[string]string{"test_change": "1"}}); err != nil || !ok {
 		t.Fatalf("update: %v %v", ok, err)
 	}
 	if ok, err := CompleteAttachments(ctx, s, stale, "stale"); err != nil || ok {
@@ -139,7 +141,7 @@ func TestAttachmentRetryObservedRevision(t *testing.T) {
 
 type attachmentOwnerRace struct {
 	objstore.Store
-	owner   *Store
+	owner   *store.Store
 	message core.Message
 	key     objstore.Key
 	fired   bool
@@ -148,9 +150,9 @@ type attachmentOwnerRace struct {
 
 func (r *attachmentOwnerRace) Query(ctx context.Context, q objstore.Query) ([]objstore.Item, error) {
 	rows, err := r.Store.Query(ctx, q)
-	if q.Entity == TurnContexts && !r.fired {
+	if q.Entity == store.TurnContexts && !r.fired {
 		r.fired = true
-		admission := &TurnAdmission{InputLast: MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
+		admission := &store.TurnAdmission{InputLast: store.MessageCursor(r.message), InputKeys: []objstore.Key{r.key}}
 		var ok bool
 		ok, r.err = r.owner.OpenTurnContext("turn", "demo", "", r.message.ChatJID, r.message.Sender, "", admission)
 		if r.err == nil && !ok {
@@ -161,7 +163,7 @@ func (r *attachmentOwnerRace) Query(ctx context.Context, q objstore.Query) ([]ob
 }
 
 func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -180,11 +182,11 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 	if ok, err := DeferAttachments(ctx, s, snapshot, decision, ""); err != nil || !ok {
 		t.Fatalf("defer: %v %v", ok, err)
 	}
-	if err := s.SetAgentCursor(msg.ChatJID, MessageCursor(msg)); err != nil {
+	if err := s.SetAgentCursor(msg.ChatJID, store.MessageCursor(msg)); err != nil {
 		t.Fatal(err)
 	}
 	race := &attachmentOwnerRace{Store: s.Obj(), owner: s, message: msg, key: snapshot.Observed.Key}
-	if _, err := DueAttachments(ctx, NewOver(race), now); err != nil {
+	if _, err := DueAttachments(ctx, store.NewOver(race), now); err != nil {
 		t.Fatal(err)
 	}
 	if !race.fired || race.err != nil {
@@ -197,7 +199,7 @@ func TestAttachmentRetirementFencesNewOwner(t *testing.T) {
 }
 
 func TestAttachmentRetryDueKeepsSameIDAcrossChats(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -221,7 +223,7 @@ func TestAttachmentRetryDueKeepsSameIDAcrossChats(t *testing.T) {
 }
 
 func TestAttachmentRetryBoundedAndRestart(t *testing.T) {
-	s := openMem(t)
+	s, raw := storetest.OpenRaw(t)
 	defer s.Close()
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -233,7 +235,7 @@ func TestAttachmentRetryBoundedAndRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 		snap, found, err := ReadAttachmentRetry(ctx, s, msg)
-		if err != nil || !found || snap.Observed.Key.Sort != MessageCursor(stored) {
+		if err != nil || !found || snap.Observed.Key.Sort != store.MessageCursor(stored) {
 			t.Fatalf("coordinate: %+v %v", snap, err)
 		}
 		next := now.Add(time.Hour)
@@ -245,23 +247,23 @@ func TestAttachmentRetryBoundedAndRestart(t *testing.T) {
 			t.Fatalf("defer: %v %v", ok, err)
 		}
 	}
-	reopened := NewOver(s.obj)
+	reopened := store.NewOver(raw)
 	work, _, err := ReadAttachmentRetry(ctx, reopened, dueMsg)
 	if err != nil || work.Failures != 3 || !work.NextAt.Equal(now.Add(time.Minute)) {
 		t.Fatalf("reopen: %+v %v", work, err)
 	}
-	counter := &stateReadCounter{Store: s.obj}
-	rows, err := DueAttachments(ctx, NewOver(counter), now.Add(2*time.Minute))
-	if err != nil || len(rows) != 1 || rows[0].Message.ID != dueMsg.ID || counter.rows > 4 {
-		t.Fatalf("due: rows=%+v selected=%d err=%v", rows, counter.rows, err)
+	counter := &storetest.ReadCounter{Store: raw}
+	rows, err := DueAttachments(ctx, store.NewOver(counter), now.Add(2*time.Minute))
+	if err != nil || len(rows) != 1 || rows[0].Message.ID != dueMsg.ID || counter.Rows > 4 {
+		t.Fatalf("due: rows=%+v selected=%d err=%v", rows, counter.Rows, err)
 	}
 }
 
 func TestAttachmentRetryObservedPayload(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
-	for _, attr := range []string{AttrMsgContent, AttrMsgAttachments} {
+	for _, attr := range []string{store.AttrMsgContent, store.AttrMsgAttachments} {
 		msg := core.Message{ID: attr, ChatJID: "chat", Sender: "user", Content: "input", Timestamp: time.Now().UTC(), Attachments: "[]"}
 		if err := s.PutMessage(msg); err != nil {
 			t.Fatal(err)
@@ -270,7 +272,7 @@ func TestAttachmentRetryObservedPayload(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: Messages, Key: stale.Observed.Key, Attrs: map[string]string{attr: "new"}}); err != nil || !ok {
+		if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: stale.Observed.Key, Attrs: map[string]string{attr: "new"}}); err != nil || !ok {
 			t.Fatalf("update: %v %v", ok, err)
 		}
 		latest, _, err := ReadAttachmentRetry(ctx, s, msg)
@@ -285,18 +287,18 @@ func TestAttachmentRetryObservedPayload(t *testing.T) {
 }
 
 func TestAttachmentRetryRejectsPartialState(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	ctx := context.Background()
 	msg := core.Message{ID: "partial", ChatJID: "chat", Timestamp: time.Now().UTC(), Attachments: "[]"}
 	if err := s.PutMessage(msg); err != nil {
 		t.Fatal(err)
 	}
-	key, err := MessageKeyOf(msg)
+	key, err := store.MessageKeyOf(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: Messages, Key: key, Attrs: map[string]string{AttachmentFailures: "0"}}); err != nil || !ok {
+	if ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{Op: objstore.Update, Entity: store.Messages, Key: key, Attrs: map[string]string{store.AttachmentFailures: "0"}}); err != nil || !ok {
 		t.Fatalf("seed: %v %v", ok, err)
 	}
 	if _, _, err := ReadAttachmentRetry(ctx, s, msg); err == nil {
@@ -305,7 +307,7 @@ func TestAttachmentRetryRejectsPartialState(t *testing.T) {
 }
 
 func TestEnrichMessage(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	atts := `[{"mime":"audio/ogg","filename":"voice.ogg","url":"http://teled:9001/files/xyz","size":512}]`

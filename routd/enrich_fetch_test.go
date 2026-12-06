@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 func setFetchTimeouts(t *testing.T, header, bodyBase time.Duration) {
@@ -220,7 +221,7 @@ func TestTurn_ASlowAttachmentDefersTheTurnUntilItArrives(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("read input: %v %v", rows, err)
 	}
-	snapshot, found, err := store.ReadAttachmentRetry(context.Background(), db.Store, rows[0])
+	snapshot, found, err := feeds.ReadAttachmentRetry(context.Background(), db.Store, rows[0])
 	if err != nil || !found {
 		t.Fatalf("read retry: %v %v", found, err)
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 // handleSessionCounts serves GET /v1/sessions/counts, in folder order.
@@ -57,7 +58,7 @@ func (s *Server) handleMessageVolume(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "forbidden", "aggregate requires unrestricted folder")
 		return
 	}
-	counts, err := store.DailyVolume(r.Context(), s.db.Store, volumeDays)
+	counts, err := feeds.DailyVolume(r.Context(), s.db.Store, volumeDays)
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return
@@ -91,7 +92,7 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 	if v, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && v > 0 && v < limit {
 		limit = v
 	}
-	rows, err := store.RecentActivity(r.Context(), s.db.Store, r.URL.Query().Get("before"), limit)
+	rows, err := feeds.RecentActivity(r.Context(), s.db.Store, r.URL.Query().Get("before"), limit)
 	if err != nil {
 		writeErr(w, 500, "db_error", err.Error())
 		return

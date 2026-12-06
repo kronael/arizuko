@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 // A new onboarding request queues one notice to the `?issues` chats; a later
@@ -21,8 +21,8 @@ func TestRouteMissOnboardingNotice(t *testing.T) {
 	miss := func(id string) {
 		loop.routeMiss(chat, []core.Message{{ID: id, ChatJID: chat, Sender: "telegram:user/7", Timestamp: time.Now()}}, resolution{})
 	}
-	pending := func() []store.PendingMessage {
-		rows, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
+	pending := func() []feeds.PendingMessage {
+		rows, err := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 		if err != nil {
 			t.Fatal(err)
 		}

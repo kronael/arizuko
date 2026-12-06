@@ -7,7 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
@@ -18,10 +18,10 @@ func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
 	now := time.Now().UTC()
 	owed := core.Message{ID: "once-failed", ChatJID: "slack:T/C/U", Sender: "demo",
 		Content: "retry me", Timestamp: now.Add(-45 * time.Second), BotMsg: true}
-	if err := store.PutOutbound(context.Background(), db.Store, owed, core.MessageStatusPending); err != nil {
+	if err := feeds.PutOutbound(context.Background(), db.Store, owed, core.MessageStatusPending); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.RecordDeliveryFailure(context.Background(), db.Store, pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"}); err != nil {
+	if _, _, err := feeds.RecordDeliveryFailure(context.Background(), db.Store, pendingDeliveryForTest(t, db, owed), retry.Failure{Kind: "transient"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -47,9 +47,9 @@ func TestOutboundRetryHonorsPerRowBackoff(t *testing.T) {
 	}
 }
 
-func pendingDeliveryForTest(t *testing.T, db *DB, m core.Message) store.PendingMessage {
+func pendingDeliveryForTest(t *testing.T, db *DB, m core.Message) feeds.PendingMessage {
 	t.Helper()
-	pending, ok, err := store.PendingDelivery(t.Context(), db.Store, m)
+	pending, ok, err := feeds.PendingDelivery(t.Context(), db.Store, m)
 	if err != nil || !ok {
 		t.Fatalf("pending delivery: %v %v", ok, err)
 	}

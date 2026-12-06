@@ -15,7 +15,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/retry"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 // replyForTest drives the actual reply handler when a lifecycle fixture needs
@@ -190,7 +190,7 @@ func TestMCPReplyRetryReusesIdempotencyKey(t *testing.T) {
 	}
 
 	// The row the sweep re-sends must BE that key: it sends under m.ID.
-	pending, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 10)
+	pending, err := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestMCPFirstFailureKeepsThreadAndDue(t *testing.T) {
 	if !strings.Contains(errText, "router will resend") {
 		t.Fatalf("error=%q", errText)
 	}
-	rows, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 10)
+	rows, err := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 10)
 	if err != nil || len(rows) != 1 || rows[0].Attempts != 1 || rows[0].Topic != "root-9" || !rows[0].NextAttemptAt.After(time.Now()) {
 		t.Fatalf("pending=%+v err=%v", rows, err)
 	}

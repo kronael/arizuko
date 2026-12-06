@@ -15,8 +15,43 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
 )
+
+// countMessages counts ONE chat's rows. `messages` is an entity, so the count
+// is a partition read rather than a column query.
+func countMessages(t *testing.T, st *store.Store, chatJID string) int {
+	t.Helper()
+	msgs, err := st.MessagesSince(chatJID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(msgs)
+}
+
+// cursorOf reads a chat's dispatch cursor through the entity, which is where it
+// lives (store/README.md).
+func cursorOf(t *testing.T, st *store.Store, jid string) string {
+	t.Helper()
+	c, err := st.AgentCursor(jid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// routdMessages hands back routd's own tables, wrapped as the owner the archive
+// lane is a method on.
+func routdMessages(t *testing.T) *store.Store {
+	t.Helper()
+	db, err := routd.OpenMem()
+	if err != nil {
+		t.Fatalf("routd.OpenMem: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return store.NewOver(db.Obj())
+}
 
 // ts renders a time on the fixtures' shared day through core.TS. A fixture is a
 // writer: one that hand-formats this column brings a second format to it, which

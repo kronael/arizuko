@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -19,9 +20,9 @@ func seedFolder(t *testing.T, s *store.Store, folder string) {
 	}
 }
 
-func pendingForTest(t *testing.T, s *store.Store, m core.Message) store.PendingMessage {
+func pendingForTest(t *testing.T, s *store.Store, m core.Message) feeds.PendingMessage {
 	t.Helper()
-	pending, ok, err := store.PendingDelivery(t.Context(), s, m)
+	pending, ok, err := feeds.PendingDelivery(t.Context(), s, m)
 	if err != nil || !ok {
 		t.Fatalf("pending delivery: %v %v", ok, err)
 	}

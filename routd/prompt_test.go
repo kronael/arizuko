@@ -12,6 +12,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/ingress"
 )
 
@@ -313,7 +314,7 @@ func TestBuildAgentPrompt_DoesNotConsumeTheObservedWindow(t *testing.T) {
 	if err := db.PutMessage(ambient); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.MarkMessagesObserved(context.Background(), db.Store, "main", []core.Message{ambient}); err != nil {
+	if err := feeds.MarkMessagesObserved(context.Background(), db.Store, "main", []core.Message{ambient}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -372,7 +373,7 @@ func TestObservedSinceExcludesIsolatedCronRuns(t *testing.T) {
 		if err := db.PutMessage(m); err != nil {
 			t.Fatalf("insert %s: %v", id, err)
 		}
-		if err := store.MarkMessagesObserved(context.Background(), db.Store, "trading", []core.Message{m}); err != nil {
+		if err := feeds.MarkMessagesObserved(context.Background(), db.Store, "trading", []core.Message{m}); err != nil {
 			t.Fatalf("observe %s: %v", id, err)
 		}
 	}
@@ -493,7 +494,7 @@ func TestBuildAgentPrompt_TriggerNotRepeatedAsObserved(t *testing.T) {
 	if err := db.PutMessage(msg); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.MarkMessagesObserved(context.Background(), db.Store, "main", []core.Message{msg}); err != nil {
+	if err := feeds.MarkMessagesObserved(context.Background(), db.Store, "main", []core.Message{msg}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -534,7 +535,7 @@ func TestBuildAgentPrompt_SiblingTopicReplyIsObservedBotRow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := store.MarkMessagesObserved(context.Background(), db.Store, "nemo", []core.Message{ask}); err != nil {
+	if err := feeds.MarkMessagesObserved(context.Background(), db.Store, "nemo", []core.Message{ask}); err != nil {
 		t.Fatal(err)
 	}
 

@@ -1,4 +1,4 @@
-package store
+package feeds
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestFolderAncestors(t *testing.T) {
@@ -20,7 +22,7 @@ func TestFolderAncestors(t *testing.T) {
 		{"atlas/eng/sre", []string{"atlas/eng/sre", "atlas/eng", "atlas", "root"}},
 	}
 	for _, c := range cases {
-		got := FolderAncestors(c.folder)
+		got := store.FolderAncestors(c.folder)
 		if len(got) != len(c.want) {
 			t.Errorf("folderAncestors(%q) = %v, want %v", c.folder, got, c.want)
 			continue
@@ -34,7 +36,7 @@ func TestFolderAncestors(t *testing.T) {
 }
 
 func TestMessageByID_Found(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -52,7 +54,7 @@ func TestMessageByID_Found(t *testing.T) {
 }
 
 func TestMessageByID_Missing(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	_, ok := s.MessageByID("tg:1", "nope")
@@ -62,7 +64,7 @@ func TestMessageByID_Missing(t *testing.T) {
 }
 
 func TestMessageByID_EmptyID(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	_, ok := s.MessageByID("tg:1", "")
@@ -75,7 +77,7 @@ func TestMessageByID_EmptyID(t *testing.T) {
 }
 
 func TestMarkMessagesObserved_AndObservedSince(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -110,7 +112,7 @@ func TestMarkMessagesObserved_AndObservedSince(t *testing.T) {
 }
 
 func TestMarkMessagesObserved_Empty(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	if err := MarkMessagesObserved(context.Background(), s, "atlas", nil); err != nil {
@@ -119,7 +121,7 @@ func TestMarkMessagesObserved_Empty(t *testing.T) {
 }
 
 func TestObservedSince_WithCursor(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	ctx := context.Background()
@@ -154,7 +156,7 @@ func TestObservedSince_WithCursor(t *testing.T) {
 }
 
 func TestObservedSince_ZeroLimitsReturnNil(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	ctx := context.Background()
@@ -175,7 +177,7 @@ func TestObservedSince_ZeroLimitsReturnNil(t *testing.T) {
 }
 
 func TestMessagesBefore_OrderAscending(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -200,7 +202,7 @@ func TestMessagesBefore_OrderAscending(t *testing.T) {
 }
 
 func TestMessagesBefore_BeforeCutsOff(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -223,7 +225,7 @@ func TestMessagesBefore_BeforeCutsOff(t *testing.T) {
 }
 
 func TestTopics_GroupByTopic(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -255,7 +257,7 @@ func TestTopics_GroupByTopic(t *testing.T) {
 }
 
 func TestTopicPreviewUsesOpeningMessage(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	for i, body := range []string{"Zebra question", "Alpha answer"} {
 		if err := s.PutMessage(core.Message{ID: body, ChatJID: "web:main", Topic: "t",
 			Content: body, Timestamp: time.Unix(int64(100+i), 0)}); err != nil {
@@ -269,7 +271,7 @@ func TestTopicPreviewUsesOpeningMessage(t *testing.T) {
 }
 
 func TestMessagesSinceTopic(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -294,7 +296,7 @@ func TestMessagesSinceTopic(t *testing.T) {
 }
 
 func TestRoutedToByMessageID(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	now := time.Now()
@@ -312,7 +314,7 @@ func TestRoutedToByMessageID(t *testing.T) {
 }
 
 func TestSetLastReply_EmptyReplyIDPreservesExisting(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	if err := s.SetLastReply("jid1", "", "rid-1", "folderA"); err != nil {
@@ -327,7 +329,7 @@ func TestSetLastReply_EmptyReplyIDPreservesExisting(t *testing.T) {
 }
 
 func TestMarkMessagesErrored(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	ctx := context.Background()
@@ -356,7 +358,7 @@ func TestMarkMessagesErrored(t *testing.T) {
 }
 
 func TestMarkMessagesErrored_EmptyList(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 
 	if err := s.MarkMessagesErrored(context.Background(), nil); err != nil {

@@ -16,7 +16,7 @@ import (
 	"github.com/kronael/arizuko/chanreg"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
@@ -61,10 +61,10 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	srv := NewServer(db, nil, dl, nil, 0, "")
 	ctx := context.Background()
 	row := core.Message{ID: "status-title", ChatJID: jid, Topic: "root-1", TurnID: "t1", RoutedTo: "demo", Timestamp: time.Now(), BotMsg: true, FromMe: true, Verb: "status"}
-	if err := store.QueueStatus(ctx, db.Store, row, "working", "progress"); err != nil {
+	if err := feeds.QueueStatus(ctx, db.Store, row, "working", "progress"); err != nil {
 		t.Fatal(err)
 	}
-	status, ok, err := store.PendingDelivery(ctx, db.Store, row)
+	status, ok, err := feeds.PendingDelivery(ctx, db.Store, row)
 	if err != nil || !ok {
 		t.Fatalf("status not queued: %v %v", ok, err)
 	}
@@ -95,12 +95,12 @@ func TestThreadTitleRefusalStatusAndRetry(t *testing.T) {
 	if _, message := callToolOverSock(t, sock, "reply", args); !strings.Contains(message, "do not send it again") {
 		t.Fatalf("transient failure not queued: %q", message)
 	}
-	pending, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
+	pending, err := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 100)
 	if err != nil || len(pending) != 1 || pending[0].Title != args["title"] || pending[0].Topic != "root-1" {
 		t.Fatalf("pending title and placement: %+v %v", pending, err)
 	}
 	loop.retryOutbound(time.Now().Add(time.Hour), pending[0])
-	if pending, err := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(2*time.Hour), 100); err != nil || len(pending) != 0 {
+	if pending, err := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(2*time.Hour), 100); err != nil || len(pending) != 0 {
 		t.Fatalf("retry did not finish: %+v %v", pending, err)
 	}
 	mu.Lock()

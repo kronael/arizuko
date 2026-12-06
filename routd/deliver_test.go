@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 // fakeAdapter is a minimal platform adapter: it records /send hits and returns
@@ -366,7 +367,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 	if status != core.MessageStatusFailed {
 		t.Fatalf("refused outbound row status=%q, want failed", status)
 	}
-	if rows, _ := store.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 10); len(rows) != 0 {
+	if rows, _ := feeds.PendingOutbound(context.Background(), db.Store, time.Now().Add(time.Hour), 10); len(rows) != 0 {
 		t.Fatalf("dead-lettered outbound row is in the retry feed: %+v", rows)
 	}
 	rec = doJSON(t, h, "POST", "/v1/outbound", "", apiv1.OutboundRequest{JID: "atlas", Text: "no channel"})
@@ -377,7 +378,7 @@ func TestOutboundAppendsMessagesRow(t *testing.T) {
 	if statusOf(t, db, bare.ID) != core.MessageStatusFailed {
 		t.Fatal("bare folder must retain failed evidence")
 	}
-	dead, err := store.DeadLetters(t.Context(), db.Store, "", 10)
+	dead, err := feeds.DeadLetters(t.Context(), db.Store, "", 10)
 	if err != nil || len(dead) != 2 {
 		t.Fatalf("dead letters=%+v err=%v", dead, err)
 	}

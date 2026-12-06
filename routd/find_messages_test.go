@@ -13,7 +13,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 func searched(t *testing.T, d *DB, query, scope, sender, since string, limit int) []apiv1.FoundMessage {
@@ -46,9 +46,9 @@ func TestOutboundMessagesAreSearchableAtStoredTimestamp(t *testing.T) {
 				Timestamp: now.Add(-time.Hour), BotMsg: true}
 			var err error
 			if failure {
-				_, err = store.PutOutboundFailure(context.Background(), db.Store, msg, retry.Failure{Kind: "transient"})
+				_, err = feeds.PutOutboundFailure(context.Background(), db.Store, msg, retry.Failure{Kind: "transient"})
 			} else {
-				err = store.PutOutbound(context.Background(), db.Store, msg, core.MessageStatusSent)
+				err = feeds.PutOutbound(context.Background(), db.Store, msg, core.MessageStatusSent)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -149,7 +149,7 @@ func TestObservingPutsTheMessageInTheFolderScope(t *testing.T) {
 	if hits := searched(t, db, "budget", "", "", "", 10); len(hits) != 0 {
 		t.Fatalf("an unrouted message answered the scope of every folder: %+v", hits)
 	}
-	if err := store.MarkMessagesObserved(context.Background(), db.Store, "atlas/eng", []core.Message{m}); err != nil {
+	if err := feeds.MarkMessagesObserved(context.Background(), db.Store, "atlas/eng", []core.Message{m}); err != nil {
 		t.Fatal(err)
 	}
 	if hits := searched(t, db, "budget", "atlas", "", "", 10); len(hits) != 1 {

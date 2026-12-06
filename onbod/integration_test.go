@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/onboarding"
 )
 
@@ -91,7 +92,7 @@ func TestOnboardingFlow(t *testing.T) {
 
 	promptUnprompted(inst.X, inst.Ob, cfg, awaitingRows(t, inst.Ob))
 
-	queued, err := store.PendingOutbound(t.Context(), inst.X, time.Now().Add(time.Second), 10)
+	queued, err := feeds.PendingOutbound(t.Context(), inst.X, time.Now().Add(time.Second), 10)
 	if err != nil || len(queued) != 1 || queued[0].ChatJID != jid {
 		t.Fatalf("queued greeting: %v %v", queued, err)
 	}

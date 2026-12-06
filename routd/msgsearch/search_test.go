@@ -10,13 +10,14 @@ import (
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 )
 
 var at = time.Date(2026, 9, 13, 8, 0, 0, 0, time.UTC)
 
-func row(id, chat, sender, content string, minute int) store.ScannedMessage {
+func row(id, chat, sender, content string, minute int) feeds.ScannedMessage {
 	ts := at.Add(time.Duration(minute) * time.Minute)
-	return store.ScannedMessage{
+	return feeds.ScannedMessage{
 		ChatJID:   chat,
 		Sort:      store.MsgStamp(core.TS(ts), id),
 		Timestamp: ts,
@@ -28,13 +29,13 @@ func row(id, chat, sender, content string, minute int) store.ScannedMessage {
 // scope is a Pages over rows a test wrote, newest first, as the store's scans
 // answer them: size rows a page, and a page never ends inside an instant.
 type scope struct {
-	rows  []store.ScannedMessage
+	rows  []feeds.ScannedMessage
 	size  int
 	pages int
 	read  int
 }
 
-func newScope(size int, before string, rows ...store.ScannedMessage) *scope {
+func newScope(size int, before string, rows ...feeds.ScannedMessage) *scope {
 	s := &scope{size: size}
 	bound, _ := time.Parse(time.RFC3339Nano, before)
 	for i := len(rows) - 1; i >= 0; i-- {
@@ -45,7 +46,7 @@ func newScope(size int, before string, rows ...store.ScannedMessage) *scope {
 	return s
 }
 
-func (s *scope) Next(context.Context) ([]store.ScannedMessage, error) {
+func (s *scope) Next(context.Context) ([]feeds.ScannedMessage, error) {
 	if len(s.rows) == 0 {
 		return nil, nil
 	}
@@ -115,7 +116,7 @@ func TestTheTokeniserFoldsCaseAndDiacritics(t *testing.T) {
 // The grammar is terms, "phrases" and `-`. A malformed query is refused: an
 // empty answer would be read as "no message says that".
 func TestTheQueryGrammar(t *testing.T) {
-	rows := []store.ScannedMessage{
+	rows := []feeds.ScannedMessage{
 		row("a", "tg:a", "u", "budget meeting tomorrow", 0),
 		row("b", "tg:b", "u", "plan for next quarter", 1),
 		row("c", "tg:c", "u", "budget review with finance", 2),
@@ -207,7 +208,7 @@ func TestAHitCarriesItsMessage(t *testing.T) {
 // sender is exact. since is an inclusive lower bound that ends the search: a
 // scan that reached it read everything the caller asked about.
 func TestSenderAndSinceNarrow(t *testing.T) {
-	rows := []store.ScannedMessage{
+	rows := []feeds.ScannedMessage{
 		row("a", "tg:a", "alice", "budget one", 0),
 		row("b", "tg:b", "bob", "budget two", 1),
 		row("c", "tg:c", "alice", "budget three", 2),
@@ -230,7 +231,7 @@ func TestSenderAndSinceNarrow(t *testing.T) {
 // A search that stops at limit says so, and the same search continued from
 // searched_to returns each remaining hit one time.
 func TestTheLimitStopsAndTheContinuationReadsEachMessageOnce(t *testing.T) {
-	var rows []store.ScannedMessage
+	var rows []feeds.ScannedMessage
 	for i := range 10 {
 		rows = append(rows, row(fmt.Sprint(i), fmt.Sprintf("tg:%d", i), "u", "needle", i))
 	}
@@ -261,7 +262,7 @@ func TestTheLimitStopsAndTheContinuationReadsEachMessageOnce(t *testing.T) {
 // `before` is an instant, so a search that stopped between two messages of one
 // instant would lose the second. It stops only between two instants.
 func TestMessagesOfOneInstantStayTogether(t *testing.T) {
-	rows := []store.ScannedMessage{
+	rows := []feeds.ScannedMessage{
 		row("a", "tg:a", "u", "needle", 0),
 		row("b1", "tg:b1", "u", "needle", 1),
 		row("b2", "tg:b2", "u", "needle", 1),
@@ -284,7 +285,7 @@ func TestMessagesOfOneInstantStayTogether(t *testing.T) {
 // One call reads Budget rows and no more. It answers complete=false with the
 // instant it reached, so "no hits" is never a claim about rows it did not read.
 func TestTheBudgetEndsASearchThatIsNotComplete(t *testing.T) {
-	rows := make([]store.ScannedMessage, 0, Budget+2500)
+	rows := make([]feeds.ScannedMessage, 0, Budget+2500)
 	for i := range Budget + 2500 {
 		rows = append(rows, row(fmt.Sprint(i), "tg:big", "u", "filler", i))
 	}
@@ -312,7 +313,7 @@ func TestTheBudgetEndsASearchThatIsNotComplete(t *testing.T) {
 
 // The default and the ceiling are the two the MCP tool advertises.
 func TestTheLimit(t *testing.T) {
-	var rows []store.ScannedMessage
+	var rows []feeds.ScannedMessage
 	for i := range MaxLimit + 50 {
 		rows = append(rows, row(fmt.Sprint(i), "tg:1", "u", "needle", i))
 	}
