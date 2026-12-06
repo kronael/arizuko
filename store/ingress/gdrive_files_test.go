@@ -1,7 +1,8 @@
-package store
+package ingress
 
 import (
 	"errors"
+	"github.com/kronael/arizuko/store/storetest"
 	"strings"
 	"testing"
 )
@@ -89,7 +90,7 @@ func TestGDriveFileRoutes_NoSenderPredicate(t *testing.T) {
 }
 
 func TestGDriveFile_AddListRemove(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "eng")
 	seedFolder(t, s, "eng/docs")
@@ -147,7 +148,7 @@ func TestGDriveFile_AddListRemove(t *testing.T) {
 }
 
 func TestGDriveFile_RevokeKeepsAnotherFilesRoutes(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "eng")
 	for _, id := range []string{"fileA", "fileB"} {
@@ -168,7 +169,7 @@ func TestGDriveFile_RevokeKeepsAnotherFilesRoutes(t *testing.T) {
 }
 
 func TestGDriveFile_AddRefusesWhatCannotRender(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "eng")
 	for _, f := range []GDriveFile{

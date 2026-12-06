@@ -12,7 +12,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func fixture(t *testing.T, name string) []byte {
@@ -66,7 +66,7 @@ func TestMapEvent_Fixtures(t *testing.T) {
 			time.Date(2026, 9, 5, 10, 7, 15, 0, time.UTC).Unix()},
 	}
 	for _, c := range cases {
-		msg := mapFixture(t, store.GitHubSourceApp, "arizuko-krons", c.event, c.file)
+		msg := mapFixture(t, ingress.GitHubSourceApp, "arizuko-krons", c.event, c.file)
 		if msg.ChatJID != c.jid || msg.Verb != c.verb || msg.Topic != c.topic || msg.ID != c.id ||
 			msg.Sender != c.sender || msg.ReplyTo != c.replyTo || msg.Timestamp != c.ts {
 			t.Errorf("%s: got jid=%q verb=%q topic=%q id=%q sender=%q reply_to=%q ts=%d\n want jid=%q verb=%q topic=%q id=%q sender=%q reply_to=%q ts=%d",
@@ -88,13 +88,13 @@ func TestMapEvent_Fixtures(t *testing.T) {
 // One App secret, two repos: two JIDs, two topics, and the route table tells
 // them apart without any per-repo registration (gitd/README.md).
 func TestMapEvent_TwoReposOneSecret(t *testing.T) {
-	a := mapFixture(t, store.GitHubSourceApp, "arizuko-krons", "issue_comment", "issue_comment_created")
-	b := mapFixture(t, store.GitHubSourceApp, "arizuko-krons", "issue_comment", "issue_comment_created_crackbox")
+	a := mapFixture(t, ingress.GitHubSourceApp, "arizuko-krons", "issue_comment", "issue_comment_created")
+	b := mapFixture(t, ingress.GitHubSourceApp, "arizuko-krons", "issue_comment", "issue_comment_created_crackbox")
 	if a.ChatJID == b.ChatJID || a.ChatJID != "github:kronael/arizuko/pr/12" || b.ChatJID != "github:kronael/crackbox/issue/7" {
 		t.Fatalf("jids: %q vs %q", a.ChatJID, b.ChatJID)
 	}
 	a.Verb, b.Verb = "mention", "mention"
-	routes, err := store.GitHubSourceRoutes("app/arizuko-krons", "eng")
+	routes, err := ingress.GitHubSourceRoutes("app/arizuko-krons", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestMapEvent_TwoReposOneSecret(t *testing.T) {
 	if got := resolve(routes, b); got.Folder != "eng" || got.Mode != "" {
 		t.Errorf("crackbox comment resolved to %+v", got)
 	}
-	narrower, err := store.GitHubSourceRoutes("repo/kronael/crackbox", "ops")
+	narrower, err := ingress.GitHubSourceRoutes("repo/kronael/crackbox", "ops")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestMapEvent_PRCommentRequiresMentionDespiteAssignees(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			msg, drop, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d", raw, fixedNow, c.login)
+			msg, drop, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d", raw, fixedNow, c.login)
 			if err != nil || drop != "" {
 				t.Fatalf("err=%v drop=%q", err, drop)
 			}
@@ -145,27 +145,27 @@ func TestMapEvent_PRCommentRequiresMentionDespiteAssignees(t *testing.T) {
 // Observe vs trigger is the route's decision: the same registration observes
 // a push and triggers on a comment (gitd/README.md).
 func TestMapEvent_ObserveVersusTrigger(t *testing.T) {
-	routes, err := store.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
+	routes, err := ingress.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}
-	push := mapFixture(t, store.GitHubSourceRepo, "kronael/arizuko", "push", "push")
+	push := mapFixture(t, ingress.GitHubSourceRepo, "kronael/arizuko", "push", "push")
 	if got := resolve(routes, push); got.Folder != "eng" || got.Mode != "observe" {
 		t.Errorf("push resolved to %+v, want eng?observe", got)
 	}
-	merged := mapFixture(t, store.GitHubSourceRepo, "kronael/arizuko", "pull_request", "pull_request_merged")
+	merged := mapFixture(t, ingress.GitHubSourceRepo, "kronael/arizuko", "pull_request", "pull_request_merged")
 	if got := resolve(routes, merged); got.Folder != "eng" || got.Mode != "observe" {
 		t.Errorf("merge resolved to %+v, want eng?observe", got)
 	}
-	opened := mapFixture(t, store.GitHubSourceRepo, "kronael/arizuko", "pull_request", "pull_request_opened")
+	opened := mapFixture(t, ingress.GitHubSourceRepo, "kronael/arizuko", "pull_request", "pull_request_opened")
 	if got := resolve(routes, opened); got.Folder != "eng" || got.Mode != "observe" {
 		t.Errorf("unassigned PR opened resolved to %+v, want eng?observe", got)
 	}
-	comment := mapFixture(t, store.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "issue_comment_created")
+	comment := mapFixture(t, ingress.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "issue_comment_created")
 	if got := resolve(routes, comment); got.Folder != "eng" || got.Mode != "observe" {
 		t.Errorf("comment on an unassigned PR resolved to %+v, want eng?observe", got)
 	}
-	assignedComment, drop, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d",
+	assignedComment, drop, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d",
 		fixture(t, "issue_comment_created_assigned"), fixedNow, botLogin)
 	if err != nil || drop != "" {
 		t.Fatalf("err=%v drop=%q", err, drop)
@@ -173,7 +173,7 @@ func TestMapEvent_ObserveVersusTrigger(t *testing.T) {
 	if got := resolve(routes, assignedComment); got.Folder != "eng" || got.Mode != "observe" {
 		t.Errorf("comment on a PR assigned to the bot resolved to %+v, want eng observe", got)
 	}
-	assignedOpened, _, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", "pull_request", "d",
+	assignedOpened, _, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", "pull_request", "d",
 		body(`"action":"opened",`+assigned("hello", botLogin)), fixedNow, botLogin)
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestMapEvent_ObserveVersusTrigger(t *testing.T) {
 	if got := resolve(routes, assignedOpened); got.Folder != "eng" || got.Mode != "observe" {
 		t.Errorf("PR opened assigned to the bot resolved to %+v, want eng?observe", got)
 	}
-	named, _, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d",
+	named, _, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d",
 		body(`"action":"created","issue":{"number":9,"title":"t","pull_request":{}},"comment":{"id":1,"body":"@arizuko-bot look"}`), fixedNow, botLogin)
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestMapEvent_ObserveVersusTrigger(t *testing.T) {
 	if got := resolve(routes, named); got.Folder != "eng" || got.Mode != "" {
 		t.Errorf("comment naming the bot resolved to %+v, want eng trigger", got)
 	}
-	ping := mapFixture(t, store.GitHubSourceRepo, "kronael/arizuko", "ping", "ping")
+	ping := mapFixture(t, ingress.GitHubSourceRepo, "kronael/arizuko", "ping", "ping")
 	if got := resolve(routes, ping); got.Folder != "eng" || got.Mode != "observe" {
 		t.Errorf("ping resolved to %+v, want eng?observe", got)
 	}
@@ -203,33 +203,33 @@ func resolve(routes []core.Route, msg chanlib.InboundMsg) core.RouteTarget {
 
 func TestMapEvent_SourceContainment(t *testing.T) {
 	arizuko := fixture(t, "issue_comment_created")
-	if _, _, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d", arizuko, fixedNow, ""); err != nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", "issue_comment", "d", arizuko, fixedNow, ""); err != nil {
 		t.Errorf("own repo rejected: %v", err)
 	}
-	if _, _, err := mapEvent(store.GitHubSourceRepo, "Kronael/Arizuko", "issue_comment", "d", arizuko, fixedNow, ""); err != nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceRepo, "Kronael/Arizuko", "issue_comment", "d", arizuko, fixedNow, ""); err != nil {
 		t.Errorf("case-insensitive repo rejected: %v", err)
 	}
-	if _, _, err := mapEvent(store.GitHubSourceRepo, "kronael/crackbox", "issue_comment", "d", arizuko, fixedNow, ""); !errors.Is(err, errSourceMismatch) {
+	if _, _, err := mapEvent(ingress.GitHubSourceRepo, "kronael/crackbox", "issue_comment", "d", arizuko, fixedNow, ""); !errors.Is(err, errSourceMismatch) {
 		t.Errorf("other repo err = %v, want mismatch", err)
 	}
-	if _, _, err := mapEvent(store.GitHubSourceOrg, "kronael", "issue_comment", "d", arizuko, fixedNow, ""); err != nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceOrg, "kronael", "issue_comment", "d", arizuko, fixedNow, ""); err != nil {
 		t.Errorf("own org rejected: %v", err)
 	}
-	if _, _, err := mapEvent(store.GitHubSourceOrg, "rhias", "issue_comment", "d", arizuko, fixedNow, ""); !errors.Is(err, errSourceMismatch) {
+	if _, _, err := mapEvent(ingress.GitHubSourceOrg, "rhias", "issue_comment", "d", arizuko, fixedNow, ""); !errors.Is(err, errSourceMismatch) {
 		t.Errorf("other org err = %v, want mismatch", err)
 	}
-	if _, _, err := mapEvent(store.GitHubSourceApp, "x", "ping", "d", fixture(t, "ping"), fixedNow, ""); err != nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceApp, "x", "ping", "d", fixture(t, "ping"), fixedNow, ""); err != nil {
 		t.Errorf("app ping (sent before any installation) rejected: %v", err)
 	}
 	noInstall := []byte(`{"action":"opened","sender":{"login":"a","type":"User"},"issue":{"number":1,"title":"t"},
 		"repository":{"name":"r","full_name":"a/r","owner":{"login":"a"}}}`)
-	if _, _, err := mapEvent(store.GitHubSourceApp, "x", "issues", "d", noInstall, fixedNow, ""); err == nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceApp, "x", "issues", "d", noInstall, fixedNow, ""); err == nil {
 		t.Error("app source accepted a delivery without an installation")
 	}
-	if _, _, err := mapEvent(store.GitHubSourceApp, "x", "issue_comment", "d", []byte(`{"sender":`), fixedNow, ""); err == nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", []byte(`{"sender":`), fixedNow, ""); err == nil {
 		t.Error("invalid json accepted")
 	}
-	if _, _, err := mapEvent(store.GitHubSourceApp, "x", "issues", "d", []byte(`{"action":"opened","sender":{"login":"a"},"installation":{"id":1}}`), fixedNow, ""); err == nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceApp, "x", "issues", "d", []byte(`{"action":"opened","sender":{"login":"a"},"installation":{"id":1}}`), fixedNow, ""); err == nil {
 		t.Error("issues event without issue accepted")
 	}
 }
@@ -237,7 +237,7 @@ func TestMapEvent_SourceContainment(t *testing.T) {
 func TestMapEvent_AppInstallationID(t *testing.T) {
 	for _, id := range []string{"0", "-1"} {
 		body := []byte(`{"installation":{"id":` + id + `},"sender":{"login":"a","type":"User"}}`)
-		if _, _, err := mapEvent(store.GitHubSourceApp, "x", "release", "d", body, fixedNow, ""); err == nil {
+		if _, _, err := mapEvent(ingress.GitHubSourceApp, "x", "release", "d", body, fixedNow, ""); err == nil {
 			t.Errorf("installation id %s accepted", id)
 		}
 	}
@@ -259,7 +259,7 @@ func TestMapEvent_DefaultBranchPushIsMerge(t *testing.T) {
 				"sender":{"login":"rhias","type":"User"},"installation":{"id":1},
 				"repository":{"name":"arizuko","full_name":"kronael/arizuko","owner":{"login":"kronael"}` +
 				c.repoExtra + `}}`)
-			msg, drop, err := mapEvent(store.GitHubSourceApp, "x", "push", "d", body, fixedNow, botLogin)
+			msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "push", "d", body, fixedNow, botLogin)
 			if err != nil || drop != "" {
 				t.Fatalf("err=%v drop=%q", err, drop)
 			}
@@ -274,7 +274,7 @@ func TestMapEvent_DefaultBranchPushIsMerge(t *testing.T) {
 }
 
 func TestMapEvent_DropsBots(t *testing.T) {
-	_, drop, err := mapEvent(store.GitHubSourceApp, "x", "issue_comment", "d", fixture(t, "issue_comment_bot"), fixedNow, "")
+	_, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", fixture(t, "issue_comment_bot"), fixedNow, "")
 	if err != nil || drop != "bot" {
 		t.Fatalf("drop=%q err=%v", drop, err)
 	}
@@ -283,16 +283,16 @@ func TestMapEvent_DropsBots(t *testing.T) {
 func TestMapEvent_UnknownEventLandsOnRepo(t *testing.T) {
 	body := []byte(`{"action":"created","sender":{"login":"kronael","type":"User"},"installation":{"id":1},
 		"repository":{"name":"arizuko","full_name":"kronael/arizuko","owner":{"login":"kronael"}}}`)
-	msg, _, err := mapEvent(store.GitHubSourceApp, "x", "release", "d1", body, fixedNow, "")
+	msg, _, err := mapEvent(ingress.GitHubSourceApp, "x", "release", "d1", body, fixedNow, "")
 	if err != nil || msg.ChatJID != "github:kronael/arizuko" || msg.Verb != "release" || msg.Content != "[github kind=release id=gh-dd1]\n\nkronael release created" || msg.ID != "gh-dd1" {
 		t.Fatalf("release: %+v err=%v", msg, err)
 	}
 	orgOnly := []byte(`{"action":"member_added","sender":{"login":"kronael","type":"User"},"installation":{"id":1},"organization":{"login":"kronael-org"}}`)
-	msg, _, err = mapEvent(store.GitHubSourceApp, "x", "organization", "d2", orgOnly, fixedNow, "")
+	msg, _, err = mapEvent(ingress.GitHubSourceApp, "x", "organization", "d2", orgOnly, fixedNow, "")
 	if err != nil || msg.ChatJID != "github:kronael-org" || msg.Topic != "" {
 		t.Fatalf("organization: %+v err=%v", msg, err)
 	}
-	if _, _, err := mapEvent(store.GitHubSourceApp, "x", "organization", "", orgOnly, fixedNow, ""); err != nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceApp, "x", "organization", "", orgOnly, fixedNow, ""); err != nil {
 		t.Fatalf("missing delivery id: %v", err)
 	}
 }
@@ -305,14 +305,14 @@ func TestMapEvent_AppAcceptsRepoWhenFlagged(t *testing.T) {
 		"issue":{"number":7,"title":"t"},"comment":{"body":"hello"},
 		"repository":{"name":"r","full_name":"a/r","owner":{"login":"a"}}}`)
 
-	if _, _, err := mapEvent(store.GitHubSourceApp, "x", "issue_comment", "d", noInstall, fixedNow, ""); err == nil {
+	if _, _, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", noInstall, fixedNow, ""); err == nil {
 		t.Fatal("app source accepted a delivery without an installation while the flag is off")
 	}
 
 	appAcceptsRepo = true
 	t.Cleanup(func() { appAcceptsRepo = false })
 
-	msg, drop, err := mapEvent(store.GitHubSourceApp, "x", "issue_comment", "d", noInstall, fixedNow, "")
+	msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", noInstall, fixedNow, "")
 	if err != nil || drop != "" {
 		t.Fatalf("flagged delivery refused: drop=%q err=%v", drop, err)
 	}
@@ -481,7 +481,7 @@ func TestMapEvent_VerbIsWhatTheEventIs(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			msg, drop, err := mapEvent(store.GitHubSourceApp, "x", c.event, "d", body(c.payload), fixedNow, botLogin)
+			msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", c.event, "d", body(c.payload), fixedNow, botLogin)
 			if err != nil || drop != "" {
 				t.Fatalf("err=%v drop=%q", err, drop)
 			}
@@ -519,7 +519,7 @@ func TestMapEvent_BotAuthoredConversation(t *testing.T) {
 			t.Run(event.name+"/"+c.name, func(t *testing.T) {
 				raw := body(fmt.Sprintf(event.payload, c.author))
 				raw = []byte(strings.Replace(string(raw), `"login":"rhias","type":"User"`, fmt.Sprintf(`"login":%q,"type":%q`, c.sender, c.senderType), 1))
-				msg, drop, err := mapEvent(store.GitHubSourceApp, "x", event.event, "d", raw, fixedNow, c.login)
+				msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", event.event, "d", raw, fixedNow, c.login)
 				if err != nil || drop != c.drop {
 					t.Fatalf("err=%v drop=%q, want drop=%q", err, drop, c.drop)
 				}
@@ -563,7 +563,7 @@ func TestMapEvent_BotAuthoredConversationActions(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			msg, drop, err := mapEvent(store.GitHubSourceApp, "x", c.event, "d", body(c.payload), fixedNow, botLogin)
+			msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", c.event, "d", body(c.payload), fixedNow, botLogin)
 			if err != nil || drop != "" || msg.Verb != c.verb {
 				t.Errorf("verb=%q drop=%q err=%v, want verb=%q", msg.Verb, drop, err, c.verb)
 			}
@@ -574,7 +574,7 @@ func TestMapEvent_BotAuthoredConversationActions(t *testing.T) {
 			t.Run(state+"/"+sender.login, func(t *testing.T) {
 				raw := body(`"action":"submitted",` + pr + `,"review":{"state":"` + state + `","body":"please fix"}`)
 				raw = []byte(strings.Replace(string(raw), `"login":"rhias","type":"User"`, fmt.Sprintf(`"login":%q,"type":%q`, sender.login, sender.kind), 1))
-				msg, drop, err := mapEvent(store.GitHubSourceApp, "x", "pull_request_review", "d", raw, fixedNow, botLogin)
+				msg, drop, err := mapEvent(ingress.GitHubSourceApp, "x", "pull_request_review", "d", raw, fixedNow, botLogin)
 				if err != nil || drop != "" || msg.Verb != "pull_request_review" {
 					t.Errorf("verb=%q drop=%q err=%v, want pull_request_review", msg.Verb, drop, err)
 				}
@@ -590,7 +590,7 @@ func TestMapEvent_NoLoginNoMention(t *testing.T) {
 		"pull_request":  `"action":"review_requested","requested_reviewer":{"login":""},` + strings.Replace(prFields, "%s", "@ cc", 1),
 		"issue_comment": `"action":"created","issue":{"number":9,"title":"t"},"comment":{"id":1,"body":"@ hi"}`,
 	} {
-		msg, _, err := mapEvent(store.GitHubSourceApp, "x", event, "d", body(payload), fixedNow, "")
+		msg, _, err := mapEvent(ingress.GitHubSourceApp, "x", event, "d", body(payload), fixedNow, "")
 		if err != nil || msg.Verb == "mention" {
 			t.Errorf("%s: verb=%q err=%v", event, msg.Verb, err)
 		}
@@ -602,7 +602,7 @@ func TestMapEvent_NoLoginNoMention(t *testing.T) {
 func TestMapEvent_NoLoginAssignedIsMessage(t *testing.T) {
 	for _, login := range []string{"arizuko-bot", ""} {
 		payload := `"action":"created",` + issueAssigned(login) + `,"comment":{"id":1,"body":"hello"}`
-		msg, _, err := mapEvent(store.GitHubSourceApp, "x", "issue_comment", "d", body(payload), fixedNow, "")
+		msg, _, err := mapEvent(ingress.GitHubSourceApp, "x", "issue_comment", "d", body(payload), fixedNow, "")
 		if err != nil || msg.Verb != "message" {
 			t.Errorf("assignee %q: verb=%q err=%v, want message", login, msg.Verb, err)
 		}
@@ -612,13 +612,13 @@ func TestMapEvent_NoLoginAssignedIsMessage(t *testing.T) {
 // A mention reaches the folder through the rows `add` seeds, and the ambient
 // events beside it still observe.
 func TestMapEvent_MentionTriggersAmbientObserves(t *testing.T) {
-	routes, err := store.GitHubSourceRoutes("app/x", "eng")
+	routes, err := ingress.GitHubSourceRoutes("app/x", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for action, want := range map[string]string{"review_requested": "", "synchronize": "observe"} {
 		payload := `"action":"` + action + `","requested_reviewer":{"login":"arizuko-bot"},` + strings.Replace(prFields, "%s", "", 1)
-		msg, _, err := mapEvent(store.GitHubSourceApp, "x", "pull_request", "d", body(payload), fixedNow, botLogin)
+		msg, _, err := mapEvent(ingress.GitHubSourceApp, "x", "pull_request", "d", body(payload), fixedNow, botLogin)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -639,7 +639,7 @@ func TestMapEvent_ReviewCommentReplyToOnlyWhenCreated(t *testing.T) {
 		{"deleted", ""},
 	} {
 		body := []byte(strings.Replace(string(created), `"action": "created"`, `"action": "`+c.action+`"`, 1))
-		msg, drop, err := mapEvent(store.GitHubSourceApp, "arizuko-krons", "pull_request_review_comment", "d-"+c.action, body, fixedNow, "")
+		msg, drop, err := mapEvent(ingress.GitHubSourceApp, "arizuko-krons", "pull_request_review_comment", "d-"+c.action, body, fixedNow, "")
 		if err != nil || drop != "" {
 			t.Fatalf("%s: err=%v drop=%q", c.action, err, drop)
 		}
@@ -681,7 +681,7 @@ func TestMapEvent_LocationHeader(t *testing.T) {
 			"[github kind=issues id=gh-dd-issues_opened url=" + repoURL + "/issues/3]\n\n" +
 				"opened issue #3: gitd: GitHub events as messages\n\nA repo's events should reach the agent as ordinary messages."},
 	} {
-		msg := mapFixture(t, store.GitHubSourceApp, "arizuko-krons", c.event, c.file)
+		msg := mapFixture(t, ingress.GitHubSourceApp, "arizuko-krons", c.event, c.file)
 		if msg.Content != c.want {
 			t.Errorf("%s: content\n got %q\nwant %q", c.file, msg.Content, c.want)
 		}
@@ -702,7 +702,7 @@ func TestMapEvent_LocationHeaderHunk(t *testing.T) {
 	raw := fixture(t, "pull_request_review_comment_suggestion")
 	body := strings.Replace(string(raw), `"diff_hunk": "@@ -1,4 +1,12 @@\n+func verifySignature(secret, header string, body []byte) error {\n+\tmac := hmac.New(sha256.New, []byte(secret))\n+\tmac.Write(body)\n+\treturn compare(mac.Sum(nil), header)"`,
 		`"diff_hunk": "`+strings.Join(lines, `\n`)+`"`, 1)
-	msg, _, err := mapEvent(store.GitHubSourceApp, "arizuko-krons", "pull_request_review_comment", "d", []byte(body), fixedNow, "")
+	msg, _, err := mapEvent(ingress.GitHubSourceApp, "arizuko-krons", "pull_request_review_comment", "d", []byte(body), fixedNow, "")
 	if err != nil {
 		t.Fatal(err)
 	}

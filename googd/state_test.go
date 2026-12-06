@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/googd/googstore"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 type pollCounter struct {
@@ -110,7 +111,7 @@ func TestPollUnbindPreservesCursorAndRebindWakes(t *testing.T) {
 	db.put("file", map[string]string{"cursor": "2026-01-02T00:00:00Z"})
 	now := time.Now()
 	p.sweep(t.Context(), now)
-	if ok, err := store.RemoveGDriveFile(p.bindings, "file", "world"); err != nil || !ok {
+	if ok, err := ingress.RemoveGDriveFile(p.bindings, "file", "world"); err != nil || !ok {
 		t.Fatalf("unbind %v %v", ok, err)
 	}
 	p.sweep(t.Context(), now)
@@ -120,7 +121,7 @@ func TestPollUnbindPreservesCursorAndRebindWakes(t *testing.T) {
 	if work, err := googstore.Due(t.Context(), p.db, p.name, now.Add(time.Hour)); err != nil || len(work) != 0 {
 		t.Fatalf("unbound work %v %v", work, err)
 	}
-	if err := store.AddGDriveFile(p.bindings, store.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+	if err := ingress.AddGDriveFile(p.bindings, ingress.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 		t.Fatal(err)
 	}
 	p.sweep(t.Context(), now)
@@ -162,11 +163,11 @@ func TestPollChecksHydratedStateAndBinding(t *testing.T) {
 				case "inactive":
 					updatePoll(t, p, "file", map[string]string{"active": "0"})
 				default:
-					if ok, err := store.RemoveGDriveFile(p.bindings, "file", "world"); err != nil || !ok {
+					if ok, err := ingress.RemoveGDriveFile(p.bindings, "file", "world"); err != nil || !ok {
 						t.Fatalf("remove %v %v", ok, err)
 					}
 					if change == "replaced" {
-						if err := store.AddGDriveFile(p.bindings, store.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+						if err := ingress.AddGDriveFile(p.bindings, ingress.GDriveFile{FileID: "file", OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 							t.Fatal(err)
 						}
 					}

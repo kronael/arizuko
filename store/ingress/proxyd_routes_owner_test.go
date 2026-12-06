@@ -1,6 +1,9 @@
-package store
+package ingress
 
-import "testing"
+import (
+	"github.com/kronael/arizuko/store"
+	"testing"
+)
 
 // BUGS L46: a package's route needed a THIRD owner value. `arizuko` would let it
 // pass as core-shipped; `operator` would opt it out of every later generate, so
@@ -9,7 +12,7 @@ import "testing"
 // generate re-derives it from the package's own manifest fragment, exactly as it
 // re-derives a core route from the release table.
 func TestSyncProxydRoutesRewritesPackageRoutesAndKeepsTheOwner(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +46,7 @@ func TestSyncProxydRoutesRewritesPackageRoutesAndKeepsTheOwner(t *testing.T) {
 // The operator side of the split is unchanged: taking a package's path over
 // still hands it off for good.
 func TestSyncProxydRoutesStillSkipsOperatorOwnedPackagePath(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}

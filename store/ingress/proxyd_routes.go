@@ -1,4 +1,4 @@
-package store
+package ingress
 
 // proxyd_routes.go holds every read and write of `proxyd_routes`: one item per
 // reverse-proxy route, addressed by its path.
@@ -21,6 +21,7 @@ import (
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a route item carries. `path` is the coordinate.
@@ -39,7 +40,7 @@ func proxydRouteKey(path string) (objstore.Key, error) {
 	if path == "" {
 		return objstore.Key{}, fmt.Errorf("proxyd route carries no path, which is its coordinate")
 	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: path}, nil
+	return objstore.Key{Partition: store.OwnerRoutd, Sort: path}, nil
 }
 
 // proxydRouteFrom reads one item back. A `preserve_headers` that is not the
@@ -80,17 +81,17 @@ func proxydRouteAttrs(r ProxydRoute) (map[string]string, error) {
 	if r.StripPrefix {
 		attrs[attrPxStrip] = "1"
 	}
-	SetAttr(attrs, attrPxBackend, r.Backend)
-	SetAttr(attrs, attrPxAuth, r.Auth)
-	SetAttr(attrs, attrPxGatedBy, r.GatedBy)
-	SetAttr(attrs, attrPxRedirectTo, r.RedirectTo)
-	SetAttr(attrs, attrPxOwner, r.Owner)
+	store.SetAttr(attrs, attrPxBackend, r.Backend)
+	store.SetAttr(attrs, attrPxAuth, r.Auth)
+	store.SetAttr(attrs, attrPxGatedBy, r.GatedBy)
+	store.SetAttr(attrs, attrPxRedirectTo, r.RedirectTo)
+	store.SetAttr(attrs, attrPxOwner, r.Owner)
 	return attrs, nil
 }
 
 // allProxydRouteItems is the whole table, in coordinate order.
-func allProxydRouteItems(ctx context.Context, s *Store) ([]objstore.Item, error) {
-	items, err := s.Obj().Query(ctx, objstore.Query{Entity: ProxydRoutes, Partition: OwnerRoutd})
+func allProxydRouteItems(ctx context.Context, s *store.Store) ([]objstore.Item, error) {
+	items, err := s.Obj().Query(ctx, objstore.Query{Entity: store.ProxydRoutes, Partition: store.OwnerRoutd})
 	if err != nil {
 		return nil, fmt.Errorf("read proxyd routes: %w", err)
 	}
@@ -136,7 +137,7 @@ type ProxydRoute struct {
 }
 
 // AllProxydRoutes is proxyd's snapshot of the whole table, in path order.
-func AllProxydRoutes(s *Store) ([]ProxydRoute, error) {
+func AllProxydRoutes(s *store.Store) ([]ProxydRoute, error) {
 	items, err := allProxydRouteItems(context.Background(), s)
 	if err != nil {
 		return nil, err
@@ -157,7 +158,7 @@ func AllProxydRoutes(s *Store) ([]ProxydRoute, error) {
 // answer rather than an overwrite: an unconditional Put would silently hand an
 // arizuko- or package-owned route to the operator and exempt it from every
 // later generate (BUGS L45, L46).
-func CreateProxydRoute(ctx context.Context, s *Store, r ProxydRoute) (bool, error) {
+func CreateProxydRoute(ctx context.Context, s *store.Store, r ProxydRoute) (bool, error) {
 	w, err := proxydRouteCreateWrite(r)
 	if err != nil {
 		return false, err
@@ -167,7 +168,7 @@ func CreateProxydRoute(ctx context.Context, s *Store, r ProxydRoute) (bool, erro
 
 // CreateProxydRouteInto buffers the same create on the caller's write set, for
 // proxyd's `/v1/proxyd_routes` POST. refused is what a taken path means.
-func CreateProxydRouteInto(s *Store, ws *WriteSet, r ProxydRoute, refused error) error {
+func CreateProxydRouteInto(s *store.Store, ws *store.WriteSet, r ProxydRoute, refused error) error {
 	w, err := proxydRouteCreateWrite(r)
 	if err != nil {
 		return err
@@ -186,7 +187,7 @@ func proxydRouteCreateWrite(r ProxydRoute) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Put, Entity: ProxydRoutes, Key: key, Attrs: attrs,
+		Op: objstore.Put, Entity: store.ProxydRoutes, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
 }
@@ -198,7 +199,7 @@ func proxydRouteCreateWrite(r ProxydRoute) (objstore.Write, error) {
 // clears is REMOVED rather than set to "": an empty `gated_by` still answers a
 // presence test, and the gate would keep applying to a route the operator
 // opened.
-func UpdateProxydRouteInto(s *Store, ws *WriteSet, r ProxydRoute, refused error) error {
+func UpdateProxydRouteInto(s *store.Store, ws *store.WriteSet, r ProxydRoute, refused error) error {
 	key, err := proxydRouteKey(r.Path)
 	if err != nil {
 		return err
@@ -215,7 +216,7 @@ func UpdateProxydRouteInto(s *Store, ws *WriteSet, r ProxydRoute, refused error)
 		}
 	}
 	return ws.AddGuarded(refused, objstore.Write{
-		Op: objstore.Update, Entity: ProxydRoutes, Key: key, Attrs: attrs, Remove: remove,
+		Op: objstore.Update, Entity: store.ProxydRoutes, Key: key, Attrs: attrs, Remove: remove,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	})
 }
@@ -223,7 +224,7 @@ func UpdateProxydRouteInto(s *Store, ws *WriteSet, r ProxydRoute, refused error)
 // DeleteProxydRoute removes one route and reports whether one went, for
 // proxyd's dashboard form: the operator is told "no route at that path" rather
 // than redirected as if the route were gone.
-func DeleteProxydRoute(ctx context.Context, s *Store, path string) (bool, error) {
+func DeleteProxydRoute(ctx context.Context, s *store.Store, path string) (bool, error) {
 	w, err := proxydRouteDeleteWrite(path)
 	if err != nil {
 		return false, err
@@ -235,12 +236,12 @@ func DeleteProxydRoute(ctx context.Context, s *Store, path string) (bool, error)
 // proxyd's `/v1` face. It carries NO condition: `/v1` declares DELETE
 // idempotent (a second delete answers 204), and a write that refused would
 // take the audit row beside it down with nothing said.
-func DeleteProxydRouteInto(s *Store, ws *WriteSet, path string) error {
+func DeleteProxydRouteInto(s *store.Store, ws *store.WriteSet, path string) error {
 	key, err := proxydRouteKey(path)
 	if err != nil {
 		return err
 	}
-	ws.Add(objstore.Write{Op: objstore.Delete, Entity: ProxydRoutes, Key: key})
+	ws.Add(objstore.Write{Op: objstore.Delete, Entity: store.ProxydRoutes, Key: key})
 	return nil
 }
 
@@ -252,7 +253,7 @@ func proxydRouteDeleteWrite(path string) (objstore.Write, error) {
 		return objstore.Write{}, err
 	}
 	return objstore.Write{
-		Op: objstore.Delete, Entity: ProxydRoutes, Key: key,
+		Op: objstore.Delete, Entity: store.ProxydRoutes, Key: key,
 		Cond: objstore.Cond{Item: objstore.ItemPresent},
 	}, nil
 }
@@ -268,7 +269,7 @@ func proxydRouteDeleteWrite(path string) (objstore.Write, error) {
 // generate, so leaving it alone would freeze an upgraded package at its first
 // backend (BUGS L46). It never deletes, and it is audited once for the whole
 // set.
-func SyncProxydRoutes(s *Store, routes []ProxydRoute) (written, kept int, err error) {
+func SyncProxydRoutes(s *store.Store, routes []ProxydRoute) (written, kept int, err error) {
 	ctx := context.Background()
 	err = func() error {
 		owners, err := proxydRouteOwners(ctx, s)
@@ -297,7 +298,7 @@ func SyncProxydRoutes(s *Store, routes []ProxydRoute) (written, kept int, err er
 				return err
 			}
 			writes = append(writes, objstore.Write{
-				Op: objstore.Put, Entity: ProxydRoutes, Key: key, Attrs: attrs,
+				Op: objstore.Put, Entity: store.ProxydRoutes, Key: key, Attrs: attrs,
 			})
 			written++
 		}
@@ -317,7 +318,7 @@ func SyncProxydRoutes(s *Store, routes []ProxydRoute) (written, kept int, err er
 
 // proxydRouteOwners reads path→owner for every existing route: which paths the
 // operator has taken over is decided BEFORE the first write of the sweep.
-func proxydRouteOwners(ctx context.Context, s *Store) (map[string]string, error) {
+func proxydRouteOwners(ctx context.Context, s *store.Store) (map[string]string, error) {
 	items, err := allProxydRouteItems(ctx, s)
 	if err != nil {
 		return nil, err

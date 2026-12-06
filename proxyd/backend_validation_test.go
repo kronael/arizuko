@@ -2,10 +2,9 @@ package main
 
 import (
 	"fmt"
+	"github.com/kronael/arizuko/store/ingress"
 	"net/http"
 	"testing"
-
-	"github.com/kronael/arizuko/store"
 )
 
 func TestRouteBackendValidation(t *testing.T) {
@@ -29,7 +28,7 @@ func TestRouteBackendValidation(t *testing.T) {
 			t.Errorf("backend %q redirect %q: status=%d body=%s", tc.backend, tc.redirect, out.Code, out.Body)
 		}
 		if tc.redirect == "" {
-			proxy := buildRouteProxy(store.ProxydRoute{Path: path, Backend: tc.backend})
+			proxy := buildRouteProxy(ingress.ProxydRoute{Path: path, Backend: tc.backend})
 			if (proxy != nil) != tc.valid {
 				t.Errorf("backend %q: proxy=%v", tc.backend, proxy)
 			}

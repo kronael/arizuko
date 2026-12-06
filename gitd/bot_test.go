@@ -18,7 +18,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/retry"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestSendHTTPFailureKinds(t *testing.T) {
@@ -77,11 +77,11 @@ func TestUnknownCreateKeepsClaim(t *testing.T) {
 	}
 }
 
-type testSources []store.GitHubSource
+type testSources []ingress.GitHubSource
 
 type unavailableSources struct{ err error }
 
-func (s unavailableSources) ListGitHubSources(string) ([]store.GitHubSource, error) {
+func (s unavailableSources) ListGitHubSources(string) ([]ingress.GitHubSource, error) {
 	return nil, s.err
 }
 
@@ -114,7 +114,7 @@ func TestSendPreflightNotDelivered(t *testing.T) {
 	})
 }
 
-func (s testSources) ListGitHubSources(string) ([]store.GitHubSource, error) { return s, nil }
+func (s testSources) ListGitHubSources(string) ([]ingress.GitHubSource, error) { return s, nil }
 
 func testBot(cfg config) *bot {
 	b := newBot(cfg)
@@ -169,14 +169,14 @@ func TestSend_EventNoticeTarget(t *testing.T) {
 	const path = "POST /repos/kronael/arizuko/issues/12/comments"
 	gh, seen := fakeGitHubAPI(t, map[string]string{path: `{"id":777}`})
 	b := testBot(config{Token: "ghp_test", APIBase: gh.URL})
-	pr := mapFixture(t, store.GitHubSourceRepo, "kronael/arizuko", "pull_request", "pull_request_opened")
+	pr := mapFixture(t, ingress.GitHubSourceRepo, "kronael/arizuko", "pull_request", "pull_request_opened")
 	id, err := b.Send(chanlib.SendRequest{ChatJID: pr.ChatJID, Content: "turn failed"})
 	if err != nil || id != "gh-c777" || len(*seen) != 1 || (*seen)[0] != path {
 		t.Fatalf("PR notice = %q, %v; requests = %v", id, err, *seen)
 	}
 
 	*seen = nil
-	push := mapFixture(t, store.GitHubSourceRepo, "kronael/arizuko", "push", "push")
+	push := mapFixture(t, ingress.GitHubSourceRepo, "kronael/arizuko", "push", "push")
 	_, err = b.Send(chanlib.SendRequest{ChatJID: push.ChatJID, Content: "turn failed"})
 	if !errors.Is(err, chanlib.ErrInvalidRequest) {
 		t.Fatalf("push notice error = %v, want ErrInvalidRequest", err)

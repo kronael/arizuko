@@ -10,7 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // maxWebhookBody is GitHub's own payload cap.
@@ -45,7 +45,7 @@ func (s *server) handler() http.Handler {
 
 func (s *server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("source")
-	kind, name, err := store.ParseGitHubSourceKey(key)
+	kind, name, err := ingress.ParseGitHubSourceKey(key)
 	if err != nil {
 		chanlib.WriteErr(w, 404, "unknown source")
 		return
@@ -75,7 +75,7 @@ func (s *server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		chanlib.WriteErr(w, 400, "missing X-GitHub-Event")
 		return
 	}
-	if kind == store.GitHubSourceApp && (event == "installation" || event == "installation_repositories") {
+	if kind == ingress.GitHubSourceApp && (event == "installation" || event == "installation_repositories") {
 		var lifecycle struct {
 			Action       string `json:"action"`
 			Installation struct {

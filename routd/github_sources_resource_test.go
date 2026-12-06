@@ -8,7 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestGitHubSourcesAuthorizationREST(t *testing.T) {
@@ -38,11 +38,11 @@ func TestGitHubSourcesAuthorizationREST(t *testing.T) {
 				t.Fatalf("status=%d want=%d body=%s", rec.Code, tc.want, rec.Body.String())
 			}
 			if tc.want == 403 {
-				rows, err := store.ListGitHubSources(db.Store, "")
+				rows, err := ingress.ListGitHubSources(db.Store, "")
 				if err != nil || len(rows) != 0 || routeCount(t, db) != 0 {
 					t.Fatalf("denied registration left rows=%v err=%v", rows, err)
 				}
-				if _, ok, err := store.GitHubSourceSecret(db.Store, "app/bot"); err != nil || ok {
+				if _, ok, err := ingress.GitHubSourceSecret(db.Store, "app/bot"); err != nil || ok {
 					t.Fatalf("denied registration left secret: ok=%v err=%v", ok, err)
 				}
 			} else {
@@ -80,11 +80,11 @@ func TestGitHubSourcesAuthorizationMCP(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), "no github source") || len(secrets) != 0 {
 					t.Fatalf("foreign repository credential: secrets=%v err=%v", secrets, err)
 				}
-				rows, err := store.ListGitHubSources(db.Store, "")
+				rows, err := ingress.ListGitHubSources(db.Store, "")
 				if err != nil || len(rows) != 0 || routeCount(t, db) != 0 {
 					t.Fatalf("denied registration left rows=%v err=%v", rows, err)
 				}
-				if _, ok, err := store.GitHubSourceSecret(db.Store, "app/bot"); err != nil || ok {
+				if _, ok, err := ingress.GitHubSourceSecret(db.Store, "app/bot"); err != nil || ok {
 					t.Fatalf("denied registration left secret: ok=%v err=%v", ok, err)
 				}
 			}
@@ -95,7 +95,7 @@ func TestGitHubSourcesAuthorizationMCP(t *testing.T) {
 				}
 			}
 			if !elevated {
-				rows, err := store.ListGitHubSources(db.Store, "")
+				rows, err := ingress.ListGitHubSources(db.Store, "")
 				if err != nil || len(rows) != 0 || routeCount(t, db) != 0 {
 					t.Fatalf("denied registration left rows=%v err=%v", rows, err)
 				}
@@ -122,7 +122,7 @@ func TestGitHubSources_RESTRoundTrip(t *testing.T) {
 	if issued.Source != "app/arizuko-krons" || issued.URL != "https://krons.test/github/app/arizuko-krons" || len(issued.Secret) < 40 {
 		t.Fatalf("issued=%+v", issued)
 	}
-	if got, ok, _ := store.GitHubSourceSecret(db.Store, "app/arizuko-krons"); !ok || got != issued.Secret {
+	if got, ok, _ := ingress.GitHubSourceSecret(db.Store, "app/arizuko-krons"); !ok || got != issued.Secret {
 		t.Fatalf("stored secret %q ok=%v != issued %q", got, ok, issued.Secret)
 	}
 	if n := routeCount(t, db); n != 8 {

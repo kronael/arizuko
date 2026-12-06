@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/anteval/pkg/spec"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // The two web-route cases of the anteval catalog each want the status the
@@ -25,7 +25,7 @@ func TestAntevalWebRouteCasesWantTheGateAnswer(t *testing.T) {
 		}
 		delete(access, c.ID)
 		s, up := testServerWithUpstream(t)
-		s.rr.installManualWeb([]store.WebRoute{
+		s.rr.installManualWeb([]ingress.WebRoute{
 			{PathPrefix: "/pub/eval/page/", Access: mode, Folder: "eval"},
 		})
 		w := httptest.NewRecorder()

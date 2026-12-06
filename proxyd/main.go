@@ -28,6 +28,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 type config struct {
@@ -120,22 +121,22 @@ func (s *server) untrustedEdgeOnce(peer string) {
 // routes reads the route table from the store. A dispatch reads it once: the
 // route a request matched carries its own backend, so the auth policy and the
 // backend come from one read of `proxyd_routes` (BUGS P3).
-func (s *server) routes() ([]store.ProxydRoute, error) {
+func (s *server) routes() ([]ingress.ProxydRoute, error) {
 	if s.rr == nil {
 		return nil, nil
 	}
 	return s.rr.readRoutes()
 }
 
-func (s *server) webRoutes() ([]store.WebRoute, error) {
+func (s *server) webRoutes() ([]ingress.WebRoute, error) {
 	if s.rr == nil {
 		return nil, nil
 	}
 	return s.rr.readWebRoutes()
 }
 
-func matchWebRoute(routes []store.WebRoute, urlPath string) (store.WebRoute, bool) {
-	var best store.WebRoute
+func matchWebRoute(routes []ingress.WebRoute, urlPath string) (ingress.WebRoute, bool) {
+	var best ingress.WebRoute
 	found := false
 	for _, wr := range routes {
 		if strings.HasPrefix(urlPath, wr.PathPrefix) &&
@@ -212,11 +213,11 @@ func newServer(cfg config, stRoutd *store.Store, ks *auth.KeySet, svc *auth.Toke
 // per request. There is no env var and no seeding, so there is no window in which
 // config stops applying — PROXYD_ROUTES_JSON was seed-once and cost krons seven
 // routes (BUGS L45). Dispatch reads the table for each request.
-func loadInitialRoutes(st *store.Store) []store.ProxydRoute {
+func loadInitialRoutes(st *store.Store) []ingress.ProxydRoute {
 	if st == nil {
 		return nil
 	}
-	routes, err := store.AllProxydRoutes(st)
+	routes, err := ingress.AllProxydRoutes(st)
 	if err != nil {
 		slog.Error("read proxyd_routes", "err", err)
 		os.Exit(1)
@@ -245,7 +246,7 @@ func parseBackend(backend string) (*url.URL, error) {
 	return u, nil
 }
 
-func buildRouteProxy(r store.ProxydRoute) *httputil.ReverseProxy {
+func buildRouteProxy(r ingress.ProxydRoute) *httputil.ReverseProxy {
 	u, err := parseBackend(r.Backend)
 	if err != nil {
 		slog.Error("invalid route backend", "path", r.Path, "backend", r.Backend, "err", err)
@@ -541,7 +542,7 @@ func (s *server) route(w http.ResponseWriter, r *http.Request) {
 // dispatchRoute applies per-route auth + bespoke handling and forwards to the
 // backend rt itself names. It never reads the table again, so the route and the
 // backend cannot come from two versions of it (BUGS P3).
-func (s *server) dispatchRoute(rt *store.ProxydRoute, w http.ResponseWriter, r *http.Request) {
+func (s *server) dispatchRoute(rt *ingress.ProxydRoute, w http.ResponseWriter, r *http.Request) {
 	if rt.RedirectTo != "" {
 		http.Redirect(w, r, rt.RedirectTo, http.StatusFound)
 		return

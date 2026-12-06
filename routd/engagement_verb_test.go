@@ -6,7 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // Only a person's message or mention rides engagement, on every channel. Every
@@ -26,7 +26,7 @@ func newEngagementLoop(t *testing.T, routes []core.Route) (*DB, *Loop) {
 }
 
 func TestEngagementVerb_GitHubPRRidesOnlyAPersonsMessage(t *testing.T) {
-	routes, err := store.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
+	routes, err := ingress.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestEngagementVerb_RouteMissHoldsAReaction(t *testing.T) {
 }
 
 func TestEngagementVerb_AReplyToABotRowOnAPRIsStillAMention(t *testing.T) {
-	routes, err := store.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
+	routes, err := ingress.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}

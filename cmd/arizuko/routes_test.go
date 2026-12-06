@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // generateInstance builds a bare instance dir and prepares routd's own tables,
@@ -42,18 +43,18 @@ func generateInstance(t *testing.T, env string) string {
 	return dataDir
 }
 
-func instanceRoutes(t *testing.T, dataDir string) map[string]store.ProxydRoute {
+func instanceRoutes(t *testing.T, dataDir string) map[string]ingress.ProxydRoute {
 	t.Helper()
 	rdb, err := routd.Open()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rdb.Close()
-	all, err := store.AllProxydRoutes(store.NewOver(rdb.Obj()))
+	all, err := ingress.AllProxydRoutes(store.NewOver(rdb.Obj()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := map[string]store.ProxydRoute{}
+	out := map[string]ingress.ProxydRoute{}
 	for _, r := range all {
 		out[r.Path] = r
 	}
@@ -78,8 +79,8 @@ func TestGenerateWritesProxydRoutes(t *testing.T) {
 			t.Errorf("route %q missing from proxyd_routes", path)
 			continue
 		}
-		if r.Owner != store.RouteOwnerArizuko {
-			t.Errorf("route %q owner = %q, want %q", path, r.Owner, store.RouteOwnerArizuko)
+		if r.Owner != ingress.RouteOwnerArizuko {
+			t.Errorf("route %q owner = %q, want %q", path, r.Owner, ingress.RouteOwnerArizuko)
 		}
 	}
 }
@@ -119,7 +120,7 @@ func TestGenerateKeepsOperatorRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := store.NewOver(rdb.Obj())
-	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{{Path: "/arizuko", RedirectTo: "/pub/arizuko/", Auth: "public", Owner: store.RouteOwnerOperator}, {Path: "/panel/", Backend: "http://my-panel:8080", Auth: "user", Owner: store.RouteOwnerOperator}}); err != nil {
+	if _, _, err := ingress.SyncProxydRoutes(st, []ingress.ProxydRoute{{Path: "/arizuko", RedirectTo: "/pub/arizuko/", Auth: "public", Owner: ingress.RouteOwnerOperator}, {Path: "/panel/", Backend: "http://my-panel:8080", Auth: "user", Owner: ingress.RouteOwnerOperator}}); err != nil {
 		t.Fatal(err)
 	}
 	rdb.Close()
@@ -131,14 +132,14 @@ func TestGenerateKeepsOperatorRoutes(t *testing.T) {
 	if !ok {
 		t.Fatal("regenerate deleted the operator's own route")
 	}
-	if own.RedirectTo != "/pub/arizuko/" || own.Owner != store.RouteOwnerOperator {
+	if own.RedirectTo != "/pub/arizuko/" || own.Owner != ingress.RouteOwnerOperator {
 		t.Errorf("/arizuko = %+v, want the operator's row untouched", own)
 	}
 	panel := rows["/panel/"]
-	if panel.Backend != "http://my-panel:8080" || panel.Owner != store.RouteOwnerOperator {
+	if panel.Backend != "http://my-panel:8080" || panel.Owner != ingress.RouteOwnerOperator {
 		t.Errorf("/panel/ = %+v, want the operator's override kept", panel)
 	}
-	if rows["/chat/"].Owner != store.RouteOwnerArizuko {
+	if rows["/chat/"].Owner != ingress.RouteOwnerArizuko {
 		t.Errorf("/chat/ = %+v, want an arizuko-owned row beside the overrides", rows["/chat/"])
 	}
 }
@@ -155,7 +156,7 @@ func TestGenerateRewritesChangedArizukoRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The row an older release left behind: same path, stale backend and auth.
-	if _, _, err := store.SyncProxydRoutes(store.NewOver(rdb.Obj()), []store.ProxydRoute{{Path: "/chat/", Backend: "http://old-webd:8080", Auth: "user", Owner: store.RouteOwnerArizuko}}); err != nil {
+	if _, _, err := ingress.SyncProxydRoutes(store.NewOver(rdb.Obj()), []ingress.ProxydRoute{{Path: "/chat/", Backend: "http://old-webd:8080", Auth: "user", Owner: ingress.RouteOwnerArizuko}}); err != nil {
 		t.Fatal(err)
 	}
 	rdb.Close()

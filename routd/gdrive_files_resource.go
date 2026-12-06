@@ -21,7 +21,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 const (
@@ -36,7 +36,7 @@ func (s *Server) gdriveFilesResource() resreg.Resource {
 	return r
 }
 
-func gdriveFilesRow(f store.GDriveFile) resources.GDriveFilesRow {
+func gdriveFilesRow(f ingress.GDriveFile) resources.GDriveFilesRow {
 	return resources.GDriveFilesRow{FileID: f.FileID, OwnerFolder: f.OwnerFolder,
 		TargetFolder: f.TargetFolder, CreatedAt: f.CreatedAt.UTC().Format(time.RFC3339)}
 }
@@ -46,7 +46,7 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 	st := s.db.Store
 	switch x.Action {
 	case resreg.ActionList:
-		rows, err := store.ListGDriveFiles(st, folder)
+		rows, err := ingress.ListGDriveFiles(st, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -61,7 +61,7 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 			return nil, resreg.Errorf(http.StatusBadRequest, "owner_folder required")
 		}
 		fileID := strings.TrimSpace(x.Args.Str("file_id"))
-		if err := store.CheckGDriveFileID(fileID); err != nil {
+		if err := ingress.CheckGDriveFileID(fileID); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		target := strings.TrimSpace(x.Args.Str("target_folder"))
@@ -74,9 +74,9 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 		if x.Surface == audit.SurfaceREST && !groupfolder.Contains(folder, target) {
 			return nil, resreg.Errorf(http.StatusForbidden, "target_folder must equal or descend from owner_folder")
 		}
-		taken := resreg.Errorf(http.StatusConflict, "%v: %s", store.ErrGDriveFileExists, fileID)
-		bound := store.GDriveFile{FileID: fileID, OwnerFolder: folder, TargetFolder: target, CreatedAt: time.Now()}
-		if err := store.AddGDriveFileInto(ctx, st, x.Writes, bound, taken); err != nil {
+		taken := resreg.Errorf(http.StatusConflict, "%v: %s", ingress.ErrGDriveFileExists, fileID)
+		bound := ingress.GDriveFile{FileID: fileID, OwnerFolder: folder, TargetFolder: target, CreatedAt: time.Now()}
+		if err := ingress.AddGDriveFileInto(ctx, st, x.Writes, bound, taken); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
 		slog.Info("register_gdrive_file", "folder", folder, "target", target, "file_id", fileID)
@@ -84,10 +84,10 @@ func (s *Server) gdriveFilesHandler(ctx context.Context, x resreg.Execution) (an
 
 	case gdriveFilesActionRevoke:
 		fileID := strings.TrimSpace(x.Args.Str("file_id"))
-		if err := store.CheckGDriveFileID(fileID); err != nil {
+		if err := ingress.CheckGDriveFileID(fileID); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		deleted, err := store.RemoveGDriveFileInto(ctx, st, x.Writes, fileID, folder)
+		deleted, err := ingress.RemoveGDriveFileInto(ctx, st, x.Writes, fileID, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

@@ -11,7 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 type account struct {
@@ -133,17 +133,17 @@ var appAcceptsRepo = core.EnvOr("GITHUB_APP_ACCEPTS_REPO", "") == "1"
 // The secret proves the sender holds the credential; this proves its scope.
 func checkSource(kind, name, event string, p *payload) error {
 	if p.Repository != nil {
-		_, err := store.GitHubSourceKey(store.GitHubSourceRepo, p.Repository.FullName)
+		_, err := ingress.GitHubSourceKey(ingress.GitHubSourceRepo, p.Repository.FullName)
 		if err != nil || !strings.EqualFold(p.Repository.FullName, p.Repository.Owner.Login+"/"+p.Repository.Name) {
 			return errSourceMismatch
 		}
 	}
 	switch kind {
-	case store.GitHubSourceRepo:
+	case ingress.GitHubSourceRepo:
 		if p.Repository == nil || !strings.EqualFold(p.Repository.FullName, name) {
 			return errSourceMismatch
 		}
-	case store.GitHubSourceOrg:
+	case ingress.GitHubSourceOrg:
 		switch {
 		case p.Repository != nil:
 			if !strings.EqualFold(p.Repository.Owner.Login, name) {
@@ -156,7 +156,7 @@ func checkSource(kind, name, event string, p *payload) error {
 		default:
 			return errSourceMismatch
 		}
-	case store.GitHubSourceApp:
+	case ingress.GitHubSourceApp:
 		if p.Installation == nil && event != "ping" && !appAcceptsRepo {
 			return errors.New("not an App delivery: no installation in payload")
 		}

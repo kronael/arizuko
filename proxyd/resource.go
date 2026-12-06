@@ -15,17 +15,18 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 type routesResource struct {
 	st *store.Store
 
 	manualMu        sync.RWMutex
-	manualRoutes    []store.ProxydRoute
-	manualWebRoutes []store.WebRoute
+	manualRoutes    []ingress.ProxydRoute
+	manualWebRoutes []ingress.WebRoute
 }
 
-func newRoutesResource(st *store.Store, initial []store.ProxydRoute) *routesResource {
+func newRoutesResource(st *store.Store, initial []ingress.ProxydRoute) *routesResource {
 	rr := &routesResource{st: st}
 	if st == nil {
 
@@ -36,17 +37,17 @@ func newRoutesResource(st *store.Store, initial []store.ProxydRoute) *routesReso
 
 // readRoutes reads `proxyd_routes` from the store. The read is refused while a
 // replace holds routd's scope, because the table is then part-replaced.
-func (rr *routesResource) readRoutes() ([]store.ProxydRoute, error) {
+func (rr *routesResource) readRoutes() ([]ingress.ProxydRoute, error) {
 	if rr.st == nil {
 		rr.manualMu.RLock()
 		defer rr.manualMu.RUnlock()
-		return append([]store.ProxydRoute(nil), rr.manualRoutes...), nil
+		return append([]ingress.ProxydRoute(nil), rr.manualRoutes...), nil
 	}
-	var routes []store.ProxydRoute
+	var routes []ingress.ProxydRoute
 	_, err := objstore.ReadConsistent(context.Background(), rr.st.Obj(),
 		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			routes, err = store.AllProxydRoutes(rr.st)
+			routes, err = ingress.AllProxydRoutes(rr.st)
 			return err
 		})
 	if err != nil {
@@ -58,17 +59,17 @@ func (rr *routesResource) readRoutes() ([]store.ProxydRoute, error) {
 
 // readWebRoutes reads `web_routes` from the store, under the rule readRoutes
 // states.
-func (rr *routesResource) readWebRoutes() ([]store.WebRoute, error) {
+func (rr *routesResource) readWebRoutes() ([]ingress.WebRoute, error) {
 	if rr.st == nil {
 		rr.manualMu.RLock()
 		defer rr.manualMu.RUnlock()
-		return append([]store.WebRoute(nil), rr.manualWebRoutes...), nil
+		return append([]ingress.WebRoute(nil), rr.manualWebRoutes...), nil
 	}
-	var routes []store.WebRoute
+	var routes []ingress.WebRoute
 	_, err := objstore.ReadConsistent(context.Background(), rr.st.Obj(),
 		store.OwnerScope(store.OwnerRoutd), func(context.Context) error {
 			var err error
-			routes, err = store.AllWebRoutes(rr.st)
+			routes, err = ingress.AllWebRoutes(rr.st)
 			return err
 		})
 	if err != nil {
@@ -78,19 +79,19 @@ func (rr *routesResource) readWebRoutes() ([]store.WebRoute, error) {
 	return routes, nil
 }
 
-func (rr *routesResource) installManualWeb(routes []store.WebRoute) {
+func (rr *routesResource) installManualWeb(routes []ingress.WebRoute) {
 	rr.manualMu.Lock()
-	rr.manualWebRoutes = append([]store.WebRoute(nil), routes...)
+	rr.manualWebRoutes = append([]ingress.WebRoute(nil), routes...)
 	rr.manualMu.Unlock()
 }
 
-func (rr *routesResource) installManual(routes []store.ProxydRoute) {
+func (rr *routesResource) installManual(routes []ingress.ProxydRoute) {
 	rr.manualMu.Lock()
-	rr.manualRoutes = append([]store.ProxydRoute(nil), routes...)
+	rr.manualRoutes = append([]ingress.ProxydRoute(nil), routes...)
 	rr.manualMu.Unlock()
 }
 
-func validateRoute(r store.ProxydRoute, existing []store.ProxydRoute, isUpdate bool) error {
+func validateRoute(r ingress.ProxydRoute, existing []ingress.ProxydRoute, isUpdate bool) error {
 	if !strings.HasPrefix(r.Path, "/") {
 		return resreg.Errorf(http.StatusBadRequest, "path %q must start with '/'", r.Path)
 	}
@@ -115,14 +116,14 @@ func validateRoute(r store.ProxydRoute, existing []store.ProxydRoute, isUpdate b
 	return nil
 }
 
-func argRoute(args resreg.Args) (store.ProxydRoute, error) {
+func argRoute(args resreg.Args) (ingress.ProxydRoute, error) {
 	b, err := json.Marshal(args)
 	if err != nil {
-		return store.ProxydRoute{}, resreg.Errorf(http.StatusBadRequest, "encode args: %v", err)
+		return ingress.ProxydRoute{}, resreg.Errorf(http.StatusBadRequest, "encode args: %v", err)
 	}
-	var r store.ProxydRoute
+	var r ingress.ProxydRoute
 	if err := json.Unmarshal(b, &r); err != nil {
-		return store.ProxydRoute{}, resreg.Errorf(http.StatusBadRequest, "decode route: %v", err)
+		return ingress.ProxydRoute{}, resreg.Errorf(http.StatusBadRequest, "decode route: %v", err)
 	}
 	return r, nil
 }
@@ -134,7 +135,7 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 	}
 	switch x.Action {
 	case resreg.ActionList:
-		out := make([]store.ProxydRoute, 0, len(routes))
+		out := make([]ingress.ProxydRoute, 0, len(routes))
 		out = append(out, routes...)
 
 		return out, nil
@@ -160,9 +161,9 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 			return nil, err
 		}
 
-		r.Owner = store.RouteOwnerOperator
+		r.Owner = ingress.RouteOwnerOperator
 
-		if err := store.CreateProxydRouteInto(rr.st, x.Writes, r, resreg.Errorf(http.StatusConflict, "proxyd route %q is already taken", r.Path)); err != nil {
+		if err := ingress.CreateProxydRouteInto(rr.st, x.Writes, r, resreg.Errorf(http.StatusConflict, "proxyd route %q is already taken", r.Path)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "persist: %v", err)
 		}
 		return r, nil
@@ -188,7 +189,7 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 		// told" half of that decision: an edit that silently survives until the
 		// next deploy and then vanishes is the failure this refusal prevents
 		// (BUGS L45). The named alternative takes the path over for good.
-		if !store.RouteSurvivesGenerate(routes[idx].Owner) {
+		if !ingress.RouteSurvivesGenerate(routes[idx].Owner) {
 			return nil, resreg.Errorf(http.StatusConflict,
 				"route %q is owned by %q and is rewritten by every `arizuko generate`; "+
 					"DELETE it and POST your own to take the path over", path, routes[idx].Owner)
@@ -221,7 +222,7 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 		if err := validateRoute(merged, routes, true); err != nil {
 			return nil, err
 		}
-		if err := store.UpdateProxydRouteInto(rr.st, x.Writes, merged, resreg.Errorf(http.StatusNotFound, "route %q not found", path)); err != nil {
+		if err := ingress.UpdateProxydRouteInto(rr.st, x.Writes, merged, resreg.Errorf(http.StatusNotFound, "route %q not found", path)); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "persist: %v", err)
 		}
 		return merged, nil
@@ -232,7 +233,7 @@ func (rr *routesResource) handle(ctx context.Context, x resreg.Execution) (any, 
 			return nil, resreg.Errorf(http.StatusBadRequest, "path required")
 		}
 
-		if err := store.DeleteProxydRouteInto(rr.st, x.Writes, path); err != nil {
+		if err := ingress.DeleteProxydRouteInto(rr.st, x.Writes, path); err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "delete: %v", err)
 		}
 		return nil, nil
@@ -297,8 +298,8 @@ func callerFromHTTP(ks *auth.KeySet) resreg.CallerFromHTTPFunc {
 	}
 }
 
-func insertProxydRoute(ctx context.Context, st *store.Store, r store.ProxydRoute) error {
-	created, err := store.CreateProxydRoute(ctx, st, r)
+func insertProxydRoute(ctx context.Context, st *store.Store, r ingress.ProxydRoute) error {
+	created, err := ingress.CreateProxydRoute(ctx, st, r)
 	if err != nil {
 		return err
 	}

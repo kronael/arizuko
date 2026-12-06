@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // cmdGdrive: arizuko gdrive <instance> <subcommand> ...
@@ -58,7 +59,7 @@ func runGDriveAdd(s *store.Store, fileID, folder string, w io.Writer) error {
 	if _, ok := s.GroupByFolder(folder); !ok {
 		return fmt.Errorf("group %q not found", folder)
 	}
-	if err := store.AddGDriveFile(s, store.GDriveFile{FileID: fileID, OwnerFolder: folder, TargetFolder: folder}); err != nil {
+	if err := ingress.AddGDriveFile(s, ingress.GDriveFile{FileID: fileID, OwnerFolder: folder, TargetFolder: folder}); err != nil {
 		return fmt.Errorf("bind %s: %w", fileID, err)
 	}
 	_, _ = fmt.Fprintf(w, "bound %s; its comments route to %s\n", fileID, folder)
@@ -66,7 +67,7 @@ func runGDriveAdd(s *store.Store, fileID, folder string, w io.Writer) error {
 }
 
 func runGDriveList(s *store.Store, folder string, w io.Writer) error {
-	rows, err := store.ListGDriveFiles(s, folder)
+	rows, err := ingress.ListGDriveFiles(s, folder)
 	if err != nil {
 		return err
 	}
@@ -81,7 +82,7 @@ func runGDriveList(s *store.Store, folder string, w io.Writer) error {
 // runGDriveRm names the file's owner from the binding itself: the operator CLI
 // is not folder-scoped, so the owner is read, never typed.
 func runGDriveRm(s *store.Store, fileID string, w io.Writer) error {
-	rows, err := store.ListGDriveFiles(s, "")
+	rows, err := ingress.ListGDriveFiles(s, "")
 	if err != nil {
 		return err
 	}
@@ -89,7 +90,7 @@ func runGDriveRm(s *store.Store, fileID string, w io.Writer) error {
 		if f.FileID != fileID {
 			continue
 		}
-		if _, err := store.RemoveGDriveFile(s, fileID, f.OwnerFolder); err != nil {
+		if _, err := ingress.RemoveGDriveFile(s, fileID, f.OwnerFolder); err != nil {
 			return fmt.Errorf("unbind %s: %w", fileID, err)
 		}
 		_, _ = fmt.Fprintf(w, "unbound %s (googd stops polling it; seeded routes removed)\n", fileID)

@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/storetest"
 
 	"github.com/kronael/arizuko/audit"
@@ -25,16 +26,16 @@ import (
 // the attribute names that file EXPORTS rather than minting a second spelling.
 func seedWebRoute(t *testing.T, s *store.Store, prefix, folder string) {
 	t.Helper()
-	key, err := store.WebRouteKey(prefix)
+	key, err := ingress.WebRouteKey(prefix)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
 		Op: objstore.Put, Entity: store.WebRoutes, Key: key,
 		Attrs: map[string]string{
-			store.AttrWebAccess:    "public",
-			store.AttrWebFolder:    folder,
-			store.AttrWebCreatedAt: core.NowTS(),
+			ingress.AttrWebAccess:    "public",
+			store.AttrWebFolder:      folder,
+			ingress.AttrWebCreatedAt: core.NowTS(),
 		},
 	}); err != nil {
 		t.Fatalf("seed web route %s: %v", prefix, err)
@@ -43,7 +44,7 @@ func seedWebRoute(t *testing.T, s *store.Store, prefix, folder string) {
 
 func countWebRoutes(t *testing.T, s *store.Store, folder string) int {
 	t.Helper()
-	all, err := store.AllWebRoutes(s)
+	all, err := ingress.AllWebRoutes(s)
 	if err != nil {
 		t.Fatalf("AllWebRoutes: %v", err)
 	}

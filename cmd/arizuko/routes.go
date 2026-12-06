@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/compose"
 	"github.com/kronael/arizuko/proxycfg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // syncProxydRoutes writes the route table this generate run decided on into
@@ -30,9 +31,9 @@ func syncProxydRoutes(dataDir string, routes []compose.ProxydRoute) {
 	// X-User-* header to learn a sub from, same as grant/secret.
 	st := store.NewOver(rdb.Obj()).AsCLI(os.Getenv("USER"))
 
-	rows := make([]store.ProxydRoute, 0, len(routes))
+	rows := make([]ingress.ProxydRoute, 0, len(routes))
 	for _, r := range routes {
-		rows = append(rows, store.ProxydRoute{
+		rows = append(rows, ingress.ProxydRoute{
 			Path:            r.Path,
 			Backend:         r.Backend,
 			Auth:            r.Auth,
@@ -43,7 +44,7 @@ func syncProxydRoutes(dataDir string, routes []compose.ProxydRoute) {
 			Owner:           r.Owner,
 		})
 	}
-	written, kept, err := store.SyncProxydRoutes(st, rows)
+	written, kept, err := ingress.SyncProxydRoutes(st, rows)
 	if err != nil {
 		die("Failed: write proxyd routes: %v", err)
 	}
@@ -69,7 +70,7 @@ func cmdProxyConfig(args []string) {
 	mustInstanceDir(fs.Arg(0))
 	st := mustOpen(store.OwnerRoutd)
 	defer func() { _ = st.Close() }()
-	rows, err := store.AllProxydRoutes(st)
+	rows, err := ingress.AllProxydRoutes(st)
 	if err != nil {
 		die("Failed: read proxyd_routes: %v", err)
 	}

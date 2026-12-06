@@ -8,6 +8,7 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // A package install opens public URLs onto backends with no restart, and until
@@ -76,11 +77,11 @@ func TestPackageRoutesAudited(t *testing.T) {
 func TestPackageRouteAuditNamesBackendAndAuth(t *testing.T) {
 	s := installRoutePkg(t, "alice")
 
-	all, err := store.AllProxydRoutes(s)
+	all, err := ingress.AllProxydRoutes(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	byPath := map[string]store.ProxydRoute{}
+	byPath := map[string]ingress.ProxydRoute{}
 	for _, r := range all {
 		byPath[r.Path] = r
 	}

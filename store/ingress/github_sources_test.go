@@ -1,4 +1,4 @@
-package store
+package ingress
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestGitHubSourceKey(t *testing.T) {
@@ -99,9 +101,9 @@ func TestGitHubSourceRoutes(t *testing.T) {
 	}
 }
 
-func keyedStore(t *testing.T) *Store {
+func keyedStore(t *testing.T) *store.Store {
 	t.Helper()
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	t.Cleanup(func() { s.Close() })
 	s.SetSecretKeys([]byte("k1"))
 	seedFolder(t, s, "eng")
@@ -118,7 +120,7 @@ func TestGitHubSource_AddListSecretRemove(t *testing.T) {
 		t.Fatalf("secret too short: %q", secret)
 	}
 	stored := storedGitHubSecret(t, s, "org/kronael")
-	if !strings.HasPrefix(stored, SecretV2Prefix) || strings.Contains(stored, secret) {
+	if !strings.HasPrefix(stored, store.SecretV2Prefix) || strings.Contains(stored, secret) {
 		t.Fatalf("secret stored in plaintext: %q", stored)
 	}
 	got, ok, err := GitHubSourceSecret(s, "org/kronael")
@@ -161,11 +163,11 @@ func TestGitHubSource_AddListSecretRemove(t *testing.T) {
 }
 
 func TestGitHubSource_NoKeyRefuses(t *testing.T) {
-	s := openMem(t)
+	s := storetest.OpenMem(t)
 	defer s.Close()
 	seedFolder(t, s, "eng")
-	ws := &WriteSet{}
-	if _, err := AddGitHubSourceInto(context.Background(), s, ws, GitHubSource{Source: "app/x", OwnerFolder: "eng"}, "eng", ErrGitHubSourceExists); !errors.Is(err, ErrNoSecretsKey) {
+	ws := &store.WriteSet{}
+	if _, err := AddGitHubSourceInto(context.Background(), s, ws, GitHubSource{Source: "app/x", OwnerFolder: "eng"}, "eng", ErrGitHubSourceExists); !errors.Is(err, store.ErrNoSecretsKey) {
 		t.Fatalf("err = %v, want ErrNoSecretsKey", err)
 	}
 }
@@ -173,14 +175,14 @@ func TestGitHubSource_NoKeyRefuses(t *testing.T) {
 // storedGitHubSecret reads the sealed value off the item. No reader hands back
 // the value at rest — GitHubSourceSecret opens it — so the at-rest assertion
 // addresses the coordinate and the attribute name github_sources.go declares.
-func storedGitHubSecret(t *testing.T, s *Store, source string) string {
+func storedGitHubSecret(t *testing.T, s *store.Store, source string) string {
 	t.Helper()
 	key, err := githubSourceKey(source)
 	if err != nil {
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: GitHubSources, Partition: OwnerRoutd,
+		Entity: store.GitHubSources, Partition: store.OwnerRoutd,
 		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: key.Sort},
 	})
 	if err != nil {
@@ -232,7 +234,7 @@ func TestGitHubSourceRemoveRefusesStaleBatch(t *testing.T) {
 	if _, err := AddGitHubSource(s, GitHubSource{Source: "app/one", OwnerFolder: "eng"}, "eng"); err != nil {
 		t.Fatal(err)
 	}
-	stale := &WriteSet{}
+	stale := &store.WriteSet{}
 	if hit, err := RemoveGitHubSourceInto(ctx, s, stale, "app/one", "eng"); err != nil || !hit {
 		t.Fatalf("buffer removal = %v, %v", hit, err)
 	}
@@ -267,7 +269,7 @@ func TestGitHubSourceRemoveLegacyKeepsSourceAndRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-		Op: objstore.Update, Entity: GitHubSources, Key: key, Remove: []string{attrGHTargetFolder, attrGHRouteIDs},
+		Op: objstore.Update, Entity: store.GitHubSources, Key: key, Remove: []string{attrGHTargetFolder, attrGHRouteIDs},
 	}}); err != nil {
 		t.Fatal(err)
 	}

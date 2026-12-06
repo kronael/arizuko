@@ -19,6 +19,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 const (
@@ -220,7 +221,7 @@ func stampPkgRoutes(name, file string, rows any, bundled string) any {
 	if !ok {
 		die("Failed: %s: proxyd_routes rows have unexpected type %T", file, rows)
 	}
-	owner := store.RouteOwnerPackage(name)
+	owner := ingress.RouteOwnerPackage(name)
 	for i := range routes {
 		if routes[i].Owner != "" {
 			die("Failed: %s: route %q declares owner %q — a package never names its own owner; "+

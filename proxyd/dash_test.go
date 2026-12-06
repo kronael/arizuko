@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -41,7 +41,7 @@ func TestDashboardPathsAreBehindRequireAuth(t *testing.T) {
 // A core route must not be deletable from the dashboard: compose rewrites it on
 // the next generate, so the button would appear to work and then undo itself.
 func TestCoreRoutesAreNotDeletable(t *testing.T) {
-	got := proxydRouteTable([]store.ProxydRoute{
+	got := proxydRouteTable([]ingress.ProxydRoute{
 		{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"},
 		{Path: "/mine/", Backend: "http://mine:8080", Auth: "user"},
 	})
@@ -56,7 +56,7 @@ func TestCoreRoutesAreNotDeletable(t *testing.T) {
 // The table is ordered by match precedence, not alphabetically: that ordering
 // is the only question it answers, and alphabetical hides which prefix wins.
 func TestRouteTableIsInMatchOrder(t *testing.T) {
-	got := proxydRouteTable([]store.ProxydRoute{
+	got := proxydRouteTable([]ingress.ProxydRoute{
 		{Path: "/a/", Backend: "b"},
 		{Path: "/a/longer/", Backend: "b"},
 	})
@@ -102,13 +102,13 @@ func TestDashRefusesAFolderScopedCaller(t *testing.T) {
 func TestDashRouteIsStampedOperator(t *testing.T) {
 	st := testutils.NewRoutdStore(t)
 	s := &server{stRoutd: st}
-	if err := s.writeRoute(context.Background(), store.ProxydRoute{
+	if err := s.writeRoute(context.Background(), ingress.ProxydRoute{
 		Path: "/ops/", Backend: "http://ops:8080", Auth: "user",
-		Owner: store.RouteOwnerOperator,
+		Owner: ingress.RouteOwnerOperator,
 	}); err != nil {
 		t.Fatalf("writeRoute: %v", err)
 	}
-	routes, err := store.AllProxydRoutes(st)
+	routes, err := ingress.AllProxydRoutes(st)
 	if err != nil {
 		t.Fatalf("read back: %v", err)
 	}
@@ -118,9 +118,9 @@ func TestDashRouteIsStampedOperator(t *testing.T) {
 			continue
 		}
 		found = true
-		if rt.Owner != store.RouteOwnerOperator {
+		if rt.Owner != ingress.RouteOwnerOperator {
 			t.Errorf("owner = %q, want %q — generate deletes an arizuko-owned row it did not derive",
-				rt.Owner, store.RouteOwnerOperator)
+				rt.Owner, ingress.RouteOwnerOperator)
 		}
 	}
 	if !found {

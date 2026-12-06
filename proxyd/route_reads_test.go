@@ -9,6 +9,7 @@ import (
 
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -44,8 +45,8 @@ func routeKey(path string) objstore.Key {
 // answer the row the store holds now.
 func TestRoutesAreReadFromTheStoreOnEachCall(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
-	row := store.ProxydRoute{Path: "/route/", Backend: "http://webd:8080", Auth: "public"}
-	if _, _, err := store.SyncProxydRoutes(s, []store.ProxydRoute{row}); err != nil {
+	row := ingress.ProxydRoute{Path: "/route/", Backend: "http://webd:8080", Auth: "public"}
+	if _, _, err := ingress.SyncProxydRoutes(s, []ingress.ProxydRoute{row}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &routeReads{Store: s.Obj()}
@@ -82,7 +83,7 @@ func TestWebRoutesAreReadFromTheStoreOnEachCall(t *testing.T) {
 	}
 	if ok, err := s.Obj().GuardedBatch(t.Context(), nil, []objstore.Write{{
 		Op: objstore.Put, Entity: store.WebRoutes, Key: routeKey("/acme/"),
-		Attrs: map[string]string{store.AttrWebFolder: "acme", store.AttrWebAccess: "deny"},
+		Attrs: map[string]string{store.AttrWebFolder: "acme", ingress.AttrWebAccess: "deny"},
 	}}); err != nil || !ok {
 		t.Fatalf("write the row under the marker: %v %v", ok, err)
 	}
@@ -122,14 +123,14 @@ func TestRouteReadsRefuseAHeldReplacement(t *testing.T) {
 
 func TestRouteReadRetriesAConcurrentMutation(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
-	row := store.ProxydRoute{Path: "/route/", Backend: "http://old:8080", Auth: "public"}
-	if _, _, err := store.SyncProxydRoutes(s, []store.ProxydRoute{row}); err != nil {
+	row := ingress.ProxydRoute{Path: "/route/", Backend: "http://old:8080", Auth: "public"}
+	if _, _, err := ingress.SyncProxydRoutes(s, []ingress.ProxydRoute{row}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &routeReads{Store: s.Obj()}
 	counter.change = func() {
 		row.Backend = "http://new:8080"
-		if _, _, err := store.SyncProxydRoutes(s, []store.ProxydRoute{row}); err != nil {
+		if _, _, err := ingress.SyncProxydRoutes(s, []ingress.ProxydRoute{row}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -142,7 +143,7 @@ func TestRouteReadRetriesAConcurrentMutation(t *testing.T) {
 
 func TestUnavailableRouteStateNeverServesPublicFiles(t *testing.T) {
 	s := testutils.NewRoutdStore(t)
-	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.WebRoutes, Key: routeKey("/pub/private/"), Attrs: map[string]string{store.AttrWebAccess: "deny"}}); err != nil {
+	if err := s.WriteEntities(t.Context(), nil, objstore.Write{Op: objstore.Put, Entity: store.WebRoutes, Key: routeKey("/pub/private/"), Attrs: map[string]string{ingress.AttrWebAccess: "deny"}}); err != nil {
 		t.Fatal(err)
 	}
 	counter := &routeReads{Store: s.Obj()}

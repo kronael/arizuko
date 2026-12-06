@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/googd/googstore"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func pollState(it objstore.Item) (*filePoll, error) {
@@ -30,12 +31,12 @@ func pollState(it objstore.Item) (*filePoll, error) {
 	return s, nil
 }
 
-func (p *poller) boundFiles(ctx context.Context) ([]store.GDriveFile, error) {
-	var files []store.GDriveFile
+func (p *poller) boundFiles(ctx context.Context) ([]ingress.GDriveFile, error) {
+	var files []ingress.GDriveFile
 	_, err := objstore.ReadConsistent(ctx, p.bindings.Obj(), store.OwnerScope(store.OwnerRoutd),
 		func(context.Context) error {
 			var err error
-			files, err = store.ListGDriveFiles(p.bindings, "")
+			files, err = ingress.ListGDriveFiles(p.bindings, "")
 			return err
 		})
 	if err != nil {

@@ -1,4 +1,4 @@
-package store
+package ingress
 
 import (
 	"context"
@@ -7,10 +7,12 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/storetest"
 )
 
 func TestPaneSessions_OpenAndReadByChannel(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if err := OpenPane(s, "T1", "U1", "1700000000.000100", "D1"); err != nil {
 		t.Fatalf("open: %v", err)
@@ -31,7 +33,7 @@ func TestPaneSessions_OpenAndReadByChannel(t *testing.T) {
 }
 
 func TestPaneSessions_OpenIsIdempotent(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 
 	if err := OpenPane(s, "T1", "U1", "1700.001", "D1"); err != nil {
 		t.Fatal(err)
@@ -54,7 +56,7 @@ func TestPaneSessions_OpenIsIdempotent(t *testing.T) {
 }
 
 func TestPaneSessions_SetContext(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := OpenPane(s, "T1", "U1", "1700.001", "D1"); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +81,7 @@ func TestPaneSessions_SetContext(t *testing.T) {
 // has, so a cleared context must leave nothing behind — an empty string is a
 // value that Present still finds.
 func TestPaneSessions_ClearingTheContextRemovesTheAttribute(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := OpenPane(s, "T1", "U1", "1700.001", "D1"); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +92,7 @@ func TestPaneSessions_ClearingTheContextRemovesTheAttribute(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: PaneSessions, Partition: panePartition,
+		Entity: store.PaneSessions, Partition: panePartition,
 		Where: []objstore.Cmp{{Attr: attrPaneContext, Op: objstore.Present}},
 	})
 	if err != nil {
@@ -103,7 +105,7 @@ func TestPaneSessions_ClearingTheContextRemovesTheAttribute(t *testing.T) {
 }
 
 func TestPaneSessions_ReadByChannelMissing(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if _, ok := PaneInChannel(s, "Dnope"); ok {
 		t.Fatalf("expected missing")
 	}
@@ -114,7 +116,7 @@ func TestPaneSessions_ReadByChannelMissing(t *testing.T) {
 // not hypothetical: 79 of marinade's 81 live panes share five channel ids, one
 // of them across 31 panes.
 func TestPaneSessions_AChannelNamingSeveralPanesReadsTheNewest(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	ctx := context.Background()
 	// Written directly so the instants are chosen rather than raced: three panes
 	// in one channel, and the newest is deliberately NOT the last one written.
@@ -128,8 +130,8 @@ func TestPaneSessions_AChannelNamingSeveralPanesReadsTheNewest(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := s.Obj().GuardedBatch(ctx, nil, []objstore.Write{{
-			Op: objstore.Put, Entity: PaneSessions, Key: key,
-			Attrs: map[string]string{attrPaneChannel: "C1", AttrPaneOpenedAt: tc.at},
+			Op: objstore.Put, Entity: store.PaneSessions, Key: key,
+			Attrs: map[string]string{attrPaneChannel: "C1", store.AttrPaneOpenedAt: tc.at},
 		}}); err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +150,7 @@ func TestPaneSessions_AChannelNamingSeveralPanesReadsTheNewest(t *testing.T) {
 // took the context. A reader-side loop that stopped at the first would silently
 // leave the other thirty.
 func TestPaneSessions_SetContextByChannelReachesEveryPane(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	for _, thread := range []string{"1700.001", "1700.002", "1700.003"} {
 		if err := OpenPane(s, "T1", "U1", thread, "C1"); err != nil {
 			t.Fatal(err)
@@ -158,7 +160,7 @@ func TestPaneSessions_SetContextByChannelReachesEveryPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: PaneSessions, Partition: panePartition,
+		Entity: store.PaneSessions, Partition: panePartition,
 		Where: []objstore.Cmp{
 			{Attr: attrPaneContext, Op: objstore.Eq, Value: "slack:T1/channel/C42"},
 		},
@@ -175,7 +177,7 @@ func TestPaneSessions_SetContextByChannelReachesEveryPane(t *testing.T) {
 // answer the UPDATE gave by affecting no rows: slakd opens the pane and routd
 // sets the context, and the two arrive over different transports.
 func TestPaneSessions_SetContextByChannelIsANoOpForAnUnknownChannel(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := SetPaneContextByChannel(s, "Cnope", "slack:T1/channel/C42"); err != nil {
 		t.Fatalf("a channel naming no pane must not be an error: %v", err)
 	}
@@ -185,7 +187,7 @@ func TestPaneSessions_SetContextByChannelIsANoOpForAnUnknownChannel(t *testing.T
 // answer reached by the triple. objstore's Update REFUSES a missing item, and
 // the refusal must not become an error the caller sees.
 func TestPaneSessions_SetContextOnAPaneThatIsNotThereIsNotAnError(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	if err := SetPaneContext(s, "T1", "U1", "1700.001", "slack:T1/channel/C42"); err != nil {
 		t.Fatalf("setting the context of an unopened pane must not be an error: %v", err)
 	}
@@ -195,7 +197,7 @@ func TestPaneSessions_SetContextOnAPaneThatIsNotThereIsNotAnError(t *testing.T) 
 // addressing one item. Slack ids carry no slash today; a field that did would
 // otherwise join into a key some other triple also builds.
 func TestPaneSessions_TheKeySeparatorIsRefusedInAField(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	err := OpenPane(s, "T1", "U1/U2", "1700.001", "D1")
 	if err == nil {
 		t.Fatalf("a user_id carrying %q was accepted", paneKeySep)
@@ -209,8 +211,8 @@ func TestPaneSessions_TheKeySeparatorIsRefusedInAField(t *testing.T) {
 // the layout from drifting: a constant that no longer matched core.TS would
 // refuse every write instead of guarding one.
 func TestPaneSessions_TheOrderedWidthIsTheTimestampLayout(t *testing.T) {
-	if got := len(core.NowTS()); got != TsWidth {
-		t.Fatalf("core.TS renders %d bytes and the declared ordered width is %d", got, TsWidth)
+	if got := len(core.NowTS()); got != store.TsWidth {
+		t.Fatalf("core.TS renders %d bytes and the declared ordered width is %d", got, store.TsWidth)
 	}
 }
 
@@ -219,17 +221,17 @@ func TestPaneSessions_TheOrderedWidthIsTheTimestampLayout(t *testing.T) {
 // another width sorts by bytes into the wrong place rather than failing — which
 // is BUGS L97 on the attribute the channel read picks its winner by.
 func TestPaneSessions_AShortOpenedAtIsRefused(t *testing.T) {
-	s := openEntities(t)
+	s := storetest.OpenMem(t)
 	key, err := paneKey("T1", "U1", "1700.001")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{{
-		Op: objstore.Put, Entity: PaneSessions, Key: key,
+		Op: objstore.Put, Entity: store.PaneSessions, Key: key,
 		Attrs: map[string]string{
 			attrPaneChannel: "D1",
 			// 29 bytes: the shape 8 live rows carry.
-			AttrPaneOpenedAt: "2026-06-19T12:28:46.74770804Z",
+			store.AttrPaneOpenedAt: "2026-06-19T12:28:46.74770804Z",
 		},
 	}})
 	if err == nil {

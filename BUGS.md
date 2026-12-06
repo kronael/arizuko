@@ -2638,7 +2638,7 @@ issue") is stored with `verb=message`, `is_observed=1`, `routed_to=sloth/morha`,
 and no turn ran. gitd's login `sloth-goth` was verified at 21:48:52 and the
 mention regex matches the body. `gitd/event.go:477-479` turns every `mention`
 outside a PR into `message` (from `cf04b1c1e`), and
-`store.GitHubSourceRoutes` (`store/github_sources.go:143`) seeds a mention
+`store.GitHubSourceRoutes` (`store/ingress/github_sources.go:143`) seeds a mention
 trigger for `pr/*` only. Owner ruling 2026-11-04: every mention counts — issues,
 projects, tasks, CI text — anywhere a person writes `@<login>`.
 
@@ -4153,7 +4153,7 @@ correct and would leave a redeliver button in GitHub's UI.
 
 ## L417 — an App-kind source lets the agent send to any repository on GitHub (2026-10-16, open — needs sign-off)
 
-`store/github_sources.go:142,146` seed `chat_jid=github:*/*/pr/*` and the
+`store/ingress/github_sources.go:142,146` seed `chat_jid=github:*/*/pr/*` and the
 `issue/*` twin. `ipc/ipc.go:935` authorizes a `send` or `reply` JID through
 `DefaultFolderForJID` (`store/groups.go:374`), which is plain route
 resolution, so `github:victim/repo/issue/1` resolves to the folder and gitd
@@ -4164,7 +4164,7 @@ turn is untrusted text from any GitHub user. The `*/*` scope is declared by
 the SEED, not by the operator.
 
 - **Severity:** high — an injected instruction reaches any repo the token sees
-- **Scope:** `store/github_sources.go:142`, `ipc/ipc.go:935`
+- **Scope:** `store/ingress/github_sources.go:142`, `ipc/ipc.go:935`
 - **Status:** open — narrowing the seed changes the enrolment contract
 - **Fix (not chosen):** seed App routes per installed repository, or refuse a
   JID no inbound has ever been stored for.
@@ -7968,7 +7968,7 @@ adapter without patching Go, because four facts have no manifest key:
 
 Adding `gitd` touched five core files for exactly these (`c0594f32`:
 `cmd/arizuko/github.go`, `compose/compose.go`,
-`resreg/resources/github_sources.go`, `store/github_sources.go`,
+`resreg/resources/github_sources.go`, `store/ingress/github_sources.go`,
 `store/migrations/0088`), against `5/27`'s "adding an adapter touches no Go".
 `baseDaemons` (`packages.go`) is a sixth copy of "what is core".
 
@@ -8050,7 +8050,7 @@ one; two of the facts are gone and one table was missed.
   `compose/compose.go` (+5: a `daemonKeys` row and an `adapterDaemons`
   row), `authd/http.go` (+1: the grants row), `Dockerfile` (+1) and
   `Makefile`. The other four files named above — `cmd/arizuko/github.go`,
-  `resreg/resources/github_sources.go`, `store/github_sources.go`,
+  `resreg/resources/github_sources.go`, `store/ingress/github_sources.go`,
   `store/migrations/0088` — are gitd's `github_sources` feature: a core
   resource because gitd's delivery sources are routd's rows, which is the
   "mount of another owner's database" coupling,

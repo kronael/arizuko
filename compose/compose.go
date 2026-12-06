@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // ContainerDataMount is the container-side path where the data dir is mounted.
@@ -554,7 +555,7 @@ func collectProxydRoutes(servicesDir string, services []string, env map[string]s
 			if gatedByOn(env, r.GatedBy) {
 				// Stamped from the fragment's name, never trusted from the file: a
 				// package that wrote `owner` itself could pass as core-shipped.
-				r.Owner = store.RouteOwnerPackage(name)
+				r.Owner = ingress.RouteOwnerPackage(name)
 				out = append(out, r)
 			}
 		}

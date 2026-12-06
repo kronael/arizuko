@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // transitProof is what the stub authd mints; the endpoint must answer with it
@@ -155,7 +155,7 @@ func TestForwardAuth_RefusesWithoutAuthSecret(t *testing.T) {
 // renderer (proxyd/README.md).
 func TestForwardAuth_OptionalRouteAdmitsAnonymously(t *testing.T) {
 	s, _ := forwardAuthSrv(t)
-	s.rr = newRoutesResource(nil, []store.ProxydRoute{
+	s.rr = newRoutesResource(nil, []ingress.ProxydRoute{
 		{Path: "/chat/", Backend: "http://webd:8080", Auth: "optional"},
 		{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"},
 	})

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // An operator extends engagement to CI with one `?engaged` row above the seeded
@@ -14,7 +14,7 @@ import (
 // engaged and is observed otherwise; it is never addressed.
 func engagedCIRoutes(t *testing.T) []core.Route {
 	t.Helper()
-	routes, err := store.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
+	routes, err := ingress.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}

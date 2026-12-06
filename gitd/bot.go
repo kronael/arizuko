@@ -23,21 +23,22 @@ import (
 	"github.com/kronael/arizuko/githubapp"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 type sourceReader interface {
-	ListGitHubSources(string) ([]store.GitHubSource, error)
+	ListGitHubSources(string) ([]ingress.GitHubSource, error)
 }
 
 // storeSources answers sourceReader and secretSource from routd's store.
 type storeSources struct{ st *store.Store }
 
-func (a storeSources) ListGitHubSources(ownerFolder string) ([]store.GitHubSource, error) {
-	return store.ListGitHubSources(a.st, ownerFolder)
+func (a storeSources) ListGitHubSources(ownerFolder string) ([]ingress.GitHubSource, error) {
+	return ingress.ListGitHubSources(a.st, ownerFolder)
 }
 
 func (a storeSources) GitHubSourceSecret(key string) (string, bool, error) {
-	return store.GitHubSourceSecret(a.st, key)
+	return ingress.GitHubSourceSecret(a.st, key)
 }
 
 type bot struct {
@@ -75,7 +76,7 @@ func (b *bot) Login() string {
 // bot on an app/ source once the App is verified, otherwise the token's user.
 // Ingest drops events this login sends and detects mentions of it.
 func (b *bot) LoginFor(kind string) string {
-	if v, _ := b.appLogin.Load().(string); kind == store.GitHubSourceApp && v != "" {
+	if v, _ := b.appLogin.Load().(string); kind == ingress.GitHubSourceApp && v != "" {
 		return v
 	}
 	return b.Login()
@@ -269,13 +270,13 @@ func (b *bot) replyToken(j chanlib.GitHubJID) (string, error) {
 		return "", err
 	}
 	kind, err := githubapp.ResolveSource(sources, j.Owner, j.Repo)
-	if (err != nil || kind != store.GitHubSourceApp) && b.app != nil {
+	if (err != nil || kind != ingress.GitHubSourceApp) && b.app != nil {
 		b.app.Invalidate(j.Owner, j.Repo)
 	}
 	if err != nil {
 		return "", fmt.Errorf("%w: %v", chanlib.ErrPermanent, err)
 	}
-	if kind != store.GitHubSourceApp {
+	if kind != ingress.GitHubSourceApp {
 		if b.cfg.Token == "" {
 			return "", fmt.Errorf("%w: GITHUB_TOKEN unset", chanlib.ErrPermanent)
 		}

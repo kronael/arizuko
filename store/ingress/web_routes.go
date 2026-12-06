@@ -1,4 +1,4 @@
-package store
+package ingress
 
 // web_routes.go holds `web_routes`: one item per web access rule, addressed by
 // its path prefix.
@@ -23,6 +23,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // The attributes a web route item carries. `path_prefix` is the coordinate.
@@ -45,7 +46,7 @@ func WebRouteKey(pathPrefix string) (objstore.Key, error) {
 	if pathPrefix == "" {
 		return objstore.Key{}, fmt.Errorf("web route carries no path prefix, which is its coordinate")
 	}
-	return objstore.Key{Partition: OwnerRoutd, Sort: pathPrefix}, nil
+	return objstore.Key{Partition: store.OwnerRoutd, Sort: pathPrefix}, nil
 }
 
 // WebRouteFrom reads one item back. An absent `redirect_to` is the empty
@@ -55,16 +56,16 @@ func WebRouteFrom(it objstore.Item) WebRoute {
 		PathPrefix: it.Key.Sort,
 		Access:     it.Attrs[AttrWebAccess],
 		RedirectTo: it.Attrs[AttrWebRedirectTo],
-		Folder:     it.Attrs[AttrWebFolder],
+		Folder:     it.Attrs[store.AttrWebFolder],
 	}
 	wr.CreatedAt, _ = time.Parse(core.TSLayout, it.Attrs[AttrWebCreatedAt])
 	return wr
 }
 
 // AllWebRoutes returns every web_route, ordered by prefix: proxyd's snapshot.
-func AllWebRoutes(s *Store) ([]WebRoute, error) {
+func AllWebRoutes(s *store.Store) ([]WebRoute, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: WebRoutes, Partition: OwnerRoutd,
+		Entity: store.WebRoutes, Partition: store.OwnerRoutd,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read web routes: %w", err)

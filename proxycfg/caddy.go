@@ -21,7 +21,7 @@ import (
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // Options are the deployment facts the rows do not carry.
@@ -38,7 +38,7 @@ type Options struct {
 // matches that way and Caddy matches its handle blocks in written order — the
 // one place where a faithful render depends on emission order rather than on
 // the fields.
-func Caddyfile(routes []store.ProxydRoute, opts Options) (string, error) {
+func Caddyfile(routes []ingress.ProxydRoute, opts Options) (string, error) {
 	if opts.Listen == "" {
 		return "", fmt.Errorf("proxycfg: Listen is required; the rows do not carry the site address")
 	}
@@ -48,7 +48,7 @@ func Caddyfile(routes []store.ProxydRoute, opts Options) (string, error) {
 	// its gate. Re-gating on the render dropped two live krons routes (ttsd,
 	// davd) whose vars live in the generated env/ rather than .env — the L45
 	// shape a second time: a second evaluation of one decision.
-	kept := append([]store.ProxydRoute(nil), routes...)
+	kept := append([]ingress.ProxydRoute(nil), routes...)
 	sort.SliceStable(kept, func(i, j int) bool { return len(kept[i].Path) > len(kept[j].Path) })
 
 	var b strings.Builder
@@ -64,7 +64,7 @@ func Caddyfile(routes []store.ProxydRoute, opts Options) (string, error) {
 	return b.String(), nil
 }
 
-func renderRoute(b *strings.Builder, r store.ProxydRoute, opts Options) error {
+func renderRoute(b *strings.Builder, r ingress.ProxydRoute, opts Options) error {
 	if r.Path == "" {
 		return fmt.Errorf("proxycfg: route with empty path (backend %q)", r.Backend)
 	}

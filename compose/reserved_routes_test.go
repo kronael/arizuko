@@ -1,13 +1,12 @@
 package compose
 
 import (
+	"github.com/kronael/arizuko/store/ingress"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/kronael/arizuko/store"
 )
 
 // BUGS L46: generate is the SECOND reader of a package's manifest, and
@@ -45,8 +44,8 @@ func TestGeneratePackageRouteCarriesPackageOwner(t *testing.T) {
 	}
 	// Stamped, never read from the file: the fragment above asked for
 	// `operator`, which would opt the row out of every later generate.
-	if routes[i].Owner != store.RouteOwnerPackage("grabby") {
-		t.Errorf("owner = %q, want %q", routes[i].Owner, store.RouteOwnerPackage("grabby"))
+	if routes[i].Owner != ingress.RouteOwnerPackage("grabby") {
+		t.Errorf("owner = %q, want %q", routes[i].Owner, ingress.RouteOwnerPackage("grabby"))
 	}
 	// Core routes stay core-owned — SyncProxydRoutes defaults an empty owner to
 	// arizuko, and nothing here may pre-empt that.
@@ -149,7 +148,7 @@ func TestTTSDashRouteComesFromThePackage(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("the ttsd package's route is missing: %+v", routes)
 	}
-	if routes[i].Owner != store.RouteOwnerPackage("ttsd") || routes[i].Auth != "user" {
+	if routes[i].Owner != ingress.RouteOwnerPackage("ttsd") || routes[i].Auth != "user" {
 		t.Errorf("route = %+v, want package-owned and user-authenticated", routes[i])
 	}
 }

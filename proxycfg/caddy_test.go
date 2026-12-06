@@ -1,14 +1,13 @@
 package proxycfg
 
 import (
+	"github.com/kronael/arizuko/store/ingress"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/kronael/arizuko/store"
 )
 
-func render(t *testing.T, routes []store.ProxydRoute, opts Options) string {
+func render(t *testing.T, routes []ingress.ProxydRoute, opts Options) string {
 	t.Helper()
 	if opts.Listen == "" {
 		opts.Listen = ":8080"
@@ -25,7 +24,7 @@ func render(t *testing.T, routes []store.ProxydRoute, opts Options) string {
 // emission order, not just on the fields: `/dash/approvals/` must be emitted
 // before `/dash/`, or every approvals request lands on the dashboard.
 func TestCaddyfile_LongestPrefixFirst(t *testing.T) {
-	out := render(t, []store.ProxydRoute{
+	out := render(t, []ingress.ProxydRoute{
 		{Path: "/dash/", Backend: "dashd:8080", Auth: "public"},
 		{Path: "/dash/approvals/", Backend: "dashd:8080", Auth: "public"},
 		{Path: "/", Backend: "webd:8080", Auth: "public"},
@@ -47,7 +46,7 @@ func TestCaddyfile_LongestPrefixFirst(t *testing.T) {
 // Rendering the proxy hop with no forward-auth endpoint would serve an
 // authenticated route to anyone, so it must refuse instead.
 func TestCaddyfile_AuthenticatedRouteRefusesWithoutTheHop(t *testing.T) {
-	out := render(t, []store.ProxydRoute{
+	out := render(t, []ingress.ProxydRoute{
 		{Path: "/dash/", Backend: "dashd:8080", Auth: "user"},
 	}, Options{})
 
@@ -73,7 +72,7 @@ func TestCaddyfile_AuthClassesMapToTheHop(t *testing.T) {
 		{"operator", true},
 		{"optional", true},
 	} {
-		out := render(t, []store.ProxydRoute{
+		out := render(t, []ingress.ProxydRoute{
 			{Path: "/x/", Backend: "b:8080", Auth: c.auth},
 		}, Options{ForwardAuth: "authd:8080"})
 		got := strings.Contains(out, "forward_auth authd:8080")
@@ -93,7 +92,7 @@ func TestCaddyfile_AuthClassesMapToTheHop(t *testing.T) {
 // name on a posted message and dashd shows it in the nav, so a render that
 // drops it answers 200 and anonymises every caller.
 func TestCaddyfile_IdentityHeadersSurviveTheHop(t *testing.T) {
-	out := render(t, []store.ProxydRoute{
+	out := render(t, []ingress.ProxydRoute{
 		{Path: "/dash/", Backend: "dashd:8080", Auth: "user"},
 	}, Options{ForwardAuth: "authd:8080"})
 
@@ -119,7 +118,7 @@ func TestCaddyfile_IdentityHeadersSurviveTheHop(t *testing.T) {
 // render dropped two live krons routes whose vars live in the generated env/
 // rather than .env.
 func TestCaddyfile_GatedRowsAreAlreadyFiltered(t *testing.T) {
-	out := render(t, []store.ProxydRoute{
+	out := render(t, []ingress.ProxydRoute{
 		{Path: "/dash/ttsd/", Backend: "ttsd:8080", Auth: "public", GatedBy: "TTS_ENABLED"},
 	}, Options{})
 	if !strings.Contains(out, "reverse_proxy ttsd:8080") {
@@ -131,8 +130,8 @@ func TestCaddyfile_GatedRowsAreAlreadyFiltered(t *testing.T) {
 // strips the prefix or keeps it, and Caddy spells that as two different
 // directives rather than a flag.
 func TestCaddyfile_StripPrefixPicksTheOtherDirective(t *testing.T) {
-	keep := render(t, []store.ProxydRoute{{Path: "/a/", Backend: "b:1", Auth: "public"}}, Options{})
-	strip := render(t, []store.ProxydRoute{{Path: "/a/", Backend: "b:1", Auth: "public", StripPrefix: true}}, Options{})
+	keep := render(t, []ingress.ProxydRoute{{Path: "/a/", Backend: "b:1", Auth: "public"}}, Options{})
+	strip := render(t, []ingress.ProxydRoute{{Path: "/a/", Backend: "b:1", Auth: "public", StripPrefix: true}}, Options{})
 	if !strings.Contains(keep, "handle /a/*") || strings.Contains(keep, "handle_path") {
 		t.Errorf("keep-prefix used the wrong directive:\n%s", keep)
 	}
@@ -145,7 +144,7 @@ func TestCaddyfile_StripPrefixPicksTheOtherDirective(t *testing.T) {
 // redirect is a generate-time fault; rendering it as an empty block would make
 // the proxy answer 200 with nothing.
 func TestCaddyfile_RefusesARouteThatGoesNowhere(t *testing.T) {
-	if _, err := Caddyfile([]store.ProxydRoute{{Path: "/x/", Auth: "public"}}, Options{Listen: ":8080"}); err == nil {
+	if _, err := Caddyfile([]ingress.ProxydRoute{{Path: "/x/", Auth: "public"}}, Options{Listen: ":8080"}); err == nil {
 		t.Fatal("a route with no backend and no redirect must be refused")
 	}
 	if _, err := Caddyfile(nil, Options{}); err == nil {
@@ -155,7 +154,7 @@ func TestCaddyfile_RefusesARouteThatGoesNowhere(t *testing.T) {
 
 // TestCaddyfile_RedirectNeedsNoBackend — a redirect row never reaches a proxy.
 func TestCaddyfile_RedirectNeedsNoBackend(t *testing.T) {
-	out := render(t, []store.ProxydRoute{
+	out := render(t, []ingress.ProxydRoute{
 		{Path: "/old/", RedirectTo: "https://new.example", Auth: "public"},
 	}, Options{})
 	if !strings.Contains(out, "redir /old/* https://new.example 302") {

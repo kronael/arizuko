@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // turnMCP is the per-turn binding the in-process fns close over: the
@@ -677,18 +678,18 @@ func (s *Server) derivedConnectorSecrets(t turnMCP, required []string) (map[stri
 	if !ok || j.Repo == "" {
 		return nil, fmt.Errorf("derived github credential requires a turn repository")
 	}
-	sources, err := store.ListGitHubSources(s.db.Store, "")
+	sources, err := ingress.ListGitHubSources(s.db.Store, "")
 	if err != nil {
 		return nil, err
 	}
 	kind, err := githubapp.ResolveSource(sources, j.Owner, j.Repo)
-	if (err != nil || kind != store.GitHubSourceApp) && s.githubApp != nil {
+	if (err != nil || kind != ingress.GitHubSourceApp) && s.githubApp != nil {
 		s.githubApp.Invalidate(j.Owner, j.Repo)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if kind != store.GitHubSourceApp {
+	if kind != ingress.GitHubSourceApp {
 		return nil, fmt.Errorf("turn repository does not use a github app source")
 	}
 	if s.githubAppErr != nil {

@@ -8,6 +8,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -49,7 +50,7 @@ func TestStore_WebRouteInventory(t *testing.T) {
 		putWebRouteItem(t, s.Obj(), r[0], "public", r[1])
 	}
 
-	all, err := store.AllWebRoutes(s)
+	all, err := ingress.AllWebRoutes(s)
 	if err != nil || len(all) != 3 {
 		t.Fatalf("AllWebRoutes = %d err=%v, want 3", len(all), err)
 	}
@@ -63,21 +64,21 @@ func TestStore_WebRouteInventory(t *testing.T) {
 
 // putWebRouteItem lands one web access rule at the coordinate store declares
 // for it, with the attribute names store exports. routd owns every write of
-// these items and does it on resreg's transaction (store/web_routes.go), so a
+// these items and does it on resreg's transaction (store/ingress/web_routes.go), so a
 // fixture that needs one outside a request addresses the item itself rather
 // than growing a second writer.
 func putWebRouteItem(t *testing.T, d objstore.Store, pathPrefix, access, folder string) {
 	t.Helper()
-	key, err := store.WebRouteKey(pathPrefix)
+	key, err := ingress.WebRouteKey(pathPrefix)
 	if err != nil {
 		t.Fatalf("coordinate of %s: %v", pathPrefix, err)
 	}
 	if _, err := d.GuardedBatch(t.Context(), nil, []objstore.Write{{
 		Op: objstore.Put, Entity: store.WebRoutes, Key: key,
 		Attrs: map[string]string{
-			store.AttrWebAccess:    access,
-			store.AttrWebFolder:    folder,
-			store.AttrWebCreatedAt: core.NowTS(),
+			ingress.AttrWebAccess:    access,
+			store.AttrWebFolder:      folder,
+			ingress.AttrWebCreatedAt: core.NowTS(),
 		},
 	}}); err != nil {
 		t.Fatalf("seed web route %s: %v", pathPrefix, err)
@@ -87,7 +88,7 @@ func putWebRouteItem(t *testing.T, d objstore.Store, pathPrefix, access, folder 
 // deleteWebRouteItem removes one rule by its coordinate.
 func deleteWebRouteItem(t *testing.T, d objstore.Store, pathPrefix string) {
 	t.Helper()
-	key, err := store.WebRouteKey(pathPrefix)
+	key, err := ingress.WebRouteKey(pathPrefix)
 	if err != nil {
 		t.Fatalf("coordinate of %s: %v", pathPrefix, err)
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -111,7 +112,7 @@ func TestRoutesResource_EndToEnd(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("GET list = %d", w.Code)
 	}
-	var listResp []store.ProxydRoute
+	var listResp []ingress.ProxydRoute
 	if err := json.Unmarshal(w.Body.Bytes(), &listResp); err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +292,7 @@ func TestRoutesResource_Durable(t *testing.T) {
 		t.Fatalf("create = %d", w.Code)
 	}
 	// simulate restart: rehydrate from db
-	stored, err := store.AllProxydRoutes(st)
+	stored, err := ingress.AllProxydRoutes(st)
 	if err != nil || len(stored) != 1 || stored[0].Path != "/api/" {
 		t.Fatalf("stored = %+v err=%v", stored, err)
 	}
@@ -355,28 +356,28 @@ func TestRoutesResource_CreateClaimsTheRouteForTheOperator(t *testing.T) {
 
 	w := doJSON(t, mux, "POST", "/v1/proxyd_routes", map[string]any{
 		"path": "/my/", "backend": "http://mine:8080", "auth": "user",
-		"owner": store.RouteOwnerArizuko, // a caller must not be able to pick
+		"owner": ingress.RouteOwnerArizuko, // a caller must not be able to pick
 	})
 	if w.Code != http.StatusCreated {
 		t.Fatalf("POST = %d body=%s", w.Code, w.Body.String())
 	}
-	all, err := store.AllProxydRoutes(st)
+	all, err := ingress.AllProxydRoutes(st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) != 1 || all[0].Owner != store.RouteOwnerOperator {
-		t.Fatalf("row = %+v, want owner %q", all, store.RouteOwnerOperator)
+	if len(all) != 1 || all[0].Owner != ingress.RouteOwnerOperator {
+		t.Fatalf("row = %+v, want owner %q", all, ingress.RouteOwnerOperator)
 	}
 
 	// And a generate over the same path must not take it back.
-	written, kept, err := store.SyncProxydRoutes(st, []store.ProxydRoute{{Path: "/my/", Backend: "http://arizuko:8080", Auth: "public"}})
+	written, kept, err := ingress.SyncProxydRoutes(st, []ingress.ProxydRoute{{Path: "/my/", Backend: "http://arizuko:8080", Auth: "public"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if written != 0 || kept != 1 {
 		t.Fatalf("sync written=%d kept=%d, want 0/1", written, kept)
 	}
-	all, _ = store.AllProxydRoutes(st)
+	all, _ = ingress.AllProxydRoutes(st)
 	if all[0].Backend != "http://mine:8080" {
 		t.Errorf("route = %+v, want the operator's backend kept", all[0])
 	}
@@ -388,7 +389,7 @@ func TestRoutesResource_CreateClaimsTheRouteForTheOperator(t *testing.T) {
 // disappears is the failure class L45 is about.
 func TestRoutesResource_UpdateRefusedOnArizukoOwnedRoute(t *testing.T) {
 	mux, _, st := testResourceMux(t, nil)
-	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"}}); err != nil {
+	if _, _, err := ingress.SyncProxydRoutes(st, []ingress.ProxydRoute{{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -401,7 +402,7 @@ func TestRoutesResource_UpdateRefusedOnArizukoOwnedRoute(t *testing.T) {
 	if !strings.Contains(w.Body.String(), "DELETE") {
 		t.Errorf("409 body must name the way to take the path over; got %s", w.Body.String())
 	}
-	all, _ := store.AllProxydRoutes(st)
+	all, _ := ingress.AllProxydRoutes(st)
 	if all[0].Backend != "http://dashd:8080" {
 		t.Errorf("route = %+v, want unchanged", all[0])
 	}
@@ -415,8 +416,8 @@ func TestRoutesResource_UpdateRefusedOnArizukoOwnedRoute(t *testing.T) {
 	}); w.Code != http.StatusCreated {
 		t.Fatalf("POST = %d body=%s", w.Code, w.Body.String())
 	}
-	all, _ = store.AllProxydRoutes(st)
-	if all[0].Owner != store.RouteOwnerOperator || all[0].Backend != "http://mine:8080" {
+	all, _ = ingress.AllProxydRoutes(st)
+	if all[0].Owner != ingress.RouteOwnerOperator || all[0].Backend != "http://mine:8080" {
 		t.Errorf("route = %+v, want the operator's own row", all[0])
 	}
 }

@@ -12,6 +12,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func (l *Loop) buildAgentPrompt(folder, topic string, trigger, ambient []core.Message) (string, string) {
@@ -42,7 +43,7 @@ func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 
 	// A pane without a context → surface only. It is opened through the writer:
 	// pane_sessions is an objstore entity in routd's OWN routd.db.
-	if err := store.OpenPane(db.Store, "T1", "U99", "1700.1", "D0XY"); err != nil {
+	if err := ingress.OpenPane(db.Store, "T1", "U99", "1700.1", "D0XY"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ := loop.buildAgentPrompt("main", "", trigger, nil)
@@ -54,7 +55,7 @@ func TestBuildAgentPrompt_PaneHints(t *testing.T) {
 	}
 
 	// Pane row with context (set via the POST /v1/pane backing) → context tag too.
-	if err := store.SetPaneContextByChannel(db.Store, "D0XY", "slack:T1/channel/C42"); err != nil {
+	if err := ingress.SetPaneContextByChannel(db.Store, "D0XY", "slack:T1/channel/C42"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = loop.buildAgentPrompt("main", "", trigger, nil)

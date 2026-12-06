@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/googd/googstore"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 const commentFields = "nextPageToken,comments(id,createdTime,modifiedTime,resolved,deleted,author(displayName,me),content,quotedFileContent(value),mentionedEmailAddresses,assigneeEmailAddress,replies(id,createdTime,modifiedTime,deleted,action,author(displayName,me),content,mentionedEmailAddresses,assigneeEmailAddress))"
@@ -76,9 +77,9 @@ func (p *poller) sweep(ctx context.Context, now time.Time) {
 			continue
 		}
 		var exists bool
-		var binding store.GDriveFile
+		var binding ingress.GDriveFile
 		_, err = objstore.ReadConsistent(ctx, p.bindings.Obj(), store.OwnerScope(store.OwnerRoutd), func(ctx context.Context) error {
-			binding, exists, err = store.ReadGDriveFile(ctx, p.bindings, item.Key.Sort)
+			binding, exists, err = ingress.ReadGDriveFile(ctx, p.bindings, item.Key.Sort)
 			return err
 		})
 		if err != nil {

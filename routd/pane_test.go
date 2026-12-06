@@ -1,7 +1,7 @@
 package routd
 
 import (
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"testing"
 )
 
@@ -15,7 +15,7 @@ func TestPaneSetEndpoint(t *testing.T) {
 	// slakd opens the pane first (the "open" op of POST /v1/pane) — open it here so the
 	// channel-keyed context write has a target. pane_sessions is an objstore
 	// entity, so the seed goes through the writer rather than a statement.
-	if err := store.OpenPane(db.Store, "T1", "U99", "1700.1", "D0XY"); err != nil {
+	if err := ingress.OpenPane(db.Store, "T1", "U99", "1700.1", "D0XY"); err != nil {
 		t.Fatalf("seed pane: %v", err)
 	}
 

@@ -1,4 +1,4 @@
-package store
+package ingress
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
+	"github.com/kronael/arizuko/store"
 )
 
 // panePartition is the one partition every pane lives in.
@@ -60,7 +61,7 @@ func paneFrom(it objstore.Item) PaneSession {
 	p := PaneSession{
 		ChannelID:  it.Attrs[attrPaneChannel],
 		ContextJID: it.Attrs[attrPaneContext],
-		OpenedAt:   it.Attrs[AttrPaneOpenedAt],
+		OpenedAt:   it.Attrs[store.AttrPaneOpenedAt],
 	}
 	parts := strings.SplitN(it.Key.Sort, paneKeySep, 3)
 	if len(parts) == 3 {
@@ -71,15 +72,15 @@ func paneFrom(it objstore.Item) PaneSession {
 
 // OpenPane records that a pane is open, and in which channel. opened_at is set
 // ON CREATION ONLY and the channel is refreshed on every call.
-func OpenPane(s *Store, teamID, userID, threadTS, channelID string) error {
+func OpenPane(s *store.Store, teamID, userID, threadTS, channelID string) error {
 	key, err := paneKey(teamID, userID, threadTS)
 	if err != nil {
 		return err
 	}
 	if err := s.WriteEntities(context.Background(), nil, objstore.Write{
-		Op: objstore.Merge, Entity: PaneSessions, Key: key,
+		Op: objstore.Merge, Entity: store.PaneSessions, Key: key,
 		Attrs: map[string]string{attrPaneChannel: channelID},
-		Init:  map[string]string{AttrPaneOpenedAt: core.NowTS()},
+		Init:  map[string]string{store.AttrPaneOpenedAt: core.NowTS()},
 	}); err != nil {
 		return fmt.Errorf("open the pane in %s: %w", channelID, err)
 	}
@@ -90,14 +91,14 @@ func OpenPane(s *Store, teamID, userID, threadTS, channelID string) error {
 // the channel names more than one. (zero, false) when it names none. The
 // winner is picked here because the sort key is the triple and the order
 // wanted is the instant.
-func PaneInChannel(s *Store, channelID string) (PaneSession, bool) {
+func PaneInChannel(s *store.Store, channelID string) (PaneSession, bool) {
 	items, err := panesInChannel(context.Background(), s, channelID)
 	if err != nil || len(items) == 0 {
 		return PaneSession{}, false
 	}
 	newest := items[0]
 	for _, it := range items[1:] {
-		if it.Attrs[AttrPaneOpenedAt] > newest.Attrs[AttrPaneOpenedAt] {
+		if it.Attrs[store.AttrPaneOpenedAt] > newest.Attrs[store.AttrPaneOpenedAt] {
 			newest = it
 		}
 	}
@@ -105,9 +106,9 @@ func PaneInChannel(s *Store, channelID string) (PaneSession, bool) {
 }
 
 // panesInChannel is the one read behind both channel-addressed operations.
-func panesInChannel(ctx context.Context, s *Store, channelID string) ([]objstore.Item, error) {
+func panesInChannel(ctx context.Context, s *store.Store, channelID string) ([]objstore.Item, error) {
 	return s.Obj().Query(ctx, objstore.Query{
-		Entity: PaneSessions, Partition: panePartition,
+		Entity: store.PaneSessions, Partition: panePartition,
 		Where: []objstore.Cmp{{Attr: attrPaneChannel, Op: objstore.Eq, Value: channelID}},
 	})
 }
@@ -116,7 +117,7 @@ func panesInChannel(ctx context.Context, s *Store, channelID string) ([]objstore
 // pane is open, addressed by the triple. An empty contextJID clears it. A pane
 // that is not there is NOT an error: slakd opens the pane and routd sets the
 // context, and the two arrive over different transports.
-func SetPaneContext(s *Store, teamID, userID, threadTS, contextJID string) error {
+func SetPaneContext(s *store.Store, teamID, userID, threadTS, contextJID string) error {
 	key, err := paneKey(teamID, userID, threadTS)
 	if err != nil {
 		return err
@@ -133,7 +134,7 @@ func SetPaneContext(s *Store, teamID, userID, threadTS, contextJID string) error
 // routd's POST /v1/pane takes when slakd hands it a {channel_id, jid} and holds
 // no triple. It writes EVERY pane the channel names (a channel covering 31
 // panes is the live case); a channel that names none is a no-op.
-func SetPaneContextByChannel(s *Store, channelID, contextJID string) error {
+func SetPaneContextByChannel(s *store.Store, channelID, contextJID string) error {
 	ctx := context.Background()
 	items, err := panesInChannel(ctx, s, channelID)
 	if err != nil {
@@ -153,7 +154,7 @@ func SetPaneContextByChannel(s *Store, channelID, contextJID string) error {
 // context REMOVES the attribute rather than writing "": absent is the only
 // null this model has.
 func paneContextWrite(key objstore.Key, contextJID string) objstore.Write {
-	w := objstore.Write{Op: objstore.Update, Entity: PaneSessions, Key: key}
+	w := objstore.Write{Op: objstore.Update, Entity: store.PaneSessions, Key: key}
 	if contextJID == "" {
 		w.Remove = []string{attrPaneContext}
 		return w

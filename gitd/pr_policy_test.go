@@ -1,15 +1,14 @@
 package main
 
 import (
+	"github.com/kronael/arizuko/store/ingress"
 	"net/http"
 	"strings"
 	"testing"
-
-	"github.com/kronael/arizuko/store"
 )
 
 func TestExplicitAskPolicyRoutesOnlyEligibleRequests(t *testing.T) {
-	routes, err := store.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
+	routes, err := ingress.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +48,7 @@ func TestExplicitAskPolicyRoutesOnlyEligibleRequests(t *testing.T) {
 		{"CI output", "check_run", `"action":"completed","check_run":{"name":"ci","status":"completed","conclusion":"failure","output":{"text":"3 failed"}}`, false},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
-			msg, dropped, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", scenario.event, "delivery", body(scenario.fields), fixedNow, botLogin)
+			msg, dropped, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", scenario.event, "delivery", body(scenario.fields), fixedNow, botLogin)
 			if err != nil || dropped != "" {
 				t.Fatalf("Mapping failed: %q %v", dropped, err)
 			}
@@ -71,15 +70,15 @@ func TestCommentActionDeliveryIdentitySurvivesOriginalObject(t *testing.T) {
 			}
 			for _, action := range actions {
 				raw := body(`"action":"` + action + `",` + fields)
-				first, _, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", event, "action-1", raw, fixedNow, botLogin)
+				first, _, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", event, "action-1", raw, fixedNow, botLogin)
 				if err != nil {
 					t.Fatal(err)
 				}
-				replay, _, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", event, "action-1", raw, fixedNow, botLogin)
+				replay, _, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", event, "action-1", raw, fixedNow, botLogin)
 				if err != nil || replay.ID != first.ID {
 					t.Fatal("Delivery replay changed identity", err)
 				}
-				second, _, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", event, "action-2", raw, fixedNow, botLogin)
+				second, _, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", event, "action-2", raw, fixedNow, botLogin)
 				if err != nil || first.ID != "gh-daction-1" || second.ID != "gh-daction-2" {
 					t.Fatalf("Distinct actions aliased comment identity: %q %q %v", first.ID, second.ID, err)
 				}

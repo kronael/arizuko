@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestPackageSyncStopsOnGroupReadFailure(t *testing.T) {
@@ -189,12 +190,12 @@ func TestPackageAddSyncRm(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dataDir, "services", "grp.yml")); err != nil {
 		t.Fatalf("group package service: %v", err)
 	}
-	routes, err := store.AllProxydRoutes(st)
+	routes, err := ingress.AllProxydRoutes(st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.ContainsFunc(routes, func(r store.ProxydRoute) bool {
-		return r.Path == "/demo/" && r.Owner == store.RouteOwnerPackage("demo")
+	if !slices.ContainsFunc(routes, func(r ingress.ProxydRoute) bool {
+		return r.Path == "/demo/" && r.Owner == ingress.RouteOwnerPackage("demo")
 	}) {
 		t.Fatalf("package route missing: %+v", routes)
 	}
@@ -220,7 +221,7 @@ func TestPackageAddSyncRm(t *testing.T) {
 	if ruleCount(t, st, "", "one.example") != 0 || ruleCount(t, st, "", "two.example") != 1 || ruleCount(t, st, "main", "other.example") != 1 {
 		t.Fatal("package update did not replace rows")
 	}
-	if routes, err = store.AllProxydRoutes(st); err != nil || slices.ContainsFunc(routes, func(r store.ProxydRoute) bool { return r.Path == "/demo/" }) {
+	if routes, err = ingress.AllProxydRoutes(st); err != nil || slices.ContainsFunc(routes, func(r ingress.ProxydRoute) bool { return r.Path == "/demo/" }) {
 		t.Fatalf("package update retained the withdrawn route: %+v, %v", routes, err)
 	}
 	if updated := selection(t, db); updated["/demo"].InstalledAt != selected["/demo"].InstalledAt {

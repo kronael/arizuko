@@ -24,6 +24,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestRESTRouteGitHubIngressDenied(t *testing.T) {
@@ -41,7 +42,7 @@ func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
 	for _, folder := range []string{"alice", "bob"} {
 		_ = db.PutGroupRow(core.Group{Folder: folder})
 	}
-	if _, err := store.AddGitHubSource(db.Store, store.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
+	if _, err := ingress.AddGitHubSource(db.Store, ingress.GitHubSource{Source: "app/bot", OwnerFolder: "bob"}, "bob"); err != nil {
 		t.Fatal(err)
 	}
 	before := mustRoutes(t, db)
@@ -53,7 +54,7 @@ func TestRESTRouteGitHubAppTenantIsolation(t *testing.T) {
 	if !ok || core.ParseRouteTarget(target).Folder != "bob" {
 		t.Fatalf("target=%q ok=%v", target, ok)
 	}
-	rows, err := store.ListGitHubSources(db.Store, "")
+	rows, err := ingress.ListGitHubSources(db.Store, "")
 	if err != nil || len(rows) != 1 || rows[0].Source != "app/bot" || rows[0].OwnerFolder != "bob" {
 		t.Fatalf("sources=%v err=%v", rows, err)
 	}

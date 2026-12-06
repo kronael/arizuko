@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/githubapp"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestReplySourceSelection(t *testing.T) {
@@ -61,7 +62,7 @@ func TestReplySourceSelection(t *testing.T) {
 			b := newBot(config{Token: "pat", APIBase: server.URL})
 			var sources testSources
 			for _, source := range test.sources {
-				sources = append(sources, store.GitHubSource{Source: source})
+				sources = append(sources, ingress.GitHubSource{Source: source})
 			}
 			b.sources = sources
 			if test.credentials {
@@ -102,7 +103,7 @@ func TestReplySourceDeleted(t *testing.T) {
 			}
 			defer st.Close()
 			st.SetSecretKeys([]byte("reply-source-test-key"))
-			if _, err := store.AddGitHubSource(st, store.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
+			if _, err := ingress.AddGitHubSource(st, ingress.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
 				t.Fatal(err)
 			}
 			key, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -140,14 +141,14 @@ func TestReplySourceDeleted(t *testing.T) {
 			if _, err := b.Send(req); err != nil {
 				t.Fatal(err)
 			}
-			if deleted, err := store.RemoveGitHubSource(st, source, "eng"); err != nil || !deleted {
+			if deleted, err := ingress.RemoveGitHubSource(st, source, "eng"); err != nil || !deleted {
 				t.Fatalf("source deletion = %v, %v", deleted, err)
 			}
 			if _, err := b.Send(req); err == nil || comments != 1 {
 				t.Fatalf("deleted source reply: err=%v, comments=%d", err, comments)
 			}
 			if source == "app/bot" {
-				if _, err := store.AddGitHubSource(st, store.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
+				if _, err := ingress.AddGitHubSource(st, ingress.GitHubSource{Source: source, OwnerFolder: "eng"}, "eng"); err != nil {
 					t.Fatal(err)
 				}
 				if _, err := b.Send(req); err != nil || mints != 2 {

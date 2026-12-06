@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -33,8 +34,8 @@ func TestDispatchForwardsToTheBackendOfTheMatchedRoute(t *testing.T) {
 	defer other.Close()
 
 	st := testutils.NewRoutdStore(t)
-	route := store.ProxydRoute{Path: "/panel/", Backend: matched.URL, Auth: "public"}
-	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{route}); err != nil {
+	route := ingress.ProxydRoute{Path: "/panel/", Backend: matched.URL, Auth: "public"}
+	if _, _, err := ingress.SyncProxydRoutes(st, []ingress.ProxydRoute{route}); err != nil {
 		t.Fatal(err)
 	}
 	s := &server{rr: newRoutesResource(st, nil)}
@@ -47,7 +48,7 @@ func TestDispatchForwardsToTheBackendOfTheMatchedRoute(t *testing.T) {
 		t.Fatal("fixture: /panel/ does not match")
 	}
 	route.Backend = other.URL
-	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{route}); err != nil {
+	if _, _, err := ingress.SyncProxydRoutes(st, []ingress.ProxydRoute{route}); err != nil {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
@@ -68,8 +69,8 @@ func TestConcurrentRouteMutationNeverSplitsADispatch(t *testing.T) {
 	defer up.Close()
 
 	st := testutils.NewRoutdStore(t)
-	route := store.ProxydRoute{Path: "/panel/", Backend: up.URL, Auth: "public"}
-	if _, _, err := store.SyncProxydRoutes(st, []store.ProxydRoute{route}); err != nil {
+	route := ingress.ProxydRoute{Path: "/panel/", Backend: up.URL, Auth: "public"}
+	if _, _, err := ingress.SyncProxydRoutes(st, []ingress.ProxydRoute{route}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -136,10 +137,10 @@ func TestConcurrentRouteMutationNeverSplitsADispatch(t *testing.T) {
 // itself runs, each as its own committed batch. One batch that deleted and
 // re-inserted would never let a concurrent reader see the row absent, and the
 // absent read is half of what this race needs.
-func churnRoute(st *store.Store, r store.ProxydRoute, add bool) {
+func churnRoute(st *store.Store, r ingress.ProxydRoute, add bool) {
 	if add {
 		_ = insertProxydRoute(context.Background(), st, r)
 		return
 	}
-	_, _ = store.DeleteProxydRoute(context.Background(), st, r.Path)
+	_, _ = ingress.DeleteProxydRoute(context.Background(), st, r.Path)
 }

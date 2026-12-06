@@ -29,6 +29,7 @@ import (
 	"github.com/kronael/arizuko/chanlib/chanstore"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 const (
@@ -43,14 +44,14 @@ const (
 // stay local against routd.db (slakd opens routd.db, which OWNS pane_sessions).
 // Kept narrow so tests can stub it without dragging the DB in.
 type paneStore interface {
-	PaneInChannel(channelID string) (store.PaneSession, bool)
+	PaneInChannel(channelID string) (ingress.PaneSession, bool)
 }
 
 // storePanes answers paneStore from routd's store.
 type storePanes struct{ st *store.Store }
 
-func (a storePanes) PaneInChannel(channelID string) (store.PaneSession, bool) {
-	return store.PaneInChannel(a.st, channelID)
+func (a storePanes) PaneInChannel(channelID string) (ingress.PaneSession, bool) {
+	return ingress.PaneInChannel(a.st, channelID)
 }
 
 type bot struct {
@@ -1306,13 +1307,13 @@ func (b *bot) stagePaneTitleByJID(jid, title string) error {
 	return nil
 }
 
-func (b *bot) paneByJID(jid string) (store.PaneSession, bool, error) {
+func (b *bot) paneByJID(jid string) (ingress.PaneSession, bool, error) {
 	if b.store == nil {
-		return store.PaneSession{}, false, errors.New("store not configured")
+		return ingress.PaneSession{}, false, errors.New("store not configured")
 	}
 	parts, err := parseJID(jid)
 	if err != nil {
-		return store.PaneSession{}, false, err
+		return ingress.PaneSession{}, false, err
 	}
 	p, ok := b.store.PaneInChannel(parts.ID)
 	return p, ok, nil

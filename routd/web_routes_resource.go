@@ -26,6 +26,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // webRoutesResource is the single renderer for the three web_route tools.
@@ -179,23 +180,23 @@ func (s *Server) webRoutesPostBuild(folder, callerSub string, authorize authoriz
 // and it is core.TS at 30 bytes — every writer of these items must agree byte
 // for byte, because a comparison over TEXT answers by byte order (BUGS L97).
 func (d *DB) putWebRouteInto(ws *store.WriteSet, r WebRouteRow) error {
-	key, err := store.WebRouteKey(r.PathPrefix)
+	key, err := ingress.WebRouteKey(r.PathPrefix)
 	if err != nil {
 		return err
 	}
-	owned := map[string]string{store.AttrWebAccess: r.Access, store.AttrWebFolder: r.Folder}
+	owned := map[string]string{ingress.AttrWebAccess: r.Access, store.AttrWebFolder: r.Folder}
 	// Absent is the only null: a rule that redirects nowhere carries no
 	// redirect_to, and a merge that left it alone would keep a stale target.
 	// REMOVED, not emptied.
 	var drop []string
 	if r.RedirectTo == "" {
-		drop = []string{store.AttrWebRedirectTo}
+		drop = []string{ingress.AttrWebRedirectTo}
 	} else {
-		owned[store.AttrWebRedirectTo] = r.RedirectTo
+		owned[ingress.AttrWebRedirectTo] = r.RedirectTo
 	}
 	ws.Add(objstore.Write{
 		Op: objstore.Merge, Entity: store.WebRoutes, Key: key, Attrs: owned, Remove: drop,
-		Init: map[string]string{store.AttrWebCreatedAt: core.NowTS()},
+		Init: map[string]string{ingress.AttrWebCreatedAt: core.NowTS()},
 	})
 	return nil
 }
@@ -205,7 +206,7 @@ func (d *DB) putWebRouteInto(ws *store.WriteSet, r WebRouteRow) error {
 // empty, so containment lives entirely in how the caller resolves its folder —
 // the agent socket's own group, or the REST target bounded to the JWT subtree.
 func (d *DB) deleteWebRouteInto(ws *store.WriteSet, pathPrefix, folder string, refused error) error {
-	key, err := store.WebRouteKey(pathPrefix)
+	key, err := ingress.WebRouteKey(pathPrefix)
 	if err != nil {
 		return err
 	}

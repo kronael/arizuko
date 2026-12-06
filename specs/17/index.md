@@ -76,7 +76,7 @@ gate `support` and `socials`.
   preview vs permanent — is recorded here and nowhere else; it needs a
   `proxyd/README.md` web-vhost decision before it is a design.
 - `6-web-routes.md` — **deleted, shipped**. `web_routes` landed in
-  `store/migrations/0045-web-routes.sql` + `store/web_routes.go`, read by
+  `store/migrations/0045-web-routes.sql` + `store/ingress/web_routes.go`, read by
   `proxyd/main.go` and managed by the `set_web_route`/`del_web_route`/
   `list_web_routes` MCP tools (`ipc/ipc.go`). The spec had already drifted:
   it specified a 10s `sync.RWMutex` route cache; proxyd takes a

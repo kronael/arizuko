@@ -2,12 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/kronael/arizuko/store/ingress"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/kronael/arizuko/store"
 )
 
 // CI output naming the bot asks for ONE turn: on the PR it belongs to, not
@@ -57,7 +56,7 @@ func TestOwnTextNamingTheBotIsNotAMention(t *testing.T) {
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			raw := strings.Replace(string(body(scenario.fields)), `"login":"rhias","type":"User"`, `"login":"arizuko-bot","type":"User"`, 1)
-			msg, drop, err := mapEvent(store.GitHubSourceRepo, "kronael/arizuko", scenario.event, "d", []byte(raw), fixedNow, botLogin)
+			msg, drop, err := mapEvent(ingress.GitHubSourceRepo, "kronael/arizuko", scenario.event, "d", []byte(raw), fixedNow, botLogin)
 			if err != nil || drop != scenario.drop || msg.Verb != scenario.verb {
 				t.Fatalf("verb=%q drop=%q err=%v, want verb=%q drop=%q", msg.Verb, drop, err, scenario.verb, scenario.drop)
 			}

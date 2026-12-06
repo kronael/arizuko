@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // PR #311 on krons: three inline mentions arrived in the same second as a
@@ -28,7 +29,7 @@ func githubBatchLoop(t *testing.T, runner Runner) (*DB, *Loop) {
 	if err := db.PutGroupRow(core.Group{Folder: "eng"}); err != nil {
 		t.Fatal(err)
 	}
-	routes, err := store.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
+	routes, err := ingress.GitHubSourceRoutes("repo/kronael/arizuko", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}

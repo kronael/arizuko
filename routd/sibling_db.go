@@ -6,6 +6,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // sibling_db.go is the federation surface: routd owns acl/acl_membership,
@@ -16,7 +17,7 @@ import (
 // PaneContextJID returns (contextJID, true) when a Slack assistant pane exists
 // for the DM channelID.
 func (d *DB) PaneContextJID(channelID string) (string, bool) {
-	p, ok := store.PaneInChannel(d.Store, channelID)
+	p, ok := ingress.PaneInChannel(d.Store, channelID)
 	if !ok {
 		return "", false
 	}

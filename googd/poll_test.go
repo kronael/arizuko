@@ -16,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -97,7 +98,7 @@ func newPollTest(t *testing.T, handler http.HandlerFunc, files ...string) (*poll
 	})
 	bindings := store.NewOver(raw)
 	for _, id := range files {
-		if err := store.AddGDriveFile(bindings, store.GDriveFile{FileID: id, OwnerFolder: "world", TargetFolder: "world"}); err != nil {
+		if err := ingress.AddGDriveFile(bindings, ingress.GDriveFile{FileID: id, OwnerFolder: "world", TargetFolder: "world"}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/router"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // reads.go holds the routd.DB query methods behind the agent's read/manage
@@ -86,7 +86,7 @@ func (d *DB) GetRoute(id int64) (core.Route, error) {
 // WebRouteOwner reports which folder owns an exact path_prefix row, if any
 // (set_web_route first-claim).
 func (d *DB) WebRouteOwner(pathPrefix string) (string, bool) {
-	routes, err := store.AllWebRoutes(d.Store)
+	routes, err := ingress.AllWebRoutes(d.Store)
 	if err != nil {
 		return "", false
 	}

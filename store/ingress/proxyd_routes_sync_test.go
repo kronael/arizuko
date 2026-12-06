@@ -1,6 +1,9 @@
-package store
+package ingress
 
-import "testing"
+import (
+	"github.com/kronael/arizuko/store"
+	"testing"
+)
 
 // SyncProxydRoutes is what `arizuko generate` calls to carry a release's proxyd
 // routes to an existing instance. Before it, the routes travelled as
@@ -9,7 +12,7 @@ import "testing"
 // added to later releases (/invite/, /pair/, /me, /me/, /panel/, /dash/onbod/,
 // /dash/timed/) never arrived, and every health check stayed green (BUGS L45).
 
-func routeAt(t *testing.T, s *Store, path string) (ProxydRoute, bool) {
+func routeAt(t *testing.T, s *store.Store, path string) (ProxydRoute, bool) {
 	t.Helper()
 	all, err := AllProxydRoutes(s)
 	if err != nil {
@@ -27,7 +30,7 @@ func routeAt(t *testing.T, s *Store, path string) (ProxydRoute, bool) {
 // whose definition changed in the release must be rewritten. This is the L45
 // fault itself: the seed-once path left both stale forever.
 func TestSyncProxydRoutesWritesAndUpdatesArizukoRoutes(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +74,7 @@ func TestSyncProxydRoutesWritesAndUpdatesArizukoRoutes(t *testing.T) {
 // override at a path arizuko DOES ship. Owning the row is the override; editing
 // arizuko's row is not (proxyd's ActionUpdate refuses that).
 func TestSyncProxydRoutesLeavesOperatorRoutesAlone(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +119,7 @@ func TestSyncProxydRoutesLeavesOperatorRoutesAlone(t *testing.T) {
 // unset Owner must mean arizuko. Stamping it `operator` would freeze a
 // package's route at whatever the install-time release shipped.
 func TestSyncProxydRoutesDefaultsToArizukoOwner(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +159,7 @@ func TestRouteSurvivesGenerate(t *testing.T) {
 // INSERT errors here, and SyncProxydRoutes reports that error for the whole
 // set — one unchanged route would stop the rest of the sync.
 func TestSyncProxydRoutesRewritesAPathInPlace(t *testing.T) {
-	s, err := OpenMem()
+	s, err := store.OpenMem()
 	if err != nil {
 		t.Fatal(err)
 	}

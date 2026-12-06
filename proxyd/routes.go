@@ -1,9 +1,8 @@
 package main
 
 import (
+	"github.com/kronael/arizuko/store/ingress"
 	"strings"
-
-	"github.com/kronael/arizuko/store"
 )
 
 // validAuth is the set of accepted `auth` values for a Route. `operator`
@@ -16,8 +15,8 @@ var validAuth = map[string]bool{"public": true, "user": true, "operator": true, 
 // MatchRoute selects the route whose Path is the longest prefix of `path`.
 // Trailing-slash paths match as prefixes; bare paths require an exact match.
 // Returns nil if no route matches.
-func MatchRoute(routes []store.ProxydRoute, path string) *store.ProxydRoute {
-	var best *store.ProxydRoute
+func MatchRoute(routes []ingress.ProxydRoute, path string) *ingress.ProxydRoute {
+	var best *ingress.ProxydRoute
 	bestLen := -1
 	for i := range routes {
 		r := &routes[i]

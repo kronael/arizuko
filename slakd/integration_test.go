@@ -21,6 +21,7 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/retry"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -338,9 +339,9 @@ func newRouterMock(t *testing.T, st *store.Store) *routerMock {
 		var err error
 		switch b.Op {
 		case "open":
-			err = store.OpenPane(r.st, b.TeamID, b.UserID, b.ThreadTS, b.Channel)
+			err = ingress.OpenPane(r.st, b.TeamID, b.UserID, b.ThreadTS, b.Channel)
 		case "context":
-			err = store.SetPaneContext(r.st, b.TeamID, b.UserID, b.ThreadTS, b.JID)
+			err = ingress.SetPaneContext(r.st, b.TeamID, b.UserID, b.ThreadTS, b.JID)
 		}
 		if err != nil {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
@@ -1293,7 +1294,7 @@ func TestAssistantThreadContextChanged(t *testing.T) {
 	b, rm := setupBot(t, mock)
 
 	// Seed a pane row directly in the shared store (pane writes go via HTTP).
-	if err := store.OpenPane(rm.st, "T012", "U99", "1700.001", "D0XY"); err != nil {
+	if err := ingress.OpenPane(rm.st, "T012", "U99", "1700.001", "D0XY"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1366,7 +1367,7 @@ func TestSend_PaneStagedPromptsFire(t *testing.T) {
 	b, rm := setupBot(t, mock)
 
 	// Seed pane row + stage prompts.
-	if err := store.OpenPane(rm.st, "T012", "U99", "1700.001", "D0XY"); err != nil {
+	if err := ingress.OpenPane(rm.st, "T012", "U99", "1700.001", "D0XY"); err != nil {
 		t.Fatal(err)
 	}
 	b.setPanePending("T012", "U99", "1700.001",

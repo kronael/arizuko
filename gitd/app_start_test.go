@@ -18,7 +18,7 @@ import (
 
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/githubapp"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 func TestAppOnlyStartupWebhookTriggersSeededRoute(t *testing.T) {
@@ -97,7 +97,7 @@ func TestAppOnlyStartupWebhookTriggersSeededRoute(t *testing.T) {
 	if len(msgs) != 1 {
 		t.Fatalf("messages = %d", len(msgs))
 	}
-	routes, err := store.GitHubSourceRoutes("app/test-app", "eng")
+	routes, err := ingress.GitHubSourceRoutes("app/test-app", "eng")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,12 +114,12 @@ func TestAppOnlyStartupWebhookTriggersSeededRoute(t *testing.T) {
 func TestLoginForKeepsOneIdentityPerCredential(t *testing.T) {
 	b := newBot(config{})
 	b.login.Store("pat-user")
-	if got := b.LoginFor(store.GitHubSourceApp); got != "pat-user" {
+	if got := b.LoginFor(ingress.GitHubSourceApp); got != "pat-user" {
 		t.Fatalf("app source before App verification = %q, want the PAT login", got)
 	}
 	b.appLogin.Store("arizuko[bot]")
 	for kind, want := range map[string]string{
-		store.GitHubSourceApp: "arizuko[bot]", store.GitHubSourceRepo: "pat-user", store.GitHubSourceOrg: "pat-user",
+		ingress.GitHubSourceApp: "arizuko[bot]", ingress.GitHubSourceRepo: "pat-user", ingress.GitHubSourceOrg: "pat-user",
 	} {
 		if got := b.LoginFor(kind); got != want {
 			t.Errorf("LoginFor(%s) = %q, want %q", kind, got, want)

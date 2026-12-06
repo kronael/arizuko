@@ -12,7 +12,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/compose"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -59,9 +59,9 @@ func (s *server) handleDashRouteCreate(w http.ResponseWriter, r *http.Request) {
 	// the release derived this route, and the next `arizuko generate` deletes
 	// every arizuko-owned row it did not derive. An operator's own route would
 	// vanish on the next deploy (BUGS L205).
-	if err := s.writeRoute(r.Context(), store.ProxydRoute{
+	if err := s.writeRoute(r.Context(), ingress.ProxydRoute{
 		Path: path, Backend: backend, Auth: mode,
-		Owner: store.RouteOwnerOperator,
+		Owner: ingress.RouteOwnerOperator,
 	}); err != nil {
 		slog.Error("dash route create", "path", path, "err", err)
 		http.Error(w, "write failed", http.StatusInternalServerError)
@@ -95,19 +95,19 @@ func (s *server) handleDashRouteDelete(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/dash/proxyd/", http.StatusSeeOther)
 }
 
-func (s *server) writeRoute(ctx context.Context, rt store.ProxydRoute) error {
+func (s *server) writeRoute(ctx context.Context, rt ingress.ProxydRoute) error {
 	return insertProxydRoute(ctx, s.stRoutd, rt)
 }
 
 func (s *server) deleteRoute(ctx context.Context, path string) (bool, error) {
-	return store.DeleteProxydRoute(ctx, s.stRoutd, path)
+	return ingress.DeleteProxydRoute(ctx, s.stRoutd, path)
 }
 
-func proxydRouteTable(routes []store.ProxydRoute) string {
+func proxydRouteTable(routes []ingress.ProxydRoute) string {
 	if len(routes) == 0 {
 		return `<div class="banner-err">No routes. proxyd answers nothing.</div>`
 	}
-	sorted := make([]store.ProxydRoute, len(routes))
+	sorted := make([]ingress.ProxydRoute, len(routes))
 	copy(sorted, routes)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		return len(sorted[i].Path) > len(sorted[j].Path)

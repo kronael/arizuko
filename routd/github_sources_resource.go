@@ -22,6 +22,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 const (
@@ -41,7 +42,7 @@ func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (
 	st := s.db.Store
 	switch x.Action {
 	case resreg.ActionList:
-		rows, err := store.ListGitHubSources(st, folder)
+		rows, err := ingress.ListGitHubSources(st, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -56,7 +57,7 @@ func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (
 		if folder == "" {
 			return nil, resreg.Errorf(http.StatusBadRequest, "owner_folder required")
 		}
-		key, err := store.GitHubSourceKey(strings.TrimSpace(x.Args.Str("kind")),
+		key, err := ingress.GitHubSourceKey(strings.TrimSpace(x.Args.Str("kind")),
 			strings.TrimSpace(x.Args.Str("name")))
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
@@ -71,8 +72,8 @@ func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (
 		// A source already registered is the one refusal this batch can answer, and
 		// it reaches the caller from the batch rather than from this call — so the
 		// 409 is declared with the write.
-		taken := resreg.Errorf(http.StatusConflict, "%v: %s", store.ErrGitHubSourceExists, key)
-		secret, err := store.AddGitHubSourceInto(ctx, st, x.Writes, store.GitHubSource{Source: key, OwnerFolder: folder}, target, taken)
+		taken := resreg.Errorf(http.StatusConflict, "%v: %s", ingress.ErrGitHubSourceExists, key)
+		secret, err := ingress.AddGitHubSourceInto(ctx, st, x.Writes, ingress.GitHubSource{Source: key, OwnerFolder: folder}, target, taken)
 		if errors.Is(err, store.ErrNoSecretsKey) {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}
@@ -88,10 +89,10 @@ func (s *Server) githubSourcesHandler(ctx context.Context, x resreg.Execution) (
 
 	case githubSourcesActionRevoke:
 		key := strings.TrimSpace(x.Args.Str("source"))
-		if _, _, err := store.ParseGitHubSourceKey(key); err != nil {
+		if _, _, err := ingress.ParseGitHubSourceKey(key); err != nil {
 			return nil, resreg.Errorf(http.StatusBadRequest, "%v", err)
 		}
-		deleted, err := store.RemoveGitHubSourceInto(ctx, st, x.Writes, key, folder)
+		deleted, err := ingress.RemoveGitHubSourceInto(ctx, st, x.Writes, key, folder)
 		if err != nil {
 			return nil, resreg.Errorf(http.StatusInternalServerError, "%v", err)
 		}

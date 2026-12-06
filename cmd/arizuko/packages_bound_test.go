@@ -7,6 +7,7 @@ import (
 
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 )
 
 // BUGS L46: `install` applied whatever a package declared — any route path, any
@@ -61,12 +62,12 @@ func assertNothingInstalled(t *testing.T, dataDir, name string) {
 			t.Errorf("a refused install left a grant behind: %+v", g)
 		}
 	}
-	routes, err := store.AllProxydRoutes(rst)
+	routes, err := ingress.AllProxydRoutes(rst)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, route := range routes {
-		if route.Owner == store.RouteOwnerPackage(name) {
+		if route.Owner == ingress.RouteOwnerPackage(name) {
 			t.Errorf("a refused install left a proxyd route behind: %+v", route)
 		}
 	}

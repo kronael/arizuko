@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/tests/testutils"
 )
 
@@ -37,12 +37,12 @@ func newIntegProxy(t *testing.T, secret string) (*server, *httptest.Server, *tes
 		t.Fatal(err)
 	}
 
-	panelRoute := store.ProxydRoute{Path: "/panel/", Backend: up.URL, Auth: "user"}
+	panelRoute := ingress.ProxydRoute{Path: "/panel/", Backend: up.URL, Auth: "user"}
 	s := &server{
 		cfg:     config{authSecret: secret},
 		stRoutd: st,
 		files:   httputil.NewSingleHostReverseProxy(u),
-		rr:      newRoutesResource(nil, []store.ProxydRoute{panelRoute}),
+		rr:      newRoutesResource(nil, []ingress.ProxydRoute{panelRoute}),
 	}
 	return s, up, inst
 }
