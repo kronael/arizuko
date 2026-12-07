@@ -74,7 +74,7 @@ func isStickyCommand(content string) bool {
 // An @ to an unknown folder is NOT consumed: a bare @ at message start has too
 // many meanings to swallow.
 func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
-	if msg.BotMsg || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
 		return false
 	}
 	_, content := typedText(msg.Content)
@@ -220,9 +220,11 @@ func (l *Loop) handleVerdictCommand(chatJID string, msg core.Message) bool {
 
 // IsSteerCommand reports whether this row is a slash command handleCommand
 // would run. PURE — no store, no send — which lets dispatch call it on every
-// row of a batch.
+// row of a batch. A row an agent turn wrote (Hops > 0, stamped by routd alone)
+// never runs one: its sender is the person who triggered that turn, and the
+// agent must not act as them (BUGS L1018).
 func IsSteerCommand(msg core.Message) bool {
-	if msg.BotMsg || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
 		return false
 	}
 	head, _ := lookupCommand(msg.Content)
@@ -543,7 +545,7 @@ func (l *Loop) tryExternalRoute(chatJID string, msg core.Message, folder string,
 
 // handlePrefixLayer re-appends the stripped message under topic="#name".
 func (l *Loop) handlePrefixLayer(chatJID string, msg core.Message) bool {
-	if msg.BotMsg || strings.HasPrefix(msg.Sender, "timed-") {
+	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
 		return false
 	}
 	envelope, typed := typedText(msg.Content)

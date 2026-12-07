@@ -15,6 +15,17 @@ import (
 // turn's own sender, so the verdict is authorized against "u1" and the hold stays
 // held; before the fix the forged sender reached handleCommand and approved it.
 func TestInjectMessageCannotForgeASender(t *testing.T) {
+	injectApproval(t, "u1")
+}
+
+// TestInjectMessageNeverRunsACommand is BUGS L1018. The turn was triggered by an
+// operator, so the injected row carries the operator as sender; the hold must
+// still stay held.
+func TestInjectMessageNeverRunsACommand(t *testing.T) {
+	injectApproval(t, "operator")
+}
+
+func injectApproval(t *testing.T, trigger string) {
 	db, loop, _ := recLoop(t)
 	loop.channels = &recChannel{}
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
@@ -28,13 +39,13 @@ func TestInjectMessageCannotForgeASender(t *testing.T) {
 		t.Fatal(err)
 	}
 	const jid = "slack:team/channel/c1"
-	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", jid, "u1", "", nil); err != nil {
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", jid, trigger, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	srv := NewServer(db, loop, &recChannel{}, nil, 0, "")
 	ipcDir := filepath.Join(t.TempDir(), "ipc", "demo")
 	stop, err := srv.ServeTurnMCP(
-		turnMCP{folder: "demo", chatJID: jid, turnID: "t1", trigger: "u1"}, ipcDir)
+		turnMCP{folder: "demo", chatJID: jid, turnID: "t1", trigger: trigger}, ipcDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,11 +61,11 @@ func TestInjectMessageCannotForgeASender(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("injected rows = %v, err %v, result %v", rows, err, res)
 	}
-	if rows[0].Sender != "u1" {
-		t.Fatalf("injected row sender = %q, want the turn's own u1", rows[0].Sender)
+	if rows[0].Sender != trigger {
+		t.Fatalf("injected row sender = %q, want the turn's own %s", rows[0].Sender, trigger)
 	}
-	if !loop.steer("tg:1", rows[0], "demo", false) {
-		t.Fatal("/approve not consumed")
+	if loop.steer("tg:1", rows[0], "demo", false) {
+		t.Fatal("an injected /approve was consumed as a command")
 	}
 	row, _ := pendingActionRow(db, "a1")
 	if row.Status != PendingHeld {

@@ -617,7 +617,8 @@ miss. A retry would loop on a poison message.
 The second stage runs these steps in order:
 
 1. A bare `@group` or `#topic` sets sticky navigation.
-2. A slash command runs.
+2. A slash command runs. A row an agent turn wrote with `inject_message` or
+   `send` never does: its sender is the person whose turn wrote it.
 3. A `#topic` prefix posts the message again under that topic. (A leading
    `@name` is not a step here: the first stage already picked its group.)
 4. `routd` looks up a delegation target. It tries the folder that a replied-to
