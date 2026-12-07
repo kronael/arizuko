@@ -25,6 +25,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/safefs"
 	"github.com/kronael/arizuko/store/feeds"
 )
 
@@ -104,7 +105,7 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 	}
 	day := now.Format("20060102")
 	mediaDir := groupfolder.GroupMediaDir(groupPath, day)
-	if err := os.MkdirAll(mediaDir, 0o755); err != nil {
+	if err := safefs.MkdirAll(l.groupsDir, mediaDir, 0o755, -1); err != nil {
 		return err
 	}
 	langs := readWhisperLanguages(groupPath)
@@ -134,12 +135,12 @@ func (l *Loop) enrichAttachments(ctx context.Context, msg *core.Message, folder 
 			raw, err := base64.StdEncoding.DecodeString(att.Data)
 			if err != nil || l.media.MaxBytes > 0 && int64(len(raw)) > l.media.MaxBytes {
 				failure.Kind = "permanent"
-			} else if err = os.WriteFile(dest, raw, 0o644); err != nil {
+			} else if err = safefs.WriteFile(l.groupsDir, dest, raw, 0o644); err != nil {
 				failure.Kind = "permanent"
 			} else {
 				created = append(created, dest)
 			}
-		} else if err := downloadFile(ctx, att.URL, dest, l.media.bearerFor(att.URL), l.media.MaxBytes); err != nil {
+		} else if err := downloadFile(ctx, l.groupsDir, att.URL, dest, l.media.bearerFor(att.URL), l.media.MaxBytes); err != nil {
 			if errors.Is(err, errFetchPermanent) {
 				failure.Kind = "permanent"
 			} else if errors.Is(err, errFetchTimeout) {
@@ -253,10 +254,10 @@ var (
 	errFetchDeferred  = errors.New("an attachment download failed transiently")
 )
 
-// downloadFile writes url's body to dest. An error wrapping errFetchPermanent
+// downloadFile writes url's body to dest, a path beneath root that no symlink may cross. An error wrapping errFetchPermanent
 // is one a retry cannot fix: a 4xx answer, a body over maxBytes, or a local
 // write failure. Every other error is transient.
-func downloadFile(ctx context.Context, url, dest string, bearer func(context.Context) (string, error), maxBytes int64) error {
+func downloadFile(ctx context.Context, root, url, dest string, bearer func(context.Context) (string, error), maxBytes int64) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	deadline := time.AfterFunc(fetchHeaderTimeout, func() { cancel(errFetchTimeout) })
@@ -292,7 +293,7 @@ func downloadFile(ctx context.Context, url, dest string, bearer func(context.Con
 		size = maxBytes
 	}
 	deadline.Reset(fetchBodyBase + time.Duration(size/fetchBodyRate)*time.Second)
-	f, err := os.Create(dest)
+	f, err := safefs.OpenFile(root, dest, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errFetchPermanent, err)
 	}

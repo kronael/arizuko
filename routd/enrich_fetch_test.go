@@ -58,7 +58,7 @@ func TestDownloadFile_ALongBodyOutlivesTheTTSClientTimeout(t *testing.T) {
 	defer srv.Close()
 
 	dest := filepath.Join(t.TempDir(), "long.bin")
-	if err := downloadFile(context.Background(), srv.URL, dest, nil, 1<<20); err != nil {
+	if err := downloadFile(context.Background(), filepath.Dir(dest), srv.URL, dest, nil, 1<<20); err != nil {
 		t.Fatalf("a body still arriving was cut: %v", err)
 	}
 	if data, _ := os.ReadFile(dest); len(data) != 10 {
@@ -82,7 +82,8 @@ func TestDownloadFile_NoHeadersIsOneTransientAttempt(t *testing.T) {
 	defer srv.Close()
 
 	start := time.Now()
-	err := downloadFile(context.Background(), srv.URL, filepath.Join(t.TempDir(), "x"), nil, 1<<20)
+	dir := t.TempDir()
+	err := downloadFile(context.Background(), dir, srv.URL, filepath.Join(dir, "x"), nil, 1<<20)
 	if !errors.Is(err, errFetchTimeout) {
 		t.Fatalf("err = %v, want the header timeout", err)
 	}
@@ -111,7 +112,8 @@ func TestDownloadFile_BodyDeadlineScalesWithSize(t *testing.T) {
 		_, _ = w.Write([]byte(strings.Repeat("x", size)))
 	}))
 	defer srv.Close()
-	if err := downloadFile(context.Background(), srv.URL, filepath.Join(t.TempDir(), "big"), nil, 1<<20); err != nil {
+	dir := t.TempDir()
+	if err := downloadFile(context.Background(), dir, srv.URL, filepath.Join(dir, "big"), nil, 1<<20); err != nil {
 		t.Fatalf("a body within its size's allowance was cut: %v", err)
 	}
 
@@ -125,7 +127,8 @@ func TestDownloadFile_BodyDeadlineScalesWithSize(t *testing.T) {
 		}
 	}))
 	defer stalled.Close()
-	err := downloadFile(context.Background(), stalled.URL, filepath.Join(t.TempDir(), "small"), nil, 1<<20)
+	dir = t.TempDir()
+	err := downloadFile(context.Background(), dir, stalled.URL, filepath.Join(dir, "small"), nil, 1<<20)
 	if !errors.Is(err, errFetchTimeout) || errors.Is(err, errFetchPermanent) {
 		t.Fatalf("a stalled body: err = %v, want a transient timeout", err)
 	}
@@ -136,7 +139,8 @@ func TestDownloadFile_A4xxIsPermanentAnd5xxTransient(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(code)
 		}))
-		err := downloadFile(context.Background(), srv.URL, filepath.Join(t.TempDir(), "x"), nil, 1<<20)
+		dir := t.TempDir()
+		err := downloadFile(context.Background(), dir, srv.URL, filepath.Join(dir, "x"), nil, 1<<20)
 		srv.Close()
 		if err == nil || errors.Is(err, errFetchPermanent) != permanent {
 			t.Errorf("HTTP %d: err = %v, want permanent=%v", code, err, permanent)

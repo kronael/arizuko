@@ -192,7 +192,7 @@ func TestAttachmentCutBodyRemovesPartialFile(t *testing.T) {
 	}))
 	defer server.Close()
 	dest := filepath.Join(t.TempDir(), "partial")
-	if err := downloadFile(context.Background(), server.URL, dest, nil, 1024); err == nil {
+	if err := downloadFile(context.Background(), filepath.Dir(dest), server.URL, dest, nil, 1024); err == nil {
 		t.Fatal("cut body succeeded")
 	}
 	if requests != 1 {
@@ -299,6 +299,50 @@ func TestAttachmentGeneratedNameStaysInMedia(t *testing.T) {
 				t.Fatalf("victim = %q, error = %v", data, err)
 			}
 		})
+	}
+}
+
+func TestAttachmentMediaLinkIsNotFollowed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("payload"))
+	}))
+	defer srv.Close()
+	for name, att := range map[string]string{
+		"inline":   `{"data":"cGF5bG9hZA==","filename":"a.bin","mime":"application/octet-stream"}`,
+		"download": `{"url":"` + srv.URL + `","filename":"a.bin","mime":"application/octet-stream"}`,
+	} {
+		for _, link := range []string{"media", "day"} {
+			t.Run(name+"/"+link, func(t *testing.T) {
+				db, loop, groups := enrichLoop(t, mediaConfig{Enabled: true, MaxBytes: 1024})
+				target := t.TempDir()
+				home := filepath.Join(groups, "demo")
+				day := time.Now().Format("20060102")
+				if link == "media" {
+					if err := os.Symlink(target, filepath.Join(home, "media")); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					if err := os.MkdirAll(filepath.Join(home, "media"), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Symlink(target, filepath.Join(home, "media", day)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				msg := core.Message{
+					ID: "m1", ChatJID: "web:demo", Sender: "u", Content: "file",
+					Timestamp: time.Now(), Attachments: "[" + att + "]",
+				}
+				if err := db.PutMessage(msg); err != nil {
+					t.Fatal(err)
+				}
+				_ = loop.enrichAttachments(context.Background(), &msg, "demo", true)
+				entries, err := os.ReadDir(target)
+				if err != nil || len(entries) != 0 {
+					t.Fatalf("link target holds %v, error = %v", entries, err)
+				}
+			})
+		}
 	}
 }
 
