@@ -50,12 +50,15 @@ func (p *Proxy) blockedIP(ip net.IP) bool {
 	return ip.Equal(net.ParseIP("fd00:ec2::254"))
 }
 
-// privateIP reports whether ip is private or unspecified. Private destinations
+var carrierGradeNAT = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+// privateIP reports whether ip is private, carrier-grade NAT (100.64.0.0/10,
+// which IsPrivate omits) or unspecified. Private destinations
 // can be allowed internal services, so --deny-private controls their refusal.
 // A name on the explicit allowlist stays reachable: the operator named that
 // service, while --allow-all names nothing.
 func privateIP(ip net.IP) bool {
-	return ip != nil && (ip.IsPrivate() || ip.IsUnspecified())
+	return ip != nil && (ip.IsPrivate() || carrierGradeNAT.Contains(ip) || ip.IsUnspecified())
 }
 
 // resolveDest resolves host and returns the one address the caller must dial.

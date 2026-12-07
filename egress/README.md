@@ -164,7 +164,7 @@ Why here and not in the sandbox: the sandbox has no route out, so the agent
 has nowhere to send a packet. This proxy is the one process on that path with
 an uplink, which makes it the deputy worth confusing.
 
-Private addresses are allowed by default so permitted internal services remain
+Private addresses (RFC 1918, ULA, and carrier-grade NAT `100.64.0.0/10`) are allowed by default so permitted internal services remain
 reachable. With `--deny-private` a private address is refused unless the name
 is on the `--allow` list, so an `--allow-all` turn cannot reach a service
 nobody named. runed passes `--deny-private` with every `--allow-all`.

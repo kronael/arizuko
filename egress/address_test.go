@@ -97,6 +97,21 @@ func TestResolveDest_PrivateIsOptIn(t *testing.T) {
 	}
 }
 
+func TestResolveDest_DenyPrivateRefusesCGNAT(t *testing.T) {
+	for _, addr := range []string{"100.64.0.1", "100.100.100.100", "100.127.255.254"} {
+		p := proxyResolving(map[string][]net.IP{"ts.example": ips(addr)})
+		p.SetDenyPrivate(true)
+		if _, err := p.resolveDest(context.Background(), "ts.example"); err == nil {
+			t.Errorf("%s allowed with --deny-private", addr)
+		}
+	}
+	p := proxyResolving(map[string][]net.IP{"pub.example": ips("100.128.0.1")})
+	p.SetDenyPrivate(true)
+	if _, err := p.resolveDest(context.Background(), "pub.example"); err != nil {
+		t.Errorf("100.128.0.1 is public: %v", err)
+	}
+}
+
 // The address that passed the check IS the address returned to dial. Without
 // this the check and the socket are two independent resolutions.
 func TestResolveDest_ReturnsTheCheckedAddress(t *testing.T) {
