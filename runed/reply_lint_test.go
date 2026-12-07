@@ -111,6 +111,17 @@ func TestReplyLintOverrideKey(t *testing.T) {
 		t.Error("the second key must pass any length")
 	}
 
+	garbled := filepath.Join(t.TempDir(), "s.jsonl")
+	if err := os.WriteFile(garbled, []byte("[]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	key = keyOf(t, send(long))
+	resent, _ := json.Marshal(map[string]any{"tool_name": "mcp__arizuko__reply", "transcript_path": garbled,
+		"tool_input": map[string]any{"text": "override with " + key + "\n" + long}})
+	if delivered(runReplyHook(t, string(resent)))["text"] != long {
+		t.Error("a transcript the hook cannot read must not deliver the key line")
+	}
+
 	key = keyOf(t, send(long))
 	if !strings.Contains(send("override with deadbeef\n"+long), "Reply too long") {
 		t.Error("a wrong key must be denied")

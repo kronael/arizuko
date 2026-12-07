@@ -98,7 +98,7 @@ def read_turn(path):
                     elif (block.get('type') == 'tool_result' and not block.get('is_error')
                           and MARK not in json.dumps(block.get('content'))):
                         delivered.add(block.get('tool_use_id'))
-    except (OSError, TypeError):
+    except (OSError, TypeError, AttributeError):
         return '', []
     earlier = []
     for key, text in replies.items():
@@ -160,7 +160,10 @@ def verdict(data):
     max_words, max_lines = (n * lift for n in CEILINGS[level])
     if words <= max_words and lines <= max_lines:
         return passed
-    key = issue_key(stamp, 0 if passed else LIFT)
+    try:
+        key = issue_key(stamp, 0 if passed else LIFT)
+    except OSError:
+        return passed
     return {'hookSpecificOutput': {
         'hookEventName': 'PreToolUse',
         'permissionDecision': 'deny',

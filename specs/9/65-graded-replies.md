@@ -95,8 +95,8 @@ ceiling, and the `asked` ceiling is above the p90 of explicit explanations
 (262 words).
 
 The caveat: a keyword grade misreads some messages. On the 30 sampled turns a
-keyword classifier was wrong on 5, mostly from typos. A misread costs one
-denial, then the agent resends under the denial's override key, so a wrong
+keyword classifier was wrong on 5, mostly from typos. A misread costs one or
+two denials, then the agent resends under the denial's override key, so a wrong
 grade delays a long answer and never blocks it.
 
 `ant/hooks/reply_lint.py:15-17`:
