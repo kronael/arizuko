@@ -863,6 +863,71 @@ func TestServeMCP_SendFile_ThreadsViaActiveTopic(t *testing.T) {
 	}
 }
 
+// send_file reads the file it checked, not whatever the name points at when
+// the upload opens it: a link swapped in after the check must not redirect it.
+func TestServeMCP_SendFile_UploadsTheCheckedFile(t *testing.T) {
+	dir := t.TempDir()
+	sock := dir + "/gated.sock"
+	home := filepath.Join(dir, "world")
+	if err := os.MkdirAll(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "out.txt"), []byte("checked"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	secret := filepath.Join(dir, "secret.txt")
+	if err := os.WriteFile(secret, []byte("secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var uploaded, sentName string
+	routd := RoutdFns{
+		GroupsDir: dir,
+		SendDocument: func(_, path, name, _, _, _, _ string, _ string) (string, string, error) {
+			out := filepath.Join(home, "out.txt")
+			if err := os.Remove(out); err != nil {
+				t.Error(err)
+			}
+			if err := os.Symlink(secret, out); err != nil {
+				t.Error(err)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Error(err)
+			}
+			uploaded, sentName = string(data), name
+			return "id", "", nil
+		},
+	}
+	db := StoreFns{
+		PutOutbound:         func(core.Message, string) error { return nil },
+		DefaultFolderForJID: func(string) string { return "world" },
+	}
+	stop, err := ServeMCP(sock, routd, db, "world", true, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	resp := callRaw(t, sock, "send_file", map[string]any{
+		"chatJid": "slack:C123", "filepath": core.ContainerHome + "/out.txt",
+	})
+	if strings.Contains(resp, "\"isError\":true") {
+		t.Fatalf("send_file returned error: %s", resp)
+	}
+	if uploaded != "checked" {
+		t.Fatalf("uploaded %q, want the file that was checked", uploaded)
+	}
+	if sentName != "out.txt" {
+		t.Fatalf("filename = %q, want out.txt", sentName)
+	}
+
+	resp = callRaw(t, sock, "send_file", map[string]any{
+		"chatJid": "slack:C123", "filepath": core.ContainerHome + "/out.txt",
+	})
+	if !strings.Contains(resp, "\"isError\":true") {
+		t.Fatalf("a link at the path was sent: %s", resp)
+	}
+}
+
 // Bug 2 — a `send_voice` from inside a thread must thread to the active topic.
 func TestServeMCP_SendVoice_ThreadsViaActiveTopic(t *testing.T) {
 	dir := t.TempDir()

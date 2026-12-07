@@ -13,8 +13,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/kronael/arizuko/audit"
@@ -28,6 +30,7 @@ import (
 	"github.com/kronael/arizuko/retry"
 	routv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
+	"github.com/kronael/arizuko/safefs"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/tasks"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -851,6 +854,31 @@ func internalSend(routd RoutdFns, db StoreFns, folder, jid, text, title string, 
 	return lastID, nil
 }
 
+// openGroupFile opens a regular file beneath groupsDir with no symlink on the
+// walk. The uploader reads the open file through fdPath, so the file that was
+// checked is the file that is sent.
+func openGroupFile(groupsDir, path string) (*os.File, error) {
+	f, err := safefs.OpenFile(groupsDir, path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%s is not a regular file", path)
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// fdPath names an open file of this process; opening it again reaches the
+// same file, whatever the original name now points at.
+func fdPath(f *os.File) string {
+	return "/proc/self/fd/" + strconv.Itoa(int(f.Fd()))
+}
+
 type internalSendFile struct {
 	LocalPath string
 	Filename  string
@@ -1373,9 +1401,17 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 			if _, err := mountsec.ValidateFilePath(localPath, groupRoot); err != nil {
 				return toolErr("path outside group dir")
 			}
+			f, err := openGroupFile(routd.GroupsDir, localPath)
+			if err != nil {
+				return toolErr("path outside group dir")
+			}
+			defer f.Close() //nolint:errcheck // read-only handle
+			if name == "" {
+				name = filepath.Base(localPath)
+			}
 			slog.Info("send_file", "folder", folder, "jid", jid, "path", localPath)
 			platformID, err := internalSend(routd, db, folder, jid, caption, req.GetString("title", ""),
-				[]internalSendFile{{LocalPath: localPath, Filename: name, ReplyTo: replyToID, ThreadID: threadID}},
+				[]internalSendFile{{LocalPath: fdPath(f), Filename: name, ReplyTo: replyToID, ThreadID: threadID}},
 			)
 			if err != nil {
 				return toolErr(err.Error())
