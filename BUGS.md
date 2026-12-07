@@ -49,6 +49,27 @@ The child's dir sits inside the parent's home (`groupfolder/folder.go:206-211`,
 `SYSTEM.md`. Owner, 2026-12-06: "Intended, record it" — a parent owns its
 subtree (5/33 path model). `SECURITY.md` states it. `IsValidFolder` refuses a `.` segment (`70f5d06d4`).
 
+## L1030 — routd removes and transcribes inbound media by name after the safe write (2026-12-07, open)
+
+After L1026 (`b52b58663`) the write goes through `safefs`, but the cleanup
+`os.Remove` and the whisper/ffmpeg reads in `routd/enrich.go` still open the file
+by path. A link swapped in after the write redirects the remove or the read.
+
+- **Fix:** keep the written file open and read it through the handle; remove
+  through a no-follow `unlinkat` beneath the groups dir.
+- **Status:** open
+
+## L1031 — `post` hands media paths to the adapter, which opens them by name (2026-12-07, open)
+
+`ipc/ipc.go` `post` validates each media path with `mountsec.ValidateFilePath`
+and sends the paths in JSON; the adapter opens them later. A link swapped in
+between makes the adapter read a file outside the group. L1027's fix (one open,
+`/proc/self/fd`) does not apply: the adapter is another process.
+
+- **Fix:** routd opens each file beneath the group root and sends the bytes (or a
+  copy in a routd-owned spool), never the group path.
+- **Status:** open
+
 ## L1017 — isolation review leads not yet measured (2026-12-06, open — needs measurement)
 
 From the same review, INFERRED only:
@@ -63,17 +84,6 @@ From the same review, INFERRED only:
   `SECURITY.md:150` "append only"; `inspect_identity` resolves any sub
   (`ipc/inspect.go:107-121`); `GET /v1/web_routes/owner` is L1002 item 2.
 - **Status:** open — each needs a measurement before a fix
-
-## L1018 — an agent can inject `/approve` as the person who triggered its turn (2026-12-06, open — needs sign-off)
-
-After L431's fix (`69777ce81`) `inject_message` stamps the turn's own sender
-(`routd/mcp.go`, `t.trigger`). When an operator triggered the turn, the agent
-can still inject `/approve <id>` as that operator, and `handleCommand` resolves
-the hold — so a hold does not stop an agent acting inside an operator's turn.
-
-- **Fix proposal:** injected rows never run chat commands (`handleCommand`
-  skips a row `inject_message` wrote; L431 option (a)).
-- **Status:** open — needs sign-off
 
 ## L1003 — minimization round 4: six cuts that change a recorded field, live files, an audit row or the auth vocabulary wait for sign-off (2026-12-05, open — needs sign-off)
 
@@ -995,9 +1005,9 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
-- `L1018` — an agent can inject `/approve` as its own triggering operator; injected rows skip chat commands? needs sign-off.
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — onbod's test-only open mode (about 15 production lines); items 1 and 2 shipped.
