@@ -93,12 +93,12 @@ test('codex runs reply length lint for reply and send, but not send_file', async
   const lint = rows.filter((row) => row.id === 'reply-length');
   expect(lint).toHaveLength(1);
   for (const tool_name of ['mcp__arizuko__reply', 'mcp__arizuko__send']) {
-    const ev = { hook_event_name: 'PreToolUse', tool_name, tool_input: { text: 'x'.repeat(501) }, tool_use_id: '', session_id: '' } as const;
+    const ev = { hook_event_name: 'PreToolUse', tool_name, tool_input: { text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
     const verdict = await runRows(lint, 'PreToolUse', ev);
     expect(verdict.kind).toBe('deny');
-    expect(verdict.kind === 'deny' && verdict.reason).toContain('501 chars / 1 lines');
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('81 words / 1 lines');
   }
-  const file = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__send_file', tool_input: { caption: 'x'.repeat(501), text: 'x'.repeat(501) }, tool_use_id: '', session_id: '' } as const;
+  const file = { hook_event_name: 'PreToolUse', tool_name: 'mcp__arizuko__send_file', tool_input: { caption: 'w '.repeat(81), text: 'w '.repeat(81) }, tool_use_id: '', session_id: '' } as const;
   expect(await runRows(lint, 'PreToolUse', file)).toEqual({ kind: 'allow' });
 });
 
@@ -132,49 +132,52 @@ describe('the reply ceiling follows the question', () => {
   }
   const statement = 'the deploy finished at noon and the dashboard shows every daemon green, the queue drained in four minutes and nobody reported a missing reply since the restart this morning today';
 
-  /** A four-word question gets the short ceiling: 250 chars is denied and the reason names the grade. */
-  test('a short question denies 250 chars', async () => {
-    const verdict = await reply([prompt(message('is rsa broken now?'))], 'x'.repeat(250));
+  const words = (n: number) => 'w '.repeat(n);
+
+  /** A four-word question gets the short ceiling: 31 words is denied and the reason names the grade. */
+  test('a short question denies 31 words', async () => {
+    const verdict = await reply([prompt(message('is rsa broken now?'))], words(31));
     expect(verdict.kind).toBe('deny');
-    expect(verdict.kind === 'deny' && verdict.reason).toContain('ceiling 200 chars / 2 lines for grade short');
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('ceiling 30 words / 2 lines for grade short');
   });
 
-  /** An explicit ask to explain gets the asked ceiling: 1,200 chars goes through. */
-  test('an ask to explain allows 1,200 chars', async () => {
-    expect(await reply([prompt(message('explain how the dispatch loop picks a folder'))], 'x'.repeat(1200))).toEqual({ kind: 'allow' });
+  /** An explicit ask to explain gets the asked ceiling: 240 words goes through. */
+  test('an ask to explain allows 240 words', async () => {
+    expect(await reply([prompt(message('explain how the dispatch loop picks a folder'))], words(240))).toEqual({ kind: 'allow' });
   });
 
-  /** A 30-word statement keeps the normal ceiling: 600 chars is denied as grade normal. */
-  test('a 30-word statement denies 600 chars', async () => {
+  /** A 30-word statement keeps the normal ceiling: 90 words is denied as grade normal. */
+  test('a 30-word statement denies 90 words', async () => {
     expect(statement.split(' ')).toHaveLength(30);
-    const verdict = await reply([prompt(message(statement))], 'x'.repeat(600));
-    expect(verdict.kind === 'deny' && verdict.reason).toContain('ceiling 500 chars / 6 lines for grade normal');
+    const verdict = await reply([prompt(message(statement))], words(90));
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('ceiling 80 words / 6 lines for grade normal');
   });
 
-  /** The ceiling counts the turn: a 200-char second reply after a delivered 400-char one is denied on the total. */
+  /** The ceiling counts the turn: a 30-word second reply after a delivered 60-word one is denied on the total. */
   test('a second reply that passes the turn total is denied', async () => {
-    const turn = [prompt(message(statement)), ...sent('t1', 'y'.repeat(400), 'sent')];
-    const verdict = await reply(turn, 'x'.repeat(200));
-    expect(verdict.kind === 'deny' && verdict.reason).toContain('600 chars / 2 lines in this turn');
-    const denied = [prompt(message(statement)), ...sent('t1', 'y'.repeat(400), 'Reply too long: 400 chars')];
-    expect(await reply(denied, 'x'.repeat(200))).toEqual({ kind: 'allow' });
+    const turn = [prompt(message(statement)), ...sent('t1', words(60), 'sent')];
+    const verdict = await reply(turn, words(30));
+    expect(verdict.kind === 'deny' && verdict.reason).toContain('90 words / 2 lines in this turn');
+    const denied = [prompt(message(statement)), ...sent('t1', words(60), 'Reply too long: 60 words')];
+    expect(await reply(denied, words(30))).toEqual({ kind: 'allow' });
   });
 
-  /** A cron prompt is no human trigger: its two words grade normal, so 300 chars passes and 501 is denied as normal. */
+  /** A cron prompt is no human trigger: its two words grade normal, so 50 words passes and 81 is denied as normal. */
   test('a cron trigger grades normal', async () => {
     const cron = [prompt(message('daily digest', 'timed'))];
-    expect(await reply(cron, 'x'.repeat(300))).toEqual({ kind: 'allow' });
-    const verdict = await reply(cron, 'x'.repeat(501));
+    expect(await reply(cron, words(50))).toEqual({ kind: 'allow' });
+    const verdict = await reply(cron, words(81));
     expect(verdict.kind === 'deny' && verdict.reason).toContain('grade normal');
   });
 
-  /** Two denials in one turn let the third try through, at the graded ceiling too. */
-  test('the third try goes through', async () => {
+  /** A denial names a one-time key; the resend under it is delivered without the key line. */
+  test('an override key lets the reply through once', async () => {
     const question = prompt(message('is rsa broken now?'));
-    const first = await reply([question], 'x'.repeat(250));
-    expect(first.kind === 'deny' && first.reason).toContain('Denial 1 of 2');
-    const twice = [question, ...sent('t1', 'x'.repeat(250), 'Reply too long: 250 chars'), ...sent('t2', 'x'.repeat(240), 'Reply too long: 240 chars')];
-    expect(await reply(twice, 'x'.repeat(250))).toEqual({ kind: 'allow' });
+    const first = await reply([question], words(31));
+    const key = first.kind === 'deny' && first.reason.match(/override with ([0-9a-f]{8})$/)?.[1];
+    expect(key).toBeTruthy();
+    expect(await reply([question], `override with ${key}\n${words(31)}`)).toEqual({ kind: 'rewrite', input: { text: words(31) } });
+    expect((await reply([question], `override with ${key}\n${words(31)}`)).kind).toBe('deny');
   });
 });
 
@@ -256,6 +259,12 @@ describe('a verdict becomes codex wire JSON in exactly one place', () => {
         permissionDecision: 'deny',
         permissionDecisionReason: 'nope',
       },
+    });
+  });
+
+  test('rewrite allows the call with the changed input', () => {
+    expect(JSON.parse(verdictToCodexJson({ kind: 'rewrite', input: { text: 'hi' } }, 'PreToolUse'))).toEqual({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: { text: 'hi' } },
     });
   });
 

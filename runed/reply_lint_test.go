@@ -54,29 +54,98 @@ func replyInput(t *testing.T, tool string, args map[string]any) string {
 	return string(input)
 }
 
-// TestReplyLintLetsTheThirdTryThrough: a long reply is sometimes right, so after
-// two denials in one turn the next try passes; a new user prompt starts again.
-func TestReplyLintLetsTheThirdTryThrough(t *testing.T) {
+// keyOf returns the one-time key a deny reason names.
+func keyOf(t *testing.T, out string) string {
+	t.Helper()
+	key := regexp.MustCompile(`override with ([0-9a-f]{8})"`).FindStringSubmatch(out)
+	if key == nil {
+		t.Fatalf("no override key in %q", out)
+	}
+	return key[1]
+}
+
+// TestReplyLintOverrideKey: a long reply is sometimes right, so a denial names a
+// one-time key. A resend whose first line is `override with <key>` goes through
+// with that line removed, up to three times the ceiling; past that a second key
+// passes any length.
+func TestReplyLintOverrideKey(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	send := func(text string) string {
+		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "text": text}))
+	}
+	delivered := func(out string) map[string]any {
+		t.Helper()
+		var reply struct {
+			Output struct {
+				Decision string         `json:"permissionDecision"`
+				Input    map[string]any `json:"updatedInput"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(out), &reply); err != nil || reply.Output.Decision != "allow" {
+			t.Fatalf("not an allow with updatedInput: %q %v", out, err)
+		}
+		return reply.Output.Input
+	}
 	long := strings.Repeat("word ", 120)
-	prompt := `{"type":"user","message":{"content":"explain"}}` + "\n"
-	denied := `{"type":"user","message":{"content":[{"type":"tool_result","content":"Reply too long: 599 chars"}]}}` + "\n"
-	try := func(transcript string) string {
-		path := filepath.Join(t.TempDir(), "s.jsonl")
-		if err := os.WriteFile(path, []byte(transcript), 0o644); err != nil {
+
+	key := keyOf(t, send(long))
+	input := delivered(send("override with " + key + "\n\n" + long))
+	if input["text"] != long || input["chatJid"] != "discord:1/2" {
+		t.Errorf("the key line must be removed and the rest of the input kept: %v", input)
+	}
+	if !strings.Contains(send("override with "+key+"\n"+long), "Reply too long") {
+		t.Error("a key covers one call")
+	}
+
+	key = keyOf(t, send(long))
+	if out := send("override with " + key + "\n" + strings.Repeat("word ", 240)); delivered(out)["text"] == nil {
+		t.Error("the first key must pass three times the ceiling")
+	}
+	key = keyOf(t, send(long))
+	huge := strings.Repeat("word ", 1000)
+	out := send("override with " + key + "\n" + huge)
+	if !strings.Contains(out, "ceiling 240 words / 18 lines") {
+		t.Errorf("past three times the ceiling the resend is denied: %q", out)
+	}
+	if delivered(send("override with " + keyOf(t, out) + "\n" + huge))["text"] != huge {
+		t.Error("the second key must pass any length")
+	}
+
+	key = keyOf(t, send(long))
+	if !strings.Contains(send("override with deadbeef\n"+long), "Reply too long") {
+		t.Error("a wrong key must be denied")
+	}
+	if !strings.Contains(send("override with "+key+"\n"+long), "Reply too long") {
+		t.Error("a wrong key spends the issued one")
+	}
+}
+
+// TestReplyLintCountsFromTheOverride: a reply delivered under a key closes the
+// turn's count, so a later short reply is not denied for the long one.
+func TestReplyLintCountsFromTheOverride(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	long := strings.Repeat("word ", 120)
+	try := func(earlier string) string {
+		path := turnTranscript(t, "alice", strings.Repeat("the build ran fine today ", 6))
+		sent, _ := json.Marshal(map[string]any{"type": "assistant", "message": map[string]any{"content": []any{
+			map[string]any{"type": "tool_use", "id": "t1", "name": "mcp__arizuko__reply", "input": map[string]any{"text": earlier}}}}})
+		result, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"content": []any{
+			map[string]any{"type": "tool_result", "tool_use_id": "t1", "content": "sent"}}}})
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
 			t.Fatal(err)
 		}
+		_, _ = f.Write(append(append(sent, '\n'), append(result, '\n')...))
+		f.Close()
 		input, _ := json.Marshal(map[string]any{"tool_name": "mcp__arizuko__reply", "transcript_path": path,
-			"tool_input": map[string]any{"text": long}})
+			"tool_input": map[string]any{"text": "one more short line"}})
 		return runReplyHook(t, string(input))
 	}
-	if got := try(prompt + denied); !strings.Contains(got, "Denial 2 of 2") {
-		t.Errorf("one earlier denial: want the second denial, got %q", got)
+	if !strings.Contains(try(long), "124 words / 2 lines in this turn") {
+		t.Error("an earlier long reply counts toward the turn")
 	}
-	if got := try(prompt + denied + denied); got != "" {
-		t.Errorf("two earlier denials: the third try must pass, got %q", got)
-	}
-	if got := try(prompt + denied + denied + prompt); !strings.Contains(got, "Denial 1 of 2") {
-		t.Errorf("a new prompt starts the count again: %q", got)
+	if out := try("override with 0123abcd\n" + long); out != "" {
+		t.Errorf("a reply delivered under a key closes the count: %q", out)
 	}
 }
 
@@ -95,13 +164,14 @@ func TestReplyLintScript(t *testing.T) {
 		}
 		return reply.Output.Reason
 	}
+	t.Setenv("HOME", t.TempDir())
 	send := func(text string) string {
 		return runReplyHook(t, replyInput(t, "mcp__arizuko__reply", map[string]any{"chatJid": "discord:1/2", "text": text}))
 	}
 
 	long := strings.Repeat("word ", 120)
 	reason := reasonOf(send(long))
-	if !strings.Contains(reason, "599 chars / 1 lines") || !strings.Contains(reason, "ewrite it shorter") {
+	if !strings.Contains(reason, "120 words / 1 lines") || !strings.Contains(reason, "ewrite it shorter") {
 		t.Errorf("deny reason lacks the measured counts or the instruction: %q", reason)
 	}
 	if !strings.Contains(reason, "every fact, link and number") {
@@ -110,14 +180,14 @@ func TestReplyLintScript(t *testing.T) {
 	if !strings.Contains(reasonOf(send("a\nb\nc\nd\ne\nf\ng")), "7 lines") {
 		t.Error("seven short lines must be denied on the line count")
 	}
-	if !strings.Contains(reasonOf(runReplyHook(t, replyInput(t, "mcp__arizuko__send", map[string]any{"text": long}))), "chars") {
+	if !strings.Contains(reasonOf(runReplyHook(t, replyInput(t, "mcp__arizuko__send", map[string]any{"text": long}))), "words") {
 		t.Error("send must be linted like reply")
 	}
 
 	if out := send("short answer"); out != "" {
 		t.Errorf("under the ceiling must stay silent: %q", out)
 	}
-	if out := send(strings.Repeat("x", 500)); out != "" {
+	if out := send(strings.Repeat("x ", 80)); out != "" {
 		t.Errorf("exactly the ceiling must stay silent: %q", out)
 	}
 	fenced := "see:\n```go\n" + strings.Repeat("code line\n", 40) + "```\ndone"
@@ -157,6 +227,7 @@ func turnTranscript(t *testing.T, sender, text string) string {
 
 // The ceiling the hook enforces for each grade is the one the manual states.
 func TestReplyLintCeilingMatchesManual(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	manual, err := os.ReadFile("../ant/CLAUDE.md")
 	if err != nil {
 		t.Fatal(err)
@@ -168,18 +239,14 @@ func TestReplyLintCeilingMatchesManual(t *testing.T) {
 	} {
 		input, _ := json.Marshal(map[string]any{"tool_name": "mcp__arizuko__reply",
 			"transcript_path": turnTranscript(t, "alice", trigger),
-			"tool_input":      map[string]any{"text": strings.Repeat("x", 5000)}})
-		reason := regexp.MustCompile(`ceiling (\d+) chars / (\d+) lines for grade (\w+)`).FindStringSubmatch(runReplyHook(t, string(input)))
+			"tool_input":      map[string]any{"text": strings.Repeat("x ", 5000)}})
+		reason := regexp.MustCompile(`ceiling (\d+) words / (\d+) lines for grade (\w+)`).FindStringSubmatch(runReplyHook(t, string(input)))
 		if reason == nil || reason[3] != grade {
 			t.Fatalf("%s: deny reason does not state the ceiling and grade: %v", grade, reason)
 		}
-		chars := reason[1]
-		if len(chars) > 3 {
-			chars = chars[:len(chars)-3] + "," + chars[len(chars)-3:]
-		}
-		stated := regexp.MustCompile(`(^|[^\d,])` + regexp.QuoteMeta(chars) + `( chars)? / ` + reason[2] + `\b`)
+		stated := regexp.MustCompile(`(^|[^\d,])` + reason[1] + `( words)? / ` + reason[2] + `\b`)
 		if !stated.Match(manual) {
-			t.Errorf("ant/CLAUDE.md does not state %s chars / %s lines, the %s ceiling reply_lint.py enforces", chars, reason[2], grade)
+			t.Errorf("ant/CLAUDE.md does not state %s words / %s lines, the %s ceiling reply_lint.py enforces", reason[1], reason[2], grade)
 		}
 	}
 }

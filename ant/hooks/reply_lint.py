@@ -5,19 +5,25 @@ The ceiling follows the message the turn answers (specs/9/65-graded-replies.md):
 short question, an explicit ask for detail, or anything else, which includes a turn
 with no human message (cron, GitHub event). It counts every delivered `reply` and
 `send` text of the turn plus the outgoing one, code fences removed. Over it the call
-is denied with the measured counts and the grade, so the agent rewrites it shorter;
-after DENIALS denials in one turn the next try goes through, because a long reply is
-sometimes right. The trigger, the earlier replies and the denial count are read from
-the turn's transcript; the hook keeps no state. A `send_file` caption is not counted:
-the file is where long content goes. It always exits 0 (exit 2 would block the call).
+is denied with the measured words and lines, the grade and a one-time key, so the
+agent rewrites it shorter or, because a long reply is sometimes right, resends it with
+`override with <key>` as the first line. The hook removes that line from the delivered
+text. The first key lifts the ceiling LIFT times; a resend over that gets a second key
+with no ceiling. A reply delivered under a key closes the count: later replies of the
+turn count from zero. The trigger and the earlier replies are read from the turn's
+transcript; the key is a per-session stamp under ~/.claude/state, spent by the next
+call. A `send_file` caption is not counted: the file is where long content goes. It
+always exits 0 (exit 2 would block the call).
 """
 
 import html
 import json
+import os
 import re
+import secrets
 import sys
 
-CEILINGS = {'short': (200, 2), 'normal': (500, 6), 'asked': (1500, 20)}
+CEILINGS = {'short': (30, 2), 'normal': (80, 6), 'asked': (300, 20)}
 SHORT_WORDS = 15
 REASONS = {
     'short': f'a question of {SHORT_WORDS} words or fewer',
@@ -26,17 +32,19 @@ REASONS = {
 }
 ASKED = re.compile(r'\b(explain|why|how does|details?|deep dive|report|breakdown|'
                    r'compare|research|write|draft|vysvětli|proč|podrobn\w*|rozbor|napiš)\b', re.IGNORECASE)
-DENIALS = 2
+LIFT = 3
+OVERRIDE = 'override with'
 MARK = 'Reply too long:'
 REPLY_TOOLS = ('mcp__arizuko__reply', 'mcp__arizuko__send')
 FENCE = re.compile(r'```.*?(```|\Z)', re.DOTALL)
 MESSAGE = re.compile(r'<message\b([^>]*)>(.*?)</message>', re.DOTALL)
 ATTR = re.compile(r'(\w+)="([^"]*)"')
+KEY_LINES = re.compile(rf'(?:{OVERRIDE} [0-9a-f]{{8}}(?:\n+|$))*')
 
 
 def measure(text):
-    prose = FENCE.sub('', text).strip()
-    return len(prose), len([line for line in prose.splitlines() if line.strip()])
+    prose = FENCE.sub('', text)
+    return len(prose.split()), len([line for line in prose.splitlines() if line.strip()])
 
 
 def is_human(attrs):
@@ -67,7 +75,6 @@ def read_turn(path):
     trigger = ''
     replies = {}
     delivered = set()
-    seen = 0
     try:
         with open(path) as f:
             for line in f:
@@ -80,10 +87,7 @@ def read_turn(path):
                     trigger = trigger_of(content)
                     replies = {}
                     delivered = set()
-                    seen = 0
                     continue
-                if MARK in line:
-                    seen += 1
                 if not isinstance(content, list):
                     continue
                 for block in content:
@@ -95,47 +99,90 @@ def read_turn(path):
                           and MARK not in json.dumps(block.get('content'))):
                         delivered.add(block.get('tool_use_id'))
     except (OSError, TypeError):
-        return '', [], 0
-    earlier = [text for key, text in replies.items() if key in delivered and isinstance(text, str)]
-    return trigger, earlier, seen
+        return '', []
+    earlier = []
+    for key, text in replies.items():
+        if key not in delivered or not isinstance(text, str):
+            continue
+        earlier = [] if KEY_LINES.match(text).end() else earlier + [text]
+    return trigger, earlier
+
+
+def take_key(stamp):
+    try:
+        with open(stamp) as f:
+            lift, _, key = f.read().partition(' ')
+        os.remove(stamp)
+        return key, int(lift)
+    except (OSError, ValueError):
+        return None, 1
+
+
+def issue_key(stamp, lift):
+    key = secrets.token_hex(4)
+    with open(stamp, 'w') as f:
+        f.write(f'{lift} {key}')
+    return key
+
+
+def stamp_path(session_id):
+    root = os.path.join(os.path.expanduser('~'), '.claude', 'state')
+    os.makedirs(root, exist_ok=True)
+    return os.path.join(root, 'reply-key-' + re.sub(r'[^\w-]', '_', str(session_id or 'turn')))
 
 
 def verdict(data):
-    text = (data.get('tool_input') or {}).get('text')
+    tool_input = data.get('tool_input')
+    text = tool_input.get('text') if isinstance(tool_input, dict) else None
     if not isinstance(text, str):
         return None
-    trigger, earlier, seen = read_turn(data.get('transcript_path') or '')
+    stamp = stamp_path(data.get('session_id'))
+    pending, lift = take_key(stamp)
+    head, _, body = text.partition('\n')
+    passed = None
+    if pending and head == f'{OVERRIDE} {pending}':
+        text = body.lstrip('\n')
+        text = text[KEY_LINES.match(text).end():]
+        passed = {'hookSpecificOutput': {
+            'hookEventName': 'PreToolUse',
+            'permissionDecision': 'allow',
+            'updatedInput': {**tool_input, 'text': text},
+        }}
+    else:
+        lift = 1
+    if not lift:
+        return passed
+    trigger, earlier = read_turn(data.get('transcript_path') or '')
     counts = [measure(reply) for reply in earlier + [text]]
-    chars = sum(n for n, _ in counts)
+    words = sum(n for n, _ in counts)
     lines = sum(n for _, n in counts)
     level = grade(trigger)
-    max_chars, max_lines = CEILINGS[level]
-    if chars <= max_chars and lines <= max_lines:
-        return None
-    if seen >= DENIALS:
-        return None
-    return (
-        f'{MARK} {chars} chars / {lines} lines in this turn, ceiling {max_chars} chars / '
-        f'{max_lines} lines for grade {level}, {REASONS[level]} (every reply and send of the turn '
-        'counts, code fences excluded). Rewrite it shorter: send the sentence that answers and '
-        'drop detail nobody asked for, keeping every fact, link and number the answer needs; '
-        'or send the long part with send_file and keep a short reply. '
-        f'Denial {seen + 1} of {DENIALS}: if the length is needed, the try after the last denial goes through.'
-    )
+    max_words, max_lines = (n * lift for n in CEILINGS[level])
+    if words <= max_words and lines <= max_lines:
+        return passed
+    key = issue_key(stamp, 0 if passed else LIFT)
+    return {'hookSpecificOutput': {
+        'hookEventName': 'PreToolUse',
+        'permissionDecision': 'deny',
+        'permissionDecisionReason': (
+            f'{MARK} {words} words / {lines} lines in this turn, ceiling {max_words} words / '
+            f'{max_lines} lines for grade {level}, {REASONS[level]} (every reply and send of the turn '
+            'counts, code fences excluded). Rewrite it shorter: send the sentence that answers and '
+            'drop detail nobody asked for, keeping every fact, link and number the answer needs; '
+            'or send the long part with send_file and keep a short reply. If the length is needed, '
+            f'resend with this first line: {OVERRIDE} {key}'
+        ),
+    }}
 
 
 def main():
     try:
         data = json.load(sys.stdin)
-        reason = verdict(data) if isinstance(data, dict) else None
+        out = verdict(data) if isinstance(data, dict) else None
     except Exception:  # noqa: BLE001 - any failure must allow the call
         return
-    if reason:
-        print(json.dumps({'hookSpecificOutput': {
-            'hookEventName': 'PreToolUse',
-            'permissionDecision': 'deny',
-            'permissionDecisionReason': reason,
-        }}))
+    if out:
+        print(json.dumps(out))
 
 
 if __name__ == '__main__':

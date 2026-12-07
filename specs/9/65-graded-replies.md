@@ -63,10 +63,9 @@ human message ─► routd ─► turn prompt (<messages>)
     trigger's grade
   names:
     - 'grade(trigger: str) -> str   # short | normal | asked'
-    - 'CEILINGS = {short: (200, 2), normal: (500, 6), asked: (1500, 20)}'
-    - 'turn_total(path) -> (chars, lines)   # replies since the trigger'
-  never: keeps state, blocks a send_file, or denies more than DENIALS times
-    in one turn
+    - 'CEILINGS = {short: (30, 2), normal: (80, 6), asked: (300, 20)}   # words, lines'
+    - 'read_turn(path) -> (trigger, earlier)   # replies since the trigger or the last override'
+  never: blocks a send_file, or denies without naming a one-time override key
 - path: ant/CLAUDE.md (changed)
   job: § Response Style states the three grades and the stop rule
 - path: runed/reply_lint_test.go (changed)
@@ -83,21 +82,22 @@ last `user` entry with string content, the `<messages>` block routd wrote. The
 trigger is the text of the `<message>` elements in it, without `<observed>`
 rows.
 
-| grade    | when                                                                                                                                                                    | ceiling                |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `asked`  | the trigger names a long answer: explain, why, how does, detail, deep dive, report, breakdown, compare, research, write, draft; vysvětli, proč, podrobně, rozbor, napiš | 1,500 chars / 20 lines |
-| `short`  | otherwise, a trigger of at most 15 words                                                                                                                                | 200 chars / 2 lines    |
-| `normal` | everything else, and a turn with no human trigger (cron, GitHub event)                                                                                                  | 500 chars / 6 lines    |
+| grade    | when                                                                                                                                                                    | ceiling              |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `asked`  | the trigger names a long answer: explain, why, how does, detail, deep dive, report, breakdown, compare, research, write, draft; vysvětli, proč, podrobně, rozbor, napiš | 300 words / 20 lines |
+| `short`  | otherwise, a trigger of at most 15 words                                                                                                                                | 30 words / 2 lines   |
+| `normal` | everything else, and a turn with no human trigger (cron, GitHub event)                                                                                                  | 80 words / 6 lines   |
 
-200 characters hold the measured good answers: "No. RSA-2048 is not broken;
-RSA-896 was factored in September with classical NFS on GPUs." is 88. The
-`asked` ceiling is above the p90 of explicit explanations (262 words, about
-1,400 characters).
+The hook counts words, never characters. 30 words hold the measured good
+answers: "No. RSA-2048 is not broken; RSA-896 was factored in September with
+classical NFS on GPUs." is 15. 80 words is what fit under the 500-character
+ceiling, and the `asked` ceiling is above the p90 of explicit explanations
+(262 words).
 
 The caveat: a keyword grade misreads some messages. On the 30 sampled turns a
-keyword classifier was wrong on 5, mostly from typos. A misread costs one or
-two denials, then `DENIALS` lets the reply through as it does today, so a
-wrong grade delays a long answer and never blocks it.
+keyword classifier was wrong on 5, mostly from typos. A misread costs one
+denial, then the agent resends under the denial's override key, so a wrong
+grade delays a long answer and never blocks it.
 
 `ant/hooks/reply_lint.py:15-17`:
 
@@ -110,16 +110,28 @@ DENIALS = 2
 Proposed:
 
 ```python
-CEILINGS = {'short': (200, 2), 'normal': (500, 6), 'asked': (1500, 20)}
+CEILINGS = {'short': (30, 2), 'normal': (80, 6), 'asked': (300, 20)}
 SHORT_WORDS = 15
 ASKED = re.compile(r'\b(explain|why|how does|details?|deep dive|report|breakdown|'
                    r'compare|research|write|draft|vysvětli|proč|podrobn\w*|rozbor|napiš)\b', re.I)
-DENIALS = 2
+LIFT = 3
 ```
+
+## A denial names an override key
+
+The ceiling is soft. Each denial names a random one-time key, stored in the
+per-session stamp `~/.claude/state/reply-key-<session_id>`. A resend whose first
+line is `override with <key>` goes through with that line removed: the hook
+answers `permissionDecision: allow` with `updatedInput`, which claude and codex
+apply and pi takes as a mutation of the call's input. The first key lifts the
+ceiling `LIFT` times; a resend over that gets a second key with no ceiling. A
+key covers the next call only. A reply delivered under a key closes the turn's
+count, so later replies count from zero. `kronael/tools` `hooks/caveman.py` uses
+the same key line.
 
 ## The ceiling counts the turn
 
-`verdict` adds the characters and lines of every `reply` and `send` text sent
+`verdict` adds the words and lines of every `reply` and `send` text sent
 since the trigger to the outgoing text before it compares. The user reads one
 answer per message; three calls are one answer.
 
@@ -138,12 +150,12 @@ Proposed:
     text = (data.get('tool_input') or {}).get('text')
     if not isinstance(text, str):
         return None
-    trigger, earlier, seen = read_turn(data.get('transcript_path') or '')
-    chars, lines = measure('\n'.join(earlier + [text]))
-    max_chars, max_lines = CEILINGS[grade(trigger)]
+    trigger, earlier = read_turn(data.get('transcript_path') or '')
+    words, lines = measure('\n'.join(earlier + [text]))
+    max_words, max_lines = CEILINGS[grade(trigger)]
 ```
 
-The denial text names the grade and its reason ("short question, 200 chars"),
+The denial text names the grade and its reason ("short question, 30 words"),
 so the agent cuts to the first sentence instead of trimming words.
 
 ## The manual states the stop rule
@@ -157,7 +169,7 @@ Ceiling ~500 chars / 6 lines per delivered reply, code fences excluded; a `reply
 Proposed:
 
 ```
-The ceiling depends on the message you answer and counts every `reply` and `send` of the turn, code fences excluded: a short question (15 words or fewer) gets 200 chars / 2 lines, an explicit ask to explain, compare or report gets 1,500 / 20, anything else 500 / 6. Over it the call is denied until you shorten it. The ceiling is a limit, not a target: when the first sentence answers the question, send only it. When the conversation shows the user follows the topic, add one line that names the detail you left out, so they can ask for it.
+The ceiling depends on the message you answer and counts every `reply` and `send` of the turn, code fences excluded: a short question (15 words or fewer) gets 30 words / 2 lines, an explicit ask to explain, compare or report gets 300 / 20, anything else 80 / 6. Over it the call is denied with a one-time key: shorten it, or resend with `override with <key>` as the first line, and the hook removes that line before delivery. Overriding is fine when the reply is somewhat over and every sentence carries a fact; NEVER spend round trips trimming a few words, cut only padding. The ceiling is a limit, not a target: when the first sentence answers the question, send only it. When the conversation shows the user follows the topic, add one line that names the detail you left out, so they can ask for it.
 ```
 
 The second half is the same rule the `caveman` skill in kronael/tools gained

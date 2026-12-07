@@ -38,6 +38,7 @@ export type PolicyEvent = 'PreToolUse' | 'PostToolUse' | 'PostToolUseFailure' | 
 export type Verdict =
   | { kind: 'allow' }
   | { kind: 'deny'; reason: string }
+  | { kind: 'rewrite'; input: Record<string, unknown> }
   | { kind: 'inject'; context: string };
 
 export const ALLOW: Verdict = { kind: 'allow' };
@@ -57,6 +58,9 @@ export function hookOutput(verdict: Verdict, event: PolicyEvent): Record<string,
           permissionDecisionReason: verdict.reason,
         },
       };
+    // codex 0.174 refuses updatedInput without permissionDecision allow.
+    case 'rewrite':
+      return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', updatedInput: verdict.input } };
     case 'inject':
       return { hookSpecificOutput: { hookEventName: event, additionalContext: verdict.context } };
   }
@@ -111,7 +115,7 @@ export function bindings(ctx: PolicyContext, send: typeof submitStatus = submitS
 }
 
 async function replyLength(home: string, ev: ToolEvent): Promise<Verdict> {
-  const child = spawn('python3', [path.join(home, '.claude/hooks/reply_lint.py')]);
+  const child = spawn('python3', [path.join(home, '.claude/hooks/reply_lint.py')], { env: { ...process.env, HOME: home } });
   const chunks: Buffer[] = [];
   child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
   child.stdin.end(JSON.stringify(ev));
@@ -122,8 +126,9 @@ async function replyLength(home: string, ev: ToolEvent): Promise<Verdict> {
   if (code !== 0) throw new Error(`reply lint exited ${code}`);
   const output = Buffer.concat(chunks).toString();
   if (!output) return ALLOW;
-  const result = JSON.parse(output);
-  return { kind: 'deny', reason: result.hookSpecificOutput.permissionDecisionReason };
+  const result = JSON.parse(output).hookSpecificOutput;
+  if (result.updatedInput) return { kind: 'rewrite', input: result.updatedInput };
+  return { kind: 'deny', reason: result.permissionDecisionReason };
 }
 
 // renderSteering is THE <user-steering> wrapper: the steering row injects it
@@ -160,8 +165,8 @@ export async function runRow(b: Binding, ev: ToolEvent): Promise<Verdict> {
   }
 }
 
-// runRows merges the answers: a deny wins outright, otherwise the injected
-// texts join, otherwise allow — claude's SDK precedence, stated once here so
+// runRows merges the answers: a deny wins outright, then a rewrite, otherwise
+// the injected texts join, otherwise allow — claude's SDK precedence, stated once here so
 // codex's subprocess and pi's extension cannot drift from it.
 //
 // Every matching row RUNS even when one denies: an early return would record a
@@ -169,13 +174,16 @@ export async function runRow(b: Binding, ev: ToolEvent): Promise<Verdict> {
 // interesting tool-log lines.
 export async function runRows(rows: Binding[], event: PolicyEvent, ev: ToolEvent): Promise<Verdict> {
   let deny: Verdict | undefined;
+  let rewrite: Verdict | undefined;
   const injected: string[] = [];
   for (const b of rows) {
     if (b.event !== event || !matches(b, ev.tool_name)) continue;
     const verdict = await runRow(b, ev);
     if (verdict.kind === 'deny' && !deny) deny = verdict;
+    if (verdict.kind === 'rewrite' && !rewrite) rewrite = verdict;
     if (verdict.kind === 'inject') injected.push(verdict.context);
   }
   if (deny) return deny;
+  if (rewrite) return rewrite;
   return injected.length > 0 ? { kind: 'inject', context: injected.join('\n') } : ALLOW;
 }

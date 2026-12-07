@@ -237,10 +237,14 @@ describe('pi runs the same policy rows claude and codex do', () => {
     fs.copyFileSync('hooks/reply_lint.py', hook);
     const verdict = await fakePi().onCall({
       toolName: 'mcp__arizuko__reply', toolCallId: 'tc',
-      input: { text: 'x'.repeat(501) },
+      input: { text: 'w '.repeat(81) },
     });
     expect(verdict?.block).toBe(true);
-    expect(verdict?.reason).toContain('501 chars / 1 lines');
+    expect(verdict?.reason).toContain('81 words / 1 lines');
+    const key = verdict?.reason?.match(/override with ([0-9a-f]{8})$/)?.[1];
+    const input = { text: `override with ${key}\n${'w '.repeat(81)}` };
+    expect(await fakePi().onCall({ toolName: 'mcp__arizuko__reply', toolCallId: 'tc', input })).toBeUndefined();
+    expect(input.text).toBe('w '.repeat(81));
   });
 
   test('a clean write is not blocked', async () => {

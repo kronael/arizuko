@@ -107,6 +107,8 @@ export function registerWith(pi: PiApi, ctx: PolicyContext): void {
     const run = guarded ? rows.filter((row) => row.id !== 'skill-guard') : rows;
     const verdict = await runRows(run, 'PreToolUse', toToolEvent(ev, 'PreToolUse'));
     if (verdict.kind === 'deny') return { block: true, reason: verdict.reason };
+    // pi takes a changed input only as a mutation of the event's own object.
+    if (verdict.kind === 'rewrite') Object.assign(ev.input, verdict.input);
     return undefined;
   });
 

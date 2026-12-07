@@ -25,7 +25,7 @@ local service discovery also wait here for explicit contract approval.
 | [61-connectors-resource.md](61-connectors-resource.md)             | draft   | Connectors become rows of a routd resreg resource, so a package can ship one; `connectors.toml` is deleted. A contract change; 3–5 days; build when a package must install a connector.                                                       |
 | [62-whisper-package.md](62-whisper-package.md)                     | partial | Speech to text ships as the `whisper` service package on the in-repo `sidecar/whisper` image, replacing the host `whisper.service`. routd calls `/inference` (`L979` fixed); the package, `L514` and `L437` remain.                           |
 | [64-repo-improver.md](64-repo-improver.md)                         | partial | The `improver` package opens one simplify, speed or tests pull request a day on one repo, from the `improve` find mode in `kronael/tools`; no new arizuko code.                                                                               |
-| [65-graded-replies.md](65-graded-replies.md)                       | partial | The reply ceiling follows the question: 200 chars for a short question, 1,500 for an explicit ask, 500 otherwise, counted over the whole turn; measured 60–80-word answers to 4-word questions.                                               |
+| [65-graded-replies.md](65-graded-replies.md)                       | partial | The reply ceiling follows the question: 30 words for a short question, 300 for an explicit ask, 80 otherwise, counted over the whole turn, soft under a one-time override key; measured 60–80-word answers to 4-word questions.               |
 
 ## The order of work
 

@@ -13,6 +13,15 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+### Changed
+
+- **The reply ceiling counts words and is soft.** `ant/hooks/reply_lint.py`
+  counts words and lines, never characters: a short question gets 30 words / 2
+  lines, an explicit ask 300 / 20, anything else 80 / 6. A denial names a
+  one-time key; a resend whose first line is `override with <key>` goes
+  through without that line, up to three times the ceiling, and a second key
+  passes any length. The two-denials pass is gone.
+
 ## [v0.75.43] — 2026-12-06
 
 > arizuko v0.75.43 — short answers to short questions
