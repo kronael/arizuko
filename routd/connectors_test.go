@@ -173,6 +173,21 @@ func TestFolderSecrets_DecryptsV2(t *testing.T) {
 	}
 }
 
+// A user row the store cannot read must fail the turn, not start it on the
+// folder or platform credential.
+func TestEnvProfileSecrets_ReadFailureIsAnError(t *testing.T) {
+	db := memDB(t)
+	s := seedSecretsStore(t, db, "byoa-routd-key")
+	if err := secrets.PutSecretRow(s, secrets.ScopeUser, "telegram:user/7", "ANTHROPIC_API_KEY", "sk-user7"); err != nil {
+		t.Fatal(err)
+	}
+	db.SetSecretKeys([]byte("another-key"))
+	got, err := db.EnvProfileSecrets("telegram:user/7")
+	if err == nil {
+		t.Fatalf("unreadable user secret resolved %v with no error", got)
+	}
+}
+
 // TestEnvProfileSecrets_OnlyUserModelCredentials pins what dispatchRun ships as
 // RunRequest.Secrets — i.e. what lands in the agent's container env (BUGS X1,
 // SECURITY.md model). Only the caller's OWN model credentials qualify. A
@@ -204,15 +219,18 @@ func TestEnvProfileSecrets_OnlyUserModelCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := db.EnvProfileSecrets("telegram:user/7")
+	got, err := db.EnvProfileSecrets("telegram:user/7")
+	if err != nil {
+		t.Fatal(err)
+	}
 	want := map[string]string{"ANTHROPIC_API_KEY": "sk-user7"}
 	if !maps.Equal(got, want) {
 		t.Errorf("EnvProfileSecrets = %v, want exactly %v", got, want)
 	}
-	if got := db.EnvProfileSecrets("telegram:user/9"); len(got) != 0 {
+	if got, _ := db.EnvProfileSecrets("telegram:user/9"); len(got) != 0 {
 		t.Errorf("a user with no rows resolved %v, want nothing", got)
 	}
-	if got := db.EnvProfileSecrets(""); len(got) != 0 {
+	if got, _ := db.EnvProfileSecrets(""); len(got) != 0 {
 		t.Errorf("an unattributed turn resolved %v, want nothing", got)
 	}
 

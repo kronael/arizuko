@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 
@@ -30,21 +31,21 @@ func (d *DB) PaneContextJID(channelID string) (string, bool) {
 // narrowing lives HERE, not at the dispatch call site: an exported bulk reader
 // is what a later one-liner re-opens the hole with, and this reader never asks
 // for a folder at all.
-func (d *DB) EnvProfileSecrets(userSub string) map[string]string {
+func (d *DB) EnvProfileSecrets(userSub string) (map[string]string, error) {
 	out := map[string]string{}
 	if userSub == "" {
-		return out
+		return out, nil
 	}
 	rows, err := secrets.ListSecrets(d.Store, secrets.ScopeUser, userSub)
 	if err != nil {
-		return out
+		return nil, fmt.Errorf("read the model credentials of %s: %w", userSub, err)
 	}
 	for _, r := range rows {
 		if _, ok := secrets.EnvProfileKeys[r.Key]; ok {
 			out[r.Key] = r.Value
 		}
 	}
-	return out
+	return out, nil
 }
 
 // ShellEnvSecrets resolves the folder credentials an explicit `shell:env:<KEY>`

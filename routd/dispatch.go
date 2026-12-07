@@ -884,7 +884,10 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 
 	allowlist, _ := groups.ResolveAllowlist(l.db.Store, folder)
 
-	secrets := l.db.EnvProfileSecrets(string(caller))
+	secrets, err := l.db.EnvProfileSecrets(string(caller))
+	if err != nil {
+		return runedv1.RunOutcome{}, err
+	}
 
 	policy := l.db.FolderPolicy(folder)
 	shellEnv, err := l.db.ShellEnvSecrets(policy, folder)
