@@ -13,6 +13,17 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+## [v0.75.44] — 2026-12-07
+
+> arizuko v0.75.44 — reply limits count words
+>
+> The reply limit counts words and lines instead of characters, and the agent may send a somewhat longer reply when it needs to.
+>
+> • Reply limit — a short question gets 30 words, an ask for detail 300, anything else 80.
+> • Override — a denied reply names a one-time key; resending under it delivers the reply without the key line.
+>
+> Full notes: github.com/kronael/arizuko/blob/main/CHANGELOG.md
+
 ### Changed
 
 - **The reply ceiling counts words and is soft.** `ant/hooks/reply_lint.py`
