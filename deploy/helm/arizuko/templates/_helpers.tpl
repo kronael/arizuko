@@ -121,7 +121,7 @@ metadata:
     app.kubernetes.io/component: {{ .daemon }}
 type: Opaque
 stringData:
-  {{- if ne .daemon "authd" }}
+  {{- if and (ne .daemon "authd") (ne .daemon "runed") }}
   AUTHD_SERVICE_KEY: {{ include "arizuko.serviceKey" . | quote }}
   {{- end }}
   {{- if .store }}

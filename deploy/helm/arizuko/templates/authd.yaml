@@ -83,9 +83,11 @@ spec:
 {{- $keys := dict "AUTH_SECRET" (required "secrets.authSecret must be set: AUTH_SECRET signs the web session cookies and the OAuth state (openssl rand -hex 32)" .Values.secrets.authSecret) }}
 {{- $pairs := list }}
 {{- range $name, $c := .Values.secrets.daemons }}
+{{- if ne $name "runed" }}
 {{- with $c }}
 {{- with .serviceKey }}
 {{- $pairs = append $pairs (printf "service:%s=%s" $name .) }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

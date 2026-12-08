@@ -68,8 +68,6 @@ spec:
             - secretRef:
                 name: {{ include "arizuko.daemonSecretName" (dict "ctx" . "daemon" "runed") }}
           env:
-            - name: AUTHD_SERVICE_NAME
-              value: runed
             - name: RUNED_KERNEL_DIR
               value: {{ required "runed.kernelDir must be set: RUNED_KERNEL_DIR is the `make kernel` artifact directory (bzImage + initrd.gz) by the path runed's container sees, e.g. /srv/app/home/images/kernel-<hash>; runed refuses to start without it" .Values.runed.kernelDir | quote }}
             - name: RUNED_ROOTFS_DIR

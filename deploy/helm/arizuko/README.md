@@ -115,7 +115,7 @@ compose scopes into that daemon's env file (`compose/compose.go`
 
 | Key                                              | Daemons                                                  | Value                                              |
 | ------------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------- |
-| `AUTHD_SERVICE_KEY`                              | every daemon but authd                                   | `secrets.daemons.<d>.serviceKey`                   |
+| `AUTHD_SERVICE_KEY`                              | every daemon but authd and runed                         | `secrets.daemons.<d>.serviceKey`                   |
 | `AUTHD_SERVICE_KEYS`                             | authd — `service:<d>=<key>,…` built from the same values | derived                                            |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`     | every daemon in `schema.StoreReach`                      | `secrets.daemons.<d>.storeKeyId/Secret`            |
 | `AUTH_SECRET`                                    | authd, proxyd, dashd                                     | `secrets.authSecret`                               |
@@ -137,17 +137,17 @@ come from `secrets.daemons`, so a key is declared once and read twice.
 Each of these is `required`; the render stops on the first one missing and
 the error names it.
 
-| Value                                                                | Env                                           | Why                                                     |
-| -------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------- |
-| `config.webHost`                                                     | `WEB_HOST`                                    | the public hostname routd, proxyd and the Ingress serve |
-| `store.url`                                                          | `DYNAMODB_URL`                                | the store server; the chart runs none                   |
-| `runed.kernelDir`, `runed.rootfsDir`                                 | `RUNED_KERNEL_DIR`, `RUNED_ROOTFS_DIR`        | runed refuses to start without the artifacts            |
-| `secrets.authSecret`                                                 | `AUTH_SECRET`                                 | session cookies and OAuth state                         |
-| `secrets.secretsKey`                                                 | `SECRETS_KEY`                                 | routd refuses to start without it                       |
-| `secrets.claudeCodeOauthToken` **or** `secrets.anthropicApiKey`      | the model credential                          | runed hands it to every turn                            |
-| `secrets.daemons.<d>.serviceKey`, for every enabled daemon but authd | `AUTHD_SERVICE_KEY`                           | the daemon exits without one                            |
-| `secrets.daemons.<d>.storeKeyId` / `.storeSecret`, per `StoreReach`  | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | from `arizuko store enroll`                             |
-| every `secrets.*` an enabled adapter's `secretEnv` lists             | that env var                                  | the adapter's platform credential                       |
+| Value                                                                          | Env                                           | Why                                                     |
+| ------------------------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------- |
+| `config.webHost`                                                               | `WEB_HOST`                                    | the public hostname routd, proxyd and the Ingress serve |
+| `store.url`                                                                    | `DYNAMODB_URL`                                | the store server; the chart runs none                   |
+| `runed.kernelDir`, `runed.rootfsDir`                                           | `RUNED_KERNEL_DIR`, `RUNED_ROOTFS_DIR`        | runed refuses to start without the artifacts            |
+| `secrets.authSecret`                                                           | `AUTH_SECRET`                                 | session cookies and OAuth state                         |
+| `secrets.secretsKey`                                                           | `SECRETS_KEY`                                 | routd refuses to start without it                       |
+| `secrets.claudeCodeOauthToken` **or** `secrets.anthropicApiKey`                | the model credential                          | runed hands it to every turn                            |
+| `secrets.daemons.<d>.serviceKey`, for every enabled daemon but authd and runed | `AUTHD_SERVICE_KEY`                           | the daemon exits without one                            |
+| `secrets.daemons.<d>.storeKeyId` / `.storeSecret`, per `StoreReach`            | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | from `arizuko store enroll`                             |
+| every `secrets.*` an enabled adapter's `secretEnv` lists                       | that env var                                  | the adapter's platform credential                       |
 
 Under `secrets.external: true` only the first three rows apply.
 

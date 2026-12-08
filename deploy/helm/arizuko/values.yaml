@@ -121,7 +121,6 @@ secrets:
       storeKeyId: ''
       storeSecret: ''
     runed:
-      serviceKey: ''
       storeKeyId: ''
       storeSecret: ''
     onbod:

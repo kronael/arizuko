@@ -26,7 +26,6 @@ secrets:
       storeKeyId: lint-routd-key
       storeSecret: lint-routd-secret
     runed:
-      serviceKey: lint-runed-service-key
       storeKeyId: lint-runed-key
       storeSecret: lint-runed-secret
     onbod:

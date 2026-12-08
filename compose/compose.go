@@ -143,7 +143,7 @@ var daemonKeys = map[string][]string{
 	},
 	// runed: execution plane, the ONLY daemon wired to /dev/kvm.
 	"runed": {
-		"AUTHD_URL", "AUTHD_SERVICE_KEY",
+		"AUTHD_URL",
 		// The turn substrate and everything the QEMU one reads (spec 8/41
 		// §"The seam"). A var runed reads and compose does not emit is SILENTLY
 		// dead — the class that cost three outages (BUGS reference
@@ -404,6 +404,9 @@ func writeEnvFile(dataDir, name, daemon, label string, env map[string]string, pe
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Generated per-daemon env for %s. Do not edit by hand.\n", name)
 	for _, k := range all {
+		if daemon == "runed" && k == "AUTHD_SERVICE_NAME" {
+			continue
+		}
 		if v, ok := perDaemon[daemon][k]; ok && v != "" {
 			fmt.Fprintf(&b, "%s=%s\n", k, v)
 			continue
@@ -774,7 +777,6 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 		}
 	}
 	wireServiceKey("routd")
-	wireServiceKey("runed")
 	wireServiceKey("onbod")
 	wireServiceKey("proxyd")
 	wireServiceKey("webd")

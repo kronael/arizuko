@@ -556,10 +556,14 @@ func TestServiceKeyWiring(t *testing.T) {
 		}
 	}
 	authd := read(t, dir, "env/authd.env")
-	for _, want := range []string{"service:slakd=", "service:onbod=", "service:routd=", "service:runed="} {
+	for _, want := range []string{"service:slakd=", "service:onbod=", "service:routd="} {
 		if !strings.Contains(authd, want) {
 			t.Errorf("AUTHD_SERVICE_KEYS must register %q; got:\n%s", want, authd)
 		}
+	}
+	runed := read(t, dir, "env/runed.env")
+	if strings.Contains(runed, "AUTHD_SERVICE_KEY=") || strings.Contains(runed, "AUTHD_SERVICE_NAME=") || strings.Contains(authd, "service:runed=") || !strings.Contains(runed, "AUTHD_URL=") {
+		t.Error("runed must verify tokens without a service identity")
 	}
 	// ttsd never posts inbound — no message principal.
 	if strings.Contains(authd, "service:ttsd=") {
@@ -577,7 +581,7 @@ func TestServiceKeysDistinctAndStable(t *testing.T) {
 	dir := seed(t, "AUTH_SECRET=s\nWEB_PORT=8095\nONBOARDING_ENABLED=true\n")
 	gen(t, dir)
 	seen := map[string]string{}
-	for _, d := range []string{"routd", "runed", "proxyd", "webd", "onbod"} {
+	for _, d := range []string{"routd", "proxyd", "webd", "onbod"} {
 		env := read(t, dir, "env/"+d+".env")
 		if !strings.Contains(env, "AUTHD_URL=http://authd:8080") {
 			t.Errorf("%s env missing AUTHD_URL", d)
