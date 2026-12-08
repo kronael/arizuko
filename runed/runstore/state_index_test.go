@@ -60,7 +60,7 @@ func TestSpawnWorkReadsOnlyEligibleRows(t *testing.T) {
 	if n, err := s.DropSpawnsBefore(t.Context(), now.Add(-7*24*time.Hour)); err != nil || n != 1 || c.rows > 3 {
 		t.Fatalf("expired=%d err=%v rows=%d", n, err, c.rows)
 	}
-	if err := s.EndSpawn(t.Context(), "1", "exited", "ok", 0); err != nil {
+	if err := s.EndSpawn(t.Context(), "1", "exited", "ok"); err != nil {
 		t.Fatal(err)
 	}
 	c.rows = 0

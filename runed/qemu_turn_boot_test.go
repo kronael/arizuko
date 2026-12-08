@@ -416,9 +416,9 @@ func TestGuestTurnOverCtl(t *testing.T) {
 			case <-time.After(15 * time.Second):
 				t.Fatal("Run did not finish after turn end")
 			}
-			t.Logf("TURN_PROOF mode=%s outcome=%s code=%d error=%q", mode, got.Outcome, got.ExitCode, got.Error)
+			t.Logf("TURN_PROOF mode=%s outcome=%s error=%q", mode, got.Outcome, got.Error)
 			if mode == "normal" {
-				if got.Outcome != "ok" || got.ExitCode != 0 {
+				if got.Outcome != "ok" {
 					t.Fatalf("normal turn result: %+v", got)
 				}
 				for file, want := range map[string]string{

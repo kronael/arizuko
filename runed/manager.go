@@ -213,7 +213,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 			"run_id", runID, "folder", folder, "kind", kind, "err", err)
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		if endErr := m.db.EndSpawn(cleanupCtx, runID, "error", runedv1.OutcomeError, 0); endErr != nil {
+		if endErr := m.db.EndSpawn(cleanupCtx, runID, "error", runedv1.OutcomeError); endErr != nil {
 			slog.Error("runed: EndSpawn failed — spawn may become zombie", "run_id", runID, "err", endErr)
 		}
 		return runedv1.RunOutcome{Busy: true}
@@ -257,7 +257,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	}
 	cleanupCtx, cancelCleanup := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelCleanup()
-	if err := m.db.EndSpawn(cleanupCtx, runID, state, res.Outcome, res.ExitCode); err != nil {
+	if err := m.db.EndSpawn(cleanupCtx, runID, state, res.Outcome); err != nil {
 		// The row stays 'running' if this fails: a zombie that blocks the cap
 		// until an operator resets it.
 		slog.Error("runed: EndSpawn failed — spawn may become zombie", "run_id", runID, "err", err)

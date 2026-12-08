@@ -34,7 +34,7 @@ func TestDBSpawnLifecycle(t *testing.T) {
 	if _, err := db.StartSpawn(t.Context(), "run_1"); err != nil {
 		t.Fatalf("start spawn: %v", err)
 	}
-	if err := db.EndSpawn(t.Context(), "run_1", "exited", "ok", 0); err != nil {
+	if err := db.EndSpawn(t.Context(), "run_1", "exited", "ok"); err != nil {
 		t.Fatalf("end spawn: %v", err)
 	}
 	if err := db.CloseSession(t.Context(), "demo", logID, "ok", "", 3); err != nil {
@@ -64,7 +64,7 @@ func TestKillSpawnDoesNotOverwriteTerminal(t *testing.T) {
 	// run that completed normally before the kill lands.
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "done", Folder: "demo", ContainerName: "c1", State: "queued"})
 	_, _ = db.StartSpawn(t.Context(), "done")
-	if err := db.EndSpawn(t.Context(), "done", "exited", "ok", 0); err != nil {
+	if err := db.EndSpawn(t.Context(), "done", "exited", "ok"); err != nil {
 		t.Fatalf("end spawn: %v", err)
 	}
 	if err := db.KillSpawn(t.Context(), "done"); err != nil {

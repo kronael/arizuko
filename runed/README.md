@@ -45,10 +45,10 @@ The file of each entity states its own coordinate and what that choice costs.
 - `spawns` takes one partition and the run id as sort key. Six operations address a spawn by run id with no folder in hand, and three of them are guarded transitions.
 - `session_log` takes the folder and a time key, because every read asks for the n newest rows of one folder and nothing sweeps the table.
 
-| Entity        | Coordinate                                                          | Attributes                                                                                                                          |
-| ------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `spawns`      | one constant partition, then the run id                             | folder, topic, container name, `session_log_id`, `session_id`, kind, state, outcome, exit code, created, started and ended instants |
-| `session_log` | the folder, then the start instant at `core.TS` width plus a suffix | `session_id`, ended instant, result, error, message count                                                                           |
+| Entity        | Coordinate                                                          | Attributes                                                                                                               |
+| ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `spawns`      | one constant partition, then the run id                             | folder, topic, container name, `session_log_id`, `session_id`, kind, state, outcome, created, started and ended instants |
+| `session_log` | the folder, then the start instant at `core.TS` width plus a suffix | `session_id`, ended instant, result, error, message count                                                                |
 
 ## Endpoints
 
@@ -190,7 +190,7 @@ runed writes `audit_log` rows into its own tables. Each daemon owns its audit tr
 - `run.hold`: `POST /v1/holds` claimed, or was refused, the run slot of a folder.
 - `run.kill`: `DELETE /v1/runs/{run_id}` or `POST /v1/runs/stop`.
 
-Both rows name the caller. `actor` is the JWT sub of the bearer, and `actor_sub` is the bare principal. **A turn dispatch writes no audit row.** The `spawns` row already carries kind, state, outcome, exit code and timings, and dashd renders it. A row per turn would duplicate it at turn volume. `spawns` never records who asked, and a busy hold or a kill that found nothing live writes no `spawns` row at all. The renderer is in `runed/audit.go`.
+Both rows name the caller. `actor` is the JWT sub of the bearer, and `actor_sub` is the bare principal. **A turn dispatch writes no audit row.** The `spawns` row already carries kind, state, outcome and timings, and dashd renders it. A row per turn would duplicate it at turn volume. `spawns` never records who asked, and a busy hold or a kill that found nothing live writes no `spawns` row at all. The renderer is in `runed/audit.go`.
 
 ## The turn envelope
 

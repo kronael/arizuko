@@ -684,8 +684,7 @@ func (c *ctl) logf(format string, a ...any) {
 	}
 }
 
-// report sends the turn's one exit frame. RunResult.ExitCode IS this frame
-// (spec §"The turn"), so a turn without one has no result at all.
+// report sends the turn's one exit frame; a turn without one has no result.
 func (c *ctl) report(code int, probe map[string]string) {
 	c.once.Do(func() {
 		if err := c.send(frame{Kind: kindExit, Code: code, Probe: probe}); err != nil {

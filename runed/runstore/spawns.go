@@ -156,16 +156,15 @@ func (s *Store) StartSpawn(ctx context.Context, runID string) (started bool, err
 	return committed, nil
 }
 
-// EndSpawn records the terminal state, outcome and exit code at teardown. A
+// EndSpawn records the terminal state and outcome at teardown. A
 // 'killed' state is STICKY: the spawn goroutine returns after a deliberate
 // DELETE has already killed the container, and without the condition its
 // teardown would relabel an operator's kill as an error (runed/README.md § Endpoints).
 // A refusal is the intended outcome, not reported.
-func (s *Store) EndSpawn(ctx context.Context, runID, state, outcome string, exitCode int) error {
+func (s *Store) EndSpawn(ctx context.Context, runID, state, outcome string) error {
 	attrs := map[string]string{
-		attrState:    state,
-		attrExitCode: strconv.Itoa(exitCode),
-		attrEndedAt:  core.NowTS(),
+		attrState:   state,
+		attrEndedAt: core.NowTS(),
 	}
 	set(attrs, attrOutcome, outcome)
 	remove := []string{}
@@ -194,9 +193,8 @@ func (s *Store) KillSpawn(ctx context.Context, runID string) error {
 	_, err := s.s.GuardedBatch(ctx, nil, []objstore.Write{{
 		Op: objstore.Update, Entity: Spawns, Key: spawnKey(runID),
 		Attrs: map[string]string{
-			attrState:    "killed",
-			attrExitCode: "-1",
-			attrEndedAt:  core.NowTS(),
+			attrState:   "killed",
+			attrEndedAt: core.NowTS(),
 		},
 		// A kill is operator intent, not a run failure, so it deliberately
 		// leaves no error outcome behind.
@@ -327,7 +325,7 @@ func (s *Store) ExpireOrphans(ctx context.Context) (int, error) {
 		writes = append(writes, objstore.Write{
 			Op: objstore.Update, Entity: Spawns, Key: it.Key,
 			Attrs: map[string]string{
-				attrState: "exited", attrOutcome: "error", attrExitCode: "-1", attrEndedAt: now,
+				attrState: "exited", attrOutcome: "error", attrEndedAt: now,
 			},
 			Cond: objstore.Cond{Where: live()},
 		})

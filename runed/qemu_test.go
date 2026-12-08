@@ -661,25 +661,21 @@ func TestTurnResultMapsEveryEnding(t *testing.T) {
 		name     string
 		end      turnEnd
 		outcome  string
-		exitCode int
 		terminal bool
 		names    string
 	}{
-		{"clean", turnEnd{code: 0, framed: true}, runedv1.OutcomeOK, 0, false, ""},
-		{"agent error", turnEnd{code: 1, framed: true}, runedv1.OutcomeError, 1, false, "code 1"},
-		{"agent config failure is terminal", turnEnd{code: 78, framed: true}, runedv1.OutcomeError, 78, true, "code 78"},
-		{"a docker reserve is not terminal here", turnEnd{code: 125, framed: true}, runedv1.OutcomeError, 125, false, "code 125"},
-		{"no exit frame", turnEnd{code: 0}, runedv1.OutcomeError, 0, false, "without an exit frame"},
-		{"timeout", turnEnd{timedOut: true}, runedv1.OutcomeError, 0, true, "timed out"},
+		{"clean", turnEnd{code: 0, framed: true}, runedv1.OutcomeOK, false, ""},
+		{"agent error", turnEnd{code: 1, framed: true}, runedv1.OutcomeError, false, "code 1"},
+		{"agent config failure is terminal", turnEnd{code: 78, framed: true}, runedv1.OutcomeError, true, "code 78"},
+		{"a docker reserve is not terminal here", turnEnd{code: 125, framed: true}, runedv1.OutcomeError, false, "code 125"},
+		{"no exit frame", turnEnd{code: 0}, runedv1.OutcomeError, false, "without an exit frame"},
+		{"timeout", turnEnd{timedOut: true}, runedv1.OutcomeError, true, "timed out"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got := turnResult(c.end, 90*time.Second, console, "tail")
 			if got.Outcome != c.outcome {
 				t.Errorf("outcome %q, want %q", got.Outcome, c.outcome)
-			}
-			if got.ExitCode != c.exitCode {
-				t.Errorf("exit code %d, want %d", got.ExitCode, c.exitCode)
 			}
 			if got.Terminal != c.terminal {
 				t.Errorf("terminal %v, want %v", got.Terminal, c.terminal)

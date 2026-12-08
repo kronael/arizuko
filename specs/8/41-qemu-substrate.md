@@ -297,8 +297,7 @@ VSOCK-CONNECT:2:<mcp>` on a guest-local tmpfs and execs ant as uid 1000
    test; the failed `virtiofs` mount whose source name carried the message was the
    one channel that worked while the console did not.
 
-`RunResult.ExitCode` is the `{exit}` frame; `Outcome` and `NewSessionID`
-arrive by `submit_turn` over MCP, unchanged.
+The `{exit}` frame supplies the guest exit code to runed for classification and logging.
 
 ## The mechanisms, one by one
 
@@ -989,7 +988,7 @@ checks.
   Production logs the same interval as `boot_ms`. Live rollout and
   guest-observable smoke remain separate checks.
 - ⚠ A turn on krons completes end to end over the VM substrate: prompt in,
-  `submit_turn` out, `RunResult.ExitCode` from the `{exit}` frame — **met**, see
+  `submit_turn` out, guest exit code from the `{exit}` frame — **met**, see
   the MET record above. `anteval --smoke` runs on VM guests: the callback sink a
   guest can reach was BUGS `L379`, fixed (`anteval/cmd/anteval/lifecycle.go` takes a
   DNS-named sink and allows only its hostname), and the smoke cases pass.

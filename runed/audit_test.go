@@ -200,7 +200,7 @@ func TestKillOfTerminalRunEmitsAuditRow(t *testing.T) {
 		sub: "user:google:114alice", scope: []string{"runs:kill"}, folder: "demo",
 	})
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_done", Folder: "demo", ContainerName: "c1", State: "queued"})
-	_ = db.EndSpawn(t.Context(), "run_done", "exited", runedv1.OutcomeOK, 0)
+	_ = db.EndSpawn(t.Context(), "run_done", "exited", runedv1.OutcomeOK)
 
 	if got := req(t, srv.Handler(), "DELETE", "/v1/runs/run_done"); got.Code != 200 {
 		t.Fatalf("kill of terminal run = %d want 200", got.Code)
@@ -247,7 +247,7 @@ func TestStopIdleFolderEmitsAuditRow(t *testing.T) {
 
 // TestRunEmitsNoAuditRow pins the judgement call in runed/audit.go: a turn
 // dispatch writes NO audit row, because the spawns row it creates already
-// carries kind/state/outcome/exit_code/timings and dashd renders it. A row per
+// carries kind/state/outcome/timings and dashd renders it. A row per
 // turn would be the same facts at turn volume with less detail.
 //
 // Not vacuous: the same server then kills the run and that row DOES land, so

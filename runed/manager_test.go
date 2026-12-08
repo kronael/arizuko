@@ -265,7 +265,7 @@ func TestKillDoesNotRelabelCompletedRun(t *testing.T) {
 	db, mgr := newMgr(t, FakeRuntime{}, 5)
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r", Folder: "demo", ContainerName: "c", State: "queued"})
 	_, _ = db.StartSpawn(t.Context(), "r")
-	if err := db.EndSpawn(t.Context(), "r", "exited", "ok", 0); err != nil {
+	if err := db.EndSpawn(t.Context(), "r", "exited", "ok"); err != nil {
 		t.Fatalf("end spawn: %v", err)
 	}
 	if err := mgr.Kill(t.Context(), "r"); err != nil {

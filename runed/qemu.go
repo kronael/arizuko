@@ -494,20 +494,20 @@ func turnResult(end turnEnd, elapsed time.Duration, console, tail string) RunRes
 	if end.timedOut {
 		return RunResult{Outcome: runedv1.OutcomeError,
 			Error:    fmt.Sprintf("Guest timed out after %s", elapsed.Round(time.Second)),
-			ExitCode: end.code, Terminal: true}
+			Terminal: true}
 	}
 	if !end.framed {
 		// No exit frame is no result. QEMU's status says the VMM ended, never
 		// how the agent did, so reporting this as a clean turn would be the
 		// silent success the project forbids.
-		return RunResult{Outcome: runedv1.OutcomeError, ExitCode: end.code,
+		return RunResult{Outcome: runedv1.OutcomeError,
 			Error: fmt.Sprintf("guest ended without an exit frame (qemu status %d, kernel console: %s)",
 				end.code, console)}
 	}
 	if end.code != 0 {
 		return RunResult{Outcome: runedv1.OutcomeError,
 			Error:    fmt.Sprintf("Guest exited with code %d: %s", end.code, tail),
-			ExitCode: end.code, Terminal: guestTerminalExit(end.code)}
+			Terminal: guestTerminalExit(end.code)}
 	}
 	// The agent's output goes out of band over routd's MCP socket, so this
 	// substrate never sees it: a completed run is OK.
@@ -640,8 +640,7 @@ func framedEnd(f ctlFrame, timedOut bool) turnEnd {
 type turnEnd struct {
 	code     int
 	timedOut bool
-	// framed is true when the GUEST reported the exit. RunResult.ExitCode is
-	// the {exit} frame (spec 8/41 §"The turn"), so a turn without one has no
+	// framed is true when the guest reported the exit. A turn without one has no
 	// result: QEMU's own status says the VMM ended, never how the agent did.
 	// Reporting that as a clean turn is the silent-success the project forbids.
 	framed bool

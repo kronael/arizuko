@@ -100,7 +100,7 @@ func TestAKillDoesNotRelabelARunThatFinishedFirst(t *testing.T) {
 	if _, err := st.StartSpawn(ctx, "done"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.EndSpawn(ctx, "done", "exited", "ok", 0); err != nil {
+	if err := st.EndSpawn(ctx, "done", "exited", "ok"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.KillSpawn(ctx, "done"); err != nil {
@@ -124,8 +124,8 @@ func TestAKillDoesNotRelabelARunThatFinishedFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	sp, _ = st.SpawnByRunID(ctx, "live")
-	if sp.State != "killed" || sp.Outcome != "" || sp.ExitCode != -1 {
-		t.Fatalf("the killed run reads back %+v, want state=killed outcome=\"\" exit=-1", sp)
+	if sp.State != "killed" || sp.Outcome != "" {
+		t.Fatalf("the killed run reads back %+v, want state=killed outcome=\"\"", sp)
 	}
 }
 
@@ -142,7 +142,7 @@ func TestATeardownDoesNotOverwriteAKill(t *testing.T) {
 	if err := st.KillSpawn(ctx, "r"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.EndSpawn(ctx, "r", "error", "error", 1); err != nil {
+	if err := st.EndSpawn(ctx, "r", "error", "error"); err != nil {
 		t.Fatalf("end: %v", err)
 	}
 	sp, _ := st.SpawnByRunID(ctx, "r")
