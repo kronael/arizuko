@@ -72,7 +72,7 @@ func maxAgents(cfg *core.Config) int {
 }
 
 func (m *Manager) executor(kind string) (Runtime, error) {
-	switch kindOf(kind) {
+	switch kind {
 	case runstore.KindAgent:
 		return m.agent, nil
 	case KindHold:
@@ -81,26 +81,15 @@ func (m *Manager) executor(kind string) (Runtime, error) {
 	return nil, fmt.Errorf("runed: unknown run kind %q", kind)
 }
 
-// kindOf defaults an empty wire kind to runstore.KindAgent.
-func kindOf(kind string) string {
-	if kind == "" {
-		return runstore.KindAgent
-	}
-	return kind
-}
-
 // Run executes one agent turn as a pure claim-or-reject executor; routd owns
 // all queueing. A busy folder or global cap rejects without claiming a slot.
 func (m *Manager) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
-	kind := kindOf(req.Kind)
-	if _, err := m.executor(kind); err != nil {
-		return runedv1.RunOutcome{}, err
-	}
+	kind := runstore.KindAgent
 	claim, out, ok, err := m.admit(ctx, req, kind)
 	if err != nil || !ok {
 		return out, err
 	}
-	return m.spawn(ctx, req, claim.runID, claim.sessionID, claim.containerName), nil
+	return m.spawn(ctx, req, claim.runID, claim.sessionID, claim.containerName, kind), nil
 }
 
 // Hold claims a folder's run slot for an EXTERNAL caller and returns the
@@ -110,7 +99,7 @@ func (m *Manager) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunO
 func (m *Manager) Hold(ctx context.Context, folder types.Folder, reason string) (runedv1.HoldOutcome, error) {
 	// Reason rides on the spawn's topic so an operator looking at dashd's
 	// runed page sees WHY the folder is held, with no column of its own.
-	req := runedv1.RunRequest{Folder: folder, Topic: reason, Kind: KindHold}
+	req := runedv1.RunRequest{Folder: folder, Topic: reason}
 	claim, _, ok, err := m.admit(ctx, req, KindHold)
 	if err != nil {
 		return runedv1.HoldOutcome{}, err
@@ -122,7 +111,7 @@ func (m *Manager) Hold(ctx context.Context, folder types.Folder, reason string) 
 	// Detach from the HTTP request ctx, which dies the moment this response is
 	// written, while keeping its values so the run stays on the caller's
 	// trace. spawn() re-wraps with the RunTTL deadline.
-	go m.spawn(context.WithoutCancel(ctx), req, claim.runID, claim.sessionID, claim.containerName)
+	go m.spawn(context.WithoutCancel(ctx), req, claim.runID, claim.sessionID, claim.containerName, KindHold)
 	return runedv1.HoldOutcome{RunID: claim.runID}, nil
 }
 
@@ -196,9 +185,8 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 
 // spawn runs the full execution-session envelope for one fresh spawn. The
 // spawn row is already created (under the Run lock) to claim the slot.
-func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sessionID, containerName string) runedv1.RunOutcome {
+func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sessionID, containerName, kind string) runedv1.RunOutcome {
 	folder := string(req.Folder)
-	kind := kindOf(req.Kind)
 	// Run and Hold admit only a kind executor knows.
 	exec, _ := m.executor(kind)
 

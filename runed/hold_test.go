@@ -231,21 +231,6 @@ func TestHoldDoesNotConsumeContainerCap(t *testing.T) {
 	}
 }
 
-// TestRunUnknownKindFailsLoud: a kind with no executor must error rather than
-// claim a folder it has nothing to dispatch to — a claim with no executor
-// would take the slot and never give it back.
-func TestRunUnknownKindFailsLoud(t *testing.T) {
-	db, mgr := newMgr(t, FakeRuntime{}, 5)
-
-	req := runedv1.RunRequest{Folder: "demo", Kind: "probe"}
-	if _, err := mgr.Run(context.Background(), req); err == nil {
-		t.Fatal("Run of an unknown kind returned nil error")
-	}
-	if n, err := db.LiveSpawnCount(t.Context()); err != nil || n != 0 {
-		t.Fatalf("ActiveCount=%d err=%v want 0 — a failed Run must claim nothing", n, err)
-	}
-}
-
 // TestHoldRecordsKindAndReason: the hold is visible as an ordinary spawns row
 // — that IS its observability story (dashd's runed page reads this table), so
 // kind and reason must actually land.

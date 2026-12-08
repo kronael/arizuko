@@ -33,11 +33,6 @@ type RunRequest struct {
 	Harness         json.RawMessage `json:"harness,omitempty"`
 	ContainerConfig map[string]any  `json:"container_config"` // opaque GroupConfig forwarded from groups.container_config
 	Isolated        bool            `json:"isolated"`         // timed-isolated:* runs: one-off container, no session persist
-	// Kind selects the post-claim executor ('agent' | 'hold' | ..., spec
-	// runed/README.md). Empty = 'agent'
-	// (the column default), so every existing caller is unaffected. A
-	// non-agent kind carries no MessageBatch.
-	Kind string `json:"kind,omitempty"`
 	// Elevated is the operator /root elevation signal: routd sets it true ONLY
 	// for a turn an operator raised via /root (steer.go cmdRoot). The renderer
 	// turns it into tier 0: the /var/lib/groups mount and ARIZUKO_IS_ROOT=1. A

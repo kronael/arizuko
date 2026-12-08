@@ -167,8 +167,8 @@ routd's format, not the port's.
 
 **What leaves the port, and who takes it.**
 
-- `RunID`, `Kind`, `Isolated` → the manager: `executor(kind)`, the
-  session-log decision in `spawn`. No runtime reads them.
+- `RunID`, `Isolated` → the manager and the session-log decision in `spawn`.
+  The manager selects the executor for runs and holds. No runtime reads them.
 - `RunTTL` → `ctx`; the renderer writes `ARIZUKO_QUERY_TIMEOUT_MS` into
   `Env` from the deadline.
 - `ContainerName` → `Handle`. `ContainerConfig.Mounts` → `Mounts`, through

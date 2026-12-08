@@ -54,7 +54,7 @@ func TestSpawnAbortsWhenKilledBeforeStart(t *testing.T) {
 		t.Fatalf("folder still holds %q after kill; the race this guards is unreachable", live)
 	}
 
-	out := mgr.spawn(context.Background(), req, c.runID, c.sessionID, c.containerName)
+	out := mgr.spawn(context.Background(), req, c.runID, c.sessionID, c.containerName, runstore.KindAgent)
 
 	if n := launches.Load(); n != 0 {
 		t.Errorf("executor ran %d time(s) for a killed run on a free folder — exclusivity violated", n)
@@ -120,7 +120,7 @@ func TestKilledClaimDoesNotDoubleSpawnFolder(t *testing.T) {
 	// deadlocking on the barrier — it is still counted, on entry.
 	aborted := make(chan runedv1.RunOutcome, 1)
 	wg.Go(func() {
-		aborted <- mgr.spawn(context.Background(), req, c.runID, c.sessionID, c.containerName)
+		aborted <- mgr.spawn(context.Background(), req, c.runID, c.sessionID, c.containerName, runstore.KindAgent)
 	})
 	close(release)
 	wg.Wait()
