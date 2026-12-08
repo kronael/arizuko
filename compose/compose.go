@@ -133,8 +133,7 @@ var daemonKeys = map[string][]string{
 		"MODEL_GATEWAY_URL", "MODEL_GATEWAY_KEY",
 		// Inbound media enrichment and send_voice run IN routd. With the env
 		// only on runed, routd defaulted MEDIA_ENABLED off and every inbound
-		// attachment silently dropped (krons, 2026-06-10). Both daemons need
-		// them: duplicated, not moved.
+		// attachment silently dropped (krons, 2026-06-10).
 		"MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES",
 		"WHISPER_BASE_URL",
 		"VOICE_TRANSCRIPTION_ENABLED", "VIDEO_TRANSCRIPTION_ENABLED",
@@ -164,9 +163,8 @@ var daemonKeys = map[string][]string{
 		// Gates per-group host mounts; absent from runed's env they are
 		// default-denied.
 		"MOUNT_ALLOWED_ROOTS",
-		"MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES", "WHISPER_BASE_URL",
+		"MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES",
 		"VOICE_TRANSCRIPTION_ENABLED", "VIDEO_TRANSCRIPTION_ENABLED", "WHISPER_MODEL",
-		"TTS_ENABLED", "TTS_BASE_URL", "TTS_VOICE", "TTS_MODEL", "TTS_TIMEOUT",
 		"HOST_CODEX_DIR",
 		"ARIZUKO_BACKEND", "ARIZUKO_DEFAULT_MODEL", "ARIZUKO_DEFAULT_EFFORT",
 		// runed re-emits it as container env and allows the host through the

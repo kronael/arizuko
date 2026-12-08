@@ -627,14 +627,17 @@ const ttsdManifest = "env:\n  TTS_ENABLED: {default: 'true'}\n  TTS_BASE_URL: {d
 // A package's `default` env needs reach the daemons that read them on every
 // generate, without touching .env; an explicit .env value wins; and nothing is
 // derived for a package that is not installed.
-func TestPackageEnvDefaultsReachRuned(t *testing.T) {
+func TestPackageEnvDefaultsReachRoutd(t *testing.T) {
 	dir := seed(t, "API_PORT=8080\n")
 	write(t, dir, "services/ttsd.yml", "services:\n  ttsd:\n    image: arizuko-ttsd:latest\n")
 	write(t, dir, "packages/ttsd/arizuko.yml", ttsdManifest)
 	gen(t, dir)
-	runed := read(t, dir, "env/runed.env")
-	if !strings.Contains(runed, "TTS_ENABLED=true") || !strings.Contains(runed, "TTS_BASE_URL=http://ttsd:8880") {
-		t.Errorf("ttsd package must enable TTS on runed; got:\n%s", runed)
+	routd := read(t, dir, "env/routd.env")
+	if !strings.Contains(routd, "TTS_ENABLED=true") || !strings.Contains(routd, "TTS_BASE_URL=http://ttsd:8880") {
+		t.Errorf("ttsd package must enable TTS on routd; got:\n%s", routd)
+	}
+	if strings.Contains(read(t, dir, "env/runed.env"), "TTS_") {
+		t.Error("runed must not receive TTS settings")
 	}
 	if strings.Contains(read(t, dir, ".env"), "TTS_") {
 		t.Error("a default is derived per generate, never written to .env")
@@ -642,7 +645,7 @@ func TestPackageEnvDefaultsReachRuned(t *testing.T) {
 
 	off := seed(t, "API_PORT=8080\n")
 	gen(t, off)
-	if strings.Contains(read(t, off, "env/runed.env"), "TTS_ENABLED") {
+	if strings.Contains(read(t, off, "env/routd.env"), "TTS_ENABLED") {
 		t.Error("TTS must stay off without the ttsd package")
 	}
 
@@ -650,7 +653,7 @@ func TestPackageEnvDefaultsReachRuned(t *testing.T) {
 	write(t, override, "services/ttsd.yml", "services:\n  ttsd:\n    image: arizuko-ttsd:latest\n")
 	write(t, override, "packages/ttsd/arizuko.yml", ttsdManifest)
 	gen(t, override)
-	if !strings.Contains(read(t, override, "env/runed.env"), "TTS_BASE_URL=https://api.openai.com") {
+	if !strings.Contains(read(t, override, "env/routd.env"), "TTS_BASE_URL=https://api.openai.com") {
 		t.Error("explicit TTS_BASE_URL must win over the package default")
 	}
 }
