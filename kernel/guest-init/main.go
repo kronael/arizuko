@@ -493,6 +493,7 @@ func rootPlan(m treeManifest) []mountOp {
 		})
 		if e.RO {
 			ops = append(ops, mountOp{
+				Source: shareDir + e.Path,
 				Target: guestRoot + e.Path,
 				Flags:  syscall.MS_REMOUNT | syscall.MS_BIND | syscall.MS_RDONLY,
 			})
@@ -533,16 +534,68 @@ func applyPlan(ops []mountOp) error {
 				return fmt.Errorf("mount point %s: %w", d, err)
 			}
 		}
+		if err := applyMount(guestRoot, op, syscall.Mount); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func applyMount(root string, op mountOp, mount func(string, string, string, uintptr, string) error) error {
+	source, target := op.Source, op.Target
+	var parent *os.File
+	var name string
+	rel, scoped := strings.CutPrefix(target, root+"/")
+	if scoped {
+		if filepath.Clean(rel) != rel {
+			return fmt.Errorf("mount target %s is not a clean path", target)
+		}
+		var err error
+		parent, err = pinMountParent(root, filepath.Dir(rel))
+		if err != nil {
+			return fmt.Errorf("mount parent of %s: %w", target, err)
+		}
+		defer parent.Close()
+		name = filepath.Base(rel)
+		dst, err := pinMountTarget(parent, name, op)
+		if err != nil {
+			return fmt.Errorf("mount target %s: %w", target, err)
+		}
+		defer dst.Close()
+		if op.Flags&syscall.MS_REMOUNT != 0 {
+			want, err := os.Stat(source)
+			if err != nil {
+				return fmt.Errorf("inspect bind source %s: %w", source, err)
+			}
+			actual, err := dst.Stat()
+			if err != nil {
+				return fmt.Errorf("inspect mount target %s: %w", target, err)
+			}
+			if !os.SameFile(want, actual) {
+				return fmt.Errorf("mount target %s does not hold bind from %s", target, source)
+			}
+			source = ""
+		}
+		target = mountFDPath(dst)
+	} else {
+		if op.Own {
+			return fmt.Errorf("mount target %s is outside the agent root", target)
+		}
 		if err := ensureTarget(op); err != nil {
 			return err
 		}
-		if err := syscall.Mount(op.Source, op.Target, op.FS, op.Flags, op.Data); err != nil {
-			return fmt.Errorf("mount %s %s -> %s: %w", op.FS, op.Source, op.Target, err)
+	}
+	if err := mount(source, target, op.FS, op.Flags, op.Data); err != nil {
+		return fmt.Errorf("mount %s %s -> %s: %w", op.FS, op.Source, op.Target, err)
+	}
+	if op.Own {
+		dst, err := pinMountAt(parent, name, syscall.O_DIRECTORY)
+		if err != nil {
+			return fmt.Errorf("mount target %s: %w", op.Target, err)
 		}
-		if op.Own {
-			if err := os.Chown(op.Target, agentUID, agentGID); err != nil {
-				return fmt.Errorf("chown %s to the agent: %w", op.Target, err)
-			}
+		defer dst.Close()
+		if err := os.Chown(mountFDPath(dst), agentUID, agentGID); err != nil {
+			return fmt.Errorf("chown %s to the agent: %w", op.Target, err)
 		}
 	}
 	return nil
