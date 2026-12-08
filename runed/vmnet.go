@@ -1,6 +1,7 @@
 package runed
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -250,8 +251,13 @@ func egressArgs(rec *vmRecord, allowlist []string, gatewayURL string) []string {
 // startEgress starts this turn's proxy and proves it healthy before the guest
 // exists. A failure fails the turn: booting the guest anyway would put an
 // unfiltered guest on the tap.
-func (q *qemuRuntime) startEgress(rec *vmRecord, allowlist []string) (*exec.Cmd, string, error) {
+func (q *qemuRuntime) startEgress(ctx context.Context, rec *vmRecord, allowlist []string) (*exec.Cmd, string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, "", err
+	}
+	token := randHex(16)
 	args := egressArgs(rec, allowlist, q.cfg.ModelGatewayURL)
+	args = append(args, "--health-token", token)
 	cmd := exec.Command(q.paths.Egress, args...)
 	log := newPrefixWriter("egress", rec.Folder)
 	cmd.Stderr = log
@@ -260,13 +266,14 @@ func (q *qemuRuntime) startEgress(rec *vmRecord, allowlist []string) (*exec.Cmd,
 		_ = log.Close()
 		return nil, "", fmt.Errorf("egress proxy start: %w", err)
 	}
+	wait := make(chan error, 1)
 	go func() {
-		_ = cmd.Wait()
+		wait <- cmd.Wait()
 		// Closing the pipe only signals EOF.
 		_ = log.Close()
 	}()
 	proxyURL := "http://" + net.JoinHostPort(rec.HostIP, strconv.Itoa(rec.ProxyPort))
-	if err := container.WaitHealthy(proxyURL+egress.HealthPath, egressReady); err != nil {
+	if err := waitEgress(ctx, proxyURL+egress.HealthPath, token, wait); err != nil {
 		_ = cmd.Process.Kill()
 		return nil, "", fmt.Errorf("egress proxy not ready: %w", err)
 	}
@@ -276,6 +283,27 @@ func (q *qemuRuntime) startEgress(rec *vmRecord, allowlist []string) (*exec.Cmd,
 }
 
 const egressReady = 15 * time.Second
+
+func waitEgress(ctx context.Context, url, token string, wait <-chan error) error {
+	ctx, cancel := context.WithTimeout(ctx, egressReady)
+	defer cancel()
+	ready := make(chan error, 1)
+	go func() { ready <- container.WaitHealthy(ctx, url, token) }()
+	select {
+	case err := <-wait:
+		return fmt.Errorf("egress child exited: %v", err)
+	case err := <-ready:
+		select {
+		case waitErr := <-wait:
+			return fmt.Errorf("egress child exited: %v", waitErr)
+		default:
+		}
+		if err != nil {
+			return err
+		}
+		return ctx.Err()
+	}
+}
 
 // proxyEnv is the variables the guest needs to use its proxy: the proxy
 // address and bypass list in upper and lower case, because curl reads only

@@ -30,6 +30,7 @@ egress --listen :3128 --allow api.anthropic.com,github.com --client 10.99.4.7
 | `--client`         | `EGRESS_CLIENT`         | (empty) | the only peer IP served; empty accepts any peer                |
 | `--deny-private`   | `EGRESS_DENY_PRIVATE`   | off     | also refuse private destinations, except names on `--allow`    |
 | `--allow-loopback` | `EGRESS_ALLOW_LOOPBACK` | off     | permit destinations on this host (local development)           |
+| `--health-token`   |                         | (empty) | public success body for `GET /health`                          |
 
 The rules are fixed for the life of the process. To change them, start a
 new proxy — which is what a per-spawn proxy does anyway.
@@ -99,9 +100,10 @@ the same allowlist — an elevated turn's is unrestricted.
 allowlist loaded, `503 {"status":"starting"}` before. Public, no auth, like
 every other arizuko daemon's.
 
-Whoever starts a sandbox behind this proxy polls it FIRST and starts the
-sandbox only on a 200. A TCP connect is not enough: it succeeds the moment
-the port is bound, which can precede the handler serving.
+With `--health-token`, a 200 response contains exactly the supplied token as
+plain text. Runed sets a fresh token for each child and requires that exact
+body before starting the sandbox. The token identifies this listener and
+is not a credential.
 
 It is answered before the `--client` check, so the starter — which is not
 the client — can reach it. Proxy requests arrive in absolute form

@@ -294,7 +294,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	if err := q.rulesUp(rec); err != nil {
 		return fail(err)
 	}
-	eg, proxyURL, err := q.startEgress(rec, t.Egress)
+	eg, proxyURL, err := q.startEgress(ctx, rec, t.Egress)
 	if err != nil {
 		return fail(err)
 	}

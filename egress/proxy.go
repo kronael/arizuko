@@ -83,11 +83,15 @@ type Proxy struct {
 	// ready gates HealthPath. The binary sets it once the listener is bound;
 	// the allowlist is already fixed by then (New takes it), so a 200 means
 	// listening AND enforcing — never listening-but-not-yet-filtering.
-	ready atomic.Bool
+	ready       atomic.Bool
+	healthToken string
 }
 
 // SetReady flips the health probe to 200. Call it after the listener binds.
 func (p *Proxy) SetReady(ready bool) { p.ready.Store(ready) }
+
+// SetHealthToken sets the public success body for /health. Set it before serving.
+func (p *Proxy) SetHealthToken(token string) { p.healthToken = token }
 
 // SetDenyPrivate refuses destinations resolving into a private range.
 func (p *Proxy) SetDenyPrivate(deny bool) { p.denyPrivate = deny }
@@ -178,6 +182,11 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (p *Proxy) serveHealth(w http.ResponseWriter) {
 	if !p.ready.Load() {
 		http.Error(w, `{"status":"starting"}`, http.StatusServiceUnavailable)
+		return
+	}
+	if p.healthToken != "" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, p.healthToken)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

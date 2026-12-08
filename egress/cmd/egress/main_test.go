@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -75,7 +76,8 @@ func TestMainServesTheAllowlistAndShutsDownOnSIGTERM(t *testing.T) {
 	lis.Close()
 
 	origArgs := os.Args
-	os.Args = []string{"egress", "--listen", addr, "--allow", "example.com", "--allow-loopback"}
+	const token = "test-readiness-token"
+	os.Args = []string{"egress", "--listen", addr, "--allow", "example.com", "--allow-loopback", "--health-token", token}
 	t.Cleanup(func() { os.Args = origArgs })
 
 	done := make(chan struct{})
@@ -87,8 +89,12 @@ func TestMainServesTheAllowlistAndShutsDownOnSIGTERM(t *testing.T) {
 	for i := 0; i < 100; i++ {
 		resp, err := client.Get(base + egress.HealthPath)
 		if err == nil {
+			body, readErr := io.ReadAll(resp.Body)
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
+				if readErr != nil || string(body) != token {
+					t.Errorf("health body = %q, err=%v, want %q", body, readErr, token)
+				}
 				up = true
 				break
 			}

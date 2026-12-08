@@ -36,8 +36,9 @@ func main() {
 	client := fs.String("client", os.Getenv("EGRESS_CLIENT"), "the only peer IP allowed to use this proxy; empty accepts any peer")
 	denyPrivate := fs.Bool("deny-private", os.Getenv("EGRESS_DENY_PRIVATE") != "", "also refuse destinations resolving into a private range")
 	allowLoopback := fs.Bool("allow-loopback", os.Getenv("EGRESS_ALLOW_LOOPBACK") != "", "permit destinations on this host (local development)")
+	healthToken := fs.String("health-token", "", "public response body for a successful health probe")
 	fs.Usage = func() {
-		fmt.Fprint(os.Stderr, "usage: egress [--listen :3128] [--allow host,host] [--deny host,host] [--allow-all] [--client ip] [--deny-private] [--allow-loopback]\n")
+		fmt.Fprint(os.Stderr, "usage: egress [--listen :3128] [--allow host,host] [--deny host,host] [--allow-all] [--client ip] [--deny-private] [--allow-loopback] [--health-token token]\n")
 		fs.PrintDefaults()
 	}
 	_ = fs.Parse(os.Args[1:])
@@ -68,6 +69,7 @@ func main() {
 	p.SetAllowAll(*allowAll)
 	p.SetDenyPrivate(*denyPrivate)
 	p.SetAllowLoopback(*allowLoopback)
+	p.SetHealthToken(*healthToken)
 	// Register BEFORE the listener accepts: between "serving" and
 	// signal.Notify a SIGTERM takes Go's default disposition and kills the
 	// process outright, so the graceful Shutdown below never runs. dashd,

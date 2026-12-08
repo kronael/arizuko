@@ -1,7 +1,7 @@
 package container
 
 import (
-	"fmt"
+	"context"
 	"io"
 	"net/http"
 	"net/url"
@@ -11,15 +11,8 @@ import (
 	"github.com/kronael/arizuko/egress/match"
 )
 
-// Vars, not consts, so tests can point the probe at a local listener and cut
-// the poll interval. Production never reassigns them.
-var (
-	// EgressPort is the proxy's listen port: one proxy per spawn, on its own
-	// tap, so this never collides. The QEMU substrate reads it as the port on
-	// the host side of the guest's tap.
-	EgressPort      = 3128
-	egressReadyPoll = 20 * time.Millisecond
-)
+// EgressPort is the proxy port on the host side of each guest's tap.
+var EgressPort = 3128
 
 // gatewayHost is the one place that turns the configured gateway URL into an
 // allowlist entry. A bare host:port or a full URL both resolve; anything
@@ -64,31 +57,35 @@ func EgressRules(allowlist []string, gatewayURL string) (names []string, allowAl
 	return names, allowAll
 }
 
-// WaitHealthy polls the proxy's /health until it answers 200. This is what
-// makes "proxy ready before the guest's first egress attempt" a fact instead
-// of a hope: the caller starts the agent only after this returns nil.
-// A TCP connect would not be enough — it succeeds the moment the port is
-// bound, which can precede the handler serving.
-func WaitHealthy(url string, deadline time.Duration) error {
-	c := &http.Client{Timeout: 2 * time.Second}
-	end := time.Now().Add(deadline)
-	var last error
-	for time.Now().Before(end) {
-		resp, err := c.Get(url)
+// WaitHealthy waits for the expected proxy to answer with its exact token.
+func WaitHealthy(ctx context.Context, url, token string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	c := &http.Client{
+		Timeout:   2 * time.Second,
+		Transport: &http.Transport{},
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	defer c.CloseIdleConnections()
+	poll := time.NewTicker(20 * time.Millisecond)
+	defer poll.Stop()
+	for {
+		resp, err := c.Do(req)
 		if err == nil {
-			_, _ = io.Copy(io.Discard, resp.Body)
+			body, readErr := io.ReadAll(io.LimitReader(resp.Body, int64(len(token)+1)))
 			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return nil
+			if resp.StatusCode == http.StatusOK && readErr == nil && string(body) == token {
+				return ctx.Err()
 			}
-			last = fmt.Errorf("health %s", resp.Status)
-		} else {
-			last = err
 		}
-		time.Sleep(egressReadyPoll)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-poll.C:
+		}
 	}
-	if last == nil {
-		last = fmt.Errorf("timed out")
-	}
-	return last
 }

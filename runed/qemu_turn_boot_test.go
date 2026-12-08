@@ -339,7 +339,7 @@ func TestGuestTurnOverCtl(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := strconv.Itoa(httpL.Addr().(*net.TCPAddr).Port)
-	for _, mode := range []string{"normal", "kill", "cancel"} {
+	for _, mode := range []string{"normal", "kill", "cancel", "occupied-proxy"} {
 		t.Run(mode, func(t *testing.T) {
 			home := filepath.Join(root, "home-"+mode)
 			if err := os.Mkdir(home, 0o755); err != nil {
@@ -363,6 +363,26 @@ func TestGuestTurnOverCtl(t *testing.T) {
 				},
 				Env:   env,
 				Stdin: []byte("turn-stdin\n"), Egress: []string{cfg.Name},
+			}
+			if mode == "occupied-proxy" {
+				port := runtime.(*qemuRuntime).paths.ProxyPort
+				busy, err := net.Listen("tcp4", net.JoinHostPort("0.0.0.0", strconv.Itoa(port)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				proxy := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = io.WriteString(w, `{"status":"ok"}`)
+				})}
+				go func() { _ = proxy.Serve(busy) }()
+				t.Cleanup(func() { _ = proxy.Close() })
+				got := runtime.Run(ctx, turn)
+				if !strings.Contains(got.Error, "egress proxy not ready: egress child exited") {
+					t.Fatalf("occupied proxy result: %+v", got)
+				}
+				if _, err := os.Stat(filepath.Join(home, "started")); !os.IsNotExist(err) {
+					t.Fatalf("start marker should not exist: %v", err)
+				}
+				return
 			}
 			result := make(chan RunResult, 1)
 			started := time.Now()
@@ -667,7 +687,7 @@ func waitTurnProof(t *testing.T, path string, result <-chan RunResult, ended *bo
 
 func cleanTurnProof(t *testing.T, root string) {
 	t.Helper()
-	for _, mode := range []string{"normal", "kill", "cancel"} {
+	for _, mode := range []string{"normal", "kill", "cancel", "occupied-proxy"} {
 		home := filepath.Join(root, "home-"+mode)
 		for _, file := range []string{"stdin", "started", "mcp", "allowed", "network", "ready", "terminated", "exit-write", ".arizuko-probe"} {
 			_ = os.Remove(filepath.Join(home, file))
