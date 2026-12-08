@@ -27,7 +27,7 @@ func TestDBSpawnLifecycle(t *testing.T) {
 	}
 	if err := db.CreateSpawn(t.Context(), runstore.Spawn{
 		RunID: "run_1", Folder: "demo", ContainerName: "c1",
-		SessionLogID: logID, SessionID: "sess0", State: "queued",
+		SessionID: "sess0", State: "queued",
 	}); err != nil {
 		t.Fatalf("create spawn: %v", err)
 	}

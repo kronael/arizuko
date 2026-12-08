@@ -45,10 +45,10 @@ The file of each entity states its own coordinate and what that choice costs.
 - `spawns` takes one partition and the run id as sort key. Six operations address a spawn by run id with no folder in hand, and three of them are guarded transitions.
 - `session_log` takes the folder and a time key, because every read asks for the n newest rows of one folder and nothing sweeps the table.
 
-| Entity        | Coordinate                                                          | Attributes                                                                                                               |
-| ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `spawns`      | one constant partition, then the run id                             | folder, topic, container name, `session_log_id`, `session_id`, kind, state, outcome, created, started and ended instants |
-| `session_log` | the folder, then the start instant at `core.TS` width plus a suffix | `session_id`, ended instant, result, error, message count                                                                |
+| Entity        | Coordinate                                                          | Attributes                                                                                             |
+| ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `spawns`      | one constant partition, then the run id                             | folder, topic, container name, `session_id`, kind, state, outcome, created, started and ended instants |
+| `session_log` | the folder, then the start instant at `core.TS` width plus a suffix | `session_id`, ended instant, result, error, message count                                              |
 
 ## Endpoints
 

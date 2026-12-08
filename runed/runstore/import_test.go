@@ -218,7 +218,7 @@ func importWrites(snap Snapshot) ([]objstore.Write, Counts, error) {
 			attrCreatedAt: created,
 		}
 		set(attrs, attrTopic, r.Topic)
-		set(attrs, attrSessionLogID, logID)
+		set(attrs, "session_log_id", logID)
 		set(attrs, attrSessionID, r.SessionID)
 		set(attrs, attrOutcome, r.Outcome)
 		set(attrs, attrStartedAt, started)

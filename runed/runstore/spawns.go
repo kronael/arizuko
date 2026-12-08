@@ -30,19 +30,18 @@ const spawnPartition = "spawn"
 
 // The attributes an item carries.
 const (
-	attrFolder       = "folder"
-	attrTopic        = "topic"
-	attrTurnID       = "turn_id"
-	attrContainer    = "container_name"
-	attrSessionLogID = "session_log_id"
-	attrSessionID    = "session_id"
-	attrKind         = "kind"
-	attrState        = "state"
-	attrOutcome      = "outcome"
-	attrExitCode     = "exit_code"
-	attrCreatedAt    = "created_at"
-	attrStartedAt    = "started_at"
-	attrEndedAt      = "ended_at"
+	attrFolder    = "folder"
+	attrTopic     = "topic"
+	attrTurnID    = "turn_id"
+	attrContainer = "container_name"
+	attrSessionID = "session_id"
+	attrKind      = "kind"
+	attrState     = "state"
+	attrOutcome   = "outcome"
+	attrExitCode  = "exit_code"
+	attrCreatedAt = "created_at"
+	attrStartedAt = "started_at"
+	attrEndedAt   = "ended_at"
 )
 
 // KindAgent is the kind a spawn takes when its caller names none.
@@ -53,15 +52,13 @@ const KindAgent = "agent"
 func init() { objstore.OrderedAttr(Spawns, attrCreatedAt, tsWidth) }
 
 // Spawn is one container spawn. Kind selects the Manager.Run post-claim
-// executor (runed/README.md). SessionLogID is a string because the session log's
-// identity is its sort key (objstore/README.md).
+// executor (runed/README.md).
 type Spawn struct {
 	RunID         string
 	Folder        string
 	Topic         string
 	TurnID        string
 	ContainerName string
-	SessionLogID  string
 	SessionID     string
 	Kind          string
 	State         string
@@ -111,7 +108,6 @@ func (s *Store) CreateSpawn(ctx context.Context, sp Spawn) error {
 	}
 	set(attrs, attrTopic, sp.Topic)
 	set(attrs, attrTurnID, sp.TurnID)
-	set(attrs, attrSessionLogID, sp.SessionLogID)
 	set(attrs, attrSessionID, sp.SessionID)
 	committed, err := s.s.GuardedBatch(ctx, nil, []objstore.Write{{
 		Op: objstore.Put, Entity: Spawns, Key: spawnKey(sp.RunID), Attrs: attrs,
@@ -203,21 +199,6 @@ func (s *Store) KillSpawn(ctx context.Context, runID string) error {
 	}})
 	if err != nil {
 		return fmt.Errorf("kill run %s: %w", runID, err)
-	}
-	return nil
-}
-
-// LinkSessionLog records which session-log item a run opened: a
-// duplicated key (objstore/README.md) rather than an embed, because the session log is read on its
-// OWN, a folder at a time, and nothing reads it through the spawn. The id is
-// a sort key inside the spawn's OWN folder partition.
-func (s *Store) LinkSessionLog(ctx context.Context, runID, logID string) error {
-	_, err := s.s.GuardedBatch(ctx, nil, []objstore.Write{{
-		Op: objstore.Update, Entity: Spawns, Key: spawnKey(runID),
-		Attrs: map[string]string{attrSessionLogID: logID},
-	}})
-	if err != nil {
-		return fmt.Errorf("link run %s to its session log: %w", runID, err)
 	}
 	return nil
 }
@@ -361,7 +342,6 @@ func spawnFrom(it objstore.Item) Spawn {
 		Topic:         a[attrTopic],
 		TurnID:        a[attrTurnID],
 		ContainerName: a[attrContainer],
-		SessionLogID:  a[attrSessionLogID],
 		SessionID:     a[attrSessionID],
 		Kind:          a[attrKind],
 		State:         a[attrState],

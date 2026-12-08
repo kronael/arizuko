@@ -436,26 +436,18 @@ func TestTheImportRewritesTimestampsToOneWidth(t *testing.T) {
 	}
 }
 
-// A spawn's link to its session is a sort key inside the spawn's OWN folder, so
-// the import resolves the old sequence number through the sessions it carries.
-func TestTheImportResolvesASpawnsSessionLink(t *testing.T) {
+func TestReadSpawnWithLegacySessionLink(t *testing.T) {
 	st := newStore(t)
 	snap := runstore.Snapshot{
-		Sessions: []runstore.SessionRow{
-			{ID: 42, GroupFolder: "acme", SessionID: "s", StartedAt: "2026-09-05T20:19:00Z"},
-		},
-		Spawns: []runstore.SpawnRow{{
-			RunID: "run_1", Folder: "acme", ContainerName: "c", State: "exited",
-			SessionLogID: 42, CreatedAt: "2026-09-05T20:19:00Z",
-		}},
+		Sessions: []runstore.SessionRow{{ID: 42, GroupFolder: "acme", SessionID: "s", StartedAt: "2026-09-05T20:19:00Z"}},
+		Spawns:   []runstore.SpawnRow{{RunID: "run_1", Folder: "acme", ContainerName: "c", State: "exited", SessionLogID: 42, CreatedAt: "2026-09-05T20:19:00Z"}},
 	}
 	if _, err := st.Import(t.Context(), snap); err != nil {
-		t.Fatalf("import: %v", err)
+		t.Fatal(err)
 	}
-	sp, _ := st.SpawnByRunID(t.Context(), "run_1")
-	rows, _ := st.RecentSessions(t.Context(), "acme", 1)
-	if len(rows) != 1 || sp.SessionLogID != rows[0].ID {
-		t.Fatalf("the spawn links to %q and the session is %q", sp.SessionLogID, rows[0].ID)
+	sp, err := st.SpawnByRunID(t.Context(), "run_1")
+	if err != nil || sp.Folder != "acme" || sp.State != "exited" {
+		t.Fatalf("spawn=%+v err=%v", sp, err)
 	}
 }
 

@@ -291,14 +291,6 @@ func TestIsolatedRunNoSessionLineage(t *testing.T) {
 	if rows, _ := db.RecentSessions(t.Context(), "demo", 10); len(rows) != 0 {
 		t.Fatalf("isolated run wrote %d session_log rows, want 0 (no lineage)", len(rows))
 	}
-	// the spawns row still exists for GET/DELETE, with no session_log link.
-	sp, err := db.SpawnByRunID(t.Context(), out.RunID)
-	if err != nil {
-		t.Fatalf("GET isolated run: %v", err)
-	}
-	if sp.SessionLogID != "" {
-		t.Fatalf("isolated spawn session_log_id=%q want empty", sp.SessionLogID)
-	}
 
 	// a NON-isolated run does record a session_log row.
 	mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "m"})

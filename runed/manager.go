@@ -220,8 +220,6 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 		if logID, lerr = m.db.OpenSession(ctx, folder, sessionID); lerr != nil {
 			slog.Error("runed: OpenSession failed — the run has no history row",
 				"run_id", runID, "folder", folder, "err", lerr)
-		} else if lerr = m.db.LinkSessionLog(ctx, runID, logID); lerr != nil {
-			slog.Error("runed: LinkSessionLog failed", "run_id", runID, "log_id", logID, "err", lerr)
 		}
 	}
 
