@@ -51,7 +51,7 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 
 	got := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "acme/eng", Topic: "incident", ChatJID: "telegram:42",
 		Channel: "telegram", SessionID: "resume-me", MessageBatch: "rendered",
-		TriggerSender: "user:trig", CallerSub: "user:caller", TurnID: "wamid.Z",
+		TriggerSender: "user:trig", TurnID: "wamid.Z",
 		ContainerConfig: map[string]any{"MaxChildren": 4},
 		Egress:          true,
 		WebPublish:      true,
@@ -92,11 +92,6 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 	}
 	if !strings.Contains(prompt, "Topic session: incident") {
 		t.Errorf("topic annotation missing from the prompt: %q", prompt)
-	}
-	// caller_sub is the brokered token's subject and nothing in the envelope
-	// reads it: it stays on the wire body (spec 8/41 §"What leaves the port").
-	if strings.Contains(string(turn.Stdin), "user:caller") {
-		t.Errorf("caller_sub reached the guest: %s", turn.Stdin)
 	}
 
 	if turn.Env["ARIZUKO_QUERY_TIMEOUT_MS"] != "2400000" {

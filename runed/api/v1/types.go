@@ -29,7 +29,6 @@ type RunRequest struct {
 	SessionID       string          `json:"session_id"`        // empty = fresh; runed resumes if non-empty
 	MessageBatch    string          `json:"message_batch"`     // rendered prompt STRING
 	TriggerSender   string          `json:"trigger_sender"`    // engagement-skip policy only; NOT token identity
-	CallerSub       types.UserSub   `json:"caller_sub"`        // token SUBJECT for the brokered agent token; never ""
 	TurnID          string          `json:"turn_id"`           // triggering inbound id; echoed on callbacks
 	Harness         json.RawMessage `json:"harness,omitempty"`
 	ContainerConfig map[string]any  `json:"container_config"` // opaque GroupConfig forwarded from groups.container_config

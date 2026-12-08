@@ -99,7 +99,7 @@ func TestRenderTurnGolden(t *testing.T) {
 
 	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas/support", Topic: "t-42", ChatJID: "slack:T1/channel/C9",
 		Channel: "slack", SessionID: "11111111-2222-3333-4444-555555555555",
-		MessageBatch: "hello world", TriggerSender: "u1", CallerSub: "user:caller",
+		MessageBatch: "hello world", TriggerSender: "u1",
 		TurnID: "turn-7",
 		ContainerConfig: map[string]any{
 			"Mounts": []any{map[string]any{"Host": filepath.Join(root, "extra"), "Container": "extra", "RO": false}},

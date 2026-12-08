@@ -179,8 +179,6 @@ routd's format, not the port's.
   `Elevated`, `WebPublish` → `Mounts`. `Channel`, `ChatJID`,
   `Topic`, `WebPublish`, `Elevated` → `settings.json`.
 - `EgressAllowlist` and the `Egress` grant → `Egress`.
-- `CallerSub`: nothing in runed reads it. It stays on the pinned wire body
-  and goes nowhere.
 - `Input.MsgCount`, `GroupPath`, `PaneLookup`: no production setter; they
   leave with `Input`.
 

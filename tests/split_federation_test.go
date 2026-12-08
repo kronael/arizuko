@@ -591,7 +591,7 @@ func TestSplitFederation_RunsDispatchScopeGated(t *testing.T) {
 
 	body, _ := json.Marshal(runedv1.RunRequest{
 		Folder: "demo", ChatJID: "slack:T/C/U", TurnID: "t-scope",
-		MessageBatch: "rendered", CallerSub: "user:agent",
+		MessageBatch: "rendered",
 	})
 
 	// (a) routd's real service token (runs:run) is accepted.

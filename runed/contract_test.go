@@ -34,7 +34,7 @@ func TestContractRun(t *testing.T) {
 	h := srv.Handler()
 
 	rec := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", ChatJID: "slack:T/C/U", TurnID: "wamid.X",
-		MessageBatch: "rendered prompt", CallerSub: "user:u1",
+		MessageBatch:    "rendered prompt",
 		ContainerConfig: map[string]any{"MaxChildren": 2}})
 	if rec.Code != 200 {
 		t.Fatalf("run status=%d body=%s", rec.Code, rec.Body.String())

@@ -471,7 +471,7 @@ rendering, then repeats the gateway refusal. At `runed/server.go:105`, retain
 the verified bearer subject. An empty payer requires `service:routd` and a declared internal
 `TriggerSender`. A missing verifier is not trusted. Reject an absent trigger,
 a human trigger without a payer, or an internal trigger with a payer.
-A `runs:run` scope or request `CallerSub` alone cannot authorize operator billing.
+A `runs:run` scope alone cannot authorize operator billing.
 
 `model_user_sub` is the bare canonical account subject. Add it to the existing
 `TurnContext` and `RunRequest`; it is nonsecret attribution, not another
