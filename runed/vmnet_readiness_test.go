@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,7 +19,10 @@ import (
 
 func TestQemuProxyRejectsOccupiedAddress(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "egress")
-	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	goBin, err := exec.LookPath("go")
+	if err != nil {
+		t.Skipf("go toolchain not on PATH: %v", err)
+	}
 	build := exec.CommandContext(t.Context(), goBin, "build", "-o", bin, "../egress/cmd/egress")
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build egress: %v\n%s", err, output)
