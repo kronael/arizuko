@@ -157,11 +157,7 @@ func TestAuditFolderGlobIsNotAScope(t *testing.T) {
 // audit_log grows monotonically (audit/README.md: no retention), so an
 // unclamped limit is a full-history download per request.
 func TestAuditLimitIsClamped(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := openTestDB(t)
 	snap := audit.Snapshot{}
 	for i := range audit.MaxLimit + 10 {
 		snap.Rows = append(snap.Rows, audit.LegacyRow{

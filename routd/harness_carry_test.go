@@ -20,6 +20,7 @@ import (
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
 )
@@ -52,14 +53,10 @@ func TestHarnessCarry(t *testing.T) {
 	if err != nil || containerCfg["MaxChildren"] != float64(16) {
 		t.Fatalf("container config = %v, %v", containerCfg, err)
 	}
-	runDB, err := runed.OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { runDB.Close() })
+	runDB := runedtest.Open(t)
 	var got string
 	var env map[string]string
-	runtime := runed.FakeRuntime{Fn: func(_ context.Context, turn runed.Turn) runed.RunResult {
+	runtime := runedtest.FakeRuntime{Fn: func(_ context.Context, turn runed.Turn) runed.RunResult {
 		got, env = turn.Env["ARIZUKO_HARNESS"], turn.Env
 		return runed.RunResult{Outcome: runedv1.OutcomeOK}
 	}}

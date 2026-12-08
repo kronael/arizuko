@@ -107,7 +107,7 @@ the thing the pipeline would have failed to produce.
 
 `runed.Runtime` is the port: two methods, one production implementation
 chosen at startup (`NewDockerRuntime` in `runed/docker.go`; `runed/qemu.go`
-is the second), one fake for tests (`runed/runtimes.go`) and `holdRuntime`
+is the second), one fake for tests (`runed/testutil/testutil.go`) and `holdRuntime`
 for a run that starts nothing. The port and its one value are declared
 together in `runed/runtime.go`:
 
@@ -954,7 +954,7 @@ bench-boot` and the end-to-end turn run on a host with `/dev/kvm`.
    - **`holdRuntime` stays.** It is a run that starts nothing
      (`runed/hold.go:25`), the production executor for `KindHold`, and it
      needs the interface exactly as much as a substrate does. **`FakeRuntime`
-     stays** (`runed/runtimes.go:11`) as the test seam `Runtime` exists for.
+     stays** (`runed/testutil/testutil.go`) as the test seam `Runtime` exists for.
 
 Total **16–25 engineer-days** including step 0, plus what §"The warm pool" costs
 if the gate fails: the pool is a separate costing when and if its trigger fires.

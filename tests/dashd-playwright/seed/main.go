@@ -77,11 +77,10 @@ func main() {
 	}
 
 	// runed's own tables — /dash/runed/ needs them.
-	runedDB, err := runed.Open()
+	_, err = runed.Open()
 	if err != nil {
 		log.Fatalf("seed: open runed's store: %v", err)
 	}
-	defer func() { _ = runedDB.Close() }()
 
 	now := time.Now().UTC()
 	nowS := now.Format(time.RFC3339)

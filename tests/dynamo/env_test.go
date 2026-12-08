@@ -89,7 +89,6 @@ func TestRoutdBootsFromTheEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("routd.Open over the endpoint: %v", err)
 	}
-	defer db.Close() //nolint:errcheck // the test is ending
 
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "acme"}); err != nil {
 		t.Fatalf("PutGroup: %v", err)
@@ -145,7 +144,6 @@ func TestRunedBootsFromTheEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runed.Open over the endpoint: %v", err)
 	}
-	defer db.Close() //nolint:errcheck // the test is ending
 
 	ctx := context.Background()
 	if err := db.CreateSpawn(ctx, runstore.Spawn{RunID: "run_env", Folder: "acme"}); err != nil {

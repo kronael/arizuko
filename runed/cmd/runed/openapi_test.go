@@ -8,6 +8,7 @@ import (
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/resreg/resregtest"
 	"github.com/kronael/arizuko/runed"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 )
 
 func TestMain(m *testing.M) { dyntest.Main(m) }
@@ -18,11 +19,7 @@ func TestMain(m *testing.M) { dyntest.Main(m) }
 // only reads the pattern mux.Handler resolves to.
 func testServer(t *testing.T) *runed.Server {
 	t.Helper()
-	db, err := runed.OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := runedtest.Open(t)
 	return runed.NewServer(nil, db, nil)
 }
 

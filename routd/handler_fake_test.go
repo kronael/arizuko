@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
@@ -57,14 +58,10 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 	if err := groups.SetGroupSettings(db.Store, "demo", map[string]json.RawMessage{"agent": json.RawMessage(`"fake"`)}); err != nil {
 		t.Fatal(err)
 	}
-	runDB, err := runed.OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { runDB.Close() })
+	runDB := runedtest.Open(t)
 	var ran bool
 	var agent string
-	runtime := runed.FakeRuntime{Fn: func(ctx context.Context, turn runed.Turn) runed.RunResult {
+	runtime := runedtest.FakeRuntime{Fn: func(ctx context.Context, turn runed.Turn) runed.RunResult {
 		ran, agent = true, turn.Env["ARIZUKO_AGENT"]
 		for key := range turn.Env {
 			if strings.HasPrefix(key, "MODEL_GATEWAY") || strings.HasSuffix(key, "_API_KEY") {

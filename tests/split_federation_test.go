@@ -43,6 +43,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
@@ -277,11 +278,7 @@ func bootFederationWith(t *testing.T, o fedOpts) *federation {
 	f.authd = newFakeAuthd(t)
 
 	// --- runed (execution plane) ---
-	rudb, err := runed.OpenMem()
-	if err != nil {
-		t.Fatalf("runed.OpenMem: %v", err)
-	}
-	t.Cleanup(func() { rudb.Close() })
+	rudb := runedtest.Open(t)
 	f.runedDB = rudb
 
 	var rt runed.Runtime
@@ -384,7 +381,7 @@ func bootFederationWith(t *testing.T, o fedOpts) *federation {
 // without an LLM deciding the text.
 func fakeAgentRuntime(t *testing.T, f *federation) runed.Runtime {
 	t.Helper()
-	return runed.FakeRuntime{Fn: func(_ context.Context, turn runed.Turn) runed.RunResult {
+	return runedtest.FakeRuntime{Fn: func(_ context.Context, turn runed.Turn) runed.RunResult {
 		frame := decodeTurn(t, turn)
 		f.mu.Lock()
 		f.ranFolders[frame.MessageID] = turn.Folder

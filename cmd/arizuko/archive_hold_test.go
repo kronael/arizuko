@@ -14,6 +14,7 @@ import (
 
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 )
 
 // recordingHolder is a holdFn that records which folders were held and
@@ -179,12 +180,8 @@ func TestExtractGroups_NilHoldStillExtracts(t *testing.T) {
 // handler and Manager, not a stub of them.
 func liveRuned(t *testing.T) (*runed.DB, string) {
 	t.Helper()
-	db, err := runed.OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	mgr := runed.NewManager(db, runed.FakeRuntime{}, runed.ManagerConfig{
+	db := runedtest.Open(t)
+	mgr := runed.NewManager(db, runedtest.FakeRuntime{}, runed.ManagerConfig{
 		Instance: "test", MaxAgents: 5, RunTTL: time.Minute,
 	})
 	srv := httptest.NewServer(runed.NewServer(mgr, db, nil).Handler())

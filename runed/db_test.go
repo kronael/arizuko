@@ -19,11 +19,7 @@ func TestMain(m *testing.M) {
 // TestDBSpawnLifecycle exercises the spawns + session_log round-trip: create →
 // start → end, then the session close.
 func TestDBSpawnLifecycle(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := openTestDB(t)
 
 	logID, err := db.OpenSession(t.Context(), "demo", "sess0")
 	if err != nil {
@@ -63,11 +59,7 @@ func TestDBSpawnLifecycle(t *testing.T) {
 // terminal state — a kill that loses the TOCTOU race must not relabel it
 // 'killed'. A queued/running run IS transitioned.
 func TestKillSpawnDoesNotOverwriteTerminal(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := openTestDB(t)
 
 	// run that completed normally before the kill lands.
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "done", Folder: "demo", ContainerName: "c1", State: "queued"})
@@ -95,11 +87,7 @@ func TestKillSpawnDoesNotOverwriteTerminal(t *testing.T) {
 
 // TestExpireOrphans marks running/queued spawns as exited on startup.
 func TestExpireOrphans(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := openTestDB(t)
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_orphan1", Folder: "demo", ContainerName: "c1", State: "running"})
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_orphan2", Folder: "demo", ContainerName: "c2", State: "queued"})
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_done", Folder: "demo", ContainerName: "c3", State: "exited"})
@@ -127,11 +115,7 @@ func TestExpireOrphans(t *testing.T) {
 // cutoff is the caller's, so the whole retention window is observable without
 // waiting seven days for it.
 func TestSweepExpired(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := openTestDB(t)
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_old", Folder: "demo", ContainerName: "c", State: "exited"})
 	// A cutoff in the future puts the just-created row (created_at = now)
 	// strictly before it, so the sweep takes it.

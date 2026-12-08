@@ -17,11 +17,7 @@ import (
 // package-state one.
 func auditServer(t *testing.T, rt Runtime, v Verifier) (*DB, *Server) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
 		Instance:  "test",

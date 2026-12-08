@@ -253,11 +253,7 @@ func TestHTTPRunStopMissingFolder(t *testing.T) {
 // TestHTTPUnauthorizedWhenVerifyFails: a verifier that rejects the token gives
 // 401 on gated routes; /health stays public (mounted pre-auth).
 func TestHTTPUnauthorizedWhenVerifyFails(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, &turnRecorder{}, ManagerConfig{
 		Instance: "test", MaxAgents: 5,

@@ -45,11 +45,7 @@ func (k *killRecorder) Kill(string) error { atomic.AddInt32(&k.killed, 1); retur
 
 func serverWith(t *testing.T, rt Runtime, v Verifier) (*DB, *Server) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
 		Instance: "test", MaxAgents: 5,

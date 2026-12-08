@@ -400,7 +400,7 @@ The substrate adds `HTTP_PROXY` and its five companion variables to the environm
 - `manager.go` is the Manager: run lifecycle, folder exclusion and concurrency.
 - `runtime.go` is the port: the `Runtime` interface (`Run`, `Kill`) and the `Turn` that it carries.
 - `render.go` is the one renderer: a wire request in, one `Turn` out. It works with `mounts.go` for the mount table, `settings.go` for `settings.json`, and `secrets.go` for the credential that a guest receives.
-- `runtimes.go` holds `FakeRuntime`, the test seam.
+- `testutil/testutil.go` holds `FakeRuntime`, the test seam.
 - `qemu.go` is the KVM substrate, the only one. `NewQemuRuntime` builds it, checks its preconditions and reaps the guests of a previous runed. The file also holds the argument list, the turn and the reap.
 - `qemuhost.go` states what the host can run. It checks every precondition once at start, including the uid clamp and the guest memory against the concurrency cap.
 - `vmrecord.go` holds the VM record on disk, which names every pid the turn starts, and the disk scan that reaps what a dead runed left.

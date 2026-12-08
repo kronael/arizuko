@@ -140,11 +140,7 @@ func TestKilledClaimDoesNotDoubleSpawnFolder(t *testing.T) {
 // TestStartSpawnReportsWhetherItFired: the rows-affected report spawn() gates
 // on. A queued row is claimable exactly once; a killed one never is.
 func TestStartSpawnReportsWhetherItFired(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := openTestDB(t)
 
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "demo", ContainerName: "c1", State: "queued"})
 	started, err := db.StartSpawn(t.Context(), "r1", "s")

@@ -13,11 +13,7 @@ import (
 
 func newTestRuned(t *testing.T, rt Runtime) (*DB, *Server) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
 		Instance: "test",

@@ -23,10 +23,6 @@ type DB struct {
 	// obj is the handle this database is served from; audit records through
 	// it.
 	obj objstore.Store
-
-	// release drops the private namespace OpenMem reserved. A runed opened
-	// against the instance's own tables leaves them alone.
-	release func() error
 }
 
 // Open dials the endpoint runed's tables live on and makes them: runed is
@@ -51,27 +47,6 @@ func Open() (*DB, error) {
 // whoever dialled the handle decides whether the tables are there.
 func OpenOver(h objstore.Store) *DB {
 	return &DB{Store: runstore.New(h), obj: h}
-}
-
-// OpenMem hands ONE test its own private namespace on the endpoint this process
-// dials, with runed's entities made in it. Close drops the namespace.
-func OpenMem() (*DB, error) {
-	h, release, err := store.TestOwner(schema.OwnerRuned, runstore.Entities...)
-	if err != nil {
-		return nil, err
-	}
-	d := OpenOver(h)
-	d.release = release
-	return d, nil
-}
-
-// Close ends what the open holds. A runed opened against the instance's own
-// tables holds no pool and no namespace, so there is nothing to end.
-func (d *DB) Close() error {
-	if d.release != nil {
-		return d.release()
-	}
-	return nil
 }
 
 // Obj is this database through objstore's two primitives, which is how audit

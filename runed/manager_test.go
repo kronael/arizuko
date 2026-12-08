@@ -19,11 +19,7 @@ import (
 
 func newMgr(t *testing.T, rt Runtime, max int) (*DB, *Manager) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
 		Instance:  "test",
@@ -185,11 +181,7 @@ func TestRunTTLBecomesTheCtxDeadline(t *testing.T) {
 		}
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
 		Instance: "test", MaxAgents: 5, RunTTL: 20 * time.Millisecond,
@@ -215,11 +207,7 @@ func TestRunTTLBecomesTheCtxDeadline(t *testing.T) {
 // Turn.RunTTL carries the raw value (TestRunTTLThreadedToRuntime).
 func TestManagerAppliesRunTTLDeadline(t *testing.T) {
 	rt := ctxWatchingRuntime{}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
 		Instance: "test", MaxAgents: 5, RunTTL: 20 * time.Millisecond,
@@ -323,11 +311,7 @@ func TestGatewaySpawnWithoutAKeyIsRefused(t *testing.T) {
 		ran.Store(true)
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	cfg.ModelGatewayURL = "http://litellm:4000"
 	mgr := NewManager(db, rt, ManagerConfig{
@@ -361,11 +345,7 @@ func TestAgentRunWithoutARendererIsRefused(t *testing.T) {
 		ran.Store(true)
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	mgr := NewManager(db, rt, ManagerConfig{Instance: "test", MaxAgents: 5})
 
 	out, _ := mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "m"})

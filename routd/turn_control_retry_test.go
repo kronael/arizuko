@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
@@ -24,11 +25,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
-	runDB, err := runed.OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { runDB.Close() })
+	runDB := runedtest.Open(t)
 	root := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(root, "packages/core"), 0o700); err != nil {
 		t.Fatal(err)
@@ -40,7 +37,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 		GroupsDir: filepath.Join(root, "groups"), IpcDir: filepath.Join(root, "ipc"),
 		WebDir: filepath.Join(root, "web"), Timezone: "UTC"}
 	launches := 0
-	runtime := runed.FakeRuntime{Fn: func(context.Context, runed.Turn) runed.RunResult {
+	runtime := runedtest.FakeRuntime{Fn: func(context.Context, runed.Turn) runed.RunResult {
 		launches++
 		return runed.RunResult{Outcome: runedv1.OutcomeError, Error: "guest ended without an exit frame"}
 	}}

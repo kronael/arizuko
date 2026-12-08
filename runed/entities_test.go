@@ -23,11 +23,7 @@ import (
 // while the daemon reports healthy — and an entity that is declared but unread
 // is the empty table a schema reader mistakes for a feature.
 func TestEntitiesAreExactlyWhatRunedReads(t *testing.T) {
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("fresh open: %v", err)
-	}
-	defer db.Close()
+	db := openTestDB(t)
 
 	want := []string{runstore.Spawns, runstore.SessionLog, objstore.IndexEntity}
 	if len(runstore.Entities) != len(want) {

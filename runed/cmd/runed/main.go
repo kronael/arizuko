@@ -85,7 +85,6 @@ func main() {
 		slog.Error("open runed's store", "err", err)
 		os.Exit(1)
 	}
-	defer func() { _ = db.Close() }()
 	// runed's audit sink is its OWN record — each daemon owns its own audit_log;
 	// correlation across them is turn_id, not a shared table (audit/README.md). Init
 	// takes whichever handle runed was opened over, so the sink follows.

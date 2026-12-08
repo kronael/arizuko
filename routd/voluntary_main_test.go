@@ -19,6 +19,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
@@ -137,17 +138,13 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	runDB, err := runed.OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { runDB.Close() })
+	runDB := runedtest.Open(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var ids, outputs []string
-	runtime := runed.FakeRuntime{Fn: func(ctx context.Context, turn runed.Turn) runed.RunResult {
+	runtime := runedtest.FakeRuntime{Fn: func(ctx context.Context, turn runed.Turn) runed.RunResult {
 		var frame struct {
 			MessageID string `json:"messageId"`
 		}

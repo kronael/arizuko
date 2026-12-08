@@ -2,7 +2,7 @@ package tests
 
 // File + voice transfer integration: inbound (user → routd enrich → agent
 // prompt) and outbound (agent tool → routd → adapter). The LLM/container is
-// faked (runed.FakeRuntime captures the rendered prompt); the
+// faked (runedtest.FakeRuntime captures the rendered prompt); the
 // adapter, file server, Whisper, and TTS are stub httptest servers. Everything
 // between — routd's real poll loop, enrichAttachments, downloadFile, the
 // chanreg HTTPChannel multipart egress, the routd turn-callback handlers — is
@@ -36,6 +36,7 @@ import (
 	"github.com/kronael/arizuko/routd/turn"
 	"github.com/kronael/arizuko/runed"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	runedtest "github.com/kronael/arizuko/runed/testutil"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
 )
@@ -70,13 +71,9 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 	f.authd = newFakeAuthd(t)
 	f.groupsDir = t.TempDir()
 
-	rudb, err := runed.OpenMem()
-	if err != nil {
-		t.Fatalf("runed.OpenMem: %v", err)
-	}
-	t.Cleanup(func() { rudb.Close() })
+	rudb := runedtest.Open(t)
 
-	rt := runed.FakeRuntime{Fn: func(_ context.Context, turn runed.Turn) runed.RunResult {
+	rt := runedtest.FakeRuntime{Fn: func(_ context.Context, turn runed.Turn) runed.RunResult {
 		frame := decodeTurn(t, turn)
 		f.mu.Lock()
 		f.batches[frame.MessageID] = frame.Prompt

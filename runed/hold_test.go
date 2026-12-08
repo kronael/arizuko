@@ -15,11 +15,7 @@ import (
 // wiring runed/cmd/runed/main.go does.
 func newHoldMgr(t *testing.T, rt Runtime, max int, ttl time.Duration) (*DB, *Manager) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatalf("open mem db: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
 		Instance: "test", MaxAgents: max, RunTTL: ttl,
@@ -294,11 +290,7 @@ func TestHoldReleaseIsIdempotent(t *testing.T) {
 // runed/cmd/runed/main.go does.
 func holdServer(t *testing.T, v Verifier) (*DB, *Server) {
 	t.Helper()
-	db, err := OpenMem()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
+	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, FakeRuntime{}, ManagerConfig{
 		Instance: "test", MaxAgents: 5, RunTTL: time.Minute,
