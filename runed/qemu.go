@@ -18,7 +18,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	"unicode/utf8"
 
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/container"
@@ -306,7 +305,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	// proxy address. Copied, because the renderer's map is the Manager's and a
 	// substrate that wrote into it would hand the next reader its own address.
 	env := layerImageEnv(q.paths.ImageEnv, t.Env)
-	proxyEnv(env, proxyURL)
+	container.ProxyEnv(env, proxyURL)
 
 	// Step 4: both vsock listeners, bound BEFORE QEMU starts. A port a squatter
 	// already holds fails here, with no guest in existence and no traffic to
@@ -439,7 +438,12 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	pssKiB := hostPssKiB(append([]int{qemu.Process.Pid}, rec.VirtiofsdPids...))
 	peakKiB := peak.after(qemu.Process, q.paths.Grace)
 	logFile := filepath.Join(logsDir, "container-"+ts+".log")
-	writeLog(logFile, t, elapsed, code, timedOut, end.framed, peakKiB, pssKiB, logbuf.String()+"\nkernel console: "+console+"\n")
+	writeLog(logFile, t, turnDiagnostics{
+		duration: elapsed, code: code, timedOut: timedOut, confirmed: end.framed,
+		unconfirmedExit: "QEMU's — the guest sent no exit frame",
+		memory:          []turnMemory{{"Peak guest memory", peakKiB}, {"Host memory (PSS)", pssKiB}},
+		stderr:          logbuf.String() + "\nkernel console: " + console + "\n",
+	})
 
 	slog.Info("guest exited", "folder", t.Folder, "handle", t.Handle,
 		"code", code, "duration", elapsed, "timedOut", timedOut, "peakGuestKiB", peakKiB, "hostPssKiB", pssKiB,
@@ -465,23 +469,6 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		return runFailure(ctx, awaitErr)
 	}
 	return turnResult(end, elapsed, console, failureReason(logbuf.String()))
-}
-
-// failureReason picks the error routd records out of an agent's output. ant
-// writes the reason on the LAST line it prints, after its startup lines, so the
-// reason is that line. A long one keeps its first 200 bytes, which name the
-// cause, and is marked where it is cut (BUGS L407).
-func failureReason(out string) string {
-	out = strings.TrimSpace(out)
-	line := strings.TrimSpace(out[strings.LastIndexByte(out, '\n')+1:])
-	if len(line) <= 200 {
-		return line
-	}
-	n := 200
-	for !utf8.RuneStart(line[n]) {
-		n--
-	}
-	return line[:n] + "…"
 }
 
 // turnResult maps how a turn ended onto what routd reads. One place, because
@@ -857,41 +844,6 @@ func (q *qemuRuntime) sweep() {
 			slog.Error("startup sweep incomplete", "handle", rec.Handle, "err", err)
 		}
 	}
-}
-
-// lineBuffer collects the guest's log lines for the turn log, bounded the way the
-// Docker substrate bounded its stderr.
-//
-// Past the bound it COUNTS instead of writing, and says so at the end. A log that
-// stops at 10 MB and says nothing reads as a guest that stopped talking, which is
-// the same silence BUGS `L375` cost a day to: the turn that produces 10 MB of
-// stderr is the one being read, so the reader must be told the tail is missing
-// (BUGS `L385`).
-type lineBuffer struct {
-	mu      sync.Mutex
-	b       strings.Builder
-	dropped int
-}
-
-func (l *lineBuffer) add(line string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.b.Len() >= maxOutputSize {
-		l.dropped++
-		return
-	}
-	l.b.WriteString(line)
-	l.b.WriteByte('\n')
-}
-
-func (l *lineBuffer) String() string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.dropped == 0 {
-		return l.b.String()
-	}
-	return fmt.Sprintf("%s... %d more line(s) dropped: the guest's log passed the %d MB cap\n",
-		l.b.String(), l.dropped, maxOutputSize/(1024*1024))
 }
 
 // newPrefixWriter turns a child's stderr into log lines, so a virtiofsd or a

@@ -171,7 +171,7 @@ func (t *turnTree) stageTargets(plan treeManifest) error {
 	uid, _ := container.RunUID()
 	for i, e := range plan.Mounts {
 		root, target, nested := t.stagePath(plan.Mounts, i)
-		src, err := t.pinSource(e.Host)
+		src, err := pinMountSource(t.guard, e.Host)
 		if err != nil {
 			// A source the renderer named and the host does not have: the
 			// Docker substrate would materialize it as root, which is the
@@ -213,10 +213,10 @@ func (t *turnTree) stageTargets(plan treeManifest) error {
 	return os.WriteFile(filepath.Join(t.dir, treeManifestName), append(b, '\n'), 0o644)
 }
 
-// anchor is the trusted root that host is resolved beneath: the guard root that
+// mountSourceRoot is the trusted root that host is resolved beneath: the guard root that
 // holds it, or the path itself when no tenant-writable root does.
-func (t *turnTree) anchor(host string) string {
-	for _, r := range t.guard {
+func mountSourceRoot(guard []string, host string) string {
+	for _, r := range guard {
 		if _, ok := safefs.Under(r, host); ok {
 			return r
 		}
@@ -224,10 +224,10 @@ func (t *turnTree) anchor(host string) string {
 	return host
 }
 
-// pinSource opens a mount source as an O_PATH handle. Under a guard root no
+// pinMountSource opens a mount source as an O_PATH handle. Under a guard root no
 // component may be a symlink; elsewhere the path is the operator's own.
-func (t *turnTree) pinSource(host string) (*os.File, error) {
-	if root := t.anchor(host); root != host {
+func pinMountSource(guard []string, host string) (*os.File, error) {
+	if root := mountSourceRoot(guard, host); root != host {
 		return safefs.Pin(root, host)
 	}
 	return os.OpenFile(host, unix.O_PATH|unix.O_CLOEXEC, 0)
@@ -241,7 +241,7 @@ func (t *turnTree) stagePath(mounts []treeEntry, i int) (root, path string, nest
 	p := mounts[i].Path
 	for j := i - 1; j >= 0; j-- {
 		if rel, ok := strings.CutPrefix(p, mounts[j].Path+"/"); ok {
-			return t.anchor(mounts[j].Host), filepath.Join(mounts[j].Host, rel), true
+			return mountSourceRoot(t.guard, mounts[j].Host), filepath.Join(mounts[j].Host, rel), true
 		}
 	}
 	return t.dir, t.target(p), false
@@ -265,7 +265,7 @@ func (t *turnTree) bindAll(plan treeManifest) error {
 		// Both ends are pinned with no symlink on the walk and bound through
 		// /proc/self/fd, so what was checked is what is mounted: a link the
 		// agent plants in its home cannot send a bind to another tenant's tree.
-		src, err := t.pinSource(e.Host)
+		src, err := pinMountSource(t.guard, e.Host)
 		if err != nil {
 			return fmt.Errorf("bind source %s: %w", e.Host, err)
 		}
@@ -275,7 +275,7 @@ func (t *turnTree) bindAll(plan treeManifest) error {
 			_ = src.Close()
 			return fmt.Errorf("bind target %s: %w", target, err)
 		}
-		err = unix.Mount(fdPath(src), fdPath(dst), "", unix.MS_BIND|unix.MS_REC, "")
+		err = bindPinnedMount(src, dst, unix.MS_REC)
 		_ = src.Close()
 		_ = dst.Close()
 		if err != nil {
@@ -296,6 +296,10 @@ func (t *turnTree) bindAll(plan treeManifest) error {
 		}
 	}
 	return nil
+}
+
+func bindPinnedMount(src, dst *os.File, flags uintptr) error {
+	return unix.Mount(fdPath(src), fdPath(dst), "", unix.MS_BIND|flags, "")
 }
 
 func fdPath(f *os.File) string { return "/proc/self/fd/" + strconv.Itoa(int(f.Fd())) }
@@ -323,12 +327,19 @@ func (t *turnTree) teardown() error {
 	if _, err := os.Stat(t.dir); os.IsNotExist(err) {
 		return nil
 	}
+	if err := unmountStagedMounts(t.scanRoot()); err != nil {
+		return err
+	}
+	return t.remove()
+}
+
+func unmountStagedMounts(root string) error {
 	for range 2 {
 		f, err := os.Open("/proc/self/mountinfo")
 		if err != nil {
 			return fmt.Errorf("staging tree teardown: %w", err)
 		}
-		mounts := mountedUnder(f, t.scanRoot())
+		mounts := mountedUnder(f, root)
 		_ = f.Close()
 		if len(mounts) == 0 {
 			break
@@ -348,13 +359,13 @@ func (t *turnTree) teardown() error {
 	if err != nil {
 		return fmt.Errorf("staging tree teardown: %w", err)
 	}
-	left := mountedUnder(f, t.scanRoot())
+	left := mountedUnder(f, root)
 	_ = f.Close()
 	if len(left) > 0 {
 		return fmt.Errorf("staging tree %s still has %d mounts (%s); tree kept",
-			t.dir, len(left), strings.Join(left, ", "))
+			root, len(left), strings.Join(left, ", "))
 	}
-	return t.remove()
+	return nil
 }
 
 // remove deletes the emptied tree. It removes directories, the manifest and

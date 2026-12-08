@@ -20,6 +20,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/routd"
@@ -1161,7 +1162,7 @@ func TestFailureReasonIsTheLastLineFront(t *testing.T) {
 // where it has no DNS.
 func TestProxyEnvSetsLowerCaseNames(t *testing.T) {
 	env := map[string]string{}
-	proxyEnv(env, "http://10.0.0.1:3128")
+	container.ProxyEnv(env, "http://10.0.0.1:3128")
 
 	for _, name := range []string{"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"} {
 		lower := strings.ToLower(name)

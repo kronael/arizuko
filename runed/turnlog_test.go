@@ -19,7 +19,7 @@ func TestTurnLogWritesTheStderrWhenTheGuestSentNoExitFrame(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "container.log")
 
 	writeLog(path, Turn{Folder: "krons/content", Handle: "h1"},
-		time.Minute, 0 /*code*/, false /*timedOut*/, false /*framed*/, 0, 0, agentSaid)
+		turnDiagnostics{duration: time.Minute, unconfirmedExit: "the guest sent no exit frame", stderr: agentSaid})
 
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -40,7 +40,8 @@ func TestTurnLogStaysShortWhenTheGuestReportedSuccess(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "container.log")
 
 	writeLog(path, Turn{Folder: "krons/content", Handle: "h1"},
-		time.Minute, 0, false, true /*framed*/, 0, 0, "chatty but harmless")
+		turnDiagnostics{duration: time.Minute, confirmed: true, stderr: "chatty but harmless",
+			memory: []turnMemory{{"Peak guest memory", 2048}, {"Host memory (PSS)", 0}}})
 
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -55,6 +56,9 @@ func TestTurnLogStaysShortWhenTheGuestReportedSuccess(t *testing.T) {
 	}
 	if !strings.Contains(got, "=== Input Summary ===") {
 		t.Errorf("the summary form is what it should have written:\n%s", got)
+	}
+	if !strings.Contains(got, "Peak guest memory: 2 MiB\nHost memory (PSS): unknown\n") {
+		t.Errorf("missing backend memory labels:\n%s", got)
 	}
 }
 

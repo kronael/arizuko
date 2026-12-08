@@ -6,50 +6,58 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf8"
 )
+
+type turnMemory struct {
+	label string
+	kib   int64
+}
+
+type turnDiagnostics struct {
+	duration        time.Duration
+	code            int
+	timedOut        bool
+	confirmed       bool
+	unconfirmedExit string
+	memory          []turnMemory
+	stderr          string
+}
 
 // writeLog drops one turn's record beside the group's other logs: what was
 // mounted, how the guest exited, and its stderr. The operator reads it after a
 // failure, so an error or LOG_LEVEL=debug gets the whole envelope and a clean
 // turn gets the summary.
-func writeLog(
-	path string, t Turn,
-	dur time.Duration, code int,
-	timedOut, framed bool, peakKiB, pssKiB int64, stderr string,
-) {
+func writeLog(path string, t Turn, d turnDiagnostics) {
 	// A turn with NO exit frame is an error however innocent its code looks. The
 	// guest's own code is the only word on how the agent ended, and when the frame
 	// is missing `code` is QEMU's status — which was 0 while the agent had exited 1,
 	// so this file recorded a clean turn with no stderr for the one failure that
 	// needed reading (BUGS `L375`).
-	isErr := code != 0 || timedOut || !framed
+	isErr := d.code != 0 || d.timedOut || !d.confirmed
 	lvl := os.Getenv("LOG_LEVEL")
 	verbose := lvl == "debug" || lvl == "trace"
 
 	suffix := ""
-	if timedOut {
+	if d.timedOut {
 		suffix = " (TIMEOUT)"
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "=== Container Run Log%s ===\n", suffix)
 	fmt.Fprintf(&b, "Timestamp: %s\nGroup: %s\nContainer: %s\nDuration: %s\nExit Code: %d",
-		time.Now().Format(time.RFC3339), t.Folder, t.Handle, dur, code)
-	if framed {
-		b.WriteString("\n")
-	} else {
-		// Said in the file, because the number beside it is not the agent's.
-		b.WriteString(" (QEMU's — the guest sent no exit frame)\n")
+		time.Now().Format(time.RFC3339), t.Folder, t.Handle, d.duration, d.code)
+	if !d.confirmed {
+		fmt.Fprintf(&b, " (%s)", d.unconfirmedExit)
 	}
-	if peakKiB > 0 {
-		fmt.Fprintf(&b, "Peak guest memory: %d MiB\n", (peakKiB+512)/1024)
-	} else {
-		b.WriteString("Peak guest memory: unknown\n")
-	}
-	if pssKiB > 0 {
-		fmt.Fprintf(&b, "Host memory (PSS): %d MiB\n", (pssKiB+512)/1024)
-	} else {
-		b.WriteString("Host memory (PSS): unknown\n")
+	b.WriteByte('\n')
+	for _, sample := range d.memory {
+		if sample.kib > 0 {
+			fmt.Fprintf(&b, "%s: %d MiB\n", sample.label, (sample.kib+512)/1024)
+		} else {
+			fmt.Fprintf(&b, "%s: unknown\n", sample.label)
+		}
 	}
 
 	b.WriteString("\n=== Mounts ===\n")
@@ -74,7 +82,7 @@ func writeLog(
 			ij, _ := json.MarshalIndent(frame, "", "  ")
 			b.Write(ij)
 		}
-		fmt.Fprintf(&b, "\n\n=== Stderr ===\n%s\n", stderr)
+		fmt.Fprintf(&b, "\n\n=== Stderr ===\n%s\n", d.stderr)
 	} else {
 		prompt, _ := frame["prompt"].(string)
 		sid, _ := frame["sessionId"].(string)
@@ -103,4 +111,56 @@ func scrubbedPayload(stdin []byte) (map[string]any, error) {
 	}
 	delete(m, "secrets")
 	return m, nil
+}
+
+// failureReason picks the error routd records out of an agent's output. ant
+// writes the reason on the LAST line it prints, after its startup lines, so the
+// reason is that line. A long one keeps its first 200 bytes, which name the
+// cause, and is marked where it is cut (BUGS L407).
+func failureReason(out string) string {
+	out = strings.TrimSpace(out)
+	line := strings.TrimSpace(out[strings.LastIndexByte(out, '\n')+1:])
+	if len(line) <= 200 {
+		return line
+	}
+	n := 200
+	for !utf8.RuneStart(line[n]) {
+		n--
+	}
+	return line[:n] + "…"
+}
+
+// lineBuffer collects the guest's log lines for the turn log, bounded the way the
+// Docker substrate bounded its stderr.
+//
+// Past the bound it COUNTS instead of writing, and says so at the end. A log that
+// stops at 10 MB and says nothing reads as a guest that stopped talking, which is
+// the same silence BUGS `L375` cost a day to: the turn that produces 10 MB of
+// stderr is the one being read, so the reader must be told the tail is missing
+// (BUGS `L385`).
+type lineBuffer struct {
+	mu      sync.Mutex
+	b       strings.Builder
+	dropped int
+}
+
+func (l *lineBuffer) add(line string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.b.Len() >= maxOutputSize {
+		l.dropped++
+		return
+	}
+	l.b.WriteString(line)
+	l.b.WriteByte('\n')
+}
+
+func (l *lineBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.dropped == 0 {
+		return l.b.String()
+	}
+	return fmt.Sprintf("%s... %d more line(s) dropped: the guest's log passed the %d MB cap\n",
+		l.b.String(), l.dropped, maxOutputSize/(1024*1024))
 }
