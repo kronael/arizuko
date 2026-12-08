@@ -25,19 +25,12 @@ import (
 const (
 	envKernelDir    = "RUNED_KERNEL_DIR"
 	envRootfsDir    = "RUNED_ROOTFS_DIR"
-	envVirtiofsd    = "RUNED_VIRTIOFSD"
-	envQemu         = "RUNED_QEMU"
-	envEgressBin    = "RUNED_EGRESS_BIN"
-	envFirewallBin  = "RUNED_FIREWALL_BIN"
-	envIPBin        = "RUNED_IP_BIN"
 	envGuestMem     = "RUNED_GUEST_MEM"
 	envGuestSMP     = "RUNED_GUEST_SMP"
 	envVsockBase    = "RUNED_VSOCK_PORT_BASE"
 	envCIDBase      = "RUNED_VSOCK_CID_BASE"
 	envTapSubnet    = "RUNED_TAP_SUBNET"
 	envVMDir        = "RUNED_VM_DIR"
-	envBootTimeout  = "RUNED_BOOT_TIMEOUT"
-	envReapGrace    = "RUNED_REAP_GRACE"
 	envProxyPortVar = "RUNED_PROXY_PORT"
 )
 
@@ -99,16 +92,19 @@ type qemuPaths struct {
 // qemuPreconditions resolves and checks everything, collecting every missing
 // input so one refusal names them all: an operator who fixes one at a time
 // restarts runed once per input.
+var preflightVirtiofsd = virtiofsdDefault
+var preflightIP = "ip"
+
 func qemuPreconditions(cfg *core.Config) (qemuPaths, error) {
 	var missing []string
 	miss := func(f string, a ...any) { missing = append(missing, fmt.Sprintf(f, a...)) }
 
 	p := qemuPaths{
-		Qemu:      core.EnvOr(envQemu, "qemu-system-x86_64"),
-		Virtiofsd: core.EnvOr(envVirtiofsd, virtiofsdDefault),
-		Egress:    core.EnvOr(envEgressBin, "egress"),
-		Firewall:  core.EnvOr(envFirewallBin, "iptables"),
-		IP:        core.EnvOr(envIPBin, "ip"),
+		Qemu:      "qemu-system-x86_64",
+		Virtiofsd: preflightVirtiofsd,
+		Egress:    "egress",
+		Firewall:  "iptables",
+		IP:        preflightIP,
 		Rootfs:    os.Getenv(envRootfsDir),
 		VMRoot:    core.EnvOr(envVMDir, filepath.Join(cfg.ProjectRoot, "vms")),
 		Mem:       core.EnvOr(envGuestMem, guestMemDefault),
@@ -119,8 +115,8 @@ func qemuPreconditions(cfg *core.Config) (qemuPaths, error) {
 		CIDBase:   uint32(core.EnvInt(envCIDBase, vsockCIDMin)),
 		TapSubnet: core.EnvOr(envTapSubnet, "10.97.0.0/24"),
 		ProxyPort: core.EnvInt(envProxyPortVar, container.EgressPort),
-		Boot:      core.DurOr(envBootTimeout, 30*time.Second),
-		Grace:     core.DurOr(envReapGrace, 5*time.Second),
+		Boot:      30 * time.Second,
+		Grace:     5 * time.Second,
 	}
 
 	// runed must be root: the staging tree's bind mounts and a virtiofsd that
@@ -139,15 +135,13 @@ func qemuPreconditions(cfg *core.Config) (qemuPaths, error) {
 		_ = f.Close()
 	}
 	if _, err := exec.LookPath(p.Qemu); err != nil {
-		miss("%s is not executable (%s=%s)", p.Qemu, envQemu, p.Qemu)
+		miss("%s is not executable", p.Qemu)
 	} else if out, err := exec.Command(p.Qemu, "-version").CombinedOutput(); err != nil {
 		miss("%s -version failed: %v (%s)", p.Qemu, err, strings.TrimSpace(string(out)))
 	}
-	for _, b := range []struct{ bin, env string }{
-		{p.Egress, envEgressBin}, {p.Firewall, envFirewallBin}, {p.IP, envIPBin},
-	} {
-		if _, err := exec.LookPath(b.bin); err != nil {
-			miss("%s is not executable (%s=%s): %v", b.bin, b.env, b.bin, err)
+	for _, b := range []string{p.Egress, p.Firewall, p.IP} {
+		if _, err := exec.LookPath(b); err != nil {
+			miss("%s is not executable: %v", b, err)
 		}
 	}
 	checkTuntap(p, miss)
@@ -220,14 +214,14 @@ func checkTuntap(p qemuPaths, miss func(string, ...any)) {
 	}
 	text := string(out)
 	if strings.Contains(text, "BusyBox") || strings.Contains(strings.ToLower(text), "usage:") {
-		miss("%s=%s does not understand `ip tuntap` (%s): it is BusyBox's applet, and the "+
+		miss("%s does not understand `ip tuntap` (%s): it is BusyBox's applet, and the "+
 			"tap a guest's only interface hangs off cannot be created with it. The image must "+
-			"carry iproute2", envIPBin, p.IP, firstLine(text))
+			"carry iproute2", p.IP, firstLine(text))
 		return
 	}
 	// A real `ip` that refuses for another reason — no CAP_NET_ADMIN, say — is
 	// reported as it answered rather than diagnosed here.
-	miss("%s=%s could not list taps: %v (%s)", envIPBin, p.IP, err, firstLine(text))
+	miss("%s could not list taps: %v (%s)", p.IP, err, firstLine(text))
 }
 
 // firstLine trims a command's output to its first line, which is where both a
@@ -252,16 +246,16 @@ func firstLine(s string) string {
 func checkClamp(p qemuPaths, miss func(string, ...any)) {
 	fi, err := os.Stat(p.Virtiofsd)
 	if err != nil || fi.IsDir() {
-		miss("%s=%s is not an executable file (%v)", envVirtiofsd, p.Virtiofsd, err)
+		miss("%s is not an executable file (%v)", p.Virtiofsd, err)
 		return
 	}
 	out, _ := exec.Command(p.Virtiofsd, "--help").CombinedOutput()
 	if !strings.Contains(string(out), clampUIDFlag) || !strings.Contains(string(out), clampGIDFlag) {
-		miss("%s=%s advertises neither %s in its --help, so it is QEMU's C build: it "+
+		miss("%s advertises neither %s in its --help, so it is QEMU's C build: it "+
 			"requires real root, and a root daemon writes host-root-owned files into "+
 			"the folder on a guest's say-so (measured 2026-09-24). The image must carry "+
 			"the Rust virtiofsd",
-			envVirtiofsd, p.Virtiofsd, clampUIDFlag+" nor "+clampGIDFlag)
+			p.Virtiofsd, clampUIDFlag+" nor "+clampGIDFlag)
 	}
 }
 

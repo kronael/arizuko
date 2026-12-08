@@ -141,7 +141,7 @@ egress/
 ## Image
 
 `make images` at the repo root builds the `egress` binary into the `arizuko`
-image (`RUNED_EGRESS_BIN`, default `egress`). runed starts one process per
+image (`egress`). runed starts one process per
 turn on the tap's host side; if the binary is missing, runed refuses to
 start rather than running a turn unfiltered. A standalone
 `arizuko-egress` Docker image also builds from `egress/Dockerfile`, for a

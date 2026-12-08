@@ -1085,6 +1085,11 @@ func TestRunedEnvKeysCoverEveryRunedVar(t *testing.T) {
 	for _, k := range daemonKeys["runed"] {
 		declared[k] = true
 	}
+	for _, key := range []string{"RUNED_QEMU", "RUNED_VIRTIOFSD", "RUNED_EGRESS_BIN", "RUNED_FIREWALL_BIN", "RUNED_IP_BIN", "RUNED_BOOT_TIMEOUT", "RUNED_REAP_GRACE"} {
+		if declared[key] {
+			t.Errorf("retired override %s is still delivered to runed", key)
+		}
+	}
 	re := regexp.MustCompile(`"(RUNED_[A-Z_]+)"`)
 	found := 0
 	for _, src := range sources {

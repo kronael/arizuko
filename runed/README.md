@@ -77,11 +77,6 @@ A kill is the one revoke that runed has, because runed mints nothing. `Manager.K
 | -------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `RUNED_KERNEL_DIR`                                                                                 | `required`                              | Directory containing bzImage and initrd.gz.                                                                       |
 | `RUNED_ROOTFS_DIR`                                                                                 | `required`                              | Exported release rootfs tree.                                                                                     |
-| `RUNED_QEMU`                                                                                       | `qemu-system-x86_64`                    | QEMU executable.                                                                                                  |
-| `RUNED_VIRTIOFSD`                                                                                  | `/usr/libexec/virtiofsd`                | Rust virtiofsd executable with required mapping support.                                                          |
-| `RUNED_EGRESS_BIN`                                                                                 | `egress`                                | Per-turn forward proxy executable.                                                                                |
-| `RUNED_FIREWALL_BIN`                                                                               | `iptables`                              | Host firewall executable.                                                                                         |
-| `RUNED_IP_BIN`                                                                                     | `ip`                                    | Host link/address configuration executable.                                                                       |
 | `RUNED_GUEST_MEM`                                                                                  | `1G`                                    | Memory per guest; host preflight multiplies by concurrency cap; exactly 2 GiB is refused.                         |
 | `LISTEN_ADDR`                                                                                      | `:8080`                                 | HTTP listener.                                                                                                    |
 | `AUTHD_URL`                                                                                        | unset                                   | JWKS source; unset opens local development API and dashboard gates.                                               |
@@ -125,29 +120,29 @@ One substrate serves the whole instance and nothing selects it: one KVM guest pe
 runed refuses to start unless every precondition below holds. The refusal names all failed preconditions at once, because an input that is missing only at turn time gives a fleet that looks healthy and answers nothing.
 
 - runed runs as root, and `/dev/kvm`, `/dev/vhost-vsock` and `/dev/net/tun` open.
-- `RUNED_QEMU` runs `-version`. The default is `qemu-system-x86_64`.
+- `qemu-system-x86_64` runs `-version`.
 - `RUNED_KERNEL_DIR` holds `bzImage` and `initrd.gz` from `make kernel`.
 - `RUNED_ROOTFS_DIR` is the release rootfs that `make images` exports once per release.
-- `RUNED_VIRTIOFSD` advertises `--uid-map` and `--gid-map`. The default is `/usr/libexec/virtiofsd`, where the Rust daemon of Alpine lands. runed does not send those flags. It uses them to tell the Rust build from the C build of QEMU. The C build needs real root, and runed refuses it.
-- `RUNED_EGRESS_BIN`, `RUNED_FIREWALL_BIN` and `RUNED_IP_BIN` are executable. Their defaults are `egress`, `iptables` and `ip`.
+- `/usr/libexec/virtiofsd` advertises `--uid-map` and `--gid-map`. Alpine installs the Rust daemon at this path. runed does not send those flags. It uses them to tell the Rust build from the C build of QEMU. The C build needs real root, and runed refuses it.
+- `egress`, `iptables` and `ip` are executable.
 - `RUNED_GUEST_MEM` times `MAX_CONCURRENT_AGENTS` fits the `MemTotal` of the host. The default guest size is `1G`: a turn targets 0.8 GiB or less of host memory (PSS). The guest size and the cap are one setting.
 - `RUNED_GUEST_MEM` is not exactly 2 GiB. At that size QEMU loads the initrd over the guest's ACPI tables, and the guest can stop before its first console line.
 - `RUNED_TAP_SUBNET` holds one `/30` for every slot that the cap allows.
 
 **The clamp is the uid of the daemon.** A child that runs as the uid of the agent exports the writable share. So the daemon cannot create a host file owned by anyone else, whatever uid the guest states. Without the clamp, a guest as uid 0 writes files owned by host root into the folder, and they outlive the turn. An id map cannot replace the clamp here. It is legal only under `--sandbox namespace`, and docker refuses the `/proc` mount of that sandbox.
 
+The boot timeout is 30 seconds; the reap grace is 5 seconds.
+
 Tunables, with their defaults:
 
-| Variable                | Default              | Meaning                                          |
-| ----------------------- | -------------------- | ------------------------------------------------ |
-| `RUNED_GUEST_SMP`       | 2                    | CPUs per guest                                   |
-| `RUNED_VSOCK_PORT_BASE` | 5555                 | first host vsock port; a slot uses two ports     |
-| `RUNED_VSOCK_CID_BASE`  | 3                    | first guest CID                                  |
-| `RUNED_TAP_SUBNET`      | `10.97.0.0/24`       | subnet for the taps                              |
-| `RUNED_PROXY_PORT`      | 3128                 | port of the egress proxy on the tap              |
-| `RUNED_VM_DIR`          | `<project root>/vms` | directory of the VM records                      |
-| `RUNED_BOOT_TIMEOUT`    | 30s                  | wait for the ready frame                         |
-| `RUNED_REAP_GRACE`      | 5s                   | wait for the `exit` frame before SIGKILL to QEMU |
+| Variable                | Default              | Meaning                                      |
+| ----------------------- | -------------------- | -------------------------------------------- |
+| `RUNED_GUEST_SMP`       | 2                    | CPUs per guest                               |
+| `RUNED_VSOCK_PORT_BASE` | 5555                 | first host vsock port; a slot uses two ports |
+| `RUNED_VSOCK_CID_BASE`  | 3                    | first guest CID                              |
+| `RUNED_TAP_SUBNET`      | `10.97.0.0/24`       | subnet for the taps                          |
+| `RUNED_PROXY_PORT`      | 3128                 | port of the egress proxy on the tap          |
+| `RUNED_VM_DIR`          | `<project root>/vms` | directory of the VM records                  |
 
 The CID space and the vsock port space belong to the host, not to the instance. Two instances on one host that both start at CID 3 and port 5555 ask for the same values. The second turn then fails with "address already in use". So each instance needs its own `RUNED_VSOCK_CID_BASE` and `RUNED_VSOCK_PORT_BASE`.
 
@@ -257,7 +252,7 @@ Core is required. Package selection is an input to the renderer, outside the
 
 The kernel console goes to `groups/<folder>/logs/container-<ts>-<cid>.console.log`, beside the turn log `container-<ts>-<cid>.log`. The CID keeps two turns of one folder that start in the same second apart.
 
-The turn log header carries `Host memory (PSS): <n> MiB`, the proportional set size of QEMU and both `virtiofsd` processes read from `/proc/<pid>/smaps_rollup` when the guest exits (the line `guest exited` carries it as `hostPssKiB`). All three map the guest memory file, so their RSS counts the same pages more than once and PSS counts each once. It is the cost of the turn to the host; `unknown` means no process could be read. The header also carries `Peak guest memory: <n> MiB`, the peak resident set of the QEMU process of this turn (`Rusage.Maxrss`; the touched pages of the guest memory count). The line `guest exited` carries the same value as `peakGuestKiB`. The value counts each guest page one time. Each `virtiofsd` maps the same guest memfd, so its RSS shows those pages again: the sum of the RSS of QEMU and the two daemons is up to three times the cost of the turn. To read the host cost of a live turn, add the `Pss` values of the three processes from `/proc/<pid>/smaps_rollup`. Measured on sloth 2026-11-24: summed RSS 2.9 GB, summed PSS 1.84 GB, QEMU RSS 1.7 GB. It reads `unknown` (and logs 0) when QEMU did not exit within `RUNED_REAP_GRACE` after its SIGTERM. The value includes the guest page cache, so it says what the turn cost the host and not how close the guest came to its limit.
+The turn log header carries `Host memory (PSS): <n> MiB`, the proportional set size of QEMU and both `virtiofsd` processes read from `/proc/<pid>/smaps_rollup` when the guest exits (the line `guest exited` carries it as `hostPssKiB`). All three map the guest memory file, so their RSS counts the same pages more than once and PSS counts each once. It is the cost of the turn to the host; `unknown` means no process could be read. The header also carries `Peak guest memory: <n> MiB`, the peak resident set of the QEMU process of this turn (`Rusage.Maxrss`; the touched pages of the guest memory count). The line `guest exited` carries the same value as `peakGuestKiB`. The value counts each guest page one time. Each `virtiofsd` maps the same guest memfd, so its RSS shows those pages again: the sum of the RSS of QEMU and the two daemons is up to three times the cost of the turn. To read the host cost of a live turn, add the `Pss` values of the three processes from `/proc/<pid>/smaps_rollup`. Measured on sloth 2026-11-24: summed RSS 2.9 GB, summed PSS 1.84 GB, QEMU RSS 1.7 GB. It reads `unknown` (and logs 0) when QEMU did not exit within 5 seconds after its SIGTERM. The value includes the guest page cache, so it says what the turn cost the host and not how close the guest came to its limit.
 
 The `exit` frame carries a `probe` from inside the guest, and the line `guest exited` logs it as `probe`: `mem_peak_used_kib` is the highest `MemTotal - MemAvailable` that `guest-init` sampled every 30 s and at the exit of ant, page cache excluded, and `mem_some_total_us` and `mem_full_total_us` are the `total=` values of `/proc/pressure/memory`, the microseconds in which some task or every task waited for memory. The guest command line carries `psi=1`, because the pinned kernel disables PSI by default. A `full` total that grows from turn to turn of a folder says its guest is too small. Use these to set `RUNED_GUEST_MEM`: `grep 'guest exited' <runed log>`. The values are in the logs only; `Runtime` and `RunResult` do not carry them.
 
@@ -281,7 +276,7 @@ To reach the tools of folder B, an agent in folder A would need the CID of B. Or
 
 A follow-up for a topic with a live guest is refused with `busy`; routd keeps the batch and feeds it again after the run ends. Checkpoint completion and ceiling expiry queue a continuation in routd after the guest returns. `RunOutcome.timed_out` identifies a ceiling expiry without changing the Runtime port.
 
-The run deadline sends `stop`. `guest-init` sends SIGTERM to the agent and powers off after 10 seconds. runed waits `RUNED_REAP_GRACE` for the `exit` frame. Then it sends SIGKILL to the QEMU pid and confirms that the process is gone, because a guest power-off does not prove that QEMU exited. `DELETE /v1/runs/{run_id}` reaps the same way, from the record on disk.
+The run deadline sends `stop`. `guest-init` sends SIGTERM to the agent and powers off after 10 seconds. runed waits 5 seconds for the `exit` frame. Then it sends SIGKILL to the QEMU pid and confirms that the process is gone, because a guest power-off does not prove that QEMU exited. `DELETE /v1/runs/{run_id}` reaps the same way, from the record on disk.
 
 ### How a turn ends
 

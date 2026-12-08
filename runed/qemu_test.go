@@ -168,7 +168,7 @@ func TestClampRefusesAMissingBinary(t *testing.T) {
 	var missing []string
 	checkClamp(qemuPaths{Virtiofsd: filepath.Join(t.TempDir(), "absent")},
 		func(f string, a ...any) { missing = append(missing, fmt.Sprintf(f, a...)) })
-	if len(missing) != 1 || !strings.Contains(missing[0], "RUNED_VIRTIOFSD") {
+	if len(missing) != 1 || !strings.Contains(missing[0], "absent") {
 		t.Fatalf("a missing daemon must be named once with its setting, got %v", missing)
 	}
 }
@@ -443,11 +443,14 @@ func TestAllocateCIDSkipsTheGuestsOnDisk(t *testing.T) {
 func TestQemuPreconditionsNameEveryMissingInput(t *testing.T) {
 	t.Setenv(envKernelDir, "")
 	t.Setenv(envRootfsDir, "")
-	t.Setenv(envVirtiofsd, filepath.Join(t.TempDir(), "no-virtiofsd"))
+	virtiofsd := filepath.Join(t.TempDir(), "no-virtiofsd")
 	// BusyBox's ip: on the PATH, and no `tuntap`. The refusal has to come through
 	// qemuPreconditions and not only from checkTuntap, or the check is written and
 	// never called (BUGS `L369`).
-	t.Setenv(envIPBin, fakeExitBinary(t, "ip", "BusyBox v1.36.1 multi-call binary.\n\nUsage: ip [OPTIONS] address|route|link", 1))
+	ip := fakeExitBinary(t, "ip", "BusyBox v1.36.1 multi-call binary.\n\nUsage: ip [OPTIONS] address|route|link", 1)
+	oldVirtiofsd, oldIP := preflightVirtiofsd, preflightIP
+	preflightVirtiofsd, preflightIP = virtiofsd, ip
+	t.Cleanup(func() { preflightVirtiofsd, preflightIP = oldVirtiofsd, oldIP })
 	_, err := qemuPreconditions(cfgFor(t))
 	if err == nil {
 		t.Fatal("a host with no kernel artifact, no rootfs and no clamp must refuse")
@@ -455,8 +458,8 @@ func TestQemuPreconditionsNameEveryMissingInput(t *testing.T) {
 	for _, want := range []string{
 		envKernelDir,
 		envRootfsDir,
-		envVirtiofsd,
-		envIPBin,
+		virtiofsd,
+		ip,
 		"iproute2",
 		"`make kernel`",
 		"precondition(s) missing",

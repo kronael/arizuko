@@ -178,7 +178,7 @@ const (
 	// guest powers off regardless (spec §"Busy and stop"). It is the 10 s docker
 	// used to give a stopping container, which is the grace the agent had before
 	// the substrate changed, so its wrap-up window did not move. The host stops waiting
-	// for the exit frame after RUNED_REAP_GRACE (5 s default) and SIGKILLs QEMU,
+	// for the exit frame after 5 seconds and SIGKILLs QEMU,
 	// so an agent that needs the whole grace ends as a timeout either way —
 	// shortening the agent's window to make the frame arrive would trade a
 	// user's answer for a tidier status.
