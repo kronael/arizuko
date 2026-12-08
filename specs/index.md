@@ -46,7 +46,8 @@ and defines the functional minimum.
 **Phase 8** holds the base that later features run on: the QEMU substrate
 (`8/41`) and DynamoDB over PostgreSQL (`8/42`), both built with live checks
 left, the acceptance checks of a core-only instance (`8/60`) and the group
-command (`8/40`), shipped. Its enterprise-hardening specs shipped into
+command (`8/40`), shipped. The [gVisor proposal](8/62-gvisor-substrate.md)
+awaits sign-off for hosts without KVM. Its enterprise-hardening specs shipped into
 `SECURITY.md` and `authd/README.md`, or were declined.
 
 **Phase 9** owns later features and the data model: tier separation (cold / warm / hot), which
