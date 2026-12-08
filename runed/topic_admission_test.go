@@ -10,7 +10,7 @@ import (
 	"github.com/kronael/arizuko/types"
 )
 
-// liveRuns starts n runs that each hold their slot until release closes, and
+// liveRuns starts n runs that each hold their slot until canceled or released, and
 // returns once all n are live. It records the MCP socket each turn reaches.
 type liveRuns struct {
 	started chan string
@@ -23,9 +23,12 @@ func newLiveRuns() *liveRuns {
 }
 
 func (r *liveRuns) runtime() Runtime {
-	return FakeRuntime{Fn: func(_ context.Context, t Turn) RunResult {
+	return FakeRuntime{Fn: func(ctx context.Context, t Turn) RunResult {
 		r.started <- turnSocket(t)
-		<-r.release
+		select {
+		case <-ctx.Done():
+		case <-r.release:
+		}
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}
 }

@@ -150,10 +150,9 @@ func TestHTTPRunMalformedBody(t *testing.T) {
 // via httptest, no docker.
 func TestHTTPRunLifecycle(t *testing.T) {
 	started := make(chan struct{})
-	release := make(chan struct{})
-	rec := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(_ context.Context, _ Turn) RunResult {
+	rec := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(ctx context.Context, _ Turn) RunResult {
 		close(started)
-		<-release
+		<-ctx.Done()
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}}
 	db, srv := serverWith(t, rec, fakeVerifier{sub: "service:routd", scope: []string{"runs:run", "runs:kill"}})
@@ -189,7 +188,6 @@ func TestHTTPRunLifecycle(t *testing.T) {
 	if sp, _ := db.SpawnByRunID(t.Context(), runID); sp.State != "killed" {
 		t.Fatalf("post-kill state=%q want killed", sp.State)
 	}
-	close(release)
 	<-done
 }
 
@@ -198,10 +196,9 @@ func TestHTTPRunLifecycle(t *testing.T) {
 // stop on the now-idle folder is killed:false.
 func TestHTTPRunStopLifecycle(t *testing.T) {
 	started := make(chan struct{})
-	release := make(chan struct{})
-	rec := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(_ context.Context, _ Turn) RunResult {
+	rec := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(ctx context.Context, _ Turn) RunResult {
 		close(started)
-		<-release
+		<-ctx.Done()
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}}
 	_, srv := serverWith(t, rec, fakeVerifier{sub: "service:routd", scope: []string{"runs:run", "runs:kill"}})
@@ -219,7 +216,6 @@ func TestHTTPRunStopLifecycle(t *testing.T) {
 	if !out.Killed {
 		t.Fatalf("stop killed=%v want true", out.Killed)
 	}
-	close(release)
 	<-done
 
 	stop2 := postJSON(t, h, "/v1/runs/stop", `{"folder":"demo"}`)

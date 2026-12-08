@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -754,8 +753,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			}
 			var launches atomic.Int32
 			started, release := make(chan struct{}), make(chan struct{})
-			unblock := sync.OnceFunc(func() { close(release) })
-			defer unblock()
+			defer close(release)
 			root := filepath.Join(t.TempDir(), "vm-root")
 			if err := os.WriteFile(root, nil, 0o600); err != nil {
 				t.Fatal(err)
@@ -772,7 +770,10 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 				}
 				if name == "stop" {
 					close(started)
-					<-release
+					select {
+					case <-ctx.Done():
+					case <-release:
+					}
 				}
 				return turnResult(turnEnd{timedOut: name == "timeout"}, time.Minute, "console", "")
 			}}
@@ -807,7 +808,6 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 						t.Fatal("the /stop command pass did not kill the run")
 					}
 				}
-				unblock()
 			}
 			select {
 			case <-completion.done:

@@ -208,22 +208,23 @@ func TestActiveSpawnsPersistAcrossRestart(t *testing.T) {
 // busy before. With no internal queue, the free-and-readmit is caller-driven —
 // the operator kill must not strand the folder.
 func TestKillFreesSlotForNextRun(t *testing.T) {
-	hold := make(chan struct{})
 	firstStarted := make(chan struct{})
-	secondRan := make(chan struct{})
 	var which atomic.Int32
-	rt := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(_ context.Context, _ Turn) RunResult {
+	rt := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(ctx context.Context, _ Turn) RunResult {
 		if which.Add(1) == 1 {
 			close(firstStarted)
-			<-hold // first run hangs until killed.
+			<-ctx.Done()
 			return RunResult{Outcome: runedv1.OutcomeError, Error: "killed"}
 		}
-		close(secondRan)
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}}
 	_, mgr := newMgr(t, rt, 1)
 
-	go mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "first"})
+	firstDone := make(chan struct{})
+	go func() {
+		defer close(firstDone)
+		_, _ = mgr.Run(t.Context(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "first"})
+	}()
 	<-firstStarted
 	runID, _ := mgr.ActiveRunID(t.Context(), "demo")
 
@@ -237,11 +238,17 @@ func TestKillFreesSlotForNextRun(t *testing.T) {
 	if err := mgr.Kill(t.Context(), runID); err != nil {
 		t.Fatalf("kill: %v", err)
 	}
-	go mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "other", MessageBatch: "second"})
-	select {
-	case <-secondRan:
-	case <-time.After(2 * time.Second):
-		t.Fatal("resubmitted run never admitted after Kill freed the slot")
+	if err := mgr.Kill(t.Context(), runID); err != nil {
+		t.Fatalf("repeat kill: %v", err)
 	}
-	close(hold) // let the first run's goroutine unwind.
+	<-firstDone
+	sp, err := mgr.db.SpawnByRunID(t.Context(), runID)
+	if err != nil || sp.State != "killed" || sp.Outcome != "" || atomic.LoadInt32(&rt.killed) != 1 {
+		t.Fatalf("spawn=%+v err=%v runtime kills=%d, want killed with no outcome and one runtime kill",
+			sp, err, atomic.LoadInt32(&rt.killed))
+	}
+	out, err = mgr.Run(t.Context(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "other", MessageBatch: "second"})
+	if err != nil || out.Busy || out.Outcome != runedv1.OutcomeOK {
+		t.Fatalf("run after kill: out=%+v err=%v, want admitted/ok", out, err)
+	}
 }

@@ -103,11 +103,10 @@ func TestKillStopsContainer(t *testing.T) {
 // spawn and kills it (the operator-kill path behind routd's /stop), returning
 // killed:true + the run_id.
 func TestStopFolderKillsActiveRun(t *testing.T) {
-	release := make(chan struct{})
 	started := make(chan struct{})
-	rec := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(_ context.Context, _ Turn) RunResult {
+	rec := &killRecorder{FakeRuntime: FakeRuntime{Fn: func(ctx context.Context, _ Turn) RunResult {
 		close(started)
-		<-release
+		<-ctx.Done()
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}}
 	db, srv := serverWith(t, rec, fakeVerifier{sub: "service:routd", scope: []string{"runs:run", "runs:kill"}})
@@ -140,7 +139,6 @@ func TestStopFolderKillsActiveRun(t *testing.T) {
 	if sp.State != "killed" {
 		t.Fatalf("state=%q want killed", sp.State)
 	}
-	close(release)
 	<-done
 }
 

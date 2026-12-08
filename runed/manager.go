@@ -36,7 +36,15 @@ type Manager struct {
 	cfg     *core.Config
 	folders *groupfolder.Resolver
 
-	mu sync.Mutex
+	mu   sync.Mutex
+	runs map[string]*admittedRun
+}
+
+type admittedRun struct {
+	mu          sync.Mutex
+	cancel      context.CancelFunc
+	runtimeDone chan struct{}
+	killed      bool
 }
 
 // ManagerConfig wires the renderer, deadline and concurrent agent cap.
@@ -60,6 +68,7 @@ func NewManager(db *DB, runtime Runtime, cfg ManagerConfig) *Manager {
 		runTTL:  cfg.RunTTL,
 		cfg:     cfg.Cfg,
 		folders: cfg.Folders,
+		runs:    make(map[string]*admittedRun),
 	}
 }
 
@@ -88,7 +97,7 @@ func (m *Manager) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunO
 	if err != nil || !ok {
 		return out, err
 	}
-	return m.spawn(ctx, req, claim.runID, claim.sessionID, kind), nil
+	return m.spawn(req, claim, kind), nil
 }
 
 // Hold claims a folder's run slot for an EXTERNAL caller and returns the
@@ -107,10 +116,7 @@ func (m *Manager) Hold(ctx context.Context, folder types.Folder, reason string) 
 		return runedv1.HoldOutcome{Busy: true}, nil
 	}
 
-	// Detach from the HTTP request ctx, which dies the moment this response is
-	// written, while keeping its values so the run stays on the caller's
-	// trace. spawn() re-wraps with the RunTTL deadline.
-	go m.spawn(context.WithoutCancel(ctx), req, claim.runID, claim.sessionID, KindHold)
+	go m.spawn(req, claim, KindHold)
 	return runedv1.HoldOutcome{RunID: claim.runID}, nil
 }
 
@@ -118,6 +124,8 @@ func (m *Manager) Hold(ctx context.Context, folder types.Folder, reason string) 
 type claim struct {
 	runID     string
 	sessionID string
+	ctx       context.Context
+	run       *admittedRun
 }
 
 // admit is the atomic claim-or-reject critical section, the ONE place a
@@ -168,13 +176,26 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 		m.mu.Unlock()
 		return claim{}, runedv1.RunOutcome{}, false, fmt.Errorf("create spawn: %w", err)
 	}
+	if kind == KindHold {
+		ctx = context.WithoutCancel(ctx)
+	}
+	runCtx, cancel := context.WithCancel(ctx)
+	c.ctx, c.run = runCtx, &admittedRun{cancel: cancel}
+	m.runs[c.runID] = c.run
 	m.mu.Unlock()
 	return c, runedv1.RunOutcome{}, true, nil
 }
 
 // spawn runs the full execution-session envelope for one fresh spawn. The
 // spawn row is already created (under the Run lock) to claim the slot.
-func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sessionID, kind string) runedv1.RunOutcome {
+func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.RunOutcome {
+	ctx, run, runID, sessionID := c.ctx, c.run, c.runID, c.sessionID
+	defer func() {
+		run.cancel()
+		m.mu.Lock()
+		delete(m.runs, runID)
+		m.mu.Unlock()
+	}()
 	folder := string(req.Folder)
 	// Run and Hold admit only a kind executor knows.
 	exec, _ := m.executor(kind)
@@ -186,6 +207,11 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	// routd leaves the cursor un-advanced.
 	started, err := m.db.StartSpawn(ctx, runID)
 	if err != nil {
+		run.mu.Lock()
+		defer run.mu.Unlock()
+		if run.killed {
+			return runedv1.RunOutcome{Busy: true}
+		}
 		slog.Error("runed: StartSpawn failed — launch aborted",
 			"run_id", runID, "folder", folder, "kind", kind, "err", err)
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -204,7 +230,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	// Isolated runs are one-off containers, and a non-agent kind has no agent
 	// session: neither gets a session_log row.
 	var logID string
-	if !req.Isolated && kind == runstore.KindAgent {
+	if ctx.Err() == nil && !req.Isolated && kind == runstore.KindAgent {
 		var lerr error
 		if logID, lerr = m.db.OpenSession(ctx, folder, sessionID); lerr != nil {
 			slog.Error("runed: OpenSession failed — the run has no history row",
@@ -223,7 +249,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	// The session id the renderer must resume is the claim's, not the
 	// request's: admit mints one for a fresh turn.
 	req.SessionID = sessionID
-	res := m.execute(runCtx, exec, req, kind, runID, ttl)
+	res := m.execute(runCtx, exec, req, kind, runID, ttl, run)
 
 	state := "exited"
 	failed := res.Outcome == runedv1.OutcomeError
@@ -232,10 +258,14 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	}
 	cleanupCtx, cancelCleanup := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelCleanup()
-	if err := m.db.EndSpawn(cleanupCtx, runID, state, res.Outcome); err != nil {
+	run.mu.Lock()
+	endErr := m.db.EndSpawn(cleanupCtx, runID, state, res.Outcome)
+	aborted := run.killed && run.runtimeDone == nil
+	run.mu.Unlock()
+	if endErr != nil {
 		// The row stays 'running' if this fails: a zombie that blocks the cap
 		// until an operator resets it.
-		slog.Error("runed: EndSpawn failed — spawn may become zombie", "run_id", runID, "err", err)
+		slog.Error("runed: EndSpawn failed — spawn may become zombie", "run_id", runID, "err", endErr)
 	}
 	if logID != "" {
 		if err := m.db.CloseSession(cleanupCtx, folder, logID, res.Outcome, res.Error, 0); err != nil {
@@ -243,6 +273,9 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 		}
 	}
 
+	if aborted {
+		return runedv1.RunOutcome{Busy: true}
+	}
 	return runedv1.RunOutcome{
 		RunID: runID, Outcome: res.Outcome, Error: res.Error,
 		Terminal: res.Terminal,
@@ -256,8 +289,11 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 // handle and the folder, which is all its executor reads.
 func (m *Manager) execute(
 	ctx context.Context, exec Runtime, req runedv1.RunRequest,
-	kind, runID string, ttl time.Duration,
+	kind, runID string, ttl time.Duration, run *admittedRun,
 ) RunResult {
+	if err := ctx.Err(); err != nil {
+		return runFailure(ctx, err)
+	}
 	turn := Turn{Handle: runID, Folder: string(req.Folder)}
 	if kind == runstore.KindAgent {
 		if m.cfg == nil || m.folders == nil {
@@ -286,10 +322,22 @@ func (m *Manager) execute(
 		}
 		var err error
 		turn, err = renderTurn(m.cfg, m.folders, req, runID, ttl)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return runFailure(ctx, ctxErr)
+		}
 		if err != nil {
 			return runFailure(ctx, fmt.Errorf("render turn: %w", err))
 		}
 	}
+	run.mu.Lock()
+	if err := ctx.Err(); err != nil {
+		run.mu.Unlock()
+		return runFailure(ctx, err)
+	}
+	runtimeDone := make(chan struct{})
+	run.runtimeDone = runtimeDone
+	run.mu.Unlock()
+	defer close(runtimeDone)
 	return exec.Run(ctx, turn)
 }
 
@@ -298,6 +346,14 @@ func (m *Manager) execute(
 // killing an already-exited run is a no-op 200. A deliberate kill records
 // state=killed WITHOUT outcome=error.
 func (m *Manager) Kill(ctx context.Context, runID string) error {
+	m.mu.Lock()
+	run := m.runs[runID]
+	m.mu.Unlock()
+	if run != nil {
+		run.mu.Lock()
+		defer run.mu.Unlock()
+		run.cancel()
+	}
 	sp, err := m.db.SpawnByRunID(ctx, runID)
 	if err != nil {
 		return err
@@ -314,10 +370,20 @@ func (m *Manager) Kill(ctx context.Context, runID string) error {
 		if err := exec.Kill(handle); err != nil {
 			return err
 		}
+		if run != nil && run.runtimeDone != nil {
+			select {
+			case <-run.runtimeDone:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
 		// KillSpawn re-checks liveness on the write — a run that completed
 		// normally between the read above and here keeps its terminal state.
 		if kerr := m.db.KillSpawn(ctx, runID); kerr != nil {
 			return kerr
+		}
+		if run != nil {
+			run.killed = true
 		}
 	}
 	return nil

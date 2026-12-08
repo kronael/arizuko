@@ -19,7 +19,7 @@ func (s *cancelStore) Query(ctx context.Context, q objstore.Query) ([]objstore.I
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if q.Entity == runstore.Spawns {
+	if q.Entity == runstore.Spawns && len(s.spawn) != 0 {
 		return []objstore.Item{{Key: objstore.Key{Partition: q.Partition, Sort: q.Key.Value}, Attrs: maps.Clone(s.spawn)}}, nil
 	}
 	return nil, nil
@@ -46,7 +46,7 @@ func (s *cancelStore) GuardedBatch(ctx context.Context, _ []objstore.Check, writ
 }
 
 func TestCanceledCallerClosesRunAndSession(t *testing.T) {
-	store := &cancelStore{spawn: map[string]string{"state": "queued"}, session: map[string]string{}}
+	store := &cancelStore{spawn: map[string]string{}, session: map[string]string{}}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cfg, folders := renderWiring(t)
@@ -54,7 +54,10 @@ func TestCanceledCallerClosesRunAndSession(t *testing.T) {
 		cancel()
 		return RunResult{Outcome: runedv1.OutcomeError, Error: "caller canceled"}
 	}}, ManagerConfig{Cfg: cfg, Folders: folders})
-	manager.spawn(ctx, runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}}, "run", "session", runstore.KindAgent)
+	req := runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}}
+	if _, err := manager.Run(ctx, req); err != nil {
+		t.Fatal(err)
+	}
 	if store.cleanupDeadlines != 2 {
 		t.Errorf("bounded cleanup writes = %d, want 2", store.cleanupDeadlines)
 	}
@@ -67,11 +70,17 @@ func TestCanceledCallerClosesRunAndSession(t *testing.T) {
 }
 
 func TestCanceledCallerBeforeStartReleasesClaim(t *testing.T) {
-	store := &cancelStore{spawn: map[string]string{"state": "queued", "folder": "demo", "kind": KindHold}, session: map[string]string{}}
+	store := &cancelStore{spawn: map[string]string{}, session: map[string]string{}}
 	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
+	defer cancel()
 	manager := NewManager(OpenOver(store), FakeRuntime{}, ManagerConfig{})
-	out := manager.spawn(ctx, runedv1.RunRequest{Folder: "demo", Isolated: true}, "run", "session", KindHold)
+	req := runedv1.RunRequest{Folder: "demo", Isolated: true}
+	c, _, ok, err := manager.admit(ctx, req, runstore.KindAgent)
+	if err != nil || !ok {
+		t.Fatalf("admit: ok=%v err=%v", ok, err)
+	}
+	cancel()
+	out := manager.spawn(req, c, runstore.KindAgent)
 	if !out.Busy || store.spawn["state"] == "queued" || store.cleanupDeadlines != 1 {
 		t.Fatalf("out=%+v spawn=%v deadlines=%d", out, store.spawn, store.cleanupDeadlines)
 	}
