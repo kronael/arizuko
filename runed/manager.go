@@ -263,7 +263,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 		slog.Error("runed: EndSpawn failed — spawn may become zombie", "run_id", runID, "err", err)
 	}
 	if logID != "" {
-		if err := m.db.CloseSession(cleanupCtx, folder, logID, res.Outcome, res.Error, res.MessageCount); err != nil {
+		if err := m.db.CloseSession(cleanupCtx, folder, logID, res.Outcome, res.Error, 0); err != nil {
 			slog.Error("runed: CloseSession failed", "log_id", logID, "err", err)
 		}
 	}

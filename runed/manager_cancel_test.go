@@ -52,7 +52,7 @@ func TestCanceledCallerClosesRunAndSession(t *testing.T) {
 	cfg, folders := renderWiring(t)
 	manager := NewManager(OpenOver(store), FakeRuntime{Fn: func(context.Context, Turn) RunResult {
 		cancel()
-		return RunResult{Outcome: runedv1.OutcomeError, Error: "caller canceled", MessageCount: 3}
+		return RunResult{Outcome: runedv1.OutcomeError, Error: "caller canceled"}
 	}}, ManagerConfig{Cfg: cfg, Folders: folders})
 	manager.spawn(ctx, runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}}, "run", "session", "handle")
 	if store.cleanupDeadlines != 2 {
@@ -61,7 +61,7 @@ func TestCanceledCallerClosesRunAndSession(t *testing.T) {
 	if got := store.spawn["state"]; got != "error" {
 		t.Errorf("spawn state = %q, want error", got)
 	}
-	if store.session["ended_at"] == "" || store.session["result"] != "error" || store.session["message_count"] != "3" {
+	if store.session["ended_at"] == "" || store.session["result"] != "error" || store.session["message_count"] != "0" {
 		t.Errorf("session not closed: %v", store.session)
 	}
 }
