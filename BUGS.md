@@ -98,7 +98,7 @@ Line counts are production lines.
    note moves to `store/acl/acl.go`. About 30 lines; 74 test sites in 16 files.
    Owner call: the "skip approval" and "hold block" names were kept so the
    operator wording and the wire spelling stay side by side.
-2. runed renames a group's `SOUL.md` to `PERSONA.md` on every prompt render
+2. ✅ shipped fd1c9fbc7 (2026-12-08). runed renames a group's `SOUL.md` to `PERSONA.md` on every prompt render
    (`runed/render.go:182-189`). Cut: read `PERSONA.md` only. 7 lines. A live
    folder that still holds only `SOUL.md` loses its persona.
 3. The turn result's `error` attribute (`store/turns/turn_results.go:39-42`, written
@@ -177,13 +177,13 @@ operator setting, so none was built. Line counts are production lines.
    one resolve (`routd/deliver.go`, 277 lines). Cut: the seam answers the
    channel for a JID, and callers call the channel. About 180 lines; 78 routd
    test files use a `Deliverer` fake.
-3. runed serves `GET /v1/spawn_sessions` (`runed/server.go:58`,
+3. ✅ shipped 4e266f0b3 (2026-12-08). runed serves `GET /v1/spawn_sessions` (`runed/server.go:58`,
    `handleSessions`, `runedv1.SessionRow`, `runedv1.SessionsResponse` at
    `runed/api/v1/types.go:164-178`). No code in the repository calls it; routd
    uses only `/v1/spawn_sessions/recent` (`runed/api/v1/client.go:187`). Cut:
    drop the plain path. About 45 lines. REST surface change
    (`runed/README.md:61` documents it).
-4. runed reads seven host settings that no template, compose fragment or
+4. ✅ shipped db1fd9de9 (2026-12-08). runed reads seven host settings that no template, compose fragment or
    Makefile in the repository sets: `RUNED_QEMU`, `RUNED_VIRTIOFSD`,
    `RUNED_EGRESS_BIN`, `RUNED_FIREWALL_BIN`, `RUNED_IP_BIN`,
    `RUNED_BOOT_TIMEOUT`, `RUNED_REAP_GRACE` (`runed/qemuhost.go:111-126`,
