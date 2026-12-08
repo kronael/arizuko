@@ -45,10 +45,10 @@ The file of each entity states its own coordinate and what that choice costs.
 - `spawns` takes one partition and the run id as sort key. Six operations address a spawn by run id with no folder in hand, and three of them are guarded transitions.
 - `session_log` takes the folder and a time key, because every read asks for the n newest rows of one folder and nothing sweeps the table.
 
-| Entity        | Coordinate                                                          | Attributes                                                                                             |
-| ------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `spawns`      | one constant partition, then the run id                             | folder, topic, container name, `session_id`, kind, state, outcome, created, started and ended instants |
-| `session_log` | the folder, then the start instant at `core.TS` width plus a suffix | `session_id`, ended instant, result, error, message count                                              |
+| Entity        | Coordinate                                                          | Attributes                                                                             |
+| ------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `spawns`      | one constant partition, then the run id                             | folder, topic, `session_id`, kind, state, outcome, created, started and ended instants |
+| `session_log` | the folder, then the start instant at `core.TS` width plus a suffix | `session_id`, ended instant, result, error, message count                              |
 
 ## Endpoints
 
@@ -214,7 +214,7 @@ routd sends the effective egress allowlist and the group's mounts with each run.
 
 `renderTurn` (`render.go`) is the one renderer. A wire request goes in and one `Turn` comes out: the mount table, the process environment, the stdin frame and the egress allowlist. The substrate delivers those bytes and names, and it reads no grant, persona or session id. A new per-turn fact therefore changes the renderer and never the port.
 
-The port is `Runtime` (`runtime.go`), and it has two methods: `Run` and `Kill`. The own state of the substrate hangs off `Turn.Handle`: the CID, the tap and the pids. So `Kill(handle)` finds all of it.
+The port is `Runtime` (`runtime.go`), and it has two methods: `Run` and `Kill`. The run id is `Turn.Handle`. The own state of the substrate hangs off that handle: the CID, the tap and the pids. So `Kill(handle)` finds all of it.
 
 The renderer also writes the per-turn files that the mounts point at:
 

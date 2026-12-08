@@ -54,7 +54,7 @@ func TestCanceledCallerClosesRunAndSession(t *testing.T) {
 		cancel()
 		return RunResult{Outcome: runedv1.OutcomeError, Error: "caller canceled"}
 	}}, ManagerConfig{Cfg: cfg, Folders: folders})
-	manager.spawn(ctx, runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}}, "run", "session", "handle", runstore.KindAgent)
+	manager.spawn(ctx, runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}}, "run", "session", runstore.KindAgent)
 	if store.cleanupDeadlines != 2 {
 		t.Errorf("bounded cleanup writes = %d, want 2", store.cleanupDeadlines)
 	}
@@ -71,7 +71,7 @@ func TestCanceledCallerBeforeStartReleasesClaim(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	manager := NewManager(OpenOver(store), FakeRuntime{}, ManagerConfig{})
-	out := manager.spawn(ctx, runedv1.RunRequest{Folder: "demo", Isolated: true}, "run", "session", "handle", KindHold)
+	out := manager.spawn(ctx, runedv1.RunRequest{Folder: "demo", Isolated: true}, "run", "session", KindHold)
 	if !out.Busy || store.spawn["state"] == "queued" || store.cleanupDeadlines != 1 {
 		t.Fatalf("out=%+v spawn=%v deadlines=%d", out, store.spawn, store.cleanupDeadlines)
 	}

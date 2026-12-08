@@ -54,19 +54,19 @@ func init() { objstore.OrderedAttr(Spawns, attrCreatedAt, tsWidth) }
 // Spawn is one container spawn. Kind selects the Manager.Run post-claim
 // executor (runed/README.md).
 type Spawn struct {
-	RunID         string
-	Folder        string
-	Topic         string
-	TurnID        string
-	ContainerName string
-	SessionID     string
-	Kind          string
-	State         string
-	Outcome       string
-	ExitCode      int
-	CreatedAt     string
-	StartedAt     string
-	EndedAt       string
+	RunID        string
+	Folder       string
+	Topic        string
+	TurnID       string
+	LegacyHandle string
+	SessionID    string
+	Kind         string
+	State        string
+	Outcome      string
+	ExitCode     int
+	CreatedAt    string
+	StartedAt    string
+	EndedAt      string
 }
 
 // spawnKey is the coordinate of one spawn.
@@ -101,7 +101,6 @@ func (s *Store) CreateSpawn(ctx context.Context, sp Spawn) error {
 	}
 	attrs := map[string]string{
 		attrFolder:    sp.Folder,
-		attrContainer: sp.ContainerName,
 		attrKind:      kind,
 		attrState:     sp.State,
 		attrCreatedAt: core.NowTS(),
@@ -337,18 +336,18 @@ func spawnFrom(it objstore.Item) Spawn {
 	a := it.Attrs
 	exit, _ := strconv.Atoi(a[attrExitCode])
 	return Spawn{
-		RunID:         it.Key.Sort,
-		Folder:        a[attrFolder],
-		Topic:         a[attrTopic],
-		TurnID:        a[attrTurnID],
-		ContainerName: a[attrContainer],
-		SessionID:     a[attrSessionID],
-		Kind:          a[attrKind],
-		State:         a[attrState],
-		Outcome:       a[attrOutcome],
-		ExitCode:      exit,
-		CreatedAt:     a[attrCreatedAt],
-		StartedAt:     a[attrStartedAt],
-		EndedAt:       a[attrEndedAt],
+		RunID:        it.Key.Sort,
+		Folder:       a[attrFolder],
+		Topic:        a[attrTopic],
+		TurnID:       a[attrTurnID],
+		LegacyHandle: a[attrContainer],
+		SessionID:    a[attrSessionID],
+		Kind:         a[attrKind],
+		State:        a[attrState],
+		Outcome:      a[attrOutcome],
+		ExitCode:     exit,
+		CreatedAt:    a[attrCreatedAt],
+		StartedAt:    a[attrStartedAt],
+		EndedAt:      a[attrEndedAt],
 	}
 }

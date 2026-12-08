@@ -54,7 +54,7 @@ func TestSpawnAbortsWhenKilledBeforeStart(t *testing.T) {
 		t.Fatalf("folder still holds %q after kill; the race this guards is unreachable", live)
 	}
 
-	out := mgr.spawn(context.Background(), req, c.runID, c.sessionID, c.containerName, runstore.KindAgent)
+	out := mgr.spawn(context.Background(), req, c.runID, c.sessionID, runstore.KindAgent)
 
 	if n := launches.Load(); n != 0 {
 		t.Errorf("executor ran %d time(s) for a killed run on a free folder — exclusivity violated", n)
@@ -120,7 +120,7 @@ func TestKilledClaimDoesNotDoubleSpawnFolder(t *testing.T) {
 	// deadlocking on the barrier — it is still counted, on entry.
 	aborted := make(chan runedv1.RunOutcome, 1)
 	wg.Go(func() {
-		aborted <- mgr.spawn(context.Background(), req, c.runID, c.sessionID, c.containerName, runstore.KindAgent)
+		aborted <- mgr.spawn(context.Background(), req, c.runID, c.sessionID, runstore.KindAgent)
 	})
 	close(release)
 	wg.Wait()
@@ -142,7 +142,7 @@ func TestKilledClaimDoesNotDoubleSpawnFolder(t *testing.T) {
 func TestStartSpawnReportsWhetherItFired(t *testing.T) {
 	db := openTestDB(t)
 
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "demo", ContainerName: "c1", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "demo", State: "queued"})
 	started, err := db.StartSpawn(t.Context(), "r1")
 	if err != nil || !started {
 		t.Fatalf("StartSpawn on queued = (%v, %v) want (true, nil)", started, err)
@@ -152,7 +152,7 @@ func TestStartSpawnReportsWhetherItFired(t *testing.T) {
 		t.Errorf("StartSpawn on running = (%v, %v) want (false, nil)", started, err)
 	}
 
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r2", Folder: "demo2", ContainerName: "c2", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r2", Folder: "demo2", State: "queued"})
 	if err := db.KillSpawn(t.Context(), "r2"); err != nil {
 		t.Fatalf("kill spawn: %v", err)
 	}

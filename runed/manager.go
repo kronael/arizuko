@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
@@ -89,7 +88,7 @@ func (m *Manager) Run(ctx context.Context, req runedv1.RunRequest) (runedv1.RunO
 	if err != nil || !ok {
 		return out, err
 	}
-	return m.spawn(ctx, req, claim.runID, claim.sessionID, claim.containerName, kind), nil
+	return m.spawn(ctx, req, claim.runID, claim.sessionID, kind), nil
 }
 
 // Hold claims a folder's run slot for an EXTERNAL caller and returns the
@@ -111,15 +110,14 @@ func (m *Manager) Hold(ctx context.Context, folder types.Folder, reason string) 
 	// Detach from the HTTP request ctx, which dies the moment this response is
 	// written, while keeping its values so the run stays on the caller's
 	// trace. spawn() re-wraps with the RunTTL deadline.
-	go m.spawn(context.WithoutCancel(ctx), req, claim.runID, claim.sessionID, claim.containerName, KindHold)
+	go m.spawn(context.WithoutCancel(ctx), req, claim.runID, claim.sessionID, KindHold)
 	return runedv1.HoldOutcome{RunID: claim.runID}, nil
 }
 
 // claim identifies a won run slot: what the post-claim step needs to execute.
 type claim struct {
-	runID         string
-	sessionID     string
-	containerName string
+	runID     string
+	sessionID string
 }
 
 // admit is the atomic claim-or-reject critical section, the ONE place a
@@ -159,21 +157,12 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 
 	// Idle folder, under cap: claim the slot by creating the spawn row NOW
 	// (while holding the lock) so concurrent callers see it immediately.
-	instance := ""
-	if m.cfg != nil {
-		instance = m.cfg.Name
-	}
-	c = claim{
-		runID:     "run_" + randHex(8),
-		sessionID: req.SessionID,
-		containerName: fmt.Sprintf("arizuko-%s-%s-%d-%s",
-			instance, container.SanitizeFolder(folder), time.Now().UnixMilli(), randHex(4)),
-	}
+	c = claim{runID: "run_" + randHex(8), sessionID: req.SessionID}
 	if c.sessionID == "" {
 		c.sessionID = core.NewSessionID()
 	}
 	if err := m.db.CreateSpawn(ctx, runstore.Spawn{
-		RunID: c.runID, Folder: folder, Topic: req.Topic, TurnID: req.TurnID, ContainerName: c.containerName,
+		RunID: c.runID, Folder: folder, Topic: req.Topic, TurnID: req.TurnID,
 		SessionID: c.sessionID, Kind: kind, State: "queued",
 	}); err != nil {
 		m.mu.Unlock()
@@ -185,7 +174,7 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 
 // spawn runs the full execution-session envelope for one fresh spawn. The
 // spawn row is already created (under the Run lock) to claim the slot.
-func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sessionID, containerName, kind string) runedv1.RunOutcome {
+func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sessionID, kind string) runedv1.RunOutcome {
 	folder := string(req.Folder)
 	// Run and Hold admit only a kind executor knows.
 	exec, _ := m.executor(kind)
@@ -234,7 +223,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	// The session id the renderer must resume is the claim's, not the
 	// request's: admit mints one for a fresh turn.
 	req.SessionID = sessionID
-	res := m.execute(runCtx, exec, req, kind, runID, containerName, ttl)
+	res := m.execute(runCtx, exec, req, kind, runID, ttl)
 
 	state := "exited"
 	failed := res.Outcome == runedv1.OutcomeError
@@ -267,9 +256,9 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 // handle and the folder, which is all its executor reads.
 func (m *Manager) execute(
 	ctx context.Context, exec Runtime, req runedv1.RunRequest,
-	kind, runID, handle string, ttl time.Duration,
+	kind, runID string, ttl time.Duration,
 ) RunResult {
-	turn := Turn{Handle: handle, Folder: string(req.Folder)}
+	turn := Turn{Handle: runID, Folder: string(req.Folder)}
 	if kind == runstore.KindAgent {
 		if m.cfg == nil || m.folders == nil {
 			// Loud and terminal: with no renderer there is no envelope, and a
@@ -296,7 +285,7 @@ func (m *Manager) execute(
 			defer endCodexStage(m.cfg, ipcDir)
 		}
 		var err error
-		turn, err = renderTurn(m.cfg, m.folders, req, handle, ttl)
+		turn, err = renderTurn(m.cfg, m.folders, req, runID, ttl)
 		if err != nil {
 			return runFailure(ctx, fmt.Errorf("render turn: %w", err))
 		}
@@ -318,7 +307,11 @@ func (m *Manager) Kill(ctx context.Context, runID string) error {
 		if err != nil {
 			return err
 		}
-		if err := exec.Kill(sp.ContainerName); err != nil {
+		handle := runID
+		if sp.LegacyHandle != "" {
+			handle = sp.LegacyHandle
+		}
+		if err := exec.Kill(handle); err != nil {
 			return err
 		}
 		// KillSpawn re-checks liveness on the write — a run that completed

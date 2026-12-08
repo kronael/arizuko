@@ -175,10 +175,10 @@ func TestActiveSpawnsPersistAcrossRestart(t *testing.T) {
 	db, _ := newMgr(t, FakeRuntime{}, 5)
 
 	// Simulate two active spawns left by a crashed manager.
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "a", ContainerName: "c1", State: "running"})
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r2", Folder: "b", ContainerName: "c2", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "a", State: "running"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r2", Folder: "b", State: "queued"})
 	// One terminated spawn (should not count).
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r3", Folder: "c", ContainerName: "c3", State: "exited"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r3", Folder: "c", State: "exited"})
 
 	// New manager reads state from DB.
 	cfg, folders := renderWiring(t)

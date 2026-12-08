@@ -56,7 +56,7 @@ func TestOrderedWidthIsCoreTSsOwnWidth(t *testing.T) {
 func TestTheRunSlotIsTakenOnce(t *testing.T) {
 	st := newStore(t)
 	if err := st.CreateSpawn(t.Context(), runstore.Spawn{
-		RunID: "run_1", Folder: "acme", ContainerName: "c1", SessionID: "sess", State: "queued",
+		RunID: "run_1", Folder: "acme", SessionID: "sess", State: "queued",
 	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestTheRunSlotIsTakenOnce(t *testing.T) {
 // row, so a colliding id is loud rather than a folder silently losing its run.
 func TestASecondClaimOnOneRunIDIsRefused(t *testing.T) {
 	st := newStore(t)
-	sp := runstore.Spawn{RunID: "run_1", Folder: "acme", ContainerName: "c1", State: "queued"}
+	sp := runstore.Spawn{RunID: "run_1", Folder: "acme", State: "queued"}
 	if err := st.CreateSpawn(t.Context(), sp); err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestASecondClaimOnOneRunIDIsRefused(t *testing.T) {
 func TestAKillDoesNotRelabelARunThatFinishedFirst(t *testing.T) {
 	st := newStore(t)
 	ctx := t.Context()
-	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "done", Folder: "a", ContainerName: "c", State: "queued"})
+	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "done", Folder: "a", State: "queued"})
 	if _, err := st.StartSpawn(ctx, "done"); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestAKillDoesNotRelabelARunThatFinishedFirst(t *testing.T) {
 
 	// A live one IS killed, and the kill leaves no outcome behind: it is
 	// operator intent, not a run failure, so nothing must read it as one.
-	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "live", Folder: "b", ContainerName: "c", State: "queued"})
+	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "live", Folder: "b", State: "queued"})
 	if _, err := st.StartSpawn(ctx, "live"); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestAKillDoesNotRelabelARunThatFinishedFirst(t *testing.T) {
 func TestATeardownDoesNotOverwriteAKill(t *testing.T) {
 	st := newStore(t)
 	ctx := t.Context()
-	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "r", Folder: "a", ContainerName: "c", State: "queued"})
+	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "r", Folder: "a", State: "queued"})
 	if _, err := st.StartSpawn(ctx, "r"); err != nil {
 		t.Fatal(err)
 	}
@@ -159,12 +159,12 @@ func TestLivenessIsTheQueuedAndRunningRuns(t *testing.T) {
 	st := newStore(t)
 	ctx := t.Context()
 	for _, sp := range []runstore.Spawn{
-		{RunID: "q", Folder: "a", ContainerName: "c", State: "queued"},
-		{RunID: "r", Folder: "b", ContainerName: "c", State: "running"},
-		{RunID: "e", Folder: "c", ContainerName: "c", State: "exited"},
-		{RunID: "x", Folder: "d", ContainerName: "c", State: "error"},
-		{RunID: "k", Folder: "e", ContainerName: "c", State: "killed"},
-		{RunID: "h", Folder: "f", ContainerName: "c", State: "running", Kind: "hold"},
+		{RunID: "q", Folder: "a", State: "queued"},
+		{RunID: "r", Folder: "b", State: "running"},
+		{RunID: "e", Folder: "c", State: "exited"},
+		{RunID: "x", Folder: "d", State: "error"},
+		{RunID: "k", Folder: "e", State: "killed"},
+		{RunID: "h", Folder: "f", State: "running", Kind: "hold"},
 	} {
 		if err := st.CreateSpawn(ctx, sp); err != nil {
 			t.Fatal(err)
@@ -195,7 +195,7 @@ func TestLivenessIsTheQueuedAndRunningRuns(t *testing.T) {
 func TestALiveChildDoesNotHoldItsParentsSlot(t *testing.T) {
 	st := newStore(t)
 	if err := st.CreateSpawn(t.Context(), runstore.Spawn{
-		RunID: "r", Folder: "acme/eng", ContainerName: "c", State: "running",
+		RunID: "r", Folder: "acme/eng", State: "running",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -216,10 +216,10 @@ func TestRecentSpawnsIsNewestFirstInsideTheSubtree(t *testing.T) {
 	st := newStore(t)
 	ctx := t.Context()
 	for _, sp := range []runstore.Spawn{
-		{RunID: "r1", Folder: "acme", ContainerName: "c", State: "exited"},
-		{RunID: "r2", Folder: "acme/eng", ContainerName: "c", State: "running"},
-		{RunID: "r3", Folder: "a_me", ContainerName: "c", State: "exited"},
-		{RunID: "r4", Folder: "Acme", ContainerName: "c", State: "exited"},
+		{RunID: "r1", Folder: "acme", State: "exited"},
+		{RunID: "r2", Folder: "acme/eng", State: "running"},
+		{RunID: "r3", Folder: "a_me", State: "exited"},
+		{RunID: "r4", Folder: "Acme", State: "exited"},
 	} {
 		if err := st.CreateSpawn(ctx, sp); err != nil {
 			t.Fatal(err)
@@ -255,9 +255,9 @@ func ids(rows []runstore.Spawn) []string {
 func TestExpireOrphansEndsOnlyTheLiveOnes(t *testing.T) {
 	st := newStore(t)
 	ctx := t.Context()
-	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "q", Folder: "a", ContainerName: "c", State: "queued"})
-	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "r", Folder: "b", ContainerName: "c", State: "running"})
-	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "e", Folder: "c", ContainerName: "c", State: "exited"})
+	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "q", Folder: "a", State: "queued"})
+	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "r", Folder: "b", State: "running"})
+	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "e", Folder: "c", State: "exited"})
 
 	n, err := st.ExpireOrphans(ctx)
 	if err != nil || n != 2 {
@@ -410,7 +410,7 @@ func TestTheImportCarriesTheSequenceOrder(t *testing.T) {
 func TestTheImportRewritesTimestampsToOneWidth(t *testing.T) {
 	st := newStore(t)
 	snap := runstore.Snapshot{Spawns: []runstore.SpawnRow{{
-		RunID: "run_1", Folder: "acme", ContainerName: "c", State: "exited",
+		RunID: "run_1", Folder: "acme", State: "exited",
 		CreatedAt: "2026-09-07T03:11:21Z", StartedAt: "2026-09-07T03:11:22Z",
 		EndedAt: "2026-09-07T03:11:30Z",
 	}}}
@@ -440,7 +440,7 @@ func TestReadSpawnWithLegacySessionLink(t *testing.T) {
 	st := newStore(t)
 	snap := runstore.Snapshot{
 		Sessions: []runstore.SessionRow{{ID: 42, GroupFolder: "acme", SessionID: "s", StartedAt: "2026-09-05T20:19:00Z"}},
-		Spawns:   []runstore.SpawnRow{{RunID: "run_1", Folder: "acme", ContainerName: "c", State: "exited", SessionLogID: 42, CreatedAt: "2026-09-05T20:19:00Z"}},
+		Spawns:   []runstore.SpawnRow{{RunID: "run_1", Folder: "acme", State: "exited", SessionLogID: 42, CreatedAt: "2026-09-05T20:19:00Z"}},
 	}
 	if _, err := st.Import(t.Context(), snap); err != nil {
 		t.Fatal(err)

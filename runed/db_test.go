@@ -26,7 +26,7 @@ func TestDBSpawnLifecycle(t *testing.T) {
 		t.Fatalf("record session: %v", err)
 	}
 	if err := db.CreateSpawn(t.Context(), runstore.Spawn{
-		RunID: "run_1", Folder: "demo", ContainerName: "c1",
+		RunID: "run_1", Folder: "demo",
 		SessionID: "sess0", State: "queued",
 	}); err != nil {
 		t.Fatalf("create spawn: %v", err)
@@ -62,7 +62,7 @@ func TestKillSpawnDoesNotOverwriteTerminal(t *testing.T) {
 	db := openTestDB(t)
 
 	// run that completed normally before the kill lands.
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "done", Folder: "demo", ContainerName: "c1", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "done", Folder: "demo", State: "queued"})
 	_, _ = db.StartSpawn(t.Context(), "done")
 	if err := db.EndSpawn(t.Context(), "done", "exited", "ok"); err != nil {
 		t.Fatalf("end spawn: %v", err)
@@ -75,7 +75,7 @@ func TestKillSpawnDoesNotOverwriteTerminal(t *testing.T) {
 	}
 
 	// a still-running run IS killed.
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "live", Folder: "demo2", ContainerName: "c2", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "live", Folder: "demo2", State: "queued"})
 	_, _ = db.StartSpawn(t.Context(), "live")
 	if err := db.KillSpawn(t.Context(), "live"); err != nil {
 		t.Fatalf("kill spawn: %v", err)
@@ -88,9 +88,9 @@ func TestKillSpawnDoesNotOverwriteTerminal(t *testing.T) {
 // TestExpireOrphans marks running/queued spawns as exited on startup.
 func TestExpireOrphans(t *testing.T) {
 	db := openTestDB(t)
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_orphan1", Folder: "demo", ContainerName: "c1", State: "running"})
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_orphan2", Folder: "demo", ContainerName: "c2", State: "queued"})
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_done", Folder: "demo", ContainerName: "c3", State: "exited"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_orphan1", Folder: "demo", State: "running"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_orphan2", Folder: "demo", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_done", Folder: "demo", State: "exited"})
 
 	n, err := db.ExpireOrphans(t.Context())
 	if err != nil {
@@ -116,7 +116,7 @@ func TestExpireOrphans(t *testing.T) {
 // waiting seven days for it.
 func TestSweepExpired(t *testing.T) {
 	db := openTestDB(t)
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_old", Folder: "demo", ContainerName: "c", State: "exited"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_old", Folder: "demo", State: "exited"})
 	// A cutoff in the future puts the just-created row (created_at = now)
 	// strictly before it, so the sweep takes it.
 	n, err := db.DropSpawnsBefore(t.Context(), time.Now().Add(time.Hour))
@@ -133,7 +133,7 @@ func TestSweepExpired(t *testing.T) {
 	// A cutoff in the past leaves it: the sweep bounds the partition, it does
 	// not empty it, and a comparison running the wrong way would pass the check
 	// above and fail here.
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_new", Folder: "demo", ContainerName: "c", State: "exited"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_new", Folder: "demo", State: "exited"})
 	if n, err := db.DropSpawnsBefore(t.Context(), time.Now().Add(-time.Hour)); err != nil || n != 0 {
 		t.Fatalf("sweep before the window = (%d, %v) want (0, nil)", n, err)
 	}

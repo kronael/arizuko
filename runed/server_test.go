@@ -65,7 +65,7 @@ func req(t *testing.T, h http.Handler, method, path string) *httptest.ResponseRe
 func TestKillRequiresScope(t *testing.T) {
 	rec := &killRecorder{}
 	db, srv := serverWith(t, rec, fakeVerifier{scope: []string{"sessions:read"}}) // wrong scope
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_k", Folder: "demo", ContainerName: "c", State: "running"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_k", Folder: "demo", State: "running"})
 	h := srv.Handler()
 
 	if got := req(t, h, "DELETE", "/v1/runs/run_k"); got.Code != 403 {
@@ -81,7 +81,7 @@ func TestKillRequiresScope(t *testing.T) {
 func TestKillStopsContainer(t *testing.T) {
 	rec := &killRecorder{}
 	db, srv := serverWith(t, rec, fakeVerifier{scope: []string{"runs:kill"}, folder: "demo"})
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_k", Folder: "demo", ContainerName: "c1", State: "running"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_k", Folder: "demo", State: "running"})
 	h := srv.Handler()
 
 	if got := req(t, h, "DELETE", "/v1/runs/run_k"); got.Code != 200 {

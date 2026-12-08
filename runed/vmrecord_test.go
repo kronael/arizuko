@@ -701,3 +701,19 @@ func TestReapRetainsDependenciesWhenQemuSurvives(t *testing.T) {
 		t.Fatalf("removed dependencies: %v", p.sent)
 	}
 }
+
+func TestSweepReapsLegacyNamedRecord(t *testing.T) {
+	rec, procs := fullRecord(t)
+	rec.Tap = ""
+	if err := rec.save(); err != nil {
+		t.Fatal(err)
+	}
+	q := &qemuRuntime{paths: qemuPaths{VMRoot: filepath.Dir(rec.TurnDir)}, procs: procs}
+	q.sweep()
+	if _, err := os.Stat(filepath.Join(rec.TurnDir, vmRecordName)); !os.IsNotExist(err) {
+		t.Fatalf("record remains: %v", err)
+	}
+	if procs.alive(rec.QemuPid) {
+		t.Fatal("QEMU remains alive")
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/runed/runstore"
@@ -261,7 +262,7 @@ func (ctxWatchingRuntime) Kill(string) error { return nil }
 
 func TestKillDoesNotRelabelCompletedRun(t *testing.T) {
 	db, mgr := newMgr(t, FakeRuntime{}, 5)
-	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r", Folder: "demo", ContainerName: "c", State: "queued"})
+	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r", Folder: "demo", State: "queued"})
 	_, _ = db.StartSpawn(t.Context(), "r")
 	if err := db.EndSpawn(t.Context(), "r", "exited", "ok"); err != nil {
 		t.Fatalf("end spawn: %v", err)
@@ -379,5 +380,48 @@ func TestRunFailureClassification(t *testing.T) {
 	cancel()
 	if result := runFailure(ctx, syscall.ECONNRESET); !result.Terminal {
 		t.Fatalf("canceled result = %+v", result)
+	}
+}
+
+type captureKillRuntime struct{ handle string }
+
+func (r *captureKillRuntime) Run(context.Context, Turn) RunResult { return RunResult{} }
+func (r *captureKillRuntime) Kill(handle string) error            { r.handle = handle; return nil }
+
+func TestKillUsesRunIDAndLegacyHandle(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		t.Run(fmt.Sprint(legacy), func(t *testing.T) {
+			rt := &captureKillRuntime{}
+			db, mgr := newMgr(t, rt, 5)
+			if err := db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "run_x", Folder: "demo", State: "queued"}); err != nil {
+				t.Fatal(err)
+			}
+			want := "run_x"
+			if legacy {
+				want = "arizuko-old-demo-123-abcd"
+				ok, err := db.obj.GuardedBatch(t.Context(), nil, []objstore.Write{{Op: objstore.Update, Entity: runstore.Spawns, Key: objstore.Key{Partition: "spawn", Sort: "run_x"}, Attrs: map[string]string{"container_name": want}}})
+				if err != nil || !ok {
+					t.Fatalf("legacy row: %v %v", ok, err)
+				}
+			}
+			if err := mgr.Kill(t.Context(), "run_x"); err != nil {
+				t.Fatal(err)
+			}
+			if rt.handle != want {
+				t.Fatalf("kill handle=%q want %q", rt.handle, want)
+			}
+		})
+	}
+}
+
+func TestRunUsesRunIDAsHandle(t *testing.T) {
+	var handle string
+	_, mgr := newMgr(t, FakeRuntime{Fn: func(_ context.Context, turn Turn) RunResult {
+		handle = turn.Handle
+		return RunResult{Outcome: runedv1.OutcomeOK}
+	}}, 5)
+	out, err := mgr.Run(t.Context(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "m"})
+	if err != nil || handle == "" || handle != out.RunID {
+		t.Fatalf("handle=%q run=%q err=%v", handle, out.RunID, err)
 	}
 }

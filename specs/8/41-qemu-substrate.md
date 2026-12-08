@@ -171,7 +171,7 @@ routd's format, not the port's.
   The manager selects the executor for runs and holds. No runtime reads them.
 - `RunTTL` → `ctx`; the renderer writes `ARIZUKO_QUERY_TIMEOUT_MS` into
   `Env` from the deadline.
-- `ContainerName` → `Handle`. `Mounts` → `Mounts`, through
+- `Handle` is the run id. `Mounts` → `Mounts`, through
   `mountsec`.
 - `MessageBatch`, `SessionID`, `TurnID`, `Secrets` → `Stdin`. `Topic` and
   `TriggerSender` annotate the prompt.
