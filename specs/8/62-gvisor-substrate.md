@@ -31,8 +31,9 @@ The [QEMU spec](41-qemu-substrate.md) §"The seam" owns the port. Both
 production types implement the same `Run(ctx, Turn) RunResult` and
 `Kill(handle) error` (`runed/runtime.go:31-56`). No method, field or wire
 change needs approval. `renderTurn` still renders the whole envelope once.
-The manager, hold executor, agent protocol, routd authorization and store
-schema stay unchanged. The selector is static instance infrastructure.
+The manager coordinates cancellation across rendering and launch. The hold
+executor, agent protocol, routd authorization and store schema stay unchanged.
+The selector is static instance infrastructure.
 Execution and MCP are hot-tier. There is no new managed resource,
 dashboard control, API, grant or credential tier.
 
@@ -50,7 +51,7 @@ dashboard control, API, grant or credential tier.
     ]
   never: Construct runtimes or carry policy.
 - path: runed/substrate.go (new)
-  job: Construct the selected runtime and reject foreign live state.
+  job: Construct the selected runtime only after reconciling runtime state.
   names: ['NewRuntime(cfg, folders) (Runtime, substrate.Profile, error)']
   never: Select per turn or start two runtimes.
 - path: runed/runtime.go (changed)
@@ -73,6 +74,10 @@ dashboard control, API, grant or credential tier.
   job: Drive the OCI sandbox lifecycle.
   names: ['Run(ctx, Turn) RunResult', 'Kill(handle string) error']
   never: Render policy or use the Docker API.
+- path: runed/manager.go (changed)
+  job: Bind cancellation to the admitted handle before rendering.
+  names: ['Manager.Run', 'Manager.Kill']
+  never: Interpret substrate state.
 - path: runed/gvisorbundle.go (new)
   job: Map staged artifacts into a private OCI bundle.
   names: ['config.json']
@@ -81,6 +86,10 @@ dashboard control, API, grant or credential tier.
   job: Own safe staging for both transports.
   names: ['Turn.Mounts']
   never: Derive guest mounts from directory contents.
+- path: runed/vmrecord.go (changed)
+  job: Distinguish missing, unreadable and corrupt QEMU state.
+  names: ['RUNED_VM_DIR']
+  never: Report unverified state as empty.
 - path: runed/gvisormcp.go (new)
   job: Bind the donated FD to one host socket.
   names: ['GVisorBridgeMain']
@@ -103,9 +112,13 @@ dashboard control, API, grant or credential tier.
   names: ['RUNED_TAP_SUBNET', 'RUNED_PROXY_PORT']
   never: Route to another interface.
 - path: runed/vmnet.go (changed)
-  job: Supply the common per-link filter and proxy launch policy.
+  job: Supply the common filter and wait for the proxy that owns the listener.
   names: ['Turn.Egress']
   never: Derive grants or use host-mode networking.
+- path: egress/cmd/egress/main.go (changed)
+  job: Confirm readiness on the inherited turn channel after starting the listener.
+  names: ['egress']
+  never: Change the proxy policy or its public health check.
 - path: runed/qemu.go (changed)
   job: Use the common link policy and turn log.
   names: ['NewQemuRuntime']
@@ -115,7 +128,7 @@ dashboard control, API, grant or credential tier.
   names: ['Turn.Handle', 'RUNED_VM_DIR']
   never: Signal a PID without proving ownership.
 - path: runed/gvisorcgroup.go (new)
-  job: Enforce and sample the sandbox resource budget.
+  job: Delegate controllers and verify runsc's placement and resource limits.
   names: ['RUNED_GUEST_MEM', 'MAX_CONCURRENT_AGENTS']
   never: Write outside runed's delegated subtree.
 - path: runed/turnlog.go (changed)
@@ -239,20 +252,19 @@ daemon user-namespace remapping, and cgroup v2. Compose gives only runed
 `cgroup: private` with `security_opt: [writable-cgroups=true]` in gVisor
 mode. Helm remains QEMU-only. [Docker Engine release notes][docker]
 
-The daemon image contains one release-pinned, checksum-verified `runsc`
-and its matching sidecars. It runs with `--platform=systrap` and no
-platform selector. Ptrace carries higher syscall interception costs. The
-gVisor KVM platform requires the device this mode exists to avoid.
+The daemon image contains checksum-verified `runsc release-20261012.0`
+and its matching sidecars. Startup rejects any other runsc version. Use
+`--platform=systrap` with no operator platform selector. Another release
+must pass qualification before use. [Pinned runsc source][runsc]
 [gVisor platform guidance][platform] [gVisor installation][install]
 
 Before HTTP readiness, gVisor checks the binary and required options,
-rootfs and its image environment, safe bind and ownership clamp, private
-namespaces, IPv6 seal and firewall, proxy executable, and delegated cgroup
-controllers. It verifies all configured link slots and the memory budget
-at the concurrency limit. A bounded disposable sandbox probes the actual
-service confinement, cgroup placement, mounted-file write ownership,
-bridge and proxy readiness. A missing capability, failed probe or incomplete
-reap is a startup error that names the failed requirement. QEMU retains its
+rootfs and image environment, private namespaces, IPv6 seal, firewall,
+proxy executable and delegated controllers. It verifies the link slots and
+memory budget at the concurrency limit. A bounded disposable sandbox probes the
+service confinement, cgroup placement, safe bind and ownership clamp,
+launcher and MCP bridge, and proxy readiness. A missing capability, failed
+probe or unresolved isolation resource blocks startup. QEMU retains its
 device, kernel, virtiofsd clamp, TUN and memory checks.
 
 ## The turn envelope has the same meaning on both substrates
@@ -271,39 +283,42 @@ Turn.Env / Stdin ──► OCI launcher / stdin (new) ────────�
 | `Stdin`                          | Pipe the exact bytes then EOF. Keep the payload out of the bundle, argv and raw runtime logs.                                                                                                                                 |
 | `Egress`                         | Start the same proxy with the rendered names, model-gateway allowance and wildcard/private-address policy. It never consults grants.                                                                                          |
 
-Use the existing host staging and cleanup boundary (`runed/vmtree.go:216-294`).
-Resolve sources below tenant-writable roots and all staging targets with
-`safefs.Pin` (no symlink in any component). Pin both ends before binding.
-Each OCI bind uses a separate root-owned staging slot, keyed by mount order.
-The host path to that slot never traverses an earlier writable bind. runsc
-mounts those in guest-path order. It may not follow a symlink to a nested
-destination or look up the original tenant path after pinning. Apply
-read-only at the host bind and OCI
-mount. No writable submount, special device, suid or shared propagation
-may cross a read-only family. Trusted operator roots keep their existing
-mount admission rules.
+Share the source pinning and cleanup boundary (`runed/vmtree.go:216-294`).
+Use `safefs.Pin` below tenant-writable roots and for staging targets. Each
+OCI source is a root-owned staging slot bound from pinned descriptors, with
+no lookup through an earlier writable bind. That pins the source only.
+Install mounts parent before child. Reject any symlink in a nested destination
+and keep the final attachment bound to the pinned destination through
+installation. A path check before runsc's own symlink resolution does not
+qualify. If the pinned mount no longer serves the rendered path, fail
+preparation. [Runsc mount setup][runsc-mount]
+
+Stage gVisor mounts as non-recursive, private binds so only rendered mounts
+cross the boundary. Set `ro,nodev,nosuid` on read-only host binds and their
+OCI mounts. A recursive bind with a top-only read-only remount cannot
+enforce that rule. A separately rendered writable mount keeps its own
+mode, including `/home/node/.codex/auth.json` (`runed/mounts.go:162-176`).
+Pi uses the exact file mount and the `ro` flags in guest mountinfo
+(`ant/src/pi.ts:235-252`). Trusted roots keep their mount admission rules.
 
 Use the same unpacked release rootfs as a host-read-only lower layer.
 `--overlay2=root:memory,size=64m` covers the root, not persistent mounts.
 Set `--directfs=false` so the Gofer, not the Sentry, serves writable binds.
-`/tmp` is fresh disk-backed scratch, `/run` is 64 MiB, `/run/ipc` 16 MiB,
-`/dev/shm` 128 MiB, and the root's temporary writable layer 64 MiB. The
-OCI process runs as agent UID/GID 1000 with no capabilities, no extra
-groups, and no privilege gain. Persistent writes must use the existing
-unprivileged host identity (`container/runner.go:101-114)) and honor
-host per-file permissions. The Gofer must have no host-root identity
-or capabilities that bypass this clamp. A request to create or
-chown as host root or an unrelated owner must fail.
+`/tmp` is fresh disk-backed scratch with shared writable `mmap`.
+`/dev/shm` is 128 MiB and PTY allocation works. There is no separate
+`/run` tmpfs in the agent root. QEMU's 64 MiB `/run` belongs to the
+initramfs (`kernel/guest-init/main.go:321-326`, `kernel/guest-init/main.go:476-504`).
 
-The OCI user namespace is the proposed clamp. A single mapping for UID
-1000 will not start the rootful Gofer, which starts as namespace UID 0.
-Qualify a separate unprivileged mapping for the Gofer and a mapping from
-agent UID 1000 to the host file owner. Neither may map host UID 0 or permit
-Gofer-owned writes into the persistent share. Preflight must prove the
-effective credentials and write behavior for the pinned release. If they
-cannot be proven, stop at the qualification gate. Guest-only UID checks
-and a root Gofer are not substitutes.
-[Gofer launch][gofer] [gVisor filesystem][filesystem]
+The OCI process runs as UID/GID 1000 with no capabilities, extra groups
+or privilege gain. QEMU serves the writable share as host
+`RunUID():RunUID()` (`runed/qemu.go:709-723`). The gVisor file server
+must serve writable shares with that effective and filesystem UID/GID
+and no capability that bypasses host file permissions or assigns host
+root or foreign ownership. In a user namespace started by rootful runsc,
+stock Gofer starts as namespace UID/GID 0 with file capabilities. It creates
+a file before applying the requested owner. A map or final host stat alone
+does not establish the clamp. [Gofer launch][gofer] [Gofer capabilities][gofer-caps]
+[Gofer creation][gofer-create] [gVisor filesystem][filesystem]
 
 ## MCP has one socket and no routable endpoint
 
@@ -318,15 +333,19 @@ routd ◄── fixed turn socket ◄── host UID bridge (new)
 QEMU pins the vhost-assigned CID before its bridge will dial
 (`runed/vmctl.go:276-307`). With gVisor the binding is the other end of a
 private Unix stream socketpair given to exactly one sandbox with
-`runsc create --pass-fd`. Neither end listens on the host. A guest launcher
-serves the same in-sandbox Unix socket. It opens one bounded Yamux stream
+`runsc create --pass-fd`. Neither end listens on the host. Bind the daemon
+image's static `/usr/local/libexec/turn-init` into the guest at the same path,
+read-only. The rootfs comes from the separate agent image (`Makefile:307-327`).
+The launcher serves the socket on a private 16 MiB `/run/ipc` tmpfs owned
+by UID/GID 1000 with mode `0700`. It opens one bounded Yamux stream
 for each MCP connection over the donated FD. The host bridge dials
 only the socket fixed by the rendered IPC mount, and accepts no guest path,
 handle or principal. A stream offers no host FD passing.
 
 The bridge runs at the same host UID/GID as the QEMU bridge. routd still
-checks host `SO_PEERCRED` and selects the turn's folder and sender from its
-own bound context (`routd/mcp.go:764-802`, `ipc/ipc.go:651-663`).
+checks host `SO_PEERCRED`. The specific routd listener, not the shared
+bridge UID, selects the turn's authorization context and attested sender
+(`routd/mcp.go:764-802`, `ipc/ipc.go:390-405`).
 The dedicated FD binds the sandbox, not an individual guest process.
 Host Unix socket passthrough is off (`--host-uds=none`), so another
 turn's endpoint or a host daemon cannot be reached through a staged share.
@@ -348,11 +367,13 @@ policy (`runed/vmnet.go:82-104`, `runed/vmnet.go:234-291`).
 Before either peer comes up, seal IPv6 on both ends and disable it in the
 sandbox. Install the interface-scoped IPv4 default drop with an exception
 for the pinned source IP to the host proxy IP and TCP port, plus its
-replies. Drop forwarding unconditionally on this link. Verify the proxy is
-ready within the turn context before starting the agent. Its policy is
-unchanged even on `*`. Only the proxy resolves names using runed's network.
-Loopback remains private
-for agent tools. [gVisor networking][network]
+replies. Drop forwarding unconditionally on this link. The launched proxy must
+confirm over an inherited FD that it owns the listener and is ready to
+serve. Wait under the turn context and fail on child exit, bind failure or
+cancellation before agent start. An HTTP 200 from the endpoint does not
+identify the child (`container/egress.go:72-92`, `egress/proxy.go:151-165`).
+Only the proxy resolves names using runed's network. Loopback remains
+private for agent tools. [gVisor networking][network]
 
 ## One deadline and one cleanup path
 
@@ -362,52 +383,80 @@ record ─► binds + link + proxy + MCP ─► sandbox (new) ─► outcome + l
   └──────────── same reap ◄── exit, Kill, timeout, restart
 ```
 
-Use the manager's context deadline (`runed/manager.go:215-226`) for
-preparation and execution. There is no second run timer. Signal the agent
-process group on deadline so it can finish within the bounded stop grace,
-then forcibly remove all sandbox processes. The
-confirmed agent exit is authoritative, not the runsc launcher status.
-Exit 78 and deadline expiry remain terminal. Clean exit, retryable failures,
-cancellation and operator kill retain the same manager-visible behavior.
+Bind the manager's turn cancellation to the run handle at admission,
+before `StartSpawn` and rendering (`runed/manager.go:187-201`,
+`runed/manager.go:288-319`). `Kill` cancels that context even before a
+runtime record exists. Serialize runtime registration and start with
+`Kill(handle)` so a successful kill cannot be followed by an agent
+start. Keep the manager's killed outcome and the existing port.
 
-`RUNED_GUEST_MEM` keeps the MiB/`M`/`G` syntax. For gVisor it is the hard
-cgroup v2 memory budget per sandbox,
-including Sentry, Gofer, workload and charged tmpfs. Set swap limit to zero.
-Move runed into a daemon leaf before enabling the memory and process
-controllers at its private cgroup root. Create one turn leaf and set the
-limits before launching anything in it. runsc children must remain in that
-leaf. Refuse a host or service limit that cannot cover memory ×
-`MAX_CONCURRENT_AGENTS` and reserve for runed and the host-side helpers.
-Use `RUNED_GUEST_SMP` as a CPU quota in core units. The VM's guest-kernel
-OOM order and balloon reports are not available. Read cgroup peak before
-cleanup. Report it as cgroup memory, not as the QEMU guest peak or as PSS.
+Use the manager's deadline for preparation and execution. Signal the agent
+process group on deadline, then forcibly remove all sandbox processes after
+the bounded stop grace. Deadline expiry stays terminal even if the agent
+then exits zero. `turn-init` runs as PID 1 and propagates the status of the
+agent it reaps. Launcher failure without an agent status never returns
+success. Require a successful `runsc wait` and one JSON result with the
+expected OCI ID and an explicit integer `exitStatus` from 0 to 255.
+The wait command's own zero status is not the turn result. Missing or
+invalid results fail the turn. Agent exit 78 is terminal and ordinary
+nonzero exits retain the existing retry behavior.
+[Runsc wait][runsc-wait]
+
+Move runed into a daemon leaf, then delegate `cpu`, `memory` and `pids`
+under its private cgroup v2 root. Supply the turn path and resource limits
+in OCI `linux.cgroupsPath` and `linux.resources`. runsc alone creates and
+limits the sandbox leaf and places Sentry and Gofer in it. A pre-created
+leaf skips runsc's general limit setup on the pinned release. runed verifies
+effective placement and limits before agent start and reads `memory.peak`
+before teardown. [Runsc placement][runsc-placement] [Runsc limits][runsc-limits]
 [Linux cgroup v2][cgroup]
+
+`RUNED_GUEST_MEM` keeps the MiB/`M`/`G` syntax and caps Sentry, Gofer,
+workload and charged tmpfs together. Set OCI memory-plus-swap equal to the
+memory limit so `memory.swap.max` is zero. Refuse a host or effective
+service limit below memory × `MAX_CONCURRENT_AGENTS` plus the reserve
+for runed and its helpers. `RUNED_GUEST_SMP` sets a CPU quota in core units.
+Unlike QEMU's `-smp`, quota does not set the exact guest CPU count. On the
+pinned release a one-core quota exposes two CPUs when at least two are
+available. [Runsc CPU count][runsc-cpu]
+
+Measure whether a tool OOM leaves the harness alive to report the kill, as
+QEMU does (`specs/8/41-qemu-substrate.md:711-719`). Losing the turn blocks
+release unless the owner accepts that difference.
 
 Use the existing redacted group turn log, capped stderr and last-line
 failure reason. Discard agent stdout. Log a runsc diagnostic separately
 from agent stderr, and record timeout, duration, exit source, substrate and
 handle under the same spawn/exit audit and metrics. Report host PSS from
 live sandbox processes, sampled before teardown, and label absent samples
-unknown. QEMU retains its console and guest memory probes. Agent answers
+unknown. Label the cgroup peak separately from PSS and QEMU guest memory.
+QEMU retains its console and guest memory probes. Agent answers
 still cross MCP only.
 
-Persist the handle and all deterministic resource names in an atomic
-private record before acquiring any resource. Use an instance-private
-runsc state root. Stamp any process identities with PID and start time or
-reap through the owned cgroup. Never signal on a bare PID. Normal exit,
-start failure, cancellation, `Kill(handle)` and startup use the same
-idempotent teardown. Serialize start and kill for the handle. Revoke traffic
-first, stop the sandbox and helpers, verify the cgroup empty, then remove
-the OCI state, link/rules, staged binds and scratch. Keep the record if any
-resource remains. Startup reconciles OCI state and cgroups as well as the
-records, including death during create. It must not serve with an
-unreconciled turn. The manager still expires orphan rows separately.
+Persist the handle and deterministic resource names in an atomic private
+record before acquisition. Use an instance-private runsc state root.
+Launch the proxy, bridge and other host helpers in one recorded per-turn
+helper cgroup, separate from the runsc-owned leaf. Each belongs to it from
+process birth, before any PID can be saved. Never signal on a bare PID.
+Normal exit, start failure, cancellation, `Kill(handle)` and startup use
+one idempotent teardown. Revoke traffic, stop the sandbox and helpers,
+verify both cgroups empty, then remove the OCI state, link, rules and
+staged binds. Keep the record for live or unverifiable isolation resources.
+After proving those gone, release the record and slot. Preserve and report
+any files that cannot be safely removed. The manager still expires orphan
+rows separately.
 
 Changing the selection is a stopped-instance operation. Drain and stop
 runed, empty the selected backend's runtime state, change the key, regenerate
-and restart. A foreign-backend record is a startup refusal with instructions
-to reap under its own backend. No hot switch and no recovery via a second
-runtime in the same process.
+and restart. Before HTTP opens, check both backends' state, including
+existing QEMU records. A missing root or record differs from an unreadable
+root or an unreadable or corrupt record. The QEMU sweep's log alone does
+not prove cleanup (`runed/vmrecord.go:144-176`, `runed/qemu.go:847-859`).
+Reconcile the selected backend's records, cgroups and runtime state,
+including interrupted creation. Refuse readiness on live foreign state or
+unverifiable isolation resources and tell the operator which state to reap
+under its own backend. Proven inert files do not block readiness or occupy
+a slot. No hot switch or second runtime in the same process.
 
 ## Equivalent in operation does not mean equivalent in isolation
 
@@ -428,29 +477,71 @@ passthrough or QEMU guest-kernel diagnostics are available in this mode.
 ## Implementation plan and gates
 
 1. **Qualify the pinned runsc without KVM.** Use a disposable service with
-   the intended Compose confinement. Gate on effective Gofer credentials,
-   owner-only create, reopen, rename and chown, refusal of foreign ownership,
-   enforced cgroup limits with Sentry and Gofer in the turn leaf, sealed
-   veth and IPv6, and a working donated Unix stream. Stop if the probe
-   needs host-root writes, host networking, host cgroups or privileged mode.
+   the intended Compose confinement. Stop if any check fails or needs
+   host-root file serving, host networking, host cgroups or privileged mode.
+
+   - Verify the Gofer clamp at the file server. Inspect its host effective
+     and filesystem UID/GID, UID/GID maps and effective and retained
+     capabilities. Verify ownership at creation before any chown. Create,
+     reopen and rename in a `0700` home and read/write an existing `0600`
+     staged credential without changing modes. Require create and chown for
+     host root or a foreign owner/group to reach the Gofer and fail there.
+     Guest-side denial alone does not count.
+   - Under a writable parent mount, first prove nested file and directory binds
+     land at their rendered paths. Require a symlink component to fail preparation.
+     Replace a checked path before final installation and verify the
+     attachment still uses the intended pinned destination or aborts without
+     mounting at the replacement. Check the actual mount, not the precheck.
+   - Put a writable child mount under a read-only source fixture. Verify its
+     mount is not inherited, the host backing bind is private and
+     `ro,nodev,nosuid`, and the guest sees `ro` in mountinfo. Verify a write to
+     an otherwise writable file fails with `EROFS` through both host and guest
+     binds. Verify the separately rendered `0600` `auth.json` is its own
+     writable mount and changes its staged file.
+   - Under the intended service settings, verify both sandbox processes'
+     placement, `memory.max`, zero `memory.swap.max`, and a one-core
+     `cpu.max` with `RUNED_GUEST_SMP=1`. Read a nonzero `memory.peak` from
+     the sandbox leaf before teardown. Observe the guest reports two CPUs
+     on a runner with at least two available CPUs. Make an undersized Compose
+     service memory limit fail preflight for that limit.
+   - Use the production exported rootfs and the daemon's bound launcher.
+     Verify PID 1 runs as UID/GID 1000 and serves the first MCP connection
+     over the donated FD. Verify the veth filter and IPv6 seal.
+
 2. **Freeze the QEMU baseline and share the host inputs.** Add the one
-   contract below with QEMU as its first adapter. Share staged binds, proxy
-   policy and the turn log writer. Gate on the QEMU contract and
+   contract below with QEMU as its first adapter. Share safe pinning and
+   cleanup, proxy policy and the turn log writer. Gate on the QEMU contract and
    `go test ./runed -short`. Keep QEMU-specific boot and vsock tests.
+
 3. **Deliver and reap one OCI turn.** Add bundle, MCP relay, link, cgroup
    and lifecycle behind the unchanged port. Gate on both contract cases,
-   including timeout during create and restart with an orphan. Keep gVisor
-   unavailable to operators until this gate passes.
+   including timeout during create. For each gVisor host helper, confirm
+   it is alive immediately after launch before a PID can be recorded.
+   Kill only the runed process and confirm the helper is still alive before
+   restarting runed in the same service namespaces. Require startup to
+   remove the helper and its turn resources while preserving a known-live
+   unrelated process. Repeat recovery with a live turn. Keep gVisor
+   unavailable to operators until qualification and the contract pass.
+
 4. **Wire selection, preflight and deployment.** Make generation, startup
    and image pruning agree. Gate on `go test ./compose ./cmd/arizuko -short`
-   and both contract cases under generated service settings. Require
-   wrong-mode, missing prerequisite and foreign-state startup refusals
-   before HTTP opens. Confirm the gVisor case has no KVM devices.
+   and both contract cases under generated service settings. Repeat the
+   cgroup checks, including undersized service memory, with generated Compose.
+   Require no HTTP listener for wrong-mode, missing prerequisites, unreadable
+   or corrupt state including QEMU records, a live foreign resource, or a
+   selected resource that cannot be reaped. With isolation resources gone,
+   require readiness, a free slot, and preserved and reported inert files.
+   Confirm gVisor has no KVM devices.
+
 5. **Close the operator surface.** Update repository and operator docs.
    Gate on `make build && make lint && go test ./... -short`, both contract
-   cases, and an agent smoke test in a throwaway instance on each backend.
-   Record startup latency, host memory, and which harness and browser
-   checks pass. Publish operator reference changes at release closeout.
+   cases, and throwaway-instance tests on each substrate. Claude, Codex
+   and Pi must each start the selected harness, make a real MCP tool call
+   and deliver the expected reply. The packaged `agent-browser` must launch
+   Chromium with the shipped settings, load a fixture page, read its marker
+   and produce a screenshot (`ant/Dockerfile:169-174`). Any failed or
+   skipped check blocks release.
+   Record startup latency and host memory.
 
 ### One contract exercises both real runtimes
 
@@ -466,30 +557,54 @@ the short suite or a privileged benchmark is not deployment evidence.
 - Hand the fixture the same rendered env and opaque input. Check byte
   parity, EOF, handler dispatch, and nested read-only file and directory
   binds. Check persistent writes and their owner, rejection of symlink
-  sources and targets, and pinning across source replacement. Check fresh
-  scratch on the next turn and the overlay, tmpfs, shm and memory bounds.
-- Run two concurrent turns. Each sees only its own MCP socket and sender
-  binding. Complete overlapping MCP sessions. Assert the real host peer
-  UID and reject the other turn, a wrong peer UID and a staged host socket.
-  The backend-specific CID and FD probes support these common assertions.
+  sources and targets, and pinning across source replacement. From the
+  agent root, check the overlay, `/run/ipc` and `/dev/shm` bounds and that
+  no separate `/run` tmpfs is visible. Open both ends of a PTY and verify a
+  shared writable `mmap` writes through disk-backed `/tmp`. The next turn sees
+  fresh scratch. Trigger an actual tool OOM and require the harness to
+  report it and finish the turn, subject to owner acceptance above.
+- Run two concurrent turns in the same folder with different topics and
+  attested senders. Use overlapping calls whose grants make one succeed
+  and the other return an authorization denial. Assert the host peer UID
+  and confirm a wrong-UID connection reaches routd's peer check and fails
+  there. A staged host socket is not reachable.
 - Check allowed HTTP and CONNECT, a denied name, a wildcard private-address
   refusal and an explicitly allowed model gateway. Remove proxy variables.
-  Direct IPv4, DNS/UDP, host services, other turns and IPv6 must still
-  fail. A failed proxy readiness check must not launch the agent.
-- Check success, ordinary error, terminal exit, missing completion signal,
-  deadline and repeated `Kill`. Assert capped and redacted logs, a
-  substrate-tagged exit and distinct host memory labels. Kill runed during
-  preparation and while a turn is live. Restart and check that no turn
-  processes, listeners, network rules, binds, scratch or handle survive.
-  A stale identity must not kill an unrelated process.
+  Direct IPv4, DNS/UDP, other turns and IPv6 must still fail. Require the
+  link filter to drop a direct connection to a known-live service on the
+  on-link host IP at a different port. Independently exercise and observe
+  the forwarding drop with a routable test fixture. Occupy the proxy
+  address with a healthy responder and require bind failure with zero
+  agent starts. Also require zero starts if readiness is still pending
+  when the turn context ends. With the proper proxy, the positive cases
+  must still pass.
+- Pause a manager-admitted turn after `StartSpawn` and before runtime
+  registration. Complete `Manager.Kill`, resume rendering and require a
+  killed row and zero agent starts. Also check repeated kill after launch.
+- Check clean exit, retryable error, exit 78 as terminal, and loss of the
+  launcher or missing completion as a failed turn. For gVisor reject
+  missing, malformed or wrong-ID wait results even with CLI status zero.
+  Expire the deadline, let the agent exit zero during grace, and require a
+  terminal timeout. Assert capped and redacted logs, a substrate-tagged
+  exit and distinct memory labels. On restart check that no turn processes,
+  listeners, network rules, binds or slot remain. Check scratch cleanup
+  except for proven inert files retained and reported by safe cleanup.
 
 [hetzner]: https://docs.hetzner.com/cloud/servers/faq/
 [docker]: https://docs.docker.com/engine/release-notes/28/
 [platform]: https://gvisor.dev/docs/user_guide/production/
 [install]: https://gvisor.dev/docs/user_guide/install/
-[gofer]: https://github.com/google/gvisor/blob/master/runsc/container/container.go
+[runsc]: https://github.com/google/gvisor/tree/60faa657ca99f3398e04c8dbc580a848df20f2f2
+[gofer]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/container/container.go#L1745-L1756
+[gofer-caps]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/cmd/gofer.go#L45-L67
+[gofer-create]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/fsgofer/lisafs.go#L613-L636
+[runsc-mount]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/cmd/sandboxsetup/gofer_mount.go#L364-L420
+[runsc-placement]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/container/container.go#L393-L433
+[runsc-limits]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/cgroup/cgroup_v2.go#L130-L152
+[runsc-cpu]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/sandbox/sandbox.go#L1526-L1559
+[runsc-wait]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/cmd/wait.go#L168-L190
 [filesystem]: https://gvisor.dev/docs/user_guide/filesystem/
-[pass-fd]: https://github.com/google/gvisor/blob/master/runsc/cmd/create.go
+[pass-fd]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/cmd/create.go#L92
 [network]: https://gvisor.dev/docs/user_guide/networking/
 [cgroup]: https://docs.kernel.org/admin-guide/cgroup-v2.html
 [security]: https://gvisor.dev/docs/architecture_guide/security/
@@ -504,7 +619,9 @@ the short suite or a privileged benchmark is not deployment evidence.
    release? Recommend deferring Helm and other platforms until the no-KVM
    Compose deployment passes the same contract as QEMU
    (`compose/compose.go:1158-1212`).
-3. If the Gofer cannot pass the ownership gate with the pinned runsc, do we
-   stop the feature or plan a different file transport? Recommend stopping
-   and bringing back that result. The host ownership clamp is part of the
-   QEMU contract (`runed/qemu.go:709-754`).
+3. Is a one-core CPU quota sufficient if `RUNED_GUEST_SMP=1` exposes two
+   CPUs on gVisor? Recommend accepting the documented quota semantics
+   because the host budget remains one core. [Runsc CPU count][runsc-cpu]
+4. If a tool OOM kills the entire gVisor turn, is that acceptable?
+   Recommend blocking release because QEMU lets the harness survive and
+   report the tool's failure (`specs/8/41-qemu-substrate.md:711-719`).
