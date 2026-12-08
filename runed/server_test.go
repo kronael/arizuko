@@ -48,10 +48,9 @@ func serverWith(t *testing.T, rt Runtime, v Verifier) (*DB, *Server) {
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance: "test", MaxAgents: 5,
 		Cfg: cfg, Folders: folders,
 	})
-	return db, NewServer(mgr, db, v)
+	return db, NewServer(mgr, v)
 }
 
 func req(t *testing.T, h http.Handler, method, path string) *httptest.ResponseRecorder {
@@ -298,7 +297,7 @@ func TestRunRequiresRoutdService(t *testing.T) {
 				if got.Code != http.StatusOK || runtime.last.Load() == nil {
 					t.Fatalf("routd refused: %d %s", got.Code, got.Body.String())
 				}
-			} else if got.Code != http.StatusForbidden || runtime.last.Load() != nil || srv.mgr.ActiveCount(t.Context()) != 0 {
+			} else if got.Code != http.StatusForbidden || runtime.last.Load() != nil || testActiveCount(t, srv.mgr.db) != 0 {
 				t.Fatalf("direct launch accepted: status=%d started=%v", got.Code, runtime.last.Load() != nil)
 			}
 		})

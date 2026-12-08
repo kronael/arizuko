@@ -44,8 +44,8 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 		return turnResult(turnEnd{code: 78, framed: true}, time.Second, "console",
 			"guest-init: exec /usr/local/bin/missing: no such file or directory")
 	}}
-	runDB, manager := newMgr(t, runtime, 1)
-	httpServer := httptest.NewServer(NewServer(manager, runDB, nil).Handler())
+	_, manager := newMgr(t, runtime, 1)
+	httpServer := httptest.NewServer(NewServer(manager, nil).Handler())
 	t.Cleanup(httpServer.Close)
 	loop := routd.NewLoop(db, runedv1.NewClient(httpServer.URL, "", time.Minute), routd.LoopConfig{})
 	t.Cleanup(loop.StopQueue)

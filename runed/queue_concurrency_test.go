@@ -182,14 +182,14 @@ func TestActiveSpawnsPersistAcrossRestart(t *testing.T) {
 
 	// New manager reads state from DB.
 	cfg, folders := renderWiring(t)
+	cfg.MaxAgents = 3
 	mgr2 := NewManager(db, FakeRuntime{}, ManagerConfig{
-		Instance: "test", MaxAgents: 3,
 		Cfg: cfg, Folders: folders,
 	})
 
-	// ActiveCount should return 2 (the two live spawns).
-	if got := mgr2.ActiveCount(t.Context()); got != 2 {
-		t.Fatalf("ActiveCount()=%d want 2 (DB state persisted)", got)
+	// The two live spawns survive the manager restart.
+	if got := testActiveCount(t, mgr2.db); got != 2 {
+		t.Fatalf("live spawns=%d want 2 (DB state persisted)", got)
 	}
 
 	// ActiveRunID for folder "a" should return "r1".

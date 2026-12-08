@@ -182,9 +182,9 @@ func liveRuned(t *testing.T) (*runed.DB, string) {
 	t.Helper()
 	db := runedtest.Open(t)
 	mgr := runed.NewManager(db, runedtest.FakeRuntime{}, runed.ManagerConfig{
-		Instance: "test", MaxAgents: 5, RunTTL: time.Minute,
+		RunTTL: time.Minute,
 	})
-	srv := httptest.NewServer(runed.NewServer(mgr, db, nil).Handler())
+	srv := httptest.NewServer(runed.NewServer(mgr, nil).Handler())
 	t.Cleanup(srv.Close)
 	return db, srv.URL
 }

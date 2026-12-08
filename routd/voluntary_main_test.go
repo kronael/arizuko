@@ -177,7 +177,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 		return runed.RunResult{Outcome: runedv1.OutcomeOK}
 	}}
 	manager := runed.NewManager(runDB, runtime, runed.ManagerConfig{
-		Instance: "fixture", Cfg: cfg, Folders: folders,
+		Cfg: cfg, Folders: folders,
 	})
 	dl := &recChannel{}
 	loop := NewLoop(db, manager, LoopConfig{

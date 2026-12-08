@@ -25,9 +25,9 @@ import (
 	"github.com/kronael/arizuko/objstore"
 )
 
-// SessionIDWidth is the width of a session-log id, which is the sort key:
+// sessionIDWidth is the width of a session-log id, which is the sort key:
 // core.TS's thirty bytes, a separator, and eight hex digits.
-const SessionIDWidth = tsWidth + 1 + sessionSuffixHex
+const sessionIDWidth = tsWidth + 1 + sessionSuffixHex
 
 // sessionSuffixHex is how many hex digits separate two sessions that start in
 // one instant; 760 krons rows share a (folder, second) with another.
@@ -35,7 +35,7 @@ const sessionSuffixHex = 8
 
 // The ordered declaration is what lets a string id be a time cursor: every
 // driver refuses a key of another width (BUGS L97).
-func init() { objstore.OrderedSort(SessionLog, SessionIDWidth) }
+func init() { objstore.OrderedSort(SessionLog, sessionIDWidth) }
 
 // The attributes an item carries. started_at is NOT among them: the id IS the
 // instant, and storing the time twice is two facts that can disagree.

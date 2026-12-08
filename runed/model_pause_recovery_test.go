@@ -31,7 +31,7 @@ func TestModelPauseRecoveryCannotReportAnUnstoppedGuestAsStopped(t *testing.T) {
 	if _, _, err := mgr.StopFolder(t.Context(), "a", ""); err == nil {
 		t.Fatal("stop acknowledged an unstopped guest")
 	}
-	if n := mgr.ActiveCount(t.Context()); n != 1 {
+	if n := testActiveCount(t, mgr.db); n != 1 {
 		t.Fatalf("unresolved guest count=%d", n)
 	}
 }

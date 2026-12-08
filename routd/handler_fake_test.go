@@ -90,8 +90,8 @@ func TestFakeHandlerRepliesAndSubmitsTheTurn(t *testing.T) {
 		}
 		return runed.RunResult{Outcome: runedv1.OutcomeOK}
 	}}
-	manager := runed.NewManager(runDB, runtime, runed.ManagerConfig{Instance: "test", Cfg: cfg, Folders: &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}})
-	handler := runed.NewServer(manager, runDB, nil).Handler()
+	manager := runed.NewManager(runDB, runtime, runed.ManagerConfig{Cfg: cfg, Folders: &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}})
+	handler := runed.NewServer(manager, nil).Handler()
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)
 	dl := &recChannel{}

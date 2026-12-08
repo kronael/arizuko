@@ -17,9 +17,10 @@ func newHoldMgr(t *testing.T, rt Runtime, max int, ttl time.Duration) (*DB, *Man
 	t.Helper()
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
+	cfg.MaxAgents = max
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance: "test", MaxAgents: max, RunTTL: ttl,
-		Cfg: cfg, Folders: folders,
+		RunTTL: ttl,
+		Cfg:    cfg, Folders: folders,
 	})
 	return db, mgr
 }
@@ -293,10 +294,10 @@ func holdServer(t *testing.T, v Verifier) (*DB, *Server) {
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, FakeRuntime{}, ManagerConfig{
-		Instance: "test", MaxAgents: 5, RunTTL: time.Minute,
-		Cfg: cfg, Folders: folders,
+		RunTTL: time.Minute,
+		Cfg:    cfg, Folders: folders,
 	})
-	return db, NewServer(mgr, db, v)
+	return db, NewServer(mgr, v)
 }
 
 // TestHoldEndpointRequiresScope: POST /v1/holds pausing a folder is a

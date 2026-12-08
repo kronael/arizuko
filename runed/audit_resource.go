@@ -25,8 +25,8 @@ const auditScope = "audit:read"
 func (s *Server) auditResource() resreg.Resource {
 	r := resreg.Mount(resources.AuditName)
 	r.Gate = s.auditGate
-	r.Handler = resources.AuditHandler(s.db.Obj())
-	r.Store = store.NewOver(s.db.Obj())
+	r.Handler = resources.AuditHandler(s.mgr.db.Obj())
+	r.Store = store.NewOver(s.mgr.db.Obj())
 	return r
 }
 

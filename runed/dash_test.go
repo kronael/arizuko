@@ -26,7 +26,7 @@ func TestDashboardShowsSubstrate(t *testing.T) {
 func dashSrv(t *testing.T) (*Server, *DB, http.Handler) {
 	t.Helper()
 	db, mgr := newMgr(t, FakeRuntime{}, 5)
-	s := NewServer(mgr, db, nil)
+	s := NewServer(mgr, nil)
 	return s, db, s.Handler()
 }
 

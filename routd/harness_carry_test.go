@@ -60,8 +60,8 @@ func TestHarnessCarry(t *testing.T) {
 		got, env = turn.Env["ARIZUKO_HARNESS"], turn.Env
 		return runed.RunResult{Outcome: runedv1.OutcomeOK}
 	}}
-	manager := runed.NewManager(runDB, runtime, runed.ManagerConfig{Instance: "test", Cfg: cfg, Folders: &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}})
-	handler := runed.NewServer(manager, runDB, nil).Handler()
+	manager := runed.NewManager(runDB, runtime, runed.ManagerConfig{Cfg: cfg, Folders: &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}})
+	handler := runed.NewServer(manager, nil).Handler()
 	var sentConfig map[string]any
 	var sentAgent string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

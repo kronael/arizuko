@@ -10,8 +10,6 @@ import (
 // Run kinds: the spawns.kind values that select Manager.Run's post-claim
 // executor (runed/README.md).
 const (
-	// KindAgent is a normal turn: spawn the agent container. The default.
-	KindAgent = "agent"
 	// KindHold claims a folder's run slot on behalf of an EXTERNAL process
 	// (POST /v1/holds); runed itself does no work for it.
 	KindHold = "hold"
@@ -37,8 +35,8 @@ type heldSlot struct {
 
 func (s *heldSlot) close() { s.once.Do(func() { close(s.release) }) }
 
-// NewHoldRuntime builds the KindHold executor.
-func NewHoldRuntime() Runtime {
+// newHoldRuntime builds the KindHold executor.
+func newHoldRuntime() Runtime {
 	return &holdRuntime{live: map[string]*heldSlot{}}
 }
 

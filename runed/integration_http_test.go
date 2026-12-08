@@ -256,10 +256,9 @@ func TestHTTPUnauthorizedWhenVerifyFails(t *testing.T) {
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, &turnRecorder{}, ManagerConfig{
-		Instance: "test", MaxAgents: 5,
 		Cfg: cfg, Folders: folders,
 	})
-	srv := NewServer(mgr, db, errVerifier{})
+	srv := NewServer(mgr, errVerifier{})
 	h := srv.Handler()
 
 	if got := req(t, h, "GET", "/health"); got.Code != 200 {

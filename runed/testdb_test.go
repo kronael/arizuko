@@ -20,3 +20,12 @@ func openTestDB(t testing.TB) *DB {
 	})
 	return OpenOver(h)
 }
+
+func testActiveCount(t testing.TB, db *DB) int {
+	t.Helper()
+	n, err := db.LiveSpawnCount(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}

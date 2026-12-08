@@ -20,7 +20,7 @@ func TestMain(m *testing.M) { dyntest.Main(m) }
 func testServer(t *testing.T) *runed.Server {
 	t.Helper()
 	db := runedtest.Open(t)
-	return runed.NewServer(nil, db, nil)
+	return runed.NewServer(runed.NewManager(db, nil, runed.ManagerConfig{}), nil)
 }
 
 // TestRunedOpenAPI_AdvertisesOnlyWhatItMounts pins runed's whole documented

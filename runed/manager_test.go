@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/runed/runstore"
@@ -21,12 +22,20 @@ func newMgr(t *testing.T, rt Runtime, max int) (*DB, *Manager) {
 	t.Helper()
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
+	cfg.MaxAgents = max
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance:  "test",
-		MaxAgents: max,
-		Cfg:       cfg, Folders: folders,
+		Cfg: cfg, Folders: folders,
 	})
 	return db, mgr
+}
+
+func TestManagerUsesConfiguredCap(t *testing.T) {
+	for _, tc := range []struct{ input, want int }{{-1, 5}, {0, 5}, {2, 2}} {
+		got := maxAgents(&core.Config{MaxAgents: tc.input})
+		if got != tc.want {
+			t.Errorf("cap %d: got %d, want %d", tc.input, got, tc.want)
+		}
+	}
 }
 
 // TestSerializationNoConcurrentDoubleSpawn: many concurrent Run for ONE idle
@@ -60,7 +69,7 @@ func TestSerializationNoConcurrentDoubleSpawn(t *testing.T) {
 	if peak != 1 {
 		t.Fatalf("peak concurrent containers for one folder=%d want 1 (folder-exclusivity)", peak)
 	}
-	if c := mgr.ActiveCount(t.Context()); c != 0 {
+	if c := testActiveCount(t, mgr.db); c != 0 {
 		t.Fatalf("active count after drain=%d want 0", c)
 	}
 }
@@ -161,7 +170,7 @@ func TestRepeatedRunFailuresKeepAdmission(t *testing.T) {
 		runedv1.OutcomeError, runedv1.OutcomeError, runedv1.OutcomeSilent, runedv1.OutcomeOK} {
 		outcome = next
 		out, err := mgr.Run(t.Context(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "saved"})
-		if err != nil || out.Busy || out.Outcome != next || runs != i+1 || mgr.ActiveCount(t.Context()) != 0 {
+		if err != nil || out.Busy || out.Outcome != next || runs != i+1 || testActiveCount(t, mgr.db) != 0 {
 			t.Fatalf("attempt %d: outcome=%+v runs=%d err=%v", i, out, runs, err)
 		}
 	}
@@ -184,8 +193,8 @@ func TestRunTTLBecomesTheCtxDeadline(t *testing.T) {
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance: "test", MaxAgents: 5, RunTTL: 20 * time.Millisecond,
-		Cfg: cfg, Folders: folders,
+		RunTTL: 20 * time.Millisecond,
+		Cfg:    cfg, Folders: folders,
 	})
 
 	for _, cc := range []map[string]any{nil, {"Timeout": int64(5 * time.Minute)}, {"Timeout": int64(3 * time.Hour)}} {
@@ -210,8 +219,8 @@ func TestManagerAppliesRunTTLDeadline(t *testing.T) {
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance: "test", MaxAgents: 5, RunTTL: 20 * time.Millisecond,
-		Cfg: cfg, Folders: folders,
+		RunTTL: 20 * time.Millisecond,
+		Cfg:    cfg, Folders: folders,
 	})
 
 	out, _ := mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "m"})
@@ -315,7 +324,6 @@ func TestGatewaySpawnWithoutAKeyIsRefused(t *testing.T) {
 	cfg, folders := renderWiring(t)
 	cfg.ModelGatewayURL = "http://litellm:4000"
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance: "test", MaxAgents: 5,
 		Cfg: cfg, Folders: folders,
 	})
 
@@ -346,7 +354,7 @@ func TestAgentRunWithoutARendererIsRefused(t *testing.T) {
 		return RunResult{Outcome: runedv1.OutcomeOK}
 	}}
 	db := openTestDB(t)
-	mgr := NewManager(db, rt, ManagerConfig{Instance: "test", MaxAgents: 5})
+	mgr := NewManager(db, rt, ManagerConfig{})
 
 	out, _ := mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "m"})
 	if out.Outcome != runedv1.OutcomeError || !out.Terminal {

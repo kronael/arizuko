@@ -28,7 +28,7 @@ const spawnRetention = 7 * 24 * time.Hour
 
 // newRunedMux includes discovery and optional metrics in runed's HTTP surface.
 func newRunedMux(srv *runed.Server) *http.ServeMux {
-	mux := srv.Handler().(*http.ServeMux)
+	mux := srv.Handler()
 	mux.HandleFunc("GET /openapi.json", resreg.OpenAPIHandler("runed", mux))
 	if obs.MetricsEnabled() {
 		mux.Handle("GET /metrics", obs.MetricsHandler())
@@ -116,11 +116,9 @@ func main() {
 	}
 
 	mgr := runed.NewManager(db, runtime, runed.ManagerConfig{
-		RunTTL:    runTTL,
-		Instance:  cfg.Name,
-		MaxAgents: cfg.MaxAgents,
-		Cfg:       cfg,
-		Folders:   folders,
+		RunTTL:  runTTL,
+		Cfg:     cfg,
+		Folders: folders,
 	})
 
 	// Hourly GC of aged spawns. The RETENTION is this policy's, not the
@@ -144,7 +142,7 @@ func main() {
 		}
 	}()
 
-	srv := runed.NewServer(mgr, db, verify)
+	srv := runed.NewServer(mgr, verify)
 	srv.SetDashKeySet(dashKeys)
 	srv.SetSubstrate(sub)
 	mux := newRunedMux(srv)
@@ -169,7 +167,11 @@ func main() {
 	// period. Agent runs retain the request context through Manager.spawn.
 	// If that context ends, qemuRuntime.await stops the guest and Run reaps it.
 	grace := core.DurOr("RUNED_SHUTDOWN_GRACE", runTTL)
-	slog.Info("runed stopping (detaching in-flight runs)", "grace", grace, "in_flight", mgr.ActiveCount(context.Background()))
+	active, countErr := db.LiveSpawnCount(context.Background())
+	if countErr != nil {
+		slog.Error("runed: count in-flight runs", "err", countErr)
+	}
+	slog.Info("runed stopping (detaching in-flight runs)", "grace", grace, "in_flight", active)
 	sctx, scancel := context.WithTimeout(context.Background(), grace)
 	defer scancel()
 	_ = httpd.Shutdown(sctx)

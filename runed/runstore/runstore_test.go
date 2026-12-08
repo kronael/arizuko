@@ -45,10 +45,7 @@ func TestOrderedWidthIsCoreTSsOwnWidth(t *testing.T) {
 		t.Fatalf("core.TS renders %d bytes and runstore declares created_at "+
 			"and the session key against 30", got)
 	}
-	if runstore.SessionIDWidth != 30+1+8 {
-		t.Fatalf("SessionIDWidth is %d, want core.TS plus a separator plus eight "+
-			"hex digits", runstore.SessionIDWidth)
-	}
+
 }
 
 // --- spawns ---
@@ -290,8 +287,8 @@ func TestASessionIsOpenedAndClosedOnOneKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if len(id) != runstore.SessionIDWidth {
-		t.Fatalf("the session id %q is %d bytes, want %d", id, len(id), runstore.SessionIDWidth)
+	if len(id) != 39 {
+		t.Fatalf("the session id %q is %d bytes, want %d", id, len(id), 39)
 	}
 	rows, _ := st.RecentSessions(ctx, "acme", 10)
 	if len(rows) != 1 || rows[0].EndedAt != "" || rows[0].SessionID != "sess-a" {

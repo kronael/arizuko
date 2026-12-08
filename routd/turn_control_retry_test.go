@@ -41,7 +41,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 		launches++
 		return runed.RunResult{Outcome: runedv1.OutcomeError, Error: "guest ended without an exit frame"}
 	}}
-	loop.runner = runed.NewManager(runDB, runtime, runed.ManagerConfig{Instance: "test", Cfg: cfg,
+	loop.runner = runed.NewManager(runDB, runtime, runed.ManagerConfig{Cfg: cfg,
 		Folders: &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}})
 	now := time.Date(2026, 11, 9, 10, 0, 0, 0, time.UTC)
 	loop.q.SetClock(func() time.Time { return now })

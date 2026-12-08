@@ -90,11 +90,10 @@ func bootMediaFed(t *testing.T, enabled bool, whisperURL string, maxBytes int64)
 		WebDir:      filepath.Join(root, "web"),
 	}
 	mgr := runed.NewManager(rudb, rt, runed.ManagerConfig{
-		Instance: "mediatest",
-		Cfg:      rcfg,
-		Folders:  &groupfolder.Resolver{GroupsDir: rcfg.GroupsDir, IpcDir: rcfg.IpcDir},
+		Cfg:     rcfg,
+		Folders: &groupfolder.Resolver{GroupsDir: rcfg.GroupsDir, IpcDir: rcfg.IpcDir},
 	})
-	runedTS := httptest.NewServer(runed.NewServer(mgr, rudb, newFedVerifier(t, f.authd)).Handler())
+	runedTS := httptest.NewServer(runed.NewServer(mgr, newFedVerifier(t, f.authd)).Handler())
 	t.Cleanup(runedTS.Close)
 
 	rodb, err := routd.OpenMem()

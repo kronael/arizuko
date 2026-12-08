@@ -16,10 +16,9 @@ func newTestRuned(t *testing.T, rt Runtime) (*DB, *Server) {
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance: "test",
-		Cfg:      cfg, Folders: folders,
+		Cfg: cfg, Folders: folders,
 	})
-	return db, NewServer(mgr, db, nil)
+	return db, NewServer(mgr, nil)
 }
 
 // TestContractRun checks that POST /v1/runs renders a Turn, calls the runtime,

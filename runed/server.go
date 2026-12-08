@@ -25,7 +25,6 @@ type Verifier interface {
 // and `sessions` is authd's (BUGS F46).
 type Server struct {
 	mgr    *Manager
-	db     *DB
 	verify Verifier
 	// dashKeys gates GET /dash/runed/ (dashd/README.md): the dashboard trusts the
 	// proxyd-verified end-user identity, not a bearer. nil: local dev, gate
@@ -35,8 +34,8 @@ type Server struct {
 }
 
 // NewServer wires runed's HTTP server.
-func NewServer(mgr *Manager, db *DB, verify Verifier) *Server {
-	return &Server{mgr: mgr, db: db, verify: verify}
+func NewServer(mgr *Manager, verify Verifier) *Server {
+	return &Server{mgr: mgr, verify: verify}
 }
 
 // SetSubstrate hands the dashboard the value main computed with Substrate.
@@ -48,7 +47,7 @@ func (s *Server) SetDashKeySet(ks *auth.KeySet) { s.dashKeys = ks }
 // Handler builds the routed mux. GET /health is public; everything else is
 // bearer-gated. /openapi.json is NOT here: the binary adds it in newRunedMux
 // alongside the resource list it advertises.
-func (s *Server) Handler() http.Handler {
+func (s *Server) Handler() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]any{"ok": true}) })
 	mux.Handle("POST /v1/runs", s.bindService("service:routd", "runs:run", s.handleRun))
@@ -195,7 +194,7 @@ func (s *Server) handleRunStatus(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sp, err := s.db.SpawnByRunID(r.Context(), r.PathValue("run_id"))
+	sp, err := s.mgr.db.SpawnByRunID(r.Context(), r.PathValue("run_id"))
 	if err == runstore.ErrNotFound {
 		writeErr(w, 404, "unknown_run", "no such run")
 		return
@@ -224,7 +223,7 @@ func (s *Server) handleRunKill(w http.ResponseWriter, r *http.Request) {
 	// Resolve the run first, unconditionally: a folder-scoped token may only
 	// kill its own subtree, and the audit row records WHICH folder's slot
 	// this freed, root and service:routd included.
-	sp, err := s.db.SpawnByRunID(r.Context(), runID)
+	sp, err := s.mgr.db.SpawnByRunID(r.Context(), runID)
 	if err == runstore.ErrNotFound {
 		writeErr(w, 404, "unknown_run", "no such run")
 		return
@@ -263,7 +262,7 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 	if folder == "" {
 		folder = r.URL.Query().Get("folder")
 	}
-	rows, err := s.db.RecentSessions(r.Context(), folder, 0)
+	rows, err := s.mgr.db.RecentSessions(r.Context(), folder, 0)
 	if err != nil {
 		writeErr(w, 500, "store_error", err.Error())
 		return
@@ -296,7 +295,7 @@ func (s *Server) handleRecentSessions(w http.ResponseWriter, r *http.Request) {
 			n = parsed
 		}
 	}
-	rows, err := s.db.RecentSessions(r.Context(), folder, n)
+	rows, err := s.mgr.db.RecentSessions(r.Context(), folder, n)
 	if err != nil {
 		writeErr(w, 500, "store_error", err.Error())
 		return

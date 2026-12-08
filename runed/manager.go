@@ -28,12 +28,10 @@ const defaultMaxConcurrent = 5
 // keeps NO internal admission queue, and a caller that cannot be admitted
 // gets a retryable busy outcome and routd re-feeds it.
 type Manager struct {
-	db       *DB
-	agent    Runtime
-	hold     Runtime
-	runTTL   time.Duration
-	instance string
-	maxRun   int
+	db     *DB
+	agent  Runtime
+	hold   Runtime
+	runTTL time.Duration
 	// cfg + folders are what renderTurn reads: with the request they decide
 	// every fact one turn delivers to its guest (spec 8/41 §"The renderer").
 	cfg     *core.Config
@@ -44,9 +42,7 @@ type Manager struct {
 
 // ManagerConfig wires the renderer, deadline and concurrent agent cap.
 type ManagerConfig struct {
-	RunTTL    time.Duration
-	Instance  string
-	MaxAgents int
+	RunTTL time.Duration
 	// Cfg + Folders wire the turn renderer. An agent run refuses without them:
 	// there is no envelope to hand a substrate.
 	Cfg     *core.Config
@@ -58,24 +54,26 @@ func NewManager(db *DB, runtime Runtime, cfg ManagerConfig) *Manager {
 	if cfg.RunTTL == 0 {
 		cfg.RunTTL = core.RunTimeout()
 	}
-	if cfg.MaxAgents <= 0 {
-		cfg.MaxAgents = defaultMaxConcurrent
-	}
 	return &Manager{
-		db:       db,
-		agent:    runtime,
-		hold:     NewHoldRuntime(),
-		runTTL:   cfg.RunTTL,
-		instance: cfg.Instance,
-		maxRun:   cfg.MaxAgents,
-		cfg:      cfg.Cfg,
-		folders:  cfg.Folders,
+		db:      db,
+		agent:   runtime,
+		hold:    newHoldRuntime(),
+		runTTL:  cfg.RunTTL,
+		cfg:     cfg.Cfg,
+		folders: cfg.Folders,
 	}
+}
+
+func maxAgents(cfg *core.Config) int {
+	if cfg == nil || cfg.MaxAgents <= 0 {
+		return defaultMaxConcurrent
+	}
+	return cfg.MaxAgents
 }
 
 func (m *Manager) executor(kind string) (Runtime, error) {
 	switch kindOf(kind) {
-	case KindAgent:
+	case runstore.KindAgent:
 		return m.agent, nil
 	case KindHold:
 		return m.hold, nil
@@ -83,10 +81,10 @@ func (m *Manager) executor(kind string) (Runtime, error) {
 	return nil, fmt.Errorf("runed: unknown run kind %q", kind)
 }
 
-// kindOf defaults an empty wire kind to KindAgent.
+// kindOf defaults an empty wire kind to runstore.KindAgent.
 func kindOf(kind string) string {
 	if kind == "" {
-		return KindAgent
+		return runstore.KindAgent
 	}
 	return kind
 }
@@ -155,16 +153,16 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 		return claim{}, runedv1.RunOutcome{Busy: true}, false, nil
 	}
 
-	// The global cap is scoped to KindAgent (runed/README.md): MaxAgents bounds
+	// The global cap is scoped to runstore.KindAgent (runed/README.md): MaxAgents bounds
 	// container resources, which a containerless kind does not consume; its
 	// serialization is the per-folder exclusivity above.
-	if kind == KindAgent {
+	if kind == runstore.KindAgent {
 		activeCount, cerr := m.db.LiveAgentSpawnCount(ctx)
 		if cerr != nil {
 			m.mu.Unlock()
 			return claim{}, runedv1.RunOutcome{}, false, fmt.Errorf("check active count: %w", cerr)
 		}
-		if activeCount >= m.maxRun {
+		if activeCount >= maxAgents(m.cfg) {
 			m.mu.Unlock()
 			return claim{}, runedv1.RunOutcome{Busy: true}, false, nil
 		}
@@ -172,11 +170,15 @@ func (m *Manager) admit(ctx context.Context, req runedv1.RunRequest, kind string
 
 	// Idle folder, under cap: claim the slot by creating the spawn row NOW
 	// (while holding the lock) so concurrent callers see it immediately.
+	instance := ""
+	if m.cfg != nil {
+		instance = m.cfg.Name
+	}
 	c = claim{
 		runID:     "run_" + randHex(8),
 		sessionID: req.SessionID,
 		containerName: fmt.Sprintf("arizuko-%s-%s-%d-%s",
-			m.instance, container.SanitizeFolder(folder), time.Now().UnixMilli(), randHex(4)),
+			instance, container.SanitizeFolder(folder), time.Now().UnixMilli(), randHex(4)),
 	}
 	if c.sessionID == "" {
 		c.sessionID = core.NewSessionID()
@@ -225,7 +227,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	// Isolated runs are one-off containers, and a non-agent kind has no agent
 	// session: neither gets a session_log row.
 	var logID string
-	if !req.Isolated && kind == KindAgent {
+	if !req.Isolated && kind == runstore.KindAgent {
 		var lerr error
 		if logID, lerr = m.db.OpenSession(ctx, folder, sessionID); lerr != nil {
 			slog.Error("runed: OpenSession failed — the run has no history row",
@@ -282,7 +284,7 @@ func (m *Manager) execute(
 	kind, runID, handle string, ttl time.Duration,
 ) RunResult {
 	turn := Turn{Handle: handle, Folder: string(req.Folder)}
-	if kind == KindAgent {
+	if kind == runstore.KindAgent {
 		if m.cfg == nil || m.folders == nil {
 			// Loud and terminal: with no renderer there is no envelope, and a
 			// guest started without one would run with no mounts and no prompt.
@@ -363,12 +365,6 @@ func (m *Manager) StopFolder(ctx context.Context, folder, turnID string) (runID 
 		}
 	}
 	return runID, killed, nil
-}
-
-// ActiveCount returns the number of live spawns (test/observability).
-func (m *Manager) ActiveCount(ctx context.Context) int {
-	n, _ := m.db.LiveSpawnCount(ctx)
-	return n
 }
 
 func randHex(n int) string {

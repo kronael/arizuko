@@ -29,7 +29,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	// state= narrows the table. Empty is every state, which is the landing view.
 	state := strings.TrimSpace(r.URL.Query().Get("state"))
 	ctx := r.Context()
-	runs, err := s.db.RecentSpawns(ctx, state, strings.TrimSpace(r.URL.Query().Get("folder")), runsShown)
+	runs, err := s.mgr.db.RecentSpawns(ctx, state, strings.TrimSpace(r.URL.Query().Get("folder")), runsShown)
 	if err != nil {
 		slog.Error("dash: list spawns", "err", err)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -43,8 +43,8 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(&b, `<div class="crumb"><a href="/dash/services/">arizuko hub</a> › runed</div>`)
 	fmt.Fprint(&b, `<h1>runed</h1>`)
 
-	active, _ := s.db.LiveSpawnCount(ctx)
-	agents, _ := s.db.LiveAgentSpawnCount(ctx)
+	active, _ := s.mgr.db.LiveSpawnCount(ctx)
+	agents, _ := s.mgr.db.LiveAgentSpawnCount(ctx)
 	fmt.Fprint(&b, `<div class="tiles">`)
 	runedTile(&b, "Live spawns", active)
 	runedTile(&b, "Live agents", agents)

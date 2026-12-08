@@ -8,12 +8,15 @@ import (
 )
 
 func TestConcurrencyCapReadsOneEnvVar(t *testing.T) {
-	for _, path := range []string{"main.go", "../../../runed/cmd/runed/main.go"} {
+	for path, use := range map[string]string{
+		"main.go":                   `MaxAgents:\s*cfg\.MaxAgents\b`,
+		"../../../runed/manager.go": `cfg\.MaxAgents\b`,
+	} {
 		source, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !regexp.MustCompile(`MaxAgents:\s*cfg\.MaxAgents\b`).Match(source) {
+		if !regexp.MustCompile(use).Match(source) {
 			t.Fatalf("%s does not use the configured agent cap", path)
 		}
 	}

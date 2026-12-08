@@ -309,12 +309,11 @@ func bootFederationWith(t *testing.T, o fedOpts) *federation {
 		}
 	}
 	mgr := runed.NewManager(rudb, rt, runed.ManagerConfig{
-		Instance: o.instance,
-		RunTTL:   o.runTTL,
-		Cfg:      rcfg,
-		Folders:  &groupfolder.Resolver{GroupsDir: rcfg.GroupsDir, IpcDir: rcfg.IpcDir},
+		RunTTL:  o.runTTL,
+		Cfg:     rcfg,
+		Folders: &groupfolder.Resolver{GroupsDir: rcfg.GroupsDir, IpcDir: rcfg.IpcDir},
 	})
-	runedSrv := runed.NewServer(mgr, rudb, newFedVerifier(t, f.authd))
+	runedSrv := runed.NewServer(mgr, newFedVerifier(t, f.authd))
 	f.runedTS = httptest.NewServer(runedSrv.Handler())
 	t.Cleanup(f.runedTS.Close)
 

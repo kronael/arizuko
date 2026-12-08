@@ -20,11 +20,10 @@ func auditServer(t *testing.T, rt Runtime, v Verifier) (*DB, *Server) {
 	db := openTestDB(t)
 	cfg, folders := renderWiring(t)
 	mgr := NewManager(db, rt, ManagerConfig{
-		Instance:  "test",
-		MaxAgents: 5, RunTTL: time.Minute,
-		Cfg: cfg, Folders: folders,
+		RunTTL: time.Minute,
+		Cfg:    cfg, Folders: folders,
 	})
-	return db, NewServer(mgr, db, v)
+	return db, NewServer(mgr, v)
 }
 
 // allAuditRows reads everything runed recorded, oldest first, through the method

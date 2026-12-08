@@ -782,7 +782,7 @@ func TestTurnEndingThroughManagerAndRouter(t *testing.T) {
 			if name == "renderer" {
 				manager.cfg = nil
 			}
-			httpServer := httptest.NewServer(NewServer(manager, runDB, nil).Handler())
+			httpServer := httptest.NewServer(NewServer(manager, nil).Handler())
 			t.Cleanup(httpServer.Close)
 			loop := routd.NewLoop(routerDB, runedv1.NewClient(httpServer.URL, "", time.Minute), routd.LoopConfig{})
 			t.Cleanup(loop.StopQueue)
