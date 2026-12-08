@@ -388,24 +388,30 @@ func TestPreparePayloadWithoutLayers(t *testing.T) {
 	}
 }
 
-// PERSONA.md and SYSTEM.md are read verbatim (trimmed) off the group dir, and
-// the old SOUL.md name is migrated on read.
+// PERSONA.md and SYSTEM.md are read verbatim (trimmed) off the group dir.
 func TestPreparePayloadReadsThePersonaLayers(t *testing.T) {
 	root := t.TempDir()
 	cfg := goldenCfg(t, root)
 	groupDir := filepath.Join(cfg.GroupsDir, "atlas")
-	write(t, filepath.Join(groupDir, "SOUL.md"), "  warm and friendly\n")
+	write(t, filepath.Join(groupDir, "PERSONA.md"), "  warm and friendly\n")
+	write(t, filepath.Join(groupDir, "SOUL.md"), "ignored\n")
 	write(t, filepath.Join(groupDir, "SYSTEM.md"), "custom system prompt\n")
 
 	p := preparePayload(cfg, runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas"}, groupDir)
 	if p.Persona != "warm and friendly" {
-		t.Errorf("persona=%q want the trimmed SOUL.md content", p.Persona)
+		t.Errorf("persona=%q want the trimmed PERSONA.md content", p.Persona)
 	}
 	if p.SystemMd != "custom system prompt" {
 		t.Errorf("systemMd=%q", p.SystemMd)
 	}
-	if _, err := os.Stat(filepath.Join(groupDir, "PERSONA.md")); err != nil {
-		t.Errorf("SOUL.md was not migrated to PERSONA.md: %v", err)
+	if err := os.Remove(filepath.Join(groupDir, "PERSONA.md")); err != nil {
+		t.Fatal(err)
+	}
+	if got := preparePayload(cfg, runedv1.RunRequest{Folder: "atlas"}, groupDir).Persona; got != "" {
+		t.Errorf("SOUL.md must not supply a persona: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(groupDir, "SOUL.md")); err != nil {
+		t.Errorf("SOUL.md must remain untouched: %v", err)
 	}
 }
 

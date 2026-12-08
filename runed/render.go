@@ -146,15 +146,7 @@ func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) p
 		ann = append(ann, ut)
 	}
 
-	// Auto-migrate the old SOUL.md name to PERSONA.md on read.
-	personaPath := filepath.Join(groupDir, "PERSONA.md")
-	soulPath := filepath.Join(groupDir, "SOUL.md")
-	if _, err := os.Lstat(personaPath); err != nil {
-		if _, err := os.Lstat(soulPath); err == nil {
-			_ = os.Rename(soulPath, personaPath)
-		}
-	}
-	p.Persona = readOptional(cfg.GroupsDir, personaPath)
+	p.Persona = readOptional(cfg.GroupsDir, filepath.Join(groupDir, "PERSONA.md"))
 	p.SystemMd = readOptional(cfg.GroupsDir, filepath.Join(groupDir, "SYSTEM.md"))
 
 	if len(ann) > 0 {
