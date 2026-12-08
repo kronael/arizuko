@@ -120,7 +120,6 @@ type qemuSpec struct {
 	// to address a NIC.
 	GuestIP string
 	HostIP  string
-	PidFile string
 	Console string
 	CtlPort uint32
 	McpPort uint32
@@ -172,7 +171,6 @@ func qemuArgs(s qemuSpec) []string {
 		"-no-reboot",
 		"-serial", "file:" + s.Console,
 		"-display", "none",
-		"-pidfile", s.PidFile,
 	}
 }
 
@@ -342,7 +340,6 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		Mem: q.paths.Mem, SMP: q.paths.SMP,
 		CID: rec.CID, Tap: rec.Tap, MAC: guestMAC(rec.CID),
 		GuestIP: rec.GuestIP, HostIP: rec.HostIP,
-		PidFile: filepath.Join(rec.TurnDir, qemuPidName),
 		Console: console,
 		CtlPort: rec.CtlPort, McpPort: rec.McpPort,
 	})

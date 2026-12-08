@@ -2,6 +2,7 @@ package runed
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -251,7 +252,7 @@ func fullRecord(t *testing.T) (*vmRecord, *fakeProcs) {
 		CID: 3, CtlPort: 5555, McpPort: 5556,
 		Tap: "arz-ab12-t00", GuestIP: "10.97.0.1", HostIP: "10.97.0.2", ProxyPort: 3128,
 		QemuPid: 101, VirtiofsdPids: []int{102, 103}, EgressPid: 104, BridgePid: 105,
-		TurnDir: dir, CreatedAt: "2026-09-24T12:00:00.000000000Z",
+		TurnDir: dir,
 	}
 	if err := rec.save(); err != nil {
 		t.Fatalf("save record: %v", err)
@@ -259,7 +260,7 @@ func fullRecord(t *testing.T) (*vmRecord, *fakeProcs) {
 	p := &fakeProcs{
 		live: map[int]bool{101: true, 102: true, 103: true, 104: true, 105: true},
 		cmds: map[int]string{
-			101: "qemu-system-x86_64\x00-pidfile\x00" + dir + "/qemu.pid",
+			101: "qemu-system-x86_64\x00-chardev\x00" + dir + "/root.sock",
 			102: "virtiofsd\x00--shared-dir=" + dir + "/tree",
 			103: "virtiofsd\x00--shared-dir=" + dir + "/tree",
 			104: "egress\x00--client\x0010.97.0.1",
@@ -715,5 +716,36 @@ func TestSweepReapsLegacyNamedRecord(t *testing.T) {
 	}
 	if procs.alive(rec.QemuPid) {
 		t.Fatal("QEMU remains alive")
+	}
+}
+
+func TestRecordOmitsPathsAndReadsLegacyFields(t *testing.T) {
+	rec, _ := fullRecord(t)
+	path := filepath.Join(rec.TurnDir, vmRecordName)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(b, &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"turn_dir", "created_at"} {
+		if _, ok := fields[key]; ok {
+			t.Fatalf("record contains %s", key)
+		}
+	}
+	fields["turn_dir"] = "/wrong/path"
+	fields["created_at"] = "2026-09-24T12:00:00Z"
+	b, err = json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadVMRecord(rec.TurnDir)
+	if err != nil || got.TurnDir != rec.TurnDir || got.QemuPid != rec.QemuPid {
+		t.Fatalf("record=%+v err=%v", got, err)
 	}
 }

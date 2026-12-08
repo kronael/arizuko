@@ -6,13 +6,10 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/kronael/arizuko/core"
 
 	"github.com/kronael/arizuko/container"
 )
@@ -54,9 +51,7 @@ type vmRecord struct {
 	// names the others.
 	BridgePid int `json:"bridge_pid"`
 
-	// TurnDir holds the staging tree, the vhost-user sockets and this record.
-	TurnDir   string `json:"turn_dir"`
-	CreatedAt string `json:"created_at"`
+	TurnDir string `json:"-"`
 }
 
 // vmRecordName is the file inside TurnDir. The disk scan keys on it, so a turn
@@ -138,10 +133,11 @@ func loadVMRecord(turnDir string) (*vmRecord, error) {
 	if err := json.Unmarshal(b, &r); err != nil {
 		return nil, fmt.Errorf("vm record %s: %w", turnDir, err)
 	}
+	r.TurnDir = turnDir
 	return &r, nil
 }
 
-// listVMRecords returns every record under the root, oldest first. A directory
+// listVMRecords returns every record under the root. A directory
 // without a readable record is reported rather than skipped: it is a turn dir
 // whose processes nothing can name, which is the state the record exists to
 // prevent.
@@ -178,7 +174,6 @@ func listVMRecords(root string) ([]*vmRecord, []string) {
 		}
 		out = append(out, rec)
 	}
-	slices.SortFunc(out, func(a, b *vmRecord) int { return strings.Compare(a.CreatedAt, b.CreatedAt) })
 	return out, broken
 }
 
@@ -474,12 +469,11 @@ func newVMRecord(root, handle, folder string, cid, slot, base uint32) (*vmRecord
 	}
 	ctl, mcp := vsockPorts(base, slot)
 	return &vmRecord{
-		Handle:    handle,
-		Folder:    folder,
-		CID:       cid,
-		CtlPort:   ctl,
-		McpPort:   mcp,
-		TurnDir:   dir,
-		CreatedAt: core.TS(time.Now()),
+		Handle:  handle,
+		Folder:  folder,
+		CID:     cid,
+		CtlPort: ctl,
+		McpPort: mcp,
+		TurnDir: dir,
 	}, nil
 }

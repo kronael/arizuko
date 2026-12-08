@@ -40,7 +40,7 @@ func TestQemuArgsRendersTheMeasuredMachine(t *testing.T) {
 		Kernel: "/srv/images/k/bzImage", Initrd: "/srv/images/k/initrd.gz",
 		RootSock: "/srv/vms/h1/root.sock", TurnSock: "/srv/vms/h1/turn.sock",
 		Mem: "2G", SMP: 2, CID: 7, Tap: "arz-ab12-t04", MAC: "52:54:00:00:00:07",
-		PidFile: "/srv/vms/h1/qemu.pid", Console: "/g/logs/container-x.console.log",
+		Console: "/g/logs/container-x.console.log",
 		CtlPort: 5563, McpPort: 5564,
 		GuestIP: "10.97.0.17", HostIP: "10.97.0.18",
 	})
@@ -73,7 +73,6 @@ func TestQemuArgsRendersTheMeasuredMachine(t *testing.T) {
 		"-no-reboot",
 		"-serial", "file:/g/logs/container-x.console.log",
 		"-display", "none",
-		"-pidfile", "/srv/vms/h1/qemu.pid",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("qemu args drifted from the measured list\ngot:  %s\nwant: %s",

@@ -249,7 +249,7 @@ side of the guest's `/run/ipc` mount) before the spawn, as today
    backend: virtio-fs.gitlab.io/howto-qemu.html), `-kernel`/`-initrd` from
    the release, two `vhost-user-fs-device`s, one `vhost-vsock-device` with
    the CID, one `virtio-net-device` on the tap, `-serial file:<turn log>`,
-   `-pidfile`, `-no-reboot`, and `-global virtio-mmio.force-legacy=false`.
+   `-no-reboot`, and `-global virtio-mmio.force-legacy=false`.
    Four virtio-mmio devices of the eight microvm allows.
 6. The guest's init (`guest-init`, a static Go binary in the initrd) mounts
    the base filesystems and both shares, dials `ctl`, and sends the ready frame.
@@ -488,7 +488,7 @@ and needs an approved plan first (BUGS `L570`).
 
 `{stop}` sends ant `SIGTERM`; after the grace runed already uses for
 `docker stop`, `guest-init` powers off regardless. The deadline kill is
-`SIGKILL` on the QEMU pid from `-pidfile`. Only the host dials the guest's
+`SIGKILL` on the QEMU process pid recorded by runed. Only the host dials the guest's
 control path and only the guest dials the host's; there is no third party on
 either.
 

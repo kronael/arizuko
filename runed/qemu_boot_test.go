@@ -196,7 +196,6 @@ func runGuestBoot(t *testing.T, q *qemuRuntime, cfg *core.Config, name string, v
 		Mem: paths.Mem, SMP: paths.SMP, CID: rec.CID,
 		Tap: rec.Tap, MAC: guestMAC(rec.CID),
 		GuestIP: rec.GuestIP, HostIP: rec.HostIP,
-		PidFile: filepath.Join(rec.TurnDir, qemuPidName),
 		Console: console, CtlPort: rec.CtlPort, McpPort: rec.McpPort,
 	})
 	if level == "badport" {
