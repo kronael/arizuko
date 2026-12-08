@@ -43,12 +43,10 @@ func New(s objstore.Store) *Store { return &Store{s: objstore.WithIndexes(s, spa
 
 // point is the read that addresses ONE item and applies no predicate. It
 // answers "is it there, and what does it carry".
-func (s *Store) point(ctx context.Context, entity string, k objstore.Key,
-	project ...string) (objstore.Item, bool, error) {
+func (s *Store) point(ctx context.Context, entity string, k objstore.Key) (objstore.Item, bool, error) {
 	items, err := s.s.Query(ctx, objstore.Query{
 		Entity: entity, Partition: k.Partition,
-		Key:     objstore.KeyPredicate{Op: objstore.ExactKey, Value: k.Sort},
-		Project: project,
+		Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: k.Sort},
 	})
 	if err != nil || len(items) == 0 {
 		return objstore.Item{}, false, err

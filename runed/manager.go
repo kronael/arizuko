@@ -205,7 +205,7 @@ func (m *Manager) spawn(ctx context.Context, req runedv1.RunRequest, runID, sess
 	// launching anyway would put a second container on one folder's mount
 	// and open a session_log row nothing will close. Reported as Busy, so
 	// routd leaves the cursor un-advanced.
-	started, err := m.db.StartSpawn(ctx, runID, sessionID)
+	started, err := m.db.StartSpawn(ctx, runID)
 	if err != nil {
 		slog.Error("runed: StartSpawn failed — launch aborted",
 			"run_id", runID, "folder", folder, "kind", kind, "err", err)

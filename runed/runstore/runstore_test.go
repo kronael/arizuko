@@ -59,15 +59,19 @@ func TestOrderedWidthIsCoreTSsOwnWidth(t *testing.T) {
 func TestTheRunSlotIsTakenOnce(t *testing.T) {
 	st := newStore(t)
 	if err := st.CreateSpawn(t.Context(), runstore.Spawn{
-		RunID: "run_1", Folder: "acme", ContainerName: "c1", State: "queued",
+		RunID: "run_1", Folder: "acme", ContainerName: "c1", SessionID: "sess", State: "queued",
 	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	started, err := st.StartSpawn(t.Context(), "run_1", "sess")
+	started, err := st.StartSpawn(t.Context(), "run_1")
 	if err != nil || !started {
 		t.Fatalf("first StartSpawn = (%v, %v), want (true, nil)", started, err)
 	}
-	started, err = st.StartSpawn(t.Context(), "run_1", "sess")
+	spawn, err := st.SpawnByRunID(t.Context(), "run_1")
+	if err != nil || spawn.SessionID != "sess" {
+		t.Fatalf("session after start = %q, err = %v", spawn.SessionID, err)
+	}
+	started, err = st.StartSpawn(t.Context(), "run_1")
 	if err != nil || started {
 		t.Fatalf("second StartSpawn = (%v, %v), want (false, nil)", started, err)
 	}
@@ -96,7 +100,7 @@ func TestAKillDoesNotRelabelARunThatFinishedFirst(t *testing.T) {
 	st := newStore(t)
 	ctx := t.Context()
 	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "done", Folder: "a", ContainerName: "c", State: "queued"})
-	if _, err := st.StartSpawn(ctx, "done", "s"); err != nil {
+	if _, err := st.StartSpawn(ctx, "done"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.EndSpawn(ctx, "done", "exited", "ok", 0); err != nil {
@@ -116,7 +120,7 @@ func TestAKillDoesNotRelabelARunThatFinishedFirst(t *testing.T) {
 	// A live one IS killed, and the kill leaves no outcome behind: it is
 	// operator intent, not a run failure, so nothing must read it as one.
 	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "live", Folder: "b", ContainerName: "c", State: "queued"})
-	if _, err := st.StartSpawn(ctx, "live", "s"); err != nil {
+	if _, err := st.StartSpawn(ctx, "live"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.KillSpawn(ctx, "live"); err != nil {
@@ -135,7 +139,7 @@ func TestATeardownDoesNotOverwriteAKill(t *testing.T) {
 	st := newStore(t)
 	ctx := t.Context()
 	_ = st.CreateSpawn(ctx, runstore.Spawn{RunID: "r", Folder: "a", ContainerName: "c", State: "queued"})
-	if _, err := st.StartSpawn(ctx, "r", "s"); err != nil {
+	if _, err := st.StartSpawn(ctx, "r"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.KillSpawn(ctx, "r"); err != nil {

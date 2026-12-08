@@ -143,12 +143,12 @@ func TestStartSpawnReportsWhetherItFired(t *testing.T) {
 	db := openTestDB(t)
 
 	_ = db.CreateSpawn(t.Context(), runstore.Spawn{RunID: "r1", Folder: "demo", ContainerName: "c1", State: "queued"})
-	started, err := db.StartSpawn(t.Context(), "r1", "s")
+	started, err := db.StartSpawn(t.Context(), "r1")
 	if err != nil || !started {
 		t.Fatalf("StartSpawn on queued = (%v, %v) want (true, nil)", started, err)
 	}
 	// Already running: the claim was taken, so a second start must not re-fire.
-	if started, err := db.StartSpawn(t.Context(), "r1", "s"); err != nil || started {
+	if started, err := db.StartSpawn(t.Context(), "r1"); err != nil || started {
 		t.Errorf("StartSpawn on running = (%v, %v) want (false, nil)", started, err)
 	}
 
@@ -156,7 +156,7 @@ func TestStartSpawnReportsWhetherItFired(t *testing.T) {
 	if err := db.KillSpawn(t.Context(), "r2"); err != nil {
 		t.Fatalf("kill spawn: %v", err)
 	}
-	if started, err := db.StartSpawn(t.Context(), "r2", "s"); err != nil || started {
+	if started, err := db.StartSpawn(t.Context(), "r2"); err != nil || started {
 		t.Errorf("StartSpawn on killed = (%v, %v) want (false, nil)", started, err)
 	}
 }

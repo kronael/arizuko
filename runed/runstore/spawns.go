@@ -139,14 +139,13 @@ func (s *Store) SpawnByRunID(ctx context.Context, runID string) (Spawn, error) {
 	return spawnFrom(it), nil
 }
 
-// StartSpawn flips a spawn to running with its resolved session id and reports
+// StartSpawn flips a spawn to running and reports
 // whether the claim was still there to take. GUARDED ON state='queued':
 // without it a DELETE landing between CreateSpawn and here would be undone, a
 // terminal row resurrected and the folder held until RunTTL. started=false
 // means that DELETE won and the caller MUST NOT launch.
-func (s *Store) StartSpawn(ctx context.Context, runID, sessionID string) (started bool, err error) {
+func (s *Store) StartSpawn(ctx context.Context, runID string) (started bool, err error) {
 	attrs := map[string]string{attrState: "running", attrStartedAt: core.NowTS()}
-	set(attrs, attrSessionID, sessionID)
 	committed, err := s.s.GuardedBatch(ctx, nil, []objstore.Write{{
 		Op: objstore.Update, Entity: Spawns, Key: spawnKey(runID), Attrs: attrs,
 		Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: attrState, Op: objstore.Eq, Value: "queued"}}},
