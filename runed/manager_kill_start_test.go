@@ -77,8 +77,8 @@ func TestKillBeforeRuntimeStart(t *testing.T) {
 	<-store.started
 	err = manager.Kill(t.Context(), claim.runID)
 	close(store.resume)
-	if out := <-done; !out.Busy {
-		t.Errorf("aborted launch = %+v, want busy", out)
+	if out, want := <-done, (runedv1.RunOutcome{RunID: claim.runID}); out != want {
+		t.Errorf("killed run outcome = %+v, want %+v", out, want)
 	}
 	if err != nil {
 		t.Fatalf("kill: %v", err)

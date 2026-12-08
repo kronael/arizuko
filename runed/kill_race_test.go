@@ -59,12 +59,8 @@ func TestSpawnAbortsWhenKilledBeforeStart(t *testing.T) {
 	if n := launches.Load(); n != 0 {
 		t.Errorf("executor ran %d time(s) for a killed run on a free folder — exclusivity violated", n)
 	}
-	if !out.Busy {
-		t.Errorf("aborted launch outcome=%+v want Busy=true (nothing ran; routd must re-feed, not advance)", out)
-	}
-	// Busy's pinned contract: no run happened, so no run identity rides back.
-	if out.RunID != "" || out.Outcome != "" {
-		t.Errorf("aborted launch outcome=%+v want empty run_id/outcome", out)
+	if want := (runedv1.RunOutcome{RunID: c.runID}); out != want {
+		t.Errorf("killed run outcome=%+v want %+v", out, want)
 	}
 	if sp, _ := db.SpawnByRunID(t.Context(), c.runID); sp.State != "killed" {
 		t.Errorf("spawn state=%q want killed (row resurrected)", sp.State)
@@ -125,8 +121,8 @@ func TestKilledClaimDoesNotDoubleSpawnFolder(t *testing.T) {
 	close(release)
 	wg.Wait()
 
-	if out := <-aborted; !out.Busy {
-		t.Errorf("killed claim launched onto a folder with a live container: outcome=%+v", out)
+	if out, want := <-aborted, (runedv1.RunOutcome{RunID: c.runID}); out != want {
+		t.Errorf("killed run outcome=%+v want %+v", out, want)
 	}
 
 	if n := launches.Load(); n != 1 {

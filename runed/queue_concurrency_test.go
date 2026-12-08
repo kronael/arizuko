@@ -220,10 +220,10 @@ func TestKillFreesSlotForNextRun(t *testing.T) {
 	}}}
 	_, mgr := newMgr(t, rt, 1)
 
-	firstDone := make(chan struct{})
+	firstDone := make(chan runedv1.RunOutcome, 1)
 	go func() {
-		defer close(firstDone)
-		_, _ = mgr.Run(t.Context(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "first"})
+		out, _ := mgr.Run(t.Context(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "first"})
+		firstDone <- out
 	}()
 	<-firstStarted
 	runID, _ := mgr.ActiveRunID(t.Context(), "demo")
@@ -241,7 +241,9 @@ func TestKillFreesSlotForNextRun(t *testing.T) {
 	if err := mgr.Kill(t.Context(), runID); err != nil {
 		t.Fatalf("repeat kill: %v", err)
 	}
-	<-firstDone
+	if out, want := <-firstDone, (runedv1.RunOutcome{RunID: runID}); out != want {
+		t.Errorf("killed run outcome=%+v want %+v", out, want)
+	}
 	sp, err := mgr.db.SpawnByRunID(t.Context(), runID)
 	if err != nil || sp.State != "killed" || sp.Outcome != "" || atomic.LoadInt32(&rt.killed) != 1 {
 		t.Fatalf("spawn=%+v err=%v runtime kills=%d, want killed with no outcome and one runtime kill",

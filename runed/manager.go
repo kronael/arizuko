@@ -203,14 +203,14 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	// Take the claim BEFORE anything is recorded or launched. started=false
 	// means a DELETE killed this run between admit's CreateSpawn and here:
 	// launching anyway would put a second container on one folder's mount
-	// and open a session_log row nothing will close. Reported as Busy, so
-	// routd leaves the cursor un-advanced.
+	// and open a session_log row nothing will close.
 	started, err := m.db.StartSpawn(ctx, runID)
+	killed := runedv1.RunOutcome{RunID: runID}
 	if err != nil {
 		run.mu.Lock()
 		defer run.mu.Unlock()
 		if run.killed {
-			return runedv1.RunOutcome{Busy: true}
+			return killed
 		}
 		slog.Error("runed: StartSpawn failed — launch aborted",
 			"run_id", runID, "folder", folder, "kind", kind, "err", err)
@@ -222,6 +222,11 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 		return runedv1.RunOutcome{Busy: true}
 	}
 	if !started {
+		run.mu.Lock()
+		defer run.mu.Unlock()
+		if run.killed {
+			return killed
+		}
 		slog.Warn("runed: launch aborted — run killed before start",
 			"run_id", runID, "folder", folder, "kind", kind)
 		return runedv1.RunOutcome{Busy: true}
@@ -259,8 +264,13 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	cleanupCtx, cancelCleanup := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancelCleanup()
 	run.mu.Lock()
-	endErr := m.db.EndSpawn(cleanupCtx, runID, state, res.Outcome)
-	aborted := run.killed && run.runtimeDone == nil
+	wasKilled := run.killed
+	var endErr error
+	if wasKilled {
+		res = RunResult{}
+	} else {
+		endErr = m.db.EndSpawn(cleanupCtx, runID, state, res.Outcome)
+	}
 	run.mu.Unlock()
 	if endErr != nil {
 		// The row stays 'running' if this fails: a zombie that blocks the cap
@@ -273,8 +283,8 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 		}
 	}
 
-	if aborted {
-		return runedv1.RunOutcome{Busy: true}
+	if wasKilled {
+		return killed
 	}
 	return runedv1.RunOutcome{
 		RunID: runID, Outcome: res.Outcome, Error: res.Error,
