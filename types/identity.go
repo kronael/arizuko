@@ -21,3 +21,10 @@ type UserSub string
 // ("krons", "atlas/support"). The opaque cross-boundary shape; folder
 // hierarchy semantics live in core/groupfolder.
 type Folder string
+
+// Mount describes a host path exposed in the guest.
+type Mount struct {
+	Host      string
+	Container string
+	RO        bool
+}

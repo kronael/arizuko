@@ -171,14 +171,13 @@ routd's format, not the port's.
   The manager selects the executor for runs and holds. No runtime reads them.
 - `RunTTL` → `ctx`; the renderer writes `ARIZUKO_QUERY_TIMEOUT_MS` into
   `Env` from the deadline.
-- `ContainerName` → `Handle`. `ContainerConfig.Mounts` → `Mounts`, through
+- `ContainerName` → `Handle`. `Mounts` → `Mounts`, through
   `mountsec`.
 - `MessageBatch`, `SessionID`, `ChatJID`, `Topic`, `TurnID`, `TriggerSender`,
-  `Secrets`, `Channel` → `Stdin`.
+  `Secrets` → `Stdin`; the channel comes from `ChatJID`.
 - `Model`, `Effort`, `GHWrite`, `ModelGatewayKey`, `Elevated` → `Env`.
-  `Elevated`, `WebPublish` → `Mounts`. `Channel`, `ChatJID`,
-  `Topic`, `WebPublish`, `Elevated` → `settings.json`.
-- `EgressAllowlist` and the `Egress` grant → `Egress`.
+  `Elevated`, `WebPublish` → `Mounts` and `settings.json`.
+- `EgressAllowlist` → `Egress`.
 - `Input.MsgCount`, `GroupPath`, `PaneLookup`: no production setter; they
   leave with `Input`.
 

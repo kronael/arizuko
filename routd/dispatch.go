@@ -872,7 +872,7 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 			}
 		}
 	}
-	harness, agentValue, containerCfg, err := groups.GroupConfig(l.db.Store, folder)
+	harness, agentValue, mounts, err := groups.GroupConfig(l.db.Store, folder)
 	if err != nil {
 		return runedv1.RunOutcome{}, err
 	}
@@ -897,6 +897,9 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	maps.Copy(secrets, shellEnv)
 
 	egress := elevated || policy.Capability("egress", folder)
+	if egress {
+		allowlist = append(allowlist, "*")
+	}
 	webPublish := elevated || policy.Capability("web:publish", folder)
 	ghWrite := elevated || policy.Capability("gh:write", folder)
 
@@ -917,17 +920,15 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 		Topic:        topic,
 		ChatJID:      chatJID,
 
-		Channel:         turn.JIDScheme(chatJID),
 		SessionID:       sessionID,
 		MessageBatch:    batch,
 		TriggerSender:   trigger,
 		TurnID:          turnID,
-		ContainerConfig: containerCfg,
+		Mounts:          mounts,
 		Harness:         harness,
 		Isolated:        isolated,
 		Elevated:        elevated,
 		Progress:        progress,
-		Egress:          egress,
 		WebPublish:      webPublish,
 		GHWrite:         ghWrite,
 		EgressAllowlist: allowlist,

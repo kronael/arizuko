@@ -197,13 +197,11 @@ func TestRunTTLBecomesTheCtxDeadline(t *testing.T) {
 		Cfg:    cfg, Folders: folders,
 	})
 
-	for _, cc := range []map[string]any{nil, {"Timeout": int64(5 * time.Minute)}, {"Timeout": int64(3 * time.Hour)}} {
-		gotTTL.Store(0)
-		mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "m", ContainerConfig: cc})
-		got := time.Duration(gotTTL.Load())
-		if got <= 0 || got > 20*time.Millisecond {
-			t.Fatalf("ctx deadline left %s for %v, want just under the 20ms ceiling", got, cc)
-		}
+	gotTTL.Store(0)
+	mgr.Run(context.Background(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "m"})
+	got := time.Duration(gotTTL.Load())
+	if got <= 0 || got > 20*time.Millisecond {
+		t.Fatalf("ctx deadline left %s, want just under the 20ms ceiling", got)
 	}
 }
 

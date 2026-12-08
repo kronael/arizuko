@@ -21,18 +21,17 @@ type RunRequest struct {
 	Agent    string   `json:"agent,omitempty"`
 	// ManagedFiles are the group-home paths package sync rewrites; the
 	// renderer denies the agent's file tools on them (advisory, not a boundary).
-	ManagedFiles    []string        `json:"managed_files,omitempty"`
-	Folder          types.Folder    `json:"folder"`
-	Topic           string          `json:"topic"`
-	ChatJID         string          `json:"chat_jid"`
-	Channel         string          `json:"channel,omitempty"` // JID scheme (telegram|slack|discord|web).
-	SessionID       string          `json:"session_id"`        // empty = fresh; runed resumes if non-empty
-	MessageBatch    string          `json:"message_batch"`     // rendered prompt STRING
-	TriggerSender   string          `json:"trigger_sender"`    // engagement-skip policy only; NOT token identity
-	TurnID          string          `json:"turn_id"`           // triggering inbound id; echoed on callbacks
-	Harness         json.RawMessage `json:"harness,omitempty"`
-	ContainerConfig map[string]any  `json:"container_config"` // opaque GroupConfig forwarded from groups.container_config
-	Isolated        bool            `json:"isolated"`         // timed-isolated:* runs: one-off container, no session persist
+	ManagedFiles  []string        `json:"managed_files,omitempty"`
+	Folder        types.Folder    `json:"folder"`
+	Topic         string          `json:"topic"`
+	ChatJID       string          `json:"chat_jid"`
+	SessionID     string          `json:"session_id"`     // empty = fresh; runed resumes if non-empty
+	MessageBatch  string          `json:"message_batch"`  // rendered prompt STRING
+	TriggerSender string          `json:"trigger_sender"` // engagement-skip policy only; NOT token identity
+	TurnID        string          `json:"turn_id"`        // triggering inbound id; echoed on callbacks
+	Harness       json.RawMessage `json:"harness,omitempty"`
+	Mounts        []types.Mount   `json:"mounts,omitempty"`
+	Isolated      bool            `json:"isolated"` // timed-isolated:* runs: one-off container, no session persist
 	// Elevated is the operator /root elevation signal: routd sets it true ONLY
 	// for a turn an operator raised via /root (steer.go cmdRoot). The renderer
 	// turns it into tier 0: the /var/lib/groups mount and ARIZUKO_IS_ROOT=1. A
@@ -42,14 +41,7 @@ type RunRequest struct {
 	// person is owed an answer and the reply chat edits and deletes. The
 	// renderer turns it into ARIZUKO_PROGRESS=1 for fallback status text.
 	Progress bool `json:"progress,omitempty"`
-	// Egress/WebPublish are the guest-capability DECISIONS routd resolved from
-	// the folder's acl grants (5/33-paths-roles: egress/web are grants, not
-	// tier). runed's renderer appends "*" to the egress allowlist and mounts the
-	// web surfaces — each only when its grant holds.
-	// EgressAllowlist is the resolved egress allowlist (network_rules ancestry);
-	// the renderer puts it on Turn.Egress, which the substrate hands its proxy.
-	// routd is the authz plane; runed has no store (routd/README.md).
-	Egress     bool `json:"egress,omitempty"`
+	// WebPublish enables the guest publishing surfaces.
 	WebPublish bool `json:"web_publish,omitempty"`
 	// GHWrite lets the agent make the GitHub writes ant's gh gate refuses by
 	// default — approving, merging, opening a pull request, cutting a release.

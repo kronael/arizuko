@@ -82,26 +82,26 @@ func decodeSettings(it objstore.Item) (map[string]any, error) {
 	return out, nil
 }
 
-func GroupConfig(s *store.Store, folder string) (json.RawMessage, json.RawMessage, map[string]any, error) {
+func GroupConfig(s *store.Store, folder string) (json.RawMessage, json.RawMessage, []core.Mount, error) {
 	it, ok, err := groupItem(context.Background(), s, folder)
 	if err != nil || !ok {
 		return nil, nil, nil, err
 	}
-	var cfg map[string]any
+	var cfg core.GroupConfig
 	if raw := it.Attrs[attrGrpContainerConfig]; raw != "" && raw != "{}" {
 		if json.Unmarshal([]byte(raw), &cfg) != nil {
-			cfg = nil
+			cfg = core.GroupConfig{}
 		}
 	}
 	raw := it.Attrs[attrGrpConfig]
 	if raw == "" {
-		return nil, nil, cfg, nil
+		return nil, nil, cfg.Mounts, nil
 	}
 	var settings map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &settings); err != nil || settings == nil {
 		return nil, nil, nil, fmt.Errorf("group %q invalid settings JSON", folder)
 	}
-	return settings["harness"], settings["agent"], cfg, nil
+	return settings["harness"], settings["agent"], cfg.Mounts, nil
 }
 
 var agentName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)

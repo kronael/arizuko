@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kronael/arizuko/types"
 )
 
 // Cross-boundary identity types live in the top-level types/ package
@@ -117,11 +118,7 @@ type GroupConfig struct {
 	Mounts []Mount
 }
 
-type Mount struct {
-	Host      string
-	Container string
-	RO        bool
-}
+type Mount = types.Mount
 
 type Route struct {
 	ID                    int64  `json:"id"`

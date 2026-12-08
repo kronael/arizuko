@@ -50,12 +50,10 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 	h := srv.Handler()
 
 	got := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "acme/eng", Topic: "incident", ChatJID: "telegram:42",
-		Channel: "telegram", SessionID: "resume-me", MessageBatch: "rendered",
+		SessionID: "resume-me", MessageBatch: "rendered",
 		TriggerSender: "user:trig", TurnID: "wamid.Z",
-		ContainerConfig: map[string]any{"MaxChildren": 4},
-		Egress:          true,
 		WebPublish:      true,
-		EgressAllowlist: []string{"api.acme.com", "github.com"}})
+		EgressAllowlist: []string{"api.acme.com", "github.com", "*"}})
 	if got.Code != 200 {
 		t.Fatalf("run = %d want 200 (body=%s)", got.Code, got.Body.String())
 	}

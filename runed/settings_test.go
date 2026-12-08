@@ -81,7 +81,7 @@ func settingsEnv(t *testing.T, s map[string]any) map[string]any {
 func TestSeedSettingsElevated(t *testing.T) {
 	cfg := &core.Config{Name: "TestBot", WebHost: "https://example.com"}
 	s, _ := settingsFor(t, cfg, runedv1.RunRequest{
-		Folder: "testgroup", Channel: "telegram", Elevated: true,
+		Folder: "testgroup", ChatJID: "telegram:42", Elevated: true,
 	}, 0)
 
 	env := settingsEnv(t, s)

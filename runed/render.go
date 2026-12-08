@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -46,7 +45,7 @@ func renderTurn(
 	req runedv1.RunRequest, handle string, ttl time.Duration,
 ) (Turn, error) {
 	folder := string(req.Folder)
-	gc := groupConfig(req.ContainerConfig)
+	gc := core.GroupConfig{Mounts: req.Mounts}
 	groupDir, err := folders.GroupPath(folder)
 	if err != nil {
 		return Turn{}, err
@@ -84,7 +83,7 @@ func renderTurn(
 		Mounts: mounts,
 		Env:    turnEnv(cfg, req, queryTimeout),
 		Stdin:  stdin,
-		Egress: egressAllowlist(req),
+		Egress: req.EgressAllowlist,
 	}, nil
 }
 
@@ -127,37 +126,19 @@ func flag(on bool) string {
 	return ""
 }
 
-// egressAllowlist is the proxy's allowlist with the grants applied: the
-// `egress` grant (5/33-paths-roles, resolved by routd from /root or an operator
-// delegation) appends "*" so the turn's own proxy allows every host. No grant →
-// the inherited allowlist only. Cloned, so the rendered list never aliases the
-// request's.
-func egressAllowlist(req runedv1.RunRequest) []string {
-	if !req.Egress {
-		return req.EgressAllowlist
-	}
-	return append(slices.Clone(req.EgressAllowlist), "*")
-}
-
-// groupConfig decodes the opaque container_config the request forwards. Keys
-// core.GroupConfig does not name are ignored rather than fatal — live rows
-// still carry leftovers from removed features, which is what let those
-// removals ship without a data migration.
-func groupConfig(raw map[string]any) core.GroupConfig {
-	var gc core.GroupConfig
-	if len(raw) == 0 {
-		return gc
-	}
-	b, _ := json.Marshal(raw)
-	_ = json.Unmarshal(b, &gc)
-	return gc
-}
-
 func queryTimeoutMs(ttl time.Duration) int64 {
 	if ttl <= 0 {
 		return 0
 	}
 	return ttl.Milliseconds()
+}
+
+func channelOf(jid string) string {
+	scheme, _, ok := strings.Cut(jid, ":")
+	if !ok {
+		return ""
+	}
+	return scheme
 }
 
 // preparePayload builds the stdin frame: the platform facts of this turn
@@ -169,7 +150,7 @@ func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) p
 		ChatJID:   req.ChatJID,
 		Folder:    string(req.Folder),
 		Topic:     req.Topic,
-		Channel:   req.Channel,
+		Channel:   channelOf(req.ChatJID),
 		MessageID: req.TurnID,
 		Sender:    req.TriggerSender,
 	}

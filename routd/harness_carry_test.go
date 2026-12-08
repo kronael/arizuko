@@ -46,11 +46,11 @@ func TestHarnessCarry(t *testing.T) {
 		t.Fatal(err)
 	}
 	const harness = `{ "z" : {"unknown": [9007199254740993, "\\u0061"]}, "backend" : "codex" }`
-	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"harness":` + harness + `}`, "container_config": `{"MaxChildren":16}`}}); err != nil {
+	if err := db.WriteEntities(ctx, nil, objstore.Write{Op: objstore.Merge, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "demo"}, Attrs: map[string]string{"config": `{"harness":` + harness + `}`, "container_config": `{"MaxChildren":16,"Mounts":[{"Host":"/srv/x","Container":"x","RO":true}]}`}}); err != nil {
 		t.Fatal(err)
 	}
 	_, _, containerCfg, err := groups.GroupConfig(db.Store, "demo")
-	if err != nil || containerCfg["MaxChildren"] != float64(16) {
+	if err != nil || len(containerCfg) != 1 || containerCfg[0].Host != "/srv/x" {
 		t.Fatalf("container config = %v, %v", containerCfg, err)
 	}
 	runDB := runedtest.Open(t)
@@ -62,7 +62,7 @@ func TestHarnessCarry(t *testing.T) {
 	}}
 	manager := runed.NewManager(runDB, runtime, runed.ManagerConfig{Cfg: cfg, Folders: &groupfolder.Resolver{GroupsDir: cfg.GroupsDir, IpcDir: cfg.IpcDir}})
 	handler := runed.NewServer(manager, nil).Handler()
-	var sentConfig map[string]any
+	var sentConfig []core.Mount
 	var sentAgent string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
@@ -73,7 +73,7 @@ func TestHarnessCarry(t *testing.T) {
 		if err := json.Unmarshal(body, &request); err != nil {
 			t.Error(err)
 		}
-		sentConfig = request.ContainerConfig
+		sentConfig = request.Mounts
 		sentAgent = request.Agent
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		handler.ServeHTTP(w, r)
@@ -103,7 +103,7 @@ func TestHarnessCarry(t *testing.T) {
 	if sentAgent != "fake" {
 		t.Fatalf("agent = %q", sentAgent)
 	}
-	if sentConfig["MaxChildren"] != float64(16) {
+	if len(sentConfig) != 1 || sentConfig[0].Host != "/srv/x" {
 		t.Fatalf("dispatched container config = %v", sentConfig)
 	}
 	if err := groups.SetGroupOpen(db.Store, "demo", false); err != nil {

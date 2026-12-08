@@ -51,8 +51,8 @@ func TestScheduledFireRunsInOwnerAndAnswersInTaskChat(t *testing.T) {
 	if rr.req.Folder != "a/b" {
 		t.Fatalf("turn folder = %q, want a/b", rr.req.Folder)
 	}
-	if rr.req.Channel != "telegram" || rr.req.ChatJID != nemoChat {
-		t.Errorf("run chat = %q (%q), want the task chat %q", rr.req.ChatJID, rr.req.Channel, nemoChat)
+	if rr.req.ChatJID != nemoChat {
+		t.Errorf("run chat = %q, want the task chat %q", rr.req.ChatJID, nemoChat)
 	}
 	if len(dl.sends) != 1 || dl.sends[0].jid != nemoChat {
 		t.Fatalf("delivered to %+v, want the task chat %s", dl.sends, nemoChat)

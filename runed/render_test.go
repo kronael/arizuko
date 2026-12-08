@@ -98,14 +98,12 @@ func TestRenderTurnGolden(t *testing.T) {
 	write(t, filepath.Join(groupDir, "work.md"), "the work in flight\n")
 
 	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas/support", Topic: "t-42", ChatJID: "slack:T1/channel/C9",
-		Channel: "slack", SessionID: "11111111-2222-3333-4444-555555555555",
+		SessionID:    "11111111-2222-3333-4444-555555555555",
 		MessageBatch: "hello world", TriggerSender: "u1",
-		TurnID: "turn-7",
-		ContainerConfig: map[string]any{
-			"Mounts": []any{map[string]any{"Host": filepath.Join(root, "extra"), "Container": "extra", "RO": false}},
-		},
-		Egress: true, WebPublish: true, GHWrite: true, Progress: true,
-		EgressAllowlist: []string{"github.com"},
+		TurnID:     "turn-7",
+		Mounts:     []core.Mount{{Host: filepath.Join(root, "extra"), Container: "extra", RO: false}},
+		WebPublish: true, GHWrite: true, Progress: true,
+		EgressAllowlist: []string{"github.com", "*"},
 		Secrets:         map[string]string{"ANTHROPIC_API_KEY": "sk-user"}}, "arizuko-krons-atlas-support-1700000000000", 20*time.Minute)
 	if err != nil {
 		t.Fatal(err)
@@ -270,7 +268,7 @@ func TestRenderTurnGoldenElevated(t *testing.T) {
 	cfg.ModelGatewayURL = "http://litellm:4000"
 	folders := resolverFor(cfg)
 
-	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "main", ChatJID: "telegram:user/42", Channel: "telegram",
+	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "main", ChatJID: "telegram:user/42",
 		MessageBatch: "do the thing", TurnID: "turn-9", Elevated: true,
 		Secrets:         map[string]string{"ANTHROPIC_API_KEY": "sk-user", "GH_TOKEN": "ghp"},
 		ModelGatewayKey: "sk-virtual-turn"}, "arizuko-krons-main-1700000000000", 0)
@@ -332,7 +330,7 @@ func TestPayloadCarriesOnlyTheAgentsKeys(t *testing.T) {
 	noHostSecrets(t)
 	root := t.TempDir()
 	cfg := goldenCfg(t, root)
-	turn, err := renderTurn(cfg, resolverFor(cfg), runedv1.RunRequest{Packages: []string{"core"}, Folder: "solo/inbox", ChatJID: "web:solo/inbox", Channel: "web",
+	turn, err := renderTurn(cfg, resolverFor(cfg), runedv1.RunRequest{Packages: []string{"core"}, Folder: "solo/inbox", ChatJID: "web:solo/inbox",
 		SessionID: "s1", MessageBatch: "hi", TriggerSender: "user:u1",
 		TurnID: "m-1", Topic: "t", Secrets: map[string]string{"GH_TOKEN": "x"}}, "h", 0)
 	if err != nil {
@@ -495,43 +493,5 @@ func TestQueryTimeoutMs(t *testing.T) {
 		if got := queryTimeoutMs(c.ttl); got != c.want {
 			t.Errorf("queryTimeoutMs(%s)=%d want %d", c.ttl, got, c.want)
 		}
-	}
-}
-
-// TestGroupConfigIgnoresUnknownKeys: live rows still carry keys from removed
-// features, and a decode that failed on one would stop every turn in that
-// folder — which is what let those removals ship with no data migration.
-func TestGroupConfigIgnoresUnknownKeys(t *testing.T) {
-	gc := groupConfig(map[string]any{
-		"MaxChildren": 16,
-		"Timeout":     int64(90 * time.Second),
-		"Mounts":      []any{map[string]any{"Host": "/srv/x", "Container": "x", "RO": true}},
-	})
-	if len(gc.Mounts) != 1 || gc.Mounts[0].Host != "/srv/x" || !gc.Mounts[0].RO {
-		t.Errorf("Mounts=%+v want one RO /srv/x", gc.Mounts)
-	}
-	if got := groupConfig(nil); got.Mounts != nil {
-		t.Errorf("groupConfig(nil)=%+v want the zero value", got)
-	}
-}
-
-// TestEgressAllowlistAppliesTheGrant: the `egress` grant appends "*", which the
-// proxy translates to allow-all; without the grant the resolved allowlist rides
-// through untouched and the request's own slice is never mutated.
-func TestEgressAllowlistAppliesTheGrant(t *testing.T) {
-	resolved := []string{"api.acme.com", "github.com"}
-	req := runedv1.RunRequest{Packages: []string{"core"}, EgressAllowlist: resolved}
-	if got := egressAllowlist(req); strings.Join(got, ",") != "api.acme.com,github.com" {
-		t.Errorf("no grant: %v want the resolved list", got)
-	}
-	req.Egress = true
-	if got := egressAllowlist(req); strings.Join(got, ",") != "api.acme.com,github.com,*" {
-		t.Errorf("with the grant: %v want the list plus *", got)
-	}
-	if strings.Join(resolved, ",") != "api.acme.com,github.com" {
-		t.Errorf("the request's own slice was mutated: %v", resolved)
-	}
-	if got := egressAllowlist(runedv1.RunRequest{Packages: []string{"core"}, Egress: true}); strings.Join(got, ",") != "*" {
-		t.Errorf("grant with no allowlist: %v want [*]", got)
 	}
 }

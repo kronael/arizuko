@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,7 +138,7 @@ func TestDispatchCapabilitiesNeedTheirOwnRow(t *testing.T) {
 				}
 			}
 			req := dispatchOnce(t, db)
-			if got := [3]bool{req.Egress, req.WebPublish, req.GHWrite}; got != c.want {
+			if got := [3]bool{slices.Contains(req.EgressAllowlist, "*"), req.WebPublish, req.GHWrite}; got != c.want {
 				t.Errorf("egress, web:publish, gh:write = %v, want %v", got, c.want)
 			}
 		})
