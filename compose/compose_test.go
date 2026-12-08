@@ -750,7 +750,7 @@ func TestPackageEnvRequiredRefusesLoud(t *testing.T) {
 }
 
 // routd's checkMigrationVersion reads ant/skills/self/MIGRATION_VERSION from
-// APP_SRC_DIR, and runed seeds every group's skills from it. dashd's stock-
+// APP_SRC_DIR. dashd's stock-
 // skills picker reads the same tree (BUGS F54: it used to read the HOST path
 // HOST_APP_DIR from inside the container and got nothing). Pointed at the
 // wrong tree, /migrate is never enqueued and agents freeze at an old version.
@@ -760,7 +760,7 @@ func TestPackageEnvRequiredRefusesLoud(t *testing.T) {
 // uncommitted working tree in front of krons' live agents (BUGS M1).
 func TestAppSrcDefaultsToTheBakedCopy(t *testing.T) {
 	out := gen(t, seed(t, "HOST_APP_DIR=/home/op/app/arizuko\n"))
-	for _, name := range []string{"routd", "runed", "dashd"} {
+	for _, name := range []string{"routd", "dashd"} {
 		s := serviceBlock(out, name)
 		if !strings.Contains(s, `APP_SRC_DIR: "/opt/arizuko"`) {
 			t.Errorf("%s must read ant/ from the image, got:\n%s", name, s)
@@ -771,10 +771,28 @@ func TestAppSrcDefaultsToTheBakedCopy(t *testing.T) {
 	}
 }
 
+func TestRunedOmitsUnusedEnvironment(t *testing.T) {
+	dir := seed(t, "API_PORT=8080\nHOST_DATA_DIR=/tmp/host\nHOST_APP_DIR=/tmp/app\nAPP_SRC_DEV=1\n")
+	out := gen(t, dir)
+	env := read(t, dir, "env/runed.env")
+	for _, key := range []string{"API_PORT=", "HOST_DATA_DIR=", "APP_SRC_DIR="} {
+		if strings.Contains(env, key) {
+			t.Errorf("runed env contains %s", key)
+		}
+	}
+	svc := serviceBlock(out, "runed")
+	if strings.Contains(svc, "APP_SRC_DIR:") || strings.Contains(svc, "/tmp/app:/srv/app/arizuko:ro") {
+		t.Error("runed must not receive the source tree")
+	}
+	if !strings.Contains(read(t, dir, "env/routd.env"), "API_PORT=8080") {
+		t.Error("routd must retain API_PORT")
+	}
+}
+
 // The dev loop stays reachable, but only when the operator asks for it by name.
 func TestAppSrcDevMountsTheHostCheckout(t *testing.T) {
 	out := gen(t, seed(t, "HOST_APP_DIR=/home/op/app/arizuko\nAPP_SRC_DEV=1\n"))
-	for _, name := range []string{"routd", "runed", "dashd"} {
+	for _, name := range []string{"routd", "dashd"} {
 		s := serviceBlock(out, name)
 		if !strings.Contains(s, "- /home/op/app/arizuko:/srv/app/arizuko:ro\n") {
 			t.Errorf("%s missing read-only source mount, got:\n%s", name, s)
@@ -785,7 +803,7 @@ func TestAppSrcDevMountsTheHostCheckout(t *testing.T) {
 	}
 	// APP_SRC_DEV alone cannot mount anything — there is no path to mount.
 	out = gen(t, seed(t, "APP_SRC_DEV=1\n"))
-	for _, name := range []string{"routd", "runed", "dashd"} {
+	for _, name := range []string{"routd", "dashd"} {
 		s := serviceBlock(out, name)
 		if strings.Contains(s, "/srv/app/arizuko:ro") {
 			t.Errorf("%s mounted a source with no HOST_APP_DIR, got:\n%s", name, s)

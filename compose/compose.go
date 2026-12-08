@@ -401,7 +401,7 @@ func writeEnvFile(dataDir, name, daemon, label string, env map[string]string, pe
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Generated per-daemon env for %s. Do not edit by hand.\n", name)
 	for _, k := range all {
-		if daemon == "runed" && k == "AUTHD_SERVICE_NAME" {
+		if daemon == "runed" && (k == "AUTHD_SERVICE_NAME" || k == "API_PORT" || k == "HOST_DATA_DIR") {
 			continue
 		}
 		if v, ok := perDaemon[daemon][k]; ok && v != "" {
@@ -899,7 +899,7 @@ type svcDef struct {
 	dependsOn   string
 }
 
-// appSrc decides where routd and runed read `ant/` from, returning the volume
+// appSrc decides where routd and dashd read `ant/` from, returning the volume
 // line (empty when none) and the APP_SRC_DIR value. The default is
 // bakedAppSrc: a release IS an image. APP_SRC_DEV bind-mounts HOST_APP_DIR
 // read-only instead — a developer loop, never a deployment: krons served
@@ -1198,11 +1198,7 @@ func runedService(app, flavor, dataDir string, env map[string]string) string {
 		}
 		fmt.Fprintf(&b, "      - %s:%s%s\n", p, p, mode)
 	}
-	vol, src := appSrc(env)
-	runedEnv := map[string]string{"DATA_DIR": ContainerDataMount, "APP_SRC_DIR": src}
-	if vol != "" {
-		fmt.Fprintf(&b, "      - %s\n", vol)
-	}
+	runedEnv := map[string]string{"DATA_DIR": ContainerDataMount}
 	b.WriteString("    extra_hosts:\n")
 	b.WriteString("      - 'host.docker.internal:host-gateway'\n")
 	b.WriteString(envFileFor("runed"))
