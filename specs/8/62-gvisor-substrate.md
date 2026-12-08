@@ -1,11 +1,11 @@
 ---
-status: draft
+status: planned
 ---
 
 # gVisor turn substrate
 
 gVisor runs one arizuko turn in one Linux sandbox without hardware virtualization.
-This proposal awaits owner sign-off.
+The owner signed it off on 2026-12-09 with the recommended answer to each question below.
 
 ## Hosts without KVM need a turn substrate
 
@@ -610,18 +610,12 @@ the short suite or a privileged benchmark is not deployment evidence.
 [security]: https://gvisor.dev/docs/architecture_guide/security/
 [compat]: https://gvisor.dev/docs/user_guide/compatibility/
 
-## Open questions
+## Decisions
 
-1. Is a sandbox without the KVM boundary acceptable on Hetzner Cloud?
-   Recommend explicit opt-in and keeping QEMU as the default. The port
-   stays unchanged either way (`runed/runtime.go:31-56`).
-2. Is Linux x86-64 Compose on a cgroup v2 host sufficient for the first
-   release? Recommend deferring Helm and other platforms until the no-KVM
-   Compose deployment passes the same contract as QEMU
-   (`compose/compose.go:1158-1212`).
-3. Is a one-core CPU quota sufficient if `RUNED_GUEST_SMP=1` exposes two
-   CPUs on gVisor? Recommend accepting the documented quota semantics
-   because the host budget remains one core. [Runsc CPU count][runsc-cpu]
-4. If a tool OOM kills the entire gVisor turn, is that acceptable?
-   Recommend blocking release because QEMU lets the harness survive and
-   report the tool's failure (`specs/8/41-qemu-substrate.md:711-719`).
+Owner, 2026-12-09: "fin" — build it, with the recommendation on each question.
+
+1. gVisor is an explicit opt-in per instance; QEMU stays the default.
+2. The first release supports Linux x86-64 Compose on a cgroup v2 host only.
+3. A one-core CPU quota is accepted when the guest sees two CPUs.
+4. A tool OOM that kills the whole gVisor turn blocks release: the harness must
+   survive and report the tool's failure, as it does on QEMU.
