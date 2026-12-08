@@ -181,39 +181,6 @@ func postJSON(t *testing.T, h http.Handler, path, body string) *httptest.Respons
 	return rec
 }
 
-// TestSessionsFolderBound: GET /v1/spawn_sessions is bounded by the token's
-// arz/folder, NOT the ?folder= query param — a token cannot read another
-// folder's history (bugs.md should-fix server.go:43).
-func TestSessionsFolderBound(t *testing.T) {
-	db, srv := serverWith(t, FakeRuntime{}, fakeVerifier{scope: []string{"sessions:read"}, folder: "alice"})
-	// rows for two folders.
-	a, _ := db.OpenSession(t.Context(), "alice", "sa")
-	mustClose(t, db, "alice", a, "ok", "", 1)
-	b, _ := db.OpenSession(t.Context(), "bob", "sb")
-	mustClose(t, db, "bob", b, "ok", "", 1)
-	h := srv.Handler()
-
-	// even asking for bob, the token's folder (alice) wins.
-	rec := req(t, h, "GET", "/v1/spawn_sessions?folder=bob")
-	if rec.Code != 200 {
-		t.Fatalf("sessions = %d want 200", rec.Code)
-	}
-	var out runedv1.SessionsResponse
-	json.Unmarshal(rec.Body.Bytes(), &out)
-	if len(out.Sessions) != 1 || out.Sessions[0].SessionID != "sa" {
-		t.Fatalf("cross-folder read leaked: %+v (token folder=alice, asked bob)", out.Sessions)
-	}
-}
-
-// TestSessionsRequiresScope: GET /v1/spawn_sessions without sessions:read is 403.
-func TestSessionsRequiresScope(t *testing.T) {
-	db, srv := serverWith(t, FakeRuntime{}, fakeVerifier{scope: []string{"runs:kill"}, folder: "alice"})
-	_ = db
-	if got := req(t, srv.Handler(), "GET", "/v1/spawn_sessions?folder=alice"); got.Code != 403 {
-		t.Fatalf("sessions without sessions:read = %d want 403", got.Code)
-	}
-}
-
 // TestRecentSessionsReturnsRecords: GET /v1/spawn_sessions/recent returns the seeded
 // session_log rows for a folder, full-fielded (group_folder + error), newest
 // first — the federated read routd uses for its new_session hint.

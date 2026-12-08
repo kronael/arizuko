@@ -145,26 +145,9 @@ type StopRunResponse struct {
 	Killed bool `json:"killed"`
 }
 
-// SessionRow is one GET /v1/spawn_sessions entry (session_log, dashd run
-// history).
-type SessionRow struct {
-	ID           string `json:"id"`
-	SessionID    string `json:"session_id"`
-	StartedAt    string `json:"started_at"`
-	EndedAt      string `json:"ended_at"`
-	Result       string `json:"result"`
-	MessageCount int    `json:"message_count"`
-}
-
-// SessionsResponse is GET /v1/spawn_sessions.
-type SessionsResponse struct {
-	Sessions []SessionRow `json:"sessions"`
-}
-
 // RecentSessionRecord is one GET /v1/spawn_sessions/recent entry: the full
 // session_log row routd needs for the new_session continuity hint and the
-// inspect_session tool. Carries group_folder + error (which the dashd-facing
-// SessionRow omits) so it round-trips a core.SessionRecord losslessly.
+// inspect_session tool. It round-trips a core.SessionRecord losslessly.
 type RecentSessionRecord struct {
 	ID           string `json:"id"`
 	GroupFolder  string `json:"group_folder"`

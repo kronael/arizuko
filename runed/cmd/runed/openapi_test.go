@@ -29,8 +29,8 @@ func testServer(t *testing.T) *runed.Server {
 func TestRunedOpenAPI_AdvertisesOnlyWhatItMounts(t *testing.T) {
 	mux := newRunedMux(testServer(t))
 
-	// runed hand-rolls GET /v1/spawn_sessions and GET /v1/spawn_sessions/recent over
-	// session_log. Neither may appear here: authd's `sessions` resource is a
+	// runed hand-rolls GET /v1/spawn_sessions/recent over
+	// session_log. It may not appear here: authd's `sessions` resource is a
 	// different table behind the same path, and only a RegisterREST mount of
 	// that resource documents it (BUGS F33/F46).
 	resregtest.AssertAdvertises(t, "runed", mux, []string{

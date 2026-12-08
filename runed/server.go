@@ -55,7 +55,6 @@ func (s *Server) Handler() *http.ServeMux {
 	mux.HandleFunc("POST /v1/runs/stop", s.handleRunStop)
 	mux.HandleFunc("GET /v1/runs/{run_id}", s.handleRunStatus)
 	mux.HandleFunc("DELETE /v1/runs/{run_id}", s.handleRunKill)
-	mux.HandleFunc("GET /v1/spawn_sessions", s.handleSessions)
 	mux.HandleFunc("GET /v1/spawn_sessions/recent", s.handleRecentSessions)
 	s.mountAudit(mux)
 	// The operator dashboard (dashd/README.md).
@@ -250,31 +249,6 @@ func (s *Server) handleRunKill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]bool{"killed": true})
-}
-
-func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
-	_, folder, ok := s.authz(w, r, "sessions:read")
-	if !ok {
-		return
-	}
-	// Folder is bound by the token's arz/folder claim, not ?folder=: a token
-	// cannot read another folder's history. Open mode honors the query param.
-	if folder == "" {
-		folder = r.URL.Query().Get("folder")
-	}
-	rows, err := s.mgr.db.RecentSessions(r.Context(), folder, 0)
-	if err != nil {
-		writeErr(w, 500, "store_error", err.Error())
-		return
-	}
-	out := runedv1.SessionsResponse{}
-	for _, x := range rows {
-		out.Sessions = append(out.Sessions, runedv1.SessionRow{
-			ID: x.ID, SessionID: x.SessionID, StartedAt: x.StartedAt,
-			EndedAt: x.EndedAt, Result: x.Result, MessageCount: x.MessageCount,
-		})
-	}
-	writeJSON(w, 200, out)
 }
 
 // handleRecentSessions is the routd→runed federation read (runed/README.md § Endpoints): the n

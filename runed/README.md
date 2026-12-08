@@ -58,7 +58,6 @@ The binary is `runed/cmd/runed/main.go`. It listens on `LISTEN_ADDR`, default `:
 - `POST /v1/holds` claims the run slot of a folder and returns the handle at once [`runs:run`]. `DELETE /v1/runs/{run_id}` releases it.
 - `POST /v1/runs/stop` is the operator kill by folder: every live run of the folder, or with `turn_id` only that turn's run [`runs:kill`].
 - `GET /v1/runs/{run_id}` returns the status of a run. `DELETE /v1/runs/{run_id}` kills it [`runs:kill`].
-- `GET /v1/spawn_sessions` returns the `session_log` history, one row per agent spawn [`sessions:read`, bound to a folder]. The path is not `sessions`, because that wire identity belongs to the refresh-token families of authd.
 - `GET /v1/spawn_sessions/recent` returns the n newest `session_log` rows with all fields [`sessions:read`]. routd uses it as a federation read.
 - `GET /v1/audit` returns the `audit_log` of runed [`audit:read`, bound to a folder]. It is the only surface that answers "who killed that run". A kill leaves a `spawns` row that looks like a clean stop, and a busy hold leaves no row. `/dash/audit/` federates this path.
 - `GET /dash/runed/` and `POST /dash/runed/kill` are the operator page of runed: active runs with a kill button per folder, and recent spawns. The identity that proxyd stamps for the operator gates them, and a bearer does not.
@@ -423,7 +422,7 @@ The substrate adds `HTTP_PROXY` and its five companion variables to the environm
 | `POST /v1/holds`                                            | runs:run; exclusive folder hold without a guest.                  |
 | `POST /v1/runs/stop`                                        | runs:kill; stop by folder.                                        |
 | `GET /v1/runs/{run_id}`, `DELETE /v1/runs/{run_id}`         | Run status or runs:kill; folder-bound where the caller is scoped. |
-| `GET /v1/spawn_sessions`, `GET /v1/spawn_sessions/recent`   | sessions:read; local spawn history and federation reads.          |
+| `GET /v1/spawn_sessions/recent`                             | sessions:read; local spawn history and federation reads.          |
 | `GET /v1/audit`                                             | audit:read; resreg resource audit, no local MCP socket.           |
 | `GET /dash/runed/`, `POST /dash/runed/kill`                 | Proxyd-attested operator page and kill form.                      |
 | `GET /health`, `GET /openapi.json`, optional `GET /metrics` | Public liveness, mounted API, and metrics.                        |
