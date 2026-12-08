@@ -302,11 +302,7 @@ func (s *Server) handleRecentSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	out := runedv1.RecentSessionsResponse{}
 	for _, x := range rows {
-		out.Sessions = append(out.Sessions, runedv1.RecentSessionRecord{
-			ID: x.ID, GroupFolder: x.GroupFolder, SessionID: x.SessionID,
-			StartedAt: x.StartedAt, EndedAt: x.EndedAt, Result: x.Result,
-			Error: x.Error, MessageCount: x.MessageCount,
-		})
+		out.Sessions = append(out.Sessions, runedv1.RecentSessionRecord(x))
 	}
 	writeJSON(w, 200, out)
 }

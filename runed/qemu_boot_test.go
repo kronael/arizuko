@@ -50,7 +50,7 @@ func TestGuestBootsAndReportsOverCtl(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := &qemuRuntime{cfg: cfg, paths: paths,
-		procs: hostProcs{}, reapPoll: 10 * time.Millisecond}
+		procs: hostProcs{}}
 	variants, err := bootVariants(os.Getenv("RUNED_BENCH_MODE"))
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func runGuestBoot(t *testing.T, q *qemuRuntime, cfg *core.Config, name string, v
 		if err := os.Remove(filepath.Join(tree.dir, "probe.txt")); err != nil && !os.IsNotExist(err) {
 			t.Errorf("remove test probe: %v", err)
 		}
-		if err := reapVM(rec, q.procs, paths.Grace, q.reapPoll, tree, q); err != nil {
+		if err := reapVM(rec, q.procs, paths.Grace, 10*time.Millisecond, tree, q); err != nil {
 			t.Errorf("reap: %v", err)
 		}
 		if rec.QemuPid > 0 && syscall.Kill(rec.QemuPid, 0) == nil {

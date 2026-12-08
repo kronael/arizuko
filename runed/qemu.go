@@ -30,6 +30,8 @@ import (
 	"github.com/kronael/arizuko/substrate"
 )
 
+const reapPollInterval = 50 * time.Millisecond
+
 // qemuRuntime is the KVM substrate: one guest per turn, driven by
 // qemu-system-x86_64, with the turn's files on one virtio-fs share, its control
 // channel and its tool calls on vsock, and its only route out through the proxy
@@ -39,8 +41,6 @@ type qemuRuntime struct {
 	folders *groupfolder.Resolver
 	paths   qemuPaths
 	procs   procs
-	// reapPoll is how often a pid is re-checked while it is being ended.
-	reapPoll time.Duration
 	// alloc serializes the CID and port allocation. The set of live guests is
 	// read from disk, so two spawns that read it before either saved would pick
 	// the same CID and the second QEMU would fail on it. One runed owns an
@@ -63,7 +63,7 @@ func NewQemuRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, s
 	}
 	q := &qemuRuntime{
 		cfg: cfg, folders: folders, paths: paths,
-		procs: hostProcs{}, reapPoll: 50 * time.Millisecond,
+		procs: hostProcs{},
 	}
 	// A previous runed's guests, reaped from the disk. This is the orphan sweep
 	// the Docker substrate does with `docker ps --filter=name=arizuko-`: here the
@@ -242,7 +242,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	// One teardown for every exit, in the order spec 8/41 §"The turn" step 9
 	// fixes. It removes the record only when every pid it names is gone.
 	defer func() {
-		if err := reapVM(rec, q.procs, q.paths.Grace, q.reapPoll, tree, q); err != nil {
+		if err := reapVM(rec, q.procs, q.paths.Grace, reapPollInterval, tree, q); err != nil {
 			slog.Error("vm teardown incomplete; record kept for the next disk scan",
 				"handle", rec.Handle, "err", err)
 		}
@@ -383,7 +383,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		Folder:   t.Folder,
 		Outcome:  audit.OutcomeOK,
 		ParamsSummary: map[string]any{
-			"substrate": substrateName,
+			"substrate": string(substrate.KVM),
 			"cid":       rec.CID,
 			"elevated":  t.Env["ARIZUKO_IS_ROOT"] == "1",
 		},
@@ -461,7 +461,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 		Folder: t.Folder, Outcome: exitOutcome, ErrorMsg: exitErrMsg,
 		DurationMS: elapsed.Milliseconds(),
 		ParamsSummary: map[string]any{
-			"exit_code": code, "timed_out": timedOut, "substrate": substrateName,
+			"exit_code": code, "timed_out": timedOut, "substrate": string(substrate.KVM),
 		},
 	})
 
@@ -842,7 +842,7 @@ func (q *qemuRuntime) Kill(handle string) error {
 		}
 		return err
 	}
-	return reapVM(rec, q.procs, q.paths.Grace, q.reapPoll, treeFor(rec.TurnDir), q)
+	return reapVM(rec, q.procs, q.paths.Grace, reapPollInterval, treeFor(rec.TurnDir), q)
 }
 
 // sweep reaps every guest a previous runed left on disk. This is the orphan
@@ -858,7 +858,7 @@ func (q *qemuRuntime) sweep() {
 	for _, rec := range records {
 		slog.Warn("reaping a guest left by a previous runed",
 			"handle", rec.Handle, "folder", rec.Folder, "cid", rec.CID)
-		if err := reapVM(rec, q.procs, q.paths.Grace, q.reapPoll, treeFor(rec.TurnDir), q); err != nil {
+		if err := reapVM(rec, q.procs, q.paths.Grace, reapPollInterval, treeFor(rec.TurnDir), q); err != nil {
 			slog.Error("startup sweep incomplete", "handle", rec.Handle, "err", err)
 		}
 	}

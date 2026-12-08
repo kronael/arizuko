@@ -41,12 +41,6 @@ const (
 	envProxyPortVar = "RUNED_PROXY_PORT"
 )
 
-// substrateName is what the audit row and the turn log call this substrate. It is
-// a LABEL and no longer a selector: RUNED_SUBSTRATE went with the Docker runtime
-// at spec 8/41 step 4, because a setting with one legal value stops applying
-// without saying so.
-const substrateName = "kvm"
-
 // guestMemDefault is the guest size when RUNED_GUEST_MEM is unset: a turn's
 // harness peaks near 200 MiB and the tmpfs caps in guest-init sum to under 300
 // MiB, so 1 GiB holds a turn with room for the page cache.

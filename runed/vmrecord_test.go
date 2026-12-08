@@ -105,8 +105,8 @@ func TestStartupSweepAfterRuntimeSIGKILL(t *testing.T) {
 			t.Errorf("cleanup preconditions: %v", err)
 			return
 		}
-		q := &qemuRuntime{cfg: cfg, paths: paths, procs: hostProcs{}, reapPoll: 50 * time.Millisecond}
-		if err := reapVM(rec, q.procs, q.paths.Grace, q.reapPoll, treeFor(rec.TurnDir), q); err != nil {
+		q := &qemuRuntime{cfg: cfg, paths: paths, procs: hostProcs{}}
+		if err := reapVM(rec, q.procs, q.paths.Grace, reapPollInterval, treeFor(rec.TurnDir), q); err != nil {
 			t.Errorf("cleanup crash fixture: %v", err)
 		}
 	})
