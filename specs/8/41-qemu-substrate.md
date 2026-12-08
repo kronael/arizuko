@@ -130,7 +130,7 @@ type Turn struct {
 }
 ```
 
-`RunResult` does not change. `Handle` is what `armCancel`,
+`RunResult` carries the outcome, error and terminal verdict. `Handle` is what `armCancel`,
 `Kill` and `holdRuntime`'s slot act on, and what step 1 of §"The turn"
 records the VM under. `Folder` is read for paths only: the `logs/` dir of
 the turn log, the name of the Docker egress
@@ -841,7 +841,7 @@ a guest, a tap or a pid. Six files hold it, one concern each.
   budget").
 - **`runed/qemu.go` — the machine and the turn.** `qemuArgs` is pure, so a test
   names every value it expects. `qemuProfile` is the substrate declaration —
-  `KVM`, `MountedHome`, `Sessions: false`, `EgressDomain` — and `Delivered`
+  `KVM`, `MountedHome`, `EgressDomain` — and `Delivered`
   equals `Declared` or runed does not start, so there is no half configuration
   to report (`substrate/README.md`).
 

@@ -144,7 +144,7 @@ func (r *stopRunner) StopFolder(_ context.Context, folder, _ string) (runedv1.St
 // run (POST /v1/runs/stop) and, on killed:true, acks gated's "Turn stopped."
 func TestCmdStopKillsViaRuned(t *testing.T) {
 	db := memDB(t)
-	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true, RunID: "run_x"}}
+	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
 	dl := &recChannel{}
@@ -750,7 +750,7 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := memDB(t)
-			sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true, RunID: "run_x"}}
+			sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true}}
 			loop := NewLoop(db, sr, LoopConfig{})
 			loop.StopQueue()
 			loop.channels = &recChannel{}

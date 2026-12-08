@@ -104,7 +104,7 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 			loop := NewLoop(db, runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
 				calls++
 				if calls == 1 {
-					return runedv1.RunOutcome{Outcome: runedv1.OutcomeSilent}, nil
+					return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 				}
 				return runedv1.RunOutcome{Busy: true}, nil
 			}), LoopConfig{})

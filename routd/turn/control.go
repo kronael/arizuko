@@ -311,7 +311,7 @@ func (e *Engine) Complete(tc turns.TurnContext, out runedv1.RunOutcome, runErr e
 				next = before
 			}
 			if before.Episode == work.Probe.Episode && runErr == nil && !decision.trip &&
-				(out.Outcome == runedv1.OutcomeOK || out.Outcome == runedv1.OutcomeSilent) {
+				out.Outcome == runedv1.OutcomeOK {
 				next = turns.TurnControlState{Phase: "closed", Episode: before.Episode}
 			}
 			after = &next

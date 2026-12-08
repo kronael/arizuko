@@ -42,9 +42,5 @@ const (
 type Profile struct {
 	Backend     Backend     `json:"backend"`
 	Persistence Persistence `json:"persistence"`
-	// Sessions is true when a caller can run more than one command in a
-	// live workload; false when a workload is one process from start to
-	// exit.
-	Sessions bool        `json:"sessions"`
-	Egress   Enforcement `json:"egress"`
+	Egress      Enforcement `json:"egress"`
 }

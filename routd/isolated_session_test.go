@@ -16,7 +16,7 @@ type captureRunner struct{ req runedv1.RunRequest }
 
 func (c *captureRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 	c.req = req
-	return runedv1.RunOutcome{Outcome: runedv1.OutcomeSilent}, nil
+	return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 }
 
 func newCaptureLoop(t *testing.T) (*DB, *Loop, *captureRunner) {

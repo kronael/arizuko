@@ -189,7 +189,7 @@ func TestExpiredHoldsReleaseAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatalf("run after expired holds: %v", err)
 	}
-	if out.Busy || out.Outcome != runedv1.OutcomeSilent {
+	if out.Busy || out.Outcome != runedv1.OutcomeOK {
 		t.Fatalf("run after expired holds=%+v", out)
 	}
 }

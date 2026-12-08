@@ -296,7 +296,7 @@ func TestCheckpointReplyAnchor(t *testing.T) {
 		if err != nil || place.ThreadRoot != message.ID {
 			t.Fatalf("reply anchor=%+v, %v", place, err)
 		}
-		return runedv1.RunOutcome{Outcome: runedv1.OutcomeSilent}, nil
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 	}), LoopConfig{})
 	loop.StopQueue()
 	if err := loop.q.ContinueTurn(tc); err != nil {

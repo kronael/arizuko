@@ -113,7 +113,7 @@ func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 		if len(tc.InputKeys) != 1 || tc.InputKeys[0] != inputKey || len(tc.AmbientKeys) != 1 || tc.AmbientKeys[0] != ambientKey {
 			t.Fatalf("input keys=%v ambient keys=%v", tc.InputKeys, tc.AmbientKeys)
 		}
-		return runedv1.RunOutcome{Outcome: runedv1.OutcomeSilent}, nil
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 	})
 	loop := NewLoop(db, runner, LoopConfig{})
 	loop.StopQueue()

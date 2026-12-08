@@ -167,7 +167,7 @@ func TestRepeatedRunFailuresKeepAdmission(t *testing.T) {
 		return RunResult{Outcome: outcome}
 	}}, 1)
 	for i, next := range []string{runedv1.OutcomeError, runedv1.OutcomeError,
-		runedv1.OutcomeError, runedv1.OutcomeError, runedv1.OutcomeSilent, runedv1.OutcomeOK} {
+		runedv1.OutcomeError, runedv1.OutcomeError, runedv1.OutcomeOK, runedv1.OutcomeOK} {
 		outcome = next
 		out, err := mgr.Run(t.Context(), runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", MessageBatch: "saved"})
 		if err != nil || out.Busy || out.Outcome != next || runs != i+1 || testActiveCount(t, mgr.db) != 0 {

@@ -14,7 +14,7 @@ func TestStopFolder_OK(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/runs/stop", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&gotBody)
-		_ = json.NewEncoder(w).Encode(StopRunResponse{Killed: true, RunID: "r9"})
+		_ = json.NewEncoder(w).Encode(StopRunResponse{Killed: true})
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
@@ -27,8 +27,8 @@ func TestStopFolder_OK(t *testing.T) {
 	if gotBody.Folder != "atlas/main" {
 		t.Fatalf("folder = %q; want atlas/main", gotBody.Folder)
 	}
-	if !out.Killed || out.RunID != "r9" {
-		t.Fatalf("out = %+v; want {Killed:true RunID:r9}", out)
+	if !out.Killed {
+		t.Fatalf("out = %+v; want {Killed:true}", out)
 	}
 }
 

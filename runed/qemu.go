@@ -98,7 +98,6 @@ func layerImageEnv(image, rendered map[string]string) map[string]string {
 var qemuProfile = substrate.Profile{
 	Backend:     substrate.KVM,
 	Persistence: substrate.MountedHome,
-	Sessions:    false,
 	Egress:      substrate.EgressDomain,
 }
 

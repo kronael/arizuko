@@ -56,9 +56,9 @@ type Turn struct {
 	Egress []string
 }
 
-// RunResult is the harness outcome at the turn boundary. Outcome ∈ ok|error|silent.
+// RunResult is the harness outcome at the turn boundary. Outcome ∈ ok|error.
 type RunResult struct {
-	Outcome string // ok|error|silent
+	Outcome string // ok|error
 	Error   string
 	// Terminal forbids automatic retry, including after a run timeout.
 	Terminal bool

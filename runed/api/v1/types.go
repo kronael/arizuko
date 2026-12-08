@@ -84,7 +84,7 @@ type RunRequest struct {
 // RunOutcome is the synchronous response of POST /v1/runs, returned when the run
 // completes. Frames arrive out-of-band during the run via the callbacks.
 //
-// Outcome ∈ ok|error|silent. Busy=true means "this is NOT a turn-boundary
+// Outcome ∈ ok|error. Busy=true means "this is NOT a turn-boundary
 // outcome — do not treat Outcome as authoritative": nothing ran, either because
 // runed did not admit the run or because a DELETE killed it before launch. routd
 // MUST NOT advance the cursor and MUST NOT consume the input.
@@ -93,7 +93,7 @@ type RunRequest struct {
 // after a run timeout. routd uses this decision without parsing Error.
 type RunOutcome struct {
 	RunID    string `json:"run_id"`
-	Outcome  string `json:"outcome"` // ok|error|silent
+	Outcome  string `json:"outcome"` // ok|error
 	Error    string `json:"error"`
 	Busy     bool   `json:"busy"`
 	Terminal bool   `json:"terminal,omitempty"`
@@ -102,9 +102,8 @@ type RunOutcome struct {
 
 // Outcome values (the contract routd keys on).
 const (
-	OutcomeOK     = "ok"
-	OutcomeError  = "error"
-	OutcomeSilent = "silent"
+	OutcomeOK    = "ok"
+	OutcomeError = "error"
 )
 
 // RunStatus is GET /v1/runs/{run_id}. session_id is the runtime echo read
@@ -157,8 +156,7 @@ type StopRunRequest struct {
 // StopRunResponse reports whether a live spawn was found + killed. killed=false
 // is the no-active-container case (routd renders gated's exact /stop text).
 type StopRunResponse struct {
-	Killed bool   `json:"killed"`
-	RunID  string `json:"run_id"`
+	Killed bool `json:"killed"`
 }
 
 // SessionRow is one GET /v1/spawn_sessions entry (session_log, dashd run

@@ -228,8 +228,8 @@ func TestHTTPRunStopLifecycle(t *testing.T) {
 	stop := postJSON(t, h, "/v1/runs/stop", `{"folder":"demo"}`)
 	var out runedv1.StopRunResponse
 	json.Unmarshal(stop.Body.Bytes(), &out)
-	if !out.Killed || out.RunID == "" {
-		t.Fatalf("stop killed=%v run_id=%q want killed,non-empty", out.Killed, out.RunID)
+	if !out.Killed {
+		t.Fatalf("stop killed=%v want true", out.Killed)
 	}
 	close(release)
 	<-done

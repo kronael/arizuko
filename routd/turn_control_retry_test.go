@@ -150,7 +150,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				case "deadline":
 					return out, context.DeadlineExceeded
 				case "silent":
-					out.Outcome = runedv1.OutcomeSilent
+					out.Outcome = runedv1.OutcomeOK
 				}
 				return out, nil
 			})}

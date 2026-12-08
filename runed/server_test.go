@@ -130,8 +130,8 @@ func TestStopFolderKillsActiveRun(t *testing.T) {
 	}
 	var out runedv1.StopRunResponse
 	json.Unmarshal(got.Body.Bytes(), &out)
-	if !out.Killed || out.RunID != runID {
-		t.Fatalf("stop response killed=%v run_id=%q want killed=true run_id=%q", out.Killed, out.RunID, runID)
+	if !out.Killed {
+		t.Fatalf("stop response killed=%v want true", out.Killed)
 	}
 	if atomic.LoadInt32(&rec.killed) != 1 {
 		t.Fatalf("Runtime.Kill called %d times, want 1", rec.killed)

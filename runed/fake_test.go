@@ -14,7 +14,7 @@ type FakeRuntime struct {
 
 func (f FakeRuntime) Run(ctx context.Context, t Turn) RunResult {
 	if f.Fn == nil {
-		return RunResult{Outcome: runedv1.OutcomeSilent}
+		return RunResult{Outcome: runedv1.OutcomeOK}
 	}
 	return f.Fn(ctx, t)
 }

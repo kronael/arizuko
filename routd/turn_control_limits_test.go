@@ -20,7 +20,7 @@ func TestTurnControlOccurrenceIsolation(t *testing.T) {
 	var ids []string
 	l := NewLoop(db, runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		ids = append(ids, req.TurnID)
-		return runedv1.RunOutcome{Outcome: runedv1.OutcomeSilent}, nil
+		return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 	}), LoopConfig{})
 	l.StopQueue()
 	for i := range 2 {

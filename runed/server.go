@@ -186,7 +186,7 @@ func (s *Server) handleRunStop(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "kill_failed", err.Error())
 		return
 	}
-	writeJSON(w, 200, runedv1.StopRunResponse{Killed: killed, RunID: runID})
+	writeJSON(w, 200, runedv1.StopRunResponse{Killed: killed})
 }
 
 func (s *Server) handleRunStatus(w http.ResponseWriter, r *http.Request) {
