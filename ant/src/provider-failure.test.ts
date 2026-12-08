@@ -54,7 +54,7 @@ test('spend envelope reaches the turn payload', async () => {
   };
   const results: Array<{ providerFailure?: SubmitTurnPayload['provider_failure'] }> = [];
   const result = await runTurn(harness, 'p', undefined,
-    { prompt: 'p', groupFolder: 'g', chatJid: 'j' }, {}, 't',
+    { prompt: 'p', groupFolder: 'g' }, {}, 't',
     async (_id, output) => { results.push(output); }, async () => ({ remind: false }));
   expect(result.failed).toBe('terminal');
   expect(results).toHaveLength(1);
@@ -184,7 +184,7 @@ test('resumed HTTP failures bypass continuity repair', async () => {
     };
     let calls = 0;
     const result = await runTurn(harness, 'p', 'session',
-      { prompt: 'p', groupFolder: 'g', chatJid: 'j' }, {}, 't',
+      { prompt: 'p', groupFolder: 'g' }, {}, 't',
       async () => { calls++; }, async () => ({ remind: false }));
     expect(result.retryFresh).toBe(false);
     expect(result.failed).toBe(status === 400 ? 'terminal' : 'retryable');

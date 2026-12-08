@@ -18,8 +18,6 @@ interface ContainerInput {
   groupFolder: string;
   chatJid: string;
   messageId?: string;
-  isScheduledTask?: boolean;
-  assistantName?: string;
   secrets?: Record<string, string>;
   systemMd?: string;
   persona?: string;
@@ -387,10 +385,7 @@ async function main(): Promise<void> {
     env[key] = value;
   }
 
-  let prompt = containerInput.prompt;
-  if (containerInput.isScheduledTask) {
-    prompt = `[SCHEDULED TASK - The following message was sent automatically and is not coming directly from the user or group.]\n\n${prompt}`;
-  }
+  const prompt = containerInput.prompt;
 
   // The platform hands back the sessionId a continuity frame carried; it is a
   // valid token for the harness that minted it. The harness unpacks and validates

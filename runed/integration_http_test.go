@@ -49,8 +49,7 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 	_, srv := serverWith(t, rec, fakeVerifier{sub: "service:routd", scope: []string{"runs:run"}})
 	h := srv.Handler()
 
-	got := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "acme/eng", Topic: "incident", ChatJID: "telegram:42",
-		SessionID: "resume-me", MessageBatch: "rendered",
+	got := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "acme/eng", Topic: "incident", SessionID: "resume-me", MessageBatch: "rendered",
 		TriggerSender: "user:trig", TurnID: "wamid.Z",
 		WebPublish:      true,
 		EgressAllowlist: []string{"api.acme.com", "github.com", "*"}})
@@ -72,13 +71,9 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 	// renderer prefixes onto the prompt.
 	frame := turnFrame(t, *turn)
 	for key, want := range map[string]any{
-		"chatJid":     "telegram:42",
 		"groupFolder": "acme/eng",
-		"topic":       "incident",
-		"channelName": "telegram",
 		"sessionId":   "resume-me",
 		"messageId":   "wamid.Z",
-		"sender":      "user:trig",
 	} {
 		if frame[key] != want {
 			t.Errorf("stdin frame %s=%#v want %#v", key, frame[key], want)

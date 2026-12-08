@@ -97,8 +97,7 @@ func TestRenderTurnGolden(t *testing.T) {
 	write(t, filepath.Join(groupDir, "SYSTEM.md"), "House rules.\n")
 	write(t, filepath.Join(groupDir, "work.md"), "the work in flight\n")
 
-	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas/support", Topic: "t-42", ChatJID: "slack:T1/channel/C9",
-		SessionID:    "11111111-2222-3333-4444-555555555555",
+	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas/support", Topic: "t-42", ChatJID: "slack:T1/channel/C9", SessionID: "11111111-2222-3333-4444-555555555555",
 		MessageBatch: "hello world", TriggerSender: "u1",
 		TurnID:     "turn-7",
 		Mounts:     []core.Mount{{Host: filepath.Join(root, "extra"), Container: "extra", RO: false}},
@@ -169,7 +168,7 @@ func TestRenderTurnGolden(t *testing.T) {
 		}
 	}
 
-	wantStdin := `{"prompt":"Topic session: t-42\n\u003cuser id=\"u1\" /\u003e\n\nhello world","sessionId":"11111111-2222-3333-4444-555555555555","chatJid":"slack:T1/channel/C9","groupFolder":"atlas/support","topic":"t-42","assistantName":"krons","secrets":{"ANTHROPIC_API_KEY":"sk-user"},"channelName":"slack","messageId":"turn-7","sender":"u1","persona":"You are Ada.","systemMd":"House rules."}`
+	wantStdin := `{"prompt":"Topic session: t-42\n\u003cuser id=\"u1\" /\u003e\n\nhello world","sessionId":"11111111-2222-3333-4444-555555555555","chatJid":"slack:T1/channel/C9","groupFolder":"atlas/support","secrets":{"ANTHROPIC_API_KEY":"sk-user"},"messageId":"turn-7","persona":"You are Ada.","systemMd":"House rules."}`
 	if string(turn.Stdin) != wantStdin {
 		t.Errorf("stdin frame\n got: %s\nwant: %s", turn.Stdin, wantStdin)
 	}
@@ -184,14 +183,12 @@ func TestRenderTurnGolden(t *testing.T) {
     "ARIZUKO_ASSISTANT_NAME": "krons",
     "ARIZUKO_GROUP_FOLDER": "atlas/support",
     "ARIZUKO_GROUP_NAME": "support",
-    "ARIZUKO_GROUP_PARENT": "atlas",
     "ARIZUKO_IS_ROOT": "",
     "ARIZUKO_QUERY_TIMEOUT_MS": "1200000",
     "ARIZUKO_WORLD": "atlas",
     "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "1",
     "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0",
-    "WEB_HOST": "krons.fiu.wtf",
-    "WEB_PREFIX": "atlas"
+    "WEB_HOST": "krons.fiu.wtf"
   },
   "hooks": {},
   "mcpServers": {
@@ -268,8 +265,7 @@ func TestRenderTurnGoldenElevated(t *testing.T) {
 	cfg.ModelGatewayURL = "http://litellm:4000"
 	folders := resolverFor(cfg)
 
-	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "main", ChatJID: "telegram:user/42",
-		MessageBatch: "do the thing", TurnID: "turn-9", Elevated: true,
+	turn, err := renderTurn(cfg, folders, runedv1.RunRequest{Packages: []string{"core"}, Folder: "main", ChatJID: "telegram:user/42", MessageBatch: "do the thing", TurnID: "turn-9", Elevated: true,
 		Secrets:         map[string]string{"ANTHROPIC_API_KEY": "sk-user", "GH_TOKEN": "ghp"},
 		ModelGatewayKey: "sk-virtual-turn"}, "arizuko-krons-main-1700000000000", 0)
 	if err != nil {
@@ -314,7 +310,7 @@ func TestRenderTurnGoldenElevated(t *testing.T) {
 		}
 	}
 
-	wantStdin := `{"prompt":"do the thing","chatJid":"telegram:user/42","groupFolder":"main","assistantName":"krons","secrets":{"GH_TOKEN":"ghp"},"channelName":"telegram","messageId":"turn-9"}`
+	wantStdin := `{"prompt":"do the thing","chatJid":"telegram:user/42","groupFolder":"main","secrets":{"GH_TOKEN":"ghp"},"messageId":"turn-9"}`
 	if string(turn.Stdin) != wantStdin {
 		t.Errorf("stdin frame\n got: %s\nwant: %s", turn.Stdin, wantStdin)
 	}
@@ -330,8 +326,7 @@ func TestPayloadCarriesOnlyTheAgentsKeys(t *testing.T) {
 	noHostSecrets(t)
 	root := t.TempDir()
 	cfg := goldenCfg(t, root)
-	turn, err := renderTurn(cfg, resolverFor(cfg), runedv1.RunRequest{Packages: []string{"core"}, Folder: "solo/inbox", ChatJID: "web:solo/inbox",
-		SessionID: "s1", MessageBatch: "hi", TriggerSender: "user:u1",
+	turn, err := renderTurn(cfg, resolverFor(cfg), runedv1.RunRequest{Packages: []string{"core"}, Folder: "solo/inbox", ChatJID: "web:solo/inbox", SessionID: "s1", MessageBatch: "hi", TriggerSender: "user:u1",
 		TurnID: "m-1", Topic: "t", Secrets: map[string]string{"GH_TOKEN": "x"}}, "h", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -347,8 +342,7 @@ func TestPayloadCarriesOnlyTheAgentsKeys(t *testing.T) {
 	}
 	sort.Strings(got)
 	want := []string{
-		"assistantName", "chatJid", "channelName", "groupFolder", "messageId",
-		"prompt", "secrets", "sender", "sessionId", "topic",
+		"chatJid", "groupFolder", "messageId", "prompt", "secrets", "sessionId",
 	}
 	sort.Strings(want)
 	if strings.Join(got, ",") != strings.Join(want, ",") {

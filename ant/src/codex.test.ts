@@ -226,7 +226,7 @@ test.each([undefined, '01a02008-eeb1-7221-b72e-53a67645fb0c'])(
     expect(args[args.indexOf(fallback[0]) - 1]).toBe('-c');
     expect(args).toContain('--ignore-user-config');
     const systemPrompt = buildSystemPrompt({
-      prompt: 'QUESTION', groupFolder: 'trading', chatJid: 'chat',
+      prompt: 'QUESTION', groupFolder: 'trading',
     }, codexHarness.profile, () => 'RESIDENT-MANUAL');
     expect(codexPrompt({ prompt: 'QUESTION', systemPrompt }, ''))
       .toBe('RESIDENT-MANUAL\n\nQUESTION');

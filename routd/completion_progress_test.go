@@ -44,11 +44,11 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 					}
 				}
 				if mode == "delivered" {
-					srv.replyForTest(t, req.TurnID, req.ChatJID, "answer")
+					srv.replyForTest(t, req.TurnID, testTurnChat(db, req.TurnID), "answer")
 				}
 				if mode == "social" {
-					bound := turnMCP{folder: "demo", chatJID: req.ChatJID, turnID: req.TurnID, trigger: req.TriggerSender}
-					if err := srv.buildRoutdFns(bound).Like(req.ChatJID, "p9", "👍"); err != nil {
+					bound := turnMCP{folder: "demo", chatJID: testTurnChat(db, req.TurnID), turnID: req.TurnID, trigger: req.TriggerSender}
+					if err := srv.buildRoutdFns(bound).Like(testTurnChat(db, req.TurnID), "p9", "👍"); err != nil {
 						return runedv1.RunOutcome{}, err
 					}
 				}
@@ -63,7 +63,7 @@ func TestCompletionProgressRetryPreservesOutcome(t *testing.T) {
 				if err != nil || ack.Nudge != "" {
 					t.Fatalf("completion ack=%+v err=%v", ack, err)
 				}
-				rows := statusRows(t, db, req.ChatJID)
+				rows := statusRows(t, db, testTurnChat(db, req.TurnID))
 				failed := mode != "delivered" && mode != "social"
 				if mode == "timeout" {
 					current, _ := turns.TurnContextOf(db.Store, req.TurnID)

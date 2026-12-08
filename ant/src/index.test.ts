@@ -59,7 +59,7 @@ function spy(): { deliveries: Delivered[]; deliver: (turnID: string, out: Delive
   return { deliveries, deliver: async (_turnID, out) => { deliveries.push(out); } };
 }
 
-const INPUT = { prompt: 'p', groupFolder: 'g', chatJid: 'j' };
+const INPUT = { prompt: 'p', groupFolder: 'g' };
 
 /** Each harness saves its native session identity before it can be killed without terminal output. */
 test('runTurn saves native continuity before continuing the harness', async () => {

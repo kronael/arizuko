@@ -43,7 +43,7 @@ func (r *stubRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 	}
 	// the agent's reply lands through routd's append-and-deliver (the sole
 	// appender).
-	r.srv.replyForTest(r.t, req.TurnID, req.ChatJID, "hello back")
+	r.srv.replyForTest(r.t, req.TurnID, testTurnChat(r.srv.db, req.TurnID), "hello back")
 	// the agent submits its turn.
 	first, _ := turns.RecordTurnResult(r.srv.db.Store, string(req.Folder), req.TurnID, "sess-stub", "success", "", turns.TurnUsage{})
 	if first {
@@ -388,4 +388,9 @@ func TestDispatch_ARouteTokenChatsOwnReplyIsNotADelegation(t *testing.T) {
 	if strings.Contains(logged(), "delegation woke nothing") {
 		t.Errorf("a route-token chat's own reply logged a false alarm:\n%s", logged())
 	}
+}
+
+func testTurnChat(db *DB, turnID string) string {
+	tc, _ := turns.TurnContextOf(db.Store, turnID)
+	return tc.ChatJID
 }

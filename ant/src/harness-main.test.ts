@@ -11,7 +11,7 @@ async function run(doc?: string, mode?: string, callbackFail = false) {
  if (callbackFail) env.VERDICT_CALLBACK_FAIL = '1';
  if (doc !== undefined) env.ARIZUKO_HARNESS = doc; else delete env.ARIZUKO_HARNESS;
  const child = Bun.spawn(['bun', '--preload', path.join(import.meta.dir, '../testdata/harness-main.ts'), path.join(import.meta.dir, 'index.ts')], {env, stdin:'pipe', stdout:'pipe', stderr:'pipe'});
- child.stdin.write('{"prompt":"test","groupFolder":"team","chatJid":"tg:1"}'); child.stdin.end();
+ child.stdin.write('{"prompt":"test","groupFolder":"team"}'); child.stdin.end();
  const output = await new Response(child.stdout).text();
  return {output, code:await child.exited};
 }

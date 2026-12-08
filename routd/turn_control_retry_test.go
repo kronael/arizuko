@@ -137,7 +137,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				case "terminal":
 					out.Terminal = true
 				case "reply":
-					if err := db.PutMessage(core.Message{ID: "reply", ChatJID: req.ChatJID, Timestamp: now.Add(time.Second),
+					if err := db.PutMessage(core.Message{ID: "reply", ChatJID: testTurnChat(db, req.TurnID), Timestamp: now.Add(time.Second),
 						Sender: "demo", Content: "answer", TurnID: req.TurnID, BotMsg: true}); err != nil {
 						t.Fatal(err)
 					}

@@ -73,7 +73,7 @@ func (p *pauseProvider) Run(_ context.Context, req runedv1.RunRequest) (runedv1.
 	}
 	result := ipc.TurnResult{TurnID: req.TurnID, Status: "success", SessionID: "preserved"}
 	if reason == "" {
-		p.srv.replyForTest(p.t, req.TurnID, req.ChatJID, "recovered")
+		p.srv.replyForTest(p.t, req.TurnID, testTurnChat(p.srv.db, req.TurnID), "recovered")
 	}
 	if reason != "" {
 		result.Status, result.Error = "error", "provider error envelope"

@@ -116,7 +116,7 @@ func TestStopFolderKillsActiveRun(t *testing.T) {
 	// stand up a live run so the folder has an active spawn to stop.
 	done := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
-		done <- doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", ChatJID: "j", TurnID: "t1", MessageBatch: "m"})
+		done <- doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", TurnID: "t1", MessageBatch: "m"})
 	}()
 	<-started
 	runID, _ := srv.mgr.ActiveRunID(t.Context(), "demo")

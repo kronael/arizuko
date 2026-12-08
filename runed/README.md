@@ -210,7 +210,7 @@ The agent model and the query timeout travel in the process environment as `ARIZ
 
 ### The port carries one rendered turn
 
-routd sends the effective egress allowlist and the group's mounts with each run. runed derives the channel from the chat JID.
+routd sends the effective egress allowlist and the group's mounts with each run.
 
 `renderTurn` (`render.go`) is the one renderer. A wire request goes in and one `Turn` comes out: the mount table, the process environment, the stdin frame and the egress allowlist. The substrate delivers those bytes and names, and it reads no grant, persona or session id. A new per-turn fact therefore changes the renderer and never the port.
 

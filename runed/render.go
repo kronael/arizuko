@@ -25,12 +25,8 @@ type payload struct {
 	SessionID string            `json:"sessionId,omitempty"`
 	ChatJID   string            `json:"chatJid"`
 	Folder    string            `json:"groupFolder"`
-	Topic     string            `json:"topic,omitempty"`
-	AsstName  string            `json:"assistantName,omitempty"`
 	Secrets   map[string]string `json:"secrets,omitempty"`
-	Channel   string            `json:"channelName,omitempty"`
 	MessageID string            `json:"messageId,omitempty"`
-	Sender    string            `json:"sender,omitempty"`
 	Persona   string            `json:"persona,omitempty"`
 	SystemMd  string            `json:"systemMd,omitempty"`
 }
@@ -74,7 +70,6 @@ func renderTurn(
 	// ipc.CallConnectorTool, so it lives in the connector subprocess's env on the
 	// host (SECURITY.md model).
 	p.Secrets = spawnSecrets(cfg, req.Secrets)
-	p.AsstName = cfg.Name
 	stdin, _ := json.Marshal(p)
 
 	return Turn{
@@ -133,14 +128,6 @@ func queryTimeoutMs(ttl time.Duration) int64 {
 	return ttl.Milliseconds()
 }
 
-func channelOf(jid string) string {
-	scheme, _, ok := strings.Cut(jid, ":")
-	if !ok {
-		return ""
-	}
-	return scheme
-}
-
 // preparePayload builds the stdin frame: the platform facts of this turn
 // (topic, sender id) prefixed onto the rendered prompt.
 func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) payload {
@@ -149,16 +136,13 @@ func preparePayload(cfg *core.Config, req runedv1.RunRequest, groupDir string) p
 		SessionID: req.SessionID,
 		ChatJID:   req.ChatJID,
 		Folder:    string(req.Folder),
-		Topic:     req.Topic,
-		Channel:   channelOf(req.ChatJID),
 		MessageID: req.TurnID,
-		Sender:    req.TriggerSender,
 	}
 	var ann []string
-	if p.Topic != "" {
-		ann = append(ann, "Topic session: "+p.Topic)
+	if req.Topic != "" {
+		ann = append(ann, "Topic session: "+req.Topic)
 	}
-	if ut := router.UserTag(p.Sender); ut != "" {
+	if ut := router.UserTag(req.TriggerSender); ut != "" {
 		ann = append(ann, ut)
 	}
 

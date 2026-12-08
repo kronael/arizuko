@@ -173,8 +173,8 @@ routd's format, not the port's.
   `Env` from the deadline.
 - `ContainerName` → `Handle`. `Mounts` → `Mounts`, through
   `mountsec`.
-- `MessageBatch`, `SessionID`, `ChatJID`, `Topic`, `TurnID`, `TriggerSender`,
-  `Secrets` → `Stdin`; the channel comes from `ChatJID`.
+- `MessageBatch`, `SessionID`, `TurnID`, `Secrets` → `Stdin`. `Topic` and
+  `TriggerSender` annotate the prompt.
 - `Model`, `Effort`, `GHWrite`, `ModelGatewayKey`, `Elevated` → `Env`.
   `Elevated`, `WebPublish` → `Mounts` and `settings.json`.
 - `EgressAllowlist` → `Egress`.

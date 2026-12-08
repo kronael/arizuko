@@ -218,7 +218,7 @@ func TestVoluntaryReplyQueuedInputKeepsAuthoritativeTurn(t *testing.T) {
 	}
 	ingest("second")
 	busy, err := manager.Run(ctx, runedv1.RunRequest{
-		Folder: "demo", ChatJID: "telegram:1", TurnID: "second", MessageBatch: "second request",
+		Folder: "demo", TurnID: "second", MessageBatch: "second request",
 	})
 	close(release)
 	if firstErr := <-done; firstErr != nil {

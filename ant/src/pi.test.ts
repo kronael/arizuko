@@ -303,7 +303,7 @@ test('Pi failures are retryable through runTurn', async () => {
     else turn.push({ type: 'malformed' });
     const frame = turn.finish(exit, '');
     const harness = { name: 'pi', profile: { continuity: 'none', tools: 'none', guard: 'none', steering: 'between-turn', manual: 'native', status: 'terminal-only' }, run: async function* () { yield frame; } } as const;
-    const result = await runTurn(harness, 'p', undefined, { prompt: 'p', groupFolder: 'g', chatJid: 'j' }, {}, 't', async () => {}, async () => ({ remind: false }));
+    const result = await runTurn(harness, 'p', undefined, { prompt: 'p', groupFolder: 'g' }, {}, 't', async () => {}, async () => ({ remind: false }));
     expect(result.failed).toBe('retryable');
   }
 });

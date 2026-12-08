@@ -5,6 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"reflect"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -33,7 +37,7 @@ func TestContractRun(t *testing.T) {
 	db, srv := newTestRuned(t, rt)
 	h := srv.Handler()
 
-	rec := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", ChatJID: "slack:T/C/U", TurnID: "wamid.X",
+	rec := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", TurnID: "wamid.X",
 		MessageBatch: "rendered prompt"})
 	if rec.Code != 200 {
 		t.Fatalf("run status=%d body=%s", rec.Code, rec.Body.String())
@@ -47,11 +51,11 @@ func TestContractRun(t *testing.T) {
 		t.Fatal("run_id empty")
 	}
 
-	// The runtime receives the prompt and chat JID in stdin, plus a handle
+	// The runtime receives the prompt in stdin, plus a handle
 	// and mounts.
 	frame := turnFrame(t, sawTurn)
 	prompt, _ := frame["prompt"].(string)
-	if prompt != "rendered prompt" || frame["chatJid"] != "slack:T/C/U" {
+	if prompt != "rendered prompt" {
 		t.Fatalf("stdin frame not rendered from RunRequest: %+v", frame)
 	}
 	if sawTurn.Handle == "" || len(sawTurn.Mounts) == 0 {
@@ -88,11 +92,11 @@ func TestLiveFolderRejectsFreshTurn(t *testing.T) {
 
 	done := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
-		done <- doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", ChatJID: "j", TurnID: "t1", MessageBatch: "first"})
+		done <- doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", TurnID: "t1", MessageBatch: "first"})
 	}()
 	<-started
 
-	rec := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", ChatJID: "j", TurnID: "t2", MessageBatch: "second"})
+	rec := doRun(t, h, runedv1.RunRequest{Packages: []string{"core"}, Folder: "demo", TurnID: "t2", MessageBatch: "second"})
 	var out runedv1.RunOutcome
 	json.Unmarshal(rec.Body.Bytes(), &out)
 	close(release)
@@ -110,4 +114,34 @@ func doRun(t *testing.T, h http.Handler, req runedv1.RunRequest) *httptest.Respo
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
 	return rec
+}
+
+func TestStdinFieldsMatchAnt(t *testing.T) {
+	src, err := os.ReadFile("../ant/src/index.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(src)
+	start := strings.Index(text, "interface ContainerInput {")
+	if start < 0 {
+		t.Fatal("missing ContainerInput")
+	}
+	end := strings.Index(text[start:], "\n}")
+	if end < 0 {
+		t.Fatal("missing ContainerInput end")
+	}
+	fields := regexp.MustCompile(`(?m)^  ([A-Za-z][A-Za-z0-9]*)\??:`)
+	var tsFields, goFields []string
+	for _, m := range fields.FindAllStringSubmatch(text[start:start+end], -1) {
+		tsFields = append(tsFields, m[1])
+	}
+	typ := reflect.TypeOf(payload{})
+	for i := 0; i < typ.NumField(); i++ {
+		goFields = append(goFields, strings.Split(typ.Field(i).Tag.Get("json"), ",")[0])
+	}
+	sort.Strings(tsFields)
+	sort.Strings(goFields)
+	if !reflect.DeepEqual(tsFields, goFields) {
+		t.Fatalf("ant fields %v; Go fields %v", tsFields, goFields)
+	}
 }

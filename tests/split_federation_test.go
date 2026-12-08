@@ -401,7 +401,6 @@ func fakeAgentRuntime(t *testing.T, f *federation) runed.Runtime {
 type turnFrame struct {
 	Prompt    string            `json:"prompt"`
 	SessionID string            `json:"sessionId"`
-	ChatJID   string            `json:"chatJid"`
 	Folder    string            `json:"groupFolder"`
 	MessageID string            `json:"messageId"`
 	Secrets   map[string]string `json:"secrets"`
@@ -456,9 +455,17 @@ func (f *federation) agentReply(turn runed.Turn, frame turnFrame, text string) e
 		return err
 	}
 	defer conn.Close()
+	_, tail, ok := strings.Cut(frame.Prompt, `chat_id="`)
+	if !ok {
+		return fmt.Errorf("prompt has no chat_id")
+	}
+	chatJID, _, ok := strings.Cut(tail, `"`)
+	if !ok {
+		return fmt.Errorf("prompt has invalid chat_id")
+	}
 	req, _ := json.Marshal(map[string]any{
 		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-		"params": map[string]any{"name": "reply", "arguments": map[string]any{"chatJid": frame.ChatJID, "text": text}},
+		"params": map[string]any{"name": "reply", "arguments": map[string]any{"chatJid": chatJID, "text": text}},
 	})
 	if _, err := conn.Write(append(req, '\n')); err != nil {
 		return err
@@ -590,7 +597,7 @@ func TestSplitFederation_RunsDispatchScopeGated(t *testing.T) {
 	f := bootFederation(t)
 
 	body, _ := json.Marshal(runedv1.RunRequest{
-		Folder: "demo", ChatJID: "slack:T/C/U", TurnID: "t-scope",
+		Folder: "demo", TurnID: "t-scope",
 		MessageBatch: "rendered",
 	})
 

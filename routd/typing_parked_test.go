@@ -16,12 +16,13 @@ import (
 
 // holdRunner blocks every Run until release closes.
 type holdRunner struct {
+	db      *DB
 	started chan string
 	release chan struct{}
 }
 
 func (r *holdRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
-	r.started <- req.ChatJID
+	r.started <- testTurnChat(r.db, req.TurnID)
 	<-r.release
 	return runedv1.RunOutcome{RunID: "run-hold", Outcome: runedv1.OutcomeOK}, nil
 }
@@ -39,8 +40,8 @@ func hasTyping(dl *typingChannel, jid string, on bool) bool {
 // typing while it waits (BUGS L663), through the real queue.
 func TestTyping_ParkedChatTypesWhileItWaits(t *testing.T) {
 	dl := &typingChannel{}
-	runner := &holdRunner{started: make(chan string, 4), release: make(chan struct{})}
 	db := memDB(t)
+	runner := &holdRunner{db: db, started: make(chan string, 4), release: make(chan struct{})}
 	loop := NewLoop(db, runner, LoopConfig{Channels: dl, MaxAgents: 5})
 	release := sync.OnceFunc(func() { close(runner.release) })
 	t.Cleanup(func() { release(); loop.StopQueue() })

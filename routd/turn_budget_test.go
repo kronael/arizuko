@@ -27,7 +27,7 @@ func (r *budgetRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.R
 	if req.Folder == "a" {
 		result.Status, result.Error = "budget", "429 budget_exceeded: team a spent its cap"
 	} else {
-		r.srv.replyForTest(r.t, req.TurnID, req.ChatJID, "answered")
+		r.srv.replyForTest(r.t, req.TurnID, testTurnChat(r.srv.db, req.TurnID), "answered")
 	}
 	if _, err := r.srv.mcpSubmitTurn(string(req.Folder), result); err != nil {
 		return runedv1.RunOutcome{}, err

@@ -98,7 +98,7 @@ type profileRunner struct {
 
 func (r *profileRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 	r.p.phase(r.t, "admit")
-	r.srv.replyForTest(r.t, req.TurnID, req.ChatJID, "hello back")
+	r.srv.replyForTest(r.t, req.TurnID, "slack:T/C/U", "hello back")
 	r.p.phase(r.t, "reply")
 	if _, err := r.srv.recordTurnResult(req.TurnID, apiv1.TurnResult{TurnID: req.TurnID,
 		SessionID: "sess", Status: "success"}); err != nil {

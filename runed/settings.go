@@ -51,26 +51,14 @@ func seedSettings(
 	env["WEB_HOST"] = cfg.WebHost
 	env["ARIZUKO_ASSISTANT_NAME"] = cfg.Name
 	env["ARIZUKO_IS_ROOT"] = ""
-	// WEB_PREFIX tells the agent its publishing surface: "pub" for an elevated /root
-	// turn (served at /pub/<folder>/), the world subdomain when the folder holds
-	// web:publish (its world's vhost — a top-level world IS its own world), "" with no
-	// web grant (no mount, no surface). Spec: runed/README.md.
-	switch {
-	case elevated:
+	if elevated {
 		env["ARIZUKO_IS_ROOT"] = "1"
-		env["WEB_PREFIX"] = "pub"
-	case req.WebPublish:
-		env["WEB_PREFIX"] = worldOf(folder, elevated)
-	default:
-		env["WEB_PREFIX"] = ""
 	}
+	delete(env, "WEB_PREFIX")
+	delete(env, "ARIZUKO_GROUP_PARENT")
 	env["ARIZUKO_GROUP_FOLDER"] = folder
 	env["ARIZUKO_GROUP_NAME"] = groupfolder.NameOf(folder)
-	env["ARIZUKO_GROUP_PARENT"] = groupfolder.ParentOf(folder)
 	env["ARIZUKO_WORLD"] = worldOf(folder, elevated)
-	// ARIZUKO_TIER (the depth rank the agent used to see) is dropped — 5/33-paths-roles decision 10:
-	// identity is world + path + granted capabilities, never a rank. worldOf survives
-	// ONLY above for WEB_PREFIX (the vhost coordinate, not authz).
 	if queryTimeout > 0 {
 		env["ARIZUKO_QUERY_TIMEOUT_MS"] = strconv.FormatInt(queryTimeout, 10)
 	}

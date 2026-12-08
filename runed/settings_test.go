@@ -81,7 +81,7 @@ func settingsEnv(t *testing.T, s map[string]any) map[string]any {
 func TestSeedSettingsElevated(t *testing.T) {
 	cfg := &core.Config{Name: "TestBot", WebHost: "https://example.com"}
 	s, _ := settingsFor(t, cfg, runedv1.RunRequest{
-		Folder: "testgroup", ChatJID: "telegram:42", Elevated: true,
+		Folder: "testgroup", Elevated: true,
 	}, 0)
 
 	env := settingsEnv(t, s)
@@ -92,7 +92,6 @@ func TestSeedSettingsElevated(t *testing.T) {
 		"ARIZUKO_GROUP_FOLDER":   "testgroup",
 		"ARIZUKO_GROUP_NAME":     "testgroup",
 		"ARIZUKO_WORLD":          "",
-		"WEB_PREFIX":             "pub",
 	} {
 		if env[key] != want {
 			t.Errorf("env[%s]=%#v want %#v", key, env[key], want)
@@ -124,11 +123,9 @@ func TestSeedSettingsNestedPublisher(t *testing.T) {
 	}, 0)
 	env := settingsEnv(t, s)
 	for key, want := range map[string]any{
-		"ARIZUKO_IS_ROOT":      "",
-		"ARIZUKO_WORLD":        "atlas",
-		"ARIZUKO_GROUP_PARENT": "atlas",
-		"ARIZUKO_GROUP_NAME":   "support",
-		"WEB_PREFIX":           "atlas",
+		"ARIZUKO_IS_ROOT":    "",
+		"ARIZUKO_WORLD":      "atlas",
+		"ARIZUKO_GROUP_NAME": "support",
 	} {
 		if env[key] != want {
 			t.Errorf("env[%s]=%#v want %#v", key, env[key], want)
@@ -143,21 +140,8 @@ func TestSeedSettingsTopLevelWorld(t *testing.T) {
 		Folder: "atlas", WebPublish: true,
 	}, 0)
 	env := settingsEnv(t, s)
-	if env["ARIZUKO_WORLD"] != "atlas" || env["WEB_PREFIX"] != "atlas" {
-		t.Errorf("world=%#v prefix=%#v want atlas/atlas", env["ARIZUKO_WORLD"], env["WEB_PREFIX"])
-	}
-	if env["ARIZUKO_GROUP_PARENT"] != "" {
-		t.Errorf("parent=%#v want empty", env["ARIZUKO_GROUP_PARENT"])
-	}
-}
-
-// No web grant, no surface: WEB_PREFIX is empty however deep the folder sits.
-func TestSeedSettingsWithoutWebGrantHasNoPrefix(t *testing.T) {
-	s, _ := settingsFor(t, &core.Config{Name: "Bot"}, runedv1.RunRequest{
-		Folder: "atlas/eng/sre",
-	}, 0)
-	if got := settingsEnv(t, s)["WEB_PREFIX"]; got != "" {
-		t.Errorf("WEB_PREFIX=%#v want empty with no web:publish grant", got)
+	if env["ARIZUKO_WORLD"] != "atlas" {
+		t.Errorf("world=%#v want atlas", env["ARIZUKO_WORLD"])
 	}
 }
 

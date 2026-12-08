@@ -246,6 +246,7 @@ and fails when either side moves. The contract tests check both sources in one a
 
 | Contract | Go side | TS side | Test |
 |---|---|---|---|
+| guest stdin fields | `runed/render.go` `payload` | `src/index.ts` `ContainerInput` | `runed/contract_test.go` `TestStdinFieldsMatchAnt` |
 | spawn env keys | `runed/render.go` `turnEnv` | `process.env` reads in `src/` | `runed/env_contract_test.go` `TestSpawnEnvCarriesEveryKeyAntReads`, `TestSpawnEnvEmitsNothingAntIgnores` |
 | `submit_turn` payload | `ipc.TurnResult` | `src/mcp.ts` | `tests/contract_ant_test.go` `TestSubmitTurnPayloadFieldsMatchAcrossLanguages`, `TestSubmitTurnDecodeKeepsEveryField` |
 | provider refusal | `routd/api/v1.ProviderFailure` | `src/backend.ts` | `tests/contract_ant_test.go` `TestProviderFailureFieldsMatchAcrossLanguages` |
