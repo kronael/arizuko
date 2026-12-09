@@ -59,7 +59,7 @@ func TestStartupSweepAfterRuntimeSIGKILL(t *testing.T) {
 			t.Errorf("inspect mounts before cleanup: %v", err)
 			return
 		}
-		left := mountedUnder(f, root)
+		left := mustReadMounts(t, f, root)
 		_ = f.Close()
 		if len(left) != 0 {
 			t.Errorf("test mounts remain: %v", left)
@@ -141,7 +141,7 @@ func TestStartupSweepAfterRuntimeSIGKILL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mounts := mountedUnder(f, rec.TurnDir)
+	mounts := mustReadMounts(t, f, rec.TurnDir)
 	_ = f.Close()
 	if len(mounts) == 0 {
 		t.Fatal("turn has no staging mounts")
@@ -171,7 +171,7 @@ func TestStartupSweepAfterRuntimeSIGKILL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mounts = mountedUnder(f, rec.TurnDir)
+	mounts = mustReadMounts(t, f, rec.TurnDir)
 	_ = f.Close()
 	if len(mounts) != 0 {
 		t.Errorf("mounts survived startup: %v", mounts)
@@ -662,7 +662,7 @@ func TestReapKeepsMountedRootfs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mounts := mountedUnder(f, rootfs)
+	mounts := mustReadMounts(t, f, rootfs)
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}

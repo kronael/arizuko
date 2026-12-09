@@ -3,9 +3,9 @@ package runed
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -335,12 +335,10 @@ func (t *turnTree) teardown() error {
 
 func unmountStagedMounts(root string) error {
 	for range 2 {
-		f, err := os.Open("/proc/self/mountinfo")
+		mounts, err := stagingMounts(root)
 		if err != nil {
-			return fmt.Errorf("staging tree teardown: %w", err)
+			return err
 		}
-		mounts := mountedUnder(f, root)
-		_ = f.Close()
 		if len(mounts) == 0 {
 			break
 		}
@@ -355,17 +353,27 @@ func unmountStagedMounts(root string) error {
 			}
 		}
 	}
-	f, err := os.Open("/proc/self/mountinfo")
+	left, err := stagingMounts(root)
 	if err != nil {
-		return fmt.Errorf("staging tree teardown: %w", err)
+		return err
 	}
-	left := mountedUnder(f, root)
-	_ = f.Close()
 	if len(left) > 0 {
 		return fmt.Errorf("staging tree %s still has %d mounts (%s); tree kept",
 			root, len(left), strings.Join(left, ", "))
 	}
 	return nil
+}
+
+func stagingMounts(root string) ([]string, error) {
+	f, err := os.Open("/proc/self/mountinfo")
+	if err != nil {
+		return nil, fmt.Errorf("staging tree teardown: %w", err)
+	}
+	mounts, readErr := mountedUnder(f, root)
+	if err := errors.Join(readErr, f.Close()); err != nil {
+		return nil, fmt.Errorf("staging tree teardown: %w", err)
+	}
+	return mounts, nil
 }
 
 // remove deletes the emptied tree. It removes directories, the manifest and
@@ -421,7 +429,7 @@ func (t *turnTree) remove() error {
 // from a mountinfo stream. Field 5 is the mount point (proc(5)
 // /proc/<pid>/mountinfo); the kernel escapes space, tab, newline and backslash
 // as octal there.
-func mountedUnder(r io.Reader, dir string) []string {
+func mountedUnder(r io.Reader, dir string) ([]string, error) {
 	var out []string
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
@@ -436,10 +444,10 @@ func mountedUnder(r io.Reader, dir string) []string {
 		}
 	}
 	if err := sc.Err(); err != nil {
-		slog.Error("read mountinfo", "err", err)
+		return nil, fmt.Errorf("read mountinfo: %w", err)
 	}
 	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
-	return out
+	return out, nil
 }
 
 // unescapeMountinfo undoes the octal escapes the kernel writes in a mount point.

@@ -328,7 +328,7 @@ func assertContractReaped(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	defer mountInfo.Close()
-	if left := mountedUnder(mountInfo, dir); len(left) != 0 {
+	if left := mustReadMounts(t, mountInfo, dir); len(left) != 0 {
 		t.Errorf("mounts remain under %s: %v", dir, left)
 	}
 	if _, err := os.Stat(filepath.Join(dir, vmRecordName)); !os.IsNotExist(err) {

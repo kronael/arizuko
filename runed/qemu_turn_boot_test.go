@@ -136,7 +136,7 @@ func TestGuestMCPBridgeRejectsOtherGuest(t *testing.T) {
 			t.Errorf("inspect mounts before cleanup: %v", err)
 			return
 		}
-		left := mountedUnder(mounts, root)
+		left := mustReadMounts(t, mounts, root)
 		_ = mounts.Close()
 		if len(left) != 0 {
 			t.Errorf("test mounts remain: %v", left)
@@ -471,7 +471,7 @@ func TestGuestTurnOverCtl(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if mounts := mountedUnder(mountInfo, rec.TurnDir); len(mounts) != 0 {
+			if mounts := mustReadMounts(t, mountInfo, rec.TurnDir); len(mounts) != 0 {
 				t.Errorf("turn mounts survived: %v", mounts)
 			}
 			if err := mountInfo.Close(); err != nil {
@@ -531,7 +531,7 @@ func TestGuestReadOnlyMountAnswersEROFS(t *testing.T) {
 			t.Errorf("inspect mounts before cleanup: %v", err)
 			return
 		}
-		left := mountedUnder(mounts, root)
+		left := mustReadMounts(t, mounts, root)
 		_ = mounts.Close()
 		if len(left) != 0 {
 			t.Errorf("test mounts remain: %v", left)

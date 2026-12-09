@@ -70,7 +70,7 @@ func newContractGVisor(t *testing.T, f contractFixture) contractAdapter {
 						t.Fatal(err)
 					}
 					defer func() { _ = mounts.Close() }()
-					if left := mountedUnder(mounts, g.stageDir(handle)); len(left) != 0 {
+					if left := mustReadMounts(t, mounts, g.stageDir(handle)); len(left) != 0 {
 						t.Errorf("remaining stage mounts: %v", left)
 					}
 				},

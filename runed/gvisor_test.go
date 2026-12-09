@@ -355,3 +355,32 @@ func TestGVisorKillLeavesForeignContainerUntouched(t *testing.T) {
 		t.Fatalf("foreign run result: %v", err)
 	}
 }
+
+func TestGVisorSweepRetainsConflictingHandle(t *testing.T) {
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/v1.41/containers/json" {
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"Id": strings.Repeat("b", 64), "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "conflict"}},
+				{"Id": fakeDockerID, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "conflict"}},
+			})
+			return
+		}
+		t.Errorf("conflicted handle must not be reaped: %s %s", req.Method, req.URL.Path)
+		http.NotFound(w, req)
+	})
+	record := gvisorRecord{Instance: g.instance, Handle: "conflict", ID: fakeDockerID}
+	if err := g.saveRecord(record); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(g.stageDir(record.Handle), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.sweepGVisor(t.Context()); err == nil || !strings.Contains(err.Error(), "collision") {
+		t.Fatalf("sweep did not report the collision: %v", err)
+	}
+	for _, path := range []string{g.stageDir(record.Handle), g.recordPath(record.Handle)} {
+		if _, err := os.Stat(path); err != nil {
+			t.Errorf("did not preserve %s: %v", path, err)
+		}
+	}
+}

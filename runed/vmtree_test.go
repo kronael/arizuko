@@ -2,6 +2,8 @@ package runed
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"testing/iotest"
 
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
@@ -226,7 +229,7 @@ func TestMountedUnderFindsThisTreesBindsDeepestFirst(t *testing.T) {
 714 30 253:1 /srv/other /srv/data/arizuko_krons/vms/h2/tree/home/node rw,relatime shared:1 - ext4 /dev/sda1 rw
 715 30 253:1 /srv/w /srv/data/arizuko_krons/vms/h1/tree/var/lib/my\040share rw,relatime shared:1 - ext4 /dev/sda1 rw
 `
-	got := mountedUnder(strings.NewReader(mountinfo), "/srv/data/arizuko_krons/vms/h1/tree")
+	got := mustReadMounts(t, strings.NewReader(mountinfo), "/srv/data/arizuko_krons/vms/h1/tree")
 	want := []string{
 		"/srv/data/arizuko_krons/vms/h1/tree/home/node/.codex",
 		"/srv/data/arizuko_krons/vms/h1/tree/var/lib/my share",
@@ -237,7 +240,7 @@ func TestMountedUnderFindsThisTreesBindsDeepestFirst(t *testing.T) {
 	}
 	// Another guest's tree is not this one's, and a prefix match on the string
 	// alone would take it: h1/tree must not match h10/tree either.
-	if len(mountedUnder(strings.NewReader(mountinfo), "/srv/data/arizuko_krons/vms/h")) != 0 {
+	if len(mustReadMounts(t, strings.NewReader(mountinfo), "/srv/data/arizuko_krons/vms/h")) != 0 {
 		t.Error("a partial path must not match a mount point")
 	}
 }
@@ -260,7 +263,7 @@ func TestTeardownScansTheTurnDirSoTheRootfsBindGoesToo(t *testing.T) {
 `
 	tree := treeFor("/srv/data/arizuko_krons/vms/h1")
 
-	got := mountedUnder(strings.NewReader(mountinfo), tree.scanRoot())
+	got := mustReadMounts(t, strings.NewReader(mountinfo), tree.scanRoot())
 	want := []string{
 		"/srv/data/arizuko_krons/vms/h1/tree/home/node",
 		"/srv/data/arizuko_krons/vms/h1/rootfs",
@@ -271,7 +274,7 @@ func TestTeardownScansTheTurnDirSoTheRootfsBindGoesToo(t *testing.T) {
 
 	// The rootfs bind is outside the tree, which is why the scan root had to move.
 	// This is the assertion that fails if someone stages the release into the tree.
-	if inTree := mountedUnder(strings.NewReader(mountinfo), tree.dir); slices.Contains(inTree, want[1]) {
+	if inTree := mustReadMounts(t, strings.NewReader(mountinfo), tree.dir); slices.Contains(inTree, want[1]) {
 		t.Error("the release must not be bound inside the tree: the `turn` share exports it writable")
 	}
 
@@ -316,5 +319,22 @@ func TestPrepareTmpStartsEmptyAndIsTheGuestsTmp(t *testing.T) {
 	}
 	if got := fi.Mode() & (os.ModePerm | os.ModeSticky); got != os.ModeSticky|0o777 {
 		t.Errorf("mode = %v, want %v", got, os.ModeSticky|0o777)
+	}
+}
+
+func mustReadMounts(t *testing.T, r io.Reader, dir string) []string {
+	t.Helper()
+	mounts, err := mountedUnder(r, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return mounts
+}
+
+func TestMountedUnderRejectsPartialInventory(t *testing.T) {
+	r := io.MultiReader(strings.NewReader("1 2 0:1 / /stage/0 rw - tmpfs tmpfs rw\n"), iotest.ErrReader(io.ErrUnexpectedEOF))
+	got, err := mountedUnder(r, "/stage")
+	if got != nil || !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("truncated inventory: %v, %v", got, err)
 	}
 }

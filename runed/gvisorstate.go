@@ -165,6 +165,8 @@ func (g *gvisorRuntime) sweepGVisor(ctx context.Context) error {
 		}
 		if old, ok := found[name]; ok && old.ID != "" && old.ID != entry.ID {
 			failed = errors.Join(failed, fmt.Errorf("docker label collision under %q", name))
+			delete(found, name)
+			badRecords[name] = true
 			continue
 		}
 		found[name] = gvisorRecord{Instance: g.instance, Handle: name, ID: entry.ID}
