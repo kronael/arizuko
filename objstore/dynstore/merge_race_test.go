@@ -14,8 +14,8 @@ import (
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 )
 
-func TestMergeInitPresenceRaces(t *testing.T) {
-	for _, mode := range []string{"create", "create_second", "delete", "external"} {
+func TestMergePresenceRaces(t *testing.T) {
+	for _, mode := range []string{"create", "create_second", "open_second", "delete", "external"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx := t.Context()
 			cfg := dyntest.Config(t)
@@ -55,7 +55,7 @@ func TestMergeInitPresenceRaces(t *testing.T) {
 						op = objstore.Delete
 					}
 					key := first
-					if mode == "create_second" {
+					if mode == "create_second" || mode == "open_second" {
 						key = second
 					}
 					race := objstore.Write{Op: op, Entity: "rows", Key: key,
@@ -79,9 +79,13 @@ func TestMergeInitPresenceRaces(t *testing.T) {
 					Cond: objstore.Cond{Item: objstore.ItemPresent},
 				})
 			}
+			secondInit := map[string]string{"born": "second"}
+			if mode == "open_second" {
+				secondInit = nil
+			}
 			ok, err := s.GuardedBatch(ctx, checks, []objstore.Write{
 				{Op: objstore.Merge, Entity: "rows", Key: first, Init: map[string]string{"born": "first"}},
-				{Op: objstore.Merge, Entity: "rows", Key: second, Init: map[string]string{"born": "second"}},
+				{Op: objstore.Merge, Entity: "rows", Key: second, Init: secondInit},
 				{Op: objstore.Put, Entity: "rows", Key: companion, Attrs: map[string]string{"done": "yes"}},
 			})
 			wantAttempts := int32(2)
@@ -107,7 +111,7 @@ func TestMergeInitPresenceRaces(t *testing.T) {
 				if len(got) != 3 || got["companion"]["done"] != "yes" {
 					t.Fatalf("wrong merged rows: %v", got)
 				}
-				if mode == "create_second" {
+				if mode == "create_second" || mode == "open_second" {
 					if got["second"]["racer"] != "yes" || got["second"]["born"] != "" {
 						t.Fatalf("second merge changed raced item: %v", got)
 					}

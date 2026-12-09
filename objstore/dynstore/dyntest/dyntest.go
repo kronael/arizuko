@@ -29,7 +29,7 @@ import (
 // that makes an owner's thirty-three entities per fixture pays hundreds of
 // times. zeroTheDelays turns both off; with them off the same thirty-three
 // tables take about 200 ms.
-const Image = "ghcr.io/extenddb/extenddb-dev:0.1.11"
+const Image = "ghcr.io/extenddb/extenddb-dev"
 
 // ImagePort is the port Image listens on inside its container.
 const ImagePort = 18080

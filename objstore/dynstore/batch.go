@@ -93,12 +93,7 @@ func (s *Store) writeAction(w objstore.Write) (types.TransactWriteItem, error) {
 		}
 		expr := setExpr(b, w.Attrs, w.Remove)
 		if expr == "" {
-			// An OPEN: the item's existence is the whole write (a chat with no
-			// real inbound, store/messages/messages.go). There is no empty update here
-			// and a key attribute may not be assigned, so the expression takes
-			// away a name the model never writes: the item is created when it
-			// is missing and no attribute of it changes when it is there.
-			expr = "REMOVE " + b.name(openAttr)
+			return s.conditionCheck(w.Entity, w.Key, cond, b), nil
 		}
 		upd := &types.Update{
 			TableName:        s.table(w.Entity),
@@ -124,13 +119,17 @@ func (s *Store) checkAction(c objstore.Check) (types.TransactWriteItem, error) {
 	if cond == "" {
 		return types.TransactWriteItem{}, errors.New("a check with no condition checks nothing")
 	}
+	return s.conditionCheck(c.Entity, c.Key, cond, b), nil
+}
+
+func (s *Store) conditionCheck(entity string, key objstore.Key, cond string, b *names) types.TransactWriteItem {
 	return types.TransactWriteItem{ConditionCheck: &types.ConditionCheck{
-		TableName:                 s.table(c.Entity),
-		Key:                       keyOf(c.Key),
+		TableName:                 s.table(entity),
+		Key:                       keyOf(key),
 		ConditionExpression:       aws.String(cond),
 		ExpressionAttributeNames:  b.n,
 		ExpressionAttributeValues: nonEmpty(b.v),
-	}}, nil
+	}}
 }
 
 func (s *Store) GuardedBatch(ctx context.Context, checks []objstore.Check,
@@ -159,7 +158,7 @@ func (s *Store) guardedBatch(ctx context.Context, checks []objstore.Check,
 		items = append(items, a)
 	}
 	for _, w := range writes {
-		if w.Op == objstore.Merge && len(w.Init) > 0 {
+		if w.Op == objstore.Merge && (len(w.Init) > 0 || len(w.Attrs) == 0 && len(w.Remove) == 0) {
 			found, err := s.Query(ctx, objstore.Query{Entity: w.Entity, Partition: w.Key.Partition,
 				Key: objstore.KeyPredicate{Op: objstore.ExactKey, Value: w.Key.Sort}})
 			if err != nil {
