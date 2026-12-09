@@ -296,7 +296,7 @@ func (g *gvisorRuntime) dialAttach(ctx context.Context, id string) (net.Conn, io
 		var reply *http.Response
 		reply, err = http.ReadResponse(reader, req)
 		if err == nil && reply.StatusCode != http.StatusSwitchingProtocols {
-			err = fmt.Errorf("Docker attach upgrade returned %s", reply.Status)
+			err = fmt.Errorf("docker attach upgrade returned %s", reply.Status)
 		}
 	}
 	if !stop() || ctx.Err() != nil {

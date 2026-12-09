@@ -599,3 +599,20 @@ func TestGVisorRejectsMalformedSMP(t *testing.T) {
 		t.Fatalf("one-CPU configuration = %d, %v", cpus, err)
 	}
 }
+
+func TestGVisorAttachRejectsHTTPWithoutUpgrade(t *testing.T) {
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodPost || req.Header.Get("Upgrade") != "tcp" {
+			t.Errorf("missing Docker attach upgrade request: %s %s", req.Method, req.URL)
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	conn, _, err := g.dialAttach(t.Context(), fakeDockerID)
+	if conn != nil {
+		_ = conn.Close()
+		t.Fatal("returned an attach stream without a protocol upgrade")
+	}
+	if err == nil || !strings.Contains(err.Error(), "docker attach upgrade returned 200") {
+		t.Fatalf("unexpected attach error: %v", err)
+	}
+}
