@@ -13,6 +13,17 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1033 — routd cannot resolve `host.docker.internal`, so voice transcription fails (2026-12-09, open)
+
+**Measured** (hel1v5, krons and sloth): `.env` sets
+`WHISPER_BASE_URL=http://host.docker.internal:8178`, and compose gives that
+var to routd (`compose/compose.go:140`), which transcribes inbound voice
+(`routd/cmd/routd/main.go:228`). Only runed gets the
+`host.docker.internal:host-gateway` entry (`compose/compose.go:1224-1225`).
+The generated krons `docker-compose.yml` has `extra_hosts` on runed and none
+on routd; a DNS query in krons routd's namespace returned NXDOMAIN.
+**Fix:** routd gets the same host-gateway entry, with a compose test.
+
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
 **Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
@@ -1005,6 +1016,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1033` — routd cannot resolve `host.docker.internal`; a fix is in progress.
 - `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
