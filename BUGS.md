@@ -13,15 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1034 — an image built from a umask-027 checkout is unreadable to its runtime user (2026-12-09, open)
-
-**Measured** (hel5 cutover, 2026-12-09): morha's common role sets `UMASK 027`,
-so the root clone at `/srv/app/arizuko` holds `0640`/`0750` modes. `COPY` keeps
-them, and routd (user 1000) failed at start with `open
-/opt/arizuko/ant/arizuko.yml: permission denied`. The same holds for ant's
-`/app` (user node) and whisper's `main.py` (the docker-service user).
-**Fix:** each image sets the modes of what it copies from the context.
-
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
 **Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
@@ -1014,7 +1005,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1034` — images keep the checkout's umask modes; a fix is in progress.
 - `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
