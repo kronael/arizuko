@@ -1,6 +1,7 @@
 package runed
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,7 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func (g *gvisorRuntime) stageMounts(t Turn) ([]mount.Mount, error) {
+func (g *gvisorRuntime) stageMounts(ctx context.Context, t Turn) ([]mount.Mount, error) {
 	root := g.stageDir(t.Handle)
 	if err := os.Mkdir(root, 0o700); err != nil {
 		return nil, err
@@ -25,6 +26,11 @@ func (g *gvisorRuntime) stageMounts(t Turn) ([]mount.Mount, error) {
 	if err != nil {
 		return nil, err
 	}
+	userns, err := openGVisorIDMap(ctx, g.scratchUID)
+	if err != nil {
+		return nil, err
+	}
+	defer userns.Close() //nolint:errcheck // namespace handle holds no data
 	items := append(slices.Clone(t.Mounts), tmp)
 	slices.SortFunc(items, func(a, b core.Mount) int { return strings.Compare(a.Container, b.Container) })
 	var mounts []mount.Mount
@@ -39,7 +45,7 @@ func (g *gvisorRuntime) stageMounts(t Turn) ([]mount.Mount, error) {
 		}
 		prior = item.Container
 		name := strconv.Itoa(i)
-		if err := g.stageSlot(root, name, item); err != nil {
+		if err := g.stageSlot(root, name, item, userns); err != nil {
 			return nil, fmt.Errorf("stage %s: %w", item.Container, err)
 		}
 		mounts = append(mounts, mount.Mount{
@@ -51,7 +57,7 @@ func (g *gvisorRuntime) stageMounts(t Turn) ([]mount.Mount, error) {
 	return mounts, nil
 }
 
-func (g *gvisorRuntime) stageSlot(root, name string, item core.Mount) error {
+func (g *gvisorRuntime) stageSlot(root, name string, item core.Mount, userns *os.File) error {
 	src, err := safefs.Pin("/", item.Host)
 	if err != nil {
 		return err
@@ -82,11 +88,11 @@ func (g *gvisorRuntime) stageSlot(root, name string, item core.Mount) error {
 		return err
 	}
 	defer func() { _ = dst.Close() }()
+	if !item.RO {
+		return bindIDMappedSlot(src, dst, userns)
+	}
 	if err := bindPinnedMount(src, dst, 0); err != nil {
 		return err
-	}
-	if !item.RO {
-		return nil
 	}
 	bound, err := safefs.Pin(root, path)
 	if err != nil {

@@ -34,18 +34,19 @@ import (
 )
 
 type gvisorRuntime struct {
-	instance  string
-	cfg       *core.Config
-	folders   *groupfolder.Resolver
-	docker    *client.Client
-	records   string
-	slots     string
-	hostSlots string
-	imageID   string
-	launcher  string
-	memory    int64
-	cpus      int64
-	grace     time.Duration
+	scratchUID int
+	instance   string
+	cfg        *core.Config
+	folders    *groupfolder.Resolver
+	docker     *client.Client
+	records    string
+	slots      string
+	hostSlots  string
+	imageID    string
+	launcher   string
+	memory     int64
+	cpus       int64
+	grace      time.Duration
 
 	mu   sync.Mutex
 	live map[string]*gvisorRun
@@ -152,7 +153,7 @@ func (g *gvisorRuntime) launchGVisor(ctx context.Context, run *gvisorRun, turn T
 		return err
 	}
 	run.persisted = true
-	mounts, err := g.stageMounts(turn)
+	mounts, err := g.stageMounts(ctx, turn)
 	if err != nil {
 		return err
 	}

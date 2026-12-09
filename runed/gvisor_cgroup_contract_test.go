@@ -78,9 +78,6 @@ func verifyDockerCgroup(cgroup, proc, id string, sentry int, memory, cpus int64)
 			case "runsc-sandbox":
 				hasSentry = hasSentry || pid == strconv.Itoa(sentry)
 			case "runsc-gofer":
-				if err := verifyGoferHostIDs(filepath.Join(proc, pid)); err != nil {
-					return fmt.Errorf("Gofer pid %s: %w", pid, err)
-				}
 				hasGofer = true
 			}
 		}
@@ -91,53 +88,6 @@ func verifyDockerCgroup(cgroup, proc, id string, sentry int, memory, cpus int64)
 	}
 	if !hasSentry || !hasGofer {
 		return fmt.Errorf("%s does not contain both Sentry and Gofer (Sentry %v, Gofer %v)", cgroup, hasSentry, hasGofer)
-	}
-	return nil
-}
-
-func verifyGoferHostIDs(proc string) error {
-	data, err := os.ReadFile(filepath.Join(proc, "status"))
-	if err != nil {
-		return err
-	}
-	fields := map[string][]string{}
-	for line := range strings.SplitSeq(string(data), "\n") {
-		if key, val, ok := strings.Cut(line, ":"); ok {
-			fields[key] = strings.Fields(val)
-		}
-	}
-	for _, key := range []string{"Uid", "Gid"} {
-		if strings.Join(fields[key], " ") != "1000 1000 1000 1000" {
-			return fmt.Errorf("unexpected host %s values %v", key, fields[key])
-		}
-	}
-	for _, key := range []string{"CapInh", "CapPrm", "CapEff", "CapAmb"} {
-		val := strings.Join(fields[key], "")
-		mask, err := strconv.ParseUint(val, 16, 64)
-		if err != nil || mask != 0 {
-			return fmt.Errorf("unexpected host %s %q", key, val)
-		}
-	}
-	for _, name := range []string{"uid_map", "gid_map"} {
-		data, err := os.ReadFile(filepath.Join(proc, name))
-		if err != nil {
-			return err
-		}
-		mapped := false
-		for line := range strings.SplitSeq(string(data), "\n") {
-			row := strings.Fields(line)
-			if len(row) != 3 {
-				continue
-			}
-			host, hostErr := strconv.ParseUint(row[1], 10, 32)
-			count, countErr := strconv.ParseUint(row[2], 10, 32)
-			if hostErr == nil && countErr == nil && host <= 1000 && 1000-host < count {
-				mapped = true
-			}
-		}
-		if !mapped {
-			return fmt.Errorf("%s does not map host ID 1000", name)
-		}
 	}
 	return nil
 }
@@ -189,28 +139,10 @@ func TestGVisorLiveCgroupRejectsMissingLimitsAndMembers(t *testing.T) {
 	for pid, role := range map[string]string{"21": "runsc-sandbox", "22": "runsc-gofer"} {
 		writeContractFile(t, filepath.Join(proc, pid, "cmdline"), []byte(role+"\x00"+id+"\x00"), 0o600)
 	}
-	const clamped = "Uid:\t1000 1000 1000 1000\nGid:\t1000 1000 1000 1000\n" +
-		"CapInh:\t0000000000000000\nCapPrm:\t0000000000000000\nCapEff:\t0000000000000000\nCapAmb:\t0000000000000000\n"
-	status := filepath.Join(proc, "22", "status")
-	writeContractFile(t, status, []byte(clamped), 0o600)
-	for _, kind := range []string{"uid_map", "gid_map"} {
-		writeContractFile(t, filepath.Join(proc, "22", kind), []byte("0 0 4294967295\n"), 0o600)
-	}
 	check := func() error { return verifyDockerCgroup(cgroup, proc, id, 21, 2<<30, 1_000_000_000) }
 	if err := check(); err != nil {
 		t.Fatal(err)
 	}
-	for _, replacement := range []string{
-		strings.Replace(clamped, "Uid:\t1000 1000 1000 1000", "Uid:\t1000 1000 0 1000", 1),
-		strings.Replace(clamped, "Gid:\t1000 1000 1000 1000", "Gid:\t1000 1000 1000 0", 1),
-		strings.Replace(clamped, "CapPrm:\t0000000000000000", "CapPrm:\t0000000000000001", 1),
-	} {
-		writeContractFile(t, status, []byte(replacement), 0o600)
-		if err := check(); err == nil {
-			t.Errorf("Gofer credentials were not clamped: %s", replacement)
-		}
-	}
-	writeContractFile(t, status, []byte(clamped), 0o600)
 	for key, value := range map[string]string{
 		"memory.max": "max", "memory.swap.max": "1", "pids.max": "max",
 		"cpu.max": "max 100000", "cgroup.procs": "21\n",

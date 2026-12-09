@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -548,7 +549,7 @@ func TestGVisorRejectsSymlinkInExtraRoot(t *testing.T) {
 	}
 	g := &gvisorRuntime{cfg: &core.Config{MountAllowedRoots: []string{extra}}}
 	stage := t.TempDir()
-	if err := g.stageSlot(stage, "0", core.Mount{Host: src, Container: "/extra"}); err == nil {
+	if err := g.stageSlot(stage, "0", core.Mount{Host: src, Container: "/extra"}, nil); err == nil {
 		t.Fatal("staged a symlink outside its admitted root")
 	}
 	if _, err := os.Stat(filepath.Join(stage, "0")); !os.IsNotExist(err) {
@@ -712,5 +713,21 @@ func TestGVisorRefusesUnqualifiedRuntimeRegistration(t *testing.T) {
 				t.Fatalf("unqualified registration accepted: %v", err)
 			}
 		})
+	}
+}
+
+func TestGVisorWritableIDMapReservesOnlyTheTwoOwners(t *testing.T) {
+	for _, raw := range []string{"", "0", "1000", "-1", "4294967295", "other"} {
+		if _, err := gvisorScratchUID(raw); err == nil {
+			t.Errorf("accepted scratch UID %q", raw)
+		}
+	}
+	scratch, err := gvisorScratchUID("41023")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []syscall.SysProcIDMap{{ContainerID: scratch, HostID: 0, Size: 1}, {ContainerID: 1000, HostID: 1000, Size: 1}}
+	if got := gvisorIDMappings(scratch); !reflect.DeepEqual(got, want) {
+		t.Fatalf("disk-to-mount map = %+v, want %+v", got, want)
 	}
 }

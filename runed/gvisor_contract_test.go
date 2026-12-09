@@ -3,18 +3,21 @@ package runed
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/docker/docker/errdefs"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/safefs"
+	"golang.org/x/sys/unix"
 )
 
 func newContractGVisor(t *testing.T, f contractFixture) contractAdapter {
@@ -122,7 +125,7 @@ os.execv("/usr/local/libexec/turn-init", ["/usr/local/libexec/turn-init"])
 			}
 			writeContractFile(t, path, []byte(program), 0o755)
 			rt := &gvisorRuntime{
-				instance: g.instance, cfg: g.cfg, folders: g.folders, docker: g.docker, records: g.records, slots: g.slots, hostSlots: g.hostSlots,
+				instance: g.instance, scratchUID: g.scratchUID, cfg: g.cfg, folders: g.folders, docker: g.docker, records: g.records, slots: g.slots, hostSlots: g.hostSlots,
 				imageID: g.imageID, memory: g.memory, cpus: g.cpus, grace: time.Second,
 				live: make(map[string]*gvisorRun), launcher: "/usr/local/bin/contract-prelude",
 			}
@@ -198,22 +201,114 @@ func checkGVisorPublishedPin(t *testing.T, g *gvisorRuntime, scratch string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chown(src, 1000, 1000); err != nil {
+		t.Fatal(err)
+	}
 	want, err := os.Stat(src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := g.stageSlot(stage, "0", core.Mount{Host: src, Container: "/contract-source"}); err != nil {
-		t.Fatal(err)
-	}
+	stageWritablePin(t, g, stage, src)
 	if err := os.Rename(src, src+"-old"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(src, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := verifyPublishedPin(dockerContractRoot(t), filepath.Join(g.hostSlots, handle, "0"), want); err != nil {
+	daemon := dockerContractRoot(t)
+	published := filepath.Join(g.hostSlots, handle, "0")
+	if err := verifyPublishedPin(daemon, published, want); err != nil {
 		t.Fatal(err)
 	}
+	checkMappedSlotOwners(t, filepath.Join(daemon, published), src+"-old", g.scratchUID)
+	noContractFile(t, src, "created")
+
+}
+
+func stageWritablePin(t *testing.T, g *gvisorRuntime, stage, src string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	userns, err := openGVisorIDMap(ctx, g.scratchUID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer userns.Close() //nolint:errcheck // ID map descriptor
+	if err := g.stageSlot(stage, "0", core.Mount{Host: src, Container: "/contract-source"}, userns); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkMappedSlotOwners(t *testing.T, mapped, backing string, scratchUID int) {
+	t.Helper()
+	foreign := 2000
+	if scratchUID == foreign {
+		foreign++
+	}
+	for name, owner := range map[string]int{"host-root": 0, "host-foreign": foreign} {
+		writeContractFile(t, filepath.Join(backing, name), []byte("unmapped fixture"), 0o600)
+		if err := os.Chown(filepath.Join(backing, name), owner, owner); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.ReadFile(filepath.Join(mapped, name)); !errors.Is(err, os.ErrPermission) {
+			t.Fatalf("unmapped %s was not protected: %v", name, err)
+		}
+	}
+	writeContractFile(t, filepath.Join(mapped, "root-create"), []byte("mapped root"), 0o600)
+	assertMappedOwner(t, filepath.Join(backing, "root-create"), scratchUID)
+	if err := os.Chown(filepath.Join(mapped, "root-create"), foreign, foreign); !errors.Is(err, unix.EOVERFLOW) {
+		t.Fatalf("unmapped chown was not refused by the host: %v", err)
+	}
+	assertMappedOwner(t, filepath.Join(backing, "root-create"), scratchUID)
+	if err := os.Rename(filepath.Join(mapped, "root-create"), filepath.Join(mapped, "created")); err != nil {
+		t.Fatal(err)
+	}
+	wantContractFile(t, mapped, "created", []byte("mapped root"))
+	assertMappedOwner(t, filepath.Join(backing, "created"), scratchUID)
+}
+
+func assertMappedOwner(t *testing.T, path string, uid int) {
+	t.Helper()
+	file, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stat := file.Sys().(*syscall.Stat_t)
+	if int(stat.Uid) != uid || int(stat.Gid) != uid {
+		t.Fatalf("%s backing owner %d:%d, want %d:%d", path, stat.Uid, stat.Gid, uid, uid)
+	}
+}
+
+func TestGVisorWritableSlotKernel(t *testing.T) {
+	dir := os.Getenv("ARIZUKO_TEST_IDMAP_DIR")
+	if dir == "" {
+		t.Skip("set ARIZUKO_TEST_IDMAP_DIR on an isolated root mount namespace")
+	}
+	scratch, err := gvisorScratchUID(os.Getenv(envGVisorScratchUID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.MkdirTemp(dir, "idmap-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stage, src := filepath.Join(root, "slot"), filepath.Join(root, "source")
+	for _, path := range []string{stage, src} {
+		if err := os.Mkdir(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chown(src, 1000, 1000); err != nil {
+		t.Fatal(err)
+	}
+	g := &gvisorRuntime{scratchUID: scratch}
+	t.Cleanup(func() {
+		if err := unmountStagedMounts(stage); err != nil {
+			t.Error(err)
+		}
+	})
+	stageWritablePin(t, g, stage, src)
+	checkMappedSlotOwners(t, filepath.Join(stage, "0"), src, scratch)
 }
 
 func verifyPublishedPin(daemonRoot, hostPath string, want os.FileInfo) error {

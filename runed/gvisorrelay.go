@@ -99,8 +99,15 @@ func startGVisorRelay(ctx context.Context, socket *os.File, cfg relayConfig) (*g
 	return relay, nil
 }
 
-// GVisorRelayMain runs the per-turn relay before daemon setup.
+// GVisorRelayMain handles gVisor re-execs before daemon setup.
 func GVisorRelayMain() (int, bool) {
+	if len(os.Args) == 2 && os.Args[1] == gvisorIDMapFlag {
+		if err := sendGVisorIDMap(); err != nil {
+			fmt.Fprintln(os.Stderr, "turn idmap:", err)
+			return 1, true
+		}
+		return 0, true
+	}
 	if len(os.Args) != 2 || os.Args[1] != gvisorRelayFlag {
 		return 0, false
 	}

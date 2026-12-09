@@ -152,7 +152,7 @@ var daemonKeys = map[string][]string{
 		// `ant_env_delivery`) — so `TestRunedEnvKeysCoverEveryRunedVar` derives
 		// this set from runed's own source instead of trusting this list.
 		"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR",
-		"RUNED_GUEST_MEM", "RUNED_GUEST_SMP", "RUNED_VSOCK_PORT_BASE",
+		"RUNED_GUEST_MEM", "RUNED_GUEST_SMP", "RUNED_GVISOR_SCRATCH_UID", "RUNED_VSOCK_PORT_BASE",
 		"RUNED_TAP_SUBNET", "RUNED_PROXY_PORT", "RUNED_VM_DIR", "RUNED_VSOCK_CID_BASE",
 		// How long runed's own shutdown waits for in-flight handlers
 		// (runed/cmd/runed/main.go). It lives in the daemon's main, which is why the

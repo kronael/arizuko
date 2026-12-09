@@ -501,6 +501,7 @@ runtime-contract-gvisor:
 	    -v "$$work/runed.test:/contract-test:ro" \
 	    -e DATA_DIR=/contract -e HOST_DATA_DIR="$$data" \
 	    -e RUNED_GUEST_SMP="$${RUNED_GUEST_SMP-}" -e RUNED_GUEST_MEM="$${RUNED_GUEST_MEM-}" \
+	    -e RUNED_GVISOR_SCRATCH_UID="$${RUNED_GVISOR_SCRATCH_UID-}" \
 	    -e CONTRACT_CONTROL_IPV6=fd42:c0:ffee::2 \
 	    -e ARIZUKO_RUNTIME_CONTRACT=1 -e ARIZUKO_TEST_DYNAMO_ENDPOINT="http://$$db:18080" \
 	    -e CONTRACT_DB_HOST="$$db" arizuko:latest sh -ec '\'' \
