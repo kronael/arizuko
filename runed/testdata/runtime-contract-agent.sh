@@ -31,6 +31,7 @@ def unavailable(address):
 
 gvisor = Path("/proc/gvisor/kernel_is_gvisor").exists()
 if gvisor:
+    assert os.cpu_count() == int(os.environ["CONTRACT_CPUS"])
     assert {name for _, name in socket.if_nameindex()} == {"lo"}
     assert "127.0.0.11" not in Path("/etc/resolv.conf").read_text()
 if mode in ("hold", "peer", "grace", "orphan"):
@@ -61,6 +62,10 @@ if mode == "log":
     print("contract log tail", file=sys.stderr)
     sys.exit(7)
 if mode == "oom":
+    home.joinpath("ready").touch()
+    wait_for("oom-go")
+    if not gvisor:
+        assert Path("/proc/self/oom_score_adj").read_text().strip() == "-900"
     before = None if gvisor else int(dict(line.split() for line in Path("/proc/vmstat").read_text().splitlines())["oom_kill"])
     tool = subprocess.run(["bash", "-c", "exec \"$0\" -c \"$1\"", sys.executable, """
 from pathlib import Path
@@ -72,6 +77,7 @@ while True:
     after = None if gvisor else int(dict(line.split() for line in Path("/proc/vmstat").read_text().splitlines())["oom_kill"])
     assert tool.returncode == -signal.SIGKILL and (gvisor or after > before), (tool.returncode, before, after)
     home.joinpath("oom").write_text("tool killed by OOM; harness survived")
+    wait_for("finish")
     sys.exit(0)
 if mode == "scratch":
     assert not Path("/tmp/contract-scratch").exists()

@@ -56,6 +56,7 @@ type contractAdapter struct {
 }
 
 type contractResources struct {
+	oomEvents    func(*testing.T) contractOOM
 	address      string
 	lostLauncher func(*testing.T)
 	gone         func(*testing.T)
@@ -214,7 +215,8 @@ func (f contractFixture) turn(t *testing.T, mode string) contractTurn {
 		Handle: handle, Folder: contractFolder, Stdin: []byte("opaque\x00turn\xff\nlast"),
 		Env: map[string]string{
 			"ARIZUKO_AGENT": "runtime-contract-agent", "CONTRACT_MODE": mode,
-			"CONTRACT_ENV": "spaces and unicode λ\n", "CONTRACT_IP": f.address, "CONTRACT_PORT": f.port,
+			"CONTRACT_CPUS": core.EnvOr(envGuestSMP, "2"),
+			"CONTRACT_ENV":  "spaces and unicode λ\n", "CONTRACT_IP": f.address, "CONTRACT_PORT": f.port,
 		},
 		Egress: []string{"contract-http"},
 		Mounts: []core.Mount{
@@ -547,8 +549,25 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 				if tc.mode == "log" {
 					turn.turn.Stdin = []byte(`{"prompt":"contract log","secrets":{"TEST":"` + contractSecret + `"}}`)
 				}
-				got := startContractTurn(t, t.Context(), adapter.runtime, turn.turn).wait(t)
-				requireContractResult(t, got, tc.outcome, tc.terminal, tc.err)
+				run := startContractTurn(t, t.Context(), adapter.runtime, turn.turn)
+				if tc.mode == "oom" {
+					run.ready(t, turn.home)
+					resources := adapter.observe(t, turn.turn.Handle)
+					var before contractOOM
+					if resources.oomEvents != nil {
+						before = resources.oomEvents(t)
+					}
+					writeContractFile(t, filepath.Join(turn.home, "oom-go"), nil, 0o644)
+					run.marker(t, turn.home, "oom")
+					if resources.oomEvents != nil {
+						after := resources.oomEvents(t)
+						if after.oom <= before.oom || after.kill <= before.kill {
+							t.Fatalf("no cgroup OOM kill during the tool run: before %+v, after %+v", before, after)
+						}
+					}
+					writeContractFile(t, filepath.Join(turn.home, "finish"), nil, 0o644)
+				}
+				requireContractResult(t, run.wait(t), tc.outcome, tc.terminal, tc.err)
 				switch tc.mode {
 				case "oom":
 					wantContractFile(t, turn.home, "oom", []byte("tool killed by OOM; harness survived"))

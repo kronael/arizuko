@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,13 +53,33 @@ func newContractGVisor(t *testing.T, f contractFixture) contractAdapter {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !item.State.Running || item.HostConfig == nil || item.HostConfig.NetworkMode != "none" ||
-				item.HostConfig.Runtime != "runsc" || item.HostConfig.Memory != g.memory ||
-				item.HostConfig.MemorySwap != g.memory || item.HostConfig.NanoCPUs != g.cpus ||
-				item.HostConfig.PidsLimit == nil || *item.HostConfig.PidsLimit != 512 {
-				t.Fatalf("Docker inspect did not confirm the requested sandbox and cgroup settings")
+			if !item.State.Running || item.State.Pid <= 1 {
+				t.Fatal("Docker did not report a live Sentry PID")
+			}
+			relative, err := dockerTurnCgroup("/proc", item.State.Pid, record.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cgroup := filepath.Join(dockerContractRoot(t), "sys/fs/cgroup", relative)
+			if err := verifyDockerCgroup(cgroup, "/proc", record.ID, item.State.Pid, g.memory, g.cpus); err != nil {
+				t.Fatal(err)
+			}
+			var peak atomic.Uint64
+			statsCtx, stopStats := context.WithTimeout(t.Context(), 5*time.Second)
+			defer stopStats()
+			g.readMemory(statsCtx, record.ID, &peak)
+			if peak.Load() == 0 {
+				t.Fatal("Docker stats did not report live cgroup memory usage")
 			}
 			return contractResources{
+				oomEvents: func(t *testing.T) contractOOM {
+					t.Helper()
+					result, err := readContractOOM(filepath.Join(cgroup, "memory.events"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					return result
+				},
 				lostLauncher: func(t *testing.T) {
 					t.Helper()
 					if err := g.docker.ContainerKill(t.Context(), record.ID, "KILL"); err != nil {
