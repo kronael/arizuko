@@ -499,7 +499,8 @@ runtime-contract-gvisor:
 	    --mount type=bind,src=/usr/bin/gvisor-bin,dst=/usr/bin/gvisor-bin,readonly \
 	    -v "$$data:/contract:rw" -v "$$data/gvisor-slots:/contract/gvisor-slots:rw,rshared" \
 	    -v "$$work/runed.test:/contract-test:ro" \
-	    -e DATA_DIR=/contract -e HOST_DATA_DIR="$$data" -e RUNED_GUEST_SMP -e RUNED_GUEST_MEM \
+	    -e DATA_DIR=/contract -e HOST_DATA_DIR="$$data" \
+	    -e RUNED_GUEST_SMP="$${RUNED_GUEST_SMP-}" -e RUNED_GUEST_MEM="$${RUNED_GUEST_MEM-}" \
 	    -e CONTRACT_CONTROL_IPV6=fd42:c0:ffee::2 \
 	    -e ARIZUKO_RUNTIME_CONTRACT=1 -e ARIZUKO_TEST_DYNAMO_ENDPOINT="http://$$db:18080" \
 	    -e CONTRACT_DB_HOST="$$db" arizuko:latest sh -ec '\'' \
