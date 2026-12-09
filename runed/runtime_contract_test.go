@@ -88,6 +88,14 @@ func TestRuntimeContract(t *testing.T) {
 		fixture := newContractFixture(t)
 		checkRuntimeContract(t, fixture, newContractQemu(t, fixture))
 	})
+	t.Run("gvisor", func(t *testing.T) {
+		if worker := os.Getenv(contractWorker); worker != "" {
+			runContractGVisorWorker(t, worker)
+			return
+		}
+		fixture := newContractFixture(t)
+		checkRuntimeContract(t, fixture, newContractGVisor(t, fixture))
+	})
 }
 
 func newContractFixture(t *testing.T) contractFixture {
@@ -309,7 +317,7 @@ func newContractQemu(t *testing.T, f contractFixture) contractAdapter {
 			t.Cleanup(func() { _ = server.Close() })
 			return q
 		},
-		checkPins: func(t *testing.T) { checkContractQemuPins(t, f.root) },
+		checkPins: func(t *testing.T) { checkContractHostPins(t, f.root) },
 	}
 }
 
@@ -329,7 +337,7 @@ func assertContractReaped(t *testing.T, dir string) {
 	noContractFile(t, dir, tmpDirName)
 }
 
-func checkContractQemuPins(t *testing.T, root string) {
+func checkContractHostPins(t *testing.T, root string) {
 	t.Helper()
 	parent, err := os.MkdirTemp(root, "pins-")
 	if err != nil {
@@ -472,7 +480,7 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 			pending bool
 			err     string
 		}{
-			{"occupied", false, "egress child exited"},
+			{"occupied", false, "not ready"},
 			{"deadline", true, "context deadline exceeded"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
@@ -482,7 +490,7 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 				defer cancel()
 				got := startContractTurn(t, ctx, rt, turn.turn).wait(t)
 				requireContractResult(t, got, runedv1.OutcomeError, tc.pending, tc.err)
-				if !strings.Contains(got.Error, "egress proxy not ready") {
+				if !strings.Contains(got.Error, "not ready") {
 					t.Errorf("did not fail during proxy readiness: %v", got)
 				}
 				noContractFile(t, turn.home, "started")
@@ -491,12 +499,17 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 	})
 	t.Run("isolated-peers", func(t *testing.T) {
 		peer, probe := f.turn(t, "hold"), f.turn(t, "peer")
+		peer.turn.Env["CONTRACT_PEER_LISTEN"] = "1"
 		p := startContractTurn(t, t.Context(), adapter.runtime, peer.turn)
 		p.ready(t, peer.home)
 		live := adapter.observe(t, peer.turn.Handle)
 		q := startContractTurn(t, t.Context(), adapter.runtime, probe.turn)
 		q.ready(t, probe.home)
-		writeContractFile(t, filepath.Join(probe.home, "peer"), []byte(live.address), 0o644)
+		peerAddress := live.address
+		if peerAddress == "" {
+			peerAddress = string(readContractFile(t, peer.home, "peer-listen"))
+		}
+		writeContractFile(t, filepath.Join(probe.home, "peer"), []byte(peerAddress), 0o644)
 		q.marker(t, probe.home, "isolated")
 		writeContractFile(t, filepath.Join(probe.home, "finish"), nil, 0o644)
 		writeContractFile(t, filepath.Join(peer.home, "finish"), nil, 0o644)

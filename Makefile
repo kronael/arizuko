@@ -472,7 +472,39 @@ runtime-contract-qemu:
 	    | go tool test2json -t -p github.com/kronael/arizuko/runed | tee "$$work/contract.json"; \
 	  rg -q '\''"Action":"pass".*"Test":"TestRuntimeContract/qemu"'\'' "$$work/contract.json"'
 
+
+runtime-contract-gvisor:
+	@bash -euo pipefail -c '\
+	  data=$$(realpath "$(DATA_DIR)"); \
+	  case "$$data/" in "$(abspath tmp)/"*) ;; *) echo "DATA_DIR must be under $(abspath tmp)/" >&2; exit 1 ;; esac; \
+	  mountpoint -q "$$data/gvisor-slots" || { echo "missing shared staging mount $$data/gvisor-slots" >&2; exit 1; }; \
+	  work=$$(mktemp -d "$$data/runtime-contract.XXXXXX"); chmod 755 "$$work"; \
+	  CGO_ENABLED=0 go test -c -o "$$work/runed.test" ./runed; \
+	  name=arizuko-runtime-contract-$$$$; network=$$name-net; db=$$name-db; \
+	  $(DOCKER) network create --internal "$$network" >/dev/null; \
+	  trap '\''$(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
+	  $(DOCKER) run -d --rm --name "$$db" --network "$$network" \
+	    -e EXTENDDB__SERVER__BIND_ADDR=0.0.0.0 -e EXTENDDB__SERVER__PORT=18080 \
+	    -e EXTENDDB_DEV_ALLOW_ANY_BIND=1 \
+	    ghcr.io/extenddb/extenddb-dev:0.1.11 serve --foreground >/dev/null; \
+	  trap '\''$(DOCKER) stop "$$db" >/dev/null; $(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
+	  $(DOCKER) run --rm --init --name "$$name" --network "$$network" --user 0:0 \
+	    --network-alias contract-http --network-alias contract-private --network-alias contract-gateway \
+	    --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+	    -v /var/run/docker.sock:/var/run/docker.sock \
+	    -v "$$data:/contract:rw" -v "$$data/gvisor-slots:/contract/gvisor-slots:rw,rshared" \
+	    -v "$$work/runed.test:/contract-test:ro" \
+	    -e DATA_DIR=/contract -e HOST_DATA_DIR="$$data" \
+	    -e ARIZUKO_RUNTIME_CONTRACT=1 -e ARIZUKO_TEST_DYNAMO_ENDPOINT="http://$$db:18080" \
+	    -e CONTRACT_DB_HOST="$$db" arizuko:latest sh -ec '\'' \
+	      i=0; until nc -z "$$CONTRACT_DB_HOST" 18080; do \
+	        i=$$((i+1)); test "$$i" -lt 30 || { echo "test store did not start" >&2; exit 1; }; sleep 1; \
+	      done; exec /contract-test -test.v=test2json -test.count=1 -test.timeout=10m \
+	        -test.run "^TestRuntimeContract\$$/^gvisor\$$" '\'' \
+	    | go tool test2json -t -p github.com/kronael/arizuko/runed | tee "$$work/contract.json"; \
+	  rg -q '\''"Action":"pass".*"Test":"TestRuntimeContract/gvisor"'\'' "$$work/contract.json"'
+
 agent:
 	make -C ant image DOCKER="$(DOCKER)"
 
-.PHONY: build lint test clean check-skills images agent rootfs bench-boot runtime-contract-qemu
+.PHONY: build lint test clean check-skills images agent rootfs bench-boot runtime-contract-qemu runtime-contract-gvisor

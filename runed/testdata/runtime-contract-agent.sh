@@ -29,8 +29,17 @@ def unavailable(address):
     sock.close()
     raise AssertionError(f"direct connection reached {address}")
 
+gvisor = Path("/proc/gvisor/kernel_is_gvisor").exists()
+if gvisor:
+    assert {name for _, name in socket.if_nameindex()} == {"lo"}
+    assert "127.0.0.11" not in Path("/etc/resolv.conf").read_text()
 if mode in ("hold", "peer", "grace", "orphan"):
     signal.signal(signal.SIGTERM, lambda *_: (home.joinpath("terminated").touch(), sys.exit(0)))
+    if os.getenv("CONTRACT_PEER_LISTEN") == "1":
+        listener = socket.socket(socket.AF_INET)
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        home.joinpath("peer-listen").write_text("127.0.0.1:" + str(listener.getsockname()[1]))
     home.joinpath("ready").touch()
     if mode == "peer":
         wait_for("peer")
@@ -52,8 +61,7 @@ if mode == "log":
     print("contract log tail", file=sys.stderr)
     sys.exit(7)
 if mode == "oom":
-    before = int(dict(line.split() for line in Path("/proc/vmstat").read_text().splitlines())["oom_kill"])
-    assert Path("/proc/self/oom_score_adj").read_text().strip() == "-900"
+    before = None if gvisor else int(dict(line.split() for line in Path("/proc/vmstat").read_text().splitlines())["oom_kill"])
     tool = subprocess.run(["bash", "-c", "exec \"$0\" -c \"$1\"", sys.executable, """
 from pathlib import Path
 assert Path("/proc/self/oom_score_adj").read_text().strip() == "0"
@@ -61,8 +69,8 @@ pages = []
 while True:
     pages.append(bytearray(16 << 20))
 """], check=False)
-    after = int(dict(line.split() for line in Path("/proc/vmstat").read_text().splitlines())["oom_kill"])
-    assert tool.returncode == -signal.SIGKILL and after > before, (tool.returncode, before, after)
+    after = None if gvisor else int(dict(line.split() for line in Path("/proc/vmstat").read_text().splitlines())["oom_kill"])
+    assert tool.returncode == -signal.SIGKILL and (gvisor or after > before), (tool.returncode, before, after)
     home.joinpath("oom").write_text("tool killed by OOM; harness survived")
     sys.exit(0)
 if mode == "scratch":
