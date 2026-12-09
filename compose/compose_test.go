@@ -1384,6 +1384,15 @@ func TestRunedSubstrate(t *testing.T) {
 			if strings.Contains(block, "/var/run/docker.sock") != tc.docker || (tc.docker && strings.Count(out, "/var/run/docker.sock") != 2) || (!tc.docker && strings.Contains(out, "/var/run/docker.sock")) {
 				t.Errorf("wrong Docker socket exposure:\n%s", block)
 			}
+			daemonEnv, err := os.ReadFile(filepath.Join(dir, "env", "runed.env"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, key := range []string{"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR"} {
+				if strings.Contains(string(daemonEnv), key+"=") == tc.docker {
+					t.Errorf("wrong mode for %s in runed.env", key)
+				}
+			}
 			if tc.docker {
 				for _, value := range []string{"propagation: rshared", "create_host_path: false", `source: "/usr/bin/runsc"`, `source: "/usr/bin/gvisor-bin"`, `HOST_DATA_DIR: "` + dir + `"`} {
 					if !strings.Contains(block, value) {

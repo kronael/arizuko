@@ -752,6 +752,10 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 		env[substrate.SelectionEnv] = "qemu"
 	}
 	if backend == substrate.GVisor {
+		for _, key := range []string{"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR", "RUNED_VSOCK_PORT_BASE",
+			"RUNED_TAP_SUBNET", "RUNED_PROXY_PORT", "RUNED_VSOCK_CID_BASE"} {
+			delete(env, key)
+		}
 		roots := append(core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"]), env["HOST_CODEX_DIR"])
 		for _, root := range roots {
 			if root != "" && ((mountsec.AllowedRoot{Path: root}).Contains("/var/run/docker.sock") ||
@@ -1150,13 +1154,10 @@ func routdService(app, flavor, dataDir string, env map[string]string) string {
 // image produce byte-identical trees, and a second 7 GB export buys nothing. A
 // value INSIDE the data dir needs no mount, which is what the prefix test below
 // answers; a value outside it is a shared artifact and gets one.
-func hostViewPaths(env map[string]string, backend substrate.Backend) []string {
+func hostViewPaths(env map[string]string) []string {
 	var out []string
 	seen := map[string]bool{ContainerDataMount: true}
-	paths := []string{env["HOST_CODEX_DIR"]}
-	if backend == substrate.KVM {
-		paths = append(paths, env["RUNED_KERNEL_DIR"], env["RUNED_ROOTFS_DIR"])
-	}
+	paths := []string{env["HOST_CODEX_DIR"], env["RUNED_KERNEL_DIR"], env["RUNED_ROOTFS_DIR"]}
 	for _, v := range append(paths, core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"])...) {
 		v = strings.TrimSpace(v)
 		if v == "" || !strings.HasPrefix(v, "/") || seen[v] {
@@ -1213,7 +1214,7 @@ func runedService(app, flavor, dataDir string, env map[string]string, backend su
 	// HOST_CODEX_DIR, which is read-write: codex and pi rotate the OAuth refresh
 	// token in the guest's staged copy, and runed writes it back to auth.json at
 	// the turn's end by replacing the file, which needs the directory writable.
-	for _, p := range hostViewPaths(env, backend) {
+	for _, p := range hostViewPaths(env) {
 		mode := ":ro"
 		if p == strings.TrimSpace(env["HOST_CODEX_DIR"]) {
 			mode = ""
