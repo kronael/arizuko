@@ -55,6 +55,9 @@ func main() {
 }
 
 func launch(ctx context.Context) (int, error) {
+	if os.Getpid() != 1 {
+		return 1, errors.New("turn-init must be PID 1")
+	}
 	if _, err := os.Stat("/proc/gvisor/kernel_is_gvisor"); err != nil {
 		return 1, fmt.Errorf("gVisor kernel marker: %w", err)
 	}
@@ -175,53 +178,89 @@ func runAgent(ctx context.Context, disconnected <-chan struct{}, input []byte) (
 	if !agentName.MatchString(name) {
 		return 78, fmt.Errorf("invalid agent handler %q", name)
 	}
+	in, feed, err := os.Pipe()
+	if err != nil {
+		return 1, err
+	}
+	defer func() { _ = feed.Close() }()
 	cmd := exec.Command(filepath.Join("/usr/local/bin", name))
 	cmd.Dir = "/"
-	cmd.Stdin = bytes.NewReader(input)
+	cmd.Stdin = in
 	cmd.Stderr = os.Stderr
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	_ = in.Close()
+	if err != nil {
 		return 78, err
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	var err error
+	defer func() { _ = cmd.Process.Release() }()
+	fed := make(chan struct{})
+	go func() {
+		defer close(fed)
+		_, _ = io.Copy(feed, bytes.NewReader(input))
+		_ = feed.Close()
+	}()
+	defer func() {
+		_ = feed.Close()
+		<-fed
+	}()
+	pid := cmd.Process.Pid
+	done := make(chan agentExit, 1)
+	go func() { done <- waitAgent(pid) }()
+	var result agentExit
 	select {
-	case err = <-done:
+	case result = <-done:
 	case <-ctx.Done():
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+		_ = syscall.Kill(-pid, syscall.SIGTERM)
 		timer := time.NewTimer(5 * time.Second)
 		defer timer.Stop()
 		select {
-		case err = <-done:
+		case result = <-done:
 		case <-timer.C:
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			err = <-done
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+			result = <-done
 		case <-disconnected:
-			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-			err = <-done
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+			result = <-done
 		}
 	case <-disconnected:
-		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
-		err = <-done
+		_ = syscall.Kill(-pid, syscall.SIGKILL)
+		result = <-done
 	}
-	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	return result.code, result.err
+}
+
+type agentExit struct {
+	code int
+	err  error
+}
+
+// PID 1 owns all child waits, including those for orphans adopted mid-turn.
+func waitAgent(agent int) agentExit {
 	for {
-		if pid, _ := syscall.Wait4(-1, nil, syscall.WNOHANG, nil); pid <= 0 {
-			break
+		var status syscall.WaitStatus
+		pid, err := syscall.Wait4(-1, &status, 0, nil)
+		if err == syscall.EINTR {
+			continue
 		}
-	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
-		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-			return 128 + int(status.Signal()), nil
+		if err != nil {
+			return agentExit{1, err}
 		}
-		return exit.ExitCode(), nil
+		if pid != agent {
+			continue
+		}
+		_ = syscall.Kill(-agent, syscall.SIGKILL)
+		for {
+			pid, err := syscall.Wait4(-1, nil, syscall.WNOHANG, nil)
+			if err != syscall.EINTR && pid <= 0 {
+				break
+			}
+		}
+		if status.Signaled() {
+			return agentExit{code: 128 + int(status.Signal())}
+		}
+		return agentExit{code: status.ExitStatus()}
 	}
-	if err != nil && !errors.Is(err, io.EOF) {
-		return 1, err
-	}
-	return 0, nil
 }
 
 func checkMounts(mounts []turnwire.Mount) error {

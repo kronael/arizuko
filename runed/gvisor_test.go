@@ -113,7 +113,7 @@ func TestGVisorDockerConfigOwnsIsolationAndLimits(t *testing.T) {
 		!reflect.DeepEqual(cfg.Labels, map[string]string{runLabel: "test-turn", instanceLabel: "instance"}) {
 		t.Fatalf("wrong Docker config: %+v", cfg)
 	}
-	if host.Runtime != "runsc" || host.NetworkMode != "none" || host.Privileged || host.AutoRemove ||
+	if host.Init == nil || *host.Init || host.Runtime != "runsc" || host.NetworkMode != "none" || host.Privileged || host.AutoRemove ||
 		host.RestartPolicy.Name != "" || host.LogConfig.Type != "none" ||
 		len(host.PortBindings) != 0 || (len(host.CapDrop) != 1 || host.CapDrop[0] != "ALL") ||
 		!reflect.DeepEqual(host.SecurityOpt, []string{"no-new-privileges"}) ||
