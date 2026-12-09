@@ -46,12 +46,15 @@ only. QEMU needs its three devices and the kernel and rootfs built by
 `make kernel` and `make images`.
 
 `RUNED_SUBSTRATE=gvisor` selects the Compose gVisor path. It requires a rootful
-Docker Engine with cgroup v2 on Linux x86-64, a qualified `runsc` host build
-and its sidecars, and the loaded `arizuko-ant:latest` image. The qualified
+Docker Engine with cgroup v2 on Linux x86-64, the pinned stock `runsc` release and its sidecars, and the loaded `arizuko-ant:latest` image. The qualified
 registration uses `/usr/bin/runsc` with `--directfs=false`,
 `--overlay2=root:memory,size=64m` and `--gvisor-marker-file=true`.
-Stock runsc and an argument-free registration do not qualify. The current
-release has no approved runsc checksums and refuses this selection before HTTP.
+Use stock `release-20261012.0` with those arguments. An argument-free
+registration does not qualify. Reserve an unused host UID and GID with the
+same number in `RUNED_GVISOR_SCRATCH_UID`. The ID map requires host
+`CAP_SYS_ADMIN` and support from every writable filesystem. Ext4 supports
+it on Linux 6.1. Tmpfs needs Linux 6.3 or later. A mapped-root create can
+leave a file owned by the reserved ID. QEMU uses its unprivileged virtiofsd.
 
 For a qualified gVisor host, prepare `gvisor-slots` under the instance data
 directory as a root-owned shared mount. Compose publishes the binds through

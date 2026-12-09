@@ -124,10 +124,12 @@ reap foreign state. Stop and drain the old backend before switching and keep
 slots.
 
 gVisor runs one Docker container per turn from the loaded `arizuko-ant:latest`
-image ID. Runed requires the qualified runsc build and sidecars, then probes
+image ID. Runed verifies stock `release-20261012.0` and its sidecars and probes
 the selected image, mounts, host ownership, relay and live memory limit.
-Production startup refuses gVisor until the release contains approved
-checksums. Stock runsc does not qualify. See the [host requirements](../INSTALL.md#check-the-host-before-you-install).
+Writable slots use an ID map. A create as 1000 stays owned by 1000, and a
+create as mapped root can leave a file owned by `RUNED_GVISOR_SCRATCH_UID`.
+Runed refuses writable binds without the ID map and destinations below a
+persistent writable bind. See the [host requirements](../INSTALL.md#check-the-host-before-you-install).
 
 gVisor reaps its own Docker labels and records. Only gVisor runed gets the
 Docker socket. Runed reports sampled Docker cgroup memory as

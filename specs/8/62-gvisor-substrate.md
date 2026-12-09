@@ -79,7 +79,7 @@ dashboard control, API, grant or credential tier.
   names: ['Manager.Run', 'Manager.Kill']
   never: Interpret substrate state.
 - path: runed/gvisormounts.go (new)
-  job: Publish pinned sources at host-visible slots for Docker binds.
+  job: Publish pinned sources at host-visible slots and map writable slot owners.
   names: ['Turn.Mounts']
   never: Pass an original tenant path to Docker.
 - path: runed/vmtree.go (changed)
@@ -246,8 +246,8 @@ and path. For a qualified host, set `runtimeArgs` to `--directfs=false`,
 `--overlay2=root:memory,size=64m` and `--gvisor-marker-file=true`. Keep the
 pinned defaults `--platform=systrap`, `--network=sandbox`, `--host-uds=none`,
 cgroup handling on and flag overrides off. Docker supplies the loopback-only
-namespace. The argument-free registration alone does not qualify. Pin host
-`runsc` and matching sidecars to the qualified build of `release-20261012.0`.
+namespace. The argument-free registration alone does not qualify. Pin stock
+`runsc` and every bundled sidecar from the official `release-20261012.0`.
 Stop runed for changes to the runtime or its registration. No platform selector.
 [Pinned runsc flags][runsc-flags] [Docker runtime registration][install]
 
@@ -258,8 +258,8 @@ read-only mounts. It reaps its owned state and starts a bounded probe through
 the turn's Docker path. Require `/proc/gvisor/kernel_is_gvisor`, the selected
 image, live cgroup stats and expected memory limit, correct mounts and a write
 under the expected host identity, loopback-only networking, and a working
-relay. Qualification checks cgroup placement and Gofer credentials on the
-host. A missing or wrong runtime, failed probe or incomplete reap blocks
+relay. Qualification checks the live Docker cgroup and the backing filesystem
+owners through the actual published slots. A missing or wrong runtime, failed probe or incomplete reap blocks
 readiness and names the failed check. QEMU keeps its device, kernel, virtiofsd,
 TUN and memory checks.
 
@@ -275,7 +275,7 @@ Turn.Stdin ──► attach (new) ──► turn-init (new) ──────�
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Handle`                         | The run ID is the Docker container name and the staging record key.                                                                                                                                                  |
 | `Folder`                         | Resolve the existing group log path. It does not choose a grant, UID or MCP identity.                                                                                                                                |
-| `Mounts`                         | Bind each pinned source at the rendered path with its `RO` value, parent before child. `/run/ipc` selects the turn socket below.                                                                                     |
+| `Mounts`                         | Bind each pinned source with its `RO` value at a safe destination. `/run/ipc` selects the turn socket below.                                                                                                         |
 | `Env`                            | Start with the release agent image environment. Overlay `Turn.Env` without mutating it. Add only the per-turn proxy variables and existing Node proxy shim. Invoke the same validated `ARIZUKO_AGENT` as guest-init. |
 | `Stdin`                          | Give the agent the exact bytes then EOF. Keep the payload out of Docker config, argv and logs.                                                                                                                       |
 | `Egress`                         | Configure the existing proxy with the rendered names, model gateway and wildcard/private-address policy. It never consults grants.                                                                                   |
@@ -302,35 +302,41 @@ removed the turn container. From the host, verify the mounted source identity
 in dockerd's namespace, not just the presence of the slot. Reuse the safe pin and
 cleanup boundary in `runed/vmtree.go:216-294`. [Docker bind sources][docker-bind]
 
-The receiver must pin destinations too. The host runtime's final installer
-resolves each destination relative to the sandbox root or the already pinned
-parent mount, with `openat2` using `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS`.
-It attaches the bind to that descriptor, not to the path string returned by a
-precheck. Keep that identity through the Sentry's mount setup. Before starting
-the agent, resolve the rendered path again without symlinks and require the
-installed mount at that path. If a replacement wins the race, abort without
-mounting onto it. An image path check or Docker `inspect` of requested mounts
-alone does not qualify. The stock Gofer installer resolves symlinks before
-mounting. Only a host build that satisfies the descriptor rule qualifies.
+A bind destination must not be beneath a persistent writable bind. A tenant
+can plant a symlink in that bind before the next turn. Stock runsc installs
+the bind before the launcher can check where it landed. Keep independent
+mounts under fresh rootfs paths, including the mounted `auth.json` that Pi
+checks. Relocate a known harness input together with its reader. Refuse an
+unsupported nested destination before Docker create. The launcher still
+resolves every installed destination without symlinks and checks its mount
+and mode before allowing the agent to start. A read-only view of writable
+tenant data does not make it safe to install a mount below it.
 [Gofer mount setup][runsc-mount]
 
 Set `ro,nodev,nosuid` on read-only staging binds and verify the corresponding
-sandbox mounts. Never copy a source's submounts. An independently rendered
-writable child keeps its mode, including `/home/node/.codex/auth.json`
-(`runed/mounts.go:162-176`). Pi checks the exact file mount and guest
-mountinfo (`ant/src/pi.ts:235-252`). Trusted roots keep their admission rules.
+sandbox mounts. Never copy a source's submounts. Trusted roots keep their
+admission rules.
 
-A guest UID does not set the Gofer's host credentials. With directfs off, the
-Gofer must serve writable binds with QEMU's host `RunUID():RunUID()` as its
-effective and filesystem identity (`runed/qemu.go:709-723`). It must lack
-capabilities that bypass host file modes or assign root or foreign ownership.
-Stock rootful runsc without user namespace mapping starts Gofer as root with
-file capabilities. It creates a file before applying the requested owner.
-Neither `--user` nor a final host stat proves the clamp. Require a host build
-that drops the Gofer's credentials and capabilities for writable file service
-after privileged mount setup. Do not enable gVisor if the clamp cannot pass
-qualification. [Gofer launch][gofer] [Gofer capabilities][gofer-caps]
-[Gofer creation][gofer-create]
+With directfs off, stock Gofer remains host root. Use an ID-mapped mount for
+every writable slot, including scratch and staged writable credentials.
+Clone the pinned source nonrecursively with `open_tree(OPEN_TREE_CLONE)`,
+apply `MOUNT_ATTR_IDMAP` to the detached mount, and publish it with
+`move_mount`. No writable slot may fall back to an ordinary bind. Runed
+needs `CAP_SYS_ADMIN` in the host user namespace and every writable source
+must be on a filesystem that supports ID-mapped mounts. Ext4 on Linux 6.1
+supports this. Tmpfs needs Linux 6.3 or later.
+
+Map on-disk UID/GID 1000 to 1000 and a dedicated unused host UID/GID X to 0.
+The operator reserves X as `RUNED_GVISOR_SCRATCH_UID`. X cannot be 0 or 1000
+and must not own unrelated files, run a host service, or belong to a real
+account. A create as mapped root is owned by X on disk. A create as 1000 is
+owned by 1000. The host rejects ownership changes to other IDs and denies
+access to unmapped root- or foreign-owned `0600` files through the writable
+slot. The guest can see success for a chown that the host refused. Check the
+backing inode, not that return value. X-owned files can persist in the
+group's home. This is weaker than QEMU's unprivileged virtiofsd. Do not
+enable `--host-uds=open`, which grants Gofer host credential-changing
+capabilities. [Linux mount ID maps][idmaps] [Gofer capabilities][gofer-caps]
 
 ## One attached turn carries MCP and proxy traffic
 
@@ -478,23 +484,25 @@ passthrough or QEMU guest-kernel diagnostics are available in this mode.
 ## Implementation plan and gates
 
 1. **Qualify the host Docker path without KVM.** Use disposable hosts with
-   the intended Compose settings on the target Engine versions. Stop if the
-   runtime needs host-root file service, privileged mode or host networking.
+   the intended Compose settings on the target Engine versions. Require the
+   pinned stock release, effective ID maps, and no privileged mode or host
+   networking.
 
-   - Inspect the actual Gofer's host effective and filesystem UID/GID, maps
-     and effective and retained capabilities. Check ownership at creation,
-     before any chown. Create, reopen and rename in a `0700` home. Read and
-     write an existing `0600` staged credential without changing modes.
-     Require attempts to create or chown as root or a foreign owner/group to
-     reach the Gofer and fail there. Guest-side denial alone does not count.
+   - Verify the backing inode owner after both a UID/GID 1000 create and a
+     mapped-root create through an actual writable slot. Require 1000 and X
+     respectively. Reopen and rename in a `0700` home. Read and write the
+     staged `0600` credential without changing its mode. Keep a root-owned
+     and a foreign-owned `0600` file unreadable through the mapped mount.
+     Attempt an unmapped chown and require the host inode to keep its owner
+     even if the guest reports success. Do not infer the result from guest
+     UID or Gofer credentials.
    - Inspect the mounts dockerd and the sandbox actually use. Replace an
      original source after pinning but before Docker starts the container.
-     Require the original pinned inode or an abort. Prove nested file and
-     directory binds under a writable parent land at their rendered paths.
-     Require a symlink component to fail. Race a nested destination rename
-     and replacement at final installation. Require attachment to the pinned
-     target or an abort without attaching to the replacement. An `inspect`
-     result that echoes the request is not evidence.
+     Require the original pinned inode or an abort. Require a destination
+     below a persistent writable bind to be relocated or refused before
+     Docker create, including when a tenant plants a symlink. Verify that
+     the launcher refuses a bad final destination before starting the agent.
+     An `inspect` result that echoes the request is not evidence.
    - Put a writable submount under a read-only source fixture. Verify that
      Docker does not import it, that the staged and sandbox binds are private
      toward the guest and `ro,nodev,nosuid`, and that a write to an otherwise
@@ -558,9 +566,11 @@ named subtest. Missing prerequisites are failures in this mode. A skip in
 the short suite or a privileged benchmark is not deployment evidence.
 
 - Hand the fixture the same rendered env and opaque input. Check byte
-  parity, EOF, handler dispatch and nested read-only file and directory binds.
-  Check persistent writes and their owner, rejection of symlink sources and
-  targets, and pinning across source and destination replacement. From the
+  parity, EOF, handler dispatch and read-only file and directory binds.
+  Check persistent writes and their owner. For gVisor check the UID/GID map
+  at the published slot and refusal of unsafe nested destinations. For QEMU
+  check nested binds and destination pinning across replacement. Both reject
+  symlink sources and check final destination identity. From the
   agent root, check the overlay, `/run/ipc` and `/dev/shm` bounds and that no
   separate `/run` tmpfs is visible. Open both ends of a PTY and verify shared
   writable `mmap` on disk-backed `/tmp`. The next turn sees fresh scratch.
@@ -598,11 +608,10 @@ the short suite or a privileged benchmark is not deployment evidence.
 [docker-limits]: https://docs.docker.com/engine/containers/resource_constraints/
 [install]: https://gvisor.dev/docs/user_guide/quick_start/docker/
 [runsc-flags]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/config/flags.go
-[gofer]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/container/container.go#L1627-L1639
 [gofer-caps]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/cmd/gofer.go#L45-L67
-[gofer-create]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/fsgofer/lisafs.go#L613-L636
 [runsc-mount]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/cmd/sandboxsetup/gofer_mount.go#L349-L389
 [runsc-cpu]: https://github.com/google/gvisor/blob/60faa657ca99f3398e04c8dbc580a848df20f2f2/runsc/sandbox/sandbox.go#L1526-L1559
+[idmaps]: https://docs.kernel.org/filesystems/idmappings.html
 [cgroup]: https://docs.kernel.org/admin-guide/cgroup-v2.html
 [security]: https://gvisor.dev/docs/architecture_guide/security/
 [compat]: https://gvisor.dev/docs/user_guide/compatibility/
