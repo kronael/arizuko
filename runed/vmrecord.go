@@ -351,31 +351,21 @@ func reapVM(rec *vmRecord, p procs, grace, poll time.Duration, tree *turnTree, n
 			failed = append(failed, err.Error())
 		}
 	}
-	// The staging tree unmounts before it is removed, and the removal is
-	// refused while anything is still mounted under it: a recursive delete over
-	// a live bind deletes the group's own files, not the tree.
-	//
-	// A tree that will not go is NOT a reason to keep the record, and that
-	// distinction is the whole of BUGS L362. `remove` refuses while the tree
-	// holds a file it did not create, and a guest holds a WRITABLE export by
-	// design, so any guest can leave one — step 0's own uid-clamp probe does. A
-	// kept record costs a CID forever, because `liveCIDs` reads the records on
-	// disk and `allocateCID` searches only MAX_CONCURRENT_AGENTS of them, so
-	// five such turns leave every later spawn with no CID and no live guest.
-	//
-	// The record's job is to name the processes a dead runed must reap. Once every
-	// pid it names is confirmed gone that job is done, so the record goes and the
-	// CID comes back. The tree is reported by path for a person instead — an
-	// operator action on live data, the same split `arizuko images --prune` takes.
-	if tree != nil {
-		if err := tree.teardown(); err != nil {
-			slog.Error("vm teardown: staging tree kept, record released anyway",
-				"vm", rec.Handle, "dir", rec.TurnDir, "err", err,
-				"action", "remove the tree by hand once nothing is mounted under it")
+	if net != nil && rec.Tap != "" {
+		if err := net.networkGone(rec); err != nil {
+			failed = append(failed, err.Error())
 		}
 	}
 	if len(failed) > 0 {
 		return fmt.Errorf("vm %s not fully reaped, record kept: %s", rec.Handle, strings.Join(failed, "; "))
+	}
+	if tree != nil {
+		if err := unmountStagedMounts(tree.scanRoot()); err != nil {
+			return fmt.Errorf("vm %s not fully reaped, record kept: %w", rec.Handle, err)
+		}
+		if err := tree.remove(); err != nil && !os.IsNotExist(err) {
+			slog.Warn("vm teardown: inert staging tree kept", "vm", rec.Handle, "dir", rec.TurnDir, "err", err)
+		}
 	}
 	if err := os.Remove(filepath.Join(rec.TurnDir, vmRecordName)); err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("vm %s: remove record: %w", rec.Handle, err)

@@ -3,6 +3,7 @@ package runed
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -232,8 +233,9 @@ func (f *fakeProcs) alive(pid int) bool { return f.live[pid] }
 // ORDER of the two halves is what the test reads.
 type fakeNet struct{ p *fakeProcs }
 
-func (f fakeNet) rulesDown(rec *vmRecord) { f.p.sent = append(f.p.sent, "rules-down:"+rec.Tap) }
-func (f fakeNet) tapDown(tap string)      { f.p.sent = append(f.p.sent, "tap-down:"+tap) }
+func (f fakeNet) rulesDown(rec *vmRecord)     { f.p.sent = append(f.p.sent, "rules-down:"+rec.Tap) }
+func (f fakeNet) tapDown(tap string)          { f.p.sent = append(f.p.sent, "tap-down:"+tap) }
+func (f fakeNet) networkGone(*vmRecord) error { return nil }
 
 func (f *fakeProcs) cmdline(pid int) (string, error) {
 	c, ok := f.cmds[pid]
@@ -781,4 +783,21 @@ func TestQemuStartupSweepRejectsUnverifiedState(t *testing.T) {
 			t.Fatal("startup accepted incomplete reap")
 		}
 	})
+}
+
+func TestQemuReapRetainsRecordWhenNetworkRemovalIsUnverified(t *testing.T) {
+	rec, p := fullRecord(t)
+	err := reapVM(rec, p, 0, time.Millisecond, nil, stuckVMNetwork{fakeNet{p}})
+	if err == nil || !strings.Contains(err.Error(), "unverified tap") {
+		t.Fatalf("reap accepted an unverified tap: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(rec.TurnDir, vmRecordName)); err != nil {
+		t.Fatalf("record not retained: %v", err)
+	}
+}
+
+type stuckVMNetwork struct{ fakeNet }
+
+func (stuckVMNetwork) networkGone(*vmRecord) error {
+	return errors.New("unverified tap")
 }

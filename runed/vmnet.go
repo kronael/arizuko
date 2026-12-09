@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,7 @@ import (
 type vmNetOps interface {
 	rulesDown(rec *vmRecord)
 	tapDown(tap string)
+	networkGone(*vmRecord) error
 }
 
 // tapPrefix is the /30 every guest gets: two usable addresses, the guest's and
@@ -226,6 +228,30 @@ func (q *qemuRuntime) tapDown(tap string) {
 		CombinedOutput(); err != nil {
 		slog.Warn("tap delete", "tap", tap, "err", err, "out", strings.TrimSpace(string(out)))
 	}
+}
+
+func (q *qemuRuntime) networkGone(rec *vmRecord) error {
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		return fmt.Errorf("check removal of tap %s: %w", rec.Tap, err)
+	}
+	for _, link := range interfaces {
+		if link.Name == rec.Tap {
+			return fmt.Errorf("tap %s remains", rec.Tap)
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	rules, err := exec.CommandContext(ctx, q.paths.Firewall, "-w", "2", "-S").Output()
+	if err != nil {
+		return fmt.Errorf("verify firewall removal for %s: %w", rec.Tap, err)
+	}
+	for line := range strings.SplitSeq(string(rules), "\n") {
+		if slices.Contains(strings.Fields(line), rec.Tap) {
+			return fmt.Errorf("firewall rule for %s remains: %s", rec.Tap, line)
+		}
+	}
+	return nil
 }
 
 // egressArgs binds the proxy to this turn's host and guest addresses.

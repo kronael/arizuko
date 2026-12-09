@@ -334,25 +334,6 @@ func (t *turnTree) scanRoot() string {
 	return t.dir
 }
 
-// teardown unmounts everything under the turn dir and then removes the tree.
-//
-// The mount list comes from /proc/self/mountinfo rather than from the plan, so a
-// disk scan after a runed crash tears down a tree whose plan died with the
-// process that made it. Deepest first: a parent cannot unmount while a child is
-// mounted inside it.
-func (t *turnTree) teardown() error {
-	if t == nil || t.dir == "" {
-		return nil
-	}
-	if _, err := os.Stat(t.dir); os.IsNotExist(err) {
-		return nil
-	}
-	if err := unmountStagedMounts(t.scanRoot()); err != nil {
-		return err
-	}
-	return t.remove()
-}
-
 func unmountStagedMounts(root string) error {
 	for range 2 {
 		mounts, err := stagingMounts(root)
