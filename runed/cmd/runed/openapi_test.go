@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http/httptest"
+	"os"
 	"testing"
 
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
@@ -11,7 +12,13 @@ import (
 	runedtest "github.com/kronael/arizuko/runed/testutil"
 )
 
-func TestMain(m *testing.M) { dyntest.Main(m) }
+func TestMain(m *testing.M) {
+	if os.Getenv(testSubstrateStartup) == "1" {
+		main()
+		return
+	}
+	dyntest.Main(m)
+}
 
 // testServer is the minimum runed.Server the mux needs: auditResource reads the
 // store at REGISTRATION time, so a nil DB panics before any route is mounted.

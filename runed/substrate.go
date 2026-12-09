@@ -7,8 +7,24 @@ import (
 	"path/filepath"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/substrate"
 )
+
+// NewRuntime chooses once and checks foreign state without reaping it.
+func NewRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, substrate.Profile, error) {
+	backend, err := substrate.ParseSelection(os.LookupEnv(substrate.SelectionEnv))
+	if err != nil {
+		return nil, substrate.Profile{}, err
+	}
+	if err := checkForeignRuntimeState(cfg, backend); err != nil {
+		return nil, substrate.Profile{}, err
+	}
+	if backend == substrate.GVisor {
+		return NewGVisorRuntime(cfg, folders)
+	}
+	return NewQemuRuntime(cfg, folders)
+}
 
 func vmStateRoot(cfg *core.Config) string {
 	return core.EnvOr(envVMDir, filepath.Join(cfg.ProjectRoot, "vms"))

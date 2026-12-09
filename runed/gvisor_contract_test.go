@@ -29,7 +29,7 @@ func newContractGVisor(t *testing.T, f contractFixture) contractAdapter {
 	t.Setenv(envVMDir, filepath.Join(f.root, "vms"))
 	newRuntime := func(t *testing.T) *gvisorRuntime {
 		t.Helper()
-		rt, _, err := NewGVisorRuntime(&cfg, f.folders)
+		rt, _, err := NewRuntime(&cfg, f.folders)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -156,7 +156,7 @@ func runContractGVisorWorker(t *testing.T, path string) {
 	}
 	req.Config.ProjectRoot = os.Getenv("DATA_DIR")
 	req.Config.HostProjectRoot = os.Getenv("HOST_DATA_DIR")
-	rt, _, err := NewGVisorRuntime(&req.Config, resolverFor(&req.Config))
+	rt, _, err := NewRuntime(&req.Config, resolverFor(&req.Config))
 	if err != nil {
 		t.Fatal(err)
 	}

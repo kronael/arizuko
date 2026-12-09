@@ -83,6 +83,7 @@ func TestRuntimeContract(t *testing.T) {
 		t.Skip("set " + contractOptIn + "=1 on an isolated runner")
 	}
 	t.Run("qemu", func(t *testing.T) {
+		t.Setenv(substrate.SelectionEnv, "qemu")
 		if worker := os.Getenv(contractWorker); worker != "" {
 			runContractQemuWorker(t, worker)
 			return
@@ -91,6 +92,7 @@ func TestRuntimeContract(t *testing.T) {
 		checkRuntimeContract(t, fixture, newContractQemu(t, fixture))
 	})
 	t.Run("gvisor", func(t *testing.T) {
+		t.Setenv(substrate.SelectionEnv, "gvisor")
 		if worker := os.Getenv(contractWorker); worker != "" {
 			runContractGVisorWorker(t, worker)
 			return
@@ -267,7 +269,7 @@ func newContractQemu(t *testing.T, f contractFixture) contractAdapter {
 	t.Setenv(envVMDir, filepath.Join(f.root, "vms"))
 	newRuntime := func(t *testing.T) (Runtime, substrate.Profile) {
 		t.Helper()
-		rt, profile, err := NewQemuRuntime(f.cfg, f.folders)
+		rt, profile, err := NewRuntime(f.cfg, f.folders)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -940,7 +942,7 @@ func runContractQemuWorker(t *testing.T, path string) {
 	if err := json.Unmarshal(data, &req); err != nil {
 		t.Fatal(err)
 	}
-	rt, _, err := NewQemuRuntime(&req.Config, resolverFor(&req.Config))
+	rt, _, err := NewRuntime(&req.Config, resolverFor(&req.Config))
 	if err != nil {
 		t.Fatal(err)
 	}
