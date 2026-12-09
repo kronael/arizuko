@@ -908,6 +908,8 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 	return out, routes, nil
 }
 
+const hostGateway = "    extra_hosts:\n      - 'host.docker.internal:host-gateway'\n"
+
 type svcDef struct {
 	name        string
 	app         string
@@ -918,6 +920,7 @@ type svcDef struct {
 	profile     string   // compose profile; "" = always up
 	volumes     []string // extra volume specs after the data-dir mount
 	ports       []string
+	hostGateway bool
 	environment map[string]string
 	dependsOn   string
 }
@@ -1079,6 +1082,9 @@ func writeSvc(def svcDef) string {
 			fmt.Fprintf(&b, "      - '%s'\n", p)
 		}
 	}
+	if def.hostGateway {
+		b.WriteString(hostGateway)
+	}
 	b.WriteString(envFileFor(def.name))
 	// DATA_DIR is the container-internal mount point, which .env does not know.
 	if def.dataDir != "" || len(def.environment) > 0 {
@@ -1126,13 +1132,14 @@ func authdService(app, flavor string) string {
 func routdService(app, flavor, dataDir string, env map[string]string) string {
 	apiPort := envOr(env, "API_PORT", fmt.Sprintf("%d", core.DefaultAPIPort))
 	def := svcDef{
-		name:       "routd",
-		app:        app,
-		flavor:     flavor,
-		entrypoint: "routd",
-		dataDir:    dataDir,
-		ports:      []string{fmt.Sprintf("127.0.0.1:%s:%d", apiPort, core.DefaultAPIPort)},
-		dependsOn:  "authd, runed",
+		name:        "routd",
+		app:         app,
+		flavor:      flavor,
+		entrypoint:  "routd",
+		dataDir:     dataDir,
+		ports:       []string{fmt.Sprintf("127.0.0.1:%s:%d", apiPort, core.DefaultAPIPort)},
+		dependsOn:   "authd, runed",
+		hostGateway: true,
 	}
 	// routd installs the core package from APP_SRC_DIR/ant and reads the release
 	// notices from APP_SRC_DIR/CHANGELOG.md at startup.
@@ -1221,8 +1228,7 @@ func runedService(app, flavor, dataDir string, env map[string]string, backend su
 		}
 		fmt.Fprintf(&b, "      - %s:%s%s\n", p, p, mode)
 	}
-	b.WriteString("    extra_hosts:\n")
-	b.WriteString("      - 'host.docker.internal:host-gateway'\n")
+	b.WriteString(hostGateway)
 	b.WriteString(envFileFor("runed"))
 	b.WriteString("    environment:\n")
 	writeEnv(&b, runedEnv)

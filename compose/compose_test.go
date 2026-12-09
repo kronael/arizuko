@@ -952,6 +952,16 @@ func TestScopedDaemonsKeepDataDirEnv(t *testing.T) {
 	}
 }
 
+func TestHostGatewayAlias(t *testing.T) {
+	output := gen(t, seed(t, "WHISPER_BASE_URL=http://host.docker.internal:8178\n"))
+	for _, name := range []string{"routd", "runed"} {
+		block := serviceBlock(output, name)
+		if !strings.Contains(block, "    extra_hosts:\n      - 'host.docker.internal:host-gateway'\n") {
+			t.Errorf("%s missing host-gateway alias:\n%s", name, block)
+		}
+	}
+}
+
 func TestProxydWebMountIsReadOnly(t *testing.T) {
 	output := gen(t, seed(t, "API_PORT=8080\n"))
 	proxyd := serviceBlock(output, "proxyd")
