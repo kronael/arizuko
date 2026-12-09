@@ -89,6 +89,13 @@ func (g *gvisorRuntime) inspectOwned(ctx context.Context, ref, name string) (typ
 	return item, nil
 }
 
+func (g *gvisorRuntime) reapRun(ctx context.Context, run *gvisorRun) error {
+	if run.attach != nil {
+		run.attach.close()
+	}
+	return g.reap(ctx, run.record, run.relay)
+}
+
 func (g *gvisorRuntime) reap(ctx context.Context, record gvisorRecord, relay *gvisorRelay) error {
 	if relay != nil {
 		relay.close()

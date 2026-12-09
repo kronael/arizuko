@@ -1,6 +1,7 @@
 package runed
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -50,12 +52,12 @@ type gvisorRuntime struct {
 }
 
 type gvisorRun struct {
-	mu         sync.Mutex
-	cancel     context.CancelFunc
-	record     gvisorRecord
-	relay      *gvisorRelay
-	persisted  bool
-	attachDone <-chan struct{}
+	mu        sync.Mutex
+	cancel    context.CancelFunc
+	record    gvisorRecord
+	relay     *gvisorRelay
+	persisted bool
+	attach    *dockerAttach
 }
 
 type gvisorExit struct {
@@ -117,7 +119,7 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	defer stopCleanup()
 	run.mu.Lock()
 	if run.persisted {
-		exit.err = errors.Join(exit.err, g.reap(cleanup, run.record, run.relay))
+		exit.err = errors.Join(exit.err, g.reapRun(cleanup, run))
 	}
 	run.mu.Unlock()
 
@@ -184,11 +186,11 @@ func (g *gvisorRuntime) launchGVisor(ctx context.Context, run *gvisorRun, turn T
 		return err
 	}
 	run.relay = relay
-	hijack, err := g.docker.ContainerAttach(ctx, id, docker.AttachOptions{Stream: true, Stdin: true, Stdout: true, Stderr: true})
+	conn, output, err := g.dialAttach(ctx, id)
 	if err != nil {
 		return fmt.Errorf("docker attach: %w", err)
 	}
-	run.attachDone = attachRelay(relay, hijack.Conn, hijack.Reader, stderr)
+	run.attach = attachRelay(relay, conn, output, stderr)
 	if err := g.docker.ContainerStart(ctx, id, docker.StartOptions{}); err != nil {
 		return fmt.Errorf("docker start: %w", err)
 	}
@@ -270,6 +272,41 @@ func (g *gvisorRuntime) dockerConfig(t Turn, mounts []mount.Mount) (*docker.Conf
 	}
 }
 
+// The SDK does not interrupt an upgrade response read after the dial.
+func (g *gvisorRuntime) dialAttach(ctx context.Context, id string) (net.Conn, io.Reader, error) {
+	if !dockerID.MatchString(id) {
+		return nil, nil, errors.New("invalid Docker attach ID")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/v"+dockerAPIVersion+
+		"/containers/"+id+"/attach?stream=1&stdin=1&stdout=1&stderr=1", nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Connection", "Upgrade")
+	req.Header.Set("Upgrade", "tcp")
+	conn, err := g.docker.Dialer()(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	reader := bufio.NewReader(conn)
+	if err = req.Write(conn); err == nil {
+		var reply *http.Response
+		reply, err = http.ReadResponse(reader, req)
+		if err == nil && reply.StatusCode != http.StatusSwitchingProtocols {
+			err = fmt.Errorf("Docker attach upgrade returned %s", reply.Status)
+		}
+	}
+	if !stop() || ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		_ = conn.Close()
+		return nil, nil, err
+	}
+	return conn, reader, nil
+}
+
 type relayStdout struct{ io.Writer }
 
 func (w relayStdout) Write(p []byte) (int, error) {
@@ -277,9 +314,23 @@ func (w relayStdout) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func attachRelay(relay *gvisorRelay, remote io.ReadWriteCloser, output io.Reader, stderr io.Writer) <-chan struct{} {
+type dockerAttach struct {
+	remote io.Closer
+	data   io.Closer
+	done   <-chan struct{}
+}
+
+func (a *dockerAttach) close() {
+	_ = a.remote.Close()
+	_ = a.data.Close()
+	<-a.done
+}
+
+func attachRelay(relay *gvisorRelay, remote io.ReadWriteCloser, output io.Reader, stderr io.Writer) *dockerAttach {
 	done := make(chan struct{})
+	inputDone := make(chan struct{})
 	go func() {
+		defer close(inputDone)
 		_, _ = io.Copy(remote, relay.data)
 		if half, ok := remote.(interface{ CloseWrite() error }); ok {
 			_ = half.CloseWrite()
@@ -288,12 +339,13 @@ func attachRelay(relay *gvisorRelay, remote io.ReadWriteCloser, output io.Reader
 		}
 	}()
 	go func() {
-		defer close(done)
-		defer func() { _ = remote.Close() }()
-		defer func() { _ = relay.data.Close() }()
 		_, _ = stdcopy.StdCopy(relayStdout{relay.data}, stderr, output)
+		_ = remote.Close()
+		_ = relay.data.Close()
+		<-inputDone
+		close(done)
 	}()
-	return done
+	return &dockerAttach{remote: remote, data: relay.data, done: done}
 }
 
 func (g *gvisorRuntime) awaitGVisor(ctx context.Context, run *gvisorRun) gvisorExit {
@@ -345,11 +397,11 @@ func (g *gvisorRuntime) awaitGVisor(ctx context.Context, run *gvisorRun) gvisorE
 	if imageExit.code != launcherExit.code {
 		return gvisorExit{code: imageExit.code, err: errors.New("launcher and Docker reported different exit codes")}
 	}
-	if run.attachDone != nil {
+	if run.attach != nil {
 		timer := time.NewTimer(g.grace)
 		defer timer.Stop()
 		select {
-		case <-run.attachDone:
+		case <-run.attach.done:
 		case <-ctx.Done():
 			return gvisorExit{timedOut: errors.Is(ctx.Err(), context.DeadlineExceeded), err: ctx.Err()}
 		case <-timer.C:
@@ -483,7 +535,7 @@ func (g *gvisorRuntime) Kill(handle string) error {
 		if !run.persisted {
 			return nil
 		}
-		return g.reap(ctx, run.record, run.relay)
+		return g.reapRun(ctx, run)
 	}
 	record, err := g.loadRecord(handle)
 	if os.IsNotExist(err) {

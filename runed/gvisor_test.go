@@ -417,3 +417,56 @@ func TestGVisorSweepRetainsConflictingHandle(t *testing.T) {
 		}
 	}
 }
+
+func TestGVisorAttachCancellationClosesHandshake(t *testing.T) {
+	request := make(chan struct{})
+	release := make(chan struct{})
+	defer close(release)
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		close(request)
+		<-release
+		http.NotFound(w, req)
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		conn, _, err := g.dialAttach(ctx, fakeDockerID)
+		if conn != nil {
+			_ = conn.Close()
+		}
+		done <- err
+	}()
+	select {
+	case <-request:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Docker did not receive attach")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("attach error = %v, want cancellation", err)
+		}
+	case <-time.After(250 * time.Millisecond):
+		t.Fatal("attach did not release a stalled handshake after cancellation")
+	}
+}
+
+func TestGVisorAttachTeardownJoinsBothDirections(t *testing.T) {
+	remote, daemon := net.Pipe()
+	defer func() { _ = daemon.Close() }()
+	data, relay := net.Pipe()
+	defer func() { _ = relay.Close() }()
+	a := attachRelay(&gvisorRelay{data: data}, remote, remote, io.Discard)
+	done := make(chan struct{})
+	go func() {
+		a.close()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("stalled attach survived teardown")
+	}
+}
