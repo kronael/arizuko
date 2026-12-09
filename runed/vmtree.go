@@ -15,6 +15,7 @@ import (
 
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/mountsec"
 	"github.com/kronael/arizuko/safefs"
 	"golang.org/x/sys/unix"
 )
@@ -107,7 +108,8 @@ type turnTree struct {
 	turnDir string
 	// guard are the tenant-writable roots (the groups dir, the web dir) that a
 	// mount source is resolved beneath with no symlink.
-	guard []string
+	guard      []string
+	extraRoots []string
 }
 
 // treeFor names a turn dir's tree without touching the disk, so the disk scan
@@ -171,7 +173,7 @@ func (t *turnTree) stageTargets(plan treeManifest) error {
 	uid, _ := container.RunUID()
 	for i, e := range plan.Mounts {
 		root, target, nested := t.stagePath(plan.Mounts, i)
-		src, err := pinMountSource(t.guard, e.Host)
+		src, err := t.pinSource(e.Host)
 		if err != nil {
 			// A source the renderer named and the host does not have: the
 			// Docker substrate would materialize it as root, which is the
@@ -233,6 +235,19 @@ func pinMountSource(guard []string, host string) (*os.File, error) {
 	return os.OpenFile(host, unix.O_PATH|unix.O_CLOEXEC, 0)
 }
 
+func (t *turnTree) extraSource(host string) bool {
+	return slices.ContainsFunc(t.extraRoots, func(root string) bool {
+		return (mountsec.AllowedRoot{Path: root}).Contains(host)
+	})
+}
+
+func (t *turnTree) pinSource(host string) (*os.File, error) {
+	if t.extraSource(host) {
+		return safefs.Pin("/", host)
+	}
+	return pinMountSource(t.guard, host)
+}
+
 // stagePath is where mount point i must exist when bindAll reaches it, with the
 // root it is resolved beneath. Under an earlier bind, that bind hides the tree,
 // so the point is made in the earlier bind's source. The plan is sorted by
@@ -241,7 +256,12 @@ func (t *turnTree) stagePath(mounts []treeEntry, i int) (root, path string, nest
 	p := mounts[i].Path
 	for j := i - 1; j >= 0; j-- {
 		if rel, ok := strings.CutPrefix(p, mounts[j].Path+"/"); ok {
-			return mountSourceRoot(t.guard, mounts[j].Host), filepath.Join(mounts[j].Host, rel), true
+			host := mounts[j].Host
+			root := mountSourceRoot(t.guard, host)
+			if t.extraSource(host) {
+				root = "/"
+			}
+			return root, filepath.Join(host, rel), true
 		}
 	}
 	return t.dir, t.target(p), false
@@ -265,7 +285,7 @@ func (t *turnTree) bindAll(plan treeManifest) error {
 		// Both ends are pinned with no symlink on the walk and bound through
 		// /proc/self/fd, so what was checked is what is mounted: a link the
 		// agent plants in its home cannot send a bind to another tenant's tree.
-		src, err := pinMountSource(t.guard, e.Host)
+		src, err := t.pinSource(e.Host)
 		if err != nil {
 			return fmt.Errorf("bind source %s: %w", e.Host, err)
 		}

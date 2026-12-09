@@ -165,16 +165,18 @@ func matchesBlocked(real string, patterns []string) string {
 
 func findAllowedRoot(clean string, roots []AllowedRoot) *AllowedRoot {
 	for i := range roots {
-		root := filepath.Clean(expandHome(roots[i].Path))
-		rel, err := filepath.Rel(root, clean)
-		if err != nil {
-			continue
-		}
-		if !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel) {
+		if roots[i].Contains(clean) {
 			return &roots[i]
 		}
 	}
 	return nil
+}
+
+// Contains checks lexical admission. The substrate pins the source on use.
+func (r AllowedRoot) Contains(path string) bool {
+	root := filepath.Clean(expandHome(r.Path))
+	rel, err := filepath.Rel(root, path)
+	return err == nil && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel)
 }
 
 func validContainerPath(p string) bool {

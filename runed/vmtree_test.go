@@ -338,3 +338,23 @@ func TestMountedUnderRejectsPartialInventory(t *testing.T) {
 		t.Fatalf("truncated inventory: %v, %v", got, err)
 	}
 }
+
+func TestQemuTreeRejectsSymlinkInExtraRoot(t *testing.T) {
+	root := t.TempDir()
+	extra, outside := filepath.Join(root, "extra"), filepath.Join(root, "outside")
+	for _, dir := range []string{extra, outside} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	source := filepath.Join(extra, "source")
+	if err := os.Symlink(outside, source); err != nil {
+		t.Fatal(err)
+	}
+	tree := treeFor(t.TempDir())
+	tree.extraRoots = []string{extra}
+	plan := treePlan([]core.Mount{{Host: source, Container: "/extra", RO: true}})
+	if err := tree.stageTargets(plan); err == nil || !errors.Is(err, syscall.ELOOP) {
+		t.Fatalf("staging did not reject a symlink under an extra root: %v", err)
+	}
+}
