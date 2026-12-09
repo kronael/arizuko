@@ -31,7 +31,7 @@ def unavailable(address):
 
 gvisor = Path("/proc/gvisor/kernel_is_gvisor").exists()
 if gvisor:
-    assert os.cpu_count() == int(os.environ["CONTRACT_CPUS"])
+    assert os.cpu_count() == max(2, int(os.environ["CONTRACT_CPUS"]))
     assert {name for _, name in socket.if_nameindex()} == {"lo"}
     assert "127.0.0.11" not in Path("/etc/resolv.conf").read_text()
 if mode in ("hold", "peer", "grace", "orphan"):
