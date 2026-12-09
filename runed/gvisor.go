@@ -57,6 +57,7 @@ type gvisorRun struct {
 	record    gvisorRecord
 	relay     *gvisorRelay
 	persisted bool
+	finished  bool
 	attach    *dockerAttach
 }
 
@@ -79,13 +80,12 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 		g.mu.Unlock()
 		return runFailure(ctx, errors.New("turn handle already active"))
 	}
+	if len(g.live) >= maxAgents(g.cfg) {
+		g.mu.Unlock()
+		return runFailure(ctx, errors.New("gVisor launch capacity held by active or unreaped turns"))
+	}
 	g.live[turn.Handle] = run
 	g.mu.Unlock()
-	defer func() {
-		g.mu.Lock()
-		delete(g.live, turn.Handle)
-		g.mu.Unlock()
-	}()
 
 	_, endSpan := obs.StartSpan(ctx, "container_spawn", "folder", turn.Folder, "image", g.imageID)
 	obs.ContainerActiveInc()
@@ -118,9 +118,8 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	cleanup, stopCleanup := context.WithTimeout(context.Background(), gvisorCleanupTimeout)
 	defer stopCleanup()
 	run.mu.Lock()
-	if run.persisted {
-		exit.err = errors.Join(exit.err, g.reapRun(cleanup, run))
-	}
+	run.finished = true
+	exit.err = errors.Join(exit.err, g.reapRun(cleanup, run))
 	run.mu.Unlock()
 
 	out := runFailure(ctx, errors.New("unconfirmed Docker turn exit"))
@@ -223,12 +222,19 @@ func (g *gvisorRuntime) createGVisor(ctx context.Context, run *gvisorRun, turn T
 	}
 	run.record.Creating = true
 	if err := g.saveRecord(run.record); err != nil {
+		run.record.Creating = false
 		return "", err
 	}
 	cfg, host := g.dockerConfig(turn, mounts)
 	created, err := g.docker.ContainerCreate(ctx, cfg, host, nil, nil, turn.Handle)
 	if err != nil {
-		return "", fmt.Errorf("docker create: %w", err)
+		createErr := fmt.Errorf("docker create: %w", err)
+		// These responses reject the request before Docker creates an object.
+		if errdefs.IsInvalidParameter(err) || errdefs.IsNotFound(err) || errdefs.IsConflict(err) {
+			run.record.Creating = false
+			return "", errors.Join(createErr, g.saveRecord(run.record))
+		}
+		return "", createErr
 	}
 	if !dockerID.MatchString(created.ID) {
 		return "", errors.New("docker create did not return an immutable ID")
@@ -532,9 +538,6 @@ func (g *gvisorRuntime) Kill(handle string) error {
 		run.cancel()
 		run.mu.Lock()
 		defer run.mu.Unlock()
-		if !run.persisted {
-			return nil
-		}
 		return g.reapRun(ctx, run)
 	}
 	record, err := g.loadRecord(handle)

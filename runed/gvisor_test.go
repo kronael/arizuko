@@ -470,3 +470,64 @@ func TestGVisorAttachTeardownJoinsBothDirections(t *testing.T) {
 		t.Fatal("stalled attach survived teardown")
 	}
 }
+
+func TestGVisorRejectedCreateCanReap(t *testing.T) {
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		switch {
+		case strings.HasSuffix(req.URL.Path, "/create"):
+			http.Error(w, `{"message":"image not found"}`, http.StatusNotFound)
+		case strings.HasSuffix(req.URL.Path, "/test-turn/json"):
+			http.NotFound(w, req)
+		default:
+			t.Errorf("unexpected request %s", req.URL.Path)
+			http.NotFound(w, req)
+		}
+	})
+	run := &gvisorRun{record: gvisorRecord{Instance: g.instance, Handle: "test-turn"}}
+	if err := os.Mkdir(g.stageDir(run.record.Handle), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.createGVisor(t.Context(), run, Turn{Handle: run.record.Handle}, nil); err == nil {
+		t.Fatal("expected create rejection")
+	}
+	record, err := g.loadRecord(run.record.Handle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.reap(t.Context(), record, nil); err != nil {
+		t.Fatalf("rejected create cannot reap: %v", err)
+	}
+	noContractFile(t, g.slots, record.Handle)
+}
+
+func TestGVisorFailedReapRetainsCapacity(t *testing.T) {
+	rejectReap := true
+	var mu sync.Mutex
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if req.URL.Path != "/v1.41/containers/first-turn/json" {
+			t.Errorf("unexpected Docker request %s", req.URL.Path)
+		}
+		if rejectReap {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		http.NotFound(w, req)
+	})
+	g.cfg.MaxAgents = 1
+	g.folders = resolverFor(g.cfg)
+	g.Run(t.Context(), Turn{Handle: "first-turn", Mounts: []core.Mount{{Container: "/"}}})
+	if result := g.Run(t.Context(), Turn{Handle: "second-turn"}); !strings.Contains(result.Error, "capacity") {
+		t.Fatalf("an incomplete reap did not hold the launch slot: %+v", result)
+	}
+	mu.Lock()
+	rejectReap = false
+	mu.Unlock()
+	if err := g.Kill("first-turn"); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.live) != 0 {
+		t.Fatal("successful reap did not release its slot")
+	}
+}

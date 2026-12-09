@@ -93,7 +93,20 @@ func (g *gvisorRuntime) reapRun(ctx context.Context, run *gvisorRun) error {
 	if run.attach != nil {
 		run.attach.close()
 	}
-	return g.reap(ctx, run.record, run.relay)
+	if run.persisted {
+		if err := g.reap(ctx, run.record, run.relay); err != nil {
+			return err
+		}
+		run.persisted = false
+	}
+	if run.finished {
+		g.mu.Lock()
+		if g.live[run.record.Handle] == run {
+			delete(g.live, run.record.Handle)
+		}
+		g.mu.Unlock()
+	}
+	return nil
 }
 
 func (g *gvisorRuntime) reap(ctx context.Context, record gvisorRecord, relay *gvisorRelay) error {
