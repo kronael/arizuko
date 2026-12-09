@@ -46,13 +46,13 @@
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">howto</a> &rsaquo; Upgrade</p>
       <h1>upgrade</h1>
 
-    <p class="lede">An upgrade builds the images from the new checkout and restarts the instance. Each of the two guest artifacts goes into a new directory, and <code>.env</code> must name the new directory.</p>
+    <p class="lede">An upgrade builds the images from the new checkout and restarts the instance. For QEMU, set the guest artifact paths in <code>.env</code> to the directories from the build.</p>
 
     <h2 id="steps">The commands upgrade an instance</h2>
-    <p>Run the commands in the arizuko checkout. Replace <code>demo</code> with the name of the instance.</p>
+    <p>Run the commands in the arizuko checkout. Replace <code>demo</code> with the name of the instance. For gVisor, omit <code>DATA_DIR</code> and skip the kernel build and guest path edits.</p>
     <pre><code>git pull                                          # the new release
 make build                                        # ./arizuko and the daemon binaries
-sudo make images DATA_DIR=/srv/data/arizuko_demo  # prints rootfs: &lt;dir&gt;
+sudo make image DATA_DIR=/srv/data/arizuko_demo  # prints rootfs: &lt;dir&gt;
 sudo make kernel DATA_DIR=/srv/data/arizuko_demo  # prints kernel: &lt;dir&gt;
 sudoedit /srv/data/arizuko_demo/.env              # RUNED_ROOTFS_DIR, RUNED_KERNEL_DIR
 ./arizuko generate -i demo                           # read every warning it prints
@@ -62,10 +62,10 @@ sudo systemctl restart arizuko_demo               # the service generates and st
 ./arizuko send -i demo main "ping" --wait            # one reply proves the path</code></pre>
 
     <h2 id="artifacts">Each artifact goes into a new directory</h2>
-    <p>A turn starts a guest kernel and a root filesystem from the data directory. The name of each directory contains a hash of its content. runed reads the two paths from <code>.env</code>:</p>
-    <pre><code>make images ──► DATA_DIR/images/rootfs-&lt;image id&gt;/        ◄── RUNED_ROOTFS_DIR
+    <p>A QEMU turn starts a guest kernel and a root filesystem from the data directory. The name of each directory contains a hash of its content. runed reads the two paths from <code>.env</code>:</p>
+    <pre><code>make image ──► DATA_DIR/images/rootfs-&lt;image id&gt;/        ◄── RUNED_ROOTFS_DIR
 make kernel ──► DATA_DIR/images/kernel-&lt;version&gt;-&lt;hash&gt;/  ◄── RUNED_KERNEL_DIR</code></pre>
-    <p><code>make images</code> exports a new rootfs tree only when the <code>arizuko-ant</code> image changed. It prints the directory and removes <code>arizuko-ant:latest</code> in both cases. It deletes no tree. <code>arizuko images -i &lt;name&gt;</code> lists every rootfs and kernel tree, and <code>arizuko images -i &lt;name&gt; --prune</code> removes every tree that <code>.env</code> does not name. <code>make kernel</code> builds only when <code>kernel/Dockerfile</code>, <code>kernel/arizuko.fragment</code>, <code>kernel/check-config.sh</code> or <code>kernel/guest-init/*.go</code> changed. In all other cases it prints <code>is current</code>, and <code>RUNED_KERNEL_DIR</code> does not change.</p>
+    <p>With <code>DATA_DIR</code> set, <code>make image</code> exports the rootfs if the tree for the image ID does not exist. It prints the directory and keeps the image tag and all rootfs trees. <code>arizuko images -i &lt;name&gt;</code> lists every rootfs and kernel tree, and <code>arizuko images -i &lt;name&gt; --prune</code> removes every tree that <code>.env</code> does not name. <code>make kernel</code> builds only when <code>kernel/Dockerfile</code>, <code>kernel/arizuko.fragment</code>, <code>kernel/check-config.sh</code> or <code>kernel/guest-init/*.go</code> changed. In all other cases it prints <code>is current</code>, and <code>RUNED_KERNEL_DIR</code> does not change.</p>
     <p>When <code>RUNED_ROOTFS_DIR</code> keeps the old value, the new daemons start the guest of the previous release. No error occurs.</p>
 
     <h2 id="generate">arizuko generate shows its warnings before the restart</h2>
@@ -85,7 +85,7 @@ make kernel ──► DATA_DIR/images/kernel-&lt;version&gt;-&lt;hash&gt;/  ◄�
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/howto/upgrade.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-09">2026-11-09</time>
+        &middot; updated <time class="docs-updated" datetime="2026-11-25">2026-11-25</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

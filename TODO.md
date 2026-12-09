@@ -66,7 +66,7 @@ for shipped milestones.
 
 - **Deploy pending** — Phase B+D of the worlds work (invites + chats.is_group),
   cli-chat, doc refresh, web UI gaps, and the verb-taxonomy work all
-  sit on detached HEAD. krons is the test target; `sudo make images
+  sit on detached HEAD. krons is the test target; `sudo make image
 && sudo systemctl restart arizuko_krons`. sloth only on explicit
   request.
 - **Phase C of the worlds work** (secrets resolver) — Phase B (invites) and

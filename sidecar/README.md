@@ -51,7 +51,7 @@ discovered via env, not via the channel registry.
 make -C sidecar/whisper image      # builds arizuko-whisper:latest
 ```
 
-Deployed separately from `make images`; sidecars are opt-in per
+Deployed separately from `make image`; sidecars are opt-in per
 instance and may live on a different host than the router.
 
 ## Files

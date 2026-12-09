@@ -146,7 +146,7 @@ func writeFile(t *testing.T, path, body string) {
 }
 
 // The image build copies ant/ from the context and cannot follow .gitignore,
-// so `make images` refuses a tree with ignored or untracked paths under
+// so `make image` refuses a tree with ignored or untracked paths under
 // ant/skills, ant/hooks or ant/.claude before docker runs.
 func TestCheckSkillsRefusesPathsGitDoesNotTrack(t *testing.T) {
 	makefile, err := filepath.Abs(filepath.Join(repoRoot, "Makefile"))
@@ -183,12 +183,12 @@ func TestCheckSkillsRefusesPathsGitDoesNotTrack(t *testing.T) {
 	}
 }
 
-func TestImagesRunsCheckSkillsFirst(t *testing.T) {
+func TestImageRunsCheckSkillsFirst(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(repoRoot, "Makefile"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`(?m)^images:.*\bcheck-skills\b`).Match(b) {
-		t.Fatal("the images target does not depend on check-skills")
+	if !regexp.MustCompile(`(?m)^image:.*\bcheck-skills\b`).Match(b) {
+		t.Fatal("the image target does not depend on check-skills")
 	}
 }

@@ -162,7 +162,7 @@ helm install arizuko deploy/helm/arizuko \
 ```
 
 `my-values.yaml` carries § Values you must set; `ci/lint-values.yaml` shows
-the shape with placeholders. The images (`make images`) must be reachable
+the shape with placeholders. The images (`make image`) must be reachable
 from the node: `arizuko` and `arizuko-davd` if WebDAV is on.
 The agent image is not pulled by any pod — `make rootfs` exports it into
 `runed.rootfsDir` on the volume.

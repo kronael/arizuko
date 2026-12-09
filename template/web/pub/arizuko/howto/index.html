@@ -62,7 +62,7 @@
     </ul>
 
     <h2 id="install">Create an instance and configure its store</h2>
-    <p>Clone the repository. The daemon images, the guest kernel and the agent rootfs build from it. Nothing mounts the checkout at run time, because the image contains the agent code from <code>ant/</code>. <code>make images</code> and <code>make kernel</code> need <code>sudo</code>. <code>./arizuko</code> runs as you.</p>
+    <p>Clone the repository. The daemon images, the guest kernel and the agent rootfs build from it. Nothing mounts the checkout at run time, because the image contains the agent code from <code>ant/</code>. <code>make image</code> and <code>make kernel</code> need <code>sudo</code>. <code>./arizuko</code> runs as you.</p>
     <p>A new instance needs a store and initialized owner tables before the first <code>package add</code>. Run the following commands from the repository as the UID 1000 instance owner. Change <code>demo</code> if that instance exists. The commands refuse to overwrite its directory.</p>
     <p>Configure the external ExtendDB server first. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md#share-one-store-server-between-instances">[INSTALL.md]</a> gives the server procedure. The host and containers must reach the same HTTPS URL. The server certificate must cover that address.</p>
     <p>The commands build the daemon image and guest artifacts. Enter the absolute artifact directories printed by the build when prompted. Enrollment creates scoped keys before the owner daemons create their tables. Keep the administrator password with the server, outside the instance. Keep the instance and temporary directory private.</p>
@@ -97,7 +97,7 @@ go build -o "$proof/bin/authd" ./authd
 go build -o "$proof/bin/routd" ./routd/cmd/routd
 go build -o "$proof/bin/onbod" ./onbod
 env -i PATH=/usr/bin:/bin HOST_APP_DIR="$source_dir" ./arizuko create -i "$flavor" &gt; "$proof/create.log" 2&gt;&amp;1
-sudo make images DATA_DIR="$data"
+sudo make image DATA_DIR="$data"
 sudo make kernel DATA_DIR="$data"
 read -r -p 'Guest kernel directory: ' kernel_dir
 read -r -p 'Guest rootfs directory: ' rootfs_dir
@@ -134,7 +134,7 @@ sudo chown -R 1000:1000 "$data/packages" "$data/groups" "$data/app-src" "$data/s
 # Initial startup runs in the foreground. Use the systemd unit below for deployment.
 sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
     <p><code>go install github.com/kronael/arizuko/cmd/arizuko@latest</code> installs only the CLI. A full deploy still needs the repository for the images.</p>
-    <p><code>make images</code> is the longest step, several minutes on the first run. It builds the daemon images and <code>arizuko-ant:latest</code>, the agent image. Then it exports the guest rootfs into <code>DATA_DIR</code> and removes <code>arizuko-ant:latest</code>. <code>make kernel</code> builds the guest kernel once. Without <code>DATA_DIR</code>, <code>make kernel</code> does not start, and <code>make images</code> builds every image and then fails at the rootfs export. <code>arizuko run</code> starts the stack for initial setup. For later deployments, restart the systemd service. For Kubernetes, read <a href="kubernetes.html">Kubernetes</a>.</p>
+    <p><code>make image</code> builds the daemon images and keeps the agent image, <code>arizuko-ant:latest</code>. It exports the QEMU rootfs only if you set <code>DATA_DIR</code>. <code>make kernel</code> also needs <code>DATA_DIR</code>. For gVisor, omit <code>DATA_DIR</code> and skip <code>make kernel</code>. <code>arizuko run</code> starts the stack for initial setup. For later deployments, restart the systemd service. For Kubernetes, read <a href="kubernetes.html">Kubernetes</a>.</p>
 
     <h2>The instance is one directory under /srv/data</h2>
     <p>Pick a short name. The name becomes the data directory and the systemd unit name. <code>./arizuko create -i demo</code> makes <code>/srv/data/arizuko_demo/</code> with these entries:</p>

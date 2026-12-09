@@ -3,7 +3,7 @@
 # server you run, the data volume pins to one node, and runed needs a KVM node.
 
 # ---------------------------------------------------------------------------
-# Images, built by `make images`:
+# Images, built by `make image`:
 #   - arizuko       every daemon and Go adapter, one entrypoint each
 #   - arizuko-davd  davd, WebDAV over groups/ (optional)
 # The agent image (arizuko-ant) is a BUILD input, not a runtime setting:

@@ -200,7 +200,7 @@ func TestSmoke_ContainerHealth(t *testing.T) {
 // starts one per spawn and stops it with the turn (egress/README.md) — so the
 // post-deploy question is whether the image it starts them FROM is present.
 // A missing image fails every spawn, which is exactly the outage a redeploy
-// that forgot `make images` would cause. Skips when the instance configures
+// that forgot `make image` would cause. Skips when the instance configures
 // no egress (EGRESS_IMAGE unset in its .env). FREE.
 func TestSmoke_EgressImage(t *testing.T) {
 	inst := smokeInstance()

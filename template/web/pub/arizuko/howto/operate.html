@@ -88,7 +88,7 @@ routd ──► adapter ──► platform reply</code></pre>
       <dt>Cause</dt>
       <dd>runed checks every input before it starts a turn. It prints all missing inputs in one message: <code>this host cannot run turns; N precondition(s) missing</code>. The inputs are root, the device nodes <code>/dev/kvm</code>, <code>/dev/vhost-vsock</code> and <code>/dev/net/tun</code>, the <code>qemu</code>, <code>egress</code>, <code>iptables</code> and <code>ip</code> binaries, <code>RUNED_KERNEL_DIR</code>, <code>RUNED_ROOTFS_DIR</code>, the guest memory budget and the tap subnet.</dd>
       <dt>Fix</dt>
-      <dd>Correct every line of the message, then restart. <code>sudo make kernel DATA_DIR=/srv/data/arizuko_&lt;name&gt;</code> and <code>sudo make images DATA_DIR=/srv/data/arizuko_&lt;name&gt;</code> build a missing artifact. Set <code>RUNED_KERNEL_DIR</code> and <code>RUNED_ROOTFS_DIR</code> in <code>.env</code> to the directories that the two commands print.</dd>
+      <dd>Correct every line of the message, then restart. <code>sudo make kernel DATA_DIR=/srv/data/arizuko_&lt;name&gt;</code> and <code>sudo make image DATA_DIR=/srv/data/arizuko_&lt;name&gt;</code> build a missing artifact. Set <code>RUNED_KERNEL_DIR</code> and <code>RUNED_ROOTFS_DIR</code> in <code>.env</code> to the directories that the two commands print.</dd>
       <dt>Source</dt>
       <dd><code>runed/qemuhost.go:117</code> <code>qemuPreconditions</code>, the message at <code>runed/qemuhost.go:218</code></dd>
     </dl>
@@ -129,16 +129,16 @@ routd ──► adapter ──► platform reply</code></pre>
       <dd><code>compose/compose.go</code>, <code>cmd/arizuko/store.go</code></dd>
     </dl>
 
-    <h3 id="data-dir"><code>make images</code> and <code>make kernel</code> stop without DATA_DIR</h3>
+    <h3 id="data-dir">The QEMU guest artifacts need <code>DATA_DIR</code></h3>
     <dl>
       <dt>Read</dt>
       <dd><code>kernel: set DATA_DIR=&lt;instance data dir&gt;</code> or <code>rootfs: set DATA_DIR=&lt;instance data dir&gt;</code>, exit status 1.</dd>
       <dt>Cause</dt>
-      <dd>Both artifacts go into <code>DATA_DIR/images/</code>. <code>make kernel</code> checks <code>DATA_DIR</code> first. <code>make images</code> builds every image before its <code>rootfs</code> step checks <code>DATA_DIR</code>, so it fails after the slow builds.</dd>
+      <dd><code>make kernel</code> and <code>make rootfs</code> require <code>DATA_DIR</code>. Without it, <code>make image</code> builds the images and skips the rootfs export. gVisor does not need either guest artifact.</dd>
       <dt>Fix</dt>
-      <dd>Run <code>sudo make images DATA_DIR=/srv/data/arizuko_&lt;name&gt;</code>. Docker keeps the image builds in its cache, so the second run starts at the export.</dd>
+      <dd>For QEMU, set <code>DATA_DIR</code> to the instance data directory when you run <code>make image</code> and <code>make kernel</code>.</dd>
       <dt>Source</dt>
-      <dd><code>Makefile:57</code>, <code>Makefile:308</code></dd>
+      <dd><code>Makefile</code></dd>
     </dl>
 
     <h3 id="vsock">Two instances on one host need two vsock windows</h3>
@@ -158,7 +158,7 @@ routd ──► adapter ──► platform reply</code></pre>
       <dt>Read</dt>
       <dd><code>sudo arizuko images -i &lt;name&gt;</code> lists every rootfs and kernel tree of the instance with its size, and marks each tree as in use, mounted or unused. One rootfs tree is about 7 GB.</dd>
       <dt>Cause</dt>
-      <dd>A release with a changed agent image exports a new <code>images/rootfs-&lt;hash&gt;/</code> tree. <code>make images</code> deletes no tree, because a running turn can use an older tree.</dd>
+      <dd>A release with a changed agent image exports a new <code>images/rootfs-&lt;hash&gt;/</code> tree. <code>make image</code> deletes no tree, because a running turn can use an older tree.</dd>
       <dt>Fix</dt>
       <dd><code>sudo arizuko images -i &lt;name&gt; --prune</code> removes every unused tree. It keeps the trees that <code>RUNED_ROOTFS_DIR</code> and <code>RUNED_KERNEL_DIR</code> name, and it removes nothing while a tree has a mount. Instances on the same agent build can use one <code>DATA_DIR</code> for the artifacts, so the export occurs once. <code>docker builder prune -f</code> removes the build cache.</dd>
       <dt>Source</dt>
@@ -246,7 +246,7 @@ routd ──► adapter ──► platform reply</code></pre>
       </nav>
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/howto/operate.html">Edit this page</a>
-        &middot; updated <time class="docs-updated" datetime="2026-11-29">2026-11-29</time>
+        &middot; updated <time class="docs-updated" datetime="2026-12-06">2026-12-06</time>
       </div>
     </main>
     <aside class="docs-toc" aria-label="On this page"></aside>

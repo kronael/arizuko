@@ -5,8 +5,8 @@ DAEMONS = authd routd runed onbod dashd proxyd webd teled discd emaid slakd gitd
 COMPONENTS = egress anteval
 
 # DOCKER may be overridden by the caller for hosts where the invoking user is
-# in the docker group (then `make images DOCKER=docker`). Default is
-# `sudo docker` so `make images` works consistently across dev hosts.
+# in the docker group (then `make image DOCKER=docker`). Default is
+# `sudo docker` so `make image` works consistently across dev hosts.
 DOCKER ?= sudo docker
 # sudo strips env; inject DOCKER_BUILDKIT via `env` after the sudo prefix.
 # If DOCKER is overridden to plain `docker`, the env prefix is still harmless.
@@ -39,9 +39,8 @@ build:
 # fragment alone an init fix left the key unchanged, and with the fragment plus
 # guest-init a Dockerfile fix to the initrd's device nodes left it unchanged too.
 # Each time the target short-circuited on the existing bzImage and shipped stale.
-# EVERY input to the artifact belongs in the key. `make images` depends on this path; it never
-# produces it. KERNEL_DIR lands under the instance data dir, which is root-owned,
-# so the mkdir carries the same $(DOCKER_SUDO) prefix docker already needs.
+# EVERY input to the artifact belongs in the key. `make kernel` builds it separately.
+# KERNEL_DIR is in the root-owned instance data directory, so mkdir uses $(DOCKER_SUDO).
 KVER ?= 6.1.112
 # The key hashes every input that changes the ARTIFACT, and _test.go is not one:
 # it does not enter the initrd, and hashing it made a test-only edit trigger a
@@ -290,7 +289,9 @@ check-skills:
 	  echo "check-skills: untracked or ignored paths under ant/skills, ant/hooks, ant/.claude or packages would ship in the image:" >&2; \
 	  echo "$$leftovers" >&2; exit 1; fi
 
-images: check-skills
+# Set DATA_DIR to export the QEMU rootfs. gVisor does not need a rootfs export.
+# On QEMU, runed refuses to start without RUNED_ROOTFS_DIR.
+image: check-skills
 	# Retain image IDs that an idle gVisor runtime can still launch.
 	# Bound the BUILD cache. A full rebuild
 	# leaves 15-22GB of BuildKit cache that nothing ever collects, so the third
@@ -306,7 +307,9 @@ images: check-skills
 	$(DOCKER_BUILD) -t arizuko-ttsd -f ttsd/Dockerfile .
 	$(DOCKER_BUILD) -t whisper sidecar/whisper
 	make -C ant image DOCKER="$(DOCKER)"
+ifneq ($(strip $(DATA_DIR)),)
 	make rootfs
+endif
 
 # Keep the agent image tag: another instance on this Docker host can select gVisor.
 # rootfs exports the agent image's filesystem as a directory tree, which is what
@@ -516,4 +519,4 @@ runtime-contract-gvisor:
 agent:
 	make -C ant image DOCKER="$(DOCKER)"
 
-.PHONY: build lint test clean check-skills images agent rootfs bench-boot runtime-contract-qemu runtime-contract-gvisor
+.PHONY: build lint test clean check-skills image agent rootfs bench-boot runtime-contract-qemu runtime-contract-gvisor

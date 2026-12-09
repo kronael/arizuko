@@ -163,7 +163,7 @@ func qemuPreconditions(cfg *core.Config) (qemuPaths, error) {
 		}
 	}
 	if p.Rootfs == "" {
-		miss("%s is unset — set it to the unpacked release rootfs (`make images` exports it once per release)", envRootfsDir)
+		miss("%s is unset — set it to the unpacked release rootfs (run `make image` with DATA_DIR set)", envRootfsDir)
 	} else if fi, err := os.Stat(p.Rootfs); err != nil || !fi.IsDir() {
 		miss("%s=%s is not a directory (%v)", envRootfsDir, p.Rootfs, err)
 	} else if env, err := readImageEnv(p.Rootfs); err != nil {

@@ -144,7 +144,7 @@ runed refuses to start unless every precondition below holds. The refusal names 
 - runed runs as root, and `/dev/kvm`, `/dev/vhost-vsock` and `/dev/net/tun` open.
 - `qemu-system-x86_64` runs `-version`.
 - `RUNED_KERNEL_DIR` holds `bzImage` and `initrd.gz` from `make kernel`.
-- `RUNED_ROOTFS_DIR` is the release rootfs that `make images` exports once per release.
+- `RUNED_ROOTFS_DIR` names the release rootfs. Set `DATA_DIR` when you run `make image` to export it.
 - `/usr/libexec/virtiofsd` advertises `--uid-map` and `--gid-map`. Alpine installs the Rust daemon at this path. runed does not send those flags. It uses them to tell the Rust build from the C build of QEMU. The C build needs real root, and runed refuses it.
 - `egress`, `iptables` and `ip` are executable.
 - `RUNED_GUEST_MEM` times `MAX_CONCURRENT_AGENTS` fits the `MemTotal` of the host. The default guest size is `1G`: a turn targets 0.8 GiB or less of host memory (PSS). The guest size and the cap are one setting.
@@ -497,7 +497,7 @@ agent export, and build the kernel with the current guest-init.
 ```sh
 data="$PWD/tmp/qemu-contract"
 mkdir -p "$data"
-sudo make images DATA_DIR="$data" ROOTFS_DIR="$data/rootfs"
+sudo make image DATA_DIR="$data" ROOTFS_DIR="$data/rootfs"
 sudo make kernel DATA_DIR="$data" KERNEL_DIR="$data/kernel"
 make runtime-contract-qemu DATA_DIR="$data" KERNEL_DIR="$data/kernel" ROOTFS_DIR="$data/rootfs"
 ```

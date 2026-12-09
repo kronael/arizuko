@@ -299,7 +299,7 @@ returns the worktree path + branch. The parallel-edit ban is in
 ## Deploying
 
 - **Deploy = `sudo systemctl restart arizuko_<instance>`** — `arizuko run`
-  is initial setup only. Docker requires `sudo` (`make images` / `make
+  is initial setup only. Docker requires `sudo` (`make image` / `make
 agent` fail without it).
 - **krons** is the test/deploy target. Always deploy here first; other
   instances only on explicit user request.

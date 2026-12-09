@@ -590,14 +590,13 @@ bind, a shared `mmap` write and a 64 MiB write.
 
 ## The image and the guest kernel
 
-`ant/Dockerfile` builds `arizuko-ant` as a build input. `make images` exports
-it to `<data>/images/rootfs-<id>/` and removes `arizuko-ant:latest` after a
-successful export or reuse. The `root` share is that directory; nothing per
-turn copies or converts it.
+`ant/Dockerfile` builds `arizuko-ant`. If `DATA_DIR` is set, `make image`
+exports its rootfs to `DATA_DIR/images/rootfs-<id>/`. The build keeps
+`arizuko-ant:latest` for gVisor. The `root` share uses the export directly.
 
 **The guest kernel is its own artifact, not a stage of the ant image.** It is
-built by `make kernel` into `<data>/images/kernel-<version>-<confighash>/`, and
-`make images` depends on that path existing rather than producing it. Two
+built by `make kernel` into `<data>/images/kernel-<version>-<confighash>/`.
+`make image` does not build the kernel. Two
 measurements force the split. `ant/` took **130 commits in 60 days** (~2 a day,
 `git log --since` 2026-09-24) while the kernel changes when its pinned version or
 its config fragment changes, which is close to never — so a stage inside
@@ -723,7 +722,7 @@ any of them. Measured on hel1v5 (the krons host) 2026-09-23.
   8.26 GB uncompressed. Free space is the operator's, not a guard in the build:
   `docker builder prune -f` is the lever and it recovered 4.37 GB on krons
   (`docker system df` reported the layer cache 100 % reclaimable, 2026-09-23),
-  taking free space from 5.2 GB to 9.4 GB. `make images` carries no free-space
+  taking free space from 5.2 GB to 9.4 GB. `make image` carries no free-space
   check — a build that cannot write fails on the write, which is loud enough.
   `arizuko images --prune` removes unused trees; the export removes no tree.
 
@@ -873,12 +872,12 @@ commitment to an estimate, not to a design.
    device and capability lines, the `virtiofsd` package
    (§"The peer credential"), and the two host-budget guards
    (§"The host budget"): the memory-times-cap refusal at runed start and the
-   overlay `size=`, plus the rootfs export in `make images` and its retention
+   overlay `size=`, plus the rootfs export in `make image` and its retention
    in `arizuko images -i <instance> [--prune]`.
    **Retention is an operator command, not a build target**: a tree is
    ~7 GB in an instance's data dir, a turn may have it mounted through
    virtio-fs at that moment, and a delete of a wrong path removes a
-   release. `make images` removes nothing. `arizuko images -i <instance>` lists
+   release. `make image` removes nothing. `arizuko images -i <instance>` lists
    every `rootfs-*` and `kernel-*` tree with its size. `--prune` removes every
    tree that `RUNED_ROOTFS_DIR` and `RUNED_KERNEL_DIR` in the instance `.env`
    do not name. It refuses when either key is unset or names a tree that is not

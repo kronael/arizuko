@@ -42,8 +42,8 @@ grep MemTotal /proc/meminfo
 ```
 
 QEMU is the default when `RUNED_SUBSTRATE` is absent. Helm supports QEMU
-only. QEMU needs its three devices and the kernel and rootfs built by
-`make kernel` and `make images`.
+only. QEMU needs all three devices. Set `DATA_DIR` when you run
+`make kernel` and `make image` to build its kernel and rootfs.
 
 `RUNED_SUBSTRATE=gvisor` selects the Compose gVisor path. It requires a rootful
 Docker Engine with cgroup v2 on Linux x86-64, the pinned stock `runsc` release and its sidecars, and the loaded `arizuko-ant:latest` image. The qualified
@@ -212,7 +212,7 @@ go build -o "$proof/bin/authd" ./authd
 go build -o "$proof/bin/routd" ./routd/cmd/routd
 go build -o "$proof/bin/onbod" ./onbod
 env -i PATH=/usr/bin:/bin HOST_APP_DIR="$source_dir" ./arizuko create -i "$flavor" > "$proof/create.log" 2>&1
-sudo make images DATA_DIR="$data"
+sudo make image DATA_DIR="$data"
 sudo make kernel DATA_DIR="$data"
 read -r -p 'Guest kernel directory: ' kernel_dir
 read -r -p 'Guest rootfs directory: ' rootfs_dir
@@ -263,15 +263,18 @@ make test                   # go test ./... -short
 
 ## Build the images and the guest kernel
 
-The bootstrap builds both artifacts. To rebuild them, `DATA_DIR` names the
-instance directory that receives the guest kernel and the release rootfs,
+For gVisor, run `sudo make image` without `DATA_DIR`. gVisor does not need
+a guest kernel or rootfs.
+
+For QEMU, the bootstrap builds both artifacts. To rebuild them, set `DATA_DIR`
+to the instance directory that receives the guest kernel and rootfs,
 `/srv/data/arizuko_<name>`.
 Instances that use the same agent build can share one `DATA_DIR`, so
 the export runs once. [`kernel/README.md`](kernel/README.md) says what
 `make kernel` builds and why it is a separate artifact.
 
 ```bash
-sudo make images DATA_DIR=/srv/data/arizuko_<name>
+sudo make image DATA_DIR=/srv/data/arizuko_<name>
 # builds arizuko:latest, arizuko-ant:latest and the adapter images, then exports
 # the release rootfs that the guest boots (DATA_DIR/images/rootfs-<id>/)
 # and keeps arizuko-ant:latest for Docker-backed turns.
@@ -281,7 +284,7 @@ sudo make kernel DATA_DIR=/srv/data/arizuko_<name>
 # kernel/check-config.sh or kernel/guest-init/*.go change.
 ```
 
-`make images` removes no tree. Each tree in `images/` is about 7 GB, so old
+`make image` removes no tree. Each tree in `images/` is about 7 GB, so old
 trees fill the disk. Free them with the operator command, on the host, as root:
 
 ```bash
@@ -301,7 +304,7 @@ name, and the sizes can add up to more than a prune frees.
 
 To free the build cache, run `docker builder prune -f`.
 
-`make images` builds the complete image set, the adapter images included. To
+`make image` builds the complete image set, the adapter images included. To
 rebuild one image only, use these targets:
 
 ```bash
@@ -693,8 +696,8 @@ CLAUDE_CODE_OAUTH_TOKEN=...             # a claude.ai subscription token
 # Channel credentials: set at least one (see the next section)
 TELEGRAM_BOT_TOKEN=...                  # for example Telegram
 
-# The turn substrate: the guest kernel and the release rootfs that
-# `make images` and `make kernel` exported. runed refuses to start without both.
+# QEMU only. Run `make kernel` and `make image` with DATA_DIR set.
+# runed refuses to start on QEMU without both directories.
 RUNED_KERNEL_DIR=/srv/data/arizuko_<name>/images/kernel-<hash>
 RUNED_ROOTFS_DIR=/srv/data/arizuko_<name>/images/rootfs-<hash>
 ```
@@ -839,7 +842,7 @@ service. `arizuko run` is for initial setup.
 ### systemd keeps the instance running
 
 Replace `<name>` and `<release-image>` with the instance name and the local
-release image tag. `make images` builds `arizuko:latest`; use that local tag
+release image tag. `make image` builds `arizuko:latest`; use that local tag
 or tag the image with the version you choose.
 The unit runs the generator from that image and starts Compose in the foreground.
 Enroll the instance and boot its owners before enabling the unit.
@@ -898,14 +901,14 @@ QEMU turns do not appear in Docker. gVisor turns have Docker run and instance la
 
 ## An upgrade rebuilds the images and restarts the instance
 
-Run the block in the arizuko checkout. The name of each guest artifact
-directory contains a hash of its content. A new artifact is a new directory,
-and `.env` must name it.
+Run the block in the arizuko checkout. For gVisor, omit `DATA_DIR` from
+`make image` and skip the kernel build and guest path edits. For QEMU, set
+the guest paths in `.env` to the directories that the build commands print.
 
 ```bash
 git pull                                          # the new release
 make build                                        # ./arizuko and the daemon binaries
-sudo make images DATA_DIR=/srv/data/arizuko_demo  # prints rootfs: <dir>
+sudo make image DATA_DIR=/srv/data/arizuko_demo  # prints rootfs: <dir>
 sudo make kernel DATA_DIR=/srv/data/arizuko_demo  # prints kernel: <dir>
 sudoedit /srv/data/arizuko_demo/.env              # RUNED_ROOTFS_DIR, RUNED_KERNEL_DIR
 ./arizuko generate -i demo                           # read every warning it prints
@@ -915,11 +918,10 @@ sudo systemctl restart arizuko_demo               # the service generates and st
 ./arizuko send -i demo main "ping" --wait            # one reply proves the path
 ```
 
-- `make images` exports a new rootfs tree only when the `arizuko-ant` image
-  changed. It removes `arizuko-ant:latest` after a successful export or reuse.
-  It removes no tree. To roll back the guest, set `RUNED_ROOTFS_DIR`
-  to an older tree that is still on disk and restart. `arizuko images -i <name>
---prune` removes every tree that `.env` does not name.
+- With `DATA_DIR` set, `make image` exports the rootfs if the tree for the
+  image ID does not exist. It keeps `arizuko-ant:latest` and all rootfs trees.
+  To roll back the guest, set `RUNED_ROOTFS_DIR` to an older tree and restart.
+  `arizuko images -i <name> --prune` removes trees that `.env` does not name.
 - `make kernel` builds only when `kernel/Dockerfile`, `kernel/arizuko.fragment`,
   `kernel/check-config.sh` or `kernel/guest-init/*.go` changed. Otherwise it
   prints `is current` and `RUNED_KERNEL_DIR` stays as it is.
@@ -1016,8 +1018,8 @@ The tar holds these items:
 - `images/`
 
 Every rootfs tree in `images/` is about 7 GB.
-`--exclude=arizuko_<name>/images` leaves them out. A restore then runs
-`make images` and `make kernel` and sets the new paths in `.env`.
+`--exclude=arizuko_<name>/images` leaves them out. On QEMU, run `make image`
+and `make kernel` with `DATA_DIR` set. Set the guest paths in `.env`.
 
 To restore the files, keep the external server running and unpack the archive:
 
@@ -1106,7 +1108,7 @@ turns; N precondition(s) missing:` and lists every missing item at once.
    with the folder, the handle and the reason. The reason is a failed start of
    `virtiofsd`, of the tap, or of the proxy. An image without `iptables`,
    `iproute2` or the `egress` binary causes this failure. Rebuild with
-   `sudo make images DATA_DIR=...`.
+   `sudo make image DATA_DIR=...`.
 
 Read `journalctl -u arizuko_<name>` and never `docker logs`. A host whose Docker
 log driver is `none` answers `docker logs` with nothing on standard output.

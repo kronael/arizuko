@@ -142,7 +142,7 @@ egress/
 
 ## Image
 
-`make images` at the repo root builds the `egress` binary into the `arizuko`
+`make image` at the repo root builds the `egress` binary into the `arizuko`
 image (`egress`). runed starts one process per
 turn on the tap's host side; if the binary is missing, runed refuses to
 start rather than running a turn unfiltered. A standalone

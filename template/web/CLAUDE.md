@@ -22,7 +22,7 @@ The local permission policy blocks `rsync`, and the live target
 contains files that must not be deleted, so the workflow is:
 
 ```bash
-# 1. Install: rebuild the image (`make images`), then restart. The unit's
+# 1. Install: rebuild the image (`make image`), then restart. The unit's
 #    `arizuko generate` step copies the tree in; there is no manual cp.
 sudo systemctl restart arizuko_krons
 

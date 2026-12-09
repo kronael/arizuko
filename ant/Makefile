@@ -1,8 +1,6 @@
 .PHONY: image test sync-skills pi-smoke
 
-# The root Makefile calls this with DOCKER="$(DOCKER)" so a host that needs sudo
-# for the daemon socket can say so once. Hardcoding `docker` here made
-# `make images` build every other image and then fail on this one alone.
+# The root `make image` passes DOCKER so both builds use the same Docker command.
 DOCKER ?= docker
 
 image:

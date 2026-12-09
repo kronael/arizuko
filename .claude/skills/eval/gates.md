@@ -18,7 +18,8 @@ I=<instance>; INSTANCE=$I   # `sq` is in "Reaching the store"
 make lint && go test ./... -count=1 -short && (cd whapd && bun run test)
 
 # 2. Ship the image, restart, wait for health to settle.
-sudo make images && sudo systemctl restart arizuko_$I
+# For QEMU, pass DATA_DIR=/srv/data/arizuko_<name> to make.
+sudo make image && sudo systemctl restart arizuko_$I
 until [ "$(sudo docker ps --format '{{.Names}} {{.Status}}' | grep $I | grep -c 'health: starting')" -eq 0 ]; do sleep 10; done
 sudo docker ps --format "{{.Names}} {{.Status}}" | grep $I
 
