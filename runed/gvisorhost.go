@@ -1,11 +1,16 @@
 package runed
 
 import (
+	"bufio"
 	"context"
 	"crypto/sha256"
 	_ "embed"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	docker "github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/client"
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
@@ -60,6 +66,11 @@ func NewGVisorRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime,
 	ctx, cancel := context.WithTimeout(context.Background(), gvisorCleanupTimeout)
 	defer cancel()
 	rt, err := openGVisor(ctx, engine, cfg, folders)
+	if err == nil {
+		if probeErr := rt.probeStartup(ctx); probeErr != nil {
+			err = fmt.Errorf("gVisor startup probe: %w", probeErr)
+		}
+	}
 	if err != nil {
 		_ = engine.Close()
 		return nil, substrate.Profile{}, err
@@ -270,6 +281,252 @@ func checkRunscDigest(dir, name, want string, uid uint32) error {
 	}
 	if fmt.Sprintf("%x", hash.Sum(nil)) != want {
 		return fmt.Errorf("%s checksum does not match the qualified build", name)
+	}
+	return nil
+}
+
+const gvisorProbeAgent = `#!/bin/sh
+set -eu
+exec python3 -c '
+import errno, os, socket, sys
+from pathlib import Path
+assert os.getuid() == os.geteuid() == os.getgid() == os.getegid() == 1000
+assert sys.stdin.buffer.read() == b"runed-preflight\n"
+home = Path("/home/node")
+ro = home / "readonly"
+assert ro.read_text() == "readonly"
+try:
+    ro.open("ab").close()
+except OSError as err:
+    assert err.errno == errno.EROFS, err
+else:
+    raise AssertionError("read-only bind allowed writes")
+auth = home / "auth.json"
+assert auth.stat().st_mode & 0o777 == 0o600
+assert auth.read_text() == "probe credential"
+auth.write_text("updated")
+created = home / "created"
+with created.open("x") as f:
+    f.write("runed-preflight\n")
+assert created.read_text() == "runed-preflight\n"
+with socket.create_connection(("127.0.0.1", 3128), timeout=3) as proxy:
+    proxy.sendall(b"GET http://probe.invalid/ HTTP/1.1\r\nHost: probe.invalid\r\nConnection: close\r\n\r\n")
+    assert proxy.makefile("rb").readline().split()[1] == b"403"
+with socket.socket(socket.AF_UNIX) as mcp:
+    mcp.settimeout(15)
+    mcp.connect("/run/ipc/gated.sock")
+    mcp.sendall(b"runed-preflight\n")
+    assert mcp.makefile("rb").readline() == b"runed-preflight\n"
+'
+`
+
+const gvisorProbeMessage = "runed-preflight\n"
+
+func (g *gvisorRuntime) probeStartup(ctx context.Context) (err error) {
+	if err := os.MkdirAll(g.cfg.IpcDir, 0o755); err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp(g.cfg.IpcDir, "gvisor-preflight-")
+	if err != nil {
+		return err
+	}
+	handle := "gvisor-preflight-" + randHex(12)
+	run := &gvisorRun{record: gvisorRecord{Instance: g.instance, Handle: handle}}
+	stderr := &lineBuffer{}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), gvisorCleanupTimeout)
+		defer cancel()
+		reapErr := g.reapRun(cleanup, run)
+		err = errors.Join(err, reapErr)
+		if reapErr == nil {
+			removeProbeFiles(dir)
+		}
+		if reason := stderr.reason(); err != nil && reason != "" {
+			err = fmt.Errorf("%w (%s)", err, reason)
+		}
+	}()
+
+	uid, _ := container.RunUID()
+	home := filepath.Join(dir, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		return err
+	}
+	if err := os.Chown(home, uid, uid); err != nil {
+		return err
+	}
+	auth, readonly, agent := filepath.Join(dir, "auth.json"), filepath.Join(dir, "readonly"), filepath.Join(dir, "probe")
+	for _, f := range []struct {
+		path, body string
+		mode       os.FileMode
+	}{
+		{auth, "probe credential", 0o600},
+		{readonly, "readonly", 0o666},
+		{agent, gvisorProbeAgent, 0o755},
+		{filepath.Join(home, "auth.json"), "", 0o600},
+		{filepath.Join(home, "readonly"), "", 0o600},
+	} {
+		if err := os.WriteFile(f.path, []byte(f.body), f.mode); err != nil {
+			return err
+		}
+	}
+	if err := os.Chmod(readonly, 0o666); err != nil {
+		return err
+	}
+	if err := os.Chown(auth, uid, uid); err != nil {
+		return err
+	}
+	socket := groupfolder.IpcSocket(dir)
+	peer, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
+	if err != nil {
+		return err
+	}
+	defer peer.Close() //nolint:errcheck // listener is private to the probe
+	if err := os.Chown(socket, uid, uid); err != nil {
+		return err
+	}
+	if err := os.Chmod(socket, 0o600); err != nil {
+		return err
+	}
+	turn := Turn{
+		Handle: handle, Stdin: []byte(gvisorProbeMessage),
+		Env: map[string]string{"ARIZUKO_AGENT": "arizuko-startup-probe"},
+		Mounts: []core.Mount{
+			{Host: dir, Container: ipcMount},
+			{Host: home, Container: "/home/node"},
+			{Host: auth, Container: "/home/node/auth.json"},
+			{Host: readonly, Container: "/home/node/readonly", RO: true},
+			{Host: agent, Container: "/usr/local/bin/arizuko-startup-probe", RO: true},
+		},
+	}
+	if err := g.launchGVisor(ctx, run, turn, stderr); err != nil {
+		return err
+	}
+	conn, err := acceptProbeMCP(ctx, peer, uint32(uid))
+	if err != nil {
+		return err
+	}
+	defer conn.Close() //nolint:errcheck // bounded probe exchange
+	if err := g.checkProbeContainer(ctx, run.record.ID, handle); err != nil {
+		return err
+	}
+	if err := checkProbeWrite(dir, "auth.json", "updated", uid, 0o600); err != nil {
+		return err
+	}
+	if err := checkProbeWrite(dir, "home/created", gvisorProbeMessage, uid, 0); err != nil {
+		return err
+	}
+	if _, err := io.WriteString(conn, gvisorProbeMessage); err != nil {
+		return fmt.Errorf("probe MCP reply: %w", err)
+	}
+	exit := g.awaitGVisor(ctx, run)
+	if exit.err != nil {
+		return exit.err
+	}
+	if !exit.confirmed || exit.code != 0 {
+		return fmt.Errorf("probe agent did not confirm clean exit (code %d)", exit.code)
+	}
+	return nil
+}
+
+func removeProbeFiles(dir string) {
+	for _, path := range []string{"home/created", "home/auth.json", "home/readonly", "home", "auth.json", "readonly", "probe", ""} {
+		path = filepath.Join(dir, path)
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			slog.Warn("inert gVisor probe input retained", "path", path, "err", err)
+		}
+	}
+}
+
+func acceptProbeMCP(ctx context.Context, listener *net.UnixListener, uid uint32) (*net.UnixConn, error) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return nil, fmt.Errorf("probe requires a deadline")
+	}
+	if err := listener.SetDeadline(deadline); err != nil {
+		return nil, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = listener.Close() })
+	defer stop()
+	for range 2 {
+		conn, err := listener.AcceptUnix()
+		if err != nil {
+			return nil, fmt.Errorf("probe MCP relay: %w", err)
+		}
+		line, err := readProbeMCP(conn, deadline, uid)
+		if line == gvisorProbeMessage && err == nil {
+			return conn, nil
+		}
+		_ = conn.Close()
+		if line != "" || !errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("unexpected probe MCP exchange: %q (%v)", line, err)
+		}
+	}
+	return nil, fmt.Errorf("probe MCP relay sent no challenge")
+}
+
+func readProbeMCP(conn *net.UnixConn, deadline time.Time, uid uint32) (string, error) {
+	if err := conn.SetDeadline(deadline); err != nil {
+		return "", err
+	}
+	raw, err := conn.SyscallConn()
+	if err != nil {
+		return "", err
+	}
+	var cred *unix.Ucred
+	var sockErr error
+	if err := raw.Control(func(fd uintptr) {
+		cred, sockErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
+	}); err != nil {
+		return "", err
+	}
+	if sockErr != nil || cred.Uid != uid || cred.Gid != uid {
+		return "", fmt.Errorf("probe MCP peer is not the host run UID/GID %d (%v)", uid, sockErr)
+	}
+	return bufio.NewReader(io.LimitReader(conn, int64(len(gvisorProbeMessage)+1))).ReadString('\n')
+}
+
+func checkProbeWrite(root, name, want string, uid int, perm os.FileMode) error {
+	file, err := safefs.OpenFile(root, filepath.Join(root, name), unix.O_RDONLY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer file.Close() //nolint:errcheck // verified read-only probe file
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.Mode().IsRegular() || int(st.Uid) != uid || int(st.Gid) != uid ||
+		(perm != 0 && info.Mode().Perm() != perm) {
+		return fmt.Errorf("probe write %s has unexpected host owner or mode", name)
+	}
+	data, err := io.ReadAll(io.LimitReader(file, int64(len(want)+1)))
+	if err != nil || string(data) != want {
+		return fmt.Errorf("probe write %s did not reach its pinned source (%v)", name, err)
+	}
+	return nil
+}
+
+func (g *gvisorRuntime) checkProbeContainer(ctx context.Context, id, handle string) error {
+	item, err := g.inspectOwned(ctx, id, handle)
+	if err != nil {
+		return err
+	}
+	if !item.State.Running || item.Image != g.imageID {
+		return fmt.Errorf("probe container is not running the selected release image")
+	}
+	stats, err := g.docker.ContainerStatsOneShot(ctx, id)
+	if err != nil {
+		return fmt.Errorf("probe live cgroup stats: %w", err)
+	}
+	defer stats.Body.Close() //nolint:errcheck // read-only stats
+	var sample docker.StatsResponse
+	if err := json.NewDecoder(io.LimitReader(stats.Body, 1<<20)).Decode(&sample); err != nil {
+		return fmt.Errorf("decode probe live cgroup stats: %w", err)
+	}
+	if sample.MemoryStats.Usage == 0 || sample.MemoryStats.Limit != uint64(g.memory) {
+		return fmt.Errorf("probe cgroup memory usage=%d limit=%d, expected live usage and limit %d",
+			sample.MemoryStats.Usage, sample.MemoryStats.Limit, g.memory)
 	}
 	return nil
 }

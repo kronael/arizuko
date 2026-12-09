@@ -647,3 +647,36 @@ func TestRunscReleaseRequiresEveryPinnedBinary(t *testing.T) {
 		t.Error("accepted an unpinned sidecar")
 	}
 }
+
+func TestGVisorProbeConfirmsImageAndLiveMemory(t *testing.T) {
+	for _, tc := range []struct {
+		name, image, stats string
+		wantError          bool
+	}{
+		{"ready", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":2147483648}}`, false},
+		{"wrong image", "sha256:" + strings.Repeat("a", 64), `{"memory_stats":{"usage":4096,"limit":2147483648}}`, true},
+		{"wrong limit", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":4294967296}}`, true},
+		{"no sample", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":0,"limit":2147483648}}`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+				switch path := req.URL.Path; {
+				case strings.HasSuffix(path, "/json"):
+					_ = json.NewEncoder(w).Encode(map[string]any{
+						"Id": fakeDockerID, "Image": tc.image, "Name": "/test-probe",
+						"Config": map[string]any{"Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-probe"}},
+						"State":  map[string]any{"Status": "running", "Running": true},
+					})
+				case strings.HasSuffix(path, "/stats"):
+					_, _ = io.WriteString(w, tc.stats)
+				default:
+					t.Errorf("unexpected Docker probe request: %s", path)
+					http.NotFound(w, req)
+				}
+			})
+			if err := g.checkProbeContainer(t.Context(), fakeDockerID, "test-probe"); (err != nil) != tc.wantError {
+				t.Fatalf("check = %v, want error %v", err, tc.wantError)
+			}
+		})
+	}
+}
