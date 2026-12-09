@@ -23,6 +23,7 @@ import fs from 'fs';
 import path from 'path';
 import type { ModelUsage } from './mcp.js';
 import { GATEWAY_KEY_ENV, modelGateway } from './gateway.js';
+import { claudeConfigDir, codexHomeDir } from './harness-paths.js';
 
 function log(message: string): void {
   console.error(`[ant:codex] ${message}`);
@@ -380,7 +381,7 @@ export async function* runCodexStream(turn: Turn, run: (turn: Turn, deadlineNote
 }
 
 async function* runCodex(turn: Turn): AsyncGenerator<Frame> {
-  const scan = scanSkills(`${turn.cwd}/.claude/skills`);
+  const scan = scanSkills(path.join(claudeConfigDir(turn.cwd, turn.env), 'skills'));
   for (const x of scan.excluded) log(`skill excluded by load-time guard: ${x}`);
   writeCodexHooks(turn.cwd, turn.turnID, turn.env);
   // Read once: a deadline continuation resumes the same thread inside this turn.
@@ -443,13 +444,6 @@ export function codexHooksConfig(rows: Binding[], turnID: string): unknown {
     hooks[event] = [{ hooks: [{ type: 'command', command: `/usr/local/bin/bun ${POLICY_CLI} ${event} ${turnID}`, timeout: 30 }] }];
   }
   return { description: 'arizuko policy — generated per turn, do not edit', hooks };
-}
-
-// codexHomeDir resolves where codex will LOOK for hooks.json. Writing to
-// <home>/.codex would be wrong the moment an operator sets CODEX_HOME, and the
-// failure is silent: codex reads a file that is not there and runs with no gates.
-export function codexHomeDir(home: string, env: Record<string, string>): string {
-  return env.CODEX_HOME || path.join(home, '.codex');
 }
 
 // writeCodexHooks puts the system layer in place before codex starts. Rewriting

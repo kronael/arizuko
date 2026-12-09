@@ -21,6 +21,7 @@ import { httpFailure } from '../../retry/retry.mjs';
 import type { Frame, Harness, Turn } from './backend.js';
 import { modelGateway } from './gateway.js';
 import { AGENTS } from './agents.js';
+import { claudeConfigDir } from './harness-paths.js';
 
 const HOME = '/home/node';
 
@@ -47,8 +48,8 @@ export function unpackContinuity(
 // transcriptPath is the on-disk SDK transcript for a Claude session id. Every
 // container mounts the group home at $HOME=/home/node, so Claude Code slugifies
 // the projects dir to a fixed "-home-node" (matches runner.go CopySession).
-export function transcriptPath(sessionId: string): string {
-  return path.join(HOME, '.claude', 'projects', '-home-node', `${sessionId}.jsonl`);
+export function transcriptPath(sessionId: string, dir = claudeConfigDir(HOME, process.env)): string {
+  return path.join(dir, 'projects', '-home-node', `${sessionId}.jsonl`);
 }
 
 // resolveResumeSession maps a stored session id to the SDK's session options:
@@ -200,9 +201,9 @@ function getSessionSummary(sessionId: string, transcriptPath: string): string | 
 // assistantNameFromSettings reads the name the PreCompact archival hook signs
 // transcripts with. seedSettings writes it into the settings env block, which is
 // NOT real container env, so process.env never carries it.
-function assistantNameFromSettings(): string | undefined {
+function assistantNameFromSettings(dir: string): string | undefined {
   try {
-    const s = JSON.parse(fs.readFileSync(`${HOME}/.claude/settings.json`, 'utf-8'));
+    const s = JSON.parse(fs.readFileSync(`${dir}/settings.json`, 'utf-8'));
     const name = s?.env?.ARIZUKO_ASSISTANT_NAME;
     return typeof name === 'string' && name !== '' ? name : undefined;
   } catch {
@@ -571,9 +572,10 @@ type QueryFn = (params: {
 // and any background shell with it, so no notification turn runs after its
 // hooks lost the stream.
 export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerator<Frame> {
+  const dir = claudeConfigDir(HOME, turn.env);
   const { sessionId, resumeAt } = unpackContinuity(turn.continuity);
   // A lineage placeholder or a pruned transcript starts fresh silently.
-  const session = resolveResumeSession(sessionId, (id) => fs.existsSync(transcriptPath(id)));
+  const session = resolveResumeSession(sessionId, (id) => fs.existsSync(transcriptPath(id, dir)));
 
   const stream = new MessageStream();
   stream.push(turn.prompt);
@@ -592,7 +594,7 @@ export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerat
   const onAbort = () => stream.end();
   turn.signal?.addEventListener('abort', onAbort, { once: true });
 
-  const reducer = new ClaudeTurn(session.resume ? savedUsage(transcriptPath(session.resume)) : undefined);
+  const reducer = new ClaudeTurn(session.resume ? savedUsage(transcriptPath(session.resume, dir)) : undefined);
   const end = new SessionEnd();
   let held: Frame | undefined;
   // PostToolUse does not fire while no turn runs, so while the session waits on
@@ -646,7 +648,7 @@ export async function* runClaude(turn: Turn, run: QueryFn = query): AsyncGenerat
         // PreCompact is a turn-boundary hook, not a tool policy. Everything tool-scoped
         // comes from policy.ts's one table.
         hooks: {
-          PreCompact: [{ hooks: [createPreCompactHook(assistantNameFromSettings())] }],
+          PreCompact: [{ hooks: [createPreCompactHook(assistantNameFromSettings(dir))] }],
           ...claudeHooks(bindings({ home: os.homedir(), turnID: turn.turnID, source: 'claude' })),
         },
       },

@@ -12,6 +12,7 @@ import { submitStatus } from './mcp.js';
 import { replyOwed } from './reply-owed.js';
 import { STEER_SPOOL, drainLines, nudgeProgress } from './spool.js';
 import { spawn } from 'child_process';
+import { claudeConfigDir } from './harness-paths.js';
 import path from 'path';
 
 // ToolEvent is the shape claude and codex already agree on — measured against
@@ -115,7 +116,7 @@ export function bindings(ctx: PolicyContext, send: typeof submitStatus = submitS
 }
 
 async function replyLength(home: string, ev: ToolEvent): Promise<Verdict> {
-  const child = spawn('python3', [path.join(home, '.claude/hooks/reply_lint.py')], { env: { ...process.env, HOME: home } });
+  const child = spawn('python3', [path.join(claudeConfigDir(home, process.env), 'hooks/reply_lint.py')], { env: { ...process.env, HOME: home } });
   const chunks: Buffer[] = [];
   child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
   child.stdin.end(JSON.stringify(ev));

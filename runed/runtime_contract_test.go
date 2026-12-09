@@ -76,6 +76,7 @@ type contractFixture struct {
 	address  string
 	address6 string
 	port     string
+	gvisor   bool
 }
 
 func TestRuntimeContract(t *testing.T) {
@@ -98,6 +99,7 @@ func TestRuntimeContract(t *testing.T) {
 			return
 		}
 		fixture := newContractFixture(t)
+		fixture.gvisor = true
 		checkRuntimeContract(t, fixture, newContractGVisor(t, fixture))
 	})
 }
@@ -177,7 +179,7 @@ func newContractFixture(t *testing.T) contractFixture {
 		}
 	}
 	cfg.ModelGatewayURL = "http://contract-gateway:" + port
-	return contractFixture{root, cfg, resolverFor(cfg), agent, address, address6, port}
+	return contractFixture{root: root, cfg: cfg, folders: resolverFor(cfg), agent: agent, address: address, address6: address6, port: port}
 }
 
 func containsContractIP(ips []net.IP, address string) bool {
@@ -229,22 +231,28 @@ func (f contractFixture) turn(t *testing.T, mode string) contractTurn {
 		}
 		t.Cleanup(stop)
 	}
+	nested, codex := "/home/node/nested", "/home/node/.codex"
+	if f.gvisor {
+		nested, codex = "/run/arizuko-contract/nested", gvisorCodexDir
+	}
 	return contractTurn{Turn{
 		Handle: handle, Folder: contractFolder, Stdin: []byte("opaque\x00turn\xff\nlast"),
 		Env: map[string]string{
 			"ARIZUKO_AGENT": "runtime-contract-agent", "CONTRACT_MODE": mode,
 			"CONTRACT_CONTROL_IPV6": f.address6,
+			"CONTRACT_NESTED":       nested,
+			"CODEX_HOME":            codex,
 			"CONTRACT_CPUS":         core.EnvOr(envGuestSMP, "2"),
 			"CONTRACT_ENV":          "spaces and unicode λ\n", "CONTRACT_IP": f.address, "CONTRACT_PORT": f.port,
 		},
 		Egress: []string{"contract-http"},
 		Mounts: []core.Mount{
 			{Host: home, Container: "/home/node"},
-			{Host: filepath.Join(source, "file"), Container: "/home/node/nested/file", RO: true},
-			{Host: filepath.Join(source, "dir"), Container: "/home/node/nested/dir", RO: true},
+			{Host: filepath.Join(source, "file"), Container: nested + "/file", RO: true},
+			{Host: filepath.Join(source, "dir"), Container: nested + "/dir", RO: true},
 			{Host: f.agent, Container: "/usr/local/bin/runtime-contract-agent", RO: true},
 			{Host: ipcDir, Container: ipcMount},
-			{Host: auth, Container: "/home/node/.codex/auth.json"},
+			{Host: auth, Container: codex + "/auth.json"},
 		},
 	}, home, socket}
 }
@@ -492,15 +500,19 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 			t.Run(side+"-symlink", func(t *testing.T) {
 				turn := f.turn(t, "scratch")
 				target := filepath.Join(turn.home, "nested", "file")
+				want := "symbolic link"
 				if side == "source" {
 					target = filepath.Join(turn.home, "linked")
 					turn.turn.Mounts[1].Host = target
+				} else if f.gvisor {
+					turn.turn.Mounts[1].Container = "/home/node/nested/file"
+					want = "is nested under"
 				}
 				if err := os.Symlink(f.agent, target); err != nil {
 					t.Fatal(err)
 				}
 				got := startContractTurn(t, t.Context(), adapter.runtime, turn.turn).wait(t)
-				requireContractResult(t, got, runedv1.OutcomeError, false, "symbolic link")
+				requireContractResult(t, got, runedv1.OutcomeError, false, want)
 				noContractFile(t, turn.home, "started")
 			})
 		}

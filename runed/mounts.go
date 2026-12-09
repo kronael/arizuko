@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/mountsec"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/substrate"
 )
 
 const (
@@ -28,7 +29,9 @@ const (
 	// because two readers need the same path: this renderer mounts it, and the
 	// QEMU substrate's staging tree makes it a guest-local tmpfs instead — a
 	// unix socket does not cross virtio-fs (spec 8/41 §"The files").
-	ipcMount = "/run/ipc"
+	ipcMount        = "/run/ipc"
+	gvisorClaudeDir = "/run/arizuko/.claude"
+	gvisorCodexDir  = "/run/arizuko/.codex"
 )
 
 // buildMounts renders the mount table's right-hand side: the guest paths of
@@ -37,7 +40,7 @@ const (
 // materialized by the substrate as root.
 func buildMounts(
 	cfg *core.Config, folders *groupfolder.Resolver,
-	req runedv1.RunRequest, gc core.GroupConfig, groupDir string,
+	req runedv1.RunRequest, gc core.GroupConfig, groupDir string, backend substrate.Backend,
 ) ([]core.Mount, error) {
 	folder := string(req.Folder)
 	elevated := req.Elevated
@@ -71,8 +74,12 @@ func buildMounts(
 	for _, product := range inventory.Packages {
 		m = append(m, core.Mount{Host: product.Dir, Container: "/opt/arizuko/packages/" + product.Name, RO: true})
 	}
-	destinations := map[string]string{"skills": core.ContainerHome + "/.claude/skills/",
-		"hooks": core.ContainerHome + "/.claude/hooks/", "bin": "/usr/local/bin/"}
+	claudeDir, codexDir := core.ContainerHome+"/.claude", core.ContainerHome+"/.codex"
+	if backend == substrate.GVisor {
+		claudeDir, codexDir = gvisorClaudeDir, gvisorCodexDir
+	}
+	destinations := map[string]string{"skills": claudeDir + "/skills/",
+		"hooks": claudeDir + "/hooks/", "bin": "/usr/local/bin/"}
 	for _, asset := range inventory.Assets {
 		kind, name, _ := strings.Cut(asset.Path, "/")
 		if _, err := os.Stat(filepath.Join(groupDir, ".claude", "skills", name, ".disabled")); kind == "skills" && err == nil {
@@ -125,7 +132,7 @@ func buildMounts(
 		m = append(m, core.Mount{Host: source, Container: "/etc/codex/" + file.name, RO: true})
 	}
 	m = append(m, core.Mount{Host: manualFile,
-		Container: core.ContainerHome + "/.claude/CLAUDE.md", RO: true})
+		Container: claudeDir + "/CLAUDE.md", RO: true})
 
 	// Every guest gets the world's shared dir at /var/lib/share (writable):
 	// a per-world scratch/handoff space all its groups see. Elevated turns
@@ -169,12 +176,21 @@ func buildMounts(
 	// codex wrote its rollout to a guest-local path and every resume
 	// afterwards found nothing.
 	groupCodex := filepath.Join(groupDir, ".codex")
-	mkSlot(groupCodex)
-	m = append(m, core.Mount{Host: groupCodex, Container: core.ContainerHome + "/.codex"})
-	if cfg.HostCodexDir != "" && cfg.ModelGatewayURL == "" {
-		container.SeedCodexMountTargets(groupCodex)
-		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir)...)
+	if backend == substrate.GVisor {
+		m, err = appendGVisorHarnessMounts(cfg.GroupsDir, groupDir, m)
+		if err != nil {
+			return nil, err
+		}
 	} else {
+		mkSlot(groupCodex)
+		m = append(m, core.Mount{Host: groupCodex, Container: codexDir})
+	}
+	if cfg.HostCodexDir != "" && cfg.ModelGatewayURL == "" {
+		if backend != substrate.GVisor {
+			container.SeedCodexMountTargets(groupCodex)
+		}
+		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir, codexDir)...)
+	} else if backend != substrate.GVisor {
 		container.RemoveCodexMountTargets(groupCodex)
 	}
 
@@ -224,12 +240,16 @@ func buildMounts(
 	}
 
 	if req.WebPublish {
+		webHome := core.ContainerHome
+		if backend == substrate.GVisor {
+			webHome = "/var/lib"
+		}
 		// ~/public_html: served at /pub/<folder>/ (no auth).
 		pubGroupHost := filepath.Join(cfg.WebDir, "pub", folder)
 		mkSlot(pubGroupHost)
 		m = append(m, core.Mount{
 			Host:      pubGroupHost,
-			Container: filepath.Join(core.ContainerHome, "public_html"),
+			Container: filepath.Join(webHome, "public_html"),
 		})
 
 		// ~/private_html: served at /priv/<folder>/ (OAuth/JWT).
@@ -237,7 +257,7 @@ func buildMounts(
 		mkSlot(privGroupHost)
 		m = append(m, core.Mount{
 			Host:      privGroupHost,
-			Container: filepath.Join(core.ContainerHome, "private_html"),
+			Container: filepath.Join(webHome, "private_html"),
 		})
 	}
 
@@ -319,7 +339,7 @@ const codexLoginFile = "auth.json"
 // that is absent is skipped (codex reads what exists); one that cannot be staged
 // is named in the log and left out, because a mount the uid cannot read reads as
 // "not logged in".
-func stageCodexCreds(hostCodexDir, ipcDir string) []core.Mount {
+func stageCodexCreds(hostCodexDir, ipcDir, codexDir string) []core.Mount {
 	uid, _ := container.RunUID()
 	var out []core.Mount
 	for _, name := range container.CodexCredMounts {
@@ -358,7 +378,7 @@ func stageCodexCreds(hostCodexDir, ipcDir string) []core.Mount {
 		}
 		out = append(out, core.Mount{
 			Host:      dst,
-			Container: core.ContainerHome + "/.codex/" + name,
+			Container: filepath.Join(codexDir, name),
 			RO:        !writable,
 		})
 	}

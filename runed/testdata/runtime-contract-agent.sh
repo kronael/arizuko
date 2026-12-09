@@ -84,9 +84,10 @@ if mode == "scratch":
     sys.exit(0)
 
 assert mode in ("allowed", "wildcard"), mode
-assert home.joinpath("nested", "file").read_text() == "nested file"
-assert home.joinpath("nested", "dir", "marker").read_text() == "nested directory"
-for path in (home / "nested/file", home / "nested/dir/marker"):
+nested = Path(os.environ["CONTRACT_NESTED"])
+assert nested.joinpath("file").read_text() == "nested file"
+assert nested.joinpath("dir", "marker").read_text() == "nested directory"
+for path in (nested / "file", nested / "dir/marker"):
     try:
         path.open("ab").close()
     except OSError as err:
@@ -94,7 +95,7 @@ for path in (home / "nested/file", home / "nested/dir/marker"):
     else:
         raise AssertionError(f"writable read-only bind: {path}")
 home.joinpath("persistent").write_text("guest write")
-auth = home.joinpath(".codex", "auth.json")
+auth = Path(os.environ["CODEX_HOME"]) / "auth.json"
 assert auth.stat().st_mode & 0o777 == 0o600
 assert auth.read_text() == "contract credential"
 auth.write_text("updated credential")

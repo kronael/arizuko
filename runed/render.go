@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/safefs"
+	"github.com/kronael/arizuko/substrate"
 )
 
 // payload is the agent's stdin frame — ant/src/index.ts ContainerInput. The
@@ -48,12 +49,16 @@ func renderTurn(
 	}
 
 	queryTimeout := queryTimeoutMs(ttl)
-	mounts, err := buildMounts(cfg, folders, req, gc, groupDir)
+	backend, err := substrate.ParseSelection(os.LookupEnv(substrate.SelectionEnv))
+	if err != nil {
+		return Turn{}, err
+	}
+	mounts, err := buildMounts(cfg, folders, req, gc, groupDir, backend)
 	if err != nil {
 		return Turn{}, err
 	}
 	container.WriteGatewayCaps(groupDir, cfg)
-	if err := seedSettings(filepath.Join(groupDir, ".claude"), cfg, req, queryTimeout); err != nil {
+	if err := seedSettings(filepath.Join(groupDir, ".claude"), cfg, req, queryTimeout, backend); err != nil {
 		return Turn{}, err
 	}
 
@@ -72,11 +77,16 @@ func renderTurn(
 	p.Secrets = spawnSecrets(cfg, req.Secrets)
 	stdin, _ := json.Marshal(p)
 
+	env := turnEnv(cfg, req, queryTimeout)
+	if backend == substrate.GVisor {
+		env["CLAUDE_CONFIG_DIR"] = gvisorClaudeDir
+		env["CODEX_HOME"] = gvisorCodexDir
+	}
 	return Turn{
 		Handle: handle,
 		Folder: folder,
 		Mounts: mounts,
-		Env:    turnEnv(cfg, req, queryTimeout),
+		Env:    env,
 		Stdin:  stdin,
 		Egress: req.EgressAllowlist,
 	}, nil

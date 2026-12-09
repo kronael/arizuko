@@ -21,6 +21,18 @@ const solveHook = "solve_nudge.py"
 // merged settings.json by its absolute guest path. Installs the real ant/ the
 // way routd does at start.
 func TestCorePackageShipsItsHooks(t *testing.T) {
+	t.Run("qemu", func(t *testing.T) {
+		t.Setenv("RUNED_SUBSTRATE", "qemu")
+		checkCorePackageHooks(t, core.ContainerHome+"/.claude")
+	})
+	t.Run("gvisor", func(t *testing.T) {
+		t.Setenv("RUNED_SUBSTRATE", "gvisor")
+		checkCorePackageHooks(t, gvisorClaudeDir)
+	})
+}
+
+func checkCorePackageHooks(t *testing.T, claudeDir string) {
+	t.Helper()
 	cfg, folders := renderWiring(t)
 	if _, _, err := container.InstallPackage(cfg.ProjectRoot, "../ant", false); err != nil {
 		t.Fatal(err)
@@ -31,7 +43,7 @@ func TestCorePackageShipsItsHooks(t *testing.T) {
 	}
 	var commands []string
 	for _, name := range []string{solveHook, contextHook} {
-		guest := core.ContainerHome + "/.claude/hooks/" + name
+		guest := claudeDir + "/hooks/" + name
 		mount := findMount(turn.Mounts, guest)
 		if mount == nil || !mount.RO {
 			t.Fatalf("core hook not mounted read-only at %s", guest)

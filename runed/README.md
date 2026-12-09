@@ -398,6 +398,15 @@ Core, system packages and exact-folder packages form an ordered skill overlay.
 The later provider of a skill wins. A `.disabled` marker suppresses that skill's
 mount. Custom skills and the group runbook stay writable.
 
+The table gives QEMU's paths. gVisor keeps the writable group home at
+`/home/node` and places independent harness mounts under
+`/run/arizuko/.claude` and `/run/arizuko/.codex`. Claude projects and Codex
+rollouts there use the same persistent group directories. Pi reads the
+staged login at `$CODEX_HOME/auth.json` only when the file is a mount of its
+own. The writable web slots are `/var/lib/public_html` and
+`/var/lib/private_html` under gVisor. A nested bind is rejected before
+Docker create because the parent could expose a symlink from a prior turn.
+
 The renderer combines package manuals once and preserves native imports.
 It adds selected Claude hooks to the native settings while retaining platform
 auth, MCP and sandbox settings. Codex loads selected hooks from its system

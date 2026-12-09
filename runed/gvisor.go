@@ -146,6 +146,9 @@ func (g *gvisorRuntime) launchGVisor(ctx context.Context, run *gvisorRun, turn T
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if err := validateGVisorTargets(turn.Mounts); err != nil {
+		return err
+	}
 	if _, err := g.loadRecord(turn.Handle); !os.IsNotExist(err) {
 		return fmt.Errorf("unreaped or unreadable turn record %q: %v", turn.Handle, err)
 	}

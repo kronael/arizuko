@@ -380,13 +380,13 @@ interface LoginRun { cwd: string; file: string; frames: Frame[]; logs: string[];
 // line: 'file' = the file is itself a mount (rw), 'ro' = the same, read-only,
 // 'dir' = only the enclosing ~/.codex directory is mounted. `pi` is the fake pi's
 // shell body after it has looked at its agent dir.
-async function runWithLogin(login: unknown, opts: { mount: 'file' | 'ro' | 'dir'; pi: string; env?: Record<string, string>; failWrite?: boolean }): Promise<LoginRun> {
+async function runWithLogin(login: unknown, opts: { mount: 'file' | 'ro' | 'dir'; pi: string; env?: Record<string, string>; failWrite?: boolean; alternateHome?: boolean }): Promise<LoginRun> {
   const fs = (await import('fs')).default;
   const os = await import('os');
   const path = await import('path');
   const { piHarness } = await import('./pi.js');
   const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pi-login-')));
-  const file = path.join(cwd, '.codex', 'auth.json');
+  const file = path.join(cwd, opts.alternateHome ? 'turn-codex' : '.codex', 'auth.json');
   fs.mkdirSync(path.dirname(file));
   const before = typeof login === 'string' ? login : JSON.stringify(login, null, 2) + '\n';
   fs.writeFileSync(file, before);
@@ -412,7 +412,8 @@ printf '%s\\n' '{"type":"message_end","message":{"role":"assistant","content":[{
   const frames: Frame[] = [];
   try {
     for await (const frame of piHarness.run({ cwd, prompt: 'hi', turnID: 't', deadline: Date.now() + 10000,
-      env: { PATH: `${cwd}:/usr/bin:/bin`, CAPTURE: path.join(cwd, 'capture'), ...opts.env } })) frames.push(frame);
+      env: { PATH: `${cwd}:/usr/bin:/bin`, CAPTURE: path.join(cwd, 'capture'),
+        ...(opts.alternateHome ? { CODEX_HOME: path.dirname(file) } : {}), ...opts.env } })) frames.push(frame);
   } finally {
     for (const spy of spies) spy.mockRestore();
   }
@@ -467,6 +468,15 @@ test('an API-key login is never rewritten', async () => {
 test('a login that is not its own mount point is refused', async () => {
   // Only the enclosing ~/.codex directory is mounted: the file is the agent's to write.
   await expect(runWithLogin(OAUTH_LOGIN, { mount: 'dir', pi: REFRESH_SH, env: refreshEnv() })).rejects.toThrow('mount point');
+});
+
+test('a relocated Codex login still requires a file mount and receives refreshes', async () => {
+  const fs = (await import('fs')).default;
+  const options = { alternateHome: true, pi: REFRESH_SH, env: refreshEnv() };
+  await expect(runWithLogin(OAUTH_LOGIN, { ...options, mount: 'dir' })).rejects.toThrow('mount point');
+  const r = await runWithLogin(OAUTH_LOGIN, { ...options, mount: 'file' });
+  expect(r.agentAuthBefore).toBe(true);
+  expect(JSON.parse(fs.readFileSync(r.file, 'utf8')).tokens.refresh_token).toBe(NEW.refresh);
 });
 
 test('a failed save is logged without token text and does not change the result', async () => {

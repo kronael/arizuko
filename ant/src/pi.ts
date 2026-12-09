@@ -13,6 +13,7 @@ import {
   Turn,
 } from './backend.js';
 import { modelGateway } from './gateway.js';
+import { claudeConfigDir, codexHomeDir } from './harness-paths.js';
 import { scanSkills } from './skills-scan.js';
 import type { ModelUsage } from './mcp.js';
 import type { McpServerConfig } from './mcp-servers.js';
@@ -294,11 +295,11 @@ export const PI_SETTINGS = { retry: {
 } };
 
 async function* runPi(turn: Turn): AsyncGenerator<Frame> {
-  const scan = scanSkills(`${turn.cwd}/.claude/skills`);
+  const scan = scanSkills(path.join(claudeConfigDir(turn.cwd, turn.env), 'skills'));
   for (const x of scan.excluded) log(`skill excluded by load-time guard: ${x}`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ant-pi-'));
   const promptFile = path.join(dir, 'prompt.md');
-  const loginFile = path.join(turn.cwd, '.codex', 'auth.json');
+  const loginFile = path.join(codexHomeDir(turn.cwd, turn.env), 'auth.json');
   let login: { source: string; written: Record<string, unknown> } | undefined;
   try {
     const models = readMountedFile('/mnt/pi/models.json');

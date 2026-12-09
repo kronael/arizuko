@@ -8,6 +8,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { submitTurn, submitStatus, type ModelUsage, type TurnAck } from './mcp.js';
 import { injectMcpEnv } from './mcp-servers.js';
+import { claudeConfigDir } from './harness-paths.js';
 import { Harness, HarnessConfigError, HarnessProfile, Turn, addUsage, parseHarness, selectHarness } from './backend.js';
 import { DEADLINE_TEXT, STEER_SPOOL, appendLines, nudgeProgress } from './spool.js';
 export { DEADLINE_TEXT } from './spool.js';
@@ -72,7 +73,7 @@ export function buildSystemPrompt(
 // one declaration (BUGS L130).
 function readHomeManual(): string | null {
   try {
-    return fs.readFileSync(`${HOME}/.claude/CLAUDE.md`, 'utf-8').trim() || null;
+    return fs.readFileSync(`${claudeConfigDir(HOME, process.env)}/CLAUDE.md`, 'utf-8').trim() || null;
   } catch {
     return null;
   }

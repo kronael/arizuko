@@ -34,16 +34,10 @@ func (g *gvisorRuntime) stageMounts(ctx context.Context, t Turn) ([]mount.Mount,
 	items := append(slices.Clone(t.Mounts), tmp)
 	slices.SortFunc(items, func(a, b core.Mount) int { return strings.Compare(a.Container, b.Container) })
 	var mounts []mount.Mount
-	var prior string
 	for i, item := range items {
 		if item.Container == ipcMount {
 			continue
 		}
-		if item.Container == prior || !filepath.IsAbs(item.Container) || filepath.Clean(item.Container) != item.Container ||
-			item.Container == "/" || strings.HasPrefix(item.Container, ipcMount+"/") {
-			return nil, fmt.Errorf("invalid or duplicate turn mount target %q", item.Container)
-		}
-		prior = item.Container
 		name := strconv.Itoa(i)
 		if err := g.stageSlot(root, name, item, userns); err != nil {
 			return nil, fmt.Errorf("stage %s: %w", item.Container, err)

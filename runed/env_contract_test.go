@@ -34,10 +34,11 @@ import (
 // fallback in ant, which is what makes the absence safe — a key arizuko owns
 // has no sane default, and that is exactly why it must be emitted.
 var notArizukos = map[string]string{
-	"HOME":         "docker and the image; the substrate also emits it when the uid is not 1000",
-	"PATH":         "the image",
-	"NODE_OPTIONS": "the substrate when egress is on; node's own variable otherwise",
-	"CODEX_HOME":   "codex; ant falls back to <home>/.codex (codex.ts codexHomeDir)",
+	"HOME":              "docker and the image; the substrate also emits it when the uid is not 1000",
+	"PATH":              "the image",
+	"NODE_OPTIONS":      "the substrate when egress is on; node's own variable otherwise",
+	"CODEX_HOME":        "codex; ant falls back to <home>/.codex",
+	"CLAUDE_CONFIG_DIR": "Claude Code; ant falls back to <home>/.claude",
 }
 
 // antEnvReads returns every environment key ant takes from the container env.

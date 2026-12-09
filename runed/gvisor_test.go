@@ -520,7 +520,10 @@ func TestGVisorFailedReapRetainsCapacity(t *testing.T) {
 	})
 	g.cfg.MaxAgents = 1
 	g.folders = resolverFor(g.cfg)
-	g.Run(t.Context(), Turn{Handle: "first-turn", Mounts: []core.Mount{{Container: "/"}}})
+	if err := os.Mkdir(g.stageDir("first-turn"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	g.Run(t.Context(), Turn{Handle: "first-turn"})
 	if result := g.Run(t.Context(), Turn{Handle: "second-turn"}); !strings.Contains(result.Error, "capacity") {
 		t.Fatalf("an incomplete reap did not hold the launch slot: %+v", result)
 	}
@@ -554,6 +557,36 @@ func TestGVisorRejectsSymlinkInExtraRoot(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(stage, "0")); !os.IsNotExist(err) {
 		t.Fatalf("unsafe source survived the pin check: %v", err)
+	}
+}
+
+func TestGVisorRefusesNestedDestinationsBeforeStaging(t *testing.T) {
+	for _, tc := range []struct {
+		child, parent string
+		ro            bool
+	}{
+		{"/home/node/.codex/auth.json", "/home/node", false},
+		{"/mnt/data/child", "/mnt/data", true}, // A read-only view can alias a writable source.
+		{"/tmp/child", "/mnt/data", false},
+		{"/run", "/mnt/data", true},
+	} {
+		t.Run(tc.child, func(t *testing.T) {
+			turn := Turn{Handle: "no-stage", Mounts: []core.Mount{
+				{Container: tc.child, RO: true}, {Container: tc.parent, RO: tc.ro},
+			}}
+			g := &gvisorRuntime{records: t.TempDir(), slots: t.TempDir()}
+			run := &gvisorRun{record: gvisorRecord{Handle: turn.Handle}}
+			if err := g.launchGVisor(t.Context(), run, turn, io.Discard); err == nil ||
+				!strings.Contains(err.Error(), "gVisor mount destination") || !strings.Contains(err.Error(), tc.child) {
+				t.Fatalf("nested mount refusal: %v", err)
+			}
+			if run.persisted {
+				t.Fatal("invalid layout reached staging")
+			}
+		})
+	}
+	if err := validateGVisorTargets([]core.Mount{{Container: "/mnt/data"}, {Container: "/mnt/database"}}); err != nil {
+		t.Fatalf("sibling paths overlap: %v", err)
 	}
 }
 

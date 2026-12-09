@@ -175,7 +175,8 @@ Default-deny. A host that returns **403 on EVERY path** is your egress allowlist
 
 # Publishing a web page
 
-Verify before you announce: `curl -sI` the URL — `/pub/*` MUST return 200, `/priv/*` MUST return 401 from your container (the gate is engaged); 404 means the file is not where you think — do NOT announce. `~/public_html` unwritable or missing is a missing `web:publish` grant, never a broken mount — ask for the grant, not a `chown`. Recipes and the exact ask: `/web`.
+On gVisor (`/proc/gvisor/kernel_is_gvisor` exists), use `/var/lib/public_html` and `/var/lib/private_html` in all publishing recipes.
+Verify before you announce: `curl -sI` the URL — `/pub/*` MUST return 200, `/priv/*` MUST return 401 from your container (the gate is engaged); 404 means the file is not where you think — do NOT announce. A missing or unwritable web slot means you need the `web:publish` grant, not a `chown`. Recipes and the exact ask: `/web`.
 
 # Storage — persistent vs transient
 

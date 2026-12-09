@@ -200,7 +200,7 @@ RUN npm install @anthropic-ai/claude-agent-sdk@latest
 COPY ant/ ./
 COPY retry/ /retry/
 RUN npm run build
-RUN mkdir -p /mnt /run/ipc /var/lib/share /var/lib/www /var/lib/groups /opt/arizuko
+RUN mkdir -p /mnt /run/ipc /run/arizuko/.claude /run/arizuko/.codex /var/lib/share /var/lib/www /var/lib/groups /opt/arizuko
 
 COPY --from=launcher /turn-init /usr/local/libexec/turn-init
 RUN ln -s /app/src/index.ts /usr/local/bin/ant
@@ -209,7 +209,7 @@ RUN ln -s /app/src/index.ts /usr/local/bin/ant
 # /home/node is 755 (was 777). FHS mount points node-owned for runtime writes
 # (IPC dir gets the socket file at runtime; the per-group bind-mount fills the
 # others — owning the empty mount points is fine).
-RUN chown -R node:node /home/node /run/ipc /mnt \
+RUN chown -R node:node /home/node /run/ipc /run/arizuko /mnt \
     && chmod 755 /home/node \
     && chmod -R u=rwX,go=rX /usr/local/cargo /usr/local/rustup
 

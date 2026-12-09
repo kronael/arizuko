@@ -82,6 +82,51 @@ func mountLines(mounts []core.Mount) []string {
 	return out
 }
 
+func TestRenderGVisorUsesFreshHarnessMountParents(t *testing.T) {
+	t.Setenv("RUNED_SUBSTRATE", "gvisor")
+	root := t.TempDir()
+	cfg := goldenCfg(t, root)
+	group := filepath.Join(cfg.GroupsDir, "atlas/support")
+	write(t, filepath.Join(group, ".claude/skills/local/SKILL.md"), "local\n")
+	turn, err := renderTurn(cfg, resolverFor(cfg), runedv1.RunRequest{
+		Folder: "atlas/support", Packages: []string{"core"}, WebPublish: true,
+	}, "gvisor-layout", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateGVisorTargets(turn.Mounts); err != nil {
+		t.Fatal(err)
+	}
+	claude, codex := turn.Env["CLAUDE_CONFIG_DIR"], turn.Env["CODEX_HOME"]
+	if claude != "/run/arizuko/.claude" || codex != "/run/arizuko/.codex" {
+		t.Fatalf("harness config roots = %q and %q", claude, codex)
+	}
+	targets := make(map[string]core.Mount)
+	for _, mount := range turn.Mounts {
+		targets[mount.Container] = mount
+	}
+	for _, want := range []core.Mount{
+		{Host: group, Container: "/home/node"},
+		{Host: filepath.Join(group, ".claude/projects"), Container: claude + "/projects"},
+		{Host: filepath.Join(group, ".claude/skills/local"), Container: claude + "/skills/local"},
+		{Host: filepath.Join(group, ".codex/sessions"), Container: codex + "/sessions"},
+		{Host: filepath.Join(cfg.WebDir, "pub/atlas/support"), Container: "/var/lib/public_html"},
+		{Host: filepath.Join(cfg.WebDir, "priv/atlas/support"), Container: "/var/lib/private_html"},
+	} {
+		if got := targets[want.Container]; got != want {
+			t.Errorf("mount %s = %+v, want %+v", want.Container, got, want)
+		}
+	}
+	for _, target := range []string{claude + "/CLAUDE.md", claude + "/skills/base", claude + "/settings.json"} {
+		if m := targets[target]; m.Host == "" || !m.RO {
+			t.Errorf("%s is not a read-only mount: %+v", target, m)
+		}
+	}
+	if auth := targets[codex+"/auth.json"]; auth.RO || !strings.HasSuffix(auth.Host, "/codex-cred-auth.json") {
+		t.Errorf("auth.json is not the independent writable file mount: %+v", auth)
+	}
+}
+
 // TestRenderTurnGolden is the behaviour-preservation gate: one representative
 // wire request, and every byte the guest would receive named as a literal — the
 // mount table in order, the process environment, the stdin frame and the egress

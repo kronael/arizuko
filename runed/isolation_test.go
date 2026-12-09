@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/substrate"
 )
 
 // isoTree is a groups dir with the tenant home a, another tenant b, and the
@@ -103,7 +104,7 @@ func TestSeedSettingsRefusesALinkedSettingsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &core.Config{GroupsDir: groups, HostAppDir: t.TempDir()}
-	if err := seedSettings(claude, cfg, runedv1.RunRequest{Folder: "a"}, 0); err == nil {
+	if err := seedSettings(claude, cfg, runedv1.RunRequest{Folder: "a"}, 0, substrate.KVM); err == nil {
 		t.Error("seedSettings accepted a linked settings.json")
 	}
 	if data, _ := os.ReadFile(target); string(data) != "keep" {

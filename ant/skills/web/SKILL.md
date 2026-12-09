@@ -12,6 +12,10 @@ user-invocable: true
 
 # Web
 
+On gVisor (`/proc/gvisor/kernel_is_gvisor` exists), substitute
+`/var/lib/public_html` and `/var/lib/private_html` for the home-relative
+paths in this skill.
+
 Deploy by writing files to `~/public_html/<app>/`. Any directory with
 `index.html` is served by vite MPA. The bind mount projects each path
 into the unified `<data>/web/pub/<your-folder>/` tree.

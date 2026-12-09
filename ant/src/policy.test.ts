@@ -3,7 +3,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { bindings, matches, runRow, runRows } from './policy.js';
-import { codexHomeDir, codexHooksConfig, codexRows, verdictToCodexJson, writeCodexHooks } from './codex.js';
+import { codexHooksConfig, codexRows, verdictToCodexJson, writeCodexHooks } from './codex.js';
+import { codexHomeDir } from './harness-paths.js';
 import { STEER_SPOOL, appendLines, drainLines } from './spool.js';
 
 const ctx = { home: '/home/node', turnID: 'turn-1' };

@@ -308,7 +308,8 @@ from pathlib import Path
 assert os.getuid() == os.geteuid() == os.getgid() == os.getegid() == 1000
 assert sys.stdin.buffer.read() == b"runed-preflight\n"
 home = Path("/home/node")
-ro = home / "readonly"
+inputs = Path("/run/arizuko-probe")
+ro = inputs / "readonly"
 assert ro.read_text() == "readonly"
 try:
     ro.open("ab").close()
@@ -316,10 +317,13 @@ except OSError as err:
     assert err.errno == errno.EROFS, err
 else:
     raise AssertionError("read-only bind allowed writes")
-auth = home / "auth.json"
+codex = Path(os.environ["CODEX_HOME"])
+auth = codex / "auth.json"
 assert auth.stat().st_mode & 0o777 == 0o600
 assert auth.read_text() == "probe credential"
 auth.write_text("updated")
+for dir in (codex, Path(os.environ["CLAUDE_CONFIG_DIR"])):
+    (dir / "preflight").touch(exist_ok=False)
 created = home / "created"
 with created.open("x") as f:
     f.write("runed-preflight\n")
@@ -377,8 +381,6 @@ func (g *gvisorRuntime) probeStartup(ctx context.Context) (err error) {
 		{auth, "probe credential", 0o600},
 		{readonly, "readonly", 0o666},
 		{agent, gvisorProbeAgent, 0o755},
-		{filepath.Join(home, "auth.json"), "", 0o600},
-		{filepath.Join(home, "readonly"), "", 0o600},
 	} {
 		if err := os.WriteFile(f.path, []byte(f.body), f.mode); err != nil {
 			return err
@@ -404,12 +406,14 @@ func (g *gvisorRuntime) probeStartup(ctx context.Context) (err error) {
 	}
 	turn := Turn{
 		Handle: handle, Stdin: []byte(gvisorProbeMessage),
-		Env: map[string]string{"ARIZUKO_AGENT": "arizuko-startup-probe"},
+		Env: map[string]string{
+			"ARIZUKO_AGENT": "arizuko-startup-probe", "CODEX_HOME": gvisorCodexDir, "CLAUDE_CONFIG_DIR": gvisorClaudeDir,
+		},
 		Mounts: []core.Mount{
 			{Host: dir, Container: ipcMount},
 			{Host: home, Container: "/home/node"},
-			{Host: auth, Container: "/home/node/auth.json"},
-			{Host: readonly, Container: "/home/node/readonly", RO: true},
+			{Host: auth, Container: gvisorCodexDir + "/auth.json"},
+			{Host: readonly, Container: "/run/arizuko-probe/readonly", RO: true},
 			{Host: agent, Container: "/usr/local/bin/arizuko-startup-probe", RO: true},
 		},
 	}
@@ -444,7 +448,7 @@ func (g *gvisorRuntime) probeStartup(ctx context.Context) (err error) {
 }
 
 func removeProbeFiles(dir string) {
-	for _, path := range []string{"home/created", "home/auth.json", "home/readonly", "home", "auth.json", "readonly", "probe", ""} {
+	for _, path := range []string{"home/created", "home", "auth.json", "readonly", "probe", ""} {
 		path = filepath.Join(dir, path)
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			slog.Warn("inert gVisor probe input retained", "path", path, "err", err)
