@@ -291,8 +291,8 @@ check-skills:
 	  echo "$$leftovers" >&2; exit 1; fi
 
 images: check-skills
-	$(DOCKER) image prune -f
-	# Bound the BUILD cache, which `image prune` does not touch. A full rebuild
+	# Retain image IDs that an idle gVisor runtime can still launch.
+	# Bound the BUILD cache. A full rebuild
 	# leaves 15-22GB of BuildKit cache that nothing ever collects, so the third
 	# rebuild on a busy host dies at 99% disk — twice on 2026-08-18, twice more
 	# on 2026-08-20. --keep-storage caps it WITHOUT going cold: an unbounded
