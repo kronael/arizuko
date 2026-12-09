@@ -13,6 +13,16 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- `make image` builds every image; it is the target a standard deploy runs. It
+  exports the QEMU rootfs only when `DATA_DIR` is set, so a gVisor host skips it.
+- Arizuko speaks the newest ExtendDB and pins no store image. An empty Merge
+  now creates its item on DynamoDB semantics (ExtendDB 0.1.15 and later).
+- routd resolves `host.docker.internal`, so voice transcription reaches whisper.
+- Images set the modes of the files they copy, so a checkout made under umask
+  027 builds images that their runtime users can read.
+- runed's gVisor scratch UID is the constant 59999; `RUNED_GVISOR_SCRATCH_UID`
+  is gone. Reserve UID and GID 59999 on a gVisor host.
+
 ## [v0.75.44] — 2026-12-07
 
 > arizuko v0.75.44 — reply limits count words
