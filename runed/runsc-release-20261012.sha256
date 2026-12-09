@@ -1,1 +1,7 @@
-# The qualified runsc build and its sidecars have no approved checksums here.
+# Official gVisor release-20261012.0, linux/amd64
+56996c546dbafd5716e1d09e307a131d97eb3b6483c22a1178631751f3e0392f  runsc
+32a7f7c9c31cb50b82ea239017fe4c11cdb8099f20aa633531764545d284034e  gvisor-bin/checkpointgofer
+46d5c028723ac5fbe40b863f95100f15a00d2aa0cd39c69d892500a988c930bd  gvisor-bin/gvisor-sentry-prewarmer
+1755e10a4c9d1db4973c0155497348db3737543b4c2e6a9f663a271ee71433d5  gvisor-bin/gvisor_sentry
+03af90d07ea466c10ecc3e3ba839b2a59540959dd3286aea3886917cba850c11  gvisor-bin/runsc-fd-parking
+e333c5f8dd8a0b0b9c586ed0e505b3278866aad6d4b28872590d918cb2ce4d93  gvisor-bin/runsc-metric-server
