@@ -8,6 +8,9 @@ COPY go.mod go.sum ./
 COPY third_party ./third_party
 RUN go mod download
 COPY . .
+# COPY keeps the context's file modes, and a checkout made under umask 027
+# leaves files the runtime user (1000) cannot read (BUGS L1034).
+RUN chmod -R a+rX /src
 RUN --mount=type=cache,target=/root/.cache/go-build \
     make -j$(nproc) docker-build OUT=/
 

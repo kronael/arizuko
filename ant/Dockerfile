@@ -199,6 +199,9 @@ RUN npm install && ln -s /app/node_modules/.bin/pi /usr/local/bin/pi
 RUN npm install @anthropic-ai/claude-agent-sdk@latest
 COPY ant/ ./
 COPY retry/ /retry/
+# COPY keeps the context's file modes, and a checkout made under umask 027
+# leaves files the node user cannot read (BUGS L1034).
+RUN find /app /retry -path /app/node_modules -prune -o -exec chmod a+rX {} +
 RUN npm run build
 RUN mkdir -p /mnt /run/ipc /run/arizuko/.claude /run/arizuko/.codex /var/lib/share /var/lib/www /var/lib/groups /opt/arizuko
 
