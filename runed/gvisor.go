@@ -266,16 +266,16 @@ func (g *gvisorRuntime) dockerConfig(t Turn, mounts []mount.Mount) (*docker.Conf
 	}
 	pids := int64(512)
 	return &docker.Config{
-		Image: g.imageID, Entrypoint: []string{launcher}, Env: encoded,
-		User: "1000:1000", WorkingDir: "/", AttachStdin: true, AttachStdout: true, AttachStderr: true,
-		OpenStdin: true, Labels: map[string]string{instanceLabel: g.instance, runLabel: t.Handle},
-	}, &docker.HostConfig{
-		Runtime: gvisorRuntimeName, NetworkMode: "none", Init: new(false), ShmSize: 128 << 20,
-		CapDrop: []string{"ALL"}, SecurityOpt: []string{"no-new-privileges"},
-		LogConfig: docker.LogConfig{Type: "none"},
-		Mounts:    mounts, Tmpfs: map[string]string{ipcMount: "rw,noexec,nodev,nosuid,size=16m,mode=0700,uid=1000,gid=1000"},
-		Resources: docker.Resources{Memory: g.memory, MemorySwap: g.memory, NanoCPUs: g.cpus, PidsLimit: &pids},
-	}
+			Image: g.imageID, Entrypoint: []string{launcher}, Env: encoded,
+			User: "1000:1000", WorkingDir: "/", AttachStdin: true, AttachStdout: true, AttachStderr: true,
+			OpenStdin: true, Labels: map[string]string{instanceLabel: g.instance, runLabel: t.Handle},
+		}, &docker.HostConfig{
+			Runtime: gvisorRuntimeName, NetworkMode: "none", Init: new(false), ShmSize: 128 << 20,
+			CapDrop: []string{"ALL"}, SecurityOpt: []string{"no-new-privileges"},
+			LogConfig: docker.LogConfig{Type: "none"},
+			Mounts:    mounts, Tmpfs: map[string]string{ipcMount: "rw,noexec,nodev,nosuid,size=16m,mode=0700,uid=1000,gid=1000"},
+			Resources: docker.Resources{Memory: g.memory, MemorySwap: g.memory, NanoCPUs: g.cpus, PidsLimit: &pids},
+		}
 }
 
 // The SDK does not interrupt an upgrade response read after the dial.
