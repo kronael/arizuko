@@ -801,3 +801,14 @@ type stuckVMNetwork struct{ fakeNet }
 func (stuckVMNetwork) networkGone(*vmRecord) error {
 	return errors.New("unverified tap")
 }
+
+func TestRecordAcceptsConfiguredVsockPorts(t *testing.T) {
+	rec, _ := fullRecord(t)
+	rec.CtlPort, rec.McpPort = 1000, 1001
+	if err := rec.save(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadVMRecord(rec.TurnDir); err != nil {
+		t.Fatalf("rejected the configured vsock port pair: %v", err)
+	}
+}

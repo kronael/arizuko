@@ -137,7 +137,7 @@ func loadVMRecord(turnDir string) (*vmRecord, error) {
 		return nil, fmt.Errorf("vm record %s: %w", turnDir, err)
 	}
 	if r.Handle != filepath.Base(turnDir) || r.CID < vsockCIDMin ||
-		r.CtlPort < 1024 || r.McpPort < 1024 || r.CtlPort == r.McpPort {
+		r.CtlPort == r.McpPort {
 		return nil, fmt.Errorf("vm record %s has invalid turn identity", turnDir)
 	}
 	for _, target := range r.reapTargets() {
