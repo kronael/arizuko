@@ -292,9 +292,8 @@ func checkMounts(mounts []turnwire.Mount) error {
 			if len(fields) < 6 || fields[0] != id || fields[4] != path {
 				continue
 			}
-			flags := "," + fields[5] + ","
-			if m.ReadOnly && (!strings.Contains(flags, ",ro,") || !strings.Contains(flags, ",nodev,") || !strings.Contains(flags, ",nosuid,")) {
-				return fmt.Errorf("mount %s lacks ro,nodev,nosuid", m.Path)
+			if err := checkMountFlags(m, fields[5]); err != nil {
+				return err
 			}
 			found = true
 			break
@@ -302,6 +301,17 @@ func checkMounts(mounts []turnwire.Mount) error {
 		if !found {
 			return fmt.Errorf("no installed mount at %s", m.Path)
 		}
+	}
+	return nil
+}
+
+func checkMountFlags(m turnwire.Mount, options string) error {
+	flags := "," + options + ","
+	if m.ReadOnly && (!strings.Contains(flags, ",ro,") || !strings.Contains(flags, ",nodev,") || !strings.Contains(flags, ",nosuid,")) {
+		return fmt.Errorf("mount %s lacks ro,nodev,nosuid", m.Path)
+	}
+	if !m.ReadOnly && !strings.Contains(flags, ",rw,") {
+		return fmt.Errorf("mount %s is not writable", m.Path)
 	}
 	return nil
 }

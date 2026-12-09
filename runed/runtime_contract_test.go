@@ -194,6 +194,14 @@ func (f contractFixture) turn(t *testing.T, mode string) contractTurn {
 			t.Fatal(err)
 		}
 	}
+	auth := filepath.Join(source, "auth.json")
+	writeContractFile(t, auth, []byte("contract credential"), 0o600)
+	if err := os.Chown(auth, uid, uid); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(home, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	socket := groupfolder.IpcSocket(ipcDir)
 	if mode != "allowed" && mode != "wildcard" {
 		stop, err := ipc.ServeMCP(socket, ipc.RoutdFns{}, ipc.StoreFns{}, contractFolder, false, uid, "folder:"+contractFolder)
@@ -215,6 +223,7 @@ func (f contractFixture) turn(t *testing.T, mode string) contractTurn {
 			{Host: filepath.Join(source, "dir"), Container: "/home/node/nested/dir", RO: true},
 			{Host: f.agent, Container: "/usr/local/bin/runtime-contract-agent", RO: true},
 			{Host: ipcDir, Container: ipcMount},
+			{Host: auth, Container: "/home/node/.codex/auth.json"},
 		},
 	}, home, socket}
 }
@@ -426,6 +435,7 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 			wantContractFile(t, turn.home, "input", turn.turn.Stdin)
 			wantContractFile(t, turn.home, "env", []byte(turn.turn.Env["CONTRACT_ENV"]))
 			wantContractFile(t, turn.home, "persistent", []byte("guest write"))
+			wantContractFile(t, filepath.Join(f.root, "fixtures", turn.turn.Handle), "auth.json", []byte("updated credential"))
 			info, err := os.Stat(filepath.Join(turn.home, "persistent"))
 			if err != nil {
 				t.Fatal(err)

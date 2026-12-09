@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"github.com/kronael/arizuko/runed/internal/turnwire"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -84,4 +85,14 @@ func TestWaitAgentReapsAnOrphanBeforeAgentExits(t *testing.T) {
 func procStat(pid int) error {
 	_, err := os.Stat(filepath.Join("/proc", strconv.Itoa(pid)))
 	return err
+}
+
+func TestRenderedWritableMountMustBeWritable(t *testing.T) {
+	m := turnwire.Mount{Path: "/home/node/.codex/auth.json"}
+	if err := checkMountFlags(m, "ro,nodev,nosuid"); err == nil {
+		t.Fatal("accepted a read-only mount for writable auth.json")
+	}
+	if err := checkMountFlags(m, "rw,nodev,nosuid"); err != nil {
+		t.Fatal(err)
+	}
 }

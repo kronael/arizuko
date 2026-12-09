@@ -88,6 +88,10 @@ for path in (home / "nested/file", home / "nested/dir/marker"):
     else:
         raise AssertionError(f"writable read-only bind: {path}")
 home.joinpath("persistent").write_text("guest write")
+auth = home.joinpath(".codex", "auth.json")
+assert auth.stat().st_mode & 0o777 == 0o600
+assert auth.read_text() == "contract credential"
+auth.write_text("updated credential")
 
 for path, limit in (("/", 64), ("/run/ipc", 16), ("/dev/shm", 128)):
     st = os.statvfs(path)
