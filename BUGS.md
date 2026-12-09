@@ -13,21 +13,6 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1032 — an open (empty Merge) creates no item on ExtendDB 0.1.15 or later (2026-12-09, open)
-
-**Measured:** `TestConformance/AnOpenWithNothingToChangeCreatesTheItem`
-(`objstore/conformance/writes.go:533`) passes on `extenddb-dev` 0.1.13 and
-0.1.14 and fails on 0.1.15, 1.0.0 and 1.1.0: "the open left 0 items". dynstore
-sends an open as `REMOVE #<openAttr>` (`objstore/dynstore/batch.go:94-100`).
-ExtendDB PR #508 makes a removal-only UpdateItem on a missing key write
-nothing, as DynamoDB does. `messages.PutMessage` opens the chat in the batch
-that writes the message, so on the newest store a chat with no real inbound
-has no row. `go test ./store/...` stays green on 1.1.0, so no store test
-covers that row.
-**Fix:** an open creates the key-only item when it is missing and changes
-nothing when it is there, on DynamoDB semantics; `dyntest.Image` follows the
-newest `extenddb-dev`.
-
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
 **Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls
