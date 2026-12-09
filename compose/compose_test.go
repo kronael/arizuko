@@ -1348,3 +1348,49 @@ func TestTraceEndpointReachesDaemon(t *testing.T) {
 		t.Fatalf("trace endpoint missing: %s", got)
 	}
 }
+
+func TestRunedSubstrate(t *testing.T) {
+	for _, tc := range []struct {
+		name, env, effective string
+		docker               bool
+	}{
+		{name: "default", effective: "qemu"},
+		{name: "qemu", env: "RUNED_SUBSTRATE=qemu\n", effective: "qemu"},
+		{name: "gvisor", env: "RUNED_SUBSTRATE=gvisor\n", effective: "gvisor", docker: true},
+		{name: "empty", env: "RUNED_SUBSTRATE=\n"},
+		{name: "unknown", env: "RUNED_SUBSTRATE=kvm\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := seed(t, tc.env+"RUNED_KERNEL_DIR=/opt/kernel\nRUNED_ROOTFS_DIR=/opt/rootfs\n")
+			out, _, err := Generate(dir, "test")
+			if tc.effective == "" {
+				if err == nil || !strings.Contains(err.Error(), "RUNED_SUBSTRATE") {
+					t.Fatalf("invalid selector passed: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			block := serviceBlock(out, "runed")
+			if !strings.Contains(block, `RUNED_SUBSTRATE: "`+tc.effective+`"`) {
+				t.Errorf("missing effective selection:\n%s", block)
+			}
+			for _, value := range []string{"/dev/kvm", "/dev/vhost-vsock", "/dev/net/tun", "NET_ADMIN", "/opt/kernel:/opt/kernel:ro", "/opt/rootfs:/opt/rootfs:ro"} {
+				if strings.Contains(block, value) == tc.docker {
+					t.Errorf("wrong mode for %q:\n%s", value, block)
+				}
+			}
+			if strings.Contains(block, "/var/run/docker.sock") != tc.docker || (tc.docker && strings.Count(out, "/var/run/docker.sock") != 2) || (!tc.docker && strings.Contains(out, "/var/run/docker.sock")) {
+				t.Errorf("wrong Docker socket exposure:\n%s", block)
+			}
+			if tc.docker {
+				for _, value := range []string{"propagation: rshared", "create_host_path: false", `HOST_DATA_DIR: "` + dir + `"`} {
+					if !strings.Contains(block, value) {
+						t.Errorf("missing %q:\n%s", value, block)
+					}
+				}
+			}
+		})
+	}
+}

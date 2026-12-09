@@ -3,10 +3,12 @@
 // declaration refuses to start; a feature that quietly does not happen is the
 // failure this package ends (substrate/README.md).
 //
-// Every Profile field is a bool or an enum and the package imports nothing: a
+// Every Profile field is a bool or an enum and the declaration carries no runtime configuration: a
 // field holding a folder, a grant or an allowlist could carry policy, and
 // policy belongs to arizuko, never to the substrate (substrate/README.md).
 package substrate
+
+import "fmt"
 
 // Backend names the mechanism that runs a workload.
 type Backend string
@@ -15,6 +17,20 @@ const (
 	KVM    Backend = "kvm"
 	GVisor Backend = "gvisor"
 )
+
+const SelectionEnv = "RUNED_SUBSTRATE"
+
+// ParseSelection accepts one static per-instance setting.
+func ParseSelection(value string, present bool) (Backend, error) {
+	switch {
+	case !present, value == "qemu":
+		return KVM, nil
+	case value == "gvisor":
+		return GVisor, nil
+	default:
+		return "", fmt.Errorf("%s=%q: expected qemu or gvisor", SelectionEnv, value)
+	}
+}
 
 // Persistence says where a workload's writes survive it.
 type Persistence string

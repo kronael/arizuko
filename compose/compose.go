@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
+	"github.com/kronael/arizuko/substrate"
 )
 
 // ContainerDataMount is the container-side path where the data dir is mounted.
@@ -741,6 +742,14 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 	if env == nil {
 		env = map[string]string{}
 	}
+	choice, present := env[substrate.SelectionEnv]
+	backend, err := substrate.ParseSelection(choice, present)
+	if err != nil {
+		return "", nil, err
+	}
+	if !present {
+		env[substrate.SelectionEnv] = "qemu"
+	}
 	seedSharedDefaults(env)
 	if _, exists := env["MAX_CONCURRENT_CONTAINERS"]; exists {
 		return "", nil, errors.New("MAX_CONCURRENT_CONTAINERS is not supported; rename it to MAX_CONCURRENT_AGENTS in .env")
@@ -866,7 +875,7 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 	// carry no profile.
 	b.WriteString(authdService(app, instance))
 	b.WriteString(routdService(app, instance, dataDir, env))
-	b.WriteString(runedService(app, instance, dataDir, env))
+	b.WriteString(runedService(app, instance, dataDir, env, backend))
 	b.WriteString(webdService(app, instance))
 	b.WriteString(proxydService(app, instance, dataDir, env))
 	b.WriteString(dashdService(app, instance, dataDir, env))
@@ -1131,12 +1140,14 @@ func routdService(app, flavor, dataDir string, env map[string]string) string {
 // image produce byte-identical trees, and a second 7 GB export buys nothing. A
 // value INSIDE the data dir needs no mount, which is what the prefix test below
 // answers; a value outside it is a shared artifact and gets one.
-func hostViewPaths(env map[string]string) []string {
+func hostViewPaths(env map[string]string, backend substrate.Backend) []string {
 	var out []string
 	seen := map[string]bool{ContainerDataMount: true}
-	for _, v := range append([]string{
-		env["HOST_CODEX_DIR"], env["RUNED_KERNEL_DIR"], env["RUNED_ROOTFS_DIR"],
-	}, core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"])...) {
+	paths := []string{env["HOST_CODEX_DIR"]}
+	if backend == substrate.KVM {
+		paths = append(paths, env["RUNED_KERNEL_DIR"], env["RUNED_ROOTFS_DIR"])
+	}
+	for _, v := range append(paths, core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"])...) {
 		v = strings.TrimSpace(v)
 		if v == "" || !strings.HasPrefix(v, "/") || seen[v] {
 			continue
@@ -1151,28 +1162,20 @@ func hostViewPaths(env map[string]string) []string {
 	return out
 }
 
-// runedService emits the execution plane: one KVM guest per turn, so three device
-// nodes and two capabilities, and NO docker socket (spec 8/41 §"The runed deploy
-// topology"). The docker-substrate branch that mounted /var/run/docker.sock went
-// with the substrate at step 4 of that spec's order.
-func runedService(app, flavor, dataDir string, env map[string]string) string {
+// runedService grants only the selected backend its host access.
+func runedService(app, flavor, dataDir string, env map[string]string, backend substrate.Backend) string {
 	var b strings.Builder
 	b.WriteString("  runed:\n")
 	fmt.Fprintf(&b, "    container_name: %s_runed_%s\n", app, flavor)
 	b.WriteString("    image: arizuko:latest\n")
 	b.WriteString("    entrypoint: ['runed']\n")
-	// Root, because virtiofsd carries guest credentials to host files and the
-	// staging tree's binds are made in runed's own mount namespace. The privilege
-	// does not RISE: the docker socket it replaces was already root-equivalent on
-	// the host. It is explicit instead — three nodes and two capabilities, listed
-	// in one generator.
 	b.WriteString("    user: '0:0'\n")
-	b.WriteString("    devices:\n")
-	b.WriteString("      - /dev/kvm\n")
-	b.WriteString("      - /dev/vhost-vsock\n")
-	b.WriteString("      - /dev/net/tun\n")
-	// NET_ADMIN for the tap and its rule set; SYS_ADMIN for the binds.
-	b.WriteString("    cap_add: [NET_ADMIN, SYS_ADMIN]\n")
+	if backend == substrate.KVM {
+		b.WriteString("    devices:\n      - /dev/kvm\n      - /dev/vhost-vsock\n      - /dev/net/tun\n")
+		b.WriteString("    cap_add: [NET_ADMIN, SYS_ADMIN]\n")
+	} else {
+		b.WriteString("    cap_add: [SYS_ADMIN]\n")
+	}
 	// AppArmor's docker-default denies mount(2) for every container WHATEVER its
 	// capabilities, so SYS_ADMIN alone is necessary and not sufficient: the staging
 	// tree's binds answer "permission denied" and every turn fails (BUGS `L371`,
@@ -1182,6 +1185,13 @@ func runedService(app, flavor, dataDir string, env map[string]string) string {
 	b.WriteString("    security_opt: [apparmor=unconfined]\n")
 	b.WriteString("    volumes:\n")
 	fmt.Fprintf(&b, "      - %s:%s\n", dataDir, ContainerDataMount)
+	runedEnv := map[string]string{"DATA_DIR": ContainerDataMount, substrate.SelectionEnv: env[substrate.SelectionEnv]}
+	if backend == substrate.GVisor {
+		runedEnv["HOST_DATA_DIR"] = dataDir
+		b.WriteString("      - /var/run/docker.sock:/var/run/docker.sock:ro\n")
+		fmt.Fprintf(&b, "      - type: bind\n        source: %q\n        target: %q\n        bind:\n          create_host_path: false\n          propagation: rshared\n",
+			filepath.Join(dataDir, "gvisor-slots"), filepath.Join(ContainerDataMount, "gvisor-slots"))
+	}
 	// A guest can be shown only what RUNED can open: virtiofsd is runed's own
 	// child, not a daemon on the host, so a host path outside the data dir needs a
 	// mount here or the turn's staging tree refuses it (BUGS `L370`). Each one
@@ -1191,14 +1201,13 @@ func runedService(app, flavor, dataDir string, env map[string]string) string {
 	// HOST_CODEX_DIR, which is read-write: codex and pi rotate the OAuth refresh
 	// token in the guest's staged copy, and runed writes it back to auth.json at
 	// the turn's end by replacing the file, which needs the directory writable.
-	for _, p := range hostViewPaths(env) {
+	for _, p := range hostViewPaths(env, backend) {
 		mode := ":ro"
 		if p == strings.TrimSpace(env["HOST_CODEX_DIR"]) {
 			mode = ""
 		}
 		fmt.Fprintf(&b, "      - %s:%s%s\n", p, p, mode)
 	}
-	runedEnv := map[string]string{"DATA_DIR": ContainerDataMount}
 	b.WriteString("    extra_hosts:\n")
 	b.WriteString("      - 'host.docker.internal:host-gateway'\n")
 	b.WriteString(envFileFor("runed"))
