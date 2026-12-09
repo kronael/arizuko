@@ -441,7 +441,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	writeLog(logFile, t, turnDiagnostics{
 		duration: elapsed, code: code, timedOut: timedOut, confirmed: end.framed,
 		unconfirmedExit: "QEMU's — the guest sent no exit frame",
-		memory:          []turnMemory{{"Peak guest memory", peakKiB}, {"Host memory (PSS)", pssKiB}},
+		memory:          []turnMemory{{label: "Peak guest memory", kib: peakKiB}, {label: "Host memory (PSS)", kib: pssKiB}},
 		stderr:          logbuf.String() + "\nkernel console: " + console + "\n",
 	})
 

@@ -14,6 +14,7 @@ import (
 type turnMemory struct {
 	label string
 	kib   int64
+	unit  string
 }
 
 type turnDiagnostics struct {
@@ -53,7 +54,9 @@ func writeLog(path string, t Turn, d turnDiagnostics) {
 	}
 	b.WriteByte('\n')
 	for _, sample := range d.memory {
-		if sample.kib > 0 {
+		if sample.kib > 0 && sample.unit == "KiB" {
+			fmt.Fprintf(&b, "%s: %d KiB\n", sample.label, sample.kib)
+		} else if sample.kib > 0 {
 			fmt.Fprintf(&b, "%s: %d MiB\n", sample.label, (sample.kib+512)/1024)
 		} else {
 			fmt.Fprintf(&b, "%s: unknown\n", sample.label)
@@ -163,4 +166,28 @@ func (l *lineBuffer) String() string {
 	}
 	return fmt.Sprintf("%s... %d more line(s) dropped: the guest's log passed the %d MB cap\n",
 		l.b.String(), l.dropped, maxOutputSize/(1024*1024))
+}
+
+type cappedStderr struct {
+	mu      sync.Mutex
+	data    strings.Builder
+	dropped int
+}
+
+func (s *cappedStderr) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	keep := min(len(p), maxOutputSize-s.data.Len())
+	_, _ = s.data.Write(p[:keep])
+	s.dropped += len(p) - keep
+	return len(p), nil
+}
+
+func (s *cappedStderr) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dropped != 0 {
+		return fmt.Sprintf("%s\n... %d bytes dropped after stderr cap\n", s.data.String(), s.dropped)
+	}
+	return s.data.String()
 }

@@ -17,3 +17,7 @@ Built on:
   Claude Code © Anthropic PBC (Proprietary)
 
 See README.md § Thanks for the full chain.
+
+Linked runtime dependencies:
+  Docker Engine SDK (Apache-2.0) — https://github.com/moby/moby/tree/v27.5.1
+  Yamux © 2014 HashiCorp, Inc. (MPL-2.0) — https://github.com/hashicorp/yamux/tree/v0.1.2

@@ -4,6 +4,15 @@
 # Reproducibility contract: base image pinned to tag; CLI tools pinned to
 # explicit versions. Where upstream publishes SHA256SUMS files, we verify.
 
+FROM golang:1.27.3-alpine AS launcher
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY third_party ./third_party
+COPY safefs ./safefs
+COPY runed/internal/turnwire ./runed/internal/turnwire
+COPY runed/cmd/turn-init ./runed/cmd/turn-init
+RUN CGO_ENABLED=0 go build -o /turn-init ./runed/cmd/turn-init
+
 FROM node:22-slim
 
 # Pinned tool versions — bump intentionally, never use `latest`.
@@ -193,6 +202,7 @@ COPY retry/ /retry/
 RUN npm run build
 RUN mkdir -p /mnt /run/ipc /var/lib/share /var/lib/www /var/lib/groups /opt/arizuko
 
+COPY --from=launcher /turn-init /usr/local/libexec/turn-init
 RUN ln -s /app/src/index.ts /usr/local/bin/ant
 
 # Toolchain root-owned at 755 (was world-writable — agent code could swap cargo).

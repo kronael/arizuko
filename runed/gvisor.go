@@ -1,0 +1,505 @@
+package runed
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"maps"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	docker "github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/mount"
+	"github.com/docker/docker/client"
+	"github.com/docker/docker/errdefs"
+	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/container"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/obs"
+	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/runed/internal/turnwire"
+	"github.com/kronael/arizuko/safefs"
+)
+
+type gvisorRuntime struct {
+	cfg       *core.Config
+	folders   *groupfolder.Resolver
+	docker    *client.Client
+	records   string
+	slots     string
+	hostSlots string
+	imageID   string
+	launcher  string
+	memory    int64
+	cpus      int64
+	grace     time.Duration
+
+	mu   sync.Mutex
+	live map[string]*gvisorRun
+}
+
+type gvisorRun struct {
+	mu         sync.Mutex
+	cancel     context.CancelFunc
+	record     gvisorRecord
+	relay      *gvisorRelay
+	persisted  bool
+	attachDone <-chan struct{}
+}
+
+type gvisorExit struct {
+	code      int
+	confirmed bool
+	timedOut  bool
+	err       error
+}
+
+func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
+	if len(turn.Handle) < 2 || !dockerName.MatchString(turn.Handle) || dockerID.MatchString(turn.Handle) {
+		return runFailure(ctx, errors.New("invalid Docker turn handle"))
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	run := &gvisorRun{cancel: cancel, record: gvisorRecord{Instance: g.cfg.Name, Handle: turn.Handle}}
+	g.mu.Lock()
+	if g.live[turn.Handle] != nil {
+		g.mu.Unlock()
+		return runFailure(ctx, errors.New("turn handle already active"))
+	}
+	g.live[turn.Handle] = run
+	g.mu.Unlock()
+	defer func() {
+		g.mu.Lock()
+		delete(g.live, turn.Handle)
+		g.mu.Unlock()
+	}()
+
+	_, endSpan := obs.StartSpan(ctx, "container_spawn", "folder", turn.Folder, "image", g.imageID)
+	obs.ContainerActiveInc()
+	defer obs.ContainerActiveDec()
+	start := time.Now()
+
+	stderr := &cappedStderr{}
+	launchCtx, finishLaunch := context.WithTimeout(ctx, 30*time.Second)
+	run.mu.Lock()
+	err := g.launchGVisor(launchCtx, run, turn, stderr)
+	run.mu.Unlock()
+	finishLaunch()
+
+	exit := gvisorExit{err: err}
+	var peak atomic.Uint64
+	if err == nil {
+		probeCtx, stopProbe := context.WithCancel(context.Background())
+		probeDone := make(chan struct{})
+		go func() {
+			defer close(probeDone)
+			g.sampleMemory(probeCtx, run.record.ID, &peak)
+		}()
+		g.emitGVisor(turn, "container.spawn", audit.OutcomeOK, "", 0, gvisorExit{})
+		exit = g.awaitGVisor(ctx, run)
+		stopProbe()
+		<-probeDone
+	}
+	exit.timedOut = exit.timedOut || errors.Is(ctx.Err(), context.DeadlineExceeded)
+	elapsed := time.Since(start)
+	cleanup, stopCleanup := context.WithTimeout(context.Background(), gvisorCleanupTimeout)
+	defer stopCleanup()
+	run.mu.Lock()
+	if run.persisted {
+		exit.err = errors.Join(exit.err, g.reap(cleanup, run.record, run.relay))
+	}
+	run.mu.Unlock()
+
+	out := runFailure(ctx, errors.New("unconfirmed Docker turn exit"))
+	switch {
+	case exit.timedOut:
+		out = RunResult{Outcome: runedv1.OutcomeError, Error: "Guest timed out after " + elapsed.Round(time.Second).String(), Terminal: true}
+	case exit.err != nil:
+		out = runFailure(ctx, exit.err)
+	case exit.confirmed && exit.code == 0:
+		out = RunResult{Outcome: runedv1.OutcomeOK}
+	case exit.confirmed:
+		out = RunResult{Outcome: runedv1.OutcomeError, Terminal: exit.code == agentTerminalExit,
+			Error: fmt.Sprintf("Guest exited with code %d: %s", exit.code, failureReason(stderr.String()))}
+	}
+	g.logGVisor(turn, elapsed, exit, int64(peak.Load()/1024), stderr.String())
+	auditOutcome := audit.OutcomeOK
+	if out.Outcome == runedv1.OutcomeError {
+		auditOutcome = audit.OutcomeError
+	}
+	g.emitGVisor(turn, "container.exit", auditOutcome, out.Error, elapsed, exit)
+	endSpan(exit.err)
+	obs.RecordContainerSpawn(turn.Folder, out.Outcome, elapsed.Seconds())
+	return out
+}
+
+func (g *gvisorRuntime) launchGVisor(ctx context.Context, run *gvisorRun, turn Turn, stderr io.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, err := g.loadRecord(turn.Handle); !os.IsNotExist(err) {
+		return fmt.Errorf("unreaped or unreadable turn record %q: %v", turn.Handle, err)
+	}
+	if err := g.saveRecord(run.record); err != nil {
+		return err
+	}
+	run.persisted = true
+	mounts, err := g.stageMounts(turn)
+	if err != nil {
+		return err
+	}
+	socket := turnSocket(turn)
+	pin, err := safefs.Pin(g.cfg.IpcDir, socket)
+	if err != nil {
+		return fmt.Errorf("turn IPC socket: %w", err)
+	}
+	fi, err := pin.Stat()
+	_ = pin.Close()
+	if err != nil || fi.Mode()&os.ModeSocket == 0 {
+		return fmt.Errorf("turn IPC path is not a socket: %s", socket)
+	}
+	names, all := container.EgressRules(turn.Egress, g.cfg.ModelGatewayURL)
+
+	id, err := g.createGVisor(ctx, run, turn, mounts)
+	if err != nil {
+		return err
+	}
+	var expected []turnwire.Mount
+	for _, m := range mounts {
+		expected = append(expected, turnwire.Mount{Path: m.Target, ReadOnly: m.ReadOnly})
+	}
+	relay, err := startGVisorRelay(ctx, relayConfig{Socket: socket, Mounts: expected, Allow: names, AllowAll: all})
+	if err != nil {
+		return err
+	}
+	run.relay = relay
+	hijack, err := g.docker.ContainerAttach(ctx, id, docker.AttachOptions{Stream: true, Stdin: true, Stdout: true, Stderr: true})
+	if err != nil {
+		return fmt.Errorf("docker attach: %w", err)
+	}
+	run.attachDone = attachRelay(relay, hijack.Conn, hijack.Reader, stderr)
+	if err := g.docker.ContainerStart(ctx, id, docker.StartOptions{}); err != nil {
+		return fmt.Errorf("docker start: %w", err)
+	}
+
+	unblock := context.AfterFunc(ctx, func() { _ = relay.control.SetDeadline(time.Now()) })
+	defer func() {
+		if unblock() {
+			_ = relay.control.SetDeadline(time.Time{})
+		}
+	}()
+	var ready turnwire.Frame
+	if err := turnwire.Read(relay.control, &ready); err != nil {
+		return fmt.Errorf("launcher/proxy not ready: %w", errors.Join(err, ctx.Err()))
+	}
+	if ready.Kind != "ready" {
+		return fmt.Errorf("launcher/proxy not ready: %s", ready.Error)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := turnwire.Write(relay.control, turnwire.Frame{Kind: "start", Stdin: turn.Stdin}); err != nil {
+		return fmt.Errorf("send start permission: %w", err)
+	}
+	return nil
+}
+
+func (g *gvisorRuntime) createGVisor(ctx context.Context, run *gvisorRun, turn Turn, mounts []mount.Mount) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	run.record.Creating = true
+	if err := g.saveRecord(run.record); err != nil {
+		return "", err
+	}
+	cfg, host := g.dockerConfig(turn, mounts)
+	created, err := g.docker.ContainerCreate(ctx, cfg, host, nil, nil, turn.Handle)
+	if err != nil {
+		return "", fmt.Errorf("docker create: %w", err)
+	}
+	if !dockerID.MatchString(created.ID) {
+		return "", errors.New("docker create did not return an immutable ID")
+	}
+	run.record.ID, run.record.Creating = created.ID, false
+	if err := g.saveRecord(run.record); err != nil {
+		return "", err
+	}
+	if _, err := g.inspectOwned(ctx, created.ID, turn.Handle); err != nil {
+		return "", err
+	}
+	return created.ID, nil
+}
+
+func (g *gvisorRuntime) dockerConfig(t Turn, mounts []mount.Mount) (*docker.Config, *docker.HostConfig) {
+	env := maps.Clone(t.Env)
+	if env == nil {
+		env = make(map[string]string)
+	}
+	container.ProxyEnv(env, "http://"+turnwire.ProxyAddress)
+	keys := slices.Sorted(maps.Keys(env))
+	encoded := make([]string, 0, len(keys))
+	for _, k := range keys {
+		encoded = append(encoded, k+"="+env[k])
+	}
+	launcher := g.launcher
+	if launcher == "" {
+		launcher = turnwire.Launcher
+	}
+	pids := int64(512)
+	return &docker.Config{
+		Image: g.imageID, Entrypoint: []string{launcher}, Env: encoded,
+		User: "1000:1000", WorkingDir: "/", AttachStdin: true, AttachStdout: true, AttachStderr: true,
+		OpenStdin: true, Labels: map[string]string{instanceLabel: g.cfg.Name, runLabel: t.Handle},
+	}, &docker.HostConfig{
+		Runtime: gvisorRuntimeName, NetworkMode: "none", ShmSize: 128 << 20,
+		CapDrop: []string{"ALL"}, SecurityOpt: []string{"no-new-privileges"},
+		LogConfig: docker.LogConfig{Type: "none"},
+		Mounts:    mounts, Tmpfs: map[string]string{ipcMount: "rw,noexec,nodev,nosuid,size=16m,mode=0700,uid=1000,gid=1000"},
+		Resources: docker.Resources{Memory: g.memory, MemorySwap: g.memory, NanoCPUs: g.cpus, PidsLimit: &pids},
+	}
+}
+
+type relayStdout struct{ io.Writer }
+
+func (w relayStdout) Write(p []byte) (int, error) {
+	_, _ = w.Writer.Write(p)
+	return len(p), nil
+}
+
+func attachRelay(relay *gvisorRelay, remote io.ReadWriteCloser, output io.Reader, stderr io.Writer) <-chan struct{} {
+	done := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(remote, relay.data)
+		if half, ok := remote.(interface{ CloseWrite() error }); ok {
+			_ = half.CloseWrite()
+		} else {
+			_ = remote.Close()
+		}
+	}()
+	go func() {
+		defer close(done)
+		defer func() { _ = remote.Close() }()
+		defer func() { _ = relay.data.Close() }()
+		_, _ = stdcopy.StdCopy(relayStdout{relay.data}, stderr, output)
+	}()
+	return done
+}
+
+func (g *gvisorRuntime) awaitGVisor(ctx context.Context, run *gvisorRun) gvisorExit {
+	waitCtx, stopWait := context.WithCancel(context.Background())
+	defer stopWait()
+	wait := make(chan gvisorExit, 1)
+	completion := make(chan gvisorExit, 1)
+	go func() {
+		code, err := g.waitDocker(waitCtx, run.record.ID, run.record.Handle)
+		wait <- gvisorExit{code: code, err: err, confirmed: err == nil}
+	}()
+	go func() {
+		var frame turnwire.Frame
+		err := turnwire.Read(run.relay.control, &frame)
+		if err == nil && (frame.Kind != "exit" || frame.Code == nil || *frame.Code < 0 || *frame.Code > 255) {
+			err = errors.New("invalid launcher completion")
+		}
+		if err != nil {
+			completion <- gvisorExit{err: fmt.Errorf("launcher completion: %w", err)}
+			return
+		}
+		completion <- gvisorExit{code: *frame.Code}
+	}()
+
+	var imageExit, launcherExit gvisorExit
+	for wait != nil || completion != nil {
+		select {
+		case <-ctx.Done():
+			timed := errors.Is(ctx.Err(), context.DeadlineExceeded)
+			if timed {
+				g.stopWithGrace(run.record.ID, wait)
+			}
+			return gvisorExit{timedOut: timed, err: ctx.Err()}
+		case imageExit = <-wait:
+			if imageExit.err != nil {
+				return imageExit
+			}
+			wait = nil
+		case launcherExit = <-completion:
+			if launcherExit.err != nil {
+				return launcherExit
+			}
+			completion = nil
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return gvisorExit{timedOut: errors.Is(err, context.DeadlineExceeded), err: err}
+	}
+	if imageExit.code != launcherExit.code {
+		return gvisorExit{code: imageExit.code, err: errors.New("launcher and Docker reported different exit codes")}
+	}
+	if run.attachDone != nil {
+		timer := time.NewTimer(g.grace)
+		defer timer.Stop()
+		select {
+		case <-run.attachDone:
+		case <-ctx.Done():
+			return gvisorExit{timedOut: errors.Is(ctx.Err(), context.DeadlineExceeded), err: ctx.Err()}
+		case <-timer.C:
+			return gvisorExit{err: errors.New("docker attach did not drain after exit")}
+		}
+	}
+
+	return imageExit
+}
+
+func (g *gvisorRuntime) stopWithGrace(id string, wait <-chan gvisorExit) {
+	ctx, cancel := context.WithTimeout(context.Background(), g.grace)
+	defer cancel()
+	if err := g.docker.ContainerKill(ctx, id, "TERM"); err != nil && !errdefs.IsConflict(err) && !errdefs.IsNotFound(err) {
+		slog.Warn("Docker TERM failed", "id", id, "err", err)
+	}
+	if wait != nil {
+		select {
+		case <-wait:
+		case <-ctx.Done():
+		}
+	}
+}
+
+func (g *gvisorRuntime) waitDocker(ctx context.Context, id, name string) (int, error) {
+	if !dockerID.MatchString(id) {
+		return 0, errors.New("invalid Docker wait ID")
+	}
+	// The SDK's wait response decodes an absent StatusCode as zero.
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker/v"+dockerAPIVersion+"/containers/"+id+"/wait?condition=not-running", nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := g.docker.HTTPClient().Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var result struct {
+		StatusCode *int
+		Error      *struct{ Message string }
+	}
+	dec := json.NewDecoder(io.LimitReader(resp.Body, 8192))
+	if resp.StatusCode != http.StatusOK || dec.Decode(&result) != nil ||
+		result.Error != nil || result.StatusCode == nil || *result.StatusCode < 0 || *result.StatusCode > 255 {
+		return 0, fmt.Errorf("invalid Docker wait status for %s (HTTP %d)", id, resp.StatusCode)
+	}
+	var extra any
+	if err := dec.Decode(&extra); !errors.Is(err, io.EOF) {
+		return 0, errors.New("docker wait response contains trailing data")
+	}
+	item, err := g.inspectOwned(ctx, id, name)
+	if err != nil {
+		return *result.StatusCode, err
+	}
+	if item.State.Running || item.State.Status != "exited" || item.State.ExitCode != *result.StatusCode {
+		return *result.StatusCode, fmt.Errorf("docker inspect did not confirm exit of %s", id)
+	}
+	return *result.StatusCode, nil
+}
+
+func (g *gvisorRuntime) sampleMemory(ctx context.Context, id string, peak *atomic.Uint64) {
+	tick := time.NewTicker(250 * time.Millisecond)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		g.readMemory(ctx, id, peak)
+		select {
+		case <-ctx.Done():
+		case <-tick.C:
+		}
+	}
+}
+
+func (g *gvisorRuntime) readMemory(ctx context.Context, id string, peak *atomic.Uint64) {
+	stats, err := g.docker.ContainerStats(ctx, id, false)
+	if err != nil {
+		return
+	}
+	defer func() { _ = stats.Body.Close() }()
+	var sample docker.StatsResponse
+	if err := json.NewDecoder(stats.Body).Decode(&sample); err == nil {
+		if usage := sample.MemoryStats.Usage; usage > peak.Load() {
+			peak.Store(usage)
+		}
+	}
+}
+
+func (g *gvisorRuntime) logGVisor(t Turn, elapsed time.Duration, exit gvisorExit, peak int64, stderr string) {
+	group, err := g.folders.GroupPath(t.Folder)
+	if err != nil {
+		slog.Warn("turn log folder", "folder", t.Folder, "err", err)
+		return
+	}
+	logs := filepath.Join(group, "logs")
+	if err := os.MkdirAll(logs, 0o755); err != nil {
+		slog.Warn("turn log directory", "folder", t.Folder, "err", err)
+		return
+	}
+	if exit.err != nil {
+		slog.Error("gVisor runtime error", "handle", t.Handle, "folder", t.Folder, "err", exit.err)
+	}
+	writeLog(filepath.Join(logs, "container-"+t.Handle+".log"), t, turnDiagnostics{
+		duration: elapsed, code: exit.code, timedOut: exit.timedOut, confirmed: exit.confirmed && exit.err == nil,
+		unconfirmedExit: "Docker or launcher exit was not confirmed",
+		memory:          []turnMemory{{label: "sandboxSampledPeakKiB", kib: peak, unit: "KiB"}},
+		stderr:          stderr,
+	})
+}
+
+func (g *gvisorRuntime) emitGVisor(t Turn, action, outcome, message string, elapsed time.Duration, exit gvisorExit) {
+	from := "unconfirmed"
+	if exit.confirmed {
+		from = "docker+launcher"
+	}
+	audit.Emit(context.Background(), audit.Event{
+		Category: audit.CategoryAgent, Action: action, Actor: "system", Surface: audit.SurfaceGateway,
+		Folder: t.Folder, Resource: "containers/" + t.Handle, Outcome: outcome, ErrorMsg: message, DurationMS: elapsed.Milliseconds(),
+		ParamsSummary: map[string]any{"substrate": "gvisor", "timed_out": exit.timedOut, "exit_code": exit.code, "exit_source": from},
+	})
+}
+
+func (g *gvisorRuntime) Kill(handle string) error {
+	if len(handle) < 2 || !dockerName.MatchString(handle) || dockerID.MatchString(handle) {
+		return errors.New("invalid Docker turn handle")
+	}
+	g.mu.Lock()
+	run := g.live[handle]
+	g.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), gvisorCleanupTimeout)
+	defer cancel()
+	if run != nil {
+		run.cancel()
+		run.mu.Lock()
+		defer run.mu.Unlock()
+		if !run.persisted {
+			return nil
+		}
+		return g.reap(ctx, run.record, run.relay)
+	}
+	record, err := g.loadRecord(handle)
+	if os.IsNotExist(err) {
+		item, err := g.inspectOwned(ctx, handle, handle)
+		if errdefs.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		record = gvisorRecord{Instance: g.cfg.Name, Handle: handle, ID: item.ID}
+	} else if err != nil {
+		return err
+	}
+	return g.reap(ctx, record, nil)
+}

@@ -39,7 +39,7 @@ func TestTurnLogNamesTheHostPSS(t *testing.T) {
 	}{{819_200, "Host memory (PSS): 800 MiB\n"}, {0, "Host memory (PSS): unknown\n"}} {
 		path := t.TempDir() + "/c.log"
 		writeLog(path, Turn{Folder: "f", Handle: "h"}, turnDiagnostics{
-			confirmed: true, memory: []turnMemory{{"Host memory (PSS)", c.pss}},
+			confirmed: true, memory: []turnMemory{{label: "Host memory (PSS)", kib: c.pss}},
 		})
 		b, err := os.ReadFile(path)
 		if err != nil {

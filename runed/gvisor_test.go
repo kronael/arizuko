@@ -1,0 +1,356 @@
+package runed
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/docker/docker/api/types/mount"
+	"github.com/docker/docker/client"
+	"github.com/hashicorp/yamux"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/runed/internal/turnwire"
+)
+
+func fakeEngine(t *testing.T, handler http.HandlerFunc) *gvisorRuntime {
+	t.Helper()
+	root := t.TempDir()
+	path := filepath.Join(root, "d.sock")
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: handler}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	engine, err := client.NewClientWithOpts(client.WithHost("unix://"+path), client.WithVersion(dockerAPIVersion))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = engine.Close() })
+	records, slots := filepath.Join(root, "records"), filepath.Join(root, "slots")
+	for _, dir := range []string{records, slots} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return &gvisorRuntime{
+		cfg: &core.Config{Name: "test-instance"}, docker: engine, records: records, slots: slots, hostSlots: slots,
+		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9,
+	}
+}
+
+const fakeDockerID = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+func writeInspect(w http.ResponseWriter, id, instance, name string, running bool) {
+	status := "exited"
+	if running {
+		status = "running"
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"Id": id, "Name": "/" + name,
+		"Config": map[string]any{"Labels": map[string]string{instanceLabel: instance, runLabel: name}},
+		"State":  map[string]any{"Status": status, "Running": running, "ExitCode": 0},
+	})
+}
+
+func TestGVisorWaitRequiresConfirmedIdentityAndStatus(t *testing.T) {
+	for _, tc := range []struct {
+		name, wait, id, instance string
+		running, ok              bool
+	}{
+		{"confirmed", `{"StatusCode":0}`, fakeDockerID, "test-instance", false, true},
+		{"absent", `{}`, fakeDockerID, "test-instance", false, false},
+		{"null", `{"StatusCode":null}`, fakeDockerID, "test-instance", false, false},
+		{"string", `{"StatusCode":"0"}`, fakeDockerID, "test-instance", false, false},
+		{"float", `{"StatusCode":0.0}`, fakeDockerID, "test-instance", false, false},
+		{"range", `{"StatusCode":256}`, fakeDockerID, "test-instance", false, false},
+		{"error", `{"StatusCode":0,"Error":{"Message":"lost"}}`, fakeDockerID, "test-instance", false, false},
+		{"trailing", `{"StatusCode":0}{}`, fakeDockerID, "test-instance", false, false},
+		{"foreign-id", `{"StatusCode":0}`, strings.Repeat("a", 64), "test-instance", false, false},
+		{"foreign-instance", `{"StatusCode":0}`, fakeDockerID, "other-instance", false, false},
+		{"not-exited", `{"StatusCode":0}`, fakeDockerID, "test-instance", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+				switch req.URL.Path {
+				case "/v1.41/containers/" + fakeDockerID + "/wait":
+					_, _ = io.WriteString(w, tc.wait)
+				case "/v1.41/containers/" + fakeDockerID + "/json":
+					writeInspect(w, tc.id, tc.instance, "test-turn", tc.running)
+				default:
+					t.Errorf("unexpected request %s", req.URL.Path)
+					http.NotFound(w, req)
+				}
+			})
+			if _, err := g.waitDocker(t.Context(), fakeDockerID, "test-turn"); (err == nil) != tc.ok {
+				t.Fatalf("wait result: %v, want success=%v", err, tc.ok)
+			}
+		})
+	}
+}
+
+func TestGVisorDockerConfigOwnsIsolationAndLimits(t *testing.T) {
+	g := &gvisorRuntime{cfg: &core.Config{Name: "instance"}, imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9}
+	input := Turn{Handle: "test-turn", Env: map[string]string{"HTTP_PROXY": "fixture-value"}, Stdin: []byte("opaque")}
+	binds := []mount.Mount{{Type: mount.TypeBind, Source: "/test/staged/0", Target: "/home/node", BindOptions: &mount.BindOptions{NonRecursive: true, Propagation: mount.PropagationRPrivate}}}
+	cfg, host := g.dockerConfig(input, binds)
+	if cfg.Image != g.imageID || cfg.User != "1000:1000" || cfg.Tty || !cfg.OpenStdin || !cfg.AttachStdin ||
+		!cfg.AttachStdout || !cfg.AttachStderr || cfg.StdinOnce ||
+		(len(cfg.Entrypoint) != 1 || cfg.Entrypoint[0] != turnwire.Launcher) ||
+		!reflect.DeepEqual(cfg.Labels, map[string]string{runLabel: "test-turn", instanceLabel: "instance"}) {
+		t.Fatalf("wrong Docker config: %+v", cfg)
+	}
+	if host.Runtime != "runsc" || host.NetworkMode != "none" || host.Privileged || host.AutoRemove ||
+		host.RestartPolicy.Name != "" || host.LogConfig.Type != "none" ||
+		len(host.PortBindings) != 0 || (len(host.CapDrop) != 1 || host.CapDrop[0] != "ALL") ||
+		!reflect.DeepEqual(host.SecurityOpt, []string{"no-new-privileges"}) ||
+		host.Memory != 2<<30 || host.MemorySwap != host.Memory || host.NanoCPUs != 1e9 || host.PidsLimit == nil || *host.PidsLimit != 512 {
+		t.Fatalf("wrong Docker host config: %+v", host)
+	}
+	wire, err := json.Marshal(cfg)
+	if err != nil || bytes.Contains(wire, input.Stdin) || input.Env["HTTP_PROXY"] != "fixture-value" ||
+		!bytes.Contains(wire, []byte("HTTP_PROXY=http://127.0.0.1:3128")) {
+		t.Fatalf("turn badly encoded: %s (%v)", wire, err)
+	}
+}
+
+func TestGVisorRestartFindsLabeledContainerAfterLostCreate(t *testing.T) {
+	exists := true
+	running := true
+	var calls []string
+	var mu sync.Mutex
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		path := strings.TrimPrefix(req.URL.Path, "/v1.41")
+		calls = append(calls, req.Method+" "+path)
+		switch path {
+		case "/containers/json":
+			if req.URL.Query().Get("all") != "1" || !strings.Contains(req.URL.Query().Get("filters"), instanceLabel+"=test-instance") {
+				t.Errorf("not listing all owned Docker objects: %s", req.URL.RawQuery)
+			}
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"Id": fakeDockerID, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-turn"}},
+				{"Id": strings.Repeat("f", 64), "Labels": map[string]string{instanceLabel: "different", runLabel: "foreign-turn"}},
+			})
+		case "/containers/" + fakeDockerID + "/json":
+			if !exists {
+				http.NotFound(w, req)
+				return
+			}
+			writeInspect(w, fakeDockerID, "test-instance", "test-turn", running)
+		case "/containers/" + fakeDockerID + "/kill":
+			if req.URL.Query().Get("signal") != "KILL" {
+				t.Errorf("wrong signal: %s", req.URL.RawQuery)
+			}
+			running = false
+			w.WriteHeader(http.StatusNoContent)
+		case "/containers/" + fakeDockerID:
+			if running || !exists {
+				t.Error("removed an unconfirmed live container")
+			}
+			exists = false
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request %s", req.URL.Path)
+			http.NotFound(w, req)
+		}
+	})
+	record := gvisorRecord{Instance: g.cfg.Name, Handle: "test-turn", Creating: true}
+	if err := g.saveRecord(record); err != nil {
+		t.Fatal(err)
+	}
+	dir := g.stageDir(record.Handle)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.sweepGVisor(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	noContractFile(t, g.records, record.Handle+".json")
+	noContractFile(t, g.slots, record.Handle)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(calls) != 5 {
+		t.Errorf("reap requests: %v", calls)
+	}
+}
+
+func TestGVisorKillDuringCreateRetainsAmbiguousStaging(t *testing.T) {
+	started := make(chan struct{})
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/v1.41/containers/create":
+			close(started)
+			<-req.Context().Done()
+		case "/v1.41/containers/test-turn/json":
+			http.NotFound(w, req)
+		default:
+			t.Errorf("unexpected request %s", req.URL.Path)
+			http.NotFound(w, req)
+		}
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	run := &gvisorRun{record: gvisorRecord{Instance: g.cfg.Name, Handle: "test-turn"}, cancel: cancel, persisted: true}
+	g.live["test-turn"] = run
+	if err := os.Mkdir(g.stageDir(run.record.Handle), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	errs := make(chan error, 1)
+	go func() {
+		run.mu.Lock()
+		defer run.mu.Unlock()
+		_, err := g.createGVisor(ctx, run, Turn{Handle: "test-turn"}, nil)
+		errs <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Docker create did not start")
+	}
+	if err := g.Kill("test-turn"); err == nil || !strings.Contains(err.Error(), "unconfirmed Docker create") {
+		t.Fatalf("kill accepted ambiguous removal: %v", err)
+	}
+	if err := <-errs; !errors.Is(err, context.Canceled) {
+		t.Fatalf("create error = %v", err)
+	}
+	info, err := g.loadRecord("test-turn")
+	if err != nil || !info.Creating {
+		t.Fatalf("ambiguous create record = %+v, %v", info, err)
+	}
+	if _, err := os.Stat(g.stageDir("test-turn")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestGVisorRelayClosesWhenParentControlCloses(t *testing.T) {
+	socket := filepath.Join(t.TempDir(), "mcp.sock")
+	mcp, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = mcp.Close() })
+	parent, relayControl := net.Pipe()
+	guest, relayData := net.Pipe()
+	t.Cleanup(func() { _ = parent.Close(); _ = guest.Close() })
+	done := make(chan error, 1)
+	go func() { done <- relayTurn(relayData, relayControl) }()
+	deadline := time.Now().Add(5 * time.Second)
+	_ = parent.SetDeadline(deadline)
+	_ = guest.SetDeadline(deadline)
+	if err := turnwire.Write(parent, relayConfig{Socket: socket}); err != nil {
+		t.Fatal(err)
+	}
+	session, err := yamux.Server(guest, turnwire.Config())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	defer cancel()
+	ctl, err := session.AcceptStreamWithContext(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind, err := turnwire.Kind(ctl); kind != turnwire.Control || err != nil {
+		t.Fatalf("control stream = %d, %v", kind, err)
+	}
+	var mounts turnwire.Frame
+	if err := turnwire.Read(ctl, &mounts); err != nil || mounts.Kind != "mounts" {
+		t.Fatalf("mounts = %+v, %v", mounts, err)
+	}
+	if err := turnwire.Write(ctl, turnwire.Frame{Kind: "ready"}); err != nil {
+		t.Fatal(err)
+	}
+	var ready turnwire.Frame
+	if err := turnwire.Read(parent, &ready); err != nil || ready.Kind != "ready" {
+		t.Fatalf("ready = %+v, %v", ready, err)
+	}
+	payload := []byte{0, 255, 1, 2}
+	if err := turnwire.Write(parent, turnwire.Frame{Kind: "start", Stdin: payload}); err != nil {
+		t.Fatal(err)
+	}
+	var start turnwire.Frame
+	if err := turnwire.Read(ctl, &start); err != nil || start.Kind != "start" || !bytes.Equal(start.Stdin, payload) {
+		t.Fatalf("start = %+v, %v", start, err)
+	}
+	if err := parent.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+		t.Fatal("relay stayed alive when runed closed the control FD")
+	}
+}
+
+func TestGVisorDeadlineStaysTerminalAfterGraceExit(t *testing.T) {
+	term := make(chan struct{})
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		switch {
+		case strings.HasSuffix(req.URL.Path, "/wait"):
+			select {
+			case <-term:
+				_, _ = io.WriteString(w, `{"StatusCode":0}`)
+			case <-req.Context().Done():
+			}
+		case strings.HasSuffix(req.URL.Path, "/kill") && req.URL.Query().Get("signal") == "TERM":
+			close(term)
+			w.WriteHeader(http.StatusNoContent)
+		case strings.HasSuffix(req.URL.Path, "/json"):
+			writeInspect(w, fakeDockerID, "test-instance", "test-turn", false)
+		default:
+			t.Errorf("unexpected Docker request %s %s", req.Method, req.URL)
+			http.NotFound(w, req)
+		}
+	})
+	g.grace = time.Second
+	control, launcher := net.Pipe()
+	t.Cleanup(func() { _ = control.Close(); _ = launcher.Close() })
+	go func() {
+		<-term
+		code := 0
+		_ = turnwire.Write(launcher, turnwire.Frame{Kind: "exit", Code: &code})
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Millisecond)
+	defer cancel()
+	exit := g.awaitGVisor(ctx, &gvisorRun{
+		record: gvisorRecord{Handle: "test-turn", ID: fakeDockerID},
+		relay:  &gvisorRelay{control: control},
+	})
+	if !exit.timedOut || !errors.Is(exit.err, context.DeadlineExceeded) {
+		t.Fatalf("zero during grace cleared timeout: %+v", exit)
+	}
+	select {
+	case <-term:
+	default:
+		t.Fatal("TERM was not sent")
+	}
+}
+
+func TestGVisorKillLeavesForeignContainerUntouched(t *testing.T) {
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		if req.Method != http.MethodGet || req.URL.Path != "/v1.41/containers/test-turn/json" {
+			t.Errorf("unexpected action on foreign container: %s %s", req.Method, req.URL)
+			http.NotFound(w, req)
+			return
+		}
+		writeInspect(w, fakeDockerID, "another-instance", "test-turn", true)
+	})
+	if err := g.Kill("test-turn"); err == nil || !strings.Contains(err.Error(), "owned identity") {
+		t.Fatalf("foreign run result: %v", err)
+	}
+}

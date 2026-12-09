@@ -309,9 +309,25 @@ func memoryFits(mem string, maxContainers int, total int64) error {
 	return nil
 }
 
-// parseGuestMem reads QEMU's own -m spelling: a count of MiB, or a suffixed
-// size. QEMU takes M and G; anything else is a value the VMM would reject later.
 func parseGuestMem(mem string) (int64, error) {
+	size, err := parseTurnMemory(mem)
+	if err != nil {
+		return 0, err
+	}
+	// A microvm whose RAM ends at exactly 2 GiB gets its initrd on the top page,
+	// over the ACPI tables SeaBIOS put there. QEMU caps the initrd at the RAM end
+	// (microvm reserves nothing for ACPI), and linuxboot_dma.bin moves it below
+	// the firmware's tables only when its last page differs from the kernel's
+	// initrd_addr_max page, 0x7ffff000, which is that top page. Whether the guest
+	// boots then depends on the initrd's size: v0.75.32's never did (BUGS L975).
+	if size == 2<<30 {
+		return 0, fmt.Errorf("%s=%q is exactly 2 GiB, where QEMU loads the initrd over "+
+			"the guest's ACPI tables: use any other size, such as %s", envGuestMem, mem, guestMemDefault)
+	}
+	return size, nil
+}
+
+func parseTurnMemory(mem string) (int64, error) {
 	s := strings.TrimSpace(mem)
 	if s == "" {
 		return 0, fmt.Errorf("%s is empty", envGuestMem)
@@ -325,18 +341,8 @@ func parseGuestMem(mem string) (int64, error) {
 		mult = int64(1) << 30
 	}
 	n, err := strconv.ParseInt(s, 10, 64)
-	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("%s=%q is not a QEMU -m size (e.g. 1G or 1024M)", envGuestMem, mem)
-	}
-	// A microvm whose RAM ends at exactly 2 GiB gets its initrd on the top page,
-	// over the ACPI tables SeaBIOS put there. QEMU caps the initrd at the RAM end
-	// (microvm reserves nothing for ACPI), and linuxboot_dma.bin moves it below
-	// the firmware's tables only when its last page differs from the kernel's
-	// initrd_addr_max page, 0x7ffff000, which is that top page. Whether the guest
-	// boots then depends on the initrd's size: v0.75.32's never did (BUGS L975).
-	if n*mult == 2<<30 {
-		return 0, fmt.Errorf("%s=%q is exactly 2 GiB, where QEMU loads the initrd over "+
-			"the guest's ACPI tables: use any other size, such as %s", envGuestMem, mem, guestMemDefault)
+	if err != nil || n <= 0 || n > (1<<63-1)/mult {
+		return 0, fmt.Errorf("%s=%q is not a memory size (e.g. 1G or 1024M)", envGuestMem, mem)
 	}
 	return n * mult, nil
 }

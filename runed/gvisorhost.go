@@ -1,0 +1,151 @@
+package runed
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/docker/docker/client"
+	"github.com/kronael/arizuko/container"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/substrate"
+)
+
+const (
+	dockerHost        = "unix://" + dockerSocket
+	dockerSocket      = "/var/run/docker.sock"
+	dockerAPIVersion  = "1.41"
+	gvisorRuntimeName = "runsc"
+	gvisorImage       = "arizuko-ant:latest"
+	gvisorSlots       = "gvisor-slots"
+)
+
+var gvisorProfile = substrate.Profile{
+	Backend: substrate.GVisor, Persistence: substrate.MountedHome, Egress: substrate.EgressDomain,
+}
+
+// NewGVisorRuntime prepares the unselected OCI runtime and reconciles its own
+// state. Operator selection and full host qualification are separate.
+func NewGVisorRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, substrate.Profile, error) {
+	if err := checkDockerSocket(dockerSocket); err != nil {
+		return nil, substrate.Profile{}, err
+	}
+	engine, err := client.NewClientWithOpts(client.WithHost(dockerHost), client.WithVersion(dockerAPIVersion))
+	if err != nil {
+		return nil, substrate.Profile{}, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), gvisorCleanupTimeout)
+	defer cancel()
+	rt, err := openGVisor(ctx, engine, cfg, folders)
+	if err != nil {
+		_ = engine.Close()
+		return nil, substrate.Profile{}, err
+	}
+	return rt, gvisorProfile, nil
+}
+
+func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, folders *groupfolder.Resolver) (*gvisorRuntime, error) {
+	if cfg.Name == "" || !filepath.IsAbs(cfg.ProjectRoot) || !filepath.IsAbs(cfg.HostProjectRoot) {
+		return nil, fmt.Errorf("gVisor needs an instance name and absolute local and host data roots")
+	}
+	info, err := engine.Info(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("docker info: %w", err)
+	}
+	spec, ok := info.Runtimes[gvisorRuntimeName]
+	required := []string{"--directfs=false", "--overlay2=root:memory,size=64m", "--gvisor-marker-file=true"}
+	if !ok || spec.Path != "/usr/bin/runsc" || !slices.Equal(sortedArgs(spec.Args), sortedArgs(required)) {
+		return nil, fmt.Errorf("docker runsc registration does not match the qualified path and arguments")
+	}
+	if info.CgroupVersion != "2" || !info.MemoryLimit || !info.SwapLimit || !info.CPUCfsQuota || !info.PidsLimit {
+		return nil, fmt.Errorf("docker does not offer cgroup v2 memory, swap, CPU and pids limits")
+	}
+	mem, err := parseTurnMemory(core.EnvOr(envGuestMem, guestMemDefault))
+	if err != nil {
+		return nil, err
+	}
+	cpus := core.EnvInt(envGuestSMP, 2)
+	if cpus <= 0 || int64(cpus) > (1<<63-1)/1_000_000_000 {
+		return nil, fmt.Errorf("invalid %s", envGuestSMP)
+	}
+	const reserve = 256 << 20
+	if info.MemTotal <= reserve || mem > (info.MemTotal-reserve)/int64(maxAgents(cfg)) {
+		return nil, fmt.Errorf("docker host memory does not fit %s for %d agents plus runed reserve", envGuestMem, maxAgents(cfg))
+	}
+	image, _, err := engine.ImageInspectWithRaw(ctx, gvisorImage)
+	if err != nil {
+		return nil, fmt.Errorf("inspect loaded %s: %w", gvisorImage, err)
+	}
+	if !strings.HasPrefix(image.ID, "sha256:") || !dockerID.MatchString(strings.TrimPrefix(image.ID, "sha256:")) {
+		return nil, fmt.Errorf("loaded %s has no immutable image ID", gvisorImage)
+	}
+	records := filepath.Join(core.EnvOr(envVMDir, filepath.Join(cfg.ProjectRoot, "vms")), "gvisor")
+	slots := filepath.Join(cfg.ProjectRoot, gvisorSlots)
+	if err := os.MkdirAll(records, 0o700); err != nil {
+		return nil, err
+	}
+	if err := requireSharedSlots(slots); err != nil {
+		return nil, err
+	}
+	rt := &gvisorRuntime{
+		cfg: cfg, folders: folders, docker: engine, records: records, slots: slots,
+		hostSlots: filepath.Join(cfg.HostProjectRoot, gvisorSlots), imageID: image.ID,
+		memory: mem, cpus: int64(cpus) * 1_000_000_000, grace: 5 * time.Second,
+		live: make(map[string]*gvisorRun),
+	}
+	if err := rt.sweepGVisor(ctx); err != nil {
+		return nil, fmt.Errorf("reconcile gVisor turns: %w", err)
+	}
+	return rt, nil
+}
+
+func sortedArgs(args []string) []string {
+	copy := slices.Clone(args)
+	slices.Sort(copy)
+	return copy
+}
+
+func requireSharedSlots(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() || info.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("unsafe gVisor staging directory %s", path)
+	}
+	b, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return err
+	}
+	for line := range strings.SplitSeq(string(b), "\n") {
+		fields := strings.Fields(strings.SplitN(line, " - ", 2)[0])
+		if len(fields) >= 7 && unescapeMountinfo(fields[4]) == path {
+			for _, option := range fields[6:] {
+				if strings.HasPrefix(option, "shared:") {
+					return nil
+				}
+			}
+		}
+	}
+	return fmt.Errorf("gVisor staging directory %s must be a shared mount", path)
+}
+
+func checkDockerSocket(path string) error {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	uid, _ := container.RunUID()
+	if !ok || fi.Mode()&os.ModeSocket == 0 || st.Uid != 0 || fi.Mode().Perm()&0o007 != 0 ||
+		(int(st.Gid) == uid && fi.Mode().Perm()&0o070 != 0) {
+		return fmt.Errorf("docker socket permits an untrusted UID or GID")
+	}
+	return nil
+}

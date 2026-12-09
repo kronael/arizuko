@@ -42,6 +42,9 @@ func main() {
 	// (spec 8/41 §"The peer credential"). It is the same binary so the pid the
 	// VM record names has a cmdline the reap can recognize, and it must answer
 	// before any daemon setup runs.
+	if code, relay := runed.GVisorRelayMain(); relay {
+		os.Exit(code)
+	}
 	if code, isBridge := runed.MCPBridgeMain(); isBridge {
 		os.Exit(code)
 	}

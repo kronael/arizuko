@@ -1,0 +1,268 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/hashicorp/yamux"
+	"github.com/kronael/arizuko/runed/internal/turnwire"
+	"github.com/kronael/arizuko/safefs"
+	"golang.org/x/sys/unix"
+)
+
+var agentName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$`)
+
+type attach struct {
+	in, out *os.File
+}
+
+func (a attach) Read(p []byte) (int, error)  { return a.in.Read(p) }
+func (a attach) Write(p []byte) (int, error) { return a.out.Write(p) }
+func (a attach) Close() error                { return errors.Join(a.in.Close(), a.out.Close()) }
+
+func openAttachFile(file *os.File) (*os.File, error) {
+	fd, err := unix.FcntlInt(file.Fd(), unix.F_DUPFD_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.SetNonblock(fd, true); err != nil {
+		_ = unix.Close(fd)
+		return nil, err
+	}
+	return os.NewFile(uintptr(fd), file.Name()), nil
+}
+
+func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer cancel()
+	code, err := launch(ctx)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "turn-init:", err)
+	}
+	os.Exit(code)
+}
+
+func launch(ctx context.Context) (int, error) {
+	if _, err := os.Stat("/proc/gvisor/kernel_is_gvisor"); err != nil {
+		return 1, fmt.Errorf("gVisor kernel marker: %w", err)
+	}
+	interfaces, err := net.Interfaces()
+	if err != nil || len(interfaces) != 1 || interfaces[0].Flags&net.FlagLoopback == 0 {
+		return 1, errors.New("sandbox must have only loopback")
+	}
+	if err := unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0); err != nil {
+		return 1, err
+	}
+	in, err := openAttachFile(os.Stdin)
+	if err != nil {
+		return 1, err
+	}
+	defer func() { _ = in.Close() }()
+	out, err := openAttachFile(os.Stdout)
+	if err != nil {
+		return 1, err
+	}
+	defer func() { _ = out.Close() }()
+	session, err := yamux.Server(attach{in, out}, turnwire.Config())
+	if err != nil {
+		return 1, err
+	}
+	defer func() { _ = session.Close() }()
+	stop := context.AfterFunc(ctx, func() {
+		_ = in.Close()
+	})
+	defer stop()
+	control, err := session.AcceptStreamWithContext(ctx)
+	if err != nil {
+		return 1, err
+	}
+	defer func() { _ = control.Close() }()
+	kind, err := turnwire.Kind(control)
+	if err != nil || kind != turnwire.Control {
+		return 1, errors.New("expected launcher control stream")
+	}
+	var mounted turnwire.Frame
+	if err := turnwire.Read(control, &mounted); err != nil || mounted.Kind != "mounts" {
+		return 1, errors.New("launcher did not get mount expectations")
+	}
+	if err := checkMounts(mounted.Mounts); err != nil {
+		_ = turnwire.Write(control, turnwire.Frame{Kind: "error", Error: err.Error()})
+		return 1, err
+	}
+
+	socket, err := net.Listen("unix", turnwire.Socket)
+	if err != nil {
+		_ = turnwire.Write(control, turnwire.Frame{Kind: "error", Error: err.Error()})
+		return 1, err
+	}
+	defer func() { _ = socket.Close() }()
+	proxy, err := net.Listen("tcp4", turnwire.ProxyAddress)
+	if err != nil {
+		_ = turnwire.Write(control, turnwire.Frame{Kind: "error", Error: err.Error()})
+		return 1, err
+	}
+	defer func() { _ = proxy.Close() }()
+
+	// Keep Docker stdin open through TERM so the launcher can report the agent's exit.
+	stop()
+	proxyStreams := make(chan struct{}, turnwire.MaxStreams)
+	go forward(session, socket, turnwire.MCP, proxyStreams)
+	go forward(session, proxy, turnwire.Proxy, proxyStreams)
+	if err := turnwire.Write(control, turnwire.Frame{Kind: "ready"}); err != nil {
+		return 1, err
+	}
+	started := make(chan error, 1)
+	var start turnwire.Frame
+	go func() { started <- turnwire.Read(control, &start) }()
+	select {
+	case err := <-started:
+		if err != nil || start.Kind != "start" {
+			return 1, errors.New("launcher did not get start permission")
+		}
+	case <-ctx.Done():
+		return 1, ctx.Err()
+	}
+	if err := ctx.Err(); err != nil {
+		return 1, err
+	}
+	code, err := runAgent(ctx, session.CloseChan(), start.Stdin)
+	if sendErr := turnwire.Write(control, turnwire.Frame{Kind: "exit", Code: &code}); sendErr != nil {
+		return 1, sendErr
+	}
+	return code, err
+}
+
+func forward(session *yamux.Session, listener net.Listener, kind byte, slots chan struct{}) {
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+		default:
+			_ = conn.Close()
+			continue
+		}
+		go func() {
+			defer func() { <-slots }()
+			defer func() { _ = conn.Close() }()
+			stream, err := turnwire.Open(session, kind)
+			if err == nil {
+				turnwire.Bridge(conn, stream)
+			}
+		}()
+	}
+}
+
+func runAgent(ctx context.Context, disconnected <-chan struct{}, input []byte) (int, error) {
+	name, configured := os.LookupEnv("ARIZUKO_AGENT")
+	if !configured {
+		name = "ant"
+	}
+	if !agentName.MatchString(name) {
+		return 78, fmt.Errorf("invalid agent handler %q", name)
+	}
+	cmd := exec.Command(filepath.Join("/usr/local/bin", name))
+	cmd.Dir = "/"
+	cmd.Stdin = bytes.NewReader(input)
+	cmd.Stderr = os.Stderr
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		return 78, err
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	var err error
+	select {
+	case err = <-done:
+	case <-ctx.Done():
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM)
+		timer := time.NewTimer(5 * time.Second)
+		defer timer.Stop()
+		select {
+		case err = <-done:
+		case <-timer.C:
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			err = <-done
+		case <-disconnected:
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			err = <-done
+		}
+	case <-disconnected:
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		err = <-done
+	}
+	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+	for {
+		if pid, _ := syscall.Wait4(-1, nil, syscall.WNOHANG, nil); pid <= 0 {
+			break
+		}
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
+			return 128 + int(status.Signal()), nil
+		}
+		return exit.ExitCode(), nil
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return 1, err
+	}
+	return 0, nil
+}
+
+func checkMounts(mounts []turnwire.Mount) error {
+	table, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return err
+	}
+	for _, m := range mounts {
+		file, err := safefs.Pin("/", m.Path)
+		if err != nil {
+			return err
+		}
+		info, err := os.ReadFile(fmt.Sprintf("/proc/self/fdinfo/%d", file.Fd()))
+		_ = file.Close()
+		if err != nil {
+			return err
+		}
+		var id string
+		for line := range strings.SplitSeq(string(info), "\n") {
+			if found, ok := strings.CutPrefix(line, "mnt_id:"); ok {
+				id = strings.TrimSpace(found)
+				break
+			}
+		}
+		path := strings.NewReplacer("\\", "\\134", " ", "\\040", "\t", "\\011", "\n", "\\012").Replace(m.Path)
+		found := false
+		for line := range strings.SplitSeq(string(table), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 6 || fields[0] != id || fields[4] != path {
+				continue
+			}
+			flags := "," + fields[5] + ","
+			if m.ReadOnly && (!strings.Contains(flags, ",ro,") || !strings.Contains(flags, ",nodev,") || !strings.Contains(flags, ",nosuid,")) {
+				return fmt.Errorf("mount %s lacks ro,nodev,nosuid", m.Path)
+			}
+			found = true
+			break
+		}
+		if !found {
+			return fmt.Errorf("no installed mount at %s", m.Path)
+		}
+	}
+	return nil
+}

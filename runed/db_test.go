@@ -10,6 +10,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if code, relay := GVisorRelayMain(); relay {
+		os.Exit(code)
+	}
 	if code, bridge := MCPBridgeMain(); bridge {
 		os.Exit(code)
 	}

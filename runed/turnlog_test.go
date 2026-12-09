@@ -41,7 +41,7 @@ func TestTurnLogStaysShortWhenTheGuestReportedSuccess(t *testing.T) {
 
 	writeLog(path, Turn{Folder: "krons/content", Handle: "h1"},
 		turnDiagnostics{duration: time.Minute, confirmed: true, stderr: "chatty but harmless",
-			memory: []turnMemory{{"Peak guest memory", 2048}, {"Host memory (PSS)", 0}}})
+			memory: []turnMemory{{label: "Peak guest memory", kib: 2048}, {label: "Host memory (PSS)", kib: 0}}})
 
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -100,5 +100,19 @@ func TestLineBufferDoesNotExceedTheByteCap(t *testing.T) {
 	const notice = "... 1 more line(s) dropped:"
 	if got := l.String(); !strings.Contains(got, notice) || strings.Contains(got, "would exceed") {
 		t.Errorf("log size=%d, want the overflow line dropped", len(got))
+	}
+}
+
+func TestTurnLogSeparatesDockerMemoryFromPSS(t *testing.T) {
+	path := t.TempDir() + "/container.log"
+	writeLog(path, Turn{Handle: "gvisor-turn"}, turnDiagnostics{
+		confirmed: true, memory: []turnMemory{{label: "sandboxSampledPeakKiB", kib: 1025, unit: "KiB"}},
+	})
+	content, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(content); !strings.Contains(text, "sandboxSampledPeakKiB: 1025 KiB") || strings.Contains(text, "Host memory (PSS)") {
+		t.Fatalf("incorrect Docker memory field: %s", text)
 	}
 }
