@@ -422,8 +422,8 @@ func TestRecordRoundTripsThroughDisk(t *testing.T) {
 		t.Errorf("record changed across the disk\ngot:  %+v\nwant: %+v", got, rec)
 	}
 	records, broken := listVMRecords(filepath.Dir(rec.TurnDir))
-	if len(records) != 1 || len(broken) != 0 {
-		t.Fatalf("listVMRecords found %d records and %d broken dirs", len(records), len(broken))
+	if len(records) != 1 || broken != nil {
+		t.Fatalf("listVMRecords found %d records and error %v", len(records), broken)
 	}
 	if cids := liveCIDs(records); !cids[3] {
 		t.Errorf("a record on disk must hold its CID against the allocator: %v", cids)
@@ -443,7 +443,7 @@ func TestListVMRecordsReportsAnUnreadableDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	records, broken := listVMRecords(root)
-	if len(records) != 0 || len(broken) != 1 || broken[0] != bad {
+	if len(records) != 0 || broken == nil || !strings.Contains(broken.Error(), bad) {
 		t.Errorf("an undecodable record must be reported: records=%d broken=%v", len(records), broken)
 	}
 }
@@ -475,7 +475,7 @@ func TestReapReleasesTheCIDWhenOnlyTheTreeIsStuck(t *testing.T) {
 	}
 	// And the CID is free again for the next turn, which is the claim that matters.
 	records, bad := listVMRecords(filepath.Dir(rec.TurnDir))
-	if len(bad) != 0 {
+	if bad != nil {
 		t.Fatalf("unreadable records: %v", bad)
 	}
 	if used := liveCIDs(records); used[rec.CID] {
@@ -710,7 +710,9 @@ func TestSweepReapsLegacyNamedRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := &qemuRuntime{paths: qemuPaths{VMRoot: filepath.Dir(rec.TurnDir)}, procs: procs}
-	q.sweep()
+	if err := q.sweep(); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := os.Stat(filepath.Join(rec.TurnDir, vmRecordName)); !os.IsNotExist(err) {
 		t.Fatalf("record remains: %v", err)
 	}
@@ -748,4 +750,35 @@ func TestRecordOmitsPathsAndReadsLegacyFields(t *testing.T) {
 	if err != nil || got.TurnDir != rec.TurnDir || got.QemuPid != rec.QemuPid {
 		t.Fatalf("record=%+v err=%v", got, err)
 	}
+}
+
+func TestQemuStartupSweepRejectsUnverifiedState(t *testing.T) {
+	t.Run("bad root", func(t *testing.T) {
+		root := filepath.Join(t.TempDir(), "not-a-directory")
+		if err := os.WriteFile(root, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		q := &qemuRuntime{paths: qemuPaths{VMRoot: root}}
+		if err := q.sweep(); err == nil {
+			t.Fatal("startup accepted an unreadable record root")
+		}
+	})
+	t.Run("corrupt record", func(t *testing.T) {
+		rec, p := fullRecord(t)
+		if err := os.WriteFile(filepath.Join(rec.TurnDir, vmRecordName), []byte("{}"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		q := &qemuRuntime{paths: qemuPaths{VMRoot: filepath.Dir(rec.TurnDir)}, procs: p}
+		if err := q.sweep(); err == nil || !p.alive(rec.QemuPid) || len(p.sent) != 0 {
+			t.Fatalf("startup accepted corrupt ownership or reaped from it: %v, %v", err, p.sent)
+		}
+	})
+	t.Run("live resource", func(t *testing.T) {
+		rec, p := fullRecord(t)
+		p.immortal[rec.QemuPid] = true
+		q := &qemuRuntime{paths: qemuPaths{VMRoot: filepath.Dir(rec.TurnDir)}, procs: p}
+		if err := q.sweep(); err == nil {
+			t.Fatal("startup accepted incomplete reap")
+		}
+	})
 }

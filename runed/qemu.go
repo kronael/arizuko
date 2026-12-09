@@ -67,7 +67,9 @@ func NewQemuRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, s
 	// A previous runed's guests, reaped from the disk. This is the orphan sweep
 	// the Docker substrate does with `docker ps --filter=name=arizuko-`: here the
 	// record is the label, so the scan is over the record root.
-	q.sweep()
+	if err := q.sweep(); err != nil {
+		return nil, substrate.Profile{}, fmt.Errorf("reconcile QEMU turns: %w", err)
+	}
 	return q, qemuProfile, nil
 }
 
@@ -497,9 +499,9 @@ func turnResult(end turnEnd, elapsed time.Duration, console, tail string) RunRes
 // The live set comes from the disk, never from memory: that is what lets a
 // restarted runed see the guests it left behind.
 func (q *qemuRuntime) allocate(t Turn) (*vmRecord, error) {
-	records, broken := listVMRecords(q.paths.VMRoot)
-	for _, dir := range broken {
-		slog.Error("vm record unreadable: its processes cannot be reaped by name", "dir", dir)
+	records, err := listVMRecords(q.paths.VMRoot)
+	if err != nil {
+		return nil, err
 	}
 	cid, err := allocateCID(liveCIDs(records), q.cfg.MaxAgents, q.paths.CIDBase)
 	if err != nil {
@@ -816,19 +818,18 @@ func (q *qemuRuntime) Kill(handle string) error {
 // sweep, and the record is what makes it possible: four host processes per turn
 // and no label, so a scan that could only find QEMU would leave the proxy, the
 // bridge and both shares running with a live allowlist.
-func (q *qemuRuntime) sweep() {
-	records, broken := listVMRecords(q.paths.VMRoot)
-	for _, dir := range broken {
-		slog.Error("vm record unreadable at startup: its processes cannot be reaped by name",
-			"dir", dir)
+func (q *qemuRuntime) sweep() error {
+	records, err := listVMRecords(q.paths.VMRoot)
+	if err != nil {
+		return err
 	}
+	var failed error
 	for _, rec := range records {
 		slog.Warn("reaping a guest left by a previous runed",
 			"handle", rec.Handle, "folder", rec.Folder, "cid", rec.CID)
-		if err := reapVM(rec, q.procs, q.paths.Grace, reapPollInterval, treeFor(rec.TurnDir), q); err != nil {
-			slog.Error("startup sweep incomplete", "handle", rec.Handle, "err", err)
-		}
+		failed = errors.Join(failed, reapVM(rec, q.procs, q.paths.Grace, reapPollInterval, treeFor(rec.TurnDir), q))
 	}
+	return failed
 }
 
 // newPrefixWriter turns a child's stderr into log lines, so a virtiofsd or a

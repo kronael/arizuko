@@ -2,6 +2,7 @@ package runed
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/container"
+	"github.com/kronael/arizuko/safefs"
 )
 
 // vmRecord is one turn's guest, written to disk before anything is started and
@@ -57,6 +59,7 @@ type vmRecord struct {
 // vmRecordName is the file inside TurnDir. The disk scan keys on it, so a turn
 // dir without it is a dir nothing reaps and nothing believes.
 const vmRecordName = "record.json"
+const gvisorStateDir = "gvisor"
 
 // pidSuffix is what virtiofsd appends to its socket path for its own pid file. It
 // is the daemon's convention, not ours, and the teardown must name it (BUGS `L376`).
@@ -125,7 +128,7 @@ func (r *vmRecord) save() error {
 
 // loadVMRecord reads one turn dir's record.
 func loadVMRecord(turnDir string) (*vmRecord, error) {
-	b, err := os.ReadFile(filepath.Join(turnDir, vmRecordName))
+	b, err := safefs.ReadFile(filepath.Dir(turnDir), filepath.Join(turnDir, vmRecordName), 64<<10)
 	if err != nil {
 		return nil, err
 	}
@@ -133,48 +136,53 @@ func loadVMRecord(turnDir string) (*vmRecord, error) {
 	if err := json.Unmarshal(b, &r); err != nil {
 		return nil, fmt.Errorf("vm record %s: %w", turnDir, err)
 	}
+	if r.Handle != filepath.Base(turnDir) || r.CID < vsockCIDMin ||
+		r.CtlPort < 1024 || r.McpPort < 1024 || r.CtlPort == r.McpPort {
+		return nil, fmt.Errorf("vm record %s has invalid turn identity", turnDir)
+	}
+	for _, target := range r.reapTargets() {
+		if target.pid < 0 || target.pid == 1 {
+			return nil, fmt.Errorf("vm record %s has invalid %s pid %d", turnDir, target.what, target.pid)
+		}
+	}
 	r.TurnDir = turnDir
 	return &r, nil
 }
 
-// listVMRecords returns every record under the root. A directory
-// without a readable record is reported rather than skipped: it is a turn dir
-// whose processes nothing can name, which is the state the record exists to
-// prevent.
-func listVMRecords(root string) ([]*vmRecord, []string) {
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			slog.Error("vm records unreadable", "dir", root, "err", err)
-		}
+// listVMRecords distinguishes absent records from unreadable or corrupt state.
+func listVMRecords(root string) ([]*vmRecord, error) {
+	info, err := os.Lstat(root)
+	if os.IsNotExist(err) {
 		return nil, nil
 	}
-	var out []*vmRecord
-	var broken []string
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		dir := filepath.Join(root, e.Name())
-		rec, err := loadVMRecord(dir)
-		if err != nil {
-			// NO record and a CORRUPT record are different states and only one
-			// needs a person. The record is written before anything starts, so a
-			// dir without one is a turn whose reap finished — possibly leaving a
-			// staging tree `remove` refused, which `reapVM` already logged by path
-			// (BUGS L362). There is nothing to reap and nothing to decide, so
-			// reporting it on every scan forever would bury the corrupt case that
-			// does need reading. A record that EXISTS and will not parse still
-			// reports: that is the property the disk scan is for.
-			if os.IsNotExist(err) {
-				continue
-			}
-			broken = append(broken, dir)
-			continue
-		}
-		out = append(out, rec)
+	if err != nil {
+		return nil, err
 	}
-	return out, broken
+	if !info.IsDir() {
+		return nil, fmt.Errorf("vm record root %s is not a directory", root)
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil, err
+	}
+	var records []*vmRecord
+	var broken error
+	for _, entry := range entries {
+		if entry.Name() == gvisorStateDir || (!entry.IsDir() && entry.Type()&os.ModeSymlink == 0) {
+			continue
+		}
+		dir := filepath.Join(root, entry.Name())
+		rec, err := loadVMRecord(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			broken = errors.Join(broken, fmt.Errorf("unverified vm record under %s: %w", dir, err))
+			continue
+		}
+		records = append(records, rec)
+	}
+	return records, broken
 }
 
 // liveCIDs is the set the allocator must avoid: every CID a record on disk

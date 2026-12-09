@@ -90,7 +90,7 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 	if !strings.HasPrefix(image.ID, "sha256:") || !dockerID.MatchString(strings.TrimPrefix(image.ID, "sha256:")) {
 		return nil, fmt.Errorf("loaded %s has no immutable image ID", gvisorImage)
 	}
-	records := filepath.Join(core.EnvOr(envVMDir, filepath.Join(cfg.ProjectRoot, "vms")), "gvisor")
+	records := filepath.Join(core.EnvOr(envVMDir, filepath.Join(cfg.ProjectRoot, "vms")), gvisorStateDir)
 	slots := filepath.Join(cfg.ProjectRoot, gvisorSlots)
 	if err := os.MkdirAll(records, 0o700); err != nil {
 		return nil, err
