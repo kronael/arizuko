@@ -20,6 +20,7 @@ func newContractGVisor(t *testing.T, f contractFixture) contractAdapter {
 	}
 	cfg := *f.cfg
 	cfg.ProjectRoot, cfg.HostProjectRoot = data, host
+	t.Setenv("ARIZUKO_INSTANCE", cfg.Name)
 	t.Setenv(envVMDir, filepath.Join(f.root, "vms"))
 	newRuntime := func(t *testing.T) *gvisorRuntime {
 		t.Helper()
@@ -93,7 +94,7 @@ os.execv("/usr/local/libexec/turn-init", ["/usr/local/libexec/turn-init"])
 			}
 			writeContractFile(t, path, []byte(program), 0o755)
 			rt := &gvisorRuntime{
-				cfg: g.cfg, folders: g.folders, docker: g.docker, records: g.records, slots: g.slots, hostSlots: g.hostSlots,
+				instance: g.instance, cfg: g.cfg, folders: g.folders, docker: g.docker, records: g.records, slots: g.slots, hostSlots: g.hostSlots,
 				imageID: g.imageID, memory: g.memory, cpus: g.cpus, grace: time.Second,
 				live: make(map[string]*gvisorRun), launcher: "/usr/local/bin/contract-prelude",
 			}

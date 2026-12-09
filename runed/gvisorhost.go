@@ -51,8 +51,12 @@ func NewGVisorRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime,
 }
 
 func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, folders *groupfolder.Resolver) (*gvisorRuntime, error) {
-	if cfg.Name == "" || !filepath.IsAbs(cfg.ProjectRoot) || !filepath.IsAbs(cfg.HostProjectRoot) {
-		return nil, fmt.Errorf("gVisor needs an instance name and absolute local and host data roots")
+	instance := os.Getenv("ARIZUKO_INSTANCE")
+	if instance == "" || strings.TrimSpace(instance) != instance {
+		return nil, fmt.Errorf("gVisor needs ARIZUKO_INSTANCE")
+	}
+	if !filepath.IsAbs(cfg.ProjectRoot) || !filepath.IsAbs(cfg.HostProjectRoot) {
+		return nil, fmt.Errorf("gVisor needs absolute local and host data roots")
 	}
 	info, err := engine.Info(ctx)
 	if err != nil {
@@ -94,7 +98,7 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 		return nil, err
 	}
 	rt := &gvisorRuntime{
-		cfg: cfg, folders: folders, docker: engine, records: records, slots: slots,
+		instance: instance, cfg: cfg, folders: folders, docker: engine, records: records, slots: slots,
 		hostSlots: filepath.Join(cfg.HostProjectRoot, gvisorSlots), imageID: image.ID,
 		memory: mem, cpus: int64(cpus) * 1_000_000_000, grace: 5 * time.Second,
 		live: make(map[string]*gvisorRun),

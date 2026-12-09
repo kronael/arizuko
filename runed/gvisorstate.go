@@ -70,7 +70,7 @@ func (g *gvisorRuntime) loadRecord(handle string) (gvisorRecord, error) {
 	if err := json.Unmarshal(b, &record); err != nil {
 		return record, fmt.Errorf("%s: %w", file, err)
 	}
-	if record.Instance != g.cfg.Name || record.Handle != handle || (record.ID != "" && !dockerID.MatchString(record.ID)) {
+	if record.Instance != g.instance || record.Handle != handle || (record.ID != "" && !dockerID.MatchString(record.ID)) {
 		return record, fmt.Errorf("%s: unverified gVisor record identity", file)
 	}
 	return record, nil
@@ -83,7 +83,7 @@ func (g *gvisorRuntime) inspectOwned(ctx context.Context, ref, name string) (typ
 	}
 	if item.ContainerJSONBase == nil || item.Config == nil || item.State == nil ||
 		!dockerID.MatchString(item.ID) || (ref != name && item.ID != ref) ||
-		item.Name != "/"+name || item.Config.Labels[instanceLabel] != g.cfg.Name || item.Config.Labels[runLabel] != name {
+		item.Name != "/"+name || item.Config.Labels[instanceLabel] != g.instance || item.Config.Labels[runLabel] != name {
 		return item, fmt.Errorf("docker object %q does not have the owned identity for %q", ref, name)
 	}
 	return item, nil
@@ -133,7 +133,7 @@ func (g *gvisorRuntime) reap(ctx context.Context, record gvisorRecord, relay *gv
 
 func (g *gvisorRuntime) sweepGVisor(ctx context.Context) error {
 	list, err := g.docker.ContainerList(ctx, docker.ListOptions{All: true, Filters: filters.NewArgs(
-		filters.Arg("label", instanceLabel+"="+g.cfg.Name), filters.Arg("label", runLabel),
+		filters.Arg("label", instanceLabel+"="+g.instance), filters.Arg("label", runLabel),
 	)})
 	if err != nil {
 		return err
@@ -160,14 +160,14 @@ func (g *gvisorRuntime) sweepGVisor(ctx context.Context) error {
 	}
 	for _, entry := range list {
 		name := entry.Labels[runLabel]
-		if entry.Labels[instanceLabel] != g.cfg.Name || badRecords[name] || !dockerName.MatchString(name) || !dockerID.MatchString(entry.ID) {
+		if entry.Labels[instanceLabel] != g.instance || badRecords[name] || !dockerName.MatchString(name) || !dockerID.MatchString(entry.ID) {
 			continue
 		}
 		if old, ok := found[name]; ok && old.ID != "" && old.ID != entry.ID {
 			failed = errors.Join(failed, fmt.Errorf("docker label collision under %q", name))
 			continue
 		}
-		found[name] = gvisorRecord{Instance: g.cfg.Name, Handle: name, ID: entry.ID}
+		found[name] = gvisorRecord{Instance: g.instance, Handle: name, ID: entry.ID}
 	}
 	for _, record := range found {
 		failed = errors.Join(failed, g.reap(ctx, record, nil))

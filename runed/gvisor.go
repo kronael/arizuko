@@ -32,6 +32,7 @@ import (
 )
 
 type gvisorRuntime struct {
+	instance  string
 	cfg       *core.Config
 	folders   *groupfolder.Resolver
 	docker    *client.Client
@@ -70,7 +71,7 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	run := &gvisorRun{cancel: cancel, record: gvisorRecord{Instance: g.cfg.Name, Handle: turn.Handle}}
+	run := &gvisorRun{cancel: cancel, record: gvisorRecord{Instance: g.instance, Handle: turn.Handle}}
 	g.mu.Lock()
 	if g.live[turn.Handle] != nil {
 		g.mu.Unlock()
@@ -259,7 +260,7 @@ func (g *gvisorRuntime) dockerConfig(t Turn, mounts []mount.Mount) (*docker.Conf
 	return &docker.Config{
 		Image: g.imageID, Entrypoint: []string{launcher}, Env: encoded,
 		User: "1000:1000", WorkingDir: "/", AttachStdin: true, AttachStdout: true, AttachStderr: true,
-		OpenStdin: true, Labels: map[string]string{instanceLabel: g.cfg.Name, runLabel: t.Handle},
+		OpenStdin: true, Labels: map[string]string{instanceLabel: g.instance, runLabel: t.Handle},
 	}, &docker.HostConfig{
 		Runtime: gvisorRuntimeName, NetworkMode: "none", ShmSize: 128 << 20,
 		CapDrop: []string{"ALL"}, SecurityOpt: []string{"no-new-privileges"},
@@ -493,7 +494,7 @@ func (g *gvisorRuntime) Kill(handle string) error {
 		if err != nil {
 			return err
 		}
-		record = gvisorRecord{Instance: g.cfg.Name, Handle: handle, ID: item.ID}
+		record = gvisorRecord{Instance: g.instance, Handle: handle, ID: item.ID}
 	} else if err != nil {
 		return err
 	}

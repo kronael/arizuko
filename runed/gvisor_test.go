@@ -46,7 +46,7 @@ func fakeEngine(t *testing.T, handler http.HandlerFunc) *gvisorRuntime {
 		}
 	}
 	return &gvisorRuntime{
-		cfg: &core.Config{Name: "test-instance"}, docker: engine, records: records, slots: slots, hostSlots: slots,
+		instance: "test-instance", cfg: &core.Config{Name: "arizuko"}, docker: engine, records: records, slots: slots, hostSlots: slots,
 		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9,
 	}
 }
@@ -102,7 +102,7 @@ func TestGVisorWaitRequiresConfirmedIdentityAndStatus(t *testing.T) {
 }
 
 func TestGVisorDockerConfigOwnsIsolationAndLimits(t *testing.T) {
-	g := &gvisorRuntime{cfg: &core.Config{Name: "instance"}, imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9}
+	g := &gvisorRuntime{instance: "instance", cfg: &core.Config{Name: "arizuko"}, imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9}
 	input := Turn{Handle: "test-turn", Env: map[string]string{"HTTP_PROXY": "fixture-value"}, Stdin: []byte("opaque")}
 	binds := []mount.Mount{{Type: mount.TypeBind, Source: "/test/staged/0", Target: "/home/node", BindOptions: &mount.BindOptions{NonRecursive: true, Propagation: mount.PropagationRPrivate}}}
 	cfg, host := g.dockerConfig(input, binds)
@@ -143,7 +143,7 @@ func TestGVisorRestartFindsLabeledContainerAfterLostCreate(t *testing.T) {
 			}
 			_ = json.NewEncoder(w).Encode([]map[string]any{
 				{"Id": fakeDockerID, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-turn"}},
-				{"Id": strings.Repeat("f", 64), "Labels": map[string]string{instanceLabel: "different", runLabel: "foreign-turn"}},
+				{"Id": strings.Repeat("f", 64), "Labels": map[string]string{instanceLabel: "other-instance", runLabel: "foreign-turn"}},
 			})
 		case "/containers/" + fakeDockerID + "/json":
 			if !exists {
@@ -168,7 +168,8 @@ func TestGVisorRestartFindsLabeledContainerAfterLostCreate(t *testing.T) {
 			http.NotFound(w, req)
 		}
 	})
-	record := gvisorRecord{Instance: g.cfg.Name, Handle: "test-turn", Creating: true}
+	g.cfg.Name = "same-assistant-on-both-instances"
+	record := gvisorRecord{Instance: "test-instance", Handle: "test-turn", Creating: true}
 	if err := g.saveRecord(record); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +205,7 @@ func TestGVisorKillDuringCreateRetainsAmbiguousStaging(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	run := &gvisorRun{record: gvisorRecord{Instance: g.cfg.Name, Handle: "test-turn"}, cancel: cancel, persisted: true}
+	run := &gvisorRun{record: gvisorRecord{Instance: g.instance, Handle: "test-turn"}, cancel: cancel, persisted: true}
 	g.live["test-turn"] = run
 	if err := os.Mkdir(g.stageDir(run.record.Handle), 0o700); err != nil {
 		t.Fatal(err)
