@@ -270,3 +270,32 @@ func TestParseImagesFlags(t *testing.T) {
 		t.Error("want an error without an instance")
 	}
 }
+
+func TestImagesSubstrate(t *testing.T) {
+	t.Run("gvisor", func(t *testing.T) {
+		f := newImagesFixture(t, "RUNED_SUBSTRATE=gvisor\n")
+		var out bytes.Buffer
+		if err := runImages(&out, f.dataDir, f.procDir, true); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), "arizuko-ant:latest") || f.exists(t, "rootfs-a") {
+			t.Fatalf("gVisor artifact report or unused tree prune: %s", out.String())
+		}
+	})
+	t.Run("gvisor-live-qemu-export", func(t *testing.T) {
+		f := newImagesFixture(t, "RUNED_SUBSTRATE=gvisor\n")
+		mustWrite(t, filepath.Join(f.procDir, "41", "mountinfo"),
+			"30 20 8:1 / /srv/app/home/images/rootfs-a rw - ext4 /dev/sda1 rw\n")
+		err := runImages(&bytes.Buffer{}, f.dataDir, f.procDir, true)
+		if err == nil || !strings.Contains(err.Error(), "has a mount") || !f.exists(t, "kernel-1") {
+			t.Fatalf("prune did not preserve mounted export and other trees: %v", err)
+		}
+	})
+	t.Run("invalid", func(t *testing.T) {
+		f := newImagesFixture(t, inUseEnv+"RUNED_SUBSTRATE=\n")
+		err := runImages(&bytes.Buffer{}, f.dataDir, f.procDir, true)
+		if err == nil || !strings.Contains(err.Error(), "RUNED_SUBSTRATE") || !f.exists(t, "rootfs-a") {
+			t.Fatalf("invalid selector did not stop prune: %v", err)
+		}
+	})
+}

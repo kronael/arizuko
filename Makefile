@@ -307,6 +307,7 @@ images: check-skills
 	make -C ant image DOCKER="$(DOCKER)"
 	make rootfs
 
+# Keep the agent image tag: another instance on this Docker host can select gVisor.
 # rootfs exports the agent image's filesystem as a directory tree, which is what
 # the QEMU substrate boots read-only per turn (spec 8/41 §"The image and the guest
 # kernel"). `docker export` of a created-but-never-started container gives the flat
@@ -339,7 +340,7 @@ rootfs:
 	      [ "$$(cat "$(ROOTFS_DIR)/.image-env.json")" = "$$image_env" ]; then \
 	      echo "rootfs: $(ROOTFS_DIR) is current for $(ROOTFS_KEY)"; \
 	      echo "rootfs: free old trees with: arizuko images -i <instance> --prune"; \
-	      $(DOCKER) image rm arizuko-ant:latest; exit 0; fi; \
+	      exit 0; fi; \
 	    echo "rootfs: $(ROOTFS_DIR) is incomplete; keep it for inspection" >&2; exit 1; fi; \
 	  $(DOCKER_SUDO) mkdir -p "$(dir $(ROOTFS_DIR))"; \
 	  stage=$$($(DOCKER_SUDO) mktemp -d "$(dir $(ROOTFS_DIR)).rootfs-partial.XXXXXX"); \
@@ -359,8 +360,7 @@ rootfs:
 	    echo "rootfs: $(ROOTFS_DIR) appeared during export; $$stage kept" >&2; exit 1; fi; \
 	  $(DOCKER_SUDO) mv -T "$$stage" "$(ROOTFS_DIR)"; \
 	  echo "rootfs: $(ROOTFS_DIR)"; \
-	  echo "rootfs: free old trees with: arizuko images -i <instance> --prune"; \
-	  $(DOCKER) image rm arizuko-ant:latest
+	  echo "rootfs: free old trees with: arizuko images -i <instance> --prune"
 
 # Old rootfs trees are ~7 GB each and fill the volume (BUGS L359). Freeing them
 # is runtime state of an instance, so the operator CLI owns it: `arizuko images`.

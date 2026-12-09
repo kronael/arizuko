@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -17,6 +18,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/kronael/arizuko/compose"
+	"github.com/kronael/arizuko/substrate"
 )
 
 const (
@@ -63,30 +65,45 @@ func parseImagesFlags(args []string) (instance string, prune bool, err error) {
 }
 
 func runImages(w io.Writer, dataDir, procDir string, prune bool) error {
+	envFile := filepath.Join(dataDir, ".env")
+	env, err := godotenv.Read(envFile)
+	if err != nil {
+		return fmt.Errorf("read %s: %w (run as the owner of the file)", envFile, err)
+	}
+	value, present := env[substrate.SelectionEnv]
+	backend, err := substrate.ParseSelection(value, present)
+	if err != nil {
+		return err
+	}
+	if backend == substrate.GVisor {
+		_, _ = fmt.Fprintln(w, "Protected Docker image: arizuko-ant:latest")
+	}
 	imagesDir := filepath.Join(dataDir, "images")
 	info, err := os.Lstat(imagesDir)
+	if backend == substrate.GVisor && os.IsNotExist(err) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 	if !info.IsDir() {
 		return fmt.Errorf("%s is not a directory (a symlink is refused)", imagesDir)
 	}
-	rootfs, err := inUseTree(dataDir, envRootfsDir, rootfsPrefix)
-	if err != nil {
-		return err
-	}
-	kernel, err := inUseTree(dataDir, envKernelDir, kernelPrefix)
-	if err != nil {
-		return err
-	}
 	trees, err := listImageTrees(imagesDir)
 	if err != nil {
 		return err
 	}
-	for _, want := range []string{rootfs, kernel} {
-		if !hasImageTree(trees, want) {
-			return fmt.Errorf("in-use tree %s is not in %s; .env and disk disagree",
-				want, imagesDir)
+	var required []string
+	if backend == substrate.KVM {
+		for _, artifact := range []struct{ key, prefix string }{{envRootfsDir, rootfsPrefix}, {envKernelDir, kernelPrefix}} {
+			name, err := inUseTree(dataDir, artifact.key, env[artifact.key], artifact.prefix)
+			if err != nil {
+				return err
+			}
+			if !hasImageTree(trees, name) {
+				return fmt.Errorf("in-use tree %s is not in %s; .env and disk disagree", name, imagesDir)
+			}
+			required = append(required, name)
 		}
 	}
 	mounts, self, err := readMounts(procDir)
@@ -95,7 +112,7 @@ func runImages(w io.Writer, dataDir, procDir string, prune bool) error {
 	}
 	for i := range trees {
 		t := &trees[i]
-		t.inUse = t.name == rootfs || t.name == kernel
+		t.inUse = slices.Contains(required, t.name)
 		t.mounts = mountsUnder(mounts, treeViews(t.path, dataDir, self))
 	}
 	printImageTrees(w, trees)
@@ -105,13 +122,9 @@ func runImages(w io.Writer, dataDir, procDir string, prune bool) error {
 	return pruneImageTrees(w, imagesDir, trees)
 }
 
-func inUseTree(dataDir, key, prefix string) (string, error) {
+func inUseTree(dataDir, key, value, prefix string) (string, error) {
 	envFile := filepath.Join(dataDir, ".env")
-	env, err := godotenv.Read(envFile)
-	if err != nil {
-		return "", fmt.Errorf("read %s: %w (run as the owner of the file)", envFile, err)
-	}
-	value := strings.TrimSpace(env[key])
+	value = strings.TrimSpace(value)
 	if value == "" {
 		return "", fmt.Errorf("%s does not name %s, so the in-use tree is unknown", envFile, key)
 	}
