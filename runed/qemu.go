@@ -246,10 +246,6 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 
 	groupDir, _ := q.folders.GroupPath(t.Folder)
 	logsDir := filepath.Join(groupDir, "logs")
-	if err := os.MkdirAll(logsDir, 0o755); err != nil {
-		// Not fatal: the turn runs, its console just has nowhere to land.
-		slog.Warn("console log dir; this turn keeps no console log", "path", logsDir, "err", err)
-	}
 	ts := time.Now().Format("2006-01-02T15-04-05") + "-" + strconv.FormatUint(uint64(rec.CID), 10)
 	console := filepath.Join(logsDir, "container-"+ts+".console.log")
 
@@ -333,19 +329,30 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	}
 
 	// Step 6: QEMU.
+	consoleTarget := os.DevNull
+	consoleFile, err := openConsoleLog(q.cfg.GroupsDir, console)
+	if err != nil {
+		slog.Warn("console log not opened", "path", console, "err", err)
+	} else {
+		defer consoleFile.Close() //nolint:errcheck // QEMU owns writes
+		consoleTarget = "/proc/self/fd/3"
+	}
 	args := qemuArgs(qemuSpec{
 		Kernel: q.paths.Kernel, Initrd: q.paths.Initrd,
 		RootSock: rootSock, TurnSock: turnSock,
 		Mem: q.paths.Mem, SMP: q.paths.SMP,
 		CID: rec.CID, Tap: rec.Tap, MAC: guestMAC(rec.CID),
 		GuestIP: rec.GuestIP, HostIP: rec.HostIP,
-		Console: console,
+		Console: consoleTarget,
 		CtlPort: rec.CtlPort, McpPort: rec.McpPort,
 	})
 	slog.Info("booting guest", "folder", t.Folder, "handle", t.Handle,
 		"cid", rec.CID, "tap", rec.Tap, "mounts", len(plan.Mounts))
 	slog.Debug("qemu args", "folder", t.Folder, "args", strings.Join(args, " "))
 	qemu := exec.Command(q.paths.Qemu, args...)
+	if consoleFile != nil {
+		qemu.ExtraFiles = []*os.File{consoleFile}
+	}
 	qemuLog := newPrefixWriter("qemu", t.Folder)
 	qemu.Stderr = qemuLog
 	bootStart := time.Now()
@@ -438,7 +445,7 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	pssKiB := hostPssKiB(append([]int{qemu.Process.Pid}, rec.VirtiofsdPids...))
 	peakKiB := peak.after(qemu.Process, q.paths.Grace)
 	logFile := filepath.Join(logsDir, "container-"+ts+".log")
-	writeLog(logFile, t, turnDiagnostics{
+	writeLog(q.cfg.GroupsDir, logFile, t, turnDiagnostics{
 		duration: elapsed, code: code, timedOut: timedOut, confirmed: end.framed,
 		unconfirmedExit: "QEMU's — the guest sent no exit frame",
 		memory:          []turnMemory{{label: "Peak guest memory", kib: peakKiB}, {label: "Host memory (PSS)", kib: pssKiB}},

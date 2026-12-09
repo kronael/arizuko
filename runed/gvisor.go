@@ -443,14 +443,10 @@ func (g *gvisorRuntime) logGVisor(t Turn, elapsed time.Duration, exit gvisorExit
 		return
 	}
 	logs := filepath.Join(group, "logs")
-	if err := os.MkdirAll(logs, 0o755); err != nil {
-		slog.Warn("turn log directory", "folder", t.Folder, "err", err)
-		return
-	}
 	if exit.err != nil {
 		slog.Error("gVisor runtime error", "handle", t.Handle, "folder", t.Folder, "err", exit.err)
 	}
-	writeLog(filepath.Join(logs, "container-"+t.Handle+".log"), t, turnDiagnostics{
+	writeLog(g.cfg.GroupsDir, filepath.Join(logs, "container-"+t.Handle+".log"), t, turnDiagnostics{
 		duration: elapsed, code: exit.code, timedOut: exit.timedOut, confirmed: exit.confirmed && exit.err == nil,
 		unconfirmedExit: "Docker or launcher exit was not confirmed",
 		memory:          []turnMemory{{label: "sandboxSampledPeakKiB", kib: peak, unit: "KiB"}},

@@ -18,7 +18,7 @@ func TestTurnLogWritesTheStderrWhenTheGuestSentNoExitFrame(t *testing.T) {
 	const agentSaid = "guest-init: agent wait: exit status 1"
 	path := filepath.Join(t.TempDir(), "container.log")
 
-	writeLog(path, Turn{Folder: "krons/content", Handle: "h1"},
+	writeLog(filepath.Dir(path), path, Turn{Folder: "krons/content", Handle: "h1"},
 		turnDiagnostics{duration: time.Minute, unconfirmedExit: "the guest sent no exit frame", stderr: agentSaid})
 
 	b, err := os.ReadFile(path)
@@ -39,7 +39,7 @@ func TestTurnLogWritesTheStderrWhenTheGuestSentNoExitFrame(t *testing.T) {
 func TestTurnLogStaysShortWhenTheGuestReportedSuccess(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "container.log")
 
-	writeLog(path, Turn{Folder: "krons/content", Handle: "h1"},
+	writeLog(filepath.Dir(path), path, Turn{Folder: "krons/content", Handle: "h1"},
 		turnDiagnostics{duration: time.Minute, confirmed: true, stderr: "chatty but harmless",
 			memory: []turnMemory{{label: "Peak guest memory", kib: 2048}, {label: "Host memory (PSS)", kib: 0}}})
 
@@ -105,7 +105,7 @@ func TestLineBufferDoesNotExceedTheByteCap(t *testing.T) {
 
 func TestTurnLogSeparatesDockerMemoryFromPSS(t *testing.T) {
 	path := t.TempDir() + "/container.log"
-	writeLog(path, Turn{Handle: "gvisor-turn"}, turnDiagnostics{
+	writeLog(filepath.Dir(path), path, Turn{Handle: "gvisor-turn"}, turnDiagnostics{
 		confirmed: true, memory: []turnMemory{{label: "sandboxSampledPeakKiB", kib: 1025, unit: "KiB"}},
 	})
 	content, err := os.ReadFile(path)
@@ -114,5 +114,42 @@ func TestTurnLogSeparatesDockerMemoryFromPSS(t *testing.T) {
 	}
 	if text := string(content); !strings.Contains(text, "sandboxSampledPeakKiB: 1025 KiB") || strings.Contains(text, "Host memory (PSS)") {
 		t.Fatalf("incorrect Docker memory field: %s", text)
+	}
+}
+
+func TestTurnLogStaysBeneathGroupsDir(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	for _, name := range []string{"group", "logs", "file"} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(root, name, "logs")
+			path := filepath.Join(dir, "turn.log")
+			link := map[string]string{"group": filepath.Dir(dir), "logs": dir, "file": path}[name]
+			if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			target := outside
+			switch name {
+			case "group":
+				if err := os.Mkdir(filepath.Join(outside, "logs"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			case "file":
+				target = filepath.Join(outside, "file.log")
+			}
+			if err := os.Symlink(target, link); err != nil {
+				t.Fatal(err)
+			}
+			if file, err := openConsoleLog(root, path); err == nil {
+				_ = file.Close()
+				t.Fatal("console opened an unsafe path")
+			}
+			writeLog(root, path, Turn{}, turnDiagnostics{})
+			for _, target := range []string{"file.log", "turn.log", "logs/turn.log"} {
+				if _, err := os.Stat(filepath.Join(outside, target)); !os.IsNotExist(err) {
+					t.Fatalf("wrote outside groups directory: %s (%v)", target, err)
+				}
+			}
+		})
 	}
 }

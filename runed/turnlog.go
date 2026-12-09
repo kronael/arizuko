@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"github.com/kronael/arizuko/safefs"
 )
 
 type turnMemory struct {
@@ -31,7 +34,7 @@ type turnDiagnostics struct {
 // mounted, how the guest exited, and its stderr. The operator reads it after a
 // failure, so an error or LOG_LEVEL=debug gets the whole envelope and a clean
 // turn gets the summary.
-func writeLog(path string, t Turn, d turnDiagnostics) {
+func writeLog(groups, path string, t Turn, d turnDiagnostics) {
 	// A turn with NO exit frame is an error however innocent its code looks. The
 	// guest's own code is the only word on how the agent ended, and when the frame
 	// is missing `code` is QEMU's status — which was 0 while the agent had exited 1,
@@ -96,7 +99,11 @@ func writeLog(path string, t Turn, d turnDiagnostics) {
 			len(prompt), sid)
 	}
 
-	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+	if err := safefs.MkdirAll(groups, filepath.Dir(path), 0o755, -1); err != nil {
+		slog.Warn("turn log directory", "logFile", path, "err", err)
+		return
+	}
+	if err := safefs.WriteFile(groups, path, []byte(b.String()), 0o644); err != nil {
 		slog.Warn("turn log not written", "logFile", path, "err", err)
 		return
 	}
@@ -190,4 +197,11 @@ func (s *cappedStderr) String() string {
 		return fmt.Sprintf("%s\n... %d bytes dropped after stderr cap\n", s.data.String(), s.dropped)
 	}
 	return s.data.String()
+}
+
+func openConsoleLog(groups, path string) (*os.File, error) {
+	if err := safefs.MkdirAll(groups, filepath.Dir(path), 0o755, -1); err != nil {
+		return nil, err
+	}
+	return safefs.OpenFile(groups, path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 }

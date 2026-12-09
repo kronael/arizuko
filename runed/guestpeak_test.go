@@ -21,7 +21,7 @@ func TestTurnLogNamesThePeakGuestMemory(t *testing.T) {
 		{0, "Peak guest memory: unknown\n"},
 	} {
 		path := filepath.Join(t.TempDir(), "container.log")
-		writeLog(path, Turn{Folder: "krons/content", Handle: "h1"},
+		writeLog(filepath.Dir(path), path, Turn{Folder: "krons/content", Handle: "h1"},
 			turnDiagnostics{duration: time.Minute, confirmed: true, memory: []turnMemory{{label: "Peak guest memory", kib: c.peakKiB}}})
 		b, err := os.ReadFile(path)
 		if err != nil {
