@@ -22,7 +22,6 @@ import (
 const gvisorRelayFlag = "--turn-relay"
 
 type relayConfig struct {
-	Socket   string
 	Mounts   []turnwire.Mount
 	Allow    []string
 	AllowAll bool
@@ -55,7 +54,7 @@ func relayPair() (net.Conn, *os.File, error) {
 	return conn, child, nil
 }
 
-func startGVisorRelay(ctx context.Context, cfg relayConfig) (*gvisorRelay, error) {
+func startGVisorRelay(ctx context.Context, socket *os.File, cfg relayConfig) (*gvisorRelay, error) {
 	data, childData, err := relayPair()
 	if err != nil {
 		return nil, err
@@ -74,7 +73,7 @@ func startGVisorRelay(ctx context.Context, cfg relayConfig) (*gvisorRelay, error
 		return nil, err
 	}
 	cmd := exec.Command(self, gvisorRelayFlag)
-	cmd.ExtraFiles = []*os.File{childData, childControl}
+	cmd.ExtraFiles = []*os.File{childData, childControl, socket}
 	cmd.Env = []string{}
 	cmd.Stderr = os.Stderr
 	uid, _ := container.RunUID()
@@ -126,7 +125,9 @@ func GVisorRelayMain() (int, bool) {
 	}
 	defer func() { _ = control.Close() }()
 
-	if err := relayTurn(data, control); err != nil {
+	socket := os.NewFile(5, "turn-mcp")
+	defer func() { _ = socket.Close() }()
+	if err := relayTurn(data, control, socket); err != nil {
 		fmt.Fprintln(os.Stderr, "turn relay:", err)
 		return 1, true
 	}
@@ -139,7 +140,7 @@ func inheritedRelayConn(fd uintptr, name string) (net.Conn, error) {
 	return net.FileConn(file)
 }
 
-func relayTurn(data, control io.ReadWriteCloser) error {
+func relayTurn(data, control io.ReadWriteCloser, socket *os.File) error {
 	var cfg relayConfig
 	if err := turnwire.Read(control, &cfg); err != nil {
 		return err
@@ -151,7 +152,7 @@ func relayTurn(data, control io.ReadWriteCloser) error {
 	proxy.SetAllowAll(cfg.AllowAll)
 	proxy.SetDenyPrivate(cfg.AllowAll)
 	proxy.SetReady(true)
-	peer, err := net.DialTimeout("unix", cfg.Socket, 3*time.Second)
+	peer, err := net.DialTimeout("unix", fdPath(socket), 3*time.Second)
 	if err != nil {
 		return fmt.Errorf("routd socket: %w", err)
 	}
@@ -195,7 +196,7 @@ func relayTurn(data, control io.ReadWriteCloser) error {
 	server := proxy.Server("")
 	defer func() { _ = server.Close() }()
 	go func() { _ = server.Serve(listener) }()
-	go serveRelayStreams(session, listener, cfg.Socket)
+	go serveRelayStreams(session, listener, fdPath(socket))
 	var start turnwire.Frame
 	select {
 	case frame, ok := <-ctrl:

@@ -164,8 +164,8 @@ func (g *gvisorRuntime) launchGVisor(ctx context.Context, run *gvisorRun, turn T
 	if err != nil {
 		return fmt.Errorf("turn IPC socket: %w", err)
 	}
+	defer func() { _ = pin.Close() }()
 	fi, err := pin.Stat()
-	_ = pin.Close()
 	if err != nil || fi.Mode()&os.ModeSocket == 0 {
 		return fmt.Errorf("turn IPC path is not a socket: %s", socket)
 	}
@@ -179,7 +179,7 @@ func (g *gvisorRuntime) launchGVisor(ctx context.Context, run *gvisorRun, turn T
 	for _, m := range mounts {
 		expected = append(expected, turnwire.Mount{Path: m.Target, ReadOnly: m.ReadOnly})
 	}
-	relay, err := startGVisorRelay(ctx, relayConfig{Socket: socket, Mounts: expected, Allow: names, AllowAll: all})
+	relay, err := startGVisorRelay(ctx, pin, relayConfig{Mounts: expected, Allow: names, AllowAll: all})
 	if err != nil {
 		return err
 	}

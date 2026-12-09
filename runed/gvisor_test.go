@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/yamux"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/runed/internal/turnwire"
+	"github.com/kronael/arizuko/safefs"
 )
 
 func fakeEngine(t *testing.T, handler http.HandlerFunc) *gvisorRuntime {
@@ -239,7 +240,7 @@ func TestGVisorKillDuringCreateRetainsAmbiguousStaging(t *testing.T) {
 
 func TestGVisorRelayClosesWhenParentControlCloses(t *testing.T) {
 	socket := filepath.Join(t.TempDir(), "mcp.sock")
-	mcp, err := net.Listen("unix", socket)
+	mcp, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,11 +249,16 @@ func TestGVisorRelayClosesWhenParentControlCloses(t *testing.T) {
 	guest, relayData := net.Pipe()
 	t.Cleanup(func() { _ = parent.Close(); _ = guest.Close() })
 	done := make(chan error, 1)
-	go func() { done <- relayTurn(relayData, relayControl) }()
+	pin, err := safefs.Pin(filepath.Dir(socket), socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = pin.Close() }()
+	go func() { done <- relayTurn(relayData, relayControl, pin) }()
 	deadline := time.Now().Add(5 * time.Second)
 	_ = parent.SetDeadline(deadline)
 	_ = guest.SetDeadline(deadline)
-	if err := turnwire.Write(parent, relayConfig{Socket: socket}); err != nil {
+	if err := turnwire.Write(parent, relayConfig{}); err != nil {
 		t.Fatal(err)
 	}
 	session, err := yamux.Server(guest, turnwire.Config())
@@ -288,6 +294,33 @@ func TestGVisorRelayClosesWhenParentControlCloses(t *testing.T) {
 	if err := turnwire.Read(ctl, &start); err != nil || start.Kind != "start" || !bytes.Equal(start.Stdin, payload) {
 		t.Fatalf("start = %+v, %v", start, err)
 	}
+	// The readiness connection and later streams must reach the same socket.
+	if err := mcp.SetDeadline(deadline); err != nil {
+		t.Fatal(err)
+	}
+	readyPeer, err := mcp.AcceptUnix()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = readyPeer.Close()
+	if err := os.Rename(socket, socket+".original"); err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = replacement.Close() }()
+	stream, err := turnwire.Open(session, turnwire.MCP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	peer, err := mcp.AcceptUnix()
+	if err != nil {
+		t.Fatalf("MCP stream did not reach the original socket: %v", err)
+	}
+	_ = peer.Close()
 	if err := parent.Close(); err != nil {
 		t.Fatal(err)
 	}
