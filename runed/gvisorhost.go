@@ -92,7 +92,8 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 	}
 	spec, ok := info.Runtimes[gvisorRuntimeName]
 	required := []string{"--directfs=false", "--overlay2=root:memory,size=64m", "--gvisor-marker-file=true"}
-	if !ok || spec.Path != filepath.Join(runscBinDir, "runsc") || !slices.Equal(sortedArgs(spec.Args), sortedArgs(required)) {
+	if !ok || spec.Path != filepath.Join(runscBinDir, "runsc") || spec.Type != "" || len(spec.Options) != 0 ||
+		!slices.Equal(sortedArgs(spec.Args), sortedArgs(required)) {
 		return nil, fmt.Errorf("docker runsc registration does not match the qualified path and arguments")
 	}
 	if info.CgroupVersion != "2" || !info.MemoryLimit || !info.SwapLimit || !info.CPUCfsQuota || !info.PidsLimit {
@@ -212,6 +213,15 @@ func verifyRunscHost() error {
 	if err := verifyRunscRelease(runscBinDir, runscReleaseManifest, 0); err != nil {
 		return fmt.Errorf("qualified runsc release-20261012.0: %w", err)
 	}
+	sidecars := filepath.Join(runscBinDir, "gvisor-bin")
+	info, err := os.Lstat(sidecars)
+	if err != nil {
+		return err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || !info.IsDir() || st.Uid != 0 || info.Mode().Perm()&0o022 != 0 {
+		return fmt.Errorf("untrusted sidecar directory %s", sidecars)
+	}
 	for _, name := range []string{"runsc", "gvisor-bin"} {
 		path := filepath.Join(runscBinDir, name)
 		var fs unix.Statfs_t
@@ -272,7 +282,8 @@ func checkRunscDigest(dir, name, want string, uid uint32) error {
 		return err
 	}
 	st, ok := info.Sys().(*syscall.Stat_t)
-	if !ok || st.Uid != uid || !info.Mode().IsRegular() || info.Mode().Perm()&0o022 != 0 || info.Mode().Perm()&0o111 == 0 {
+	if !ok || st.Uid != uid || !info.Mode().IsRegular() || info.Mode()&(os.ModeSetuid|os.ModeSetgid) != 0 ||
+		info.Mode().Perm()&0o022 != 0 || info.Mode().Perm()&0o111 == 0 {
 		return fmt.Errorf("untrusted executable %s", name)
 	}
 	hash := sha256.New()

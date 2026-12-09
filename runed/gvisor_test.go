@@ -680,3 +680,37 @@ func TestGVisorProbeConfirmsImageAndLiveMemory(t *testing.T) {
 		})
 	}
 }
+
+func TestGVisorRefusesUnqualifiedRuntimeRegistration(t *testing.T) {
+	t.Setenv("ARIZUKO_INSTANCE", "fake-instance")
+	args := []string{"--directfs=false", "--overlay2=root:memory,size=64m", "--gvisor-marker-file=true"}
+	for _, tc := range []struct {
+		name, path, shim string
+		args             []string
+	}{
+		{name: "missing"},
+		{name: "runc", path: "/usr/bin/runc", args: args},
+		{name: "stock-registration", path: "/usr/bin/runsc"},
+		{name: "shim-override", path: "/usr/bin/runsc", shim: "io.containerd.runc.v2", args: args},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+				if req.URL.Path != "/v1.41/info" {
+					t.Errorf("queried Docker beyond the runtime gate: %s", req.URL.Path)
+					http.NotFound(w, req)
+					return
+				}
+				registry := map[string]any{}
+				if tc.path != "" {
+					registry["runsc"] = map[string]any{"path": tc.path, "runtimeArgs": tc.args, "runtimeType": tc.shim}
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"Runtimes": registry})
+			})
+			root := t.TempDir()
+			cfg := &core.Config{ProjectRoot: root, HostProjectRoot: root}
+			if _, err := openGVisor(t.Context(), g.docker, cfg, resolverFor(cfg)); err == nil || !strings.Contains(err.Error(), "registration") {
+				t.Fatalf("unqualified registration accepted: %v", err)
+			}
+		})
+	}
+}
