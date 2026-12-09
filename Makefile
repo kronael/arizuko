@@ -8,6 +8,9 @@ COMPONENTS = egress anteval
 # in the docker group (then `make images DOCKER=docker`). Default is
 # `sudo docker` so `make images` works consistently across dev hosts.
 DOCKER ?= sudo docker
+# The store server image arizuko speaks to; `make images` tags it `extenddb`
+# for the host's ExtendDB service.
+EXTENDDB_IMAGE ?= ghcr.io/extenddb/extenddb-postgres:0.1.13
 # sudo strips env; inject DOCKER_BUILDKIT via `env` after the sudo prefix.
 # If DOCKER is overridden to plain `docker`, the env prefix is still harmless.
 DOCKER_SUDO = $(filter sudo,$(DOCKER))
@@ -304,6 +307,9 @@ images: check-skills
 	$(DOCKER_BUILD) -t arizuko-egress -f egress/Dockerfile .
 	$(DOCKER_BUILD) -t arizuko-davd -f davd/Dockerfile .
 	$(DOCKER_BUILD) -t arizuko-ttsd -f ttsd/Dockerfile .
+	$(DOCKER_BUILD) -t whisper sidecar/whisper
+	$(DOCKER) pull $(EXTENDDB_IMAGE)
+	$(DOCKER) tag $(EXTENDDB_IMAGE) extenddb
 	make -C ant image DOCKER="$(DOCKER)"
 	make rootfs
 

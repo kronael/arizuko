@@ -484,6 +484,8 @@ Run enrollment again after an upgrade adds a store user.
 ### Share one store server between instances
 
 Run this server independently of every instance, including instances on the same host.
+`make images` pulls the store image arizuko speaks to (`EXTENDDB_IMAGE` in the
+Makefile) and tags it `extenddb`; the commands below use that tag.
 Each instance uses its own account and scoped keys.
 Back up the server catalog, data database and configuration independently of instance archives.
 
@@ -512,7 +514,7 @@ else.
    sudo docker run --rm --network=host -u 1000:1000 \
      -v /srv/data/extenddb:/var/lib/extenddb \
      -e EXTENDDB_PG_PASSWORD="$PW" -e EXTENDDB_APP_PASSWORD="$PW" \
-     ghcr.io/extenddb/extenddb-postgres:0.1.11 init \
+     extenddb init \
      --pg-host <pg-host> --pg-port 5432 --pg-user dynamo --extenddb-user dynamo \
      --data-db dynamo --catalog-db dynamo_catalog \
      --bind-addr 0.0.0.0 --tls-san <host-ip> --tls-san <host-fqdn> \
@@ -546,7 +548,7 @@ else.
    ```bash
    sudo docker run --rm --network=host -u 1000:1000 \
      -v /srv/data/extenddb:/var/lib/extenddb -e EXTENDDB_PG_PASSWORD="$PW" \
-     ghcr.io/extenddb/extenddb-postgres:0.1.11 migrate \
+     extenddb migrate \
      --config /var/lib/extenddb/extenddb.toml --pg-user dynamo --yes
    ```
 
@@ -601,7 +603,7 @@ seconds`. The image `ENTRYPOINT` is already `extenddb`, so the command is
    ```bash
    sudo docker run --rm --network=host -u 1000:1000 \
      -v /srv/data/extenddb:/var/lib/extenddb \
-     ghcr.io/extenddb/extenddb-postgres:0.1.11 verify \
+     extenddb verify \
      --config /var/lib/extenddb/extenddb.toml
    ```
 
