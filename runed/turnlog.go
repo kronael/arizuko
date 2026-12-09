@@ -147,7 +147,7 @@ type lineBuffer struct {
 func (l *lineBuffer) add(line string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.b.Len() >= maxOutputSize {
+	if l.dropped != 0 || len(line)+1 > maxOutputSize-l.b.Len() {
 		l.dropped++
 		return
 	}

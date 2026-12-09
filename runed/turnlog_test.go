@@ -85,10 +85,20 @@ func TestLineBufferSaysWhatItDropped(t *testing.T) {
 	if strings.Contains(got, "dropped\n") {
 		t.Error("past the cap the buffer must stop writing")
 	}
-	for _, want := range []string{"3 more line(s) dropped", "10 MB cap"} {
+	for _, want := range []string{"4 more line(s) dropped", "10 MB cap"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the buffer must name what it dropped, %q absent from the tail:\n%s",
-				want, got[len(got)-200:])
+				want, got[max(0, len(got)-200):])
 		}
+	}
+}
+
+func TestLineBufferDoesNotExceedTheByteCap(t *testing.T) {
+	var l lineBuffer
+	l.add(strings.Repeat("x", maxOutputSize-8))
+	l.add("line that would exceed the cap")
+	const notice = "... 1 more line(s) dropped:"
+	if got := l.String(); !strings.Contains(got, notice) || strings.Contains(got, "would exceed") {
+		t.Errorf("log size=%d, want the overflow line dropped", len(got))
 	}
 }
