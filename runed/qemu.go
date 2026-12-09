@@ -829,6 +829,9 @@ func (q *qemuRuntime) sweep() error {
 			"handle", rec.Handle, "folder", rec.Folder, "cid", rec.CID)
 		failed = errors.Join(failed, reapVM(rec, q.procs, q.paths.Grace, reapPollInterval, treeFor(rec.TurnDir), q))
 	}
+	if failed == nil {
+		failed = requireInertState(q.paths.VMRoot, gvisorStateDir)
+	}
 	return failed
 }
 

@@ -106,7 +106,7 @@ func qemuPreconditions(cfg *core.Config) (qemuPaths, error) {
 		Firewall:  "iptables",
 		IP:        preflightIP,
 		Rootfs:    os.Getenv(envRootfsDir),
-		VMRoot:    core.EnvOr(envVMDir, filepath.Join(cfg.ProjectRoot, "vms")),
+		VMRoot:    vmStateRoot(cfg),
 		Mem:       core.EnvOr(envGuestMem, guestMemDefault),
 		SMP:       core.EnvInt(envGuestSMP, 2),
 		VsockBase: uint32(core.EnvInt(envVsockBase, 5555)),

@@ -14,6 +14,7 @@ import (
 	docker "github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/filters"
 	"github.com/docker/docker/errdefs"
+	"github.com/kronael/arizuko/safefs"
 )
 
 const (
@@ -62,7 +63,7 @@ func (g *gvisorRuntime) saveRecord(r gvisorRecord) error {
 
 func (g *gvisorRuntime) loadRecord(handle string) (gvisorRecord, error) {
 	file := g.recordPath(handle)
-	b, err := os.ReadFile(file)
+	b, err := safefs.ReadFile(g.records, file, 64<<10)
 	if err != nil {
 		return gvisorRecord{}, err
 	}
@@ -168,6 +169,9 @@ func (g *gvisorRuntime) sweepGVisor(ctx context.Context) error {
 	for _, entry := range entries {
 		name, ok := trimRecordName(entry.Name())
 		if !ok {
+			if filepath.Ext(entry.Name()) == ".json" || !entry.Type().IsRegular() {
+				failed = errors.Join(failed, fmt.Errorf("unknown gVisor state: %s", filepath.Join(g.records, entry.Name())))
+			}
 			continue
 		}
 		record, err := g.loadRecord(name)
