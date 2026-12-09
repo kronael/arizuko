@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -74,9 +75,9 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 	if err != nil {
 		return nil, err
 	}
-	cpus := core.EnvInt(envGuestSMP, 2)
-	if cpus <= 0 || int64(cpus) > (1<<63-1)/1_000_000_000 {
-		return nil, fmt.Errorf("invalid %s", envGuestSMP)
+	cpus, err := gvisorCPUs()
+	if err != nil {
+		return nil, err
 	}
 	const reserve = 256 << 20
 	if info.MemTotal <= reserve || mem > (info.MemTotal-reserve)/int64(maxAgents(cfg)) {
@@ -107,6 +108,14 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 		return nil, fmt.Errorf("reconcile gVisor turns: %w", err)
 	}
 	return rt, nil
+}
+
+func gvisorCPUs() (int, error) {
+	cpus, err := strconv.Atoi(core.EnvOr(envGuestSMP, "2"))
+	if err != nil || cpus <= 0 || int64(cpus) > (1<<63-1)/1_000_000_000 {
+		return 0, fmt.Errorf("invalid %s", envGuestSMP)
+	}
+	return cpus, nil
 }
 
 func sortedArgs(args []string) []string {

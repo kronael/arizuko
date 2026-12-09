@@ -588,3 +588,14 @@ func TestTurnDiagnosticSurvivesLogCap(t *testing.T) {
 		t.Fatalf("error diagnostic = %q", got.Error)
 	}
 }
+
+func TestGVisorRejectsMalformedSMP(t *testing.T) {
+	t.Setenv(envGuestSMP, "one")
+	if cpus, err := gvisorCPUs(); err == nil {
+		t.Fatalf("malformed %s silently selected %d CPUs", envGuestSMP, cpus)
+	}
+	t.Setenv(envGuestSMP, "1")
+	if cpus, err := gvisorCPUs(); err != nil || cpus != 1 {
+		t.Fatalf("one-CPU configuration = %d, %v", cpus, err)
+	}
+}
