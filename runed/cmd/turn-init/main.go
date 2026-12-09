@@ -61,9 +61,8 @@ func launch(ctx context.Context) (int, error) {
 	if _, err := os.Stat("/proc/gvisor/kernel_is_gvisor"); err != nil {
 		return 1, fmt.Errorf("gVisor kernel marker: %w", err)
 	}
-	interfaces, err := net.Interfaces()
-	if err != nil || len(interfaces) != 1 || interfaces[0].Flags&net.FlagLoopback == 0 {
-		return 1, errors.New("sandbox must have only loopback")
+	if err := checkLoopback(); err != nil {
+		return 1, err
 	}
 	if err := unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0); err != nil {
 		return 1, err

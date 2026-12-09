@@ -462,9 +462,11 @@ runtime-contract-qemu:
 	    --sysctl net.ipv6.conf.default.disable_ipv6=1 --sysctl net.ipv4.ip_forward=1 \
 	    -v "$$kernel:/kernel:ro" -v "$$rootfs:/rootfs:ro" -v "$$work:/contract:rw" \
 	    -e DATA_DIR=/contract -e RUNED_KERNEL_DIR=/kernel -e RUNED_ROOTFS_DIR=/rootfs \
+	    -e CONTRACT_CONTROL_IPV6=fd42:c0:ffee::2 \
 	    -e ARIZUKO_RUNTIME_CONTRACT=1 -e ARIZUKO_TEST_DYNAMO_ENDPOINT="http://$$db:18080" \
 	    -e RUNED_VSOCK_CID_BASE="$$cid" -e RUNED_VSOCK_PORT_BASE="$$port" -e RUNED_TAP_SUBNET=198.19.0.0/24 \
 	    -e CONTRACT_DB_HOST="$$db" arizuko:latest sh -ec '\'' \
+	      ip -6 addr add "$$CONTRACT_CONTROL_IPV6/128" dev lo nodad; \
 	      i=0; until nc -z "$$CONTRACT_DB_HOST" 18080; do \
 	        i=$$((i+1)); test "$$i" -lt 30 || { echo "test store did not start" >&2; exit 1; }; sleep 1; \
 	      done; exec /contract/runed.test -test.v=test2json -test.count=1 -test.timeout=10m \
@@ -490,14 +492,16 @@ runtime-contract-gvisor:
 	  trap '\''$(DOCKER) stop "$$db" >/dev/null; $(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
 	  $(DOCKER) run --rm --init --name "$$name" --network "$$network" --user 0:0 \
 	    --network-alias contract-http --network-alias contract-private --network-alias contract-gateway \
-	    --pid=host --cgroupns=host --cap-add SYS_ADMIN --cap-add SYS_PTRACE --security-opt apparmor=unconfined \
+	    --pid=host --cgroupns=host --cap-add NET_ADMIN --cap-add SYS_ADMIN --cap-add SYS_PTRACE --security-opt apparmor=unconfined \
 	    --mount type=bind,src=/run/docker.pid,dst=/run/docker-host.pid,readonly \
 	    -v /var/run/docker.sock:/var/run/docker.sock \
 	    -v "$$data:/contract:rw" -v "$$data/gvisor-slots:/contract/gvisor-slots:rw,rshared" \
 	    -v "$$work/runed.test:/contract-test:ro" \
-	    -e DATA_DIR=/contract -e HOST_DATA_DIR="$$data" \
+	    -e DATA_DIR=/contract -e HOST_DATA_DIR="$$data" -e RUNED_GUEST_SMP -e RUNED_GUEST_MEM \
+	    -e CONTRACT_CONTROL_IPV6=fd42:c0:ffee::2 \
 	    -e ARIZUKO_RUNTIME_CONTRACT=1 -e ARIZUKO_TEST_DYNAMO_ENDPOINT="http://$$db:18080" \
 	    -e CONTRACT_DB_HOST="$$db" arizuko:latest sh -ec '\'' \
+	      ip -6 addr add "$$CONTRACT_CONTROL_IPV6/128" dev lo nodad; \
 	      i=0; until nc -z "$$CONTRACT_DB_HOST" 18080; do \
 	        i=$$((i+1)); test "$$i" -lt 30 || { echo "test store did not start" >&2; exit 1; }; sleep 1; \
 	      done; exec /contract-test -test.v=test2json -test.count=1 -test.timeout=10m \

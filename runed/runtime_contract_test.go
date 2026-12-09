@@ -69,12 +69,13 @@ type contractTurn struct {
 }
 
 type contractFixture struct {
-	root    string
-	cfg     *core.Config
-	folders *groupfolder.Resolver
-	agent   string
-	address string
-	port    string
+	root     string
+	cfg      *core.Config
+	folders  *groupfolder.Resolver
+	agent    string
+	address  string
+	address6 string
+	port     string
 }
 
 func TestRuntimeContract(t *testing.T) {
@@ -134,6 +135,21 @@ func newContractFixture(t *testing.T) contractFixture {
 	})}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
+	address6 := os.Getenv("CONTRACT_CONTROL_IPV6")
+	if ip := net.ParseIP(address6); ip == nil || ip.To4() != nil || ip.IsLoopback() || !ip.IsGlobalUnicast() {
+		t.Fatal("CONTRACT_CONTROL_IPV6 must name the runner's non-loopback IPv6 control address")
+	}
+	endpoint6 := net.JoinHostPort(address6, port)
+	listener6, err := net.Listen("tcp6", endpoint6)
+	if err != nil {
+		t.Fatalf("bind live IPv6 control: %v", err)
+	}
+	go func() { _ = server.Serve(listener6) }()
+	control, err := net.DialTimeout("tcp6", endpoint6, time.Second)
+	if err != nil {
+		t.Fatalf("reach live IPv6 control from the runner: %v", err)
+	}
+	_ = control.Close()
 	udp, err := net.ListenPacket("udp4", net.JoinHostPort(address, port))
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +175,7 @@ func newContractFixture(t *testing.T) contractFixture {
 		}
 	}
 	cfg.ModelGatewayURL = "http://contract-gateway:" + port
-	return contractFixture{root, cfg, resolverFor(cfg), agent, address, port}
+	return contractFixture{root, cfg, resolverFor(cfg), agent, address, address6, port}
 }
 
 func containsContractIP(ips []net.IP, address string) bool {
@@ -215,8 +231,9 @@ func (f contractFixture) turn(t *testing.T, mode string) contractTurn {
 		Handle: handle, Folder: contractFolder, Stdin: []byte("opaque\x00turn\xff\nlast"),
 		Env: map[string]string{
 			"ARIZUKO_AGENT": "runtime-contract-agent", "CONTRACT_MODE": mode,
-			"CONTRACT_CPUS": core.EnvOr(envGuestSMP, "2"),
-			"CONTRACT_ENV":  "spaces and unicode λ\n", "CONTRACT_IP": f.address, "CONTRACT_PORT": f.port,
+			"CONTRACT_CONTROL_IPV6": f.address6,
+			"CONTRACT_CPUS":         core.EnvOr(envGuestSMP, "2"),
+			"CONTRACT_ENV":          "spaces and unicode λ\n", "CONTRACT_IP": f.address, "CONTRACT_PORT": f.port,
 		},
 		Egress: []string{"contract-http"},
 		Mounts: []core.Mount{

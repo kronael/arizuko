@@ -148,7 +148,16 @@ for key in list(os.environ):
         del os.environ[key]
 host = os.environ["CONTRACT_IP"]
 unavailable((host, int(port)))
-unavailable(("fd00::4", int(port)))
+control6 = (os.environ["CONTRACT_CONTROL_IPV6"], int(port))
+try:
+    with socket.socket(socket.AF_INET6) as sock:
+        sock.settimeout(1)
+        sock.connect(control6)
+except OSError as err:
+    assert err.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EAFNOSUPPORT,
+        errno.EPROTONOSUPPORT, errno.EADDRNOTAVAIL), (control6, err)
+else:
+    raise AssertionError(f"direct IPv6 connection reached live runner control {control6}")
 dns = subprocess.run(["dig", "+time=1", "+tries=1", "-p", port, "@" + host, "probe.invalid"],
     stdout=subprocess.DEVNULL, check=False)
 assert dns.returncode != 0

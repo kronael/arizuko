@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/binary"
 	"github.com/kronael/arizuko/runed/internal/turnwire"
 	"os"
 	"os/exec"
@@ -94,5 +95,26 @@ func TestRenderedWritableMountMustBeWritable(t *testing.T) {
 	}
 	if err := checkMountFlags(m, "rw,nodev,nosuid"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLoopbackRejectsAnUplinkRoute(t *testing.T) {
+	route := syscall.NetlinkMessage{
+		Header: syscall.NlMsghdr{Type: syscall.RTM_NEWROUTE},
+		Data:   make([]byte, syscall.SizeofRtMsg+8),
+	}
+	route.Data[0] = syscall.AF_INET6
+	route.Data[1] = 128
+	route.Data[7] = syscall.RTN_UNICAST
+	attr := route.Data[syscall.SizeofRtMsg:]
+	binary.NativeEndian.PutUint16(attr, 8)
+	binary.NativeEndian.PutUint16(attr[2:], syscall.RTA_OIF)
+	binary.NativeEndian.PutUint32(attr[4:], 1)
+	if err := checkLoopbackRoutes([]syscall.NetlinkMessage{route}, 1); err != nil {
+		t.Fatal(err)
+	}
+	binary.NativeEndian.PutUint32(attr[4:], 2)
+	if err := checkLoopbackRoutes([]syscall.NetlinkMessage{route}, 1); err == nil {
+		t.Fatal("accepted IPv6 route over an uplink")
 	}
 }
