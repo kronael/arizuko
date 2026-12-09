@@ -50,11 +50,12 @@ Docker Engine with cgroup v2 on Linux x86-64, the pinned stock `runsc` release a
 registration uses `/usr/bin/runsc` with `--directfs=false`,
 `--overlay2=root:memory,size=64m` and `--gvisor-marker-file=true`.
 Use stock `release-20261012.0` with those arguments. An argument-free
-registration does not qualify. Reserve an unused host UID and GID with the
-same number in `RUNED_GVISOR_SCRATCH_UID`. The ID map requires host
+registration does not qualify. Reserve UID and GID 59999 on the host, for
+example as an account `gvisor-scratch` with no login: runed gives that ID to a
+file that a turn creates as root. The ID map requires host
 `CAP_SYS_ADMIN` and support from every writable filesystem. Ext4 supports
 it on Linux 6.1. Tmpfs needs Linux 6.3 or later. A mapped-root create can
-leave a file owned by the reserved ID. QEMU uses its unprivileged virtiofsd.
+leave a file owned by 59999. QEMU uses its unprivileged virtiofsd.
 
 For a qualified gVisor host, prepare `gvisor-slots` under the instance data
 directory as a root-owned shared mount. Compose publishes the binds through

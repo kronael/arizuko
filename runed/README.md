@@ -127,7 +127,8 @@ gVisor runs one Docker container per turn from the loaded `arizuko-ant:latest`
 image ID. Runed verifies stock `release-20261012.0` and its sidecars and probes
 the selected image, mounts, host ownership, relay and live memory limit.
 Writable slots use an ID map. A create as 1000 stays owned by 1000, and a
-create as mapped root can leave a file owned by `RUNED_GVISOR_SCRATCH_UID`.
+create as mapped root can leave a file owned by 59999, the host ID the
+constant `gvisorScratchUID` reserves.
 Runed refuses writable binds without the ID map and destinations below a
 persistent writable bind. See the [host requirements](../INSTALL.md#check-the-host-before-you-install).
 

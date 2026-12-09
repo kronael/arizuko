@@ -111,10 +111,6 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 	if info.MemTotal <= reserve || mem > (info.MemTotal-reserve)/int64(maxAgents(cfg)) {
 		return nil, fmt.Errorf("docker host memory does not fit %s for %d agents plus runed reserve", envGuestMem, maxAgents(cfg))
 	}
-	scratchUID, err := gvisorScratchUID(os.Getenv(envGVisorScratchUID))
-	if err != nil {
-		return nil, err
-	}
 	image, _, err := engine.ImageInspectWithRaw(ctx, gvisorImage)
 	if err != nil {
 		return nil, fmt.Errorf("inspect loaded %s: %w", gvisorImage, err)
@@ -134,7 +130,7 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 		return nil, err
 	}
 	rt := &gvisorRuntime{
-		instance: instance, scratchUID: scratchUID, cfg: cfg, folders: folders, docker: engine, records: records, slots: slots,
+		instance: instance, scratchUID: gvisorScratchUID, cfg: cfg, folders: folders, docker: engine, records: records, slots: slots,
 		hostSlots: filepath.Join(cfg.HostProjectRoot, gvisorSlots), imageID: image.ID,
 		memory: mem, cpus: int64(cpus) * 1_000_000_000, grace: 5 * time.Second,
 		live: make(map[string]*gvisorRun),

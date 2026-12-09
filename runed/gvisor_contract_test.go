@@ -284,10 +284,7 @@ func TestGVisorWritableSlotKernel(t *testing.T) {
 	if dir == "" {
 		t.Skip("set ARIZUKO_TEST_IDMAP_DIR on an isolated root mount namespace")
 	}
-	scratch, err := gvisorScratchUID(os.Getenv(envGVisorScratchUID))
-	if err != nil {
-		t.Fatal(err)
-	}
+	scratch := gvisorScratchUID
 	root, err := os.MkdirTemp(dir, "idmap-")
 	if err != nil {
 		t.Fatal(err)

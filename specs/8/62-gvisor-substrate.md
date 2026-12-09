@@ -327,7 +327,7 @@ must be on a filesystem that supports ID-mapped mounts. Ext4 on Linux 6.1
 supports this. Tmpfs needs Linux 6.3 or later.
 
 Map on-disk UID/GID 1000 to 1000 and a dedicated unused host UID/GID X to 0.
-The operator reserves X as `RUNED_GVISOR_SCRATCH_UID`. X cannot be 0 or 1000
+X is the runed constant 59999, and the host reserves it. X cannot be 0 or 1000
 and must not own unrelated files, run a host service, or belong to a real
 account. A create as mapped root is owned by X on disk. A create as 1000 is
 owned by 1000. The host rejects ownership changes to other IDs and denies

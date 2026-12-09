@@ -6,24 +6,18 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"strconv"
 	"syscall"
 
 	"golang.org/x/sys/unix"
 )
 
 const (
-	envGVisorScratchUID = "RUNED_GVISOR_SCRATCH_UID"
-	gvisorIDMapFlag     = "--turn-idmap"
+	// gvisorScratchUID is the host UID and GID a writable gVisor slot gives a
+	// file that a turn creates as root. The host reserves it as the account
+	// gvisor-scratch, so no real user or service owns files under it.
+	gvisorScratchUID = 59999
+	gvisorIDMapFlag  = "--turn-idmap"
 )
-
-func gvisorScratchUID(value string) (int, error) {
-	uid, err := strconv.ParseUint(value, 10, 32)
-	if err != nil || uid == 0 || uid == 1000 || uid >= 1<<32-1 {
-		return 0, fmt.Errorf("%s must be a dedicated host UID/GID other than 0 or 1000", envGVisorScratchUID)
-	}
-	return int(uid), nil
-}
 
 func gvisorIDMappings(scratchUID int) []syscall.SysProcIDMap {
 	// The mount maps the on-disk ID (ContainerID) to the ID visible to the Gofer.
@@ -32,7 +26,7 @@ func gvisorIDMappings(scratchUID int) []syscall.SysProcIDMap {
 
 func openGVisorIDMap(ctx context.Context, scratchUID int) (*os.File, error) {
 	if scratchUID <= 0 || scratchUID == 1000 {
-		return nil, fmt.Errorf("writable gVisor slot needs %s", envGVisorScratchUID)
+		return nil, fmt.Errorf("writable gVisor slot: scratch UID %d is 0 or 1000", scratchUID)
 	}
 	parent, child, err := relayPair()
 	if err != nil {

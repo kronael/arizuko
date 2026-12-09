@@ -750,14 +750,9 @@ func TestGVisorRefusesUnqualifiedRuntimeRegistration(t *testing.T) {
 }
 
 func TestGVisorWritableIDMapReservesOnlyTheTwoOwners(t *testing.T) {
-	for _, raw := range []string{"", "0", "1000", "-1", "4294967295", "other"} {
-		if _, err := gvisorScratchUID(raw); err == nil {
-			t.Errorf("accepted scratch UID %q", raw)
-		}
-	}
-	scratch, err := gvisorScratchUID("41023")
-	if err != nil {
-		t.Fatal(err)
+	scratch := gvisorScratchUID
+	if scratch == 0 || scratch == 1000 {
+		t.Fatalf("scratch UID %d is an owner the map keeps", scratch)
 	}
 	want := []syscall.SysProcIDMap{{ContainerID: scratch, HostID: 0, Size: 1}, {ContainerID: 1000, HostID: 1000, Size: 1}}
 	if got := gvisorIDMappings(scratch); !reflect.DeepEqual(got, want) {
