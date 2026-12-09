@@ -3,13 +3,17 @@ package runed
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/docker/docker/errdefs"
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/safefs"
 )
 
 func newContractGVisor(t *testing.T, f contractFixture) contractAdapter {
@@ -33,8 +37,11 @@ func newContractGVisor(t *testing.T, f contractFixture) contractAdapter {
 	g := newRuntime(t)
 	return contractAdapter{
 		name: "gvisor", memoryLabel: "sandboxSampledPeakKiB", profile: gvisorProfile, runtime: g,
-		restart:   func(t *testing.T) Runtime { return newRuntime(t) },
-		checkPins: func(t *testing.T) { checkContractHostPins(t, f.root) },
+		restart: func(t *testing.T) Runtime { return newRuntime(t) },
+		checkPins: func(t *testing.T) {
+			checkContractHostPins(t, f.root)
+			checkGVisorPublishedPin(t, g, f.root)
+		},
 		observe: func(t *testing.T, handle string) contractResources {
 			t.Helper()
 			record, err := g.loadRecord(handle)
@@ -134,4 +141,97 @@ func runContractGVisorWorker(t *testing.T, path string) {
 	}
 	got := rt.Run(t.Context(), req.Turn)
 	t.Fatalf("orphan turn ended before its worker died: %+v", got)
+}
+
+func dockerContractRoot(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("/run/docker-host.pid")
+	if err != nil {
+		t.Fatalf("host Docker PID (runtime-contract-gvisor runner): %v", err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(data)))
+	if err != nil || pid <= 1 {
+		t.Fatalf("invalid host Docker PID: %q", data)
+	}
+	proc := filepath.Join("/proc", strconv.Itoa(pid))
+	name, err := os.ReadFile(filepath.Join(proc, "comm"))
+	if err != nil || strings.TrimSpace(string(name)) != "dockerd" {
+		t.Fatalf("host process %d is not dockerd: %q (%v)", pid, name, err)
+	}
+	return filepath.Join(proc, "root")
+}
+
+func checkGVisorPublishedPin(t *testing.T, g *gvisorRuntime, scratch string) {
+	t.Helper()
+	handle := "pin-" + randHex(8)
+	stage := g.stageDir(handle)
+	if err := os.Mkdir(stage, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := g.removeSlots(handle); err != nil {
+			t.Error(err)
+		}
+	})
+	src, err := os.MkdirTemp(scratch, "pinned-source-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.Stat(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.stageSlot(stage, "0", core.Mount{Host: src, Container: "/contract-source"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(src, src+"-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(src, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyPublishedPin(dockerContractRoot(t), filepath.Join(g.hostSlots, handle, "0"), want); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func verifyPublishedPin(daemonRoot, hostPath string, want os.FileInfo) error {
+	path := filepath.Join(daemonRoot, hostPath)
+	fd, err := safefs.Pin(daemonRoot, path)
+	if err != nil {
+		return fmt.Errorf("pin Docker-visible slot %s: %w", hostPath, err)
+	}
+	defer func() { _ = fd.Close() }()
+	actual, err := fd.Stat()
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(want, actual) {
+		return fmt.Errorf("Docker-visible slot %s differs from the pinned source", hostPath)
+	}
+	return nil
+}
+
+func TestGVisorPublishedPinRejectsDifferentInode(t *testing.T) {
+	root := t.TempDir()
+	stage := filepath.Join(root, "slot")
+	if err := os.WriteFile(stage, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.Stat(stage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyPublishedPin(root, "/slot", want); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(stage, stage+"-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stage, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyPublishedPin(root, "/slot", want); err == nil {
+		t.Fatal("accepted a different Docker-visible slot inode")
+	}
 }

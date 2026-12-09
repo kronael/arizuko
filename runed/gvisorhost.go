@@ -116,12 +116,8 @@ func sortedArgs(args []string) []string {
 }
 
 func requireSharedSlots(path string) error {
-	info, err := os.Lstat(path)
-	if err != nil {
+	if err := checkSlotAncestors(path); err != nil {
 		return err
-	}
-	if !info.IsDir() || info.Mode().Perm()&0o022 != 0 {
-		return fmt.Errorf("unsafe gVisor staging directory %s", path)
 	}
 	b, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
@@ -138,6 +134,22 @@ func requireSharedSlots(path string) error {
 		}
 	}
 	return fmt.Errorf("gVisor staging directory %s must be a shared mount", path)
+}
+
+func checkSlotAncestors(path string) error {
+	for dir := filepath.Clean(path); ; dir = filepath.Dir(dir) {
+		info, err := os.Lstat(dir)
+		if err != nil {
+			return err
+		}
+		st, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || !info.IsDir() || st.Uid != 0 || info.Mode().Perm()&0o022 != 0 {
+			return fmt.Errorf("unsafe gVisor staging directory %s: must be root-owned and not group- or world-writable", dir)
+		}
+		if dir == filepath.Dir(dir) {
+			return nil
+		}
+	}
 }
 
 func checkDockerSocket(path string) error {

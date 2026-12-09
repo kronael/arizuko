@@ -490,7 +490,8 @@ runtime-contract-gvisor:
 	  trap '\''$(DOCKER) stop "$$db" >/dev/null; $(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
 	  $(DOCKER) run --rm --init --name "$$name" --network "$$network" --user 0:0 \
 	    --network-alias contract-http --network-alias contract-private --network-alias contract-gateway \
-	    --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+	    --pid=host --cap-add SYS_ADMIN --cap-add SYS_PTRACE --security-opt apparmor=unconfined \
+	    --mount type=bind,src=/run/docker.pid,dst=/run/docker-host.pid,readonly \
 	    -v /var/run/docker.sock:/var/run/docker.sock \
 	    -v "$$data:/contract:rw" -v "$$data/gvisor-slots:/contract/gvisor-slots:rw,rshared" \
 	    -v "$$work/runed.test:/contract-test:ro" \

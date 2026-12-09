@@ -531,3 +531,40 @@ func TestGVisorFailedReapRetainsCapacity(t *testing.T) {
 		t.Fatal("successful reap did not release its slot")
 	}
 }
+
+func TestGVisorRejectsSymlinkInExtraRoot(t *testing.T) {
+	root := t.TempDir()
+	extra, outside := filepath.Join(root, "extra"), filepath.Join(root, "outside")
+	for _, dir := range []string{extra, outside} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src := filepath.Join(extra, "source")
+	if err := os.Symlink(outside, src); err != nil {
+		t.Fatal(err)
+	}
+	g := &gvisorRuntime{cfg: &core.Config{MountAllowedRoots: []string{extra}}}
+	stage := t.TempDir()
+	if err := g.stageSlot(stage, "0", core.Mount{Host: src, Container: "/extra"}); err == nil {
+		t.Fatal("staged a symlink outside its admitted root")
+	}
+	if _, err := os.Stat(filepath.Join(stage, "0")); !os.IsNotExist(err) {
+		t.Fatalf("unsafe source survived the pin check: %v", err)
+	}
+}
+
+func TestGVisorRejectsWritableSlotAncestor(t *testing.T) {
+	root := t.TempDir()
+	parent := filepath.Join(root, "parent")
+	slots := filepath.Join(parent, "slots")
+	if err := os.MkdirAll(slots, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(parent, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkSlotAncestors(slots); err == nil {
+		t.Fatal("accepted a replaceable staging directory")
+	}
+}

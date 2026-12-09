@@ -52,7 +52,7 @@ func (g *gvisorRuntime) stageMounts(t Turn) ([]mount.Mount, error) {
 }
 
 func (g *gvisorRuntime) stageSlot(root, name string, item core.Mount) error {
-	src, err := pinMountSource([]string{g.cfg.GroupsDir, g.cfg.WebDir}, item.Host)
+	src, err := safefs.Pin("/", item.Host)
 	if err != nil {
 		return err
 	}
