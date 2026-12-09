@@ -1,6 +1,6 @@
 # runed
 
-runed implements the execution plane of an arizuko instance, and routd calls it over REST to run each turn. It admits a turn from routd, runs the turn in one KVM guest and ends the guest at the run deadline.
+runed implements the execution plane of an arizuko instance, and routd calls it over REST to run each turn. It admits a turn from routd, starts one sandbox on the instance's selected substrate, and ends it at the run deadline.
 
 ## What runed does
 
@@ -20,13 +20,13 @@ replaces the operator's file when the turn ends and holds a newer, usable login.
 Gateway mode withholds both real model keys and the host login.
 Backend selection confers no network access; configure egress separately.
 
-runed never appends a message, because routd is the only appender. runed never signs or brokers a token. The credential of a turn is the vsock CID of its guest, which the host kernel stamps on every packet. routd hosts the per-turn MCP socket in its own process, and runed only bridges the guest to that socket. The section "The peer credential" describes the bridge.
+runed never appends a message, because routd is the only appender. runed never signs or brokers a token. routd hosts each turn's MCP socket and checks the host UID of its peer. QEMU binds the vsock peer CID to the turn. gVisor uses one private Docker attach and an unprivileged relay that holds the pinned routd socket. The section "The peer credential" describes the bridge.
 
 runed does these jobs:
 
 - It serves `POST /v1/runs`, the contract between routd and runed: claim, spawn, return.
 - It serves `POST /v1/holds`. A hold claims the run slot of a folder for an external job that needs the folder alone. Examples are a filesystem restore, a vacuum and a migration. No agent turn starts in that folder until the hold ends.
-- It runs the lifecycle of each KVM guest: one `qemu-system-x86_64` process, its virtio-fs shares, its tap and its egress proxy. A ctl frame over vsock carries the stop. A kill reaps every pid that the record of the turn names. The section "The guest's turn, step by step" describes the steps.
+- In QEMU mode it runs the lifecycle of each KVM guest: one `qemu-system-x86_64` process, its virtio-fs shares, its tap and its egress proxy. A ctl frame over vsock carries the stop. A kill reaps every pid that the record of the turn names. The section "The guest's turn, step by step" describes the steps.
 - It enforces `RUNED_RUN_TIMEOUT` per run. An hourly timer deletes only expiry keys older than seven days. Create and teardown maintain expiry and live pointers atomically. Startup migrates these pointers once before orphan recovery.
 - On SIGTERM it stops accepting `POST /v1/runs` and drains the running handlers for `RUNED_SHUTDOWN_GRACE`. The run context is the context of the request, so when routd drops the request, runed stops the guest. A deploy that stops routd therefore ends the turn, and routd feeds the batch again: a turn is delivered at least once across a deploy. A guest cannot outlive routd, because the MCP socket of the turn lives in the routd process. Disk records support startup reaping.
 
@@ -113,7 +113,28 @@ The table lists runed inputs that affect execution or its process surfaces.
 
 ### The turn substrate
 
-One substrate serves the whole instance and nothing selects it: one KVM guest per turn. The `substrate` log line at startup and the `/dash/runed/` page show what the substrate delivers.
+Set `RUNED_SUBSTRATE=qemu` or `RUNED_SUBSTRATE=gvisor` in the instance's
+`.env`. An absent key selects QEMU. An empty or unknown value fails.
+The setting applies at startup. The `substrate` log line and
+`/dash/runed/` report the selected backend after preflight.
+
+Startup reconciles the selected backend before opening HTTP. It refuses to
+reap foreign state. Stop and drain the old backend before switching and keep
+`RUNED_VM_DIR` unchanged. Proven inert files are reported and do not hold
+slots.
+
+gVisor runs one Docker container per turn from the loaded `arizuko-ant:latest`
+image ID. Runed requires the qualified runsc build and sidecars, then probes
+the selected image, mounts, host ownership, relay and live memory limit.
+Production startup refuses gVisor until the release contains approved
+checksums. Stock runsc does not qualify. See the [host requirements](../INSTALL.md#check-the-host-before-you-install).
+
+gVisor reaps its own Docker labels and records. Only gVisor runed gets the
+Docker socket. Runed reports sampled Docker cgroup memory as
+`sandboxSampledPeakKiB`, not guest RSS. QEMU records host memory as
+`hostPssKiB`.
+
+#### QEMU host preflight
 
 runed refuses to start unless every precondition below holds. The refusal names all failed preconditions at once, because an input that is missing only at turn time gives a fleet that looks healthy and answers nothing.
 
@@ -395,7 +416,9 @@ The substrate adds `HTTP_PROXY` and its five companion variables to the environm
 - `runtime.go` is the port: the `Runtime` interface (`Run`, `Kill`) and the `Turn` that it carries.
 - `render.go` is the one renderer: a wire request in, one `Turn` out. It works with `mounts.go` for the mount table, `settings.go` for `settings.json`, and `secrets.go` for the credential that a guest receives.
 - `testutil/testutil.go` holds `FakeRuntime`, the test seam.
-- `qemu.go` is the KVM substrate, the only one. `NewQemuRuntime` builds it, checks its preconditions and reaps the guests of a previous runed. The file also holds the argument list, the turn and the reap.
+- `substrate.go` selects and checks the other backend's state without reaping it.
+- `gvisorhost.go` verifies the host runtime and probes a sandbox. `gvisor.go` delivers and reaps each Docker turn.
+- `qemu.go` is the KVM substrate. `NewQemuRuntime` builds it, checks its preconditions and reaps the guests of a previous runed. The file also holds the argument list, the turn and the reap.
 - `qemuhost.go` states what the host can run. It checks every precondition once at start, including the uid clamp and the guest memory against the concurrency cap.
 - `vmrecord.go` holds the VM record on disk, which names every pid the turn starts, and the disk scan that reaps what a dead runed left.
 - `vmtree.go` builds the staging tree: one share that mirrors the guest paths.
@@ -431,9 +454,9 @@ The guest sees `/run/ipc/gated.sock`; the bridge ends at routd's per-turn host s
 `runed.spawns` holds claims and outcomes, `runed.session_log` holds session attempts, and `runed.audit_log` holds operator mutations.
 `PrepareOwner` also creates `resreg_scopes` for owner versioning.
 The hourly spawn sweep selects `state_index` expiry keys for records created more than seven days ago, in every state. `session_log` has no retention sweep.
-Startup expires orphan spawn rows and reaps VM records before accepting work.
+Startup reaps the selected runtime's resources and expires orphan spawn rows before accepting work.
 
-VM records and staging trees live under `RUNED_VM_DIR` (default `DATA_DIR/vms`).
+QEMU records and staging trees live under `RUNED_VM_DIR` (default `DATA_DIR/vms`). gVisor records use its `gvisor/` subdirectory. Docker bind slots live under `DATA_DIR/gvisor-slots`.
 The rootfs uses `RUNED_ROOTFS_DIR`; the kernel directory holds `bzImage` and `initrd.gz`.
 Group homes and `.claude/settings.json` persist under `DATA_DIR/groups`.
 Per-group turn logs live in `groups/<folder>/logs`; guest overlay changes outside shared mounts are transient, and `/tmp` lives in the turn dir until the reap.

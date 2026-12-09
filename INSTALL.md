@@ -32,20 +32,42 @@ git --version && make --version | head -1
 # 7. Data directory writable
 ls -ld /srv/data 2>/dev/null || echo "/srv/data does not exist"
 
-# 8. KVM, the turn substrate: one guest per turn
+# 8. Devices for the default QEMU substrate
 ls -l /dev/kvm /dev/vhost-vsock /dev/net/tun 2>&1
-# a missing /dev/kvm is a blocker. The other two devices come from the kernel
+# a missing /dev/kvm blocks QEMU. The other two devices come from the kernel
 # modules `vhost_vsock` and `tun`, which are usually built in.
 
 # 9. Memory for the guests
 grep MemTotal /proc/meminfo
 ```
 
-Check the memory before you set the guest cap. `runed` refuses to start when
-`RUNED_GUEST_MEM` times `MAX_CONCURRENT_AGENTS` is more than `MemTotal`, see
-`memoryFits` in `runed/qemuhost.go`. The defaults are 2 GiB and 5, so they need
-10 GiB. Each release rootfs needs about 7 GB of disk, and `make images` removes
-no old tree.
+QEMU is the default when `RUNED_SUBSTRATE` is absent. Helm supports QEMU
+only. QEMU needs its three devices and the kernel and rootfs built by
+`make kernel` and `make images`.
+
+`RUNED_SUBSTRATE=gvisor` selects the Compose gVisor path. It requires a rootful
+Docker Engine with cgroup v2 on Linux x86-64, a qualified `runsc` host build
+and its sidecars, and the loaded `arizuko-ant:latest` image. The qualified
+registration uses `/usr/bin/runsc` with `--directfs=false`,
+`--overlay2=root:memory,size=64m` and `--gvisor-marker-file=true`.
+Stock runsc and an argument-free registration do not qualify. The current
+release has no approved runsc checksums and refuses this selection before HTTP.
+
+For a qualified gVisor host, prepare `gvisor-slots` under the instance data
+directory as a root-owned shared mount. Compose publishes the binds through
+that mount. Only runed receives the root-equivalent Docker socket. It gets no
+KVM devices. Do not put Docker's socket under a mount root offered to turns.
+
+To change mode, stop admission and drain the old backend. Check that the old
+backend has no live resources or records. Include stopped Docker containers
+with the instance's `arizuko.instance` and `arizuko.run` labels when leaving
+gVisor. Keep `RUNED_VM_DIR` unchanged. Set the new value, regenerate Compose
+and restart. An explicitly empty value is not a request for the default.
+
+Check memory before setting the cap. The default `RUNED_GUEST_MEM` is `1G`
+and `MAX_CONCURRENT_AGENTS` defaults to 5. QEMU checks their product against
+host memory. gVisor also reserves memory for runed and the relays. Each QEMU
+rootfs export needs about 7 GB of disk.
 
 `MAX_CONCURRENT_AGENTS` caps concurrent agents in both routd and runed.
 Scheduled tasks use at most one of those slots. `arizuko generate` and the
@@ -248,7 +270,7 @@ the export runs once. [`kernel/README.md`](kernel/README.md) says what
 sudo make images DATA_DIR=/srv/data/arizuko_<name>
 # builds arizuko:latest, arizuko-ant:latest and the adapter images, then exports
 # the release rootfs that the guest boots (DATA_DIR/images/rootfs-<id>/)
-# and removes arizuko-ant:latest after a successful export
+# and keeps arizuko-ant:latest for Docker-backed turns.
 sudo make kernel DATA_DIR=/srv/data/arizuko_<name>
 # builds the pinned guest kernel and initrd (DATA_DIR/images/kernel-<hash>/).
 # It rebuilds only when kernel/Dockerfile, kernel/arizuko.fragment,
@@ -263,9 +285,10 @@ sudo ./arizuko images -i <name>            # list every rootfs and kernel tree, 
 sudo ./arizuko images -i <name> --prune    # remove every tree that is not in use
 ```
 
-The in-use trees are the two that `RUNED_ROOTFS_DIR` and `RUNED_KERNEL_DIR` name
+For QEMU the in-use trees are the two that `RUNED_ROOTFS_DIR` and `RUNED_KERNEL_DIR` name
 in `/srv/data/arizuko_<name>/.env`. The command refuses to run if the `.env` does
-not name both, or if a named tree is not on disk. It removes nothing if a mount
+not name both, or if a named tree is not on disk. For gVisor the command
+protects `arizuko-ant:latest` and does not require either tree. It removes nothing if a mount
 exists at or under a tree that it would remove. It removes only the direct
 children of `images/` named `rootfs-*` or `kernel-*`. To keep a rollback tree,
 set `RUNED_ROOTFS_DIR` to it first, or do not prune. The listed size adds the
@@ -865,10 +888,9 @@ make smoke SMOKE_INSTANCE=<name>
 ```
 
 The containers of routd, authd, runed and the adapter must show
-`(healthy)`. A turn is not a container. It is a KVM guest that `runed` starts
-and removes for each turn. To check a turn, send the agent a message. Then read
+`(healthy)`. To check a turn, send the agent a message. Then read
 `journalctl -u arizuko_<name>` or open `/dash/runed/` and look for the spawn.
-`docker ps` does not show a turn.
+QEMU turns do not appear in Docker. gVisor turns have Docker run and instance labels.
 
 ## An upgrade rebuilds the images and restarts the instance
 
