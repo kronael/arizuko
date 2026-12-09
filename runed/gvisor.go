@@ -92,7 +92,7 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	defer obs.ContainerActiveDec()
 	start := time.Now()
 
-	stderr := &cappedStderr{}
+	stderr := &lineBuffer{}
 	launchCtx, finishLaunch := context.WithTimeout(ctx, 30*time.Second)
 	run.mu.Lock()
 	err := g.launchGVisor(launchCtx, run, turn, stderr)
@@ -122,18 +122,7 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	exit.err = errors.Join(exit.err, g.reapRun(cleanup, run))
 	run.mu.Unlock()
 
-	out := runFailure(ctx, errors.New("unconfirmed Docker turn exit"))
-	switch {
-	case exit.timedOut:
-		out = RunResult{Outcome: runedv1.OutcomeError, Error: "Guest timed out after " + elapsed.Round(time.Second).String(), Terminal: true}
-	case exit.err != nil:
-		out = runFailure(ctx, exit.err)
-	case exit.confirmed && exit.code == 0:
-		out = RunResult{Outcome: runedv1.OutcomeOK}
-	case exit.confirmed:
-		out = RunResult{Outcome: runedv1.OutcomeError, Terminal: exit.code == agentTerminalExit,
-			Error: fmt.Sprintf("Guest exited with code %d: %s", exit.code, failureReason(stderr.String()))}
-	}
+	out := gvisorResult(ctx, exit, elapsed, stderr.reason())
 	g.logGVisor(turn, elapsed, exit, int64(peak.Load()/1024), stderr.String())
 	auditOutcome := audit.OutcomeOK
 	if out.Outcome == runedv1.OutcomeError {
@@ -143,6 +132,13 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	endSpan(exit.err)
 	obs.RecordContainerSpawn(turn.Folder, out.Outcome, elapsed.Seconds())
 	return out
+}
+
+func gvisorResult(ctx context.Context, exit gvisorExit, elapsed time.Duration, tail string) RunResult {
+	if !exit.confirmed && !exit.timedOut && exit.err == nil {
+		exit.err = errors.New("unconfirmed Docker turn exit")
+	}
+	return guestResult(ctx, exit.code, elapsed, exit.timedOut, exit.err, tail)
 }
 
 func (g *gvisorRuntime) launchGVisor(ctx context.Context, run *gvisorRun, turn Turn, stderr io.Writer) error {

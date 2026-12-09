@@ -475,33 +475,17 @@ func (q *qemuRuntime) spawn(ctx context.Context, t Turn) RunResult {
 	if awaitErr != nil {
 		return runFailure(ctx, awaitErr)
 	}
-	return turnResult(end, elapsed, console, failureReason(logbuf.String()))
+	return turnResult(end, elapsed, console, logbuf.reason())
 }
 
 // turnResult maps how a turn ended onto what routd reads. One place, because
 // each answer determines whether the dispatcher retries, starts fresh or stops.
 func turnResult(end turnEnd, elapsed time.Duration, console, tail string) RunResult {
-	if end.timedOut {
-		return RunResult{Outcome: runedv1.OutcomeError,
-			Error:    fmt.Sprintf("Guest timed out after %s", elapsed.Round(time.Second)),
-			Terminal: true}
+	var cause error
+	if !end.framed && !end.timedOut {
+		cause = fmt.Errorf("guest ended without an exit frame (qemu status %d, kernel console: %s)", end.code, console)
 	}
-	if !end.framed {
-		// No exit frame is no result. QEMU's status says the VMM ended, never
-		// how the agent did, so reporting this as a clean turn would be the
-		// silent success the project forbids.
-		return RunResult{Outcome: runedv1.OutcomeError,
-			Error: fmt.Sprintf("guest ended without an exit frame (qemu status %d, kernel console: %s)",
-				end.code, console)}
-	}
-	if end.code != 0 {
-		return RunResult{Outcome: runedv1.OutcomeError,
-			Error:    fmt.Sprintf("Guest exited with code %d: %s", end.code, tail),
-			Terminal: guestTerminalExit(end.code)}
-	}
-	// The agent's output goes out of band over routd's MCP socket, so this
-	// substrate never sees it: a completed run is OK.
-	return RunResult{Outcome: runedv1.OutcomeOK}
+	return guestResult(context.Background(), end.code, elapsed, end.timedOut, cause, tail)
 }
 
 // allocate picks this guest's CID, its two vsock ports, its tap and its /30, and
@@ -639,13 +623,6 @@ type turnEnd struct {
 	// only.
 	probe map[string]string
 }
-
-// guestTerminalExit reports whether the guest's exit code proves a retry cannot
-// repair the turn. Only EX_CONFIG counts, from the agent or from guest-init
-// for a handler that cannot start: Docker's reserved 125-127 are the CLI's
-// invocation failures, and on this substrate those three are just exit codes
-// the agent may return (runed/README.md § "How a turn ends", BUGS F73).
-func guestTerminalExit(code int) bool { return code == agentTerminalExit }
 
 // guestPeak carries QEMU's peak resident set (touched guest pages included) out
 // of the goroutine that waits for it. It reaches the turn log and the "guest

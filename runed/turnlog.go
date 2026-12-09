@@ -1,6 +1,7 @@
 package runed
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -149,15 +150,25 @@ func failureReason(out string) string {
 // stderr is the one being read, so the reader must be told the tail is missing
 // (BUGS `L385`).
 type lineBuffer struct {
-	mu      sync.Mutex
-	b       strings.Builder
-	dropped int
+	mu       sync.Mutex
+	b        strings.Builder
+	dropped  int
+	tail     string
+	pending  []byte
+	overflow bool
 }
 
 func (l *lineBuffer) add(line string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.dropped != 0 || len(line)+1 > maxOutputSize-l.b.Len() {
+	l.appendLine(line, false)
+}
+
+func (l *lineBuffer) appendLine(line string, overflow bool) {
+	if reason := failureReason(line); reason != "" {
+		l.tail = reason
+	}
+	if overflow || l.dropped != 0 || len(line)+1 > maxOutputSize-l.b.Len() {
 		l.dropped++
 		return
 	}
@@ -165,38 +176,65 @@ func (l *lineBuffer) add(line string) {
 	l.b.WriteByte('\n')
 }
 
+func (l *lineBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n := len(p)
+	for len(p) > 0 {
+		i := bytes.IndexByte(p, '\n')
+		if i >= 0 && len(l.pending) == 0 && !l.overflow {
+			l.appendLine(string(p[:i]), false)
+			p = p[i+1:]
+			continue
+		}
+		end := len(p)
+		if i >= 0 {
+			end = i
+		}
+		// An over-limit line can still contribute its diagnostic prefix.
+		limit := max(200+utf8.UTFMax, maxOutputSize-l.b.Len())
+		if l.dropped != 0 {
+			limit = 200 + utf8.UTFMax
+		}
+		take := min(end, max(0, limit-len(l.pending)))
+		l.pending = append(l.pending, p[:take]...)
+		l.overflow = l.overflow || take != end
+		if i < 0 {
+			break
+		}
+		l.appendLine(string(l.pending), l.overflow)
+		l.pending = l.pending[:0]
+		l.overflow = false
+		p = p[i+1:]
+	}
+	return n, nil
+}
+
+func (l *lineBuffer) reason() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if pending := failureReason(string(l.pending)); pending != "" {
+		return pending
+	}
+	return l.tail
+}
+
 func (l *lineBuffer) String() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.dropped == 0 {
-		return l.b.String()
+	body, dropped := l.b.String(), l.dropped
+	if len(l.pending) > 0 || l.overflow {
+		if dropped > 0 || l.overflow || len(l.pending) > maxOutputSize-l.b.Len() {
+			dropped++
+		} else {
+			body += string(l.pending)
+		}
+	}
+	if dropped == 0 {
+		return body
 	}
 	return fmt.Sprintf("%s... %d more line(s) dropped: the guest's log passed the %d MB cap\n",
-		l.b.String(), l.dropped, maxOutputSize/(1024*1024))
-}
-
-type cappedStderr struct {
-	mu      sync.Mutex
-	data    strings.Builder
-	dropped int
-}
-
-func (s *cappedStderr) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	keep := min(len(p), maxOutputSize-s.data.Len())
-	_, _ = s.data.Write(p[:keep])
-	s.dropped += len(p) - keep
-	return len(p), nil
-}
-
-func (s *cappedStderr) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.dropped != 0 {
-		return fmt.Sprintf("%s\n... %d bytes dropped after stderr cap\n", s.data.String(), s.dropped)
-	}
-	return s.data.String()
+		body, dropped, maxOutputSize/(1024*1024))
 }
 
 func openConsoleLog(groups, path string) (*os.File, error) {

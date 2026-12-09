@@ -530,7 +530,7 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 			{"error", runedv1.OutcomeError, false, "code 7"},
 			{"terminal", runedv1.OutcomeError, true, "code 78"},
 			{"oom", runedv1.OutcomeOK, false, ""},
-			{"log", runedv1.OutcomeError, false, "code 7"},
+			{"log", runedv1.OutcomeError, false, "contract log tail"},
 		} {
 			t.Run(tc.mode, func(t *testing.T) {
 				turn := f.turn(t, tc.mode)

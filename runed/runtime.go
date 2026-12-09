@@ -3,6 +3,8 @@ package runed
 import (
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/retry"
@@ -69,3 +71,30 @@ func runFailure(ctx context.Context, err error) RunResult {
 	return RunResult{Outcome: runedv1.OutcomeError, Error: err.Error(),
 		Terminal: ctx.Err() != nil || permanent}
 }
+
+// guestResult is the retry policy for confirmed agent status and deadlines.
+// Each substrate proves completion and supplies its own verification error.
+func guestResult(ctx context.Context, code int, elapsed time.Duration, timedOut bool, cause error, tail string) RunResult {
+	if timedOut {
+		text := "Guest timed out after " + elapsed.Round(time.Second).String()
+		if cause != nil && cause != context.DeadlineExceeded {
+			text += ": " + cause.Error()
+		}
+		return RunResult{Outcome: runedv1.OutcomeError, Error: text, Terminal: true}
+	}
+	if cause != nil {
+		return runFailure(ctx, cause)
+	}
+	if code != 0 {
+		return RunResult{Outcome: runedv1.OutcomeError,
+			Error: fmt.Sprintf("Guest exited with code %d: %s", code, tail), Terminal: guestTerminalExit(code)}
+	}
+	return RunResult{Outcome: runedv1.OutcomeOK}
+}
+
+// guestTerminalExit reports whether the guest's exit code proves a retry cannot
+// repair the turn. Only EX_CONFIG counts, from the agent or from guest-init
+// for a handler that cannot start: Docker's reserved 125-127 are the CLI's
+// invocation failures, and on this substrate those three are just exit codes
+// the agent may return (runed/README.md § "How a turn ends", BUGS F73).
+func guestTerminalExit(code int) bool { return code == agentTerminalExit }

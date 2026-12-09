@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -566,5 +567,24 @@ func TestGVisorRejectsWritableSlotAncestor(t *testing.T) {
 	}
 	if err := checkSlotAncestors(slots); err == nil {
 		t.Fatal("accepted a replaceable staging directory")
+	}
+}
+
+func TestGVisorReadinessTimeoutKeepsCause(t *testing.T) {
+	exit := gvisorExit{timedOut: true, err: fmt.Errorf("launcher/proxy not ready: %w", context.DeadlineExceeded)}
+	got := gvisorResult(t.Context(), exit, time.Second, "")
+	if !got.Terminal || !strings.Contains(got.Error, "not ready") || !strings.Contains(got.Error, context.DeadlineExceeded.Error()) {
+		t.Fatalf("readiness timeout lost its cause: %+v", got)
+	}
+}
+
+func TestTurnDiagnosticSurvivesLogCap(t *testing.T) {
+	var stderr lineBuffer
+	_, _ = stderr.Write([]byte(strings.Repeat("x\n", maxOutputSize/2)))
+	_, _ = stderr.Write([]byte("actual "))
+	_, _ = stderr.Write([]byte("failure\n\n"))
+	got := gvisorResult(t.Context(), gvisorExit{confirmed: true, code: 7}, time.Second, stderr.reason())
+	if got.Error != "Guest exited with code 7: actual failure" {
+		t.Fatalf("error diagnostic = %q", got.Error)
 	}
 }
