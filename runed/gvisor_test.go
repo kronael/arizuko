@@ -3,6 +3,7 @@ package runed
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -614,5 +615,35 @@ func TestGVisorAttachRejectsHTTPWithoutUpgrade(t *testing.T) {
 	}
 	if err == nil || !strings.Contains(err.Error(), "docker attach upgrade returned 200") {
 		t.Fatalf("unexpected attach error: %v", err)
+	}
+}
+
+func TestRunscReleaseRequiresEveryPinnedBinary(t *testing.T) {
+	root := t.TempDir()
+	sidecars := filepath.Join(root, "gvisor-bin")
+	if err := os.Mkdir(sidecars, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	names := []string{"runsc", "gvisor-bin/gvisor-sentry"}
+	var manifest strings.Builder
+	for _, name := range names {
+		writeContractFile(t, filepath.Join(root, name), []byte(name), 0o755)
+		fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256([]byte(name)), name)
+	}
+	uid := uint32(os.Geteuid())
+	if err := verifyRunscRelease(root, manifest.String(), uid); err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyRunscRelease(root, "", uid); err == nil {
+		t.Error("accepted a host without a qualified release manifest")
+	}
+	writeContractFile(t, filepath.Join(root, names[1]), []byte("different binary"), 0o755)
+	if err := verifyRunscRelease(root, manifest.String(), uid); err == nil {
+		t.Error("accepted a wrong sidecar")
+	}
+	writeContractFile(t, filepath.Join(root, names[1]), []byte(names[1]), 0o755)
+	writeContractFile(t, filepath.Join(sidecars, "unexpected"), []byte("extra"), 0o755)
+	if err := verifyRunscRelease(root, manifest.String(), uid); err == nil {
+		t.Error("accepted an unpinned sidecar")
 	}
 }

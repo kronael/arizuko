@@ -2,9 +2,13 @@ package runed
 
 import (
 	"context"
+	"crypto/sha256"
+	_ "embed"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,7 +19,9 @@ import (
 	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
+	"github.com/kronael/arizuko/safefs"
 	"github.com/kronael/arizuko/substrate"
+	"golang.org/x/sys/unix"
 )
 
 const (
@@ -27,13 +33,23 @@ const (
 	gvisorSlots       = "gvisor-slots"
 )
 
+const runscBinDir = "/usr/bin"
+
+//go:embed runsc-release-20261012.sha256
+var runscReleaseManifest string
+
 var gvisorProfile = substrate.Profile{
 	Backend: substrate.GVisor, Persistence: substrate.MountedHome, Egress: substrate.EgressDomain,
 }
 
-// NewGVisorRuntime prepares the unselected OCI runtime and reconciles its own
-// state. Operator selection and full host qualification are separate.
+// NewGVisorRuntime requires the qualified host runtime, then reconciles its state.
 func NewGVisorRuntime(cfg *core.Config, folders *groupfolder.Resolver) (Runtime, substrate.Profile, error) {
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" || os.Geteuid() != 0 {
+		return nil, substrate.Profile{}, fmt.Errorf("gVisor needs root on Linux x86-64")
+	}
+	if err := verifyRunscHost(); err != nil {
+		return nil, substrate.Profile{}, err
+	}
 	if err := checkDockerSocket(dockerSocket); err != nil {
 		return nil, substrate.Profile{}, err
 	}
@@ -65,7 +81,7 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 	}
 	spec, ok := info.Runtimes[gvisorRuntimeName]
 	required := []string{"--directfs=false", "--overlay2=root:memory,size=64m", "--gvisor-marker-file=true"}
-	if !ok || spec.Path != "/usr/bin/runsc" || !slices.Equal(sortedArgs(spec.Args), sortedArgs(required)) {
+	if !ok || spec.Path != filepath.Join(runscBinDir, "runsc") || !slices.Equal(sortedArgs(spec.Args), sortedArgs(required)) {
 		return nil, fmt.Errorf("docker runsc registration does not match the qualified path and arguments")
 	}
 	if info.CgroupVersion != "2" || !info.MemoryLimit || !info.SwapLimit || !info.CPUCfsQuota || !info.PidsLimit {
@@ -177,6 +193,83 @@ func checkDockerSocket(path string) error {
 	if !ok || fi.Mode()&os.ModeSocket == 0 || st.Uid != 0 || fi.Mode().Perm()&0o007 != 0 ||
 		(int(st.Gid) == uid && fi.Mode().Perm()&0o070 != 0) {
 		return fmt.Errorf("docker socket permits an untrusted UID or GID")
+	}
+	return nil
+}
+
+func verifyRunscHost() error {
+	if err := verifyRunscRelease(runscBinDir, runscReleaseManifest, 0); err != nil {
+		return fmt.Errorf("qualified runsc release-20261012.0: %w", err)
+	}
+	for _, name := range []string{"runsc", "gvisor-bin"} {
+		path := filepath.Join(runscBinDir, name)
+		var fs unix.Statfs_t
+		if err := unix.Statfs(path, &fs); err != nil {
+			return fmt.Errorf("read-only runsc mount %s: %w", path, err)
+		}
+		if fs.Flags&unix.ST_RDONLY == 0 {
+			return fmt.Errorf("runsc input %s is not mounted read-only", path)
+		}
+	}
+	return nil
+}
+
+func verifyRunscRelease(dir, manifest string, uid uint32) error {
+	pins := make(map[string]string)
+	for line := range strings.SplitSeq(manifest, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) != 2 || !dockerID.MatchString(fields[0]) ||
+			(fields[1] != "runsc" && fields[1] != "gvisor-bin/"+filepath.Base(fields[1])) ||
+			fields[1] != filepath.Clean(fields[1]) || pins[fields[1]] != "" {
+			return fmt.Errorf("invalid release checksum entry %q", line)
+		}
+		pins[fields[1]] = fields[0]
+	}
+	if pins["runsc"] == "" || len(pins) < 2 {
+		return fmt.Errorf("no approved checksums for runsc and its sidecars")
+	}
+	for name, want := range pins {
+		if err := checkRunscDigest(dir, name, want, uid); err != nil {
+			return err
+		}
+	}
+	sidecars, err := os.ReadDir(filepath.Join(dir, "gvisor-bin"))
+	if err != nil {
+		return err
+	}
+	for _, entry := range sidecars {
+		if pins[filepath.Join("gvisor-bin", entry.Name())] == "" {
+			return fmt.Errorf("unpinned gVisor sidecar %q", entry.Name())
+		}
+	}
+	return nil
+}
+
+func checkRunscDigest(dir, name, want string, uid uint32) error {
+	path := filepath.Join(dir, name)
+	file, err := safefs.OpenFile(dir, path, unix.O_RDONLY|unix.O_NONBLOCK, 0)
+	if err != nil {
+		return err
+	}
+	defer file.Close() //nolint:errcheck // read-only input
+	info, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Uid != uid || !info.Mode().IsRegular() || info.Mode().Perm()&0o022 != 0 || info.Mode().Perm()&0o111 == 0 {
+		return fmt.Errorf("untrusted executable %s", name)
+	}
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return fmt.Errorf("read %s: %w", name, err)
+	}
+	if fmt.Sprintf("%x", hash.Sum(nil)) != want {
+		return fmt.Errorf("%s checksum does not match the qualified build", name)
 	}
 	return nil
 }

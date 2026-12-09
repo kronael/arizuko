@@ -494,7 +494,9 @@ runtime-contract-gvisor:
 	    --network-alias contract-http --network-alias contract-private --network-alias contract-gateway \
 	    --pid=host --cgroupns=host --cap-add NET_ADMIN --cap-add SYS_ADMIN --cap-add SYS_PTRACE --security-opt apparmor=unconfined \
 	    --mount type=bind,src=/run/docker.pid,dst=/run/docker-host.pid,readonly \
-	    -v /var/run/docker.sock:/var/run/docker.sock \
+	    --mount type=bind,src=/var/run/docker.sock,dst=/var/run/docker.sock,readonly \
+	    --mount type=bind,src=/usr/bin/runsc,dst=/usr/bin/runsc,readonly \
+	    --mount type=bind,src=/usr/bin/gvisor-bin,dst=/usr/bin/gvisor-bin,readonly \
 	    -v "$$data:/contract:rw" -v "$$data/gvisor-slots:/contract/gvisor-slots:rw,rshared" \
 	    -v "$$work/runed.test:/contract-test:ro" \
 	    -e DATA_DIR=/contract -e HOST_DATA_DIR="$$data" -e RUNED_GUEST_SMP -e RUNED_GUEST_MEM \

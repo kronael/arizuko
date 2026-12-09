@@ -13,6 +13,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/mountsec"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/schema"
@@ -750,6 +751,15 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 	if !present {
 		env[substrate.SelectionEnv] = "qemu"
 	}
+	if backend == substrate.GVisor {
+		roots := append(core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"]), env["HOST_CODEX_DIR"])
+		for _, root := range roots {
+			if root != "" && ((mountsec.AllowedRoot{Path: root}).Contains("/var/run/docker.sock") ||
+				(mountsec.AllowedRoot{Path: root}).Contains("/run/docker.sock")) {
+				return "", nil, fmt.Errorf("gVisor cannot expose the Docker socket through host root %q", root)
+			}
+		}
+	}
 	seedSharedDefaults(env)
 	if _, exists := env["MAX_CONCURRENT_CONTAINERS"]; exists {
 		return "", nil, errors.New("MAX_CONCURRENT_CONTAINERS is not supported; rename it to MAX_CONCURRENT_AGENTS in .env")
@@ -1188,7 +1198,9 @@ func runedService(app, flavor, dataDir string, env map[string]string, backend su
 	runedEnv := map[string]string{"DATA_DIR": ContainerDataMount, substrate.SelectionEnv: env[substrate.SelectionEnv]}
 	if backend == substrate.GVisor {
 		runedEnv["HOST_DATA_DIR"] = dataDir
-		b.WriteString("      - /var/run/docker.sock:/var/run/docker.sock:ro\n")
+		for _, path := range []string{"/var/run/docker.sock", "/usr/bin/runsc", "/usr/bin/gvisor-bin"} {
+			fmt.Fprintf(&b, "      - type: bind\n        source: %q\n        target: %q\n        read_only: true\n        bind:\n          create_host_path: false\n", path, path)
+		}
 		fmt.Fprintf(&b, "      - type: bind\n        source: %q\n        target: %q\n        bind:\n          create_host_path: false\n          propagation: rshared\n",
 			filepath.Join(dataDir, "gvisor-slots"), filepath.Join(ContainerDataMount, "gvisor-slots"))
 	}

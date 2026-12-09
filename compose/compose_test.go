@@ -1385,12 +1385,19 @@ func TestRunedSubstrate(t *testing.T) {
 				t.Errorf("wrong Docker socket exposure:\n%s", block)
 			}
 			if tc.docker {
-				for _, value := range []string{"propagation: rshared", "create_host_path: false", `HOST_DATA_DIR: "` + dir + `"`} {
+				for _, value := range []string{"propagation: rshared", "create_host_path: false", `source: "/usr/bin/runsc"`, `source: "/usr/bin/gvisor-bin"`, `HOST_DATA_DIR: "` + dir + `"`} {
 					if !strings.Contains(block, value) {
 						t.Errorf("missing %q:\n%s", value, block)
 					}
 				}
 			}
 		})
+	}
+}
+
+func TestGVisorRefusesDockerSocketInsideAllowedRoots(t *testing.T) {
+	dir := seed(t, "RUNED_SUBSTRATE=gvisor\nMOUNT_ALLOWED_ROOTS=/run\n")
+	if _, _, err := Generate(dir, "test"); err == nil || !strings.Contains(err.Error(), "Docker socket") {
+		t.Fatalf("Docker socket was exposed to user mounts: %v", err)
 	}
 }
