@@ -453,3 +453,21 @@ Sources: [entry point](cmd/runed/main.go), [HTTP gates](server.go), [renderer](r
 [host configuration](qemuhost.go), [VM records](vmrecord.go), [owner reach](../store/schema/owner_reach.go).
 
 JWKS keys load lazily during verification through auth.FetchKeys; there is no fixed background JWKS ticker.
+
+## QEMU runtime contract
+
+Use a scratch data directory under `tmp/`. Build the release image and its
+agent export, and build the kernel with the current guest-init.
+
+```sh
+data="$PWD/tmp/qemu-contract"
+mkdir -p "$data"
+sudo make images DATA_DIR="$data" ROOTFS_DIR="$data/rootfs"
+sudo make kernel DATA_DIR="$data" KERNEL_DIR="$data/kernel"
+make runtime-contract-qemu DATA_DIR="$data" KERNEL_DIR="$data/kernel" ROOTFS_DIR="$data/rootfs"
+```
+
+The runner uses the release image with runed's devices and capabilities, a
+private network, and a disposable test store. It keeps the JSON test events
+and turn diagnostics in the scratch directory. The gate requires a pass
+event for `TestRuntimeContract/qemu`.

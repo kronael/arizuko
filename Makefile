@@ -434,7 +434,45 @@ bench-boot:
 	    echo "bench-boot: $$samples samples, want $$((2 * $(BENCH_PAIRS)))" >&2; exit 1; fi; \
 	  grep -E 'BENCH_SAMPLE|BENCH_SUMMARY' $(BENCH_ARTIFACT_DIR)/bench-boot.log
 
+runtime-contract-qemu:
+	@bash -euo pipefail -c '\
+	  data=$$(realpath "$(DATA_DIR)"); \
+	  case "$$data/" in "$(abspath tmp)/"*) ;; *) echo "DATA_DIR must be under $(abspath tmp)/" >&2; exit 1 ;; esac; \
+	  kernel=$$(realpath "$(KERNEL_DIR)"); rootfs=$$(realpath "$(ROOTFS_DIR)"); \
+	  case "$$kernel/:$$rootfs/" in "$$data/"*:"$$data/"*) ;; *) echo "kernel and rootfs must be under $$data" >&2; exit 1 ;; esac; \
+	  for file in "$$kernel/bzImage" "$$kernel/initrd.gz" "$$rootfs/.image-env.json"; do \
+	    test -s "$$file" || { echo "missing $$file" >&2; exit 1; }; \
+	  done; \
+	  work=$$(mktemp -d "$$data/runtime-contract.XXXXXX"); chmod 755 "$$work"; \
+	  CGO_ENABLED=0 go test -c -o "$$work/runed.test" ./runed; \
+	  name=arizuko-runtime-contract-$$$$; network=$$name-net; db=$$name-db; \
+	  cid=$$((1000000 + $$$$)); port=$$((20000 + $$$$ % 20000)); \
+	  $(DOCKER) network create --internal "$$network" >/dev/null; \
+	  trap '\''$(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
+	  $(DOCKER) run -d --rm --name "$$db" --network "$$network" \
+	    -e EXTENDDB__SERVER__BIND_ADDR=0.0.0.0 -e EXTENDDB__SERVER__PORT=18080 \
+	    -e EXTENDDB_DEV_ALLOW_ANY_BIND=1 \
+	    -e EXTENDDB__STORAGE__SQLITE__PATH=/var/lib/extenddb/extenddb.sqlite \
+	    ghcr.io/extenddb/extenddb-dev:0.1.11 serve --foreground >/dev/null; \
+	  trap '\''$(DOCKER) stop "$$db" >/dev/null; $(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
+	  $(DOCKER) run --rm --init --name "$$name" --network "$$network" --user 0:0 \
+	    --network-alias contract-http --network-alias contract-private --network-alias contract-gateway \
+	    --device /dev/kvm --device /dev/vhost-vsock --device /dev/net/tun \
+	    --cap-add NET_ADMIN --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+	    --sysctl net.ipv6.conf.default.disable_ipv6=1 --sysctl net.ipv4.ip_forward=1 \
+	    -v "$$kernel:/kernel:ro" -v "$$rootfs:/rootfs:ro" -v "$$work:/contract:rw" \
+	    -e DATA_DIR=/contract -e RUNED_KERNEL_DIR=/kernel -e RUNED_ROOTFS_DIR=/rootfs \
+	    -e ARIZUKO_RUNTIME_CONTRACT=1 -e ARIZUKO_TEST_DYNAMO_ENDPOINT="http://$$db:18080" \
+	    -e RUNED_VSOCK_CID_BASE="$$cid" -e RUNED_VSOCK_PORT_BASE="$$port" -e RUNED_TAP_SUBNET=198.19.0.0/24 \
+	    -e CONTRACT_DB_HOST="$$db" arizuko:latest sh -ec '\'' \
+	      i=0; until nc -z "$$CONTRACT_DB_HOST" 18080; do \
+	        i=$$((i+1)); test "$$i" -lt 30 || { echo "test store did not start" >&2; exit 1; }; sleep 1; \
+	      done; exec /contract/runed.test -test.v=test2json -test.count=1 -test.timeout=10m \
+	        -test.run "^TestRuntimeContract\$$/^qemu\$$" '\'' \
+	    | go tool test2json -t -p github.com/kronael/arizuko/runed | tee "$$work/contract.json"; \
+	  rg -q '\''"Action":"pass".*"Test":"TestRuntimeContract/qemu"'\'' "$$work/contract.json"'
+
 agent:
 	make -C ant image DOCKER="$(DOCKER)"
 
-.PHONY: build lint test clean check-skills images agent rootfs bench-boot
+.PHONY: build lint test clean check-skills images agent rootfs bench-boot runtime-contract-qemu
