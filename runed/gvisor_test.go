@@ -2,6 +2,7 @@ package runed
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -686,20 +687,25 @@ func TestGVisorProbeConfirmsImageAndLiveMemory(t *testing.T) {
 	for _, tc := range []struct {
 		name, image, stats string
 		wantError          bool
+		cgroup             int64
 	}{
-		{"ready", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":2147483648}}`, false},
-		{"wrong image", "sha256:" + strings.Repeat("a", 64), `{"memory_stats":{"usage":4096,"limit":2147483648}}`, true},
-		{"wrong limit", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":4294967296}}`, true},
-		{"no sample", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":0,"limit":2147483648}}`, true},
+		{"ready", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":2147483648}}`, false, 0},
+		{"sentry limit below the cgroup", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":2000000000}}`, false, 0},
+		{"unlimited cgroup", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":2147483648}}`, true, 1 << 40},
+		{"wrong image", "sha256:" + strings.Repeat("a", 64), `{"memory_stats":{"usage":4096,"limit":2147483648}}`, true, 0},
+		{"wrong limit", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":4096,"limit":4294967296}}`, true, 0},
+		{"no sample", "sha256:" + fakeDockerID, `{"memory_stats":{"usage":0,"limit":2147483648}}`, true, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			cgroup := cmp.Or(tc.cgroup, 2<<30)
 			g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
 				switch path := req.URL.Path; {
 				case strings.HasSuffix(path, "/json"):
 					_ = json.NewEncoder(w).Encode(map[string]any{
 						"Id": fakeDockerID, "Image": tc.image, "Name": "/test-probe",
-						"Config": map[string]any{"Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-probe"}},
-						"State":  map[string]any{"Status": "running", "Running": true},
+						"Config":     map[string]any{"Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-probe"}},
+						"State":      map[string]any{"Status": "running", "Running": true},
+						"HostConfig": map[string]any{"Memory": cgroup, "MemorySwap": cgroup},
 					})
 				case strings.HasSuffix(path, "/stats"):
 					_, _ = io.WriteString(w, tc.stats)

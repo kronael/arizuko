@@ -539,8 +539,13 @@ func (g *gvisorRuntime) checkProbeContainer(ctx context.Context, id, handle stri
 	if err := json.NewDecoder(io.LimitReader(stats.Body, 1<<20)).Decode(&sample); err != nil {
 		return fmt.Errorf("decode probe live cgroup stats: %w", err)
 	}
-	if sample.MemoryStats.Usage == 0 || sample.MemoryStats.Limit != uint64(g.memory) {
-		return fmt.Errorf("probe cgroup memory usage=%d limit=%d, expected live usage and limit %d",
+	// runsc's stats report the Sentry's own limit, below the cgroup's (960946176
+	// of a 1 GiB cgroup, a fixed cap above 1 GiB). Docker applies the cgroup.
+	if item.HostConfig == nil || item.HostConfig.Memory != g.memory || item.HostConfig.MemorySwap != g.memory {
+		return fmt.Errorf("probe container does not carry the %d byte memory and swap limit", g.memory)
+	}
+	if sample.MemoryStats.Usage == 0 || sample.MemoryStats.Limit == 0 || sample.MemoryStats.Limit > uint64(g.memory) {
+		return fmt.Errorf("probe cgroup memory usage=%d limit=%d, expected live usage and a limit within %d",
 			sample.MemoryStats.Usage, sample.MemoryStats.Limit, g.memory)
 	}
 	return nil
