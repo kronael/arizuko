@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/docker/docker/api/types/mount"
+	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/safefs"
 	"golang.org/x/sys/unix"
@@ -24,6 +25,12 @@ func (g *gvisorRuntime) stageMounts(ctx context.Context, t Turn) ([]mount.Mount,
 	}
 	tmp, err := prepareTmp(root)
 	if err != nil {
+		return nil, err
+	}
+	// A root-owned tmp maps to no ID in the sandbox, which then refuses the
+	// agent's creates even at 1777.
+	uid, _ := container.RunUID()
+	if err := os.Chown(tmp.Host, uid, uid); err != nil {
 		return nil, err
 	}
 	userns, err := openGVisorIDMap(ctx, g.scratchUID)
