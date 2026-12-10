@@ -304,10 +304,14 @@ func checkMounts(mounts []turnwire.Mount) error {
 	return nil
 }
 
+// checkMountFlags reads the sandbox's mountinfo options. The Sentry reports a
+// Docker bind as plain ro or rw: Docker has no nodev or nosuid for binds, and
+// the Sentry honors neither a setuid bit nor a host device node (allow-suid is
+// off; only emulated devices open). The host slot carries ro,nodev,nosuid.
 func checkMountFlags(m turnwire.Mount, options string) error {
 	flags := "," + options + ","
-	if m.ReadOnly && (!strings.Contains(flags, ",ro,") || !strings.Contains(flags, ",nodev,") || !strings.Contains(flags, ",nosuid,")) {
-		return fmt.Errorf("mount %s lacks ro,nodev,nosuid", m.Path)
+	if m.ReadOnly && !strings.Contains(flags, ",ro,") {
+		return fmt.Errorf("mount %s is not read-only", m.Path)
 	}
 	if !m.ReadOnly && !strings.Contains(flags, ",rw,") {
 		return fmt.Errorf("mount %s is not writable", m.Path)

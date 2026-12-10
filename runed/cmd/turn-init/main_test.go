@@ -98,6 +98,17 @@ func TestRenderedWritableMountMustBeWritable(t *testing.T) {
 	}
 }
 
+func TestReadOnlyMountNeedsOnlyRo(t *testing.T) {
+	m := turnwire.Mount{Path: "/run/arizuko-probe/readonly", ReadOnly: true}
+	// the mountinfo options runsc reports for a read-only Docker bind
+	if err := checkMountFlags(m, "ro"); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkMountFlags(m, "rw"); err == nil {
+		t.Fatal("accepted a writable mount for a read-only path")
+	}
+}
+
 func TestLoopbackRejectsAnUplinkRoute(t *testing.T) {
 	route := syscall.NetlinkMessage{
 		Header: syscall.NlMsghdr{Type: syscall.RTM_NEWROUTE},
