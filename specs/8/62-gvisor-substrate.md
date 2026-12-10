@@ -313,8 +313,9 @@ and mode before allowing the agent to start. A read-only view of writable
 tenant data does not make it safe to install a mount below it.
 [Gofer mount setup][runsc-mount]
 
-Set `ro,nodev,nosuid` on read-only staging binds and verify the corresponding
-sandbox mounts. Never copy a source's submounts. Trusted roots keep their
+Set `ro,nodev,nosuid` on the host staging binds and verify that the sandbox
+mounts are `ro`: Docker cannot pass nodev or nosuid, and the Sentry honors
+neither a setuid bit nor a host device node. Never copy a source's submounts. Trusted roots keep their
 admission rules.
 
 With directfs off, stock Gofer remains host root. Use an ID-mapped mount for
@@ -505,7 +506,7 @@ passthrough or QEMU guest-kernel diagnostics are available in this mode.
      An `inspect` result that echoes the request is not evidence.
    - Put a writable submount under a read-only source fixture. Verify that
      Docker does not import it, that the staged and sandbox binds are private
-     toward the guest and `ro,nodev,nosuid`, and that a write to an otherwise
+     toward the guest, `ro,nodev,nosuid` on the staged side and `ro` in the sandbox, and that a write to an otherwise
      writable file fails with `EROFS` through both. The separately rendered
      `0600` `auth.json` must keep its own writable mount and change its source.
    - Inspect the Docker-owned cgroup from the host. Require Sentry and Gofer
