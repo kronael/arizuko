@@ -62,6 +62,8 @@ type gvisorRun struct {
 	attach    *dockerAttach
 }
 
+const gvisorPidsLimit = 4096
+
 type gvisorExit struct {
 	code      int
 	confirmed bool
@@ -265,7 +267,7 @@ func (g *gvisorRuntime) dockerConfig(t Turn, mounts []mount.Mount) (*docker.Conf
 	if launcher == "" {
 		launcher = turnwire.Launcher
 	}
-	pids := int64(512)
+	pids := int64(gvisorPidsLimit)
 	return &docker.Config{
 		Image: g.imageID, Entrypoint: []string{launcher}, Env: encoded,
 		User: "1000:1000", WorkingDir: "/", AttachStdin: true, AttachStdout: true, AttachStderr: true,

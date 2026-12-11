@@ -121,7 +121,7 @@ func TestGVisorDockerConfigOwnsIsolationAndLimits(t *testing.T) {
 		host.RestartPolicy.Name != "" || host.LogConfig.Type != "none" ||
 		len(host.PortBindings) != 0 || (len(host.CapDrop) != 1 || host.CapDrop[0] != "ALL") ||
 		!reflect.DeepEqual(host.SecurityOpt, []string{"no-new-privileges"}) ||
-		host.Memory != 2<<30 || host.MemorySwap != host.Memory || host.NanoCPUs != 1e9 || host.PidsLimit == nil || *host.PidsLimit != 512 {
+		host.Memory != 2<<30 || host.MemorySwap != host.Memory || host.NanoCPUs != 1e9 || host.PidsLimit == nil || *host.PidsLimit != gvisorPidsLimit {
 		t.Fatalf("wrong Docker host config: %+v", host)
 	}
 	wire, err := json.Marshal(cfg)

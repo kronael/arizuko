@@ -133,7 +133,10 @@ Runed refuses writable binds without the ID map and destinations below a
 persistent writable bind. See the [host requirements](../INSTALL.md#check-the-host-before-you-install).
 
 gVisor reaps its own Docker labels and records. Only gVisor runed gets the
-Docker socket. Runed reports sampled Docker cgroup memory as
+Docker socket. The pids limit of a turn is 4096. It counts the host threads of
+the sandbox, not the agent's processes: the sentry and gofer use about six
+threads per bind mount, so 130 mounts take about 820 (measured 2026-12-11 on
+runsc `release-20261012.0`, 4 CPUs). Runed reports sampled Docker cgroup memory as
 `sandboxSampledPeakKiB`, not guest RSS. QEMU records host memory as
 `hostPssKiB`. Both substrates log `booting guest` at the start of a turn and
 `guest exited` with `code`, `duration` and `timedOut` at its end; a gVisor

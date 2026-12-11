@@ -13,6 +13,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- runed raises the gVisor pids limit from 512 to 4096. The limit counts the
+  sandbox's host threads, about six per bind mount, so a turn with ~130 skill
+  mounts died at start with `urpc method "containerManager.StartRoot" failed: EOF`.
 - routd queues no status line for a scheduled turn that has only its folder
   as chat JID, so the status retry sweep no longer logs `no channel for jid`.
 - `make image` builds every image; it is the target a standard deploy runs. It

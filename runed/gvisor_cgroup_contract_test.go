@@ -32,7 +32,7 @@ func dockerTurnCgroup(proc string, pid int, id string) (string, error) {
 
 func verifyDockerCgroup(cgroup, proc, id string, sentry int, memory, cpus int64) error {
 	for name, want := range map[string]string{
-		"memory.max": strconv.FormatInt(memory, 10), "memory.swap.max": "0", "pids.max": "512",
+		"memory.max": strconv.FormatInt(memory, 10), "memory.swap.max": "0", "pids.max": strconv.Itoa(gvisorPidsLimit),
 	} {
 		data, err := os.ReadFile(filepath.Join(cgroup, name))
 		if err != nil || strings.TrimSpace(string(data)) != want {
@@ -130,7 +130,7 @@ func TestGVisorLiveCgroupRejectsMissingLimitsAndMembers(t *testing.T) {
 		}
 	}
 	files := map[string]string{
-		"memory.max": "2147483648", "memory.swap.max": "0", "pids.max": "512",
+		"memory.max": "2147483648", "memory.swap.max": "0", "pids.max": strconv.Itoa(gvisorPidsLimit),
 		"cpu.max": "100000 100000", "cgroup.procs": "21\n22\n",
 	}
 	for key, value := range files {
