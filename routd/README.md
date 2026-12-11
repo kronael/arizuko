@@ -55,7 +55,7 @@ the local `acl` rows.
 
 A progress row confers a reply obligation. Final delivery and last-answer tracking skip it, because a progress row must never count as the agent's reply.
 
-Every bound turn logs `dispatch run` at its start and `turn finished` at its end, with `outcome`, the turn `state`, `retry_count` and `duration`.
+Every bound turn logs `dispatch run` at its start and `turn finished` at its end, with `outcome` and `duration`. The line reads no store item.
 
 `Typing(on)` fires at dispatch. `Typing(off)` fires when the turn ends in `finishTurn`, the one writer of `done`. `finishTurn` deletes the progress line, marks the row `✓` or `✗` without a platform edit and does nothing at a second end. A line whose first send never landed is dead-lettered so the outbound sweep never posts it. A refused delete is logged and leaves the row as it was. A run that returns without ending its turn clears `Typing` and leaves the line at `⏳`.
 

@@ -407,9 +407,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}
 		elapsed := time.Since(start)
 		obs.RecordTurn(folder, outcome, elapsed.Seconds())
-		current, _ := turns.TurnContextOf(l.db.Store, turnID)
-		slog.Info("turn finished", "folder", folder, "turn_id", turnID, "outcome", outcome,
-			"state", current.State, "retry_count", current.RetryCount, "duration", elapsed)
+		slog.Info("turn finished", "folder", folder, "turn_id", turnID, "outcome", outcome, "duration", elapsed)
 		endSpan(rerr)
 	}()
 
