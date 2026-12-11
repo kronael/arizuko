@@ -135,7 +135,9 @@ persistent writable bind. See the [host requirements](../INSTALL.md#check-the-ho
 gVisor reaps its own Docker labels and records. Only gVisor runed gets the
 Docker socket. Runed reports sampled Docker cgroup memory as
 `sandboxSampledPeakKiB`, not guest RSS. QEMU records host memory as
-`hostPssKiB`.
+`hostPssKiB`. Both substrates log `booting guest` at the start of a turn and
+`guest exited` with `code`, `duration` and `timedOut` at its end; a gVisor
+launch failure logs `gVisor runtime error` with the same fields instead.
 
 #### QEMU host preflight
 

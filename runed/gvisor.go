@@ -92,6 +92,7 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	obs.ContainerActiveInc()
 	defer obs.ContainerActiveDec()
 	start := time.Now()
+	slog.Info("booting guest", "folder", turn.Folder, "handle", turn.Handle, "mounts", len(turn.Mounts))
 
 	stderr := &lineBuffer{}
 	launchCtx, finishLaunch := context.WithTimeout(ctx, 30*time.Second)
@@ -496,15 +497,18 @@ func (g *gvisorRuntime) readMemory(ctx context.Context, id string, peak *atomic.
 }
 
 func (g *gvisorRuntime) logGVisor(t Turn, elapsed time.Duration, exit gvisorExit, peak int64, stderr string) {
+	attrs := []any{"folder", t.Folder, "handle", t.Handle, "code", exit.code, "duration", elapsed, "timedOut", exit.timedOut, "sandboxSampledPeakKiB", peak}
+	if exit.err != nil {
+		slog.Error("gVisor runtime error", append(attrs, "err", exit.err)...)
+	} else {
+		slog.Info("guest exited", attrs...)
+	}
 	group, err := g.folders.GroupPath(t.Folder)
 	if err != nil {
 		slog.Warn("turn log folder", "folder", t.Folder, "err", err)
 		return
 	}
 	logs := filepath.Join(group, "logs")
-	if exit.err != nil {
-		slog.Error("gVisor runtime error", "handle", t.Handle, "folder", t.Folder, "err", exit.err)
-	}
 	writeLog(g.cfg.GroupsDir, filepath.Join(logs, "container-"+t.Handle+".log"), t, turnDiagnostics{
 		duration: elapsed, code: exit.code, timedOut: exit.timedOut, confirmed: exit.confirmed && exit.err == nil,
 		unconfirmedExit: "Docker or launcher exit was not confirmed",
