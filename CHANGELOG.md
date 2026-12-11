@@ -13,6 +13,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- routd queues no status line for a scheduled turn that has only its folder
+  as chat JID, so the status retry sweep no longer logs `no channel for jid`.
 - `make image` builds every image; it is the target a standard deploy runs. It
   exports the QEMU rootfs only when `DATA_DIR` is set, so a gVisor host skips it.
 - Arizuko speaks the newest ExtendDB and pins no store image. An empty Merge

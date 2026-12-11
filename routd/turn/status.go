@@ -411,6 +411,9 @@ func (e *Engine) ApplyStatus(ch Channels, tc turns.TurnContext, jid string, stat
 	if err != nil {
 		return err
 	}
+	if core.JidPlatform(place.JID) == "" {
+		return nil
+	}
 	row, exists := messages.LastStatusRow(e.st, place.JID, tc.TurnID)
 	if exists && row.StatusPhase == "final" {
 		return nil

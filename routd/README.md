@@ -43,6 +43,7 @@ the local `acl` rows.
 `turn/status.go` is the only code that calls `Typing` or creates or edits a `verb="status"` row. The hidden method `submit_status` receives raw harness snapshots and fallback text. `turn/progress.go` merges parent checklists under the turn lock; an active checklist owns the text until End. `turn/placement.go` gives every delivery of the turn one destination.
 
 - A channel that advertises `edit` and `delete` gets one `⏳` progress line where the reply will go. An existing thread wins; without one, the reply's own rule applies.
+- A destination without a platform scheme, such as the folder JID of a scheduled turn with no return chat, gets no status row: no adapter can own it.
 - A channel that lacks either gets no progress line. A credentialed gitd advertises `edit` and `delete`, so GitHub can show a progress comment and the `👀` mark.
 - The agent writes no opener, and no progress message starts a thread.
 - Persisted message rows keep the edits across a restart.

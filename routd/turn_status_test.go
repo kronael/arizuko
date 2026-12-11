@@ -193,6 +193,23 @@ func TestTurnStatusForwardedCron(t *testing.T) {
 	}
 }
 
+// A scheduled turn with no return chat has only its folder as JID: no adapter
+// owns it, so the turn keeps no status row and queues no delivery.
+func TestTurnStatusFolderJIDHasNoStatus(t *testing.T) {
+	dl := &recChannel{}
+	db, srv := newProgressTurn(t, dl, progressJID)
+	if _, err := turns.OpenTurnContext(db.Store, "cron", "demo", "", "demo", "timed-task", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	tc, _ := turns.TurnContextOf(db.Store, "cron")
+	if err := srv.turnEngine().ApplyStatus(dl, tc, tc.ChatJID, turn.Status{Phase: "final", Cause: "Model unavailable"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := messages.LastStatusRow(db.Store, "demo", tc.TurnID); ok || len(dl.sends) != 0 {
+		t.Fatalf("folder JID got a status: sends=%+v", dl.sends)
+	}
+}
+
 func TestTurnStatusRestartOperations(t *testing.T) {
 	dl := &recChannel{}
 	db, srv := progressWithRow(t, dl)
