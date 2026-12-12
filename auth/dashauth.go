@@ -94,7 +94,7 @@ func RequireWrite(w http.ResponseWriter, r *http.Request, ks *KeySet, daemon str
 // NEITHER header is refused rather than admitted: a browser sends one on every
 // cross-origin POST, so their joint absence is not the ordinary case.
 func sameOrigin(r *http.Request) bool {
-	host := r.Host
+	host := PublicHost(r)
 	if host == "" {
 		return false
 	}
@@ -107,6 +107,16 @@ func sameOrigin(r *http.Request) bool {
 		return err == nil && u.Host == host
 	}
 	return false
+}
+
+// PublicHost is the host the browser addressed. proxyd sets Host to the
+// backend and X-Forwarded-Host to the public host, replacing any value the
+// client sent; a request that bypassed proxyd keeps its own Host.
+func PublicHost(r *http.Request) string {
+	if h := r.Header.Get("X-Forwarded-Host"); h != "" {
+		return h
+	}
+	return r.Host
 }
 
 // Forbidden renders the themed refusal page. It uses the theme error banner rather than plain text, because the hub reads a deep-page 403 as

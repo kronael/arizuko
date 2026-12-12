@@ -168,15 +168,15 @@ func requireUser(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 // requireSameOrigin is the CSRF guard for state-changing requests. The dash
-// is fronted by proxyd; the user's browser submits forms/JS from the same
-// origin. A missing Origin (curl, server-to-server) is allowed because the
-// signed X-User-Sub already proves identity; a wrong Origin is rejected.
+// is fronted by proxyd; the browser's Origin must name auth.PublicHost. A missing Origin (curl, server-to-server)
+// is allowed because the signed X-User-Sub already proves identity; a wrong
+// Origin is rejected.
 func requireSameOrigin(w http.ResponseWriter, r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" {
 		return true
 	}
-	host := r.Host
+	host := auth.PublicHost(r)
 	// Strip scheme from Origin to compare with Host header (host:port).
 	if i := strings.Index(origin, "://"); i >= 0 {
 		origin = origin[i+3:]

@@ -126,8 +126,9 @@ func TestRequireWriteRefusesCrossOrigin(t *testing.T) {
 		name, header, value string
 		want                bool
 	}{
-		{"same-origin Origin", "Origin", "http://dash.example", true},
-		{"same-origin Referer", "Referer", "http://dash.example/dash/routd/", true},
+		{"Origin through proxyd", "Origin", "http://public.example", true},
+		{"same-origin Origin", "Origin", "http://dash.example", false},
+		{"same-origin Referer", "Referer", "http://public.example/dash/routd/", true},
 		{"foreign Origin", "Origin", "http://evil.example", false},
 		{"foreign Referer", "Referer", "http://evil.example/x", false},
 		{"neither header", "", "", false},
@@ -136,6 +137,7 @@ func TestRequireWriteRefusesCrossOrigin(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "http://dash.example/dash/routd/x", nil)
 		r.Header.Set("X-User-Groups", `["**"]`)
 		r.Header.Set("Authorization", "Bearer "+tok)
+		r.Header.Set("X-Forwarded-Host", "public.example")
 		if c.header != "" {
 			r.Header.Set(c.header, c.value)
 		}

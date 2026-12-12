@@ -58,6 +58,18 @@ func TestRequireSameOrigin(t *testing.T) {
 	if w3.Code != http.StatusForbidden {
 		t.Errorf("status = %d, want 403", w3.Code)
 	}
+
+	r4 := httptest.NewRequest("POST", "/", nil)
+	r4.Host = "dashd:8080"
+	r4.Header.Set("X-Forwarded-Host", "example.com")
+	r4.Header.Set("Origin", "https://example.com")
+	if !requireSameOrigin(httptest.NewRecorder(), r4) {
+		t.Error("a browser write through proxyd should pass")
+	}
+	r4.Header.Set("Origin", "https://attacker.com")
+	if requireSameOrigin(httptest.NewRecorder(), r4) {
+		t.Error("cross-origin through proxyd should be rejected")
+	}
 }
 
 // requireAdmin: caller with admin on scope is admitted;
