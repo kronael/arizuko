@@ -402,12 +402,14 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	start := time.Now()
 	defer func() {
 		outcome := "success"
-		if rerr != nil {
+		if errors.Is(rerr, turn.ErrBlocked) {
+			outcome = "blocked"
+		} else if rerr != nil {
 			outcome = "error"
 		}
 		elapsed := time.Since(start)
 		obs.RecordTurn(folder, outcome, elapsed.Seconds())
-		slog.Info("turn finished", "folder", folder, "turn_id", turnID, "outcome", outcome, "duration", elapsed)
+		slog.Info("turn finished", "folder", folder, "turn_id", turnID, "outcome", outcome, "duration_ms", elapsed.Milliseconds())
 		endSpan(rerr)
 	}()
 
