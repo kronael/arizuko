@@ -196,9 +196,22 @@ func (g *gvisorRuntime) sweepGVisor(ctx context.Context) error {
 		found[name] = gvisorRecord{Instance: g.instance, Handle: name, ID: entry.ID}
 	}
 	for _, record := range found {
-		failed = errors.Join(failed, g.reap(ctx, record, nil))
+		failed = errors.Join(failed, g.reapWithin(ctx, record))
 	}
 	return failed
+}
+
+// reapWithin gives one leftover its own budget, so a wedged container neither
+// starves the others of time nor hides behind a bare context deadline.
+func (g *gvisorRuntime) reapWithin(ctx context.Context, record gvisorRecord) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), g.reapTimeout)
+	defer cancel()
+	err := g.reap(ctx, record, nil)
+	if err != nil {
+		return fmt.Errorf("leftover container %q (%s) not reaped within %s: %w; runed refuses to serve with it present: run `docker rm -f %s`, restart Docker if that hangs, then restart runed",
+			record.Handle, record.ID, g.reapTimeout, err, record.Handle)
+	}
+	return nil
 }
 
 func trimRecordName(file string) (string, bool) {

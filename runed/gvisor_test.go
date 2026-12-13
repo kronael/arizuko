@@ -52,7 +52,7 @@ func fakeEngine(t *testing.T, handler http.HandlerFunc) *gvisorRuntime {
 	}
 	return &gvisorRuntime{
 		instance: "test-instance", cfg: &core.Config{Name: "arizuko"}, docker: engine, records: records, slots: slots, hostSlots: slots,
-		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9,
+		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9, reapTimeout: gvisorCleanupTimeout,
 	}
 }
 
@@ -763,5 +763,54 @@ func TestGVisorWritableIDMapReservesOnlyTheTwoOwners(t *testing.T) {
 	want := []syscall.SysProcIDMap{{ContainerID: scratch, HostID: 0, Size: 1}, {ContainerID: 1000, HostID: 1000, Size: 1}}
 	if got := gvisorIDMappings(scratch); !reflect.DeepEqual(got, want) {
 		t.Fatalf("disk-to-mount map = %+v, want %+v", got, want)
+	}
+}
+
+func TestGVisorSweepBoundsEachLeftoverAndNamesTheWedgedOne(t *testing.T) {
+	wedged := strings.Repeat("b", 64)
+	var mu sync.Mutex
+	removed := false
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/v1.41/containers/json":
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"Id": wedged, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "wedged-turn"}},
+				{"Id": fakeDockerID, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-turn"}},
+			})
+		case "/v1.41/containers/" + wedged + "/json":
+			<-req.Context().Done()
+		case "/v1.41/containers/" + fakeDockerID + "/json":
+			mu.Lock()
+			gone := removed
+			mu.Unlock()
+			if gone {
+				http.NotFound(w, req)
+				return
+			}
+			writeInspect(w, fakeDockerID, "test-instance", "test-turn", false)
+		case "/v1.41/containers/" + fakeDockerID:
+			mu.Lock()
+			removed = true
+			mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Errorf("unexpected request %s", req.URL.Path)
+			http.NotFound(w, req)
+		}
+	})
+	g.reapTimeout = 300 * time.Millisecond
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	err := g.sweepGVisor(ctx)
+	if err == nil || !strings.Contains(err.Error(), `"wedged-turn"`) || !strings.Contains(err.Error(), "docker rm -f wedged-turn") {
+		t.Fatalf("sweep error does not name the wedged container and the operator action: %v", err)
+	}
+	if strings.Contains(err.Error(), `"test-turn"`) {
+		t.Errorf("a healthy leftover was reported: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !removed {
+		t.Error("the wedged container starved the healthy one of its reap")
 	}
 }
