@@ -4005,6 +4005,8 @@ daemon B.
 - **Gaps (c) leaves:** whapd's two TypeScript gates do not read `aud` and admit
   `service` tokens only, which no mint path signs with one; the downscope
   branch of `POST /v1/tokens` ignores a requested `audience`.
+- **Dead fields after (c):** `Subject.Aud` (`auth/jwks.go`) and authd's copies of
+  it are always empty once a verifier refuses a non-empty `aud`; left in place.
 
 ## L472 — PROPOSED: a scheduled run logs "success" when its message is queued, so a turn that did nothing reads green (2026-10-20, open — needs sign-off)
 

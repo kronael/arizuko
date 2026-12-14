@@ -5,6 +5,8 @@ import (
 	"crypto/ecdsa"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
@@ -185,5 +187,69 @@ func dropAuthd(t *testing.T) {
 	ctx := context.Background()
 	for _, entity := range authstore.Entities {
 		_ = d.DropEntity(ctx, entity)
+	}
+}
+
+// The flag path, then the remote key path a daemon runs: FetchKeys against a
+// served /v1/keys. A token with aud is refused, one without is accepted.
+func TestTokenIssueBearerAudienceFlag(t *testing.T) {
+	key, err := auth.NewSigningKey("test-kid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedAuthDB(t, t.TempDir(), key)
+	jwks, err := auth.PublicJWKS(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(jwks)
+	}))
+	defer ts.Close()
+	ks, err := auth.FetchKeys(t.Context(), ts.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s := routdStore(t)
+	if err := groups.PutGroupRow(s, core.Group{Folder: "eval", AddedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name    string
+		args    []string
+		aud     string
+		refused bool
+	}{
+		{"after the folder", []string{"eval", "--scope", "jobs:write", "--aud", "hive.test"}, "hive.test", true},
+		{"before the folder", []string{"--aud", "hive.test", "--scope", "jobs:write", "eval"}, "hive.test", true},
+		{"inline", []string{"eval", "--scope", "jobs:write", "--aud=hive.test"}, "hive.test", true},
+		{"empty", []string{"eval", "--scope", "jobs:write", "--aud="}, "", false},
+		{"absent", []string{"eval", "--scope", "jobs:write"}, "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out := captureStdout(t, func() { tokenIssueBearer(s, c.args) })
+			if got := strings.Contains(out, "aud:     "+c.aud+"\n"); c.aud != "" && !got {
+				t.Errorf("output lacks the audience line:\n%s", out)
+			}
+			if c.aud == "" && strings.Contains(out, "aud:") {
+				t.Errorf("output names an audience:\n%s", out)
+			}
+			var tok string
+			for _, l := range strings.Split(out, "\n") {
+				if v, ok := strings.CutPrefix(l, "token:   "); ok {
+					tok = v
+				}
+			}
+			_, err := auth.VerifyToken(tok, ks)
+			if c.refused && err != auth.ErrInvalidToken {
+				t.Errorf("token with aud: want ErrInvalidToken, got %v", err)
+			}
+			if !c.refused && err != nil {
+				t.Errorf("token without aud: %v", err)
+			}
+		})
 	}
 }

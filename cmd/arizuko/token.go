@@ -143,9 +143,15 @@ func tokenIssueBearer(st *store.Store, args []string) {
 	if err != nil {
 		die("Failed: %v", err)
 	}
-	auditCLI(st, "token issue bearer", []string{folder, scope, ttl.String()})
-	fmt.Printf("sub:     %s\nfolder:  %s\nscope:   %s\nexpires: %s\ntoken:   %s\n",
-		sub, folder, scope, exp.Format(time.RFC3339), tok)
+	audit := []string{folder, scope, ttl.String()}
+	audLine := ""
+	if aud != "" {
+		audit = append(audit, "aud="+aud)
+		audLine = "aud:     " + aud + "\n"
+	}
+	auditCLI(st, "token issue bearer", audit)
+	fmt.Printf("sub:     %s\n%sfolder:  %s\nscope:   %s\nexpires: %s\ntoken:   %s\n",
+		sub, audLine, folder, scope, exp.Format(time.RFC3339), tok)
 }
 
 func mintBearer(folder, sub, aud string, scopes []string, ttl time.Duration) (string, time.Time, error) {
