@@ -18,8 +18,6 @@ import (
 	"github.com/kronael/arizuko/safefs"
 )
 
-var errUnreapable = errors.New("no retry can reap it")
-
 const (
 	instanceLabel = "arizuko.instance"
 	runLabel      = "arizuko.run"
@@ -88,7 +86,7 @@ func (g *gvisorRuntime) inspectOwned(ctx context.Context, ref, name string) (typ
 	if item.ContainerJSONBase == nil || item.Config == nil || item.State == nil ||
 		!dockerID.MatchString(item.ID) || (ref != name && item.ID != ref) ||
 		item.Name != "/"+name || item.Config.Labels[instanceLabel] != g.instance || item.Config.Labels[runLabel] != name {
-		return item, fmt.Errorf("docker object %q does not have the owned identity for %q: %w", ref, name, errUnreapable)
+		return item, fmt.Errorf("docker object %q does not have the owned identity for %q", ref, name)
 	}
 	return item, nil
 }
@@ -143,7 +141,7 @@ func (g *gvisorRuntime) reap(ctx context.Context, record gvisorRecord, relay *gv
 	case !errdefs.IsNotFound(err):
 		return err
 	case record.Creating && record.ID == "":
-		return fmt.Errorf("unconfirmed Docker create for %q; staging retained: %w", record.Handle, errUnreapable)
+		return fmt.Errorf("unconfirmed Docker create for %q; staging retained", record.Handle)
 	}
 	if err := g.removeSlots(record.Handle); err != nil {
 		return err
@@ -209,8 +207,9 @@ func (g *gvisorRuntime) sweepGVisor(ctx context.Context) error {
 }
 
 // quarantine hands a container that cannot be reaped (hung docker calls, a
-// half-torn-down staging tree) to a loop that keeps reaping it, so nothing
-// waits on an operator; a live turn keeps its launch slot until the reap lands.
+// half-torn-down staging tree, an unconfirmed create) to a loop that retries
+// until the reap lands. The container holds a launch slot meanwhile, as a
+// live turn does, and its staging mounts stay tolerated at startup.
 func (g *gvisorRuntime) quarantine(record gvisorRecord) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -221,6 +220,9 @@ func (g *gvisorRuntime) quarantine(record gvisorRecord) {
 		g.wedged = make(map[string]bool)
 	}
 	g.wedged[record.Handle] = true
+	if g.live[record.Handle] == nil {
+		g.live[record.Handle] = &gvisorRun{record: record, cancel: func() {}, persisted: true, finished: true}
+	}
 	go g.reapLoop(record)
 }
 
@@ -236,15 +238,8 @@ func (g *gvisorRuntime) reapLoop(record gvisorRecord) {
 			g.mu.Unlock()
 			return
 		}
-		if errors.Is(err, errUnreapable) {
-			slog.Error("gVisor leftover cannot be reaped automatically; inspect it and remove its record and staging by hand", "handle", record.Handle, "err", err)
-			g.mu.Lock()
-			delete(g.wedged, record.Handle)
-			delete(g.live, record.Handle)
-			g.mu.Unlock()
-			return
-		}
-		slog.Warn("wedged gVisor container still present", "handle", record.Handle, "err", err)
+		slog.Warn("gVisor container still not reaped; if docker calls hang, kill the hung runsc processes of this container on the host",
+			"handle", record.Handle, "id", record.ID, "err", err)
 	}
 }
 
@@ -255,8 +250,10 @@ func (g *gvisorRuntime) reapWithin(ctx context.Context, record gvisorRecord) err
 	defer cancel()
 	err := g.reap(ctx, record, nil)
 	if err != nil {
-		return fmt.Errorf("leftover container %q (%s) not reaped within %s: %w",
-			record.Handle, record.ID, g.reapTimeout, err)
+		if errors.Is(err, context.DeadlineExceeded) {
+			return fmt.Errorf("leftover container %q (%s) not reaped within %s: %w", record.Handle, record.ID, g.reapTimeout, err)
+		}
+		return fmt.Errorf("leftover container %q (%s) not reaped: %w", record.Handle, record.ID, err)
 	}
 	return nil
 }

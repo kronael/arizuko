@@ -261,7 +261,8 @@ under the expected host identity, loopback-only networking, and a working
 relay. Qualification checks the live Docker cgroup and the backing filesystem
 owners through the actual published slots. A missing or wrong runtime or a failed probe blocks
 readiness and names the failed check. A leftover container that cannot be
-reaped does not: runed logs it, serves, and keeps reaping it in the background. QEMU keeps its device, kernel, virtiofsd,
+reaped does not: runed logs it, serves, and keeps reaping it in the
+background, holding one launch slot until the reap lands. QEMU keeps its device, kernel, virtiofsd,
 TUN and memory checks.
 
 ## Docker delivers the rendered turn
@@ -449,7 +450,8 @@ startup. Revoke the relay first. Its private control FD closes if runed dies,
 so the relay shuts down without saving or reusing its PID. Stop any live owned
 container, remove it through Docker, and confirm absence before unmounting
 staging slots. Retain the record and slot if ownership, removal or unmount
-cannot be verified. A lost create reply is not proof of absence. Preserve and
+cannot be verified. A lost create reply is not proof of absence: that record stays quarantined,
+holding its slot, until its staging is gone. Preserve and
 report proven inert files that cannot be safely removed. At startup list all
 containers, including stopped ones, for the configured instance with a run
 label. Reap owned containers even if runed died before saving the Docker ID.
@@ -541,8 +543,9 @@ passthrough or QEMU guest-kernel diagnostics are available in this mode.
    `go test ./compose ./cmd/arizuko -short` and both contract cases under
    generated service settings. Repeat the runtime, mount and limit gates
    under generated Compose. Require no HTTP listener for wrong-mode, missing
-   prerequisites, unreadable or corrupt state including QEMU records, a live
-   foreign resource, or a selected resource that cannot be reaped. With
+   prerequisites, unreadable or corrupt state including QEMU records, or a live
+   foreign resource. A resource that cannot be reaped does
+   not block readiness; it holds a launch slot. With
    isolation resources gone, require readiness, a free slot, and preserved
    and reported inert files. Confirm only gVisor runed gets the Docker socket
    and gVisor gets no KVM devices.

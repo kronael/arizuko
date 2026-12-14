@@ -915,24 +915,60 @@ func TestGVisorReconcileToleratesOnlyTheWedgedHandlesMounts(t *testing.T) {
 	}
 }
 
-func TestGVisorReapLoopStopsOnAnUnreapableRecord(t *testing.T) {
+func TestGVisorSweepQuarantineHoldsALaunchSlotUntilTheReapLands(t *testing.T) {
+	var mu sync.Mutex
+	gone := false
 	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
-		writeInspect(w, fakeDockerID, "another-instance", "run_foreign", false)
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case req.URL.Path == "/v1.41/containers/json":
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"Id": fakeDockerID, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "run_wedged"}},
+			})
+		case gone:
+			http.NotFound(w, req)
+		default:
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+		}
 	})
-	run := &gvisorRun{record: gvisorRecord{Instance: g.instance, Handle: "run_foreign", ID: fakeDockerID}}
-	g.live["run_foreign"] = run
-	g.quarantine(run.record)
+	g.reapRetry = 20 * time.Millisecond
+	if err := g.sweepGVisor(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	g.mu.Lock()
+	held := len(g.live)
+	g.mu.Unlock()
+	if held != 1 {
+		t.Fatalf("a sweep-quarantined container holds %d launch slots, want 1", held)
+	}
+	mu.Lock()
+	gone = true
+	mu.Unlock()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		g.mu.Lock()
-		held := len(g.live) + len(g.wedged)
+		held = len(g.live) + len(g.wedged)
 		g.mu.Unlock()
 		if held == 0 {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("an unreapable record still holds a slot or a loop: %d", held)
+			t.Fatalf("slot still held after the reap landed: %d", held)
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestGVisorUnconfirmedCreateStaysQuarantined(t *testing.T) {
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) { http.NotFound(w, req) })
+	g.reapRetry = 10 * time.Millisecond
+	record := gvisorRecord{Instance: g.instance, Handle: "run_lost", Creating: true}
+	g.quarantine(record)
+	time.Sleep(200 * time.Millisecond)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !g.wedged["run_lost"] || g.live["run_lost"] == nil {
+		t.Fatalf("an unconfirmed create was given up: wedged=%v live=%d", g.wedged, len(g.live))
 	}
 }

@@ -21,8 +21,8 @@ call on it blocks. `kill -9` of the three host pids clears it; runed (no host pi
 namespace) cannot signal them, and `docker kill`
 blocks on the same lock. runed serves past the leftover (its staging mounts are tolerated at startup)
 and retries the reap each minute, so the host kill is the only manual step; a
-record that can never reap (identity mismatch, unconfirmed create) stops
-retrying and logs. **Fix (host side, proposal):** a
+record that never reaps (identity mismatch, unconfirmed create) keeps its
+launch slot and logs each round. **Fix (host side, proposal):** a
 systemd timer that kills `runsc` processes older than a bound, or a
 `timeout` wrapper for `runsc start`; the registered path must stay
 `/usr/bin/runsc` (`runed/gvisorhost.go`), so either changes the qualification.
