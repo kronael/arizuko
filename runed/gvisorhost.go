@@ -134,7 +134,7 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 	rt := &gvisorRuntime{
 		instance: instance, scratchUID: gvisorScratchUID, cfg: cfg, folders: folders, docker: engine, records: records, slots: slots,
 		hostSlots: filepath.Join(cfg.HostProjectRoot, gvisorSlots), imageID: image.ID,
-		memory: mem, cpus: int64(cpus) * 1_000_000_000, grace: 5 * time.Second, reapTimeout: gvisorCleanupTimeout,
+		memory: mem, cpus: int64(cpus) * 1_000_000_000, grace: 5 * time.Second, reapTimeout: gvisorCleanupTimeout, reapRetry: time.Minute,
 		live: make(map[string]*gvisorRun),
 	}
 	if err := rt.sweepGVisor(ctx); err != nil {

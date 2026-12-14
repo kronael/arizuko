@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -196,9 +197,45 @@ func (g *gvisorRuntime) sweepGVisor(ctx context.Context) error {
 		found[name] = gvisorRecord{Instance: g.instance, Handle: name, ID: entry.ID}
 	}
 	for _, record := range found {
-		failed = errors.Join(failed, g.reapWithin(ctx, record))
+		err := g.reapWithin(ctx, record)
+		if err != nil {
+			slog.Error("leftover gVisor container not reaped; serving without it", "handle", record.Handle, "err", err)
+			g.quarantine(record)
+		}
 	}
 	return failed
+}
+
+// quarantine hands a container that cannot be reaped (hung docker calls, a
+// half-torn-down staging tree) to a loop that keeps reaping it, so nothing
+// waits on an operator; a live turn keeps its launch slot until the reap lands.
+func (g *gvisorRuntime) quarantine(record gvisorRecord) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.wedged[record.Handle] {
+		return
+	}
+	if g.wedged == nil {
+		g.wedged = make(map[string]bool)
+	}
+	g.wedged[record.Handle] = true
+	go g.reapLoop(record)
+}
+
+func (g *gvisorRuntime) reapLoop(record gvisorRecord) {
+	for {
+		time.Sleep(g.reapRetry)
+		err := g.reapWithin(context.Background(), record)
+		if err == nil {
+			slog.Info("wedged gVisor container reaped", "handle", record.Handle)
+			g.mu.Lock()
+			delete(g.wedged, record.Handle)
+			delete(g.live, record.Handle)
+			g.mu.Unlock()
+			return
+		}
+		slog.Warn("wedged gVisor container still present", "handle", record.Handle, "err", err)
+	}
 }
 
 // reapWithin gives one leftover its own budget, so a wedged container neither
@@ -208,8 +245,8 @@ func (g *gvisorRuntime) reapWithin(ctx context.Context, record gvisorRecord) err
 	defer cancel()
 	err := g.reap(ctx, record, nil)
 	if err != nil {
-		return fmt.Errorf("leftover container %q (%s) not reaped within %s: %w; runed refuses to serve with it present: run `docker rm -f %s`, restart Docker if that hangs, then restart runed",
-			record.Handle, record.ID, g.reapTimeout, err, record.Handle)
+		return fmt.Errorf("leftover container %q (%s) not reaped within %s: %w",
+			record.Handle, record.ID, g.reapTimeout, err)
 	}
 	return nil
 }

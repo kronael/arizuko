@@ -344,7 +344,11 @@ func unmountStagedMounts(root string) error {
 			break
 		}
 		for _, m := range mounts {
-			if err := unix.Unmount(m, 0); err != nil {
+			err := unix.Unmount(m, 0)
+			if errors.Is(err, unix.EINVAL) {
+				continue
+			}
+			if err != nil {
 				// Lazy is the fallback, not the first try: a MNT_DETACH that
 				// nobody re-checks leaves the bind alive under a dir the
 				// removal below would then delete THROUGH.

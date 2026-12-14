@@ -13,6 +13,19 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1038 — a wedged gVisor start is only cleared by a host-side kill (2026-12-14, open — needs sign-off)
+
+**Measured** (hel5, krons): `runsc start` and the `runsc-sandbox boot` process
+hang with ~145 gofer mounts; dockerd holds the container lock, so every docker
+call on it blocks. `kill -9` of the three host pids clears it; runed (no host pid
+namespace) cannot signal them, and `docker kill`
+blocks on the same lock. runed now serves past the leftover and retries the reap,
+so the host kill is the only manual step. **Fix (host side, proposal):** a
+systemd timer that kills `runsc` processes older than a bound, or a
+`timeout` wrapper for `runsc start`; the registered path must stay
+`/usr/bin/runsc` (`runed/gvisorhost.go`), so either changes the qualification.
+Unmeasured: why `runsc start` never returns (`/proc/<pid>/stack`, `--debug` log).
+
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 
 **Measured** (sloth issue, 2026-10-14 "shut up" thread): `engagedFolder` falls

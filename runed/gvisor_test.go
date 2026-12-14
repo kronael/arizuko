@@ -52,7 +52,7 @@ func fakeEngine(t *testing.T, handler http.HandlerFunc) *gvisorRuntime {
 	}
 	return &gvisorRuntime{
 		instance: "test-instance", cfg: &core.Config{Name: "arizuko"}, docker: engine, records: records, slots: slots, hostSlots: slots,
-		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9, reapTimeout: gvisorCleanupTimeout,
+		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9, reapTimeout: gvisorCleanupTimeout, reapRetry: 50 * time.Millisecond,
 	}
 }
 
@@ -766,10 +766,10 @@ func TestGVisorWritableIDMapReservesOnlyTheTwoOwners(t *testing.T) {
 	}
 }
 
-func TestGVisorSweepBoundsEachLeftoverAndNamesTheWedgedOne(t *testing.T) {
+func TestGVisorSweepServesPastAWedgedLeftoverAndReapsItWhenDockerRecovers(t *testing.T) {
 	wedged := strings.Repeat("b", 64)
 	var mu sync.Mutex
-	removed := false
+	removed, unwedged, wedgedGone := false, false, false
 	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
 		switch req.URL.Path {
 		case "/v1.41/containers/json":
@@ -778,7 +778,23 @@ func TestGVisorSweepBoundsEachLeftoverAndNamesTheWedgedOne(t *testing.T) {
 				{"Id": fakeDockerID, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "test-turn"}},
 			})
 		case "/v1.41/containers/" + wedged + "/json":
-			<-req.Context().Done()
+			mu.Lock()
+			up, gone := unwedged, wedgedGone
+			mu.Unlock()
+			if gone {
+				http.NotFound(w, req)
+				return
+			}
+			if !up {
+				<-req.Context().Done()
+				return
+			}
+			writeInspect(w, wedged, "test-instance", "wedged-turn", false)
+		case "/v1.41/containers/" + wedged:
+			mu.Lock()
+			wedgedGone = true
+			mu.Unlock()
+			w.WriteHeader(http.StatusNoContent)
 		case "/v1.41/containers/" + fakeDockerID + "/json":
 			mu.Lock()
 			gone := removed
@@ -798,19 +814,73 @@ func TestGVisorSweepBoundsEachLeftoverAndNamesTheWedgedOne(t *testing.T) {
 			http.NotFound(w, req)
 		}
 	})
-	g.reapTimeout = 300 * time.Millisecond
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
-	defer cancel()
-	err := g.sweepGVisor(ctx)
-	if err == nil || !strings.Contains(err.Error(), `"wedged-turn"`) || !strings.Contains(err.Error(), "docker rm -f wedged-turn") {
-		t.Fatalf("sweep error does not name the wedged container and the operator action: %v", err)
-	}
-	if strings.Contains(err.Error(), `"test-turn"`) {
-		t.Errorf("a healthy leftover was reported: %v", err)
+	g.reapTimeout = 100 * time.Millisecond
+	g.reapRetry = 20 * time.Millisecond
+	if err := g.sweepGVisor(t.Context()); err != nil {
+		t.Fatalf("a wedged leftover stopped the sweep: %v", err)
 	}
 	mu.Lock()
-	defer mu.Unlock()
 	if !removed {
 		t.Error("the wedged container starved the healthy one of its reap")
+	}
+	unwedged = true
+	mu.Unlock()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		g.mu.Lock()
+		pending := len(g.wedged)
+		g.mu.Unlock()
+		mu.Lock()
+		gone := wedgedGone
+		mu.Unlock()
+		if gone && pending == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("wedged container not reaped after docker recovered (removed=%v, pending=%d)", gone, pending)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := os.Stat(g.recordPath("wedged-turn")); !os.IsNotExist(err) {
+		t.Errorf("record of the reaped container remains: %v", err)
+	}
+}
+
+func TestGVisorQuarantineReleasesTheLaunchSlotWhenTheReapLands(t *testing.T) {
+	var mu sync.Mutex
+	gone := false
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if gone {
+			http.NotFound(w, req)
+			return
+		}
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	})
+	run := &gvisorRun{record: gvisorRecord{Instance: g.instance, Handle: "run_wedged"}}
+	g.live["run_wedged"] = run
+	g.quarantine(run.record)
+	g.quarantine(run.record)
+	g.mu.Lock()
+	if len(g.live) != 1 || len(g.wedged) != 1 {
+		t.Fatalf("live=%d wedged=%d, want 1 and 1", len(g.live), len(g.wedged))
+	}
+	g.mu.Unlock()
+	mu.Lock()
+	gone = true
+	mu.Unlock()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		g.mu.Lock()
+		held := len(g.live) + len(g.wedged)
+		g.mu.Unlock()
+		if held == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("slot still held after the reap landed: %d", held)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

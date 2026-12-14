@@ -48,9 +48,11 @@ type gvisorRuntime struct {
 	cpus        int64
 	grace       time.Duration
 	reapTimeout time.Duration
+	reapRetry   time.Duration
 
-	mu   sync.Mutex
-	live map[string]*gvisorRun
+	mu     sync.Mutex
+	live   map[string]*gvisorRun
+	wedged map[string]bool
 }
 
 type gvisorRun struct {
@@ -124,7 +126,11 @@ func (g *gvisorRuntime) Run(ctx context.Context, turn Turn) RunResult {
 	defer stopCleanup()
 	run.mu.Lock()
 	run.finished = true
-	exit.err = errors.Join(exit.err, g.reapRun(cleanup, run))
+	reapErr := g.reapRun(cleanup, run)
+	if reapErr != nil {
+		g.quarantine(run.record)
+	}
+	exit.err = errors.Join(exit.err, reapErr)
 	run.mu.Unlock()
 
 	out := gvisorResult(ctx, exit, elapsed, stderr.reason())
