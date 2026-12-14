@@ -3994,6 +3994,17 @@ daemon B.
   sentence from `5/7` and stop accepting `audience` at mint, so no token ever
   carries one. **Default if nothing is decided:** unchanged, nothing issues an
   audience in production, so the gap is latent.
+- **Option (c), proposed in `feat(auth): Refuse a token that names an
+  audience`:** a token that names an audience belongs to a receiver outside
+  arizuko. `token issue bearer` takes `--aud`, and `subjectFromPayload`
+  (`auth/jwks.go`), where every Go daemon parses a verified token, refuses a
+  non-empty `aud`. A token without `aud` still verifies. It changes what an
+  existing call yields, so it waits for sign-off. **Check before it deploys:**
+  no issuer-mint client sends `audience` and no refresh family stores one,
+  since either would return a token no arizuko daemon accepts.
+- **Gaps (c) leaves:** whapd's two TypeScript gates do not read `aud` and admit
+  `service` tokens only, which no mint path signs with one; the downscope
+  branch of `POST /v1/tokens` ignores a requested `audience`.
 
 ## L472 — PROPOSED: a scheduled run logs "success" when its message is queued, so a turn that did nothing reads green (2026-10-20, open — needs sign-off)
 

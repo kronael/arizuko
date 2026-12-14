@@ -21,7 +21,7 @@ import (
 //
 //	arizuko token <instance> issue chat <folder> [<suffix>] [--context|-c TEXT]
 //	arizuko token <instance> issue webhook <folder> <label> [<suffix>] [--context|-c TEXT]
-//	arizuko token <instance> issue bearer <folder> --scope s1,s2 [--ttl 1h] [--sub user:cli]
+//	arizuko token <instance> issue bearer <folder> --scope s1,s2 [--ttl 1h] [--sub user:cli] [--aud AUD]
 //	arizuko token <instance> list <folder>
 //	arizuko token <instance> revoke <jid>
 func cmdToken(args []string) {
@@ -49,7 +49,7 @@ func cmdToken(args []string) {
 func tokenIssue(st *store.Store, args []string) {
 	issueUsage := "arizuko token [-i instance] issue chat <folder> [<suffix>] [--context|-c TEXT]\n" +
 		"       arizuko token [-i instance] issue webhook <folder> <label> [<suffix>] [--context|-c TEXT]\n" +
-		"       arizuko token [-i instance] issue bearer <folder> --scope|-s s1,s2 [--ttl 1h] [--sub SUB]"
+		"       arizuko token [-i instance] issue bearer <folder> --scope|-s s1,s2 [--ttl 1h] [--sub SUB] [--aud AUD]"
 	if len(args) < 2 {
 		usage(nil, issueUsage)
 	}
@@ -121,13 +121,14 @@ func tokenIssue(st *store.Store, args []string) {
 // so every backend verifies it against the same JWKS.
 func tokenIssueBearer(st *store.Store, args []string) {
 	fs := flag.NewFlagSet("token issue bearer", flag.ContinueOnError)
-	var scope, sub string
+	var scope, sub, aud string
 	fs.StringVar(&scope, "scope", "", "comma-separated scopes (required, e.g. messages:write,messages:read)")
 	fs.StringVar(&scope, "s", "", "comma-separated scopes (required)")
 	ttl := fs.Duration("ttl", time.Hour, "token lifetime")
 	fs.StringVar(&sub, "sub", "user:cli", "subject claim for the minted token")
+	fs.StringVar(&aud, "aud", "", "audience claim: a receiver outside arizuko (no arizuko daemon accepts the token)")
 	if err := flexParse(fs, args); err != nil || fs.NArg() != 1 {
-		usage(err, "arizuko token [-i instance] issue bearer <folder> --scope|-s s1,s2 [--ttl 1h] [--sub SUB]")
+		usage(err, "arizuko token [-i instance] issue bearer <folder> --scope|-s s1,s2 [--ttl 1h] [--sub SUB] [--aud AUD]")
 	}
 	folder := fs.Arg(0)
 	if scope == "" {
@@ -138,7 +139,7 @@ func tokenIssueBearer(st *store.Store, args []string) {
 	if _, ok := groups.GroupByFolder(st, folder); !ok {
 		die("Failed: group %q not found", folder)
 	}
-	tok, exp, err := mintBearer(folder, sub, strings.Split(scope, ","), *ttl)
+	tok, exp, err := mintBearer(folder, sub, aud, strings.Split(scope, ","), *ttl)
 	if err != nil {
 		die("Failed: %v", err)
 	}
@@ -147,7 +148,7 @@ func tokenIssueBearer(st *store.Store, args []string) {
 		sub, folder, scope, exp.Format(time.RFC3339), tok)
 }
 
-func mintBearer(folder, sub string, scopes []string, ttl time.Duration) (string, time.Time, error) {
+func mintBearer(folder, sub, aud string, scopes []string, ttl time.Duration) (string, time.Time, error) {
 	d, closeStore, err := store.OwnerDriver(schema.OwnerAuthd)
 	if err != nil {
 		return "", time.Time{}, err
@@ -168,7 +169,7 @@ func mintBearer(folder, sub string, scopes []string, ttl time.Duration) (string,
 		return "", time.Time{}, fmt.Errorf("no signing key holds the slot (has authd booted?)")
 	}
 	tok, err := key.Sign(auth.TokenClaims{
-		Sub: sub, Typ: "user", Scope: scopes,
+		Sub: sub, Typ: "user", Scope: scopes, Aud: aud,
 		Extra: map[string]string{"arz/folder": folder},
 	}, ttl)
 	if err != nil {

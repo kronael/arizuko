@@ -93,7 +93,7 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok, err := k.Sign(TokenClaims{Sub: "user:42", Typ: "user", Scope: []string{"tasks:read"}, Aud: "app"}, time.Minute)
+	tok, err := k.Sign(TokenClaims{Sub: "user:42", Typ: "user", Scope: []string{"tasks:read"}}, time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,8 +108,19 @@ func TestSignVerifyRoundTrip(t *testing.T) {
 	if !HasScope(sub.Scope, "tasks", "read") {
 		t.Fatalf("expected tasks:read in %v", sub.Scope)
 	}
-	if sub.Aud != "app" {
-		t.Fatalf("audience wrong: got %q", sub.Aud)
+}
+
+// A token that names an audience belongs to a receiver outside arizuko.
+func TestVerifyRefusesAudience(t *testing.T) {
+	k, _ := NewSigningKey("k1")
+	ks := NewKeySet(map[string]*ecdsa.PublicKey{"k1": &k.Priv.PublicKey})
+	named, _ := k.Sign(TokenClaims{Sub: "user:1", Typ: "user", Aud: "hive.test"}, time.Minute)
+	if _, err := VerifyToken(named, ks); err != ErrInvalidToken {
+		t.Fatalf("token with aud: want ErrInvalidToken, got %v", err)
+	}
+	bare, _ := k.Sign(TokenClaims{Sub: "user:1", Typ: "user"}, time.Minute)
+	if _, err := VerifyToken(bare, ks); err != nil {
+		t.Fatalf("token without aud: %v", err)
 	}
 }
 

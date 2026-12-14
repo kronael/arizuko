@@ -138,6 +138,11 @@ func subjectFromPayload(payload []byte) (Subject, error) {
 	if c.Iss != Issuer {
 		return Subject{}, ErrInvalidToken
 	}
+	// A token that names an audience belongs to a receiver outside arizuko
+	// (BUGS L481): no arizuko daemon accepts it.
+	if c.Aud != "" {
+		return Subject{}, ErrInvalidToken
+	}
 	// iat/nbf/exp are required claims; a missing time bound is a reject,
 	// never "no constraint" (no fail-open). iat==0 would zero IssuedAt and
 	// defeat VerifyToken's retired-key forgery check, so reject it too.

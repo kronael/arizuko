@@ -179,6 +179,9 @@ Two of the six carry an invariant a column could not:
   a downscope: same sub, scope a subset of the caller's, folder inside the
   caller's subtree, TTL clamped to the parent's remaining life
   (`403 scope_exceeds_parent`). Global `*:*` is refused in both.
+- **An issuer-mint `audience` makes a token for a receiver outside arizuko.**
+  `auth.VerifyToken` refuses any token carrying `aud`, so no arizuko daemon
+  accepts it.
 - **Issuer-mint always makes a `user` token.** authd ignores the `typ` of the
   request body. With no grants backend, issuer-mint answers 503
   `grants_unavailable`. A target with no grants answers 403

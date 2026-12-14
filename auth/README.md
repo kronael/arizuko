@@ -174,7 +174,6 @@ is the unix socket routd bound for the turn (`ipc/README.md`). `TokenClaims`
   "sub":        "user:abc123" | "service:routd",
   "typ":        "user" | "service" | "downscoped",
   "scope":      ["groups:read", "tasks:write", "messages:send"],
-  "aud":        "atlas",
   "iss":        "authd",
   "iat":        1735000000,
   "nbf":        1735000000,
@@ -189,7 +188,8 @@ ES256. The `kid` names a key in the cached JWKS. The `iss` claim is `authd`.
 The claims `iat`, `nbf` and `exp` are present, and `nbf` and `exp` hold within
 a 30 second skew. The `typ` claim is `user`, `service` or `downscoped`, and a
 `downscoped` token carries `parent_jti`. A missing or unknown `typ` is a
-refusal. The key set that authd builds for itself also refuses a token whose
+refusal. A token that carries `aud` is a refusal too: it names a receiver
+outside arizuko, and no arizuko daemon is one. The key set that authd builds for itself also refuses a token whose
 `iat` is later than the `retired_at` of its key.
 
 `Extra` (`map[string]string`) round-trips as top-level claims, not a

@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"crypto/ecdsa"
+	"encoding/base64"
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +31,7 @@ func TestMintBearer(t *testing.T) {
 	}
 	seedAuthDB(t, storeDir, key)
 
-	tok, exp, err := mintBearer("eval", "user:cli", []string{"messages:write", "messages:read"}, time.Hour)
+	tok, exp, err := mintBearer("eval", "user:cli", "", []string{"messages:write", "messages:read"}, time.Hour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,10 +55,40 @@ func TestMintBearer(t *testing.T) {
 	}
 }
 
+// The claim is read from the payload, not through the verifier: arizuko's
+// verifier refuses a token that names an audience.
+func TestMintBearerAudience(t *testing.T) {
+	storeDir := t.TempDir()
+	key, err := auth.NewSigningKey("test-kid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedAuthDB(t, storeDir, key)
+
+	for aud, want := range map[string]string{"hive.test": "hive.test", "": ""} {
+		tok, _, err := mintBearer("eval", "user:cli", aud, []string{"jobs:write"}, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := base64.RawURLEncoding.DecodeString(strings.Split(tok, ".")[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c map[string]any
+		if err := json.Unmarshal(raw, &c); err != nil {
+			t.Fatal(err)
+		}
+		got, _ := c["aud"].(string)
+		if _, present := c["aud"]; got != want || present != (want != "") {
+			t.Errorf("aud %q: claim = %v (present %v), want %q", aud, c["aud"], present, want)
+		}
+	}
+}
+
 func TestMintBearerNoActiveKey(t *testing.T) {
 	dropAuthd(t)
 	openAuthStore(t)
-	if _, _, err := mintBearer("eval", "user:cli", []string{"messages:read"}, time.Hour); err == nil {
+	if _, _, err := mintBearer("eval", "user:cli", "", []string{"messages:read"}, time.Hour); err == nil {
 		t.Fatal("expected error with no active key")
 	}
 }

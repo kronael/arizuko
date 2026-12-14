@@ -290,6 +290,23 @@ func TestTryAuth_ValidJWT(t *testing.T) {
 	}
 }
 
+// tryAuth refuses a bearer that names an audience and stamps its twin without one.
+func TestTryAuth_AudienceRefused(t *testing.T) {
+	k, ks := es256KeySet(t)
+	s := &server{cfg: config{authSecret: "testsecret", authdURL: "http://authd"}, ks: ks}
+	for aud, want := range map[string]bool{"hive.test": false, "": true} {
+		tok, err := k.Sign(auth.TokenClaims{Sub: "user:cli", Typ: "user", Aud: aud}, time.Hour)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest("GET", "/", nil)
+		r.Header.Set("Authorization", "Bearer "+tok)
+		if got := s.tryAuth(r) != nil; got != want {
+			t.Errorf("aud %q: tryAuth ok = %v, want %v", aud, got, want)
+		}
+	}
+}
+
 // tryAuth with no credentials returns nil.
 func TestTryAuth_NoCredentials(t *testing.T) {
 	s := &server{cfg: config{authSecret: "secret"}}
