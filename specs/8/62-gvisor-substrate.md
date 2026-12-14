@@ -259,8 +259,9 @@ the turn's Docker path. Require `/proc/gvisor/kernel_is_gvisor`, the selected
 image, live cgroup stats and expected memory limit, correct mounts and a write
 under the expected host identity, loopback-only networking, and a working
 relay. Qualification checks the live Docker cgroup and the backing filesystem
-owners through the actual published slots. A missing or wrong runtime, failed probe or incomplete reap blocks
-readiness and names the failed check. QEMU keeps its device, kernel, virtiofsd,
+owners through the actual published slots. A missing or wrong runtime or a failed probe blocks
+readiness and names the failed check. A leftover container that cannot be
+reaped does not: runed logs it, serves, and keeps reaping it in the background. QEMU keeps its device, kernel, virtiofsd,
 TUN and memory checks.
 
 ## Docker delivers the rendered turn

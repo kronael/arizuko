@@ -19,12 +19,14 @@
 hang with ~145 gofer mounts; dockerd holds the container lock, so every docker
 call on it blocks. `kill -9` of the three host pids clears it; runed (no host pid
 namespace) cannot signal them, and `docker kill`
-blocks on the same lock. runed now serves past the leftover and retries the reap,
-so the host kill is the only manual step. **Fix (host side, proposal):** a
+blocks on the same lock. runed serves past the leftover (its staging mounts are tolerated at startup)
+and retries the reap each minute, so the host kill is the only manual step; a
+record that can never reap (identity mismatch, unconfirmed create) stops
+retrying and logs. **Fix (host side, proposal):** a
 systemd timer that kills `runsc` processes older than a bound, or a
 `timeout` wrapper for `runsc start`; the registered path must stay
 `/usr/bin/runsc` (`runed/gvisorhost.go`), so either changes the qualification.
-Unmeasured: why `runsc start` never returns (`/proc/<pid>/stack`, `--debug` log).
+Unmeasured: why `runsc start` never returns (`/proc/<pid>/stack`, `--debug` log), and whether hel5's unmount `EINVAL` meant "already unmounted" or a mount that stays listed.
 
 ## L1022 — channel engagement carries into threads a person started (2026-12-06, open — owner ruling 2026-10-14)
 

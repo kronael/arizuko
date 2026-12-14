@@ -18,6 +18,8 @@ import (
 	"github.com/kronael/arizuko/safefs"
 )
 
+var errUnreapable = errors.New("no retry can reap it")
+
 const (
 	instanceLabel = "arizuko.instance"
 	runLabel      = "arizuko.run"
@@ -86,7 +88,7 @@ func (g *gvisorRuntime) inspectOwned(ctx context.Context, ref, name string) (typ
 	if item.ContainerJSONBase == nil || item.Config == nil || item.State == nil ||
 		!dockerID.MatchString(item.ID) || (ref != name && item.ID != ref) ||
 		item.Name != "/"+name || item.Config.Labels[instanceLabel] != g.instance || item.Config.Labels[runLabel] != name {
-		return item, fmt.Errorf("docker object %q does not have the owned identity for %q", ref, name)
+		return item, fmt.Errorf("docker object %q does not have the owned identity for %q: %w", ref, name, errUnreapable)
 	}
 	return item, nil
 }
@@ -141,7 +143,7 @@ func (g *gvisorRuntime) reap(ctx context.Context, record gvisorRecord, relay *gv
 	case !errdefs.IsNotFound(err):
 		return err
 	case record.Creating && record.ID == "":
-		return fmt.Errorf("unconfirmed Docker create for %q; staging retained", record.Handle)
+		return fmt.Errorf("unconfirmed Docker create for %q; staging retained: %w", record.Handle, errUnreapable)
 	}
 	if err := g.removeSlots(record.Handle); err != nil {
 		return err
@@ -228,6 +230,14 @@ func (g *gvisorRuntime) reapLoop(record gvisorRecord) {
 		err := g.reapWithin(context.Background(), record)
 		if err == nil {
 			slog.Info("wedged gVisor container reaped", "handle", record.Handle)
+			g.mu.Lock()
+			delete(g.wedged, record.Handle)
+			delete(g.live, record.Handle)
+			g.mu.Unlock()
+			return
+		}
+		if errors.Is(err, errUnreapable) {
+			slog.Error("gVisor leftover cannot be reaped automatically; inspect it and remove its record and staging by hand", "handle", record.Handle, "err", err)
 			g.mu.Lock()
 			delete(g.wedged, record.Handle)
 			delete(g.live, record.Handle)

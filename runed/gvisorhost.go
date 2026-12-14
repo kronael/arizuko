@@ -134,16 +134,40 @@ func openGVisor(ctx context.Context, engine *client.Client, cfg *core.Config, fo
 	rt := &gvisorRuntime{
 		instance: instance, scratchUID: gvisorScratchUID, cfg: cfg, folders: folders, docker: engine, records: records, slots: slots,
 		hostSlots: filepath.Join(cfg.HostProjectRoot, gvisorSlots), imageID: image.ID,
-		memory: mem, cpus: int64(cpus) * 1_000_000_000, grace: 5 * time.Second, reapTimeout: gvisorCleanupTimeout, reapRetry: time.Minute,
+		memory: mem, cpus: int64(cpus) * 1_000_000_000, grace: 5 * time.Second, reapTimeout: gvisorCleanupTimeout, reapRetry: time.Minute, listMounts: stagingMounts,
 		live: make(map[string]*gvisorRun),
 	}
-	if err := rt.sweepGVisor(ctx); err != nil {
-		return nil, fmt.Errorf("reconcile gVisor turns: %w", err)
-	}
-	if err := requireInertState(slots, ""); err != nil {
-		return nil, fmt.Errorf("reconcile gVisor staging: %w", err)
+	if err := rt.reconcile(ctx); err != nil {
+		return nil, err
 	}
 	return rt, nil
+}
+
+// reconcile sweeps leftovers and then requires the slots to hold no mount
+// except those of a leftover still being reaped in the background.
+func (g *gvisorRuntime) reconcile(ctx context.Context) error {
+	if err := g.sweepGVisor(ctx); err != nil {
+		return fmt.Errorf("reconcile gVisor turns: %w", err)
+	}
+	if _, err := stateDirectory(g.slots); err != nil {
+		return fmt.Errorf("reconcile gVisor staging: %w", err)
+	}
+	mounts, err := g.listMounts(g.slots)
+	if err != nil {
+		return fmt.Errorf("reconcile gVisor staging: %w", err)
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, mount := range mounts {
+		if mount == g.slots {
+			continue
+		}
+		handle, _, _ := strings.Cut(strings.TrimPrefix(mount, g.slots+"/"), "/")
+		if !g.wedged[handle] {
+			return fmt.Errorf("reconcile gVisor staging: unreconciled mount %s", mount)
+		}
+	}
+	return nil
 }
 
 func gvisorCPUs() (int, error) {

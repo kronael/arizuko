@@ -52,7 +52,7 @@ func fakeEngine(t *testing.T, handler http.HandlerFunc) *gvisorRuntime {
 	}
 	return &gvisorRuntime{
 		instance: "test-instance", cfg: &core.Config{Name: "arizuko"}, docker: engine, records: records, slots: slots, hostSlots: slots,
-		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9, reapTimeout: gvisorCleanupTimeout, reapRetry: 50 * time.Millisecond,
+		live: make(map[string]*gvisorRun), imageID: "sha256:" + fakeDockerID, memory: 2 << 30, cpus: 1e9, reapTimeout: gvisorCleanupTimeout, reapRetry: 50 * time.Millisecond, listMounts: func(string) ([]string, error) { return nil, nil },
 	}
 }
 
@@ -525,6 +525,12 @@ func TestGVisorFailedReapRetainsCapacity(t *testing.T) {
 		t.Fatal(err)
 	}
 	g.Run(t.Context(), Turn{Handle: "first-turn"})
+	g.mu.Lock()
+	queued := g.wedged["first-turn"]
+	g.mu.Unlock()
+	if !queued {
+		t.Fatal("Run did not hand its unreapable container to the background reap")
+	}
 	if result := g.Run(t.Context(), Turn{Handle: "second-turn"}); !strings.Contains(result.Error, "capacity") {
 		t.Fatalf("an incomplete reap did not hold the launch slot: %+v", result)
 	}
@@ -880,6 +886,52 @@ func TestGVisorQuarantineReleasesTheLaunchSlotWhenTheReapLands(t *testing.T) {
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("slot still held after the reap landed: %d", held)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func TestGVisorReconcileToleratesOnlyTheWedgedHandlesMounts(t *testing.T) {
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/v1.41/containers/json":
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"Id": fakeDockerID, "Labels": map[string]string{instanceLabel: "test-instance", runLabel: "run_wedged"}},
+			})
+		default:
+			<-req.Context().Done()
+		}
+	})
+	g.reapTimeout = 50 * time.Millisecond
+	g.reapRetry = time.Hour
+	mounts := []string{g.slots, filepath.Join(g.slots, "run_wedged", "0"), filepath.Join(g.slots, "run_wedged", "1")}
+	g.listMounts = func(string) ([]string, error) { return mounts, nil }
+	if err := g.reconcile(t.Context()); err != nil {
+		t.Fatalf("startup refused a wedged leftover's staging mounts: %v", err)
+	}
+	mounts = append(mounts, filepath.Join(g.slots, "run_other", "0"))
+	if err := g.reconcile(t.Context()); err == nil || !strings.Contains(err.Error(), "run_other") {
+		t.Fatalf("a mount outside the wedged handles was tolerated: %v", err)
+	}
+}
+
+func TestGVisorReapLoopStopsOnAnUnreapableRecord(t *testing.T) {
+	g := fakeEngine(t, func(w http.ResponseWriter, req *http.Request) {
+		writeInspect(w, fakeDockerID, "another-instance", "run_foreign", false)
+	})
+	run := &gvisorRun{record: gvisorRecord{Instance: g.instance, Handle: "run_foreign", ID: fakeDockerID}}
+	g.live["run_foreign"] = run
+	g.quarantine(run.record)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		g.mu.Lock()
+		held := len(g.live) + len(g.wedged)
+		g.mu.Unlock()
+		if held == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("an unreapable record still holds a slot or a loop: %d", held)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

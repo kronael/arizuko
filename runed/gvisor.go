@@ -49,6 +49,7 @@ type gvisorRuntime struct {
 	grace       time.Duration
 	reapTimeout time.Duration
 	reapRetry   time.Duration
+	listMounts  func(root string) ([]string, error)
 
 	mu     sync.Mutex
 	live   map[string]*gvisorRun
