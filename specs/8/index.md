@@ -7,16 +7,15 @@ status: active
 The trust layer — the hardening that makes arizuko survive a regulated
 buyer's security review. Phase 5 builds the surfaces; this phase makes them
 defensible. Group compositions and the minimum runtime also belong to this phase,
-and so do the QEMU substrate and the store server under them.
+and so do the gVisor substrate and the store server under them.
 The installed package contract lives in [EXTENDING.md](../../EXTENDING.md#installing-packages).
 
 | Spec                                                       | Status  | Summary                                                                                                                                                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [40-groups-without-agents.md](40-groups-without-agents.md) | shipped | Every group runs a command: `agent` names it, `ant` by default; `0` is refused like any non-name.                                                                                                                                                                                                                                                                              |
-| [41-qemu-substrate.md](41-qemu-substrate.md)               | partial | Native boot and turn tests cover MCP, proxy policy, two-VM isolation, the SIGKILL sweep and cleanup; eight smoke cases pass on VM guests. Remaining, all live: local name resolution, deployment/memory acceptance, the EROFS guest test (written, not run) and balloon reporting under load.                                                                                  |
 | [42-dynamo-over-postgres.md](42-dynamo-over-postgres.md)   | partial | Driver, protocols, message search and SQL deletion are built; the store server is external. PostgreSQL-backed ExtendDB policy enforcement and race conformance pass, on SQLite and DynamoDB Local too. Remaining, all live: the soak, `make test` wall time, transaction latency and `EXPLAIN`, the opposite-order body on PostgreSQL-backed ExtendDB, the daemon image build. |
 | [60-minimum-arizuko.md](60-minimum-arizuko.md)             | draft   | What a core-only instance must do: four acceptance checks, each owned by another spec.                                                                                                                                                                                                                                                                                         |
-| [62-gvisor-substrate.md](62-gvisor-substrate.md)           | planned | One opt-in turn substrate without KVM, with a shared QEMU/gVisor acceptance test.                                                                                                                                                                                                                                                                                              |
+| [62-gvisor-substrate.md](62-gvisor-substrate.md)           | planned | The turn substrate: one gVisor sandbox per turn, without KVM.                                                                                                                                                                                                                                                                                              |
 
 ## Scope note
 
@@ -51,3 +50,9 @@ There is no secret-broker spec in this phase: the broker is specced in
 | `A-hierarchical-skills.md` | Declined. Its premise, a `resolve` skill that reads every SKILL.md frontmatter on each turn, is gone: no `ant/skills/resolve/` exists, and each harness lists the skills itself.                                                                                         |
 | `E-encryption-at-rest.md`  | The shipped half, `secrets.value` sealed under the `SECRETS_KEY` keyring, is documented in `SECURITY.md` and `store/README.md`. The deferred half named `messages.db`; the store is DynamoDB over PostgreSQL, and its disk encryption is the operator's (`SECURITY.md`). |
 | `X-sso-saml.md`            | OIDC login through Dex is built, and Dex connects SAML and OIDC providers, so authd needs no SAML code. SCIM deprovisioning is not built; `authd/README.md` states the gap and when to build it.                                                                         |
+
+## Deleted 2026-12-16
+
+| was                       | why                                                                                                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `41-qemu-substrate.md`    | The QEMU substrate is removed; gVisor is the only turn substrate. The port and its `Turn` vocabulary now live in `runed/README.md` § "The port carries one rendered turn", and the egress rules in `SECURITY.md`. |

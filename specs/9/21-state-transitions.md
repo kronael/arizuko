@@ -789,10 +789,6 @@ Its first failed fetch commits the deadline and due pointer atomically.
   job: state preparation classification and actual crash behavior
   names: ['How a turn ends']
   never: promises blanket retry for QEMU start failure
-- path: specs/8/41-qemu-substrate.md (changed)
-  job: bind startup failures to common classification
-  names: ['The seam']
-  never: changes the two-operation execution port
 - path: runed/api/v1/client.go (changed)
   job: retain response facts and propagate successful response body failures
   names:

@@ -357,7 +357,7 @@ func TestEveryBareSectionCitationResolves(t *testing.T) {
 // this check needs no exclusion list — an exclusion list is the part that rots.
 func TestEverySpecCitationInGoResolves(t *testing.T) {
 	root := filepath.Join("..", "..")
-	// `spec 5/33`, `specs 8/41`, `spec 11/17` — the phase is always written, which is
+	// `spec 5/33`, `specs 8/62`, `spec 11/17` — the phase is always written, which is
 	// what makes a citation resolvable at all.
 	//
 	// The id class is the one `tests/webdocs` already proved: one or two digits, or a

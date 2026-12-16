@@ -27,7 +27,7 @@ Manager ── Turn ──► Runtime ──► QEMU
                                           routd ◄── turn relay ──► egress proxy
 ```
 
-The [QEMU spec](41-qemu-substrate.md) §"The seam" owns the port. Both
+`runed/README.md` § "The port carries one rendered turn" owns the port. The
 production types implement the same `Run(ctx, Turn) RunResult` and
 `Kill(handle) error` (`runed/runtime.go:31-56`). The port and `Turn` stay
 unchanged. `renderTurn` renders the whole envelope once. The manager coordinates
@@ -154,10 +154,6 @@ dashboard control, API, grant or credential tier.
   job: Drive both substrates with one guest fixture.
   names: []
   never: Choose a backend.
-- path: specs/8/41-qemu-substrate.md (changed)
-  job: Keep the seam wording about one selection per instance.
-  names: ['The seam']
-  never: Carry gVisor-specific mechanics.
 - path: README.md (changed)
   job: State the host choice.
   names: ['QEMU', 'gVisor']
@@ -625,6 +621,8 @@ the short suite or a privileged benchmark is not deployment evidence.
 Owner, 2026-12-09: "fin" — build it, with the recommendation on each question.
 
 1. gVisor is an explicit opt-in per instance; QEMU stays the default.
+   Owner, 2026-12-16: QEMU is removed. gVisor is the only substrate and the
+   default.
 2. The first release supports Linux x86-64 Compose on a cgroup v2 host only.
 3. A one-core CPU quota is accepted when the guest sees two CPUs.
 4. A tool OOM that kills the whole gVisor turn blocks release: the harness must

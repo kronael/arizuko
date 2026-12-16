@@ -34,14 +34,13 @@ to chat with different agents, a shared MCP and skills gateway, ephemeral
 machines for agents, an inference gateway, and voice to text. Three need a
 new spec, 60 to 62. The other three are built or have their spec already:
 the `/me` portal is the shared interface; every turn already runs on its own machine
-(`8/41-qemu-substrate.md`); the `litellm` package is the inference gateway
+(`8/62-gvisor-substrate.md`); the `litellm` package is the inference gateway
 and no instance enables it yet.
 
 1. Finish phase 7 first: the `7/61` core cuts land, and the `7/26` and
    `7/60` live checks run. Nothing below rebases onto an unlanded core cut.
-2. Start the 14-day soak of `8/42-dynamo-over-postgres.md` and run the live
-   items of `8/41-qemu-substrate.md`. Both are operator time, and every
-   product runs on them.
+2. Start the 14-day soak of `8/42-dynamo-over-postgres.md`. It is operator
+   time, and every product runs on it.
 3. Run the four checks of `8/60-minimum-arizuko.md` on p7test and retire it
    into the docs.
 4. `62-whisper-package.md`. routd now calls the host whisper's `/inference`

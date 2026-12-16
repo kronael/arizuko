@@ -43,11 +43,10 @@ alone has not shipped alone.
 **Phase 7** composes the core modules into one process for a single world,
 and defines the functional minimum.
 
-**Phase 8** holds the base that later features run on: the QEMU substrate
-(`8/41`) and DynamoDB over PostgreSQL (`8/42`), both built with live checks
-left, the acceptance checks of a core-only instance (`8/60`) and the group
-command (`8/40`), shipped. The [gVisor proposal](8/62-gvisor-substrate.md)
-awaits sign-off for hosts without KVM. Its enterprise-hardening specs shipped into
+**Phase 8** holds the base that later features run on: the gVisor substrate
+(`8/62`) and DynamoDB over PostgreSQL (`8/42`), the acceptance checks of a
+core-only instance (`8/60`) and the group command (`8/40`), shipped. The
+gVisor substrate is the only turn substrate. Its enterprise-hardening specs shipped into
 `SECURITY.md` and `authd/README.md`, or were declined.
 
 **Phase 9** owns later features and the data model: tier separation (cold / warm / hot), which
@@ -75,11 +74,11 @@ combination is the platform thesis arizuko ships toward.
 | [5/](5/index.md) | platform core — surfaces, identity, routing, tenancy, runtime                                                                                                    | shipped   |
 | [6/](6/index.md) | split arizuko into parts — the environment contracts, crackbox                                                                                                   | shipped   |
 | [7/](7/index.md) | single-world deployment — one core process and the functional minimum                                                                                            | shipped   |
-| [8/](8/)         | the QEMU substrate (`8/41`), DynamoDB over PostgreSQL (`8/42`), the core-only acceptance checks (`8/60`) and the group command (`8/40`)                          | queued    |
+| [8/](8/)         | the gVisor substrate (`8/62`), DynamoDB over PostgreSQL (`8/42`), the core-only acceptance checks (`8/60`) and the group command (`8/40`)                          | queued    |
 | [9/](9/index.md) | Later features: world memory, connectors as rows, the whisper package, the repo improver, persistent machines, personal accounts, local daemons, the data model. | drafting  |
 | [10/](10/)       | self-healing — Aeon mechanism incorporation                                                                                                                      | queued    |
 | [11/](11/)       | operator tools — branding, usage limits                                                                                                                          | queued    |
-| [12/](12/)       | _dissolved 2026-07-14 → consolidated into [8/](8/) (`8/41`); self-learning (`ARCHITECTURE.md` § Decided, and why) and skill-guard → `SECURITY.md`_               | dissolved |
+| [12/](12/)       | _dissolved 2026-07-14 → consolidated into [8/](8/); self-learning (`ARCHITECTURE.md` § Decided, and why) and skill-guard → `SECURITY.md`_               | dissolved |
 | [13/](13/)       | standalone + reusable — ant, workflows, self-eval                                                                                                                | planned   |
 | [14/](14/)       | future features — pinned, CLI, dynamic channels                                                                                                                  | planned   |
 | [15/](15/)       | later — committed direction, not scheduled                                                                                                                       | planned   |
@@ -115,4 +114,3 @@ The linked specs name each remaining item and the files it needs.
 | Spec                                                         | Status  | Summary                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | [8/42-dynamo-over-postgres.md](8/42-dynamo-over-postgres.md) | partial | Driver, protocols, message search and SQL deletion are built; the store server is external. PostgreSQL-backed ExtendDB policy enforcement and race conformance pass, on SQLite and DynamoDB Local too. Remaining, all live: the soak, `make test` wall time, transaction latency and `EXPLAIN`, the opposite-order body on PostgreSQL-backed ExtendDB, the daemon image build. |
-| [8/41-qemu-substrate.md](8/41-qemu-substrate.md)             | partial | Native boot and turn tests cover MCP, proxy policy, two-VM isolation, the SIGKILL sweep and cleanup; eight smoke cases pass on VM guests. Remaining, all live: local name resolution, deployment/memory acceptance, the EROFS guest test (written, not run) and balloon reporting under load.                                                                                  |
