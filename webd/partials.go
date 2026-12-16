@@ -13,7 +13,7 @@ import (
 )
 
 func (s *server) handleXGroups(w http.ResponseWriter, r *http.Request) {
-	groups, err := s.groupList(userGroups(r))
+	groups, err := s.groupList(s.folderFilter(r))
 	if err != nil {
 		http.Error(w, "query failed", http.StatusInternalServerError)
 		return

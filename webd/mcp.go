@@ -10,7 +10,6 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 
-	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
@@ -41,7 +40,7 @@ func (s *server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = sub
 	}
-	mcpSrv := s.buildWebMCP(sub, name, userGroups(r), nil)
+	mcpSrv := s.buildWebMCP(sub, name, userGroups(r), s.folderFilter(r), nil)
 	h := mcpserver.NewStreamableHTTPServer(mcpSrv, mcpserver.WithStateLess(true))
 	h.ServeHTTP(w, r)
 }
@@ -74,6 +73,7 @@ func (s *server) handleChatTokenMCP(w http.ResponseWriter, r *http.Request) {
 	// transcript, and this is the sender value the surface already wrote.
 	sub := "anon:chat-" + chanlib.ShortHash(r.PathValue("token"))
 	mcpSrv := s.buildWebMCP(sub, "chat", []string{row.Folder()},
+		func(folder string) bool { return folder == row.Folder() },
 		&chatPin{jid: row.JID, context: row.Context})
 	h := mcpserver.NewStreamableHTTPServer(mcpSrv, mcpserver.WithStateLess(true))
 	h.ServeHTTP(w, r)
@@ -83,12 +83,12 @@ func (s *server) handleChatTokenMCP(w http.ResponseWriter, r *http.Request) {
 // arguments, so the builder does not care whether they came from proxyd's headers
 // or from a route-token row — the doors differ only in the SIZE of the destination
 // set: N folders for an identity caller, exactly 1 for a token (BUGS L139).
-func (s *server) buildWebMCP(sub, name string, grants []string, pin *chatPin) *mcpserver.MCPServer {
+func (s *server) buildWebMCP(sub, name string, hdrGroups []string, may func(string) bool, pin *chatPin) *mcpserver.MCPServer {
 	srv := mcpserver.NewMCPServer("arizuko-web", "1.0")
 
 	// Operator-only resource tools (resreg/README.md). Invisible to non-operators, so a
 	// one-element grant set never sees them.
-	registerRoutesMCP(srv, s.proxyd, sub, name, grants)
+	registerRoutesMCP(srv, s.proxyd, sub, name, hdrGroups)
 
 	// chatJID answers "which chat does this folder mean for THIS principal": read
 	// off the token row when pinned, constructed when the caller has an identity.
@@ -109,7 +109,7 @@ func (s *server) buildWebMCP(sub, name string, grants []string, pin *chatPin) *m
 		if folder == "" {
 			return core.Group{}, mcp.NewToolResultError("folder required")
 		}
-		if !auth.MatchGroups(grants, folder) {
+		if !may(folder) {
 			return core.Group{}, mcp.NewToolResultError("forbidden: no grant for folder")
 		}
 		g, ok := groups.GroupByFolder(s.stRoutd, folder)
@@ -128,7 +128,7 @@ func (s *server) buildWebMCP(sub, name string, grants []string, pin *chatPin) *m
 		}
 		out := make([]row, 0, len(all))
 		for _, g := range all {
-			if !auth.MatchGroups(grants, g.Folder) {
+			if !may(g.Folder) {
 				continue
 			}
 			out = append(out, row{g.Folder})

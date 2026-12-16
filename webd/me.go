@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/groups"
@@ -88,14 +87,14 @@ func (s *server) handleMeChats(w http.ResponseWriter, r *http.Request) {
 // GET /me/x/folders — HTMX partial: folder tree
 // groups lives in routd.db (stRoutd) — split ownership
 func (s *server) handleMeXFolders(w http.ResponseWriter, r *http.Request) {
-	grants := userGroups(r)
+	may := s.folderFilter(r)
 	groups := groups.AllGroups(s.stRoutd)
 	w.Header().Set("Content-Type", "text/html")
 
 	// collect allowed folders, sorted
 	var folders []string
 	for folder := range groups {
-		if auth.MatchGroups(grants, folder) {
+		if may(folder) {
 			folders = append(folders, folder)
 		}
 	}
@@ -137,7 +136,7 @@ func (s *server) handleMeXFolders(w http.ResponseWriter, r *http.Request) {
 
 // GET /me/x/chats — HTMX partial: conversation list
 func (s *server) handleMeXChats(w http.ResponseWriter, r *http.Request) {
-	grants := userGroups(r)
+	may := s.folderFilter(r)
 	filterFolder := r.URL.Query().Get("folder")
 	groups := groups.AllGroups(s.stRoutd)
 	w.Header().Set("Content-Type", "text/html")
@@ -151,7 +150,7 @@ func (s *server) handleMeXChats(w http.ResponseWriter, r *http.Request) {
 	var rows []chatRow
 
 	for folder := range groups {
-		if !auth.MatchGroups(grants, folder) {
+		if !may(folder) {
 			continue
 		}
 		if filterFolder != "" && folder != filterFolder && !strings.HasPrefix(folder, filterFolder+"/") {
@@ -237,7 +236,7 @@ func (s *server) handleMeThread(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !auth.MatchGroups(userGroups(r), folder) {
+	if !s.mayFolder(r, folder) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
@@ -283,7 +282,7 @@ func (s *server) handleMeSend(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if !auth.MatchGroups(userGroups(r), folder) {
+	if !s.mayFolder(r, folder) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
@@ -322,7 +321,7 @@ func (s *server) handleMeSSE(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
-	if !auth.MatchGroups(userGroups(r), folder) {
+	if !s.mayFolder(r, folder) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
@@ -339,7 +338,7 @@ func (s *server) handleMeSSE(w http.ResponseWriter, r *http.Request) {
 
 // GET /me/chats/new
 func (s *server) handleMeNewChat(w http.ResponseWriter, r *http.Request) {
-	grants := userGroups(r)
+	may := s.folderFilter(r)
 	groups := groups.AllGroups(s.stRoutd)
 
 	meShellOpen(w, r)
@@ -351,7 +350,7 @@ func (s *server) handleMeNewChat(w http.ResponseWriter, r *http.Request) {
 
 	var folders []string
 	for folder := range groups {
-		if auth.MatchGroups(grants, folder) {
+		if may(folder) {
 			folders = append(folders, folder)
 		}
 	}
@@ -378,7 +377,7 @@ func (s *server) handleMeNewChatPost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "folder required", http.StatusBadRequest)
 		return
 	}
-	if !auth.MatchGroups(userGroups(r), folder) {
+	if !s.mayFolder(r, folder) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
@@ -391,7 +390,7 @@ func (s *server) handleMeNewChatPost(w http.ResponseWriter, r *http.Request) {
 // GET /me/folders/{folder...}
 func (s *server) handleMeFolder(w http.ResponseWriter, r *http.Request) {
 	folder := strings.TrimPrefix(r.PathValue("folder"), "/")
-	if !auth.MatchGroups(userGroups(r), folder) {
+	if !s.mayFolder(r, folder) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
@@ -419,7 +418,7 @@ func (s *server) handleMeFiles(w http.ResponseWriter, r *http.Request) {
 	// strip trailing /files from folder path value
 	raw := strings.TrimPrefix(r.PathValue("folder"), "/")
 	folder := strings.TrimSuffix(raw, "/files")
-	if !auth.MatchGroups(userGroups(r), folder) {
+	if !s.mayFolder(r, folder) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}

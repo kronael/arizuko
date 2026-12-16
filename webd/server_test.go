@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
@@ -149,21 +151,32 @@ func TestRequireFolderMatchesGrantGlobs(t *testing.T) {
 		{[]string{"pub"}, "other", http.StatusForbidden},
 		{nil, "main", http.StatusForbidden},
 	}
-	s := &server{}
-	s.requireUser = func(next http.HandlerFunc) http.HandlerFunc { return next }
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /panel/{folder...}", s.requireFolder(
-		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
-
-	for _, c := range cases {
+	for i, c := range cases {
+		s, _, st := newTestServer(t)
+		s.requireUser = func(next http.HandlerFunc) http.HandlerFunc { return next }
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /panel/{folder...}", s.requireFolder(
+			func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+		sub := "u" + strconv.Itoa(i)
+		for _, g := range c.grants {
+			seedACL(t, st, sub, "interact", g, "allow")
+		}
 		req := httptest.NewRequest(http.MethodGet, "/panel/"+c.folder, nil)
-		g, _ := json.Marshal(c.grants)
-		req.Header.Set("X-User-Groups", string(g))
+		req.Header.Set("X-User-Sub", "user:"+sub)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		if rec.Code != c.want {
 			t.Errorf("grants %v folder %q: status = %d, want %d",
 				c.grants, c.folder, rec.Code, c.want)
 		}
+	}
+}
+
+func seedACL(t *testing.T, st *store.Store, principal, action, scope, effect string) {
+	t.Helper()
+	if err := acl.PutACLRow(st, core.ACLRow{
+		Principal: principal, Action: action, Scope: scope, Effect: effect,
+	}); err != nil {
+		t.Fatalf("seed acl: %v", err)
 	}
 }

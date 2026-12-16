@@ -1625,6 +1625,62 @@ func TestOperatorCanManageAnyRoute(t *testing.T) {
 	}
 }
 
+// A deny row on a child folder refuses a route write there even though the
+// person holds an allow over the subtree: the decision is auth.Authorize on the
+// target, not a listing of allow scopes (BUGS L494).
+func TestRouteWriteAcrossDeniedChild(t *testing.T) {
+	db := testDB(t)
+	seedGrant(t, db, "alice", "admin", "a/**")
+	if err := acl.PutACLRow(db, core.ACLRow{
+		Principal: "alice", Action: "admin", Scope: "a/secret", Effect: "deny",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	seedMembership(t, db, "telegram:999", "alice", "")
+	seedAdmission(t, db, onboarding.OnboardingRow{JID: "telegram:999", Status: "approved"})
+	seedRoute(t, db, 0, "room=1", "a/secret")
+	id := routeIDInto(t, db, "a/secret")
+
+	w := postOnboard(db, config{}, "alice", url.Values{
+		"action": {"delete_route"}, "route_id": {strconv.FormatInt(id, 10)},
+	})
+	if w.Code != http.StatusForbidden {
+		t.Errorf("delete across denied child: want 403, got %d", w.Code)
+	}
+	if boolCount(routeExists(t, db, id)) != 1 {
+		t.Error("denied delete must leave the route")
+	}
+
+	w = postOnboard(db, config{}, "alice", url.Values{
+		"action": {"add_route"}, "match": {"room=999"}, "target": {"a/secret"},
+	})
+	if w.Code != http.StatusForbidden {
+		t.Errorf("add across denied child: want 403, got %d", w.Code)
+	}
+
+	w = postOnboard(db, config{}, "alice", url.Values{
+		"action": {"add_route"}, "match": {"room=999"}, "target": {"a/open"},
+	})
+	if w.Code != http.StatusSeeOther {
+		t.Errorf("add to sibling: want 303, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// An allow that is only a listing entry is not the verdict: `interact` does not
+// cover `admin`, so it cannot write routes.
+func TestRouteWriteNeedsAdmin(t *testing.T) {
+	db := testDB(t)
+	seedGrant(t, db, "bob", "interact", "bobroom")
+	seedRoute(t, db, 0, "room=1", "bobroom")
+	id := routeIDInto(t, db, "bobroom")
+	w := postOnboard(db, config{}, "bob", url.Values{
+		"action": {"delete_route"}, "route_id": {strconv.FormatInt(id, 10)},
+	})
+	if w.Code != http.StatusForbidden {
+		t.Errorf("want 403, got %d", w.Code)
+	}
+}
+
 // Non-operator with zero grants (empty user_groups) must get 403.
 func TestNonOperatorNoGrantsDenied(t *testing.T) {
 	db := testDB(t)
@@ -2008,23 +2064,6 @@ func TestLoadConfigBadPollInterval(t *testing.T) {
 	}
 	if cfg.pollInterval != 10*time.Second {
 		t.Errorf("want default 10s, got %v", cfg.pollInterval)
-	}
-}
-
-// isOperator: operator emerges only from a `**` grant; nil/empty/other
-// grants are not operator (no nil-sentinel — see auth/README.md).
-func TestIsOperator(t *testing.T) {
-	if !isOperator([]string{"alice", "**"}) {
-		t.Error("** grant must be operator")
-	}
-	if isOperator(nil) {
-		t.Error("nil folders must not be operator")
-	}
-	if isOperator([]string{"alice", "bob"}) {
-		t.Error("plain folders must not be operator")
-	}
-	if isOperator([]string{}) {
-		t.Error("empty slice must not be operator")
 	}
 }
 

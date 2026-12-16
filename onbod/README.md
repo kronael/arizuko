@@ -97,18 +97,14 @@ held view until someone claims it.
 `POST /onboard` with `action=add_route` writes a route only when both checks
 pass (`handleAddRoute`, `onbod/main.go`):
 
-- The target folder matches a scope of an `allow` row the caller holds
-  (`auth.MatchGroups` over `userFolders`).
+- `auth.Authorize` allows `admin` for the caller on the target folder, deny
+  rows included (`mayAdminRoute`).
 - The match is `room=<id>`, and `<id>` is the room of a JID paired to the
-  caller (`userOwnsMatch`). A caller whose policy allows admin on `**` skips this
+  caller (`userOwnsMatch`). An instance operator (`auth.IsOperatorSub`) skips this
   check. Every match still passes `matchRe`, which allows no space and no
   wildcard.
 
-The picker offers only folders where the caller holds `admin`
-(`adminFolders`). The write checks `auth.MatchGroups` over `auth.UserScopes`.
-That list includes allow scopes from both policy layers. It includes `**`
-only when the policy allows admin on `**`. Other listed scopes do not express
-per-target denies, so this write check is wider than an authorization verdict.
+The picker offers only folders where the caller holds `admin` (`adminFolders`), the same verdict the write applies.
 
 `insertRoute` is onbod's only `routes` writer. It stamps `added_by` with the
 caller's sub and `added_via` with the act: `picker` when the person chose,

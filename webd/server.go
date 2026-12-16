@@ -180,10 +180,28 @@ func userGroups(r *http.Request) []string {
 	return out
 }
 
+// mayFolder reports whether the signed-in person may interact with folder,
+// decided by auth.Authorize on that folder (deny rows included).
+func (s *server) mayFolder(r *http.Request, folder string) bool {
+	return folder != "" && auth.Authorize(s.stRoutd,
+		auth.Caller{Principal: auth.BareSub(userSub(r))}, "interact", folder, nil)
+}
+
+// folderFilter reads the signed-in person's policy once and answers per folder
+// with the same verdict as mayFolder. An unreadable policy admits nothing.
+func (s *server) folderFilter(r *http.Request) func(folder string) bool {
+	p, _, err := auth.ReadPolicy(s.stRoutd, auth.Caller{Principal: auth.BareSub(userSub(r))})
+	if err != nil {
+		slog.Error("webd: policy read failed; denying", "err", err)
+		return func(string) bool { return false }
+	}
+	return func(folder string) bool { return folder != "" && p.Allows("interact", folder, nil) }
+}
+
 func (s *server) requireFolder(next http.HandlerFunc) http.HandlerFunc {
 	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
 		folder := folderParam(r)
-		if !auth.MatchGroups(userGroups(r), folder) {
+		if !s.mayFolder(r, folder) {
 			slog.Warn("folder access denied",
 				"sub", userSub(r), "folder", folder, "path", r.URL.Path)
 			http.Error(w, "Forbidden", http.StatusForbidden)

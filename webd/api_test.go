@@ -93,9 +93,10 @@ func TestAPIGroups_ListsAll(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
 	seedGroup(t, st, "other", "Other")
+	seedACL(t, st, "alice", "interact", "**", "allow")
 
 	req := httptest.NewRequest("GET", "/api/groups", nil)
-	req.Header.Set("X-User-Groups", `["main","other"]`)
+	req.Header.Set("X-User-Sub", "user:alice")
 	w := httptest.NewRecorder()
 	s.handleAPIGroups(w, req)
 
@@ -295,6 +296,7 @@ func TestGroupListsRespectFolderGrants(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "private", "Private")
 	seedGroup(t, st, "allowed", "Allowed")
+	seedACL(t, st, "alice", "interact", "allowed", "allow")
 	for _, path := range []string{"/api/groups", "/x/groups"} {
 		req := httptest.NewRequest("GET", path, nil)
 		for k, v := range signUserHeaders(map[string]string{"X-User-Sub": "user:alice", "X-User-Groups": `["allowed"]`}) {
@@ -315,4 +317,38 @@ func TestNewTopicIDsAreUniqueAtSameTime(t *testing.T) {
 			t.Fatalf("duplicate topic %q", a)
 		}
 	})
+}
+
+// A deny row removes a folder from every listing and gate even under an allow
+// that covers it; a `*` grant covers direct children only. The stamped
+// X-User-Groups header decides nothing.
+func TestFolderAccessIsAuthorizeOnTheFolder(t *testing.T) {
+	s, _, st := newTestServer(t)
+	for _, f := range []string{"a/open", "a/secret", "a/open/deep", "b"} {
+		seedGroup(t, st, f, f)
+	}
+	seedACL(t, st, "alice", "interact", "a/**", "allow")
+	seedACL(t, st, "alice", "interact", "a/secret", "deny")
+
+	req := httptest.NewRequest("GET", "/api/groups", nil)
+	req.Header.Set("X-User-Sub", "user:alice")
+	req.Header.Set("X-User-Groups", `["**"]`)
+	w := httptest.NewRecorder()
+	s.handleAPIGroups(w, req)
+	var resp struct {
+		Data []groupOut `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, g := range resp.Data {
+		got[g.Folder] = true
+	}
+	if !got["a/open"] || !got["a/open/deep"] || got["a/secret"] || got["b"] {
+		t.Errorf("listing = %v, want a/open and a/open/deep only", got)
+	}
+	if s.mayFolder(req, "a/secret") || !s.mayFolder(req, "a/open") || s.mayFolder(req, "b") {
+		t.Error("mayFolder disagrees with the listing")
+	}
 }

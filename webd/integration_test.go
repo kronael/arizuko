@@ -148,6 +148,7 @@ func TestE2ESlinkWebsocketEcho(t *testing.T) {
 func TestE2ESlinkMCPBridge(t *testing.T) {
 	ii := newIntegServer(t)
 	seedGroup(t, ii.st, "alpha", "Alpha")
+	seedACL(t, ii.st, "integ", "interact", "alpha", "allow")
 
 	srv := httptest.NewServer(ii.srv.handler())
 	defer srv.Close()

@@ -37,6 +37,7 @@ func TestSplitFolderSuffix(t *testing.T) {
 // routeAPIGroups dispatches by suffix: topics/messages/typing, otherwise 404.
 func TestRouteAPIGroups(t *testing.T) {
 	s, _, st := newTestServer(t)
+	seedACL(t, st, "alice", "interact", "**", "allow")
 	seedGroup(t, st, "main", "Main")
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()
@@ -82,6 +83,7 @@ func TestRouteAPIGroups(t *testing.T) {
 // routeXGroups handles topics/messages, not typing.
 func TestRouteXGroups(t *testing.T) {
 	s, _, st := newTestServer(t)
+	seedACL(t, st, "alice", "interact", "**", "allow")
 	seedGroup(t, st, "main", "Main")
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()

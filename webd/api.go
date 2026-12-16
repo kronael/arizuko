@@ -7,7 +7,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/groups"
@@ -19,7 +18,7 @@ func newTopicID() string {
 }
 
 func (s *server) handleAPIGroups(w http.ResponseWriter, r *http.Request) {
-	groups, err := s.groupList(userGroups(r))
+	groups, err := s.groupList(s.folderFilter(r))
 	if err != nil {
 		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
 		return
@@ -117,14 +116,14 @@ type groupOut struct {
 	Folder string `json:"folder"`
 }
 
-func (s *server) groupList(grants []string) ([]groupOut, error) {
+func (s *server) groupList(may func(string) bool) ([]groupOut, error) {
 	groups, err := groups.GroupFolders(s.stRoutd, 0)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]groupOut, 0, len(groups))
 	for _, folder := range groups {
-		if auth.MatchGroups(grants, folder) {
+		if may(folder) {
 			out = append(out, groupOut{Folder: folder})
 		}
 	}

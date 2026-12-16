@@ -78,6 +78,7 @@ func TestGroupsPage_UnauthedRedirects(t *testing.T) {
 // GET /panel/<folder> renders chat page with group-specific content.
 func TestChatPage_Renders(t *testing.T) {
 	s, _, st := newTestServer(t)
+	seedACL(t, st, "alice", "interact", "**", "allow")
 	g := seedGroup(t, st, "main", "MyGroup")
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()
@@ -114,6 +115,7 @@ func TestChatPage_Renders(t *testing.T) {
 // /panel/<nonexistent> returns 404 (past folder ACL).
 func TestChatPage_UnknownGroup_404(t *testing.T) {
 	s, _, _ := newTestServer(t)
+	seedACL(t, s.stRoutd, "alice", "interact", "**", "allow")
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()
 
@@ -167,11 +169,12 @@ func TestChatPage_Forbidden(t *testing.T) {
 // GET /x/groups returns HTML partial of group cards.
 func TestXGroups_Partial(t *testing.T) {
 	s, _, st := newTestServer(t)
+	seedACL(t, st, "alice", "interact", "**", "allow")
 	seedGroup(t, st, "main", "Main")
 	seedGroup(t, st, "other", "Other")
 
 	req := httptest.NewRequest("GET", "/x/groups", nil)
-	req.Header.Set("X-User-Groups", `["main","other"]`)
+	req.Header.Set("X-User-Sub", "user:alice")
 	w := httptest.NewRecorder()
 	s.handleXGroups(w, req)
 
@@ -264,6 +267,7 @@ func TestXMessages_InvalidBefore(t *testing.T) {
 
 func TestChatPageStreamsFromAnAuthenticatedTopicURL(t *testing.T) {
 	s, _, st := newTestServer(t)
+	seedACL(t, st, "alice", "interact", "**", "allow")
 	seedGroup(t, st, "main", "MyGroup")
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()

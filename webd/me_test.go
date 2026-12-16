@@ -109,6 +109,7 @@ func TestMeXFolders_Partial(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "atlas", "Atlas")
 	seedGroup(t, st, "atlas/eng", "Eng")
+	seedACL(t, st, "alice", "interact", "**", "allow")
 
 	groups, _ := json.Marshal([]string{"**"})
 	h := signUserHeaders(map[string]string{
@@ -132,6 +133,7 @@ func TestMeXFolders_Partial(t *testing.T) {
 // GET /me/x/chats returns chat rows.
 func TestMeXChats_Partial(t *testing.T) {
 	s, _, st := newTestServer(t)
+	seedACL(t, st, "u", "interact", "**", "allow")
 	seedGroup(t, st, "main", "Main")
 	_ = messages.PutMessage(st, core.Message{
 		ID: "m1", ChatJID: "web:main", Content: "hello",
@@ -159,6 +161,7 @@ func TestMeXChats_Partial(t *testing.T) {
 // GET /me/chats/{folder}/{topic} returns thread page.
 func TestMeThread_Renders(t *testing.T) {
 	s, _, st := newTestServer(t)
+	seedACL(t, st, "alice", "interact", "**", "allow")
 	seedGroup(t, st, "main", "Main")
 	_ = messages.PutMessage(st, core.Message{
 		ID: "m1", ChatJID: "web:main", Content: "hi there",
@@ -186,6 +189,7 @@ func TestMeThread_Renders(t *testing.T) {
 // POST /me/chats/{folder}/{topic}/send writes message and returns fragment.
 func TestMeSend_WritesMessage(t *testing.T) {
 	s, mr, st := newTestServer(t)
+	seedACL(t, st, "alice", "interact", "**", "allow")
 	seedGroup(t, st, "main", "Main")
 	srv := httptest.NewServer(s.handler())
 	defer srv.Close()

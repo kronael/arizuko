@@ -564,11 +564,9 @@ func handleOnboardPost(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 	case "create_world":
 		handleCreateWorld(w, r, db, obdb, cfg, userSub)
 	case "delete_route":
-		folders := userFolders(db, userSub)
-		handleDeleteRoute(w, r, db, userSub, folders)
+		handleDeleteRoute(w, r, db, userSub)
 	case "add_route":
-		folders := userFolders(db, userSub)
-		handleAddRoute(w, r, db, obdb, userSub, folders)
+		handleAddRoute(w, r, db, obdb, userSub)
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 	}
@@ -1152,12 +1150,15 @@ func userFolders(db *store.Store, sub string) []string {
 	return folders
 }
 
-func isOperator(folders []string) bool {
-	return slices.Contains(folders, "**")
+// mayAdminRoute reports whether sub holds `admin` on the folder a route target
+// names, deny rows included.
+func mayAdminRoute(db *store.Store, sub, target string) bool {
+	return auth.Authorize(db, auth.Caller{Principal: sub}, "admin",
+		core.ParseRouteTarget(target).Folder, nil)
 }
 
 func handleDeleteRoute(w http.ResponseWriter, r *http.Request,
-	db *store.Store, sub string, folders []string) {
+	db *store.Store, sub string) {
 	id, err := strconv.ParseInt(r.FormValue("route_id"), 10, 64)
 	if err != nil {
 		http.Error(w, "invalid route_id", http.StatusBadRequest)
@@ -1178,7 +1179,7 @@ func handleDeleteRoute(w http.ResponseWriter, r *http.Request,
 		http.Error(w, "route not found", http.StatusNotFound)
 		return
 	}
-	if !auth.MatchGroups(folders, route.Target) {
+	if !mayAdminRoute(db, sub, route.Target) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -1236,7 +1237,7 @@ func deleteRoute(ctx context.Context, st *store.Store, id int64) error {
 }
 
 func handleAddRoute(w http.ResponseWriter, r *http.Request,
-	db, obdb *store.Store, sub string, folders []string) {
+	db, obdb *store.Store, sub string) {
 	match := strings.TrimSpace(r.FormValue("match"))
 	target := strings.TrimSpace(r.FormValue("target"))
 	if match == "" || target == "" {
@@ -1251,11 +1252,11 @@ func handleAddRoute(w http.ResponseWriter, r *http.Request,
 		http.Error(w, "invalid match characters", http.StatusBadRequest)
 		return
 	}
-	if !auth.MatchGroups(folders, target) {
+	if !mayAdminRoute(db, sub, target) {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
-	if !isOperator(folders) && !userOwnsMatch(db, obdb, sub, match) {
+	if !auth.IsOperatorSub(db, sub) && !userOwnsMatch(db, obdb, sub, match) {
 		http.Error(w, "forbidden: match does not reference a linked account",
 			http.StatusForbidden)
 		return

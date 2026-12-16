@@ -78,10 +78,11 @@ func TestMCP_RequiresAuth(t *testing.T) {
 
 // list_groups filters to folders the user's grants cover.
 func TestMCP_ListGroups_FiltersByGrants(t *testing.T) {
-	_, srv := newMCPTestServer(t)
+	s, srv := newMCPTestServer(t)
+	seedACL(t, s.stRoutd, "alice", "interact", "main", "allow")
 	groups, _ := json.Marshal([]string{"main"})
 	c := mcpDial(t, srv.URL+"/mcp", signUserHeaders(map[string]string{
-		"X-User-Sub":    "user:1",
+		"X-User-Sub":    "user:alice",
 		"X-User-Name":   "Alice",
 		"X-User-Groups": string(groups),
 	}))
@@ -105,7 +106,8 @@ func TestMCP_ListGroups_FiltersByGrants(t *testing.T) {
 // send with a valid grant: message hits router with authed sub. routd is the
 // sole message appender — webd sends to router, no local storage.
 func TestMCP_SendMessage_AllowedFolder(t *testing.T) {
-	_, srv := newMCPTestServer(t)
+	s, srv := newMCPTestServer(t)
+	seedACL(t, s.stRoutd, "alice", "interact", "main", "allow")
 	groups, _ := json.Marshal([]string{"main"})
 	c := mcpDial(t, srv.URL+"/mcp", signUserHeaders(map[string]string{
 		"X-User-Sub":    "user:alice",
@@ -140,7 +142,8 @@ func TestMCP_SendMessage_AllowedFolder(t *testing.T) {
 
 // send outside the grant list: forbidden tool-result error.
 func TestMCP_SendMessage_ForbiddenFolder(t *testing.T) {
-	_, srv := newMCPTestServer(t)
+	s, srv := newMCPTestServer(t)
+	seedACL(t, s.stRoutd, "alice", "interact", "main", "allow")
 	groups, _ := json.Marshal([]string{"main"})
 	c := mcpDial(t, srv.URL+"/mcp", signUserHeaders(map[string]string{
 		"X-User-Sub":    "user:alice",
@@ -169,7 +172,8 @@ func TestMCP_SendMessage_ForbiddenFolder(t *testing.T) {
 
 // get_history returns messages authored on the same topic.
 func TestMCP_GetHistory(t *testing.T) {
-	_, srv := newMCPTestServer(t)
+	s, srv := newMCPTestServer(t)
+	seedACL(t, s.stRoutd, "alice", "interact", "main", "allow")
 	groups, _ := json.Marshal([]string{"main"})
 	c := mcpDial(t, srv.URL+"/mcp", signUserHeaders(map[string]string{
 		"X-User-Sub":    "user:alice",

@@ -16,8 +16,11 @@ webd and dashd split by audience. webd serves the people who talk to an
 agent: the widget, `/me/*` and the `/mcp` bridge. dashd serves the operator.
 `/me` lives in webd because it is the same chat surface for a signed-in
 user; it needs no second daemon. Every `/me` read scopes by the caller's
-stamped identity, `X-User-Sub` and `X-User-Groups` from proxyd, and never by
-a sub in the URL (`webd/me.go`).
+stamped identity, `X-User-Sub` from proxyd, and never by a sub in the URL
+(`webd/me.go`). A folder gate and a folder listing decide with `auth.Authorize`
+for `interact` on the folder (`mayFolder`, `folderFilter`), so a deny row
+removes the folder. `X-User-Groups` decides nothing in webd except whether the
+routes MCP tools show.
 
 ## Responsibilities
 
