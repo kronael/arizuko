@@ -576,6 +576,14 @@ func (s *server) dispatchRoute(rt *ingress.ProxydRoute, w http.ResponseWriter, r
 			r = s.attachTransit(r)
 		}
 		rp.ServeHTTP(w, r)
+	case "operator":
+		s.requireAuth(func(w http.ResponseWriter, r *http.Request) {
+			if !auth.IsOperator(r) {
+				http.Error(w, "Forbidden", http.StatusForbidden)
+				return
+			}
+			rp.ServeHTTP(w, r)
+		})(w, r)
 	default:
 
 		s.requireAuth(rp.ServeHTTP)(w, r)

@@ -17,7 +17,7 @@ import (
 
 func (d *dash) callerScope(r *http.Request) (auth.Policy, bool) {
 	if p, ok := r.Context().Value(policyCtxKey{}).(auth.Policy); ok {
-		return p, p.Allows("admin", "**", nil)
+		return p, p.IsOperator()
 	}
 	if reviewerSub(r) == "" {
 		return auth.Policy{}, false
@@ -27,7 +27,7 @@ func (d *dash) callerScope(r *http.Request) (auth.Policy, bool) {
 		slog.Error("dashd: caller policy read failed", "err", err)
 		return auth.Policy{}, false
 	}
-	return p, p.Allows("admin", "**", nil)
+	return p, p.IsOperator()
 }
 
 func visible(p auth.Policy, folder string) bool {
@@ -130,6 +130,9 @@ func reviewerSub(r *http.Request) string {
 
 func (d *dash) adminOn(r *http.Request, scope string) bool {
 	caller := auth.Caller{Principal: reviewerSub(r)}
+	if scope == "**" {
+		return auth.IsOperatorSub(d.routdStore(), caller.Principal)
+	}
 	return auth.Authorize(d.routdStore(), caller, "admin", scope, nil)
 }
 

@@ -94,7 +94,7 @@ faces supply different callers and target bounds.
 - **A bearer's scope is not a grant.** `HasScope` checks what a token
   carries; `Authorize` checks what a principal holds. The two are never
   merged, because a leaked token must carry less than its owner.
-- **Elevation is explicit.** `IsOperator` checks admin on `**` before `/root`.
+- **Elevation is explicit.** `IsOperator` checks the operator test before `/root`.
   The operator shortcut is one raw row shape: scope `**`, no action, no
   params, no predicate, effect allow (`acl.OperatorShape`). An explicit
   `admin` or `*` row is an ordinary ACL row.
@@ -232,7 +232,11 @@ hand-rolled JWT code.
   `EffectiveActions` lists tool actions with an allow at any scope in either
   layer. The per-call gate still enforces denies and target bounds.
   `UserScopes` lists allow scopes from both layers. It includes `**` only
-  when the policy allows admin on `**`. A scope list is not a verdict.
+  for an instance operator. A scope list is not a verdict.
+  `Policy.IsOperator` and `IsOperatorSub` are the one instance-operator test:
+  an `admin` allow row scoped exactly `**` and no `admin` deny row of any
+  scope. A row scoped `*` or `a/**` does not qualify. Every `**` gate uses it
+  (dashd, routd, proxyd's `operator` route mode, the `X-User-Groups` stamp).
   `CheckGrant` checks rule mutations and returns their policy version.
   `ShellEnvKeys` answers which `shell:env:<KEY>` secrets a
   folder may take into its shell. `CheckHold` decides whether a call is held

@@ -6,7 +6,8 @@ import (
 )
 
 // validAuth is the set of accepted `auth` values for a Route. `operator`
-// today resolves to `user` plus a daemon-side grant check. `optional`
+// admits only a caller proxyd stamped with the `**` scope (auth.IsOperator);
+// the daemon still checks its own pages. `optional`
 // identifies the caller when they offer a credential and forwards anonymously
 // otherwise — the route-token surface, where the token is the credential and a
 // stamped sub only decides attribution (proxyd/README.md).

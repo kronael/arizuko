@@ -33,8 +33,8 @@ request
 │                  │   auth=optional    stamp if a bearer verifies,
 │                  │                    transit bearer either way
 │                  │   auth=user        requireAuth, then forward
-│                  │   auth=operator    as user; proxyd adds no check
-│                  │                    of its own
+│                  │   auth=operator    requireAuth, then 403 unless the
+│                  │                    caller is an instance operator
 └────────┬─────────┘
          ▼ no row matched
 ┌──────────────────┐   mapped host      302 /pub/W/<path>
@@ -125,7 +125,7 @@ One URL has one backing store. The slot of a group is `/pub/<folder>/`, and thes
 | `public`   | Forwards the request as sent. The backend verifies the caller itself, for example the HMAC of Slack on `/slack/`.                                                      |
 | `optional` | Stamps the identity when a bearer verifies, forwards anonymously when none does, and attaches the `service:proxyd` bearer in both cases. `/chat/` and `/hook/` use it. |
 | `user`     | Runs `requireAuth`, then forwards.                                                                                                                                     |
-| `operator` | Does the same as `user`. proxyd adds no check of its own, and the backend daemon checks the grant of the operator.                                                     |
+| `operator` | Runs `requireAuth`, then answers 403 unless the caller is an instance operator: an `admin` allow row scoped exactly `**` and no `admin` deny (`auth.Policy.IsOperator`). The backend daemon still checks its own operator pages. |
 
 `optional` attaches the transit bearer on the anonymous path too, because the `/chat/stream` of webd admits only a request that came through proxyd (`transited`). Without the bearer, every anonymous visitor on an instance with a JWKS gets 403. On the route-token surface the token is the credential, and a stamped sub decides only who a message is attributed to.
 

@@ -320,3 +320,32 @@ func TestACLListEndpointIsOperatorOnly(t *testing.T) {
 		}
 	}
 }
+
+// IsOperator is the one instance-operator test: a `*` or subtree admin grant and
+// a global grant with a narrower deny are not operators, and the agent-turn gate
+// (AuthorizeTurn admin on `**`) agrees; on a turn only the route's rows count.
+func TestIsOperatorIsExactGlobalAdmin(t *testing.T) {
+	db, _ := authSrv(t, fakeVerifier{})
+	row := func(p, scope, effect string) {
+		t.Helper()
+		if err := acl.AddACLRow(db.Store, core.ACLRow{Principal: p, Action: "admin", Scope: scope, Effect: effect}, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	row("op", "**", "allow")
+	row("star", "*", "allow")
+	row("sub", "a/**", "allow")
+	row("denied", "**", "allow")
+	row("denied", "a/**", "deny")
+	for sub, want := range map[string]bool{"op": true, "star": false, "sub": false, "denied": false} {
+		if got := db.IsOperator(sub); got != want {
+			t.Errorf("IsOperator(%s) = %v, want %v", sub, got, want)
+		}
+		if got := db.AuthorizeTurn(sub, "", "**", "admin", nil); got != want {
+			t.Errorf("AuthorizeTurn(%s, admin on **) = %v, want %v", sub, got, want)
+		}
+	}
+	if db.AuthorizeTurn("op", "atlas", "**", "admin", nil) {
+		t.Error("a sender's operator row must not make a folder's turn an operator turn")
+	}
+}

@@ -150,6 +150,52 @@ func (p Policy) Allows(action, scope string, params map[string]string) bool {
 	return verdict(p.matching(p.defaults, action, scope, params))
 }
 
+// IsOperator reports whether the policy makes the caller an instance operator:
+// an `admin` allow row scoped exactly `**`, and no `admin` deny row of any
+// scope. A row scoped `*` or `a/**` is not enough, though matchPattern("*","**")
+// is true. Allows is the verdict for a folder; this is the one test for the
+// instance (dashd, routd and every `**` gate use it). With Caller.Route set,
+// only the route's rows grant it.
+func (p Policy) IsOperator() bool {
+	decide := func(rows []core.ACLRow) (relevant, ok bool) {
+		allowed := false
+		for _, r := range rows {
+			if !actionCovers(r.Action, "admin") || !predicateMatches(r.Predicate, p.caller.Claims) {
+				continue
+			}
+			if r.Effect == acl.EffectDeny {
+				return true, false
+			}
+			// On a turn only the route's own rows confer it: the sender's rows
+			// never reach a glob scope (withinSubtree).
+			if r.Scope == "**" && paramsMatch(r.Params, nil) &&
+				(p.caller.Route == "" || anyPrincipalMatches(r.Principal, p.route)) {
+				allowed = true
+			}
+		}
+		return allowed, allowed
+	}
+	if relevant, ok := decide(p.local); relevant {
+		return ok
+	}
+	_, ok := decide(p.defaults)
+	return ok
+}
+
+// IsOperatorSub reads sub's policy and applies Policy.IsOperator. An unreadable
+// policy denies.
+func IsOperatorSub(s *store.Store, sub string) bool {
+	if s == nil || sub == "" {
+		return false
+	}
+	p, _, err := ReadPolicy(s, Caller{Principal: sub})
+	if err != nil {
+		slog.Error("operator: policy read failed; denying", "err", err)
+		return false
+	}
+	return p.IsOperator()
+}
+
 // Capability reports whether the policy grants a container capability — `egress`,
 // `web:publish` or `gh:write` — at scope. Only a row that names the capability
 // counts, allow or deny, and a deny wins. A capability describes the sandbox,
@@ -298,7 +344,7 @@ func UserScopes(s *store.Store, sub string) ([]string, error) {
 	var out []string
 	for _, r := range rows {
 		if r.Effect == "deny" || r.Scope == "" || seen[r.Scope] ||
-			(r.Scope == "**" && !p.Allows("admin", "**", nil)) {
+			(r.Scope == "**" && !p.IsOperator()) {
 			continue
 		}
 		seen[r.Scope] = true

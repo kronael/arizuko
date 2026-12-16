@@ -164,6 +164,10 @@ func (d *DB) Authorize(sub, folder, action string, params map[string]string) boo
 // fields, never one stacked string — that is how a confused deputy gets built.
 func (d *DB) AuthorizeTurn(senderSub, turnFolder, scope, action string, params map[string]string) bool {
 	caller := auth.Caller{Principal: senderSub, Route: turnFolder}
+	if action == "admin" && scope == "**" {
+		p, _, err := auth.ReadPolicy(d.Store, caller)
+		return err == nil && p.IsOperator()
+	}
 	return auth.Authorize(d.Store, caller, action, scope, params)
 }
 
@@ -176,5 +180,5 @@ func (d *DB) CheckHold(sub, folder, tool string, params map[string]string) (bool
 
 // IsOperator reports whether sub may administer the global scope.
 func (d *DB) IsOperator(sub string) bool {
-	return sub != "" && auth.Authorize(d.Store, auth.Caller{Principal: sub}, "admin", "**", nil)
+	return auth.IsOperatorSub(d.Store, sub)
 }
