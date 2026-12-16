@@ -143,7 +143,7 @@
         <dt>Outbound paths</dt>
         <dd>Slack for the bot, Anthropic for model calls. Other traffic of the agent goes through <a href="../../components/egress.html">egress</a> and reaches only the hosts that you allow for each channel.</dd>
         <dt>Channel secrets</dt>
-        <dd>The API keys of the tools live in the <code>secrets</code> table, encrypted with AES-256-GCM under <code>SECRETS_KEY</code>. They stay out of the guest unless a <code>shell:env:&lt;KEY&gt;</code> grant names the key. The broker on the host reads the key for each tool call, uses it in the outbound request and removes the exact value from the result.</dd>
+        <dd>The API keys of the tools live in the <code>secrets</code> table, encrypted with AES-256-GCM under <code>SECRETS_KEY</code>. They stay out of the sandbox unless a <code>shell:env:&lt;KEY&gt;</code> grant names the key. The broker on the host reads the key for each tool call, uses it in the outbound request and removes the exact value from the result.</dd>
         <dt>Channel boundary</dt>
         <dd>A teammate in #eng-support sees the context of that channel and the own user area. The turn does not mount the folder or the persona of #design.</dd>
       </dl>

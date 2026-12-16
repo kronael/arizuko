@@ -60,7 +60,7 @@
   </thead>
   <tbody>
     <tr><td class="name"><a href="../components/routd.html">routd</a></td><td>The routing plane. It runs the message loop, resolves each event to a group, hosts the agent MCP socket, runs the task ticker, and owns the <code>routd.*</code> tables and the grant authority. See <a href="../concepts/routing.html">concepts/routing</a>.</td></tr>
-    <tr><td class="name"><a href="../components/runed.html">runed</a></td><td>The execution plane. It starts and stops the KVM guest of each turn, is the only daemon with <code>/dev/kvm</code>, and owns the <code>runed.*</code> tables.</td></tr>
+    <tr><td class="name"><a href="../components/runed.html">runed</a></td><td>The execution plane. It starts and stops the gVisor sandbox of each turn, is the only daemon with the Docker socket, and owns the <code>runed.*</code> tables.</td></tr>
     <tr><td class="name"><a href="../components/authd.html">authd</a></td><td>The auth plane. It signs every platform token, publishes the public keys, serves the OAuth provider routes and owns the <code>authd.*</code> tables. The other daemons verify tokens offline. See <a href="../concepts/auth.html">concepts/auth</a>.</td></tr>
   </tbody>
 </table>
@@ -98,7 +98,7 @@
     <tr><th>name</th><th>role</th></tr>
   </thead>
   <tbody>
-    <tr><td class="name"><a href="../components/litellm.html">litellm</a></td><td>The model gateway package. It holds the model credential, and the guest of each turn gets a virtual key. It writes one JSON log line per request and sends token and cost spans over OTLP.</td></tr>
+    <tr><td class="name"><a href="../components/litellm.html">litellm</a></td><td>The model gateway package. It holds the model credential, and the sandbox of each turn gets a virtual key. It writes one JSON log line per request and sends token and cost spans over OTLP.</td></tr>
   </tbody>
 </table>
 

@@ -81,7 +81,7 @@ groups/corp/                          a row on corp/** covers:
       <dt>As files, each folder has its own</dt>
       <dd>The directory of a child is inside the directory of its parent: <code>groups/corp/eng/sre/</code> is in <code>groups/corp/eng/</code>. A turn mounts the folder of its agent as home. So the agent of a parent can read and write the files of its whole subtree: the memory, the diary, the facts, the skills and the persona of each child. Nothing goes down the other way. <code>routd</code> reads the <code>PERSONA.md</code> of the turn folder only, and each group gets its own skills, so a child takes no file from its parent.</dd>
       <dt>As grants, a path covers its subtree</dt>
-      <dd>An <code>acl</code> row with the scope <code>corp/eng/**</code> covers <code>corp/eng</code> and every folder under it. A holder can grant others only a subset of what it holds, and only with the grant option. Egress allow rules add up along the path: a rule on a parent opens the host for every descendant. All groups of a world share one directory, <code>/var/lib/share</code> in the guest.</dd>
+      <dd>An <code>acl</code> row with the scope <code>corp/eng/**</code> covers <code>corp/eng</code> and every folder under it. A holder can grant others only a subset of what it holds, and only with the grant option. Egress allow rules add up along the path: a rule on a parent opens the host for every descendant. All groups of a world share one directory, <code>/var/lib/share</code> in the sandbox.</dd>
     </dl>
 
     <h2>Siblings see each other</h2>

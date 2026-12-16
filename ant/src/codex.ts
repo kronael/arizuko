@@ -45,7 +45,7 @@ export function tomlValue(v: string | string[] | Record<string, string>): string
 export function codexArgs(turn: Pick<Turn, 'cwd' | 'model' | 'effort' | 'continuity' | 'tools' | 'env'>): string[] {
   const args = turn.continuity ? ['exec', 'resume'] : ['exec'];
   args.push(
-    // The container is the perimeter (KVM guest + egress proxy + MCP socket); codex's
+    // The container is the perimeter (gVisor sandbox + egress proxy + MCP socket); codex's
     // own bwrap sandbox fails on no-userns kernels and guards nothing extra.
     '--dangerously-bypass-approvals-and-sandbox',
     '--skip-git-repo-check',

@@ -1,6 +1,6 @@
 # runed
 
-runed implements the execution plane of an arizuko instance, and routd calls it over REST to run each turn. It admits a turn from routd, starts one sandbox on the instance's selected substrate, and ends it at the run deadline.
+runed implements the execution plane of an arizuko instance, and routd calls it over REST to run each turn. It admits a turn from routd, starts one gVisor sandbox, and ends it at the run deadline.
 
 ## What runed does
 
@@ -20,15 +20,15 @@ replaces the operator's file when the turn ends and holds a newer, usable login.
 Gateway mode withholds both real model keys and the host login.
 Backend selection confers no network access; configure egress separately.
 
-runed never appends a message, because routd is the only appender. runed never signs or brokers a token. routd hosts each turn's MCP socket and checks the host UID of its peer. QEMU binds the vsock peer CID to the turn. gVisor uses one private Docker attach and an unprivileged relay that holds the pinned routd socket. The section "The peer credential" describes the bridge.
+runed never appends a message, because routd is the only appender. runed never signs or brokers a token. routd hosts each turn's MCP socket and checks the host UID of its peer. runed uses one private Docker attach and an unprivileged relay that holds the pinned routd socket. The section "The peer credential" describes the bridge.
 
 runed does these jobs:
 
 - It serves `POST /v1/runs`, the contract between routd and runed: claim, spawn, return.
 - It serves `POST /v1/holds`. A hold claims the run slot of a folder for an external job that needs the folder alone. Examples are a filesystem restore, a vacuum and a migration. No agent turn starts in that folder until the hold ends.
-- In QEMU mode it runs the lifecycle of each KVM guest: one `qemu-system-x86_64` process, its virtio-fs shares, its tap and its egress proxy. A ctl frame over vsock carries the stop. A kill reaps every pid that the record of the turn names. The section "The guest's turn, step by step" describes the steps.
+- It runs the lifecycle of each sandbox: one Docker container on the `runsc` runtime, its staged mounts and its egress relay. A kill stops the container and reaps its record. The section "The sandbox's turn, step by step" describes the steps.
 - It enforces `RUNED_RUN_TIMEOUT` per run. An hourly timer deletes only expiry keys older than seven days. Create and teardown maintain expiry and live pointers atomically. Startup migrates these pointers once before orphan recovery.
-- On SIGTERM it stops accepting `POST /v1/runs` and drains the running handlers for `RUNED_SHUTDOWN_GRACE`. The run context is the context of the request, so when routd drops the request, runed stops the guest. A deploy that stops routd therefore ends the turn, and routd feeds the batch again: a turn is delivered at least once across a deploy. A guest cannot outlive routd, because the MCP socket of the turn lives in the routd process. Disk records support startup reaping.
+- On SIGTERM it stops accepting `POST /v1/runs` and drains the running handlers for `RUNED_SHUTDOWN_GRACE`. The run context is the context of the request, so when routd drops the request, runed stops the sandbox. A deploy that stops routd therefore ends the turn, and routd feeds the batch again: a turn is delivered at least once across a deploy. A sandbox cannot outlive routd, because the MCP socket of the turn lives in the routd process. Disk records support startup reaping.
 
 ## Entities runed owns
 
@@ -75,15 +75,16 @@ A kill is the one revoke that runed has, because runed mints nothing. `Manager.K
 
 | Variable                                                                                           | Default                     | Meaning                                                                                                           |
 | -------------------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `RUNED_KERNEL_DIR`                                                                                 | `required`                  | Directory containing bzImage and initrd.gz.                                                                       |
-| `RUNED_ROOTFS_DIR`                                                                                 | `required`                  | Exported release rootfs tree.                                                                                     |
-| `RUNED_GUEST_MEM`                                                                                  | `1G`                        | Memory per guest; host preflight multiplies by concurrency cap; exactly 2 GiB is refused.                         |
+| `RUNED_SUBSTRATE`                                                                                  | `gvisor`                    | The turn substrate. `gvisor` is the only value; an empty or any other value fails at start.                       |
+| `RUNED_GUEST_MEM`                                                                                  | `1G`                        | Memory per sandbox (`512M`, `1G`; a bare number is MiB); host preflight multiplies by concurrency cap.            |
+| `RUNED_GUEST_SMP`                                                                                  | `2`                         | CPUs per sandbox.                                                                                                 |
+| `RUNED_VM_DIR`                                                                                     | `<project root>/vms`        | Directory of the turn records; they live in its `gvisor/` subdirectory.                                          |
 | `LISTEN_ADDR`                                                                                      | `:8080`                     | HTTP listener.                                                                                                    |
 | `AUTHD_URL`                                                                                        | unset                       | JWKS source; unset opens local development API and dashboard gates.                                               |
 | `RUNED_RUN_TIMEOUT`                                                                                | `40m`                       | Run ceiling; ant checkpoints at half this duration.                                                               |
 | `RUNED_SHUTDOWN_GRACE`                                                                             | run timeout                 | Drain time for active HTTP handlers.                                                                              |
-| `MAX_CONCURRENT_AGENTS`                                                                            | `5`                         | Live guest limit and host memory preflight multiplier.                                                            |
-| `DATA_DIR`                                                                                         | working directory           | Instance root; groups, ipc, web, store-path label, and VM default.                                                |
+| `MAX_CONCURRENT_AGENTS`                                                                            | `5`                         | Live sandbox limit and host memory preflight multiplier.                                                            |
+| `DATA_DIR`                                                                                         | working directory           | Instance root; groups, ipc, web, store-path label, and the default of `RUNED_VM_DIR`.                                                |
 | `HOST_APP_DIR`                                                                                     | executable directory        | Host source path and asset fallback.                                                                              |
 | `HOST_CODEX_DIR`                                                                                   | unset                       | Host Codex login tree staged per turn in direct mode; runed must write it.                                        |
 | `MOUNT_ALLOWED_ROOTS`                                                                              | empty                       | CSV roots permitted for extra host mounts.                                                                        |
@@ -92,7 +93,7 @@ A kill is the one revoke that runed has, because runed mints nothing. `Manager.K
 | `ARIZUKO_DEFAULT_MODEL`                                                                            | unset                       | Instance model default sent as ARIZUKO_MODEL.                                                                     |
 | `ARIZUKO_DEFAULT_EFFORT`                                                                           | unset                       | Instance effort default sent as ARIZUKO_EFFORT.                                                                   |
 | `MODEL_GATEWAY_URL`                                                                                | unset                       | Gateway base; withholds operator model credentials and host login.                                                |
-| `MODEL_GATEWAY_KEY`                                                                                | unset                       | Parsed by shared config; runed supplies the per-turn request key to the guest.                                    |
+| `MODEL_GATEWAY_KEY`                                                                                | unset                       | Parsed by shared config; runed supplies the per-turn request key to the sandbox.                                    |
 | `ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_OAUTH_TOKEN, OPENAI_API_KEY, CODEX_API_KEY` | unset                       | Operator model anchors read by spawnSecrets; triggering-user profile values overlay them.                         |
 | `TZ`                                                                                               | `UTC` when unset or invalid | Timezone from core.Timezone.                                                                                      |
 | `ASSISTANT_NAME`                                                                                   | `arizuko`                   | Instance display name in the rendered payload.                                                                    |
@@ -113,15 +114,13 @@ The table lists runed inputs that affect execution or its process surfaces.
 
 ### The turn substrate
 
-Set `RUNED_SUBSTRATE=qemu` or `RUNED_SUBSTRATE=gvisor` in the instance's
-`.env`. An absent key selects QEMU. An empty or unknown value fails.
-The setting applies at startup. The `substrate` log line and
-`/dash/runed/` report the selected backend after preflight.
+gVisor is the only substrate. `RUNED_SUBSTRATE` is `gvisor` or absent. An empty
+or any other value fails at start. The `substrate` log line
+and `/dash/runed/` report the backend after preflight.
 
-Startup reconciles the selected backend before opening HTTP. It refuses to
-reap foreign state. Stop and drain the old backend before switching and keep
-`RUNED_VM_DIR` unchanged. Proven inert files are reported and do not hold
-slots.
+Startup reconciles runed's own Docker labels and records before opening HTTP.
+It refuses to start on state it cannot verify. Proven inert files are
+reported and do not hold slots.
 
 gVisor runs one Docker container per turn from the loaded `arizuko-ant:latest`
 image ID. Runed verifies stock `release-20261012.0` and its sidecars and probes
@@ -132,75 +131,33 @@ constant `gvisorScratchUID` reserves.
 Runed refuses writable binds without the ID map and destinations below a
 persistent writable bind. See the [host requirements](../INSTALL.md#check-the-host-before-you-install).
 
-gVisor reaps its own Docker labels and records. Only gVisor runed gets the
-Docker socket. The pids limit of a turn is 4096. It counts the host threads of
+runed reaps its Docker labels and records. Only runed gets the Docker
+socket. The pids limit of a turn is 4096. It counts the host threads of
 the sandbox, not the agent's processes: the sentry and gofer use about six
 threads per bind mount, so 130 mounts take about 820 (measured 2026-12-11 on
 runsc `release-20261012.0`, 4 CPUs). Runed reports sampled Docker cgroup memory as
-`sandboxSampledPeakKiB`, not guest RSS. QEMU records host memory as
-`hostPssKiB`. Both substrates log `booting guest` at the start of a turn and
-`guest exited` with `code`, `duration` and `timedOut` at its end; a gVisor
-launch failure logs `gVisor runtime error` with the same fields instead.
+`sandboxSampledPeakKiB`, not guest RSS. runed logs `booting guest` at the start
+of a turn and `guest exited` with `code`, `duration` and `timedOut` at its end;
+a launch failure logs `gVisor runtime error` with the same fields instead.
 
-#### QEMU host preflight
-
-runed refuses to start unless every precondition below holds. The refusal names all failed preconditions at once, because an input that is missing only at turn time gives a fleet that looks healthy and answers nothing.
-
-- runed runs as root, and `/dev/kvm`, `/dev/vhost-vsock` and `/dev/net/tun` open.
-- `qemu-system-x86_64` runs `-version`.
-- `RUNED_KERNEL_DIR` holds `bzImage` and `initrd.gz` from `make kernel`.
-- `RUNED_ROOTFS_DIR` names the release rootfs. Set `DATA_DIR` when you run `make image` to export it.
-- `/usr/libexec/virtiofsd` advertises `--uid-map` and `--gid-map`. Alpine installs the Rust daemon at this path. runed does not send those flags. It uses them to tell the Rust build from the C build of QEMU. The C build needs real root, and runed refuses it.
-- `egress`, `iptables` and `ip` are executable.
-- `RUNED_GUEST_MEM` times `MAX_CONCURRENT_AGENTS` fits the `MemTotal` of the host. The default guest size is `1G`: a turn targets 0.8 GiB or less of host memory (PSS). The guest size and the cap are one setting.
-- `RUNED_GUEST_MEM` is not exactly 2 GiB. At that size QEMU loads the initrd over the guest's ACPI tables, and the guest can stop before its first console line.
-- `RUNED_TAP_SUBNET` holds one `/30` for every slot that the cap allows.
-
-**The clamp is the uid of the daemon.** A child that runs as the uid of the agent exports the writable share. So the daemon cannot create a host file owned by anyone else, whatever uid the guest states. Without the clamp, a guest as uid 0 writes files owned by host root into the folder, and they outlive the turn. An id map cannot replace the clamp here. It is legal only under `--sandbox namespace`, and docker refuses the `/proc` mount of that sandbox.
-
-The boot timeout is 30 seconds; the reap grace is 5 seconds.
-
-Tunables, with their defaults:
-
-| Variable                | Default              | Meaning                                      |
-| ----------------------- | -------------------- | -------------------------------------------- |
-| `RUNED_GUEST_SMP`       | 2                    | CPUs per guest                               |
-| `RUNED_VSOCK_PORT_BASE` | 5555                 | first host vsock port; a slot uses two ports |
-| `RUNED_VSOCK_CID_BASE`  | 3                    | first guest CID                              |
-| `RUNED_TAP_SUBNET`      | `10.97.0.0/24`       | subnet for the taps                          |
-| `RUNED_PROXY_PORT`      | 3128                 | port of the egress proxy on the tap          |
-| `RUNED_VM_DIR`          | `<project root>/vms` | directory of the VM records                  |
-
-The CID space and the vsock port space belong to the host, not to the instance. Two instances on one host that both start at CID 3 and port 5555 ask for the same values. The second turn then fails with "address already in use". So each instance needs its own `RUNED_VSOCK_CID_BASE` and `RUNED_VSOCK_PORT_BASE`.
-
-The machine is an ACPI microvm with modern virtio-MMIO transports and a shared memfd bound through `memory-backend=mem`. A `virtio-balloon-device` with `free-page-reporting=on` gives pages that the guest frees back to the host during the turn. Page cache is not free memory, so `guest-init` writes `1` to `/proc/sys/vm/drop_caches` every 30 seconds during the turn; the kernel then frees the clean page cache and the balloon returns those pages. Tmpfs content, dirty pages and mapped pages stay. The pinned kernel must set `CONFIG_VIRTIO_BALLOON` and `CONFIG_PAGE_REPORTING`; `kernel/arizuko.fragment` names both. ACPI supplies device discovery and poweroff. The kernel command line uses `loglevel=5`, which keeps warnings and errors. The pinned kernel uses LZ4 compression.
-
-PID 1 is the static Go binary `guest-init` in the initrd. The release rootfs supplies the Debian and Node userspace and the agent tools. Each turn uses that rootfs read-only with a temporary writable overlay.
-
-### Boot timing measures the first ready frame
-
-`guest ready` logs `boot_ms` from QEMU start to the first decoded ready frame.
-The frame precedes root assembly and agent startup; it does not measure model response latency.
-`make bench-boot` exercises the production renderer, guest control, mount behavior, egress policy, and cleanup.
-[Boot tests](qemu_boot_test.go), [turn proof](qemu_turn_boot_test.go), and [control tests](vmctl_test.go) hold the assertions.
-Local documentation checks do not execute those KVM tests or reproduce a performance result.
-`BENCH_MODE=kernel` boots two kernel builds in alternating pairs: `KERNEL_DIR` holds the runed artifact plus `base/bzImage` and `candidate/bzImage`, and `kernel-trace` adds the console and QEMU trace timings.
-Measured 2026-12-03 on the 2-vCPU sloth/krons host at load average 3-4, 10 pairs: the Firecracker-based kernel (bzImage 9.1 MB) p50 1591 ms, p90 1771 ms; the allnoconfig kernel (bzImage 3.8 MB) p50 1050 ms, p90 1164 ms.
-At load average 10-13 the same pair measured p50 3394 ms against 2216 ms, before struct page init was deferred.
-Two integration limits remain: a live guest-observable smoke test and recovery after an abrupt daemon crash.
+Each sandbox gets `--network none`, no capability, `no-new-privileges`,
+`--memory` and `--memory-swap` from `RUNED_GUEST_MEM`, `--cpus` from
+`RUNED_GUEST_SMP`, and a pids limit. Startup checks that `RUNED_GUEST_MEM` times
+`MAX_CONCURRENT_AGENTS`, plus a reserve for runed and its relays, fits the
+memory of the Docker host.
 
 ## Health signal
 
-`GET /health` returns 200 once the process is up. It does not test the store, capacity, model, or guest prerequisites again.
-Inspect a stalled run through `/v1/runs/{run_id}`, its turn log, and its VM record.
+`GET /health` returns 200 once the process is up. It does not test the store, capacity, model, or sandbox prerequisites again.
+Inspect a stalled run through `/v1/runs/{run_id}`, its turn log, and its record under `RUNED_VM_DIR`.
 
 ## Observability
 
 runed emits these metrics when `METRICS_ENABLED=true`:
 
 - `arizuko_container_spawns_total` counts spawn attempts, by folder and outcome.
-- `arizuko_container_active` is a gauge of running guests.
-- `arizuko_container_duration_seconds` is the guest run time, by folder and outcome.
+- `arizuko_container_active` is a gauge of running sandboxes.
+- `arizuko_container_duration_seconds` is the sandbox run time, by folder and outcome.
 
 runed also emits the two HTTP metrics that every daemon emits (`obs/README.md`). Its spans are `container_spawn` and `cross_daemon`.
 
@@ -216,18 +173,18 @@ Both rows name the caller. `actor` is the JWT sub of the bearer, and `actor_sub`
 ## The turn envelope
 
 The run request's `agent` field names the handler. `turnEnv` passes a nonempty
-name as `ARIZUKO_AGENT`. Guest init executes `/usr/local/bin/<name>`;
+name as `ARIZUKO_AGENT`. The turn launcher (`turn-init`) executes `/usr/local/bin/<name>`;
 an absent value selects `/usr/local/bin/ant`, the Bun executable.
 The group's `agent` setting selects this name; see
 [EXTENDING.md](../EXTENDING.md#swapping-the-agent-harness).
 The command gets the same stdin frame, environment, mounts and MCP socket as
 ant, whatever its name.
 
-The stdin frame of the guest carries model credentials only. They come from two sources. The first is the operator anchors in the host `.env`, the keys of `secrets.EnvProfileKeys`: `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_OAUTH_TOKEN`, `OPENAI_API_KEY` and `CODEX_API_KEY`. The second is the own rows of the triggering user for the same keys, which let a user bring an own account (`routd.DB.EnvProfileSecrets`). The user rows overlay the anchors.
+The stdin frame of the sandbox carries model credentials only. They come from two sources. The first is the operator anchors in the host `.env`, the keys of `secrets.EnvProfileKeys`: `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_OAUTH_TOKEN`, `OPENAI_API_KEY` and `CODEX_API_KEY`. The second is the own rows of the triggering user for the same keys, which let a user bring an own account (`routd.DB.EnvProfileSecrets`). The user rows overlay the anchors.
 
-When `MODEL_GATEWAY_URL` configures a model gateway, `spawnSecrets` withholds those keys from both sources. The guest then holds only `MODEL_GATEWAY_KEY`, the virtual key of the gateway. A run that arrives with no `ModelGatewayKey` on such an instance is refused before anything starts, because the guest would reach no model and the 401 answers would look like a harness fault. Only a routd that did not mint can send such a run. routd resolves capability credentials for a folder or user through the broker on the host at tool-call time. These credentials enter the guest only through an explicit `shell:env:<KEY>` grant.
+When `MODEL_GATEWAY_URL` configures a model gateway, `spawnSecrets` withholds those keys from both sources. The sandbox then holds only `MODEL_GATEWAY_KEY`, the virtual key of the gateway. A run that arrives with no `ModelGatewayKey` on such an instance is refused before anything starts, because the sandbox would reach no model and the 401 answers would look like a harness fault. Only a routd that did not mint can send such a run. routd resolves capability credentials for a folder or user through the broker on the host at tool-call time. These credentials enter the sandbox only through an explicit `shell:env:<KEY>` grant.
 
-The agent model and the query timeout travel in the process environment as `ARIZUKO_MODEL` and `ARIZUKO_QUERY_TIMEOUT_MS`. ant reads them at module load in `index.ts` and `claude.ts`. `turnEnv` is the one place that decides the environment, and a key that it omits is silently dead in the guest.
+The agent model and the query timeout travel in the process environment as `ARIZUKO_MODEL` and `ARIZUKO_QUERY_TIMEOUT_MS`. ant reads them at module load in `index.ts` and `claude.ts`. `turnEnv` is the one place that decides the environment, and a key that it omits is silently dead in the sandbox.
 
 ### The port carries one rendered turn
 
@@ -235,7 +192,26 @@ routd sends the effective egress allowlist and the group's mounts with each run.
 
 `renderTurn` (`render.go`) is the one renderer. A wire request goes in and one `Turn` comes out: the mount table, the process environment, the stdin frame and the egress allowlist. The substrate delivers those bytes and names, and it reads no grant, persona or session id. A new per-turn fact therefore changes the renderer and never the port.
 
-The port is `Runtime` (`runtime.go`), and it has two methods: `Run` and `Kill`. The run id is `Turn.Handle`. The own state of the substrate hangs off that handle: the CID, the tap and the pids. So `Kill(handle)` finds all of it.
+The port is `Runtime` (`runtime.go`), and it has two methods: `Run` and `Kill`. The run id is `Turn.Handle`. The own state of the substrate hangs off that handle: the Docker container, its staging slots and its record. So `Kill(handle)` finds all of it.
+
+`Turn` is the envelope, and the substrate delivers every field and interprets none:
+
+| Field    | Holds                                                                  |
+| -------- | ---------------------------------------------------------------------- |
+| `Handle` | The run id. The substrate starts and kills by it.                      |
+| `Folder` | The one path the substrate resolves: the `logs/` dir of the turn log.  |
+| `Mounts` | The mount table's right-hand side; `Container` is the sandbox path.    |
+| `Env`    | The agent's process environment.                                       |
+| `Stdin`  | The agent payload, `ContainerInput` in `ant/src/index.ts`.             |
+| `Egress` | The proxy allowlist, grants applied.                                   |
+
+The deadline is `ctx`. `Manager.spawn` arms it from `RUNED_RUN_TIMEOUT`, and a
+substrate with a timer of its own reads `ctx.Deadline()`. A run that reaches the
+deadline returns `RunResult.Terminal`. The substrate adds the proxy variables
+(`HTTP_PROXY` and its five companions), because their value is its own address.
+A substrate cannot read a grant, a persona or a session id: it holds names, rows
+and bytes. A third method on `Runtime`, or a `Turn` field a substrate must
+interpret, needs an approved plan first.
 
 The renderer also writes the per-turn files that the mounts point at:
 
@@ -256,173 +232,180 @@ Core is required. Package selection is an input to the renderer, outside the
 | --------------------------------------------- | ------------------------------------------ | ------------------------------------------- |
 | a live spawn row of the same topic, or a hold | `busy`                                     | re-feeds the batch later, no cursor advance |
 | cap `MAX_CONCURRENT_AGENTS` full              | `busy`                                     | the same                                    |
-| topic idle, under the cap                     | a `spawns` row in `queued`, then the guest | waits for the outcome                       |
+| topic idle, under the cap                     | a `spawns` row in `queued`, then the sandbox | waits for the outcome                       |
 
-- Admission uses store records; per-guest process and network state lives in VM records on disk. Every admission decision reads live spawn pointers under one mutex for check and claim. A map in memory would lie after a restart: a folder would stay wedged, or the cap would reset. At boot, `ExpireOrphans` ends every row that a dead runed left live, as `exited` with outcome `error` and never `killed` (`runstore/spawns.go`).
-- `StartSpawn` takes the claim with a condition on `state='queued'`. When a `DELETE` kills the run, the run request returns its ID without an outcome or a busy signal, whether the runtime started or not. A `killed` row makes the folder read free, so a launch without this guard would put two guests on one mount.
+- Admission uses store records; per-sandbox Docker and staging state lives in records on disk. Every admission decision reads live spawn pointers under one mutex for check and claim. A map in memory would lie after a restart: a folder would stay wedged, or the cap would reset. At boot, `ExpireOrphans` ends every row that a dead runed left live, as `exited` with outcome `error` and never `killed` (`runstore/spawns.go`).
+- `StartSpawn` takes the claim with a condition on `state='queued'`. When a `DELETE` kills the run, the run request returns its ID without an outcome or a busy signal, whether the runtime started or not. A `killed` row makes the folder read free, so a launch without this guard would put two sandboxes on one mount.
 - routd owns session lineage. It mints the id and sends it on the request. runed mints an id only for a request that carries none, which is an isolated task. `spawns.session_id` is an echo.
-- A hold reuses admission and adds no lock. `Manager.Hold` and `Manager.Run` call one `admit`, so a message that arrives during a hold gets `busy` and routd keeps the batch. `RUNED_RUN_TIMEOUT` ends a hold that nobody releases. A hold counts against no `MAX_CONCURRENT_AGENTS` slot, opens no `session_log` row and starts no guest.
+- A hold reuses admission and adds no lock. `Manager.Hold` and `Manager.Run` call one `admit`, so a message that arrives during a hold gets `busy` and routd keeps the batch. `RUNED_RUN_TIMEOUT` ends a hold that nobody releases. A hold counts against no `MAX_CONCURRENT_AGENTS` slot, opens no `session_log` row and starts no sandbox.
 - Readiness is spawn success. There is no `/readyz` probe, because a probe on the spawn path adds a failure mode. `Manager.spawn` arms the one deadline from `RUNED_RUN_TIMEOUT`. The substrate keeps no timer. ant sends one checkpoint note at half the ceiling.
 
-### The guest's turn, step by step
+### The sandbox's turn, step by step
 
-`qemuRuntime.spawn` (`qemu.go`) runs these steps in order. Every step appends its pid to the VM record on disk when it starts the process. So a runed that dies at any step leaves a record that names what it started.
+`gvisorRuntime.Run` (`gvisor.go`) runs these steps in order. Every step that
+creates something saves the turn's record first, so a runed that dies at any
+step leaves a record that names what it started.
 
-1. Allocate the CID, the slot of the turn, its two vsock ports `ctl` and `mcp`, its tap and its `/30`, and write the record (`allocate`).
-2. Build the staging tree and start two `virtiofsd` processes. `root` serves the release rootfs through a read-only bind. `turn` serves the staging tree and runs as the uid of the agent. The section "Mounts" describes both shares.
-3. Bring up the tap and its rule set. Then start the `egress` proxy of this turn on the host side of the tap (`vmnet.go`).
-4. Bind both vsock listeners before QEMU starts. A bind error fails the turn, and runed never picks another port. A port that a squatter already holds then fails with no guest in existence. A silent retry on another port would turn that denial into a guest that talks to whoever answered.
-5. Fork the MCP bridge as the uid of the agent. The bridge holds the `mcp` listener.
-6. Start QEMU as an ACPI microvm with the kernel and initrd from `make kernel`. Give it two `vhost-user-fs` devices, one `vhost-vsock` device with the CID, one `virtio-net` device on the tap, and `-no-reboot`.
-7. Accept `ctl` only from the CID of this guest. A peer with another CID is closed and accepting goes on until the boot deadline. Then send the `turn` frame, which holds the environment and the stdin payload.
-8. `guest-init` (`kernel/guest-init/main.go`) is PID 1 in the initrd. It sends `ready`, assembles the root, starts `socat UNIX-LISTEN:/run/ipc/gated.sock` toward `VSOCK-CONNECT:2:<mcp>`, and runs ant as uid 1000. The stderr of ant comes back as `log` frames, and the last frame of the guest is one `exit`. Before the `exit` frame, `guest-init` sends one `log` line `guest-init: meminfo kB MemTotal=<n> MemFree=<n> Cached=<n> Shmem=<n> AnonPages=<n> SReclaimable=<n>` from `/proc/meminfo`, so the turn log records what the guest still holds after ant exits: `Shmem` is the tmpfs content and shared memory, `Cached` the page cache, which includes `Shmem`. `AnonPages` excludes ant, because ant has exited.
+1. Claim the handle and a launch slot. A handle that is already live, or a cap that is full, fails the turn.
+2. Stage every mount into a slot under `<data>/gvisor-slots/<handle>/` (`gvisormounts.go`). The section "Mounts" describes the slots.
+3. Pin the turn's MCP socket in the ipc dir, and read the egress rules from `Turn.Egress`.
+4. Create the container: the `runsc` runtime, `--network none`, user 1000, all capabilities dropped, `no-new-privileges`, the release image environment plus `Turn.Env`, the staged binds, and a 16 MiB `/run/ipc` tmpfs.
+5. Start the relay, an unprivileged child of runed that holds the pinned routd socket and the egress policy. Attach to the container with Docker's attach stream, then start it.
+6. `turn-init` (`runed/cmd/turn-init/main.go`) is PID 1 in the container. It serves `/run/ipc/gated.sock` and a loopback HTTP proxy over the attach stream, checks its mounts and sends `ready`.
+7. runed sends the `start` frame with the stdin payload. `turn-init` runs ant, or the handler named by `ARIZUKO_AGENT`, as uid 1000 and reports the exit status it reaps.
+8. runed samples the Docker cgroup memory while the container lives, waits for the exit, and reaps the container, the relay and the slots.
 
-The kernel console goes to `groups/<folder>/logs/container-<ts>-<cid>.console.log`, beside the turn log `container-<ts>-<cid>.log`. The CID keeps two turns of one folder that start in the same second apart.
-
-The turn log header carries `Host memory (PSS): <n> MiB`, the proportional set size of QEMU and both `virtiofsd` processes read from `/proc/<pid>/smaps_rollup` when the guest exits (the line `guest exited` carries it as `hostPssKiB`). All three map the guest memory file, so their RSS counts the same pages more than once and PSS counts each once. It is the cost of the turn to the host; `unknown` means no process could be read. The header also carries `Peak guest memory: <n> MiB`, the peak resident set of the QEMU process of this turn (`Rusage.Maxrss`; the touched pages of the guest memory count). The line `guest exited` carries the same value as `peakGuestKiB`. The value counts each guest page one time. Each `virtiofsd` maps the same guest memfd, so its RSS shows those pages again: the sum of the RSS of QEMU and the two daemons is up to three times the cost of the turn. To read the host cost of a live turn, add the `Pss` values of the three processes from `/proc/<pid>/smaps_rollup`. Measured on sloth 2026-11-24: summed RSS 2.9 GB, summed PSS 1.84 GB, QEMU RSS 1.7 GB. It reads `unknown` (and logs 0) when QEMU did not exit within 5 seconds after its SIGTERM. The value includes the guest page cache, so it says what the turn cost the host and not how close the guest came to its limit.
-
-The `exit` frame carries a `probe` from inside the guest, and the line `guest exited` logs it as `probe`: `mem_peak_used_kib` is the highest `MemTotal - MemAvailable` that `guest-init` sampled every 30 s and at the exit of ant, page cache excluded, and `mem_some_total_us` and `mem_full_total_us` are the `total=` values of `/proc/pressure/memory`, the microseconds in which some task or every task waited for memory. The guest command line carries `psi=1`, because the pinned kernel disables PSI by default. A `full` total that grows from turn to turn of a folder says its guest is too small. Use these to set `RUNED_GUEST_MEM`: `grep 'guest exited' <runed log>`. The values are in the logs only; `Runtime` and `RunResult` do not carry them.
+The turn log is `groups/<folder>/logs/container-<handle>.log`. Its header carries
+`sandboxSampledPeakKiB`, the highest sampled Docker cgroup memory, or `unknown` when no sample was taken.
 
 ### The peer credential
 
 ```
-guest                                     │ host
-ant ──► /run/ipc/gated.sock ──► socat ──► │ vsock port <mcp>
+sandbox                                   │ host
+ant ──► /run/ipc/gated.sock ──► turn-init │
+                                          │ Docker attach stream
                                           ▼
-                    MCP bridge: the agent's uid, accepts one CID
+                    relay: unprivileged uid, one pinned socket path
                                           │
                                           ▼
                     routd: ipc/<folder>/t-<hash>/gated.sock, SO_PEERCRED check
 ```
 
-The host assigns the CID of the guest, and the vhost driver of the host drops every packet whose source is not that CID. A guest cannot claim the CID of another guest. The bridge accepts a connection only from the CID of its own turn, and it dials one path, the folder socket of that turn. The check in routd stays the `SO_PEERCRED` uid check that it runs on any socket peer.
+The relay is the only host process that touches the turn's MCP socket. It dials
+one path, the folder socket of that turn, and it accepts no path, handle or
+principal from the sandbox. No host Unix socket or file descriptor travels into
+the sandbox. The check in routd stays the `SO_PEERCRED` uid check that it runs
+on any socket peer.
 
-To reach the tools of folder B, an agent in folder A would need the CID of B. Or the bridge of A would have to dial the socket of B. The host kernel refuses the first, and the bridge holds one path, which refuses the second. A unix socket does not cross virtio-fs, so the socket of the guest lives on a tmpfs inside the guest and never on the share.
+To reach the tools of folder B, an agent in folder A would need the relay of B,
+which no sandbox can name. The attach stream binds one sandbox to one relay.
 
 ### Deadline warning and stop
 
-A follow-up for a topic with a live guest is refused with `busy`; routd keeps the batch and feeds it again after the run ends. Checkpoint completion and ceiling expiry queue a continuation in routd after the guest returns. `RunOutcome.timed_out` identifies a ceiling expiry without changing the Runtime port.
+A follow-up for a topic with a live sandbox is refused with `busy`; routd keeps the batch and feeds it again after the run ends. Checkpoint completion and ceiling expiry queue a continuation in routd after the sandbox returns. `RunOutcome.timed_out` identifies a ceiling expiry without changing the Runtime port.
 
-The run deadline sends `stop`. `guest-init` sends SIGTERM to the agent and powers off after 10 seconds. runed waits 5 seconds for the `exit` frame. Then it sends SIGKILL to the QEMU pid and confirms that the process is gone, because a guest power-off does not prove that QEMU exited. `DELETE /v1/runs/{run_id}` reaps the same way, from the record on disk.
+The run deadline marks the turn timed out, then runed signals `turn-init` with
+SIGTERM, which forwards it to the agent's process group. After a 5 second grace
+runed kills the container. A zero exit during the grace does not clear the
+timeout. `DELETE /v1/runs/{run_id}` ends the same way, from the record on disk.
 
 ### How a turn ends
 
-| How the guest ended                                          | Outcome routd reads                                                                  |
+| How the sandbox ended                                        | Outcome routd reads                                                                  |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `exit` frame, code 0                                         | `ok`; the reply already went out over MCP                                            |
-| `exit` frame, code 78 (`EX_CONFIG`, the agent's own verdict) | `error`, `terminal`                                                                  |
-| `exit` frame, any other code                                 | `error`, retryable                                                                   |
-| QEMU ended with no `exit` frame                              | `error`, retryable: no frame is no result                                            |
+| confirmed exit, code 0                                       | `ok`; the reply already went out over MCP                                            |
+| confirmed exit, code 78 (`EX_CONFIG`, the agent's own verdict) | `error`, `terminal`                                                                |
+| confirmed exit, any other code                               | `error`, retryable                                                                   |
+| an exit Docker or the launcher did not confirm               | `error`, retryable: an unconfirmed exit is no result                                 |
 | the deadline                                                 | `error`, `terminal`, "Guest timed out"                                               |
 | Preparation or control failure                               | `error`, retryable; terminal only for an ended context or an explicit permanent fact |
 | no renderer; a gateway and no key                            | `error`, `terminal`                                                                  |
 
-runed decides whether a failure is terminal or retryable. The decision rides `RunOutcome.Terminal`, and its zero value is retryable. routd then skips the retry and shows a short cause from its own list. The raw exit code never leaves runed. If routd classified the prose of runed, it would need a second classification path on a format string. `guest-init` reports its own failures as 71 and never as 78, so it cannot impersonate the verdict of the agent.
+runed decides whether a failure is terminal or retryable. The decision rides `RunOutcome.Terminal`, and its zero value is retryable. routd then skips the retry and shows a short cause from its own list. The raw exit code never leaves runed. If routd classified the prose of runed, it would need a second classification path on a format string. `turn-init` exits 78 itself only for a handler that is invalid, missing or not executable.
 
 ### Reaping a turn
 
-The VM record on disk names every process that the turn started: QEMU, two `virtiofsd`, the `egress` proxy and the MCP bridge, plus the tap. runed keeps no index of guests in memory. So `Kill`, the teardown of the turn and the boot sweep after a crash all reap from the same record (`reapVM` in `vmrecord.go`).
+The record under `RUNED_VM_DIR/gvisor/` names the container by its Docker labels
+(`arizuko.instance` and `arizuko.run`) and its slots. runed keeps no index of
+sandboxes in memory. So `Kill`, the teardown of the turn and the boot sweep
+after a crash all reap from the same record and the same labels.
 
-1. QEMU first, and alone. If runed removed the filter, the proxy or the share first, the running guest would keep a route or a write path that nobody watches.
-2. The rule set of the tap, then the tap.
-3. The proxy, the bridge and the two `virtiofsd` processes.
-4. The staging tree: unmount, then remove. A tree that will not go is reported by path and kept for an operator.
-5. The record, only once every pid that it names is confirmed gone. Then the turn's `/tmp`, deleted whole, and the sockets and pid files, by name.
+1. Stop and remove the container, and end the relay.
+2. Unmount the slots, then remove them. A tree that will not go is reported by path and kept for an operator.
+3. Delete the turn's `/tmp`, whole, and then the record, only once the container is confirmed gone.
 
-runed signals a pid only when its `/proc/<pid>/cmdline` carries the token of the turn. A stale record may name a pid that the kernel has reused. `-no-reboot` on QEMU and `reboot=t` on the guest keep a power-off final. The reap still sends SIGKILL to QEMU after the grace, because a guest power-off does not prove that QEMU exited.
+A turn whose container cannot be confirmed gone is quarantined. It holds its
+launch slot until a later reap succeeds, and it is never signaled by host pid.
 
 ## Mounts
 
-A guest sees its files through two virtio-fs shares. ACPI microvm allows eight MMIO devices and a turn uses four, so every mount family rides one share and not one device each.
+A sandbox sees its files through Docker binds of staged slots. `buildMounts` (`mounts.go`) renders the table below, and `stageMounts` (`gvisormounts.go`) publishes each entry at `<data>/gvisor-slots/<handle>/<n>`, sorted by sandbox path so a parent comes before its children.
 
 <!-- twin:mounts -->
 
 ```
-┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ release rootfs               │  │ host paths, as runed sees    │
-│ <data>/images/rootfs-<hash>/ │  │ them: the mount table below  │
-└──────────────┬───────────────┘  └──────────────┬───────────────┘
-               │ read-only bind                  │ one bind per entry;
-               │                                 │ RO is a host remount
-               ▼                                 ▼
-┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ <turn dir>/rootfs            │  │ <turn dir>/tree: guest paths,│
-│                              │  │ plus mounts.json             │
-└──────────────┬───────────────┘  └──────────────┬───────────────┘
-               │ virtiofsd as root               │ virtiofsd as the
-               │ share "root"                    │ agent's uid, share
-               │                                 │ "turn"
-  host ────────┼─────────────────────────────────┼──────────── guest
-               ▼                                 ▼
-┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ overlay: rootfs lower,       │  │ /turn, then one bind per     │
-│ 64m tmpfs upper: the         │  │ manifest entry onto its      │
-│ agent's /, gone at power-off │  │ guest path                   │
-└──────────────────────────────┘  └──────────────────────────────┘
-/run/ipc: a 16m guest tmpfs, never on a share; /dev/shm: 128m tmpfs
-/tmp: a manifest entry from <turn dir>/tmp on disk, empty every turn
+┌──────────────────────────────┐
+│ host paths, as runed sees    │
+│ them: the mount table below  │
+└──────────────┬───────────────┘
+               │ one slot per entry; a writable slot is an
+               │ ID-mapped bind, a read-only slot is a bind
+               │ plus an MS_RDONLY remount on the host
+               ▼
+┌──────────────────────────────┐
+│ <data>/gvisor-slots/<handle>/│
+│ <n>, pinned by file handle   │
+└──────────────┬───────────────┘
+               │ Docker bind, one per entry
+  host ────────┼────────────────────────────── sandbox
+               ▼
+┌──────────────────────────────┐
+│ the release image's /, a 64m │
+│ memory overlay gone at exit, │
+│ and the binds on top         │
+└──────────────────────────────┘
+/run/ipc: a 16m tmpfs, never a bind; /dev/shm: 128m
+/tmp: a slot of <data>/gvisor-slots/<handle>/tmp on disk, empty every turn
 ```
 
 <!-- /twin -->
 
-`buildMounts` (`mounts.go`) renders the table below. `treePlan` (`vmtree.go`) turns it into the staging tree, sorted by guest path so a parent comes before its children. The tree mirrors the guest paths, so the host and the guest share one naming scheme. `mounts.json` at the root of the tree tells `guest-init` what to bind, and the guest reads the same declaration that the host wrote.
+- **Read-only is enforced on the host.** A read-only entry is a bind plus a remount with `MS_RDONLY`, `MS_NODEV` and `MS_NOSUID`, so every write that the sandbox attempts fails with `EROFS`.
+- **Both ends are pinned.** The source and the slot are opened with no symlink on the walk and bound through `/proc/self/fd`, so what was checked is what is mounted: a link that an agent plants in its home cannot send a bind to another tenant's tree. A nested bind is rejected before Docker create.
+- **Writable slots use an ID map.** A create as 1000 stays owned by 1000, and a create as mapped root can leave a file owned by 59999. "The turn substrate" describes the constraint.
+- **A directory that runed creates inside a group home belongs to the agent.** runed runs as root. `mkSlot` (`mounts.go`) gives a new group home, the Claude and Codex state directories, the `share` of its world and the web slots to the run uid. A root-owned one mounts and then refuses the agent's writes.
+- **Sizes are explicit.** The root overlay is 64m of memory, `/run/ipc` is 16m and `/dev/shm` is 128m. The image ships Chromium, which keeps its renderer buffers in `/dev/shm`; 128m is twice Docker's 64m default, where a heavy page crashes it. The memory cap is `RUNED_GUEST_MEM` for the whole container. A write past a cap fails with `ENOSPC` in the sandbox.
+- **`/tmp` is on disk.** `prepareTmp` (`gvisormounts.go`) makes `<handle>/tmp` empty, mode 1777, owned by the run uid, and adds it to the table as one more read-write entry. The reap deletes it whole, and a stale one under the same handle is deleted before the turn starts. The host disk is the only bound on `/tmp`, as it is on `/home/node`.
+- **`/run/ipc` is never a bind.** A host socket does not travel into the sandbox. The agent's socket directory is a sandbox tmpfs, and the socket is relayed over the attach stream. "The peer credential" describes the relay.
 
-- **Read-only is enforced on the host.** A read-only entry is a bind plus a remount with `MS_RDONLY` before `virtiofsd` starts. So every write that the daemon attempts fails with `EROFS`. The release rootfs gets the same bind, because `virtiofsd` 1.10.1 has no read-only export flag. A guest that mounts the rootfs writable would change the release that every later turn boots from.
-- **The writable share runs as the uid of the agent.** So it cannot create a host file owned by anyone else, whatever uid the guest states. The clamp in "The turn substrate" describes this.
-- **A directory that runed creates inside a group home belongs to the agent.** runed runs as root. `mkSlot` (`mounts.go`) gives a new group home, its `.codex`, the `share` of its world and the web slots to the run uid, and `stageTargets` (`vmtree.go`) does the same for each mount point it creates inside a home, such as `~/.claude/skills`. A root-owned one mounts and then refuses the agent's writes.
-- **Sizes are explicit.** The overlay upper and each guest tmpfs live in guest RAM inside `RUNED_GUEST_MEM`: 64m for the upper, 16m per manifest tmpfs, and 128m for `/dev/shm`. The image ships Chromium, which keeps its renderer buffers in `/dev/shm`; 128m is twice Docker's 64m default, where a heavy page crashes it, and tmpfs pins only what is written. With `/run` at 64m the caps sum to under 300 MiB, inside the 1G guest. A write past a cap fails with `ENOSPC` in the guest and never causes memory pressure on the host.
-- **Both virtiofsd shares run `--cache=always`.** `never` is direct I/O, and on the 6.1 guest kernel a direct-I/O FUSE file refuses every `MAP_SHARED` mapping, read-only ones too (`ENODEV`). The periodic `drop_caches` in `guest-init` frees the clean page cache instead.
-- **`/tmp` is on disk, not in guest RAM.** `prepareTmp` (`vmtree.go`) makes `<turn dir>/tmp` empty, root-owned, mode 1777, and adds it to the table as one more read-write entry, so the guest binds it from the `turn` share like any family. The reap deletes it whole, and a stale one under the same turn dir is deleted before the turn starts. The upper cannot live on the share: overlayfs needs a DAC override on its workdir that the clamped `virtiofsd` does not have, so that mount fails with `EACCES` (measured 2026-11-25 on the 6.1 guest kernel). The host disk is the only bound on `/tmp`, as it is on `/home/node`.
-- **`/run/ipc` is never shared.** A unix socket does not cross virtio-fs. So the socket directory of the agent is a guest tmpfs, and the socket is bridged over vsock. "The peer credential" describes the bridge.
+Every host path is the path that runed itself sees. runed stages the binds in its own mount namespace, so no source passes through `HOST_DATA_DIR`. runed does not read that variable, because it is a compose fact.
 
-Every host path is the path that runed itself sees. `virtiofsd` is a child of runed in the mount namespace of runed, so no source passes through `HOST_DATA_DIR`. runed does not read that variable, because it is a compose fact.
-
-| Guest path                                        | Host path                                                                           | Mode                             | When                                                |
+| Sandbox path                                      | Host path                                                                           | Mode                             | When                                                |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------- | --------------------------------------------------- |
 | `/home/node`                                      | `<data>/groups/<folder>/`                                                           | RW                               | every turn                                          |
-| `~/.codex`                                        | `<data>/groups/<folder>/.codex/`                                                    | RW                               | every turn: codex reads its rollouts here to resume |
-| `~/.codex/auth.json`, `~/.codex/config.toml`      | per-turn copy of `HOST_CODEX_DIR/<file>` in the ipc dir, run uid owns it, 0600/0400 | `auth.json` RW, `config.toml` RO | `HOST_CODEX_DIR` set, no model gateway              |
+| `/run/arizuko/.claude/projects`                   | `<data>/groups/<folder>/.claude/projects/`                                          | RW                               | every turn: Claude sessions persist                 |
+| `/run/arizuko/.codex/sessions`, `/run/arizuko/.codex/archived_sessions` | `<data>/groups/<folder>/.codex/sessions/`, `.../archived_sessions/`     | RW                               | every turn: codex reads its rollouts here to resume |
+| `/run/arizuko/.claude/settings.json`              | `<data>/groups/<folder>/.claude/settings.json`                                      | RO                               | every turn                                          |
+| `/run/arizuko/.codex/auth.json`, `/run/arizuko/.codex/config.toml` | per-turn copy of `HOST_CODEX_DIR/<file>` in the ipc dir, run uid owns it, 0600/0400 | `auth.json` RW, `config.toml` RO | `HOST_CODEX_DIR` set, no model gateway              |
 | `/opt/arizuko/ant`                                | `<data>/packages/core/`                                                             | RO                               | every turn                                          |
 | `/opt/arizuko/packages/<name>`                    | `<data>/packages/<name>/`                                                           | RO                               | selected package                                    |
-| `~/.claude/skills/<name>`                         | effective selected skill                                                            | RO                               | no local `.disabled` marker                         |
-| `~/.claude/hooks/<name>`                          | selected `hooks/<name>`                                                             | RO                               | package supplies it                                 |
-| `/usr/local/bin/<name>`                           | selected `bin/<name>`                                                               | RO                               | package supplies it; guest PATH already includes it |
-| `~/.claude/CLAUDE.md`                             | combined selected manuals in folder IPC scratch                                     | RO                               | every turn                                          |
+| `/run/arizuko/.claude/skills/<name>`              | effective selected skill                                                            | RO                               | no local `.disabled` marker                         |
+| `/run/arizuko/.claude/hooks/<name>`               | selected `hooks/<name>`                                                             | RO                               | package supplies it                                 |
+| `/usr/local/bin/<name>`                           | selected `bin/<name>`                                                               | RO                               | package supplies it; the sandbox PATH already includes it |
+| `/run/arizuko/.claude/CLAUDE.md`                  | combined selected manuals in folder IPC scratch                                     | RO                               | every turn                                          |
 | `/etc/codex/config.toml`, `/etc/codex/hooks.json` | selected native hook configuration in folder IPC scratch                            | RO                               | every turn, including an empty hook map             |
 | `/var/lib/share`                                  | `<data>/groups/<world>/share/`; `groups/share/` for an elevated turn                | RW                               | every turn                                          |
-| `/run/ipc`                                        | none: a guest tmpfs                                                                 | RW                               | every turn                                          |
-| `/tmp`                                            | `<turn dir>/tmp`, empty at turn start, deleted at the reap                          | RW                               | every turn                                          |
+| `/run/ipc`                                        | none: a sandbox tmpfs                                                               | RW                               | every turn                                          |
+| `/tmp`                                            | `<data>/gvisor-slots/<handle>/tmp`, empty at turn start, deleted at the reap        | RW                               | every turn                                          |
 | `/var/lib/www/arizuko`                            | `<data>/web/pub/arizuko/`                                                           | RO                               | no `web:publish` grant                              |
 | `/var/lib/www`                                    | `<data>/web/pub/`                                                                   | RO                               | `web:publish`                                       |
-| `~/public_html`                                   | `<data>/web/pub/<folder>/`, served at `/pub/<folder>/`                              | RW                               | `web:publish`                                       |
-| `~/private_html`                                  | `<data>/web/priv/<folder>/`, served at `/priv/<folder>/` behind login               | RW                               | `web:publish`                                       |
+| `/var/lib/public_html`                            | `<data>/web/pub/<folder>/`, served at `/pub/<folder>/`                              | RW                               | `web:publish`                                       |
+| `/var/lib/private_html`                           | `<data>/web/priv/<folder>/`, served at `/priv/<folder>/` behind login               | RW                               | `web:publish`                                       |
 | `/var/lib/groups`                                 | `<data>/groups/`                                                                    | RW                               | elevated `/root` turn                               |
 | `/mnt/<name>`                                     | an operator extra in the group's `container_config`                                 | RO                               | the path lies under `MOUNT_ALLOWED_ROOTS`           |
 | `/app/src`                                        | `HOST_APP_DIR/ant/src`                                                              | RW                               | `ARIZUKO_DEV` set                                   |
 
+The harness mounts sit under `/run/arizuko/.claude` and `/run/arizuko/.codex`,
+and the turn environment sets `CLAUDE_CONFIG_DIR` and `CODEX_HOME` to them.
+Claude projects and Codex rollouts use the persistent group directories. A
+group's own skill directories under `~/.claude/skills` mount beside the selected
+ones. Pi reads the staged login at `$CODEX_HOME/auth.json` only when the file is
+a mount of its own.
+
 Core, system packages and exact-folder packages form an ordered skill overlay.
 The later provider of a skill wins. A `.disabled` marker suppresses that skill's
 mount. Custom skills and the group runbook stay writable.
-
-The table gives QEMU's paths. gVisor keeps the writable group home at
-`/home/node` and places independent harness mounts under
-`/run/arizuko/.claude` and `/run/arizuko/.codex`. Claude projects and Codex
-rollouts there use the same persistent group directories. Pi reads the
-staged login at `$CODEX_HOME/auth.json` only when the file is a mount of its
-own. The writable web slots are `/var/lib/public_html` and
-`/var/lib/private_html` under gVisor. A nested bind is rejected before
-Docker create because the parent could expose a symlink from a prior turn.
 
 The renderer combines package manuals once and preserves native imports.
 It adds selected Claude hooks to the native settings while retaining platform
 auth, MCP and sandbox settings. Codex loads selected hooks from its system
 configuration layer alongside the harness policy hooks in `$CODEX_HOME`.
 
-**The web view is narrow for a reason.** The tree `/var/lib/www` holds the published content of every group. A group may gate part of its own content with an `auth` or `deny` `web_routes` row. proxyd applies that row at the edge, and a bind mount cannot apply it, so the whole tree stays a grant for publishers. `pub/arizuko` is the platform doc site and not content of a group. Every folder ships a skill that reads it, so every folder sees that one subtree. The two slots are views into the canonical web tree: a write appears at the home path and at the URL path at once. A nested folder mounts a subpath of its parent's slot: `atlas/support` mounts `web/pub/atlas/support/` and serves at `/pub/atlas/support/`. Without a grant the guest has no writable web surface.
+**The web view is narrow for a reason.** The tree `/var/lib/www` holds the published content of every group. A group may gate part of its own content with an `auth` or `deny` `web_routes` row. proxyd applies that row at the edge, and a bind mount cannot apply it, so the whole tree stays a grant for publishers. `pub/arizuko` is the platform doc site and not content of a group. Every folder ships a skill that reads it, so every folder sees that one subtree. The two slots are views into the canonical web tree: a write appears at the home path and at the URL path at once. A nested folder mounts a subpath of its parent's slot: `atlas/support` mounts `web/pub/atlas/support/` and serves at `/pub/atlas/support/`. Without a grant the sandbox has no writable web surface.
 
 **Operator extras pass `mountsec`.** `ValidateAdditionalMounts` (`mountsec/mountsec.go`) refuses every extra when `MOUNT_ALLOWED_ROOTS` is empty. It refuses a relative path and a path outside an allowed root, and it puts the guest path under `/mnt/`. An extra is read-only. A read-write extra needs an elevated turn and a root that allows RW, and the roots that `MOUNT_ALLOWED_ROOTS` names never do. `ValidateFilePath` is the other half. It guards a path that an MCP tool receives against a symlink escape and a blocklist: `.ssh`, `.gnupg`, `.aws`, `.env`, `credentials`, private keys and similar names.
 
-The substrate adds `HTTP_PROXY` and its five companion variables to the environment, because their value is the address of the substrate itself.
+The substrate adds `HTTP_PROXY` and its five companion variables to the environment, because their value is the address of the sandbox's loopback proxy.
 
 ## Files
 
@@ -431,16 +414,13 @@ The substrate adds `HTTP_PROXY` and its five companion variables to the environm
 - `audit.go` renders the run-slot audit rows: what runed records, and why it does not record turns.
 - `manager.go` is the Manager: run lifecycle, folder exclusion and concurrency.
 - `runtime.go` is the port: the `Runtime` interface (`Run`, `Kill`) and the `Turn` that it carries.
-- `render.go` is the one renderer: a wire request in, one `Turn` out. It works with `mounts.go` for the mount table, `settings.go` for `settings.json`, and `secrets.go` for the credential that a guest receives.
+- `render.go` is the one renderer: a wire request in, one `Turn` out. It works with `mounts.go` for the mount table, `settings.go` for `settings.json`, and `secrets.go` for the credential that a sandbox receives.
 - `testutil/testutil.go` holds `FakeRuntime`, the test seam.
-- `substrate.go` selects and checks the other backend's state without reaping it.
+- `substrate.go` constructs the gVisor runtime.
 - `gvisorhost.go` verifies the host runtime and probes a sandbox. `gvisor.go` delivers and reaps each Docker turn.
-- `qemu.go` is the KVM substrate. `NewQemuRuntime` builds it, checks its preconditions and reaps the guests of a previous runed. The file also holds the argument list, the turn and the reap.
-- `qemuhost.go` states what the host can run. It checks every precondition once at start, including the uid clamp and the guest memory against the concurrency cap.
-- `vmrecord.go` holds the VM record on disk, which names every pid the turn starts, and the disk scan that reaps what a dead runed left.
-- `vmtree.go` builds the staging tree: one share that mirrors the guest paths.
-- `vmctl.go` holds the `ctl` frame protocol, the vsock listeners and the MCP bridge for uid 1000 (`runed --mcp-bridge`).
-- `vmnet.go` sets up the tap of the turn, its proxy-only rule set and the `egress` process on the host side of the tap.
+- `gvisormounts.go` stages the mount table into pinned slots and unmounts them at the reap. `gvisorlayout.go` lays out the harness mounts under `/run/arizuko`. `gvisoridmap.go` builds the ID map of writable slots.
+- `gvisorrelay.go` is the unprivileged relay that carries MCP and egress traffic over the attach stream. `gvisorstate.go` reconciles Docker labels, records and slots at start.
+- `cmd/turn-init/main.go` is PID 1 in the sandbox: it serves the MCP socket and the loopback proxy and runs the agent.
 - `turnlog.go` writes the per-turn log beside the files of the group, with secrets removed.
 - `hold.go` serves `POST /v1/holds`, the claim on the run slot of a folder.
 - `dash.go` serves `/dash/runed/` and its kill form.
@@ -452,7 +432,7 @@ The substrate adds `HTTP_PROXY` and its five companion variables to the environm
 | Method and path                                             | Caller and behavior                                               |
 | ----------------------------------------------------------- | ----------------------------------------------------------------- |
 | `POST /v1/runs`                                             | service:routd with runs:run; synchronous turn execution.          |
-| `POST /v1/holds`                                            | runs:run; exclusive folder hold without a guest.                  |
+| `POST /v1/holds`                                            | runs:run; exclusive folder hold without a sandbox.                  |
 | `POST /v1/runs/stop`                                        | runs:kill; stop by folder.                                        |
 | `GET /v1/runs/{run_id}`, `DELETE /v1/runs/{run_id}`         | Run status or runs:kill; folder-bound where the caller is scoped. |
 | `GET /v1/spawn_sessions/recent`                             | sessions:read; local spawn history and federation reads.          |
@@ -461,9 +441,9 @@ The substrate adds `HTTP_PROXY` and its five companion variables to the environm
 | `GET /health`, `GET /openapi.json`, optional `GET /metrics` | Public liveness, mounted API, and metrics.                        |
 
 routd dispatches runs; dashd reads history/audit and stops runs; the CLI can claim holds and stop folders.
-runed fetches authd keys and bridges MCP to routd's Unix socket. It exchanges no service token.
+runed fetches authd keys and relays MCP to routd's Unix socket. It exchanges no service token.
 The catalog audit action is `query_audit`; runed hosts no agent MCP server or derived run-management tools.
-The guest sees `/run/ipc/gated.sock`; the bridge ends at routd's per-turn host socket.
+The sandbox sees `/run/ipc/gated.sock`; the relay ends at routd's per-turn host socket.
 
 ## Persistent files and recovery
 
@@ -473,41 +453,41 @@ The guest sees `/run/ipc/gated.sock`; the bridge ends at routd's per-turn host s
 The hourly spawn sweep selects `state_index` expiry keys for records created more than seven days ago, in every state. `session_log` has no retention sweep.
 Startup reaps the selected runtime's resources and expires orphan spawn rows before accepting work.
 
-QEMU records and staging trees live under `RUNED_VM_DIR` (default `DATA_DIR/vms`). gVisor records use its `gvisor/` subdirectory. Docker bind slots live under `DATA_DIR/gvisor-slots`.
-The rootfs uses `RUNED_ROOTFS_DIR`; the kernel directory holds `bzImage` and `initrd.gz`.
+Turn records live under `RUNED_VM_DIR` (default `DATA_DIR/vms`), in its `gvisor/` subdirectory. Docker bind slots live under `DATA_DIR/gvisor-slots`.
 Group homes and `.claude/settings.json` persist under `DATA_DIR/groups`.
-Per-group turn logs live in `groups/<folder>/logs`; guest overlay changes outside shared mounts are transient, and `/tmp` lives in the turn dir until the reap.
+Per-group turn logs live in `groups/<folder>/logs`; overlay changes outside shared mounts are transient, and `/tmp` lives in the turn's slot dir until the reap.
 Store failure can prevent a run claim or completion record; no local run queue takes over.
-A routd request cancellation ends the run context. A guest cannot keep using MCP after routd exits.
+A routd request cancellation ends the run context. A sandbox cannot keep using MCP after routd exits.
 Authd availability matters for key discovery; verification uses the cached public keyset.
-The boot-ready timeout is 30 s, reap grace is 5 s, and the guest stop path allows 10 s before poweroff.
-Grep `substrate`, `open runed's store`, `guest ready`, `expire orphan spawns`,
+The launch timeout is 30 s, the stop grace is 5 s, and the cleanup timeout is 30 s.
+Grep `substrate`, `open runed's store`, `expire orphan spawns`,
 `runed: sweep aged spawns`, and `group home not writable`.
 `/health` is process liveness; it does not rerun host preflight or establish model/provider readiness.
 
 Host memory preflight considers this instance rather than all instances ([BUGS L513](../BUGS.md)).
-Without a model gateway, model credentials enter the guest ([BUGS L131](../BUGS.md)).
+Without a model gateway, model credentials enter the sandbox ([BUGS L131](../BUGS.md)).
 Stopping routd and runed can end a live turn ([BUGS L161](../BUGS.md)).
 
 Sources: [entry point](cmd/runed/main.go), [HTTP gates](server.go), [renderer](render.go),
-[host configuration](qemuhost.go), [VM records](vmrecord.go), [owner reach](../store/schema/owner_reach.go).
+[host configuration](gvisorhost.go), [records and reaping](gvisorstate.go), [owner reach](../store/schema/owner_reach.go).
 
 JWKS keys load lazily during verification through auth.FetchKeys; there is no fixed background JWKS ticker.
 
-## QEMU runtime contract
+## gVisor runtime contract
 
-Use a scratch data directory under `tmp/`. Build the release image and its
-agent export, and build the kernel with the current guest-init.
+Use a scratch data directory under `tmp/` on a qualified gVisor host. Prepare
+`gvisor-slots` in it as a shared mount, and load the release image.
 
 ```sh
-data="$PWD/tmp/qemu-contract"
-mkdir -p "$data"
-sudo make image DATA_DIR="$data" ROOTFS_DIR="$data/rootfs"
-sudo make kernel DATA_DIR="$data" KERNEL_DIR="$data/kernel"
-make runtime-contract-qemu DATA_DIR="$data" KERNEL_DIR="$data/kernel" ROOTFS_DIR="$data/rootfs"
+data="$PWD/tmp/gvisor-contract"
+mkdir -p "$data/gvisor-slots"
+sudo mount --bind "$data/gvisor-slots" "$data/gvisor-slots"
+sudo mount --make-rshared "$data/gvisor-slots"
+sudo make image
+make runtime-contract-gvisor DATA_DIR="$data"
 ```
 
-The runner uses the release image with runed's devices and capabilities, a
-private network, and a disposable test store. It keeps the JSON test events
-and turn diagnostics in the scratch directory. The gate requires a pass
-event for `TestRuntimeContract/qemu`.
+The runner uses the release image with runed's capabilities and the runsc
+binaries, a private network, and a disposable test store. It keeps the JSON test
+events and turn diagnostics in the scratch directory. The gate requires a pass
+event for `TestRuntimeContract/gvisor`.

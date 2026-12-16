@@ -20,7 +20,7 @@ The procedure uses the controlled browser and the offline [solver](solve.py).
 
 ## Keep one browser session
 
-Run every browser command inside the group's QEMU guest:
+Run every browser command inside the group's sandbox:
 
 ```sh
 python3 ~/.claude/skills/katastr/katastr.py status

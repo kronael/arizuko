@@ -50,61 +50,54 @@
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">components</a> &rsaquo; egress</p>
       <h1>egress</h1>
 
-      <p class="lede">egress is a forward proxy that lets one client reach one fixed list of host names, and runed starts one for each turn.</p>
+      <p class="lede">egress is a forward proxy that lets one client reach one fixed list of host names, and runed runs its filter in the relay of each turn.</p>
 
     <p>Pi supports any provider, including a local model, through the operator's normal provider setup. Add the provider host to <code>network_rules</code>, as for any model endpoint.</p>
     <h2>egress is a forward proxy for one client and one fixed list</h2>
     <p><code>egress</code> is a forward HTTP and CONNECT proxy that allows one fixed list of hosts, for one client. It reads the destination from the request of the client, checks it against the allowlist, and either splices the connection or answers <code>403</code>. The program does nothing more.</p>
 
-    <p>runed starts one proxy per turn, with the allowlist of that folder fixed at start, and stops it when the turn ends. No long-lived proxy, no registry of clients and no admin API exist. Those parts are necessary only when <em>one</em> proxy serves <em>many</em> tenants, and one proxy per turn needs none of them.</p>
+    <p>runed runs one filter per turn, in the relay of that turn, with the allowlist of that folder fixed at start, and ends it when the turn ends. No long-lived proxy, no registry of clients and no admin API exist. Those parts are necessary only when <em>one</em> proxy serves <em>many</em> tenants, and one proxy per turn needs none of them.</p>
 
-    <h2>Only the path out of the guest knows both the folder and the host</h2>
+    <h2>Only the path out of the sandbox knows both the folder and the host</h2>
     <p>An agent runs generated code with network access. You want it to reach <code>github.com</code> and <code>api.anthropic.com</code>. You do not want it to reach your internal services. You also do not want a crypto miner from a compromised npm package, or a host that a prompt injection names. A firewall on the network does not know which folder calls. Rules per process are hard to maintain. The proxy sits in the one place that knows both: the only path out of this turn.</p>
 
     <p>One proxy per turn also prevents a leak. A shared proxy must identify tenants by source address and depends on each tenant unregistering when its process exits. If an address is reused at the wrong moment, a stale entry gives the next tenant the allowlist of the previous folder. With one proxy per turn, no registry exists, so no entry can go stale.</p>
 
-    <h2>The tap rule set confines the guest, and the proxy filters hosts</h2>
-    <p>runed brings up the tap of the turn and its rule set, and starts the proxy on the host side of the tap. It waits for the <code>/health</code> of the proxy, and only then starts the guest. Everything that the guest sends reaches the tap first:</p>
+    <h2>The sandbox has no network, and the relay filters hosts</h2>
+    <p>runed creates the sandbox with <code>--network none</code> and starts the relay of the turn before the agent exists. The relay is an unprivileged process that ends with the turn. Everything that the sandbox sends leaves through the attach stream to the relay:</p>
     <pre id="twin-egress"><code>┌──────────────────────────────┐
-│ KVM guest                    │  a raw socket to any address,
-│ no resolver, one tap,        ├──────────────────────► dropped by the tap
-│ HTTPS_PROXY = its own proxy  │  DNS on UDP/53, IPv6
+│ gVisor sandbox               │  a raw socket to any address,
+│ no interface, no resolver,   ├──────────────────────► no route:
+│ HTTPS_PROXY = loopback proxy │  DNS on UDP/53, IPv6
 └──────────────┬───────────────┘
-               │ TCP to the proxy port: the one accepted path
+               │ loopback TCP to turn-init, then the attach stream:
+               │ the one path out
                ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ tap rule set on the host side, iptables                     │
-│ ACCEPT guest ip ► host ip on the proxy port, and the reply  │
-│ DROP every other packet on the tap: INPUT, OUTPUT, FORWARD  │
-│ disable_ipv6 on the tap before the link comes up            │
-└──────────────┬──────────────────────────────────────────────┘
-               ▼
-┌─────────────────────────────────────────────────────────────┐
-│ egress proxy: one process per turn, healthy before boot     ├──► 403 to
-│ --client: the guest's address only                          │    any other
-│ --allow: network_rules of the folder and its ancestors,     │    peer, or a
-│ resolved by routd at dispatch, plus the gateway host        │    host off
-│ --allow-all: egress grant, /root turn or a `*` row, with    │    the list
-│ --deny-private: no private address unless named in --allow  │
+│ relay: one unprivileged process per turn, no TCP listener   ├──► 403 to
+│ allow: network_rules of the folder and its ancestors,       │    any host
+│ resolved by routd at dispatch, plus the gateway host        │    off the
+│ allow-all: egress grant, /root turn or a `*` row; private   │    list
+│ addresses stay refused unless the list names them           │
 │ CONNECT spliced, never decrypted; dials the checked address │
 └──────────────┬──────────────────────────────────────────────┘
                ▼
           allowed host</code></pre>
 
-    <h3>The tap rule set does the confinement</h3>
-    <p>The guest has exactly one network interface, its tap. The static rule set of that tap accepts only the proxy port of the guest and drops every other packet in both directions, UDP/53 included. The proxy runs on the host side of that tap, inside the container of runed, so it reaches the network that runed is on. A process in the guest can ignore <code>HTTPS_PROXY</code> and open a raw socket to an IP address. It reaches nothing, because the tap drops the packet below the kernel of the agent. No shared network namespace exists to escape into, because nothing else is on that tap.</p>
+    <h3>The missing interface does the confinement</h3>
+    <p>The sandbox has no network interface, no resolver and no route. <code>HTTPS_PROXY</code> points to a loopback proxy in <code>turn-init</code>, which forwards over Docker's attach stream to the relay. A process in the sandbox can ignore <code>HTTPS_PROXY</code> and open a raw socket to an IP address. It reaches nothing, because the sandbox has no interface to send the packet on. The relay opens no TCP listener, so no address exists for another sandbox to reach.</p>
 
-    <h3>The proxy is healthy before the guest starts</h3>
-    <p>The proxy answers <code>GET /health</code> with 200 only after its listener is bound and its allowlist is loaded. runed polls that endpoint for up to 15 seconds and starts the guest only on a 200. A TCP connect would not be enough, because it succeeds as soon as the port is bound. If the proxy does not start or never reports healthy, <strong>the turn fails</strong>. If the <code>egress</code> binary is missing, runed refuses to start at all, so no turn ever runs without the filter.</p>
+    <h3>A relay that does not start fails the turn</h3>
+    <p>A relay that fails to start, or never reports ready, fails the turn. No turn runs without the filter.</p>
 
-    <h3>The proxy serves exactly one address</h3>
-    <p><code>--client</code> is the tap address of the guest, and every other peer gets a 403, including a concurrent turn in the same folder. Concurrent turns in one folder do not all hold the same list: an elevated <code>/root</code> turn has no limit. Without the pin, a plain turn could send its CONNECT to the proxy of a neighbour and use rules that it was never granted. The pin is a bind scope, not a lookup: nothing is registered, and the proxy refuses a second client.</p>
+    <h3>The relay serves exactly one turn</h3>
+    <p>The relay serves one turn, over the attach stream of that turn, so a concurrent turn in the same folder cannot borrow its rules. Concurrent turns in one folder do not all hold the same list: an elevated <code>/root</code> turn has no limit. The binding is by construction, not a lookup: nothing is registered, and a sandbox cannot name the relay of another turn.</p>
 
     <dl>
       <dt>Inputs</dt>
       <dd>The resolved allowlist of the folder. <code>groups.ResolveAllowlist</code> reads the <code>network_rules</code> of the folder and its ancestors and removes duplicates.</dd>
       <dt>Outputs</dt>
-      <dd>One proxy process per turn, a <code>403</code> for every host not on the list, and a <code>502</code> for an allowed host that does not resolve or does not answer.</dd>
+      <dd>One filter per turn, a <code>403</code> for every host not on the list, and a <code>502</code> for an allowed host that does not resolve or does not answer.</dd>
     </dl>
 
     <h3>The proxy matches host names only</h3>
@@ -120,10 +113,10 @@
       <li>No access to request or response bodies, no content filter and no secret injection.</li>
       <li>No registry, no admin API and no client library.</li>
       <li>No transparent interception and no SNI reading: forward mode reads the destination from the request line, so neither is necessary.</li>
-      <li>No DNS lookup of its own, and none is necessary. The proxy never sees a plain DNS query, because the guest has no resolver, and a name means something only inside a CONNECT line. See the &ldquo;No DNS filter&rdquo; section of <a href="../security/">security</a>.</li>
+      <li>No DNS lookup of its own, and none is necessary. The proxy never sees a plain DNS query, because the sandbox has no resolver, and a name means something only inside a CONNECT line. See the &ldquo;No DNS filter&rdquo; section of <a href="../security/">security</a>.</li>
       <li>No supervision: the lifetime of the turn is the lifetime of the proxy, and runed owns both.</li>
     </ul>
-    <p>The proxy does not intercept TLS, by design. Header injection into an opaque client would be the only use for interception. A CA inside every guest costs more than that use is worth. A proxy that never terminates TLS has nothing to leak if an attacker controls it, and that keeps it small enough to audit.</p>
+    <p>The proxy does not intercept TLS, by design. Header injection into an opaque client would be the only use for interception. A CA inside every sandbox costs more than that use is worth. A proxy that never terminates TLS has nothing to leak if an attacker controls it, and that keeps it small enough to audit.</p>
 
     <h2>egress runs alone as one binary</h2>
     <p><code>egress</code> runs alone. It is a plain Go binary with no dependency on any other part of arizuko.</p>
@@ -148,31 +141,29 @@ make -C egress build        # produces ./egress/egress
       <tr><td><code>--allow-loopback</code></td><td><code>EGRESS_ALLOW_LOOPBACK</code></td><td>off</td><td>allow destinations on this host, for local development</td></tr>
     </table>
 
-    <p>For each turn, runed passes <code>--listen</code>, <code>--client</code>, <code>--allow</code> and, with the grant, <code>--allow-all</code>. The allowlist is fixed for the life of the process. To change the rules, start a new proxy, which is what happens on every turn.</p>
+    <p>For each turn, runed gives the relay the allowlist and, with the grant, allow-all. The allowlist is fixed for the life of the process. To change the rules, start a new proxy, which is what happens on every turn.</p>
 
-    <p><code>GET /health</code> returns 200 <code>{"status":"ok"}</code> after the listener is bound and the allowlist is loaded, and 503 <code>{"status":"starting"}</code> before. The proxy answers it before the <code>--client</code> check, because the program that starts the sandbox is not the client. Proxy requests arrive in absolute form, <code>GET http://host/path</code>, so an origin-form <code>GET /health</code> is clearly a probe of this process and not traffic to forward.</p>
+    <p><code>GET /health</code> returns 200 <code>{"status":"ok"}</code> after the listener is bound and the allowlist is loaded, and 503 <code>{"status":"starting"}</code> before. The proxy answers it before the <code>--client</code> check, because the program that starts the proxy is not the client. Proxy requests arrive in absolute form, <code>GET http://host/path</code>, so an origin-form <code>GET /health</code> is clearly a probe of this process and not traffic to forward.</p>
 
     <h3>You can run the same proxy on your own machine</h3>
-    <p>Start the binary alone to try the same setup on your own machine. Production does the same: runed starts one <code>egress</code> process per turn and stops it with the turn.</p>
+    <p>Start the binary alone to try the same setup on your own machine. Production applies the same rules: runed runs the filter in the relay of each turn and ends it with the turn.</p>
 
     <pre><code>egress --listen 127.0.0.1:3128 --client 127.0.0.1 --allow github.com,api.anthropic.com
 HTTPS_PROXY=http://127.0.0.1:3128 curl https://github.com</code></pre>
 
-    <p>Production puts the same proxy on the host side of the tap of the guest. So the only route out of the guest is through the proxy. The tap enforces this below the kernel that the agent runs on. No setting turns it off.</p>
+    <p>In production the only route out of the sandbox is through the relay, because the sandbox has no network interface. No setting turns it off.</p>
 
     <h2>The allowlist is the only setting</h2>
-    <p>egress isolation has no switch: every turn gets a proxy, and runed refuses to start if the <code>egress</code> binary is missing. The allowlist of each folder is what you configure:</p>
+    <p>egress isolation has no switch: every turn gets a relay with its filter. The allowlist of each folder is what you configure:</p>
     <pre><code>arizuko network -i &lt;instance&gt; allow &lt;folder&gt; api.github.com</code></pre>
-
-    <p>The tap subnet and the proxy port are settings of runed, not of the <code>egress</code> binary. See <a href="https://github.com/kronael/arizuko/blob/main/runed/README.md">[runed/README.md]</a>.</p>
 
     <h2>Five sources cover the details</h2>
     <ul>
       <li><a href="../security/">security</a>: where egress sits among the other controls on an agent run.</li>
-      <li><a href="runed.html">components/runed</a>: the daemon that starts the proxy and then the agent, in that order.</li>
+      <li><a href="runed.html">components/runed</a>: the daemon that starts the relay and then the agent, in that order.</li>
       <li><a href="../reference/cli.html">reference/cli</a>: <code>arizuko network allow</code>, <code>deny</code>, <code>list</code> and <code>resolve</code>, which write the rules that the proxy starts with.</li>
       <li><a href="https://github.com/kronael/arizuko/blob/main/egress/README.md">[egress/README.md]</a>: the directory and its contents.</li>
-      <li><a href="https://github.com/kronael/arizuko/blob/main/SECURITY.md#network-egress-isolation">[SECURITY.md &sect; Network egress isolation]</a>: the rule set, the IPv6 seal and the allowlist rules in one place.</li>
+      <li><a href="https://github.com/kronael/arizuko/blob/main/SECURITY.md#network-egress-isolation">[SECURITY.md &sect; Network egress isolation]</a>: the allowlist rules and the missing interface in one place.</li>
     </ul>
 
       <nav class="docs-pager" aria-label="Pager">

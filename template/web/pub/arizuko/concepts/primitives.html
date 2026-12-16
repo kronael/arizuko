@@ -70,13 +70,13 @@
       <p>The figure follows one Slack mention from its arrival to the reply in
         the thread:</p>
       <pre id="twin-six-steps"><code>Slack @mention in #eng
-  &rarr; Event          one inbox row (routd.messages)
-  &rarr; Routing        &rarr; corp/eng/oncall
-  &rarr; Agent          folder loaded: persona, skills, memory
-  &rarr; Authorization  may it read / send / delegate here?
-  &rarr; Turn           one ephemeral KVM guest run, then it exits
-  &rarr; State          rows written, files edited
-  &rarr; reply in the Slack thread</code></pre>
+  → Event          one inbox row (routd.messages)
+  → Routing        → corp/eng/oncall
+  → Agent          folder loaded: persona, skills, memory
+  → Authorization  may it read / send / delegate here?
+  → Turn           one ephemeral gVisor sandbox run, then it exits
+  → State          rows written, files edited
+  → reply in the Slack thread</code></pre>
       <p>Every event takes the same six steps.</p>
 
       <h2>Each primitive does one job</h2>
@@ -106,8 +106,8 @@
           folder path. See <a href="grants.html">grants</a> and
           <a href="scopes.html">scopes</a>.</dd>
         <dt>Turn</dt>
-        <dd>The bounded reaction. One ephemeral KVM guest runs the agent loop
-          for one turn and then powers off. Every side effect is one tool call
+        <dd>The bounded reaction. One ephemeral gVisor sandbox runs the agent loop
+          for one turn and then exits. Every side effect is one tool call
           through the auth gate. A call that changes state writes one audit
           row, and a denied or failed call writes one too. A successful read
           writes none. See <a href="audit.html">audit trail</a>. Tasks,
@@ -117,7 +117,7 @@
         <dd>What persists. State has two stores by design. The shared database
           holds events, routes, grants, the ACL and sessions. The folder on
           disk holds the persona, skills, memory and diary. The folder is not a
-          cache: the guest&rsquo;s own filesystem keeps nothing, and each turn
+          cache: the sandbox&rsquo;s own filesystem keeps nothing, and each turn
           gets the folder mounted again. A tar of the stopped data directory is a
           full backup, because the store data lives under <code>store/</code>
           there. See <a href="secrets.html">secrets</a>.</dd>
@@ -185,7 +185,7 @@
       <div class="callout"><strong>The primitives touch at named seams.</strong>
         They are not independent. Routing reads the shape of the event, and engagement
         overrides routing. Authorization is several gates, not one switch. A
-        turn needs its grants and egress resolved before the guest starts. The
+        turn needs its grants and egress resolved before the sandbox starts. The
         claim is one job each, a fixed pipeline and no special cases.</div>
       <nav class="docs-pager" aria-label="Pager">
         <a rel="prev" href="./">&larr; Concepts</a>

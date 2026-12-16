@@ -78,7 +78,7 @@
       webd  ── POST /v1/messages ──►  routd     (service:webd ES256 bearer)
         ▲                              │
         │                              ▼
-        └── POST /send ──────────  the agent's guest
+        └── POST /send ──────────  the agent's sandbox
             (routd calls webd back; webd fans to SSE subscribers)</code></pre>
     </div>
 

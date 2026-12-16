@@ -51,10 +51,10 @@
 
       <p class="lede">The setup deploys Rhias on Telegram, with WhatsApp as an optional input: the instance, the group from <code>packages/reality/</code>, the first <code>workspace/threads/</code> and the monthly sweep.</p>
 
-      <h2>Rhias needs KVM, a bot and a model key</h2>
+      <h2>Rhias needs gVisor, a bot and a model key</h2>
       <ul>
         <li>A host with Docker.</li>
-        <li>The build part of the <a href="../../howto/index.html#install">install</a>: the binary, the images and the guest kernel, with <code>DATA_DIR</code> set to the data directory of this instance. A turn is one KVM guest, so the host needs <code>/dev/kvm</code>.</li>
+        <li>The build part of the <a href="../../howto/index.html#install">install</a>: the binary and the images. A turn is one gVisor sandbox, so the host needs the <code>runsc</code> runtime.</li>
         <li>A Telegram bot token from <a href="https://t.me/BotFather">@BotFather</a>. Optionally a WhatsApp account for the asymmetric pattern.</li>
         <li>Anthropic API access. The <code>oracle</code> skill also needs <code>CODEX_API_KEY</code> or <code>OPENAI_API_KEY</code>, in the host <code>.env</code> or for each user at <code>/dash/me/env</code>. The store refuses model keys at folder scope.</li>
       </ul>

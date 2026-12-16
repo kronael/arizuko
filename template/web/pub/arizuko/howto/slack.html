@@ -52,7 +52,7 @@
         <li>Slack posts an event to <code>https://&lt;your-host&gt;/slack/events</code>.</li>
         <li><code>proxyd</code> forwards the raw body and the Slack signature headers unchanged to <code>slakd:8080</code>.</li>
         <li><code>slakd</code> checks the HMAC, converts the event to an inbound message and posts it to <code>routd</code>.</li>
-        <li><code>routd</code> routes the message to a group and starts the turn. <code>runed</code> starts the guest of the agent.</li>
+        <li><code>routd</code> routes the message to a group and starts the turn. <code>runed</code> starts the sandbox of the agent.</li>
         <li>The agent calls <code>reply</code> or <code>send</code>, and <code>slakd</code> posts the text through the Web API of Slack.</li>
       </ol>
 

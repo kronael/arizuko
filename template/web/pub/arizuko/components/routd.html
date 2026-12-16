@@ -72,7 +72,7 @@
     <p>routd is the grant authority. It owns the <code>acl</code> and <code>acl_membership</code> tables. It runs the gate for each action, <code>auth.Authorize</code>, on every request scoped to a folder, over MCP and REST alike. The question is not &ldquo;who are you&rdquo;, which authd answers. The question is &ldquo;can you do <em>this</em> to <em>these</em> parameters&rdquo;. A handler that resolves a <code>jid</code> or <code>folder</code> binds it to the folder of the caller here, so a request can never reach across folders.</p>
 
     <h3>The MCP host serves the agent tools</h3>
-    <p>The agent talks to arizuko over an MCP socket, and routd hosts that socket in its own process with <code>ServeTurnMCP</code>. routd derives the grant rules of the folder and connects the socket to its store and to the channel deliverer. It serves the conversation tools of the agent, such as <code>reply</code>, <code>send</code> and <code>like</code>. runed only bridges the socket into the guest over vsock and runs no MCP server of its own.</p>
+    <p>The agent talks to arizuko over an MCP socket, and routd hosts that socket in its own process with <code>ServeTurnMCP</code>. routd derives the grant rules of the folder and connects the socket to its store and to the channel deliverer. It serves the conversation tools of the agent, such as <code>reply</code>, <code>send</code> and <code>like</code>. runed only relays the socket into the sandbox over Docker's attach stream and runs no MCP server of its own.</p>
 
     <p>Routing, authorization and the MCP host share one daemon because all three need the same data: the message log and the folder of each turn. In three daemons, three copies of that state would drift apart.</p>
 
@@ -85,9 +85,9 @@
         │     authz gate       (auth.Authorize on acl / acl_membership)
         │     append message   (sole appender ──► the message store)
         │
-        ├── POST /v1/runs ──►  runed   (boots the guest)
+        ├── POST /v1/runs ──►  runed   (starts the sandbox)
         │                       │
-        │     agent MCP socket  │ in-process; runed bridges it over vsock
+        │     agent MCP socket  │ in-process; runed relays it over the attach stream
         │   ◄── reply/send/like ┘
         ▼
       channel deliverer (chanreg)  ──► back out to the adapter</code></pre>
@@ -121,8 +121,8 @@ export WEB_HOST=localhost:8080
 
     <p>Without <code>AUTHD_URL</code>, routd builds no token verifier and its API is open. Use that only for local development, never in production. <code>GET /health</code> returns 200 when the process is up. Turns that stay unclaimed in the loop, or a runed that is unreachable at dispatch, show a problem.</p>
 
-    <h2>routd does not start guests, sign tokens or serve HTML</h2>
-    <p>runed starts guests, authd signs tokens, and webd serves HTML and SSE. routd routes, authorizes, appends and delivers. It is the conversation plane and nothing more.</p>
+    <h2>routd does not start sandboxes, sign tokens or serve HTML</h2>
+    <p>runed starts sandboxes, authd signs tokens, and webd serves HTML and SSE. routd routes, authorizes, appends and delivers. It is the conversation plane and nothing more.</p>
 
     <h2>Six pages cover the details</h2>
     <ul>

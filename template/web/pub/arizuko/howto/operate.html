@@ -65,43 +65,43 @@
 │   routd   │
 └─────┬─────┘
       ▼
-┌───────────┐  preconditions met, run slot free  journal: "cannot run turns"
+┌───────────┐  preconditions met, run slot free  journal: runed start error
 │   runed   │
 └─────┬─────┘
       ▼
-┌───────────┐  boots, calls back, submit_turn   journal: "turn did not start"
-│ KVM guest │
+┌───────────┐  starts, calls back, submit_turn  turn log in groups/<folder>/logs/
+│  sandbox  │
 └─────┬─────┘
       ▼
 routd ──► adapter ──► platform reply</code></pre>
     <p><code>arizuko send</code> writes a message into the queue of a folder as the operator and prints the reply. It does not use the platform:</p>
     <pre><code>./arizuko send -i &lt;name&gt; &lt;folder&gt; "ping" --wait</code></pre>
-    <p>When this command gets a reply and the platform chat does not, the fault is in the adapter. When this command gets no reply, the fault is in routd, runed or the guest.</p>
+    <p>When this command gets a reply and the platform chat does not, the fault is in the adapter. When this command gets no reply, the fault is in routd, runed or the sandbox.</p>
 
     <h2 id="incidents">Each incident has one log line, one cause and one fix</h2>
 
     <h3 id="runed-preconditions">runed refuses to start</h3>
     <dl>
       <dt>Read</dt>
-      <dd><code>sudo journalctl -u arizuko_&lt;name&gt; | grep -A20 'cannot run turns'</code></dd>
+      <dd><code>sudo journalctl -u arizuko_&lt;name&gt; | grep -i -B2 -A5 gvisor</code></dd>
       <dt>Cause</dt>
-      <dd>runed checks every input before it starts a turn. It prints all missing inputs in one message: <code>this host cannot run turns; N precondition(s) missing</code>. The inputs are root, the device nodes <code>/dev/kvm</code>, <code>/dev/vhost-vsock</code> and <code>/dev/net/tun</code>, the <code>qemu</code>, <code>egress</code>, <code>iptables</code> and <code>ip</code> binaries, <code>RUNED_KERNEL_DIR</code>, <code>RUNED_ROOTFS_DIR</code>, the guest memory budget and the tap subnet.</dd>
+      <dd>runed checks the host before it opens HTTP and refuses to start on a host or state that it cannot verify. The inputs are a rootful Docker with cgroup v2 memory, swap, CPU and pids limits, the <code>runsc</code> runtime registered with the qualified arguments, the pinned stock <code>runsc</code> release and its sidecars, the loaded <code>arizuko-ant:latest</code> image, the shared <code>gvisor-slots</code> mount, host ID 59999 and the sandbox memory budget. <code>RUNED_SUBSTRATE</code> must be <code>gvisor</code> or unset.</dd>
       <dt>Fix</dt>
-      <dd>Correct every line of the message, then restart. <code>sudo make kernel DATA_DIR=/srv/data/arizuko_&lt;name&gt;</code> and <code>sudo make image DATA_DIR=/srv/data/arizuko_&lt;name&gt;</code> build a missing artifact. Set <code>RUNED_KERNEL_DIR</code> and <code>RUNED_ROOTFS_DIR</code> in <code>.env</code> to the directories that the two commands print.</dd>
+      <dd>Correct the named input, then restart. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md#check-the-host-before-you-install">[INSTALL.md]</a> lists the host checks, and <code>sudo make image</code> loads a missing image.</dd>
       <dt>Source</dt>
-      <dd><code>runed/qemuhost.go:117</code> <code>qemuPreconditions</code>, the message at <code>runed/qemuhost.go:218</code></dd>
+      <dd><code>runed/gvisorhost.go</code> <code>openGVisor</code></dd>
     </dl>
 
-    <h3 id="memory">runed refuses a guest size that the host memory cannot hold</h3>
+    <h3 id="memory">runed refuses a sandbox size that the host memory cannot hold</h3>
     <dl>
       <dt>Read</dt>
-      <dd>The precondition message contains <code>RUNED_GUEST_MEM=&hellip; × MAX_CONCURRENT_AGENTS=&hellip; is &hellip; MiB, over this host's MemTotal</code>.</dd>
+      <dd>The start error contains <code>docker host memory does not fit RUNED_GUEST_MEM for N agents plus runed reserve</code>.</dd>
       <dt>Cause</dt>
-      <dd>Each concurrent turn is a guest with its own memory. The host must hold the guest size multiplied by the cap. runed refuses this pair at start, before a second turn fails.</dd>
+      <dd>Each concurrent turn is a sandbox with its own memory cap. The Docker host must hold the cap multiplied by <code>MAX_CONCURRENT_AGENTS</code>, plus a reserve for runed and its relays. runed refuses this pair at start, before a second turn fails.</dd>
       <dt>Fix</dt>
       <dd>Decrease <code>RUNED_GUEST_MEM</code>, default <code>1G</code>, or <code>MAX_CONCURRENT_AGENTS</code> in <code>.env</code>. Then restart.</dd>
       <dt>Source</dt>
-      <dd><code>runed/qemuhost.go:318</code> <code>memoryFits</code></dd>
+      <dd><code>runed/gvisorhost.go</code> <code>openGVisor</code></dd>
     </dl>
 
     <h3 id="secrets-key">routd stops at start without SECRETS_KEY</h3>
@@ -126,42 +126,6 @@ routd ──► adapter ──► platform reply</code></pre>
       <dd>Set <code>DYNAMODB_URL</code>, <code>STORE_CA</code> and <code>AWS_REGION</code> in <code>.env</code>. Run <code>arizuko store enroll -i &lt;name&gt;</code> as the instance owner with the server administrator password in <code>EXTENDDB_PASSWORD</code>. Then regenerate and restart. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md#the-per-daemon-store-keys">[INSTALL]</a> gives the enrollment procedure.</dd>
       <dt>Source</dt>
       <dd><code>compose/compose.go</code>, <code>cmd/arizuko/store.go</code></dd>
-    </dl>
-
-    <h3 id="data-dir">The QEMU guest artifacts need <code>DATA_DIR</code></h3>
-    <dl>
-      <dt>Read</dt>
-      <dd><code>kernel: set DATA_DIR=&lt;instance data dir&gt;</code> or <code>rootfs: set DATA_DIR=&lt;instance data dir&gt;</code>, exit status 1.</dd>
-      <dt>Cause</dt>
-      <dd><code>make kernel</code> and <code>make rootfs</code> require <code>DATA_DIR</code>. Without it, <code>make image</code> builds the images and skips the rootfs export. gVisor does not need either guest artifact.</dd>
-      <dt>Fix</dt>
-      <dd>For QEMU, set <code>DATA_DIR</code> to the instance data directory when you run <code>make image</code> and <code>make kernel</code>.</dd>
-      <dt>Source</dt>
-      <dd><code>Makefile</code></dd>
-    </dl>
-
-    <h3 id="vsock">Two instances on one host need two vsock windows</h3>
-    <dl>
-      <dt>Read</dt>
-      <dd>The second instance logs <code>vsock bind port 5555: address already in use</code> at its first turn.</dd>
-      <dt>Cause</dt>
-      <dd>The vsock CIDs and ports belong to the host, not to one instance. Two instances with the default settings both use CID 3 and port 5555 and up. One instance uses <code>MAX_CONCURRENT_AGENTS</code> CIDs and two ports for each CID.</dd>
-      <dt>Fix</dt>
-      <dd>In the <code>.env</code> of the second instance, set <code>RUNED_VSOCK_CID_BASE</code> to the first base plus the cap or more. Set <code>RUNED_VSOCK_PORT_BASE</code> to the first base plus two times the cap or more. Also set a different <code>RUNED_TAP_SUBNET</code>, because runed derives the tap addresses from the subnet and the slot only. No check finds an overlap, so record the windows.</dd>
-      <dt>Source</dt>
-      <dd><code>runed/vmrecord.go:208</code> <code>allocateCID</code>, <code>runed/vmrecord.go:238</code> <code>vsockPorts</code>, <code>runed/vmctl.go:98</code>, <code>runed/vmnet.go:38</code></dd>
-    </dl>
-
-    <h3 id="disk">Old rootfs trees fill the data disk</h3>
-    <dl>
-      <dt>Read</dt>
-      <dd><code>sudo arizuko images -i &lt;name&gt;</code> lists every rootfs and kernel tree of the instance with its size, and marks each tree as in use, mounted or unused. One rootfs tree is about 7 GB.</dd>
-      <dt>Cause</dt>
-      <dd>A release with a changed agent image exports a new <code>images/rootfs-&lt;hash&gt;/</code> tree. <code>make image</code> deletes no tree, because a running turn can use an older tree.</dd>
-      <dt>Fix</dt>
-      <dd><code>sudo arizuko images -i &lt;name&gt; --prune</code> removes every unused tree. It keeps the trees that <code>RUNED_ROOTFS_DIR</code> and <code>RUNED_KERNEL_DIR</code> name, and it removes nothing while a tree has a mount. Instances on the same agent build can use one <code>DATA_DIR</code> for the artifacts, so the export occurs once. <code>docker builder prune -f</code> removes the build cache.</dd>
-      <dt>Source</dt>
-      <dd><code>cmd/arizuko/images.go</code> <code>runImages</code>, <code>compose/compose.go:1237</code> <code>hostViewPaths</code></dd>
     </dl>
 
     <h3 id="whatsapp">whapd stays up without a WhatsApp session</h3>

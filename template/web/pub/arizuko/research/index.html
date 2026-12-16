@@ -45,9 +45,9 @@
         <h2>A folder is a tenant and routd checks every call</h2>
         <dl>
           <dt>Tenancy</dt>
-          <dd>A folder is a tenant. Its path is a routing target and the home the guest sees. Authority comes from rows in the <code>acl</code> table, and <code>routd</code> checks them on every tool call. See <a href="../concepts/grants.html">grants</a>.</dd>
+          <dd>A folder is a tenant. Its path is a routing target and the home the sandbox sees. Authority comes from rows in the <code>acl</code> table, and <code>routd</code> checks them on every tool call. See <a href="../concepts/grants.html">grants</a>.</dd>
           <dt>Turn</dt>
-          <dd><code>routd</code> matches a route and posts <code>/v1/runs</code> to <code>runed</code>. <code>runed</code> boots one QEMU guest for the turn and powers it off after the reply. See <a href="../concepts/turn.html">a turn, end to end</a>.</dd>
+          <dd><code>routd</code> matches a route and posts <code>/v1/runs</code> to <code>runed</code>. <code>runed</code> starts one gVisor sandbox for the turn and removes it after the reply. See <a href="../concepts/turn.html">a turn, end to end</a>.</dd>
           <dt>Group, topic, session</dt>
           <dd>A group is a persistent folder. A topic is a thread inside it with its own session. A session is one Claude Code, Codex or pi context. See <a href="../concepts/topics.html">topics</a>.</dd>
           <dt>Routing</dt>
@@ -78,13 +78,13 @@
             <th>Threat stopped</th>
           </tr>
           <tr>
-            <td>Guest</td>
-            <td>One KVM guest per turn, powered off after; the agent's kernel is not the host's</td>
+            <td>Sandbox</td>
+            <td>One gVisor sandbox per turn, removed after; a user-space kernel handles the agent's system calls</td>
             <td>Process escape, host filesystem access</td>
           </tr>
           <tr>
             <td>Network</td>
-            <td>One tap per guest, a static rule set that accepts only the proxy's port, and a proxy started for that turn</td>
+            <td>No network interface in the sandbox, and one relay with the folder allowlist started for that turn</td>
             <td>Data sent to a host outside the allowlist</td>
           </tr>
           <tr>
@@ -95,27 +95,27 @@
           <tr>
             <td>Secrets</td>
             <td>AES-256-GCM at rest; <code>routd</code> resolves each capability credential on the host per tool call</td>
-            <td>Secret theft from disk or from the guest</td>
+            <td>Secret theft from disk or from the sandbox</td>
           </tr>
         </table>
         <p>
-          The guest receives model credentials, the five keys of <code>secrets.EnvProfileKeys</code> <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/store/secrets/secrets.go#L248-L256" title="store/secrets/secrets.go lines 248 to 256">[store/secrets/secrets.go]</a>, and any key that a <code>shell:env:&lt;KEY&gt;</code> grant names <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/runed/render.go#L68-L75" title="runed/render.go lines 68 to 75">[runed/render.go]</a>. See <a href="../concepts/secrets.html">secrets</a>.
-          The host bridge of a turn dials the socket of that turn's folder only. See <a href="../concepts/ant.html">ant</a>.
+          The sandbox receives model credentials, the five keys of <code>secrets.EnvProfileKeys</code> <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/store/secrets/secrets.go#L248-L256" title="store/secrets/secrets.go lines 248 to 256">[store/secrets/secrets.go]</a>, and any key that a <code>shell:env:&lt;KEY&gt;</code> grant names <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/runed/render.go#L68-L75" title="runed/render.go lines 68 to 75">[runed/render.go]</a>. See <a href="../concepts/secrets.html">secrets</a>.
+          The relay of a turn dials the socket of that turn's folder only. See <a href="../concepts/ant.html">ant</a>.
         </p>
 
-        <h3>The proxy is the only way out of the guest</h3>
+        <h3>The proxy is the only way out of the sandbox</h3>
         <p>
-          The per-folder allowlist is enforced by a proxy that <code>runed</code> starts for each turn:
+          The per-folder allowlist is enforced by a relay that <code>runed</code> starts for each turn:
         </p>
         <dl>
           <dt>No other route</dt>
-          <dd>The only interface of the guest is its <code>/30</code> tap. The rule set of that tap accepts only the proxy's port and drops the rest, so a raw socket to an IP address goes nowhere. <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/runed/vmnet.go#L83-L96" title="runed/vmnet.go lines 83 to 96">[runed/vmnet.go]</a></dd>
+          <dd>The sandbox has no network interface, so a raw socket to an IP address goes nowhere. The only path out is the attach stream to the relay of that turn.</dd>
           <dt>Host matching</dt>
           <dd>The match is exact or by subdomain, ignores case, and reads the host from the request line. <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/egress/match/match.go#L39-L56" title="egress/match/match.go lines 39 to 56">[egress/match/match.go]</a></dd>
           <dt>CONNECT tunnels</dt>
           <dd>The proxy passes HTTPS through. It has no CA, no key and no view of request bodies. <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/egress/proxy.go#L1-L5" title="egress/proxy.go lines 1 to 5">[egress/proxy.go]</a></dd>
-          <dt>One client</dt>
-          <dd><code>--client</code> pins the proxy to the address of that one guest, and the proxy refuses every other peer. <a href="https://github.com/kronael/arizuko/blob/c419018a5efa4d9320fcd878c1a19560ab932aa4/runed/vmnet.go#L232-L235" title="runed/vmnet.go lines 232 to 235">[runed/vmnet.go, client]</a></dd>
+          <dt>One turn</dt>
+          <dd>The relay serves one turn over the attach stream of that turn, and a sandbox cannot name the relay of another turn.</dd>
         </dl>
         <p>
           An allowlist example: <code>["api.anthropic.com", "github.com", "pypi.org"]</code>.
@@ -128,7 +128,7 @@
         <h2>Agents send work to a granted folder</h2>
         <dl>
           <dt><code>send(chatJid, text)</code></dt>
-          <dd>Posts a message to a parent, child or peer folder after checking <code>mcp:send</code> on the target. The post records the calling folder as its return address. See <a href="../concepts/turn.html#children">a child folder runs in its own guest</a>.</dd>
+          <dd>Posts a message to a parent, child or peer folder after checking <code>mcp:send</code> on the target. The post records the calling folder as its return address. See <a href="../concepts/turn.html#children">a child folder runs in its own sandbox</a>.</dd>
           <dt><code>observe_group(source)</code></dt>
           <dd>Reads the messages of another folder without taking over its routing.</dd>
         </dl>

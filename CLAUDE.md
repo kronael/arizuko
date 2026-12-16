@@ -54,16 +54,16 @@ them on each request.
   `GuardedBatch`, and every storage protocol is written OVER them rather than
   added TO them. `runed.Runtime` is the same shape for the execution substrate:
   `Run` + `Kill`, one production type, one instance one substrate
-  (`specs/8/41-qemu-substrate.md` §"The seam"). **Adding a method to either, or
+  (`runed/README.md` § "The port carries one rendered turn"). **Adding a method to either, or
   widening the value they carry, needs an explicit plan the user approves
   first** — a port grows one convenience at a time and then no second
   implementation can be written against it, which is the whole reason it
   exists. The rule is the port, not the file.
 
   The value the port carries is named for the turn, never for a substrate:
-  `specs/8/41-qemu-substrate.md` §"The seam" fixes that vocabulary and says
-  which fact each field holds. A substrate's own state — a container name, a
-  CID, a tap — hangs off the handle and is never a field, so `Kill(handle)`
+  `runed/README.md` § "The port carries one rendered turn" fixes that vocabulary
+  and says which fact each field holds. A substrate's own state — a container
+  name, a staging slot, a record — hangs off the handle and is never a field, so `Kill(handle)`
   finds all of it. A new per-turn fact changes the renderer, never the port.
 
 - **No caches**: a daemon NEVER keeps a cache, an in-memory index or a copy of
@@ -327,7 +327,7 @@ The existing outbound queue delivers them without an agent turn.
 ## Tagging a new version
 
 1. Move CHANGELOG.md [Unreleased] to `[vX.Y.Z] — YYYY-MM-DD`
-2. `git tag vX.Y.Z`, tag the Docker image `arizuko:vX.Y.Z`; `rootfs-<id>` records the agent build
+2. `git tag vX.Y.Z`, tag the Docker image `arizuko:vX.Y.Z`
 3. Run the post-deploy gates 1-4; gate 5 runs only on a throwaway instance.
 4. **Release the docs too**: bump `ARIZUKO_VERSION` in
    `template/web/pub/arizuko/assets/hub.js` (the only copy), update any page

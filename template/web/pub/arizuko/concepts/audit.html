@@ -60,7 +60,7 @@
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">concepts</a> &rsaquo; audit trail</p>
 <h1>audit trail</h1>
 
-    <p class="lede">The audit trail is the table that records who changed what. It answers questions such as these: who revoked a grant last Tuesday, why did a guest stop during a turn, and who changed a secret?</p>
+    <p class="lede">The audit trail is the table that records who changed what. It answers questions such as these: who revoked a grant last Tuesday, why did a sandbox stop during a turn, and who changed a secret?</p>
 
     <h2>One event can land in three places</h2>
     <p>The row is the record. The log line and the span are telemetry, and <a href="https://github.com/kronael/arizuko/blob/main/obs/README.md">[obs/README.md]</a> describes them.</p>
@@ -107,7 +107,7 @@
 
     <p>So the table answers &ldquo;every ACL write last quarter&rdquo;, and the log answers &ldquo;what happens now&rdquo;. When the two disagree, the table is correct.</p>
 
-    <h2>Tool use inside the guest goes to the log, not the table</h2>
+    <h2>Tool use inside the sandbox goes to the log, not the table</h2>
     <p>Harness hooks capture the tool use of the agent while it works, such as every <code>Bash</code>, <code>Edit</code> and <code>Read</code> call. The hooks print one JSON line per call. <code>runed</code> moves these lines into the log stream. None of them reaches the database.</p>
 
     <p>The calls that change platform state go through MCP, and the registry audits them. One kind of agent action gets a row, because it leaves no other trace. This is a <code>like</code>, <code>dislike</code>, <code>edit</code>, <code>delete</code>, <code>pin</code> or <code>unpin</code> on a message already on the platform. None of these appends a <code>messages</code> row, so the <code>audit_log</code> row is the only record. It has the category <code>agent</code>, the action <code>message.&lt;verb&gt;</code>, and the chat and target message as the resource, in <code>routd/social_audit.go</code>. An edit row names the message, never the new text. <code>routd</code> writes the row after the platform call, on success or error. A failed audit write goes to the log and is not returned, because the platform message already changed and a retry would change it twice.</p>

@@ -63,11 +63,11 @@ A daemon reads them from its env and never derives them from a path inside
 its container.
 
 Adapters reach the router at `ROUTER_URL=http://routd:8080`. `runed` is the
-one built-in service that docker gives `/dev/kvm`, `/dev/vhost-vsock`,
-`/dev/net/tun` and the `NET_ADMIN` and `SYS_ADMIN` capabilities, because it
-boots the turn's KVM guest and its tap. `authd` serves JWKS, so every other
+one built-in service that docker gives the Docker socket, the `runsc` binaries
+and the `SYS_ADMIN` capability, because it starts the turn's gVisor sandbox and
+stages its mounts. `authd` serves JWKS, so every other
 daemon verifies a token offline. The compose file holds no egress service:
-`runed` starts one `egress` process per turn, `SECURITY.md` § Network egress
+`runed` enforces each turn's egress allowlist in its relay, `SECURITY.md` § Network egress
 isolation.
 
 All Go daemons listen on `:8080` inside the container. The third-party

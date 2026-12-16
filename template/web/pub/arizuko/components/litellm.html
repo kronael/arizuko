@@ -50,21 +50,21 @@
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">components</a> &rsaquo; litellm</p>
       <h1>litellm</h1>
 
-      <p class="lede">litellm is a model gateway that holds the model credential, so the guest of the agent never sees it, and it keeps the spend ledger.</p>
+      <p class="lede">litellm is a model gateway that holds the model credential, so the sandbox of the agent never sees it, and it keeps the spend ledger.</p>
 
-    <h2>litellm holds the model credential so the guest does not</h2>
-    <p>litellm is the model gateway: a third-party LLM proxy, <a href="https://github.com/BerriAI/litellm">BerriAI/litellm</a> with the image <code>ghcr.io/berriai/litellm</code>, that arizuko ships as a package. It holds the model credential of the instance and forwards every agent request to Anthropic with it. The guest of the agent never sees that credential. It gets <code>MODEL_GATEWAY_KEY</code>, a virtual key that only the gateway accepts.</p>
+    <h2>litellm holds the model credential so the sandbox does not</h2>
+    <p>litellm is the model gateway: a third-party LLM proxy, <a href="https://github.com/BerriAI/litellm">BerriAI/litellm</a> with the image <code>ghcr.io/berriai/litellm</code>, that arizuko ships as a package. It holds the model credential of the instance and forwards every agent request to Anthropic with it. The sandbox of the agent never sees that credential. It gets <code>MODEL_GATEWAY_KEY</code>, a virtual key that only the gateway accepts.</p>
 
     <p>Run <code>arizuko package add -i &lt;instance&gt; litellm</code>. Restart the instance to start the gateway. The package contains a compose fragment, <code>template/services/litellm/litellm.yml</code>, and an <code>arizuko.yml</code> manifest. The fragment contains the litellm configuration. No route reaches it from outside the docker network.</p>
 
-    <h2>Without a gateway, the model credential enters the guest</h2>
-    <p>Without the gateway, the model credential is the one secret that enters the guest by design. <code>ANTHROPIC_API_KEY</code> or <code>CLAUDE_CODE_OAUTH_TOKEN</code> is in the environment of the turn, because the Claude Code process itself uses it. See <a href="../concepts/secrets.html">concepts/secrets</a>. Anything that runs in that guest can read it, and the only revocation is a rotation of the credential for everyone who shares it.</p>
+    <h2>Without a gateway, the model credential enters the sandbox</h2>
+    <p>Without the gateway, the model credential is the one secret that enters the sandbox by design. <code>ANTHROPIC_API_KEY</code> or <code>CLAUDE_CODE_OAUTH_TOKEN</code> is in the environment of the turn, because the Claude Code process itself uses it. See <a href="../concepts/secrets.html">concepts/secrets</a>. Anything that runs in that sandbox can read it, and the only revocation is a rotation of the credential for everyone who shares it.</p>
 
-    <p>The client is configured to use the gateway, and nothing intercepts its traffic. The client gets the target of its traffic in <code>ANTHROPIC_BASE_URL</code> and its bearer in <code>ANTHROPIC_AUTH_TOKEN</code>. Nothing is decrypted or spliced, and no CA goes into the guest. For this reason the gateway works, and a proxy that terminates TLS is not used.</p>
+    <p>The client is configured to use the gateway, and nothing intercepts its traffic. The client gets the target of its traffic in <code>ANTHROPIC_BASE_URL</code> and its bearer in <code>ANTHROPIC_AUTH_TOKEN</code>. Nothing is decrypted or spliced, and no CA goes into the sandbox. For this reason the gateway works, and a proxy that terminates TLS is not used.</p>
 
     <h2>Each request passes four steps</h2>
     <ol>
-      <li>runed starts the guest of the turn with <code>MODEL_GATEWAY_URL</code> and <code>MODEL_GATEWAY_KEY</code>. For the <code>claude</code> harness, these become <code>ANTHROPIC_BASE_URL=http://litellm:4000</code> and <code>ANTHROPIC_AUTH_TOKEN=&lt;key&gt;</code>. The real credential is not in the environment.</li>
+      <li>runed starts the sandbox of the turn with <code>MODEL_GATEWAY_URL</code> and <code>MODEL_GATEWAY_KEY</code>. For the <code>claude</code> harness, these become <code>ANTHROPIC_BASE_URL=http://litellm:4000</code> and <code>ANTHROPIC_AUTH_TOKEN=&lt;key&gt;</code>. The real credential is not in the environment.</li>
       <li>Claude Code posts to <code>http://litellm:4000/v1/messages</code> with <code>Authorization: Bearer &lt;key&gt;</code>. litellm checks the key against its master key. It refuses a missing or wrong key with 401, or an unknown key with 400 <code>no_db_connection</code>. litellm reports that miss as a database lookup it cannot do.</li>
       <li>litellm inserts the real credential and calls <code>api.anthropic.com</code>. An API key goes out as <code>x-api-key</code>. An <code>sk-ant-oat</code> subscription token goes out as <code>Authorization: Bearer</code> with the <code>anthropic-beta: oauth-2025-04-20</code> header, which litellm adds itself. The upstream <code>User-Agent</code> is the one of litellm, measured as <code>litellm/1.101.0</code>, and arizuko forges nothing.</li>
       <li>The reply streams back. litellm writes one JSON access line to stdout. When the instance exports OTLP, it also sends one span per request with the <code>gen_ai.usage.*</code> token counts and <code>gen_ai.cost.total_cost</code>.</li>
@@ -72,13 +72,13 @@
 
     <p>The configuration passes any model id through with <code>model_name: "*"</code>, so a new Claude release needs no edit. When <code>.env</code> sets both, <code>ANTHROPIC_API_KEY</code> wins over <code>CLAUDE_CODE_OAUTH_TOKEN</code>.</p>
 
-    <h2>The gateway sits between the guest and the provider</h2>
+    <h2>The gateway sits between the sandbox and the provider</h2>
     <div class="callout">
       <pre><code> .env: ANTHROPIC_API_KEY | CLAUDE_CODE_OAUTH_TOKEN, MODEL_GATEWAY_KEY
    │                                              │
    │ docker interpolates                          │ runed hands to every turn
    ▼                                              ▼
- litellm  ◄──── POST /v1/messages ──────────  the turn's guest
+ litellm  ◄──── POST /v1/messages ──────────  the turn's sandbox
    │          Authorization: Bearer $MODEL_GATEWAY_KEY
    │ real credential
    ▼
@@ -90,7 +90,7 @@
 
     <dl>
       <dt>Inputs</dt>
-      <dd>HTTP from the guests of turns, through their egress proxies on the compose network.</dd>
+      <dd>HTTP from the sandboxes of turns, through their egress proxies on the compose network.</dd>
       <dt>Outputs</dt>
       <dd>HTTPS to the model provider.</dd>
       <dt>Dependencies</dt>
@@ -118,11 +118,11 @@
       <dt>A folder is a team</dt>
       <dd>The folder path is the litellm <code>team_id</code> as written. The <code>cost_cap_cents_per_day</code> of the folder is the <code>max_budget</code> of that team on a <code>1d</code> window. litellm enforces the cap on each request: over the budget, it answers <code>budget_exceeded</code> with HTTP 422 by default (429 when configured), and the call never reaches the model. The turn ends with the notice &ldquo;Budget reached for today. Automatic retries stopped.&rdquo; and routd does not retry it.</dd>
       <dt>A person is an internal user</dt>
-      <dd>routd sets <code>user_id</code> on the key it creates, so the guest cannot change the person that a turn is charged to.</dd>
+      <dd>routd sets <code>user_id</code> on the key it creates, so the sandbox cannot change the person that a turn is charged to.</dd>
       <dt>A turn is a key</dt>
       <dd>One virtual key per turn, valid for the run ceiling, deleted when the turn ends.</dd>
     </dl>
-    <p>Before the key of a turn is minted, routd makes one <code>GET /team/info</code> that does two things. It creates the team that the key needs. A key that names a team unknown to litellm fails every model call with 404. It moves the budget of the team to the cap that the operator holds now. routd compares no spend and refuses no spawn: a folder over its cap still starts a guest for each message, and litellm refuses the model call. Everything the operator sees, on the dashboard or over REST, reads the same meter.</p>
+    <p>Before the key of a turn is minted, routd makes one <code>GET /team/info</code> that does two things. It creates the team that the key needs. A key that names a team unknown to litellm fails every model call with 404. It moves the budget of the team to the cap that the operator holds now. routd compares no spend and refuses no spawn: a folder over its cap still starts a sandbox for each message, and litellm refuses the model call. Everything the operator sees, on the dashboard or over REST, reads the same meter.</p>
     <p>Spend rows land on a batch timer, <code>proxy_batch_write_at</code>, which is 1 second here, so a row is readable a moment after the call. That is the only lag. Because nothing in arizuko holds a copy of the spend, nothing in arizuko can disagree with the meter.</p>
 
     <h2>Logs go to journald and costs go to OTLP</h2>
@@ -170,7 +170,7 @@ ANTHROPIC_BASE_URL=http://localhost:4000 ANTHROPIC_AUTH_TOKEN=sk-my-virtual-key 
     <h2>Three pages cover the details</h2>
     <ul>
       <li><a href="../concepts/secrets.html">concepts/secrets</a>: the three credential types, and which one the gateway moves.</li>
-      <li><a href="../security/">security</a>: what stays in the guest and what never enters it.</li>
+      <li><a href="../security/">security</a>: what stays in the sandbox and what never enters it.</li>
       <li><a href="egress.html">components/egress</a>: the proxy that every turn uses to reach the gateway.</li>
     </ul>
 

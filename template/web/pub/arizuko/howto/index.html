@@ -47,25 +47,24 @@
 
     <p class="lede">This guide takes a new host to a running instance with one channel and one invited user. One block of commands does the install. The sections after the block explain each part. The section <a href="#terms">Eight terms recur in these guides</a> defines group, agent, turn, channel, skill, grant, JID and route token.</p>
 
-    <h2>The host needs KVM, Docker, Go and enough memory</h2>
+    <h2>The host needs Docker with gVisor, Go and enough memory</h2>
     <ul>
       <li>A Linux x86_64 host where you can use <code>sudo</code>. The tests run on Debian 12.</li>
       <li>Docker with Compose v2.20 or newer. The daemons, the background programs of arizuko, run as Docker containers.</li>
-      <li>Hardware virtualization, with <code>/dev/kvm</code>, <code>/dev/vhost-vsock</code> and <code>/dev/net/tun</code> available. <code>runed</code> is the daemon that runs turns. It starts each turn as a KVM guest, a small virtual machine, with <code>qemu-system-x86_64</code>. Without <code>/dev/kvm</code>, <code>runed</code> does not start.</li>
-      <li>Memory for the guests. <code>RUNED_GUEST_MEM</code> times <code>MAX_CONCURRENT_AGENTS</code> must not exceed the memory of the host, or <code>runed</code> does not start. The defaults are 2047 MiB and 5 guests, so they need 10 GiB.</li>
+      <li>Docker as a rootful engine with cgroup v2, and the pinned stock <code>runsc</code> release of gVisor registered as a Docker runtime. <code>runed</code> is the daemon that runs turns. It starts each turn as a gVisor sandbox, one Docker container, and needs no KVM. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md#check-the-host-before-you-install">[INSTALL.md]</a> lists the host checks.</li>
+      <li>Memory for the sandboxes. <code>RUNED_GUEST_MEM</code> times <code>MAX_CONCURRENT_AGENTS</code>, plus a reserve for <code>runed</code>, must not exceed the memory of the Docker host, or <code>runed</code> does not start. The defaults are 1G and 5 sandboxes, so they need more than 5 GiB.</li>
       <li>Go 1.21 or newer, to build the <code>arizuko</code> command and the daemons. Go fetches the pinned 1.27 toolchain on the first build when the host can reach go.dev.</li>
-      <li>Free disk under <code>/srv/data/</code> for the guest rootfs, the root filesystem of a guest. One rootfs tree is about 7 GB. <code>sudo arizuko images -i &lt;name&gt; --prune</code> removes the trees the instance does not use.</li>
       <li>A key for the model provider, for example an Anthropic API key, and a token for one chat platform. arizuko is free. The model provider bills the usage.</li>
       <li>A public domain and a TLS certificate, the file that lets browsers trust HTTPS, only for web chat, OAuth login or inbound webhooks. A local instance needs neither.</li>
       <li>No open ports by default. The channel adapters use the docker network. Only when <code>WEB_PORT</code> is set does <code>proxyd</code> publish that port on the host.</li>
     </ul>
 
     <h2 id="install">Create an instance and configure its store</h2>
-    <p>Clone the repository. The daemon images, the guest kernel and the agent rootfs build from it. Nothing mounts the checkout at run time, because the image contains the agent code from <code>ant/</code>. <code>make image</code> and <code>make kernel</code> need <code>sudo</code>. <code>./arizuko</code> runs as you.</p>
+    <p>Clone the repository. The daemon images and the agent image build from it. Nothing mounts the checkout at run time, because the image contains the agent code from <code>ant/</code>. <code>make image</code> needs <code>sudo</code>. <code>./arizuko</code> runs as you.</p>
     <p>A new instance needs a store and initialized owner tables before the first <code>package add</code>. Run the following commands from the repository as the UID 1000 instance owner. Change <code>demo</code> if that instance exists. The commands refuse to overwrite its directory.</p>
     <p>Configure the external ExtendDB server first. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md#share-one-store-server-between-instances">[INSTALL.md]</a> gives the server procedure. The host and containers must reach the same HTTPS URL. The server certificate must cover that address.</p>
-    <p>The commands build the daemon image and guest artifacts. Enter the absolute artifact directories printed by the build when prompted. Enrollment creates scoped keys before the owner daemons create their tables. Keep the administrator password with the server, outside the instance. Keep the instance and temporary directory private.</p>
-    <p>Guest execution needs separate verification.</p>
+    <p>The commands build the daemon image and the agent image. Enrollment creates scoped keys before the owner daemons create their tables. Keep the administrator password with the server, outside the instance. Keep the instance and temporary directory private.</p>
+    <p>Sandbox execution needs separate verification.</p>
     <pre id="twin-install"><code># Run from the repository as the instance owner, with UID 1000.
 set -Eeuo pipefail
 umask 077
@@ -96,17 +95,15 @@ go build -o "$proof/bin/authd" ./authd
 go build -o "$proof/bin/routd" ./routd/cmd/routd
 go build -o "$proof/bin/onbod" ./onbod
 env -i PATH=/usr/bin:/bin HOST_APP_DIR="$source_dir" ./arizuko create -i "$flavor" &gt; "$proof/create.log" 2&gt;&amp;1
-sudo make image DATA_DIR="$data"
-sudo make kernel DATA_DIR="$data"
-read -r -p 'Guest kernel directory: ' kernel_dir
-read -r -p 'Guest rootfs directory: ' rootfs_dir
-sudo test -s "$kernel_dir/bzImage" &amp;&amp; sudo test -s "$kernel_dir/initrd.gz"
-[ -d "$rootfs_dir" ]
+sudo make image
+sudo mkdir -m 0755 "$data/gvisor-slots"
+sudo mount --bind "$data/gvisor-slots" "$data/gvisor-slots"
+sudo mount --make-rshared "$data/gvisor-slots"
 read -r -p 'External store HTTPS URL: ' store_url
 read -r -p 'Store signing region: ' store_region
 read -r -p 'Server PEM certificate path: ' store_cert
 store_ca=$(base64 -w0 "$store_cert")
-printf 'HOST_APP_DIR=%s\nDYNAMODB_URL=%s\nAWS_REGION=%s\nSTORE_CA=%s\nRUNED_KERNEL_DIR=%s\nRUNED_ROOTFS_DIR=%s\n' "$source_dir" "$store_url" "$store_region" "$store_ca" "$kernel_dir" "$rootfs_dir" &gt;&gt; "$data/.env"
+printf 'HOST_APP_DIR=%s\nDYNAMODB_URL=%s\nAWS_REGION=%s\nSTORE_CA=%s\n' "$source_dir" "$store_url" "$store_region" "$store_ca" &gt;&gt; "$data/.env"
 printf 'AUTHD_SERVICE_KEY=%s\n' "$(openssl rand -hex 32)" &gt; "$proof/service.env"
 read -r -s -p 'Store administrator password: ' EXTENDDB_PASSWORD
 printf '\n'
@@ -133,7 +130,7 @@ sudo chown -R 1000:1000 "$data/packages" "$data/groups" "$data/app-src" "$data/s
 # Initial startup runs in the foreground. Use the systemd unit below for deployment.
 sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
     <p><code>go install github.com/kronael/arizuko/cmd/arizuko@latest</code> installs only the CLI. A full deploy still needs the repository for the images.</p>
-    <p><code>make image</code> builds the daemon images and keeps the agent image, <code>arizuko-ant:latest</code>. It exports the QEMU rootfs only if you set <code>DATA_DIR</code>. <code>make kernel</code> also needs <code>DATA_DIR</code>. For gVisor, omit <code>DATA_DIR</code> and skip <code>make kernel</code>. <code>arizuko run</code> starts the stack for initial setup. For later deployments, restart the systemd service.</p>
+    <p><code>make image</code> builds the daemon images and keeps the agent image, <code>arizuko-ant:latest</code>. <code>arizuko run</code> starts the stack for initial setup. For later deployments, restart the systemd service.</p>
 
     <h2>The instance is one directory under /srv/data</h2>
     <p>Pick a short name. The name becomes the data directory and the systemd unit name. <code>./arizuko create -i demo</code> makes <code>/srv/data/arizuko_demo/</code> with these entries:</p>
@@ -180,12 +177,10 @@ sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
     <pre><code>sudo journalctl -u arizuko_demo --since "2 min ago" --no-pager | grep -iE 'mention|spawn|reply'</code></pre>
     <p>These log lines show a problem:</p>
     <dl>
-      <dt><code>this host cannot run turns</code></dt>
-      <dd>A condition of the substrate is missing. The message names each one. <a href="../reference/env.html#runed">reference/env &sect; runed</a> lists the full set.</dd>
-      <dt><code>guest did not open ctl within</code></dt>
-      <dd>The guest started and never connected back to <code>runed</code>.</dd>
-      <dt><code>staging tree: mount source</code></dt>
-      <dd>The turn mounts a path that <code>runed</code> itself cannot open.</dd>
+      <dt><code>docker host memory does not fit RUNED_GUEST_MEM</code></dt>
+      <dd>The sandbox size times the concurrency cap exceeds the memory of the Docker host. <a href="../reference/env.html#runed">reference/env &sect; runed</a> lists the settings.</dd>
+      <dt><code>mount source &hellip; is not a regular file or directory</code></dt>
+      <dd>The turn mounts a path that <code>runed</code> itself cannot use.</dd>
       <dt><code>Model unavailable. Retry scheduled. Retry 1 at &hellip;</code></dt>
       <dd>The provider refused model access. Messages stay saved, no new agent starts in the held folders, and the refused turn retries automatically. Operators see the waiting turn at <code>/dash/turn-control/</code> and can retry it there. See <a href="operate.html#model-pause">the pause procedure</a>.</dd>
     </dl>
@@ -204,9 +199,9 @@ arizuko apply -i demo rows.yml          # write only the rows in the file</code>
       <dt>group</dt>
       <dd>A workspace with files, a diary, skills and one agent. Its folder name is, for example, <code>main</code> or <code>corp/eng/sre</code>.</dd>
       <dt>agent</dt>
-      <dd>The Claude Code, Codex or pi process of a group. It runs in its own KVM guest, one guest for each turn. The guest starts on demand and stops when the turn ends.</dd>
+      <dd>The Claude Code, Codex or pi process of a group. It runs in its own gVisor sandbox, one sandbox for each turn. The sandbox starts on demand and is removed when the turn ends.</dd>
       <dt>turn</dt>
-      <dd>One run of an agent. A KVM guest starts, answers the new messages, and powers off.</dd>
+      <dd>One run of an agent. A gVisor sandbox starts, answers the new messages, and exits.</dd>
       <dt>channel</dt>
       <dd>The place where messages come in and go out: Slack, Discord, Telegram, web or email. Each adapter is a separate daemon.</dd>
       <dt>skill</dt>
@@ -224,7 +219,7 @@ arizuko apply -i demo rows.yml          # write only the rows in the file</code>
       <dt><a href="operate.html">Operate</a></dt>
       <dd>The journal, the four daemons that a message passes, and one fix for each incident.</dd>
       <dt><a href="upgrade.html">Upgrade</a></dt>
-      <dd>Build the images, set the paths of the guest files, restart.</dd>
+      <dd>Build the images, restart.</dd>
       <dt><a href="talking-to-agents.html">Talking to agents</a></dt>
       <dd>Mentions, slash commands, sticky routing and MCP tools.</dd>
       <dt><a href="build-a-product.html">Build a product</a></dt>

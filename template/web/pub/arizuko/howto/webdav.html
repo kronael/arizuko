@@ -138,7 +138,7 @@ $EDITOR ~/atlas/CLAUDE.md
 # then ask the agent in the chat: "read media/quarterly.csv and summarise"</code></pre>
 
     <h3>The agent writes a file, and the user downloads it</h3>
-    <p>The agent runs in a guest with its group folder shared read-write. It can write files, for example PDFs, charts or transcripts, everywhere except <code>logs/</code>. The user then downloads them:</p>
+    <p>The agent runs in a sandbox with its group folder shared read-write. It can write files, for example PDFs, charts or transcripts, everywhere except <code>logs/</code>. The user then downloads them:</p>
     <pre><code>curl -H "Authorization: Bearer $TOKEN" \
      -o report.pdf \
      https://&lt;host&gt;/dav/atlas/out/report.pdf</code></pre>

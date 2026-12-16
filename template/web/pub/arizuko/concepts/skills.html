@@ -79,7 +79,7 @@ Skill instructions here...</code></pre>
     <p>The core package installs a <code>UserPromptSubmit</code> hook. The hook adds a note that tells the agent to run <code>/solve</code> first. It adds the note to every prompt, with a stronger new-task text on the first prompt of a session and after 20 idle minutes. <code>/solve</code> decides whether the context already holds what the answer needs, recalls when it does not, matches skills and checks claims before the reply. To match, it compares the <code>description</code> and <code>when_to_use</code> of every skill with the request and loads the matches.</p>
 
     <h2>Package updates start no migration turn</h2>
-    <p>Startup installs released core assets; an explicit <code>arizuko package sync</code> updates other selected sources. The next turn reads those assets. <a href="../reference/packages.html">Packages</a> documents sources, native hooks, host builds and guest paths.</p>
+    <p>Startup installs released core assets; an explicit <code>arizuko package sync</code> updates other selected sources. The next turn reads those assets. <a href="../reference/packages.html">Packages</a> documents sources, native hooks, host builds and sandbox paths.</p>
     <h2>Release announcements use configured routes</h2>
     <p>The router queues one short notice for each configured <code>?announce</code> destination: the release version, first changelog bullet and changelog link. The existing outbound queue handles delivery. A group with no announcement route gets no release notice and no release-triggered agent turn.</p>
     <p>The <a href="../howto/upgrade.html">upgrade guide</a> covers images and verification; the <a href="../changelog/">changelog</a> records each release.</p>

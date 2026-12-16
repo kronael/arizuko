@@ -64,7 +64,7 @@
 
     <section>
       <h2>One folder serves pages, a chat widget and a form</h2>
-      <p>The three web parts share one guest per turn and one history:</p>
+      <p>The three web parts share one sandbox per turn and one history:</p>
       <table>
         <tr><th>part</th><th>what it does</th><th>path</th></tr>
         <tr><td>public page</td><td>The agent writes HTML, PNG or JSON into <code>~/public_html/</code>, a bind mount of the folder web directory, and <code>proxyd</code> serves it to anyone on the next request.</td><td><code>/pub/&lt;folder&gt;/*</code></td></tr>
@@ -88,7 +88,7 @@
                                         routd
                                           │
                                           ▼
-                                    guest (agent)
+                                  sandbox (agent)
                                           │
         agent writes  ──►  ~/public_html/&lt;name&gt;.html
                                           │
@@ -103,7 +103,7 @@
       <p>This example assumes a skill that you write, named <code>process-strengths</code> here. No such skill ships in <code>ant/skills/</code>. A visitor opens <code>/pub/atlas/strengths/</code> and sees an intake form. The visitor pastes Gallup CliftonStrengths results and clicks submit.</p>
       <ol>
         <li>The form posts to <code>/chat/&lt;form-token&gt;/</code>, and <code>webd</code> writes a message into <code>web:atlas/strengths/submissions</code>. The group <code>atlas/strengths/submissions</code> must exist, because each web JID maps to exactly one group folder and the route table does not apply.</li>
-        <li><code>routd</code> starts the turn, and <code>runed</code> starts the <code>atlas/strengths/submissions</code> guest to process the form post.</li>
+        <li><code>routd</code> starts the turn, and <code>runed</code> starts the <code>atlas/strengths/submissions</code> sandbox to process the form post.</li>
         <li>The agent runs the <code>process-strengths</code> skill and writes <code>~/public_html/strengths/&lt;name&gt;.html</code>. The file is served at <code>/pub/atlas/strengths/submissions/strengths/&lt;name&gt;.html</code>.</li>
         <li>The agent replies with that path, and <code>proxyd</code> serves the personal report on the next request.</li>
       </ol>

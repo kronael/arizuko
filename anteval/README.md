@@ -34,14 +34,13 @@ make build
 make validate                     # load+validate the case catalog (no target)
 ```
 
-Run on the instance host with `arizuko`, Docker, systemd and KVM available,
+Run on the instance host with `arizuko`, Docker, the gVisor `runsc` runtime and systemd available,
 as root or through `sudo`. Under `sudo` the runner hands `SUDO_UID` to the CLI,
 so git reads a `HOST_APP_DIR` checkout that the invoking user owns.
 The private configuration file supplies existing instance keys:
 `DYNAMODB_URL`, `STORE_CA`, `AWS_REGION`, `EXTENDDB_PASSWORD`, `HOST_APP_DIR`,
-`RUNED_KERNEL_DIR`, `RUNED_ROOTFS_DIR`, `RUNED_GUEST_MEM`, `RUNED_VSOCK_CID_BASE`,
-`RUNED_VSOCK_PORT_BASE`, `RUNED_TAP_SUBNET` and `RUNED_PROXY_PORT`.
-Use an external test store and a separate vsock, tap and proxy allocation.
+and `RUNED_GUEST_MEM`.
+Use an external test store.
 Supply `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` explicitly.
 `ARIZUKO_DEFAULT_MODEL` and `ARIZUKO_BACKEND` are optional. The runner never reads another instance's
 configuration or credentials.
@@ -63,13 +62,10 @@ refused before creation. `--product` selects a product for the eval group. It
 takes a package source as `arizuko create --product` does: the absolute path of
 the product tree, a `github.com/<owner>/<repo>` reference or a `.tgz`. A product
 run is `--product <checkout>/packages/<name> --cases <checkout>/packages/<name>/eval`.
-Before creation, the runner checks the KVM devices, kernel and rootfs artifacts,
-and locally cached daemon, web and gateway images. The gateway image names come
+Before creation, the runner checks the `runsc` binaries and locally cached
+daemon, agent, web and gateway images. The gateway image names come
 from the litellm Compose fragment under `HOST_APP_DIR`. A run that installs no
 gateway checks no gateway image.
-The runner checks the declared CID, vsock ports, tap subnet and proxy bind
-against host inventory. These checks are point-in-time; another process can
-occupy a resource after the checks.
 Each run uses a private data base under `ARIZUKO_DATA_DIR`, or `/srv/data`.
 The CLI lifecycle creates the instance, enrolls its store account, starts its
 services, installs the model gateway (not for Codex), and sets up the group,
@@ -137,8 +133,7 @@ Exit is non-zero if any case fails. `dash` renders a saved JSON report.
 
 `anteval run` uses the ordinary `arizuko` CLI lifecycle; anteval owns no second
 Compose generator, startup path or removal implementation. The release image
-supplies packages and manuals. `APP_SRC_DEV` stays off, and release kernel and
-rootfs assets stay read-only. A run certifies that release, not a serving
+supplies packages and manuals. `APP_SRC_DEV` stays off. A run certifies that release, not a serving
 instance's data.
 
 Every CLI call supplies the fresh instance name and private data base.
@@ -149,8 +144,7 @@ Model credentials come from the run's explicit configuration, never another
 instance. Missing credentials fail before creation and name the backend.
 
 The runner sets `MAX_CONCURRENT_AGENTS=1`. Memory preflight reserves 1536 MiB
-for services and gateway plus the configured guest. Each CID, vsock, tap and
-proxy allocation must be separate from other instances.
+for services and gateway plus the configured sandbox.
 
 Cleanup stops and reaps the foreground child before `arizuko rm`, with an
 uncanceled cleanup context. A create failure with no data directory needs no

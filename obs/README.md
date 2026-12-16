@@ -115,7 +115,7 @@ trace of its own (`ipc/ipc.go` `serveConn`).
   | ----------------- | ------------------------------------------------- |
   | `turn`            | `routd/dispatch.go`, at turn dispatch             |
   | `mcp_tool`        | `ipc/ipc.go` `serveConn`, one per `tools/call`    |
-  | `container_spawn` | `runed/qemu.go` `Run`, one per guest              |
+  | `container_spawn` | `runed/gvisor.go` `Run`, one per sandbox          |
   | `cross_daemon`    | `obs/middleware.go` `HTTPMiddleware`, per request |
 
   Each span carries `outcome`: `success`, `error`, `timeout` or `canceled`

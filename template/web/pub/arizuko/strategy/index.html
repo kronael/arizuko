@@ -39,7 +39,7 @@
       <table>
         <tr><th>System</th><th>Address</th><th>How it differs</th></tr>
         <tr><td>OpenClaw</td><td><a href="https://github.com/openclaw/openclaw">https://github.com/openclaw/openclaw</a></td><td>A personal assistant on many chat platforms from one Node.js process. An agent is a row in its config. A Docker sandbox for tools is optional, and no VM runs a turn.</td></tr>
-        <tr><td>NanoClaw</td><td><a href="https://github.com/nanocoai/nanoclaw">https://github.com/nanocoai/nanoclaw</a></td><td>A small rewrite of the OpenClaw model. The Claude Agent SDK runs in one container per session, and a per-session SQLite file is the only channel to the host. arizuko runs each turn in its own KVM guest and reaches the host through an MCP socket.</td></tr>
+        <tr><td>NanoClaw</td><td><a href="https://github.com/nanocoai/nanoclaw">https://github.com/nanocoai/nanoclaw</a></td><td>A small rewrite of the OpenClaw model. The Claude Agent SDK runs in one container per session, and a per-session SQLite file is the only channel to the host. arizuko runs each turn in its own gVisor sandbox and reaches the host through an MCP socket.</td></tr>
         <tr><td>Muaddib</td><td><a href="https://github.com/pasky/muaddib">https://github.com/pasky/muaddib</a></td><td>A chat assistant for teams that runs tool calls in QEMU micro-VMs. The model SDK and the web tools run on the host, and all users of a channel share one VM.</td></tr>
         <tr><td>ElizaOS</td><td><a href="https://github.com/elizaOS/eliza">https://github.com/elizaOS/eliza</a></td><td>A framework with <code>character.json</code> personas and a plugin marketplace. Agents run in the host process with no sandbox, and memory is PostgreSQL with pgvector.</td></tr>
         <tr><td>Milady</td><td><a href="https://github.com/milady-ai/milady">https://github.com/milady-ai/milady</a></td><td>ElizaOS as a desktop and mobile app for one person, local first.</td></tr>
@@ -78,7 +78,7 @@
       <table>
         <tr><th>System</th><th>Address</th><th>How it differs</th></tr>
         <tr><td>Aeon</td><td><a href="https://github.com/aeonfun/aeon">https://github.com/aeonfun/aeon</a></td><td>Agents that run skills on GitHub Actions on a schedule and commit their state to git. A run is a scheduled job, not an answer to a chat message.</td></tr>
-        <tr><td>Autolith</td><td><a href="https://github.com/lambda-symbolics/autolith">https://github.com/lambda-symbolics/autolith</a></td><td>A Common Lisp agent that changes its own running image and can roll it back. arizuko keeps no live image: each turn boots a new guest.</td></tr>
+        <tr><td>Autolith</td><td><a href="https://github.com/lambda-symbolics/autolith">https://github.com/lambda-symbolics/autolith</a></td><td>A Common Lisp agent that changes its own running image and can roll it back. arizuko keeps no live image: each turn starts a new sandbox.</td></tr>
         <tr><td>Entire</td><td><a href="https://entire.io/">https://entire.io/</a></td><td>A git host that links each agent session to the commit it made. arizuko is not a git host.</td></tr>
         <tr><td>Onyx</td><td><a href="https://github.com/onyx-dot-app/onyx">https://github.com/onyx-dot-app/onyx</a></td><td>Self-hosted search and chat over company documents, with connectors. It does the retrieval that arizuko does not do.</td></tr>
       </table>
@@ -86,7 +86,7 @@
       <h2 id="limits">Three limits of arizuko are open</h2>
       <table>
         <tr><th>Limit</th><th>What is true now</th></tr>
-        <tr><td>The runed container is not locked down</td><td>Compose runs <code>runed</code> as root with <code>NET_ADMIN</code>, <code>SYS_ADMIN</code> and <code>apparmor=unconfined</code>, because the default AppArmor profile denies the <code>mount(2)</code> calls of the staging tree. The turn itself runs in a KVM guest. No narrower AppArmor profile for <code>runed</code> is written.</td></tr>
+        <tr><td>The runed container is not locked down</td><td>Compose runs <code>runed</code> as root with <code>SYS_ADMIN</code>, the Docker socket and <code>apparmor=unconfined</code>, because the default AppArmor profile denies the <code>mount(2)</code> calls of the staging slots. The turn itself runs in a gVisor sandbox. No narrower AppArmor profile for <code>runed</code> is written.</td></tr>
         <tr><td>No trace viewer</td><td>Every daemon exports OTLP logs and spans when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set. The collector and the viewer belong to the operator.</td></tr>
         <tr><td>No loop judges finished turns</td><td><code>anteval</code> runs eval suites when an operator starts it. No daemon scores a turn after the turn ends.</td></tr>
       </table>

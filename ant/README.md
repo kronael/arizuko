@@ -6,7 +6,7 @@ and memory, and exposes MCP tools over routd's unix socket.
 
 ## What it does
 
-Every turn runs in a fresh KVM guest booted from this image's exported rootfs.
+Every turn runs in a fresh gVisor sandbox started from this image.
 `ant/src/index.ts` is the entrypoint: it reads stdin for the prompt,
 renders the persona and package manual, connects the `arizuko` MCP server
 via socat to `gated.sock`, runs the configured harness, and reports the outcome
@@ -292,7 +292,7 @@ make image      # docker build → arizuko-ant:latest (TS runtime)
 
 The image uses `node:22-slim` and copies the `ant/` build context to `/app`.
 The build checks TypeScript and removes `dist`. `/usr/local/bin/ant` links
-to `/app/src/index.ts`, whose shebang runs Bun. Guest init starts that executable
+to `/app/src/index.ts`, whose shebang runs Bun. `turn-init` starts that executable
 when the group selects the default handler.
 `runed` mounts installed packages and selected skills read-only into the guest.
 

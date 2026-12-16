@@ -49,84 +49,84 @@
     <main class="docs-content">
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">components</a> &rsaquo; runed</p>
       <h1>runed</h1>
-    <p>The group's <code>agent</code> setting names its turn handler. runed passes that name as <code>ARIZUKO_AGENT</code>; guest init executes <code>/usr/local/bin/&lt;name&gt;</code>. The default is <code>/usr/local/bin/ant</code> under Bun. <a href="../reference/schema.html#group-settings">Group settings</a> lists accepted values.</p>
+    <p>The group's <code>agent</code> setting names its turn handler. runed passes that name as <code>ARIZUKO_AGENT</code>; <code>turn-init</code> executes <code>/usr/local/bin/&lt;name&gt;</code>. The default is <code>/usr/local/bin/ant</code> under Bun. <a href="../reference/schema.html#group-settings">Group settings</a> lists accepted values.</p>
 
-      <p class="lede">runed starts one KVM guest for each turn, bounds it with one deadline and discards it when the turn ends.</p>
+      <p class="lede">runed starts one gVisor sandbox for each turn, bounds it with one deadline and discards it when the turn ends.</p>
 
-    <h2>runed starts one KVM guest for each turn</h2>
-    <p>runed runs the agent. When a turn must happen, runed starts one new, empty KVM guest with <code>qemu-system-x86_64</code>, lets the agent work inside it, and then discards the guest. This is the only substrate, and no setting selects another one.</p>
+    <h2>runed starts one gVisor sandbox for each turn</h2>
+    <p>runed runs the agent. When a turn must happen, runed starts one new Docker container on the <code>runsc</code> runtime from the loaded <code>arizuko-ant:latest</code> image, lets the agent work inside it, and then removes it. gVisor is the only substrate: <code>RUNED_SUBSTRATE</code> is <code>gvisor</code> or unset, and any other value fails at start. gVisor needs no KVM.</p>
 
-    <p>runed is the execution plane. It serves the work queue, starts one KVM guest per turn, and enforces the run timeout. It holds <code>/dev/kvm</code>, <code>/dev/vhost-vsock</code> and <code>/dev/net/tun</code>, and the <code>NET_ADMIN</code> and <code>SYS_ADMIN</code> capabilities. It mounts no Docker socket. It never appends a message, because <a href="routd.html">routd</a> is the only appender. It neither signs nor creates a token. <a href="authd.html">authd</a> is the only signer, and runed reads the public keys of authd only to verify the callers of its own <code>/v1</code>.</p>
+    <p>runed is the execution plane. It serves the work queue, starts one sandbox per turn, and enforces the run timeout. It is the only daemon that gets the Docker socket, which is root-equivalent on the host. It never appends a message, because <a href="routd.html">routd</a> is the only appender. It neither signs nor creates a token. <a href="authd.html">authd</a> is the only signer, and runed reads the public keys of authd only to verify the callers of its own <code>/v1</code>.</p>
 
     <p>runed owns its tables and creates them: the runtime tables <code>spawns</code> and <code>session_log</code>, which have no place in routd.</p>
 
-    <h2>Guest control needs root-level access, so one small daemon holds it</h2>
-    <p>A turn is one short-lived KVM guest, as the <a href="../concepts/primitives.html">Turn primitive</a> describes. Some daemon must hold <code>/dev/kvm</code> and the other device nodes that a guest needs, and only one daemon should. That access equals root on the host, so one small daemon keeps the damage of a fault small. runed is that daemon.</p>
+    <h2>Sandbox control needs root-level access, so one small daemon holds it</h2>
+    <p>A turn is one short-lived sandbox, as the <a href="../concepts/primitives.html">Turn primitive</a> describes. Some daemon must hold the Docker socket, and only one daemon should. That access equals root on the host, so one small daemon keeps the damage of a fault small. runed is that daemon.</p>
 
-    <p>A guest needs more than <code>qemu-system-x86_64 -m 2G</code>. For each turn, runed does the following:</p>
+    <p>A sandbox needs more than a <code>docker run</code>. For each turn, runed does the following:</p>
     <ul>
-      <li>It builds the staging tree and starts <code>virtiofsd</code> for it.</li>
-      <li>It brings up the tap of the guest and its rule set, and starts the egress proxy on the host side of that tap.</li>
+      <li>It stages every mount into a slot under <code>&lt;data&gt;/gvisor-slots/&lt;handle&gt;/</code>.</li>
+      <li>It creates the container with <code>--network none</code>, no capability, <code>no-new-privileges</code>, and memory, CPU and pids limits.</li>
+      <li>It starts an unprivileged relay that carries the MCP socket and the egress of the turn over Docker's attach stream.</li>
       <li>It enforces <code>RUNED_RUN_TIMEOUT</code>, so a runaway turn cannot run forever.</li>
-      <li>It stops the guest cleanly and reaps every pid that the record of the turn names.</li>
+      <li>It stops and removes the container, ends the relay and removes the slots, from the record of the turn.</li>
     </ul>
-    <p>runed gives the guest no token. A host kernel fact keeps a turn inside its folder, across two steps. The first step is the vsock CID of the guest, which the vhost driver of the host lets no other guest claim. The second step is a uid-1000 bridge that accepts a connection only from that CID and connects only to the folder socket of that turn. So the guest holds no credential to steal.</p>
+    <p>runed gives the sandbox no token. The relay dials one path, the folder socket of that turn in routd, and accepts no path, handle or principal from the sandbox. No host Unix socket or file descriptor travels into the sandbox, and the attach stream binds one sandbox to one relay. So the sandbox holds no credential to steal.</p>
 
-    <p>Without runed, routd would have to hold those device nodes and mix the routing plane with guest control on the host. With two daemons, the daemon that talks to the network, routd, is not the daemon that can start processes on the host, runed.</p>
+    <p>Without runed, routd would have to hold the Docker socket and mix the routing plane with sandbox control on the host. With two daemons, the daemon that talks to the network, routd, is not the daemon that can start processes on the host, runed.</p>
 
-    <h2>runed sits between routd and the guest</h2>
+    <h2>runed sits between routd and the sandbox</h2>
     <div class="callout">
       <pre><code>routd
         │  POST /v1/runs   (scope runs:run)
         ▼
       runed   verify the caller  ◄── authd public keys
-        │     start the egress proxy on the tap's host side; wait for /health
-        │     qemu-system-x86_64: one guest, its virtiofs share, its tap
+        │     stage the mounts; create the runsc container, --network none
+        │     start the relay on the host, attach to the container
         ▼
-      KVM guest   runs one turn, then powers off
-        │     agent tools  ──►  routd, over vsock through the uid-1000 bridge
+      sandbox   turn-init is PID 1; it runs one turn, then exits
+        │     agent tools  ──►  routd, over the attach stream through the relay
         │                       (MCP socket hosted in routd, not runed)
-        └── timeout / ctl stop / power off + reap every pid ──► runed</code></pre>
+        └── timeout / kill / exit + reap container, relay and slots ──► runed</code></pre>
     </div>
 
     <dl>
       <dt>Inputs</dt>
-      <dd><code>POST /v1/runs</code> from routd, which is the contract between the two daemons. The endpoint accepts only the <code>service:routd</code> token, so no other daemon starts a guest. The public keys of authd, fetched once at start, which verify those requests.</dd>
+      <dd><code>POST /v1/runs</code> from routd, which is the contract between the two daemons. The endpoint accepts only the <code>service:routd</code> token, so no other daemon starts a sandbox. The public keys of authd, fetched once at start, which verify those requests.</dd>
       <dt>Outputs</dt>
-      <dd>A running guest. Status and kill on <code>/v1/runs/{run_id}</code>. Spawn and session rows in its own tables.</dd>
+      <dd>A running sandbox. Status and kill on <code>/v1/runs/{run_id}</code>. Spawn and session rows in its own tables.</dd>
       <dt>Dependencies</dt>
-      <dd><code>/dev/kvm</code>, <code>/dev/vhost-vsock</code> and <code>/dev/net/tun</code> on the host. <a href="authd.html">authd</a> as the JWKS source. <a href="routd.html">routd</a>, which hosts the MCP socket of each turn and receives the tool calls of the agent. runed also starts one <a href="egress.html">egress</a> proxy per turn on the tap of that guest and stops it with the turn. This is not a setting: runed refuses to start if the <code>egress</code> binary is missing.</dd>
+      <dd>The Docker socket, the <code>runsc</code> runtime and the loaded <code>arizuko-ant:latest</code> image on the host. <a href="authd.html">authd</a> as the JWKS source. <a href="routd.html">routd</a>, which hosts the MCP socket of each turn and receives the tool calls of the agent. The relay carries the <a href="egress.html">egress</a> of each turn and ends with it.</dd>
     </dl>
 
-    <h2>The guest sees two shares and a mount table</h2>
-    <p>Everything that the agent can read or write reaches the guest through two virtio-fs shares. One is the release root filesystem, read-only. The other is a staging tree that runed builds for each turn. It has the same layout as the paths of the guest, with a <code>mounts.json</code> at its root that tells <code>guest-init</code> what to bind where.</p>
-    <pre id="twin-mounts"><code>┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ release rootfs               │  │ host paths, as runed sees    │
-│ &lt;data&gt;/images/rootfs-&lt;hash&gt;/ │  │ them: the mount table below  │
-└──────────────┬───────────────┘  └──────────────┬───────────────┘
-               │ read-only bind                  │ one bind per entry;
-               │                                 │ RO is a host remount
-               ▼                                 ▼
-┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ &lt;turn dir&gt;/rootfs            │  │ &lt;turn dir&gt;/tree: guest paths,│
-│                              │  │ plus mounts.json             │
-└──────────────┬───────────────┘  └──────────────┬───────────────┘
-               │ virtiofsd as root               │ virtiofsd as the
-               │ share "root"                    │ agent's uid, share
-               │                                 │ "turn"
-  host ────────┼─────────────────────────────────┼──────────── guest
-               ▼                                 ▼
-┌──────────────────────────────┐  ┌──────────────────────────────┐
-│ overlay: rootfs lower,       │  │ /turn, then one bind per     │
-│ 64m tmpfs upper: the         │  │ manifest entry onto its      │
-│ agent's /, gone at power-off │  │ guest path                   │
-└──────────────────────────────┘  └──────────────────────────────┘
-/run/ipc: a 16m guest tmpfs, never on a share; /dev/shm: 128m tmpfs
-/tmp: a manifest entry from &lt;turn dir&gt;/tmp on disk, empty every turn
+    <h2>The sandbox sees the release image and a mount table</h2>
+    <p>The sandbox's root is the release image with a 64m memory overlay that is gone at exit. Everything that the agent can read or write beyond that reaches the sandbox through Docker binds that runed stages for each turn. <code>turn-init</code> checks the mounts before it reports <code>ready</code>.</p>
+    <pre id="twin-mounts"><code>┌──────────────────────────────┐
+│ host paths, as runed sees    │
+│ them: the mount table below  │
+└──────────────┬───────────────┘
+               │ one slot per entry; a writable slot is an
+               │ ID-mapped bind, a read-only slot is a bind
+               │ plus an MS_RDONLY remount on the host
+               ▼
+┌──────────────────────────────┐
+│ &lt;data&gt;/gvisor-slots/&lt;handle&gt;/│
+│ &lt;n&gt;, pinned by file handle   │
+└──────────────┬───────────────┘
+               │ Docker bind, one per entry
+  host ────────┼────────────────────────────── sandbox
+               ▼
+┌──────────────────────────────┐
+│ the release image's /, a 64m │
+│ memory overlay gone at exit, │
+│ and the binds on top         │
+└──────────────────────────────┘
+/run/ipc: a 16m tmpfs, never a bind; /dev/shm: 128m
+/tmp: a slot of &lt;data&gt;/gvisor-slots/&lt;handle&gt;/tmp on disk, empty every turn
 </code></pre>
-    <p>Read-only means read-only on the <em>host</em>. runed remounts each read-only bind before <code>virtiofsd</code> starts, so a write fails with <code>EROFS</code> whatever the guest kernel does. A <code>virtiofsd</code> that runs as the uid of the agent serves the writable share. So a guest that claims to be root still cannot leave a file owned by root in the folder.</p>
+    <p>Read-only means read-only on the <em>host</em>. runed remounts each read-only bind with <code>MS_RDONLY</code> on the host, so a write fails with <code>EROFS</code>. Writable slots use an ID map: a create as uid 1000 stays owned by 1000, and a create as mapped root can leave a file owned by 59999, the host ID that runed reserves. So a process that claims to be root still cannot leave a file owned by root in the folder.</p>
     <table>
-      <tr><th>guest path</th><th>what it is</th><th>mode</th></tr>
+      <tr><th>sandbox path</th><th>what it is</th><th>mode</th></tr>
       <tr><td><code>/home/node</code></td><td>the group folder</td><td>RW</td></tr>
       <tr><td><code>/opt/arizuko</code></td><td>the skills and agent files of the release</td><td>RO</td></tr>
       <tr><td><code>/var/lib/share</code></td><td>the shared scratch directory of the world</td><td>RW, or RO by grant</td></tr>
@@ -134,38 +134,36 @@
       <tr><td><code>/var/lib/www</code>, <code>~/public_html</code>, <code>~/private_html</code></td><td>the web tree and the two web folders of the folder, with the <code>web:publish</code> grant</td><td>RO, RW, RW</td></tr>
       <tr><td><code>/var/lib/groups</code></td><td>every group, for an elevated <code>/root</code> turn only</td><td>RW</td></tr>
       <tr><td><code>/mnt/&lt;name&gt;</code></td><td>an extra mount of the operator under <code>MOUNT_ALLOWED_ROOTS</code></td><td>RO</td></tr>
-      <tr><td><code>/run/ipc</code></td><td>a tmpfs in the guest only. The MCP socket lives here, and vsock bridges it</td><td>RW</td></tr>
+      <tr><td><code>/run/ipc</code></td><td>a tmpfs in the sandbox only. The MCP socket lives here, and the relay carries it over the attach stream</td><td>RW</td></tr>
       <tr><td><code>/tmp</code></td><td>a directory on the host disk for this turn only. It is empty when the turn starts and deleted when the turn ends</td><td>RW</td></tr>
     </table>
     <p>The section Mounts of <a href="https://github.com/kronael/arizuko/blob/main/runed/README.md">[runed/README.md]</a> has the full table with the host paths.</p>
 
-    <h2>One deadline bounds the guest and the agent</h2>
-    <p><code>RUNED_RUN_TIMEOUT</code> is the run ceiling, 40 minutes by default. runed passes this duration to ant as <code>ARIZUKO_QUERY_TIMEOUT_MS</code>. At halfway, ant asks the agent to post a progress summary and end the turn. After the guest returns, routd queues a continuation in the same session behind waiting chats. A ceiling stop takes the same path. On a graceful shutdown, runed detaches the running guests. A guest outlives the daemon, so a restart does not stop a turn in the middle. The next runed reaps the guest from the record on disk.</p>
+    <h2>One deadline bounds the sandbox and the agent</h2>
+    <p><code>RUNED_RUN_TIMEOUT</code> is the run ceiling, 40 minutes by default. runed passes this duration to ant as <code>ARIZUKO_QUERY_TIMEOUT_MS</code>. At halfway, ant asks the agent to post a progress summary and end the turn. After the sandbox returns, routd queues a continuation in the same session behind waiting chats. A ceiling stop takes the same path: runed signals <code>turn-init</code> with SIGTERM, and after a 5 second grace it kills the container. On SIGTERM, runed stops accepting <code>POST /v1/runs</code> and drains running handlers for <code>RUNED_SHUTDOWN_GRACE</code>. A sandbox cannot outlive routd, because the MCP socket of the turn lives in the routd process, so a deploy that stops routd ends the turn and routd feeds the batch again. The next runed reaps leftovers from the records on disk.</p>
 
     <h2>runed runs alone only with its host preconditions</h2>
-    <p>runed runs as a daemon, but it needs the preconditions of the KVM substrate and an authd whose keys it can fetch. It also expects routd to host the MCP socket that the guest calls. Run it only with those.</p>
+    <p>runed runs as a daemon, but it needs the gVisor preconditions of the host and an authd whose keys it can fetch. It also expects routd to host the MCP socket that the sandbox calls. Run it only with those.</p>
 
     <pre><code>cd /srv/data/myinstance
 export DATA_DIR=/srv/data/myinstance
 export LISTEN_ADDR=:8080
 export AUTHD_URL=http://authd:8080
 export RUNED_RUN_TIMEOUT=20m
-export RUNED_KERNEL_DIR=/srv/data/myinstance/images/kernel-6.1.112-40e1508980d0
-export RUNED_ROOTFS_DIR=/srv/data/myinstance/images/rootfs-a35045d89e3e
-# the host must expose /dev/kvm, /dev/vhost-vsock and /dev/net/tun
+# the host must run Docker with the runsc runtime and the arizuko-ant:latest image
 ./runed</code></pre>
 
-    <p>Without <code>AUTHD_URL</code>, the verifier is open. Use that only for local development. <code>GET /health</code> returns 200 when the process is up. Spawns that stay in <code>state=queued</code> show a problem: the concurrency cap is full, or a precondition of the guest went away while the daemon ran. A precondition missing at boot fails earlier: runed refuses to start, and the refusal names every unmet precondition at once.</p>
+    <p>Without <code>AUTHD_URL</code>, the verifier is open. Use that only for local development. <code>GET /health</code> returns 200 when the process is up. It does not test the store, capacity, model or sandbox prerequisites again. Inspect a stalled run through <code>/v1/runs/{run_id}</code>, its turn log and its record under <code>RUNED_VM_DIR</code>. Startup refuses to run on state it cannot verify.</p>
 
     <h2>runed does not route, append or sign</h2>
-    <p>runed does not route messages, append to the message log or sign tokens. It takes a run request, starts a guest, enforces its limits and reports the result. It is the execution plane and nothing more.</p>
+    <p>runed does not route messages, append to the message log or sign tokens. It takes a run request, starts a sandbox, enforces its limits and reports the result. It is the execution plane and nothing more.</p>
 
     <h2>Six pages cover the details</h2>
     <ul>
-      <li><a href="../concepts/primitives.html">concepts/primitives</a>: the Turn primitive, one short-lived guest run per event.</li>
-      <li><a href="egress.html">components/egress</a>: the proxy that runed starts for each turn, and why the rule set of the tap confines the agent.</li>
+      <li><a href="../concepts/primitives.html">concepts/primitives</a>: the Turn primitive, one short-lived sandbox run per event.</li>
+      <li><a href="egress.html">components/egress</a>: the proxy that runed starts for each turn, and why the relay is the only way out of the sandbox.</li>
       <li><a href="../reference/env.html#runed">reference/env: runed</a>: every variable the substrate reads, with its default. The wiring between daemons is under <a href="../reference/env.html#split">split daemons</a>, and what reaches the agent is under <a href="../reference/env.html#container">agent spawn</a>.</li>
-      <li><a href="routd.html">components/routd</a>: the daemon that sends the run and hosts the MCP socket that the guest calls.</li>
+      <li><a href="routd.html">components/routd</a>: the daemon that sends the run and hosts the MCP socket that the sandbox calls.</li>
       <li><a href="https://github.com/kronael/arizuko/blob/main/runed/README.md">[runed/README.md]</a>: the run contract, the timeout arithmetic and the file map.</li>
       <li><a href="../concepts/turn.html">concepts/turn</a>: the whole turn in one figure, with the part of runed.</li>
     </ul>

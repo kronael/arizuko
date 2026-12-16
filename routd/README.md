@@ -268,7 +268,7 @@ runed  preparePayload, runed/render.go:177 ────► the guest's stdin pro
        Topic session:  <user id>
        then routd's string unchanged
          │
-         │ vsock, guest-init, stdin
+         │ attach stream, turn-init, stdin
          ▼
 ant    buildSystemPrompt, ant/src/index.ts:49 ─► the system prompt
        SYSTEM.md, the package manual for codex and pi, PERSONA.md
@@ -604,7 +604,7 @@ HTTP 200 from `/health` proves process liveness, not store, model, adapter, or e
 
 Known limits: one routd process per instance; stop/pending-input semantics ([BUGS L317](../BUGS.md));
 upstream thread identity propagation ([BUGS L421](../BUGS.md)); provider-specific env forwarding ([BUGS L490](../BUGS.md)).
-Local documentation checks do not run live platform, model-provider, or KVM turns.
+Local documentation checks do not run live platform, model-provider, or sandbox turns.
 
 Sources: [boot](cmd/routd/main.go), [poll and recovery](loop.go), [scheduler](schedule.go),
 [entity declarations](../store/schema/entities.go), [owner reach](../store/schema/owner_reach.go), [channel health](../chanreg/health.go).

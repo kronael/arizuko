@@ -40,7 +40,7 @@ at `/mnt/<name>`. A mount named `data/binance_perp` appears at
 
 1. **The allowlist of the instance.** Set `MOUNT_ALLOWED_ROOTS=/path1,/path2`
    in the `.env` of the instance. Then run `arizuko generate` and restart
-   `runed`. `virtiofsd` is a child process of `runed`, so a guest can see only a
+   `runed`. `runed` stages the mounts itself, so a sandbox can see only a
    path that `runed` can open. `generate` therefore bind-mounts every allowed
    root into the container of `runed` at the same absolute path. `runed`
    rejects and logs a host path that is not under an allowed root.

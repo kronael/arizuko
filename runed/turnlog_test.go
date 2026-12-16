@@ -15,7 +15,7 @@ import (
 //
 // The absent frame is the error condition, not the number beside it.
 func TestTurnLogWritesTheStderrWhenTheGuestSentNoExitFrame(t *testing.T) {
-	const agentSaid = "guest-init: agent wait: exit status 1"
+	const agentSaid = "turn-init: agent wait: exit status 1"
 	path := filepath.Join(t.TempDir(), "container.log")
 
 	writeLog(filepath.Dir(path), path, Turn{Folder: "krons/content", Handle: "h1"},

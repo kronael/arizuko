@@ -43,7 +43,7 @@ go test ./routd/...
 | Target                             | Runs                                                                                                                                          | CI  |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | `make lint`                        | gofmt, go vet, golangci-lint, and the doc tests `tests/webdocs`, `tests/specrefs`, `tests/bugsindex`                                          | yes |
-| `make test`                        | `go test ./... -count=1 -short -timeout 1800s`, the `kernel/guest-init` module, `tests/artifact_cache_test.sh`, `kernel/check-config_test.sh` | yes |
+| `make test`                        | `go test ./... -count=1 -short -timeout 1800s`                                                                                                | yes |
 | `make test-e2e`                    | `go test ./webd/... -run E2E`; fails when the selector matches no test                                                                        | yes |
 | `make integration`                 | `./tests/...`, `./objstore/dynstore/...`, `./tests/dynamo/...` without `-short`                                                               | no  |
 | `make test-race`                   | `-race` on runed, routd, store, authd and objstore                                                                                            | no  |
@@ -58,9 +58,6 @@ go test ./routd/... -count=1 -run TestName
 
 No make target runs the TypeScript suites. Run them in their directory:
 `cd ant && bun test src/`, `cd whapd && bun run test`.
-
-`kernel/guest-init` is its own Go module. The root `./...` does not include
-it, so run `cd kernel/guest-init && go test ./...`.
 
 The chat page's own script runs in a real browser under the build tag
 `browser`. The test starts webd in the test process and drives Chrome through

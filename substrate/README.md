@@ -8,9 +8,9 @@ substrate).
 
 - `Profile` is what a substrate declares: its backend, where writes persist,
   whether a workload takes more than one command, and how egress is filtered.
-- `NewQemuRuntime` answers `qemuProfile` only after every precondition holds,
-  and a missing proxy binary or an unclampable `virtiofsd` is a refusal at
-  start. A feature that quietly does not happen is the failure this package
+- `NewGVisorRuntime` answers `gvisorProfile` only after every precondition holds,
+  and an unqualified `runsc` registration or a failed sandbox probe is a refusal
+  at start. A feature that quietly does not happen is the failure this package
   exists to end.
 
 runed logs the profile on its `substrate` line at start, and `/dash/runed/`
@@ -23,9 +23,9 @@ field that held a folder, a grant or an allowlist could carry policy, and
 policy is arizuko's, never a substrate's. That is also why the package can
 ship outside arizuko (`tests/components/imports_test.go`).
 
-| Field         | Values         | The KVM substrate                     |
+| Field         | Values         | The gVisor substrate                  |
 | ------------- | -------------- | ------------------------------------- |
-| `Backend`     | `kvm`          | `kvm`                                 |
+| `Backend`     | `gvisor`       | `gvisor`                              |
 | `Persistence` | `mounted_home` | `mounted_home`                        |
 | `Sessions`    | bool           | false: one process from start to exit |
 | `Egress`      | `domain`       | `domain`: names matched at CONNECT    |

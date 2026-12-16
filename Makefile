@@ -1,7 +1,7 @@
 DAEMONS = authd routd runed onbod dashd proxyd webd teled discd emaid slakd gitd googd
 # COMPONENTS are sibling pieces with their own Makefile and README. They live
 # in this monorepo but are orthogonal: their code does not import
-# arizuko-internal packages. egress is what runed starts per spawn (egress/README.md).
+# arizuko-internal packages. runed links egress's policy into each turn's relay (egress/README.md).
 COMPONENTS = egress anteval
 
 # DOCKER may be overridden by the caller for hosts where the invoking user is
@@ -27,22 +27,17 @@ build:
 	done
 
 OUT ?= .
-DOCKER_TARGETS = $(addprefix docker-build-,arizuko egress $(DAEMONS))
+DOCKER_TARGETS = $(addprefix docker-build-,arizuko $(DAEMONS))
 
 docker-build: $(DOCKER_TARGETS)
 
 docker-build-arizuko:
 	CGO_ENABLED=1 go build -o $(OUT)/arizuko ./cmd/arizuko/
 
-# egress is a COMPONENT, not a daemon, and it is in the image anyway: runed
-# starts it per turn as a host process, not as a container from EGRESS_IMAGE.
-docker-build-egress:
-	CGO_ENABLED=0 go build -o $(OUT)/egress ./egress/cmd/egress/
-
 $(addprefix docker-build-,$(DAEMONS)): docker-build-%:
 	$(MAKE) -C $* OUT=$(OUT) build
 
-.PHONY: docker-build docker-build-arizuko docker-build-egress $(DOCKER_TARGETS)
+.PHONY: docker-build docker-build-arizuko $(DOCKER_TARGETS)
 
 # lint is the ONE gate, and CI runs exactly this target. Four checks, in the
 # order that fails cheapest first:

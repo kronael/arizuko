@@ -32,19 +32,15 @@ git --version && make --version | head -1
 # 7. Data directory writable
 ls -ld /srv/data 2>/dev/null || echo "/srv/data does not exist"
 
-# 8. Devices for the default QEMU substrate
-ls -l /dev/kvm /dev/vhost-vsock /dev/net/tun 2>&1
-# a missing /dev/kvm blocks QEMU. The other two devices come from the kernel
-# modules `vhost_vsock` and `tun`, which are usually built in.
+# 8. The gVisor runtime
+ls -l /usr/bin/runsc /usr/bin/gvisor-bin
+docker info --format '{{.CgroupVersion}} {{json .Runtimes}}'   # cgroup v2 and runsc
 
-# 9. Memory for the guests
+# 9. Memory for the sandboxes
 grep MemTotal /proc/meminfo
 ```
 
-QEMU is the default when `RUNED_SUBSTRATE` is absent. QEMU needs all three devices. Set `DATA_DIR` when you run
-`make kernel` and `make image` to build its kernel and rootfs.
-
-`RUNED_SUBSTRATE=gvisor` selects the Compose gVisor path. It requires a rootful
+gVisor is the turn substrate, and it needs no KVM. It requires a rootful
 Docker Engine with cgroup v2 on Linux x86-64, the pinned stock `runsc` release and its sidecars, and the loaded `arizuko-ant:latest` image. The qualified
 registration uses `/usr/bin/runsc` with `--directfs=false`,
 `--overlay2=root:memory,size=64m` and `--gvisor-marker-file=true`.
@@ -54,23 +50,28 @@ example as an account `gvisor-scratch` with no login: runed gives that ID to a
 file that a turn creates as root. The ID map requires host
 `CAP_SYS_ADMIN` and support from every writable filesystem. Ext4 supports
 it on Linux 6.1. Tmpfs needs Linux 6.3 or later. A mapped-root create can
-leave a file owned by 59999. QEMU uses its unprivileged virtiofsd.
+leave a file owned by 59999.
 
-For a qualified gVisor host, prepare `gvisor-slots` under the instance data
-directory as a root-owned shared mount. Compose publishes the binds through
-that mount. Only runed receives the root-equivalent Docker socket. It gets no
-KVM devices. Do not put Docker's socket under a mount root offered to turns.
+Prepare `gvisor-slots` under the instance data directory as a root-owned
+shared mount. Compose publishes the binds through that mount.
 
-To change mode, stop admission and drain the old backend. Check that the old
-backend has no live resources or records. Include stopped Docker containers
-with the instance's `arizuko.instance` and `arizuko.run` labels when leaving
-gVisor. Keep `RUNED_VM_DIR` unchanged. Set the new value, regenerate Compose
-and restart. An explicitly empty value is not a request for the default.
+```bash
+sudo mkdir -m 0755 "$data/gvisor-slots"
+sudo mount --bind "$data/gvisor-slots" "$data/gvisor-slots"
+sudo mount --make-rshared "$data/gvisor-slots"
+```
+
+Only runed receives the root-equivalent Docker socket. Do not put Docker's
+socket under a mount root offered to turns.
+
+The Helm chart does not provide a Docker socket, so it cannot run turns.
+
+`RUNED_SUBSTRATE` is `gvisor` or absent. Any other value, an empty one
+included, fails at start.
 
 Check memory before setting the cap. The default `RUNED_GUEST_MEM` is `1G`
-and `MAX_CONCURRENT_AGENTS` defaults to 5. QEMU checks their product against
-host memory. gVisor also reserves memory for runed and the relays. Each QEMU
-rootfs export needs about 7 GB of disk.
+and `MAX_CONCURRENT_AGENTS` defaults to 5. runed checks their product against
+host memory and reserves memory for itself and the relays.
 
 `MAX_CONCURRENT_AGENTS` caps concurrent agents in both routd and runed.
 Scheduled tasks use at most one of those slots. `arizuko generate` and the
@@ -100,7 +101,6 @@ Two more pins move with that toolchain:
   `golang:1.27.3-alpine`. The files are `Dockerfile`, `anteval/Dockerfile`,
   `egress/Dockerfile` and `mcpfw/Dockerfile`. Nothing derives
   the name from `go.mod`, so change them in the same commit as `go.mod`.
-  `kernel/guest-init` is its own module on `go 1.25` and keeps its own base.
 - **`golang.org/x/net`.** `go.mod` requires v0.60.0, and the version must not
   go down.
 
@@ -139,21 +139,6 @@ sudo docker ps
 The fresh-store bootstrap uses sudo to create the instance under `/srv/data`.
 The operator does not need write access to `/srv/data`.
 
-### /dev/kvm is missing
-
-Without `/dev/kvm`, the host cannot run turns. This is a hardware or
-hypervisor limit. No arizuko setting changes it.
-
-```bash
-ls -l /dev/kvm || echo "no /dev/kvm"
-lsmod | grep kvm                          # kvm_intel or kvm_amd must be loaded
-sudo modprobe kvm_intel || sudo modprobe kvm_amd
-```
-
-If both `modprobe` commands fail, enable virtualization in the BIOS or UEFI. The
-setting is Intel VT-x or AMD-V. On a cloud instance, check that the provider offers nested
-virtualization. A guest without nesting has no `/dev/kvm`.
-
 ## Get the repository
 
 ```bash
@@ -171,12 +156,11 @@ This procedure requires a UID 1000 operator with sudo, Python 3, OpenSSL,
 curl, Go and Docker Compose. Run it from the repository in Bash.
 Choose a new instance name. The command refuses to overwrite its directory.
 
-The commands build the daemon image and guest artifacts.
-Enter the absolute artifact directories printed by the build when prompted.
+The commands build the daemon images.
 Enrollment creates scoped keys in `env/` before the owner daemons create their tables.
 Keep the instance and temporary directory private.
 If a command fails, inspect both directories before retrying.
-Guest execution needs separate verification.
+Sandbox execution needs separate verification.
 
 <!-- twin:install -->
 
@@ -211,17 +195,15 @@ go build -o "$proof/bin/authd" ./authd
 go build -o "$proof/bin/routd" ./routd/cmd/routd
 go build -o "$proof/bin/onbod" ./onbod
 env -i PATH=/usr/bin:/bin HOST_APP_DIR="$source_dir" ./arizuko create -i "$flavor" > "$proof/create.log" 2>&1
-sudo make image DATA_DIR="$data"
-sudo make kernel DATA_DIR="$data"
-read -r -p 'Guest kernel directory: ' kernel_dir
-read -r -p 'Guest rootfs directory: ' rootfs_dir
-sudo test -s "$kernel_dir/bzImage" && sudo test -s "$kernel_dir/initrd.gz"
-[ -d "$rootfs_dir" ]
+sudo make image
+sudo mkdir -m 0755 "$data/gvisor-slots"
+sudo mount --bind "$data/gvisor-slots" "$data/gvisor-slots"
+sudo mount --make-rshared "$data/gvisor-slots"
 read -r -p 'External store HTTPS URL: ' store_url
 read -r -p 'Store signing region: ' store_region
 read -r -p 'Server PEM certificate path: ' store_cert
 store_ca=$(base64 -w0 "$store_cert")
-printf 'HOST_APP_DIR=%s\nDYNAMODB_URL=%s\nAWS_REGION=%s\nSTORE_CA=%s\nRUNED_KERNEL_DIR=%s\nRUNED_ROOTFS_DIR=%s\n' "$source_dir" "$store_url" "$store_region" "$store_ca" "$kernel_dir" "$rootfs_dir" >> "$data/.env"
+printf 'HOST_APP_DIR=%s\nDYNAMODB_URL=%s\nAWS_REGION=%s\nSTORE_CA=%s\n' "$source_dir" "$store_url" "$store_region" "$store_ca" >> "$data/.env"
 printf 'AUTHD_SERVICE_KEY=%s\n' "$(openssl rand -hex 32)" > "$proof/service.env"
 read -r -s -p 'Store administrator password: ' EXTENDDB_PASSWORD
 printf '\n'
@@ -260,46 +242,13 @@ make build                  # ./arizuko CLI and the daemon binaries
 make test                   # go test ./... -short
 ```
 
-## Build the images and the guest kernel
-
-For gVisor, run `sudo make image` without `DATA_DIR`. gVisor does not need
-a guest kernel or rootfs.
-
-For QEMU, the bootstrap builds both artifacts. To rebuild them, set `DATA_DIR`
-to the instance directory that receives the guest kernel and rootfs,
-`/srv/data/arizuko_<name>`.
-Instances that use the same agent build can share one `DATA_DIR`, so
-the export runs once. [`kernel/README.md`](kernel/README.md) says what
-`make kernel` builds and why it is a separate artifact.
+## Build the images
 
 ```bash
-sudo make image DATA_DIR=/srv/data/arizuko_<name>
-# builds arizuko:latest, arizuko-ant:latest and the adapter images, then exports
-# the release rootfs that the guest boots (DATA_DIR/images/rootfs-<id>/)
-# and keeps arizuko-ant:latest for Docker-backed turns.
-sudo make kernel DATA_DIR=/srv/data/arizuko_<name>
-# builds the pinned guest kernel and initrd (DATA_DIR/images/kernel-<hash>/).
-# It rebuilds only when kernel/Dockerfile, kernel/arizuko.fragment,
-# kernel/check-config.sh or kernel/guest-init/*.go change.
+sudo make image
+# builds arizuko:latest, arizuko-ant:latest and the adapter images, and keeps
+# arizuko-ant:latest, the image every turn runs.
 ```
-
-`make image` removes no tree. Each tree in `images/` is about 7 GB, so old
-trees fill the disk. Free them with the operator command, on the host, as root:
-
-```bash
-sudo ./arizuko images -i <name>            # list every rootfs and kernel tree, with its size
-sudo ./arizuko images -i <name> --prune    # remove every tree that is not in use
-```
-
-For QEMU the in-use trees are the two that `RUNED_ROOTFS_DIR` and `RUNED_KERNEL_DIR` name
-in `/srv/data/arizuko_<name>/.env`. The command refuses to run if the `.env` does
-not name both, or if a named tree is not on disk. For gVisor the command
-protects `arizuko-ant:latest` and does not require either tree. It removes nothing if a mount
-exists at or under a tree that it would remove. It removes only the direct
-children of `images/` named `rootfs-*` or `kernel-*`. To keep a rollback tree,
-set `RUNED_ROOTFS_DIR` to it first, or do not prune. The listed size adds the
-size of every file name in a tree, so a hard-linked file counts once for each
-name, and the sizes can add up to more than a prune frees.
 
 To free the build cache, run `docker builder prune -f`.
 
@@ -709,10 +658,6 @@ CLAUDE_CODE_OAUTH_TOKEN=...             # a claude.ai subscription token
 # Channel credentials: set at least one (see the next section)
 TELEGRAM_BOT_TOKEN=...                  # for example Telegram
 
-# QEMU only. Run `make kernel` and `make image` with DATA_DIR set.
-# runed refuses to start on QEMU without both directories.
-RUNED_KERNEL_DIR=/srv/data/arizuko_<name>/images/kernel-<hash>
-RUNED_ROOTFS_DIR=/srv/data/arizuko_<name>/images/rootfs-<hash>
 ```
 
 The model keys that arizuko accepts are `ANTHROPIC_API_KEY`,
@@ -789,7 +734,7 @@ that adapter first.
 
 ## Add a model gateway
 
-This step is optional. By default, every agent guest receives the model
+This step is optional. By default, every agent sandbox receives the model
 credential from `.env`. The `litellm` package moves the credential into a
 gateway container. The agent then gets a virtual key that only the gateway
 accepts.
@@ -804,7 +749,7 @@ rotate a secret, delete its line. The next `generate` mints a new value.
 `MODEL_GATEWAY_KEY` is the master key of the gateway. It goes to `routd`, which
 mints one virtual key for each turn. The key is limited by the remaining daily
 budget of the folder and expires with the run. `runed` gets only the URL, and
-the guest gets only the minted key. The package also starts `litellm_db`, a
+the sandbox gets only the minted key. The package also starts `litellm_db`, a
 PostgreSQL database in a named volume. The gateway keeps its keys and its spend
 log there. That database is separate from the store server of the instance.
 
@@ -910,20 +855,16 @@ make smoke SMOKE_INSTANCE=<name>
 The containers of routd, authd, runed and the adapter must show
 `(healthy)`. To check a turn, send the agent a message. Then read
 `journalctl -u arizuko_<name>` or open `/dash/runed/` and look for the spawn.
-QEMU turns do not appear in Docker. gVisor turns have Docker run and instance labels.
+Each turn is a Docker container with the labels `arizuko.instance` and `arizuko.run`.
 
 ## An upgrade rebuilds the images and restarts the instance
 
-Run the block in the arizuko checkout. For gVisor, omit `DATA_DIR` from
-`make image` and skip the kernel build and guest path edits. For QEMU, set
-the guest paths in `.env` to the directories that the build commands print.
+Run the block in the arizuko checkout.
 
 ```bash
 git pull                                          # the new release
 make build                                        # ./arizuko and the daemon binaries
-sudo make image DATA_DIR=/srv/data/arizuko_demo  # prints rootfs: <dir>
-sudo make kernel DATA_DIR=/srv/data/arizuko_demo  # prints kernel: <dir>
-sudoedit /srv/data/arizuko_demo/.env              # RUNED_ROOTFS_DIR, RUNED_KERNEL_DIR
+sudo make image                                   # keeps arizuko-ant:latest
 ./arizuko generate -i demo                           # read every warning it prints
 sudoedit /etc/systemd/system/arizuko_demo.service  # set the release image tag if it changed
 sudo systemctl daemon-reload                       # load the unit if it changed
@@ -931,13 +872,6 @@ sudo systemctl restart arizuko_demo               # the service generates and st
 ./arizuko send -i demo main "ping" --wait            # one reply proves the path
 ```
 
-- With `DATA_DIR` set, `make image` exports the rootfs if the tree for the
-  image ID does not exist. It keeps `arizuko-ant:latest` and all rootfs trees.
-  To roll back the guest, set `RUNED_ROOTFS_DIR` to an older tree and restart.
-  `arizuko images -i <name> --prune` removes trees that `.env` does not name.
-- `make kernel` builds only when `kernel/Dockerfile`, `kernel/arizuko.fragment`,
-  `kernel/check-config.sh` or `kernel/guest-init/*.go` changed. Otherwise it
-  prints `is current` and `RUNED_KERNEL_DIR` stays as it is.
 - `arizuko generate` refuses `MAX_CONCURRENT_CONTAINERS`. Rename the key in
   `.env` before you generate:
   `sudo sed -i 's/^MAX_CONCURRENT_CONTAINERS=/MAX_CONCURRENT_AGENTS=/' /srv/data/arizuko_demo/.env`.
@@ -1057,9 +991,8 @@ The tar holds these items:
 - `.env`, with `SECRETS_KEY`
 - `images/`
 
-Every rootfs tree in `images/` is about 7 GB.
-`--exclude=arizuko_<name>/images` leaves them out. On QEMU, run `make image`
-and `make kernel` with `DATA_DIR` set. Set the guest paths in `.env`.
+`--exclude=arizuko_<name>/images` leaves out any `images/` directory. Run
+`make image` to rebuild the images.
 
 To restore the files, keep the external server running and unpack the archive:
 
@@ -1085,7 +1018,7 @@ sudo systemctl start arizuko_<name>
 | `groups.tar`         | every `groups/<folder>/` tree                                                     |
 
 The dump does not hold the stores of `authd` and `runed`, `.env`,
-`SECRETS_KEY` or the guest artifacts. `dump` reads the live store, so the store
+`SECRETS_KEY` or the images. `dump` reads the live store, so the store
 server must run. Without `--quiesced`, `consistency` is `live`, and each
 subsystem is a snapshot from its own moment. The flag `--quiesced` only writes
 `quiesced` into `archive.yaml`. It stops nothing and checks nothing, so use it
@@ -1129,13 +1062,10 @@ a daemon, such as its port, see BUGS `L249`.
 The health checks can be green while the agent stays silent. Check these four
 causes in order:
 
-1. **`runed` refuses to start.** `journalctl` shows `this host cannot run
-turns; N precondition(s) missing:` and lists every missing item at once.
-   The items are a missing `/dev/kvm`, an unset `RUNED_KERNEL_DIR` or
-   `RUNED_ROOTFS_DIR`, a missing `egress`, `iptables` or `ip` binary, and
-   kernel or rootfs artifacts that are not built. Fix the named items and
-   restart. A fix for one item never hides the others, see `qemuPreconditions` in
-   `runed/qemuhost.go`.
+1. **`runed` refuses to start.** `journalctl` shows the failed gVisor
+   precondition: the `runsc` registration, the `gvisor-slots` shared mount, the
+   Docker socket permissions, a missing `arizuko-ant:latest` image, host memory
+   or the startup probe. Fix the named item and restart. See `runed/gvisorhost.go`.
 2. **An adapter is disconnected.** `docker ps` shows `(unhealthy)`, or the
    `/health` of the adapter returns 503 with `{status:"disconnected"}` while
    the process is up. An example is `whapd` that waits for a QR scan, or a
@@ -1145,10 +1075,9 @@ turns; N precondition(s) missing:` and lists every missing item at once.
    checks:
    `sudo journalctl -u arizuko_<name> --since "10 min ago" | grep -viE health`
 4. **A turn fails to start.** The log of `runed` shows `turn did not start`
-   with the folder, the handle and the reason. The reason is a failed start of
-   `virtiofsd`, of the tap, or of the proxy. An image without `iptables`,
-   `iproute2` or the `egress` binary causes this failure. Rebuild with
-   `sudo make image DATA_DIR=...`.
+   with the folder, the handle and the reason. The reason is a failed stage of
+   a mount, a failed Docker create or start, or a relay that never became ready.
+   Rebuild with `sudo make image` if the image is stale.
 
 Read `journalctl -u arizuko_<name>` and never `docker logs`. A host whose Docker
 log driver is `none` answers `docker logs` with nothing on standard output.

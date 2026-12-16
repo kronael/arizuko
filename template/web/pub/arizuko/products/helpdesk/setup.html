@@ -76,7 +76,7 @@ arizuko package sync -i &lt;instance&gt;</code></pre>
       <h2>Send an unanswered question to the billing group</h2>
       <p>The product sends billing and account questions to the responsible group. Create the billing group first:</p>
       <pre><code>arizuko group -i &lt;instance&gt; add slack:T012ABCD/channel/C0BILLING acme/billing</code></pre>
-      <p>The support agent calls <code>send</code> with <code>chatJid="acme/billing"</code> and the question as <code>text</code>. The billing agent runs its own turn, guest and session, with its own grants and egress rules.</p>
+      <p>The support agent calls <code>send</code> with <code>chatJid="acme/billing"</code> and the question as <code>text</code>. The billing agent runs its own turn, sandbox and session, with its own grants and egress rules.</p>
       <p>The call checks <code>mcp:send</code> on <code>acme/billing</code>. The default member role sends only to platform chats, so grant the support folder a send to billing:</p>
       <pre><code>arizuko group -i &lt;instance&gt; grant folder:acme/support acme/billing mcp:send</code></pre>
       <p>A route selects one destination for each message. Use <code>send</code> to ask the billing agent about the issue. <a href="../../concepts/routing.html">Routing</a> explains how routes are matched.</p>
@@ -99,9 +99,9 @@ arizuko package sync -i &lt;instance&gt;</code></pre>
         <dt>Voice</dt>
         <dd>Edit <code>group/PERSONA.md</code> in the package source and run <code>arizuko package sync</code>.</dd>
         <dt>Rules</dt>
-        <dd>Edit the package source's <code>CLAUDE.md</code> and run <code>arizuko package sync</code>. The combined manual is mounted read-only in the guest.</dd>
+        <dd>Edit the package source's <code>CLAUDE.md</code> and run <code>arizuko package sync</code>. The combined manual is mounted read-only in the sandbox.</dd>
         <dt>Triage classes</dt>
-        <dd>Edit the package source's <code>skills/triage/SKILL.md</code> and run <code>arizuko package sync</code>. The installed skill is mounted read-only in the guest.</dd>
+        <dd>Edit the package source's <code>skills/triage/SKILL.md</code> and run <code>arizuko package sync</code>. The installed skill is mounted read-only in the sandbox.</dd>
         <dt>A skill to turn off</dt>
         <dd>Put a <code>.disabled</code> file in the directory of the skill.</dd>
       </dl>

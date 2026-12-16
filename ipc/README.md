@@ -67,13 +67,13 @@ The folder is a parameter of `ipc.ServeMCP`. routd passes the turn's folder
 socket path. The path is a deployment detail; the identity is what the host
 chose for the turn. Nothing the agent sends changes it.
 
-Inside the guest, `guest-init` starts `socat`, which bridges a guest-local
-unix socket to vsock. The agent's `settings.json` names the `arizuko` MCP
-server with `socat UNIX-CONNECT`. A tool call crosses the vsock to the
-bridge runed starts per turn as uid 1000, and the bridge dials routd's
-socket. routd binds the socket before runed boots the guest and removes it
-when the run returns. runed never mounts it (`runed/README.md` § The peer
-credential).
+Inside the sandbox, `turn-init` serves a sandbox-local unix socket and carries
+it over Docker's attach stream. The agent's `settings.json` names the `arizuko`
+MCP server with `socat UNIX-CONNECT`. A tool call crosses the attach stream to
+the relay runed starts per turn as an unprivileged uid, and the relay dials
+routd's socket. routd binds the socket before runed starts the sandbox and
+removes it when the run returns. runed never mounts it (`runed/README.md` § The
+peer credential).
 
 ## submit_turn ends the turn
 

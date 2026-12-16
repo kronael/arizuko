@@ -51,7 +51,7 @@
     <ol>
       <li><code>discd</code> receives the message through the Discord Gateway WebSocket. It converts the message to an inbound message with a typed <a href="../concepts/jid.html">JID</a>.</li>
       <li><code>routd</code> stores the message and reads the <strong>route table</strong>. The first matching route selects the group folder.</li>
-      <li><code>routd</code> starts the turn. <code>runed</code> starts a KVM guest with the agent of that group and gives it the message over vsock.</li>
+      <li><code>routd</code> starts the turn. <code>runed</code> starts a gVisor sandbox with the agent of that group and gives it the message over Docker's attach stream.</li>
       <li>The agent runs, calls MCP tools, and then calls <code>reply</code> or <code>send</code>.</li>
       <li><code>discd</code> sends the answer of the agent to the Discord channel.</li>
     </ol>
@@ -167,7 +167,7 @@ sudo systemctl restart arizuko_&lt;instance&gt;</code></pre>
     <p>When a message arrives in a thread, <code>discd</code> uses the JID of the parent channel and sets the <code>topic</code> to the thread ID. The agent sees each thread as its own conversation, and a reply to a thread stays in that thread.</p>
 
     <h2>The agent uses the same tools as on every platform</h2>
-    <p>In the guest, the agent calls MCP tools:</p>
+    <p>In the sandbox, the agent calls MCP tools:</p>
     <pre><code># reply in the same channel or thread
 reply text:="Here is your answer."
 

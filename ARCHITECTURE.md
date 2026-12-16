@@ -8,7 +8,7 @@ Code references describe v0.75.9 at `372f0b9b93c13e7f6dbdb874e93ed0d65ec336cc`.
 
 ## Where a change lands
 
-`routd` owns conversation decisions. `runed` owns guest execution. `authd`
+`routd` owns conversation decisions. `runed` owns sandbox execution. `authd`
 owns signing keys and token APIs. HTTP joins these three planes. An adapter converts its
 platform's events and outbound verbs into the channel protocol.
 
@@ -22,7 +22,7 @@ platform's events and outbound verbs into the channel protocol.
 └───────────────────────────────┬──────────────────────────────┘
                                 │ HTTP POST /v1/runs
 ┌───────────────────────────────▼──────────────────────────────┐
-│ runed: guest lifecycle; ant harness; per-turn egress         │
+│ runed: sandbox lifecycle; ant harness; per-turn egress       │
 └──────────────────────────────────────────────────────────────┘
 authd: service/user tokens and verification keys for core/channel APIs.
 proxyd: entry for webd, dashd, onbod, davd and daemon dashboards.
@@ -43,7 +43,7 @@ The component import test enforces the separate dependency boundary around
 | `resreg/`, `resreg/resources/`                            | Resource handlers, schemas, MCP projections and OpenAPI.                                              |
 | `router/`, `chanlib/`, `chanreg/`, `ipc/`                 | Prompt formatting, adapter protocol, delivery registry and agent MCP.                                 |
 | `container/`, `groupfolder/`, `mountsec/`, `diary/`       | Package assets, folder resolution, mount checks and memory input.                                     |
-| `kernel/`, `substrate/`, `egress/`                        | Guest kernel/init, substrate capability checks and outbound proxy.                                    |
+| `substrate/`, `egress/`                                   | Substrate capability checks and outbound proxy.                                                       |
 | `compose/`, `template/services/`, `packages/`             | Deployment generator, bundled service packages and product package sources.                           |
 | `ant/`, `anteval/`, `tests/`, `template/web/pub/arizuko/` | Harness runtime, capability checks, cross-package tests and operator docs.                            |
 
@@ -72,15 +72,15 @@ Standalone defaults also differ for `teled`, `discd` and `emaid`.
 | [onbod](onbod/README.md)             | Admission queue, gates, invites and redemptions.                                       | `onbod.*`, `routd.*`            | routd calls its API; proxyd forwards browser requests to `http://onbod:8080`; admission writes group/policy rows. [entry](onbod/main.go#L64).                                        |
 | [proxyd](proxyd/README.md)           | HTTP routing, identity stamping, static files and WebDAV gates.                        | `routd.*`                       | Browsers, webhooks and external HTTP clients enter `http://proxyd:8080`; forwards by service name. [entry](proxyd/main.go#L1094), [dispatch](proxyd/main.go#L606).                   |
 | [routd](routd/README.md)             | Messages, routes, policy, prompt, scheduler, MCP and the turn engine (`routd/turn/`).  | `routd.*`                       | Adapters/CLI call `http://routd:8080`; ant calls the per-turn MCP Unix socket. [entry](routd/cmd/routd/main.go#L33).                                                                 |
-| [runed](runed/README.md)             | Spawn records, session log, guest lifecycle and per-turn egress.                       | `runed.*`                       | routd calls `http://runed:8080/v1/runs`; operator surfaces read/stop runs over HTTP. [entry](runed/cmd/runed/main.go#L1).                                                            |
+| [runed](runed/README.md)             | Spawn records, session log, sandbox lifecycle and per-turn egress.                       | `runed.*`                       | routd calls `http://runed:8080/v1/runs`; operator surfaces read/stop runs over HTTP. [entry](runed/cmd/runed/main.go#L1).                                                            |
 | [slakd](slakd/README.md)             | Slack events, messages and assistant panes.                                            | `slakd.*`, `routd.*`            | Slack calls through proxyd; routd calls `http://slakd:8080`; reads pane state directly. [entry](slakd/main.go#L24).                                                                  |
 | [teled](teled/README.md)             | Telegram polling, sends and update offset.                                             | `teled.*`                       | Telegram API supplies input; routd calls `http://teled:8080`. [entry](teled/main.go#L40), [fragment](template/services/teled/teled.yml#L6).                                          |
 | `timed`                              | Scheduled tasks run inside routd; there is no separate process, endpoint or namespace. | Uses `routd.*`.                 | `ScheduleLoop` calls routd's ingest function in-process. [scheduler](routd/schedule.go#L19).                                                                                         |
 | [webd](webd/README.md)               | Web chat, SSE, route-token chat/hooks and the HTTP MCP surface.                        | `routd.*`                       | proxyd forwards to `http://webd:8080`; routd delivers through its channel API. [entry](webd/main.go#L34).                                                                            |
 | [whapd](whapd/README.md)             | WhatsApp session, retained input and delivery ledgers in files.                        | No StoreReach entry/key.        | Baileys receives WhatsApp events; routd calls `http://whapd:8080`; dashd proxies pairing controls. [entry](whapd/src/main.ts#L45), [fragment](template/services/whapd/whapd.yml#L8). |
-| [egress](egress/README.md)           | One turn's HTTP/CONNECT allowlist and client-IP check.                                 | No store.                       | Guest uses its tap's host address, default port `3128`; runed starts/kills the process, outside Compose service discovery. [launch](runed/vmnet.go#L231).                            |
+| [egress](egress/README.md)           | One turn's HTTP/CONNECT allowlist and client-IP check.                                 | No store.                       | The sandbox reaches it through its relay; runed owns it for the turn, outside Compose service discovery. [relay](runed/gvisorrelay.go#L150).                            |
 | [arizuko CLI](cmd/arizuko/README.md) | Instance files, package installation and operator row mutations.                       | `authd.*`, `onbod.*`, `routd.*` | Host operator invokes the binary; local store access and HTTP to daemons. [commands](cmd/arizuko/main.go#L34), [reach](store/schema/owner_reach.go#L34).                             |
-| [ant](ant/README.md)                 | Prompt execution, harness sessions, hooks and outcome submission.                      | No direct store access.         | guest-init starts ant with JSON stdin; Claude, Codex or pi uses MCP at `/run/ipc/gated.sock`. [runtime](ant/src/index.ts#L16), [harness selection](ant/src/backend.ts#L137).         |
+| [ant](ant/README.md)                 | Prompt execution, harness sessions, hooks and outcome submission.                      | No direct store access.         | turn-init starts ant with JSON stdin; Claude, Codex or pi uses MCP at `/run/ipc/gated.sock`. [runtime](ant/src/index.ts#L16), [harness selection](ant/src/backend.ts#L137).         |
 
 Sources: [complete store reach](store/schema/owner_reach.go#L18-L34),
 [Compose services](compose/compose.go#L861-L875),
@@ -210,22 +210,21 @@ a start and the 30 s tick read the keys of `inbound` and wake each chat in it.
      │                        └────────────────────┬─────────────────────┘
      │                                             ▼
      │                        ┌──────────────────────────────────────────┐
-     │                        │ qemuRuntime.spawn: VM record, staging    │
-     │                        │ tree, virtiofsd, tap + rules, egress,    │
-     │                        │ vsock ports, MCP bridge, QEMU            │
+     │                        │ gvisorRuntime.Run: staged slots, relay,  │
+     │                        │ Docker create, attach and start          │
      │                        └────────────────────┬─────────────────────┘
-     │                                             │ ctl frame: env, stdin
+     │                                             │ start frame: stdin
      │                                             ▼
      │                        ┌──────────────────────────────────────────┐
-     │                        │ guest-init, PID 1: mounts, socat from    │
-     │                        │ /run/ipc/gated.sock to vsock, then ant   │
+     │                        │ turn-init, PID 1: /run/ipc/gated.sock    │
+     │                        │ over the attach stream, then ant         │
      │                        └────────────────────┬─────────────────────┘
      │                                             │ reply, send,
      │                                             │ submit_status,
      │                                             │ submit_turn
      │                                             ▼
      │ POST <url>/send        ┌──────────────────────────────────────────┐
-     │ the reply rows and     │ bridge ► routd socket: mcpDeliver ►      │
+     │ the reply rows and     │ relay ► routd socket: mcpDeliver ►       │
      │ one edited status row  │ Channel.SendOptionsCtx; submit_turn ►    │
      └────────────────────────┤ recordTurnResultAttempt (outcome only)   │
                               └──────────────────────────────────────────┘
@@ -236,7 +235,7 @@ a start and the 30 s tick read the keys of `inbound` and wake each chat in it.
 Routing uses direct folder targets, ordered route rules and engagement state.
 Commands, sticky replies and child addressing pass through the same worker
 for writer-driven enqueue and recovery. A route miss can feed onbod. Observe-only
-routes record context without a guest. [ROUTING.md](ROUTING.md) owns precedence
+routes record context without a sandbox. [ROUTING.md](ROUTING.md) owns precedence
 and topic rules.
 
 Turn control serializes a folder across chat JIDs and limits instance
@@ -256,18 +255,17 @@ the host per tool call. The model gateway, when configured, supplies a key
 for that turn and owns the spend ledger. routd revokes the key after the run.
 `renderTurn` is runed's single renderer for mounts, environment, stdin and
 egress rules. `Runtime` is exactly `Run(ctx, Turn)` and `Kill(handle)`.
-QEMU-specific process, tap and CID state stays behind the handle.
+The Docker container, its staging slots and its record stay behind the handle.
 
 runed claims a `spawns` row before execution. An occupied folder or full agent
-capacity returns `Busy`. The QEMU runtime starts virtiofsd shares, a sealed
-tap, an egress proxy and two vsock paths. Guest-init mounts a read-only rootfs
-under a writable temporary overlay and projects the turn's mounts.
-`RUNED_KERNEL_DIR` supplies `bzImage` and `initrd.gz`;
-`RUNED_ROOTFS_DIR` supplies the exported agent filesystem and image environment.
-Guest-init starts ant as uid `1000`. The guest's MCP socket connects through
-socat and a CID-checked vsock bridge to routd's bound socket.
-The guest home at `/home/node/` persists through the group's host directory.
-Guest temporary filesystem changes end with the guest.
+capacity returns `Busy`. The gVisor runtime stages the turn's mounts into
+pinned slots, starts an unprivileged relay for the MCP socket and the egress
+proxy, and creates a Docker container on the `runsc` runtime with no network.
+`turn-init` is PID 1 in the container. It serves the sandbox's MCP socket and a
+loopback proxy over the attach stream and starts ant as uid `1000`. The
+release image `arizuko-ant:latest` supplies the sandbox root.
+The home at `/home/node/` persists through the group's host directory.
+Temporary filesystem changes end with the sandbox.
 
 ant selects Claude, Codex or pi through the harness interface. Explicit tools
 such as `reply` and `send` deliver content; final harness text is not a reply.
@@ -306,8 +304,8 @@ Sources: [ingest](routd/server.go#L394-L452), [channel registration](chanlib/cha
 [poll and maintenance](routd/loop.go#L294-L562), [poll default](routd/loop.go#L173),
 [scheduler](routd/schedule.go#L19-L76),
 [run admission](runed/manager.go#L176-L224), [renderer](runed/render.go#L37-L86),
-[runtime port](runed/runtime.go#L24-L60), [QEMU spawn](runed/qemu.go#L235),
-[guest setup](kernel/guest-init/main.go#L376), [MCP bridge](runed/qemu.go#L769),
+[runtime port](runed/runtime.go#L24-L60), [gVisor run](runed/gvisor.go#L78),
+[sandbox launcher](runed/cmd/turn-init/main.go#L47), [MCP relay](runed/gvisorrelay.go#L150),
 [harness](ant/src/backend.ts#L137), [outcome](ant/src/index.ts#L108-L122),
 [submission](routd/turns.go#L63-L191), [status lifecycle](routd/turn/status.go#L211),
 [status recovery](routd/turn/status.go#L598), [action audit](routd/social_audit.go#L1).
@@ -463,13 +461,13 @@ Sources: [dependency tests](tests/components/imports_test.go#L1),
 | Boundary                                                                    | Reason and code                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Two storage operations; shared protocols above them.                        | A caller must remain independent of its storage engine. Pagination and atomic checks belong to the driver. [port contract](objstore/objstore.go#L1-L16).                                                                                                                                                                                                                                                                                                                                                                              |
-| One turn renderer; two execution operations.                                | Policy decisions reach the guest in one envelope. The QEMU implementation delivers that envelope and keeps its process state behind a handle. [renderer](runed/render.go#L37-L40), [execution port](runed/runtime.go#L24-L60).                                                                                                                                                                                                                                                                                                        |
-| Persistent group home; fresh guest for execution.                           | Session files and work survive turns. The temporary root overlay does not retain changes between guests. [home mount](runed/mounts.go#L56-L59), [overlay](kernel/guest-init/main.go#L416-L426).                                                                                                                                                                                                                                                                                                                                       |
-| Egress rules outside the guest.                                             | The host seals the tap to the proxy, so guest code cannot bypass a domain decision with direct network traffic. [tap rules](runed/vmnet.go#L80-L101).                                                                                                                                                                                                                                                                                                                                                                                 |
-| One egress proxy per turn, with no shared registry.                         | A shared proxy keyed on the source address needs a register and an unregister step, and a missed step gives the next client the allowlist of the last one. A per-turn proxy holds no shared state and no address to reuse. [launch](runed/vmnet.go#L270-L296).                                                                                                                                                                                                                                                                        |
+| One turn renderer; two execution operations.                                | Policy decisions reach the sandbox in one envelope. The gVisor implementation delivers that envelope and keeps its process state behind a handle. [renderer](runed/render.go#L37-L40), [execution port](runed/runtime.go#L24-L60).                                                                                                                                                                                                                                                                                                        |
+| Persistent group home; fresh sandbox for execution.                         | Session files and work survive turns. The temporary root overlay does not retain changes between sandboxes. [home mount](runed/mounts.go#L56-L59).                                                                                                                                                                                                                                                                                                                                       |
+| Egress rules outside the sandbox.                                           | The sandbox has no network interface, so its code cannot bypass a domain decision with direct network traffic. [relay](runed/gvisorrelay.go#L150).                                                                                                                                                                                                                                                                                                                                                                                 |
+| One egress proxy per turn, with no shared registry.                         | A shared proxy keyed on the source address needs a register and an unregister step, and a missed step gives the next client the allowlist of the last one. A per-turn proxy holds no shared state and no address to reuse. [relay](runed/gvisorrelay.go#L150).                                                                                                                                                                                                                                                                        |
 | Strongly consistent reads; no secondary index.                              | A revoked grant must stop conferring at once, and a secondary index can lag the write it follows. `dynstore` sends `ConsistentRead` on every query and declares no index. [query](objstore/dynstore/query.go#L160-L170).                                                                                                                                                                                                                                                                                                              |
 | One signer; every other daemon verifies offline.                            | Verification is a pure function of the token and the cached JWKS, so no request calls authd and an authd outage stops no issued token. One issuer is one place to rotate the key. A revocation feed would end offline verification, so the short token life is the limit. [verify](auth/jwks.go#L95-L170).                                                                                                                                                                                                                            |
-| The turn is credentialed by its transport, never by a bearer string.        | An agent runs text that an attacker can influence, with a shell, a persistent home and egress, so it can write a token to disk and replay it after the turn. The host kernel stamps the guest CID on every vsock packet, and the socket reports the peer uid; neither can be copied out, and both end with the turn. `auth.Authorize` reads the ACL on each call, so a revoked grant stops the next tool call. [peer check](ipc/ipc.go#L681-L700), [CID](runed/vmctl.go#L103-L135), [live revocation](routd/revocation_live_test.go). |
+| The turn is credentialed by its transport, never by a bearer string.        | An agent runs text that an attacker can influence, with a shell, a persistent home and egress, so it can write a token to disk and replay it after the turn. The relay holds the one pinned socket of its turn, and the socket reports the peer uid; neither can be copied out, and both end with the turn. `auth.Authorize` reads the ACL on each call, so a revoked grant stops the next tool call. [peer check](ipc/ipc.go#L681-L700), [relay](runed/gvisorrelay.go#L150), [live revocation](routd/revocation_live_test.go). |
 | One account is one principal, fixed at mint.                                | `acl` rows key on a provider sub. authd stamps the canonical sub, the sub of the first login, as the JWT `sub`, so `auth.Authorize` does no lookup and routd reads no authd data. The canonical sub never moves, because a moved sub would remove every grant of the account. Rejected: a union of all linked subs, which makes one person N principals. [mint](authd/oauth.go#L274-L300).                                                                                                                                            |
 | Pairing is a route-token kind, and admission observes it.                   | The token and the edge live in routd's store, so one batch deletes the token and writes the edge. onbod already reads that store and finds new edges on its poll tick, so webd never calls onbod at redemption. [redeem](store/onboarding/pairing.go#L131-L176).                                                                                                                                                                                                                                                                      |
 | resreg holds no auth policy.                                                | Each surface injects its own `Gate`, because a decision inside `invoke` would bind the engine to one surface. The agent socket sets the no-op `agentAllowGate`, and each handler checks containment through its `containFn`. [agent gate](routd/agent_gate.go#L62-L74).                                                                                                                                                                                                                                                               |
@@ -493,13 +491,13 @@ The default instance directory is `/srv/data/arizuko_<instance>/`.
 | `<data_dir>/env/operator.env`                                | Host CLI store credential; overlays `.env`, with matching endpoint and CA required.                             |
 | `<data_dir>/services/<name>.yml`                             | Installed compose fragment consumed by generation.                                                              |
 | `<data_dir>/packages/<name>/`                                | Current package payload and `arizuko.yml` manifest; selections and ownership live in `installed_packages`.      |
-| `<data_dir>/groups/<folder>/`                                | Persistent guest home, harness session files, diary, logs and attachments.                                      |
+| `<data_dir>/groups/<folder>/`                                | Persistent home, harness session files, diary, logs and attachments.                                      |
 | `<data_dir>/ipc/<folder>/gated.sock`                         | Routd's per-turn socket; stale sockets are removed at startup.                                                  |
 | `<data_dir>/web/pub/`, `<data_dir>/web/priv/`                | Published and authenticated files served by proxyd.                                                             |
 | `<data_dir>/store/teled/`                                    | Telegram update offset.                                                                                         |
 | `<data_dir>/store/whatsapp-auth/`, `<data_dir>/store/whapd/` | WhatsApp pairing state and persistent inbound/outbound ledgers.                                                 |
-| `<data_dir>/vms/`                                            | QEMU records and staging mounts; `RUNED_VM_DIR` can set another location.                                       |
-| `RUNED_KERNEL_DIR`, `RUNED_ROOTFS_DIR`                       | Read-only release artifacts; can be shared by instances at their configured absolute paths.                     |
+| `<data_dir>/vms/`                                            | Turn records; `RUNED_VM_DIR` can set another location.                                                          |
+| `<data_dir>/gvisor-slots/`                                   | Staged bind mounts of live turns; a shared mount.                                                               |
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
@@ -516,10 +514,8 @@ The default instance directory is `/srv/data/arizuko_<instance>/`.
 ```
 
 `arizuko:latest` supplies the Go daemons and release assets at
-`/opt/arizuko/ant/`. `arizuko-ant:latest` supplies the guest rootfs.
-`make rootfs` exports its filesystem and environment metadata into a
-content-keyed directory. `make kernel` builds the kernel and guest-init initrd.
-Runed checks the configured artifacts and host devices before serving turns.
+`/opt/arizuko/ant/`. `arizuko-ant:latest` supplies the sandbox root.
+Runed checks the gVisor runtime and that image before serving turns.
 WhatsApp and davd use their separate images from the process map.
 
 `arizuko run -i <instance>` generates configuration and runs Compose for initial
@@ -531,8 +527,7 @@ belong in [INSTALL.md](INSTALL.md).
 
 Sources: [instance path](cmd/arizuko/main.go#L236-L250),
 [host env loading](core/config.go#L168-L220), [scoped env](compose/compose.go#L357-L442),
-[guest artifact mounts](compose/compose.go#L1121-L1205), [socket path](groupfolder/folder.go#L1),
+[runed service](compose/compose.go#L1162-L1207), [socket path](groupfolder/folder.go#L1),
 [WhatsApp files](whapd/src/main.ts#L45-L65), [images](Dockerfile#L1),
-[rootfs build](Makefile#L311-L363), [kernel build](Makefile#L29-L79),
-[artifact checks](runed/qemuhost.go#L117), [initial run](cmd/arizuko/main.go#L150),
+[host checks](runed/gvisorhost.go#L52), [initial run](cmd/arizuko/main.go#L150),
 [restart procedure](INSTALL.md#systemd-keeps-the-instance-running).

@@ -9,7 +9,7 @@ The proxy is `net/http` and adds no dependency. A third-party proxy would add a
 config renderer and a process supervisor to replace less code than they cost.
 
 ```text
-agent guest ──► egress --client <guest-ip> ──► permitted upstream
+agent ──► egress --client <agent-ip> ──► permitted upstream
                   │
                   ▼
             fixed name and address checks
@@ -113,9 +113,8 @@ probe of this process, not traffic to forward.
 ## This proxy is half the enforcement
 
 The other half is topological and lives in whoever starts the sandbox. In
-arizuko that is runed: the guest's only interface is one tap, and the tap's
-rule set accepts the guest's traffic to this proxy and drops everything else
-in both directions.
+arizuko that is runed: the sandbox has no network interface, and its only path
+out is the relay, which runs this proxy's policy in process.
 A docker-based caller gets the same property with an `--internal` network
 that has no route out, the proxy as the only member with an uplink, and the
 sandbox attached to that network ONLY.
@@ -142,12 +141,10 @@ egress/
 
 ## Image
 
-`make image` at the repo root builds the `egress` binary into the `arizuko`
-image (`egress`). runed starts one process per
-turn on the tap's host side; if the binary is missing, runed refuses to
-start rather than running a turn unfiltered. A standalone
-image builds from `egress/Dockerfile` (`docker build -t arizuko-egress -f
-egress/Dockerfile .`), for a Docker-based caller outside arizuko's own turn path.
+runed links this package into its relay, so the `arizuko` image ships no
+`egress` binary. A standalone image builds from `egress/Dockerfile` (`docker
+build -t arizuko-egress -f egress/Dockerfile .`), for a Docker-based caller
+outside arizuko's own turn path.
 
 ## The address check
 
@@ -171,9 +168,9 @@ reachable. With `--deny-private` a private address is refused unless the name
 is on the `--allow` list, so an `--allow-all` turn cannot reach a service
 nobody named. runed passes `--deny-private` with every `--allow-all`.
 
-In arizuko, each turn's proxy listens on the host side of that turn's
-own `/30` tap pair. The guest reaches only the proxy port. The proxy uses
-runed's network to reach allowed destinations.
+In arizuko, each turn's proxy runs in that turn's relay and serves only that
+turn's attach stream. The proxy uses runed's network to reach allowed
+destinations.
 
 The proxy applies address checks without decrypting TLS.
 

@@ -63,7 +63,7 @@
       <p class="lede">The same code runs <code>solo/inbox</code> and <code>corp/eng/sre/oncall</code>. To add users, you add rows and folders, not new infrastructure.</p>
 
       <h2>A new tenant is rows and a folder</h2>
-      <p><a href="grants.html">Grants</a>, <a href="routing.html">routes</a>, <a href="secrets.html">secrets</a> and <a href="tasks.html">scheduled work</a> keep their state as rows. To add a tenant, you write rows into those tables and create a folder under <code>groups/</code>. The daemon graph does not change: one <code>routd</code>, one <code>authd</code>, one adapter per platform, and one KVM guest for each running turn.</p>
+      <p><a href="grants.html">Grants</a>, <a href="routing.html">routes</a>, <a href="secrets.html">secrets</a> and <a href="tasks.html">scheduled work</a> keep their state as rows. To add a tenant, you write rows into those tables and create a folder under <code>groups/</code>. The daemon graph does not change: one <code>routd</code>, one <code>authd</code>, one adapter per platform, and one gVisor sandbox for each running turn.</p>
       <p>A folder tree has no fixed depth, and depth gives no rights. <code>solo/inbox</code> and <code>corp/eng/sre/oncall</code> get the same starting <a href="grants.html">grants</a> and run the same code path. Beyond the messaging floor, a folder can do only what another principal delegated to it.</p>
 
       <h2>Four setups run the same code</h2>
@@ -120,11 +120,11 @@ arizuko gate -i myagent add '*' 50/day</code></pre>
       <p>Tenants share one store, one set of daemons and one release image. Three mechanisms isolate them:</p>
       <dl>
         <dt>Folder containment</dt>
-        <dd>The agent of a group runs in its own KVM guest, and the home of that guest is <code>groups/&lt;folder&gt;/</code>. The guest cannot see the files of sibling folders. <a href="scopes.html">Scopes</a> explains the rules.</dd>
+        <dd>The agent of a group runs in its own gVisor sandbox, and the home of that sandbox is <code>groups/&lt;folder&gt;/</code>. The sandbox cannot see the files of sibling folders. <a href="scopes.html">Scopes</a> explains the rules.</dd>
         <dt>Grant resolution</dt>
         <dd>Every MCP call checks the caller, the action and the target against the ACL. A folder with only the default role can call <code>send</code> but not <code>register_group</code>. <a href="grants.html">Grants</a> explains the rows.</dd>
         <dt>Egress filtering</dt>
-        <dd>Each turn gets its own <code>egress</code> proxy with the allowlist of that folder, on a tap with no other route out. The proxy always runs, and the rules apply per folder.</dd>
+        <dd>Each turn gets its own egress relay with the allowlist of that folder, and the sandbox has no other route out. The proxy always runs, and the rules apply per folder.</dd>
       </dl>
 
       <h2>A full host means a second instance</h2>

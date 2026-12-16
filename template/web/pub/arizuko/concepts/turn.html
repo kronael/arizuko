@@ -60,7 +60,7 @@
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">concepts</a> &rsaquo; a turn, end to end</p>
 <h1>a turn, end to end</h1>
 
-    <p class="lede">A turn is everything that happens between a person typing a message and the reply of the ant in their chat. Two daemons do the work: <code>routd</code> owns the conversation, <code>runed</code> owns the guest, and one HTTP call joins them.</p>
+    <p class="lede">A turn is everything that happens between a person typing a message and the reply of the ant in their chat. Two daemons do the work: <code>routd</code> owns the conversation, <code>runed</code> owns the sandbox, and one HTTP call joins them.</p>
 
     <h2>The whole path fits in one figure</h2>
     <p>Read the figure from top to bottom. Each box names the function that does the work, so you can open the file and check it.</p>
@@ -92,22 +92,21 @@
      │                        └────────────────────┬─────────────────────┘
      │                                             ▼
      │                        ┌──────────────────────────────────────────┐
-     │                        │ qemuRuntime.spawn: VM record, staging    │
-     │                        │ tree, virtiofsd, tap + rules, egress,    │
-     │                        │ vsock ports, MCP bridge, QEMU            │
+     │                        │ gvisorRuntime.Run: staged slots, relay,  │
+     │                        │ Docker create, attach and start          │
      │                        └────────────────────┬─────────────────────┘
-     │                                             │ ctl frame: env, stdin
+     │                                             │ start frame: stdin
      │                                             ▼
      │                        ┌──────────────────────────────────────────┐
-     │                        │ guest-init, PID 1: mounts, socat from    │
-     │                        │ /run/ipc/gated.sock to vsock, then ant   │
+     │                        │ turn-init, PID 1: /run/ipc/gated.sock    │
+     │                        │ over the attach stream, then ant         │
      │                        └────────────────────┬─────────────────────┘
      │                                             │ reply, send,
      │                                             │ submit_status,
      │                                             │ submit_turn
      │                                             ▼
      │ POST &lt;url&gt;/send        ┌──────────────────────────────────────────┐
-     │ the reply rows and     │ bridge ► routd socket: mcpDeliver ►      │
+     │ the reply rows and     │ relay ► routd socket: mcpDeliver ►       │
      │ one edited status row  │ Channel.SendOptionsCtx; submit_turn ►    │
      └────────────────────────┤ recordTurnResultAttempt (outcome only)   │
                               └──────────────────────────────────────────┘
@@ -117,41 +116,41 @@
     <p>The adapter posts the message to <code>routd</code>. <code>routd</code> stores it in the <code>inbound</code> table with one write and answers the adapter. The worker of the chat then appends the message to <code>messages</code> and removes the <code>inbound</code> row in the same batch. No other daemon appends a message. For this reason, one cursor per chat, <code>agent_cursor</code>, is enough to record what the agent has seen. A worker for each folder then picks the folder and builds the prompt. Before the worker calls <code>runed</code>, it binds the MCP socket of the folder and records the session id that the turn resumes. The order matters for two reasons. An agent whose first tool call finds no socket answers nothing. A turn that stops halfway must find its session on the next attempt.</p>
     <p><code>runed</code> answers <code>POST /v1/runs</code> in one of three ways:</p>
     <ul>
-      <li>If the folder already has a live guest, <code>runed</code> answers <code>busy</code> and does not feed the guest. <code>routd</code> keeps the new messages and sends them again as a new turn after the run ends.</li>
-      <li>If the guest cap is full, <code>runed</code> answers <code>busy</code>. <code>routd</code> tries again after 4 seconds and doubles the wait each time, up to one minute.</li>
-      <li>Otherwise, <code>runed</code> starts a new KVM guest for this one turn.</li>
+      <li>If the folder already has a live sandbox, <code>runed</code> answers <code>busy</code> and does not feed the sandbox. <code>routd</code> keeps the new messages and sends them again as a new turn after the run ends.</li>
+      <li>If the sandbox cap is full, <code>runed</code> answers <code>busy</code>. <code>routd</code> tries again after 4 seconds and doubles the wait each time, up to one minute.</li>
+      <li>Otherwise, <code>runed</code> starts a new gVisor sandbox for this one turn.</li>
     </ul>
 
-    <h2>The guest runs one program before the agent</h2>
-    <p>The guest boots a pinned kernel with one small program as PID 1, <code>guest-init</code>. <code>guest-init</code> mounts the folder at <code>/home/node</code>, starts <code>socat</code> on <code>/run/ipc/gated.sock</code> and runs the agent. A tool call goes from the agent to that socket, then over vsock to a bridge on the host, then into <code>routd</code>. The host kernel stamps the vsock CID of the guest on every packet, and the bridge accepts only the CID of its own guest. That stamp is the credential of the turn, so the agent has no token that a shell command could leak.</p>
+    <h2>The sandbox runs one program before the agent</h2>
+    <p>The sandbox is a gVisor container with <code>turn-init</code> as PID 1. <code>turn-init</code> checks its mounts, serves <code>/run/ipc/gated.sock</code> and a loopback HTTP proxy over Docker's attach stream, and runs the agent as uid 1000. A tool call goes from the agent to that socket, then over the attach stream to an unprivileged relay on the host, then into <code>routd</code>. The relay dials one path, the folder socket of its own turn, and accepts no path or principal from the sandbox. No host socket travels into the sandbox, so the agent has no token that a shell command could leak.</p>
 
-    <p><code>guest-init</code> builds the root of the guest with overlayfs. The release rootfs is the read-only lower layer, and a tmpfs of 512 MiB in RAM is the writable upper layer. The folder home at <code>/home/node</code> and the web directories come from the host and keep what the agent writes. A write anywhere else is gone when the guest powers off. <a href="https://github.com/kronael/arizuko/blob/main/kernel/guest-init/main.go">[kernel/guest-init/main.go]</a></p>
+    <p>The root of the sandbox is the release image with a 64m memory overlay as the writable layer. The folder home at <code>/home/node</code> and the web directories come from the host and keep what the agent writes. A write anywhere else is gone when the sandbox exits. <a href="https://github.com/kronael/arizuko/blob/main/runed/cmd/turn-init/main.go">[runed/cmd/turn-init/main.go]</a></p>
 
-    <h2 id="children">A child folder runs in its own guest</h2>
-    <p>A turn runs in one folder, and a folder has at most one live guest. To give work to a sub-agent on a second machine, an agent uses a second folder:</p>
+    <h2 id="children">A child folder runs in its own sandbox</h2>
+    <p>A turn runs in one folder, and a folder has at most one live sandbox. To give work to a sub-agent on a second machine, an agent uses a second folder:</p>
     <ul>
       <li><code>register_group</code> creates a child folder and its first route. The caller needs a grant on <code>mcp:register_group</code> with a scope that covers the new folder. No count limits the children of a folder.</li>
-      <li><code>send(chatJid="&lt;folder&gt;", text="...")</code> writes an inbound message to the target folder. <code>routd</code> starts that folder's turn through <code>runed</code>. The target has its own guest and session. The post records the calling folder as its return address.</li>
+      <li><code>send(chatJid="&lt;folder&gt;", text="...")</code> writes an inbound message to the target folder. <code>routd</code> starts that folder's turn through <code>runed</code>. The target has its own sandbox and session. The post records the calling folder as its return address.</li>
       <li>Every message carries <code>hops</code>, its distance in agent turns from a person or an external input. A group post or <code>inject_message</code> that would reach two hops is refused. So a person can ask A, A can ask B, and B answers on a platform chat. Two groups cannot start turns in each other in a loop.</li>
     </ul>
-    <p>The parent turn and the child turn run at the same time, in two guests. <code>MAX_CONCURRENT_AGENTS</code>, default 5, caps the live agents of the whole instance. Scheduled tasks hold at most one of those slots. Past the cap, the turn waits in <code>routd</code>.</p>
+    <p>The parent turn and the child turn run at the same time, in two sandboxes. <code>MAX_CONCURRENT_AGENTS</code>, default 5, caps the live agents of the whole instance. Scheduled tasks hold at most one of those slots. Past the cap, the turn waits in <code>routd</code>.</p>
     <p>Two more limits apply:</p>
     <ul>
       <li>Each group post checks <code>mcp:send</code> on the target folder. The default member role sends only to platform chats, so a group post needs an explicit grant on the target.</li>
-      <li>Claude Code subagents that the agent starts with its <code>Task</code> tool run inside the guest of the turn. They cannot reach <code>runed</code>, so they get no guest of their own.</li>
+      <li>Claude Code subagents that the agent starts with its <code>Task</code> tool run inside the sandbox of the turn. They cannot reach <code>runed</code>, so they get no sandbox of their own.</li>
     </ul>
 
     <h2>The reply goes out through the adapter</h2>
-    <p>The agent calls <code>reply</code> or <code>send</code>, and <code>routd</code> delivers the message through the <code>/send</code> endpoint of the adapter. Only an explicit delivery tool (<code>reply</code>, <code>send</code>, <code>send_file</code> or <code>send_voice</code>) reaches the user. The text of the final result stays in the transcript. If an addressed turn ends without a delivery, <code>routd</code> asks the agent once more through the <code>submit_turn</code> response. While the agent works, the chat shows typing. On a channel that can edit messages, one status line changes in place. When the guest powers off, <code>runed</code> returns the outcome on the same HTTP call that started the turn.</p>
+    <p>The agent calls <code>reply</code> or <code>send</code>, and <code>routd</code> delivers the message through the <code>/send</code> endpoint of the adapter. Only an explicit delivery tool (<code>reply</code>, <code>send</code>, <code>send_file</code> or <code>send_voice</code>) reaches the user. The text of the final result stays in the transcript. If an addressed turn ends without a delivery, <code>routd</code> asks the agent once more through the <code>submit_turn</code> response. While the agent works, the chat shows typing. On a channel that can edit messages, one status line changes in place. When the sandbox exits, <code>runed</code> returns the outcome on the same HTTP call that started the turn.</p>
     <p>A failed delivery stays as a <code>pending</code> row, and a sweep tries it again with a longer gap each time. A turn that stops without a reply keeps its input and runs again up to three times, on a fixed schedule. One status message in the chat shows the cause and the retry time. A run that reaches the time limit, an explicit stop and a failure that <code>runed</code> marks terminal never retry. <a href="retries.html">retries</a> has the schedule and the instance breaker.</p>
 
     <h2>Five pages explain the parts of the figure</h2>
     <ul>
       <li><a href="routing.html">routing</a>: how <code>routd</code> picks the folder, the second box.</li>
       <li><a href="topics.html">topics</a>: which session a turn resumes, and how a fork copies one.</li>
-      <li><a href="retries.html">retries</a>: what happens when the guest stops before it answers.</li>
+      <li><a href="retries.html">retries</a>: what happens when the sandbox stops before it answers.</li>
       <li><a href="progress.html">live progress</a>: the status line on the left of the figure.</li>
-      <li><a href="../components/runed.html">runed</a>: the guest, its files and its network.</li>
+      <li><a href="../components/runed.html">runed</a>: the sandbox, its files and its network.</li>
     </ul>
 
       <nav class="docs-pager" aria-label="Pager">

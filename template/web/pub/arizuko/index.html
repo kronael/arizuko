@@ -34,8 +34,8 @@
         Daemons do the work around the folders. A daemon is a program that
         runs in the background all the time, and its name ends in
         &ldquo;d&rdquo;. <code>routd</code> decides which folder answers a
-        message. <code>runed</code> runs each turn in its own KVM guest, a
-        small virtual machine that exists for that one turn. A turn is one
+        message. <code>runed</code> runs each turn in its own gVisor sandbox, a
+        container that exists for that one turn. A turn is one
         run of an agent. <code>authd</code> signs identity tokens. One
         directory on your server holds the folders and scoped credentials.
         An external store account holds the rows. You change
@@ -103,14 +103,13 @@
         Those three are three folders in one instance, not three installs.
         Each folder keeps its own persona, memory, grants and secrets.
       </p>
-      <h3>each turn runs in its own guest behind a proxy</h3>
+      <h3>each turn runs in its own sandbox behind a proxy</h3>
       <p>
-        Every turn runs in a fresh KVM guest. Outbound traffic leaves
+        Every turn runs in a fresh gVisor sandbox. Outbound traffic leaves
         through the <a href="components/egress.html">egress proxy</a> of that
-        guest, a proxy that forwards only the host names in the allowlist of
-        the folder. <code>runed</code> starts one proxy per turn and refuses
-        to start without the proxy binary. The network interface of the guest
-        drops every packet that skips the proxy, and the guest has no DNS
+        sandbox, a proxy that forwards only the host names in the allowlist of
+        the folder. <code>runed</code> starts one relay with that filter per turn.
+        The sandbox has no network interface, so no packet skips the proxy, and it has no DNS
         resolver, the service that turns a host name into an address. A support agent can face strangers on a public
         channel and keep its own history.
       </p>
@@ -130,9 +129,9 @@
         An agent hands a prompt down to a child folder, such as
         <code>corp/eng/sre</code> below <code>corp/eng</code>, or up to its
         parent folder. Every link needs a grant. The child runs its own turn
-        in its own KVM guest, so each sub-agent gets a machine of its own.
+        in its own gVisor sandbox, so each sub-agent gets an environment of its own.
         <a href="concepts/turn.html#children">A child folder runs in its own
-        guest</a> gives the limits.
+        sandbox</a> gives the limits.
       </p>
       <h3>one chat can move between agents</h3>
       <p>
@@ -154,7 +153,7 @@
         <li>The folder loads its persona, skills and memory.</li>
         <li>One question decides authorization: may this person or agent do
           this action here? A grant row answers it.</li>
-        <li>A fresh KVM guest runs the agent once and powers off. The guest
+        <li>A fresh gVisor sandbox runs the agent once and exits. The sandbox
           sees only the files shared into it and reaches only the hosts its
           proxy allows.</li>
         <li>The store keeps the rows, and the folder keeps the files.</li>
@@ -189,9 +188,9 @@
 
       <h2>what arizuko needs and what it does not do</h2>
       <ul>
-        <li>One Linux host with Docker and KVM runs it. The daemons run as
-          Docker Compose services, and each turn is a KVM guest, so the host
-          needs <code>/dev/kvm</code>. Compose on one host is the
+        <li>One Linux host with Docker and gVisor runs it. The daemons run as
+          Docker Compose services, and each turn is a gVisor sandbox, so the host
+          needs the <code>runsc</code> runtime and no KVM. Compose on one host is the
           only install path.</li>
         <li>You pay for the host and the model. arizuko is free software.
           The model provider bills the key you supply. The default network
@@ -203,8 +202,7 @@
           lists what it does not include.</li>
         <li>The external store server runs ExtendDB, a database server for the DynamoDB
           protocol that keeps its data in PostgreSQL. A daemon without
-          a store key exits, and <code>runed</code> does not start without
-          <code>/dev/kvm</code>. A minimal deploy is the store server,
+          a store key exits. A minimal deploy is the store server,
           <code>authd</code>, <code>routd</code>, <code>runed</code> and one channel adapter. The web daemons start
           when you set <code>WEB_PORT</code>, and <code>onbod</code> starts
           when you turn onboarding on.</li>
@@ -216,7 +214,7 @@
           MCP alone.</li>
         <li>One TOML block, a short settings text, gives an agent the API of another service as a
           tool. The call leaves from the host, the host adds the secret, and
-          the secret never enters the guest. <a href="concepts/ext-mcp.html">Connectors</a>
+          the secret never enters the sandbox. <a href="concepts/ext-mcp.html">Connectors</a>
           has the detail.</li>
       </ul>
 
@@ -253,7 +251,7 @@
       </ul>
 
       <p class="dim">
-        MIT &middot; Go, Docker and KVM.
+        MIT &middot; Go, Docker and gVisor.
       </p>
       <p class="docs-footer">updated <time class="docs-updated" datetime="2026-11-11">2026-11-11</time></p>
     </div>

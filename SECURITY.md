@@ -7,7 +7,7 @@ its source. This file is the index and the model that crosses daemons.
 ## Three isolation axes separate groups, users and daemons
 
 1. **Group isolation.** Each group has its own bind mounts. No path inside the
-   guest of one group resolves to a file or socket of another group.
+   sandbox of one group resolves to a file or socket of another group.
 2. **User isolation.** A user reaches a group only through `acl` allow rows,
    directly or through `acl_membership`. OAuth login becomes a JWT at the
    `proxyd` edge, and `auth.Authorize` enforces the rows.
@@ -19,29 +19,29 @@ its source. This file is the index and the model that crosses daemons.
 ### The group is the tenant boundary
 
 The unit of isolation is the group, not the turn. Each group runs in its own
-KVM guest. The guest has its own filesystem, its own tap, its own view of the
-database and its own egress allowlist. The groups `solo/inbox` and `corp/eng`
-cannot see the files, sockets, network state or messages of each other. The VM
-boundary, the virtio-fs shares and the scoping of the MCP socket to one folder
-enforce this. No policy inside the agent is involved.
+gVisor sandbox. The sandbox has its own filesystem, no network interface, its
+own view of the database and its own egress allowlist. The groups `solo/inbox`
+and `corp/eng` cannot see the files, sockets, network state or messages of each
+other. gVisor's user-space kernel, the bind mounts and the scoping of the MCP
+socket to one folder enforce this. No policy inside the agent is involved.
 
 Each group has these isolated parts:
 
 - **Filesystem.** Only `groups/<folder>/` mounts at `/home/node/`.
   `groupfolder.Resolver` rejects `..` and reserved paths, see `groupfolder/folder.go` and `buildMounts` in `runed/mounts.go`.
-- **Network.** The guest has one interface, a tap. The rule set of the tap
-  accepts the proxy of that guest and drops every other packet. Egress passes
-  through the proxy of that turn and is checked against the allowlist of the
-  folder, see `runed/vmnet.go` and `egress/`.
+- **Network.** The sandbox has no interface, because Docker starts it with
+  `--network none`. Egress passes through the relay of that turn over the
+  attach stream and is checked against the allowlist of the folder, see
+  `runed/gvisorrelay.go` and `egress/`.
 - **Database view.** The MCP socket at `ipc/<folder>/gated.sock` carries the
   identity of the group, from `SO_PEERCRED` and the folder in the socket path.
   Every tool call resolves through `auth.Authorize` against that folder and
   never against a claim of the caller, see `ipc/ipc.go` and `auth/middleware.go`.
 - **Secrets.** AES-256-GCM encrypts secrets at rest. The environment of the
-  guest holds model credentials and each key that a `shell:env:<KEY>` grant
+  sandbox holds model credentials and each key that a `shell:env:<KEY>` grant
   names. The broker resolves every other capability credential on the host for
   each tool call. With
-  the `litellm` package, the model credential stays out of the guest as well.
+  the `litellm` package, the model credential stays out of the sandbox as well.
   [Secret injection](#secret-injection) draws
   both doors.
 - **Other stored rows.** The store server holds messages and every row other
@@ -49,28 +49,35 @@ Each group has these isolated parts:
   operator's job.
 
 The model defends against a malicious agent in group A that tries to reach the
-data, files or network of group B. Separate guests, separate taps and separate
-database views close that path. The agent runs with `bypassPermissions` inside
-its own guest by design. The boundary is the set of mounts and the tap, not the
-decisions of the agent in its shell.
+data, files or network of group B. Separate sandboxes, no network interface and
+separate database views close that path. The agent runs with `bypassPermissions`
+inside its own sandbox by design. The boundary is the set of mounts and the
+absence of a network, not the decisions of the agent in its shell.
 
-`runed` runs as root. It holds `/dev/kvm`, `/dev/vhost-vsock` and
-`/dev/net/tun`, and the capabilities `NET_ADMIN` and `SYS_ADMIN`. QEMU inherits
-the root credential when `runed` starts it. That privilege does not cross the
-tap or the virtio-fs share between group A and group B. A compromised guest
-meets the VM boundary and not a shared container kernel. A second control
-limits what a guest can write into its own share. `virtiofsd` exports the
-writable share from a child process that runs as the uid of the agent. The
-guest cannot create a host file with another owner, whatever uid the guest
-states. [`runed/README.md`](runed/README.md) has the details.
+Isolation is gVisor's user-space kernel, not hardware virtualization. The
+Sentry implements the system calls of the agent and reaches the host kernel only
+through a small set of host calls, so a compromised sandbox meets the Sentry and
+not the host kernel directly. A weakness in the Sentry or in `runsc` is the
+residual risk, and Docker's own confinement of the container (all capabilities
+dropped, `no-new-privileges`, cgroup limits) sits around it.
 
-A fresh guest for each turn solves a different problem. It stops a compromised
-turn from affecting the next turn in the same group. Each turn boots one KVM
-guest, reads one turn over vsock and powers off, so no compromised process
-survives. What persists across turns is the group folder at `/home/node/`: the
-conversation state, the diary, the skills and the session transcript. The next
-turn loads them again. That stored state is the attack surface between turns of
-one group. Per-group isolation removes the threat between tenants.
+`runed` runs as root. It holds `SYS_ADMIN` for the staging binds and the Docker
+socket. The Docker socket is root-equivalent, and only `runed` receives it, so
+a mount root offered to turns must never contain it. That privilege does not
+cross into the sandbox: the container drops every capability, runs as uid 1000,
+and receives only the staged binds. A second control limits what a sandbox can
+write into its own mounts. A writable bind is an ID-mapped slot, so a file that
+the agent creates as root has the host owner 59999 and not host root.
+[`runed/README.md`](runed/README.md) has the details.
+
+A fresh sandbox for each turn solves a different problem. It stops a compromised
+turn from affecting the next turn in the same group. Each turn starts one
+sandbox, reads one turn over the attach stream and exits, so no compromised
+process survives. What persists across turns is the group folder at
+`/home/node/`: the conversation state, the diary, the skills and the session
+transcript. The next turn loads them again. That stored state is the attack
+surface between turns of one group. Per-group isolation removes the threat
+between tenants.
 
 The management interface of the stored resources is a second route between
 tenants, and it is limited to the folder in the same way. A routing rule and a
@@ -113,9 +120,9 @@ rules are in [`auth/README.md`](auth/README.md#authorization-is-one-row-and-one-
 | Boundary            | Mechanism                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Location                                                                                                                                        |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Group filesystem    | Per-group bind mount; `Resolver.GroupPath` rejects `..`, `\`, reserved. runed is root, so every group-relative path it reads, writes or binds resolves beneath `GROUPS_DIR` or `WEB_DIR` with `openat2` `RESOLVE_BENEATH\|RESOLVE_NO_SYMLINKS`: a symlink the agent plants in its home fails the open, a bind source is pinned and mounted from `/proc/self/fd`, reads take regular files only under a size cap. routd writes inbound media the same way, and `send_file` opens its file once beneath the group dir and uploads that open file through `/proc/self/fd` | `groupfolder/folder.go`, `runed/mounts.go` (`buildMounts`), `safefs/safefs.go`                                                                  |
-| Group MCP socket    | Bridged over vsock, never mounted: a uid-1000 bridge dials the group's `ipcDir` socket, CID-pinned to that guest                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `runed/vmctl.go`, `ipc/SECURITY.md`                                                                                                             |
+| Group MCP socket    | Relayed over the Docker attach stream, never mounted: an unprivileged relay dials the pinned `ipcDir` socket of that turn                                                                                                                                                                                                                                                                                                                                                                                                                                               | `runed/gvisorrelay.go`, `ipc/SECURITY.md`                                                                                                             |
 | MCP peer identity   | `SO_PEERCRED` peer-uid check on each accepted conn                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `ipc/ipc.go` (`ServeMCP`), see `ipc/SECURITY.md`                                                                                                |
-| Agent exec scope    | `bypassPermissions` inside the guest; mounts scoped to the group                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `ant/src/claude.ts`, `runed/mounts.go`                                                                                                          |
+| Agent exec scope    | `bypassPermissions` inside the sandbox; mounts scoped to the group                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `ant/src/claude.ts`, `runed/mounts.go`                                                                                                          |
 | Additional mounts   | `mountsec.ValidateAdditionalMounts` accepts a mount only under a `MOUNT_ALLOWED_ROOTS` root and forces it read-only. It applies no blocklist and no symlink resolution (open: BUGS `L496`). `ValidateFilePath` adds both for MCP file tools only                                                                                                                                                                                                                                                                                                                       | `mountsec/`                                                                                                                                     |
 | Web routes          | `/pub/*` + `/health` public; `/priv/*` JWT-gated (serves from `web/priv/`); `/slink/*` forwarded to webd (which 308s → `/chat/<token>/`); `/chat/*` + `/hook/*` are `auth: optional` rows to webd, which holds the token check; rest JWT                                                                                                                                                                                                                                                                                                                               | `proxyd/main.go`, `webd/server.go` (`handleSlinkRedirect`), `webd/route_token.go`                                                               |
 | Chat-MCP            | `/chat/<token>/mcp` — token IS the auth; it authenticates an ANONYMOUS principal whose grant set is the one folder the row records, so the shared `send`/`get_history` gate (`auth.MatchGroups`) admits no other                                                                                                                                                                                                                                                                                                                                                       | `webd/mcp.go` (`handleChatTokenMCP`)                                                                                                            |
@@ -128,14 +135,14 @@ rules are in [`auth/README.md`](auth/README.md#authorization-is-one-row-and-one-
 | Email sender auth   | DMARC via pinned `Authentication-Results` authserv-id + operator allowlist; fail → `verb=untrusted`, never promoted to `mention`                                                                                                                                                                                                                                                                                                                                                                                                                                       | `emaid/imap.go`                                                                                                                                 |
 | Mention promotion   | routd-side `verb=mention` rewrite when parent is bot-authored; one renderer across all adapters, untrusted verbs never promote                                                                                                                                                                                                                                                                                                                                                                                                                                         | `routd/server.go`                                                                                                                               |
 | Secrets at rest     | AES-256-GCM encrypted (`v2:` prefix, key=SHA-256(`SECRETS_KEY`); required — routd refuses to start without it, no `AUTH_SECRET` fallback); comma keyring for rotation; legacy plaintext rows sealed in place by the explicit `arizuko secret -i <inst> seal-legacy` verb (never on boot, never deleted)                                                                                                                                                                                                                                                                | `store/secrets/secrets.go`, `cmd/arizuko/secret.go`                                                                                             |
-| Secret injection    | Model credentials reach the guest at spawn. Explicit `shell:env:<KEY>` grants add selected capability keys. Brokered tools resolve credentials on the host per call and scrub them from results. [Secret injection](#secret-injection)                                                                                                                                                                                                                                                                                                                                 | `routd/sibling_db.go` (`EnvProfileSecrets`, `ShellEnvSecrets`), `runed/secrets.go` (`mergeSecrets`), `routd/mcp.go` (`ResolveConnectorSecrets`) |
+| Secret injection    | Model credentials reach the sandbox at spawn. Explicit `shell:env:<KEY>` grants add selected capability keys. Brokered tools resolve credentials on the host per call and scrub them from results. [Secret injection](#secret-injection)                                                                                                                                                                                                                                                                                                                                 | `routd/sibling_db.go` (`EnvProfileSecrets`, `ShellEnvSecrets`), `runed/secrets.go` (`mergeSecrets`), `routd/mcp.go` (`ResolveConnectorSecrets`) |
 | Onboarding rate cap | Per-gate daily limit from `onboarding_gates` table                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `onbod/main.go` (`admitFromQueue`)                                                                                                              |
-| Network egress      | Default-deny for TCP: the turn's tap has no route but to its own proxy, which holds the per-folder allowlist and serves that turn's address only. UDP/53 has nowhere to go ([No DNS filter](#the-guest-has-no-resolver-so-there-is-no-dns-filter)) and IPv6 is taken off the tap before the link comes up                                                                                                                                                                                                                                                              | `egress/`, `store/groups/network.go`, `runed/vmnet.go`                                                                                          |
+| Network egress      | Default-deny for TCP: the sandbox has no interface, and its only path out is the relay of its own turn, which holds the per-folder allowlist. UDP/53 and IPv6 have nowhere to go ([No interface](#the-sandbox-has-no-interface-so-there-is-no-dns-filter-and-no-ipv6))                                                                                                                                                                                                                                                              | `egress/`, `store/groups/network.go`, `runed/gvisorrelay.go`                                                                                          |
 | Store access        | One access key per daemon, signed as itself over TLS; the server's policy bounds each key to the owner prefixes that daemon reaches (`<owner>.<entity>`). A daemon with the address and no key refuses to start                                                                                                                                                                                                                                                                                                                                                        | `objstore/dynstore/env.go`, `compose/compose.go`, INSTALL.md § The store server                                                                 |
 
 Anything that is not in this table is not a security boundary. In particular,
-the permissions of a socket file do not separate guests, and host root always
-wins. arizuko does not defend against the host operator. The agent guest runs
+the permissions of a socket file do not separate sandboxes, and host root always
+wins. arizuko does not defend against the host operator. The agent sandbox runs
 with `bypassPermissions`, so the boundary is the set of mounts and not the tool
 policy.
 
@@ -216,7 +223,7 @@ draws the whole flow from the held chat to the route.
 `<data>/web/pub/` and `<data>/web/priv/` are separate filesystem trees. The
 URLs under `/pub/` are public and never serve from `web/priv/`. The URLs under
 `/priv/` need a valid JWT through `proxyd` and never serve from `web/pub/`. The
-guest of each group mounts its own slot at `~/public_html/` for the public tree
+sandbox of each group mounts its own slot at `~/public_html/` for the public tree
 and at `~/private_html/` for the private tree. Content moves from one tree to
 the other only when the agent copies the bytes.
 
@@ -301,10 +308,10 @@ inside the same trust zone as `proxyd`, and not on a rented edge.
 │  │  teled   discd   slakd   whapd   ...                │ │
 │  └─────────────────────────────────────────────────────┘ │
 │                                                          │
-│  ┌─ KVM guest (per-turn, partially trusted) ───────────┐ │
+│  ┌─ gVisor sandbox (per-turn, partially trusted) ──────┐ │
 │  │  claude code + ant/ + skills                        │ │
 │  │  runs arbitrary Bash/Edit/WebFetch                  │ │
-│  │  scoped to its virtio-fs shares + its own tap       │ │
+│  │  scoped to its bind mounts, no network interface    │ │
 │  └─────────────────────────────────────────────────────┘ │
 │                                                          │
 │  ┌─ external channels (untrusted) ─────────────────────┐ │
@@ -357,8 +364,8 @@ and the line, so the agent can rewrite the file and not retry blindly.
 - Nothing outside `~/.claude/` is scanned. The home of the group and both web
   slots are data, and the mounts and the web tree gate them.
 - **The guard fails open.** A crash of the scanner or an unknown tool shape
-  allows the write. The guard is not a containment boundary. The VM boundary,
-  the egress allowlist and the routd MCP socket are. The guard raises the cost
+  allows the write. The guard is not a containment boundary. The sandbox
+  boundary, the egress allowlist and the routd MCP socket are. The guard raises the cost
   of one move: storing a malicious instruction for the next session.
 
 ## A package install is bounded before it writes
@@ -390,7 +397,7 @@ installing a package would hand its author the instance.
 
 ## A credential reaches work through one of two doors
 
-Door 1 puts the credential in the environment of the guest at spawn. Door 2
+Door 1 puts the credential in the environment of the sandbox at spawn. Door 2
 spends the credential on the host, inside one tool call. The door depends on
 which of three kinds the key is. The three kinds share no abstraction, and each
 has its own spender.
@@ -409,7 +416,7 @@ has its own spender.
             ▼                         ▼                         ▼
 ┌───────────────────────┐ ┌───────────────────────┐ ┌───────────────────────┐
 │ EnvProfileSecrets,    │ │ ConnectorSecrets per  │ │ daemon env: never a   │
-│ mergeSecrets: the     │ │ tool call, declared   │ │ row, never in a guest │
+│ mergeSecrets: the     │ │ tool call, declared   │ │ row, never a turn env │
 │ user's key wins       │ │ keys only; OAuth      │ └───────────────────────┘
 └───────────┬───────────┘ │ refresh near expiry   │
             │             │ or after a 401        │
@@ -417,7 +424,7 @@ has its own spender.
             │ spawn                   │ door 2: call
             ▼                         ▼
 ┌───────────────────────┐ ┌───────────────────────┐    ┌──────────────┐
-│ guest env, for the    │ │ routd renders the     ├───►│ upstream API │
+│ sandbox env, for the  │ │ routd renders the     ├───►│ upstream API │
 │ whole turn            │ │ header, sends the     │◄───┤              │
 └───────────────────────┘ │ request, scrubs the   │    └──────────────┘
                           │ result for the agent  │
@@ -436,11 +443,11 @@ has its own spender.
   `ANTHROPIC_API_KEY`, `ANTHROPIC_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`,
   `OPENAI_API_KEY` and `CODEX_API_KEY`. The harness subprocess spends them,
   and no tool call exists to attach a broker to. They are therefore a credential
-  that a table stores and the guest also receives. The store
+  that a table stores and the sandbox also receives. The store
   refuses one at folder scope.
 - **Capability credentials** are tokens for one service, such as
   `GITHUB_TOKEN`. They live encrypted in routd-owned `secrets` rows at folder
-  scope or user scope. They enter the environment of the guest only through a
+  scope or user scope. They enter the environment of the sandbox only through a
   `shell:env:<KEY>` grant.
 - **The host Codex login** is the operator's own `HOST_CODEX_DIR/auth.json`
   and `config.toml`, a credential of the host user and not of any folder. A
@@ -473,13 +480,13 @@ rows of the caller and keeps the model keys only. The reader does the
 narrowing and not the call site, so a later caller cannot widen it with one
 line. `mergeSecrets` in `runed/secrets.go` lays that map over the operator
 anchors that `runed` reads from its own environment. `arizuko generate` writes
-every key of `secrets.EnvProfileKeys` into `env/runed.env`, see `writeEnvFiles` in `compose/compose.go`. A key that is absent there reaches no guest.
+every key of `secrets.EnvProfileKeys` into `env/runed.env`, see `writeEnvFiles` in `compose/compose.go`. A key that is absent there reaches no sandbox.
 
 Codex and pi shell tools inherit the turn's model credentials, so nested
 `claude` and `codex` commands can use the same login. Claude Code deletes
 `CLAUDE_CODE_OAUTH_TOKEN` from its own environment after it reads it, so the
 shell of a claude turn has no Claude login ([BUGS L914](../BUGS.md)). The mounted Codex
-`auth.json` also supplies its subscription login. Processes in the guest share
+`auth.json` also supplies its subscription login. Processes in the sandbox share
 one uid and can read sibling environments through `/proc/<pid>/environ`.
 With `MODEL_GATEWAY_URL` set, `spawnSecrets` withholds raw model credentials
 from both the operator and user sources. Shell inheritance adds no credentials.
@@ -515,7 +522,7 @@ virtual key for each turn. The run ceiling is its lifetime, the folder is its
 team and the caller is its user. `routd` deletes the key when the turn ends.
 The key has no budget of its own. The team of the folder and the user of the
 person hold the caps. The gateway container reads the real credential from the
-`.env` of the instance. A key that someone reads out of a guest therefore buys
+`.env` of the instance. A key that someone reads out of a sandbox therefore buys
 one turn of one folder. `runed` drops a model key that a user owns, with a warning in its log, because
 nothing translates it into a gateway key, see BUGS `L404`. [`routd/README.md`](routd/README.md#the-model-gateway) states the
 rules for budget, meter and failure.
@@ -603,7 +610,7 @@ handler. Four properties hold for these calls:
    `routd` renders the secret of a connector into the outbound request on the
    host, see `RenderSecrets` in `ipc/connector.go` and `CallExtTool` in `ipc/extcall.go`. The host scrubs the value from the result before the
    agent sees it. A brokered credential stays on the host unless an explicit
-   `shell:env:<KEY>` grant also exposes that key to the guest.
+   `shell:env:<KEY>` grant also exposes that key to the sandbox.
    This needs no TLS termination and no CA in the middle.
 2. **Every call passes one authorization evaluator.** `auth.Authorize` reads
    the `acl` rows. The scope glob of the row is the containment. The rows are
@@ -633,7 +640,7 @@ grant or audit row applies to it:
   private agent directory, and `--no-extensions` skips the extensions the agent
   could write under `~/.pi`, see `ant/src/pi.ts`.
 
-A raw HTTP client inside the guest gets none of the four properties. Examples
+A raw HTTP client inside the sandbox gets none of the four properties. Examples
 are `aws`, `gh` and a script that the agent just wrote. The client never
 crosses the socket, so no grant, no hold and no per-call audit applies. Only
 the host allowlist in the next section applies.
@@ -644,7 +651,7 @@ Two consequences follow:
   capability that becomes a declared connector gains all four properties at
   once. The connector path is the main path, and the egress proxy covers the
   rest. A credential reaches a client through the MCP broker or not at all. An
-  opaque in-guest client that holds a credential is out of scope by decision.
+  opaque in-sandbox client that holds a credential is out of scope by decision.
 - **Scrubbing is substring replacement**, see `scrubCallResult` in `ipc/connector.go` and `scrubSecrets` in `ipc/extcall.go`. It protects against
   a credential that appears by chance in output. It does not defend against a
   caller that chooses its own command and encodes the value. For this reason
@@ -655,37 +662,29 @@ Two consequences follow:
 
 ## A turn reaches the network only through its own proxy
 
-Isolation is not a setting. The turn runs in a KVM guest whose only network
-interface is one tap. The rule set of the tap confines the guest, and the proxy
-behind the tap filters host names. `runed` starts the proxy before the guest
-exists, as one process for each turn. The proxy ends with the turn. No switch
-and no unfiltered mode exist, and `runed` refuses to start when the proxy
-binary is absent.
+Isolation is not a setting. The turn runs in a gVisor sandbox that has no
+network interface. The only path out is the attach stream to the relay of that
+turn, and the relay filters host names. `runed` starts the relay before the
+agent exists, as one process for each turn. The relay ends with the turn. No
+switch and no unfiltered mode exist.
 
 <!-- twin:egress -->
 
 ```
 ┌──────────────────────────────┐
-│ KVM guest                    │  a raw socket to any address,
-│ no resolver, one tap,        ├──────────────────────► dropped by the tap
-│ HTTPS_PROXY = its own proxy  │  DNS on UDP/53, IPv6
+│ gVisor sandbox               │  a raw socket to any address,
+│ no interface, no resolver,   ├──────────────────────► no route:
+│ HTTPS_PROXY = loopback proxy │  DNS on UDP/53, IPv6
 └──────────────┬───────────────┘
-               │ TCP to the proxy port: the one accepted path
+               │ loopback TCP to turn-init, then the attach stream:
+               │ the one path out
                ▼
 ┌─────────────────────────────────────────────────────────────┐
-│ tap rule set on the host side, iptables                     │
-│ ACCEPT guest ip ► host ip on the proxy port, and the reply  │
-│ DROP every other packet on the tap: INPUT, OUTPUT, FORWARD  │
-│ disable_ipv6 on the tap before the link comes up            │
-└──────────────┬──────────────────────────────────────────────┘
-               ▼
-┌─────────────────────────────────────────────────────────────┐
-│ egress proxy: one process per turn, healthy before boot     ├──► 403 to
-│ --client: the guest's address only                          │    any other
-│ --allow: network_rules of the folder and its ancestors,     │    peer, or a
-│ resolved by routd at dispatch, plus the gateway host        │    host off
-│ --allow-all: egress grant, /root turn or a `*` row, with    │    the list
-│ --deny-private: no private address unless named in --allow  │
+│ relay: one unprivileged process per turn, no TCP listener   ├──► 403 to
+│ allow: network_rules of the folder and its ancestors,       │    any host
+│ resolved by routd at dispatch, plus the gateway host        │    off the
+│ allow-all: egress grant, /root turn or a `*` row; private   │    list
+│ addresses stay refused unless the list names them           │
 │ CONNECT spliced, never decrypted; dials the checked address │
 └──────────────┬──────────────────────────────────────────────┘
                ▼
@@ -694,26 +693,25 @@ binary is absent.
 
 <!-- /twin -->
 
-- The guest receives `HTTP_PROXY` and `HTTPS_PROXY` set to its own proxy,
+- The sandbox receives `HTTP_PROXY` and `HTTPS_PROXY` set to its loopback proxy,
   `NO_PROXY=localhost,127.0.0.1` (all three also in lower case, which curl
   reads for `http://` URLs), and
   `NODE_OPTIONS=--require=/app/proxy-shim.js`. The shim makes the built-in
-  fetch of Node use the proxy, see `proxyEnv` in `runed/vmnet.go`. curl, wget,
+  fetch of Node use the proxy, see `ProxyEnv` in `container/egress.go`. curl, wget,
   pip, go and npm use the proxy without help.
 - A client that ignores `HTTPS_PROXY` reaches nothing. A process that sets its
-  own routes also reaches nothing, because the rules sit on the host side of
-  the tap, see `tapRules` in `runed/vmnet.go`. A tap with a partial rule set fails
-  the turn, because it would be a guest with a route that nobody granted.
-- The proxy serves one address, the address of that guest, and answers 403 to
-  every other peer. Without this pin, a second guest on the same host could
-  borrow the unrestricted allowlist of a concurrent elevated turn.
+  own routes also reaches nothing, because the sandbox has no interface and
+  no host, gateway or DNS forwarder is reachable from it.
+- The relay serves one turn, over that turn's attach stream, and opens no TCP
+  listener. Another sandbox cannot borrow the unrestricted allowlist of a
+  concurrent elevated turn.
 - A host that is not on the list gets 403, see `egress/proxy.go`. An IP literal
   matches nothing, because the allowlist holds names.
-- A proxy that fails to start, or never reports healthy, fails the turn.
+- A relay that fails to start, or never reports ready, fails the turn.
 - `routd` resolves the allowlist at dispatch and carries it in
   `RunRequest.EgressAllowlist` (`dispatchRun` in `routd/dispatch.go`, which
-  walks the folder ancestry and removes duplicates). `runed` builds that list
-  into the proxy at turn start. It adds the host of the model gateway, because
+  walks the folder ancestry and removes duplicates). `runed` hands that list
+  to the relay at turn start. It adds the host of the model gateway, because
   every turn with a gateway fails without it, see `EgressRules` in `container/egress.go`.
 - The default seed is `anthropic.com` and `api.anthropic.com`
   , see `store/folders/seed.go`. An operator adds rules with
@@ -725,39 +723,28 @@ binary is absent.
   carry the grant.
 - The proxy never terminates TLS. arizuko declines MITM egress. Header
   injection was the only job that needed TLS interception, and a CA inside
-  every guest costs more than the rest that it covers. A credential reaches a
+  every sandbox costs more than the rest that it covers. A credential reaches a
   client through the broker or not at all. See
   [Secret injection](#secret-injection).
 
 The allowlist limits where the agent reaches over TCP. It does not stop a
-model credential in the environment of the guest from leaking to an allowed
-host. The `litellm` package closes that gap, because the guest then holds a
+model credential in the environment of the sandbox from leaking to an allowed
+host. The `litellm` package closes that gap, because the sandbox then holds a
 gateway key for one turn and not the credential. arizuko does not wire the
 own OAuth 2.1 of MCP.
 
-### The guest has no resolver, so there is no DNS filter
+### The sandbox has no interface, so there is no DNS filter and no IPv6
 
-The guest ships no resolver. A host name has a meaning only inside a `CONNECT`
-line to the proxy, so a DNS query has nowhere to go. The tap drops UDP/53 with
-every other packet that is not addressed to the proxy. A resolver that the
-agent could reach would be a side channel for arbitrary query names, whatever
-the `network_rules` allowlist of the folder said. No resolver exists, so
-nothing needs a filter.
+The sandbox ships no resolver and no interface. A host name has a meaning only
+inside a `CONNECT` line to the proxy, so a DNS query has nowhere to go. A
+resolver that the agent could reach would be a side channel for arbitrary query
+names, whatever the `network_rules` allowlist of the folder said. No resolver
+exists, so nothing needs a filter.
 
-### The tap has one address family because the rule set has one
-
-The rule set of the tap is `iptables`, so it says nothing about IPv6. The guest
-kernel carries a full IPv6 stack. `runed` therefore takes the address family
-off the device. It writes `net/ipv6/conf/<tap>/disable_ipv6` before the link
-comes up, see `sealIPv6` in `runed/vmnet.go`. A write that it cannot make fails
-the turn.
-
-Without that step, the guest and the host side of the tap each take a
-link-local address. The guest then reaches every IPv6 listener in the network
-namespace of `runed`, including the `:8080` of `runed`, through a table that
-has no drop rules. `runed` writes the setting itself and does not rely on the
-default of a container runtime, because a boundary that rests on the default of
-another party is not a boundary.
+The same holds for IPv6. Docker's `--network none` leaves the sandbox with no
+uplink, gateway, link-local peer or IPv6 route, so no listener in the network
+namespace of `runed`, including its `:8080`, is reachable from the agent. No
+rule set exists that could be left partial.
 
 ## Only the ipc daemon has its own security file
 

@@ -60,7 +60,7 @@
       <p class="docs-crumb"><a href="../">arizuko</a> &rsaquo; <a href="./">concepts</a> &rsaquo; retries</p>
 <h1>retries</h1>
 
-    <p class="lede">Every turn runs in its own short-lived virtual machine. A turn can fail without an answer: the guest stops, the guest does not start, or the model provider refuses. Then <code>routd</code> keeps the input, retries on a fixed schedule and shows one status message in the chat. You get a slower reply or a short cause, never silence.</p>
+    <p class="lede">Every turn runs in its own short-lived virtual machine. A turn can fail without an answer: the sandbox stops, the sandbox does not start, or the model provider refuses. Then <code>routd</code> keeps the input, retries on a fixed schedule and shows one status message in the chat. You get a slower reply or a short cause, never silence.</p>
 
     <h2>A turn without a bot message counts as failed</h2>
     <p>The test is <strong>&ldquo;did any bot message arrive?&rdquo;</strong>, not &ldquo;did the agent finish without an error?&rdquo;. An agent that posted half an answer and then stopped counts as a success, and <code>routd</code> does not retry it. A partial reply that you can read is better than a wait while the agent does the whole task again. A status message never counts as that reply.</p>
@@ -97,13 +97,13 @@ Retry 1 is running.</code></pre>
                next gap, or one hour     breaker closed
                after the last retry</code></pre>
     <p>Two rows hold all of this state. The refused turn is a <code>pending_retry</code> row of <code>turn_context</code> with its cause and its next attempt. The breaker row holds the folders and records the provider's reason. Operators read both at <code>/dash/turn-control/</code> or with <a href="../reference/mcp.html#list_turn_control">the operator MCP tools</a>. <strong>Retry now</strong> on a turn makes that turn and the breaker that holds its folder due in one write. <strong>Retry now</strong> on the breaker row makes the breaker due, and the next turn that it held probes. The recovery tick runs the work at most 30 seconds later.</p>
-    <p>Exit code 78 alone does not identify a provider refusal. <code>runed</code> marks guest exit code 78 as terminal. Assistant quotations, tool failures and unknown errors do not identify provider refusals.</p>
+    <p>Exit code 78 alone does not identify a provider refusal. <code>runed</code> marks sandbox exit code 78 as terminal. Assistant quotations, tool failures and unknown errors do not identify provider refusals.</p>
 
     <h2>The agent knows that a run is a retry</h2>
     <p>Before the agent sees the prompt of a retry, <code>routd</code> adds a note at the start:</p>
     <pre><code>&lt;system-note&gt;This is retry attempt 2. The previous attempt
 did not complete.&lt;/system-note&gt;</code></pre>
-    <p>The note does not guess the cause. The rest stays the same: the same messages and attachments and the same conversation history, in a new guest.</p>
+    <p>The note does not guess the cause. The rest stays the same: the same messages and attachments and the same conversation history, in a new sandbox.</p>
 
     <h2>Four kinds of turn never retry</h2>
     <dl>
@@ -114,7 +114,7 @@ did not complete.&lt;/system-note&gt;</code></pre>
       <dt>Turns that a person stopped</dt>
       <dd>An explicit <code>/stop</code> or an operator kill ends the turn. The status says <code>Turn stopped.</code></dd>
       <dt>Runs that <code>runed</code> marks terminal</dt>
-      <dd>Only guest exit code 78 is terminal. Guest exit codes 125, 126 and 127 permit retries. Preparation and control failures are terminal when the context ends or the failure has an explicit permanent classification. <code>runed</code> makes this decision and <code>routd</code> obeys it.</dd>
+      <dd>Only sandbox exit code 78 is terminal. Sandbox exit codes 125, 126 and 127 permit retries. Preparation and control failures are terminal when the context ends or the failure has an explicit permanent classification. <code>runed</code> makes this decision and <code>routd</code> obeys it.</dd>
     </dl>
 
     <p>At half of <a href="../reference/env.html#RUNED_RUN_TIMEOUT"><code>RUNED_RUN_TIMEOUT</code></a>, ant asks for a progress summary and an end to the turn. A checkpoint or ceiling stop queues a continuation behind waiting chats. The continuation resumes the same session. Eight continuations without a new non-bot message in the topic stop the work. A new message resumes it.</p>
@@ -122,8 +122,8 @@ did not complete.&lt;/system-note&gt;</code></pre>
     <h2>Agent capacity is instance-wide</h2>
     <p><a href="../reference/env.html#MAX_CONCURRENT_AGENTS"><code>MAX_CONCURRENT_AGENTS</code></a>, default 5, bounds the agents that run at once. Scheduled tasks hold at most one of those slots, so a free slot still serves a chat. Each folder and topic pair runs one turn at a time. Different topics in one folder can run at the same time. A hold blocks every topic in its folder. If turns stop because of memory and not because of content, change <a href="../reference/env.html#RUNED_GUEST_MEM"><code>RUNED_GUEST_MEM</code></a>, not the retry count.</p>
 
-    <h2>Related pages cover the guest and the progress</h2>
-    <p>The guest and its time limit belong to <a href="../components/runed.html">runed</a>. <a href="turn.html">a turn, end to end</a> shows where the retry fits in the turn. <a href="progress.html">live progress</a> shows what you see <em>while</em> a turn is still running. The code is in <a href="https://github.com/kronael/arizuko/blob/main/routd/turn/control.go">[routd/turn/control.go]</a> and <a href="https://github.com/kronael/arizuko/blob/main/routd/turn/status.go">[routd/turn/status.go]</a>.</p>
+    <h2>Related pages cover the sandbox and the progress</h2>
+    <p>The sandbox and its time limit belong to <a href="../components/runed.html">runed</a>. <a href="turn.html">a turn, end to end</a> shows where the retry fits in the turn. <a href="progress.html">live progress</a> shows what you see <em>while</em> a turn is still running. The code is in <a href="https://github.com/kronael/arizuko/blob/main/routd/turn/control.go">[routd/turn/control.go]</a> and <a href="https://github.com/kronael/arizuko/blob/main/routd/turn/status.go">[routd/turn/status.go]</a>.</p>
       <nav class="docs-pager" aria-label="Pager">
         <a rel="prev" href="progress.html">&larr; Live progress</a>
         <a rel="next" href="onboarding.html">Onboarding &rarr;</a>

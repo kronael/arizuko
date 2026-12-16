@@ -58,7 +58,7 @@
         marks which products ship as templates.
       </div>
 
-      <p>Every shape needs the build part of the <a href="../howto/index.html#install">install</a>: the binary, the images and the guest kernel, with <code>DATA_DIR</code> set to the data directory of the instance. A turn is one KVM guest, so the host needs <code>/dev/kvm</code>. Every shape also needs Anthropic API access. For production, run the instance as a systemd service, as <a href="../howto/">getting started</a> shows.</p>
+      <p>Every shape needs the build part of the <a href="../howto/index.html#install">install</a>: the binary and the images. A turn is one gVisor sandbox, so the host needs the <code>runsc</code> runtime. Every shape also needs Anthropic API access. For production, run the instance as a systemd service, as <a href="../howto/">getting started</a> shows.</p>
 
       <h2 id="supermarket">The supermarket price agent answers every user from one folder</h2>
       <p>&ldquo;Where&rsquo;s milk cheapest this week?&rdquo; &mdash; the agent
@@ -77,7 +77,7 @@
         <dt>Authorization</dt>
         <dd>The route is the only fence. Anyone who reaches the bot or the chat URL can ask.</dd>
         <dt>Turn</dt>
-        <dd>One short-lived guest for each question. The agent reads <code>facts/retailers.md</code>, searches the named retailers on the live web and replies. It caches the results in <code>facts/cache/</code> by item and date, so a second question about the same item on the same day needs no search.</dd>
+        <dd>One short-lived sandbox for each question. The agent reads <code>facts/retailers.md</code>, searches the named retailers on the live web and replies. It caches the results in <code>facts/cache/</code> by item and date, so a second question about the same item on the same day needs no search.</dd>
         <dt>State</dt>
         <dd>The message rows on the store server, and <code>facts/retailers.md</code> and <code>facts/cache/</code> on disk. Nothing carries over from one user to the next.</dd>
       </dl>
@@ -264,7 +264,7 @@ $EDITOR /srv/data/arizuko_corp/groups/corp/eng/sre/oncall/facts/runbooks/billing
         <dt>Authorization</dt>
         <dd>One public chat token. Anyone with the link can ask.</dd>
         <dt>Turn and state</dt>
-        <dd>One short-lived guest for each question. The agent reads the JSON and writes nothing back. The only persistent state is the message log.</dd>
+        <dd>One short-lived sandbox for each question. The agent reads the JSON and writes nothing back. The only persistent state is the message log.</dd>
       </dl>
       <pre><code>web chat &middot; public link
 
@@ -283,8 +283,8 @@ cp topics.json dependencies.json clusters.json \
    /srv/data/arizuko_&lt;instance&gt;/groups/&lt;folder&gt;/taxonomy/
 $EDITOR /srv/data/arizuko_&lt;instance&gt;/groups/&lt;folder&gt;/SYSTEM.md
 arizuko token -i &lt;instance&gt; issue chat &lt;folder&gt;    # the public chat link</code></pre>
-      <p>The agent reads the dataset from <code>~/taxonomy/</code> in its guest. The files must have the same owner as the rest of <code>groups/</code>. Keep <code>SYSTEM.md</code> short, because the agent reads every line at each turn: who it is, what it answers, how it cites, and the attribution.</p>
-      <p>Set the model at <code>/dash/groups/&lt;folder&gt;/settings</code> &rarr; <strong>Model</strong> &rarr; <em>Claude Haiku 4.5</em>. The setting writes the model into the config of the group, and <code>runed</code> gives it to the guest as <code>ARIZUKO_MODEL</code> at the next turn. On the same page, keep <code>self</code> and <code>hello</code> and turn off the other skills. Each turn starts a new guest with no prompt cache, so fewer skills make a smaller prompt. The dashboard writes a <code>.disabled</code> marker in the directory of each skill that you turn off.</p>
+      <p>The agent reads the dataset from <code>~/taxonomy/</code> in its sandbox. The files must have the same owner as the rest of <code>groups/</code>. Keep <code>SYSTEM.md</code> short, because the agent reads every line at each turn: who it is, what it answers, how it cites, and the attribution.</p>
+      <p>Set the model at <code>/dash/groups/&lt;folder&gt;/settings</code> &rarr; <strong>Model</strong> &rarr; <em>Claude Haiku 4.5</em>. The setting writes the model into the config of the group, and <code>runed</code> gives it to the sandbox as <code>ARIZUKO_MODEL</code> at the next turn. On the same page, keep <code>self</code> and <code>hello</code> and turn off the other skills. Each turn starts a new sandbox with no prompt cache, so fewer skills make a smaller prompt. The dashboard writes a <code>.disabled</code> marker in the directory of each skill that you turn off.</p>
       <p>To check the shape, <code>curl -sI https://&lt;WEB_HOST&gt;/chat/&lt;token&gt;/ | head -1</code> returns <code>200</code>, and a question in the chat gets a reply in a few seconds.</p>
 
       <nav class="docs-pager" aria-label="Pager">

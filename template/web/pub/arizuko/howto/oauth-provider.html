@@ -82,7 +82,7 @@ SURROGATE_SLACK_CLIENT_SECRET=xxxxxxxxxxxxxxxxxxxx</code></pre>
       <p>"Connect Slack" then appears at <code>/dash/me/connections</code>. A user clicks it, approves at Slack and comes back. arizuko writes the token into the <code>secrets</code> table under <code>secret_key</code>, here <code>SLACK_TOKEN</code>. The broker refreshes the token before it expires. If the provider revokes the refresh token, the agent gets a "reconnect" error and not a silent failure.</p>
 
       <h2>A connector gives agents a tool with the token</h2>
-      <p>The stored token is a secret like any other. Point a REST or MCP <a href="add-connector.html">connector</a> at <code>secret_key</code>, and the agent gets a tool that calls the service as the connected user. No credential enters the guest. <a href="../reference/mcp.html">MCP reference</a> lists the tool surface. <a href="../concepts/grants.html">Grants</a> shows how to select the folders that can call the tool.</p>
+      <p>The stored token is a secret like any other. Point a REST or MCP <a href="add-connector.html">connector</a> at <code>secret_key</code>, and the agent gets a tool that calls the service as the connected user. No credential enters the sandbox. <a href="../reference/mcp.html">MCP reference</a> lists the tool surface. <a href="../concepts/grants.html">Grants</a> shows how to select the folders that can call the tool.</p>
 
       <h2>dashd logs each provider at start</h2>
       <pre><code>sudo journalctl -u arizuko_&lt;instance&gt; --since "1 min ago" \

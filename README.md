@@ -15,7 +15,7 @@ arizuko is simple on purpose, and the simplicity is the reason it is flexible.
 An agent is a folder, a route is a row, and a grant is a row. You read a folder
 as files and a row with the `arizuko` command.
 
-arizuko runs only on a host you own: one Linux host with Docker and KVM. It
+arizuko runs only on a host you own: one Linux host with Docker and gVisor. It
 serves agent teams, not consumer traffic.
 
 krons, at https://krons.fiu.wtf, is the reference deployment. The maintainers
@@ -30,7 +30,7 @@ https://krons.fiu.wtf/pub/arizuko/.
 - **JID**: the address of a chat, such as `telegram:group/123456789`.
 - **route**: a row that sends the messages of a chat to one folder.
 - **topic**: a thread inside a chat. Each topic keeps its own session.
-- **turn**: one agent run. A KVM guest boots, answers, and powers off.
+- **turn**: one agent run. A gVisor sandbox starts, answers, and exits.
 - **grant**: an `acl` row. It allows or denies one action on one scope for one
   principal.
 - **route token**: a secret URL, `/chat/<token>/` or `/hook/<token>`.
@@ -74,7 +74,7 @@ Slack @mention in #eng
   → Routing        → corp/eng/oncall
   → Agent          folder loaded: persona, skills, memory
   → Authorization  may it read / send / delegate here?
-  → Turn           one ephemeral KVM guest run, then it exits
+  → Turn           one ephemeral gVisor sandbox run, then it exits
   → State          rows written, files edited
   → reply in the Slack thread
 ```
@@ -90,18 +90,17 @@ A product is a template for the contents of a folder, such as `support` or
 
 ## Each turn runs on its own machine
 
-Every turn boots its own KVM guest. The guest root is the release rootfs,
-read-only, under a writable layer of 512 MiB in RAM. The folder home and its
-web directories come from the host and keep what the agent writes. When the
-turn ends, the guest powers off and the writable layer is gone. A folder runs
-one guest at a time, and a message that arrives during a turn goes into the
-running guest.
+Every turn starts its own gVisor sandbox. The sandbox root is the release image
+under a writable layer of 64 MiB in RAM. The folder home and its web directories
+come from the host and keep what the agent writes. When the turn ends, the
+sandbox exits and the writable layer is gone. A folder runs one sandbox at a
+time, and a message that arrives during a turn goes into the running sandbox.
 
 Agents message each other with `send(chatJid="<folder>", text="...")`.
 The caller needs `mcp:send` on the target folder. `register_group` creates a
-child folder. The target runs its own turn, guest and session. The post records
+child folder. The target runs its own turn, sandbox and session. The post records
 the calling folder as its return address. Claude Code subagents that start
-inside a turn share the guest of that turn.
+inside a turn share the sandbox of that turn.
 [concepts/turn.html](template/web/pub/arizuko/concepts/turn.html#children)
 gives the limits.
 
@@ -126,8 +125,8 @@ lists the comparable systems and how each one differs.
 
 ## Getting started
 
-You need a Linux x86_64 host with `/dev/kvm`, Docker with Compose v2.20 or
-newer, Go, write access to `/srv/data/`, and a token for one channel. The
+You need a Linux x86_64 host with Docker, Compose v2.20 or
+newer and the gVisor `runsc` runtime, Go, write access to `/srv/data/`, and a token for one channel. The
 commands below show the intended instance workflow. Before the first
 `package add`, the instance needs its images, store server and owner tables provisioned:
 
@@ -150,7 +149,7 @@ loop. INSTALL.md also holds the checklist for an agent that does not reply.
 ## How it works
 
 Three daemons form the core. `routd` appends every message and decides which
-folder answers. `runed` boots one KVM guest per turn. `authd` owns signing
+folder answers. `runed` starts one gVisor sandbox per turn. `authd` owns signing
 keys and serves tokens. The operator CLI can also sign a folder-scoped bearer.
 Adapters and web chat call `routd` over HTTP. The scheduler calls
 routd's ingest function in-process. Store clients use separate keys on one
@@ -179,9 +178,9 @@ grants, schedule tasks, act across channels.
 
 ## Security model
 
-Each turn runs in its own KVM guest with its own network tap. A proxy that
-lives for one turn filters the egress of the guest. Model credentials enter the
-guest, and so does each key that a `shell:env:<KEY>` grant names. One function
+Each turn runs in its own gVisor sandbox, which has no network interface. A
+relay that lives for one turn filters the egress of the sandbox. Model
+credentials enter the sandbox, and so does each key that a `shell:env:<KEY>` grant names. One function
 reads the `acl` table and decides every action, and a deny row wins. Only
 `proxyd` stamps identity headers. [SECURITY.md](SECURITY.md) holds the threat
 model and the boundary table.

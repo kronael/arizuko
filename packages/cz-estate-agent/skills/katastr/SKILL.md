@@ -6,7 +6,7 @@ when_to_use: 'katastr, kadastr, ČÚZK, CUZK, parcela, list vlastnictví, LV, vl
 
 # Katastr
 
-ALWAYS run the command inside the group's QEMU guest:
+ALWAYS run the command inside the group's sandbox:
 `python3 ~/.claude/skills/katastr/katastr.py <command>`.
 The wrapper starts the tunnel automatically through `HTTP_PROXY` and `KATASTR_RELAY_PORT`.
 Headed Chromium under guest Xvfb is the default; `KATASTR_HEADED=0` enables headless debugging.
@@ -39,7 +39,7 @@ ALWAYS follow the [ownership procedure](vlastnici.md) for capture, input and vis
 The canonical offline solver requires NumPy, Pillow and SciPy. It neither acquires tiles nor clicks the browser.
 ALWAYS save nine tiles as `tile0.jpg` through `tile8.jpg`, or corresponding `.png` files, in one directory.
 ALWAYS number tiles in row-major order, left to right and top to bottom.
-ALWAYS run the solver inside the group's QEMU guest:
+ALWAYS run the solver inside the group's sandbox:
 
 ```sh
 uv run --with numpy --with pillow --with scipy python ~/.claude/skills/katastr/solve.py TILE_DIRECTORY --save TILE_DIRECTORY/solution.png --json TILE_DIRECTORY/result.json
