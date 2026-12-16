@@ -13,6 +13,29 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1052 — three QEMU leftovers wait on an owner choice: the Helm chart, two draft specs and the egress image (2026-12-16, open — needs sign-off)
+
+`fb58459f0c19d8779f26cc399c0a7a531088fe58` removed the QEMU substrate. What it
+left, because each is a decision and not a deletion:
+
+- `deploy/helm/arizuko` renders a runed pod with `/dev/kvm`, `/dev/vhost-vsock`,
+  `/dev/net/tun`, `RUNED_KERNEL_DIR` and `RUNED_ROOTFS_DIR` and no Docker socket.
+  gVisor needs the socket, the `runsc` binaries and the `gvisor-slots` shared
+  mount, so a pod from this chart cannot start a turn. `make lint-helm` still
+  passes, because it only renders.
+- `specs/9/21-state-transitions.md` and `specs/9/54-agent-machine.md` are drafts
+  written against `runed/qemu.go`, `runed/vmrecord.go` and `kernel/guest-init`,
+  which no longer exist. Their code excerpts and module maps need a rebase onto
+  `runed/gvisor.go`.
+- `egress/Dockerfile` and `make image` still build the standalone `arizuko-egress`
+  image. runed links the `egress` package into its relay and no daemon runs the
+  binary.
+
+- **Severity:** medium, deployment and documentation. Read, not run.
+- **Fix:** delete the chart, or give it a Docker socket and a runsc node
+  contract; rebase or delete the two drafts; keep or drop the image.
+- **Status:** open — needs sign-off.
+
 ## L1039 — an invite redemption is spent before its world exists (2026-12-16, open)
 
 `handleCreateWorld` in `onbod/main.go` spends the redemption
@@ -238,10 +261,6 @@ between makes the adapter read a file outside the group. L1027's fix (one open,
 ## L1017 — isolation review leads not yet measured (2026-12-06, open — needs measurement)
 
 From the same review, INFERRED only:
-- virtiofsd runs `--sandbox=none` (`runed/qemu.go:192`); whether a raw FUSE `..`
-  leaves the share is unmeasured.
-- The CID window and port window are two knobs (`runed/qemuhost.go:121-124`);
-  moving one alone may deliver another instance's turn frame.
 - Two instances are separated only by the ExtendDB account; the policy ARN
   wildcards the account (`cmd/arizuko/store.go:124`).
 - A guest can replace the operator's Codex `auth.json` (`runed/mounts.go:359-397`).
@@ -1170,6 +1189,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1052` — the Helm chart cannot start a gVisor turn, two draft specs target deleted QEMU code, and the `arizuko-egress` image has no user; pick a fate for each.
 - `L1038` — a wedged gVisor start is only cleared by a host-side kill; sign-off on the host timer.
 - `L1039` — an invite redemption is spent before its world exists; record only.
 - `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
@@ -1257,13 +1277,6 @@ line; none can be answered from the code.
 - `L437` — emit `WHISPER_BASE_URL` into the turn and hand every guest an
   ungated host service, or drop the self-transcription claim from the two
   skills that make it.
-- `L448` — does the 1.5 s boot gate hold when the fleet measures 3.15 s? The
-  custom kernel is 2.03x faster than stock and so earns its place, but the
-  reason written in the fragment is dead config, and production already misses
-  the gate it is defending.
-- `L447` — carry the rootfs from squashfs to EROFS, or stop at squashfs? EROFS
-  is faster on the random reads a boot makes, and costs one fragment line plus
-  one builder stage — this repo compiles its own kernel, so neither is new.
 - `L443` — should a dispatch retry re-run the 👀 mark? Making the mark
   idempotent hides the retries; stopping the retry needs to know why the first
   four did not count as done.
@@ -3306,9 +3319,10 @@ persona and style are present. No test yet — this pass records only.
 
 ## L513 — runed's host-budget check counts one instance, so two instances overcommit guest memory (2026-10-21, open — needs sign-off)
 
-MEASURED on hel1v5 2026-10-21: `memoryFits` (`runed/qemuhost.go:313`, called at
-`:202`) multiplies the guest size by this instance's `MAX_CONCURRENT_CONTAINERS`
-and compares it with host memory. krons and sloth each run 2 slots of 2 GB, so
+READ 2026-12-16: the start check (`runed/gvisorhost.go:113`) multiplies the
+sandbox size by this instance's `MAX_CONCURRENT_AGENTS` and compares it with the
+Docker host's memory less a reserve. MEASURED on hel1v5 2026-10-21 with the same
+shape: krons and sloth each run 2 slots of 2 GB, so
 each passes alone, and together they allow 8 GB of guests on a 16 GB host that
 also runs two store stacks; swap was full (5 GB) that day.
 
@@ -3430,7 +3444,7 @@ Costs:
 The owner (2026-10-23): each group is its own machine, with an instance
 default and limits the operator sets. Today every guest on an instance has one
 size from env (`RUNED_GUEST_MEM` 2G and `RUNED_GUEST_SMP` 2,
-`runed/qemuhost.go:129-130`), and the host check counts one instance (`L513`).
+`runed/gvisorhost.go:104-176`), and the host check counts one instance (`L513`).
 
 Decided 2026-11-04: the size is three keys in the group's `container_config`
 (`mem`, `smp`, `timeout`), which only the operator writes, with the overlay
@@ -3449,9 +3463,9 @@ place of `memoryFits`. Not a grant: the `cap:` acl-row draft is dropped.
 
 READ 2026-11-25: routd never sends a batch to a running turn. runed refuses a
 second run for a busy folder and topic (`runed/manager.go` `admit`) and the
-rows wait above the cursor for the next turn. No transport into a live guest
-exists: `ctl` carries `{turn}` and `{stop}` from the host (`runed/vmctl.go`),
-and ant reads one stdin payload (`ant/src/index.ts`). The owner expects rows
+rows wait above the cursor for the next turn. No transport into a live sandbox
+exists: the control stream carries `ready`, `start` and `exit` frames
+(`runed/gvisor.go`), and ant reads one stdin payload (`ant/src/index.ts`). The owner expects rows
 that arrive while a turn runs to reach it (2026-10-24).
 
 MEASURED again 2026-11-08 on sloth: `journalctl -u arizuko_sloth --since
@@ -3474,10 +3488,10 @@ that the reported user message reached that spool. This is further evidence
 for this entry, not a separate Codex root cause.
 
 - **Fix (proposal):** when a batch dispatches to a folder with a live run,
-  routd hands the batch to runed, which writes it into the live guest; on the
-  guest's ack the rows are consumed, on refusal they wait as today. This adds a
+  routd hands the batch to runed, which writes it into the live sandbox; on the
+  sandbox's ack the rows are consumed, on refusal they wait as today. This adds a
   verb to the runed boundary (`runed.Runtime` is `Run` + `Kill`, CLAUDE.md port
-  rule) and a `ctl` frame the guest reads, so it needs an approved plan first.
+  rule) and a control frame the launcher reads, so it needs an approved plan first.
 - **Status:** open — needs sign-off (runed port change); no test — design.
   **Options:** (a) build a transport into the live guest and verify delivery
   on every harness; (b) retain queued delivery after the
@@ -3635,7 +3649,7 @@ cut short, logs `failure: no outcome`. The enqueue write becomes `queued`, not
   relay; preserve usage history and low operational access limits. Do not
   add host execution or a host browser/CDP service.
 
-## L448 — the custom guest kernel is justified by BOOT TIME, not by the reason written in the fragment (2026-10-19, open — needs sign-off)
+## ✅ FIXED 2026-12-16 fb58459f0c19d8779f26cc399c0a7a531088fe58 L448 — the custom guest kernel is justified by BOOT TIME, not by the reason written in the fragment (2026-10-19)
 
 FOUND 2026-10-19. `kernel/arizuko.fragment:11-15` justifies
 `CONFIG_VIRTIO_MMIO_CMDLINE_DEVICES` like this:
@@ -3720,7 +3734,9 @@ bench is measured.
 gate holds, the kernel stays and the fragment's comment needs correcting
 rather than the design.
 
-## L447 — squashfs is the wrong compressed rootfs for a random-read boot, and this kernel builds it in its slowest mode (2026-10-19, open — needs sign-off)
+**Closed 2026-12-16:** the guest kernel, its initrd and the QEMU substrate that booted it were removed in `fb58459f0c19d8779f26cc399c0a7a531088fe58`; nothing builds or boots a kernel now.
+
+## ✅ FIXED 2026-12-16 fb58459f0c19d8779f26cc399c0a7a531088fe58 L447 — squashfs is the wrong compressed rootfs for a random-read boot, and this kernel builds it in its slowest mode (2026-10-19)
 
 FOUND 2026-10-19 while costing a packed read-only rootfs.
 Squashfs is reachable today and EROFS is not,
@@ -3777,6 +3793,8 @@ plus one builder stage. Two cheaper things come first
 and may remove the pressure entirely: the shared rootfs directory both
 instances already point at by the same name, and the 4.5 GB in the tree that
 uid 1000 cannot open.
+
+**Closed 2026-12-16:** the rootfs export and the guest kernel were removed in `fb58459f0c19d8779f26cc399c0a7a531088fe58`; gVisor runs the loaded `arizuko-ant:latest` image and reads no squashfs or EROFS tree.
 
 ## L446 — ✅ FIXED `387befde` — a comment named `checkEveryServiceHasKeys` as the guard that refuses generation, and no such function existed (2026-10-18)
 
