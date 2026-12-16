@@ -1,12 +1,8 @@
 package container
 
 import (
-	"context"
-	"io"
-	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/kronael/arizuko/egress/match"
 )
@@ -55,39 +51,6 @@ func EgressRules(allowlist []string, gatewayURL string) (names []string, allowAl
 		names = append(names, h)
 	}
 	return names, allowAll
-}
-
-// WaitHealthy waits for the expected proxy to answer with its exact token.
-func WaitHealthy(ctx context.Context, url, token string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	c := &http.Client{
-		Timeout:   2 * time.Second,
-		Transport: &http.Transport{},
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
-	defer c.CloseIdleConnections()
-	poll := time.NewTicker(20 * time.Millisecond)
-	defer poll.Stop()
-	for {
-		resp, err := c.Do(req)
-		if err == nil {
-			body, readErr := io.ReadAll(io.LimitReader(resp.Body, int64(len(token)+1)))
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK && readErr == nil && string(body) == token {
-				return ctx.Err()
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-poll.C:
-		}
-	}
 }
 
 // ProxyEnv sets the variables the guest needs to use its proxy: the proxy

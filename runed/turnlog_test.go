@@ -62,8 +62,10 @@ func TestTurnLogStaysShortWhenTheGuestReportedSuccess(t *testing.T) {
 	}
 }
 
+func writeLine(l *lineBuffer, line string) { _, _ = l.Write([]byte(line + "\n")) }
+
 // TestLineBufferSaysWhatItDropped pins BUGS `L385`. The guest's log is capped at
-// 10 MB, and past the cap `add` wrote nothing and said nothing — so the turn whose
+// 10 MB, and past the cap the buffer wrote nothing and said nothing — so the turn whose
 // log is worth reading, the one that produced 10 MB of stderr, ended mid-line and
 // read as a guest that stopped talking.
 //
@@ -71,15 +73,15 @@ func TestTurnLogStaysShortWhenTheGuestReportedSuccess(t *testing.T) {
 func TestLineBufferSaysWhatItDropped(t *testing.T) {
 	var l lineBuffer
 
-	l.add("the first line")
+	writeLine(&l, "the first line")
 	if got := l.String(); got != "the first line\n" {
 		t.Errorf("under the cap the buffer is the lines alone, got %q", got)
 	}
 
 	// One line over the cap, then three more.
-	l.add(strings.Repeat("x", maxOutputSize))
+	writeLine(&l, strings.Repeat("x", maxOutputSize))
 	for range 3 {
-		l.add("dropped")
+		writeLine(&l, "dropped")
 	}
 	got := l.String()
 	if strings.Contains(got, "dropped\n") {
@@ -95,8 +97,8 @@ func TestLineBufferSaysWhatItDropped(t *testing.T) {
 
 func TestLineBufferDoesNotExceedTheByteCap(t *testing.T) {
 	var l lineBuffer
-	l.add(strings.Repeat("x", maxOutputSize-8))
-	l.add("line that would exceed the cap")
+	writeLine(&l, strings.Repeat("x", maxOutputSize-8))
+	writeLine(&l, "line that would exceed the cap")
 	const notice = "... 1 more line(s) dropped:"
 	if got := l.String(); !strings.Contains(got, notice) || strings.Contains(got, "would exceed") {
 		t.Errorf("log size=%d, want the overflow line dropped", len(got))
@@ -139,10 +141,6 @@ func TestTurnLogStaysBeneathGroupsDir(t *testing.T) {
 			}
 			if err := os.Symlink(target, link); err != nil {
 				t.Fatal(err)
-			}
-			if file, err := openConsoleLog(root, path); err == nil {
-				_ = file.Close()
-				t.Fatal("console opened an unsafe path")
 			}
 			writeLog(root, path, Turn{}, turnDiagnostics{})
 			for _, target := range []string{"file.log", "turn.log", "logs/turn.log"} {

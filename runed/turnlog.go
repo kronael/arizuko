@@ -158,12 +158,6 @@ type lineBuffer struct {
 	overflow bool
 }
 
-func (l *lineBuffer) add(line string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.appendLine(line, false)
-}
-
 func (l *lineBuffer) appendLine(line string, overflow bool) {
 	if reason := failureReason(line); reason != "" {
 		l.tail = reason
@@ -235,11 +229,4 @@ func (l *lineBuffer) String() string {
 	}
 	return fmt.Sprintf("%s... %d more line(s) dropped: the guest's log passed the %d MB cap\n",
 		body, dropped, maxOutputSize/(1024*1024))
-}
-
-func openConsoleLog(groups, path string) (*os.File, error) {
-	if err := safefs.MkdirAll(groups, filepath.Dir(path), 0o755, -1); err != nil {
-		return nil, err
-	}
-	return safefs.OpenFile(groups, path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 }
