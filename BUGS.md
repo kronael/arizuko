@@ -65,16 +65,16 @@ group stays with no route.
   routes in one batch.
 - **Status:** open (record only)
 
-## L1042 — proxyd accepts the route mode `operator` and enforces it as `user` (2026-12-16, open)
+## ✅ FIXED 2026-12-16 2f7eb60f6ee5097583ad3672e6961167231c8819 L1042 — proxyd accepted the route mode `operator` and enforced it as `user` (2026-12-16)
 
 `validAuth` lists `operator` (`proxyd/routes.go:13`), but the dispatch switch
 in `proxyd/main.go:568-581` has `public`, `optional` and a default that calls
 `requireAuth`. A route set to `operator` admits every signed-in person.
 
-- **Severity:** medium, correctness. Read, not run; no test yet.
-- **Fix:** enforce the mode with the instance-operator test, or refuse the
-  value at write time.
-- **Status:** open (record only)
+- **Severity:** medium, correctness. Read, not run.
+- **Fix:** `2f7eb60f6ee5097583ad3672e6961167231c8819` enforces the mode with the instance-operator test in
+  `dispatchRoute`; `TestOperatorRouteModeAdmitsOnlyOperators` fails without it.
+- **Status:** fixed
 
 ## ✅ FIXED 2026-12-17 L1043 — enrollment skipped a principal whose store reach became empty, so its key kept its old policy (2026-12-16)
 
@@ -84,7 +84,7 @@ Enrollment now deletes the policy and the keys of every account user that no
 `StoreReach` row enrolls (`retire` in `cmd/arizuko/store.go`;
 `TestEnrollRetiresAUserNoRowEnrolls`).
 
-## L1044 — `Policy.Allows("admin", "**")` is true for an `admin` row scoped `*` (2026-12-16, open)
+## ✅ FIXED 2026-12-16 2f7eb60f6ee5097583ad3672e6961167231c8819 L1044 — `Policy.Allows("admin", "**")` was true for an `admin` row scoped `*` (2026-12-16)
 
 `matchSegments(["*"], ["**"])` returns true because `path.Match("*", "**")` does
 (`auth/acl.go:82-110`; this call was run). Every test of "instance operator"
@@ -93,9 +93,13 @@ seven `requireAdmin(w, r, "**")` sites in dashd and routd `IsOperator`
 (`routd/sibling_db.go:179`).
 
 - **Severity:** high, correctness. The matcher call ran; the callers were read.
-- **Fix:** one operator test that requires a row scoped exactly `**` with no
-  applicable deny.
-- **Status:** open (record only)
+- **Fix:** `2f7eb60f6ee5097583ad3672e6961167231c8819` adds `auth.Policy.IsOperator` (an `admin` allow row scoped
+  exactly `**`, no `admin` deny of any scope) and uses it at dashd, routd
+  `IsOperator`, the agent-turn `admin` on `**` gate, the `UserScopes` stamp and
+  proxyd's `operator` mode. `TestIsOperator` and the per-daemon tests fail
+  without it. Who loses access: a holder of only a `*` or `a/**` admin row, or
+  of a global admin row beside any `admin` deny, is no longer an operator.
+- **Status:** fixed
 
 ## L1045 — proxyd stamps any verified bearer as the person and reloads the account's whole policy (2026-12-16, open)
 
@@ -1185,8 +1189,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1039` — an invite redemption is spent before its world exists; record only.
 - `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
 - `L1041` — `arizuko group add` for a Discord guild chat leaves the group without its routes; record only.
-- `L1042` — proxyd accepts the route mode `operator` and enforces it as `user`; record only.
-- `L1044` — `Policy.Allows("admin", "**")` is true for an `admin` row scoped `*`; record only.
 - `L1045` — proxyd stamps any verified bearer as the person and reloads the account's whole policy; record only.
 - `L1046` — dashd's services hub cannot read proxyd's routes; record only.
 - `L1048` — `surrogate.Engine.Revoke` ignores the provider's HTTP status; record only.
@@ -1386,8 +1388,7 @@ reads those words now.
   persona or output style exists: intended, or pass `append`?
 - `L490` — only GitHub's surrogate OAuth client reaches routd and dashd; the
   other providers' keys in `.env` are dropped.
-- `L494`, `L496` — small fixes, each bounded in its entry: onbod's route
-  writes on any allow row, extra mounts with no blocklist.
+- `L496` — a small fix, bounded in its entry: extra mounts with no blocklist.
 - `L488` — the standalone mcpfw image has no container build gate.
 **Found by the anteval-leak investigation (2026-10-21).**
 - `L72` — the disposable anteval lifecycle is built and measured; the operator
@@ -3200,7 +3201,7 @@ returns file bytes. `F5` records that krons has a deny row.
   document that a deny row hides a folder from the dashboard and not from its
   private files. **Default if nothing is decided:** unchanged.
 
-## L494 — onbod gates route writes on an allow-scope listing (2026-10-20, open — needs sign-off)
+## ✅ FIXED 2026-12-16 dfd4fe83845cbbb921b926183d512dcd68345a58 L494 — onbod gated route writes on an allow-scope listing (2026-10-20)
 
 Source check at `4dce37f76de177d84c0dd958fda74e779e554cbd`:
 `userFolders` calls `auth.UserScopes` at `onbod/main.go:1120`.
@@ -3213,9 +3214,11 @@ and therefore offers a narrower set.
 
 - **Severity:** medium, design.
 - **Test:** no test — design; the authorization contract needs a decision.
-- **Options:** (a) both handlers ask `auth.Authorize` for `admin` on the target; (b) retain the listing gate as an explicit route policy.
-- **Default if nothing is decided:** the listing gate remains.
-- **Status:** open — needs sign-off; the ACL layers change does not alter this gate.
+- **Decision (owner, 2026-12-16):** option (a), with the linked-account check kept.
+- **Fix:** `dfd4fe83845cbbb921b926183d512dcd68345a58` makes both handlers ask `auth.Authorize` for `admin` on the
+  target (`mayAdminRoute`); `TestRouteWriteAcrossDeniedChild` fails without it.
+  webd's folder gates and listings take the same step with `interact`.
+- **Status:** fixed
 
 ## L495 — `forward` authorizes the target chat and never the source message, so an agent can relay another folder's message (2026-10-20, open — needs sign-off)
 

@@ -47,6 +47,18 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   and old `vms/` directories. The kernel and rootfs builds, `make kernel`, `make rootfs`,
   `arizuko images`, `RUNED_KERNEL_DIR`, `RUNED_ROOTFS_DIR` and the vsock and tap
   settings are gone.
+- One rule for an instance operator: an `admin` allow row scoped exactly `**`
+  and no `admin` deny row. A person who holds only a `*` or `a/**` admin row,
+  or a global admin row beside any `admin` deny, loses the dashd operator pages,
+  routd's operator calls and the `**` stamp; give them `admin` on `**` (or
+  `role:operator`) and remove the deny to keep access. proxyd now enforces a
+  route set to `auth: operator`; before, it admitted every signed-in person.
+- webd and onbod decide folder access with `auth.Authorize` on the folder, so
+  a deny row takes effect. webd needs an `interact` verdict (an `admin` row
+  covers it), onbod route add and delete need `admin` on the target. A person
+  whose only access to a folder is an `mcp:*` row loses the webd chat and `/me`
+  views of it.
+
 - runed raises the gVisor pids limit from 512 to 4096. The limit counts the
   sandbox's host threads, about six per bind mount, so a turn with ~130 skill
   mounts died at start with `urpc method "containerManager.StartRoot" failed: EOF`.
