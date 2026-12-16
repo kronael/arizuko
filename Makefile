@@ -26,58 +26,6 @@ build:
 	  $(MAKE) -C $$d build || { echo "build: $$d failed" >&2; exit 1; }; \
 	done
 
-# kernel: the guest kernel arizuko boots per turn (spec 8/41). Its own target and
-# NOT a stage of ant/Dockerfile: ant/ took 130 commits in 60 days while this
-# changes only when KVER or the fragment does, and `docker builder prune -f` —
-# the disk lever the spec names — deletes a build cache, so a kernel living in
-# one would be thrown away by the documented cleanup.
-#
-# The artifact key is the version plus a hash of EVERY input that lands in the
-# artifact — the fragment and guest-init's sources. guest-init belongs in the key
-# because it ships inside initrd.gz, and the Dockerfile because it decides what the
-# artifact contains. Both were learned the same way on 2026-09-24: with the
-# fragment alone an init fix left the key unchanged, and with the fragment plus
-# guest-init a Dockerfile fix to the initrd's device nodes left it unchanged too.
-# Each time the target short-circuited on the existing bzImage and shipped stale.
-# EVERY input to the artifact belongs in the key. `make kernel` builds it separately.
-# KERNEL_DIR is in the root-owned instance data directory, so mkdir uses $(DOCKER_SUDO).
-KVER ?= 6.1.112
-# The key hashes every input that changes the ARTIFACT, and _test.go is not one:
-# it does not enter the initrd, and hashing it made a test-only edit trigger a
-# 30-60 minute kernel rebuild. It earlier missed guest-init and then the
-# Dockerfile, and both times shipped a stale bzImage — so the rule is every input
-# the artifact has, and nothing that is not one.
-KERNEL_KEY = $(KVER)-$(shell cat kernel/Dockerfile kernel/arizuko.fragment kernel/check-config.sh \
-  $(filter-out %_test.go,$(wildcard kernel/guest-init/*.go)) | sha256sum | cut -c1-12)
-KERNEL_DIR ?= $(DATA_DIR)/images/kernel-$(KERNEL_KEY)
-# Both targets make the stage 755: `mktemp -d` makes it 700, and with `sudo`
-# it belongs to root, so the checks that run as the caller cannot enter it.
-
-kernel:
-	@set -eu; \
-	  if [ -z "$(DATA_DIR)" ]; then echo "kernel: set DATA_DIR=<instance data dir>" >&2; exit 1; fi; \
-	  if [ -e "$(KERNEL_DIR)" ] || [ -L "$(KERNEL_DIR)" ]; then \
-	    if [ -s "$(KERNEL_DIR)/bzImage" ] && [ -s "$(KERNEL_DIR)/initrd.gz" ] && \
-	      [ -s "$(KERNEL_DIR)/kernel.config" ] && gzip -t "$(KERNEL_DIR)/initrd.gz"; then \
-	      echo "kernel: $(KERNEL_DIR) is current for $(KERNEL_KEY)"; exit 0; fi; \
-	    echo "kernel: $(KERNEL_DIR) is incomplete; keep it for inspection" >&2; exit 1; fi; \
-	  $(DOCKER_BUILD) --target out -t arizuko-kernel:$(KERNEL_KEY) \
-	    --build-arg KVER=$(KVER) kernel/; \
-	  $(DOCKER_SUDO) mkdir -p "$(dir $(KERNEL_DIR))"; \
-	  stage=$$($(DOCKER_SUDO) mktemp -d "$(dir $(KERNEL_DIR)).kernel-partial.XXXXXX"); \
-	  $(DOCKER_SUDO) chmod 755 "$$stage"; \
-	  echo "kernel: exporting to $$stage"; \
-	  $(DOCKER) run --rm -v "$$stage:/dst" arizuko-kernel:$(KERNEL_KEY) \
-	    sh -c 'cp /out/bzImage /out/initrd.gz /out/kernel.config /dst/'; \
-	  if ! { test -s "$$stage/bzImage" && test -s "$$stage/kernel.config" && \
-	    test -s "$$stage/initrd.gz" && gzip -t "$$stage/initrd.gz"; }; then \
-	    echo "kernel: incomplete export at $$stage" >&2; exit 1; fi; \
-	  if [ -e "$(KERNEL_DIR)" ] || [ -L "$(KERNEL_DIR)" ]; then \
-	    echo "kernel: $(KERNEL_DIR) appeared during export; $$stage kept" >&2; exit 1; fi; \
-	  $(DOCKER_SUDO) mv -T "$$stage" "$(KERNEL_DIR)"; \
-	  echo "kernel: $(KERNEL_DIR)"
-.PHONY: kernel
-
 OUT ?= .
 DOCKER_TARGETS = $(addprefix docker-build-,arizuko egress $(DAEMONS))
 
@@ -86,9 +34,8 @@ docker-build: $(DOCKER_TARGETS)
 docker-build-arizuko:
 	CGO_ENABLED=1 go build -o $(OUT)/arizuko ./cmd/arizuko/
 
-# egress is a COMPONENT, not a daemon, and it is in the image anyway: under the
-# QEMU substrate runed starts it as a HOST process on the tap's host side, not
-# as a container from EGRESS_IMAGE (spec 8/41 §"The runed deploy topology").
+# egress is a COMPONENT, not a daemon, and it is in the image anyway: runed
+# starts it per turn as a host process, not as a container from EGRESS_IMAGE.
 docker-build-egress:
 	CGO_ENABLED=0 go build -o $(OUT)/egress ./egress/cmd/egress/
 
@@ -113,8 +60,6 @@ lint:
 	@out=$$(gofmt -l $(GOFMT_DIRS)); \
 	  if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
 	go vet ./...
-	# guest-init is its own module, so the root ./... cannot vet it (see `test`).
-	cd kernel/guest-init && go vet ./...
 	@if command -v golangci-lint >/dev/null 2>&1; then \
 	  golangci-lint run; \
 	else \
@@ -158,14 +103,6 @@ export GOFLAGS += -timeout=20m
 # a ceiling for a hang, not a budget: the slowness itself is the finding.
 test:
 	go test ./... -count=1 -short -timeout 1800s
-	# guest-init is its OWN module (kernel/guest-init/go.mod), so the root ./...
-	# cannot see it — measured: `go list ./... | grep -c guest-init` is 0. Its
-	# tests would have been written and then never run by anything. The module is
-	# separate on purpose: it is PID 1 in an initrd holding one binary and it
-	# takes no dependency it can avoid, so it carries no go.sum.
-	cd kernel/guest-init && go test ./... -count=1 -short
-	bash tests/artifact_cache_test.sh
-	bash kernel/check-config_test.sh
 
 # integration: pure integration tests in tests/ (no -short; hits real DBs,
 # real HTTP between daemons). Excluded from `make test` due to setup cost.
@@ -263,8 +200,6 @@ check-skills:
 	  echo "check-skills: untracked or ignored paths under ant/skills, ant/hooks, ant/.claude or packages would ship in the image:" >&2; \
 	  echo "$$leftovers" >&2; exit 1; fi
 
-# Set DATA_DIR to export the QEMU rootfs. gVisor does not need a rootfs export.
-# On QEMU, runed refuses to start without RUNED_ROOTFS_DIR.
 image: check-skills
 	# Retain image IDs that an idle gVisor runtime can still launch.
 	# Bound the BUILD cache. A full rebuild
@@ -279,177 +214,6 @@ image: check-skills
 	$(DOCKER_BUILD) -t arizuko-davd -f davd/Dockerfile .
 	$(DOCKER_BUILD) -t whisper sidecar/whisper
 	make -C ant image DOCKER="$(DOCKER)"
-ifneq ($(strip $(DATA_DIR)),)
-	make rootfs
-endif
-
-# Keep the agent image tag: another instance on this Docker host can select gVisor.
-# rootfs exports the agent image's filesystem as a directory tree, which is what
-# the QEMU substrate boots read-only per turn (spec 8/41 §"The image and the guest
-# kernel"). `docker export` of a created-but-never-started container gives the flat
-# filesystem; `docker save` gives layers, which the guest cannot mount, and
-# virtio-fs exports a directory, so the tree cannot stay a tarball.
-#
-# It is keyed on the IMAGE ID, not a tag, for the reason the kernel key hashes its
-# inputs: `arizuko-ant:latest` moves under you, and a guest booting last week's
-# rootfs against this week's ant is the failure that has no error message.
-#
-# MEASURED: the tree is ~7 GB (7.2 GB on krons, 2026-10-21), against a host that has had 3.5 GB free. There is
-# deliberately NO free-space check here — the operator's lever is `docker builder
-# prune -f`, and a guard would refuse a build that the lever makes fit.
-ROOTFS_KEY = $(shell $(DOCKER) image inspect --format '{{.Id}}' arizuko-ant:latest 2>/dev/null | cut -d: -f2 | cut -c1-12)
-ROOTFS_DIR ?= $(DATA_DIR)/images/rootfs-$(ROOTFS_KEY)
-
-rootfs:
-	@set -eu; \
-	  if [ -z "$(DATA_DIR)" ]; then echo "rootfs: set DATA_DIR=<instance data dir>" >&2; exit 1; fi; \
-	  if [ -z "$(ROOTFS_KEY)" ]; then echo "rootfs: no arizuko-ant:latest image — run \`make agent\` first" >&2; exit 1; fi; \
-	  image_id=$$($(DOCKER) image inspect --format '{{.Id}}' arizuko-ant:latest); \
-	  case "$$image_id" in sha256:$(ROOTFS_KEY)*) ;; *) \
-	    echo "rootfs: arizuko-ant:latest moved after the cache key was selected" >&2; exit 1;; esac; \
-	  image_env=$$($(DOCKER) image inspect --format '{{json .Config.Env}}' "$$image_id"); \
-	  if [ -z "$$image_env" ] || [ "$$image_env" = null ] || [ "$$image_env" = '[]' ]; then \
-	    echo "rootfs: image has no environment metadata" >&2; exit 1; fi; \
-	  if [ -e "$(ROOTFS_DIR)" ] || [ -L "$(ROOTFS_DIR)" ]; then \
-	    if [ -d "$(ROOTFS_DIR)/usr" ] && [ -s "$(ROOTFS_DIR)/app/src/index.ts" ] && \
-	      [ -s "$(ROOTFS_DIR)/usr/local/bin/node" ] && [ -s "$(ROOTFS_DIR)/.image-env.json" ] && \
-	      [ "$$(cat "$(ROOTFS_DIR)/.image-env.json")" = "$$image_env" ]; then \
-	      echo "rootfs: $(ROOTFS_DIR) is current for $(ROOTFS_KEY)"; \
-	      echo "rootfs: free old trees with: arizuko images -i <instance> --prune"; \
-	      exit 0; fi; \
-	    echo "rootfs: $(ROOTFS_DIR) is incomplete; keep it for inspection" >&2; exit 1; fi; \
-	  $(DOCKER_SUDO) mkdir -p "$(dir $(ROOTFS_DIR))"; \
-	  stage=$$($(DOCKER_SUDO) mktemp -d "$(dir $(ROOTFS_DIR)).rootfs-partial.XXXXXX"); \
-	  $(DOCKER_SUDO) chmod 755 "$$stage"; \
-	  echo "rootfs: exporting to $$stage"; \
-	  cid=$$($(DOCKER) create "$$image_id" true); \
-	  trap 'exit 143' HUP INT TERM; \
-	  trap 'rc=$$?; if [ -n "$$cid" ]; then $(DOCKER) rm -f "$$cid" >/dev/null || rc=1; fi; exit $$rc' EXIT; \
-	  bash -o pipefail -c '$(DOCKER) export "$$1" | $(DOCKER_SUDO) tar -x -C "$$2"' _ "$$cid" "$$stage"; \
-	  $(DOCKER) rm -f "$$cid" >/dev/null; cid=; trap - EXIT HUP INT TERM; \
-	  printf '%s\n' "$$image_env" | $(DOCKER_SUDO) tee "$$stage/.image-env.json" >/dev/null; \
-	  if ! { test -d "$$stage/usr" && test -s "$$stage/app/src/index.ts" && \
-	    test -s "$$stage/usr/local/bin/node" && test -s "$$stage/.image-env.json" && \
-	    test "$$(cat "$$stage/.image-env.json")" = "$$image_env"; }; then \
-	    echo "rootfs: incomplete export at $$stage" >&2; exit 1; fi; \
-	  if [ -e "$(ROOTFS_DIR)" ] || [ -L "$(ROOTFS_DIR)" ]; then \
-	    echo "rootfs: $(ROOTFS_DIR) appeared during export; $$stage kept" >&2; exit 1; fi; \
-	  $(DOCKER_SUDO) mv -T "$$stage" "$(ROOTFS_DIR)"; \
-	  echo "rootfs: $(ROOTFS_DIR)"; \
-	  echo "rootfs: free old trees with: arizuko images -i <instance> --prune"
-
-# Old rootfs trees are ~7 GB each and fill the volume (BUGS L359). Freeing them
-# is runtime state of an instance, so the operator CLI owns it: `arizuko images`.
-
-BENCH_PAIRS ?= 20
-BENCH_MODE ?= microvm
-BENCH_ARTIFACT_DIR ?= $(abspath tmp/bench-boot)
-
-# The test binary runs with the release's QEMU and virtiofsd in its own network
-# and mount namespaces. Its kernel and rootfs are mounted read-only.
-bench-boot:
-	@if [ -z "$(DATA_DIR)" ]; then echo "bench-boot: set DATA_DIR=<instance data dir>" >&2; exit 1; fi
-	@if [ ! -f "$(KERNEL_DIR)/bzImage" ]; then \
-	  echo "bench-boot: no kernel at $(KERNEL_DIR) — run \`make kernel DATA_DIR=$(DATA_DIR)\`" >&2; exit 1; fi
-	@if [ ! -f "$(KERNEL_DIR)/initrd.gz" ] || [ ! -d "$(ROOTFS_DIR)" ]; then \
-	  echo "bench-boot: kernel initrd or rootfs missing" >&2; exit 1; fi
-	@mkdir -p tmp/_bootbench $(BENCH_ARTIFACT_DIR)
-	CGO_ENABLED=0 go test -c -o tmp/_bootbench/runed.test ./runed
-	@set -eu; \
-	  bench_id=arizuko-boot-$$$$; db=$$bench_id-db; net=$$bench_id-net; \
-	  cid=$$((1000000 + $$$$)); port=$$((20000 + $$$$ % 20000)); \
-	  printf '%s\n' "$$bench_id" > $(BENCH_ARTIFACT_DIR)/runner-name; \
-	  runner_pid=; \
-	  cleanup() { status=$$?; trap '' INT TERM; trap - EXIT; \
-	    for name in "$$bench_id" "$$db"; do \
-	      ids=$$($(DOCKER) ps -aq --filter "name=^/$$name$$") || { status=1; continue; }; \
-	      if [ -n "$$ids" ]; then $(DOCKER) rm -f "$$name" >/dev/null || status=1; fi; \
-	    done; \
-	    if [ -n "$$runner_pid" ]; then wait "$$runner_pid" 2>/dev/null || :; fi; \
-	    ids=$$($(DOCKER) network ls -q --filter "name=^$$net$$") || status=1; \
-	    if [ -n "$$ids" ]; then $(DOCKER) network rm "$$net" >/dev/null || status=1; fi; \
-	    exit "$$status"; }; \
-	  trap cleanup EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; \
-	  $(DOCKER) network create --internal "$$net" >/dev/null; \
-	  $(DOCKER) run -d --rm --name "$$db" --network "$$net" \
-	    -e EXTENDDB__SERVER__BIND_ADDR=0.0.0.0 \
-	    -e EXTENDDB__SERVER__PORT=18080 \
-	    -e EXTENDDB__STORAGE__SQLITE__PATH=/var/lib/extenddb/extenddb.sqlite \
-	    -e EXTENDDB_DEV_ALLOW_ANY_BIND=1 \
-	    ghcr.io/extenddb/extenddb-dev:0.1.11 serve --foreground >/dev/null; \
-	  { date -u +%Y-%m-%dT%H:%M:%SZ; cat /proc/loadavg; \
-	    awk '/^(MemAvailable|SwapTotal|SwapFree):/ {print}' /proc/meminfo; \
-	    for metric in cpu memory io; do echo "$$metric"; cat /proc/pressure/$$metric; done; \
-	  } > $(BENCH_ARTIFACT_DIR)/host-before.txt; \
-	  $(DOCKER) run --rm --name "$$bench_id" --privileged --network "$$net" \
-	    --read-only --tmpfs /tmp:exec,size=2g \
-	    --sysctl net.ipv6.conf.default.disable_ipv6=1 \
-	    -v $(abspath tmp/_bootbench/runed.test):/bench/runed.test:ro \
-	    -v $(abspath $(KERNEL_DIR)):/bench/kernel:ro \
-	    -v $(abspath $(ROOTFS_DIR)):/bench/rootfs:ro \
-	    -v $(BENCH_ARTIFACT_DIR):/bench/out:rw \
-	    -e ARIZUKO_TEST_DYNAMO_ENDPOINT=http://"$$db":18080 \
-	    -e RUNED_BENCH_DB_HOST="$$db" \
-	    -e RUNED_BENCH_ID="$$bench_id" -e RUNED_BENCH_PAIRS=$(BENCH_PAIRS) \
-	    -e RUNED_BENCH_OUTPUT_DIR=/bench/out -e RUNED_BENCH_MODE=$(BENCH_MODE) \
-	    -e RUNED_KERNEL_DIR=/bench/kernel -e RUNED_ROOTFS_DIR=/bench/rootfs \
-	    -e RUNED_VSOCK_CID_BASE="$$cid" -e RUNED_VSOCK_PORT_BASE="$$port" \
-	    -e RUNED_TAP_SUBNET=198.19.0.0/24 \
-	    arizuko:latest sh -c 'i=0; until nc -z "$$RUNED_BENCH_DB_HOST" 18080; do \
-	      i=$$((i+1)); if [ "$$i" -ge 30 ]; then echo "bench-boot: test store did not start" >&2; exit 1; fi; \
-	      sleep 1; done; exec /bench/runed.test -test.v -test.timeout=10m -test.run "^TestGuest(BootsAndReportsOverCtl|TurnOverCtl)$$"' \
-	      > $(BENCH_ARTIFACT_DIR)/bench-boot.log 2>&1 & runner_pid=$$!; \
-	  if ! wait "$$runner_pid"; then \
-	    cat $(BENCH_ARTIFACT_DIR)/bench-boot.log; exit 1; fi; \
-	  { date -u +%Y-%m-%dT%H:%M:%SZ; cat /proc/loadavg; \
-	    awk '/^(MemAvailable|SwapTotal|SwapFree):/ {print}' /proc/meminfo; \
-	    for metric in cpu memory io; do echo "$$metric"; cat /proc/pressure/$$metric; done; \
-	  } > $(BENCH_ARTIFACT_DIR)/host-after.txt; \
-	  samples=$$(grep -c 'BENCH_SAMPLE' $(BENCH_ARTIFACT_DIR)/bench-boot.log); \
-	  if [ "$$samples" -ne "$$((2 * $(BENCH_PAIRS)))" ]; then \
-	    echo "bench-boot: $$samples samples, want $$((2 * $(BENCH_PAIRS)))" >&2; exit 1; fi; \
-	  grep -E 'BENCH_SAMPLE|BENCH_SUMMARY' $(BENCH_ARTIFACT_DIR)/bench-boot.log
-
-runtime-contract-qemu:
-	@bash -euo pipefail -c '\
-	  data=$$(realpath "$(DATA_DIR)"); \
-	  case "$$data/" in "$(abspath tmp)/"*) ;; *) echo "DATA_DIR must be under $(abspath tmp)/" >&2; exit 1 ;; esac; \
-	  kernel=$$(realpath "$(KERNEL_DIR)"); rootfs=$$(realpath "$(ROOTFS_DIR)"); \
-	  case "$$kernel/:$$rootfs/" in "$$data/"*:"$$data/"*) ;; *) echo "kernel and rootfs must be under $$data" >&2; exit 1 ;; esac; \
-	  for file in "$$kernel/bzImage" "$$kernel/initrd.gz" "$$rootfs/.image-env.json"; do \
-	    test -s "$$file" || { echo "missing $$file" >&2; exit 1; }; \
-	  done; \
-	  work=$$(mktemp -d "$$data/runtime-contract.XXXXXX"); chmod 755 "$$work"; \
-	  CGO_ENABLED=0 go test -c -o "$$work/runed.test" ./runed; \
-	  name=arizuko-runtime-contract-$$$$; network=$$name-net; db=$$name-db; \
-	  cid=$$((1000000 + $$$$)); port=$$((20000 + $$$$ % 20000)); \
-	  $(DOCKER) network create --internal "$$network" >/dev/null; \
-	  trap '\''$(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
-	  $(DOCKER) run -d --rm --name "$$db" --network "$$network" \
-	    -e EXTENDDB__SERVER__BIND_ADDR=0.0.0.0 -e EXTENDDB__SERVER__PORT=18080 \
-	    -e EXTENDDB_DEV_ALLOW_ANY_BIND=1 \
-	    -e EXTENDDB__STORAGE__SQLITE__PATH=/var/lib/extenddb/extenddb.sqlite \
-	    ghcr.io/extenddb/extenddb-dev:0.1.11 serve --foreground >/dev/null; \
-	  trap '\''$(DOCKER) stop "$$db" >/dev/null; $(DOCKER) network rm "$$network" >/dev/null'\'' EXIT; \
-	  $(DOCKER) run --rm --init --name "$$name" --network "$$network" --user 0:0 \
-	    --network-alias contract-http --network-alias contract-private --network-alias contract-gateway \
-	    --device /dev/kvm --device /dev/vhost-vsock --device /dev/net/tun \
-	    --cap-add NET_ADMIN --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
-	    --sysctl net.ipv6.conf.default.disable_ipv6=1 --sysctl net.ipv4.ip_forward=1 \
-	    -v "$$kernel:/kernel:ro" -v "$$rootfs:/rootfs:ro" -v "$$work:/contract:rw" \
-	    -e DATA_DIR=/contract -e RUNED_KERNEL_DIR=/kernel -e RUNED_ROOTFS_DIR=/rootfs \
-	    -e CONTRACT_CONTROL_IPV6=fd42:c0:ffee::2 \
-	    -e ARIZUKO_RUNTIME_CONTRACT=1 -e ARIZUKO_TEST_DYNAMO_ENDPOINT="http://$$db:18080" \
-	    -e RUNED_VSOCK_CID_BASE="$$cid" -e RUNED_VSOCK_PORT_BASE="$$port" -e RUNED_TAP_SUBNET=198.19.0.0/24 \
-	    -e CONTRACT_DB_HOST="$$db" arizuko:latest sh -ec '\'' \
-	      ip -6 addr add "$$CONTRACT_CONTROL_IPV6/128" dev lo nodad; \
-	      i=0; until nc -z "$$CONTRACT_DB_HOST" 18080; do \
-	        i=$$((i+1)); test "$$i" -lt 30 || { echo "test store did not start" >&2; exit 1; }; sleep 1; \
-	      done; exec /contract/runed.test -test.v=test2json -test.count=1 -test.timeout=10m \
-	        -test.run "^TestRuntimeContract\$$/^qemu\$$" '\'' \
-	    | go tool test2json -t -p github.com/kronael/arizuko/runed | tee "$$work/contract.json"; \
-	  rg -q '\''"Action":"pass".*"Test":"TestRuntimeContract/qemu"'\'' "$$work/contract.json"'
-
 
 runtime-contract-gvisor:
 	@bash -euo pipefail -c '\
@@ -491,4 +255,4 @@ runtime-contract-gvisor:
 agent:
 	make -C ant image DOCKER="$(DOCKER)"
 
-.PHONY: build lint test clean check-skills image agent rootfs bench-boot runtime-contract-qemu runtime-contract-gvisor
+.PHONY: build lint test clean check-skills image agent runtime-contract-gvisor
