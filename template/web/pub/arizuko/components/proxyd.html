@@ -92,8 +92,8 @@
 │                  │   auth=optional    stamp if a bearer verifies,
 │                  │                    transit bearer either way
 │                  │   auth=user        requireAuth, then forward
-│                  │   auth=operator    as user; proxyd adds no check
-│                  │                    of its own
+│                  │   auth=operator    requireAuth, then 403 unless the
+│                  │                    caller is an instance operator
 └────────┬─────────┘
          ▼ no row matched
 ┌──────────────────┐   mapped host      302 /pub/W/&lt;path&gt;
