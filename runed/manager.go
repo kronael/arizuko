@@ -32,7 +32,7 @@ type Manager struct {
 	hold   Runtime
 	runTTL time.Duration
 	// cfg + folders are what renderTurn reads: with the request they decide
-	// every fact one turn delivers to its guest (spec 8/41 §"The renderer").
+	// every fact one turn delivers to its sandbox.
 	cfg     *core.Config
 	folders *groupfolder.Resolver
 
@@ -295,8 +295,9 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 
 // execute renders this turn's envelope and hands it to the kind's executor.
 // One renderer, two consumers: a substrate reads the Turn and interprets none
-// of it (spec 8/41 §"The seam"). A kind that starts nothing — a hold — gets the
-// handle and the folder, which is all its executor reads.
+// of it (runed/README.md § "The port carries one rendered turn"). A kind that
+// starts nothing — a hold — gets the handle and the folder, which is all its
+// executor reads.
 func (m *Manager) execute(
 	ctx context.Context, exec Runtime, req runedv1.RunRequest,
 	kind, runID string, ttl time.Duration, run *admittedRun,

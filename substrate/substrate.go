@@ -13,23 +13,16 @@ import "fmt"
 // Backend names the mechanism that runs a workload.
 type Backend string
 
-const (
-	KVM    Backend = "kvm"
-	GVisor Backend = "gvisor"
-)
+const GVisor Backend = "gvisor"
 
 const SelectionEnv = "RUNED_SUBSTRATE"
 
-// ParseSelection accepts one static per-instance setting.
+// ParseSelection accepts the one static per-instance setting: unset or gvisor.
 func ParseSelection(value string, present bool) (Backend, error) {
-	switch {
-	case !present, value == "qemu":
-		return KVM, nil
-	case value == "gvisor":
+	if !present || value == "gvisor" {
 		return GVisor, nil
-	default:
-		return "", fmt.Errorf("%s=%q: expected qemu or gvisor", SelectionEnv, value)
 	}
+	return "", fmt.Errorf("%s=%q: expected gvisor", SelectionEnv, value)
 }
 
 // Persistence says where a workload's writes survive it.

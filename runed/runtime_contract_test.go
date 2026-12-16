@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"maps"
@@ -76,22 +77,12 @@ type contractFixture struct {
 	address  string
 	address6 string
 	port     string
-	gvisor   bool
 }
 
 func TestRuntimeContract(t *testing.T) {
 	if testing.Short() || os.Getenv(contractOptIn) != "1" {
 		t.Skip("set " + contractOptIn + "=1 on an isolated runner")
 	}
-	t.Run("qemu", func(t *testing.T) {
-		t.Setenv(substrate.SelectionEnv, "qemu")
-		if worker := os.Getenv(contractWorker); worker != "" {
-			runContractQemuWorker(t, worker)
-			return
-		}
-		fixture := newContractFixture(t)
-		checkRuntimeContract(t, fixture, newContractQemu(t, fixture))
-	})
 	t.Run("gvisor", func(t *testing.T) {
 		t.Setenv(substrate.SelectionEnv, "gvisor")
 		if worker := os.Getenv(contractWorker); worker != "" {
@@ -99,7 +90,6 @@ func TestRuntimeContract(t *testing.T) {
 			return
 		}
 		fixture := newContractFixture(t)
-		fixture.gvisor = true
 		checkRuntimeContract(t, fixture, newContractGVisor(t, fixture))
 	})
 }
@@ -125,7 +115,7 @@ func newContractFixture(t *testing.T) contractFixture {
 	initializeRenderCore(t, cfg)
 	agent := filepath.Join(root, "runtime-contract-agent")
 	writeContractFile(t, agent, contractAgent, 0o755)
-	address, err := turnProofAddress()
+	address, err := contractAddress()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,10 +221,7 @@ func (f contractFixture) turn(t *testing.T, mode string) contractTurn {
 		}
 		t.Cleanup(stop)
 	}
-	nested, codex := "/home/node/nested", "/home/node/.codex"
-	if f.gvisor {
-		nested, codex = "/run/arizuko-contract/nested", gvisorCodexDir
-	}
+	nested, codex := "/run/arizuko-contract/nested", gvisorCodexDir
 	return contractTurn{Turn{
 		Handle: handle, Folder: contractFolder, Stdin: []byte("opaque\x00turn\xff\nlast"),
 		Env: map[string]string{
@@ -264,117 +251,6 @@ func writeContractFile(t *testing.T, path string, body []byte, mode os.FileMode)
 	}
 }
 
-func newContractQemu(t *testing.T, f contractFixture) contractAdapter {
-	t.Helper()
-	for _, key := range []string{envKernelDir, envRootfsDir, envCIDBase, envVsockBase, envTapSubnet} {
-		if os.Getenv(key) == "" {
-			t.Fatalf("%s is required on the isolated QEMU runner", key)
-		}
-	}
-	if help, err := exec.Command("egress", "--help").CombinedOutput(); err != nil || !bytes.Contains(help, []byte("health-token")) {
-		t.Fatalf("release image must include egress with --health-token: %v", err)
-	}
-	t.Setenv(envVMDir, filepath.Join(f.root, "vms"))
-	newRuntime := func(t *testing.T) (Runtime, substrate.Profile) {
-		t.Helper()
-		rt, profile, err := NewRuntime(f.cfg, f.folders)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return rt, profile
-	}
-	rt, profile := newRuntime(t)
-	q := rt.(*qemuRuntime)
-	return contractAdapter{
-		name: "qemu", memoryLabel: "Host memory (PSS)", runtime: rt, profile: profile,
-		restart: func(t *testing.T) Runtime { rt, _ := newRuntime(t); return rt },
-		observe: func(t *testing.T, handle string) contractResources {
-			t.Helper()
-			dir, err := vmDir(q.paths.VMRoot, handle)
-			if err != nil {
-				t.Fatal(err)
-			}
-			rec, err := loadVMRecord(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, jump := range tapJumps(rec) {
-				if err := exec.Command(q.paths.Firewall, append([]string{"-C", jump[0]}, jump[1:]...)...).Run(); err != nil {
-					t.Fatalf("QEMU filter jump %v: %v", jump[0], err)
-				}
-			}
-			return contractResources{
-				address: net.JoinHostPort(rec.GuestIP, strconv.Itoa(rec.ProxyPort)),
-				lostLauncher: func(t *testing.T) {
-					if err := syscall.Kill(rec.QemuPid, syscall.SIGKILL); err != nil {
-						t.Fatal(err)
-					}
-				},
-				gone: func(t *testing.T) {
-					t.Helper()
-					for _, pid := range append([]int{rec.QemuPid, rec.BridgePid, rec.EgressPid}, rec.VirtiofsdPids...) {
-						if pid > 0 && !errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) {
-							t.Errorf("turn %s still has pid %d", handle, pid)
-						}
-					}
-					if _, err := net.InterfaceByName(rec.Tap); err == nil {
-						t.Errorf("turn %s still has tap %s", handle, rec.Tap)
-					}
-					if err := exec.Command(q.paths.Firewall, "-S", rec.Tap).Run(); err == nil {
-						t.Errorf("turn %s still has firewall chain %s", handle, rec.Tap)
-					}
-					for _, port := range []uint32{rec.CtlPort, rec.McpPort} {
-						fd, err := vsockListen(port)
-						if err != nil {
-							t.Errorf("turn %s still has vsock port %d: %v", handle, port, err)
-						} else {
-							_ = fd.Close()
-						}
-					}
-					assertContractReaped(t, dir)
-				},
-			}
-		},
-		blockProxy: func(t *testing.T, pending bool) Runtime {
-			t.Helper()
-			if pending {
-				binary := filepath.Join(f.root, "pending-egress")
-				writeContractFile(t, binary, []byte("#!/bin/sh\nexec sleep 30\n"), 0o755)
-				paths := q.paths
-				paths.Egress = binary
-				return &qemuRuntime{cfg: q.cfg, folders: q.folders, paths: paths, procs: hostProcs{}}
-			}
-			listener, err := net.Listen("tcp4", net.JoinHostPort("0.0.0.0", strconv.Itoa(q.paths.ProxyPort)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				_, _ = io.WriteString(w, `{"status":"ok"}`)
-			})}
-			go func() { _ = server.Serve(listener) }()
-			t.Cleanup(func() { _ = server.Close() })
-			return q
-		},
-		checkPins: func(t *testing.T) { checkContractHostPins(t, f.root) },
-	}
-}
-
-func assertContractReaped(t *testing.T, dir string) {
-	t.Helper()
-	mountInfo, err := os.Open("/proc/self/mountinfo")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer mountInfo.Close()
-	if left := mustReadMounts(t, mountInfo, dir); len(left) != 0 {
-		t.Errorf("mounts remain under %s: %v", dir, left)
-	}
-	if _, err := os.Stat(filepath.Join(dir, vmRecordName)); !os.IsNotExist(err) {
-		t.Errorf("slot record remains under %s: %v", dir, err)
-	}
-	noContractFile(t, dir, tmpDirName)
-}
-
 func checkContractHostPins(t *testing.T, root string) {
 	t.Helper()
 	parent, err := os.MkdirTemp(root, "pins-")
@@ -387,7 +263,7 @@ func checkContractHostPins(t *testing.T, root string) {
 		}
 	}
 	writeContractFile(t, filepath.Join(parent, "source", "marker"), []byte("pinned"), 0o644)
-	src, err := pinMountSource([]string{parent}, filepath.Join(parent, "source"))
+	src, err := safefs.Pin(parent, filepath.Join(parent, "source"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +380,7 @@ func checkRuntimeContract(t *testing.T, f contractFixture, adapter contractAdapt
 				if side == "source" {
 					target = filepath.Join(turn.home, "linked")
 					turn.turn.Mounts[1].Host = target
-				} else if f.gvisor {
+				} else {
 					turn.turn.Mounts[1].Container = "/home/node/nested/file"
 					want = "is nested under"
 				}
@@ -944,20 +820,25 @@ func checkContractRestart(t *testing.T, f contractFixture, adapter contractAdapt
 	res.gone(t)
 }
 
-func runContractQemuWorker(t *testing.T, path string) {
-	t.Helper()
-	var req contractWorkerRequest
-	data, err := os.ReadFile(path)
+func contractAddress() (string, error) {
+	interfaces, err := net.Interfaces()
 	if err != nil {
-		t.Fatal(err)
+		return "", err
 	}
-	if err := json.Unmarshal(data, &req); err != nil {
-		t.Fatal(err)
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addresses, err := iface.Addrs()
+		if err != nil {
+			return "", err
+		}
+		for _, addr := range addresses {
+			ip, _, err := net.ParseCIDR(addr.String())
+			if err == nil && ip.To4() != nil {
+				return ip.String(), nil
+			}
+		}
 	}
-	rt, _, err := NewRuntime(&req.Config, resolverFor(&req.Config))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := rt.Run(t.Context(), req.Turn)
-	t.Fatalf("orphan turn ended before its worker was killed: %+v", got)
+	return "", fmt.Errorf("no non-loopback IPv4 address")
 }

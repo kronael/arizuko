@@ -143,17 +143,14 @@ var daemonKeys = map[string][]string{
 		// Surrogate OAuth (SECURITY.md): routd's broker refreshes near-expiry tokens.
 		"SURROGATE_GITHUB_CLIENT_ID", "SURROGATE_GITHUB_CLIENT_SECRET",
 	},
-	// runed: execution plane, the ONLY daemon wired to /dev/kvm.
+	// runed: execution plane, the only daemon with SYS_ADMIN and the docker socket.
 	"runed": {
 		"AUTHD_URL",
-		// The turn substrate and everything the QEMU one reads (spec 8/41
-		// §"The seam"). A var runed reads and compose does not emit is SILENTLY
+		// The turn substrate's settings (spec 8/62). A var runed reads and compose does not emit is SILENTLY
 		// dead — the class that cost three outages (BUGS reference
 		// `ant_env_delivery`) — so `TestRunedEnvKeysCoverEveryRunedVar` derives
 		// this set from runed's own source instead of trusting this list.
-		"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR",
-		"RUNED_GUEST_MEM", "RUNED_GUEST_SMP", "RUNED_VSOCK_PORT_BASE",
-		"RUNED_TAP_SUBNET", "RUNED_PROXY_PORT", "RUNED_VM_DIR", "RUNED_VSOCK_CID_BASE",
+		"RUNED_GUEST_MEM", "RUNED_GUEST_SMP", "RUNED_VM_DIR",
 		// How long runed's own shutdown waits for in-flight handlers
 		// (runed/cmd/runed/main.go). It lives in the daemon's main, which is why the
 		// guard that should have caught its absence could not see it (BUGS `L388`).
@@ -741,24 +738,14 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 		env = map[string]string{}
 	}
 	choice, present := env[substrate.SelectionEnv]
-	backend, err := substrate.ParseSelection(choice, present)
-	if err != nil {
+	if _, err := substrate.ParseSelection(choice, present); err != nil {
 		return "", nil, err
 	}
-	if !present {
-		env[substrate.SelectionEnv] = "qemu"
-	}
-	if backend == substrate.GVisor {
-		for _, key := range []string{"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR", "RUNED_VSOCK_PORT_BASE",
-			"RUNED_TAP_SUBNET", "RUNED_PROXY_PORT", "RUNED_VSOCK_CID_BASE"} {
-			delete(env, key)
-		}
-		roots := append(core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"]), env["HOST_CODEX_DIR"])
-		for _, root := range roots {
-			if root != "" && ((mountsec.AllowedRoot{Path: root}).Contains("/var/run/docker.sock") ||
-				(mountsec.AllowedRoot{Path: root}).Contains("/run/docker.sock")) {
-				return "", nil, fmt.Errorf("gVisor cannot expose the Docker socket through host root %q", root)
-			}
+	env[substrate.SelectionEnv] = "gvisor"
+	for _, root := range append(core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"]), env["HOST_CODEX_DIR"]) {
+		if root != "" && ((mountsec.AllowedRoot{Path: root}).Contains("/var/run/docker.sock") ||
+			(mountsec.AllowedRoot{Path: root}).Contains("/run/docker.sock")) {
+			return "", nil, fmt.Errorf("gVisor cannot expose the Docker socket through host root %q", root)
 		}
 	}
 	seedSharedDefaults(env)
@@ -886,16 +873,14 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 	// carry no profile.
 	b.WriteString(authdService(app, instance))
 	b.WriteString(routdService(app, instance, dataDir, env))
-	b.WriteString(runedService(app, instance, dataDir, env, backend))
+	b.WriteString(runedService(app, instance, dataDir, env))
 	b.WriteString(webdService(app, instance))
 	b.WriteString(proxydService(app, instance, dataDir, env))
 	b.WriteString(dashdService(app, instance, dataDir, env))
 	b.WriteString(onbodService(app, instance, dataDir))
 	b.WriteString(davdService(app, instance, dataDir, env))
-	// No egress proxy service: runed starts one `egress` PROCESS per turn on the host
-	// side of that turn's tap and kills it with the turn (spec 8/41 §"Egress by name,
-	// sealed below the kernel"). There is no image to name: EGRESS_IMAGE went with the
-	// Docker substrate, and runed refuses to start without the proxy binary.
+	// No egress proxy service: runed enforces each turn's allowlist in its own
+	// relay and ends it with the turn. There is no image to name.
 	out := b.String()
 	// The last gate before the file ships: a service nobody declared env keys for
 	// names no env_file and would come up unconfigured (BUGS `L200`).
@@ -1149,19 +1134,13 @@ func routdService(app, flavor, dataDir string, env map[string]string) string {
 }
 
 // hostViewPaths are the host paths runed must be able to open: the operator's
-// shared codex login, every root the operator allows a group to mount, and the two
-// RELEASE ARTIFACTS the guest boots from. Empty values and duplicates are dropped,
-// and the order is stable so a regenerate is a no-op.
-//
-// The kernel and the rootfs are named by version and content hash, so one copy
-// serves every instance on the host — two instances on the same `arizuko-ant`
-// image produce byte-identical trees, and a second 7 GB export buys nothing. A
-// value INSIDE the data dir needs no mount, which is what the prefix test below
-// answers; a value outside it is a shared artifact and gets one.
+// shared codex login and every root the operator allows a group to mount. Empty
+// values and duplicates are dropped, and the order is stable so a regenerate is
+// a no-op. A value inside the data dir needs no mount.
 func hostViewPaths(env map[string]string) []string {
 	var out []string
 	seen := map[string]bool{ContainerDataMount: true}
-	paths := []string{env["HOST_CODEX_DIR"], env["RUNED_KERNEL_DIR"], env["RUNED_ROOTFS_DIR"]}
+	paths := []string{env["HOST_CODEX_DIR"]}
 	for _, v := range append(paths, core.ParseCSV(env["MOUNT_ALLOWED_ROOTS"])...) {
 		v = strings.TrimSpace(v)
 		if v == "" || !strings.HasPrefix(v, "/") || seen[v] {
@@ -1177,20 +1156,14 @@ func hostViewPaths(env map[string]string) []string {
 	return out
 }
 
-// runedService grants only the selected backend its host access.
-func runedService(app, flavor, dataDir string, env map[string]string, backend substrate.Backend) string {
+func runedService(app, flavor, dataDir string, env map[string]string) string {
 	var b strings.Builder
 	b.WriteString("  runed:\n")
 	fmt.Fprintf(&b, "    container_name: %s_runed_%s\n", app, flavor)
 	b.WriteString("    image: arizuko:latest\n")
 	b.WriteString("    entrypoint: ['runed']\n")
 	b.WriteString("    user: '0:0'\n")
-	if backend == substrate.KVM {
-		b.WriteString("    devices:\n      - /dev/kvm\n      - /dev/vhost-vsock\n      - /dev/net/tun\n")
-		b.WriteString("    cap_add: [NET_ADMIN, SYS_ADMIN]\n")
-	} else {
-		b.WriteString("    cap_add: [SYS_ADMIN]\n")
-	}
+	b.WriteString("    cap_add: [SYS_ADMIN]\n")
 	// AppArmor's docker-default denies mount(2) for every container WHATEVER its
 	// capabilities, so SYS_ADMIN alone is necessary and not sufficient: the staging
 	// tree's binds answer "permission denied" and every turn fails (BUGS `L371`,
@@ -1200,23 +1173,19 @@ func runedService(app, flavor, dataDir string, env map[string]string, backend su
 	b.WriteString("    security_opt: [apparmor=unconfined]\n")
 	b.WriteString("    volumes:\n")
 	fmt.Fprintf(&b, "      - %s:%s\n", dataDir, ContainerDataMount)
-	runedEnv := map[string]string{"DATA_DIR": ContainerDataMount, substrate.SelectionEnv: env[substrate.SelectionEnv]}
-	if backend == substrate.GVisor {
-		runedEnv["HOST_DATA_DIR"] = dataDir
-		for _, path := range []string{"/var/run/docker.sock", "/usr/bin/runsc", "/usr/bin/gvisor-bin"} {
-			fmt.Fprintf(&b, "      - type: bind\n        source: %q\n        target: %q\n        read_only: true\n        bind:\n          create_host_path: false\n", path, path)
-		}
-		fmt.Fprintf(&b, "      - type: bind\n        source: %q\n        target: %q\n        bind:\n          create_host_path: false\n          propagation: rshared\n",
-			filepath.Join(dataDir, "gvisor-slots"), filepath.Join(ContainerDataMount, "gvisor-slots"))
+	runedEnv := map[string]string{"DATA_DIR": ContainerDataMount, substrate.SelectionEnv: env[substrate.SelectionEnv], "HOST_DATA_DIR": dataDir}
+	for _, path := range []string{"/var/run/docker.sock", "/usr/bin/runsc", "/usr/bin/gvisor-bin"} {
+		fmt.Fprintf(&b, "      - type: bind\n        source: %q\n        target: %q\n        read_only: true\n        bind:\n          create_host_path: false\n", path, path)
 	}
-	// A guest can be shown only what RUNED can open: virtiofsd is runed's own
-	// child, not a daemon on the host, so a host path outside the data dir needs a
-	// mount here or the turn's staging tree refuses it (BUGS `L370`). Each one
+	fmt.Fprintf(&b, "      - type: bind\n        source: %q\n        target: %q\n        bind:\n          create_host_path: false\n          propagation: rshared\n",
+		filepath.Join(dataDir, "gvisor-slots"), filepath.Join(ContainerDataMount, "gvisor-slots"))
+	// A turn can be shown only what RUNED can open, so a host path outside the
+	// data dir needs a mount here or the turn's staging refuses it (BUGS `L370`). Each one
 	// lands at the SAME absolute path, so the string the renderer already holds
 	// resolves and no code reads a second spelling. Read-only, because these are
 	// the operator's own files and a turn has no business writing them — except
 	// HOST_CODEX_DIR, which is read-write: codex and pi rotate the OAuth refresh
-	// token in the guest's staged copy, and runed writes it back to auth.json at
+	// token in the sandbox's staged copy, and runed writes it back to auth.json at
 	// the turn's end by replacing the file, which needs the directory writable.
 	for _, p := range hostViewPaths(env) {
 		mode := ":ro"

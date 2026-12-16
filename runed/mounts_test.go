@@ -75,11 +75,11 @@ func TestBuildMounts_FHSPaths(t *testing.T) {
 		wantHost  string
 	}{
 		{"/opt/arizuko/ant", true, filepath.Join(cfg.ProjectRoot, "packages", "core")},
-		{"/run/ipc", false, ""},                                        // host varies
-		{webRoot, true, filepath.Join(cfg.WebDir, "pub")},              // RO whole pub tree
-		{filepath.Join(core.ContainerHome, "public_html"), false, ""},  // ~/public_html bind
-		{filepath.Join(core.ContainerHome, "private_html"), false, ""}, // ~/private_html bind
-		{core.ContainerHome, false, groupDir},                          // group home
+		{"/run/ipc", false, ""},                           // host varies
+		{webRoot, true, filepath.Join(cfg.WebDir, "pub")}, // RO whole pub tree
+		{"/var/lib/public_html", false, ""},               // ~/public_html bind
+		{"/var/lib/private_html", false, ""},              // ~/private_html bind
+		{core.ContainerHome, false, groupDir},             // group home
 	}
 	for _, c := range cases {
 		m := findMount(mounts, c.container)
@@ -223,8 +223,8 @@ func TestBuildMounts_WWWBeforeHomeSlot(t *testing.T) {
 	mounts := mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
 
 	wwwIdx := indexOfMount(mounts, webRoot)
-	pubIdx := indexOfMount(mounts, filepath.Join(core.ContainerHome, "public_html"))
-	privIdx := indexOfMount(mounts, filepath.Join(core.ContainerHome, "private_html"))
+	pubIdx := indexOfMount(mounts, "/var/lib/public_html")
+	privIdx := indexOfMount(mounts, "/var/lib/private_html")
 	if wwwIdx < 0 || pubIdx < 0 || privIdx < 0 {
 		t.Fatalf("expected www + public_html + private_html mounts; got www=%d pub=%d priv=%d", wwwIdx, pubIdx, privIdx)
 	}
@@ -288,13 +288,9 @@ func TestBuildMounts_RootGroupsMount(t *testing.T) {
 	}
 }
 
-// The spawn path owns the group's .codex/, so runed needs no startup walk over
-// groups/. The walk it replaces derived "group" from a `.claude/` marker on
-// disk and so seeded any project directory that had one — root-owned ones
-// failed at every restart (BUGS L157). buildMounts runs in-process before
-// `docker run`, and a group's spawns are serialised by its run slot, so docker
-// never sees a bind source that is about to be created.
-func TestBuildMountsOwnsTheGroupCodexDirBeforeDockerSeesIt(t *testing.T) {
+// The spawn path owns the group's codex state dirs: buildMounts creates them
+// before the sandbox starts, so no bind source is made by the substrate as root.
+func TestBuildMountsOwnsTheGroupCodexDirBeforeTheSandboxSeesIt(t *testing.T) {
 	cfg, folders := fhsConfig(t)
 	cfg.HostCodexDir = t.TempDir()
 
@@ -302,24 +298,19 @@ func TestBuildMountsOwnsTheGroupCodexDirBeforeDockerSeesIt(t *testing.T) {
 	groupDir := filepath.Join(cfg.GroupsDir, string(req.Folder))
 	os.MkdirAll(groupDir, 0o755)
 
-	codex := filepath.Join(groupDir, ".codex")
-	if _, err := os.Stat(codex); !os.IsNotExist(err) {
-		t.Fatalf(".codex exists before the build; this test checks nothing (err=%v)", err)
+	sessions := filepath.Join(groupDir, ".codex", "sessions")
+	if _, err := os.Stat(sessions); !os.IsNotExist(err) {
+		t.Fatalf(".codex/sessions exists before the build; this test checks nothing (err=%v)", err)
 	}
 
 	mounts := mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
 
-	fi, err := os.Stat(codex)
+	fi, err := os.Stat(sessions)
 	if err != nil || !fi.IsDir() {
-		t.Fatalf("buildMounts did not create %s (err=%v)", codex, err)
+		t.Fatalf("buildMounts did not create %s (err=%v)", sessions, err)
 	}
-	for _, name := range container.CodexCredMounts {
-		if _, err := os.Stat(filepath.Join(codex, name)); err != nil {
-			t.Errorf("overmount target %s not seeded: %v", name, err)
-		}
-	}
-	if findMount(mounts, "/home/node/.codex") == nil {
-		t.Error("no .codex mount in the built list")
+	if findMount(mounts, gvisorCodexDir+"/sessions") == nil {
+		t.Error("no codex sessions mount in the built list")
 	}
 }
 
@@ -399,13 +390,13 @@ func TestBuildMountsCodexCredentials(t *testing.T) {
 	}
 
 	mounts := mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
-	if m := findMount(mounts, "/home/node/.codex"); m == nil || m.RO {
+	if m := findMount(mounts, gvisorCodexDir+"/sessions"); m == nil || m.RO {
 		t.Fatalf("group mount = %+v", m)
 	}
-	dir := indexOfMount(mounts, "/home/node/.codex")
+	dir := indexOfMount(mounts, gvisorCodexDir+"/sessions")
 	uid, _ := container.RunUID()
 	for _, n := range container.CodexCredMounts {
-		i := indexOfMount(mounts, "/home/node/.codex/"+n)
+		i := indexOfMount(mounts, gvisorCodexDir+"/"+n)
 		if i < 0 {
 			t.Fatalf("no overmount for %s", n)
 		}
@@ -442,11 +433,11 @@ func TestBuildMountsCodexCredentials(t *testing.T) {
 
 	cfg.ModelGatewayURL = "http://gateway"
 	gatewayMounts := mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
-	if findMount(gatewayMounts, "/home/node/.codex") == nil {
+	if findMount(gatewayMounts, gvisorCodexDir+"/sessions") == nil {
 		t.Fatal("gateway lost rollouts")
 	}
 	for _, n := range container.CodexCredMounts {
-		if findMount(gatewayMounts, "/home/node/.codex/"+n) != nil {
+		if findMount(gatewayMounts, gvisorCodexDir+"/"+n) != nil {
 			t.Fatalf("gateway exposes %s", n)
 		}
 	}
@@ -468,45 +459,6 @@ func TestBuildMountsCodexCredentials(t *testing.T) {
 		}
 		if _, err := os.Stat(filepath.Join(cfg.HostCodexDir, n)); err != nil {
 			t.Errorf("operator file %s gone: %v", n, err)
-		}
-	}
-}
-
-// runed runs as root, so a slot it creates is root-owned unless mkSlot hands it
-// to the run uid. A root-owned slot mounts but the agent cannot write it.
-// BUGS L983: a turn that stages no Codex login leaves no empty overmount
-// target in the group's .codex, or ant's pi harness refuses the turn; a file
-// with content is the agent's own and stays.
-func TestBuildMountsWithoutLoginRemovesTheEmptyCodexStubs(t *testing.T) {
-	for _, gateway := range []string{"", "http://gateway"} {
-		cfg, folders := fhsConfig(t)
-		if gateway != "" {
-			cfg.HostCodexDir = t.TempDir()
-			cfg.ModelGatewayURL = gateway
-		}
-		req := runedv1.RunRequest{Packages: []string{"core"}, Folder: "atlas/support"}
-		groupDir := filepath.Join(cfg.GroupsDir, string(req.Folder))
-		codex := filepath.Join(groupDir, ".codex")
-		if err := os.MkdirAll(codex, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		for _, n := range container.CodexCredMounts {
-			if err := os.WriteFile(filepath.Join(codex, n), nil, 0o644); err != nil {
-				t.Fatal(err)
-			}
-		}
-		kept := filepath.Join(codex, "config.toml")
-		if err := os.WriteFile(kept, []byte("model = \"x\"\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-
-		mustBuildMounts(t, cfg, folders, req, core.GroupConfig{}, groupDir)
-
-		if _, err := os.Stat(filepath.Join(codex, "auth.json")); !os.IsNotExist(err) {
-			t.Errorf("gateway=%q: empty auth.json stub left in the group (err=%v)", gateway, err)
-		}
-		if _, err := os.Stat(kept); err != nil {
-			t.Errorf("gateway=%q: a config.toml with content was removed: %v", gateway, err)
 		}
 	}
 }
@@ -766,7 +718,7 @@ func TestCodexLoginGatewayStagesAndWritesNothing(t *testing.T) {
 	groupDir := filepath.Join(cfg.GroupsDir, string(req.Folder))
 	mounts := mustBuildMounts(t, cfg, resolverFor(cfg), req, core.GroupConfig{}, groupDir)
 	for _, n := range container.CodexCredMounts {
-		if findMount(mounts, "/home/node/.codex/"+n) != nil {
+		if findMount(mounts, gvisorCodexDir+"/"+n) != nil {
 			t.Errorf("gateway mode mounts %s", n)
 		}
 		if _, err := os.Stat(filepath.Join(ipcDir, codexStagePrefix+n)); !os.IsNotExist(err) {

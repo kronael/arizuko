@@ -262,7 +262,7 @@ func (l *Loop) cmdPing(chatJID, folder string) {
 // cmdStop cancels the folder's turns and asks runed to kill every live spawn of
 // the folder.
 //
-// The answers name the TURN. A turn is a KVM guest now, and an operator who reads
+// The answers name the TURN. A turn is a sandbox, and an operator who reads
 // "container" goes looking for one with `docker ps` (BUGS `L389`).
 func (l *Loop) cmdStop(chatJID, folder string) {
 	canceled, err := l.q.Cancel(folder)

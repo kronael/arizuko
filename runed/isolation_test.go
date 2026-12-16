@@ -1,7 +1,6 @@
 package runed
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/substrate"
 )
 
 // isoTree is a groups dir with the tenant home a, another tenant b, and the
@@ -104,59 +102,10 @@ func TestSeedSettingsRefusesALinkedSettingsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &core.Config{GroupsDir: groups, HostAppDir: t.TempDir()}
-	if err := seedSettings(claude, cfg, runedv1.RunRequest{Folder: "a"}, 0, substrate.KVM); err == nil {
+	if err := seedSettings(claude, cfg, runedv1.RunRequest{Folder: "a"}, 0); err == nil {
 		t.Error("seedSettings accepted a linked settings.json")
 	}
 	if data, _ := os.ReadFile(target); string(data) != "keep" {
 		t.Errorf("victim file rewritten: %q", data)
-	}
-}
-
-// A share linked at another tenant's home is not a mount source, at staging
-// and at bind time.
-func TestMountSourceRefusesALinkedShare(t *testing.T) {
-	groups, home, _, _ := isoTree(t)
-	share := filepath.Join(groups, "a", "share")
-	if err := os.Symlink("../b", share); err != nil {
-		t.Fatal(err)
-	}
-	tree := treeFor(t.TempDir())
-	tree.guard = []string{groups}
-	plan := treePlan([]core.Mount{
-		{Host: home, Container: "/home/node"},
-		{Host: share, Container: "/var/lib/share"},
-	})
-	if err := tree.stageTargets(plan); !errors.Is(err, syscall.ELOOP) {
-		t.Errorf("stageTargets on a linked share = %v, want ELOOP", err)
-	}
-	// Alone in the plan, so nothing before it mounts: the refusal is the pin.
-	bindOnly := treePlan([]core.Mount{{Host: share, Container: "/var/lib/share"}})
-	if err := tree.bindAll(bindOnly); !errors.Is(err, syscall.ELOOP) {
-		t.Errorf("bindAll on a linked share = %v, want ELOOP", err)
-	}
-}
-
-// A mount point inside the home is made beneath the home: a linked .claude
-// does not send the staging into another tenant's tree.
-func TestStageTargetsRefusesALinkedMountPointParent(t *testing.T) {
-	groups, home, victim, _ := isoTree(t)
-	if err := os.Symlink("../b", filepath.Join(home, ".claude")); err != nil {
-		t.Fatal(err)
-	}
-	skill := filepath.Join(groups, "skill")
-	if err := os.Mkdir(skill, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	tree := treeFor(t.TempDir())
-	tree.guard = []string{groups}
-	plan := treePlan([]core.Mount{
-		{Host: home, Container: "/home/node"},
-		{Host: skill, Container: "/home/node/.claude/skills/x", RO: true},
-	})
-	if err := tree.stageTargets(plan); !errors.Is(err, syscall.ELOOP) {
-		t.Errorf("stageTargets through a linked .claude = %v, want ELOOP", err)
-	}
-	if _, err := os.Stat(filepath.Join(victim, "skills")); err == nil {
-		t.Error("a directory was created in the victim's tree")
 	}
 }

@@ -569,3 +569,14 @@ func (g *gvisorRuntime) Kill(handle string) error {
 	}
 	return g.reap(ctx, record, nil)
 }
+
+func turnSocket(t Turn) string {
+	for _, mt := range t.Mounts {
+		if mt.Container == ipcMount {
+			return groupfolder.IpcSocket(mt.Host)
+		}
+	}
+	slog.Error("turn has no ipc mount; the agent's tool calls will have nowhere to go",
+		"folder", t.Folder, "handle", t.Handle)
+	return ""
+}

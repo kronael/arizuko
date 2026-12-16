@@ -11,7 +11,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -101,12 +100,6 @@ func RunUID() (uid int, explicit bool) {
 		return host, true
 	}
 	return containerUID, false
-}
-
-func isOwnedByRunUID(fi os.FileInfo) bool {
-	uid, _ := RunUID()
-	st, ok := fi.Sys().(*syscall.Stat_t)
-	return ok && int(st.Uid) == uid
 }
 
 // warnChown gives the container uid ownership of root and reports failure.

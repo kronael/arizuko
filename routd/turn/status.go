@@ -545,11 +545,11 @@ func turnFailureCause(out runedv1.RunOutcome, err error) string {
 	switch {
 	case strings.HasPrefix(text, "guest timed out"):
 		return "Time limit reached"
-	case strings.HasPrefix(text, "guest exited"), strings.HasPrefix(text, "guest ended without an exit frame"):
+	case strings.HasPrefix(text, "guest exited"):
 		return "Agent stopped unexpectedly"
 	case strings.HasPrefix(text, "group ") && strings.Contains(text, "invalid group agent:"), strings.HasPrefix(text, "render"):
 		return "Agent setup needs attention"
-	case strings.HasPrefix(text, "virtiofsd "), strings.HasPrefix(text, "vm record:"), strings.HasPrefix(text, "qemu start:"), strings.HasPrefix(text, "prepare "):
+	case strings.HasPrefix(text, "stage "):
 		if strings.Contains(text, "no space left on device") {
 			return "Server storage is full"
 		}

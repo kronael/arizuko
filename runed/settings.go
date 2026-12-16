@@ -14,12 +14,11 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/safefs"
-	"github.com/kronael/arizuko/substrate"
 )
 
 func seedSettings(
 	claudeDir string, cfg *core.Config,
-	req runedv1.RunRequest, queryTimeout int64, backend substrate.Backend,
+	req runedv1.RunRequest, queryTimeout int64,
 ) error {
 	folder := string(req.Folder)
 	elevated := req.Elevated
@@ -40,12 +39,10 @@ func seedSettings(
 	if err != nil {
 		return err
 	}
-	if backend == substrate.GVisor {
-		for _, entries := range hooks {
-			for i, entry := range entries {
-				entries[i] = bytes.ReplaceAll(entry,
-					[]byte(core.ContainerHome+"/.claude/hooks/"), []byte(gvisorClaudeDir+"/hooks/"))
-			}
+	for _, entries := range hooks {
+		for i, entry := range entries {
+			entries[i] = bytes.ReplaceAll(entry,
+				[]byte(core.ContainerHome+"/.claude/hooks/"), []byte(gvisorClaudeDir+"/hooks/"))
 		}
 	}
 	settings["hooks"] = hooks

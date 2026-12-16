@@ -295,7 +295,7 @@ func TestModelUsageFieldsMatchAcrossLanguages(t *testing.T) {
 	}
 }
 
-// The KVM guest starts the agent from the image ENV set only; docker derived
+// The sandbox starts the agent from the image ENV set only; docker derived
 // HOME from `USER` at run time, so an undeclared HOME leaves git without
 // ~/.gitconfig (BUGS L919).
 func TestAntDockerfileDeclaresHomeOfFinalUser(t *testing.T) {

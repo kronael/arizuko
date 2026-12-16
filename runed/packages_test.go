@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
@@ -33,17 +32,17 @@ func TestSelectedPackageHooksAndTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mount := findMount(turn.Mounts, core.ContainerHome+"/.claude/skills/base"); mount == nil || mount.Host != filepath.Join(root, "skills", "base") {
+	if mount := findMount(turn.Mounts, gvisorClaudeDir+"/skills/base"); mount == nil || mount.Host != filepath.Join(root, "skills", "base") {
 		t.Fatal("selected package did not overlay the core skill")
 	}
-	manual := findMount(turn.Mounts, core.ContainerHome+"/.claude/CLAUDE.md")
+	manual := findMount(turn.Mounts, gvisorClaudeDir+"/CLAUDE.md")
 	data, err := os.ReadFile(manual.Host)
 	if err != nil || !manual.RO || !strings.Contains(string(data), "addon operating instructions") || !strings.Contains(string(data), "@/opt/arizuko/packages/addon/") {
 		t.Fatalf("package manual or native import missing: %s %v", data, err)
 	}
 	for _, guest := range []string{
-		core.ContainerHome + "/.claude/skills/extra", "/opt/arizuko/packages/addon",
-		core.ContainerHome + "/.claude/hooks/native.sh",
+		gvisorClaudeDir + "/skills/extra", "/opt/arizuko/packages/addon",
+		gvisorClaudeDir + "/hooks/native.sh",
 		"/usr/local/bin/package-tool", "/etc/codex/config.toml", "/etc/codex/hooks.json",
 	} {
 		if mount := findMount(turn.Mounts, guest); mount == nil || !mount.RO {
@@ -87,7 +86,7 @@ func TestSelectedPackageHooksAndTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if findMount(turn.Mounts, core.ContainerHome+"/.claude/skills/extra") != nil || findMount(turn.Mounts, "/usr/local/bin/package-tool") != nil {
+	if findMount(turn.Mounts, gvisorClaudeDir+"/skills/extra") != nil || findMount(turn.Mounts, "/usr/local/bin/package-tool") != nil {
 		t.Fatal("unselected package remains visible")
 	}
 	data, err = os.ReadFile(filepath.Join(cfg.GroupsDir, "main", ".claude/settings.json"))
@@ -116,9 +115,9 @@ func TestPackageAssetMountsOncePerGuestPath(t *testing.T) {
 		}
 		winner := order[1]
 		for guest, host := range map[string]string{
-			core.ContainerHome + "/.claude/skills/base":     filepath.Join("skills", "base"),
-			core.ContainerHome + "/.claude/hooks/native.sh": filepath.Join("hooks", "native.sh"),
-			"/usr/local/bin/package-tool":                   filepath.Join("bin", "package-tool"),
+			gvisorClaudeDir + "/skills/base":     filepath.Join("skills", "base"),
+			gvisorClaudeDir + "/hooks/native.sh": filepath.Join("hooks", "native.sh"),
+			"/usr/local/bin/package-tool":        filepath.Join("bin", "package-tool"),
 		} {
 			var hosts []string
 			for _, mount := range turn.Mounts {

@@ -13,9 +13,9 @@ import (
 // The dashboard states what the substrate delivers (substrate/README.md).
 func TestDashboardShowsSubstrate(t *testing.T) {
 	s, _, h := dashSrv(t)
-	s.SetSubstrate(qemuProfile)
+	s.SetSubstrate(gvisorProfile)
 	body := dashGet(h, "", `["**"]`).Body.String()
-	for _, want := range []string{"Substrate: kvm", "mounted_home", "egress domain"} {
+	for _, want := range []string{"Substrate: gvisor", "mounted_home", "egress domain"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the overview does not render %q", want)
 		}

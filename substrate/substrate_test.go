@@ -20,3 +20,16 @@ func TestProfileCarriesNoPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestParseSelection(t *testing.T) {
+	for _, tc := range []struct {
+		value   string
+		present bool
+		ok      bool
+	}{{"", false, true}, {"gvisor", true, true}, {"qemu", true, false}, {"", true, false}} {
+		got, err := ParseSelection(tc.value, tc.present)
+		if (err == nil) != tc.ok || (tc.ok && got != GVisor) {
+			t.Errorf("ParseSelection(%q, %v) = %q, %v", tc.value, tc.present, got, err)
+		}
+	}
+}

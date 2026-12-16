@@ -1,5 +1,5 @@
-// Package runed manages per-turn KVM guests. routd hosts the per-turn MCP
-// socket and appends messages. runed bridges each guest to that socket.
+// Package runed manages per-turn gVisor sandboxes. routd hosts the per-turn MCP
+// socket and appends messages. runed bridges each sandbox to that socket.
 package runed
 
 // db.go is runed's composition root: the only file in the daemon that names a

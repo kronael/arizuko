@@ -129,9 +129,8 @@ func TestGenerateBaseDaemons(t *testing.T) {
 		if !strings.Contains(blk, "/health") {
 			t.Errorf("%s missing /health healthcheck", svc)
 		}
-		// runed is the exception and it is root: virtiofsd carries guest
-		// credentials to host files and the staging tree's binds are made in its
-		// own mount namespace (spec 8/41 §"The runed deploy topology").
+		// runed is the exception and it is root: the staging binds are made in its
+		// own mount namespace and it drives the Docker socket.
 		if svc == "runed" {
 			continue
 		}
@@ -139,9 +138,11 @@ func TestGenerateBaseDaemons(t *testing.T) {
 			t.Errorf("%s missing user 1000 — would create root-owned files in the data dir", svc)
 		}
 	}
-	// NO daemon mounts the docker socket: the turn is a KVM guest, so runed holds
-	// device nodes instead (spec 8/41 step 4 deleted the container substrate).
-	for _, svc := range []string{"runed", "routd", "authd"} {
+	// Only runed mounts the docker socket: it starts each turn's gVisor container.
+	if !strings.Contains(serviceBlock(out, "runed"), "docker.sock") {
+		t.Error("runed must mount docker.sock")
+	}
+	for _, svc := range []string{"routd", "authd"} {
 		if strings.Contains(serviceBlock(out, svc), "docker.sock") {
 			t.Errorf("%s must NOT mount docker.sock", svc)
 		}
@@ -616,7 +617,7 @@ func TestEgressDeclaresNoNetworks(t *testing.T) {
 	dir := seed(t, "")
 	out := gen(t, dir)
 	if strings.Contains(out, "\nnetworks:\n") {
-		t.Error("compose must not declare networks — the guest's tap is per turn")
+		t.Error("compose must not declare networks — the turn's network is per turn")
 	}
 	for _, svc := range []string{"runed", "routd", "authd"} {
 		env := read(t, dir, "env/"+svc+".env")
@@ -1028,10 +1029,6 @@ func TestTheModelGatewayMasterKeyReachesRoutdAndNotRuned(t *testing.T) {
 	}
 }
 
-// TestRunedHoldsTheDockerSocketOnlyUnderDocker and its qemu twin pin the two
-// shapes of one service against each other. A substrate is chosen once, in the
-// instance's configuration, and the privilege the service grants has to follow
-// that choice or runed refuses to start (spec 8/41 §"The runed deploy topology").
 // service cuts one service's block out of the compose document. Scoping matters
 // and is not pedantry: the first cut of the test below asserted on the WHOLE
 // file and failed, because every other daemon also runs as uid 1000, so an
@@ -1057,28 +1054,22 @@ func service(t *testing.T, doc, name string) string {
 	}
 }
 
-// runed holds the VM's three device nodes and two capabilities, and no docker
-// socket. There is nothing to select: the Docker substrate and RUNED_SUBSTRATE
-// went at spec 8/41 step 4, so this is what every generated instance gets.
-func TestRunedHoldsTheVMDevices(t *testing.T) {
+// runed holds the Docker socket, SYS_ADMIN and the runsc binaries, and no
+// device node. Every generated instance gets this.
+func TestRunedHoldsTheGVisorPrivileges(t *testing.T) {
 	out := service(t, gen(t, seed(t, "")), "runed")
-	// Every device and capability is named, not counted: a missing /dev/net/tun
-	// fails the first tap and a missing SYS_ADMIN fails the first bind, and
-	// neither is visible until a turn runs.
 	for _, want := range []string{
-		"user: '0:0'", "/dev/kvm", "/dev/vhost-vsock", "/dev/net/tun",
-		"cap_add: [NET_ADMIN, SYS_ADMIN]",
+		"user: '0:0'", "cap_add: [SYS_ADMIN]", "/var/run/docker.sock",
+		`source: "/usr/bin/runsc"`, `source: "/usr/bin/gvisor-bin"`,
 		// SYS_ADMIN alone cannot make a bind mount: docker-default denies mount(2)
-		// whatever the capabilities, so every turn failed to stage its tree
-		// (BUGS `L371`, measured both ways).
+		// whatever the capabilities (BUGS `L371`, measured both ways).
 		"security_opt: [apparmor=unconfined]",
 	} {
 		if !strings.Contains(out, want) {
-			t.Errorf("the QEMU substrate must grant %q", want)
+			t.Errorf("runed must grant %q", want)
 		}
 	}
-	// The socket is gone, and so is the gid that only existed to reach it.
-	for _, unwanted := range []string{"/var/run/docker.sock", "group_add:", "user: '1000:1000'"} {
+	for _, unwanted := range []string{"/dev/kvm", "/dev/vhost-vsock", "/dev/net/tun", "NET_ADMIN", "group_add:", "user: '1000:1000'"} {
 		if strings.Contains(out, unwanted) {
 			t.Errorf("runed must NOT hold %q", unwanted)
 		}
@@ -1113,7 +1104,8 @@ func TestRunedEnvKeysCoverEveryRunedVar(t *testing.T) {
 	for _, k := range daemonKeys["runed"] {
 		declared[k] = true
 	}
-	for _, key := range []string{"RUNED_QEMU", "RUNED_VIRTIOFSD", "RUNED_EGRESS_BIN", "RUNED_FIREWALL_BIN", "RUNED_IP_BIN", "RUNED_BOOT_TIMEOUT", "RUNED_REAP_GRACE"} {
+	for _, key := range []string{"RUNED_QEMU", "RUNED_VIRTIOFSD", "RUNED_EGRESS_BIN", "RUNED_FIREWALL_BIN", "RUNED_IP_BIN", "RUNED_BOOT_TIMEOUT", "RUNED_REAP_GRACE",
+		"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR", "RUNED_VSOCK_PORT_BASE", "RUNED_VSOCK_CID_BASE", "RUNED_TAP_SUBNET", "RUNED_PROXY_PORT"} {
 		if declared[key] {
 			t.Errorf("retired override %s is still delivered to runed", key)
 		}
@@ -1143,10 +1135,9 @@ func TestRunedEnvKeysCoverEveryRunedVar(t *testing.T) {
 	t.Logf("checked %d RUNED_ references against %d declared keys", found, len(daemonKeys["runed"]))
 }
 
-// TestRunedSeesTheOperatorsHostPaths pins BUGS L370. virtiofsd is runed's own
-// child, so a guest can be shown only what runed can open: a host path outside the
-// data dir needs a mount in runed's own service or the staging tree refuses it and
-// the turn fails. On krons that was HOST_CODEX_DIR, and every turn in a folder with
+// TestRunedSeesTheOperatorsHostPaths pins BUGS L370. A turn can be shown only
+// what runed can open: a host path outside the data dir needs a mount in runed's
+// own service or the staging refuses it and the turn fails. On krons that was HOST_CODEX_DIR, and every turn in a folder with
 // codex credentials failed. Every view is read-only but HOST_CODEX_DIR (BUGS L902).
 //
 // Each path lands at the SAME absolute path, so the renderer's own string resolves
@@ -1163,7 +1154,7 @@ func TestRunedSeesTheOperatorsHostPaths(t *testing.T) {
 		}
 	}
 
-	// The Codex dir is the one writable view: the guest's refreshed login is
+	// The Codex dir is the one writable view: the sandbox's refreshed login is
 	// written back into it, by replacing auth.json, when the turn ends.
 	if !strings.Contains(out, "\n      - /home/op/.codex:/home/op/.codex\n") {
 		t.Errorf("runed must bind HOST_CODEX_DIR read-write so a refreshed login can be written back:\n%s", out)
@@ -1180,33 +1171,6 @@ func TestRunedSeesTheOperatorsHostPaths(t *testing.T) {
 	bare := service(t, gen(t, seed(t, "")), "runed")
 	if strings.Count(bare, ":ro\n") != 0 {
 		t.Errorf("with neither setting, runed takes no read-only host mount:\n%s", bare)
-	}
-}
-
-// TestRunedSeesSharedReleaseArtifacts pins the other half of the host-view rule: the
-// guest kernel and the release rootfs are named by version and content hash, so ONE
-// copy serves every instance on the host — two instances on the same arizuko-ant
-// image produce byte-identical trees, and a second 7 GB export buys nothing. runed
-// must be able to open them, and a value inside the data dir needs no mount because
-// the data dir is mounted whole.
-func TestRunedSeesSharedReleaseArtifacts(t *testing.T) {
-	shared := service(t, gen(t, seed(t,
-		"RUNED_KERNEL_DIR=/srv/data/arizuko_images/kernel-6.1.112-abc\n"+
-			"RUNED_ROOTFS_DIR=/srv/data/arizuko_images/rootfs-def\n")), "runed")
-	for _, want := range []string{
-		"- /srv/data/arizuko_images/kernel-6.1.112-abc:/srv/data/arizuko_images/kernel-6.1.112-abc:ro",
-		"- /srv/data/arizuko_images/rootfs-def:/srv/data/arizuko_images/rootfs-def:ro",
-	} {
-		if !strings.Contains(shared, want) {
-			t.Errorf("runed cannot open a shared artifact, so the guest cannot boot: want %q in\n%s", want, shared)
-		}
-	}
-
-	// Inside the data dir: no second mount, because the data dir is already there.
-	own := service(t, gen(t, seed(t,
-		"RUNED_KERNEL_DIR=/srv/app/home/images/kernel-6.1.112-abc\n")), "runed")
-	if strings.Contains(own, "images/kernel-6.1.112-abc:/srv/app/home") {
-		t.Errorf("a path under the data mount must not be mounted twice:\n%s", own)
 	}
 }
 
@@ -1361,19 +1325,19 @@ func TestTraceEndpointReachesDaemon(t *testing.T) {
 
 func TestRunedSubstrate(t *testing.T) {
 	for _, tc := range []struct {
-		name, env, effective string
-		docker               bool
+		name, env string
+		invalid   bool
 	}{
-		{name: "default", effective: "qemu"},
-		{name: "qemu", env: "RUNED_SUBSTRATE=qemu\n", effective: "qemu"},
-		{name: "gvisor", env: "RUNED_SUBSTRATE=gvisor\n", effective: "gvisor", docker: true},
-		{name: "empty", env: "RUNED_SUBSTRATE=\n"},
-		{name: "unknown", env: "RUNED_SUBSTRATE=kvm\n"},
+		{name: "default"},
+		{name: "gvisor", env: "RUNED_SUBSTRATE=gvisor\n"},
+		{name: "qemu", env: "RUNED_SUBSTRATE=qemu\n", invalid: true},
+		{name: "empty", env: "RUNED_SUBSTRATE=\n", invalid: true},
+		{name: "unknown", env: "RUNED_SUBSTRATE=kvm\n", invalid: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := seed(t, tc.env+"RUNED_KERNEL_DIR=/opt/kernel\nRUNED_ROOTFS_DIR=/opt/rootfs\n")
+			dir := seed(t, tc.env)
 			out, _, err := Generate(dir, "test")
-			if tc.effective == "" {
+			if tc.invalid {
 				if err == nil || !strings.Contains(err.Error(), "RUNED_SUBSTRATE") {
 					t.Fatalf("invalid selector passed: %v", err)
 				}
@@ -1383,31 +1347,15 @@ func TestRunedSubstrate(t *testing.T) {
 				t.Fatal(err)
 			}
 			block := serviceBlock(out, "runed")
-			if !strings.Contains(block, `RUNED_SUBSTRATE: "`+tc.effective+`"`) {
+			if !strings.Contains(block, `RUNED_SUBSTRATE: "gvisor"`) {
 				t.Errorf("missing effective selection:\n%s", block)
 			}
-			for _, value := range []string{"/dev/kvm", "/dev/vhost-vsock", "/dev/net/tun", "NET_ADMIN", "/opt/kernel:/opt/kernel:ro", "/opt/rootfs:/opt/rootfs:ro"} {
-				if strings.Contains(block, value) == tc.docker {
-					t.Errorf("wrong mode for %q:\n%s", value, block)
-				}
-			}
-			if strings.Contains(block, "/var/run/docker.sock") != tc.docker || (tc.docker && strings.Count(out, "/var/run/docker.sock") != 2) || (!tc.docker && strings.Contains(out, "/var/run/docker.sock")) {
+			if strings.Count(out, "/var/run/docker.sock") != 2 {
 				t.Errorf("wrong Docker socket exposure:\n%s", block)
 			}
-			daemonEnv, err := os.ReadFile(filepath.Join(dir, "env", "runed.env"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, key := range []string{"RUNED_KERNEL_DIR", "RUNED_ROOTFS_DIR"} {
-				if strings.Contains(string(daemonEnv), key+"=") == tc.docker {
-					t.Errorf("wrong mode for %s in runed.env", key)
-				}
-			}
-			if tc.docker {
-				for _, value := range []string{"propagation: rshared", "create_host_path: false", `source: "/usr/bin/runsc"`, `source: "/usr/bin/gvisor-bin"`, `HOST_DATA_DIR: "` + dir + `"`} {
-					if !strings.Contains(block, value) {
-						t.Errorf("missing %q:\n%s", value, block)
-					}
+			for _, value := range []string{"propagation: rshared", "create_host_path: false", `source: "/usr/bin/runsc"`, `source: "/usr/bin/gvisor-bin"`, `HOST_DATA_DIR: "` + dir + `"`} {
+				if !strings.Contains(block, value) {
+					t.Errorf("missing %q:\n%s", value, block)
 				}
 			}
 		})

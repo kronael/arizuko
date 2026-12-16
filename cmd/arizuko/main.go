@@ -40,7 +40,7 @@ import (
 const mainUsage = `arizuko <command> [-i|--instance name] [arguments]
   package  sync | add <source> | rm <name>  [-g|--group folder] [-f|--force]
 	  create [-i instance] [-p product] | run | rm | generate | status
-  group | gate | invite | network | images | route | token | task
+  group | gate | invite | network | route | token | task
   chat | send | pair | secret | user-secret | budget | usage | store
   talk     [@name] [-g <folder>] [-t <token>] [--thread <name>] [--prompt [text]]  — REPL against a live instance; no DB, config in ~/.config/arizuko/talk.toml
   dump [file] [--quiesced] | apply <dump.tar|rows.yml> [--force] | plan <rows.yml> | get <resource>
@@ -73,7 +73,6 @@ func main() {
 		"pair":         cmdPair,
 		"network":      cmdNetwork,
 		"route":        cmdRoute,
-		"images":       cmdImages,
 		"package":      cmdPackage,
 		"secret":       cmdSecret,
 		"store":        cmdStore,
@@ -328,12 +327,9 @@ func cmdCreate(args []string) {
 		// the default group's row at its first boot. `create` runs before the
 		// instance has a store server at all, so the row cannot be written here.
 		//
-		// There is no egress switch to write any more. The turn runs in a KVM
-		// guest whose tap accepts the proxy and drops everything else, and runed
-		// refuses to start without the proxy binary (spec 8/41 §"Egress by name,
-		// sealed below the kernel"), so isolation is a property of the substrate
-		// rather than a variable an operator can leave empty. That closes the
-		// half of BUGS `L24` that asked whether the default should be on.
+		// There is no egress switch to write: a turn's only route out is the
+		// egress proxy, so isolation is a property of the substrate rather than a
+		// variable an operator can leave empty.
 		productName := ""
 		if manifest != nil {
 			productName = manifest.Name

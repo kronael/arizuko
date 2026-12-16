@@ -8,7 +8,7 @@ import (
 
 func TestTurnStatusNoRawError(t *testing.T) {
 	for _, sample := range []struct{ raw, want string }{
-		{"vm record: /srv/secret: no space left on device", "Server storage is full"},
+		{"stage /home/node: /srv/secret: no space left on device", "Server storage is full"},
 		{"Guest exited with code 1: user quoted no space left on device /secret", "Agent stopped unexpectedly"},
 		{"Guest timed out after 1h: token=secret", "Time limit reached"},
 		{"arbitrary token=secret /srv/socket", "Agent could not complete the request"},

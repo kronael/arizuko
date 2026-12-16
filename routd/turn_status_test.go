@@ -52,7 +52,7 @@ func TestTurnStatusLifecycle(t *testing.T) {
 					}
 					return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 				}
-				return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "vm record: /private/token: no space left on device"}, nil
+				return runedv1.RunOutcome{Outcome: runedv1.OutcomeError, Error: "stage /home/node: /private/token: no space left on device"}, nil
 			})
 			loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 			loop.StopQueue()

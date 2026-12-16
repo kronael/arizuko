@@ -8,7 +8,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/substrate"
 )
 
 // renderWiring is what a Manager needs to render an agent turn: a config and a
@@ -48,7 +47,7 @@ func mustBuildMounts(t *testing.T, cfg *core.Config, folders *groupfolder.Resolv
 	req runedv1.RunRequest, gc core.GroupConfig, groupDir string) []core.Mount {
 	t.Helper()
 	initializeRenderCore(t, cfg)
-	mounts, err := buildMounts(cfg, folders, req, gc, groupDir, substrate.KVM)
+	mounts, err := buildMounts(cfg, folders, req, gc, groupDir)
 	if err != nil {
 		t.Fatal(err)
 	}

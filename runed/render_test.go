@@ -83,7 +83,6 @@ func mountLines(mounts []core.Mount) []string {
 }
 
 func TestRenderGVisorUsesFreshHarnessMountParents(t *testing.T) {
-	t.Setenv("RUNED_SUBSTRATE", "gvisor")
 	root := t.TempDir()
 	cfg := goldenCfg(t, root)
 	group := filepath.Join(cfg.GroupsDir, "atlas/support")
@@ -163,26 +162,29 @@ func TestRenderTurnGolden(t *testing.T) {
 	// Every source is the path RUNED sees, and cfg carries HOST_DATA_DIR
 	// (`/srv/data/arizuko_krons`) on purpose: the renderer must IGNORE it. It used
 	// to translate every line through it, for the Docker substrate that handed the
-	// path to the docker daemon on the host. virtiofsd is runed's own child, so a
+	// path to the docker daemon on the host. runed stages the paths itself, so a
 	// translated path is a path that does not exist — which failed every turn on
 	// krons (BUGS `L368`). A `/srv/data/` prefix in this list is that bug.
 	wantMounts := []string{
 		root + "/groups/atlas/support -> /home/node",
 		selectedCore(t, cfg) + " -> /opt/arizuko/ant ro",
 		selectedCore(t, cfg) + " -> /opt/arizuko/packages/core ro",
-		selectedCore(t, cfg) + "/skills/base -> /home/node/.claude/skills/base ro",
+		selectedCore(t, cfg) + "/skills/base -> /run/arizuko/.claude/skills/base ro",
 		root + "/ipc/atlas/support/t-c8196fb128b8/codex-config.toml -> /etc/codex/config.toml ro",
 		root + "/ipc/atlas/support/t-c8196fb128b8/codex-hooks.json -> /etc/codex/hooks.json ro",
-		root + "/ipc/atlas/support/t-c8196fb128b8/package-CLAUDE.md -> /home/node/.claude/CLAUDE.md ro",
+		root + "/ipc/atlas/support/t-c8196fb128b8/package-CLAUDE.md -> /run/arizuko/.claude/CLAUDE.md ro",
 		root + "/groups/atlas/share -> /var/lib/share",
 		root + "/ipc/atlas/support/t-c8196fb128b8 -> /run/ipc",
-		root + "/groups/atlas/support/.codex -> /home/node/.codex",
-		root + "/ipc/atlas/support/t-c8196fb128b8/codex-cred-auth.json -> /home/node/.codex/auth.json",
-		root + "/ipc/atlas/support/t-c8196fb128b8/codex-cred-config.toml -> /home/node/.codex/config.toml ro",
+		root + "/groups/atlas/support/.claude/projects -> /run/arizuko/.claude/projects",
+		root + "/groups/atlas/support/.codex/sessions -> /run/arizuko/.codex/sessions",
+		root + "/groups/atlas/support/.codex/archived_sessions -> /run/arizuko/.codex/archived_sessions",
+		root + "/groups/atlas/support/.claude/settings.json -> /run/arizuko/.claude/settings.json ro",
+		root + "/ipc/atlas/support/t-c8196fb128b8/codex-cred-auth.json -> /run/arizuko/.codex/auth.json",
+		root + "/ipc/atlas/support/t-c8196fb128b8/codex-cred-config.toml -> /run/arizuko/.codex/config.toml ro",
 		root + "/extra -> /mnt/extra ro",
 		root + "/web/pub -> /var/lib/www ro",
-		root + "/web/pub/atlas/support -> /home/node/public_html",
-		root + "/web/priv/atlas/support -> /home/node/private_html",
+		root + "/web/pub/atlas/support -> /var/lib/public_html",
+		root + "/web/priv/atlas/support -> /var/lib/private_html",
 	}
 	for _, line := range wantMounts {
 		if strings.HasPrefix(line, "/srv/data/") {
@@ -203,6 +205,8 @@ func TestRenderTurnGolden(t *testing.T) {
 		"ARIZUKO_IS_ROOT":          "",
 		"ARIZUKO_GH_WRITE":         "1",
 		"ARIZUKO_PROGRESS":         "1",
+		"CLAUDE_CONFIG_DIR":        gvisorClaudeDir,
+		"CODEX_HOME":               gvisorCodexDir,
 	}
 	if len(turn.Env) != len(wantEnv) {
 		t.Errorf("env has %d keys, want %d: %v", len(turn.Env), len(wantEnv), turn.Env)
@@ -321,13 +325,16 @@ func TestRenderTurnGoldenElevated(t *testing.T) {
 		root + "/groups/main -> /home/node",
 		selectedCore(t, cfg) + " -> /opt/arizuko/ant ro",
 		selectedCore(t, cfg) + " -> /opt/arizuko/packages/core ro",
-		selectedCore(t, cfg) + "/skills/base -> /home/node/.claude/skills/base ro",
+		selectedCore(t, cfg) + "/skills/base -> /run/arizuko/.claude/skills/base ro",
 		root + "/ipc/main/t-a10898595e1a/codex-config.toml -> /etc/codex/config.toml ro",
 		root + "/ipc/main/t-a10898595e1a/codex-hooks.json -> /etc/codex/hooks.json ro",
-		root + "/ipc/main/t-a10898595e1a/package-CLAUDE.md -> /home/node/.claude/CLAUDE.md ro",
+		root + "/ipc/main/t-a10898595e1a/package-CLAUDE.md -> /run/arizuko/.claude/CLAUDE.md ro",
 		root + "/groups/share -> /var/lib/share",
 		root + "/ipc/main/t-a10898595e1a -> /run/ipc",
-		root + "/groups/main/.codex -> /home/node/.codex",
+		root + "/groups/main/.claude/projects -> /run/arizuko/.claude/projects",
+		root + "/groups/main/.codex/sessions -> /run/arizuko/.codex/sessions",
+		root + "/groups/main/.codex/archived_sessions -> /run/arizuko/.codex/archived_sessions",
+		root + "/groups/main/.claude/settings.json -> /run/arizuko/.claude/settings.json ro",
 		root + "/web/pub/arizuko -> /var/lib/www/arizuko ro",
 		root + "/groups -> /var/lib/groups",
 	}
@@ -345,6 +352,8 @@ func TestRenderTurnGoldenElevated(t *testing.T) {
 		"ARIZUKO_IS_ROOT":   "1",
 		"ARIZUKO_GH_WRITE":  "",
 		"ARIZUKO_PROGRESS":  "",
+		"CLAUDE_CONFIG_DIR": gvisorClaudeDir,
+		"CODEX_HOME":        gvisorCodexDir,
 	}
 	if len(turn.Env) != len(wantEnv) {
 		t.Errorf("env has %d keys, want %d: %v", len(turn.Env), len(wantEnv), turn.Env)

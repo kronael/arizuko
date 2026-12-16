@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/container"
-	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
@@ -27,7 +26,7 @@ func TestCorePackageShipsReplyLint(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	guest := core.ContainerHome + "/.claude/hooks/" + replyHook
+	guest := gvisorClaudeDir + "/hooks/" + replyHook
 	if mount := findMount(turn.Mounts, guest); mount == nil || !mount.RO {
 		t.Fatalf("reply hook not mounted read-only at %s", guest)
 	}

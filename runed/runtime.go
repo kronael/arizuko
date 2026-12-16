@@ -16,7 +16,7 @@ const (
 	maxOutputSize = 10 * 1024 * 1024 // 10MB
 	// agentTerminalExit is sysexits.h EX_CONFIG, which the agent uses to say the
 	// model refused for a reason a retry cannot repair — an exhausted quota or a
-	// spend cap, whose reset is hours out (BUGS L175). Guest-init reports it
+	// spend cap, whose reset is hours out (BUGS L175). The sandbox entrypoint reports it
 	// for a handler that is invalid, missing or not executable. It stays clear
 	// of the 128+ signal range.
 	agentTerminalExit = 78
@@ -24,7 +24,7 @@ const (
 
 // Runtime starts one guest and stops it. ctx carries the deadline.
 //
-// QEMU and gVisor implement this port. holdRuntime holds a slot without
+// The gVisor runtime implements this port. holdRuntime holds a slot without
 // starting a guest. Runtime-specific state is private to each implementation.
 type Runtime interface {
 	Run(ctx context.Context, t Turn) RunResult
@@ -33,9 +33,9 @@ type Runtime interface {
 	Kill(handle string) error
 }
 
-// Turn is the envelope: one guest, rendered. A substrate delivers every field
-// and interprets none. renderTurn is the one producer (spec 8/41
-// §"The renderer"); the substrates and the fake are the only consumers.
+// Turn is the envelope: one sandbox, rendered. A substrate delivers every field
+// and interprets none. renderTurn is the one producer (runed/README.md § "The port carries one rendered turn");
+// the runtime and the fake are the only consumers.
 type Turn struct {
 	// Handle is what the substrate starts and kills by.
 	Handle string
@@ -93,7 +93,7 @@ func guestResult(ctx context.Context, code int, elapsed time.Duration, timedOut 
 }
 
 // guestTerminalExit reports whether the guest's exit code proves a retry cannot
-// repair the turn. Only EX_CONFIG counts, from the agent or from guest-init
+// repair the turn. Only EX_CONFIG counts, from the agent or from the entrypoint
 // for a handler that cannot start: Docker's reserved 125-127 are the CLI's
 // invocation failures, and on this substrate those three are just exit codes
 // the agent may return (runed/README.md § "How a turn ends", BUGS F73).

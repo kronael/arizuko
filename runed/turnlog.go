@@ -38,7 +38,7 @@ type turnDiagnostics struct {
 func writeLog(groups, path string, t Turn, d turnDiagnostics) {
 	// A turn with NO exit frame is an error however innocent its code looks. The
 	// guest's own code is the only word on how the agent ended, and when the frame
-	// is missing `code` is QEMU's status — which was 0 while the agent had exited 1,
+	// is missing `code` is the launcher's status — which was 0 while the agent had exited 1,
 	// so this file recorded a clean turn with no stderr for the one failure that
 	// needed reading (BUGS `L375`).
 	isErr := d.code != 0 || d.timedOut || !d.confirmed

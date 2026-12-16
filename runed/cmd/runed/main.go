@@ -37,15 +37,9 @@ func newRunedMux(srv *runed.Server) *http.ServeMux {
 }
 
 func main() {
-	// runed re-execs itself as one turn's MCP bridge: a child running as the
-	// agent's uid that holds one guest's vsock port and dials one folder socket
-	// (spec 8/41 §"The peer credential"). It is the same binary so the pid the
-	// VM record names has a cmdline the reap can recognize, and it must answer
-	// before any daemon setup runs.
+	// runed re-execs itself as one turn's relay: it must answer before any
+	// daemon setup runs.
 	if code, relay := runed.GVisorRelayMain(); relay {
-		os.Exit(code)
-	}
-	if code, isBridge := runed.MCPBridgeMain(); isBridge {
 		os.Exit(code)
 	}
 	defer obs.Setup("runed", os.Getenv("ARIZUKO_INSTANCE"))()
@@ -161,7 +155,7 @@ func main() {
 	<-stop
 	// Shutdown stops new requests and waits for active handlers up to the grace
 	// period. Agent runs retain the request context through Manager.spawn.
-	// If that context ends, qemuRuntime.await stops the guest and Run reaps it.
+	// If that context ends, the runtime stops the sandbox and Run reaps it.
 	grace := core.DurOr("RUNED_SHUTDOWN_GRACE", runTTL)
 	active, countErr := db.LiveSpawnCount(context.Background())
 	if countErr != nil {

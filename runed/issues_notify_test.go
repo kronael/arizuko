@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/container"
-	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
@@ -27,7 +26,7 @@ func TestCorePackageShipsIssuesNotify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	guest := core.ContainerHome + "/.claude/hooks/" + issuesHook
+	guest := gvisorClaudeDir + "/hooks/" + issuesHook
 	if mount := findMount(turn.Mounts, guest); mount == nil || !mount.RO {
 		t.Fatalf("issues hook not mounted read-only at %s", guest)
 	}

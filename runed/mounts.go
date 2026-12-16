@@ -15,7 +15,6 @@ import (
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/mountsec"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/substrate"
 )
 
 const (
@@ -27,8 +26,7 @@ const (
 	webDocsDir = "arizuko"
 	// ipcMount is where the agent's ipc dir appears in the guest. Declared here
 	// because two readers need the same path: this renderer mounts it, and the
-	// QEMU substrate's staging tree makes it a guest-local tmpfs instead — a
-	// unix socket does not cross virtio-fs (spec 8/41 §"The files").
+	// gVisor runtime reads the turn socket from it.
 	ipcMount        = "/run/ipc"
 	gvisorClaudeDir = "/run/arizuko/.claude"
 	gvisorCodexDir  = "/run/arizuko/.codex"
@@ -40,7 +38,7 @@ const (
 // materialized by the substrate as root.
 func buildMounts(
 	cfg *core.Config, folders *groupfolder.Resolver,
-	req runedv1.RunRequest, gc core.GroupConfig, groupDir string, backend substrate.Backend,
+	req runedv1.RunRequest, gc core.GroupConfig, groupDir string,
 ) ([]core.Mount, error) {
 	folder := string(req.Folder)
 	elevated := req.Elevated
@@ -51,8 +49,7 @@ func buildMounts(
 	}
 
 	// EVERY Host path here is the path RUNED sees, never a translated host path.
-	// The substrate resolves these itself: virtiofsd is runed's own child, in
-	// runed's own mount namespace. `hp()` used to map each one through
+	// The substrate resolves these itself, in runed's own mount namespace. `hp()` used to map each one through
 	// HOST_DATA_DIR because the Docker substrate handed the path to the docker
 	// DAEMON, a process on the host — and after the flip that made every turn
 	// fail to stage its tree, on every folder, while the fleet reported healthy
@@ -74,10 +71,7 @@ func buildMounts(
 	for _, product := range inventory.Packages {
 		m = append(m, core.Mount{Host: product.Dir, Container: "/opt/arizuko/packages/" + product.Name, RO: true})
 	}
-	claudeDir, codexDir := core.ContainerHome+"/.claude", core.ContainerHome+"/.codex"
-	if backend == substrate.GVisor {
-		claudeDir, codexDir = gvisorClaudeDir, gvisorCodexDir
-	}
+	claudeDir, codexDir := gvisorClaudeDir, gvisorCodexDir
 	destinations := map[string]string{"skills": claudeDir + "/skills/",
 		"hooks": claudeDir + "/hooks/", "bin": "/usr/local/bin/"}
 	for _, asset := range inventory.Assets {
@@ -175,23 +169,12 @@ func buildMounts(
 	// silently broke resume for anyone authenticating with OPENAI_API_KEY —
 	// codex wrote its rollout to a guest-local path and every resume
 	// afterwards found nothing.
-	groupCodex := filepath.Join(groupDir, ".codex")
-	if backend == substrate.GVisor {
-		m, err = appendGVisorHarnessMounts(cfg.GroupsDir, groupDir, m)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		mkSlot(groupCodex)
-		m = append(m, core.Mount{Host: groupCodex, Container: codexDir})
+	m, err = appendGVisorHarnessMounts(cfg.GroupsDir, groupDir, m)
+	if err != nil {
+		return nil, err
 	}
 	if cfg.HostCodexDir != "" && cfg.ModelGatewayURL == "" {
-		if backend != substrate.GVisor {
-			container.SeedCodexMountTargets(groupCodex)
-		}
 		m = append(m, stageCodexCreds(cfg.HostCodexDir, ipcDir, codexDir)...)
-	} else if backend != substrate.GVisor {
-		container.RemoveCodexMountTargets(groupCodex)
 	}
 
 	if len(gc.Mounts) > 0 {
@@ -240,10 +223,7 @@ func buildMounts(
 	}
 
 	if req.WebPublish {
-		webHome := core.ContainerHome
-		if backend == substrate.GVisor {
-			webHome = "/var/lib"
-		}
+		webHome := "/var/lib"
 		// ~/public_html: served at /pub/<folder>/ (no auth).
 		pubGroupHost := filepath.Join(cfg.WebDir, "pub", folder)
 		mkSlot(pubGroupHost)

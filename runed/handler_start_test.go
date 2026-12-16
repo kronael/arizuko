@@ -19,11 +19,11 @@ import (
 	"github.com/kronael/arizuko/store/turns"
 )
 
-// A group whose agent names an executable the guest does not have: guest init
-// exits 78, runed maps that to a terminal error, and routd over the real runed
+// A group whose agent names an executable the sandbox does not have: the
+// sandbox exits 78, runed maps that to a terminal error, and routd over the real runed
 // API runs the turn once, tells the chat once and never dispatches again
-// (specs/7/57-group-handler.md, acceptance 3). turnResult is the real mapping a
-// guest's exit frame goes through; the guest itself needs KVM.
+// (specs/7/57-group-handler.md, acceptance 3). guestResult is the real mapping a
+// turn's exit status goes through.
 func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	db, err := routd.OpenMem()
 	if err != nil {
@@ -41,8 +41,8 @@ func TestMissingHandlerFailsTheTurnOnce(t *testing.T) {
 	runtime := FakeRuntime{Fn: func(_ context.Context, turn Turn) RunResult {
 		launches.Add(1)
 		agent.Store(turn.Env["ARIZUKO_AGENT"])
-		return turnResult(turnEnd{code: 78, framed: true}, time.Second, "console",
-			"guest-init: exec /usr/local/bin/missing: no such file or directory")
+		return guestResult(context.Background(), 78, time.Second, false, nil,
+			"exec /usr/local/bin/missing: no such file or directory")
 	}}
 	_, manager := newMgr(t, runtime, 1)
 	httpServer := httptest.NewServer(NewServer(manager, nil).Handler())

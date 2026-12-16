@@ -190,9 +190,6 @@ func renamePlanFiles(root string, mapping renameMap) ([]renameFile, error) {
 			}
 			return nil
 		}
-		if entry.Name() == "record.json" && strings.HasPrefix(filepath.ToSlash(relative), "vms/") {
-			return fmt.Errorf("VM record %s remains; reap guests before rename", path)
-		}
 		info, err := entry.Info()
 		if err != nil {
 			return err

@@ -15,7 +15,6 @@ import (
 	"github.com/kronael/arizuko/router"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/safefs"
-	"github.com/kronael/arizuko/substrate"
 )
 
 // payload is the agent's stdin frame — ant/src/index.ts ContainerInput. The
@@ -33,9 +32,9 @@ type payload struct {
 }
 
 // renderTurn is the ONE renderer: the wire request in, one Turn out. Every fact
-// a guest receives is decided here — the mount table, the process environment,
+// a sandbox receives is decided here — the mount table, the process environment,
 // the stdin frame and the egress allowlist — so a substrate delivers bytes and
-// names and reads no grant, persona or session id (spec 8/41 §"The renderer").
+// names and reads no grant, persona or session id (runed/README.md § "The port carries one rendered turn").
 // ttl is the run ceiling the caller armed ctx with; 0 means no ceiling.
 func renderTurn(
 	cfg *core.Config, folders *groupfolder.Resolver,
@@ -49,16 +48,12 @@ func renderTurn(
 	}
 
 	queryTimeout := queryTimeoutMs(ttl)
-	backend, err := substrate.ParseSelection(os.LookupEnv(substrate.SelectionEnv))
-	if err != nil {
-		return Turn{}, err
-	}
-	mounts, err := buildMounts(cfg, folders, req, gc, groupDir, backend)
+	mounts, err := buildMounts(cfg, folders, req, gc, groupDir)
 	if err != nil {
 		return Turn{}, err
 	}
 	container.WriteGatewayCaps(groupDir, cfg)
-	if err := seedSettings(filepath.Join(groupDir, ".claude"), cfg, req, queryTimeout, backend); err != nil {
+	if err := seedSettings(filepath.Join(groupDir, ".claude"), cfg, req, queryTimeout); err != nil {
 		return Turn{}, err
 	}
 
@@ -78,10 +73,8 @@ func renderTurn(
 	stdin, _ := json.Marshal(p)
 
 	env := turnEnv(cfg, req, queryTimeout)
-	if backend == substrate.GVisor {
-		env["CLAUDE_CONFIG_DIR"] = gvisorClaudeDir
-		env["CODEX_HOME"] = gvisorCodexDir
-	}
+	env["CLAUDE_CONFIG_DIR"] = gvisorClaudeDir
+	env["CODEX_HOME"] = gvisorCodexDir
 	return Turn{
 		Handle: handle,
 		Folder: folder,

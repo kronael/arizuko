@@ -576,3 +576,33 @@ func (g *gvisorRuntime) checkProbeContainer(ctx context.Context, id, handle stri
 	}
 	return nil
 }
+
+const (
+	envGuestMem = "RUNED_GUEST_MEM"
+	envGuestSMP = "RUNED_GUEST_SMP"
+	envVMDir    = "RUNED_VM_DIR"
+)
+
+const guestMemDefault = "1G"
+
+const gvisorStateDir = "gvisor"
+
+func parseTurnMemory(mem string) (int64, error) {
+	s := strings.TrimSpace(mem)
+	if s == "" {
+		return 0, fmt.Errorf("%s is empty", envGuestMem)
+	}
+	mult := int64(1) << 20
+	switch s[len(s)-1] {
+	case 'M', 'm':
+		s = s[:len(s)-1]
+	case 'G', 'g':
+		s = s[:len(s)-1]
+		mult = int64(1) << 30
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n <= 0 || n > (1<<63-1)/mult {
+		return 0, fmt.Errorf("%s=%q is not a memory size (e.g. 1G or 1024M)", envGuestMem, mem)
+	}
+	return n * mult, nil
+}

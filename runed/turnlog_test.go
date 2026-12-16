@@ -9,7 +9,7 @@ import (
 )
 
 // TestTurnLogWritesTheStderrWhenTheGuestSentNoExitFrame pins BUGS L375. A turn
-// whose guest never sent an exit frame carries QEMU's own status, which was 0
+// whose guest never sent an exit frame carries the launcher's own status, which was 0
 // while the agent had exited 1 — so the log recorded a clean turn and dropped the
 // stderr, for the one failure that needed reading.
 //
@@ -151,5 +151,29 @@ func TestTurnLogStaysBeneathGroupsDir(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestTurnLogNamesThePeakGuestMemory pins plan-memory step 4: the log carries one
+// number per turn, which RUNED_GUEST_MEM is then set against. An unread peak says
+// so, because "0 MiB" would read as a guest that touched nothing.
+func TestTurnLogNamesThePeakGuestMemory(t *testing.T) {
+	for _, c := range []struct {
+		peakKiB int64
+		want    string
+	}{
+		{573_440, "Peak guest memory: 560 MiB\n"},
+		{0, "Peak guest memory: unknown\n"},
+	} {
+		path := filepath.Join(t.TempDir(), "container.log")
+		writeLog(filepath.Dir(path), path, Turn{Folder: "krons/content", Handle: "h1"},
+			turnDiagnostics{duration: time.Minute, confirmed: true, memory: []turnMemory{{label: "Peak guest memory", kib: c.peakKiB}}})
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), c.want) {
+			t.Errorf("peak %d KiB: want %q in:\n%s", c.peakKiB, c.want, b)
+		}
 	}
 }

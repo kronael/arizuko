@@ -11,7 +11,6 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
-	"github.com/kronael/arizuko/substrate"
 )
 
 func TestSeedSettingsRejectsUnreadableSettings(t *testing.T) {
@@ -22,7 +21,7 @@ func TestSeedSettingsRejectsUnreadableSettings(t *testing.T) {
 		if err := os.WriteFile(path, original, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		err := seedSettings(dir, &core.Config{GroupsDir: dir}, runedv1.RunRequest{}, 0, substrate.KVM)
+		err := seedSettings(dir, &core.Config{GroupsDir: dir}, runedv1.RunRequest{}, 0)
 		var syntax *json.SyntaxError
 		if !errors.As(err, &syntax) {
 			t.Errorf("error = %v, want JSON syntax error", err)
@@ -38,7 +37,7 @@ func TestSeedSettingsRejectsUnreadableSettings(t *testing.T) {
 		if err := os.Mkdir(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		err := seedSettings(dir, &core.Config{GroupsDir: dir}, runedv1.RunRequest{}, 0, substrate.KVM)
+		err := seedSettings(dir, &core.Config{GroupsDir: dir}, runedv1.RunRequest{}, 0)
 		var pathErr *os.PathError
 		if !errors.As(err, &pathErr) || pathErr.Op != "read" {
 			t.Errorf("error = %v, want read error", err)
@@ -56,7 +55,7 @@ func settingsFor(t *testing.T, cfg *core.Config, req runedv1.RunRequest, queryTi
 		cfg.HostAppDir = t.TempDir()
 	}
 	cfg.GroupsDir = d
-	seedSettings(d, cfg, req, queryTimeout, substrate.KVM)
+	seedSettings(d, cfg, req, queryTimeout)
 	data, err := os.ReadFile(filepath.Join(d, "settings.json"))
 	if err != nil {
 		t.Fatalf("settings.json not written: %v", err)
@@ -160,7 +159,7 @@ func TestSeedSettingsPreservesExisting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	seedSettings(d, cfg, runedv1.RunRequest{Folder: "g"}, 0, substrate.KVM)
+	seedSettings(d, cfg, runedv1.RunRequest{Folder: "g"}, 0)
 
 	data, _ := os.ReadFile(fp)
 	var s map[string]any
@@ -189,7 +188,7 @@ func TestSeedSettingsAssertsPosture(t *testing.T) {
 	}
 
 	cfg.GroupsDir = d
-	seedSettings(d, cfg, runedv1.RunRequest{Folder: "atlas/support"}, 0, substrate.KVM)
+	seedSettings(d, cfg, runedv1.RunRequest{Folder: "atlas/support"}, 0)
 
 	data, _ := os.ReadFile(fp)
 	var s map[string]any
@@ -266,7 +265,7 @@ func TestSeedSettingsDeniesManagedFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.GroupsDir = d
-	if err := seedSettings(d, cfg, runedv1.RunRequest{Folder: "g", ManagedFiles: []string{"PERSONA.md", "facts/sla.md"}}, 0, substrate.KVM); err != nil {
+	if err := seedSettings(d, cfg, runedv1.RunRequest{Folder: "g", ManagedFiles: []string{"PERSONA.md", "facts/sla.md"}}, 0); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(d, "settings.json"))

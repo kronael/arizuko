@@ -96,8 +96,8 @@ func TestHTTPRunThreadsFullTurn(t *testing.T) {
 	if share := mountAt(t, *turn, "/var/lib/share"); share.RO {
 		t.Errorf("/var/lib/share mounted read-only: %+v", share)
 	}
-	mountAt(t, *turn, "/home/node/public_html")
-	mountAt(t, *turn, "/home/node/private_html")
+	mountAt(t, *turn, "/var/lib/public_html")
+	mountAt(t, *turn, "/var/lib/private_html")
 	if strings.Join(turn.Egress, ",") != "api.acme.com,github.com,*" {
 		t.Errorf("Egress=%v want [api.acme.com github.com *]", turn.Egress)
 	}

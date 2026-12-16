@@ -10,25 +10,17 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/container"
-	"github.com/kronael/arizuko/core"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 )
 
 const solveHook = "solve_nudge.py"
 
 // The core package is the one thing every turn selects, so the hooks it ships
-// must reach the guest: each mounted under ~/.claude/hooks and named by the
+// must reach the sandbox: each mounted under ~/.claude/hooks and named by the
 // merged settings.json by its absolute guest path. Installs the real ant/ the
 // way routd does at start.
 func TestCorePackageShipsItsHooks(t *testing.T) {
-	t.Run("qemu", func(t *testing.T) {
-		t.Setenv("RUNED_SUBSTRATE", "qemu")
-		checkCorePackageHooks(t, core.ContainerHome+"/.claude")
-	})
-	t.Run("gvisor", func(t *testing.T) {
-		t.Setenv("RUNED_SUBSTRATE", "gvisor")
-		checkCorePackageHooks(t, gvisorClaudeDir)
-	})
+	checkCorePackageHooks(t, gvisorClaudeDir)
 }
 
 func checkCorePackageHooks(t *testing.T, claudeDir string) {
