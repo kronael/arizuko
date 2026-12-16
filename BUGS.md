@@ -1176,6 +1176,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1038` — a wedged gVisor start is only cleared by a host-side kill; sign-off on the host timer.
 - `L1039` — an invite redemption is spent before its world exists; record only.
 - `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
 - `L1041` — `arizuko group add` for a Discord guild chat leaves the group without its routes; record only.
