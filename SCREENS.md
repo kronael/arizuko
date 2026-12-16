@@ -575,7 +575,7 @@ p.dim: Create a group folder. Use parent/child to nest.
 </form>
 
 p.dim: The folder skeleton (skills, settings, default tasks) is seeded via
-container.SetupGroup; admin is granted to the creator.
+container.CreateGroup; admin is granted to the creator.
 ```
 
 #### Actions

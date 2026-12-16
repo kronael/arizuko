@@ -18,6 +18,12 @@ proxy process.
 
 ## Public API
 
+- `CreateGroup(ctx, store, cfg, group, at, also...) (created, error)` — the one
+  group-create body of the CLI, dashd, onbod and routd. The row, its five default
+  tasks, the member edge and `also` commit in one batch; `SetupGroup` and `git
+  init` follow on every call, so a retry finishes a failed setup, and nothing is
+  ever deleted. `created` is false when the folder already existed, and its row
+  is left alone.
 - `SetupGroup(cfg, folder) error` — create a group dir and its web slots; it
   copies no package file.
 - `ComposeGroup(cfg, folder, mix, managed) ([]Blended, []string, error)` — the

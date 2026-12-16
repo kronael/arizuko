@@ -16,8 +16,8 @@
 ## L1039 — an invite redemption is spent before its world exists (2026-12-16, open)
 
 `onbod/main.go:686-697` spends the redemption (`invites.SpendRedemption`
-deletes the row) before `container.SetupGroup` (`:709`), the world write (`:717`)
-and `acl.RecordPerson` (`:787`). Any of those can still fail, and the person
+deletes the row) before the world write (`container.CreateGroup`, in
+`writeWorld`) and `acl.RecordPerson`. Any of those can still fail, and the person
 holds no world and no redemption. The create form reads the person's latest
 remaining redemption (`store/invites/invite_redemptions.go:82-104`), so a retry
 spends the next one when the person holds a second.

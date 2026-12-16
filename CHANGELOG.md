@@ -27,6 +27,12 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   is the record. `ONBOARDING_PLATFORMS` is no longer delivered to onbod.
 - `make image` no longer builds the standalone `arizuko-egress` image; the
   ant image leaves out `ant/src/*.test.ts`.
+- Every group creation is one function, `container.CreateGroup`, in the CLI,
+  dashd, onbod and routd's `register_group`. Each now seeds the five default
+  tasks and git-inits the group directory (only `register_group` git-inited
+  before); the tasks commit with the group row. A failed directory setup is
+  repeated by the next create of that folder. `arizuko group add` on an
+  existing folder adds the route and no longer rewrites the row's mounts.
 - runed raises the gVisor pids limit from 512 to 4096. The limit counts the
   sandbox's host threads, about six per bind mount, so a turn with ~130 skill
   mounts died at start with `urpc method "containerManager.StartRoot" failed: EOF`.

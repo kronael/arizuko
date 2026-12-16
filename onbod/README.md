@@ -151,8 +151,9 @@ The issuers `cli`, `onbod` and `routd` use trusted authority without that check.
 
 When the `admin` row write fails, onbod calls `RestoreInvite` to return the use.
 If restoration fails, the invite stays spent and onbod logs the error.
-`handleCreateWorld` creates the folder with `container.SetupGroup` and writes
-its rows. A refusal after spending a subgroup redemption can leave that
+`handleCreateWorld` creates the folder with `container.CreateGroup`: the rows,
+the default tasks and the admin grants commit in one batch, then the directory and
+its git repository follow. A refusal after spending a subgroup redemption can leave that
 redemption spent without a world.
 
 ## Responsibilities
@@ -215,7 +216,7 @@ holds a second reader on routd's owner (`store.OpenOwner`) for
 dashboard rendering, and cross-writes `acl`/`groups`/`routes` during world
 creation and invite redemption.
 
-onbod also writes FILES: `container.SetupGroup` creates `groups/<folder>/` and
+onbod also writes FILES: `container.CreateGroup` creates `groups/<folder>/` and
 the per-group `web/pub` and `web/priv` slots, so onbod needs the same tree
 routd reads.
 
@@ -229,7 +230,7 @@ The complete resource and operator-action paths appear below under Resource map 
 
 ## Dependencies
 
-- `auth` (JWT, identity), `chanlib` (env helpers, router client), `container` (SetupGroup), `core`, `store`, `theme`
+- `auth` (JWT, identity), `chanlib` (env helpers, router client), `container` (CreateGroup), `core`, `store`, `theme`
 
 ## Configuration
 
