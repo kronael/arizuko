@@ -37,7 +37,6 @@ import (
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/schema"
-	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/theme"
 )
 
@@ -706,15 +705,9 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		}
 	}
 
-	if err := container.SetupGroup(coreCfg, folder); err != nil {
-		slog.Error("create world: setup group", "folder", folder, "err", err)
-		renderPage(w, "Error", template.HTML("<p>Internal error.</p>"))
-		return
-	}
-
 	var writeErr error
 	for attempt := 0; attempt < createWorldAttempts; attempt++ {
-		writeErr = writeWorld(db, folder, username, userSub, version)
+		writeErr = writeWorld(db, coreCfg, folder, username, userSub, version)
 		if !invited || !errors.Is(writeErr, objstore.ErrScopeMoved) || attempt == createWorldAttempts-1 {
 			break
 		}
@@ -727,10 +720,6 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		slog.Error("create world: db tx", "folder", folder, "err", err)
 		http.Error(w, "create world failed", http.StatusInternalServerError)
 		return
-	}
-
-	if err := tasks.SeedDefaultTasks(db, folder, folder); err != nil {
-		slog.Warn("create world: seed default tasks", "folder", folder, "err", err)
 	}
 
 	slog.Info("world created", "folder", folder, "parent", parent, "user", userSub)
@@ -755,15 +744,8 @@ func membershipJIDs(db, obdb *store.Store, userSub string) []string {
 	return slices.Compact(chats)
 }
 
-func writeWorld(db *store.Store, folder, username, userSub string, version objstore.Version) error {
+func writeWorld(db *store.Store, cfg *core.Config, folder, username, userSub string, version objstore.Version) error {
 	ctx := context.Background()
-	row, err := groups.GroupCreateWrite(core.Group{
-		Folder: folder, AddedAt: time.Now(), Product: core.DefaultProduct,
-	})
-	if err != nil {
-		return err
-	}
-
 	rows := acl.WorldGrantRows(userSub, folder)
 	grant, err := acl.ACLGrantWrite(rows[0])
 	if err != nil {
@@ -777,14 +759,16 @@ func writeWorld(db *store.Store, folder, username, userSub string, version objst
 	if err != nil {
 		return err
 	}
-	created, err := acl.SeedMemberRole(ctx, db, folder, version, row, grant, reach, world)
-	if err != nil {
+	created, err := container.CreateGroup(ctx, db, cfg, core.Group{
+		Folder: folder, AddedAt: time.Now(), Product: core.DefaultProduct,
+	}, version, grant, reach, world)
+	if err != nil && !created {
 		return err
 	}
 	if !created {
 		return fmt.Errorf("folder %q already exists", folder)
 	}
-	return acl.RecordPerson(ctx, db, userSub, username, username)
+	return errors.Join(err, acl.RecordPerson(ctx, db, userSub, username, username))
 }
 
 func loadGates(db *store.Store) ([]gate, error) {

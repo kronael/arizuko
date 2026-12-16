@@ -12,6 +12,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/schema"
+	"github.com/kronael/arizuko/store/tasks"
 	"github.com/kronael/arizuko/store/turns"
 )
 
@@ -78,6 +79,12 @@ func TestRegisterGroupAddsRoute(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(groupsDir, "ops", ".git")); err != nil {
 		t.Fatalf("group dir not git-inited: %v", err)
 	}
+	if got := len(tasks.ListTasks(db.Store, "ops", false)); got != 5 {
+		t.Fatalf("%d default tasks seeded, want 5", got)
+	}
+	if _, err := os.Stat(filepath.Join(groupsDir, "ops", ".claude")); err != nil {
+		t.Fatalf("group dir not set up: %v", err)
+	}
 }
 
 // TestRegisterGroupKeepsContainerConfig: registering a folder that exists adds
@@ -96,6 +103,9 @@ func TestRegisterGroupKeepsContainerConfig(t *testing.T) {
 	got, ok := groups.GroupByFolder(db.Store, "ops")
 	if !ok || len(got.Config.Mounts) != 1 {
 		t.Fatalf("container_config wiped: ok=%v config=%+v", ok, got.Config)
+	}
+	if n := len(tasks.ListTasks(db.Store, "ops", false)); n != 0 {
+		t.Fatalf("%d default tasks seeded for a folder that already existed", n)
 	}
 }
 

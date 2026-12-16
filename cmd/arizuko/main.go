@@ -35,7 +35,6 @@ import (
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/schema"
-	"github.com/kronael/arizuko/store/tasks"
 )
 
 const mainUsage = `arizuko <command> [-i|--instance name] [arguments]
@@ -469,13 +468,8 @@ func cmdGroup(args []string) {
 				die("Failed: select product: %v", err)
 			}
 		}
-		if err := container.SetupGroup(cfg, folder); err != nil {
-			die("Failed: setup group dir: %v", err)
-		}
-		if err := tasks.SeedDefaultTasks(s, folder, folder); err != nil {
-			slog.Warn("failed to seed default tasks", "folder", folder, "err", err)
-		}
-		if err := groups.PutGroupRow(s, core.Group{Folder: folder, AddedAt: time.Now()}); err != nil {
+		if _, err := container.CreateGroup(context.Background(), s, cfg,
+			core.Group{Folder: folder, AddedAt: time.Now()}, ""); err != nil {
 			die("Failed: add group: %v", err)
 		}
 		auditCLI(s, "group add", []string{jid, folder})

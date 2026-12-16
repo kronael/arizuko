@@ -7,14 +7,13 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/container"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/githubapp"
 	"github.com/kronael/arizuko/groupfolder"
@@ -293,28 +292,24 @@ func groupRouteMatch(jid string) string {
 	return "platform=" + core.JidPlatform(jid) + " room=" + core.JidRoom(jid)
 }
 
-// registerGroup persists the group, adds a default route for the platform and
-// room of the jid (deleting the group row it wrote on a failed insert so a
-// route-less orphan is never left; nothing under the folder goes with it),
-// then git-inits the group dir.
+// registerGroup creates the group when the folder is new (container.CreateGroup:
+// the row, its default tasks and its directory) and adds a default route for
+// the platform and room of the jid. Registering a folder that exists adds the
+// route only: a registration carries no container_config, so creating over the
+// row would wipe the operator's Mounts (BUGS L656). A failed route insert
+// deletes the group row this call wrote, never anything under the folder.
 func (s *Server) registerGroup(jid string, g core.Group) error {
-	// Whether the folder was ALREADY there decides whether a rollback may
-	// delete its row: PutGroup upserts (BUGS L245).
-	existed := s.db.GroupExists(g.Folder)
-	// An existing folder keeps its row: PutGroup writes container_config from
-	// g.Config, and a registration carries none, so an upsert would wipe the
-	// operator's Mounts (BUGS L656). Re-registering adds the route only.
-	if !existed {
-		if err := groups.PutGroupRow(s.db.Store, g); err != nil {
-			return err
-		}
+	cfg := &core.Config{GroupsDir: s.groupsDir, WebDir: s.webDir}
+	created, err := container.CreateGroup(context.Background(), s.db.Store, cfg, g, "")
+	if err != nil {
+		return err
 	}
 	match := groupRouteMatch(jid)
 	if _, err := routes.PutRouteRow(s.db.Store, core.Route{Seq: 0, Match: match, Target: g.Folder}); err != nil {
-		if !existed {
+		if created {
 			// A rollback that ALSO fails leaves the orphan this rollback exists
-			// to prevent, and the next register sees existed==true; the caller
-			// gets both facts (BUGS L343).
+			// to prevent, and the next register sees the folder as existing; the
+			// caller gets both facts (BUGS L343).
 			if rerr := groups.DeleteGroupRow(s.db.Store, g.Folder); rerr != nil {
 				return fmt.Errorf("add route for %s: %w; the group row is still there: %w",
 					g.Folder, err, rerr)
@@ -322,28 +317,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 		}
 		return fmt.Errorf("add route for %s: %w", g.Folder, err)
 	}
-	ensureGroupGitRepo(filepath.Join(s.groupsDir, g.Folder))
 	return nil
-}
-
-// ensureGroupGitRepo git-inits groupDir + seeds a .gitignore when neither
-// exists. Non-fatal: a missing git binary or dir leaves the group untracked.
-func ensureGroupGitRepo(groupDir string) {
-	if _, err := os.Stat(filepath.Join(groupDir, ".git")); err == nil {
-		return
-	}
-	if err := exec.Command("git", "init", groupDir).Run(); err != nil {
-		return // git unavailable or dir missing — non-fatal
-	}
-	gitignore := filepath.Join(groupDir, ".gitignore")
-	if _, err := os.Stat(gitignore); err == nil {
-		return
-	}
-	lines := []string{"diary/", "episodes/", "users/", "logs/", "media/", "tmp/", "*.jl"}
-	if err := os.WriteFile(gitignore, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
-		slog.Warn("group .gitignore not written; the agent's commits pick up its own runtime files",
-			"path", gitignore, "err", err)
-	}
 }
 
 // mcpDeliver is the in-process reply/send: it ONLY delivers. The ipc tool

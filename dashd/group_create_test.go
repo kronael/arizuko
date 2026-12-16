@@ -3,11 +3,14 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // TestGroupCreatePage_CommitsTheAdminGrantWithTheFolder is BUGS L247 stated as
@@ -23,13 +26,20 @@ import (
 // hole the entry names.
 func TestGroupCreatePage_CommitsTheAdminGrantWithTheFolder(t *testing.T) {
 	d, routd := splitAdminDash(t, "alice@x")
-	t.Setenv("DATA_DIR", t.TempDir())
+	dataDir := t.TempDir()
+	t.Setenv("DATA_DIR", dataDir)
 
 	mux := newMux(d)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, adminReq("POST", "/dash/groups/new", "folder=team2", "alice@x"))
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("POST create = %d body=%q, want 303", w.Code, w.Body.String())
+	}
+	if got := len(tasks.ListTasks(store.NewOver(routd), "team2", false)); got != 5 {
+		t.Errorf("%d default tasks, want 5", got)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "groups", "team2", ".git")); err != nil {
+		t.Errorf("the group dir is not a git repository: %v", err)
 	}
 
 	if !hasFolder(t, routd, "team2") {
@@ -83,5 +93,22 @@ func TestGroupCreatePage_RefusesAFolderTheCallerCannotAdminister(t *testing.T) {
 	}
 	if hasFolder(t, routd, "elsewhere") {
 		t.Error("the refusal still wrote the group row")
+	}
+}
+
+// A folder that already exists is refused with 409 and keeps its row and tasks.
+func TestGroupCreatePage_AnExistingFolderIsAConflict(t *testing.T) {
+	d, routd := splitAdminDash(t, "alice@x")
+	t.Setenv("DATA_DIR", t.TempDir())
+	mux := newMux(d)
+	for _, want := range []int{http.StatusSeeOther, http.StatusConflict} {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, adminReq("POST", "/dash/groups/new", "folder=team3", "alice@x"))
+		if w.Code != want {
+			t.Fatalf("POST create = %d body=%q, want %d", w.Code, w.Body.String(), want)
+		}
+	}
+	if got := len(tasks.ListTasks(store.NewOver(routd), "team3", false)); got != 5 {
+		t.Errorf("%d default tasks, want 5", got)
 	}
 }

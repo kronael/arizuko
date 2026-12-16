@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/store/tasks"
 )
 
 // onbod/README.md A chat-onboarded stranger who administers no world may
@@ -250,7 +253,7 @@ func TestALostRaceForAFolderLeavesTheCallerUnnamed(t *testing.T) {
 		t.Fatalf("seed the folder the caller loses: %v", err)
 	}
 
-	if err := writeWorld(db, "taken", "taken", "github:new", ""); err == nil {
+	if err := writeWorld(db, groupsCfg(t), "taken", "taken", "github:new", ""); err == nil {
 		t.Fatal("creating a folder somebody else holds reported success")
 	}
 
@@ -274,7 +277,7 @@ func TestTheWinnerIsNamedAndHoldsWhatTheFolderImplies(t *testing.T) {
 	db := testDB(t)
 	seedStranger(t, db, "github:new", "approved")
 
-	if err := writeWorld(db, "newworld", "newworld", "github:new", ""); err != nil {
+	if err := writeWorld(db, groupsCfg(t), "newworld", "newworld", "github:new", ""); err != nil {
 		t.Fatalf("create the world: %v", err)
 	}
 
@@ -299,7 +302,7 @@ func TestAWorldIsGrantedItsReachAndItsHold(t *testing.T) {
 	db := testDB(t)
 	seedStranger(t, db, "github:new", "approved")
 
-	if err := writeWorld(db, "newworld", "newworld", "github:new", ""); err != nil {
+	if err := writeWorld(db, groupsCfg(t), "newworld", "newworld", "github:new", ""); err != nil {
 		t.Fatalf("create the world: %v", err)
 	}
 
@@ -326,5 +329,33 @@ func TestAWorldIsGrantedItsReachAndItsHold(t *testing.T) {
 			map[string]string{
 				"mcp:*": "reach no tool it was not separately granted",
 			}[action])
+	}
+}
+
+func groupsCfg(t *testing.T) *core.Config {
+	t.Helper()
+	return &core.Config{GroupsDir: filepath.Join(t.TempDir(), "groups"), WebDir: filepath.Join(t.TempDir(), "web")}
+}
+
+// Admission makes the whole group: its default tasks and a git repository in
+// its directory come with the row.
+func TestCreateWorldMakesTheTasksAndTheRepository(t *testing.T) {
+	db := testDB(t)
+	seedStranger(t, db, "github:new", "approved")
+	seedGate(t, db, "github:*", 1)
+	dataDir := t.TempDir()
+	t.Setenv("DATA_DIR", dataDir)
+
+	w := postOnboard(db, config{}, "github:new",
+		url.Values{"action": {"create_world"}, "username": {"newworld"}})
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("create_world = %d body=%q, want 303", w.Code, w.Body.String())
+	}
+
+	if got := len(tasks.ListTasks(db, "newworld", false)); got != 5 {
+		t.Errorf("%d default tasks, want 5", got)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "groups", "newworld", ".git")); err != nil {
+		t.Errorf("the group dir is not a git repository: %v", err)
 	}
 }

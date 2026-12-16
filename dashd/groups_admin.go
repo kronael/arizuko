@@ -24,7 +24,6 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/routd"
 	"github.com/kronael/arizuko/store/groups"
-	"github.com/kronael/arizuko/store/tasks"
 )
 
 var skillNameRe = regexp.MustCompile(`^[a-z0-9-]+$`)
@@ -88,26 +87,10 @@ func (d *dash) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	exists, err := d.ds().GroupExists(folder)
-	if err != nil {
-		slog.Warn("group create: exists check", "folder", folder, "err", err)
-		http.Error(w, "check failed", http.StatusInternalServerError)
-		return
-	}
-	if exists {
-		http.Error(w, "folder already exists", http.StatusConflict)
-		return
-	}
-
 	cfg, err := core.LoadConfig()
 	if err != nil {
 		slog.Error("group create: load config", "err", err)
 		http.Error(w, "config load failed", http.StatusInternalServerError)
-		return
-	}
-	if err := container.SetupGroup(cfg, folder); err != nil {
-		slog.Error("group create: setup", "folder", folder, "err", err)
-		http.Error(w, "setup failed", http.StatusInternalServerError)
 		return
 	}
 	ev := audit.Event{
@@ -124,10 +107,9 @@ func (d *dash) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 			"product": product,
 		},
 	}
-	switch err := d.ds().CreateGroupWithAdmin(r.Context(), folder, product, sub, ev); {
-	case errors.Is(err, dashstore.ErrSeedMemberRole):
-		slog.Error("group create: seed member role", "folder", folder, "err", err)
-		http.Error(w, "seed member role failed", http.StatusInternalServerError)
+	switch err := d.ds().CreateGroupWithAdmin(r.Context(), cfg, folder, product, sub, ev); {
+	case errors.Is(err, dashstore.ErrFolderExists):
+		http.Error(w, "folder already exists", http.StatusConflict)
 		return
 	case errors.Is(err, dashstore.ErrGrantAdmin):
 		slog.Error("group create: grant admin", "folder", folder, "sub", sub, "err", err)
@@ -137,9 +119,6 @@ func (d *dash) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 		slog.Error("group create: insert", "folder", folder, "err", err)
 		http.Error(w, "insert failed", http.StatusInternalServerError)
 		return
-	}
-	if err := tasks.SeedDefaultTasks(d.routdStore(), folder, folder); err != nil {
-		slog.Warn("group create: seed tasks", "folder", folder, "err", err)
 	}
 	slog.Info("group created", "folder", folder, "product", product, "sub", sub)
 	http.Redirect(w, r, "/dash/groups/", http.StatusSeeOther)
