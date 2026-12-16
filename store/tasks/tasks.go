@@ -431,18 +431,17 @@ var defaultTasks = [...]struct{ prompt, cron string }{
 	{"/compact-memories diary month", "0 4 1 * *"},
 }
 
-// SeedDefaultTasks inserts the 5 compact-memories tasks for a new group.
-// Idempotent: each write is create-if-absent, so a task an operator has since
-// edited survives a re-seed. One write per task rather than one batch: a batch
-// is all-or-nothing, so a single task already there would refuse the four that
-// are not.
-func SeedDefaultTasks(s *store.Store, folder, chatJID string) error {
-	ctx := context.Background()
+// DefaultTaskWrites renders the 5 compact-memories tasks of a new group, for a
+// caller that puts them in the batch that creates the group. Each is a Merge
+// carrying only its birth attributes: it creates a task that is absent and
+// leaves one an operator has since edited alone, and it refuses nothing, so it
+// can ride beside the write whose refusal is the caller's answer.
+func DefaultTaskWrites(folder, chatJID string) ([]objstore.Write, error) {
 	now := time.Now()
+	writes := make([]objstore.Write, 0, len(defaultTasks))
 	for i, t := range defaultTasks {
-		id := folder + "-mem-" + strconv.Itoa(i)
 		task := core.Task{
-			ID:          id,
+			ID:          folder + "-mem-" + strconv.Itoa(i),
 			Owner:       folder,
 			ChatJID:     chatJID,
 			Prompt:      t.prompt,
@@ -453,16 +452,24 @@ func SeedDefaultTasks(s *store.Store, folder, chatJID string) error {
 		}
 		key, err := taskKey(task.ID)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		// A refusal is the task already being seeded: the operator's own edits
-		// to it must survive the next start.
-		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
-			Op: objstore.Put, Entity: schema.ScheduledTasks, Key: key, Attrs: taskAttrs(task),
-			Cond: objstore.Cond{Item: objstore.ItemAbsent},
-		}); err != nil {
-			return fmt.Errorf("seed task %s: %w", task.ID, err)
-		}
+		writes = append(writes, objstore.Write{
+			Op: objstore.Merge, Entity: schema.ScheduledTasks, Key: key, Init: taskAttrs(task),
+		})
+	}
+	return writes, nil
+}
+
+// SeedDefaultTasks writes DefaultTaskWrites on their own, for the instance's
+// first folder. Idempotent.
+func SeedDefaultTasks(s *store.Store, folder, chatJID string) error {
+	writes, err := DefaultTaskWrites(folder, chatJID)
+	if err != nil {
+		return err
+	}
+	if err := s.WriteEntities(context.Background(), nil, writes...); err != nil {
+		return fmt.Errorf("seed tasks of %s: %w", folder, err)
 	}
 	return nil
 }
