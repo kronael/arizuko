@@ -13,6 +13,162 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1039 — an invite redemption is spent before its world exists (2026-12-16, open)
+
+`onbod/main.go:686-697` spends the redemption (`invites.SpendRedemption`
+deletes the row) before `container.SetupGroup` (`:709`), the world write (`:717`)
+and `acl.RecordPerson` (`:787`). Any of those can still fail, and the person
+holds no world and no redemption. The create form reads the person's latest
+remaining redemption (`store/invites/invite_redemptions.go:82-104`), so a retry
+spends the next one when the person holds a second.
+
+- **Severity:** medium, correctness. Read, not run; no test yet.
+- **Fix:** spend the redemption in the same batch as the world write, or after
+  it succeeds.
+- **Status:** open (record only)
+
+## L1040 — `arizuko dump` writes no invite redemptions and no onboarding work (2026-12-16, open)
+
+`archiveSecretsDoc` carries `Invites` and `Onboarding` only
+(`cmd/arizuko/archive.go:42-47`), while onbod owns `Onboarding`, `OnboardingGates`,
+`Invites`, `InviteRedemptions` and `OnboardingWork` (`store/schema/entities.go:167`).
+A restore loses pending invitees and queued onboarding work. `L249` records the
+routd runtime tables; these are onbod's.
+
+- **Severity:** medium, correctness. Read, not run; no test yet.
+- **Fix:** export and import both entities beside `Invites`.
+- **Status:** open (record only)
+
+## L1041 — `arizuko group add` for a Discord guild chat leaves the group without its routes (2026-12-16, open)
+
+It writes the group row, then a route with `Seq: -1`
+(`cmd/arizuko/main.go:488`). `padSeq` refuses a negative seq
+(`store/routes/routes.go:91-94`), so `PutRouteRow` fails, `die` runs and the
+group stays with no route.
+
+- **Severity:** medium, correctness. Read, not run; no test yet.
+- **Fix:** a non-negative seq for the mention row, or write the group and its
+  routes in one batch.
+- **Status:** open (record only)
+
+## L1042 — proxyd accepts the route mode `operator` and enforces it as `user` (2026-12-16, open)
+
+`validAuth` lists `operator` (`proxyd/routes.go:13`), but the dispatch switch
+in `proxyd/main.go:568-581` has `public`, `optional` and a default that calls
+`requireAuth`. A route set to `operator` admits every signed-in person.
+
+- **Severity:** medium, correctness. Read, not run; no test yet.
+- **Fix:** enforce the mode with the instance-operator test, or refuse the
+  value at write time.
+- **Status:** open (record only)
+
+## L1043 — enrollment skips a principal whose store reach became empty, so its key keeps its old policy (2026-12-16, open)
+
+`enroll` does `continue` on an empty prefix list
+(`cmd/arizuko/store.go:174`) and never reaches `putPolicy`. The principal's
+key stays valid with the `dynamodb:*` policy it was last given.
+
+- **Severity:** medium, correctness. Read, not run; no test yet.
+- **Fix:** write an empty-reach policy, or delete the key and policy.
+- **Status:** open (record only)
+
+## L1044 — `Policy.Allows("admin", "**")` is true for an `admin` row scoped `*` (2026-12-16, open)
+
+`matchSegments(["*"], ["**"])` returns true because `path.Match("*", "**")` does
+(`auth/acl.go:82-110`; this call was run). Every test of "instance operator"
+therefore admits that holder: dashd `callerScope` (`dashd/authz.go:20,30`), the
+seven `requireAdmin(w, r, "**")` sites in dashd and routd `IsOperator`
+(`routd/sibling_db.go:179`).
+
+- **Severity:** high, correctness. The matcher call ran; the callers were read.
+- **Fix:** one operator test that requires a row scoped exactly `**` with no
+  applicable deny.
+- **Status:** open (record only)
+
+## L1045 — proxyd stamps any verified bearer as the person and reloads the account's whole policy (2026-12-16, open)
+
+`tryAuth` and the refresh path call `setUserHeaders` with the verified sub and
+`groupsForSub` (`proxyd/main.go:860-866,908-911`). A CLI-minted `typ=user`
+token with chosen scopes and a folder (`cmd/arizuko/token.go:170-173`) and a
+`downscoped` token (`authd/server.go:188-212`) both pass `VerifyHTTP`, so the
+holder regains the account's full rights behind proxyd.
+
+- **Severity:** high, correctness. Read, not run; no test yet.
+- **Fix:** proxyd stamps only a browser session credential; this needs a
+  session credential designed for login and renewal.
+- **Status:** open — needs sign-off. **Options:** (a) a session `typ` that only
+  login mints; (b) proxyd narrows the policy to the token's scope and folder.
+  **Default if nothing is decided:** unchanged.
+
+## L1046 — dashd's services hub cannot read proxyd's routes (2026-12-16, open)
+
+`readUpstream` sends no `X-User-Sub` (`dashd/services.go:158`,
+`dashd/upstream.go:20-27`), and proxyd's caller builder refuses a request
+without it (`proxyd/resource.go:272-287`). The hub falls back to the core
+daemons' links. `service:dashd` sits in `trustedForwarders`
+(`proxyd/resource.go:270`) with no request that uses it, and the comment at
+`dashd/upstream.go:23` names a `proxydCall` that does not exist.
+
+- **Severity:** low, correctness. Read, not run; no test yet.
+- **Fix:** forward the signed-in person to proxyd, or drop the proxyd read and
+  the `service:dashd` forwarder entry.
+- **Status:** open (record only)
+
+## L1047 — bare `arizuko chat` always stops with "is the instance running?" (2026-12-16, open)
+
+It stats `ipc/<folder>/gated.sock` (`cmd/arizuko/main.go:918`). routd binds a
+socket per turn under `TurnIpcDir` (`routd/dispatch.go:546-548`), never one at
+the folder level.
+
+- **Severity:** low, correctness. Read, not run; no test yet.
+- **Fix:** drop the command, or point it at a socket that exists.
+- **Status:** open (record only)
+
+## L1048 — `surrogate.Engine.Revoke` ignores the provider's HTTP status (2026-12-16, open)
+
+It closes the response body and returns nil for any status
+(`auth/surrogate/engine.go:247-268`). A refused revocation reads as success. The
+one caller logs only an error (`dashd/me_connections.go:277`) and then deletes
+the local row, so the provider-side token stays live with no trace.
+
+- **Severity:** low, correctness. Read, not run; no test yet.
+- **Fix:** return an error on a non-2xx status.
+- **Status:** open (record only)
+
+## L1049 — the refresh broker writes a refreshed token with no version condition (2026-12-16, open)
+
+`UpdateOAuthSecret` writes with `Op: Update` and no `Cond`
+(`store/secrets/secrets_oauth.go:62-80`), called from `routd/surrogate_refresh.go:61`.
+A refresh still in flight can overwrite a credential the person reconnected
+meanwhile.
+
+- **Severity:** medium, correctness. Read, not run; no test yet.
+- **Fix:** condition the write on the version the refresh read.
+- **Status:** open (record only)
+
+## L1050 — OAuth connect binds no subject or provider into its state (2026-12-16, open)
+
+The start signs an empty intent, `auth.SignState(d.stateSecret, auth.StateIntent{})`
+(`dashd/me_connections.go:184`). The callback discards the verified intent and
+stores the credential under whoever is signed in at callback time
+(`dashd/me_connections.go:213,229`).
+
+- **Severity:** medium, correctness. Read, not run; no test yet.
+- **Fix:** sign the subject and provider into the state, and refuse a callback
+  whose signed-in person or provider differs.
+- **Status:** open (record only)
+
+## L1051 — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree (2026-12-16, open)
+
+Compose publishes `127.0.0.1:<DAV_PORT>:8080` and starts dufs with
+`--allow-all` over `<data>/groups` (`compose/compose.go:1324-1330`). A local
+process reaches every group's files and skips proxyd's checks. Suspected:
+host-local only; not run.
+
+- **Severity:** low, hardening. No test — hardening.
+- **Fix:** keep dufs on the compose network with no host port.
+- **Status:** open (record only)
+
 ## L1038 — a wedged gVisor start is only cleared by a host-side kill (2026-12-14, open — needs sign-off)
 
 **Measured** (hel5, krons): `runsc start` and the `runsc-sandbox boot` process
@@ -540,7 +696,7 @@ changes a documented contract, schema or cross-daemon flow:
 7. store: task error wrappers swallow errors (exported return contracts).
 8. store: message archives omit hops and status (schema).
 9. store: projection keys omit chat identity (migration).
-11. proxyd: private-file and DAV ACL denies need read/write actions and COPY/MOVE authorization (`proxyd/main.go:498`).
+11. proxyd: private-file and DAV ACL denies need read/write actions (`proxyd/main.go:499,523`). COPY and MOVE destinations are already checked (`proxyd/main.go:621-643`). Exact-folder access comes from walking path prefixes (`auth/acl.go:50-62`), and dufs serves the whole groups tree with `--allow-all` (`compose/compose.go:1330`).
 12. proxyd: dashboard mutations bypass resource execution (`proxyd/dash.go:62`).
 13. proxyd: forward-auth refresh needs cookie propagation across the proxy (`proxyd/README.md:163`).
 14. auth: `JSSafe` is unused but exported (`auth/web.go:26`).
@@ -1020,6 +1176,19 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1039` — an invite redemption is spent before its world exists; record only.
+- `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
+- `L1041` — `arizuko group add` for a Discord guild chat leaves the group without its routes; record only.
+- `L1042` — proxyd accepts the route mode `operator` and enforces it as `user`; record only.
+- `L1043` — enrollment skips a principal whose store reach became empty, so its key keeps its old policy; record only.
+- `L1044` — `Policy.Allows("admin", "**")` is true for an `admin` row scoped `*`; record only.
+- `L1045` — proxyd stamps any verified bearer as the person and reloads the account's whole policy; record only.
+- `L1046` — dashd's services hub cannot read proxyd's routes; record only.
+- `L1047` — bare `arizuko chat` always stops with "is the instance running?"; record only.
+- `L1048` — `surrogate.Engine.Revoke` ignores the provider's HTTP status; record only.
+- `L1049` — the refresh broker writes a refreshed token with no version condition; record only.
+- `L1050` — OAuth connect binds no subject or provider into its state; record only.
+- `L1051` — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree; record only.
 - `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
 - `L1023` — render the parent's thread on `<reply-to>` so a reply lands where the person wrote; a prompt-format change.
@@ -3037,10 +3206,10 @@ returns file bytes. `F5` records that krons has a deny row.
 
 ## L494 — onbod gates route writes on an allow-scope listing (2026-10-20, open — needs sign-off)
 
-Source check at `02b6f19a91647ed69669a891ac353bb868a16fc6`:
-`userFolders` calls `auth.UserScopes` at `onbod/main.go:1476`.
+Source check at `4dce37f76de177d84c0dd958fda74e779e554cbd`:
+`userFolders` calls `auth.UserScopes` at `onbod/main.go:1120`.
 `handleDeleteRoute` and `handleAddRoute` call `auth.MatchGroups` on that list
-at `onbod/main.go:1515` and `onbod/main.go:1616`. Neither handler asks for an
+at `onbod/main.go:1154` and `onbod/main.go:1227`. Neither handler asks for an
 `admin` verdict on the target. `UserScopes` omits denies and includes `**`
 only after an `admin` verdict on `**`. Other listed scopes can still permit
 a route write that a per-target deny refuses. The picker uses `adminFolders`
