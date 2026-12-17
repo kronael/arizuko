@@ -1681,6 +1681,31 @@ func TestRouteWriteNeedsAdmin(t *testing.T) {
 	}
 }
 
+// proxyd stamps X-User-Sub with the JWT subject, `user:<sub>`; every stored
+// principal is bare. onbod must decide on the bare sub.
+func TestPrefixedSubIsDecidedBare(t *testing.T) {
+	db := testDB(t)
+	if err := acl.PutMembership(db, "op", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
+	seedGrant(t, db, "alice", "admin", "myroom")
+	seedRoute(t, db, 0, "room=1", "myroom")
+	id := routeIDInto(t, db, "myroom")
+
+	w := postOnboard(db, config{}, "user:alice", url.Values{
+		"action": {"delete_route"}, "route_id": {strconv.FormatInt(id, 10)},
+	})
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("folder admin as user:alice: want 303, got %d: %s", w.Code, w.Body.String())
+	}
+	w = postOnboard(db, config{}, "user:op", url.Values{
+		"action": {"add_route"}, "match": {"room=Y"}, "target": {"another-world"},
+	})
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("operator as user:op: want 303, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 // Non-operator with zero grants (empty user_groups) must get 403.
 func TestNonOperatorNoGrantsDenied(t *testing.T) {
 	db := testDB(t)

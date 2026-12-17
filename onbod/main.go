@@ -481,7 +481,7 @@ func auditAdmission(jid, userSub, action, gateKey string) {
 }
 
 func handleOnboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, cfg config) {
-	userSub := r.Header.Get("X-User-Sub")
+	userSub := auth.BareSub(r.Header.Get("X-User-Sub"))
 	if userSub == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -551,7 +551,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 const csrfCookieName = "onbod_csrf"
 
 func handleOnboardPost(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, cfg config) {
-	userSub := r.Header.Get("X-User-Sub")
+	userSub := auth.BareSub(r.Header.Get("X-User-Sub"))
 	if userSub == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -937,7 +937,7 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 		return
 	}
 
-	userSub := r.Header.Get("X-User-Sub")
+	userSub := auth.BareSub(r.Header.Get("X-User-Sub"))
 	if userSub == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
