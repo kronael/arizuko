@@ -15,8 +15,8 @@
 
 ## L1039 — an invite redemption is spent before its world exists (2026-12-16, open)
 
-`onbod/main.go:686-697` spends the redemption (`invites.SpendRedemption`
-deletes the row) before the world write (`container.CreateGroup`, in
+`handleCreateWorld` in `onbod/main.go` spends the redemption
+(`invites.SpendRedemption` deletes the row) before the world write (`container.CreateGroup`, in
 `writeWorld`) and `acl.RecordPerson`. Any of those can still fail, and the person
 holds no world and no redemption. The create form reads the person's latest
 remaining redemption (`store/invites/invite_redemptions.go:82-104`), so a retry
@@ -42,7 +42,7 @@ routd runtime tables; these are onbod's.
 ## L1041 — `arizuko group add` for a Discord guild chat leaves the group without its routes (2026-12-16, open)
 
 It writes the group row, then a route with `Seq: -1`
-(`cmd/arizuko/main.go:488`). `padSeq` refuses a negative seq
+(the `group add` case of `cmdGroup` in `cmd/arizuko/main.go`). `padSeq` refuses a negative seq
 (`store/routes/routes.go:91-94`), so `PutRouteRow` fails, `die` runs and the
 group stays with no route.
 
