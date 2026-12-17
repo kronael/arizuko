@@ -183,3 +183,24 @@ func TestInstanceScopeGrantNeedsOperator(t *testing.T) {
 		t.Errorf("a door on w/** must stay open to its admin: %v", err)
 	}
 }
+
+// A glob in the first segment reaches folders the probe names miss, so it takes
+// the operator test too: `[a-z]*/**`, `?` and `??*` each lock operators out of
+// the folders they match. A glob inside one folder stays open to its admin.
+func TestFirstSegmentGlobNeedsOperator(t *testing.T) {
+	s := openMem(t)
+	addRowFull(t, s, core.ACLRow{Principal: "h", Action: "admin", Scope: "*/**", Effect: "allow", GrantOption: true})
+	addRowFull(t, s, core.ACLRow{Principal: "owner", Action: "admin", Scope: "w/**", Effect: "allow", GrantOption: true})
+	for _, scope := range []string{"[a-z]*/**", "?", "??*", "[a-z0-9]*", "*x"} {
+		deny := core.ACLRow{Principal: "role:operator", Action: "admin", Scope: scope, Effect: "deny"}
+		if _, err := auth.CheckGrant(s, auth.Caller{Principal: "h"}, auth.Ask{Action: "admin", Scope: scope}, auth.Mutation{Row: deny}); err == nil {
+			t.Errorf("a non-operator wrote a deny at %s through the door", scope)
+		}
+	}
+	for _, scope := range []string{"w/**", "w/*", "w/?", "w/[a-z]*"} {
+		deny := core.ACLRow{Principal: "x", Action: "mcp:send", Scope: scope, Effect: "deny"}
+		if _, err := auth.CheckGrant(s, auth.Caller{Principal: "owner"}, auth.Ask{Action: "admin", Scope: scope}, auth.Mutation{Row: deny}); err != nil {
+			t.Errorf("the admin of w refused at %s: %v", scope, err)
+		}
+	}
+}

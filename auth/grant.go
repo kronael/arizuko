@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -205,17 +204,10 @@ func paramsCover(held, want string) bool {
 	return held == "" || held == want
 }
 
-// reachesEveryFolder reports whether a scope's first segment matches every
-// top-level folder name, so the scope spans the whole instance.
+// reachesEveryFolder reports whether a scope's first segment is a glob. A glob
+// there can match folders no probe name anticipates (`[a-z]*`, `?`), so it
+// takes the operator test; a folder's own globs start with its literal name.
 func reachesEveryFolder(scope string) bool {
 	first, _, _ := strings.Cut(scope, "/")
-	if !strings.ContainsAny(first, `*?[`) {
-		return false
-	}
-	for _, name := range []string{"a", "Z9", "0_", "zz"} {
-		if ok, err := path.Match(first, name); err != nil || !ok {
-			return false
-		}
-	}
-	return true
+	return strings.ContainsAny(first, `*?[\`)
 }
