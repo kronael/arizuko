@@ -31,6 +31,8 @@ const CSS = `
   --shadow-lg: 0 4px 16px rgba(0,0,0,.6);
   --radius: 8px;
   --transition: .15s ease;
+  --on-accent: #0a0e1a;   /* ink on the accent fill */
+  --on-danger: #0a0e1a;
 }
 [data-theme=light] {
   --bg: #fafaf8;
@@ -45,11 +47,13 @@ const CSS = `
   --code-bg: #f0f0ec;
   --border: #d4d0c8;
   --danger: #cf222e;
-  --warn: #b85d00;
+  --warn: #a35200;
   --ok: #1a7f37;
   --hover: rgba(139,105,20,.06);
   --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.06);
   --shadow-lg: 0 4px 12px rgba(0,0,0,.1);
+  --on-accent: #fff;
+  --on-danger: #fff;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -144,7 +148,7 @@ button, .btn {
   display: inline-block;
   padding: .55rem 1.2rem;
   background: var(--accent);
-  color: #0a0e1a;   /* dark text on gold bg */
+  color: var(--on-accent);
   border: none;
   border-radius: 6px;
   cursor: pointer;
@@ -156,14 +160,14 @@ button, .btn {
   text-align: center;
 }
 button:hover, .btn:hover { opacity: .88; }
-.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger { background: var(--danger); color: var(--on-danger); }
 .btn-secondary {
   background: transparent;
   color: var(--fg);
   border: 1px solid var(--border);
 }
 .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
-.btn-primary { background: var(--accent); color: #0a0e1a; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
 
 /* --- OAuth buttons --- */
 .sep { color: var(--dim); text-align: center; margin: 1em 0 .5em; font-size: .8em; }
@@ -202,9 +206,9 @@ td:first-child { white-space: nowrap; }
 .dot-warn { background: var(--warn); }
 .dot-err { background: var(--danger); }
 .dot-unknown { background: var(--dim); }
-.ok { background: var(--ok); }
-.warn { background: var(--warn); }
-.err { background: var(--danger); }
+.ok, .tile.ok { color: var(--ok); }
+.warn, .tile.warn { color: var(--warn); }
+.err, .tile.err { color: var(--danger); }
 
 /* --- Grid tiles (dashd portal) --- */
 .tiles {
@@ -255,9 +259,9 @@ details summary:hover { color: var(--accent); }
 .banner-ok, .banner-warn, .banner-err {
   padding: .6em 1em; margin: 1em 0; border-radius: 6px; border: 1px solid;
 }
-.banner-ok { background: color-mix(in srgb, var(--ok) 7%, var(--bg)); border-color: var(--ok); color: var(--ok); }
-.banner-warn { background: color-mix(in srgb, var(--warn) 8%, var(--bg)); border-color: var(--warn); color: var(--warn); }
-.banner-err { background: color-mix(in srgb, var(--danger) 8%, var(--bg)); border-color: var(--danger); color: var(--danger); }
+.banner-ok { background: color-mix(in srgb, var(--ok) 7%, var(--bg)); border-color: var(--ok); color: var(--fg); }
+.banner-warn { background: color-mix(in srgb, var(--warn) 8%, var(--bg)); border-color: var(--warn); color: var(--fg); }
+.banner-err { background: color-mix(in srgb, var(--danger) 8%, var(--bg)); border-color: var(--danger); color: var(--fg); }
 
 /* --- Nav (dashd) --- */
 nav { gap: .5rem; padding: .6rem 0 .8rem; border-bottom: 1px solid var(--border); margin-bottom: 1.2rem; }
@@ -449,7 +453,9 @@ nav.rail .theme-toggle::before {
   }
   nav.rail a, nav.rail .theme-toggle { border-left: 0; border-bottom: 2px solid transparent; }
   nav.rail a[aria-current="page"] { border-bottom-color: var(--accent); }
-  .page-wide { margin: 0; padding: 1.25rem 1rem 2rem; }
+  .page-wide { margin: 0; padding: 1.25rem 1rem 2rem; overflow-wrap: anywhere; }
+  table { display: block; max-width: 100%; overflow-x: auto; }
+  td:first-child { white-space: normal; }
 }
 `
 
