@@ -359,3 +359,46 @@ func TestCreateWorldMakesTheTasksAndTheRepository(t *testing.T) {
 		t.Errorf("the group dir is not a git repository: %v", err)
 	}
 }
+
+// The commit holds when the directory setup fails, so the person's retry meets
+// their own world. It finishes the setup instead of stopping at the "taken" and
+// "invite required" refusals.
+func TestCreateWorldRetryFinishesAFailedSetup(t *testing.T) {
+	db := testDB(t)
+	seedStranger(t, db, "github:new", "approved")
+	seedGate(t, db, "github:*", 1)
+	dataDir := t.TempDir()
+	t.Setenv("DATA_DIR", dataDir)
+	block := filepath.Join(dataDir, "web", "pub")
+	if err := os.MkdirAll(filepath.Dir(block), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(block, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	form := url.Values{"action": {"create_world"}, "username": {"newworld"}}
+
+	if w := postOnboard(db, config{}, "github:new", form); w.Code == http.StatusSeeOther {
+		t.Fatalf("create_world = %d with the web slot blocked, want a failure", w.Code)
+	}
+	if !folderExists(t, db, "newworld") {
+		t.Fatal("the failed setup took the committed world with it")
+	}
+
+	if err := os.Remove(block); err != nil {
+		t.Fatal(err)
+	}
+	if w := postOnboard(db, config{}, "github:new", form); w.Code != http.StatusSeeOther {
+		t.Fatalf("retry = %d body=%q, want 303", w.Code, w.Body.String())
+	}
+	for _, slot := range []string{
+		filepath.Join(dataDir, "web", "pub", "newworld"),
+		filepath.Join(dataDir, "web", "priv", "newworld"),
+		filepath.Join(dataDir, "groups", "newworld", ".claude"),
+		filepath.Join(dataDir, "groups", "newworld", ".git"),
+	} {
+		if _, err := os.Stat(slot); err != nil {
+			t.Errorf("the retry left %s missing: %v", slot, err)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -622,7 +623,54 @@ func checkIssuer(db *store.Store, issuer string, rows []core.ACLRow) (objstore.V
 	return auth.CheckGrant(db, caller, auth.Ask{}, mutations...)
 }
 
+func worldConfig(w http.ResponseWriter, cfg config) (*core.Config, bool) {
+	if cfg.core != nil {
+		return cfg.core, true
+	}
+	coreCfg, err := core.LoadConfig()
+	if err != nil {
+		slog.Error("create world: load config", "err", err)
+		renderPage(w, "Error", template.HTML("<p>Internal error.</p>"))
+		return nil, false
+	}
+	return coreCfg, true
+}
+
+// ownWorld answers the folder the person administers under the username they
+// recorded when they created it, so a retry after a failed directory setup
+// finds its own world instead of the "taken" and "invite required" refusals.
+func ownWorld(db *store.Store, userSub, username string) (string, bool) {
+	if username == "" {
+		return "", false
+	}
+	if recorded, known, err := acl.Username(db, userSub); err != nil || !known || recorded != username {
+		return "", false
+	}
+	for _, scope := range userFolders(db, userSub) {
+		folder, isWorld := strings.CutSuffix(scope, "/**")
+		if isWorld && path.Base(folder) == username && groupfolder.IsValidFolder(folder) {
+			if _, exists := groups.GroupByFolder(db, folder); exists {
+				return folder, true
+			}
+		}
+	}
+	return "", false
+}
+
 func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, cfg config, userSub string) {
+	if folder, ok := ownWorld(db, userSub, strings.TrimSpace(r.FormValue("username"))); ok {
+		coreCfg, ok := worldConfig(w, cfg)
+		if !ok {
+			return
+		}
+		if _, err := container.CreateGroup(r.Context(), db, coreCfg, core.Group{Folder: folder}, ""); err != nil {
+			slog.Error("create world: finish setup", "folder", folder, "err", err)
+			http.Error(w, "create world failed", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/onboard", http.StatusSeeOther)
+		return
+	}
 
 	redemption, invited := latestRedemption(obdb, userSub)
 	if !invited && !mayCreateFirstWorld(db, obdb, userSub) {
@@ -695,14 +743,9 @@ func handleCreateWorld(w http.ResponseWriter, r *http.Request, db, obdb *store.S
 		}
 	}
 
-	coreCfg := cfg.core
-	if coreCfg == nil {
-		var err error
-		if coreCfg, err = core.LoadConfig(); err != nil {
-			slog.Error("create world: load config", "err", err)
-			renderPage(w, "Error", template.HTML("<p>Internal error.</p>"))
-			return
-		}
+	coreCfg, ok := worldConfig(w, cfg)
+	if !ok {
+		return
 	}
 
 	var writeErr error
