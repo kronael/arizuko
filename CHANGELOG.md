@@ -61,20 +61,23 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   with a scope other than `**`. To keep a person an operator, run
   `arizuko group -i <instance> grant <sub> '**'`, which adds them to
   `role:operator`; to suspend one, write a deny scoped `**`.
-- A grant or deny whose door scope reaches every folder (`**`, `*`, `*/**`,
-  `**/**`, `?*`) needs the operator test. A folder delegated `mcp:add_acl` on
+- A grant or deny whose door scope starts with a glob (`**`, `*`, `*/**`, `?`,
+  `[a-z]*/**`) needs the operator test. A folder delegated `mcp:add_acl` on
   `**` without `admin` can no longer write rows at `**`, and an admin on `*`
-  or `*/**` can no longer write a deny or grant over every folder. An
-  operator or the host CLI can still write them, and so can an elevated
-  `/root` `add_acl`.
+  or `*/**` can no longer write one deny or grant that spans the instance. It
+  can still write a deny per existing folder (BUGS `L1071`). An operator or
+  the host CLI can write instance rows, and so can an elevated `/root`
+  `add_acl` and a root `acl:write` REST token, which the host mints and
+  which writes `**` denies without the operator test.
 - proxyd now enforces a route set to `auth: operator`; before, it admitted
   every signed-in person.
 - A deny that a tenant writes on `role:operator` inside its own folder does
   not demote the operators and keeps the other folders working, but it
   narrows the operators on that folder and stops door-checked grants at `**`
   and at any scope that may meet the folder. No door removes it, not even an
-  operator's (BUGS `L1071`). Find it on the host with
-  `arizuko group -i <instance> grants role:operator` and remove each deny
+  operator's (BUGS `L1071`). Find denies that reach operators on the host with
+  `arizuko group -i <instance> grants` (all principals; a deny on `*` or on an
+  operator's own sub narrows them too) and remove each deny
   exactly as the listing prints it with
   `arizuko group -i <instance> ungrant role:operator <scope> <action> --effect deny`.
 - webd and onbod decide folder access with `auth.Authorize` on the folder, so
@@ -86,13 +89,14 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   it, run `arizuko group -i <instance> grant <sub> <folder> interact`.
 - onbod decides on the bare subject (`alice`), not the `user:alice` that proxyd
   stamps, so folder admins and operators now pass its route and operator
-  checks. At its first start after the upgrade onbod renames what it wrote
+  checks. At every start onbod renames what it wrote
   under the prefixed form (a world owner's and an invitee's acl rows, the
   profile, invite redemptions) to the bare sub, so existing worlds keep their
-  owners; a marker makes it run once, and rows another writer made under
-  `user:<sub>` (for example a `user:cli` token's rows) stay. Before upgrading,
-  run `arizuko group -i <instance> grants` and check which principals start
-  with `user:`.
+  owners, and a pre-upgrade dump applied later is healed at the next start.
+  Rows another writer made under `user:<sub>` (for example a `user:cli`
+  token's rows) stay. `arizuko group -i <instance> grants` has a GRANTED_BY
+  column: the `user:` rows granted by `onbod` or `invite` are the ones the
+  rename moves.
 
 - runed raises the gVisor pids limit from 512 to 4096. The limit counts the
   sandbox's host threads, about six per bind mount, so a turn with ~130 skill

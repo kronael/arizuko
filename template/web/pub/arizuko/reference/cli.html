@@ -255,7 +255,7 @@ arizuko group -i demo grant google:operator@example.com '**'   # operator role</
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
 
     <h3 id="group-grants"><span class="sig">arizuko group [-i NAME] grants [&lt;sub&gt;]</span></h3>
-    <p>List grants. With no sub, it lists all grants. With a sub, it lists the grants of that subject. Columns: <code>PRINCIPAL | ACTION | SCOPE | EFFECT | PARAMS | GRANTED_AT</code>, then a <code>MEMBER OF</code> block for role memberships.</p>
+    <p>List grants. With no sub, it lists all grants. With a sub, it lists the grants of that subject. Columns: <code>PRINCIPAL | ACTION | SCOPE | EFFECT | PARAMS | GRANTED_BY | GRANTED_AT</code>, then a <code>MEMBER OF</code> block for role memberships.</p>
     <p><strong>State touched:</strong> read-only.</p>
     <pre><code>arizuko group -i demo grants
 arizuko group -i demo grants google:alice@example.com</code></pre>

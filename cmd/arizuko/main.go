@@ -706,7 +706,7 @@ func runGrants(s *store.Store, sub string, w io.Writer) error {
 	// PARAMS is in the table because it is in the KEY. A listing that hides it
 	// shows two narrowings of one tool as one indistinguishable line, and an
 	// operator cannot type the `ungrant` that removes either (L138).
-	_, _ = fmt.Fprintln(tw, "PRINCIPAL\tACTION\tSCOPE\tEFFECT\tPARAMS\tGRANTED_AT")
+	_, _ = fmt.Fprintln(tw, "PRINCIPAL\tACTION\tSCOPE\tEFFECT\tPARAMS\tGRANTED_BY\tGRANTED_AT")
 	for _, r := range rows {
 		ts := r.GrantedAt
 		if ts == "" {
@@ -716,7 +716,11 @@ func runGrants(s *store.Store, sub string, w io.Writer) error {
 		if params == "" {
 			params = "-"
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n", r.Principal, r.Action, r.Scope, r.Effect, params, ts)
+		by := r.GrantedBy
+		if by == "" {
+			by = "-"
+		}
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Principal, r.Action, r.Scope, r.Effect, params, by, ts)
 	}
 	// Also show role memberships transitively reachable from sub.
 	if len(anc) > 0 {

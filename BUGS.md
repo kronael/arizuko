@@ -189,6 +189,11 @@ them.
   membership-only operator.
 - **Recovery:** on the host,
   `arizuko group -i <instance> ungrant role:operator <folder> admin --effect deny`.
+  A holder of `admin *` can still write one such deny per existing top-level
+  folder, because each is an in-folder door; recovery removes each.
+- **Accepted:** a root `acl:write` REST token (`routd/acl_resource.go` checks
+  with `Ask{}`) writes `**` denies without the operator test. The host mints
+  those tokens (`arizuko token`), so the host is trusted with it.
 - **Options:** (a) keep it, recovery is the host CLI; (b) an operator-only
   removal that evaluates the default layer for an operator.
 - **Default if nothing is decided:** (a).

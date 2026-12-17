@@ -211,3 +211,19 @@ type fakeIdentity struct {
 func (f fakeIdentity) Resolve(string) (ipc.Identity, []string, bool, error) {
 	return ipc.Identity{ID: f.id}, nil, f.claimed, nil
 }
+
+// The listing names who granted each row, so an operator can tell the `user:`
+// rows onbod and invites wrote (the ones the bare-sub rename moves) from others.
+func TestGrantsShowGrantedBy(t *testing.T) {
+	s := newMem(t)
+	if err := acl.PutACLRow(s, core.ACLRow{Principal: "user:github:ann", Action: "admin", Scope: "ann/**", Effect: "allow", GrantedBy: "onbod"}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := runGrants(s, "user:github:ann", &out); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, "GRANTED_BY") || !strings.Contains(got, "onbod") {
+		t.Errorf("listing lacks granted_by: %q", got)
+	}
+}
