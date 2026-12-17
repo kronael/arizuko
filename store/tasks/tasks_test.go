@@ -674,3 +674,28 @@ func TestTaskOneShotNoCron(t *testing.T) {
 		t.Fatalf("cron should be empty for one-shot, got %q", got.Cron)
 	}
 }
+
+// A re-seed creates what is absent and leaves what an operator has edited:
+// the pause of a task survives the next seeding.
+func TestSeedDefaultTasks_LeavesAnEditedTaskAlone(t *testing.T) {
+	s, err := store.OpenMem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+
+	if err := SeedDefaultTasks(s, "alice", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetTaskStatus(s, "alice-mem-0", core.TaskPaused); err != nil {
+		t.Fatal(err)
+	}
+	if err := SeedDefaultTasks(s, "alice", "alice"); err != nil {
+		t.Fatal(err)
+	}
+
+	task, ok := GetTask(s, "alice-mem-0")
+	if !ok || task.Status != core.TaskPaused {
+		t.Errorf("alice-mem-0 = %+v after the re-seed, want it still paused", task)
+	}
+}
