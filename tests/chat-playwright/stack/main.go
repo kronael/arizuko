@@ -31,6 +31,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore/dynstore/dyntest"
 	"github.com/kronael/arizuko/routd"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
@@ -205,7 +206,7 @@ func seed() string {
 			Timestamp: base.Add(time.Duration(i) * time.Second),
 		}
 		if i%2 == 0 {
-			m.Sender, m.Name, m.Content = "op", "op", fmt.Sprintf("question %03d", i/2)
+			m.Sender, m.Name, m.Content = "op", "Op", fmt.Sprintf("question %03d", i/2)
 		} else {
 			m.BotMsg, m.Content = true, fmt.Sprintf("answer %03d", i/2)
 		}
@@ -219,7 +220,7 @@ func seed() string {
 			Timestamp: base.Add(time.Hour + time.Duration(i)*time.Second),
 		}
 		if i%2 == 0 {
-			m.Sender, m.Name, m.Content = "op", "op", fmt.Sprintf("earlier question %03d", i/2)
+			m.Sender, m.Name, m.Content = "op", "Op", fmt.Sprintf("earlier question %03d", i/2)
 		} else {
 			m.BotMsg, m.Content = true, fmt.Sprintf("earlier answer %03d", i/2)
 		}
@@ -228,9 +229,10 @@ func seed() string {
 		}
 	}
 	// A conversation of op's that alice must not see.
-	if err := messages.PutMessage(st, core.Message{ID: "op-private", ChatJID: "web:atlas", Topic: "op-only", Sender: "op", Name: "op", Content: "op's own question", Timestamp: now.Add(-time.Hour)}); err != nil {
+	if err := messages.PutMessage(st, core.Message{ID: "op-private", ChatJID: "web:atlas", Topic: "op-only", Sender: "op", Name: "Op", Content: "op's own question", Timestamp: now.Add(-time.Hour)}); err != nil {
 		log.Fatal(err)
 	}
+	seedChatCases(st, now.Add(-50*time.Minute))
 	// The seeded history is read, not waiting for the agent: the dispatch cursor
 	// starts after it.
 	cursor := messages.MessageCursor(core.Message{ID: "seed-cursor", Timestamp: now.Add(-30 * time.Minute)})
@@ -238,4 +240,45 @@ func seed() string {
 		log.Fatalf("stack: cursor: %v", err)
 	}
 	return raw
+}
+
+// seedChatCases adds the conversations the page's edge cases open, each after
+// the one before it, from at on.
+//
+//	notices40: 30 old failure notices, then 60 messages
+//	ties75:    75 messages sharing one instant
+//	retry2:    two requests, then a failure notice for the first
+//	shared:    a conversation bob wrote in
+func seedChatCases(st *store.Store, at time.Time) {
+	put := func(m core.Message) {
+		m.ChatJID = "web:atlas"
+		if err := messages.PutMessage(st, m); err != nil {
+			log.Fatalf("stack: seed %s: %v", m.ID, err)
+		}
+	}
+	notice := func(id, topic, turn string, ts time.Time) {
+		put(core.Message{ID: id, Topic: topic, BotMsg: true, Verb: "status", StatusPhase: "final", TurnID: turn,
+			Content: "The agent could not finish this reply.", Timestamp: ts})
+	}
+	for i := range 30 {
+		notice(fmt.Sprintf("n40-notice-%02d", i), "notices40", fmt.Sprintf("n40-turn-%02d", i), at.Add(time.Duration(i)*time.Millisecond))
+	}
+	for i := range 60 {
+		m := core.Message{ID: fmt.Sprintf("n40-%02d", i), Topic: "notices40", Timestamp: at.Add(time.Second + time.Duration(i)*time.Millisecond)}
+		if i%2 == 0 {
+			m.Sender, m.Name, m.Content = "op", "Op", fmt.Sprintf("old question %02d", i/2)
+		} else {
+			m.BotMsg, m.Content = true, fmt.Sprintf("old answer %02d", i/2)
+		}
+		put(m)
+	}
+	tie := at.Add(2 * time.Second).Truncate(time.Millisecond)
+	for i := range 75 {
+		put(core.Message{ID: fmt.Sprintf("tie-%02d", i), Topic: "ties75", Sender: "op", Name: "Op", Content: fmt.Sprintf("tied %02d", i), Timestamp: tie})
+	}
+	put(core.Message{ID: "retry-1", Topic: "retry2", Sender: "op", Name: "Op", Content: "First request", TurnID: "retry-1", Timestamp: at.Add(3 * time.Second)})
+	put(core.Message{ID: "retry-2", Topic: "retry2", Sender: "op", Name: "Op", Content: "Second request", TurnID: "retry-2", Timestamp: at.Add(3*time.Second + time.Millisecond)})
+	notice("retry-notice", "retry2", "retry-1", at.Add(3*time.Second+2*time.Millisecond))
+	put(core.Message{ID: "shared-1", Topic: "shared", Sender: "bob", Name: "Bob", Content: "Bob asks about the roadmap", Timestamp: at.Add(4 * time.Second)})
+	put(core.Message{ID: "shared-2", Topic: "shared", BotMsg: true, Content: "Here is the roadmap.", Timestamp: at.Add(4*time.Second + time.Millisecond)})
 }

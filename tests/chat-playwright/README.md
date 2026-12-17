@@ -40,7 +40,9 @@ npx playwright test --project=phone chat.spec     # one width, one file
 CHAT_SCHEME=dark npx playwright test              # prefers-color-scheme: dark
 ```
 
-Specs: `chat.spec.ts` (signed in), `guest.spec.ts` (guest link).
+Specs: `chat.spec.ts` (signed in), `guest.spec.ts` (guest link), `hardening.spec.ts`
+(races, drafts, paging, recovery). The stack also seeds `notices40`, `ties75`, `retry2`
+and `shared` for them.
 
 ## Cases that wait for routd step 2
 

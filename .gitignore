@@ -55,3 +55,4 @@ specs/res/mox/
 mcpfw/mcpfw
 gitd/gitd
 googd/googd
+tests/chat-playwright/test-results/
