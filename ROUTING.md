@@ -46,6 +46,8 @@ predicate that begins with `web:` when you insert the rule, so the mistake
 fails at once. A web JID has no session segment: `groupfolder.JidFolder`
 reads the whole text after `web:` as the folder, because a folder name can
 contain `/`. The unit below a folder that a message can address is the topic.
+Topics of one web folder run at once, one turn per topic, and `/stop` stops only
+the topic it is sent in.
 
 ### A scheduled task runs in its owner folder
 

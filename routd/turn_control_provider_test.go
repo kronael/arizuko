@@ -191,7 +191,9 @@ func TestProviderResetHoldsItsFolder(t *testing.T) {
 			if err := l.replay("capped"); err != nil {
 				t.Fatal(err)
 			}
-			processPauseChat(t, l, "web:a")
+			if err := l.replay("next"); err != nil {
+				t.Fatal(err)
+			}
 			control, _, _ = turns.ReadTurnControl(t.Context(), db.Store)
 			if len(p.runs) != 4 || p.runs[2].TurnID != "capped" || p.runs[3].TurnID != "next" || control.Phase != "closed" {
 				t.Fatalf("folder a did not resume: runs=%+v control=%+v", p.runs, control)
@@ -262,7 +264,9 @@ func TestTurnControlProviderExhaustion(t *testing.T) {
 			}
 			now = control.NextProbeAt
 			l.q.SetClock(func() time.Time { return now })
-			processPauseChat(t, l, "web:b")
+			if err := l.replay("next"); err != nil {
+				t.Fatal(err)
+			}
 			control, _, _ = turns.ReadTurnControl(t.Context(), db.Store)
 			if len(p.runs) != 11 || control.Phase != "closed" {
 				t.Fatalf("successor did not recover: %+v", control)
@@ -320,7 +324,7 @@ func TestTurnControlProviderTransportFailure(t *testing.T) {
 	p.runErr = &runedv1.APIError{Status: 502, Code: "gateway_error"}
 	p.stopErr = errors.New("kill unconfirmed")
 	pauseInput(t, db, "web:a", "refused", "u", "saved", time.Now())
-	if err := l.processGroupMessages("web:a"); !errors.Is(err, p.stopErr) {
+	if err := l.processAndReplay("web:a"); !errors.Is(err, p.stopErr) {
 		t.Fatalf("provider transport did not reconcile: %v", err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "refused")

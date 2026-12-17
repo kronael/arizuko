@@ -449,7 +449,7 @@ func TestTurnFailsAsOutageWhenTheCapReconcileGetsNoAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := loop.processGroupMessages("web:demo")
+	err := loop.processAndReplay("web:demo")
 	if err == nil {
 		t.Fatal("a silent gateway must fail the turn, not spawn against a meter nobody read")
 	}
@@ -468,7 +468,7 @@ func TestTurnFailsAsOutageWhenTheCapReconcileGetsNoAnswer(t *testing.T) {
 func TestTurnMintsItsOwnKeyAndRevokesItAfter(t *testing.T) {
 	_, loop, runner, fake := gatewayLoop(t, "demo")
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 
@@ -494,7 +494,7 @@ func TestTurnRefusesToSpawnWhenTheMintFails(t *testing.T) {
 	_, loop, runner, fake := gatewayLoop(t, "demo")
 	fake.mintStatus = http.StatusInternalServerError
 
-	if err := loop.processGroupMessages("web:demo"); err == nil {
+	if err := loop.processAndReplay("web:demo"); err == nil {
 		t.Fatal("a refused mint must fail the turn, not spawn without a key")
 	}
 	if runner.req.TurnID != "" {
@@ -508,7 +508,7 @@ func TestTurnRefusesToSpawnWhenTheMintFails(t *testing.T) {
 func TestTurnRecordsTheKeyThatMeteredIt(t *testing.T) {
 	db, loop, runner, _ := gatewayLoop(t, "demo")
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	got, err := turns.TurnGatewayKey(db.Store, runner.req.TurnID)

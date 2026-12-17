@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -26,7 +27,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 	var oldest core.Message
 	for _, tc := range live {
 		if tc.Folder != folder || tc.State != schema.TurnPendingRetry ||
-			l.q.TopicHeldByOther(workKey, folder, tc.Topic) {
+			l.q.TopicHeldByOther(workKey, folder, tc.Topic) || siblingWebTopic(tc, first) {
 			continue
 		}
 		msgs, err := turns.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
@@ -61,6 +62,12 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 		}
 	}
 	return oldest, nil
+}
+
+// siblingWebTopic: the conversations of one web folder are independent, so a
+// saved turn of another topic in the same web chat does not order this input.
+func siblingWebTopic(tc turns.TurnContext, first core.Message) bool {
+	return strings.HasPrefix(first.ChatJID, "web:") && tc.ChatJID == first.ChatJID && tc.Topic != first.Topic
 }
 
 func modelInputBefore(a, b core.Message) bool {

@@ -218,11 +218,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 	groups = l.isolateElevated(occurrences)
 	if deferredSteer != nil {
 		for _, batch := range groups {
-			last := batch[len(batch)-1]
-			tc := turns.TurnContext{TurnID: last.ID, ChatJID: chatJID, Folder: folder,
-				Topic: turnTopic(last), Trigger: last.Sender, ReturnTo: last.ForwardedFrom,
-				TriggerMsgID: last.ID, InputLast: messages.MessageCursor(last),
-				Addressed: slices.ContainsFunc(batch, func(m core.Message) bool { return addressed[m.ID] })}
+			tc := pendingTurnContext(chatJID, folder, turnTopic(batch[len(batch)-1]), batch, addressed)
 			if err := l.q.SavePending(tc, batch, ambient); err != nil {
 				return err
 			}
@@ -234,6 +230,20 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 			}
 			return nil
 		}
+		return nil
+	}
+	if web {
+		// Each topic batch is its own saved turn under its own work key, so the
+		// conversations of one folder run at once; the (folder, topic)
+		// reservation makes a second batch of one topic wait.
+		for _, batch := range groups {
+			tc := pendingTurnContext(chatJID, folder, turnTopic(batch[len(batch)-1]), batch, addressed)
+			if err := l.q.SavePending(tc, batch, ambient); err != nil {
+				return err
+			}
+			l.q.EnqueueMessageCheck(turn.DeferredWorkPrefix + tc.TurnID)
+		}
+		l.advance(chatJID, last)
 		return nil
 	}
 	unlock()
@@ -291,6 +301,15 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 	l.advance(chatJID, last)
 	l.advanceObserved(folder, marks)
 	return nil
+}
+
+// pendingTurnContext is the saved turn of one batch: the id is the newest row's.
+func pendingTurnContext(chatJID, folder, topic string, batch []core.Message, addressed map[string]bool) turns.TurnContext {
+	last := batch[len(batch)-1]
+	return turns.TurnContext{TurnID: last.ID, ChatJID: chatJID, Folder: folder,
+		Topic: topic, Trigger: last.Sender, ReturnTo: last.ForwardedFrom,
+		TriggerMsgID: last.ID, InputLast: messages.MessageCursor(last),
+		Addressed: slices.ContainsFunc(batch, func(m core.Message) bool { return addressed[m.ID] })}
 }
 
 func (l *Loop) advanceFinished(chatJID, folder string, msgs []core.Message, first core.Message, marks []observedAdvance) {
@@ -966,7 +985,12 @@ func (l *Loop) replay(turnID string) error {
 	}
 	mark, err := l.runBoundTurn(tc.Folder, tc.Topic, tc.ChatJID,
 		tc.TurnID, tc.Addressed, trigger, ambient, &tc)
-	if errors.Is(err, errModelInputOrder) || errors.Is(err, turn.ErrBlocked) {
+	if errors.Is(err, errModelInputOrder) {
+		l.q.MarkRefused(turn.DeferredWorkPrefix + turnID)
+		l.q.PauseProgress(replyChat(tc.ChatJID, *last), tc.Topic)
+		return nil
+	}
+	if errors.Is(err, turn.ErrBlocked) {
 		return nil
 	}
 	if err == nil && mark != "" {

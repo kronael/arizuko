@@ -227,7 +227,7 @@ func TestCheckpointAfterStop(t *testing.T) {
 	loop := NewLoop(db, &recoveryRunner{}, LoopConfig{Channels: dl})
 	loop.StopQueue()
 	tc, _ := turns.TurnContextOf(db.Store, "t1")
-	if _, err := loop.q.Cancel(tc.Folder); err != nil {
+	if _, err := loop.q.Cancel(tc.Folder, tc.Topic); err != nil {
 		t.Fatal(err)
 	}
 	if err := loop.q.ContinueTurn(tc); err != nil {

@@ -6,6 +6,7 @@ package routd
 import (
 	"context"
 	"fmt"
+	"github.com/kronael/arizuko/routd/turn"
 	"slices"
 	"strings"
 	"sync"
@@ -100,10 +101,9 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 				}
 				last = msg
 			}
-			calls := 0
+			var calls atomic.Int32
 			loop := NewLoop(db, runnerFn(func(context.Context, runedv1.RunRequest) (runedv1.RunOutcome, error) {
-				calls++
-				if calls == 1 {
+				if calls.Add(1) == 1 {
 					return runedv1.RunOutcome{Outcome: runedv1.OutcomeOK}, nil
 				}
 				return runedv1.RunOutcome{Busy: true}, nil
@@ -125,9 +125,7 @@ func TestBatchContinuationAfterBusyOrSteer(t *testing.T) {
 			if mode == "steer" {
 				want = 0
 			}
-			if calls != want {
-				t.Fatalf("calls=%d want %d", calls, want)
-			}
+			awaitCond(t, "the saved turns did not run", func() bool { return int(calls.Load()) == want })
 		})
 	}
 }
@@ -406,19 +404,24 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	if err := l.processGroupMessages("web:demo"); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case id := <-runner.runs:
-		t.Fatalf("turn %s ran through an open breaker", id)
-	default:
+	// The web batch is a saved turn under its own work key; the breaker refuses
+	// it and the key stays refused until the probe is due.
+	key := turn.DeferredWorkPrefix + "a"
+	held := func() {
+		t.Helper()
+		awaitCond(t, "the saved turn was not held", func() bool {
+			s := l.q.Group(key)
+			return s.Refused && !s.Active
+		})
+		select {
+		case id := <-runner.runs:
+			t.Fatalf("turn %s ran through an open breaker", id)
+		default:
+		}
 	}
-	isWoken := func() bool {
-		s := l.q.Group("web:demo")
-		return s.Active || !s.Refused
-	}
+	held()
 	l.q.Tick()
-	if isWoken() {
-		t.Fatal("the tick woke the chat before the probe was due")
-	}
+	held()
 	clock.Store(open.NextProbeAt.Add(time.Second).UnixNano())
 	probe := open
 	probe.Phase, probe.ProbeTurnID, probe.ProbeAttemptID = "probe", "active-probe", "probe-attempt"
@@ -430,8 +433,10 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 		t.Fatalf("start a probe: %v %v", ok, err)
 	}
 	l.q.Tick()
-	if isWoken() {
-		t.Fatal("the tick woke the chat while another turn probes")
+	select {
+	case id := <-runner.runs:
+		t.Fatalf("turn %s ran while another turn probes", id)
+	case <-time.After(100 * time.Millisecond):
 	}
 	l.q.Release("web:probe")
 	if err := turns.SetTurnState(db.Store, probe.ProbeTurnID, schema.TurnDone); err != nil {
@@ -447,7 +452,7 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	select {
 	case <-runner.runs:
 	case <-time.After(10 * time.Second):
-		t.Fatal("the refused chat never ran once the probe was due")
+		t.Fatal("the refused turn never ran once the probe was due")
 	}
 }
 
@@ -509,7 +514,7 @@ func TestDispatchReadsNoOtherChat(t *testing.T) {
 	}
 	select {
 	case <-runner.runs:
-	default:
+	case <-time.After(10 * time.Second):
 		t.Fatal("the due probe did not run")
 	}
 	counter.mu.Lock()

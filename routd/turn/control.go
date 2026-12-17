@@ -60,7 +60,9 @@ func (e *Engine) SavePending(tc turns.TurnContext, input, ambient []core.Message
 	return nil
 }
 
-func (e *Engine) Cancel(folder string) ([]string, error) {
+// Cancel stops the turns of one (folder, topic): a folder runs several topics
+// at once and a stop names one conversation.
+func (e *Engine) Cancel(folder, topic string) ([]string, error) {
 	unlock := Lock("\x00checkpoint:" + folder)
 	defer unlock()
 	var canceled []string
@@ -71,20 +73,20 @@ func (e *Engine) Cancel(folder string) ([]string, error) {
 	e.mu.Lock()
 	var activeIDs []string
 	for _, r := range e.reservations {
-		if r.folder == folder {
+		if r.folder == folder && r.topic == topic {
 			activeIDs = append(activeIDs, r.turnID)
 		}
 	}
 	e.mu.Unlock()
 	for _, activeID := range activeIDs {
 		active, ok := turns.TurnContextOf(e.st, activeID)
-		if ok && active.Folder == folder && active.State == schema.TurnDone && !active.RunReturned &&
+		if ok && active.Folder == folder && active.Topic == topic && active.State == schema.TurnDone && !active.RunReturned &&
 			!slices.ContainsFunc(running, func(tc turns.TurnContext) bool { return tc.TurnID == activeID }) {
 			running = append(running, active)
 		}
 	}
 	for _, tc := range running {
-		if tc.Folder != folder {
+		if tc.Folder != folder || tc.Topic != topic {
 			continue
 		}
 		for tc.State != schema.TurnDone || !tc.RunReturned {

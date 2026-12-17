@@ -168,32 +168,33 @@ func lookupCommand(raw string) (head, arg string) {
 	return h, a
 }
 
-// steerCommand runs one slash command. arg is the text after the head.
-type steerCommand func(l *Loop, chatJID, folder, arg, sender string)
+// steerCommand runs one slash command. arg is the text after the head; topic is
+// the conversation the row was sent in.
+type steerCommand func(l *Loop, chatJID, folder, topic, arg, sender string)
 
 // steerCommands is a map, not a switch, so a SECOND reader can ask "is this
 // row a command?" without running it: dispatch must find the command in a
 // batch before it decides which row to steer (BUGS L336).
 var steerCommands = map[string]steerCommand{
-	"/new":    func(l *Loop, chat, folder, arg, _ string) { l.cmdNew(chat, folder, arg) },
-	"/chatid": func(l *Loop, chat, _, _, _ string) { l.ack(chat, chat) },
-	"/ping":   func(l *Loop, chat, folder, _, _ string) { l.cmdPing(chat, folder) },
-	"/stop":   func(l *Loop, chat, folder, _, _ string) { l.cmdStop(chat, folder) },
-	"/status": func(l *Loop, chat, folder, _, sender string) { l.cmdStatus(chat, folder, sender) },
-	"/root":   func(l *Loop, chat, folder, arg, sender string) { l.cmdRoot(chat, folder, arg, sender) },
-	"/invite": func(l *Loop, chat, folder, arg, sender string) { l.cmdInvite(chat, folder, arg, sender) },
-	"/gate":   func(l *Loop, chat, folder, arg, sender string) { l.cmdGate(chat, folder, arg, sender) },
+	"/new":    func(l *Loop, chat, folder, _, arg, _ string) { l.cmdNew(chat, folder, arg) },
+	"/chatid": func(l *Loop, chat, _, _, _, _ string) { l.ack(chat, chat) },
+	"/ping":   func(l *Loop, chat, folder, _, _, _ string) { l.cmdPing(chat, folder) },
+	"/stop":   func(l *Loop, chat, folder, topic, _, _ string) { l.cmdStop(chat, folder, topic) },
+	"/status": func(l *Loop, chat, folder, _, _, sender string) { l.cmdStatus(chat, folder, sender) },
+	"/root":   func(l *Loop, chat, folder, _, arg, sender string) { l.cmdRoot(chat, folder, arg, sender) },
+	"/invite": func(l *Loop, chat, folder, _, arg, sender string) { l.cmdInvite(chat, folder, arg, sender) },
+	"/gate":   func(l *Loop, chat, folder, _, arg, sender string) { l.cmdGate(chat, folder, arg, sender) },
 }
 
 // Verdicts must reach the suspended call without waiting for its agent worker.
 var verdictCommands = map[string]steerCommand{
-	"/approve": func(l *Loop, chat, folder, arg, sender string) {
+	"/approve": func(l *Loop, chat, folder, _, arg, sender string) {
 		l.cmdResolveHold(chat, folder, arg, sender, PendingApproved, false)
 	},
-	"/reject": func(l *Loop, chat, folder, arg, sender string) {
+	"/reject": func(l *Loop, chat, folder, _, arg, sender string) {
 		l.cmdResolveHold(chat, folder, arg, sender, PendingRejected, false)
 	},
-	"/always": func(l *Loop, chat, folder, arg, sender string) {
+	"/always": func(l *Loop, chat, folder, _, arg, sender string) {
 		l.cmdResolveHold(chat, folder, arg, sender, PendingApproved, true)
 	},
 }
@@ -214,7 +215,7 @@ func (l *Loop) handleVerdictCommand(chatJID string, msg core.Message) bool {
 	if handler == nil {
 		return false
 	}
-	handler(l, chatJID, "", arg, msg.Sender)
+	handler(l, chatJID, "", "", arg, msg.Sender)
 	return true
 }
 
@@ -236,7 +237,11 @@ func (l *Loop) handleCommand(chatJID string, msg core.Message, folder string) bo
 		return false
 	}
 	head, arg := lookupCommand(msg.Content)
-	commandHandler(head)(l, chatJID, folder, arg, msg.Sender)
+	topic := msg.Topic
+	if topic == "" {
+		_, topic = l.db.StickyState(chatJID)
+	}
+	commandHandler(head)(l, chatJID, folder, topic, arg, msg.Sender)
 	return true
 }
 
@@ -259,15 +264,16 @@ func (l *Loop) cmdPing(chatJID, folder string) {
 		folder, sess, active, nGroups))
 }
 
-// cmdStop cancels the folder's turns and asks runed to kill every live spawn of
-// the folder.
+// cmdStop cancels the turns of the conversation it was sent in and asks runed
+// to kill the spawn of each; other topics of the folder keep running. topic is
+// the row's own, or the chat's sticky topic when the row has none.
 //
 // The answers name the TURN. A turn is a sandbox, and an operator who reads
 // "container" goes looking for one with `docker ps` (BUGS `L389`).
-func (l *Loop) cmdStop(chatJID, folder string) {
-	canceled, err := l.q.Cancel(folder)
+func (l *Loop) cmdStop(chatJID, folder, topic string) {
+	canceled, err := l.q.Cancel(folder, topic)
 	if err != nil {
-		slog.Error("cancel turns", "folder", folder, "err", err)
+		slog.Error("cancel turns", "folder", folder, "topic", topic, "err", err)
 		l.ack(chatJID, "Failed to stop the turn.")
 		return
 	}
@@ -280,16 +286,19 @@ func (l *Loop) cmdStop(chatJID, folder string) {
 		l.ack(chatJID, "No active turn for this chat.")
 		return
 	}
-	res, err := stopper.StopFolder(context.Background(), folder, "")
-	if err != nil {
-		slog.Warn("cmdStop: runed stop failed", "jid", chatJID, "folder", folder, "err", err)
-		l.ack(chatJID, "No active turn for this chat.")
-		return
+	killed := false
+	for _, id := range canceled {
+		res, err := stopper.StopFolder(context.Background(), folder, id)
+		if err != nil {
+			slog.Warn("cmdStop: runed stop failed", "jid", chatJID, "folder", folder, "turn_id", id, "err", err)
+			continue
+		}
+		killed = killed || res.Killed
 	}
 	if notified {
 		return
 	}
-	if res.Killed {
+	if killed {
 		l.ack(chatJID, turn.RenderStatus(turn.Status{Phase: "stopped"}))
 	} else {
 		l.ack(chatJID, "No active turn for this chat.")

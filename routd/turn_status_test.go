@@ -492,7 +492,7 @@ func TestTurnStatusStopPostsOnce(t *testing.T) {
 			runner := &stopRunner{resp: runedv1.StopRunResponse{Killed: sample.killed}}
 			loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 			loop.StopQueue()
-			loop.cmdStop(progressJID, "demo")
+			loop.cmdStop(progressJID, "demo", "")
 			var messages []sentMsg
 			for _, sent := range dl.sends {
 				if sent.jid == progressJID {

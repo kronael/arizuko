@@ -47,17 +47,18 @@ func TestTurnControlOperatorRetry(t *testing.T) {
 	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	want := []resources.TurnControlRow{
 		{Cause: "rate_limit", NextAttemptAt: core.TS(control.NextProbeAt)},
+		{TurnID: "other", Folder: "b", ChatJID: "web:b", NextAttemptAt: core.TS(now)},
 		{TurnID: "refused", Folder: "a", ChatJID: "web:a", Cause: "Model unavailable", RetryCount: 1,
 			NextAttemptAt: core.TS(now.Add(30 * time.Second))},
 	}
-	if rows := turnControlRows(t, p.srv.Handler()); len(rows) != 2 || rows[0] != want[0] || rows[1] != want[1] {
+	if rows := turnControlRows(t, p.srv.Handler()); len(rows) != 3 || rows[0] != want[0] || rows[1] != want[1] || rows[2] != want[2] {
 		t.Fatalf("list = %+v, want %+v", rows, want)
 	}
 	retry := map[string]string{"turn_id": "refused"}
 	if w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", retry); w.Code != 200 {
 		t.Fatalf("retry=%d %s", w.Code, w.Body.String())
 	}
-	if w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", map[string]string{"turn_id": "other"}); w.Code != http.StatusConflict {
+	if w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", map[string]string{"turn_id": "missing"}); w.Code != http.StatusConflict {
 		t.Fatalf("retry of a turn that is not deferred=%d %s", w.Code, w.Body.String())
 	}
 	if err := l.replay("refused"); err != nil {
@@ -67,7 +68,9 @@ func TestTurnControlOperatorRetry(t *testing.T) {
 	if len(p.runs) != 2 || p.runs[1].TurnID != "refused" || control.Phase != "closed" {
 		t.Fatalf("retry did not run the deferred turn: runs=%d control=%+v", len(p.runs), control)
 	}
-	processPauseChat(t, l, "web:b")
+	if err := l.replay("other"); err != nil {
+		t.Fatal(err)
+	}
 	if len(p.runs) != 3 || p.runs[2].TurnID != "other" {
 		t.Fatalf("the other folder did not resume: %+v", p.runs)
 	}
@@ -88,7 +91,8 @@ func TestTurnControlRetryProbesAfterAPermanentRefusal(t *testing.T) {
 	pauseInput(t, db, "web:b", "next", "v", "second", now.Add(time.Second))
 	processPauseChat(t, l, "web:b")
 	want := resources.TurnControlRow{Cause: "authentication", NextAttemptAt: core.TS(now.Add(time.Hour))}
-	if rows := turnControlRows(t, p.srv.Handler()); len(p.runs) != 1 || len(rows) != 1 || rows[0] != want {
+	waiting := resources.TurnControlRow{TurnID: "next", Folder: "b", ChatJID: "web:b", NextAttemptAt: core.TS(now)}
+	if rows := turnControlRows(t, p.srv.Handler()); len(p.runs) != 1 || len(rows) != 2 || rows[0] != want || rows[1] != waiting {
 		t.Fatalf("permanent hold: runs=%d rows=%+v", len(p.runs), rows)
 	}
 	if w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", nil); w.Code != 200 {
@@ -97,7 +101,9 @@ func TestTurnControlRetryProbesAfterAPermanentRefusal(t *testing.T) {
 	if w := doJSON(t, p.srv.Handler(), "POST", "/v1/turn_control/retry", "", nil); w.Code != http.StatusConflict {
 		t.Fatalf("retry of a due breaker=%d %s", w.Code, w.Body.String())
 	}
-	processPauseChat(t, l, "web:b")
+	if err := l.replay("next"); err != nil {
+		t.Fatal(err)
+	}
 	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	if len(p.runs) != 2 || p.runs[1].TurnID != "next" || control.Phase != "closed" {
 		t.Fatalf("retry did not probe: runs=%d control=%+v", len(p.runs), control)

@@ -250,10 +250,10 @@ func TestTurnControlExecutionTransport(t *testing.T) {
 	if err := db.PutMessage(core.Message{ID: "uncertain", ChatJID: "web:demo", Sender: "user", Timestamp: now, Content: "question"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := loop.processGroupMessages("web:demo"); err == nil || runner.killed != "uncertain" {
+	if err := loop.processAndReplay("web:demo"); err == nil || runner.killed != "uncertain" {
 		t.Fatalf("uncertain transport: killed=%q err=%v", runner.killed, err)
 	}
-	if err := loop.processGroupMessages("web:demo"); err != nil || launches != 1 {
+	if err := loop.processAndReplay("web:demo"); err != nil || launches != 1 {
 		t.Fatalf("uncertain execution replayed: launches=%d err=%v", launches, err)
 	}
 	runner.stopErr = nil

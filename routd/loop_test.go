@@ -367,7 +367,7 @@ func TestSuffixedRouteTokenDispatchesToMintedFolder(t *testing.T) {
 			_ = db.PutMessage(core.Message{ID: "m1", ChatJID: jid, Sender: "src",
 				Content: `{"event":"issue.created"}`, Timestamp: time.Now().UTC(), Verb: "message"})
 
-			if err := loop.processGroupMessages(jid); err != nil {
+			if err := loop.processAndReplay(jid); err != nil {
 				t.Fatalf("process: %v", err)
 			}
 			if runner.gotTurn != "m1" {

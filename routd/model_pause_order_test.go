@@ -36,8 +36,9 @@ func TestModelPauseDueProbeDoesNotPostForWaitingInput(t *testing.T) {
 			notices++
 		}
 	}
-	if len(p.runs) != 1 || notices != 0 || db.GetAgentCursor("web:b") != "" {
-		t.Fatalf("due pause: runs=%d notices=%d cursor=%q", len(p.runs), notices, db.GetAgentCursor("web:b"))
+	waiting, ok := turns.TurnContextOf(db.Store, "later")
+	if len(p.runs) != 1 || notices != 0 || !ok || waiting.State != schema.TurnPendingRetry {
+		t.Fatalf("due pause: runs=%d notices=%d later=%+v", len(p.runs), notices, waiting)
 	}
 }
 
@@ -77,7 +78,9 @@ func TestModelPauseOrderedCommandRunsOnceAfterAllBatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	pauseInput(t, db, "web:a", "command", "u", "/new", now.Add(3*time.Second))
-	processPauseChat(t, l, "web:a")
+	if err := l.processGroupMessages("web:a"); err != nil {
+		t.Fatal(err)
+	}
 	if cursor := db.GetAgentCursor("web:a"); !strings.HasSuffix(cursor, "command") || len(p.runs) != 0 {
 		t.Fatalf("command waited for a launch: cursor=%q runs=%d", cursor, len(p.runs))
 	}
@@ -121,7 +124,9 @@ func TestModelPauseOrderedRootKeepsElevation(t *testing.T) {
 		t.Fatal("ordering refusal consumed root elevation")
 	}
 	processPauseChat(t, l, "web:b")
-	processPauseChat(t, l, "web:a")
+	if err := l.replay(rows[0].ID); err != nil {
+		t.Fatal(err)
+	}
 	if len(p.runs) != 2 || !p.runs[1].Elevated {
 		t.Fatalf("root input ran without its elevation: %+v", p.runs)
 	}
@@ -200,12 +205,13 @@ func TestInputOrderDrainKeepsOlderInputFirst(t *testing.T) {
 	if !l.q.Reserve(replayKey, "a", "", false, "a0") {
 		t.Fatal("a0 replay did not reserve the topic")
 	}
-	processPauseChat(t, l, "web:z")
-	processPauseChat(t, l, "web:a")
+	_ = l.processGroupMessages("web:z")
+	_ = l.processGroupMessages("web:a")
 	l.q.Release(replayKey)
 	for l.q.Busy() {
 		runtime.Gosched()
 	}
+	l.q.Tick()
 	l.sweepChats(t.Context())
 	for l.q.Busy() {
 		runtime.Gosched()

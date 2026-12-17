@@ -30,7 +30,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.busy = true
-	if err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processAndReplay(jid); err != nil {
 		t.Fatalf("busy: %v", err)
 	}
 	saved, ok := turns.TurnContextOf(db.Store, input.ID)
@@ -43,7 +43,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.busy, runner.gotTurn = false, ""
-	if err := srv.loop.processGroupMessages(jid); err != nil {
+	if err := srv.loop.processAndReplay(jid); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.loop.replay(input.ID); err != nil || runner.gotTurn != "" {
@@ -64,7 +64,7 @@ func TestBusyDefersAndReplaysSavedTurn(t *testing.T) {
 		!strings.Contains(runner.gotBatch, "first question") || strings.Contains(runner.gotBatch, `<message id="later"`) {
 		t.Fatalf("saved replay: turn=%+v dispatched=%q batch=%s", completed, runner.gotTurn, runner.gotBatch)
 	}
-	if err := srv.loop.processGroupMessages(jid); err != nil || runner.gotTurn != "later" {
+	if err := srv.loop.replay("later"); err != nil || runner.gotTurn != "later" {
 		t.Fatalf("next turn: dispatched=%q err=%v", runner.gotTurn, err)
 	}
 }
@@ -85,7 +85,7 @@ func TestBusySharesExecutionRetryBudget(t *testing.T) {
 	if err := db.PutMessage(core.Message{ID: "retry", ChatJID: "web:demo", Sender: "user", Content: "question", Timestamp: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	for count := 1; count < 10; count++ {

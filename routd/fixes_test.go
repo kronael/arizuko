@@ -391,7 +391,7 @@ func TestDispatchShipsUserSecrets(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "m", ChatJID: "web:demo", Sender: "github:alice",
 		Content: "hi", Timestamp: time.Now().UTC(), Verb: "message"})
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if got["ANTHROPIC_API_KEY"] != "alice-key" {

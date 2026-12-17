@@ -52,7 +52,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			if saved {
 				err = loop.replay(tc.TurnID)
 			} else {
-				err = loop.processGroupMessages(tc.ChatJID)
+				err = loop.processAndReplay(tc.ChatJID)
 			}
 			if !errors.Is(err, turn.ErrDependencyDown) {
 				t.Errorf("setup error = %v", err)
@@ -71,12 +71,8 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 			if current.Folder != tc.Folder || current.ChatJID != tc.ChatJID || current.InputLast != tc.InputLast {
 				t.Errorf("binding changed: %+v", current)
 			}
-			wantCursor := ""
-			if saved {
-				wantCursor = tc.InputLast
-			}
-			if got := db.GetAgentCursor(tc.ChatJID); got != wantCursor {
-				t.Errorf("cursor = %q, want %q", got, wantCursor)
+			if got := db.GetAgentCursor(tc.ChatJID); got != tc.InputLast {
+				t.Errorf("cursor = %q, want %q", got, tc.InputLast)
 			}
 			reservations := loop.q.ActiveCount()
 			if reservations != 0 {

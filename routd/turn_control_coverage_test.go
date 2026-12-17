@@ -144,9 +144,9 @@ func TestTurnControlForwardedNoticeAndOldestTies(t *testing.T) {
 			t.Fatalf("notice/typing destination %s: notices=%d stopped=%v", jid, n, stopped)
 		}
 	}
-	pending, err := messages.NewMessagesForChat(context.Background(), db.Store, "web:b", db.GetAgentCursor("web:b"), 10)
-	if err != nil || len(pending) != 1 || pending[0].ID != "later" || db.GetAgentCursor("web:b") != "" || len(provider.runs) != 1 {
-		t.Fatalf("blocked input: pending=%+v runs=%d cursor=%q err=%v", pending, len(provider.runs), db.GetAgentCursor("web:b"), err)
+	later, ok := turns.TurnContextOf(db.Store, "later")
+	if !ok || later.State != schema.TurnPendingRetry || len(provider.runs) != 1 {
+		t.Fatalf("blocked input: later=%+v runs=%d", later, len(provider.runs))
 	}
 	a := core.Message{ID: "same", ChatJID: "web:a", Timestamp: now}
 	b := core.Message{ID: "same", ChatJID: "web:b", Timestamp: now}

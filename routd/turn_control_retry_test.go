@@ -49,7 +49,7 @@ func TestTurnControlRetriesManagerCrash(t *testing.T) {
 		Content: "question", Timestamp: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatal(err)
 	}
 	tc, _ := turns.TurnContextOf(db.Store, "crash")
@@ -85,7 +85,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				Timestamp: now, Content: "question"}); err != nil {
 				t.Fatal(err)
 			}
-			if err := loop.processGroupMessages("web:demo"); err != nil {
+			if err := loop.processAndReplay("web:demo"); err != nil {
 				t.Fatal(err)
 			}
 			delays := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 32 * time.Minute, time.Hour, time.Hour}
@@ -99,15 +99,16 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 						Timestamp: now.Add(time.Second), Content: "fresh input"}); err != nil {
 						t.Fatal(err)
 					}
-					if err := loop.processGroupMessages("web:demo"); err != nil {
+					if err := loop.processAndReplay("web:demo"); err != nil {
 						t.Fatal(err)
 					}
 					bound, _ := turns.TurnContextOf(db.Store, "retry")
 					if bound.RetryCount != tc.RetryCount || !bound.NextAttemptAt.Equal(tc.NextAttemptAt) {
 						t.Fatalf("fresh input reset retry: %+v", bound)
 					}
-					if launches != 1 || db.GetAgentCursor(tc.ChatJID) != tc.InputLast {
-						t.Fatalf("global admission consumed fresh input: launches=%d cursor=%q", launches, db.GetAgentCursor(tc.ChatJID))
+					waiting, ok := turns.TurnContextOf(db.Store, "fresh")
+					if launches != 1 || !ok || waiting.State != schema.TurnPendingRetry || waiting.RetryCount != 0 {
+						t.Fatalf("global admission ran fresh input: launches=%d fresh=%+v", launches, waiting)
 					}
 				}
 				if err := loop.replay("retry"); err != nil || launches != i+1 {
@@ -158,7 +159,7 @@ func TestTurnControlExecutionRetry(t *testing.T) {
 				Timestamp: now, Content: "question"}); err != nil {
 				t.Fatal(err)
 			}
-			if err := loop.processGroupMessages("web:demo"); err != nil {
+			if err := loop.processAndReplay("web:demo"); err != nil {
 				t.Fatal(err)
 			}
 			tc, _ := turns.TurnContextOf(db.Store, "excluded")
@@ -204,7 +205,7 @@ func TestTurnControlExecutionFailureFacts(t *testing.T) {
 			if err := db.PutMessage(core.Message{ID: "facts", ChatJID: "web:demo", Sender: "user", Timestamp: now, Content: "question"}); err != nil {
 				t.Fatal(err)
 			}
-			_ = loop.processGroupMessages("web:demo")
+			_ = loop.processAndReplay("web:demo")
 			turn, ok := turns.TurnContextOf(db.Store, "facts")
 			if !ok {
 				t.Fatal("turn missing")

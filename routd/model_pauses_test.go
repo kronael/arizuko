@@ -127,7 +127,7 @@ func pauseInput(t *testing.T, db *DB, jid, id, sender, content string, at time.T
 
 func processPauseChat(t *testing.T, l *Loop, jid string) {
 	t.Helper()
-	if err := l.processGroupMessages(jid); err != nil {
+	if err := l.processAndReplay(jid); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -248,7 +248,8 @@ type deleteGroupAtAdmission struct {
 
 func (s *deleteGroupAtAdmission) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
 	for _, w := range writes {
-		if !s.fired && w.Entity == schema.TurnContexts && w.Op == objstore.Put {
+		if !s.fired && w.Entity == schema.TurnContexts &&
+			w.Attrs[schema.AttrTurnState] == schema.TurnRunning {
 			s.fired = true
 			_, err := s.Store.GuardedBatch(ctx, nil, []objstore.Write{{Op: objstore.Delete, Entity: schema.Groups, Key: objstore.Key{Partition: schema.OwnerRoutd, Sort: "a"}}})
 			if err != nil {
@@ -265,11 +266,12 @@ func TestMissingGroupAtAdmissionLeavesInputUnanswered(t *testing.T) {
 	pauseInput(t, db, "web:a", "input", "u", "question", time.Now())
 	gate := &deleteGroupAtAdmission{Store: db.raw()}
 	db.setRaw(gate)
-	err := loop.processGroupMessages("web:a")
-	if !gate.fired || !errors.Is(err, turns.ErrGroupMissing) {
+	err := loop.processAndReplay("web:a")
+	if !gate.fired || (err != nil && !errors.Is(err, turns.ErrGroupMissing)) {
 		t.Fatalf("admission: fired=%v err=%v", gate.fired, err)
 	}
-	if db.GetAgentCursor("web:a") != "" || len(provider.runs) != 0 || len(deliver.sentMsgs()) != 0 {
-		t.Fatalf("input consumed or answered: cursor=%q runs=%d notices=%v", db.GetAgentCursor("web:a"), len(provider.runs), deliver.sentMsgs())
+	saved, ok := turns.TurnContextOf(db.Store, "input")
+	if !ok || saved.State != schema.TurnPendingRetry || len(provider.runs) != 0 || len(deliver.sentMsgs()) != 0 {
+		t.Fatalf("input dropped or answered: turn=%+v runs=%d notices=%v", saved, len(provider.runs), deliver.sentMsgs())
 	}
 }

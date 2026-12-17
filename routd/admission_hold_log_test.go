@@ -20,8 +20,11 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 	pauseInput(t, db, "web:a", "refused", "u", "first", now)
 	processPauseChat(t, l, "web:a")
 	pauseInput(t, db, "web:b", "held", "v", "second", now)
-	for range 3 {
-		processPauseChat(t, l, "web:b")
+	processPauseChat(t, l, "web:b")
+	for range 2 {
+		if err := l.replay("held"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	control, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	line := "admission holds the turn"
@@ -41,7 +44,9 @@ func TestAdmissionHoldLogsOncePerEpisodeAndChat(t *testing.T) {
 	if err := l.q.Refuse(later, "outage", time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	processPauseChat(t, l, "web:b")
+	if err := l.replay("held"); err != nil {
+		t.Fatal(err)
+	}
 	if n := strings.Count(logs.String(), line); n != 2 {
 		t.Fatalf("hold lines after a new episode = %d, want 2", n)
 	}

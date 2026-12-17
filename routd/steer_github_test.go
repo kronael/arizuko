@@ -86,7 +86,7 @@ func TestSteer_ABracketTagOutsideGitHubIsTypedText(t *testing.T) {
 				Content: tc.content, Timestamp: time.Now().UTC()}); err != nil {
 				t.Fatal(err)
 			}
-			if err := loop.processGroupMessages("web:eng"); err != nil {
+			if err := loop.processAndReplay("web:eng"); err != nil {
 				t.Fatalf("process: %v", err)
 			}
 			if _, topic := db.StickyState("web:eng"); topic != "" {

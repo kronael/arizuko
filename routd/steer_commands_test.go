@@ -147,6 +147,10 @@ func TestCmdStopKillsViaRuned(t *testing.T) {
 	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	if _, err := turns.OpenTurnContext(db.Store, "live", "demo", "", "tg:1", "u", "", nil); err != nil {
+		t.Fatal(err)
+	}
 	dl := &recChannel{}
 	loop.channels = dl
 
@@ -335,7 +339,7 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "m1", ChatJID: "web:demo", Sender: "u",
 		Content: "/root mint the token", Timestamp: time.Now().UTC()})
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process /root: %v", err)
 	}
 	if len(rr.runs) != 0 {
@@ -352,7 +356,7 @@ func TestWorkerSteersRootCommand(t *testing.T) {
 		t.Fatal("re-injected message not registered for elevation")
 	}
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process injected: %v", err)
 	}
 	if len(rr.runs) != 1 || !rr.runs[0].elevated {
@@ -679,7 +683,7 @@ func TestSpentCapStillSpawns(t *testing.T) {
 	}
 	fake.setTeam("demo", 150, 50)
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -698,7 +702,7 @@ func TestSpawnsUnderCap(t *testing.T) {
 	}
 	fake.setTeam("demo", 150, 1000)
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -712,7 +716,7 @@ func TestSpawnsZeroCapUncapped(t *testing.T) {
 	_, loop, runner, fake := gatewayLoop(t, "demo") // cap defaults to 0
 	fake.setTeam("demo", 9999, 0)
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -730,7 +734,7 @@ func TestSpawnsWithCapsDisabled(t *testing.T) {
 	}
 	fake.setTeam("demo", 9999, 10)
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if runner.req.TurnID == "" {
@@ -755,6 +759,9 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 			loop.StopQueue()
 			loop.channels = &recChannel{}
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := turns.OpenTurnContext(db.Store, "live", "demo", "", "tg:1", "u", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "chat_jid=tg:1", Target: "demo"}})

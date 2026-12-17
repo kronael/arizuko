@@ -69,7 +69,7 @@ func TestTurnContextRunIDPersisted(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "a", ChatJID: "web:demo", Sender: "u",
 		Content: "q", Timestamp: time.Now().UTC()})
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if tc, ok := turns.TurnContextOf(db.Store, "a"); !ok || tc.RunID != "r" || !tc.RunReturned {
@@ -89,7 +89,7 @@ func TestWebPerTopicDispatch(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:demo", Sender: "u", Content: "q3", Topic: "alpha", Timestamp: now.Add(time.Second)})
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: "web:demo", Sender: "u", Content: "q2", Topic: "beta", Timestamp: now.Add(2 * time.Second)})
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 2 {
@@ -439,7 +439,7 @@ func TestGroupByTopicConsecutiveRuns(t *testing.T) {
 	_ = db.PutMessage(core.Message{ID: "b", ChatJID: "web:demo", Sender: "u", Content: "q2", Topic: "beta", Timestamp: now.Add(time.Second)})
 	_ = db.PutMessage(core.Message{ID: "c", ChatJID: "web:demo", Sender: "u", Content: "q3", Topic: "alpha", Timestamp: now.Add(2 * time.Second)})
 
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process: %v", err)
 	}
 	if len(rr.runs) != 3 {
@@ -467,7 +467,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 		Content: "/new look into X", Timestamp: time.Now().UTC()})
 
 	// the worker pass consumes /new: clears session, reinjects followup, advances past /new
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process /new: %v", err)
 	}
 	if db.SessionID("demo", "") != "" {
@@ -486,7 +486,7 @@ func TestSlashNewReinjectsFollowup(t *testing.T) {
 		t.Fatalf("ack=%+v want a 'Processing your message' notice", dl.sends)
 	}
 	// draining the queue runs the followup on the cleared session (no turn for /new itself).
-	if err := loop.processGroupMessages("web:demo"); err != nil {
+	if err := loop.processAndReplay("web:demo"); err != nil {
 		t.Fatalf("process followup: %v", err)
 	}
 	if len(rr.runs) != 1 || !contains(rr.runs[0].batch, "look into X") {

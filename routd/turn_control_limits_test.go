@@ -29,7 +29,7 @@ func TestTurnControlOccurrenceIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := l.processGroupMessages("web:cron"); err != nil {
+	if err := l.processAndReplay("web:cron"); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(ids, []string{"0", "1"}) {
