@@ -33,24 +33,16 @@ func (s *server) handleSend(w http.ResponseWriter, r *http.Request) {
 	// messages lives in routd.db (stRoutd) — split ownership
 	topic := messages.TopicByMessageID(s.stRoutd, req.ReplyTo, req.ChatJID)
 
-	id := core.MsgID("bot")
-	ts := time.Now()
-	kind, turnID := "message", req.TurnID
-	if m, ok := messages.MessageByID(s.stRoutd, req.ChatJID, req.IdempotencyKey); ok && m.BotMsg && m.Verb == verbStatus {
-		id, topic, ts, kind, turnID = m.ID, m.Topic, m.Timestamp, frameKind(m), m.TurnID
+	m := core.Message{ID: core.MsgID("bot"), BotMsg: true, Timestamp: time.Now(), TurnID: req.TurnID}
+	if row, ok := messages.MessageByID(s.stRoutd, req.ChatJID, req.IdempotencyKey); ok && row.BotMsg && row.Verb == verbStatus {
+		m, topic = row, row.Topic
 	}
+	m.Content = req.Content
 
-	payload, _ := json.Marshal(map[string]any{
-		"id":         id,
-		"role":       "assistant",
-		"content":    req.Content,
-		"created_at": ts.Format(time.RFC3339),
-		"turn_id":    turnID,
-		"kind":       kind,
-	})
+	payload, _ := json.Marshal(frameOf(m))
 	s.hub.publish(req.ChatJID, topic, "message", string(payload))
 
-	chanlib.WriteJSON(w, map[string]any{"ok": true, "id": id})
+	chanlib.WriteJSON(w, map[string]any{"ok": true, "id": m.ID})
 }
 
 // handleRoundDone publishes routd's turn-closed notice. The wire carries the
@@ -110,14 +102,8 @@ func (s *server) handleEdit(w http.ResponseWriter, r *http.Request) {
 		chanlib.WriteErr(w, 403, "only assistant messages can be edited")
 		return
 	}
-	payload, _ := json.Marshal(map[string]any{
-		"id":         req.TargetID,
-		"role":       "assistant",
-		"content":    req.Content,
-		"created_at": m.Timestamp.Format(time.RFC3339),
-		"turn_id":    m.TurnID,
-		"kind":       frameKind(m),
-	})
+	m.Content = req.Content
+	payload, _ := json.Marshal(frameOf(m))
 	s.hub.publish(req.ChatJID, m.Topic, "message", string(payload))
 	chanlib.WriteJSON(w, map[string]any{"ok": true})
 }

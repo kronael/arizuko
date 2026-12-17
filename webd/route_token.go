@@ -122,15 +122,7 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "topic too long", http.StatusBadRequest)
 		return
 	}
-	type msgOut struct {
-		ID      string `json:"id"`
-		Role    string `json:"role"`
-		Content string `json:"content"`
-		TS      string `json:"ts"`
-		Kind    string `json:"kind"`
-		TurnID  string `json:"turn_id"`
-	}
-	out := []msgOut{}
+	out := []frame{}
 	if topic != "" {
 		// messages lives in routd.db (stRoutd) — split ownership
 		msgs, err := messages.MessagesByThread(s.stRoutd, row.JID, topic, time.Now(), 100)
@@ -143,12 +135,7 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 			http.Error(w, "store failed", http.StatusInternalServerError)
 			return
 		}
-		msgs = mergeProgress(msgs, active)
-		out = make([]msgOut, 0, len(msgs))
-		for _, m := range msgs {
-			fr := messageFrames([]core.Message{m})[0]
-			out = append(out, msgOut{fr.ID, messageRole(m), m.Content, m.Timestamp.Format(time.RFC3339), fr.Kind, fr.TurnID})
-		}
+		out = messageFrames(mergeProgress(msgs, active))
 	}
 	chanlib.WriteJSON(w, out)
 }
@@ -216,7 +203,7 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	jid := row.JID
-	m, userPayload, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, r.PathValue("token"), row.Context)
+	m, userFrame, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, r.PathValue("token"), row.Context)
 	if err != nil {
 		http.Error(w, "router unavailable", http.StatusBadGateway)
 		return
@@ -231,7 +218,7 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintf(w, `<div class="msg user" id="msg-%s">%s</div>`, m.ID, escaped)
 	default:
 		resp := map[string]any{
-			"user":    userPayload,
+			"user":    userFrame,
 			"turn_id": m.ID,
 			"status":  "pending",
 		}
@@ -352,7 +339,7 @@ func parseChatBody(r *http.Request) (content, topic string, err error) {
 // rc.SendMessage delivers to routd which persists + dispatches. linkContext is the
 // token row's context snapshotted here at ingest (webd/README.md context);
 // "" for tokenless callers (panel, /me, /mcp) or a context-less token.
-func (s *server) injectRouteMessage(jid, folder, content, topic, sender, senderName, token, linkContext string) (core.Message, map[string]any, error) {
+func (s *server) injectRouteMessage(jid, folder, content, topic, sender, senderName, token, linkContext string) (core.Message, frame, error) {
 	m := core.Message{
 		ID:        core.MsgID("msg"),
 		ChatJID:   jid,
@@ -383,21 +370,13 @@ func (s *server) injectRouteMessage(jid, folder, content, topic, sender, senderN
 		LinkContext: linkContext,
 	}); err != nil {
 		slog.Warn("route-token router", "folder", folder, "err", err)
-		return core.Message{}, nil, errRouteTokenRouter
+		return core.Message{}, frame{}, errRouteTokenRouter
 	}
 
-	payload := map[string]any{
-		"id":         m.ID,
-		"role":       "user",
-		"content":    m.Content,
-		"sender":     senderName,
-		"topic":      topic,
-		"folder":     folder,
-		"created_at": m.Timestamp.Format(time.RFC3339),
-	}
-	payloadJSON, _ := json.Marshal(payload)
+	f := frameOf(m)
+	payloadJSON, _ := json.Marshal(f)
 	s.hub.publish(jid, topic, "message", string(payloadJSON))
-	return m, payload, nil
+	return m, f, nil
 }
 
 // GET /chat/stream?token=<t>&topic=<t>
@@ -433,51 +412,7 @@ func (s *server) handleRouteTokenStream(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
-	if !s.hub.canSubscribe() {
-		http.Error(w, "too many subscriptions", http.StatusServiceUnavailable)
-		return
-	}
-
-	ch, unsub := s.hub.subscribe(row.JID, topic)
-	defer unsub()
-	sseHeaders(w)
-	flusher, _ := w.(http.Flusher)
-	// messages lives in routd.db (stRoutd) — split ownership
-	if lastID := r.Header.Get("Last-Event-Id"); lastID != "" {
-		if t, ok := messages.MessageTimestampByID(s.stRoutd, lastID, row.JID); ok {
-			msgs, _ := messages.MessagesSinceTopic(s.stRoutd, row.JID, topic, t, 50)
-			for _, m := range msgs {
-				data, _ := json.Marshal(map[string]any{
-					"id": m.ID, "role": messageRole(m), "content": m.Content,
-					"created_at": m.Timestamp.Format(time.RFC3339),
-				})
-				_, _ = fmt.Fprintf(w, "event: message\ndata: %s\n\n", data)
-				if flusher != nil {
-					flusher.Flush()
-				}
-			}
-		}
-	}
-
-	active, err := messages.ActiveProgress(s.stRoutd, row.JID, topic, "")
-	if err != nil {
-		return
-	}
-	queued, frames := bufferedProgress(ch, messageFrames(active))
-	frames, err = s.currentProgress(row.JID, topic, "", frames)
-	if err != nil {
-		slog.Error("topic SSE: recheck progress", "err", err)
-		return
-	}
-	if writeSSE(w, flusher, progressEvent(frames)) != nil {
-		return
-	}
-	for _, msg := range queued {
-		if s.activeProgressEvent(row.JID, topic, msg) && writeSSE(w, flusher, msg) != nil {
-			return
-		}
-	}
-	serveSSE(w, r, ch, func(msg string) bool { return s.activeProgressEvent(row.JID, topic, msg) })
+	s.serveTopicStream(w, r, row.JID, topic)
 }
 
 func waitForAssistant(ctx context.Context, ch <-chan string) (map[string]any, bool) {

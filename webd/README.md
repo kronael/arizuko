@@ -34,6 +34,13 @@ routes MCP tools show.
   the row's verb is `status`, else `message` (`frameKind`, `turn.go`); the
   text never decides. An unknown target is 404, a row of another chat 404,
   a user message 403.
+- One frame shape, built by `frameOf` (`turn.go`) for SSE frames, history rows
+  and `progress` frames: `{id, role, sender, content, html, kind, phase, turn_id,
+  created_at}`. `html` is the content rendered by `renderMarkdown`
+  (`markdown.go`, goldmark with GFM; raw HTML and `javascript:` links dropped),
+  on assistant message rows only. `phase` is the stored phase of a status row
+  (`progress`, `waiting`, `running`, `final`, `cleared`). `created_at` is
+  RFC 3339 with nanoseconds.
 - Delete a frame by removing it. `POST /delete` publishes a `delete` frame
   `{id, turn_id}` on the hub key and topic of the original frame; the SDK
   hands it to `onDelete`. Routd ends a turn's progress line this way. A turn
@@ -110,6 +117,13 @@ Shipped today (see `server.go`):
 - `GET /openapi.json` — engine-generated OpenAPI doc (public, pre-auth).
 - `GET /static/*`, `GET /assets/*` — embedded static assets (permissive CORS on `/assets/*`).
 - `GET /health`.
+
+The signed-in API (`/api/groups/{folder}/topics`, `messages`) lists only the
+conversations the caller wrote in, answers history as `{data: [frame],
+has_more}` with active progress merged into the newest page, pages older
+history with `before=<created_at>`, and answers errors as JSON `{error,
+message}`. A send answers `202 {id, topic}`. `GET /me/chats/{folder}/{topic}/sse`
+and `GET /chat/stream` run one function, `serveTopicStream`.
 
 Turn and topic streams replay active progress independently of message cursors.
 Turn streams emit `status` for the SDK's `onStatus` callback without advancing

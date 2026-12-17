@@ -27,7 +27,7 @@ func (s *server) handleXGroups(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleXTopics(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
-	topics, err := messages.Topics(s.stRoutd, folder)
+	topics, err := messages.Topics(s.stRoutd, folder, "")
 	if err != nil {
 		slog.Error("partials: topic list read failed", "folder", folder, "err", err)
 		http.Error(w, "read failed", http.StatusInternalServerError)

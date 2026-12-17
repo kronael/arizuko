@@ -2,15 +2,19 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/messages"
+	"github.com/kronael/arizuko/store/turns"
 )
 
 // POST /v1/round_done resolves turn_id→topic and publishes round_done to the
@@ -171,8 +175,7 @@ func TestAPIMessages(t *testing.T) {
 	}
 }
 
-// Invalid before= parameter falls through to default (now), returning the
-// regular list — the code path swallows the parse error.
+// An invalid before= parameter is a 400 JSON error.
 func TestAPIMessages_InvalidBefore(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "main", "Main")
@@ -187,8 +190,8 @@ func TestAPIMessages_InvalidBefore(t *testing.T) {
 	w := httptest.NewRecorder()
 	s.handleAPIMessages(w, req)
 
-	if w.Code != 200 {
-		t.Fatalf("status = %d", w.Code)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), `"error":"bad_before"`) {
+		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
 	}
 }
 
@@ -351,4 +354,142 @@ func TestFolderAccessIsAuthorizeOnTheFolder(t *testing.T) {
 	if s.mayFolder(req, "a/secret") || !s.mayFolder(req, "a/open") || s.mayFolder(req, "b") {
 		t.Error("mayFolder disagrees with the listing")
 	}
+}
+
+func putRows(t *testing.T, st *store.Store, rows ...core.Message) {
+	t.Helper()
+	for _, row := range rows {
+		if err := messages.PutMessage(st, row); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func apiTopicIDs(t *testing.T, s *server, sub string) []string {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/api/groups/atlas/topics", nil)
+	req.SetPathValue("folder", "atlas")
+	req.Header.Set("X-User-Sub", sub)
+	w := httptest.NewRecorder()
+	s.handleAPITopics(w, req)
+	if w.Code != 200 {
+		t.Fatalf("status = %d: %s", w.Code, w.Body.String())
+	}
+	var resp struct {
+		Data []struct{ ID string } `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{}
+	for _, d := range resp.Data {
+		ids = append(ids, d.ID)
+	}
+	return ids
+}
+
+func TestAPITopicsListOnlyTheCallersConversations(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	now := time.Now().Add(-time.Hour)
+	putRows(t, st,
+		core.Message{ID: "o1", ChatJID: "web:atlas", Sender: "op", Content: "op question", Timestamp: now, Topic: "top-op"},
+		core.Message{ID: "o2", ChatJID: "web:atlas", Content: "op answer", Timestamp: now.Add(time.Second), Topic: "top-op", BotMsg: true},
+		core.Message{ID: "a1", ChatJID: "web:atlas", Sender: "alice", Content: "alice question", Timestamp: now.Add(2 * time.Second), Topic: "top-alice"},
+		core.Message{ID: "a2", ChatJID: "web:atlas", Content: "alice answer", Timestamp: now.Add(3 * time.Second), Topic: "top-alice", BotMsg: true},
+	)
+	if got := apiTopicIDs(t, s, "alice"); len(got) != 1 || got[0] != "top-alice" {
+		t.Errorf("alice sees %v, want [top-alice]", got)
+	}
+	if got := apiTopicIDs(t, s, "op"); len(got) != 1 || got[0] != "top-op" {
+		t.Errorf("op sees %v, want [top-op]", got)
+	}
+}
+
+func TestAPIMessagesMergesProgressAndPages(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	base := time.Now().Add(-time.Hour).Truncate(time.Second)
+	for i := range 60 {
+		putRows(t, st, core.Message{
+			ID: fmt.Sprintf("m%02d", i), ChatJID: "web:atlas", Sender: "alice", Name: "Alice",
+			Content: "hi", Timestamp: base.Add(time.Duration(i) * time.Millisecond), Topic: "t1",
+		})
+	}
+	putRows(t, st, core.Message{ID: "prog", ChatJID: "web:atlas", Topic: "t1", TurnID: "turn", BotMsg: true, Verb: "status", Content: "working", Timestamp: base.Add(time.Second)})
+	if _, err := turns.OpenTurnContext(st, "turn", "atlas", "t1", "web:atlas", "u", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	get := func(query string) (frames []frame, more bool) {
+		req := httptest.NewRequest("GET", "/api/groups/atlas/messages?"+query, nil)
+		req.SetPathValue("folder", "atlas")
+		w := httptest.NewRecorder()
+		s.handleAPIMessages(w, req)
+		if w.Code != 200 {
+			t.Fatalf("%s: status %d: %s", query, w.Code, w.Body.String())
+		}
+		var resp struct {
+			Data    []frame `json:"data"`
+			HasMore bool    `json:"has_more"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatal(err)
+		}
+		return resp.Data, resp.HasMore
+	}
+	page, more := get("topic=t1")
+	if !more || len(page) != 51 {
+		t.Fatalf("newest page: %d frames, has_more %v; want 50 messages and the progress row, true", len(page), more)
+	}
+	last := page[len(page)-1]
+	if last.ID != "prog" || last.Kind != "status" || last.Role != "assistant" {
+		t.Errorf("last frame = %+v, want the progress row", last)
+	}
+	older, more := get("topic=t1&before=" + url.QueryEscape(page[0].CreatedAt))
+	if more || len(older) != 10 {
+		t.Fatalf("older page: %d frames, has_more %v; want 10, false", len(older), more)
+	}
+	seen := map[string]bool{}
+	for _, f := range append(older, page...) {
+		if seen[f.ID] {
+			t.Errorf("%s is on both pages", f.ID)
+		}
+		seen[f.ID] = true
+	}
+	if len(seen) != 61 {
+		t.Errorf("pages hold %d rows, want 61 with no gap at the shared second", len(seen))
+	}
+}
+
+func TestAPIMessagesPostErrors(t *testing.T) {
+	s, mr, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	post := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("POST", "/api/groups/atlas/messages", strings.NewReader(body))
+		req.SetPathValue("folder", "atlas")
+		req.Header.Set("X-User-Sub", "alice")
+		w := httptest.NewRecorder()
+		s.handleAPIMessagesPost(w, req)
+		return w
+	}
+	check := func(name string, w *httptest.ResponseRecorder, code int, errCode string) {
+		t.Helper()
+		var e struct{ Error, Message string }
+		_ = json.Unmarshal(w.Body.Bytes(), &e)
+		if w.Code != code || e.Error != errCode || e.Message == "" {
+			t.Errorf("%s: %d %s, want %d with error %q and a message", name, w.Code, w.Body.String(), code, errCode)
+		}
+	}
+	check("empty content", post(`{"content":"  "}`), 400, "content_required")
+	check("long topic", post(`{"content":"hi","topic":"`+strings.Repeat("t", 129)+`"}`), 400, "topic_too_long")
+
+	w := post(`{"content":"hi","topic":"t1"}`)
+	var ok struct{ ID, Topic string }
+	_ = json.Unmarshal(w.Body.Bytes(), &ok)
+	if w.Code != 202 || ok.ID == "" || ok.Topic != "t1" {
+		t.Errorf("send: %d %s, want 202 {id, topic}", w.Code, w.Body.String())
+	}
+
+	mr.close()
+	check("routd down", post(`{"content":"hi","topic":"t1"}`), 502, "router_unavailable")
 }

@@ -333,3 +333,90 @@ func TestTurnStatusWebResendIdentity(t *testing.T) {
 		t.Fatalf("missing resend frame: %s", w.Body.String())
 	}
 }
+
+func TestFramesCarryRolePhaseAndMarkdown(t *testing.T) {
+	now := time.Now()
+	user := frameOf(core.Message{ID: "u", Name: "Alice", Content: "# hi", Timestamp: now})
+	if user.Role != "user" || user.Sender != "Alice" || user.HTML != "" || user.Kind != "message" {
+		t.Errorf("user frame %+v", user)
+	}
+	bot := frameOf(core.Message{ID: "b", BotMsg: true, Content: "# hi", Timestamp: now})
+	if bot.Role != "assistant" || !strings.Contains(bot.HTML, "<h1>hi</h1>") {
+		t.Errorf("assistant frame %+v", bot)
+	}
+	final := frameOf(core.Message{ID: "s", BotMsg: true, Verb: "status", StatusPhase: "final", Content: "timed out", Timestamp: now})
+	if final.Kind != "status" || final.Phase != "final" {
+		t.Errorf("final frame %+v", final)
+	}
+}
+
+func TestFinalStatusReachesHistoryAndStream(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	if _, err := turns.OpenTurnContext(st, "turn", "atlas", "tt", "web:atlas", "u", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	putRows(t, st, core.Message{ID: "turn", ChatJID: "web:atlas", Topic: "tt", Sender: "alice", Content: "q", Timestamp: time.Now().Add(-time.Minute)})
+	row := core.Message{ID: "status", StatusSendKey: "status-1", ChatJID: "web:atlas", Topic: "tt", TurnID: "turn", Verb: "status", BotMsg: true, Timestamp: time.Now()}
+	if err := feeds.QueueStatus(t.Context(), st, row, "Timed out.", "final"); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest("GET", "/api/groups/atlas/messages?topic=tt", nil)
+	req.SetPathValue("folder", "atlas")
+	w := httptest.NewRecorder()
+	s.handleAPIMessages(w, req)
+	if !strings.Contains(w.Body.String(), `"kind":"status","phase":"final"`) {
+		t.Errorf("history lacks the final status frame: %s", w.Body.String())
+	}
+
+	ch, unsub := s.hub.subscribe("web:atlas", "tt")
+	defer unsub()
+	s.handleSend(httptest.NewRecorder(), httptest.NewRequest("POST", "/send",
+		strings.NewReader(`{"chat_jid":"web:atlas","content":"Timed out.","idempotency_key":"status-1"}`)))
+	select {
+	case msg := <-ch:
+		if !strings.Contains(msg, `"kind":"status","phase":"final"`) || !strings.Contains(msg, `"role":"assistant"`) {
+			t.Errorf("stream frame %s", msg)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no status frame on the stream")
+	}
+}
+
+func TestMeSSEReplaysActiveProgressAtConnect(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	putRows(t, st, core.Message{ID: "progress", ChatJID: "web:atlas", Topic: "tt", TurnID: "turn", BotMsg: true, Verb: "status", Content: "working", Timestamp: time.Now()})
+	if _, err := turns.OpenTurnContext(st, "turn", "atlas", "tt", "web:atlas", "u", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /me/chats/{folder...}", s.handleMeSSE)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	seedACL(t, st, "alice", "interact", "atlas", "allow")
+	req, _ := http.NewRequestWithContext(ctx, "GET", server.URL+"/me/chats/atlas/tt/sse", nil)
+	for k, v := range signUserHeaders(map[string]string{"X-User-Sub": "user:alice"}) {
+		req.Header.Set(k, v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	reader := bufio.NewReader(resp.Body)
+	var data strings.Builder
+	for !strings.Contains(data.String(), `"frames":`) {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatalf("no progress event: %v\n%s", err, data.String())
+		}
+		data.WriteString(line)
+	}
+	if !strings.Contains(data.String(), "event: progress") || !strings.Contains(data.String(), `"id":"progress"`) {
+		t.Errorf("connect replay: %s", data.String())
+	}
+}

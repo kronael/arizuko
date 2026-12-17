@@ -18,10 +18,14 @@ import (
 
 type frame struct {
 	ID        string `json:"id"`
+	Role      string `json:"role"`
+	Sender    string `json:"sender"`
 	Content   string `json:"content"`
-	CreatedAt string `json:"created_at"`
+	HTML      string `json:"html,omitempty"`
 	Kind      string `json:"kind"`
+	Phase     string `json:"phase,omitempty"`
 	TurnID    string `json:"turn_id"`
+	CreatedAt string `json:"created_at"`
 }
 
 const verbStatus = "status"
@@ -33,20 +37,34 @@ func frameKind(m core.Message) string {
 	return "message"
 }
 
+// frameOf is the one builder of the wire shape of a message: SSE frames,
+// history rows and progress frames all come from it.
+func frameOf(m core.Message) frame {
+	f := frame{
+		ID:        m.ID,
+		Role:      messageRole(m),
+		Sender:    m.Name,
+		Content:   m.Content,
+		Kind:      frameKind(m),
+		TurnID:    m.TurnID,
+		CreatedAt: m.Timestamp.Format(time.RFC3339Nano),
+	}
+	switch {
+	case f.Kind == "status":
+		f.Phase = m.StatusPhase
+		if m.PlatformID != "" {
+			f.ID = m.PlatformID
+		}
+	case m.BotMsg:
+		f.HTML = renderMarkdown(m.Content)
+	}
+	return f
+}
+
 func messageFrames(msgs []core.Message) []frame {
 	out := make([]frame, 0, len(msgs))
 	for _, m := range msgs {
-		id := m.ID
-		if m.Verb == verbStatus && m.PlatformID != "" {
-			id = m.PlatformID
-		}
-		out = append(out, frame{
-			ID:        id,
-			Content:   m.Content,
-			CreatedAt: m.Timestamp.Format(time.RFC3339),
-			Kind:      frameKind(m),
-			TurnID:    m.TurnID,
-		})
+		out = append(out, frameOf(m))
 	}
 	return out
 }
@@ -145,6 +163,52 @@ func (s *server) activeProgressEvent(chatJID, topic, msg string) bool {
 		}
 	}
 	return false
+}
+
+// serveTopicStream is the live stream of one (chat, topic): rows missed since
+// Last-Event-Id, the active progress rows, then the hub's frames through the
+// progress filter. Both the route-token and the signed-in streams run it.
+func (s *server) serveTopicStream(w http.ResponseWriter, r *http.Request, chatJID, topic string) {
+	if !s.hub.canSubscribe() {
+		http.Error(w, "too many subscriptions", http.StatusServiceUnavailable)
+		return
+	}
+	ch, unsub := s.hub.subscribe(chatJID, topic)
+	defer unsub()
+	sseHeaders(w)
+	flusher, _ := w.(http.Flusher)
+	// messages lives in routd.db (stRoutd) — split ownership
+	if lastID := r.Header.Get("Last-Event-Id"); lastID != "" {
+		if t, ok := messages.MessageTimestampByID(s.stRoutd, lastID, chatJID); ok {
+			msgs, _ := messages.MessagesSinceTopic(s.stRoutd, chatJID, topic, t, 50)
+			for _, f := range messageFrames(msgs) {
+				data, _ := json.Marshal(f)
+				if writeSSE(w, flusher, "event: message\ndata: "+string(data)+"\n\n") != nil {
+					return
+				}
+			}
+		}
+	}
+
+	active, err := messages.ActiveProgress(s.stRoutd, chatJID, topic, "")
+	if err != nil {
+		return
+	}
+	queued, frames := bufferedProgress(ch, messageFrames(active))
+	frames, err = s.currentProgress(chatJID, topic, "", frames)
+	if err != nil {
+		slog.Error("topic SSE: recheck progress", "err", err)
+		return
+	}
+	if writeSSE(w, flusher, progressEvent(frames)) != nil {
+		return
+	}
+	for _, msg := range queued {
+		if s.activeProgressEvent(chatJID, topic, msg) && writeSSE(w, flusher, msg) != nil {
+			return
+		}
+	}
+	serveSSE(w, r, ch, func(msg string) bool { return s.activeProgressEvent(chatJID, topic, msg) })
 }
 
 func (s *server) authorizeTurn(w http.ResponseWriter, r *http.Request) (folder, chatJID, turnID string) {

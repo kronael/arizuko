@@ -156,7 +156,7 @@ func (s *server) handleMeXChats(w http.ResponseWriter, r *http.Request) {
 		if filterFolder != "" && folder != filterFolder && !strings.HasPrefix(folder, filterFolder+"/") {
 			continue
 		}
-		topics, err := messages.Topics(s.stRoutd, folder)
+		topics, err := messages.Topics(s.stRoutd, folder, "")
 		if err != nil {
 			continue
 		}
@@ -325,15 +325,9 @@ func (s *server) handleMeSSE(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
-	if !s.hub.canSubscribe() {
-		http.Error(w, "too many subscriptions", http.StatusServiceUnavailable)
-		return
-	}
 	// Panel chats live on the "web:"+folder JID (handleMeSend mints exactly
 	// that); the hub key is the chat JID verbatim.
-	ch, unsub := s.hub.subscribe(groupfolder.WebJID(folder), topic)
-	defer unsub()
-	serveSSE(w, r, ch, nil)
+	s.serveTopicStream(w, r, groupfolder.WebJID(folder), topic)
 }
 
 // GET /me/chats/new
@@ -398,7 +392,7 @@ func (s *server) handleMeFolder(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	topics, err := messages.Topics(s.stRoutd, folder)
+	topics, err := messages.Topics(s.stRoutd, folder, "")
 	if err != nil {
 		slog.Error("me: topic list read failed", "folder", folder, "err", err)
 		http.Error(w, "read failed", http.StatusInternalServerError)

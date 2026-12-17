@@ -13,6 +13,13 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- webd serves one frame shape on every stream and history endpoint:
+  `{id, role, sender, content, html, kind, phase, turn_id, created_at}`, with
+  agent markdown rendered to `html` and the stored `phase` of a status row. The
+  guest history field `ts` is now `created_at`. `/api/groups/{folder}/topics`
+  lists only the caller's conversations, `/api/groups/{folder}/messages` answers
+  `{data, has_more}` with active progress, and `/api/*` errors are JSON. `arizuko
+  talk` exits 1 on a `final` status frame instead of waiting.
 - ttsd is gone: the `kokoro` package sets `TTS_ENABLED` and
   `TTS_BASE_URL=http://kokoro:8880` for routd, which calls kokoro directly. An
   instance that selects the `ttsd` package runs

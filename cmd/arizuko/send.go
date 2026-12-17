@@ -239,10 +239,14 @@ func readSSE(body io.Reader) int {
 func handleSSEFrame(event, data string) int {
 	switch event {
 	case "message", "status":
-		var f struct{ Content, Kind, Role string }
+		var f struct{ Content, Kind, Role, Phase string }
 		if json.Unmarshal([]byte(data), &f) == nil {
 			if f.Role == "user" {
 				return -1
+			}
+			if f.Kind == "status" && f.Phase == "final" {
+				fmt.Fprintln(os.Stderr, f.Content)
+				return 1
 			}
 			fmt.Println(f.Content)
 		}

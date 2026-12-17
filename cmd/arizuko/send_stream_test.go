@@ -21,6 +21,8 @@ func TestHandleSSEFrameStopsOnlyOnRoundDone(t *testing.T) {
 
 		{"a message frame keeps waiting", "message", `{"content":"hi","kind":"text"}`, -1},
 		{"a status frame keeps waiting", "status", `{"content":"thinking"}`, -1},
+		{"a final status frame ends the wait as a failure", "message", `{"role":"assistant","kind":"status","phase":"final","content":"timed out"}`, 1},
+		{"a running status frame keeps waiting", "message", `{"role":"assistant","kind":"status","phase":"running","content":"working"}`, -1},
 		{"an unparseable message keeps waiting", "message", `{not json`, -1},
 		{"an event we do not know keeps waiting", "heartbeat", ``, -1},
 		{"an empty event keeps waiting", "", ``, -1},

@@ -436,3 +436,37 @@ func TestAMergeOpensTheChatWithoutRefusingTheBatch(t *testing.T) {
 		t.Errorf("the chat list is %v, want both chats: the open is unconditional", jids)
 	}
 }
+
+func TestTopicsFiltersBySenderBeforeTheCap(t *testing.T) {
+	s := storetest.OpenMem(t)
+	defer s.Close()
+
+	base := time.Now().Add(-time.Hour)
+	put := func(i int, m core.Message) {
+		m.ChatJID, m.Timestamp = "web:atlas", base.Add(time.Duration(i)*time.Second)
+		if err := PutMessage(s, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(0, core.Message{ID: "mine", Sender: "alice", Content: "my first", Topic: "t-alice"})
+	put(1, core.Message{ID: "mine-bot", Content: "reply", Topic: "t-alice", BotMsg: true})
+	for i := range maxTopics + 5 {
+		put(2+i, core.Message{ID: fmt.Sprintf("g%d", i), Sender: "anon:1", Content: "guest", Topic: fmt.Sprintf("t-guest-%d", i)})
+	}
+	put(200, core.Message{ID: "bot-only", Content: "alone", Topic: "t-bot", BotMsg: true, Sender: "alice"})
+
+	got, err := Topics(s, "atlas", "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "t-alice" || got[0].Preview != "my first" || got[0].MessageCount != 2 {
+		t.Fatalf("alice's topics = %+v, want only t-alice", got)
+	}
+	all, err := Topics(s, "atlas", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != maxTopics {
+		t.Fatalf("unfiltered topics = %d, want the cap %d", len(all), maxTopics)
+	}
+}

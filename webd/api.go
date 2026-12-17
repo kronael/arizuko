@@ -2,12 +2,15 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/kronael/arizuko/chanlib"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
@@ -17,10 +20,16 @@ func newTopicID() string {
 	return "t" + uuid.NewString()
 }
 
+func apiErr(w http.ResponseWriter, status int, code, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": code, "message": message})
+}
+
 func (s *server) handleAPIGroups(w http.ResponseWriter, r *http.Request) {
 	groups, err := s.groupList(s.folderFilter(r))
 	if err != nil {
-		chanlib.WriteErr(w, http.StatusInternalServerError, "query failed")
+		apiErr(w, 500, "query_failed", "Could not read the agents. Try again.")
 		return
 	}
 	chanlib.WriteJSON(w, map[string]any{"data": groups, "has_more": false})
@@ -28,9 +37,9 @@ func (s *server) handleAPIGroups(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
-	topics, err := messages.Topics(s.stRoutd, folder)
+	topics, err := messages.Topics(s.stRoutd, folder, userSub(r))
 	if err != nil {
-		chanlib.WriteErr(w, 500, "query failed")
+		apiErr(w, 500, "query_failed", "Could not read the conversations. Try again.")
 		return
 	}
 	type topicOut struct {
@@ -46,33 +55,42 @@ func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
 	chanlib.WriteJSON(w, map[string]any{"data": out, "has_more": false})
 }
 
+// messagesPage is one page of a conversation's history. The newest page
+// carries the active progress rows; an older page, asked with before, does not.
+const messagesPage = 50
+
 func (s *server) handleAPIMessages(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
 	topic := r.URL.Query().Get("topic")
-	before := time.Now()
-	if bs := r.URL.Query().Get("before"); bs != "" {
-		if t, err := time.Parse(time.RFC3339, bs); err == nil {
-			before = t
-		}
-	}
-	msgs, err := messages.MessagesByTopic(s.stRoutd, folder, topic, before, 50)
-	if err != nil {
-		chanlib.WriteErr(w, 500, "query failed")
+	if len(topic) > maxTopicLen {
+		apiErr(w, 400, "topic_too_long", "The conversation name is too long.")
 		return
 	}
-	type msgOut struct {
-		ID        string    `json:"id"`
-		Role      string    `json:"role"`
-		Content   string    `json:"content"`
-		Sender    string    `json:"sender"`
-		CreatedAt time.Time `json:"created_at"`
-		ReplyToID string    `json:"reply_to_id,omitempty"`
+	before := time.Now()
+	older := false
+	if bs := r.URL.Query().Get("before"); bs != "" {
+		t, err := time.Parse(time.RFC3339Nano, bs)
+		if err != nil {
+			apiErr(w, 400, "bad_before", "before must be a created_at value.")
+			return
+		}
+		before, older = t, true
 	}
-	out := make([]msgOut, len(msgs))
-	for i, m := range msgs {
-		out[i] = msgOut{m.ID, messageRole(m), m.Content, m.Name, m.Timestamp, m.ReplyToID}
+	jid := groupfolder.WebJID(folder)
+	msgs, err := messages.MessagesByThread(s.stRoutd, jid, topic, before, messagesPage)
+	if err != nil {
+		apiErr(w, 500, "query_failed", "Could not read the messages. Try again.")
+		return
 	}
-	chanlib.WriteJSON(w, map[string]any{"data": out, "has_more": len(msgs) == 50})
+	hasMore := len(msgs) == messagesPage
+	var active []core.Message
+	if !older {
+		if active, err = messages.ActiveProgress(s.stRoutd, jid, topic, ""); err != nil {
+			apiErr(w, 500, "query_failed", "Could not read the messages. Try again.")
+			return
+		}
+	}
+	chanlib.WriteJSON(w, map[string]any{"data": messageFrames(mergeProgress(msgs, active)), "has_more": hasMore})
 }
 
 func (s *server) handleAPITyping(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +100,7 @@ func (s *server) handleAPITyping(w http.ResponseWriter, r *http.Request) {
 func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
 	if _, ok := groups.GroupByFolder(s.stRoutd, folder); !ok {
-		chanlib.WriteErr(w, 404, "group not found")
+		apiErr(w, 404, "group_not_found", "There is no agent "+folder+".")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBody)
@@ -90,8 +108,21 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 		Content string `json:"content"`
 		Topic   string `json:"topic"`
 	}
-	if json.NewDecoder(r.Body).Decode(&body) != nil || body.Content == "" {
-		chanlib.WriteErr(w, 400, "content required")
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			apiErr(w, 413, "too_large", "The message is too long.")
+			return
+		}
+		apiErr(w, 400, "bad_request", "The message could not be read.")
+		return
+	}
+	if strings.TrimSpace(body.Content) == "" {
+		apiErr(w, 400, "content_required", "Write a message first.")
+		return
+	}
+	if len(body.Topic) > maxTopicLen {
+		apiErr(w, 400, "topic_too_long", "The conversation name is too long.")
 		return
 	}
 	topic := body.Topic
@@ -105,11 +136,14 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 		sender = "operator"
 		senderName = "Operator"
 	}
-	if _, _, err := s.injectRouteMessage(jid, folder, body.Content, topic, sender, senderName, "", ""); err != nil {
-		chanlib.WriteErr(w, 500, err.Error())
+	m, _, err := s.injectRouteMessage(jid, folder, body.Content, topic, sender, senderName, "", "")
+	if err != nil {
+		apiErr(w, 502, "router_unavailable", "Not sent. The router did not answer. Try again.")
 		return
 	}
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]string{"id": m.ID, "topic": topic})
 }
 
 type groupOut struct {

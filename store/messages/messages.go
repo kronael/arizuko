@@ -595,8 +595,10 @@ const topicPreviewChars = 80
 const maxTopics = 100
 
 // Topics answers a folder's web-chat threads, most recently active first. The
-// grouping is the reader's; a web chat is one chat, which bounds it.
-func Topics(s *store.Store, folder string) ([]TopicSummary, error) {
+// grouping is the reader's; a web chat is one chat, which bounds it. A sender
+// names the person: only threads where a user row carries that sender are
+// listed, before the cap. "" lists every thread.
+func Topics(s *store.Store, folder, sender string) ([]TopicSummary, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: schema.Messages, Partition: groupfolder.WebJID(folder),
 	})
@@ -604,6 +606,7 @@ func Topics(s *store.Store, folder string) ([]TopicSummary, error) {
 		return nil, fmt.Errorf("read %s's topics: %w", folder, err)
 	}
 	byTopic := map[string]*TopicSummary{}
+	took := map[string]bool{}
 	for _, it := range items {
 		topic := it.Attrs[attrMsgTopic]
 		if topic == "" {
@@ -615,12 +618,18 @@ func Topics(s *store.Store, folder string) ([]TopicSummary, error) {
 			byTopic[topic] = t
 		}
 		t.MessageCount++
+		if it.Attrs[schema.AttrMsgBot] == "" && it.Attrs[AttrMsgSender] == sender {
+			took[topic] = true
+		}
 		if ts, _, ok := schema.MsgCoord(it.Key.Sort); ok {
 			t.LastAt, _ = time.Parse(time.RFC3339Nano, ts)
 		}
 	}
 	out := make([]TopicSummary, 0, len(byTopic))
-	for _, t := range byTopic {
+	for id, t := range byTopic {
+		if sender != "" && !took[id] {
+			continue
+		}
 		t.Preview = TruncateRunes(t.Preview, topicPreviewChars)
 		out = append(out, *t)
 	}
