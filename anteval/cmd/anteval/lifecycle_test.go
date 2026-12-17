@@ -42,6 +42,14 @@ func (f *fakeLifecycle) Preflight(ctx context.Context, cfg map[string]string, is
 	return nil
 }
 func (p fakeProcess) Stop() error { p.cli.calls = append(p.cli.calls, "stop"); return nil }
+func (f *fakeLifecycle) Slots(_ context.Context, dir string) (func() error, error) {
+	f.calls = append(f.calls, "slots "+filepath.Base(dir))
+	if f.fail == "slots" {
+		f.failedAt = "slots"
+		return nil, errors.New("injected failure")
+	}
+	return func() error { f.calls = append(f.calls, "unslots"); return nil }, nil
+}
 func (f *fakeLifecycle) UnitExists(_ context.Context, name string) (bool, error) {
 	f.name = name
 	return f.unit, nil
@@ -147,7 +155,7 @@ func lifecycleFixture(t *testing.T) lifecycleOptions {
 		sinkURL: "http://sink.test:9099", cases: []spec.Case{{ID: "test-case", MaxWallMs: 1000}}}
 }
 func TestLifecycleCleanup(t *testing.T) {
-	for _, failure := range []string{"", "create", "partial-create", "store", "run", "ready", "package", "add web:eval", "apply", "hold:*", "network", "bearer", "chat", "drive", "case", "rm"} {
+	for _, failure := range []string{"", "create", "partial-create", "slots", "store", "run", "ready", "package", "add web:eval", "apply", "hold:*", "network", "bearer", "chat", "drive", "case", "rm"} {
 		t.Run(failure, func(t *testing.T) {
 			opts := lifecycleFixture(t)
 			f := &fakeLifecycle{fail: failure}
@@ -164,7 +172,7 @@ func TestLifecycleCleanup(t *testing.T) {
 				t.Fatalf("cleanup: %v", f.calls)
 			}
 			if failure == "drive" || failure == "" {
-				if f.calls[len(f.calls)-2] != "stop" {
+				if f.calls[len(f.calls)-3] != "stop" || f.calls[len(f.calls)-2] != "unslots" {
 					t.Fatalf("stop before removal: %v", f.calls)
 				}
 			}
@@ -271,7 +279,7 @@ func TestLifecycleSIGINTCleansUp(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("interrupt error = %v", err)
 	}
-	if got := strings.Join(f.calls[len(f.calls)-2:], ","); got != "stop,rm -i anteval-test" {
+	if got := strings.Join(f.calls[len(f.calls)-3:], ","); got != "stop,unslots,rm -i anteval-test" {
 		t.Fatal(got)
 	}
 	for _, path := range []string{opts.md, opts.json} {
@@ -352,7 +360,7 @@ func TestLifecycleReportFailure(t *testing.T) {
 	if err := doLifecycle(context.Background(), f, opts); err == nil {
 		t.Fatal("expected report error")
 	}
-	if got := f.calls[len(f.calls)-2:]; strings.Join(got, ",") != "stop,rm -i anteval-test" {
+	if got := f.calls[len(f.calls)-3:]; strings.Join(got, ",") != "stop,unslots,rm -i anteval-test" {
 		t.Fatal(got)
 	}
 }
@@ -532,5 +540,30 @@ func TestLifecycleHarnessCaseWidensEvalRun(t *testing.T) {
 	}
 	if claude := run(`{"backend":"claude"}`); strings.Contains(strings.Join(claude.calls, "\n"), "chatgpt.com") {
 		t.Errorf("claude harness case got Codex egress: %v", claude.calls)
+	}
+}
+
+func TestSharedMount(t *testing.T) {
+	const info = "30 25 8:1 /x /srv/a rw,relatime shared:7 - ext4 /dev/sda1 rw\n31 25 8:1 /y /srv/b rw,relatime - ext4 /dev/sda1 rw\n"
+	if !sharedMount(info, "/srv/a") || sharedMount(info, "/srv/b") || sharedMount(info, "/srv/c") {
+		t.Fatal("sharedMount misreads propagation")
+	}
+}
+
+func TestRealSlotsMakeASharedMount(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("mounting needs root; run in a private mount namespace")
+	}
+	dir := filepath.Join(t.TempDir(), "gvisor-slots")
+	release, err := (realCLI{}).Slots(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile("/proc/self/mountinfo")
+	if !sharedMount(string(data), dir) {
+		t.Error("slots dir is not a shared mount")
+	}
+	if err := release(); err != nil {
+		t.Fatal(err)
 	}
 }

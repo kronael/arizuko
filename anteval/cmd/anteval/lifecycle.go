@@ -36,6 +36,7 @@ type lifecycleCLI interface {
 	ProjectExists(context.Context, string) (bool, error)
 	Ready(context.Context, lifecycleProcess, []string) error
 	Drive(run.Config) ([]report.Result, error)
+	Slots(context.Context, string) (func() error, error)
 }
 
 type realCLI struct{}
@@ -175,6 +176,51 @@ func areServicesReady(out string, services []string) bool {
 	}
 	return true
 }
+
+// Slots makes dir the shared bind mount that compose publishes the turn binds
+// through, and returns the function that unmounts it.
+func (realCLI) Slots(ctx context.Context, dir string) (func() error, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	if out, err := exec.CommandContext(ctx, "mount", "--bind", dir, dir).CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("mount --bind %s: %w: %s", dir, err, out)
+	}
+	release := func() error {
+		out, err := exec.Command("umount", dir).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("umount %s: %w: %s", dir, err, out)
+		}
+		return nil
+	}
+	if out, err := exec.CommandContext(ctx, "mount", "--make-rshared", dir).CombinedOutput(); err != nil {
+		return nil, errors.Join(fmt.Errorf("mount --make-rshared %s: %w: %s", dir, err, out), release())
+	}
+	data, err := os.ReadFile("/proc/self/mountinfo")
+	if err != nil {
+		return nil, errors.Join(err, release())
+	}
+	if !sharedMount(string(data), dir) {
+		return nil, errors.Join(fmt.Errorf("%s is not a shared mount", dir), release())
+	}
+	return release, nil
+}
+
+// sharedMount reports whether mountinfo lists dir with shared propagation.
+func sharedMount(mountinfo, dir string) bool {
+	for _, line := range strings.Split(mountinfo, "\n") {
+		fields := strings.Fields(strings.SplitN(line, " - ", 2)[0])
+		if len(fields) >= 7 && fields[4] == dir {
+			for _, option := range fields[6:] {
+				if strings.HasPrefix(option, "shared:") {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func (realCLI) Drive(cfg run.Config) ([]report.Result, error) { return run.Drive(cfg) }
 
 func freePorts() (api, web int, err error) {
@@ -324,9 +370,13 @@ func doLifecycle(ctx context.Context, cli lifecycleCLI, opts lifecycleOptions) (
 		return cli.Command(ctx, env, append([]string{args[0], "-i", name}, args[1:]...))
 	}
 	var process lifecycleProcess
+	var releaseSlots func() error
 	defer func() {
 		if process != nil {
 			err = errors.Join(err, process.Stop())
+		}
+		if releaseSlots != nil {
+			err = errors.Join(err, releaseSlots())
 		}
 		if _, statErr := os.Lstat(filepath.Join(private, "arizuko_"+name)); errors.Is(statErr, os.ErrNotExist) {
 			return
@@ -343,6 +393,9 @@ func doLifecycle(ctx context.Context, cli lifecycleCLI, opts lifecycleOptions) (
 		productArgs = []string{"--product", opts.product}
 	}
 	if _, err = command(ctx, append([]string{"create"}, productArgs...)...); err != nil {
+		return err
+	}
+	if releaseSlots, err = cli.Slots(ctx, filepath.Join(private, "arizuko_"+name, "gvisor-slots")); err != nil {
 		return err
 	}
 	apiPort, webPort, err := freePorts()
