@@ -44,7 +44,9 @@ two accounts of one adapter share a principal and own different prefixes:
   `telegram:user/<id>`, so the two share only the scheme. It is not nested
   inside the `chat_jid` check, because the sender is what `Authorize` reads:
   an adapter that could assert another platform's user would escalate. A
-  bare sender and an `anon:` sender are exempt.
+  bare sender and an `anon:` sender are exempt, and so is a principal in
+  routd's `identityForwarders` (`service:webd`), which forwards the sub proxyd
+  verified.
 
 ## Capabilities gate every verb
 

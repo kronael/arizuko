@@ -47,18 +47,29 @@ func TestSenderSchemeGuard(t *testing.T) {
 		t.Fatalf("add route: %v", err)
 	}
 
-	tok := authd.mint(t, "service:slakd", "", "messages:write")
+	// webd forwards the sub proxyd verified; its entry owns only web:.
+	if _, err := reg.RegisterWithOrigin("webd", "http://10.0.0.13:8080",
+		[]string{"web:"}, map[string]bool{"send_text": true},
+		"", "service:webd"); err != nil {
+		t.Fatalf("register webd: %v", err)
+	}
+
+	slakTok := authd.mint(t, "service:slakd", "", "messages:write")
+	webdTok := authd.mint(t, "service:webd", "", "messages:write")
 
 	cases := []struct {
 		name   string
+		tok    string
 		sender string
 		want   int
 	}{
-		{"own scheme accepted", "slack:U1", http.StatusOK},
-		{"bare sender exempt", "u1", http.StatusOK},
-		{"anon sender exempt", "anon:f883d5fa", http.StatusOK},
-		{"foreign scheme rejected", "telegram:user/42", http.StatusBadRequest},
-		{"oauth sub rejected", "google:1234567890", http.StatusBadRequest},
+		{"own scheme accepted", slakTok, "slack:U1", http.StatusOK},
+		{"bare sender exempt", slakTok, "u1", http.StatusOK},
+		{"anon sender exempt", slakTok, "anon:f883d5fa", http.StatusOK},
+		{"foreign scheme rejected", slakTok, "telegram:user/42", http.StatusBadRequest},
+		{"oauth sub rejected", slakTok, "google:1234567890", http.StatusBadRequest},
+		{"webd names a google sub", webdTok, "google:123", http.StatusOK},
+		{"webd names a discord sub", webdTok, "discord:9", http.StatusOK},
 	}
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -69,7 +80,7 @@ func TestSenderSchemeGuard(t *testing.T) {
 				Content: "hi",
 				Verb:    "message",
 			}
-			got := serveBearer(t, h, "POST", "/v1/messages", tok, in)
+			got := serveBearer(t, h, "POST", "/v1/messages", c.tok, in)
 			if got.Code != c.want {
 				t.Fatalf("sender %q: code=%d want %d (%s)",
 					c.sender, got.Code, c.want, got.Body.String())

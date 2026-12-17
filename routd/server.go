@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -404,6 +405,11 @@ func (e *ingressError) Error() string {
 	return fmt.Sprintf("enqueue status %d: %s\n", e.status, body)
 }
 
+// identityForwarders are principals that forward a person another service
+// already authenticated, so the sender scheme is theirs to name: webd posts
+// the sub proxyd verified, and login schemes are open-ended.
+var identityForwarders = []string{"service:webd"}
+
 func (s *Server) ingestMessage(m apiv1.Message, sub, idemKey string) (string, error) {
 	adapter := strings.TrimPrefix(sub, "service:")
 	if adapter == "" {
@@ -435,7 +441,8 @@ func (s *Server) ingestMessage(m apiv1.Message, sub, idemKey string) (string, er
 	// not chat prefixes. Only QUALIFIED senders: a bare one cannot collide with
 	// an OAuth sub. "anon:" is exempt for the same reason — webd holds a
 	// registry entry, and the guard took web chat down on krons (2026-08-05).
-	if s.reg != nil && sub != "" && strings.Contains(m.Sender, ":") && !strings.HasPrefix(m.Sender, "anon:") {
+	if s.reg != nil && sub != "" && strings.Contains(m.Sender, ":") && !strings.HasPrefix(m.Sender, "anon:") &&
+		!slices.Contains(identityForwarders, sub) {
 		if entry := s.reg.ByPrincipal(sub); entry != nil && !entry.OwnsScheme(m.Sender) {
 			return "", &ingressError{400, "sender_scheme_mismatch", "adapter may not assert sender " + m.Sender}
 		}
