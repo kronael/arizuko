@@ -138,10 +138,9 @@ No compressed image format or first-boot provisioning contract is required here.
  explicit operator reset (new) ──► named machine storage erased (new)
 ```
 
-Current, `runed/qemu.go:255-262`:
+Current at `880119f1b75548b3d3fdbab40d4eda526f3fd060`, `runed/qemu.go:241-246`:
 
 ```go
-    // One teardown for every exit, in the order the reap fixes. It removes the record only when every pid it names is gone.
     defer func() {
         if err := reapVM(rec, q.procs, q.paths.Grace, q.reapPoll, tree, q); err != nil {
             slog.Error("vm teardown incomplete; record kept for the next disk scan",

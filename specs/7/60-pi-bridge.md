@@ -654,7 +654,7 @@ Do not exempt pi reads or introduce a production Go reader. The only non-ant exe
 Every direct provider host needs an operator-added `network_rules` row.
 Private addresses are permitted by default; `egress/address.go:39` blocks loopback and link-local addresses.
 Use a DNS name that the proxy resolves to a reachable private or public address.
-`runed/vmnet.go:248` starts the proxy inside runed's network namespace.
+`relayTurn` in `runed/gvisorrelay.go` runs the proxy inside runed's network namespace.
 A name in a guest's hosts file does not establish proxy DNS resolution.
 No egress wildcard, `NO_PROXY` addition, host alias, or policy exception belongs in this change.
 

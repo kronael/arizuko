@@ -142,9 +142,9 @@ suffixed-id loss above and hang every SSE subscriber waiting on the first
 
 ## The nudge: a wire object that already exists
 
-The following comparison records the earlier Docker-based design. The current
-QEMU substrate sends the deadline warning through `runed/qemu.go:588` and the
-guest writes input with `kernel/guest-init/main.go:777`.
+The following comparison records the earlier Docker-based design. In the current
+substrate ant sends the checkpoint note at half the run ceiling, which runed
+passes as `ARIZUKO_QUERY_TIMEOUT_MS` (`turnEnv`, `runed/render.go`).
 
 A nudge is **one tagged line of text prepended to a prompt**. The shape is in
 the tree, in four producers and three transports:
@@ -339,7 +339,7 @@ the experiment.
   and where the nudge rides back.
 - `store/messages/messages.go:930` `TurnHasBotReply`, `routd/turn/status.go`
   `updateProgress` — the predicate and the reason a status is not an answer.
-- `runed/qemu.go:588` and `kernel/guest-init/main.go:777` — current deadline delivery.
+- `turnEnv` in `runed/render.go` — current deadline delivery.
 - `ant/src/index.ts:145` `NUDGE_TEXT`, `:232` the exact-text filter, `:238`
   `checkIpcMessage`; `ant/src/policy.ts:82` the `steering` row;
   `ant/src/spool.ts:19` `STEER_SPOOL`.

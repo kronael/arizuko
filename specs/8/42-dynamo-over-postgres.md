@@ -876,7 +876,7 @@ All remaining items are LIVE:
 ## Ties
 
 `INSTALL.md` § "The store server holds every table of the instance" (one server for every deployment) · `objstore/README.md` (the object model, the surface,
-the protocols, the audited write) 
+the protocols, the audited write) ·
 `routd/README.md` § "The model gateway" (the PostgreSQL service already in the deployment,
 `template/services/litellm.yml`) · `resreg/README.md` (ownership, and the federation debt
 the policies do not close) · `5/33` (the path is the coordinate) · BUGS `L97`,

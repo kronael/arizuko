@@ -12,10 +12,10 @@ A handler can be a static Go program that calls no model.
 Guest init selects `/usr/local/bin/ant` by default. The executable links to
 `ant/src/index.ts` and runs under Bun. Named handler selection is implemented.
 
-A handler that cannot start ends the turn terminally. Guest init reports exit
+A handler that cannot start ends the turn terminally. The turn launcher reports exit
 78 for an invalid name, a missing executable or a file it cannot execute
-(`startExit`, `kernel/guest-init/main.go:931`), and its log frame names the
-handler. runed reads 78 as terminal (`guestTerminalExit`, `runed/qemu.go:655`), so routd does not
+(`runAgent`, `runed/cmd/turn-init/main.go`), and its log frame names the
+handler. runed reads 78 as terminal (`guestTerminalExit`, `runed/runtime.go`), so routd does not
 retry and sends one failure notice.
 
 An invalid `agent` value, `0` included, is refused. routd ends the turn once
@@ -47,8 +47,8 @@ The group setting `agent` names the handler
 - a name matching `[A-Za-z0-9_][A-Za-z0-9_.-]*`: `/usr/local/bin/<name>`
 
 routd carries the name in the run request, runed puts it in the turn
-environment, and guest init executes `/usr/local/bin/<name>` directly
-(`agentCmd`, `kernel/guest-init/main.go:849`). A package supplies a handler as
+environment, and the turn launcher executes `/usr/local/bin/<name>` directly
+(`runAgent`, `runed/cmd/turn-init/main.go`). A package supplies a handler as
 `bin/<name>`, which runed already mounts at `/usr/local/bin/`
 (`runed/mounts.go:74`). An invalid name or a missing executable fails the
 turn with an error that names the handler. There is no fallback.

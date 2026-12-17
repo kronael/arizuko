@@ -1,5 +1,5 @@
 ---
-status: planned
+status: shipped
 ---
 
 # gVisor turn substrate
@@ -9,18 +9,14 @@ The host Docker daemon launches and limits each sandbox.
 
 ## Hosts without KVM need a turn substrate
 
-Hetzner Cloud [does not expose nested virtualization][hetzner]. runed
-constructs the QEMU runtime at startup and refuses a host where it cannot
-open `/dev/kvm` (`runed/cmd/runed/main.go:57-69`,
-`runed/qemuhost.go:125-136`). The same instance layout and turn inputs
-need to work there without switching to an ordinary Linux container.
+Hetzner Cloud [does not expose nested virtualization][hetzner]. A substrate
+that needs `/dev/kvm` cannot run there. The same instance layout and turn
+inputs need to work without switching to an ordinary Linux container.
 
 ## Where it fits
 
 ```text
-Manager ── Turn ──► Runtime ──► QEMU
-                       │
-                       └──► host Docker (new) ──► runsc / Systrap (new)
+Manager ── Turn ──► Runtime ──► host Docker ──► runsc / Systrap
                                                         │
                                                 private attach (new)
                                                         │
@@ -46,7 +42,6 @@ dashboard control, API, grant or credential tier.
     [
       'RUNED_SUBSTRATE',
       'ParseSelection(value string, present bool) (Backend, error)',
-      'KVM',
       'GVisor',
     ]
   never: Construct runtimes or carry policy.
@@ -66,10 +61,6 @@ dashboard control, API, grant or credential tier.
   job: Qualify the selected daemon environment before serving.
   names: ['NewGVisorRuntime(cfg, folders) (Runtime, substrate.Profile, error)']
   never: Substitute a flag check for the sandbox probe.
-- path: runed/qemuhost.go (changed)
-  job: Share the memory-size grammar.
-  names: ['RUNED_GUEST_MEM']
-  never: Apply QEMU's 2 GiB initrd exclusion to gVisor.
 - path: runed/gvisor.go (new)
   job: Drive the turn container through the host Docker API.
   names: ['Run(ctx, Turn) RunResult', 'Kill(handle string) error']
@@ -82,14 +73,6 @@ dashboard control, API, grant or credential tier.
   job: Publish pinned sources at host-visible slots and map writable slot owners.
   names: ['Turn.Mounts']
   never: Pass an original tenant path to Docker.
-- path: runed/vmtree.go (changed)
-  job: Own safe staging for both transports.
-  names: ['Turn.Mounts']
-  never: Derive guest mounts from directory contents.
-- path: runed/vmrecord.go (changed)
-  job: Distinguish missing, unreadable and corrupt QEMU state.
-  names: ['RUNED_VM_DIR']
-  never: Report unverified state as empty.
 - path: runed/gvisorrelay.go (new)
   job: Relay MCP and filtered egress over one private attach stream.
   names: ['GVisorRelayMain']
@@ -129,34 +112,26 @@ dashboard control, API, grant or credential tier.
 - path: compose/compose.go (changed)
   job: Render selected runed service permissions and environment.
   names: ['Generate', 'RUNED_SUBSTRATE']
-  never: Pass KVM devices to gVisor or infer selection from installed devices.
+  never: Pass device nodes to gVisor or infer selection from installed devices.
 - path: compose/compose_test.go (changed)
   job: Assert selector delivery and per-mode permissions.
   names: ['TestRunedSubstrate']
   never: Call a rendered stanza sandbox evidence.
-- path: cmd/arizuko/images.go (changed)
-  job: Protect artifacts used by the selected backend.
-  names: ['arizuko images --prune']
-  never: Prune a live mount.
-- path: cmd/arizuko/images_test.go (changed)
-  job: Verify backend-aware prune refusal and protection.
-  names: ['TestImagesSubstrate']
-  never: Touch real instance data.
 - path: template/env.example (changed)
   job: Show the instance selector.
   names: ['RUNED_SUBSTRATE']
-  never: Enable gVisor by default.
+  never: Offer a value other than gvisor.
 - path: runed/runtime_contract_test.go (new)
-  job: Run one observable contract against both real runtimes.
-  names: ['TestRuntimeContract/qemu', 'TestRuntimeContract/gvisor']
+  job: Run one observable contract against the real runtime.
+  names: ['TestRuntimeContract/gvisor']
   never: Substitute a fake or silently skip a requested backend.
 - path: runed/testdata/runtime-contract-agent.sh (new)
-  job: Drive both substrates with one guest fixture.
+  job: Drive the substrate with one guest fixture.
   names: []
   never: Choose a backend.
 - path: README.md (changed)
   job: State the host choice.
-  names: ['QEMU', 'gVisor']
+  names: ['gVisor']
   never: Duplicate install instructions.
 - path: INSTALL.md (changed)
   job: Document prerequisites and a stopped mode change.
@@ -172,19 +147,15 @@ dashboard control, API, grant or credential tier.
   never: Claim hardware isolation for gVisor.
 - path: runed/README.md (changed)
   job: Describe startup, turn state, teardown, and diagnostics.
-  names: ['hostPssKiB', 'sandboxSampledPeakKiB']
+  names: ['sandboxSampledPeakKiB']
   never: Equate guest RSS with cgroup peak.
-- path: cmd/arizuko/README.md (changed)
-  job: Document image-prune inputs by backend.
-  names: ['arizuko images']
-  never: Tell operators to prune before draining.
 - path: template/web/pub/arizuko/reference/env.html (changed)
-  job: Describe the operator key and settings by backend.
+  job: Describe the operator key and settings.
   names: ['RUNED_SUBSTRATE']
   never: Expose a live mode switch.
 - path: template/web/pub/arizuko/security/index.html (changed)
   job: Explain the two trust boundaries to operators.
-  names: ['QEMU', 'gVisor']
+  names: ['gVisor']
   never: Equate the boundaries.
 - path: CHANGELOG.md (changed)
   job: Announce the approved option on release.
@@ -202,24 +173,17 @@ dashboard control, API, grant or credential tier.
                                                       serve HTTP
 ```
 
-`runed/cmd/runed/main.go:64` selects the constructor.
-
-```go
-runtime, sub, err := runed.NewQemuRuntime(cfg, folders)
-```
-
-Proposed startup call
+`runed/cmd/runed/main.go` selects the constructor.
 
 ```go
 runtime, sub, err := runed.NewRuntime(cfg, folders)
 ```
 
-`RUNED_SUBSTRATE=qemu|gvisor` is read once. An unset key means `qemu`.
+`RUNED_SUBSTRATE=gvisor` is read once. An unset key means `gvisor`.
 An explicit empty or unknown value fails generation and startup. Compose
 uses the same parser as runed and emits the effective value and matching
-service configuration. The profile reports `kvm` or `gvisor` and the same
-mounted-home persistence and domain egress enforcement. Only QEMU receives
-`/dev/kvm`, `/dev/vhost-vsock`, `/dev/net/tun` and its kernel path. The gVisor target is Linux x86-64 Compose with rootful
+service configuration. The profile reports `gvisor` with mounted-home
+persistence and domain egress enforcement. The gVisor target is Linux x86-64 Compose with rootful
 Debian `docker.io` on cgroup v2. Qualify trixie's 26.1.5 and hel1v5's 20.10
 with the Engine API v1.41 surface. Runed never launches a nested daemon.
 [Debian package][debian] [Engine API v1.41][docker-api]
@@ -257,8 +221,7 @@ relay. Qualification checks the live Docker cgroup and the backing filesystem
 owners through the actual published slots. A missing or wrong runtime or a failed probe blocks
 readiness and names the failed check. A leftover container that cannot be
 reaped does not: runed logs it, serves, and keeps reaping it in the
-background, holding one launch slot until the reap lands. QEMU keeps its device, kernel, virtiofsd,
-TUN and memory checks.
+background, holding one launch slot until the reap lands.
 
 ## Docker delivers the rendered turn
 
@@ -278,7 +241,7 @@ Turn.Stdin ──► attach (new) ──► turn-init (new) ──────�
 | `Egress`                         | Configure the existing proxy with the rendered names, model gateway and wildcard/private-address policy. It never consults grants.                                                                                   |
 
 Use the loaded release `arizuko-ant` image by immutable ID, without pulling at
-turn start. QEMU's export comes from that same image (`Makefile:307-327`).
+turn start.
 The Docker image is the read-only lower layer. Only the root overlay has a
 64 MiB limit. Persistent mounts are outside it. Give the agent fresh
 disk-backed `/tmp`, mode `01777`, with shared writable `mmap`. Keep 128 MiB
@@ -332,7 +295,7 @@ owned by 1000. The host rejects ownership changes to other IDs and denies
 access to unmapped root- or foreign-owned `0600` files through the writable
 slot. The guest can see success for a chown that the host refused. Check the
 backing inode, not that return value. X-owned files can persist in the
-group's home. This is weaker than QEMU's unprivileged virtiofsd. Do not
+group's home. An unprivileged ID-mapped share would be stronger. Do not
 enable `--host-uds=open`, which grants Gofer host credential-changing
 capabilities. [Linux mount ID maps][idmaps] [Gofer capabilities][gofer-caps]
 
@@ -355,7 +318,7 @@ Discard the agent's stdout and keep only capped stderr. [Docker attach][docker-a
 
 Runed alone opens the Docker connection. It forwards only the attached data
 through a private socketpair to one unprivileged relay per turn. The relay
-runs as the QEMU bridge's host UID/GID with no Docker group, capabilities,
+runs as the host run UID/GID with no Docker group, capabilities,
 Docker FD or daemon credentials. Each MCP stream dials only the routd socket
 selected by the rendered IPC mount in the trusted turn IPC directory. The
 relay accepts no path, handle or principal from the guest. The listener binds
@@ -363,7 +326,7 @@ the folder, topic and attested sender. routd checks the relay's host `SO_PEERCRE
 (`routd/mcp.go:764-802`, `ipc/ipc.go:390-405`). Attach binds the sandbox, not an
 individual process. No host Unix socket or FD travels into the sandbox.
 
-The relay serves proxy streams with the same `egress.Proxy` policy as QEMU
+The relay serves proxy streams with the `egress.Proxy` policy
 and resolves names in runed's network. Neither Docker nor runsc gives the
 sandbox an uplink, gateway, DNS forwarder, host link or IPv6 route. No service
 on the host or another turn is reachable directly, even with proxy variables
@@ -411,8 +374,8 @@ reason. Report daemon and runtime errors separately from agent stderr. Keep
 timeout, duration, exit source, substrate and handle in the spawn/exit audit
 and metrics. Read raw memory usage from Docker stats for the turn cgroup while
 it lives. Log the highest observed sample as `sandboxSampledPeakKiB`, or
-unknown without a sample. Do not call it `memory.peak`, PSS or QEMU guest
-memory. QEMU keeps its existing console and memory probes. Agent answers
+unknown without a sample. Do not call it `memory.peak`, PSS or guest
+memory. Agent answers
 still go through MCP only.
 
 ## One reap handles exit, Kill and restart
@@ -453,15 +416,8 @@ label. Reap owned containers even if runed died before saving the Docker ID.
 Preserve unrelated containers and state. The manager expires orphan rows
 separately.
 
-Changing selection is a stopped-instance operation. Drain runed and prove the
-old backend empty, including Docker label inventory when leaving gVisor.
-Then change the setting, regenerate and restart. Keep both backends' records
-under instance state visible to either selected mode. A runtime never reaps
-foreign records. Reject live or unverifiable foreign state before listening
-and name the backend the operator must use to reap it. QEMU needs no Docker
-socket for that check. A missing root or record differs from an unreadable or
-corrupt one. A sweep log alone does not prove cleanup
-(`runed/vmrecord.go:144-176`, `runed/qemu.go:847-859`). Proven inert files do
+A missing root or record differs from an unreadable or corrupt one. A sweep
+log alone does not prove cleanup (`runed/gvisorstate.go`). Proven inert files do
 not block readiness or occupy a slot.
 
 ## Equivalent in operation does not mean equivalent in isolation
@@ -469,15 +425,15 @@ not block readiness or occupy a slot.
 Systrap runs a user-space Linux kernel (the Sentry) and a file-serving
 Gofer. It does not boot an independent guest kernel behind KVM. Its host
 kernel and Sentry/Gofer form a different trust boundary, with no
-hardware-enforced VM boundary between the turn and the host. Keep QEMU
-for deployments that require that boundary. [gVisor security model][security]
+hardware-enforced VM boundary between the turn and the host. A deployment that
+requires that boundary needs a different substrate. [gVisor security model][security]
 
 The Sentry implements a subset of the Linux ABI. Matching mount and turn
 behavior does not promise every syscall, ioctl, nested namespace, browser
 sandbox or device works. Admit tools on tested behavior. Neither startup
 latency nor syscall, file and network overhead is a parity promise.
 Measure those on the same release and workload. No hardware-device
-passthrough or QEMU guest-kernel diagnostics are available in this mode.
+passthrough or guest-kernel diagnostics are available.
 [gVisor application compatibility][compat]
 
 ## Implementation plan and gates
@@ -518,13 +474,12 @@ passthrough or QEMU guest-kernel diagnostics are available in this mode.
      `runc` registered as `runsc`, a wrong binary or arguments, or a failed
      sandbox probe.
 
-2. **Freeze the QEMU baseline and share the host inputs.** Add the one
-   contract below with QEMU as its first adapter. Share safe pinning and
-   cleanup, proxy policy and the turn log writer. Gate on the QEMU contract
-   and `go test ./runed -short`. Keep QEMU-specific boot and vsock tests.
+2. **Share the host inputs.** Add the one contract below. Share safe pinning
+   and cleanup, proxy policy and the turn log writer. Gate on the contract and
+   `go test ./runed -short`.
 
 3. **Deliver and reap one Docker turn.** Add Docker create, attach, start,
-   wait and kill behind the unchanged port. Gate on both contract cases,
+   wait and kill behind the unchanged port. Gate on the contract case,
    including cancellation during create. Kill only runed after Docker creates
    the container but before runed saves its Docker ID. Repeat with a live turn
    and a running relay, and with an exited container. Require the relay to
@@ -533,43 +488,38 @@ passthrough or QEMU guest-kernel diagnostics are available in this mode.
    Keep gVisor unavailable until qualification and the contract pass.
 
 4. **Wire selection, preflight and deployment.** Make generation, startup
-   and image pruning agree. Protect the selected backend's release image or
-   export and refuse to prune an artifact in use. Gate on
-   `go test ./compose ./cmd/arizuko -short` and both contract cases under
+   agree. Gate on
+   `go test ./compose ./cmd/arizuko -short` and the contract case under
    generated service settings. Repeat the runtime, mount and limit gates
    under generated Compose. Require no HTTP listener for wrong-mode, missing
-   prerequisites, unreadable or corrupt state including QEMU records, or a live
+   prerequisites, unreadable or corrupt state, or a live
    foreign resource. A resource that cannot be reaped does
    not block readiness; it holds a launch slot. With
    isolation resources gone, require readiness, a free slot, and preserved
    and reported inert files. Confirm only gVisor runed gets the Docker socket
-   and gVisor gets no KVM devices.
+   and no runed device node is passed.
 
 5. **Close the operator surface.** Update repository and operator docs.
-   Gate on `make build && make lint && go test ./... -short`, both contract
-   cases, and throwaway-instance tests on each substrate. Claude, Codex
+   Gate on `make build && make lint && go test ./... -short`, the contract
+   case, and throwaway-instance tests. Claude, Codex
    and Pi must each start the selected harness, make a real MCP tool call
    and deliver the expected reply. The packaged `agent-browser` must launch
    Chromium with the shipped settings, load a fixture page, read its marker
    and produce a screenshot (`ant/Dockerfile:169-174`). Any failed or skipped
    check blocks release. Record startup latency and host memory.
 
-### One contract exercises both real runtimes
+### One contract exercises the real runtime
 
-`TestRuntimeContract` uses one guest fixture and assertion body. Only
-setup, constructor and backend resource inspection differ. On an isolated
-KVM runner use
-`ARIZUKO_RUNTIME_CONTRACT=1 go test -json ./runed -count=1 -run '^TestRuntimeContract$/^qemu$'`.
-On an isolated Linux VM with no `/dev/kvm`, run the same command with
-`^gvisor$` as the subtest filter. Each gate requires a pass event for its
-named subtest. Missing prerequisites are failures in this mode. A skip in
+`TestRuntimeContract` uses one guest fixture and assertion body. On an
+isolated Linux VM run
+`ARIZUKO_RUNTIME_CONTRACT=1 go test -json ./runed -count=1 -run '^TestRuntimeContract$/^gvisor$'`.
+The gate requires a pass event for the subtest. Missing prerequisites are failures in this mode. A skip in
 the short suite or a privileged benchmark is not deployment evidence.
 
 - Hand the fixture the same rendered env and opaque input. Check byte
   parity, EOF, handler dispatch and read-only file and directory binds.
   Check persistent writes and their owner. For gVisor check the UID/GID map
-  at the published slot and refusal of unsafe nested destinations. For QEMU
-  check nested binds and destination pinning across replacement. Both reject
+  at the published slot and refusal of unsafe nested destinations. Reject
   symlink sources and check final destination identity. From the
   agent root, check the overlay, `/run/ipc` and `/dev/shm` bounds and that no
   separate `/run` tmpfs is visible. Open both ends of a PTY and verify shared
@@ -583,8 +533,7 @@ the short suite or a privileged benchmark is not deployment evidence.
 - Check allowed HTTP and CONNECT, a denied name, a wildcard private-address
   refusal and an explicitly allowed model gateway. Remove proxy variables.
   Direct IPv4, DNS/UDP, other turns and IPv6 must still fail. Probe a known-live
-  service on the host and a routable fixture. QEMU must exercise its link and
-  forwarding filters. gVisor must have no interface but loopback and no Docker
+  service on the host and a routable fixture. The sandbox must have no interface but loopback and no Docker
   DNS route. Occupy the proxy address with a healthy responder and require
   zero agent starts on bind failure. Also require zero starts if readiness is
   pending at deadline. With the proper proxy the positive cases must pass.
@@ -620,10 +569,8 @@ the short suite or a privileged benchmark is not deployment evidence.
 
 Owner, 2026-12-09: "fin" — build it, with the recommendation on each question.
 
-1. gVisor is an explicit opt-in per instance; QEMU stays the default.
-   Owner, 2026-12-16: QEMU is removed. gVisor is the only substrate and the
-   default.
+1. gVisor is the only substrate and the default (owner, 2026-12-16).
 2. The first release supports Linux x86-64 Compose on a cgroup v2 host only.
 3. A one-core CPU quota is accepted when the guest sees two CPUs.
 4. A tool OOM that kills the whole gVisor turn blocks release: the harness must
-   survive and report the tool's failure, as it does on QEMU.
+   survive and report the tool's failure, as the harness does outside the sandbox.
