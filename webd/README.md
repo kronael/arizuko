@@ -8,16 +8,18 @@ a browser and streams each reply back. proxyd sits in front of it, see
 ## Purpose
 
 webd registers with routd as channel `web` (prefix `web:`) and posts inbound
-web messages through the standard `/v1/messages` API. It hosts the chat
-widget behind a route token, the `/me` portal, and the MCP surface for
-callers outside the guest.
+web messages through the standard `/v1/messages` API. It hosts the one chat
+page, for a signed-in person at `/me/` and for a guest behind a route token,
+and the MCP surface for callers outside the guest.
 
 webd and dashd split by audience. webd serves the people who talk to an
-agent: the widget, `/me/*` and the `/mcp` bridge. dashd serves the operator.
-`/me` lives in webd because it is the same chat surface for a signed-in
-user; it needs no second daemon. Every `/me` read scopes by the caller's
-stamped identity, `X-User-Sub` from proxyd, and never by a sub in the URL
-(`webd/me.go`). A folder gate and a folder listing decide with `auth.Authorize`
+agent: the chat page, its stream and the `/mcp` bridge. dashd serves the
+operator. The chat page lives in webd because it is the same chat surface for
+a signed-in user; it needs no second daemon. It wears the dash's shell: the
+rail comes from `theme.Rail`, the colours and controls from `theme`, and
+`ASSISTANT_NAME` and `DASH_ACCENT_COLOR` brand it as they brand dashd. Every
+read scopes by the caller's stamped identity, `X-User-Sub` from proxyd, and
+never by a sub in the URL. A folder gate and a folder listing decide with `auth.Authorize`
 for `interact` on the folder (`mayFolder`, `folderFilter`), so a deny row
 removes the folder. `X-User-Groups` decides nothing in webd except whether the
 routes MCP tools show.
@@ -48,9 +50,10 @@ routes MCP tools show.
   bring the line back. Same 404 and 403 as `/edit`.
 - Run the SSE hub that fans agent output to subscribers, keyed on
   the chat JID verbatim + topic (`hub.go`).
-- Serve guest chat pages: public widget, token-scoped chat at
+- Serve guest chat pages: the chat page pinned to the token's agent at
   `/chat/<token>/`, fire-and-forget webhooks at `/hook/<token>`
-  (`route_token.go`, `pages.go`). At ingest webd stamps the sender —
+  (`route_token.go`, `chat.go`). A token that matches nothing gets a 404 page,
+  "This chat link is not valid". At ingest webd stamps the sender —
   real `sub`/name when the caller carries a verified JWT, else
   `anon:<ip-hash>` — and snapshots the token's optional `context` onto
   the inbound as `link_context`.
@@ -89,10 +92,8 @@ Shipped today (see `server.go`):
 - `GET /api/groups`, `GET|POST /api/groups/{rest...}` — authed chat UI JSON
   reads/writes (groups list, topics, messages, typing); routed via
   `splitFolderSuffix` (`api.go`).
-- `GET /x/groups`, `GET /x/groups/{rest...}` — authed HTMX partials
-  (`partials.go`).
 - `GET|POST /chat/{token}/...` — public unauthenticated guest surface:
-  chat widget root + config, message post, history, turn snapshot/status/SSE,
+  chat page root + config, message post, history, turn snapshot/status/SSE,
   and `POST /chat/{token}/mcp` (`route_token.go`, `mcp.go`, `turn.go`).
   The URL token IS the capability.
 - `POST /hook/{token}` — fire-and-forget webhook ingest (rate-limited).
@@ -103,38 +104,44 @@ Shipped today (see `server.go`):
   transaction, behind a double-submit CSRF token.
 - `GET /chat/stream` — SSE stream for route-token topics (`hub.go`).
 - `GET|POST /slink/{token}/...` — answers 308 to `/chat/...`.
-- `GET|POST /me/...` — authed per-user chat console: index, chats list,
-  new chat, settings, folder/thread views, HTMX partials (`me.go`).
+- `GET /me/` — the chat page of the signed-in person (`chat.go`). `?folder=`
+  and `?topic=` name the agent and the conversation, so Back, reload and a
+  pasted link restore the view. An agent the person may not open answers 403 on
+  the same page, with the sentence "You do not have access to <folder>." and a
+  link back. `GET /me/chats/{folder...}/{topic}/sse` is the stream the page and
+  `arizuko talk` read (`me.go`); any other path under `/me/chats/` is 404.
 - `POST|GET|DELETE /mcp` — authed user MCP bridge (`mcp.go`): `list_groups`,
   `send`, `get_history`, plus the operator `proxyd_routes.*` tools
   (`routes_mcp.go`).
-- `GET /{$}` — authed groups page root.
-- `GET /panel/{folder...}` — authed folder-scoped chat page.
 - `GET /dash/webd/` — webd's own operator dashboard. Read-only by
   design: the SSE hub's state lives only in webd's memory, which is why the
   page belongs to the owning daemon — a store snapshot cannot see a live
   subscriber.
 - `GET /openapi.json` — engine-generated OpenAPI doc (public, pre-auth).
-- `GET /static/*`, `GET /assets/*` — embedded static assets (permissive CORS on `/assets/*`).
+- `GET /assets/*` — embedded files: `chat.js`, `chat.css` and the browser SDK (permissive CORS).
 - `GET /health`.
 
 The signed-in API (`/api/groups/{folder}/topics`, `messages`) lists only the
 conversations the caller wrote in, answers history as `{data: [frame],
 has_more}` with active progress merged into the newest page, pages older
 history with `before=<created_at>`, and answers errors as JSON `{error,
-message}`. A send answers `202 {id, topic}`. `GET /me/chats/{folder}/{topic}/sse`
+message}`: 401 `unauthorized` when the identity is missing, 403 `forbidden` for an
+agent the caller may not open. A send answers `202 {id, topic}`; the guest
+history field is `created_at`. `GET /me/chats/{folder}/{topic}/sse`
 and `GET /chat/stream` run one function, `serveTopicStream`.
 
 Turn and topic streams replay active progress independently of message cursors.
 Turn streams emit `status` for the SDK's `onStatus` callback without advancing
 the normal cursor. A `progress` event carries the authoritative `frames` array,
-including an empty array. The built-in widget reconciles those nodes and removes
-them on `delete` or `round_done`. History includes active progress and excludes
+including an empty array. The chat page reconciles those nodes, and ends a turn
+on `round_done`, on a status frame with phase `final` (a failed, timed-out or
+stopped turn, shown as a notice with Retry) or on the `delete` of a progress
+line. History includes active progress and excludes
 ended rows even when platform deletion failed.
 
 ## Token contract
 
-- Authed surfaces (`/api/*`, `/x/*`, `/me/*`, `/mcp`, root `/`, `/panel/*`)
+- Authed surfaces (`/api/*`, `/me/*`, `/mcp`)
   use `requireUser` / `requireFolder` = `requireIdentified`: proxyd stamps
   `X-User-*` headers and proves the channel with its `service:proxyd` ES256
   bearer (verified via `auth.ProxydTransit` against authd's JWKS fetched at
@@ -230,7 +237,8 @@ its `"sdk"` field, so a page discovers it from the token alone.
 | `WEBD_URL`                                 | `http://webd:8080`   | Callback URL advertised to routd.                                                                                 |
 | `ROUTER_URL`                               | `http://routd:8080`  | Ingress and registration endpoint.                                                                                |
 | `PROXYD_URL`                               | `http://proxyd:8080` | Operator route management forwarding.                                                                             |
-| `ASSISTANT_NAME`                           | `assistant`          | Web display name.                                                                                                 |
+| `ASSISTANT_NAME`                           | `arizuko`            | Name on the rail and in the page title.                                                                           |
+| `DASH_ACCENT_COLOR`                        | unset                | Accent colour override, the same as dashd's.                                                                      |
 | `AUTHD_URL`                                | unset                | JWKS source for service and transit verification.                                                                 |
 | `AUTHD_SERVICE_KEY`                        | unset                | Bootstrap secret for service:webd.                                                                                |
 | `AUTHD_SERVICE_NAME`                       | `webd`               | Service-token exchange principal.                                                                                 |
@@ -263,7 +271,11 @@ The shared loader parses [core/config.go](../core/config.go); webd selects the f
 - `channel.go` — routd→webd callbacks (`/send`, `/edit`, `/delete`, `/typing`, `/v1/round_done`)
 - `route_token.go` — route-token lookup + `/chat/<token>` + `/hook/<token>` handlers
 - `turn.go` — round-handle endpoints (`/chat/<token>/<id>{,/status,/sse}`)
-- `me.go` — authed per-user chat console (`/me/*`)
+- `chat.go` — the chat page (`/me/`, and the guest root through `writeChatPage`)
+- `assets/chat.js`, `assets/chat.css` — the page's client and style: agents,
+  conversations, history paging, progress, Stop, Retry, one stream per running
+  conversation (three at most besides the open one)
+- `me.go` — the stream `arizuko talk` and the page read (`/me/chats/.../sse`)
 - `mcp.go` — the one web MCP surface (`list_groups`, `send`, `get_history`)
   behind both doors: `/mcp` for an identity, `/chat/<token>/mcp` for a route
   token pinned to one group
@@ -271,9 +283,7 @@ The shared loader parses [core/config.go](../core/config.go); webd selects the f
   `/v1/proxyd_routes`
 - `dash.go` — `/dash/webd/`, the read-only hub + registration overview
 - `api.go` — authed chat UI JSON API (`/api/groups/*`)
-- `pages.go` — authed HTML pages (root, panel)
-- `partials.go` — authed HTMX partials (`/x/groups/*`)
-- `assets.go` — embedded static asset serving (`/static/*`, `/assets/*`)
+- `assets.go` — embedded file serving (`/assets/*`)
 - `pair.go` — identity-pairing confirm + redemption (`/pair/<token>`)
 - `ratelimit.go` — per-token rate limiter for `/chat/*` and `/hook/*`
 - `anonshield.go` — per-client-IP anon DoS shield + `clientIP`
@@ -319,7 +329,6 @@ The table transcribes the mux patterns; the auth rules above apply to each surfa
 
 | Method and path                      | Owner |
 | ------------------------------------ | ----- |
-| `GET /static/`                       | webd  |
 | `GET /assets/{path...}`              | webd  |
 | `OPTIONS /assets/{path...}`          | webd  |
 | `POST /send`                         | webd  |
@@ -351,27 +360,13 @@ The table transcribes the mux patterns; the auth rules above apply to each surfa
 | `POST /mcp`                          | webd  |
 | `GET /mcp`                           | webd  |
 | `DELETE /mcp`                        | webd  |
-| `GET /me/`                           | webd  |
-| `GET /me/chats`                      | webd  |
-| `GET /me/chats/new`                  | webd  |
-| `POST /me/chats/new`                 | webd  |
-| `GET /me/settings`                   | webd  |
-| `PATCH /me/settings`                 | webd  |
-| `GET /me/x/folders`                  | webd  |
-| `GET /me/x/chats`                    | webd  |
-| `GET /me/x/thread`                   | webd  |
+| `GET /me/{$}`                        | webd  |
 | `GET /me/chats/{folder...}`          | webd  |
-| `POST /me/chats/{folder...}`         | webd  |
-| `GET /me/folders/{folder...}`        | webd  |
 | `GET /pair/{token}`                  | webd  |
 | `POST /pair/{token}`                 | webd  |
-| `GET /{$}`                           | webd  |
-| `GET /panel/{folder...}`             | webd  |
 | `GET /api/groups`                    | webd  |
 | `GET /api/groups/{rest...}`          | webd  |
 | `POST /api/groups/{rest...}`         | webd  |
-| `GET /x/groups`                      | webd  |
-| `GET /x/groups/{rest...}`            | webd  |
 | `GET /metrics`                       | webd  |
 
 JWKS keys load lazily during verification through auth.FetchKeys; there is no fixed background JWKS ticker.

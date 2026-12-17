@@ -13,6 +13,17 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- The web chat is one page, `/me/`, in the dash's shell (the rail, tokens and
+  dark theme of dashd), for a signed-in person and, without the rail, at
+  `/chat/<token>/` for a guest. It lists the agents the person may open and
+  their own conversations, shows progress and renders agent markdown, pages
+  older messages, and ends a failed or stopped turn with a notice and Retry.
+  `?folder=` and `?topic=` name the view. Gone: `/panel/<folder>`, webd's `GET /`,
+  `/x/*`, `/me/chats`, `/me/chats/new`, `/me/settings`, `/me/folders/*`,
+  `/static/*` and the corner chat widget; `/me/chats/<folder>/<topic>/sse` stays.
+  `/api/*` answers a missing identity with JSON 401 and a refused agent with JSON
+  403. `generate` no longer writes the `/panel/`, `/x/` and `/static/` proxyd
+  rows; an instance that has them keeps them, and webd answers 404 there. webd reads `ASSISTANT_NAME` and `DASH_ACCENT_COLOR` like dashd.
 - webd serves one frame shape on every stream and history endpoint:
   `{id, role, sender, content, html, kind, phase, turn_id, created_at}`, with
   agent markdown rendered to `html` and the stored `phase` of a status row. The

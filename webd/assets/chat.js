@@ -1,0 +1,611 @@
+// The chat page: agents, conversations, one open conversation. Served for the
+// signed-in person (data-mode="user") and for a route-token guest
+// (data-mode="guest"); the two differ only in the endpoints in `api`.
+(function () {
+  'use strict';
+  var app = document.getElementById('chat');
+  var guest = app.dataset.mode === 'guest';
+  var token = app.dataset.token || '';
+  var $ = function (id) { return document.getElementById(id); };
+  var thread = $('thread'), form = $('composer'), box = $('msg'), errEl = $('err');
+  var stopBtn = $('stop'), olderBtn = $('older'), jumpBtn = $('jump'), sendBtn = $('send');
+  var titleEl = $('title'), subEl = $('subtitle'), agentsEl = $('agents'), convsEl = $('convs');
+  var phone = matchMedia('(max-width: 900px)');
+  var MAX_BG = 3;
+
+  var folders = [];
+  var curFolder = '';
+  var convs = [];
+  var cur = null;
+  var marks = {};
+  var streams = {};
+  var drafts = {};
+  var retry = {};
+
+  var key = function (f, t) { return f + '\n' + t; };
+  var seg = function (f) { return f.split('/').map(encodeURIComponent).join('/'); };
+  var newTopic = function () { return 't' + crypto.randomUUID(); };
+  var pageURL = function (f, t) {
+    if (guest) return '/chat/' + encodeURIComponent(token) + '/' + (t ? '?topic=' + encodeURIComponent(t) : '');
+    return '/me/?folder=' + encodeURIComponent(f) + (t ? '&topic=' + encodeURIComponent(t) : '');
+  };
+
+  // Endpoints. Everything else in this file is the same for both modes.
+  var api = {
+    agents: function () {
+      if (guest) return Promise.resolve([app.dataset.folder]);
+      return getJSON('/api/groups').then(function (b) {
+        return b.data.map(function (g) { return g.folder; }).sort();
+      });
+    },
+    convs: function (f) {
+      if (guest) return Promise.resolve(loadGuestConvs());
+      return getJSON('/api/groups/' + seg(f) + '/topics').then(function (b) {
+        return b.data.map(function (t) { return { id: t.id, title: t.preview, at: Date.parse(t.last_at) || 0 }; });
+      });
+    },
+    history: function (f, t, before) {
+      if (guest) {
+        return getJSON('/chat/' + encodeURIComponent(token) + '/' + encodeURIComponent(t) + '/messages')
+          .then(function (a) { return { frames: a, more: false }; });
+      }
+      var q = '?topic=' + encodeURIComponent(t) + (before ? '&before=' + encodeURIComponent(before) : '');
+      return getJSON('/api/groups/' + seg(f) + '/messages' + q).then(function (b) {
+        return { frames: b.data, more: !!b.has_more };
+      });
+    },
+    send: function (f, t, text) {
+      var url = guest ? '/chat/' + encodeURIComponent(token) : '/api/groups/' + seg(f) + '/messages';
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ content: text, topic: t })
+      }).then(function (r) {
+        if (!r.ok) {
+          return r.json().catch(function () { return {}; }).then(function (b) {
+            throw new SendError(b.message || sendFailure(r.status));
+          });
+        }
+        return r.json().then(function (b) { return guest && b.user ? { id: b.user.id } : b; });
+      }, function () { throw new SendError('Not sent. The server did not answer. Try again.'); });
+    },
+    stream: function (f, t) {
+      return guest
+        ? '/chat/stream?token=' + encodeURIComponent(token) + '&topic=' + encodeURIComponent(t)
+        : '/me/chats/' + seg(f) + '/' + encodeURIComponent(t) + '/sse';
+    }
+  };
+
+  function SendError(m) { this.message = m; }
+  function sendFailure(status) {
+    if (status === 429) return 'Not sent. Too many messages. Wait a moment and try again.';
+    if (status === 401 || status === 403) return 'Not sent. You are signed out or have no access. Sign in again.';
+    return 'Not sent. The router did not answer. Try again.';
+  }
+  function getJSON(url) {
+    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function loadGuestConvs() {
+    try { return JSON.parse(localStorage.getItem('arizuko-chat-' + token) || '[]'); } catch (e) { return []; }
+  }
+  function saveGuestConvs() {
+    if (!guest) return;
+    var keep = convs.filter(function (c) { return !c.local; });
+    try { localStorage.setItem('arizuko-chat-' + token, JSON.stringify(keep)); } catch (e) { /* storage full or blocked */ }
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+  function srOnly(text) { return el('span', 'sr-only', text); }
+
+  // ---- lists -----------------------------------------------------------
+
+  function folderMark(f) {
+    var run = false, unread = false;
+    Object.keys(marks).forEach(function (k) {
+      if (k.split('\n')[0] !== f) return;
+      run = run || marks[k].run;
+      unread = unread || marks[k].unread;
+    });
+    return { run: run, unread: unread };
+  }
+  function markNode(m) {
+    var s = el('span', 'mark');
+    s.setAttribute('data-mark', m.run ? 'run' : m.unread ? 'new' : '');
+    if (m.run) { s.textContent = '…'; s.appendChild(srOnly('replying')); }
+    else if (m.unread) { s.textContent = '●'; s.appendChild(srOnly('new reply')); }
+    return s;
+  }
+
+  function renderAgents() {
+    clear(agentsEl);
+    folders.forEach(function (f) {
+      var depth = 0, label = f;
+      folders.forEach(function (o) {
+        if (o !== f && f.indexOf(o + '/') === 0) { depth++; if (label === f || o.length > f.length - label.length - 1) label = f.slice(o.length + 1); }
+      });
+      var li = el('li');
+      var a = el('a', 'agent');
+      a.href = pageURL(f);
+      a.style.paddingLeft = (0.75 + depth * 1) + 'rem';
+      a.appendChild(el('span', 't', label));
+      a.appendChild(markNode(folderMark(f)));
+      if (f === curFolder) a.setAttribute('aria-current', 'true');
+      a.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        go(f, '', true);
+      });
+      li.appendChild(a);
+      agentsEl.appendChild(li);
+    });
+  }
+
+  function renderConvs() {
+    clear(convsEl);
+    convs.forEach(function (c) {
+      var li = el('li');
+      var a = el('a', 'conv');
+      a.href = pageURL(curFolder, c.id);
+      a.appendChild(el('span', 't', c.title || 'New conversation'));
+      a.appendChild(markNode(marks[key(curFolder, c.id)] || {}));
+      if (cur && cur.topic === c.id) a.setAttribute('aria-current', 'true');
+      a.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        e.preventDefault();
+        go(curFolder, c.id, true);
+      });
+      li.appendChild(a);
+      convsEl.appendChild(li);
+    });
+  }
+
+  function renderLists() { renderAgents(); renderConvs(); }
+
+  function mark(f, t) {
+    var k = key(f, t);
+    return marks[k] || (marks[k] = { run: false, unread: false });
+  }
+
+  // ---- navigation ------------------------------------------------------
+
+  function go(f, t, push) {
+    var url = pageURL(f, t);
+    if (push) history.pushState(null, '', url);
+    return show(f, t);
+  }
+
+  function show(f, t) {
+    app.dataset.pane = (t || guest) ? 'conv' : 'list';
+    var folderChanged = f !== curFolder;
+    curFolder = f;
+    var ready = folderChanged || !convs.length ? loadConvs(f) : Promise.resolve();
+    return ready.then(function () {
+      if (!t) {
+        if (phone.matches && !guest) { dropEmpty(); closeCurrentStream(); cur = null; renderLists(); return; }
+        t = convs.length ? convs[0].id : newTopic();
+        history.replaceState(null, '', pageURL(f, t));
+        app.dataset.pane = 'conv';
+      }
+      return openConv(f, t);
+    });
+  }
+
+  function loadConvs(f) {
+    return api.convs(f).then(function (list) {
+      var local = convs.filter(function (c) { return c.local && curFolder === f && !list.some(function (s) { return s.id === c.id; }); });
+      convs = local.concat(list);
+      if (!guest) convs.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      renderLists();
+    }, function () {
+      convs = [];
+      renderLists();
+      notice('The conversations could not be loaded. Reload the page to try again.');
+    });
+  }
+
+  function dropEmpty() {
+    if (!cur || !cur.empty) return;
+    convs = convs.filter(function (c) { return !(c.local && c.id === cur.topic); });
+  }
+
+  // ---- the open conversation -------------------------------------------
+
+  function openConv(f, t) {
+    if (cur) drafts[cur.key] = box.value;
+    if (cur && (cur.folder !== f || cur.topic !== t)) {
+      dropEmpty();
+      if (!mark(cur.folder, cur.topic).run) closeStream(cur.key);
+    }
+    var k = key(f, t);
+    cur = { folder: f, topic: t, key: k, rendered: {}, ready: false, buf: [], more: false, oldest: '', empty: false, replied: true };
+    if (!convs.some(function (c) { return c.id === t; })) {
+      cur.empty = true;
+      convs.unshift({ id: t, title: '', at: Date.now(), local: true });
+    }
+    mark(f, t).unread = false;
+    clear(thread);
+    thread.appendChild(olderBtn);
+    hide(olderBtn); hide(jumpBtn); hide(errEl);
+    titleEl.textContent = f;
+    var c = convs.filter(function (x) { return x.id === t; })[0];
+    subEl.textContent = c && c.title ? c.title : 'New conversation';
+    box.value = drafts[k] || '';
+    sizeBox();
+    renderLists();
+    setRunning(k, mark(f, t).run);
+    openStream(f, t);
+    var mine = cur;
+    return api.history(f, t, '').then(function (h) {
+      if (cur !== mine) return;
+      h.frames.forEach(function (fr) { addFrame(fr, true); });
+      mine.more = h.more;
+      mine.oldest = h.frames.length ? h.frames[0].created_at : '';
+      if (h.more) show_(olderBtn);
+      mine.empty = mine.empty && !h.frames.length;
+      var last = h.frames[h.frames.length - 1];
+      var running = h.frames.some(function (fr) { return fr.kind === 'status' && fr.phase !== 'final'; }) ||
+        (mark(f, t).run && !!last && last.role === 'user');
+      setRunning(k, running);
+      mine.ready = true;
+      var q = mine.buf; mine.buf = [];
+      q.forEach(function (x) { dispatch(mine.key, x[0], x[1]); });
+      thread.scrollTop = thread.scrollHeight;
+      if (!phone.matches) box.focus();
+    }, function () {
+      if (cur !== mine) return;
+      mine.ready = true;
+      notice('The messages could not be loaded. Reload the page to try again.');
+    });
+  }
+
+  function loadOlder() {
+    var c = cur;
+    if (!c || !c.more) return;
+    olderBtn.disabled = true;
+    api.history(c.folder, c.topic, c.oldest).then(function (h) {
+      olderBtn.disabled = false;
+      if (cur !== c) return;
+      var before = thread.scrollHeight, top = thread.scrollTop;
+      var anchor = olderBtn.nextSibling;
+      h.frames.forEach(function (fr) {
+        if (c.rendered[fr.id] || fr.id === undefined) return;
+        var n = buildFrame(fr);
+        if (n) thread.insertBefore(n, anchor);
+      });
+      c.more = h.more;
+      if (h.frames.length) c.oldest = h.frames[0].created_at;
+      if (!h.more) hide(olderBtn);
+      thread.scrollTop = top + (thread.scrollHeight - before);
+    }, function () {
+      olderBtn.disabled = false;
+      showErr('Older messages could not be loaded. Try again.');
+    });
+  }
+
+  // ---- frames ----------------------------------------------------------
+
+  function atBottom() { return thread.scrollHeight - thread.scrollTop - thread.clientHeight < 48; }
+
+  // The server words a retry time in UTC; the person reads it in their own.
+  function localTimes(text, at) {
+    var day = (at || new Date().toISOString()).slice(0, 10);
+    return text.replace(/\b(\d{2}:\d{2}:\d{2}) UTC\b/g, function (m, hms) {
+      var d = new Date(day + 'T' + hms + 'Z');
+      return isNaN(d) ? m : d.toLocaleTimeString();
+    });
+  }
+
+  function buildFrame(f) {
+    if (f.role === 'user' && f.content.trim() === '/stop') return null;
+    var n;
+    if (f.kind === 'status') {
+      if (f.phase === 'final') return buildNotice(f);
+      n = el('div', 'msg progress', localTimes(f.content, f.created_at));
+      n.dataset.status = '1';
+      n.dataset.turn = f.turn_id || '';
+    } else if (f.role === 'user') {
+      n = el('div', 'msg user', f.content);
+      n.dataset.text = f.content;
+    } else {
+      n = el('div', 'msg assistant md');
+      if (f.html) {
+        n.innerHTML = f.html;
+        n.querySelectorAll('a[href]').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
+      } else n.textContent = f.content;
+    }
+    n.dataset.id = f.id;
+    if (f.created_at) n.title = new Date(f.created_at).toLocaleString();
+    cur.rendered[f.id] = n;
+    return n;
+  }
+
+  function buildNotice(f) {
+    var n = el('div', 'notice');
+    n.dataset.id = f.id;
+    n.dataset.final = '1';
+    n.setAttribute('role', 'status');
+    var ico = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ico.setAttribute('viewBox', '0 0 24 24');
+    ico.setAttribute('aria-hidden', 'true');
+    ico.innerHTML = '<path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18h.01"/>';
+    n.appendChild(ico);
+    n.appendChild(el('span', 'why', localTimes(f.content, f.created_at) || 'The agent could not finish this reply.'));
+    var b = el('button', 'btn-secondary', 'Retry');
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      var p = n.previousElementSibling;
+      while (p && !(p.classList.contains('user'))) p = p.previousElementSibling;
+      if (!p) return;
+      b.hidden = true;
+      send(p.dataset.text).then(function (ok) { if (!ok) b.hidden = false; });
+    });
+    n.appendChild(b);
+    if (cur) cur.rendered[f.id] = n;
+    return n;
+  }
+
+  // addFrame renders one frame once. A known id is replaced in place.
+  function addFrame(f, history) {
+    if (!f || f.id === undefined) return;
+    var old = cur.rendered[f.id];
+    var n = buildFrame(f);
+    if (!n) return;
+    var stick = atBottom();
+    if (old) {
+      old.replaceWith(n);
+    } else {
+      removeWaiting();
+      thread.appendChild(n);
+      if (!history && !stick && f.kind !== 'status' && f.role === 'assistant') show_(jumpBtn);
+    }
+    if (stick || (f.role === 'user' && !history)) thread.scrollTop = thread.scrollHeight;
+    if (f.role === 'assistant' && f.kind !== 'status') cur.replied = true;
+    if (f.kind === 'status' && f.phase === 'final') {
+      if (!history) endTurn(cur.key);
+    } else if (f.kind === 'status' && !history) {
+      setRunning(cur.key, true);
+    }
+  }
+
+  function removeWaiting() { var w = $('waiting'); if (w) w.remove(); }
+  function showWaiting() {
+    if ($('waiting')) return;
+    var w = el('div', 'msg progress', 'Waiting for the agent…');
+    w.id = 'waiting';
+    thread.appendChild(w);
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function reconcileProgress(frames) {
+    var ids = {};
+    frames.forEach(function (f) { ids[f.id] = true; });
+    thread.querySelectorAll('[data-status="1"]').forEach(function (n) {
+      if (!ids[n.dataset.id]) { delete cur.rendered[n.dataset.id]; n.remove(); }
+    });
+    frames.forEach(function (f) { addFrame(f, false); });
+    if (frames.some(function (f) { return f.phase !== 'final'; })) removeWaiting();
+  }
+
+  // ---- turn state ------------------------------------------------------
+
+  function setRunning(k, on) {
+    var parts = k.split('\n');
+    mark(parts[0], parts[1]).run = on;
+    if (cur && cur.key === k) {
+      stopBtn.hidden = !on;
+      app.dataset.running = on ? '1' : '';
+    }
+    renderLists();
+  }
+
+  function endTurn(k) {
+    var m = marks[k];
+    var wasRunning = m && m.run;
+    var parts = k.split('\n');
+    mark(parts[0], parts[1]).run = false;
+    if (cur && cur.key === k) {
+      removeWaiting();
+      stopBtn.hidden = true;
+      app.dataset.running = '';
+      if (wasRunning && !cur.replied && !thread.querySelector('.notice:last-child')) {
+        var n = el('div', 'msg progress', 'The agent finished without a reply.');
+        thread.appendChild(n);
+        if (atBottom()) thread.scrollTop = thread.scrollHeight;
+      }
+      if (!guest) refreshConvs();
+    } else {
+      mark(parts[0], parts[1]).unread = true;
+      if (streams[k]) closeStream(k);
+    }
+    renderLists();
+  }
+
+  function refreshConvs() {
+    var f = curFolder;
+    api.convs(f).then(function (list) {
+      if (f !== curFolder) return;
+      var local = convs.filter(function (c) { return c.local && !list.some(function (s) { return s.id === c.id; }); });
+      convs = local.concat(list);
+      convs.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      renderConvs();
+    }, function () { /* the list keeps what it had */ });
+  }
+
+  // ---- streams ---------------------------------------------------------
+
+  function closeStream(k) {
+    var s = streams[k];
+    if (!s) return;
+    clearTimeout(s.timer);
+    s.es.close();
+    delete streams[k];
+  }
+  function closeCurrentStream() { if (cur) closeStream(cur.key); }
+
+  function openStream(f, t) {
+    var k = key(f, t);
+    closeStream(k);
+    var s = { es: new EventSource(api.stream(f, t)), folder: f, topic: t, seen: false, at: Date.now() };
+    streams[k] = s;
+    ['message', 'progress', 'delete', 'round_done'].forEach(function (ev) {
+      s.es.addEventListener(ev, function (e) { if (streams[k] === s) dispatch(k, ev, e.data); });
+    });
+    s.es.addEventListener('open', function () {
+      if (streams[k] !== s) return;
+      if (s.seen && cur && cur.key === k) resync();
+      s.seen = true;
+    });
+    s.es.onerror = function () {
+      if (streams[k] !== s || s.es.readyState !== 2) return;
+      s.timer = setTimeout(function () {
+        if (streams[k] === s && ((cur && cur.key === k) || mark(f, t).run)) openStream(f, t);
+      }, 3000);
+    };
+    capStreams();
+  }
+
+  // capStreams keeps the stream of the open conversation and at most MAX_BG
+  // others; the oldest background stream closes and its mark stays "replying".
+  function capStreams() {
+    var bg = Object.keys(streams).filter(function (k) { return !cur || k !== cur.key; });
+    bg.sort(function (a, b) { return streams[a].at - streams[b].at; });
+    while (bg.length > MAX_BG) closeStream(bg.shift());
+  }
+
+  function resync() {
+    var c = cur;
+    api.history(c.folder, c.topic, '').then(function (h) {
+      if (cur !== c) return;
+      h.frames.forEach(function (fr) { if (!c.rendered[fr.id] || fr.kind === 'status') addFrame(fr, true); });
+    }, function () { /* the next frame or reload shows the rest */ });
+  }
+
+  function dispatch(k, ev, data) {
+    var p;
+    try { p = JSON.parse(data); } catch (e) { return; }
+    if (cur && cur.key === k) {
+      if (!cur.ready) { cur.buf.push([ev, data]); return; }
+      if (ev === 'message') addFrame(p, false);
+      else if (ev === 'progress') reconcileProgress(p.frames || []);
+      else if (ev === 'delete') {
+        var n = cur.rendered[p.id];
+        if (n) {
+          var wasProgress = n.dataset.status === '1';
+          n.remove();
+          delete cur.rendered[p.id];
+          if (wasProgress && mark(cur.folder, cur.topic).run) endTurn(k);
+        }
+      } else if (ev === 'round_done') endTurn(k);
+      return;
+    }
+    var parts = k.split('\n');
+    if (ev === 'message') {
+      if (p.kind === 'status') {
+        if (p.phase === 'final') endTurn(k); else mark(parts[0], parts[1]).run = true;
+      } else if (p.role === 'assistant') mark(parts[0], parts[1]).unread = true;
+    } else if (ev === 'progress') {
+      if ((p.frames || []).length) mark(parts[0], parts[1]).run = true;
+    } else if (ev === 'delete' || ev === 'round_done') endTurn(k);
+    renderLists();
+  }
+
+  // ---- sending ---------------------------------------------------------
+
+  function showErr(text) { errEl.textContent = text; errEl.hidden = false; }
+  function hide(n) { n.hidden = true; }
+  function show_(n) { n.hidden = false; }
+  function notice(text) { clear(thread); thread.appendChild(el('p', 'empty', text)); }
+
+  function send(text, quiet) {
+    var c = cur;
+    if (!c) return Promise.resolve(false);
+    hide(errEl);
+    sendBtn.disabled = true;
+    return api.send(c.folder, c.topic, text).then(function (r) {
+      sendBtn.disabled = false;
+      if (quiet) return true;
+      if (cur === c) {
+        box.value = '';
+        sizeBox();
+        c.replied = false;
+        c.empty = false;
+        if (r && r.id && !c.rendered[r.id]) addFrame({ id: r.id, role: 'user', kind: 'message', content: text, created_at: new Date().toISOString() }, false);
+        showWaiting();
+      }
+      drafts[c.key] = '';
+      setRunning(c.key, true);
+      var row = convs.filter(function (x) { return x.id === c.topic; })[0];
+      if (row && !row.title) { row.title = text.slice(0, 60); row.at = Date.now(); if (cur === c) subEl.textContent = row.title; }
+      if (guest) { if (row) row.local = false; saveGuestConvs(); }
+      renderLists();
+      return true;
+    }, function (e) {
+      sendBtn.disabled = false;
+      showErr(e instanceof SendError ? e.message : 'Not sent. Try again.');
+      return false;
+    });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = box.value.trim();
+    if (!text) return;
+    send(text);
+  });
+  box.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
+  });
+  function sizeBox() { box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight, 180) + 'px'; }
+  box.addEventListener('input', sizeBox);
+
+  stopBtn.addEventListener('click', function () { send('/stop', true); });
+  olderBtn.addEventListener('click', loadOlder);
+  jumpBtn.addEventListener('click', function () { thread.scrollTop = thread.scrollHeight; hide(jumpBtn); });
+  thread.addEventListener('scroll', function () { if (atBottom()) hide(jumpBtn); });
+  $('new').addEventListener('click', function () {
+    go(curFolder, newTopic(), true);
+  });
+  $('back').addEventListener('click', function () {
+    if (guest) { app.dataset.pane = 'list'; return; }
+    go(curFolder, '', true);
+  });
+  addEventListener('popstate', fromURL);
+
+  // ---- start -----------------------------------------------------------
+
+  function fromURL() {
+    var q = new URLSearchParams(location.search);
+    var f = q.get('folder') || curFolder || folders[0];
+    if (guest) f = folders[0];
+    if (!f) return;
+    show(f, q.get('topic') || '');
+  }
+
+  var refused = app.dataset.refused;
+  if (refused) {
+    api.agents().then(function (a) { folders = a; renderAgents(); }, function () { /* the message above stays */ });
+    return;
+  }
+  api.agents().then(function (a) {
+    folders = a;
+    if (!folders.length) {
+      renderLists();
+      notice('No agents yet. Ask the person who runs this instance for access.');
+      sendBtn.disabled = true; box.disabled = true;
+      return;
+    }
+    fromURL();
+  }, function () {
+    notice('The agents could not be loaded. Reload the page to try again.');
+  });
+})();

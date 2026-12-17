@@ -21,11 +21,13 @@ package main
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"log/slog"
 	"net/http"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/theme"
 )
 
 // pairCSRFCookie is the double-submit cookie for the confirm form.
@@ -62,9 +64,7 @@ func (s *server) handlePairGet(w http.ResponseWriter, r *http.Request) {
 	if who == "" {
 		who = userSub(r)
 	}
-	pairPage(w, http.StatusOK, "Confirm pairing", fmt.Sprintf(`
-<h1>Link this chat account to you?</h1>
-<p>You are signed in as <strong>%s</strong>.</p>
+	pairPage(w, http.StatusOK, "Link this chat account to you?", fmt.Sprintf(`<p>You are signed in as <strong>%s</strong>.</p>
 <p>Confirming links the channel identity <code>%s</code> to your account:
 <strong>anyone who controls that account will be able to act as you.</strong></p>
 <form method="POST" action="/pair/%s">
@@ -80,9 +80,7 @@ func (s *server) handlePairGet(w http.ResponseWriter, r *http.Request) {
 func (s *server) handlePairPost(w http.ResponseWriter, r *http.Request) {
 	if !auth.CheckCSRF(r, pairCSRFCookie) {
 		slog.Warn("pairing: csrf check failed", "sub", userSub(r))
-		pairPage(w, http.StatusForbidden, "Pairing failed", `
-<h1>That request could not be confirmed</h1>
-<p>Open the pairing link again and confirm from that page.</p>`)
+		pairPage(w, http.StatusForbidden, "That request could not be confirmed", `<p>Open the pairing link again and confirm from that page.</p>`)
 		return
 	}
 	sub := userSub(r)
@@ -91,22 +89,16 @@ func (s *server) handlePairPost(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, onboarding.ErrPairingConflict):
 		// The ONE distinct error: it is the only one the user can act on.
 		slog.Warn("pairing: identity already linked elsewhere", "sub", sub)
-		pairPage(w, http.StatusConflict, "Already linked", `
-<h1>That chat account is already linked</h1>
-<p>It belongs to a different account. Unlink it there first, then ask for a new
+		pairPage(w, http.StatusConflict, "That chat account is already linked", `<p>It belongs to a different account. Unlink it there first, then ask for a new
 pairing link.</p>`)
 	case errors.Is(err, onboarding.ErrPairingUnavailable):
 		pairUnavailable(w)
 	case err != nil:
 		slog.Error("pairing: redeem failed", "sub", sub, "err", err)
-		pairPage(w, http.StatusInternalServerError, "Pairing failed", `
-<h1>Something went wrong</h1>
-<p>The pairing was not saved. Ask for a new link and try again.</p>`)
+		pairPage(w, http.StatusInternalServerError, "Something went wrong", `<p>The pairing was not saved. Ask for a new link and try again.</p>`)
 	default:
 		slog.Info("pairing: linked", "jid", jid, "sub", sub)
-		pairPage(w, http.StatusOK, "Linked", fmt.Sprintf(`
-<h1>Linked</h1>
-<p><code>%s</code> now acts as you. Your next message from that chat carries your
+		pairPage(w, http.StatusOK, "Linked", fmt.Sprintf(`<p><code>%s</code> now acts as you. Your next message from that chat carries your
 account's access.</p>
 <p><a href="%s">Continue</a> — choose which world this chat belongs to, or see
 the ones you already have.</p>`, htmlEscape(jid), pairContinueURL))
@@ -124,9 +116,7 @@ func (s *server) peekPairing(w http.ResponseWriter, r *http.Request) (string, bo
 		pairUnavailable(w)
 	default:
 		slog.Error("pairing: token lookup failed", "err", err)
-		pairPage(w, http.StatusInternalServerError, "Pairing failed", `
-<h1>Something went wrong</h1>
-<p>Ask for a new pairing link and try again.</p>`)
+		pairPage(w, http.StatusInternalServerError, "Something went wrong", `<p>Ask for a new pairing link and try again.</p>`)
 	}
 	return "", false
 }
@@ -134,9 +124,7 @@ func (s *server) peekPairing(w http.ResponseWriter, r *http.Request) (string, bo
 // pairUnavailable is the ONE response missing, expired, consumed and malformed
 // tokens share — a redeemer must not be able to tell them apart.
 func pairUnavailable(w http.ResponseWriter) {
-	pairPage(w, http.StatusNotFound, "Link unavailable", `
-<h1>This link is unavailable</h1>
-<p>Pairing links work once and expire after ten minutes. Ask in the chat for a
+	pairPage(w, http.StatusNotFound, "This link is unavailable", `<p>Pairing links work once and expire after ten minutes. Ask in the chat for a
 new one.</p>`)
 }
 
@@ -144,9 +132,5 @@ func pairPage(w http.ResponseWriter, status int, title, body string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	// client disconnect; response already committed
-	_, _ = fmt.Fprintf(w, `<!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>%s</title><link rel="stylesheet" href="/static/style.css"></head>
-<body><main>%s</main></body></html>`, htmlEscape(title), body)
+	_, _ = w.Write([]byte(theme.Page(title, template.HTML(body))))
 }

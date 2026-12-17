@@ -417,8 +417,8 @@ func TestHandleChatTokenRoot(t *testing.T) {
 	if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
 		t.Errorf("Content-Type = %q, want text/html", ct)
 	}
-	if !strings.Contains(string(body), "dock") {
-		t.Errorf("chat widget missing in response")
+	if !strings.Contains(string(body), `data-mode="guest"`) || !strings.Contains(string(body), `data-token="`+tok+`"`) {
+		t.Errorf("guest chat page missing in response: %s", body)
 	}
 }
 

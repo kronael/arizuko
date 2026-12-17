@@ -24,7 +24,7 @@ func (s groupsFailStore) Query(ctx context.Context, q objstore.Query) ([]objstor
 func TestGroupListsReportReadErrors(t *testing.T) {
 	s, _, st := newTestServer(t)
 	s.stRoutd = store.NewOver(groupsFailStore{st.Obj()})
-	for _, path := range []string{"/api/groups", "/x/groups"} {
+	for _, path := range []string{"/api/groups"} {
 		req := httptest.NewRequest("GET", path, nil)
 		for k, v := range signUserHeaders(map[string]string{
 			"X-User-Sub": "user:alice", "X-User-Groups": `["**"]`,

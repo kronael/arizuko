@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/theme"
 )
 
 // route-token surface — webd/README.md. One handler set serves both /chat/<token>/
@@ -49,18 +50,26 @@ func anonSender(r *http.Request) string {
 // is lost in a queue instead of being rejected (BUGS L5). The caller still gets a
 // plain 404; the operator gets the reason.
 func (s *server) lookupRouteToken(w http.ResponseWriter, r *http.Request, token string) (routes.RouteToken, bool) {
+	row, ok := s.routeTokenRow(r, token)
+	if !ok {
+		http.Error(w, "not found", http.StatusNotFound)
+	}
+	return row, ok
+}
+
+// routeTokenRow is lookupRouteToken without the answer, for the page that
+// words its own refusal.
+func (s *server) routeTokenRow(r *http.Request, token string) (routes.RouteToken, bool) {
 	row, ok := routes.LookupRouteToken(s.stRoutd, token)
 	if !ok {
 		slog.Warn("route token not found",
 			"path", r.URL.Path, "token_hash", chanlib.ShortHash(token))
-		http.Error(w, "not found", http.StatusNotFound)
 		return routes.RouteToken{}, false
 	}
 	if folder := row.Folder(); !s.groupExists(folder) {
 		slog.Error("route token names a deleted folder; refusing at ingress",
 			"path", r.URL.Path, "jid", row.JID, "folder", folder,
 			"token_hash", chanlib.ShortHash(token))
-		http.Error(w, "not found", http.StatusNotFound)
 		return routes.RouteToken{}, false
 	}
 	return row, true
@@ -72,20 +81,21 @@ func (s *server) groupExists(folder string) bool {
 	return ok
 }
 
-// GET /chat/<token>/  → built-in widget.
-// Hook tokens hitting /chat/ still serve the widget (kind is metadata).
+// GET /chat/<token>/  → the chat page, pinned to the token's agent.
+// Hook tokens hitting /chat/ still serve the page (kind is metadata).
 func (s *server) handleChatTokenRoot(w http.ResponseWriter, r *http.Request) {
-	row, ok := s.lookupRouteToken(w, r, r.PathValue("token"))
+	token := r.PathValue("token")
+	row, ok := s.routeTokenRow(r, token)
 	if !ok {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(theme.Page("This chat link is not valid", `<p>The link may have been replaced or switched off. Ask whoever sent it for a new one.</p>`)))
 		return
 	}
 	folder := row.Folder()
-	name := groupfolder.NameOf(folder)
-	token := r.PathValue("token")
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = fmt.Fprintf(w, chatWidgetHTML,
-		htmlEscape(name), htmlEscape(name),
-		htmlEscape(folder), htmlEscape(token))
+	s.writeChatPage(w, http.StatusOK, chatPage{
+		Mode: "guest", Title: groupfolder.NameOf(folder), Folder: folder, Token: token,
+	})
 }
 
 // GET /chat/<token>/config — JSON bootstrap for the SDK.
@@ -464,216 +474,3 @@ var htmlReplacer = strings.NewReplacer(
 
 // htmlEscape covers HTML, attribute, and JS-string-literal contexts.
 func htmlEscape(s string) string { return htmlReplacer.Replace(s) }
-
-const chatWidgetHTML = `<!DOCTYPE html><html><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>%s</title>
-<style>
-:root{--bg:#0a0a0a;--fg:#e0e0e0;--accent:#4ade80;--accent2:#a78bfa;--accent3:#58a6ff;--dim:#666;--border:#222;--card:#111;--card-hover:#161616}
-[data-theme=light]{--bg:#fafafa;--fg:#1a1a1a;--accent:#16a34a;--accent2:#7c3aed;--accent3:#0969da;--dim:#888;--border:#ddd;--card:#fff;--card-hover:#f5f5f5}
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%%}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;color:var(--fg);background:transparent}
-/* dock — slim bar bottom-right on desktop; expands UPWARD into the panel */
-#dock{position:fixed;right:1rem;bottom:1rem;width:380px;max-width:calc(100vw - 2rem);background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 8px 32px rgba(0,0,0,.4);display:flex;flex-direction:column;overflow:hidden;transition:height .18s ease}
-#dock.collapsed{height:52px}
-#dock.open{height:560px;max-height:calc(100dvh - 2rem)}
-header{display:flex;align-items:center;gap:.6rem;padding:.7rem 1rem;cursor:pointer;flex-shrink:0;user-select:none}
-header .name{color:var(--accent);font-weight:600;font-size:1.05em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-header .ico{color:var(--dim);font-size:1.1em;line-height:1;background:none;border:none;cursor:pointer;padding:.15rem .3rem;border-radius:6px}
-header .ico:hover{color:var(--fg);background:var(--card-hover)}
-/* thread switcher drawer */
-#threads{display:none;flex-direction:column;border-bottom:1px solid var(--border);background:var(--bg);max-height:200px;overflow-y:auto}
-#dock.show-threads #threads{display:flex}
-#threads .row{display:flex;align-items:center;gap:.5rem;padding:.5rem .9rem;cursor:pointer;font-size:.88em;border-bottom:1px solid var(--border)}
-#threads .row:hover{background:var(--card-hover)}
-#threads .row.active{color:var(--accent)}
-#threads .row .ttl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#threads .row .del{color:var(--dim);background:none;border:none;cursor:pointer;font-size:.95em;padding:0 .2rem}
-#threads .row .del:hover{color:var(--accent2)}
-#threads .new{padding:.55rem .9rem;color:var(--accent3);cursor:pointer;font-weight:600;font-size:.88em}
-#threads .new:hover{background:var(--card-hover)}
-#body{flex:1;display:flex;flex-direction:column;min-height:0}
-#dock.collapsed #body{display:none}
-#thread{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.5rem}
-@keyframes pop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.msg{max-width:80%%;padding:.55rem .85rem;border-radius:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word;font-size:.9em;animation:pop .15s ease}
-.msg.user{align-self:flex-end;background:var(--accent);color:var(--bg);border-bottom-right-radius:3px}
-.msg.assistant{align-self:flex-start;background:var(--bg);border:1px solid var(--border);border-bottom-left-radius:3px}
-.typing{align-self:flex-start;color:var(--dim);font-size:.85em;padding:.3rem .8rem;animation:pop .15s ease}
-footer{padding:.6rem .8rem;padding-bottom:max(.6rem,env(safe-area-inset-bottom));border-top:1px solid var(--border);flex-shrink:0}
-footer form{display:flex;gap:.5rem;align-items:flex-end}
-footer textarea{flex:1;resize:none;padding:.5rem .7rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--fg);font-family:inherit;font-size:.9em;height:2.6rem;transition:border-color .15s}
-footer textarea:focus{outline:none;border-color:var(--accent3)}
-footer button{padding:.5rem 1.1rem;background:var(--accent);color:var(--bg);border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600;font-size:.9em;min-height:44px;transition:opacity .15s}
-footer button:hover{opacity:.85}
-footer button:disabled{opacity:.35;cursor:default}
-/* mobile — full screen; when collapsed only a top bar shows */
-@media(max-width:640px){
-  #dock{right:0;left:0;bottom:0;top:auto;width:auto;max-width:none;border:none;border-radius:0;box-shadow:none}
-  #dock.open{height:100dvh;max-height:100dvh;border-radius:0}
-  #dock.collapsed{height:calc(52px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)}
-  .msg{max-width:88%%}
-  footer textarea{font-size:16px}
-}
-</style>
-<script>(function(){var t=localStorage.getItem('hub-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)})()</script>
-</head><body>
-<div id="dock" class="collapsed">
-  <header id="bar">
-    <button class="ico" id="listBtn" title="threads" onclick="event.stopPropagation();toggleThreads()">&#9776;</button>
-    <span class="name">%s</span>
-    <button class="ico" id="toggleBtn" title="expand">&#9650;</button>
-  </header>
-  <div id="threads"></div>
-  <div id="body">
-    <div id="thread"></div>
-    <footer>
-      <form id="f" onsubmit="send(event)">
-        <textarea id="m" placeholder="type a message..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send(event)}"></textarea>
-        <button type="submit" id="btn">send</button>
-      </form>
-    </footer>
-  </div>
-</div>
-<script>
-var folder="%s",token="%s";
-var VKEY='arz_chat_visitor',TKEY='arz_chat_threads',MAXAGE=30*864e5;
-var es,reconnectTimer,cur=null;
-
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function visitor(){var v=localStorage.getItem(VKEY);if(!v){v=rnd();localStorage.setItem(VKEY,v)}return v}
-function rnd(){return Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6)}
-function loadThreads(){
-  var a=[];try{a=JSON.parse(localStorage.getItem(TKEY))||[]}catch(x){}
-  var now=Date.now();a=a.filter(function(t){return now-(t.updated||0)<MAXAGE});
-  return a;
-}
-function saveThreads(a){localStorage.setItem(TKEY,JSON.stringify(a))}
-function topicFor(id){return visitor()+'-'+id}
-
-function renderThreads(){
-  var a=loadThreads(),box=document.getElementById('threads');box.innerHTML='';
-  a.sort(function(x,y){return (y.updated||0)-(x.updated||0)});
-  a.forEach(function(t){
-    var row=document.createElement('div');row.className='row'+(cur&&cur.id===t.id?' active':'');
-    var ttl=document.createElement('span');ttl.className='ttl';ttl.textContent=t.title||'New chat';
-    var del=document.createElement('button');del.className='del';del.innerHTML='&#215;';del.title='delete';
-    del.onclick=function(e){e.stopPropagation();delThread(t.id)};
-    row.appendChild(ttl);row.appendChild(del);
-    row.onclick=function(){openThread(t);document.getElementById('dock').classList.remove('show-threads')};
-    box.appendChild(row);
-  });
-  var nw=document.createElement('div');nw.className='new';nw.textContent='+ new chat';
-  nw.onclick=function(){newThread()};box.appendChild(nw);
-}
-function toggleThreads(){
-  expand();document.getElementById('dock').classList.toggle('show-threads');renderThreads();
-}
-function upsertThread(t){
-  var a=loadThreads(),i=a.findIndex(function(x){return x.id===t.id});
-  if(i<0)a.push(t);else a[i]=t;saveThreads(a);
-}
-function delThread(id){
-  var a=loadThreads().filter(function(x){return x.id!==id});saveThreads(a);
-  if(cur&&cur.id===id){cur=null;if(a.length)openThread(a[0]);else newThread()}
-  renderThreads();
-}
-function newThread(){
-  var t={id:rnd(),title:'New chat',topic:'',updated:Date.now()};
-  t.topic=topicFor(t.id);upsertThread(t);openThread(t);
-  document.getElementById('dock').classList.remove('show-threads');
-  document.getElementById('m').focus();
-}
-
-async function openThread(t){
-  clearTimeout(reconnectTimer);if(es){es.close();es=null}
-  cur=t;t.updated=Date.now();upsertThread(t);renderThreads();
-  var thread=document.getElementById('thread');thread.innerHTML='';
-  try{
-    var resp=await fetch('/chat/'+token+'/'+encodeURIComponent(t.topic)+'/messages');
-    if(resp.ok){var messages=await resp.json();if(cur!==t)return;messages.forEach(function(m){addMsg(m.role||'assistant',m.content,m.id,m.kind,m.turn_id)})}
-  }catch(x){}
-  if(cur!==t)return;
-  connect(t.topic);
-}
-
-function addMsg(role,content,id,kind,turnID){
-  var html=esc(content).replace(/\n/g,'<br>');
-  var old=id&&document.getElementById('msg-'+id);
-  if(old){old.innerHTML=html;if(kind==='status'){old.dataset.status='1';old.dataset.turn=turnID||''}return}
-  var d=document.createElement('div');d.className='msg '+role;
-  if(id)d.id='msg-'+id;
-  if(kind==='status'){d.dataset.status='1';d.dataset.turn=turnID||''}
-  d.innerHTML=html;
-  document.getElementById('thread').appendChild(d);
-  d.scrollIntoView({behavior:'smooth'});
-}
-function showTyping(){
-  if(document.querySelector('.typing'))return;
-  var d=document.createElement('div');d.className='typing';d.textContent='…';
-  document.getElementById('thread').appendChild(d);d.scrollIntoView({behavior:'smooth'});
-}
-function connect(topic){
-  clearTimeout(reconnectTimer);if(es)es.close();
-  es=new EventSource('/chat/stream?token='+encodeURIComponent(token)+'&group='+encodeURIComponent(folder)+'&topic='+encodeURIComponent(topic));
-  var stream=es;
-  stream.addEventListener('message',function(e){
-    if(es!==stream||!cur||cur.topic!==topic)return;
-    try{
-      var m=JSON.parse(e.data);
-      var el=document.querySelector('.typing');if(el)el.remove();
-      addMsg(m.role||'assistant',m.content,m.id,m.kind,m.turn_id);
-    }catch(x){}
-  });
-  stream.addEventListener('delete',function(e){if(es!==stream||!cur||cur.topic!==topic)return;try{var m=JSON.parse(e.data),n=document.getElementById('msg-'+m.id);if(n)n.remove()}catch(x){}});
-  stream.addEventListener('progress',function(e){if(es!==stream||!cur||cur.topic!==topic)return;try{var a=JSON.parse(e.data).frames,ids=new Set(a.map(function(m){return m.id}));document.querySelectorAll('[data-status="1"]').forEach(function(n){if(!ids.has(n.id.slice(4)))n.remove()});a.forEach(function(m){addMsg('assistant',m.content,m.id,'status',m.turn_id)})}catch(x){}});
-  stream.onerror=function(){if(es!==stream)return;stream.close();reconnectTimer=setTimeout(function(){if(es===stream)connect(topic)},3000)};
-}
-
-async function send(e){
-  e.preventDefault();if(!cur)newThread();
-  var input=document.getElementById('m'),btn=document.getElementById('btn');
-  var content=input.value.trim();if(!content)return;
-  input.value='';btn.disabled=true;
-  if(cur.title==='New chat'){cur.title=content.slice(0,40);}
-  cur.updated=Date.now();upsertThread(cur);renderThreads();
-  try{
-    var resp=await fetch('/chat/'+token,{
-      method:'POST',
-      headers:{'Content-Type':'application/x-www-form-urlencoded','Accept':'text/html'},
-      body:'content='+encodeURIComponent(content)+'&topic='+encodeURIComponent(cur.topic)
-    });
-    if(!resp.ok){addMsg('assistant','Error: '+resp.statusText);return}
-    var html=await resp.text();
-    var tmp=document.createElement('div');tmp.innerHTML=html;
-    var bubble=tmp.firstChild;
-    if(bubble&&!document.getElementById(bubble.id)){document.getElementById('thread').appendChild(bubble);bubble.scrollIntoView({behavior:'smooth'})}
-    showTyping();
-  }finally{btn.disabled=false;input.focus()}
-}
-
-var dock=document.getElementById('dock');
-function expand(){
-  if(!dock.classList.contains('collapsed'))return;
-  dock.classList.remove('collapsed');dock.classList.add('open');
-  document.getElementById('toggleBtn').innerHTML='&#9660;';
-  document.getElementById('toggleBtn').title='collapse';
-  document.getElementById('m').focus();
-}
-function collapse(){
-  dock.classList.add('collapsed');dock.classList.remove('open','show-threads');
-  document.getElementById('toggleBtn').innerHTML='&#9650;';
-  document.getElementById('toggleBtn').title='expand';
-}
-function toggleDock(){dock.classList.contains('collapsed')?expand():collapse()}
-document.getElementById('bar').onclick=toggleDock;
-document.getElementById('toggleBtn').onclick=function(e){e.stopPropagation();toggleDock()};
-
-(function init(){
-  var a=loadThreads();saveThreads(a);
-  if(a.length){a.sort(function(x,y){return (y.updated||0)-(x.updated||0)});openThread(a[0])}
-  else newThread();
-})();
-</script>
-</body></html>`

@@ -246,6 +246,35 @@ func TestHandleSend(t *testing.T) {
 	}
 }
 
+// The frame of a reply carries routd's id for the row, so the next reply of the
+// turn, which names that id as reply_to, lands in the same conversation.
+func TestHandleSendRoutesATurnsSecondReplyToItsTopic(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "main", "Main")
+	putRows(t, st, core.Message{ID: "trigger", ChatJID: "web:main", Sender: "op", Content: "twice", Timestamp: time.Now(), Topic: "t1"},
+		core.Message{ID: "first-row", ChatJID: "web:main", BotMsg: true, Content: "first", Timestamp: time.Now(), Topic: "t1"})
+	ch, unsub := s.hub.subscribe("web:main", "t1")
+	defer unsub()
+	send := func(body string) string {
+		w := httptest.NewRecorder()
+		s.handleSend(w, httptest.NewRequest("POST", "/send", strings.NewReader(body)))
+		return w.Body.String()
+	}
+	if got := send(`{"chat_jid":"web:main","content":"first","reply_to":"trigger","idempotency_key":"first-row"}`); !strings.Contains(got, `"id":"first-row"`) {
+		t.Fatalf("send answered %s, want routd's row id", got)
+	}
+	<-ch
+	send(`{"chat_jid":"web:main","content":"second","reply_to":"first-row","idempotency_key":"second-row"}`)
+	select {
+	case frame := <-ch:
+		if !strings.Contains(frame, `"content":"second"`) || !strings.Contains(frame, `"id":"second-row"`) {
+			t.Errorf("frame %s", frame)
+		}
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("the second reply did not reach topic t1")
+	}
+}
+
 // /send rejects missing chat_jid or content.
 func TestHandleSend_BadBody(t *testing.T) {
 	s, _, _ := newTestServer(t)
@@ -300,7 +329,7 @@ func TestGroupListsRespectFolderGrants(t *testing.T) {
 	seedGroup(t, st, "private", "Private")
 	seedGroup(t, st, "allowed", "Allowed")
 	seedACL(t, st, "alice", "interact", "allowed", "allow")
-	for _, path := range []string{"/api/groups", "/x/groups"} {
+	for _, path := range []string{"/api/groups"} {
 		req := httptest.NewRequest("GET", path, nil)
 		for k, v := range signUserHeaders(map[string]string{"X-User-Sub": "user:alice", "X-User-Groups": `["allowed"]`}) {
 			req.Header.Set(k, v)

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -289,28 +288,6 @@ func TestTurnStatusFinalSurvivesCompletion(t *testing.T) {
 	rows, err = messages.ActiveProgress(st, "web:main", "tt", "turn")
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("pending delete still visible: %+v %v", rows, err)
-	}
-}
-
-func TestTurnStatusLiveBrowserRetainsFinal(t *testing.T) {
-	text := chatWidgetHTML
-	start := strings.Index(text, "function connect(topic){")
-	end := strings.Index(text[start:], "\nasync function send")
-	if start < 0 || end < 0 {
-		t.Fatal("missing live browser handler")
-	}
-	script := `var reconnectTimer,es,cur={topic:'tt'},token='token',folder='main';
- var handlers={},removed=0;globalThis.EventSource=class{addEventListener(name,fn){handlers[name]=fn}close(){}};
- var node={dataset:{turn:'turn'},remove(){removed++}};
- globalThis.document={querySelectorAll(){return[node]},getElementById(){return node}};
- ` + text[start:start+end] + `
- connect('tt');if(handlers.round_done)handlers.round_done({data:JSON.stringify({turn_id:'turn'})});
- if(removed)throw Error('completion deleted retained final');
- handlers.delete({data:JSON.stringify({id:'status',turn_id:'turn'})});
- if(removed!==1)throw Error('explicit delete did not remove status');`
-	out, err := exec.Command("bun", "-e", script).CombinedOutput()
-	if err != nil {
-		t.Fatalf("live browser status: %v\n%s", err, out)
 	}
 }
 

@@ -6,24 +6,20 @@ Proxyd routes all web traffic. URL structure:
 | ----------- | -------- | ------- | ---------------------------------------------------------------- |
 | `/pub/*`    | none     | vite    | Public static files (from `<data>/web/pub/`)                     |
 | `/priv/*`   | JWT      | vite    | OAuth-gated static files (from `<data>/web/priv/` — separate tree) |
-| `/chat/*`   | token    | webd    | Route-token chat widget (public)                                 |
+| `/chat/*`   | token    | webd    | Route-token chat page (public)                                   |
 | `/hook/*`   | token    | webd    | Route-token webhook ingest (public)                              |
-| `/panel/*`  | JWT      | webd    | Authenticated operator chat panel                                |
 | `/dash/*`   | JWT      | dashd   | Operator dashboard                                               |
-| `/me/*`     | JWT      | webd    | User portal (folder tree, chats, threads)                        |
+| `/me/`      | JWT      | webd    | The chat: agents, conversations, replies                         |
 | `/api/*`    | JWT      | webd    | API endpoints                                                    |
 | `/auth/*`   | none     | proxyd  | OAuth login/callback/logout                                      |
-| `/x/*`      | JWT      | webd    | Extensions (served by webd, not static)                          |
 | other       | JWT      | vite    | Auth-gated; rewrites to `/pub/<path>`                            |
 
 Legacy `/slink/*` 301-redirects to `/chat/*`.
 
-Default is auth-gated; `/pub/*` is explicitly public. `/x/` is auth-gated
-but served by webd, not Vite — you cannot drop static files there.
-`/dash/` is operator-only HTMX from dashd; `/pub/arizuko/` is the public
+Default is auth-gated; `/pub/*` is explicitly public. `/dash/` is operator-only HTMX from dashd; `/pub/arizuko/` is the public
 docs site, NOT the dashboard. Point "how do I log in" / "where's the
 dashboard" to `https://$WEB_HOST/auth/login` + `https://$WEB_HOST/dash/`;
-point the user portal (folder trees, chat history, threads) to
+point the chat (agents, conversations, history) to
 `https://$WEB_HOST/me/`.
 
 ## Local path → public URL

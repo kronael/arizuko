@@ -98,11 +98,13 @@ Identity badge always right-aligned in nav: `{name} ◆` (operator) or
 External pages reached from the dashboard (not served by dashd):
 
 - `/dash/onbod/` — onboarding queue (onbod daemon)
-- `/me/chats` — the conversation list and `+ new chat` (webd daemon). The
-  cockpit's `chat` tile and every folder link point here. dashd had its own
-  chat portal until it was deleted (BUGS `V2`): it duplicated this page and
+- `/me/` — the chat (webd daemon), in the dash's shell: the icon rail, an
+  agent tree and a conversation list on the left, one conversation on the
+  right. `?folder=<f>&topic=<t>` names the view. The hub's `chat` tile, the
+  rail's `chat` item and every folder link point here. dashd had its own chat
+  portal until it was deleted (BUGS `V2`): it duplicated this page and
   persisted the RAW reusable route bearer to render "continue" links.
-- `/chat/{token}/` — web chat widget (webd daemon)
+- `/chat/{token}/` — the same chat page without the rail, pinned to the token's agent (webd daemon)
 - `/dav/{folder}/` — WebDAV workspace (davd daemon)
 
 ### User roles
@@ -148,13 +150,13 @@ h1: arizuko         p.dim: {instance_name} operator dashboard
 
 [tiles grid — 3 columns auto-fit, minmax 200px]
   status     tasks      activity
-  groups     routes     chat  (→ /me/chats, webd)
+  groups     routes     chat  (→ /me/, webd)
   memory     profile    services (operator only)
              invites    (operator only)
 ```
 
 Each tile: `h2: {name} [dot]` + `p.dim: {one-line description}`. Every tile
-but `chat` links inside dashd; `chat` leaves for webd's `/me/chats`.
+but `chat` links inside dashd; `chat` leaves for webd's `/me/`.
 
 #### Data shown
 

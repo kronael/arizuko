@@ -37,6 +37,12 @@ func (s *server) handleSend(w http.ResponseWriter, r *http.Request) {
 	if row, ok := messages.MessageByID(s.stRoutd, req.ChatJID, req.IdempotencyKey); ok && row.BotMsg && row.Verb == verbStatus {
 		m, topic = row, row.Topic
 	}
+	if m.Verb != verbStatus && req.IdempotencyKey != "" {
+		// routd's own id for the row: the frame carries the id history serves, and
+		// it is the id the agent's next reply names as reply_to, which is how that
+		// reply finds its topic.
+		m.ID = req.IdempotencyKey
+	}
 	m.Content = req.Content
 
 	payload, _ := json.Marshal(frameOf(m))

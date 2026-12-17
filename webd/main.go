@@ -28,6 +28,8 @@ type config struct {
 	rateHookPerMin int    // per-token req/min ceiling for hook: JIDs
 	rateWebPerMin  int    // per-token req/min ceiling for web: JIDs
 	anonDosRPM     int    // per-client-IP req/min ceiling for anonymous route-token callers
+	assistant      string // the instance's name, on the rail and as the page title
+	accent         string // DASH_ACCENT_COLOR, the dash's accent override
 }
 
 func loadConfig() config {
@@ -45,6 +47,8 @@ func loadConfig() config {
 		rateHookPerMin: core.EnvInt("WEBHOOK_RATE_HOOK", 60),
 		rateWebPerMin:  core.EnvInt("WEBHOOK_RATE_WEB", 20),
 		anonDosRPM:     core.EnvInt("CHAT_ANON_DOS_RPM", 10),
+		assistant:      core.EnvOr("ASSISTANT_NAME", core.DefaultAssistantName),
+		accent:         os.Getenv("DASH_ACCENT_COLOR"),
 	}
 }
 

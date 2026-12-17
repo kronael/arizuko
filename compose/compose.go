@@ -198,7 +198,7 @@ var daemonKeys = map[string][]string{
 	// webd + proxyd present a service:<daemon> token as the channel proof for
 	// the X-User-* headers they forward; proxyd reads AUTH_SECRET as its
 	// auth-enabled flag.
-	"webd":   {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY"},
+	"webd":   {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY", "DASH_ACCENT_COLOR"},
 	"proxyd": {"AUTH_SECRET", "AUTHD_URL", "AUTHD_SERVICE_KEY", "HOSTING_DOMAIN", "WEB_VHOST_ALIASES"},
 	// Channel adapters exchange a service:<adapter> JWT presented on EVERY
 	// routd call (authd/README.md).
@@ -486,18 +486,16 @@ var coreProxydRoutes = []ProxydRoute{
 	// Identity pairing (SECURITY.md). `user` so an anonymous visitor is bounced
 	// through OAuth with the pairing URL as the return path.
 	{Path: "/pair/", Backend: "http://webd:8080", Auth: "user"},
-	// The user portal. `user`: every handler is behind webd's requireUser. Bare
+	// The chat page and its stream. `user`: every handler is behind webd's requireUser. Bare
 	// + slash because webd's mux 301s /me → /me/, which never happens if proxyd
 	// drops /me.
 	{Path: "/me", Backend: "http://webd:8080", Auth: "user"},
 	{Path: "/me/", Backend: "http://webd:8080", Auth: "user"},
-	{Path: "/panel/", Backend: "http://webd:8080", Auth: "user"},
 	{Path: "/api/", Backend: "http://webd:8080", Auth: "user"},
-	{Path: "/x/", Backend: "http://webd:8080", Auth: "user"},
-	{Path: "/static/", Backend: "http://webd:8080", Auth: "user"},
 	{Path: "/mcp", Backend: "http://webd:8080", Auth: "user"},
-	// The browser SDK webd bakes into its binary. Public because a widget on a
-	// third-party page loads it with no session (BUGS L322).
+	// The files webd bakes into its binary: the chat page's script and style and
+	// the browser SDK. Public because the guest chat and a widget on a
+	// third-party page load them with no session (BUGS L322).
 	{Path: "/assets/", Backend: "http://webd:8080", Auth: "public"},
 	// /slink/* — webd answers 308 → /chat/<token>/. Public.
 	{Path: "/slink/", Backend: "http://webd:8080", Auth: "public"},
@@ -1304,7 +1302,7 @@ func davdService(app, flavor, dataDir string, env map[string]string) string {
 
 func webdService(app, flavor string) string {
 	// ROUTER_URL is pinned so webd never falls back to a code default. No data
-	// mount: webd serves the chat widget from the binary, not from web/.
+	// mount: webd serves the chat page from the binary, not from web/.
 	return writeSvc(svcDef{
 		name: "webd", app: app, flavor: flavor,
 		entrypoint:  "webd",

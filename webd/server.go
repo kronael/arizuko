@@ -1,9 +1,7 @@
 package main
 
 import (
-	"embed"
 	"encoding/json"
-	"io/fs"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -17,9 +15,6 @@ import (
 	_ "github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store"
 )
-
-//go:embed static
-var staticFS embed.FS
 
 const (
 	maxJSONBody = 1 << 20  // 1 MiB — generous for MCP/channel callbacks
@@ -61,6 +56,10 @@ func (s *server) requireIdentified(next http.HandlerFunc) http.HandlerFunc {
 		if !s.identified(r) {
 			slog.Warn("webd: identity verify failed",
 				"path", r.URL.Path, "attempted_sub", r.Header.Get("X-User-Sub"))
+			if isAPI(r) {
+				apiErr(w, http.StatusUnauthorized, "unauthorized", "You are signed out. Sign in again.")
+				return
+			}
 			http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
 			return
 		}
@@ -71,11 +70,8 @@ func (s *server) requireIdentified(next http.HandlerFunc) http.HandlerFunc {
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 
-	sub, _ := fs.Sub(staticFS, "static")
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(sub))))
-
-	// /assets/* — shared static files baked into the webd binary
-	// (currently: the chat-widget SDK). CORS permissive.
+	// /assets/* — static files baked into the webd binary: the chat page's
+	// script and style, and the browser SDK. CORS permissive.
 	mux.HandleFunc("GET /assets/{path...}", s.handleAssets)
 	mux.HandleFunc("OPTIONS /assets/{path...}", s.handleAssets)
 
@@ -131,24 +127,9 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET /mcp", s.requireUser(s.handleMCP))
 	mux.HandleFunc("DELETE /mcp", s.requireUser(s.handleMCP))
 
-	// User dashboard /me/*
-	mux.HandleFunc("GET /me/", s.requireUser(s.handleMeIndex))
-	mux.HandleFunc("GET /me/chats", s.requireUser(s.handleMeChats))
-	mux.HandleFunc("GET /me/chats/new", s.requireUser(s.handleMeNewChat))
-	mux.HandleFunc("POST /me/chats/new", s.requireUser(s.handleMeNewChatPost))
-	mux.HandleFunc("GET /me/settings", s.requireUser(s.handleMeSettings))
-	mux.HandleFunc("PATCH /me/settings", s.requireUser(s.handleMeSettingsPatch))
-	mux.HandleFunc("GET /me/x/folders", s.requireUser(s.handleMeXFolders))
-	mux.HandleFunc("GET /me/x/chats", s.requireUser(s.handleMeXChats))
-	mux.HandleFunc("GET /me/x/thread", func(w http.ResponseWriter, r *http.Request) {
-		r.SetPathValue("folder", r.URL.Query().Get("folder"))
-		s.requireFolder(s.handleMeXThread)(w, r)
-	})
-	// /me/chats/{folder...} and /me/folders/{folder...} use catch-all path values;
-	// sub-paths (send, sse) are handled by checking suffixes in meFolderTopic.
-	mux.HandleFunc("GET /me/chats/{folder...}", s.requireUser(s.handleMeThreadOrList))
-	mux.HandleFunc("POST /me/chats/{folder...}", s.requireUser(s.handleMeThreadOrList))
-	mux.HandleFunc("GET /me/folders/{folder...}", s.requireUser(s.handleMeFolderOrFiles))
+	// The chat page, and the stream `arizuko talk` and the page both read.
+	mux.HandleFunc("GET /me/{$}", s.requireUser(s.handleChatPage))
+	mux.HandleFunc("GET /me/chats/{folder...}", s.requireUser(s.handleMeSSE))
 
 	// Identity pairing (SECURITY.md). GET is side-effect-free; the POST writes the
 	// membership edge. Both require a signed-in human — proxyd's `user` gate
@@ -156,15 +137,9 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("GET /pair/{token}", s.requireUser(s.handlePairGet))
 	mux.HandleFunc("POST /pair/{token}", s.requireUser(s.handlePairPost))
 
-	mux.HandleFunc("GET /{$}", s.requireUser(s.handleGroupsPage))
-	mux.HandleFunc("GET /panel/{folder...}", s.requireFolder(s.handleChatPage))
-
 	mux.HandleFunc("GET /api/groups", s.requireUser(s.handleAPIGroups))
 	mux.HandleFunc("GET /api/groups/{rest...}", s.requireUser(s.routeAPIGroups))
 	mux.HandleFunc("POST /api/groups/{rest...}", s.requireUser(s.routeAPIGroups))
-
-	mux.HandleFunc("GET /x/groups", s.requireUser(s.handleXGroups))
-	mux.HandleFunc("GET /x/groups/{rest...}", s.requireUser(s.routeXGroups))
 
 	if obs.MetricsEnabled() {
 		mux.Handle("GET /metrics", obs.MetricsHandler())
@@ -198,12 +173,20 @@ func (s *server) folderFilter(r *http.Request) func(folder string) bool {
 	return func(folder string) bool { return folder != "" && p.Allows("interact", folder, nil) }
 }
 
+// isAPI reports whether the caller is the chat page's script, which reads
+// JSON errors, not a browser that follows a redirect.
+func isAPI(r *http.Request) bool { return strings.HasPrefix(r.URL.Path, "/api/") }
+
 func (s *server) requireFolder(next http.HandlerFunc) http.HandlerFunc {
 	return s.requireUser(func(w http.ResponseWriter, r *http.Request) {
 		folder := folderParam(r)
 		if !s.mayFolder(r, folder) {
 			slog.Warn("folder access denied",
 				"sub", userSub(r), "folder", folder, "path", r.URL.Path)
+			if isAPI(r) {
+				apiErr(w, http.StatusForbidden, "forbidden", "You do not have access to "+folder+".")
+				return
+			}
 			http.Error(w, "Forbidden", http.StatusForbidden)
 			return
 		}
@@ -240,20 +223,6 @@ func (s *server) routeAPIGroups(w http.ResponseWriter, r *http.Request) {
 		s.requireFolder(s.handleAPIMessages)(w, r)
 	case suffix == "typing" && r.Method == http.MethodPost:
 		s.requireFolder(s.handleAPITyping)(w, r)
-	default:
-		http.NotFound(w, r)
-	}
-}
-
-func (s *server) routeXGroups(w http.ResponseWriter, r *http.Request) {
-	rest := r.PathValue("rest")
-	folder, suffix := splitFolderSuffix(rest)
-	r.SetPathValue("folder", folder)
-	switch suffix {
-	case "topics":
-		s.requireFolder(s.handleXTopics)(w, r)
-	case "messages":
-		s.requireFolder(s.handleXMessages)(w, r)
 	default:
 		http.NotFound(w, r)
 	}

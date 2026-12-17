@@ -80,43 +80,6 @@ func TestRouteAPIGroups(t *testing.T) {
 	}
 }
 
-// routeXGroups handles topics/messages, not typing.
-func TestRouteXGroups(t *testing.T) {
-	s, _, st := newTestServer(t)
-	seedACL(t, st, "alice", "interact", "**", "allow")
-	seedGroup(t, st, "main", "Main")
-	srv := httptest.NewServer(s.handler())
-	defer srv.Close()
-
-	groups, _ := json.Marshal([]string{"main"})
-	h := signUserHeaders(map[string]string{
-		"X-User-Sub":    "user:alice",
-		"X-User-Name":   "Alice",
-		"X-User-Groups": string(groups),
-	})
-	do := func(path string) int {
-		req, _ := http.NewRequest("GET", srv.URL+path, nil)
-		for k, v := range h {
-			req.Header.Set(k, v)
-		}
-		resp, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatalf("do: %v", err)
-		}
-		resp.Body.Close()
-		return resp.StatusCode
-	}
-	if c := do("/x/groups/main/topics"); c != 200 {
-		t.Errorf("topics = %d", c)
-	}
-	if c := do("/x/groups/main/messages?topic=t"); c != 200 {
-		t.Errorf("messages = %d", c)
-	}
-	if c := do("/x/groups/main/typing"); c != 404 {
-		t.Errorf("typing = %d, want 404", c)
-	}
-}
-
 // API path resists ACL bypass via empty folder name.
 func TestRouteAPIGroups_EmptyFolderRejected(t *testing.T) {
 	s, _, _ := newTestServer(t)
@@ -162,26 +125,6 @@ func TestFolderParam(t *testing.T) {
 	req.SetPathValue("folder", "plain")
 	if got := folderParam(req); got != "plain" {
 		t.Errorf("folderParam = %q", got)
-	}
-}
-
-// GET /static/style.css served via embedded FS.
-func TestStaticFiles(t *testing.T) {
-	s, _, _ := newTestServer(t)
-	srv := httptest.NewServer(s.handler())
-	defer srv.Close()
-
-	resp, err := http.Get(srv.URL + "/static/style.css")
-	if err != nil {
-		t.Fatalf("get: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("status = %d", resp.StatusCode)
-	}
-	if ct := resp.Header.Get("Content-Type"); !strings.Contains(ct, "css") &&
-		!strings.Contains(ct, "text") {
-		t.Errorf("content-type = %q", ct)
 	}
 }
 
