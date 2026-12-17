@@ -50,7 +50,9 @@ func CreateGroup(ctx context.Context, s *store.Store, cfg *core.Config, g core.G
 }
 
 // ensureGroupGitRepo git-inits groupDir + seeds a .gitignore when neither
-// exists. Non-fatal: a missing git binary or dir leaves the group untracked.
+// exists, then gives the new files to the group uid: a CLI run as root would
+// leave a .git the agent cannot commit into. Non-fatal: a missing git binary or
+// dir leaves the group untracked.
 func ensureGroupGitRepo(groupDir string) {
 	if _, err := os.Stat(filepath.Join(groupDir, ".git")); err == nil {
 		return
@@ -58,6 +60,7 @@ func ensureGroupGitRepo(groupDir string) {
 	if err := exec.Command("git", "init", groupDir).Run(); err != nil {
 		return // git unavailable or dir missing — non-fatal
 	}
+	defer warnChown(groupDir)
 	gitignore := filepath.Join(groupDir, ".gitignore")
 	if _, err := os.Stat(gitignore); err == nil {
 		return

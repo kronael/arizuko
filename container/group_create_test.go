@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -158,5 +159,34 @@ func TestCreateGroupRetryFinishesWhatAFailedSetupLeft(t *testing.T) {
 	}
 	if got := len(tasks.ListTasks(s, "late", false)); got != defaultTaskCount {
 		t.Errorf("%d default tasks, want %d", got, defaultTaskCount)
+	}
+}
+
+// A CLI run as root makes the repository as root. Everything in the group dir
+// belongs to the agent's uid afterwards, or the agent cannot commit.
+func TestGroupRepoBelongsToTheGroupUID(t *testing.T) {
+	if os.Getuid() != 0 {
+		t.Skip("a non-root run cannot make a root-owned file to find")
+	}
+	dir := filepath.Join(t.TempDir(), "g")
+	ensureGroupGitRepo(dir)
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		t.Fatalf("no repository: %v", err)
+	}
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if uid := int(info.Sys().(*syscall.Stat_t).Uid); uid != containerUID {
+			t.Errorf("%s is owned by uid %d, want %d", p, uid, containerUID)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
