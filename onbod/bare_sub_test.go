@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/invites"
 )
@@ -57,5 +58,86 @@ func TestMigrateBareSubsRenamesWhatOldOnbodWrote(t *testing.T) {
 		if _, ok := latestRedemption(db, old); ok {
 			t.Errorf("redemption still under %s", old)
 		}
+	}
+}
+
+// Only the rows old onbod wrote are renamed. A `user:` row another writer
+// made is a live principal for routd's REST, which authorizes with the
+// prefixed subject, and stays.
+func TestMigrateBareSubsLeavesOtherWritersRows(t *testing.T) {
+	db := testDB(t)
+	for _, r := range []core.ACLRow{
+		{Principal: "user:cli", Action: "*", Scope: "**", Effect: "allow", GrantOption: true, GrantedBy: "op"},
+		{Principal: "user:alice", Action: "admin", Scope: "x/**", Effect: "deny", GrantedBy: "op"},
+	} {
+		if err := acl.PutACLRow(db, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrateBareSubs(t.Context(), db, db); err != nil {
+		t.Fatal(err)
+	}
+	for _, who := range []string{"user:cli", "user:alice"} {
+		if rows, _ := acl.ListACL(db, who); len(rows) != 1 {
+			t.Errorf("%s rows after the rename = %+v, want the one other writers made", who, rows)
+		}
+	}
+	for _, who := range []string{"cli", "alice"} {
+		if rows, _ := acl.ListACL(db, who); len(rows) != 0 {
+			t.Errorf("%s gained rows: %+v", who, rows)
+		}
+	}
+}
+
+// The rename runs once. A prefixed onbod row that appears afterwards stays.
+func TestMigrateBareSubsRunsOnce(t *testing.T) {
+	db := testDB(t)
+	if err := migrateBareSubs(t.Context(), db, db); err != nil {
+		t.Fatal(err)
+	}
+	row := acl.WorldGrantRows("user:github:late", "late")[0]
+	if err := acl.PutACLRow(db, row); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrateBareSubs(t.Context(), db, db); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := acl.ListACL(db, "user:github:late"); len(rows) != 1 {
+		t.Errorf("the second start renamed a row: %+v", rows)
+	}
+}
+
+// A bare twin keeps its fields and gains a grant option the prefixed row held;
+// a bare profile wins over its prefixed twin.
+func TestMigrateBareSubsMergesTwins(t *testing.T) {
+	db := testDB(t)
+	old, bare := acl.WorldGrantRows("user:github:dee", "dee")[0], acl.WorldGrantRows("github:dee", "dee")[0]
+	old.GrantOption = true
+	for _, r := range []core.ACLRow{old, bare} {
+		if err := acl.PutACLRow(db, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := acl.CreateUserProfile(db, "user:github:dee", "oldname", "Old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := acl.CreateUserProfile(db, "github:dee", "dee", "Dee"); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrateBareSubs(t.Context(), db, db); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := acl.ListACL(db, "github:dee")
+	if len(rows) != 1 || !rows[0].GrantOption {
+		t.Errorf("merged row = %+v, want one row holding the grant option", rows)
+	}
+	if rows, _ := acl.ListACL(db, "user:github:dee"); len(rows) != 0 {
+		t.Errorf("prefixed row survived: %+v", rows)
+	}
+	if name, ok, _ := acl.Username(db, "github:dee"); !ok || name != "dee" {
+		t.Errorf("bare profile = %q, %v; want it to win", name, ok)
+	}
+	if _, ok, _ := acl.Username(db, "user:github:dee"); ok {
+		t.Error("prefixed profile survived")
 	}
 }

@@ -3,8 +3,10 @@ package acl
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/schema"
@@ -12,11 +14,17 @@ import (
 
 const jwtUserPrefix = "user:"
 
-// MigrateBareSubs renames what onbod wrote under the JWT subject (`user:<sub>`)
-// to the bare sub every other reader uses: the acl rows a world or invite
-// granted to the person and the person's profile. It is idempotent: a key that
-// is already bare is untouched, and a bare item that exists wins over its
-// prefixed twin, which is then dropped.
+// onbodGrantors are the GrantedBy values of the rows an older onbod wrote under
+// the JWT subject: a world owner's (WorldGrantRows) and an invitee's
+// (InviteGrantRow). Any other `user:` row belongs to someone else, and routd's
+// REST authorizes with the prefixed subject, so it is left alone.
+var onbodGrantors = []string{"onbod", "invite"}
+
+// MigrateBareSubs renames what an older onbod wrote under the JWT subject
+// (`user:<sub>`) to the bare sub every other reader uses: the acl rows a world
+// or invite granted to the person and the person's profile. The caller runs it
+// once. A bare twin that already exists keeps its fields, and a grant option on
+// either row survives.
 func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.ACL, Partition: schema.OwnerRoutd})
 	if err != nil {
@@ -26,13 +34,24 @@ func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 	if err != nil {
 		return err
 	}
+	bareRows := map[string]core.ACLRow{}
+	for _, row := range rows {
+		bareRows[aclRowIdentity(row)] = row
+	}
 	for _, row := range rows {
 		bare, ok := strings.CutPrefix(row.Principal, jwtUserPrefix)
-		if !ok || bare == "" {
+		if !ok || bare == "" || !slices.Contains(onbodGrantors, row.GrantedBy) {
 			continue
 		}
 		old := row
 		row.Principal = bare
+		if twin, exists := bareRows[aclRowIdentity(row)]; exists && old.GrantOption && !twin.GrantOption {
+			twin.GrantOption = true
+			if err := RemoveACLRow(s, twin, ""); err != nil {
+				return fmt.Errorf("bare subs: replace acl row for %s: %w", bare, err)
+			}
+			row = twin
+		}
 		if err := PutACLRow(s, row); err != nil {
 			return fmt.Errorf("bare subs: write acl row for %s: %w", bare, err)
 		}
@@ -64,4 +83,8 @@ func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 		}
 	}
 	return nil
+}
+
+func aclRowIdentity(r core.ACLRow) string {
+	return strings.Join([]string{r.Principal, r.Action, r.Scope, r.Params, r.Predicate, r.Effect}, "\x00")
 }
