@@ -15,8 +15,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 - ttsd is gone: the `kokoro` package sets `TTS_ENABLED` and
   `TTS_BASE_URL=http://kokoro:8880` for routd, which calls kokoro directly. An
-  instance that selects the `ttsd` package runs `arizuko package rm ttsd`
-  before the upgrade (INSTALL.md).
+  instance that selects the `ttsd` package runs
+  `sudo ./arizuko package rm -i <name> ttsd` with the new binary, after
+  `make build` and before `generate` and the restart (INSTALL.md).
 - `arizuko store enroll` retires every store user that no `StoreReach` row
   enrolls: it deletes the policy and the keys.
 - The `repost` verb is gone: the MCP tool, `POST /repost`, the capability and
@@ -30,8 +31,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 - Every group creation is one function, `container.CreateGroup`, in the CLI,
   dashd, onbod and routd's `register_group`. `register_group` now seeds the five
   default tasks, which the other three already did; the tasks commit with the
-  group row. All four now git-init the group directory (only `register_group`
-  did before). A failed directory setup is finished by the next create of that
+  group row. All four run the same git-init step; it creates the
+  repository where `git` is installed, which is the host CLI, and is a no-op in
+  the daemon image, which carries no `git`. A failed directory setup is finished by the next create of that
   folder, and by an onbod person's retry of their own world. `arizuko group add`
   on an existing folder adds the route only: it no longer rewrites the row's
   mounts or product, and no longer re-seeds tasks. A failed route insert in

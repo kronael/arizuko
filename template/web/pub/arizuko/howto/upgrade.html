@@ -60,6 +60,12 @@ sudo systemctl restart arizuko_demo               # the service generates and st
 
     <p>runed runs every turn from the <code>arizuko-ant:latest</code> image that it loaded at start, so the restart after <code>make image</code> brings in the new agent build.</p>
 
+    <h2 id="ttsd">An instance that selects ttsd removes it with the new binary</h2>
+    <p>routd calls the <code>kokoro</code> package directly. After <code>make build</code> and before <code>generate</code> and the restart, run <code>sudo ./arizuko package rm -i demo ttsd</code> on each instance that selects <code>ttsd</code>. Run with the old binary, speech goes off. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md">[INSTALL.md]</a> has the details.</p>
+
+    <h2 id="enroll">store enroll retires store users no daemon declares</h2>
+    <p><code>arizuko store enroll</code> deletes the policy and keys of every store user that no daemon declares. It has no dry run: list the account's users first. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md">[INSTALL.md]</a> gives the command.</p>
+
     <h2 id="qemu">A QEMU instance switches to gVisor at its next generate</h2>
     <p>QEMU was the default, so every instance whose <code>.env</code> has no <code>RUNED_SUBSTRATE</code> runs gVisor from its next <code>arizuko generate</code>. <code>RUNED_SUBSTRATE=qemu</code> makes <code>generate</code> refuse. Before the restart, on a host that ran QEMU:</p>
     <ol>

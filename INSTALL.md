@@ -916,11 +916,11 @@ manifest of this release sets `TTS_ENABLED=true` and
 `TTS_BASE_URL=http://kokoro:8880` for routd on every generate. An instance
 that keeps the `ttsd` selection fails at `generate`, which the unit runs
 before it starts, so the restart takes the instance down. On each instance
-that selects `ttsd`, run this after `make build` and before the restart, with
-the new binary:
+that selects `ttsd`, run this after `make build` and before the preview
+`generate` and the restart, with the new binary:
 
 ```bash
-./arizuko package rm -i <name> ttsd
+sudo ./arizuko package rm -i <name> ttsd
 ```
 
 It deletes the files of `ttsd` and reinstalls `kokoro` from this release. Run

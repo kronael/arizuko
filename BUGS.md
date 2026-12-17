@@ -13,28 +13,18 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
-## L1052 — three QEMU leftovers wait on an owner choice: the Helm chart, two draft specs and the egress image (2026-12-16, open — needs sign-off)
+## L1052 — three draft specs rest on deleted QEMU code (2026-12-16, open — needs sign-off)
 
-The removal of the QEMU substrate (`runed/substrate.go` `NewRuntime`) left, because each is a decision and not a deletion:
+The removal of the QEMU substrate (`runed/substrate.go` `NewRuntime`) left
+three specs whose design rests on QEMU code that no longer exists:
+`specs/9/20-group-machine-size.md` (draft; `qemuArgs`, the guest-init tmpfs
+sizes, `qemuhost.go` memory checks), `specs/9/21-state-transitions.md`
+(partial; startup, readiness and teardown steps in `runed/qemu.go`) and
+`specs/9/54-agent-machine.md` (draft; the guest-init tmpfs upper and
+`reapVM`).
 
-- `deploy/helm/arizuko` renders a runed pod with `/dev/kvm`, `/dev/vhost-vsock`,
-  `/dev/net/tun`, `RUNED_KERNEL_DIR` and `RUNED_ROOTFS_DIR` and no Docker socket.
-  gVisor needs the socket, the `runsc` binaries and the `gvisor-slots` shared
-  mount, so a pod from this chart cannot start a turn. `make lint-helm` still
-  passes, because it only renders.
-- Three specs rest their design on QEMU code that no longer exists:
-  `specs/9/20-group-machine-size.md` (draft; `qemuArgs`, the guest-init tmpfs
-  sizes, `qemuhost.go` memory checks), `specs/9/21-state-transitions.md`
-  (partial; startup, readiness and teardown steps in `runed/qemu.go`) and
-  `specs/9/54-agent-machine.md` (draft; the guest-init tmpfs upper and
-  `reapVM`). Rebase each onto `runed/gvisor.go`, or retire it.
-- `egress/Dockerfile` and `make image` still build the standalone `arizuko-egress`
-  image. runed links the `egress` package into its relay and no daemon runs the
-  binary.
-
-- **Severity:** medium, deployment and documentation. Read, not run.
-- **Fix:** delete the chart, or give it a Docker socket and a runsc node
-  contract; rebase or delete the two drafts; keep or drop the image.
+- **Severity:** low, documentation. Read, not run.
+- **Fix:** rebase each onto `runed/gvisor.go`, or retire it.
 - **Status:** open — needs sign-off.
 
 ## L1039 — an invite redemption is spent before its world exists (2026-12-16, open)
@@ -1190,7 +1180,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
-- `L1052` — the Helm chart cannot start a gVisor turn, two draft specs target deleted QEMU code, and the `arizuko-egress` image has no user; pick a fate for each.
+- `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1038` — a wedged gVisor start is only cleared by a host-side kill; sign-off on the host timer.
 - `L1039` — an invite redemption is spent before its world exists; record only.
 - `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
