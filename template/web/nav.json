@@ -68,8 +68,7 @@
         { "href": "webhooks.html", "label": "Webhooks" },
         { "href": "add-connector.html", "label": "Connectors" },
         { "href": "oauth-provider.html", "label": "OAuth providers" },
-        { "href": "webdav.html", "label": "WebDAV" },
-        { "href": "kubernetes.html", "label": "Kubernetes" }
+        { "href": "webdav.html", "label": "WebDAV" }
       ]
     },
     {

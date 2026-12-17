@@ -83,18 +83,17 @@
         <tr><td>Onyx</td><td><a href="https://github.com/onyx-dot-app/onyx">https://github.com/onyx-dot-app/onyx</a></td><td>Self-hosted search and chat over company documents, with connectors. It does the retrieval that arizuko does not do.</td></tr>
       </table>
 
-      <h2 id="limits">Four limits of arizuko are open</h2>
+      <h2 id="limits">Three limits of arizuko are open</h2>
       <table>
         <tr><th>Limit</th><th>What is true now</th></tr>
         <tr><td>The runed container is not locked down</td><td>Compose runs <code>runed</code> as root with <code>NET_ADMIN</code>, <code>SYS_ADMIN</code> and <code>apparmor=unconfined</code>, because the default AppArmor profile denies the <code>mount(2)</code> calls of the staging tree. The turn itself runs in a KVM guest. No narrower AppArmor profile for <code>runed</code> is written.</td></tr>
-        <tr><td>No cluster has run the Helm chart</td><td>The chart in <code>deploy/helm/arizuko/</code> passes <code>helm lint</code> and <code>helm template</code>. It runs <code>routd</code> and <code>runed</code> as one replica each on the node that holds the data volume.</td></tr>
         <tr><td>No trace viewer</td><td>Every daemon exports OTLP logs and spans when <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> is set. The collector and the viewer belong to the operator.</td></tr>
         <tr><td>No loop judges finished turns</td><td><code>anteval</code> runs eval suites when an operator starts it. No daemon scores a turn after the turn ends.</td></tr>
       </table>
 
       <p>Design directions for arizuko live in the <code>specs/</code> directory of the repository. A spec that is folded into the docs is deleted and stays in git history: <code>git log --diff-filter=D --name-only -- specs/</code>.</p>
 
-      <p class="note">Sources for arizuko: <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/README.md#L157-L164">[README.md]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/routd/loop.go#L172-L174">[routd/loop.go]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/groupfolder/folder.go#L70-L84">[groupfolder/folder.go]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/ant/CLAUDE.md#L95">[ant/CLAUDE.md]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/compose/compose.go#L1279-L1285">[compose/compose.go]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/deploy/helm/arizuko/README.md#L8-L22">[deploy/helm/arizuko/README.md]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/obs/README.md">[obs/README.md]</a>. The other systems are described from their repositories and the krons hub. This page does not re-measure them.</p>
+      <p class="note">Sources for arizuko: <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/README.md#L157-L164">[README.md]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/routd/loop.go#L172-L174">[routd/loop.go]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/groupfolder/folder.go#L70-L84">[groupfolder/folder.go]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/ant/CLAUDE.md#L95">[ant/CLAUDE.md]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/compose/compose.go#L1279-L1285">[compose/compose.go]</a> <a href="https://github.com/kronael/arizuko/blob/4cfb63a5e49a893fbefca1f1299132356b90391d/obs/README.md">[obs/README.md]</a>. The other systems are described from their repositories and the krons hub. This page does not re-measure them.</p>
 
       <div class="docs-footer">
         <a href="https://github.com/kronael/arizuko/edit/main/template/web/pub/arizuko/strategy/index.html">Edit this page</a>

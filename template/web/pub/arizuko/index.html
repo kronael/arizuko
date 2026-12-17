@@ -191,9 +191,8 @@
       <ul>
         <li>One Linux host with Docker and KVM runs it. The daemons run as
           Docker Compose services, and each turn is a KVM guest, so the host
-          needs <code>/dev/kvm</code>. Compose on one host is the tested
-          path. A Helm chart, the install recipe for Kubernetes, exists, and no
-          cluster has run it.</li>
+          needs <code>/dev/kvm</code>. Compose on one host is the
+          only install path.</li>
         <li>You pay for the host and the model. arizuko is free software.
           The model provider bills the key you supply. The default network
           allowlist opens <code>anthropic.com</code> and

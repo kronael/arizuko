@@ -32,7 +32,6 @@
             <li><a href="add-connector.html">Connectors</a></li>
             <li><a href="oauth-provider.html">OAuth providers</a></li>
             <li><a href="webdav.html">WebDAV</a></li>
-            <li><a href="kubernetes.html">Kubernetes</a></li>
           </ul>
         </li>
         <li><a class="nav-section" href="../components/">Components</a></li>
@@ -134,7 +133,7 @@ sudo chown -R 1000:1000 "$data/packages" "$data/groups" "$data/app-src" "$data/s
 # Initial startup runs in the foreground. Use the systemd unit below for deployment.
 sudo env HOST_APP_DIR="$source_dir" ./arizuko run -i "$flavor"</code></pre>
     <p><code>go install github.com/kronael/arizuko/cmd/arizuko@latest</code> installs only the CLI. A full deploy still needs the repository for the images.</p>
-    <p><code>make image</code> builds the daemon images and keeps the agent image, <code>arizuko-ant:latest</code>. It exports the QEMU rootfs only if you set <code>DATA_DIR</code>. <code>make kernel</code> also needs <code>DATA_DIR</code>. For gVisor, omit <code>DATA_DIR</code> and skip <code>make kernel</code>. <code>arizuko run</code> starts the stack for initial setup. For later deployments, restart the systemd service. For Kubernetes, read <a href="kubernetes.html">Kubernetes</a>.</p>
+    <p><code>make image</code> builds the daemon images and keeps the agent image, <code>arizuko-ant:latest</code>. It exports the QEMU rootfs only if you set <code>DATA_DIR</code>. <code>make kernel</code> also needs <code>DATA_DIR</code>. For gVisor, omit <code>DATA_DIR</code> and skip <code>make kernel</code>. <code>arizuko run</code> starts the stack for initial setup. For later deployments, restart the systemd service.</p>
 
     <h2>The instance is one directory under /srv/data</h2>
     <p>Pick a short name. The name becomes the data directory and the systemd unit name. <code>./arizuko create -i demo</code> makes <code>/srv/data/arizuko_demo/</code> with these entries:</p>
@@ -242,8 +241,6 @@ arizuko apply -i demo rows.yml          # write only the rows in the file</code>
       <dd>Tools that act as the connected user, for example in Slack, Google or Notion.</dd>
       <dt><a href="webdav.html">WebDAV</a></dt>
       <dd>The workspace in rclone or curl.</dd>
-      <dt><a href="kubernetes.html">Kubernetes</a></dt>
-      <dd>The Helm chart, its volumes and its health checks.</dd>
     </dl>
     <p><a href="../concepts/">Concepts</a> explains routing, auth, grants and route tokens. <a href="../reference/">Reference</a> lists the CLI, the env vars, the MCP tools and the schema.</p>
 
