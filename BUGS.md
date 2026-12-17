@@ -62,15 +62,13 @@ in `proxyd/main.go:568-581` has `public`, `optional` and a default that calls
   value at write time.
 - **Status:** open (record only)
 
-## L1043 — enrollment skips a principal whose store reach became empty, so its key keeps its old policy (2026-12-16, open)
+## ✅ FIXED 2026-12-17 L1043 — enrollment skipped a principal whose store reach became empty, so its key kept its old policy (2026-12-16)
 
-`enroll` does `continue` on an empty prefix list
-(`cmd/arizuko/store.go:174`) and never reaches `putPolicy`. The principal's
-key stays valid with the `dynamodb:*` policy it was last given.
-
-- **Severity:** medium, correctness. Read, not run; no test yet.
-- **Fix:** write an empty-reach policy, or delete the key and policy.
-- **Status:** open (record only)
+`enroll` did `continue` on an empty prefix list and never reached `putPolicy`.
+The principal's key stayed valid with the `dynamodb:*` policy it was last given.
+Enrollment now deletes the policy and the keys of every account user that no
+`StoreReach` row enrolls (`retire` in `cmd/arizuko/store.go`;
+`TestEnrollRetiresAUserNoRowEnrolls`).
 
 ## L1044 — `Policy.Allows("admin", "**")` is true for an `admin` row scoped `*` (2026-12-16, open)
 
@@ -114,15 +112,11 @@ daemons' links. `service:dashd` sits in `trustedForwarders`
   the `service:dashd` forwarder entry.
 - **Status:** open (record only)
 
-## L1047 — bare `arizuko chat` always stops with "is the instance running?" (2026-12-16, open)
+## ✅ FIXED 2026-12-17 L1047 — bare `arizuko chat` always stopped with "is the instance running?" (2026-12-16)
 
-It stats `ipc/<folder>/gated.sock` (`cmd/arizuko/main.go:918`). routd binds a
-socket per turn under `TurnIpcDir` (`routd/dispatch.go:546-548`), never one at
-the folder level.
-
-- **Severity:** low, correctness. Read, not run; no test yet.
-- **Fix:** drop the command, or point it at a socket that exists.
-- **Status:** open (record only)
+It statted `ipc/<folder>/gated.sock`, and routd binds a socket per turn under
+`TurnIpcDir`, never one at the folder level. The command is deleted;
+`arizuko chat thread-replies` stays.
 
 ## L1048 — `surrogate.Engine.Revoke` ignores the provider's HTTP status (2026-12-16, open)
 
@@ -1181,11 +1175,9 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
 - `L1041` — `arizuko group add` for a Discord guild chat leaves the group without its routes; record only.
 - `L1042` — proxyd accepts the route mode `operator` and enforces it as `user`; record only.
-- `L1043` — enrollment skips a principal whose store reach became empty, so its key keeps its old policy; record only.
 - `L1044` — `Policy.Allows("admin", "**")` is true for an `admin` row scoped `*`; record only.
 - `L1045` — proxyd stamps any verified bearer as the person and reloads the account's whole policy; record only.
 - `L1046` — dashd's services hub cannot read proxyd's routes; record only.
-- `L1047` — bare `arizuko chat` always stops with "is the instance running?"; record only.
 - `L1048` — `surrogate.Engine.Revoke` ignores the provider's HTTP status; record only.
 - `L1049` — the refresh broker writes a refreshed token with no version condition; record only.
 - `L1050` — OAuth connect binds no subject or provider into its state; record only.
@@ -1405,8 +1397,6 @@ reads those words now.
 - `L516` — krons rhias/nemo turns end at the 20-minute deadline with no exit
   frame; find what the turn waits on.
 - `L517` — onbod never sweeps expired pairing rows.
-- `L519` — the `repost` verb has no adapter since the social adapters were
-  retired: drop the verb, or keep it for a future adapter?
 **Found by the rhias evaluation (2026-10-21).**
 - `L526` — thirteen more variables routd reads are not in `daemonKeys["routd"]`.
   An operator names which of them to deliver, because delivering one can switch
@@ -3360,15 +3350,13 @@ one-off `objstore` program because no API exists.
 - **Fix:** sweep expired rows in onbod's existing loop.
 - **Status:** open.
 
-## L519 — the `repost` verb has no adapter (2026-10-21, open — needs sign-off)
+## ✅ FIXED 2026-12-16 L519 — the `repost` verb had no adapter (2026-10-21)
 
 The social adapters bskyd, twitd and linkd were the only ones that implemented
-`repost`; they were retired 2026-10-21 (`4d542b98`..`a1732dc1`). The verb and
-its tool text (`ipc/ipc.go:1552`) remain.
-
-- **Severity:** low — the tool returns unsupported on every platform.
-- **Fix:** drop the verb, or keep it for a future adapter.
-- **Status:** open — needs sign-off.
+`repost`; they were retired 2026-10-21 (`4d542b98`..`a1732dc1`). The owner
+decided on 2026-12-16 to drop the verb: the tool, `POST /repost`, the `repost`
+capability and the grant default are gone. An outside HTTP adapter that
+advertises `repost` is no longer called for it.
 
 ## 📋 RECORD L524 — a message the running turn answered gets its own turn: by design, the turn READ the row, routd never delivered it (2026-10-22, closed)
 
@@ -6840,8 +6828,10 @@ untestable, because the budget is not per-visitor.
 
 ## L13 — secret-use facts have two persistent representations (2026-11-07, open — proposal, needs sign-off)
 
-`store/secrets/secret_use_log.go:115` writes a dedicated `secret_use_log` entity and
-an audit event in one guarded batch. The audit event carries caller, secret
+`store/secrets/secret_use_log.go` wrote a dedicated `secret_use_log` entity and
+an audit event in one guarded batch. The entity write is gone (2026-12-16);
+the table, its schema and its history handling remain, and this entry now
+covers only their retirement. The audit event carries caller, secret
 identity and scope, tool, spawn, outcome, error and duration. The broker calls
 `LogSecretUse` in `routd/mcp.go`. The entity's other consumers handle schema,
 retention, import and group history; no business query reads the dedicated rows.

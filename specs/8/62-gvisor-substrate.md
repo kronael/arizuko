@@ -223,8 +223,7 @@ An explicit empty or unknown value fails generation and startup. Compose
 uses the same parser as runed and emits the effective value and matching
 service configuration. The profile reports `kvm` or `gvisor` and the same
 mounted-home persistence and domain egress enforcement. Only QEMU receives
-`/dev/kvm`, `/dev/vhost-vsock`, `/dev/net/tun` and its kernel path. Helm
-remains QEMU-only. The gVisor target is Linux x86-64 Compose with rootful
+`/dev/kvm`, `/dev/vhost-vsock`, `/dev/net/tun` and its kernel path. The gVisor target is Linux x86-64 Compose with rootful
 Debian `docker.io` on cgroup v2. Qualify trixie's 26.1.5 and hel1v5's 20.10
 with the Engine API v1.41 surface. Runed never launches a nested daemon.
 [Debian package][debian] [Engine API v1.41][docker-api]

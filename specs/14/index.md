@@ -30,10 +30,8 @@ file.
   implementation also moved past the spec: it posts to the `/chat/<token>`
   route-token endpoint or injects directly for the operator, rather than
   reading a `slink_token` out of the DB.
-- `5-cli-chat.md` — **deleted, shipped**. `arizuko chat` is `cmdChat`
-  (`cmd/arizuko/main.go:882`) and matches the spec exactly: validate the
-  socket, require `claude` and `socat` on PATH, write a temp MCP config,
-  exec `claude --mcp-config`.
+- `5-cli-chat.md` — **deleted, shipped**. bare `arizuko chat` is deleted
+  (it required a folder-level IPC socket that routd never binds).
 - `2-slink.md` — **deleted**, reduced to the idea line above. Three
   sentences of deferral under a heading.
 - `9-slink-typing.md` — **deleted**. A typing indicator on the web chat is

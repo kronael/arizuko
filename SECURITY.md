@@ -542,8 +542,8 @@ A stored key grants nothing, and a grant does not move a key to another owner.
 An `acl` row decides who may call the tool. The key still resolves from the
 `callerSub` of that call.
 
-Each resolved key writes one `secret_use_log` row and the `audit_log` row that
-reports it, in one write, see `LogSecretUse` in `store/secrets/secret_use_log.go`. The row
+Each resolved key writes one `audit_log` row (`secret.read`), see `LogSecretUse`
+in `store/secrets/secret_use_log.go`. The row
 holds the key, the scope, the status and the latency, and never the value. The
 scope is `user`, `folder` or `missing`. It is read after any OAuth refresh, so
 a key that the refresh dropped reads as `missing`. Connector discovery also

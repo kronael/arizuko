@@ -162,7 +162,7 @@ Every suite, its needs and the timeout facts: [tests/README.md](tests/README.md)
 - **CHANGELOG.md** — what shipped, dated.
 - **MIGRATION.md** — migrating from kanipi.
 - **`cmd/arizuko/README.md`** — every `arizuko` subcommand (`create`, `run`,
-  `chat`, `invite`, `send` vs `chat` vs `talk`, …).
+  `invite`, `send` vs `talk`, …).
 - **`<pkg>/README.md`** — per-daemon detail next to the source (env vars,
   coverage gaps, e.g. `ipc/SECURITY.md`). No `docs/` directory.
 - **`resreg/README.md`** — the OpenAPI engine and why a daemon cannot

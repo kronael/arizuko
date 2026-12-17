@@ -13,6 +13,20 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- ttsd is gone: the `kokoro` package sets `TTS_ENABLED` and
+  `TTS_BASE_URL=http://kokoro:8880` for routd, which calls kokoro directly. An
+  instance that selects the `ttsd` package runs `arizuko package rm ttsd`
+  before the upgrade (INSTALL.md).
+- `arizuko store enroll` retires every store user that no `StoreReach` row
+  enrolls: it deletes the policy and the keys.
+- The `repost` verb is gone: the MCP tool, `POST /repost`, the capability and
+  the grant default. Every bundled adapter answered unsupported.
+- The Helm chart, `make lint-helm` and the Kubernetes how-to page are gone.
+- bare `arizuko chat` is gone; `arizuko chat thread-replies` stays.
+- The `secret_use_log` entity is no longer written; the `secret.read` audit row
+  is the record. `ONBOARDING_PLATFORMS` is no longer delivered to onbod.
+- `make image` no longer builds the standalone `arizuko-egress` image; the
+  ant image leaves out `ant/src/*.test.ts`.
 - runed raises the gVisor pids limit from 512 to 4096. The limit counts the
   sandbox's host threads, about six per bind mount, so a turn with ~130 skill
   mounts died at start with `urpc method "containerManager.StartRoot" failed: EOF`.

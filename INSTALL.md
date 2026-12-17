@@ -41,8 +41,7 @@ ls -l /dev/kvm /dev/vhost-vsock /dev/net/tun 2>&1
 grep MemTotal /proc/meminfo
 ```
 
-QEMU is the default when `RUNED_SUBSTRATE` is absent. Helm supports QEMU
-only. QEMU needs all three devices. Set `DATA_DIR` when you run
+QEMU is the default when `RUNED_SUBSTRATE` is absent. QEMU needs all three devices. Set `DATA_DIR` when you run
 `make kernel` and `make image` to build its kernel and rootfs.
 
 `RUNED_SUBSTRATE=gvisor` selects the Compose gVisor path. It requires a rootful
@@ -99,7 +98,7 @@ Two more pins move with that toolchain:
 
 - **The Docker base image.** Each Dockerfile that builds the root module names
   `golang:1.27.3-alpine`. The files are `Dockerfile`, `anteval/Dockerfile`,
-  `egress/Dockerfile`, `mcpfw/Dockerfile` and `ttsd/Dockerfile`. Nothing derives
+  `egress/Dockerfile` and `mcpfw/Dockerfile`. Nothing derives
   the name from `go.mod`, so change them in the same commit as `go.mod`.
   `kernel/guest-init` is its own module on `go 1.25` and keeps its own base.
 - **`golang.org/x/net`.** `go.mod` requires v0.60.0, and the version must not
@@ -399,14 +398,12 @@ test names the policy to rewrite.
 | `runed`       | `runed.*`                       |
 | `slakd`       | `routd.*`, `slakd.*`            |
 | `teled`       | `teled.*`                       |
-| `ttsd`        | none                            |
 | `webd`        | `routd.*`                       |
 
 Three rows need care:
 
 - `gitd`, `googd` and `slakd` open the tables of routd directly, see `gitd/main.go`, `googd/main.go` and `slakd/main.go`. A policy with only their own prefix lets them
   authenticate and then read nothing.
-- `ttsd` opens no store.
 - `cmd/arizuko` is the operator command on the host. Its key goes in
   `env/operator.env`, not in the file of a daemon.
 
@@ -437,8 +434,9 @@ The row `cmd/arizuko` is the user `operator`, and its pair goes into
 `env/operator.env`. The command enrols every row, also a daemon that is not
 installed, so a later `package add` finds its key.
 
-The output is one line for each row, and nothing more. It does not print the
-account or its id:
+The output is one line for each row, then one `<user> - <key id> retired` line
+for each key of a user that no row enrols. It does not print the account or its
+id:
 
 ```text
 authd authd <key id> minted
@@ -451,6 +449,21 @@ or `kept`. `replaced <old key id>` means that the file held a key id that no
 user on this server holds, for example a key of another store server. The
 command never prints a secret. A failed call stops the run with a non-zero
 status.
+
+A run retires every user of the account that no row enrols: it deletes the
+policy `tables` and every key of that user, and it has no dry run. The users
+that stay are `authd`, `routd`, `runed`, `onbod`, `dashd`, `webd`, `proxyd`,
+`gitd`, `googd`, `slakd`, `teled`, `discd`, `emaid` and `operator`. Before the
+first run on a live account, list its users and compare:
+
+```bash
+sudo --preserve-env=EXTENDDB_PASSWORD docker exec -e EXTENDDB_PASSWORD <store container> \
+  extenddb manage -c /var/lib/extenddb/extenddb.toml --user admin \
+  list-users --account-id <account id>
+```
+
+A user outside that list loses its reach. Rename or recreate it first if
+something still uses it.
 
 Run it again at any time. A row that already holds a valid key is `kept`, and the
 command checks the pair with one signed request. A file with half a pair, a key
@@ -936,6 +949,33 @@ sudo systemctl restart arizuko_demo               # the service generates and st
 - A maintainer runs post-deploy gates 1–4 in
   [`.claude/skills/eval/gates.md`](.claude/skills/eval/gates.md). The owner may
   run `anteval` by hand against a throwaway instance to check agent behavior.
+
+### An instance that selects the `ttsd` package removes it during the upgrade
+
+`ttsd` is gone. routd calls the `kokoro` package directly: the `kokoro`
+manifest of this release sets `TTS_ENABLED=true` and
+`TTS_BASE_URL=http://kokoro:8880` for routd on every generate. An instance
+that keeps the `ttsd` selection fails at `generate`, which the unit runs
+before it starts, so the restart takes the instance down. On each instance
+that selects `ttsd`, run this after `make build` and before the restart, with
+the new binary:
+
+```bash
+./arizuko package rm -i <name> ttsd
+```
+
+It deletes the files of `ttsd` and reinstalls `kokoro` from this release. Run
+with the old binary, it would keep the old `kokoro` manifest, which has no
+`env` block, and speech would go off. If you restarted first and `generate`
+refuses `ttsd/arizuko.yml`, run the same command with the new binary and
+restart again.
+
+`package rm` drops the rows of `ttsd` that the package owns. If `/dash/ttsd/`
+is still listed on `/dash/proxyd/`, delete it there. `env/ttsd.env` is unused;
+delete it. If `.env` sets `TTS_BASE_URL=http://ttsd:8880`, change it to
+`http://kokoro:8880` or remove the line: an explicit value wins over the
+package default. Keep the `kokoro` package selected. After the restart, send a
+message that makes the agent call `send_voice` and check that audio arrives.
 
 ### Operators must rotate GitHub secrets disclosed to non-operators
 
