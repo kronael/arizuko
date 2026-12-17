@@ -455,18 +455,71 @@ func TestTopicsFiltersBySenderBeforeTheCap(t *testing.T) {
 	}
 	put(200, core.Message{ID: "bot-only", Content: "alone", Topic: "t-bot", BotMsg: true, Sender: "alice"})
 
-	got, err := Topics(s, "atlas", "alice")
+	got, err := Topics(s, "atlas", []string{"alice"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 1 || got[0].ID != "t-alice" || got[0].Preview != "my first" || got[0].MessageCount != 2 {
 		t.Fatalf("alice's topics = %+v, want only t-alice", got)
 	}
-	all, err := Topics(s, "atlas", "")
+	all, err := Topics(s, "atlas", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(all) != maxTopics {
 		t.Fatalf("unfiltered topics = %d, want the cap %d", len(all), maxTopics)
+	}
+}
+
+func TestTopicsAcceptsEverySpellingOfTheSender(t *testing.T) {
+	s := storetest.OpenMem(t)
+	defer s.Close()
+	now := time.Now().Add(-time.Hour)
+	for i, m := range []core.Message{
+		{ID: "a", Sender: "google:alice", Content: "new spelling", Topic: "t-new"},
+		{ID: "b", Sender: "user:google:alice", Content: "old spelling", Topic: "t-old"},
+		{ID: "c", Sender: "google:bob", Content: "someone else", Topic: "t-bob"},
+	} {
+		m.ChatJID, m.Timestamp = "web:atlas", now.Add(time.Duration(i)*time.Second)
+		if err := PutMessage(s, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := Topics(s, "atlas", []string{"google:alice", "user:google:alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("topics = %+v, want t-new and t-old", got)
+	}
+}
+
+// A page that ends inside a run of messages sharing one instant continues
+// with the rest of the run: the cursor is the message's position, not its
+// instant.
+func TestMessagesByThreadCursorKeepsTiedMessages(t *testing.T) {
+	s := storetest.OpenMem(t)
+	defer s.Close()
+	at := time.Now().Add(-time.Hour).Truncate(time.Millisecond)
+	for i := range 5 {
+		m := core.Message{ID: fmt.Sprintf("tie%d", i), ChatJID: "web:atlas", Topic: "t", Sender: "a", Content: "x", Timestamp: at}
+		if err := PutMessage(s, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := MessagesByThread(s, "web:atlas", "t", time.Now(), 3)
+	if err != nil || len(first) != 3 {
+		t.Fatalf("first page = %d, %v", len(first), err)
+	}
+	rest, err := MessagesByThreadCursor(s, "web:atlas", "t", MessageCursor(first[len(first)-1]), 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, m := range append(first, rest...) {
+		seen[m.ID] = true
+	}
+	if len(rest) != 2 || len(seen) != 5 {
+		t.Fatalf("second page = %d, together %d distinct; want 2 and 5", len(rest), len(seen))
 	}
 }

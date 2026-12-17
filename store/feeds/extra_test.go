@@ -240,7 +240,7 @@ func TestTopics_GroupByTopic(t *testing.T) {
 		messages.PutMessage(s, m)
 	}
 
-	topics, err := messages.Topics(s, "main")
+	topics, err := messages.Topics(s, "main", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestTopicPreviewUsesOpeningMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	topics, err := messages.Topics(s, "main")
+	topics, err := messages.Topics(s, "main", nil)
 	if err != nil || len(topics) != 1 || topics[0].Preview != "Zebra question" {
 		t.Fatalf("topics = %+v, error = %v", topics, err)
 	}

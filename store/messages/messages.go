@@ -26,6 +26,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -472,20 +473,33 @@ func MessagesBefore(s *store.Store, jid string, before time.Time, limit int) ([]
 // NEWEST first: the order the web transcript pages backwards in.
 func MessagesByThread(s *store.Store, jid, topic string, before time.Time,
 	limit int) ([]core.Message, error) {
-	if limit <= 0 || limit > 100 {
-		limit = 50
-	}
 	if before.IsZero() {
 		before = time.Now()
 	}
+	return messagesByThread(s, jid, topic, core.TS(before), limit)
+}
+
+// MessagesByThreadCursor is MessagesByThread from a message's own position
+// (MessageCursor): the page starts at the row just before it, so messages that
+// share the cursor's instant are neither repeated nor skipped.
+func MessagesByThreadCursor(s *store.Store, jid, topic, cursor string,
+	limit int) ([]core.Message, error) {
+	return messagesByThread(s, jid, topic, cursor, limit)
+}
+
+func messagesByThread(s *store.Store, jid, topic, bound string,
+	limit int) ([]core.Message, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: schema.Messages, Partition: jid,
-		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: core.TS(before)},
+		Key:        objstore.KeyPredicate{Op: objstore.LtKey, Value: bound},
 		Where:      []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
 		Descending: true, Limit: limit,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read %s#%s before %s: %w", jid, topic, core.TS(before), err)
+		return nil, fmt.Errorf("read %s#%s before %s: %w", jid, topic, bound, err)
 	}
 	return messagesFrom(items), nil
 }
@@ -515,6 +529,8 @@ func MessagesSinceTopic(s *store.Store, jid, topic string, after time.Time,
 	return messagesFrom(items), nil
 }
 
+const activeProgressRows = 200
+
 func ActiveProgress(s *store.Store, chatJID, topic, turnID string) ([]core.Message, error) {
 	if chatJID == "" {
 		return nil, nil
@@ -525,7 +541,7 @@ func ActiveProgress(s *store.Store, chatJID, topic, turnID string) ([]core.Messa
 		items, err = objstore.QueryIndex(context.Background(), s.Obj(), objstore.Query{Partition: schema.IndexPartition("message/status", chatJID, turnID), Descending: true})
 	} else {
 		items, err = s.Obj().Query(context.Background(), objstore.Query{Entity: schema.Messages, Partition: chatJID,
-			Where: []objstore.Cmp{{Attr: schema.AttrMsgBot, Op: objstore.Present}, {Attr: schema.AttrMsgVerb, Op: objstore.Eq, Value: schema.VerbStatus}, {Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}}, Descending: true})
+			Where: []objstore.Cmp{{Attr: schema.AttrMsgBot, Op: objstore.Present}, {Attr: schema.AttrMsgVerb, Op: objstore.Eq, Value: schema.VerbStatus}, {Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}}, Descending: true, Limit: activeProgressRows})
 	}
 	if err != nil {
 		return nil, err
@@ -595,10 +611,11 @@ const topicPreviewChars = 80
 const maxTopics = 100
 
 // Topics answers a folder's web-chat threads, most recently active first. The
-// grouping is the reader's; a web chat is one chat, which bounds it. A sender
-// names the person: only threads where a user row carries that sender are
-// listed, before the cap. "" lists every thread.
-func Topics(s *store.Store, folder, sender string) ([]TopicSummary, error) {
+// grouping is the reader's; a web chat is one chat, which bounds it. The senders
+// name one person under every spelling their rows carry: only threads where a
+// user row carries one of them are listed, before the cap. No senders lists
+// every thread.
+func Topics(s *store.Store, folder string, senders []string) ([]TopicSummary, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: schema.Messages, Partition: groupfolder.WebJID(folder),
 	})
@@ -618,7 +635,7 @@ func Topics(s *store.Store, folder, sender string) ([]TopicSummary, error) {
 			byTopic[topic] = t
 		}
 		t.MessageCount++
-		if it.Attrs[schema.AttrMsgBot] == "" && it.Attrs[AttrMsgSender] == sender {
+		if it.Attrs[schema.AttrMsgBot] == "" && slices.Contains(senders, it.Attrs[AttrMsgSender]) {
 			took[topic] = true
 		}
 		if ts, _, ok := schema.MsgCoord(it.Key.Sort); ok {
@@ -627,7 +644,7 @@ func Topics(s *store.Store, folder, sender string) ([]TopicSummary, error) {
 	}
 	out := make([]TopicSummary, 0, len(byTopic))
 	for id, t := range byTopic {
-		if sender != "" && !took[id] {
+		if len(senders) > 0 && !took[id] {
 			continue
 		}
 		t.Preview = TruncateRunes(t.Preview, topicPreviewChars)
