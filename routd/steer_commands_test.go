@@ -147,10 +147,6 @@ func TestCmdStopKillsViaRuned(t *testing.T) {
 	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
-	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
-	if _, err := turns.OpenTurnContext(db.Store, "live", "demo", "", "tg:1", "u", "", nil); err != nil {
-		t.Fatal(err)
-	}
 	dl := &recChannel{}
 	loop.channels = dl
 
@@ -176,6 +172,9 @@ func TestCmdStopNoActiveViaRuned(t *testing.T) {
 	loop.channels = dl
 
 	_ = steerOne(loop, "tg:1", "demo", "/stop")
+	if sr.folder != "demo" {
+		t.Fatalf("runed asked to stop folder %q want demo", sr.folder)
+	}
 	if got := lastAck(t, dl); got != "No active turn for this chat." {
 		t.Fatalf("/stop ack=%q want no-active", got)
 	}
@@ -759,9 +758,6 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 			loop.StopQueue()
 			loop.channels = &recChannel{}
 			if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := turns.OpenTurnContext(db.Store, "live", "demo", "", "tg:1", "u", "", nil); err != nil {
 				t.Fatal(err)
 			}
 			doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "chat_jid=tg:1", Target: "demo"}})

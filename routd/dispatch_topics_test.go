@@ -21,6 +21,7 @@ type gateRunner struct {
 	gates   map[string]chan struct{}
 	started chan string
 	stopped []string
+	busy    map[string]bool
 }
 
 func newGateRunner(turnIDs ...string) *gateRunner {
@@ -45,6 +46,9 @@ func (r *gateRunner) Run(_ context.Context, req runedv1.RunRequest) (runedv1.Run
 	g := r.gates[req.TurnID]
 	r.mu.Unlock()
 	r.started <- req.TurnID
+	if r.busy[req.TurnID] {
+		return runedv1.RunOutcome{Busy: true}, nil
+	}
 	if g != nil {
 		<-g
 	}

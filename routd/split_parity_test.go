@@ -21,7 +21,7 @@ func TestSessionIdleExpired(t *testing.T) {
 	const jid = "telegram:42"
 
 	// No cursor yet: never expired (fresh chat, no session anyway).
-	if loop.sessionIdleExpired(jid) {
+	if loop.sessionIdleExpired(loop.db.GetAgentCursor(jid)) {
 		t.Error("expected false for empty cursor")
 	}
 
@@ -30,19 +30,19 @@ func TestSessionIdleExpired(t *testing.T) {
 
 	// Cursor 1h ago: fresh.
 	_ = chats.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-1*time.Hour)))
-	if loop.sessionIdleExpired(jid) {
+	if loop.sessionIdleExpired(loop.db.GetAgentCursor(jid)) {
 		t.Error("expected false for 1h-old cursor")
 	}
 
 	// Cursor 3d ago: expired.
 	_ = chats.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-3*24*time.Hour)))
-	if !loop.sessionIdleExpired(jid) {
+	if !loop.sessionIdleExpired(loop.db.GetAgentCursor(jid)) {
 		t.Error("expected true for 3d-old cursor")
 	}
 
 	// Just under the threshold: not expired (strict >).
 	_ = chats.SetAgentCursor(db.Store, jid, cursorAt(time.Now().Add(-sessionIdleExpiry).Add(time.Second)))
-	if loop.sessionIdleExpired(jid) {
+	if loop.sessionIdleExpired(loop.db.GetAgentCursor(jid)) {
 		t.Error("expected false for just-under-threshold cursor")
 	}
 }

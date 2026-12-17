@@ -421,7 +421,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	start := time.Now()
 	defer func() {
 		outcome := "success"
-		if errors.Is(rerr, turn.ErrBlocked) {
+		if errors.Is(rerr, turn.ErrBlocked) || errors.Is(rerr, errModelInputOrder) {
 			outcome = "blocked"
 		} else if rerr != nil {
 			outcome = "error"
@@ -436,6 +436,9 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		slog.Error("dispatch refused: unregistered group", "folder", folder, "jid", chatJID, "turn_id", turnID)
 		if err := l.q.PublishStatus(turns.TurnContext{TurnID: turnID, Folder: folder, ChatJID: chatJID, ReturnTo: last.ForwardedFrom, Topic: topic}, turn.Status{Phase: "setup"}); err != nil {
 			return "", err
+		}
+		if saved != nil {
+			l.q.FinishTurn(nil, turnID, turn.EndClosed)
 		}
 		return "", nil
 	}
@@ -524,7 +527,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}()
 	}
 
-	if saved == nil || saved.RetryCount == 0 {
+	if firstAttempt(saved) {
 		for i := range trigger {
 			if _, ok := l.pendingElevation.LoadAndDelete(trigger[i].ID); ok {
 				elevated = true
@@ -548,9 +551,10 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}
 	}()
 
-	l.emitSystemEvents(folder, chatJID)
+	prior := l.priorCursor(chatJID, saved, trigger[0])
+	l.emitSystemEvents(folder, prior)
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
-	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil)
+	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil && !firstAttempt(saved))
 
 	if tc, ok := turns.TurnContextOf(l.db.Store, turnID); ok && tc.RetryCount > 0 {
 		rendered = retryNoteBlock(tc.RetryCount) + rendered
@@ -580,7 +584,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 
 	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
-		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(chatJID) {
+		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(prior) {
 			slog.Info("session: resetting on idle expiry",
 				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
 			_ = chats.DeleteSession(l.db.Store, folder, topic)
@@ -961,6 +965,27 @@ func (l *Loop) dispatchRun(ctx context.Context, folder, topic, chatJID, turnID, 
 	})
 }
 
+// firstAttempt reports whether a turn has not run yet: a direct turn, or a saved
+// turn handed off but never retried. A checkpoint continuation is saved by an
+// earlier run and never counts.
+func firstAttempt(saved *turns.TurnContext) bool {
+	return saved == nil || (saved.RetryCount == 0 && !strings.HasPrefix(saved.TurnID, core.CheckpointPrefix))
+}
+
+// priorCursor is the cursor before the turn's first input: the chat's agent
+// cursor for a direct turn. A saved turn's handoff already moved that cursor
+// past its own input, so the newest row older than the input stands for it.
+func (l *Loop) priorCursor(chatJID string, saved *turns.TurnContext, first core.Message) string {
+	if saved == nil {
+		return l.db.GetAgentCursor(chatJID)
+	}
+	older, err := messages.MessagesBefore(l.db.Store, chatJID, first.Timestamp, 1)
+	if err != nil || len(older) == 0 {
+		return ""
+	}
+	return messages.MessageCursor(older[0])
+}
+
 func (l *Loop) replay(turnID string) error {
 	ctx := context.Background()
 	tc, ok, err := turns.ReadTurnContext(ctx, l.db.Store, turnID)
@@ -995,6 +1020,11 @@ func (l *Loop) replay(turnID string) error {
 	}
 	if err == nil && mark != "" {
 		l.advanceObserved(tc.Folder, []observedAdvance{{topic: tc.Topic, ts: mark}})
+	}
+	if err == nil {
+		// The turn that finished may have been the older input another saved turn
+		// waited behind.
+		l.q.WakeRefused()
 	}
 	return err
 }

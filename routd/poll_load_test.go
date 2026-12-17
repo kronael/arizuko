@@ -383,7 +383,7 @@ func TestStartupSweepDoesNotWaitForOwedStatuses(t *testing.T) {
 // A chat the open breaker refuses runs once the probe is due, with no new
 // message to wake it: krons' CLI message waited behind a breaker that rhias/nemo
 // opened, and nothing woke its chat again (BUGS L824).
-func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
+func TestBreakerHeldWebTurnRunsWhenDue(t *testing.T) {
 	db := memDB(t)
 	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
 	now := time.Now().UTC()
@@ -420,7 +420,12 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 		}
 	}
 	held()
+	logs := captureLogs(t)
 	l.q.Tick()
+	time.Sleep(200 * time.Millisecond)
+	if n := strings.Count(logs.String(), "turn_id=a"); n != 0 {
+		t.Fatalf("the tick replayed the held turn before the probe was due: %d lines", n)
+	}
 	held()
 	clock.Store(open.NextProbeAt.Add(time.Second).UnixNano())
 	probe := open
@@ -453,6 +458,73 @@ func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
 	case <-runner.runs:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the refused turn never ran once the probe was due")
+	}
+}
+
+func TestBreakerRefusedChatRunsWhenDue(t *testing.T) {
+	db := memDB(t)
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	now := time.Now().UTC()
+	open := turns.TurnControlState{Phase: "open", Episode: "crash", NextProbeAt: now.Add(time.Hour)}
+	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, nil, open); err != nil || !ok {
+		t.Fatalf("open the breaker: %v %v", ok, err)
+	}
+	doSetRoutes(t, db, []core.Route{{Seq: 0, Match: "chat_jid=tg:1", Target: "demo"}})
+	runner := &chanRunner{runs: make(chan string, 4)}
+	l := NewLoop(db, runner, LoopConfig{})
+	defer l.StopQueue()
+	var clock atomic.Int64
+	clock.Store(now.UnixNano())
+	l.q.SetClock(func() time.Time { return time.Unix(0, clock.Load()) })
+	if err := db.PutMessage(core.Message{ID: "a", ChatJID: "tg:1", Sender: "u",
+		Content: "q", Timestamp: now, Verb: "message"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.processGroupMessages("tg:1"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case id := <-runner.runs:
+		t.Fatalf("turn %s ran through an open breaker", id)
+	default:
+	}
+	isWoken := func() bool {
+		s := l.q.Group("tg:1")
+		return s.Active || !s.Refused
+	}
+	l.q.Tick()
+	if isWoken() {
+		t.Fatal("the tick woke the chat before the probe was due")
+	}
+	clock.Store(open.NextProbeAt.Add(time.Second).UnixNano())
+	probe := open
+	probe.Phase, probe.ProbeTurnID, probe.ProbeAttemptID = "probe", "active-probe", "probe-attempt"
+	if ok, err := turns.OpenTurnContext(db.Store, probe.ProbeTurnID, "demo", "", "web:probe", "u", "", &turns.TurnAdmission{AttemptID: probe.ProbeAttemptID}); err != nil || !ok {
+		t.Fatalf("probe turn: %v %v", ok, err)
+	}
+	l.q.Reserve("web:probe", "demo", "", false, "")
+	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, &open, probe); err != nil || !ok {
+		t.Fatalf("start a probe: %v %v", ok, err)
+	}
+	l.q.Tick()
+	if isWoken() {
+		t.Fatal("the tick woke the chat while another turn probes")
+	}
+	l.q.Release("web:probe")
+	if err := turns.SetTurnState(db.Store, probe.ProbeTurnID, schema.TurnDone); err != nil {
+		t.Fatal(err)
+	}
+	if err := turns.SetRunReturned(db.Store, probe.ProbeTurnID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := turns.WriteTurnControl(t.Context(), db.Store, &probe, open); err != nil || !ok {
+		t.Fatalf("reopen the breaker: %v %v", ok, err)
+	}
+	l.q.Tick()
+	select {
+	case <-runner.runs:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the refused chat never ran once the probe was due")
 	}
 }
 

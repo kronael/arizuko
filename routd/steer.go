@@ -3,6 +3,7 @@ package routd
 import (
 	"context"
 	"fmt"
+	"github.com/kronael/arizuko/store/turns"
 	"log/slog"
 	"path"
 	"regexp"
@@ -56,9 +57,13 @@ func (l *Loop) canSteer(chatJID string, msg core.Message, folder string, at bool
 }
 
 // ack sends a steering acknowledgement to the chat; no-op without turn.Channels.
-func (l *Loop) ack(chatJID, text string) {
+func (l *Loop) ack(chatJID, text string) { l.ackTo(chatJID, "", text) }
+
+// ackTo is ack as a reply to a row: webd files a send under the topic of its
+// reply id, so a web conversation shows only the acks sent so.
+func (l *Loop) ackTo(chatJID, replyTo, text string) {
 	if l.channels != nil {
-		_, _ = turn.SendText(l.channels, chatJID, text, "", "", "", "ack-"+core.MsgID(""), "")
+		_, _ = turn.SendText(l.channels, chatJID, text, replyTo, "", "", "ack-"+core.MsgID(""), "")
 	}
 }
 
@@ -168,34 +173,34 @@ func lookupCommand(raw string) (head, arg string) {
 	return h, a
 }
 
-// steerCommand runs one slash command. arg is the text after the head; topic is
-// the conversation the row was sent in.
-type steerCommand func(l *Loop, chatJID, folder, topic, arg, sender string)
+// steerCommand runs one slash command. arg is the text after the head; msg is
+// the row that carried it.
+type steerCommand func(l *Loop, chatJID, folder, arg string, msg core.Message)
 
 // steerCommands is a map, not a switch, so a SECOND reader can ask "is this
 // row a command?" without running it: dispatch must find the command in a
 // batch before it decides which row to steer (BUGS L336).
 var steerCommands = map[string]steerCommand{
-	"/new":    func(l *Loop, chat, folder, _, arg, _ string) { l.cmdNew(chat, folder, arg) },
-	"/chatid": func(l *Loop, chat, _, _, _, _ string) { l.ack(chat, chat) },
-	"/ping":   func(l *Loop, chat, folder, _, _, _ string) { l.cmdPing(chat, folder) },
-	"/stop":   func(l *Loop, chat, folder, topic, _, _ string) { l.cmdStop(chat, folder, topic) },
-	"/status": func(l *Loop, chat, folder, _, _, sender string) { l.cmdStatus(chat, folder, sender) },
-	"/root":   func(l *Loop, chat, folder, _, arg, sender string) { l.cmdRoot(chat, folder, arg, sender) },
-	"/invite": func(l *Loop, chat, folder, _, arg, sender string) { l.cmdInvite(chat, folder, arg, sender) },
-	"/gate":   func(l *Loop, chat, folder, _, arg, sender string) { l.cmdGate(chat, folder, arg, sender) },
+	"/new":    func(l *Loop, chat, folder, arg string, _ core.Message) { l.cmdNew(chat, folder, arg) },
+	"/chatid": func(l *Loop, chat, _, _ string, _ core.Message) { l.ack(chat, chat) },
+	"/ping":   func(l *Loop, chat, folder, _ string, _ core.Message) { l.cmdPing(chat, folder) },
+	"/stop":   func(l *Loop, chat, folder, _ string, msg core.Message) { l.cmdStop(chat, folder, msg) },
+	"/status": func(l *Loop, chat, folder, _ string, msg core.Message) { l.cmdStatus(chat, folder, msg.Sender) },
+	"/root":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdRoot(chat, folder, arg, msg.Sender) },
+	"/invite": func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdInvite(chat, folder, arg, msg.Sender) },
+	"/gate":   func(l *Loop, chat, folder, arg string, msg core.Message) { l.cmdGate(chat, folder, arg, msg.Sender) },
 }
 
 // Verdicts must reach the suspended call without waiting for its agent worker.
 var verdictCommands = map[string]steerCommand{
-	"/approve": func(l *Loop, chat, folder, _, arg, sender string) {
-		l.cmdResolveHold(chat, folder, arg, sender, PendingApproved, false)
+	"/approve": func(l *Loop, chat, folder, arg string, msg core.Message) {
+		l.cmdResolveHold(chat, folder, arg, msg.Sender, PendingApproved, false)
 	},
-	"/reject": func(l *Loop, chat, folder, _, arg, sender string) {
-		l.cmdResolveHold(chat, folder, arg, sender, PendingRejected, false)
+	"/reject": func(l *Loop, chat, folder, arg string, msg core.Message) {
+		l.cmdResolveHold(chat, folder, arg, msg.Sender, PendingRejected, false)
 	},
-	"/always": func(l *Loop, chat, folder, _, arg, sender string) {
-		l.cmdResolveHold(chat, folder, arg, sender, PendingApproved, true)
+	"/always": func(l *Loop, chat, folder, arg string, msg core.Message) {
+		l.cmdResolveHold(chat, folder, arg, msg.Sender, PendingApproved, true)
 	},
 }
 
@@ -215,7 +220,7 @@ func (l *Loop) handleVerdictCommand(chatJID string, msg core.Message) bool {
 	if handler == nil {
 		return false
 	}
-	handler(l, chatJID, "", "", arg, msg.Sender)
+	handler(l, chatJID, "", arg, msg)
 	return true
 }
 
@@ -237,11 +242,7 @@ func (l *Loop) handleCommand(chatJID string, msg core.Message, folder string) bo
 		return false
 	}
 	head, arg := lookupCommand(msg.Content)
-	topic := msg.Topic
-	if topic == "" {
-		_, topic = l.db.StickyState(chatJID)
-	}
-	commandHandler(head)(l, chatJID, folder, topic, arg, msg.Sender)
+	commandHandler(head)(l, chatJID, folder, arg, msg)
 	return true
 }
 
@@ -264,30 +265,52 @@ func (l *Loop) cmdPing(chatJID, folder string) {
 		folder, sess, active, nGroups))
 }
 
-// cmdStop cancels the turns of the conversation it was sent in and asks runed
-// to kill the spawn of each; other topics of the folder keep running. topic is
-// the row's own, or the chat's sticky topic when the row has none.
+// cmdStop cancels the turns of the conversation the row was sent in and asks
+// runed to kill the spawn of each; other topics of the folder keep running.
+// A turn belongs to the conversation when it runs in the row's topic, in the
+// chat's sticky pin (which overrides every row's topic), or, in a chat that
+// replies in threads, when the thread is rooted on the turn's trigger.
+//
+// A spawn runed holds while routd has no turn of the folder on record is no
+// conversation's: it is killed too.
 //
 // The answers name the TURN. A turn is a sandbox, and an operator who reads
 // "container" goes looking for one with `docker ps` (BUGS `L389`).
-func (l *Loop) cmdStop(chatJID, folder, topic string) {
-	canceled, err := l.q.Cancel(folder, topic)
+func (l *Loop) cmdStop(chatJID, folder string, msg core.Message) {
+	_, pin := l.db.StickyState(chatJID)
+	topic := msg.Topic
+	owns := func(tc turns.TurnContext) bool {
+		return tc.Topic == topic || (pin != "" && tc.Topic == pin) ||
+			(tc.Topic == "" && topic != "" && tc.ChatJID == chatJID &&
+				strings.TrimPrefix(tc.TriggerMsgID, chatJID+"/") == topic)
+	}
+	reply := ""
+	if strings.HasPrefix(chatJID, "web:") {
+		reply = msg.ID
+	}
+	canceled, err := l.q.Cancel(folder, owns)
 	if err != nil {
 		slog.Error("cancel turns", "folder", folder, "topic", topic, "err", err)
-		l.ack(chatJID, "Failed to stop the turn.")
+		l.ackTo(chatJID, reply, "Failed to stop the turn.")
 		return
 	}
 	notified := turn.HasStoppedStatus(l.db.Store, chatJID, canceled)
 	stopper, ok := l.runner.(RunStopper)
 	if !ok {
-		if notified {
-			return
+		if !notified {
+			l.ackTo(chatJID, reply, "No active turn for this chat.")
 		}
-		l.ack(chatJID, "No active turn for this chat.")
 		return
 	}
+	stops := canceled
+	if len(canceled) == 0 {
+		live, err := turns.LiveTurnsInFolder(context.Background(), l.db.Store, folder)
+		if err == nil && len(live) == 0 {
+			stops = []string{""}
+		}
+	}
 	killed := false
-	for _, id := range canceled {
+	for _, id := range stops {
 		res, err := stopper.StopFolder(context.Background(), folder, id)
 		if err != nil {
 			slog.Warn("cmdStop: runed stop failed", "jid", chatJID, "folder", folder, "turn_id", id, "err", err)
@@ -299,9 +322,9 @@ func (l *Loop) cmdStop(chatJID, folder, topic string) {
 		return
 	}
 	if killed {
-		l.ack(chatJID, turn.RenderStatus(turn.Status{Phase: "stopped"}))
+		l.ackTo(chatJID, reply, turn.RenderStatus(turn.Status{Phase: "stopped"}))
 	} else {
-		l.ack(chatJID, "No active turn for this chat.")
+		l.ackTo(chatJID, reply, "No active turn for this chat.")
 	}
 }
 

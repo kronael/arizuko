@@ -235,10 +235,10 @@ func (l *Loop) observeWindow(folder string) (int, int) {
 // prompt is built, so FlushSysMsgs renders them this turn. new_day fires when
 // the chat's cursor crossed midnight; new_session when no live session_id is
 // recorded, carrying the prior session's tail.
-func (l *Loop) emitSystemEvents(folder, chatJID string) {
+func (l *Loop) emitSystemEvents(folder, cur string) {
 	today := time.Now().Format("2006-01-02")
 
-	if cur := l.db.GetAgentCursor(chatJID); cur != "" {
+	if cur != "" {
 		// The cursor is a message key, so the day is read off its lead.
 		if t, ok := messages.CursorInstant(cur); ok &&
 			t.Format("2006-01-02") != today {

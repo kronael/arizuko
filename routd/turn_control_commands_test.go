@@ -64,7 +64,7 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 		_, topic := db.StickyState("web:demo")
 		return topic == "next" && len(dl.sentMsgs()) == 2
 	})
-	l.cmdStop("web:demo", "demo", "")
+	l.cmdStop("web:demo", "demo", core.Message{})
 	closed, _ := turns.TurnContextOf(db.Store, "active")
 	if !closed.RunReturned || runner.killed != "demo" || l.q.ActiveCount() != 1 {
 		t.Error("stop did not close the submitted attempt before kill")
@@ -111,7 +111,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 	before, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	r := &cancelObserver{db: db, turnID: tc.TurnID}
 	l.runner = r
-	l.cmdStop(tc.ChatJID, tc.Folder, tc.Topic)
+	l.cmdStop(tc.ChatJID, tc.Folder, core.Message{Topic: tc.Topic})
 	if !r.canceled {
 		t.Fatal("kill preceded deferred cancellation")
 	}

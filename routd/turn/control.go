@@ -60,9 +60,9 @@ func (e *Engine) SavePending(tc turns.TurnContext, input, ambient []core.Message
 	return nil
 }
 
-// Cancel stops the turns of one (folder, topic): a folder runs several topics
-// at once and a stop names one conversation.
-func (e *Engine) Cancel(folder, topic string) ([]string, error) {
+// Cancel stops the turns of folder that owns accepts: a folder runs several
+// topics at once and a stop names one conversation.
+func (e *Engine) Cancel(folder string, owns func(turns.TurnContext) bool) ([]string, error) {
 	unlock := Lock("\x00checkpoint:" + folder)
 	defer unlock()
 	var canceled []string
@@ -73,20 +73,20 @@ func (e *Engine) Cancel(folder, topic string) ([]string, error) {
 	e.mu.Lock()
 	var activeIDs []string
 	for _, r := range e.reservations {
-		if r.folder == folder && r.topic == topic {
+		if r.folder == folder {
 			activeIDs = append(activeIDs, r.turnID)
 		}
 	}
 	e.mu.Unlock()
 	for _, activeID := range activeIDs {
 		active, ok := turns.TurnContextOf(e.st, activeID)
-		if ok && active.Folder == folder && active.Topic == topic && active.State == schema.TurnDone && !active.RunReturned &&
+		if ok && active.Folder == folder && owns(active) && active.State == schema.TurnDone && !active.RunReturned &&
 			!slices.ContainsFunc(running, func(tc turns.TurnContext) bool { return tc.TurnID == activeID }) {
 			running = append(running, active)
 		}
 	}
 	for _, tc := range running {
-		if tc.Folder != folder || tc.Topic != topic {
+		if tc.Folder != folder || !owns(tc) {
 			continue
 		}
 		for tc.State != schema.TurnDone || !tc.RunReturned {
@@ -453,8 +453,32 @@ func (e *Engine) Tick() {
 		if tc.State != schema.TurnPendingRetry || e.now().Before(tc.NextAttemptAt) {
 			continue
 		}
-		e.EnqueueMessageCheck(DeferredWorkPrefix + tc.TurnID)
+		if key := DeferredWorkPrefix + tc.TurnID; !e.waitsForWake(key) {
+			e.EnqueueMessageCheck(key)
+		}
 	}
+}
+
+// waitsForWake reports whether a saved turn has a wake of its own: a key queued
+// for a reservation drains on release, and a key the breaker holds wakes when
+// the probe is due.
+func (e *Engine) waitsForWake(key string) bool {
+	e.mu.Lock()
+	waiting := slices.Contains(e.waitingGroups, key)
+	s, ok := e.groups[key]
+	var held string
+	if ok && s.refused {
+		held = s.heldEpisode
+	}
+	e.mu.Unlock()
+	if waiting {
+		return true
+	}
+	if held == "" {
+		return false
+	}
+	control, _, err := turns.ReadTurnControl(context.Background(), e.st)
+	return err == nil && control.Episode == held
 }
 
 func (e *Engine) WakeRefused() {

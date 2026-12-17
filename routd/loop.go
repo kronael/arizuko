@@ -768,8 +768,7 @@ func (l *Loop) advance(chatJID string, last core.Message) {
 
 const sessionIdleExpiry = 2 * 24 * time.Hour
 
-func (l *Loop) sessionIdleExpired(chatJID string) bool {
-	cur := l.db.GetAgentCursor(chatJID)
+func (l *Loop) sessionIdleExpired(cur string) bool {
 	if cur == "" {
 		return false
 	}
