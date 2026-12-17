@@ -61,21 +61,24 @@ func TestSenderSchemeGuard(t *testing.T) {
 		name   string
 		tok    string
 		sender string
+		jid    string
 		want   int
 	}{
-		{"own scheme accepted", slakTok, "slack:U1", http.StatusOK},
-		{"bare sender exempt", slakTok, "u1", http.StatusOK},
-		{"anon sender exempt", slakTok, "anon:f883d5fa", http.StatusOK},
-		{"foreign scheme rejected", slakTok, "telegram:user/42", http.StatusBadRequest},
-		{"oauth sub rejected", slakTok, "google:1234567890", http.StatusBadRequest},
-		{"webd names a google sub", webdTok, "google:123", http.StatusOK},
-		{"webd names a discord sub", webdTok, "discord:9", http.StatusOK},
+		{"own scheme accepted", slakTok, "slack:U1", "web:demo", http.StatusOK},
+		{"bare sender exempt", slakTok, "u1", "web:demo", http.StatusOK},
+		{"anon sender exempt", slakTok, "anon:f883d5fa", "web:demo", http.StatusOK},
+		{"foreign scheme rejected", slakTok, "telegram:user/42", "web:demo", http.StatusBadRequest},
+		{"oauth sub rejected", slakTok, "google:1234567890", "web:demo", http.StatusBadRequest},
+		{"webd names a google sub", webdTok, "google:123", "web:demo", http.StatusOK},
+		{"webd names a discord sub", webdTok, "discord:9", "web:demo", http.StatusOK},
+		{"a webhook label cannot claim a person", webdTok, "google:123", "hook:demo/github", http.StatusBadRequest},
+		{"a bare webhook label passes", webdTok, "github", "hook:demo/github", http.StatusOK},
 	}
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			in := apiv1.Message{
 				ID:      "sd" + string(rune('a'+i)),
-				ChatJID: "web:demo",
+				ChatJID: c.jid,
 				Sender:  c.sender,
 				Content: "hi",
 				Verb:    "message",

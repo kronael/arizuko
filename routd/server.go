@@ -410,6 +410,10 @@ func (e *ingressError) Error() string {
 // the sub proxyd verified, and login schemes are open-ended.
 var identityForwarders = []string{"service:webd"}
 
+func forwardsIdentity(sub, chatJID string) bool {
+	return slices.Contains(identityForwarders, sub) && strings.HasPrefix(chatJID, groupfolder.WebJID(""))
+}
+
 func (s *Server) ingestMessage(m apiv1.Message, sub, idemKey string) (string, error) {
 	adapter := strings.TrimPrefix(sub, "service:")
 	if adapter == "" {
@@ -442,7 +446,7 @@ func (s *Server) ingestMessage(m apiv1.Message, sub, idemKey string) (string, er
 	// an OAuth sub. "anon:" is exempt for the same reason — webd holds a
 	// registry entry, and the guard took web chat down on krons (2026-08-05).
 	if s.reg != nil && sub != "" && strings.Contains(m.Sender, ":") && !strings.HasPrefix(m.Sender, "anon:") &&
-		!slices.Contains(identityForwarders, sub) {
+		!forwardsIdentity(sub, m.ChatJID) {
 		if entry := s.reg.ByPrincipal(sub); entry != nil && !entry.OwnsScheme(m.Sender) {
 			return "", &ingressError{400, "sender_scheme_mismatch", "adapter may not assert sender " + m.Sender}
 		}
