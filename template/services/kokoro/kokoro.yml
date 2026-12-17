@@ -1,6 +1,6 @@
-# kokoro — upstream TTS model server behind ttsd. Third-party image, so its env
-# is scoped to env/kokoro.env: the shared .env carries SECRETS_KEY, AUTH_SECRET,
-# CLAUDE_CODE_OAUTH_TOKEN and every bot token, none of which it reads.
+# kokoro — upstream TTS model server, called by routd for send_voice. Third-party
+# image, so its env is scoped to env/kokoro.env: the shared .env carries SECRETS_KEY,
+# AUTH_SECRET, CLAUDE_CODE_OAUTH_TOKEN and every bot token, none of which it reads.
 services:
   kokoro:
     container_name: ${APP}_kokoro_${FLAVOR}

@@ -23,7 +23,7 @@ import (
 // and obs is arizuko-internal.
 func TestEveryDaemonWiresSetup(t *testing.T) {
 	mains := daemonMains(t)
-	if len(mains) < 14 {
+	if len(mains) < 13 {
 		t.Fatalf("found %d daemon mains, expected the full set — the walk is broken", len(mains))
 	}
 	for daemon, path := range mains {

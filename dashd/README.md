@@ -121,7 +121,7 @@ group the ones with behaviour worth stating.
 
 The per-daemon pages are NOT among them: `/dash/routd/`, `/dash/runed/`,
 `/dash/authd/`, `/dash/proxyd/`, `/dash/onbod/`,
-`/dash/webd/`, `/dash/ttsd/` and each channel adapter's page are served by
+`/dash/webd/` and each channel adapter's page are served by
 their owners. `davd` serves none, `davd/README.md`.
 
 - **Public** (3): `GET /health`, `GET /openapi.json`, `GET /dash/assets/htmx.min.js` — no auth required.

@@ -399,7 +399,7 @@ anyway — six shipped products had no page and four pages had no tree (BUGS
   walkthrough) and `reference/<x>.html` (exhaustive), cross-linked.
 - Daemon detail lives in `components/<daemon>.html`; the cross-cutting
   _idea_ it implements stays a concept (`concepts/voice.html` is the
-  idea, `components/ttsd.html` is the daemon).
+  idea, `components/routd.html` is the daemon).
 
 ## Current state
 

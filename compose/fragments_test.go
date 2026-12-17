@@ -76,7 +76,7 @@ func TestStatefulFragmentsMountTheirStateDir(t *testing.T) {
 	}
 }
 
-// E2: no fragment may read the shared `.env`. ttsd and kokoro did, and that file
+// E2: no fragment may read the shared `.env`: that file
 // holds SECRETS_KEY, AUTH_SECRET, GITHUB_CLIENT_SECRET, CLAUDE_CODE_OAUTH_TOKEN
 // and every bot token — kokoro being the third-party ghcr.io/remsky image.
 func TestNoFragmentReadsTheSharedEnv(t *testing.T) {

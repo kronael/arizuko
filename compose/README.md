@@ -70,9 +70,8 @@ daemon verifies a token offline. The compose file holds no egress service:
 `runed` starts one `egress` process per turn, `SECURITY.md` § Network egress
 isolation.
 
-All Go daemons listen on `:8080` inside the container, except `ttsd` at
-`:8880`. The third-party images keep their own ports: kokoro `:8880`,
-litellm `:4000`.
+All Go daemons listen on `:8080` inside the container. The third-party
+images keep their own ports: kokoro `:8880`, litellm `:4000`.
 
 ## A daemon mounts only what it opens
 

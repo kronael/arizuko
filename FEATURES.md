@@ -287,5 +287,4 @@ The verbs each adapter supports are in [EXTENDING.md § Verb support matrix](EXT
 | WebDAV guard           | proxyd blocks writes to `.env`, `*.pem`, `.git` and `logs/` under `/dav/`.                            | `proxyd/main_test.go::TestProxydDavBlocksSensitiveWrites`              |
 | MCP connectors         | routd registers the tools of a remote MCP server for a folder and removes the secret from the result. | `ipc/connector_test.go::TestConnector_EndToEndThroughMCPSocket`        |
 | Transcription          | routd sends a voice attachment to whisper and puts the text in the message.                           | `routd/voice_test.go::TestEnrich_TranscribesVoiceAttachment`           |
-| ttsd                   | ttsd forwards `POST /v1/audio/speech` to the backend.                                                 | `ttsd/main_test.go::TestProxyForwardsSpeech`                           |
 | Compose                | `Generate` writes the core daemons without a docker socket and with a `/health` check.                | `compose/compose_test.go::TestGenerateBaseDaemons`                     |

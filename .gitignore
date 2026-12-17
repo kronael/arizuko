@@ -46,7 +46,6 @@ discd/discd
 emaid/emaid
 slakd/slakd
 egress/egress
-ttsd/ttsd
 # Scratch Python at the repo root only; a package's scripts ship.
 /*.py
 !/stamp-docs.py

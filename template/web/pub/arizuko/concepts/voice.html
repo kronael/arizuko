@@ -74,10 +74,10 @@
     <ol>
       <li><code>routd</code> picks the voice. An explicit argument wins. Otherwise, <code>routd</code> uses <code>voice:</code> from the <code>PERSONA.md</code> frontmatter, and otherwise the <code>TTS_VOICE</code> environment variable.</li>
       <li><code>routd</code> hashes the text, voice and model with sha256. If <code>&lt;data_dir&gt;/tts/&lt;hash&gt;.ogg</code> already exists, <code>routd</code> uses it again and synthesizes nothing.</li>
-      <li>If the file does not exist, <code>routd</code> posts to <code>TTS_BASE_URL</code> at the OpenAI-shaped path <code>/v1/audio/speech</code>. The bundled <code>ttsd</code> daemon forwards the request to a local Kokoro-FastAPI container.</li>
+      <li>If the file does not exist, <code>routd</code> posts to <code>TTS_BASE_URL</code> at the OpenAI-shaped path <code>/v1/audio/speech</code>. The <code>kokoro</code> package points <code>TTS_BASE_URL</code> at a local Kokoro-FastAPI container.</li>
       <li><code>routd</code> gives the ogg file to the channel adapter, which sends it with the native voice message of the platform.</li>
     </ol>
-    <p>The text limit is 5000 characters. The TTS endpoint is compatible with OpenAI, so to use Piper, Coqui or the OpenAI cloud, change <code>TTS_BACKEND_URL</code> on <code>ttsd</code>.</p>
+    <p>The text limit is 5000 characters. The TTS endpoint is compatible with OpenAI, so to use Piper, Coqui or the OpenAI cloud, set <code>TTS_BASE_URL</code> in <code>.env</code>.</p>
 
     <h2>Telegram, WhatsApp and Discord deliver voice notes</h2>
     <table>
@@ -92,7 +92,7 @@
     <p>The system never turns a text reply into voice by itself. The agent chooses <code>send_voice</code> or <code>send</code> for each reply.</p>
 
     <h2>Two failures have two different results</h2>
-    <p>With <code>TTS_ENABLED=false</code> on the instance, <code>send_voice</code> returns an &ldquo;unsupported&rdquo; error with a hint, and the agent sends plain text with <code>send</code>. If <code>ttsd</code> itself is down, nothing turns voice off for you. <code>routd</code> does not watch the <code>/health</code> of <code>ttsd</code>, so the call fails with a synthesis error, and the agent must send text instead.</p>
+    <p>With <code>TTS_ENABLED=false</code> on the instance, <code>send_voice</code> returns an &ldquo;unsupported&rdquo; error with a hint, and the agent sends plain text with <code>send</code>. If the TTS server is down, nothing turns voice off for you. <code>routd</code> does not watch its health, so the call fails with a synthesis error, and the agent must send text instead.</p>
 
     <h2>Related pages cover the persona and the address</h2>
     <p>The <code>voice:</code> frontmatter that sets a voice per agent lives in <code>PERSONA.md</code>. <a href="../concepts/ant.html">ant</a> shows the folder layout. <a href="../concepts/jid.html">jid</a> shows the shape of the JIDs in <code>send_voice(chatJid, &hellip;)</code>.</p>

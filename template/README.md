@@ -13,12 +13,12 @@ Files copied into a new instance's data dir by `arizuko create` and by
 - `env.example` — default `.env` with every knob and a comment per var
 - `services/<name>/` — bundled adapter packages (partial compose files):
   `teled`, `discd`, `slakd`, `emaid`,
-  `whapd`, `ttsd`, `kokoro`, `litellm`. A package that
+  `whapd`, `kokoro`, `litellm`. A package that
   needs anything from the system ships `arizuko.yml` beside it — its package
   manifest: a `proxyd_routes` block for inbound web paths (see `slakd`),
   an `env` block for what its process needs from `.env` (see `litellm`,
-  whose virtual key is minted at install, and `ttsd`, whose defaults turn
-  TTS on for runed). `litellm` is the model gateway: a
+  whose virtual key is minted at install, and `kokoro`, whose defaults turn
+  TTS on for routd). `litellm` is the model gateway: a
   third-party image whose config is inline in the fragment and whose
   credential is interpolated from `.env`
 - `web/` — static HTML and assets under `pub/` and `priv/`.

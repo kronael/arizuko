@@ -259,7 +259,7 @@ func main() {
 	// off. Cache lives under DATA_DIR/tts.
 	srv.SetTTS(routd.TTSConfig(
 		core.EnvOr("TTS_ENABLED", "false") == "true",
-		core.EnvOr("TTS_BASE_URL", "http://ttsd:8880"),
+		os.Getenv("TTS_BASE_URL"),
 		core.EnvOr("TTS_VOICE", "af_bella"),
 		core.EnvOr("TTS_MODEL", "kokoro"),
 		core.DurOr("TTS_TIMEOUT", 15*time.Second),

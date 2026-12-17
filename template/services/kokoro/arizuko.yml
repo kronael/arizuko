@@ -1,1 +1,9 @@
 name: kokoro
+# Installing the package turns TTS on for routd and points it at kokoro. Both are
+# derived on every generate, never written: an explicit .env value wins, so an
+# external Kokoro or a cloud TTS is one TTS_BASE_URL line away.
+env:
+  TTS_ENABLED:
+    default: 'true'
+  TTS_BASE_URL:
+    default: 'http://kokoro:8880'

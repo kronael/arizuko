@@ -26,7 +26,7 @@ platform's events and outbound verbs into the channel protocol.
 └──────────────────────────────────────────────────────────────┘
 authd: service/user tokens and verification keys for core/channel APIs.
 proxyd: entry for webd, dashd, onbod, davd and daemon dashboards.
-ttsd: speech backend. arizuko CLI: operator rows and files.
+arizuko CLI: operator rows and files.
 All store clients: signed requests to the external extenddb server.
 ```
 
@@ -57,7 +57,7 @@ Addresses below are Compose service addresses. HTTP uses plain HTTP inside
 the instance network. Public TLS ends at the front proxy.
 The `StoreReach` column lists every store prefix a process can open, not just
 its own tables. The data table below expands each prefix into entities.
-`ttsd` uses `:8880`; the other deployed HTTP services below use `:8080`.
+The deployed HTTP services below use `:8080`.
 Standalone defaults also differ for `teled`, `discd` and `emaid`.
 
 | Process and detail                   | Owns                                                                                   | StoreReach prefixes             | Callers and transport; source                                                                                                                                                        |
@@ -76,7 +76,6 @@ Standalone defaults also differ for `teled`, `discd` and `emaid`.
 | [slakd](slakd/README.md)             | Slack events, messages and assistant panes.                                            | `slakd.*`, `routd.*`            | Slack calls through proxyd; routd calls `http://slakd:8080`; reads pane state directly. [entry](slakd/main.go#L24).                                                                  |
 | [teled](teled/README.md)             | Telegram polling, sends and update offset.                                             | `teled.*`                       | Telegram API supplies input; routd calls `http://teled:8080`. [entry](teled/main.go#L40), [fragment](template/services/teled/teled.yml#L6).                                          |
 | `timed`                              | Scheduled tasks run inside routd; there is no separate process, endpoint or namespace. | Uses `routd.*`.                 | `ScheduleLoop` calls routd's ingest function in-process. [scheduler](routd/schedule.go#L19).                                                                                         |
-| [ttsd](ttsd/README.md)               | OpenAI-compatible speech proxy and backend health.                                     | Empty reach.                    | routd sends speech requests to `http://ttsd:8880/v1/audio/speech`; ttsd forwards to `http://kokoro:8880`. [entry](ttsd/main.go#L33), [fragment](template/services/ttsd/ttsd.yml#L6). |
 | [webd](webd/README.md)               | Web chat, SSE, route-token chat/hooks and the HTTP MCP surface.                        | `routd.*`                       | proxyd forwards to `http://webd:8080`; routd delivers through its channel API. [entry](webd/main.go#L34).                                                                            |
 | [whapd](whapd/README.md)             | WhatsApp session, retained input and delivery ledgers in files.                        | No StoreReach entry/key.        | Baileys receives WhatsApp events; routd calls `http://whapd:8080`; dashd proxies pairing controls. [entry](whapd/src/main.ts#L45), [fragment](template/services/whapd/whapd.yml#L8). |
 | [egress](egress/README.md)           | One turn's HTTP/CONNECT allowlist and client-IP check.                                 | No store.                       | Guest uses its tap's host address, default port `3128`; runed starts/kills the process, outside Compose service discovery. [launch](runed/vmnet.go#L231).                            |
@@ -407,7 +406,7 @@ Sources: [token lifetime](authd/main.go#L20-L23), [operator signing](cmd/arizuko
 [key endpoint](authd/http.go#L103-L109), [grants federation](authd/grants.go#L33),
 [transit proof](auth/middleware.go#L7-L38), [stamping](proxyd/main.go#L924-L977),
 [token surface](webd/route_token.go#L1), [WebDAV gate](proxyd/main.go#L655),
-[speech API](ttsd/main.go#L45-L52), [row model](core/types.go#L278),
+[row model](core/types.go#L278),
 [evaluator](auth/authorize.go#L61-L147), [turn axes](routd/sibling_db.go#L245-L252),
 [elevation](routd/agent_gate.go#L26-L45), [ACL mutation](routd/acl_resource.go#L149-L160).
 Operator reference: [GRANTS.md](GRANTS.md), [auth/README.md](auth/README.md).
@@ -431,7 +430,7 @@ Hot-tier chat actions such as `reply`, `send` and `inspect_*` are MCP tools. Eng
 `submit_turn`, `submit_status` and `check_turn` are hidden protocol methods,
 not model-visible tools. Each HTTP daemon's mounted resource set determines
 its OpenAPI document; resource registration alone does not advertise a route.
-The deployment also includes non-resreg services such as davd and ttsd.
+The deployment also includes non-resreg services such as davd.
 
 Sources: [resource contract](resreg/resreg.go#L201-L232), [REST binding](resreg/resreg.go#L344),
 [MCP binding](routd/mcp.go#L728), [secret endpoints](resreg/resources/secrets.go#L21),
@@ -521,7 +520,7 @@ The default instance directory is `/srv/data/arizuko_<instance>/`.
 `make rootfs` exports its filesystem and environment metadata into a
 content-keyed directory. `make kernel` builds the kernel and guest-init initrd.
 Runed checks the configured artifacts and host devices before serving turns.
-WhatsApp, davd and ttsd use their separate images from the process map.
+WhatsApp and davd use their separate images from the process map.
 
 `arizuko run -i <instance>` generates configuration and runs Compose for initial
 setup. A managed deployment applies a release with

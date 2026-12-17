@@ -218,9 +218,6 @@ var daemonKeys = map[string][]string{
 	// same SECRETS_KEY. GITHUB_TOKEN is optional: it only enables send_text.
 	"gitd":  {"AUTHD_URL", "AUTHD_SERVICE_KEY", "SECRETS_KEY", "GITHUB_TOKEN", "GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY"},
 	"googd": {"AUTHD_URL", "AUTHD_SERVICE_KEY", "GDRIVE_SA_KEY_JSON", "GDRIVE_IMPERSONATE", "GOOGD_CONNECTOR_TOKEN", "GDRIVE_POLL_INTERVAL", "GDRIVE_API_URL", "SHEETS_API_URL"},
-	// ttsd's fragment sets its three vars in `environment:`; the entry exists
-	// to move it off the shared .env, which handed it every secret.
-	"ttsd": {},
 	// kokoro's own compose declares everything it reads; TZ only, so its logs
 	// carry the instance's clock.
 	"kokoro": {"TZ"},
@@ -551,7 +548,7 @@ func collectProxydRoutes(servicesDir string, services []string, env map[string]s
 			// Check reserved paths at both sync and generate (BUGS L46).
 			if claimed := ReservedRouteClaim(bundledName(name), r.Path); claimed != "" {
 				return nil, fmt.Errorf("%s/arizuko.yml declares route %q, which claims the core surface %q; "+
-					"a package may not serve core arizuko's own paths (BUGS L46)", name, r.Path, claimed)
+					"a package may not serve core arizuko's own paths; if this release withdrew the package, run `arizuko package rm -i <instance> %s` (BUGS L46)", name, r.Path, claimed, name)
 			}
 			if gatedByOn(env, r.GatedBy) {
 				// Stamped from the fragment's name, never trusted from the file: a

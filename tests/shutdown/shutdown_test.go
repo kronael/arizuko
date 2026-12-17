@@ -102,12 +102,12 @@ func firstLine(lines []string, needles ...string) int {
 
 func TestSignalHandlerIsArmedBeforeTheListener(t *testing.T) {
 	found := daemons(t)
-	// The nine the hand-written list held. Losing one means the walk stopped
+	// The daemons the hand-written list held that still exist. Losing one means the walk stopped
 	// reaching it, which would otherwise read as a pass.
 	for _, want := range []string{
 		"authd/main.go", "dashd/main.go", "egress/cmd/egress/main.go",
 		"onbod/main.go", "proxyd/main.go", "routd/cmd/routd/main.go",
-		"runed/cmd/runed/main.go", "ttsd/main.go", "webd/main.go",
+		"runed/cmd/runed/main.go", "webd/main.go",
 	} {
 		if !contains(found, want) {
 			t.Errorf("%s serves HTTP and the walk did not find it", want)

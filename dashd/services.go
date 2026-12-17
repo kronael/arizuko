@@ -46,7 +46,6 @@ var services = []service{
 	{"onbod", "onbod", "/dash/onbod/", "onboarding queue, gates, invites", ""},
 	{"webd", "webd", "/dash/webd/", "web chat widget and routes", ""},
 	{"davd", "davd", "/dash/davd/", "WebDAV workspace access", "/"},
-	{"ttsd", "ttsd", "/dash/ttsd/", "text-to-speech proxy", ""},
 	// Channel adapters (chanlib/README.md): each serves the SHARED chanlib
 	// dashboard from the mux it already builds, and each route is gated by the
 	// adapter's own credential, so a tile links exactly when the adapter is

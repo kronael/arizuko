@@ -1,4 +1,4 @@
-DAEMONS = authd routd runed onbod dashd proxyd webd teled discd emaid slakd gitd googd ttsd
+DAEMONS = authd routd runed onbod dashd proxyd webd teled discd emaid slakd gitd googd
 # COMPONENTS are sibling pieces with their own Makefile and README. They live
 # in this monorepo but are orthogonal: their code does not import
 # arizuko-internal packages. egress is what runed starts per spawn (egress/README.md).
@@ -304,7 +304,6 @@ image: check-skills
 	$(DOCKER_BUILD) -t arizuko-whatsapp -f whapd/Dockerfile .
 	$(DOCKER_BUILD) -t arizuko-egress -f egress/Dockerfile .
 	$(DOCKER_BUILD) -t arizuko-davd -f davd/Dockerfile .
-	$(DOCKER_BUILD) -t arizuko-ttsd -f ttsd/Dockerfile .
 	$(DOCKER_BUILD) -t whisper sidecar/whisper
 	make -C ant image DOCKER="$(DOCKER)"
 ifneq ($(strip $(DATA_DIR)),)

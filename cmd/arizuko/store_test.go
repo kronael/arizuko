@@ -125,7 +125,7 @@ func TestEnrollMintsEveryRowAndConverges(t *testing.T) {
 	if got := strings.Count(out, " minted"); got != rowCount() || strings.Contains(out, " kept") {
 		t.Fatalf("first run minted %d of %d rows:\n%s", got, rowCount(), out)
 	}
-	for _, f := range []string{"timed.env", "ttsd.env"} {
+	for _, f := range []string{"timed.env"} {
 		if _, err := os.Stat(filepath.Join(dir, "env", f)); err == nil {
 			t.Errorf("%s was written for an empty row", f)
 		}

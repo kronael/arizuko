@@ -23,8 +23,8 @@ func TestGenerateRequiresInstalledPackageManifest(t *testing.T) {
 }
 
 // Every shipped manifest parses through the one decoder both readers use, and
-// the two packages whose defaults used to be Go switches now declare them —
-// the ttsd auto-enable and the gateway key are manifest facts, not code.
+// the two packages whose defaults are manifest facts declare them —
+// the kokoro TTS enable and the gateway key are manifest facts, not code.
 func TestCatalogManifestsDeclareTheirNeeds(t *testing.T) {
 	entries, err := os.ReadDir(templateServices)
 	if err != nil {
@@ -44,7 +44,7 @@ func TestCatalogManifestsDeclareTheirNeeds(t *testing.T) {
 	}
 	want := map[string]map[string]resreg.EnvNeed{
 		"litellm": {"MODEL_GATEWAY_KEY": {Generate: true}, "MODEL_GATEWAY_URL": {Default: "http://litellm:4000"}},
-		"ttsd":    {"TTS_ENABLED": {Default: "true"}, "TTS_BASE_URL": {Default: "http://ttsd:8880"}},
+		"kokoro":  {"TTS_ENABLED": {Default: "true"}, "TTS_BASE_URL": {Default: "http://kokoro:8880"}},
 	}
 	for name, needs := range want {
 		for key, need := range needs {

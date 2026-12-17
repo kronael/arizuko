@@ -546,7 +546,7 @@ func TestSurrogateKeysScopedToDashdAndRoutd(t *testing.T) {
 func TestServiceKeyWiring(t *testing.T) {
 	dir := seed(t, "AUTH_SECRET=s\nONBOARDING_ENABLED=true\n")
 	write(t, dir, "services/slakd.yml", "services:\n  slakd:\n    image: arizuko:latest\n")
-	write(t, dir, "services/ttsd.yml", "services:\n  ttsd:\n    image: arizuko-ttsd:latest\n")
+	write(t, dir, "services/kokoro.yml", "services:\n  kokoro:\n    image: kokoro:latest\n")
 	gen(t, dir)
 
 	slakd := read(t, dir, "env/slakd.env")
@@ -565,9 +565,9 @@ func TestServiceKeyWiring(t *testing.T) {
 	if strings.Contains(runed, "AUTHD_SERVICE_KEY=") || strings.Contains(runed, "AUTHD_SERVICE_NAME=") || strings.Contains(authd, "service:runed=") || !strings.Contains(runed, "AUTHD_URL=") {
 		t.Error("runed must verify tokens without a service identity")
 	}
-	// ttsd never posts inbound — no message principal.
-	if strings.Contains(authd, "service:ttsd=") {
-		t.Errorf("ttsd must not be wired as a message principal; got:\n%s", authd)
+	// kokoro never posts inbound — no message principal.
+	if strings.Contains(authd, "service:kokoro=") {
+		t.Errorf("kokoro must not be wired as a message principal; got:\n%s", authd)
 	}
 	// authd holds the list, never a bare key of its own peers.
 	if strings.Contains(authd, "\nAUTHD_SERVICE_KEY=") {
@@ -626,19 +626,19 @@ func TestEgressDeclaresNoNetworks(t *testing.T) {
 	}
 }
 
-const ttsdManifest = "env:\n  TTS_ENABLED: {default: 'true'}\n  TTS_BASE_URL: {default: 'http://ttsd:8880'}\n"
+const kokoroManifest = "env:\n  TTS_ENABLED: {default: 'true'}\n  TTS_BASE_URL: {default: 'http://kokoro:8880'}\n"
 
 // A package's `default` env needs reach the daemons that read them on every
 // generate, without touching .env; an explicit .env value wins; and nothing is
 // derived for a package that is not installed.
 func TestPackageEnvDefaultsReachRoutd(t *testing.T) {
 	dir := seed(t, "API_PORT=8080\n")
-	write(t, dir, "services/ttsd.yml", "services:\n  ttsd:\n    image: arizuko-ttsd:latest\n")
-	write(t, dir, "packages/ttsd/arizuko.yml", ttsdManifest)
+	write(t, dir, "services/kokoro.yml", "services:\n  kokoro:\n    image: kokoro:latest\n")
+	write(t, dir, "packages/kokoro/arizuko.yml", kokoroManifest)
 	gen(t, dir)
 	routd := read(t, dir, "env/routd.env")
-	if !strings.Contains(routd, "TTS_ENABLED=true") || !strings.Contains(routd, "TTS_BASE_URL=http://ttsd:8880") {
-		t.Errorf("ttsd package must enable TTS on routd; got:\n%s", routd)
+	if !strings.Contains(routd, "TTS_ENABLED=true") || !strings.Contains(routd, "TTS_BASE_URL=http://kokoro:8880") {
+		t.Errorf("kokoro package must enable TTS on routd; got:\n%s", routd)
 	}
 	if strings.Contains(read(t, dir, "env/runed.env"), "TTS_") {
 		t.Error("runed must not receive TTS settings")
@@ -650,12 +650,12 @@ func TestPackageEnvDefaultsReachRoutd(t *testing.T) {
 	off := seed(t, "API_PORT=8080\n")
 	gen(t, off)
 	if strings.Contains(read(t, off, "env/routd.env"), "TTS_ENABLED") {
-		t.Error("TTS must stay off without the ttsd package")
+		t.Error("TTS must stay off without the kokoro package")
 	}
 
 	override := seed(t, "TTS_BASE_URL=https://api.openai.com\n")
-	write(t, override, "services/ttsd.yml", "services:\n  ttsd:\n    image: arizuko-ttsd:latest\n")
-	write(t, override, "packages/ttsd/arizuko.yml", ttsdManifest)
+	write(t, override, "services/kokoro.yml", "services:\n  kokoro:\n    image: kokoro:latest\n")
+	write(t, override, "packages/kokoro/arizuko.yml", kokoroManifest)
 	gen(t, override)
 	if !strings.Contains(read(t, override, "env/routd.env"), "TTS_BASE_URL=https://api.openai.com") {
 		t.Error("explicit TTS_BASE_URL must win over the package default")

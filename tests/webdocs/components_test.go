@@ -22,7 +22,7 @@ import (
 const servicesDir = "../../template/services"
 
 var documentedElsewhere = map[string]string{
-	"kokoro": "components/ttsd.html — the speech backend ttsd fronts",
+	"kokoro": "concepts/voice.html — the speech engine routd calls",
 }
 
 func serviceKinds(t *testing.T) map[string]bool {

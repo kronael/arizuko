@@ -12,7 +12,7 @@ import (
 
 // C1: package names that could traverse outside services/ must be rejected.
 func TestPkgNameRE(t *testing.T) {
-	good := []string{"teled", "teled-rhias", "ttsd", "a_b.c", "x1"}
+	good := []string{"teled", "teled-rhias", "kokoro", "a_b.c", "x1"}
 	bad := []string{"../docker-compose", "..", ".hidden", "a/b", "a b", "", "-lead", "a\nb"}
 	for _, n := range good {
 		if !pkgNameRE.MatchString(n) {

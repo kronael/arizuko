@@ -50,7 +50,7 @@ var InstalledPackagesMCPNames = map[resreg.Action]string{
 var InstalledPackagesMCPArgs = map[resreg.Action][]resreg.MCPArg{
 	resreg.ActionGet: {
 		{Name: "name", Type: "string", Required: true,
-			Description: "Installed package name, as list_packages reports it (e.g. ttsd)."},
+			Description: "Installed package name, as list_packages reports it (e.g. kokoro)."},
 		// The PK is (folder, name); omitting folder asks for the instance-wide
 		// row the CLI writes.
 		{Name: "folder", Type: "string",

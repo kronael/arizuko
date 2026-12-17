@@ -27,7 +27,6 @@ var StoreReach = map[string][]string{
 	"teled":  {"teled"},
 	"discd":  {"discd"},
 	"emaid":  {"emaid"},
-	"ttsd":   {},
 	// The operator CLI: routd for groups, grants, routes and secrets; onbod for
 	// invites and gates; authd for the signing keys `token issue bearer` reads.
 	"cmd/arizuko": {OwnerAuthd, OwnerOnbod, OwnerRoutd},

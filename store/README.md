@@ -354,7 +354,6 @@ Local documentation checks do not exercise the store suite or prove live server 
 | webd, proxyd        | Reach routd; own no schema.                                                                                           |
 | gitd, googd, slakd  | Reach routd plus their own adapter prefix.                                                                            |
 | teled, discd, emaid | Reach only their adapter prefix.                                                                                      |
-| ttsd                | Opens no store.                                                                                                       |
 | cmd/arizuko         | Ordinary reach is authd, onbod, routd; offline operations can use explicit owner credentials.                         |
 
 [StoreReach](schema/owner_reach.go) declares daemon access, not table ownership. [EntitiesByOwner](schema/entities.go) declares the store package's owned entities.
