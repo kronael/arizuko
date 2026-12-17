@@ -524,7 +524,7 @@ func FolderSecretsResolved(s *store.Store, folder string) (map[string]string, er
 // FolderSecretsResolved: a user's own key WINS (the BYOA override). Empty
 // userSub returns the folder set unchanged. The second return names the scope
 // each key came from; it is the ONLY point where that provenance exists, so
-// secret_use_log takes it from here (SECURITY.md).
+// the secret.read audit row takes it from here (SECURITY.md).
 func FolderSecretsResolvedForUser(s *store.Store, folder, userSub string) (map[string]string, map[string]SecretScope, error) {
 	out, err := FolderSecretsResolved(s, folder)
 	if err != nil {

@@ -276,7 +276,6 @@ image: check-skills
 	$(DOCKER) builder prune -f --keep-storage 8GB
 	$(DOCKER_BUILD) -t arizuko .
 	$(DOCKER_BUILD) -t arizuko-whatsapp -f whapd/Dockerfile .
-	$(DOCKER_BUILD) -t arizuko-egress -f egress/Dockerfile .
 	$(DOCKER_BUILD) -t arizuko-davd -f davd/Dockerfile .
 	$(DOCKER_BUILD) -t whisper sidecar/whisper
 	make -C ant image DOCKER="$(DOCKER)"

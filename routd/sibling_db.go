@@ -109,7 +109,7 @@ func (d *DB) ConnectorSecrets(folder, callerSub string, required []string) (map[
 
 // RefreshConnectorSecrets FORCES the surrogate refresh: the reactive half of
 // SECURITY.md, called once behind a 401, because an optimistic `expires_in`
-// leaves expires_at looking healthy. No secret_use_log row: a retry of the
+// leaves expires_at looking healthy. No secret.read row: a retry of the
 // SAME call, already audited by the ConnectorSecrets that opened it.
 func (d *DB) RefreshConnectorSecrets(folder, callerSub string, required []string) (map[string]string, error) {
 	out, _, err := d.connectorSecrets(folder, callerSub, required, true)

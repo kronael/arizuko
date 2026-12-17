@@ -900,61 +900,12 @@ func cmdInvite(args []string) {
 	}
 }
 
-// cmdChat launches `claude` (Claude Code CLI) wired to the instance's root
-// IPC socket via socat. Local-operator only — socket access is the auth.
+// cmdChat runs the per-chat settings subcommands.
 func cmdChat(args []string) {
-	if len(args) > 1 && args[1] == "thread-replies" {
-		cmdChatThreadReplies(args)
-		return
+	if len(args) < 2 || args[1] != "thread-replies" {
+		usage(nil, "arizuko chat [-i instance] thread-replies ...")
 	}
-	fs := flag.NewFlagSet("chat", flag.ContinueOnError)
-	folder := fs.String("group", "main", "group folder for the IPC socket")
-	fs.StringVar(folder, "g", "main", "group folder for the IPC socket")
-	if err := flexParse(fs, args); err != nil || fs.NArg() != 1 || !groupfolder.IsValidFolder(*folder) {
-		usage(err, "arizuko chat [-i instance] [-g|--group <folder>]")
-	}
-	dataDir := mustInstanceDir(fs.Arg(0))
-
-	sock := filepath.Join(dataDir, "ipc", *folder, "gated.sock")
-	if _, err := os.Stat(sock); err != nil {
-		die("no IPC socket at %s — is the instance running?", sock)
-	}
-	if _, err := exec.LookPath("claude"); err != nil {
-		die("'claude' not in PATH — install Claude Code CLI first")
-	}
-	if _, err := exec.LookPath("socat"); err != nil {
-		die("'socat' not in PATH — install socat first")
-	}
-
-	cfg := map[string]any{
-		"mcpServers": map[string]any{
-			"arizuko": map[string]any{
-				"command": "socat",
-				"args":    []string{"STDIO", "UNIX-CONNECT:" + sock},
-			},
-		},
-	}
-	tmp, err := os.CreateTemp("", "arizuko-chat-*.json")
-	if err != nil {
-		die("Failed: temp file: %v", err)
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if err := json.NewEncoder(tmp).Encode(cfg); err != nil {
-		die("Failed: write config: %v", err)
-	}
-	// claude reads this file next, so a close that lost the tail hands it a
-	// truncated config rather than none.
-	if err := tmp.Close(); err != nil {
-		die("Failed: close config: %v", err)
-	}
-
-	cmd := exec.Command("claude", "--mcp-config", tmp.Name())
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		die("Failed: claude: %v", err)
-	}
+	cmdChatThreadReplies(args)
 }
 
 func cmdPair(args []string) {

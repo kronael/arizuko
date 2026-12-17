@@ -45,25 +45,6 @@ func TestWriteFileAtomic(t *testing.T) {
 	}
 }
 
-// C5: depends_on on a non-base, non-present service is detected (ttsd → kokoro).
-func TestDependsOnParse(t *testing.T) {
-	frag := []byte("services:\n  ttsd:\n    depends_on: [kokoro]\n    restart: on-failure\n")
-	m := dependsOnRE.FindSubmatch(frag)
-	if m == nil {
-		t.Fatal("depends_on line not matched")
-	}
-	if got := string(m[1]); got != "kokoro" {
-		t.Fatalf("dep = %q, want kokoro", got)
-	}
-	// a base-daemon dep is not flagged
-	if baseDaemons["kokoro"] {
-		t.Fatal("kokoro must not be a base daemon (it is a package)")
-	}
-	if !baseDaemons["routd"] {
-		t.Fatal("routd must be a base daemon")
-	}
-}
-
 // TestPackagesInstallRemove is the P1 install→record→remove flow (see compose/README.md):
 // install a source dir's fragment assets, write the installed-package record,
 // then remove exactly what the record says was installed.

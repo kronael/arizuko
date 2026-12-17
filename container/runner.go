@@ -20,18 +20,8 @@ import (
 )
 
 var (
-	safeNameRe  = regexp.MustCompile(`[^a-zA-Z0-9-]`)
 	skillNameRe = regexp.MustCompile(`^[a-z0-9-]+$`)
 )
-
-func SanitizeFolder(folder string) string {
-	s := strings.ReplaceAll(folder, "/", "-")
-	s = safeNameRe.ReplaceAllString(s, "-")
-	if len(s) > 40 {
-		s = s[:40]
-	}
-	return strings.Trim(s, "-")
-}
 
 func SetupGroup(cfg *core.Config, folder string) error {
 	return setupGroup(cfg, folder, func(string) error { return nil })

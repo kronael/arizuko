@@ -30,7 +30,6 @@ proxy process.
 - `UnmanagedPaths(groupDir, mix, managed) ([]string, error)` — the existing
   group files that the mix would write and no earlier write copied; `-f`
   replaces them
-- `SanitizeFolder(folder) string` — safe guest, tap and share names
 - `CopySession(groupDir, srcUUID, dstUUID) (bool, error)` — fork a session:
   copy `<groupDir>/.claude/projects/-home-node/<src>.jsonl` to `<dst>.jsonl`
   and restamp its `sessionId`. The copy ends at the last whole line, because

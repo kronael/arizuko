@@ -245,7 +245,7 @@ func anySecretSet(secrets map[string]string) bool {
 // discoverConnector resolves the folder's credential for one connector and lists
 // its remote catalog. The credential is spent on a real tools/list request
 // upstream, so it goes through the SAME audited broker seam a call does — the
-// `<name>_tools/list` tool string is what `secret_use_log` records it as.
+// `<name>_tools/list` tool string is what the `secret.read` audit row records it as.
 //
 // A connector that cannot be reached or authenticated registers no tools. That
 // is logged at error and never fails the turn: one unreachable third party must

@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth/surrogate"
-	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
-	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/secrets"
 )
 
@@ -165,7 +164,7 @@ func TestBroker_ForcedRefreshIgnoresExpiry(t *testing.T) {
 	}
 }
 
-// A forced refresh writes NO secret_use_log row: it is a retry of a call the
+// A forced refresh writes NO secret.read audit row: it is a retry of a call the
 // ConnectorSecrets that opened it already audited, and a second row would read
 // as a second use of the credential.
 func TestBroker_ForcedRefreshWritesNoAuditRow(t *testing.T) {
@@ -177,14 +176,12 @@ func TestBroker_ForcedRefreshWritesNoAuditRow(t *testing.T) {
 	if _, err := db.RefreshConnectorSecrets("main", "github:alice", []string{"GITHUB_TOKEN"}); err != nil {
 		t.Fatal(err)
 	}
-	uses, err := db.Obj().Query(t.Context(), objstore.Query{
-		Entity: schema.SecretUseLog, Partition: "secret_use",
-	})
+	uses, err := audit.Query(t.Context(), db.Obj(), audit.Filter{Category: audit.CategorySecret, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if n := len(uses); n != 0 {
-		t.Fatalf("secret_use_log rows = %d, want 0 (the retry must not double-count the use)", n)
+		t.Fatalf("secret.read rows = %d, want 0 (the retry must not double-count the use)", n)
 	}
 }
 

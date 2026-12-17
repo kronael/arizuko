@@ -18,6 +18,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
+	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/objstore"
@@ -396,7 +397,7 @@ func TestConnectorSecrets_UserBYOAWins(t *testing.T) {
 	}
 }
 
-// F68 / SECURITY.md: every secret_use_log row must name the scope the key
+// F68 / SECURITY.md: every secret.read audit row must name the scope the key
 // ACTUALLY resolved from ({user, folder, missing}) and the tool that asked. The
 // writer hardcoded "folder" for anything it found and never set tool, so the one
 // question the table exists to answer — "who used which credential, from where"
@@ -404,7 +405,7 @@ func TestConnectorSecrets_UserBYOAWins(t *testing.T) {
 //
 // Drives the real writer: buildStoreFns' ResolveConnectorSecrets closure, which
 // is what ipc calls per connector/ext tool invocation.
-func TestSecretUseLogRecordsScopeAndTool(t *testing.T) {
+func TestSecretReadAuditRecordsScopeAndTool(t *testing.T) {
 	db := memDB(t)
 	s := seedSecretsStore(t, db, "test-secrets-key-0123456789")
 
@@ -432,43 +433,44 @@ func TestSecretUseLogRecordsScopeAndTool(t *testing.T) {
 		t.Fatalf("MINE = %q, want the user row to shadow the folder default", got["MINE"])
 	}
 
-	// secret_use_log is an objstore entity (store/secrets/secret_use_log.go), so the
-	// items are read through the driver and the attribute names are the stored
-	// contract this test is about.
-	items, err := db.Obj().Query(t.Context(), objstore.Query{
-		Entity: "secret_use_log", Partition: "secret_use",
-	})
+	// The use is one audit row per key. The secret_use_log entity is not
+	// written: it had no reader.
+	rows, err := audit.Query(t.Context(), db.Obj(), audit.Filter{Category: audit.CategorySecret, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	type row struct{ scope, tool, caller, spawn string }
+	type row struct{ scope, params, caller string }
 	seen := map[string]row{}
-	for _, it := range items {
-		seen[it.Attrs["key"]] = row{
-			scope:  it.Attrs["scope"],
-			tool:   it.Attrs["tool"],
-			caller: it.Attrs["caller_sub"],
-			spawn:  it.Attrs["spawn_id"],
-		}
+	for _, r := range rows {
+		seen[r.Resource[strings.LastIndex(r.Resource, "/")+1:]] = row{scope: r.Scope, params: r.ParamsSummary, caller: r.ActorSub}
 	}
 	if len(seen) != 3 {
-		t.Fatalf("secret_use_log rows = %d (%v), want one per required key", len(seen), seen)
+		t.Fatalf("secret.read rows = %d (%v), want one per required key", len(seen), seen)
 	}
 	want := map[string]string{"SHARED": "folder", "MINE": "user", "ABSENT": "missing"}
 	for k, wantScope := range want {
 		r, ok := seen[k]
 		if !ok {
-			t.Fatalf("no secret_use_log row for %s", k)
+			t.Fatalf("no secret.read row for %s", k)
 		}
 		if r.scope != wantScope {
 			t.Errorf("%s scope = %q, want %q", k, r.scope, wantScope)
 		}
-		if r.tool != "gh_create_pull_request" {
-			t.Errorf("%s tool = %q, want the calling tool name", k, r.tool)
+		if !strings.Contains(r.params, "gh_create_pull_request") || !strings.Contains(r.params, "turn-77") {
+			t.Errorf("%s params = %q, want the calling tool and turn", k, r.params)
 		}
-		if r.caller != "google:alice" || r.spawn != "turn-77" {
-			t.Errorf("%s caller/spawn = %q/%q, want google:alice/turn-77", k, r.caller, r.spawn)
+		if r.caller != "google:alice" {
+			t.Errorf("%s caller = %q, want google:alice", k, r.caller)
 		}
+	}
+	uses, err := db.Obj().Query(t.Context(), objstore.Query{
+		Entity: "secret_use_log", Partition: "secret_use",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(uses) != 0 {
+		t.Fatalf("secret_use_log rows = %d, want 0: the entity is not written", len(uses))
 	}
 }
 

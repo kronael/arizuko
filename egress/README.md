@@ -146,8 +146,8 @@ egress/
 image (`egress`). runed starts one process per
 turn on the tap's host side; if the binary is missing, runed refuses to
 start rather than running a turn unfiltered. A standalone
-`arizuko-egress` Docker image also builds from `egress/Dockerfile`, for a
-Docker-based caller outside arizuko's own turn path.
+image builds from `egress/Dockerfile` (`docker build -t arizuko-egress -f
+egress/Dockerfile .`), for a Docker-based caller outside arizuko's own turn path.
 
 ## The address check
 

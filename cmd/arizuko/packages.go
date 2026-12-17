@@ -301,10 +301,3 @@ func writeFileAtomic(path string, b []byte) error {
 	}
 	return nil
 }
-
-var dependsOnRE = regexp.MustCompile(`(?m)^\s*depends_on:\s*\[([^\]]*)\]`)
-
-// warnUnsatisfiedDeps warns when the fragment depends_on a service that is
-// neither an always-present base daemon nor an enabled package (e.g. `ttsd`
-// depends on `kokoro`, a separate package). A missing dependency makes the
-// whole Compose model invalid at up time.

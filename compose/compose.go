@@ -180,7 +180,7 @@ var daemonKeys = map[string][]string{
 	// nothing else from the auth block.
 	"onbod": {
 		"AUTH_BASE_URL",
-		"ONBOARDING_ENABLED", "ONBOARDING_PLATFORMS",
+		"ONBOARDING_ENABLED",
 		"ONBOARDING_GREETING",
 		"ONBOARD_POLL_INTERVAL", "ONBOD_LISTEN_ADDR",
 		// service:onbod token for routd /v1/outbound (authd/README.md).

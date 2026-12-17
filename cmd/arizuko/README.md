@@ -7,7 +7,6 @@ cmd/arizuko builds the `arizuko` binary, the command line of the operator. It cr
 The CLI runs on the host of the instance. Every command except `talk` and `probe` takes `-i/--instance NAME` anywhere before `--`; without it the command uses the configured default. `-h/--help` after a command prints its usage to stdout and exits 0; `arizuko -h` prints the usage of all commands. `instanceDir` resolves the data directory `/srv/data/arizuko_<name>`, or `$ARIZUKO_DATA_DIR/arizuko_<name>`, or `$PREFIX/data/arizuko_<name>`. It then loads the `.env` of the instance into its own environment. A command that reads or writes rows opens the store of the owner directly through `DYNAMODB_URL`. So the store server must run, and the owner daemon must have booted once. Most commands call no daemon. These commands need more:
 
 - `run`, `pair` and `status` call `docker compose`.
-- `chat` needs `claude` and `socat` on the path, and the IPC socket of the instance.
 - `apply` of a dump tar claims the run slot of each folder at runed, unless you pass `--stopped`.
 
 ## Commands
@@ -79,14 +78,12 @@ Config and backup:
 Talking to an agent:
 
 - `arizuko send [-i NAME] <folder> [<message>] [--wait|-w | --stream|-S] [--stdin] [--from <sender>] [--topic|-T <topic>] [--token|-t <raw>]` injects a message into the queue of a folder. The topic keeps the conversation continuous. The default is operator-direct injection: it needs no chat token and posts the inbound to routd's `POST /v1/messages` on `web:<folder>` at `localhost:API_PORT`, with a `messages:write` bearer signed by authd's key, as `token issue bearer` mints. routd stores the row and runs the agent, and `--wait` or `--stream` prints its reply. With `--token` or `ARIZUKO_CHAT_TOKEN` set, the command posts to the public `/chat/<token>` endpoint as a caller who is not an operator.
-- `arizuko chat [-i NAME] [-g|--group <folder>]` starts an interactive Claude Code session bound to the MCP socket of the folder. The default folder is `main`.
 - `arizuko talk [@name] [-g|--group <folder>] [--thread <name>] [--prompt [text]] [--url U] [-t|--token T]` holds a conversation with the agent from a terminal. It takes no instance argument and opens no store. It posts to `<url>/mcp` (`list_groups` and `send`) and reads the round from `<url>/me/chats/<folder>/<thread>/sse`, both through the public proxyd URL, so it runs from a second machine. The config is `~/.config/arizuko/talk.toml`, and the command refuses it unless the mode is `0600`. At the top level, `url`, `token` and the optional `group` are the one chat, and a `[work]` section is `@work`. The precedence is the flag, then `@name`, then the top level, then `ARIZUKO_CHAT_URL` with `ARIZUKO_CHAT_TOKEN`, then an error that prints the file to write. `--prompt` runs one turn, with the prompt inline or on stdin, and is one iteration of the REPL loop and never a second send path. `--thread` defaults to the fixed literal `talk`. `-t` is the token in `talk`, as in `send` and `probe`. The token is an authd bearer and not a route token: a route token pins one JID and carries no identity, so `list_groups` could not list the destinations. proxyd stamps the identity of the bearer, and the folder grant decides the destination.
 
-**`send`, `chat` and `talk` are three ways to reach an agent, and they are not interchangeable.**
+**`send` and `talk` are two ways to reach an agent, and they are not interchangeable.**
 
 - `send` is operator-direct injection. It opens the store of the instance and writes the inbound row itself. It needs the data directory, runs on the host, and uses the own authority of the operator.
-- `chat` is an interactive Claude Code on the root MCP socket. It is an operator tool to drive the platform and not a conversation with the persona.
-- `talk` is a thin token client with no store. It uses two HTTP surfaces and an authd bearer, and it is the only one of the three that works from a machine that is not the host.
+- `talk` is a thin token client with no store. It uses two HTTP surfaces and an authd bearer, and it is the only one of the two that works from a machine that is not the host.
 
 ### Rows files and the dump
 
@@ -103,7 +100,7 @@ Talking to an agent:
 
 ## Files
 
-- `main.go` dispatches the commands and holds `create`, `generate`, `run`, `status`, `pair`, `group`, `gate`, `invite` and `chat`.
+- `main.go` dispatches the commands and holds `create`, `generate`, `run`, `status`, `pair`, `group`, `gate`, `invite` and `chat thread-replies`.
 - `route.go` is the audited CLI for the message-routing table.
 - `routes.go` renders `proxy-config`, the Caddyfile.
 - `probe.go` runs `probe`, the contract check for a deployed component.

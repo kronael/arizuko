@@ -249,7 +249,7 @@ type StoreFns struct {
 	// refresh_token was revoked.
 	//
 	// `tool` is passed rather than inferred because the resolver is the audit seam:
-	// secret_use_log answers "who used which credential, from where", and the tool
+	// the secret.read audit row answers "who used which credential, from where", and the tool
 	// half of that is knowable only here at the call site.
 	ResolveConnectorSecrets func(folder, tool string, required []string) (map[string]string, error)
 

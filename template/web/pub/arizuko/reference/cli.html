@@ -173,14 +173,6 @@ demo: kronael-tools overrides core on skills/diary</code></pre>
 
     <h2 id="chat" class="group-h2">Operator chat &amp; messaging</h2>
 
-    <h3 id="chat-cmd"><span class="sig">arizuko chat [-i NAME] [-g|--group &lt;folder&gt;]</span></h3>
-    <p>Launch <code>claude</code> (Claude Code CLI) wired via socat to <code>&lt;data-dir&gt;/ipc/&lt;folder&gt;/gated.sock</code>. The folder defaults to <code>main</code>. Writes a temporary <code>mcpServers</code> config and execs <code>claude --mcp-config &lt;tmp&gt;</code>. Local-operator only &mdash; socket-fs access is the auth.</p>
-    <p><strong>State touched:</strong> none on disk beyond a deleted-on-exit tempfile. Anything the agent does via MCP tools mutates the store as usual.</p>
-    <p>Prereqs: instance running (socket exists), <code>claude</code> and <code>socat</code> on <code>$PATH</code>.</p>
-    <pre><code>arizuko chat -i demo
-arizuko chat -i team -g team/discord</code></pre>
-    <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
-
     <h3 id="send"><span class="sig">arizuko send [-i NAME] &lt;folder&gt; [&lt;message&gt;] [-w|--wait | -S|--stream] [--stdin] [--from &lt;sender&gt;] [-t|--token &lt;raw&gt;] [-T|--topic &lt;t&gt;]</span></h3>
     <p>Put a message into the chat of a group as <code>web:&lt;folder&gt;</code>, and optionally wait until the turn of the agent ends. By default, the command posts the message to the <code>POST /v1/messages</code> endpoint of routd at <code>localhost:API_PORT</code>, with a <code>messages:write</code> bearer that it signs with the key of authd. With <code>--token</code> or <code>$ARIZUKO_CHAT_TOKEN</code>, it posts to the <code>/chat/&lt;token&gt;/</code> endpoint at <code>WEB_HOST</code> instead; the scheme is <code>http</code> for <code>localhost</code> and <code>127.0.0.1</code>, otherwise <code>https</code>. The store keeps no raw tokens, so the CLI cannot look one up. See the <a href="tokens.html">tokens reference</a> for the token model.</p>
     <table>

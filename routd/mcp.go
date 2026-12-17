@@ -639,7 +639,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			required = userConnectorSecrets(required)
 			callerSub := turnCallerSub(t.trigger)
 			res, scopes, err := s.db.ConnectorSecrets(folder, callerSub, required)
-			// secret_use_log (SECURITY.md): one row per resolved key — THAT a
+			// secret.read audit row (SECURITY.md): one per resolved key — THAT a
 			// broker secret was read, never the value. A log failure must not fail
 			// the tool call.
 			status := "ok"
@@ -656,7 +656,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 					SpawnID: t.turnID, CallerSub: callerSub, Folder: folder,
 					Tool: tool, Key: k, Scope: string(scope), Status: status,
 				}); lerr != nil {
-					slog.Warn("secret_use_log write failed", "key", k, "err", lerr)
+					slog.Warn("secret.read audit write failed", "key", k, "err", lerr)
 				}
 			}
 			if err != nil {
@@ -668,7 +668,7 @@ func (s *Server) buildStoreFns(t turnMCP) ipc.StoreFns {
 			return res, err
 		},
 		// The reactive half of SECURITY.md: called at most once, only on a 401.
-		// No secret_use_log row — see RefreshConnectorSecrets.
+		// No secret.read row — see RefreshConnectorSecrets.
 		RefreshConnectorSecrets: func(folder, _ string, required []string) (map[string]string, error) {
 			derived, err := s.derivedConnectorSecrets(t, required)
 			if err != nil {

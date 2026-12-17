@@ -4,182 +4,10 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/kronael/arizuko/audit"
-	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/objstore"
-	"github.com/kronael/arizuko/store"
-	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
 )
-
-// secretUses reads the whole entity back. There is no production reader (the
-// file header says so), so the test names the read it makes rather than
-// inventing a method nothing else would call.
-func secretUses(t *testing.T, s *store.Store) []objstore.Item {
-	t.Helper()
-	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: schema.SecretUseLog, Partition: secretUsePartition,
-	})
-	if err != nil {
-		t.Fatalf("read the secret uses: %v", err)
-	}
-	return items
-}
-
-func TestLogSecretUse_RoundTrip(t *testing.T) {
-	s := storetest.OpenMem(t)
-
-	ts := time.Date(2026, 5, 13, 12, 0, 0, 0, time.UTC)
-	row := SecretUseRow{
-		TS:        ts,
-		SpawnID:   "spawn-1",
-		CallerSub: "github:alice",
-		Folder:    "atlas/eng",
-		Tool:      "github_pr",
-		Key:       "GITHUB_TOKEN",
-		Scope:     "user",
-		Status:    "ok",
-		LatencyMS: 42,
-	}
-	if err := LogSecretUse(s, row); err != nil {
-		t.Fatalf("LogSecretUse: %v", err)
-	}
-
-	items := secretUses(t, s)
-	if len(items) != 1 {
-		t.Fatalf("recorded %d uses, want 1", len(items))
-	}
-	a := items[0].Attrs
-	if a[attrUseSpawnID] != "spawn-1" || a[attrUseCallerSub] != "github:alice" ||
-		a[attrUseFolder] != "atlas/eng" || a[attrUseTool] != "github_pr" ||
-		a[attrUseKey] != "GITHUB_TOKEN" || a[attrUseScope] != "user" ||
-		a[attrUseStatus] != "ok" || a[attrUseLatency] != "42" {
-		t.Errorf("item mismatch: %v", a)
-	}
-}
-
-// TestLogSecretUse_TheIDCarriesTheInstant pins that the time is the sort key and
-// is not stored beside it. Two declarations of one fact are two things that can
-// disagree, and the ordering guarantee rests on the key.
-func TestLogSecretUse_TheIDCarriesTheInstant(t *testing.T) {
-	s := storetest.OpenMem(t)
-
-	ts := time.Date(2026, 5, 13, 12, 0, 0, 0, time.UTC)
-	if err := LogSecretUse(s, SecretUseRow{
-		TS: ts, Tool: "t", Key: "K", Scope: "missing", Status: "ok",
-	}); err != nil {
-		t.Fatalf("LogSecretUse: %v", err)
-	}
-	items := secretUses(t, s)
-	if len(items) != 1 {
-		t.Fatalf("recorded %d uses, want 1", len(items))
-	}
-	id := items[0].Key.Sort
-	if len(id) != schema.SecretUseIDWidth {
-		t.Fatalf("id %q is %d bytes, want %d", id, len(id), schema.SecretUseIDWidth)
-	}
-	if got := id[:schema.TsWidth]; got != core.TS(ts) {
-		t.Errorf("id carries the instant %q, want %q", got, core.TS(ts))
-	}
-	if _, stored := items[0].Attrs["ts"]; stored {
-		t.Errorf("the item stores the time a second time, beside the key that already is it")
-	}
-}
-
-// TestLogSecretUse_AuditPairAtomic: one call must produce BOTH the use and its
-// audit_log row — the "every event has an audit row" invariant. They are now one
-// GuardedBatch rather than one transaction, so they commit together or not at
-// all on every engine (store/README.md).
-func TestLogSecretUse_AuditPairAtomic(t *testing.T) {
-	s := storetest.OpenMem(t)
-
-	row := SecretUseRow{
-		SpawnID: "spawn-9", CallerSub: "github:bob", Folder: "atlas/eng",
-		Tool: "github_pr", Key: "GITHUB_TOKEN", Scope: "user", Status: "ok",
-	}
-	if err := LogSecretUse(s, row); err != nil {
-		t.Fatalf("LogSecretUse: %v", err)
-	}
-
-	if n := len(secretUses(t, s)); n != 1 {
-		t.Errorf("recorded uses: want 1, got %d", n)
-	}
-
-	nAudit := 0
-	for _, r := range storetest.AuditRowsFor(t, s, "secret.read") {
-		if r.ActorSub == "github:bob" {
-			nAudit++
-		}
-	}
-	if nAudit != 1 {
-		t.Errorf("recorded rows: want 1, got %d (audit pair not atomic)", nAudit)
-	}
-}
-
-// TestLogSecretUse_ARefusedPairRecordsNeither is the other half of the same
-// invariant, and the one a batch makes checkable: a use whose id is already
-// taken must not leave an audit row behind claiming a read that recorded
-// nothing.
-func TestLogSecretUse_ARefusedPairRecordsNeither(t *testing.T) {
-	s := storetest.OpenMem(t)
-
-	// Claim an id, then make the live write reach for the same one.
-	ts := time.Date(2026, 5, 13, 12, 0, 0, 0, time.UTC)
-	id := core.TS(ts) + "-00000001"
-	if _, err := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{
-		secretUseWrite(id, SecretUseRow{Tool: "t", Key: "K", Scope: "missing", Status: "ok"}),
-	}); err != nil {
-		t.Fatal(err)
-	}
-	before := len(storetest.AuditRowsFor(t, s, "secret.read"))
-	_, again := s.Obj().GuardedBatch(context.Background(), nil, []objstore.Write{
-		secretUseWrite(id, SecretUseRow{Tool: "t", Key: "K", Scope: "missing", Status: "ok"}),
-		mustAuditWrite(t),
-	})
-	if again != nil {
-		t.Fatalf("batch: %v", again)
-	}
-	if got := len(storetest.AuditRowsFor(t, s, "secret.read")); got != before {
-		t.Fatalf("the refused batch left %d audit rows behind, want %d", got, before)
-	}
-	if n := len(secretUses(t, s)); n != 1 {
-		t.Fatalf("recorded %d uses, want the 1 that committed", n)
-	}
-}
-
-func TestLogSecretUse_AutoTimestamp(t *testing.T) {
-	s := storetest.OpenMem(t)
-
-	if err := LogSecretUse(s, SecretUseRow{Tool: "t", Key: "K", Scope: "missing", Status: "ok"}); err != nil {
-		t.Fatalf("LogSecretUse: %v", err)
-	}
-	items := secretUses(t, s)
-	if len(items) != 1 {
-		t.Fatalf("recorded %d uses, want 1", len(items))
-	}
-	if _, err := time.Parse(time.RFC3339Nano, items[0].Key.Sort[:schema.TsWidth]); err != nil {
-		t.Errorf("the id's instant is not a time: %q (%v)", items[0].Key.Sort, err)
-	}
-}
-
-// mustAuditWrite renders the audit row LogSecretUse would put in the same
-// batch, through the same renderer, so the refusal test exercises the real pair
-// rather than a pair assembled for it.
-func mustAuditWrite(t *testing.T) objstore.Write {
-	t.Helper()
-	_, w := audit.WriteFor(audit.Event{
-		Category: audit.CategorySecret,
-		Action:   "secret.read",
-		Actor:    "github:bob",
-		ActorSub: "github:bob",
-		Surface:  audit.SurfaceMCP,
-		Resource: "secrets/missing//K",
-		Outcome:  audit.OutcomeOK,
-	})
-	return w
-}
 
 // A broker secret read happens on the MCP surface — routd's
 // ResolveConnectorSecrets is the one production caller, so a surface query
@@ -210,16 +38,14 @@ func TestSecretUseLogStampsTheMCPSurface(t *testing.T) {
 	}
 }
 
-// The `audit_log` twin is the ONLY read surface a secret use has: this entity
-// has no reader (the file header says so), and the answer to "who used which
-// secret, with which tool" is served from the twin on both faces —
+// The `audit_log` row is the ONLY record a secret use has: the answer to "who
+// used which secret, with which tool" is served from it on both faces,
 // `GET /v1/audit?category=secret` and `query_audit` (BUGS L13).
 //
 // So every field of SecretUseRow must survive into that row. Dropping one from
 // the event loses a forensic answer with nothing failing: the write still
 // succeeds, the row still appears, and only the missing column says so. Each
-// field is pinned here by name, and retiring the entity (audit/PLAN.md round 3)
-// is safe only while this passes.
+// field is pinned here by name.
 func TestSecretUseLogAuditTwinCarriesEveryField(t *testing.T) {
 	s := storetest.OpenMem(t)
 	use := SecretUseRow{

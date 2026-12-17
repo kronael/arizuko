@@ -10,30 +10,6 @@ import (
 	"github.com/kronael/arizuko/core"
 )
 
-func TestSanitizeFolder(t *testing.T) {
-	cases := []struct {
-		in, want string
-	}{
-		{"mygroup", "mygroup"},
-		{"my/sub/group", "my-sub-group"},
-		{"hello world!", "hello-world"},
-		{"---leading", "leading"},
-		{"trailing---", "trailing"},
-		{"a/b@c#d$e%f", "a-b-c-d-e-f"},
-		{"", ""},
-		{strings.Repeat("x", 50), strings.Repeat("x", 40)},
-		{"abc---def", "abc---def"},
-		{"-middle-", "middle"},
-	}
-	for _, tc := range cases {
-		got := SanitizeFolder(tc.in)
-		if got != tc.want {
-			t.Errorf("SanitizeFolder(%q) = %q, want %q",
-				tc.in, got, tc.want)
-		}
-	}
-}
-
 func TestWriteGatewayCaps(t *testing.T) {
 	d := t.TempDir()
 	cfg := &core.Config{

@@ -91,29 +91,3 @@ func TestChatThreadRepliesCLI(t *testing.T) {
 		t.Fatal("invalid value accepted")
 	}
 }
-
-func TestChatInteractiveDispatch(t *testing.T) {
-	base := t.TempDir()
-	t.Setenv("ARIZUKO_DATA_DIR", base)
-	sock := filepath.Join(base, "arizuko_demo", "ipc", "team", "gated.sock")
-	if err := os.MkdirAll(filepath.Dir(sock), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(sock, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	bin := t.TempDir()
-	capture := filepath.Join(bin, "called")
-	for name, script := range map[string]string{"claude": "#!/bin/sh\nprintf '%s' \"$1\" > \"$CHAT_TEST_CAPTURE\"\n", "socat": "#!/bin/sh\nexit 0\n"} {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("CHAT_TEST_CAPTURE", capture)
-	cmdChat([]string{"demo", "--group", "team"})
-	got, err := os.ReadFile(capture)
-	if err != nil || string(got) != "--mcp-config" {
-		t.Fatalf("interactive dispatch = %q, %v", got, err)
-	}
-}

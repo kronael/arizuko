@@ -93,7 +93,7 @@
       <dt><code>PATCH</code></dt><dd>Takes <code>{status}</code> to pause or resume, and <code>{next_run}</code> to run now.</dd>
       <dt><code>DELETE</code></dt><dd>Cancels a task.</dd>
     </dl>
-    <p>No <code>arizuko task</code> CLI subcommand exists. An operator can use the REST resource, and the agent can use <code>arizuko chat</code>.</p>
+    <p>No <code>arizuko task</code> CLI subcommand exists. An operator can use the REST resource.</p>
 
     <p>Every group starts with five tasks: <code>/compact-memories</code> for episodes by day, week and month, and for the diary by week and month. They run isolated, so a compaction never summarises its own work. The daily episodes run also adds a missing diary <code>summary:</code>, and the weekly one also runs <code>/users sweep</code> and <code>/find stale</code>. <a href="../concepts/ant.html">the ant</a> shows what they compact.</p>
 
