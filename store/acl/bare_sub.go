@@ -22,8 +22,7 @@ var onbodGrantors = []string{"onbod", "invite"}
 
 // MigrateBareSubs renames what an older onbod wrote under the JWT subject
 // (`user:<sub>`) to the bare sub every other reader uses: the acl rows a world
-// or invite granted to the person and the person's profile. The caller runs it
-// once. A bare twin that already exists keeps its fields, and a grant option on
+// or invite granted to the person and the person's profile. A bare twin that already exists keeps its fields, and a grant option on
 // either row survives.
 func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 	items, err := s.Obj().Query(ctx, objstore.Query{Entity: schema.ACL, Partition: schema.OwnerRoutd})

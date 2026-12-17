@@ -89,21 +89,31 @@ func TestMigrateBareSubsLeavesOtherWritersRows(t *testing.T) {
 	}
 }
 
-// The rename runs once. A prefixed onbod row that appears afterwards stays.
-func TestMigrateBareSubsRunsOnce(t *testing.T) {
+// A restore that brings back a prefixed onbod row after the first start is
+// renamed at the next one, for both writers: a world owner's row and an
+// invitee's. Dropping either name from the rename's writer list leaves a row.
+func TestMigrateBareSubsHealsLaterRestore(t *testing.T) {
 	db := testDB(t)
 	if err := migrateBareSubs(t.Context(), db, db); err != nil {
 		t.Fatal(err)
 	}
-	row := acl.WorldGrantRows("user:github:late", "late")[0]
-	if err := acl.PutACLRow(db, row); err != nil {
-		t.Fatal(err)
+	invitee := acl.InviteGrantRow("acme/")
+	invitee.Principal = "user:github:inv"
+	for _, row := range []core.ACLRow{acl.WorldGrantRows("user:github:late", "late")[0], invitee} {
+		if err := acl.PutACLRow(db, row); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := migrateBareSubs(t.Context(), db, db); err != nil {
 		t.Fatal(err)
 	}
-	if rows, _ := acl.ListACL(db, "user:github:late"); len(rows) != 1 {
-		t.Errorf("the second start renamed a row: %+v", rows)
+	for _, sub := range []string{"github:late", "github:inv"} {
+		if rows, _ := acl.ListACL(db, sub); len(rows) != 1 {
+			t.Errorf("%s rows after the second start = %+v, want the renamed one", sub, rows)
+		}
+		if rows, _ := acl.ListACL(db, "user:"+sub); len(rows) != 0 {
+			t.Errorf("user:%s kept rows: %+v", sub, rows)
+		}
 	}
 }
 
