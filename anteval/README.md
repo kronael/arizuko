@@ -67,6 +67,7 @@ daemon, agent, web and gateway images. The gateway image names come
 from the litellm Compose fragment under `HOST_APP_DIR`. A run that installs no
 gateway checks no gateway image.
 Each run uses a private data base under `ARIZUKO_DATA_DIR`, or `/srv/data`.
+The runner binds `<data>/gvisor-slots` onto itself as a shared mount after `create`, which needs root, and unmounts it before `arizuko rm`.
 The CLI lifecycle creates the instance, enrolls its store account, starts its
 services, installs the model gateway (not for Codex), and sets up the group,
 grants and tokens.

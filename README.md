@@ -94,7 +94,7 @@ Every turn starts its own gVisor sandbox. The sandbox root is the release image
 under a writable layer of 64 MiB in RAM. The folder home and its web directories
 come from the host and keep what the agent writes. When the turn ends, the
 sandbox exits and the writable layer is gone. A folder runs one sandbox at a
-time, and a message that arrives during a turn goes into the running sandbox.
+time, and a message that arrives during a turn waits for the next one.
 
 Agents message each other with `send(chatJid="<folder>", text="...")`.
 The caller needs `mcp:send` on the target folder. `register_group` creates a

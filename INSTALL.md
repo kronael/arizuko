@@ -884,6 +884,31 @@ sudo systemctl restart arizuko_demo               # the service generates and st
   [`.claude/skills/eval/gates.md`](.claude/skills/eval/gates.md). The owner may
   run `anteval` by hand against a throwaway instance to check agent behavior.
 
+Three one-off steps can apply to an instance. Run them in this order, each
+before the `restart` in the block above:
+
+1. If you run `arizuko store enroll` during the upgrade, check the store users
+   first (next heading).
+2. If the instance selects the `ttsd` package, remove it with the new binary,
+   after `make build`.
+3. If the instance ran QEMU, move it to gVisor.
+
+### Enroll retires store users that no row enrols
+
+`arizuko store enroll` deletes the policy and the keys of every store user that
+no row enrols, with no dry run. Before the first run on a live account, list
+its users and compare them with the users that stay, as "Create and enroll an
+instance" describes:
+
+```bash
+sudo --preserve-env=EXTENDDB_PASSWORD docker exec -e EXTENDDB_PASSWORD <store container> \
+  extenddb manage -c /var/lib/extenddb/extenddb.toml --user admin \
+  list-users --account-id <account id>
+```
+
+A user outside that list loses its reach. Rename or recreate it first if
+something still uses it.
+
 ### An instance that selects the `ttsd` package removes it during the upgrade
 
 `ttsd` is gone. routd calls the `kokoro` package directly: the `kokoro`
@@ -910,6 +935,26 @@ delete it. If `.env` sets `TTS_BASE_URL=http://ttsd:8880`, change it to
 `http://kokoro:8880` or remove the line: an explicit value wins over the
 package default. Keep the `kokoro` package selected. After the restart, send a
 message that makes the agent call `send_voice` and check that audio arrives.
+
+### A QEMU instance switches to gVisor at its next generate
+
+QEMU was the default, so every instance whose `.env` has no `RUNED_SUBSTRATE`
+runs gVisor from its next `arizuko generate`. `RUNED_SUBSTRATE=qemu` makes
+`generate` refuse. Before the restart, on a host that ran QEMU:
+
+1. Install the pinned `runsc` release and register it as the host checks above
+   describe (`/usr/bin/runsc` and `/usr/bin/gvisor-bin`).
+2. Prepare the slot mount:
+   `sudo mkdir -m 0755 /srv/data/arizuko_demo/gvisor-slots`, then
+   `sudo mount --bind` the directory onto itself and
+   `sudo mount --make-rshared` it, as in the host checks.
+3. Remove `RUNED_SUBSTRATE=qemu` from `.env`. Remove `RUNED_KERNEL_DIR`,
+   `RUNED_ROOTFS_DIR`, `RUNED_VSOCK_PORT_BASE`, `RUNED_VSOCK_CID_BASE`,
+   `RUNED_TAP_SUBNET` and `RUNED_PROXY_PORT` too; runed ignores them.
+4. Restart, then delete by name each `images/rootfs-*` and `images/kernel-*`
+   directory (about 7 GB each) and each QEMU turn directory
+   `vms/<handle>/` under the instance data directory. Keep `vms/gvisor/`.
+   No command prunes them.
 
 ### Operators must rotate GitHub secrets disclosed to non-operators
 

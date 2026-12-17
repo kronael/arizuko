@@ -60,6 +60,15 @@ sudo systemctl restart arizuko_demo               # the service generates and st
 
     <p>runed runs every turn from the <code>arizuko-ant:latest</code> image that it loaded at start, so the restart after <code>make image</code> brings in the new agent build.</p>
 
+    <h2 id="qemu">A QEMU instance switches to gVisor at its next generate</h2>
+    <p>QEMU was the default, so every instance whose <code>.env</code> has no <code>RUNED_SUBSTRATE</code> runs gVisor from its next <code>arizuko generate</code>. <code>RUNED_SUBSTRATE=qemu</code> makes <code>generate</code> refuse. Before the restart, on a host that ran QEMU:</p>
+    <ol>
+      <li>Install the pinned <code>runsc</code> release and register it. <a href="https://github.com/kronael/arizuko/blob/main/INSTALL.md#check-the-host-before-you-install">[INSTALL.md]</a> lists the host checks.</li>
+      <li>Create <code>gvisor-slots</code> under the instance data directory and make it a shared bind mount of itself: <code>sudo mount --bind</code>, then <code>sudo mount --make-rshared</code>.</li>
+      <li>Remove <code>RUNED_SUBSTRATE=qemu</code> from <code>.env</code>, and <code>RUNED_KERNEL_DIR</code>, <code>RUNED_ROOTFS_DIR</code>, <code>RUNED_VSOCK_PORT_BASE</code>, <code>RUNED_VSOCK_CID_BASE</code>, <code>RUNED_TAP_SUBNET</code> and <code>RUNED_PROXY_PORT</code>. runed ignores the last six.</li>
+      <li>Restart, then delete by name each <code>images/rootfs-*</code> and <code>images/kernel-*</code> directory (about 7 GB each) and each QEMU turn directory <code>vms/&lt;handle&gt;/</code>. Keep <code>vms/gvisor/</code>.</li>
+    </ol>
+
     <h2 id="generate">arizuko generate shows its warnings before the restart</h2>
     <p><code>systemctl restart</code> runs the generator from the service's release image, then starts Docker Compose. <code>arizuko generate</code> before the restart shows its warnings on the terminal, not in the journal. Two warnings need a fix before the restart: a <a href="operate.html#frozen-fragment">FROZEN fragment</a>, and a <a href="operate.html#store-key">daemon without a store key</a>. A daemon without a store key restarts the whole instance in a loop.</p>
 

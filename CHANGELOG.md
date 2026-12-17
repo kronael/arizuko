@@ -37,9 +37,12 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   mounts or product, and no longer re-seeds tasks. A failed route insert in
   `register_group` also removes the tasks and member edge it created.
 - gVisor is the only turn substrate. `RUNED_SUBSTRATE` is `gvisor` or absent;
-  `qemu` and any other value fail at start. A fresh install defaults to gVisor,
-  so a host needs Docker, the `runsc` runtime and the `gvisor-slots` shared
-  mount, and no KVM. The kernel and rootfs builds, `make kernel`, `make rootfs`,
+  `qemu` and any other value fail at start, and `arizuko generate` refuses
+  `qemu`. Every instance without the key, which includes every QEMU instance,
+  switches to gVisor at its next generate, so the host needs Docker, the
+  `runsc` runtime and the `gvisor-slots` shared mount, and no KVM. INSTALL.md
+  lists the steps for a host that ran QEMU, including deleting `images/` trees
+  and old `vms/` directories. The kernel and rootfs builds, `make kernel`, `make rootfs`,
   `arizuko images`, `RUNED_KERNEL_DIR`, `RUNED_ROOTFS_DIR` and the vsock and tap
   settings are gone.
 - runed raises the gVisor pids limit from 512 to 4096. The limit counts the
