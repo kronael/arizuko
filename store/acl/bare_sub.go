@@ -68,6 +68,7 @@ func MigrateBareSubs(ctx context.Context, s *store.Store) error {
 		if !ok || bare == "" {
 			continue
 		}
+		// refused: the bare row already exists, so the old row is deleted below
 		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 			Op: objstore.Put, Entity: schema.UserProfiles,
 			Key:   objstore.Key{Partition: schema.OwnerRoutd, Sort: bare},

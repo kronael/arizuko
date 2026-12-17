@@ -147,6 +147,7 @@ func MigrateBareRedemptions(ctx context.Context, s *store.Store) error {
 		if !ok || bare == "" {
 			continue
 		}
+		// refused: the bare redemption already exists, so the old one is deleted below
 		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 			Op: objstore.Put, Entity: schema.InviteRedemptions,
 			Key:   objstore.Key{Partition: bare, Sort: it.Key.Sort},
