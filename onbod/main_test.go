@@ -2234,3 +2234,39 @@ func TestDashboardShowsPickerForExistingUserWithSubgroupInvite(t *testing.T) {
 		t.Fatalf("dashboard = %d %s, want username picker", w.Code, w.Body.String())
 	}
 }
+
+// proxyd stamps X-User-Sub as `user:<sub>`; each onbod entry point reads it
+// through auth.BareSub once. Reverting any one of the three fails its test.
+func TestDashboardReadsTheBareSub(t *testing.T) {
+	db := testDB(t)
+	if err := acl.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("GET", "/onboard", nil)
+	req.Header.Set("X-User-Sub", "user:github:bob")
+	w := httptest.NewRecorder()
+	handleOnboard(w, req, db, db, config{})
+	if strings.Contains(w.Body.String(), "User not found") {
+		t.Errorf("dashboard looked up the prefixed sub: %s", w.Body.String())
+	}
+}
+
+func TestInviteGrantsTheBareSub(t *testing.T) {
+	db := testDB(t)
+	if err := acl.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
+		t.Fatal(err)
+	}
+	seedFolder(t, db, "alice")
+	token := createInvite(t, db, "alice", "cli", 1)
+	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req.SetPathValue("token", token)
+	req.Header.Set("X-User-Sub", "user:github:bob")
+	w := httptest.NewRecorder()
+	handleInvite(w, req, db, db)
+	if w.Code != http.StatusSeeOther {
+		t.Fatalf("want 303, got %d: %s", w.Code, w.Body.String())
+	}
+	if got := firstScope(t, db, "github:bob"); got != "alice" {
+		t.Errorf("the invite grant is not stored under the bare sub: scope %q", got)
+	}
+}
