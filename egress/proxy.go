@@ -345,5 +345,5 @@ func splice(a, b net.Conn) {
 		_ = a.Close()
 		_ = b.Close()
 	}
-	<-done
+	<-done //nolint:errcheck // the second copy's error repeats the first side's close
 }

@@ -96,14 +96,14 @@ func (p *realProcess) Stop() error {
 		return err
 	}
 	select {
-	case <-p.done:
+	case <-p.done: //nolint:errcheck // a signal exit status is not a failure
 		return nil
 	case <-time.After(15 * time.Second):
 	}
 	if err := syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
 		return err
 	}
-	<-p.done
+	<-p.done //nolint:errcheck // killed; the exit status adds nothing to the error below
 	return errors.New("run did not stop within 15 seconds")
 }
 func (realCLI) UnitExists(ctx context.Context, name string) (bool, error) {
