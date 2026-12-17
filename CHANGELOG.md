@@ -48,18 +48,22 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   `arizuko images`, `RUNED_KERNEL_DIR`, `RUNED_ROOTFS_DIR` and the vsock and tap
   settings are gone.
 - One rule for an instance operator: an `admin` allow row scoped exactly `**`
-  and no `admin` deny row scoped exactly `**`. Only a person who holds a global
-  admin through a row scoped `*` loses operator access: the dashd operator
-  pages, routd's operator calls, the `**` stamp (so `/dav`, `/priv` and every
-  operator dashboard narrow to their other scopes) and the onbod dashboard.
-  A row scoped `a/**` never gave it. Before upgrading, run
-  `arizuko group -i <instance> grants` and look for `admin` rows scoped `*`;
-  to keep such a person an operator, run
+  and no `admin` deny row scoped exactly `**`. A person who holds a global
+  admin through a row scoped `*` or `*/**` (with action `admin` or `*`) loses
+  operator access: the dashd operator pages, routd's operator calls, the `**`
+  stamp (so `/dav`, `/priv` and every operator dashboard narrow to their other
+  scopes) and the onbod dashboard. They can no longer write a grant or a deny
+  at `**` either. A row scoped `a/**` never gave it. Before upgrading, run
+  `arizuko group -i <instance> grants` and look for rows scoped `*` or `*/**`
+  whose action is `admin` or `*`; to keep such a person an operator, run
   `arizuko group -i <instance> grant <sub> '**'`, which adds them to
   `role:operator`. proxyd now enforces a route set to `auth: operator`; before,
   it admitted every signed-in person. A deny on a tenant's own folder narrows
-  that folder and no longer touches the operators; a deny scoped `**` does
-  demote, and only the host CLI writes one.
+  that folder and no longer touches the operators, who cannot remove it through
+  a door (host CLI: `arizuko group -i <instance> ungrant role:operator <folder>
+  admin --effect deny`). A deny scoped `**` demotes every operator it reaches;
+  only an operator can write one, through the dashd grant form on folder `**`
+  or an elevated `/root` `add_acl`, and so can the host CLI.
 - webd and onbod decide folder access with `auth.Authorize` on the folder, so
   a deny row takes effect. webd needs an `interact` verdict (an `admin` or `*`
   row covers it), onbod route add and delete need `admin` on the target. A
@@ -69,7 +73,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   it, run `arizuko group -i <instance> grant <sub> <folder> interact`.
 - onbod decides on the bare subject (`alice`), not the `user:alice` that proxyd
   stamps, so folder admins and operators now pass its route and operator
-  checks.
+  checks. At start onbod renames what it wrote under the prefixed form (a
+  world owner's acl rows, the profile, invite redemptions) to the bare sub, so
+  existing worlds keep their owners; the rename is idempotent.
 
 - runed raises the gVisor pids limit from 512 to 4096. The limit counts the
   sandbox's host threads, about six per bind mount, so a turn with ~130 skill

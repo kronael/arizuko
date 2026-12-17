@@ -170,12 +170,37 @@ stores the credential under whoever is signed in at callback time
   whose signed-in person or provider differs.
 - **Status:** open (record only)
 
+## L1071 — an operator cannot remove a tenant's deny through any door (2026-12-17, open — needs the owner's decision)
+
+A deny written on `role:operator` inside a tenant's folder is a local row, so it
+shadows the operators' default-layer `* ** grant_option` row for every
+door-checked grant that may meet that folder. `CheckGrant` then refuses the
+operator's removal of that deny (`grant refused: admin on <folder>`), and the
+dashd door refuses it too, because the deny covers `admin` on the folder. The
+same deny also freezes the operators' door-checked grants at `**` and at any
+scope that may meet the folder. The operator test itself no longer sees the deny
+(only a deny scoped exactly `**` demotes), so the operators keep every gate.
+This is the behaviour at the base commit; the instance-operator change did not
+add it. A change that let a remover lift a deny aimed at themselves was tried and
+dropped: it also let a delegated grant-option holder lift a deny written against
+them.
+
+- **Severity:** medium, design. Run at `4d63a045e` in a scratch test with a
+  membership-only operator.
+- **Recovery:** on the host,
+  `arizuko group -i <instance> ungrant role:operator <folder> admin --effect deny`.
+- **Options:** (a) keep it, recovery is the host CLI; (b) an operator-only
+  removal that evaluates the default layer for an operator.
+- **Default if nothing is decided:** (a).
+- **Status:** open — needs the owner's decision.
+
 ## L1070 — `installed_packages` reads authorize named actions on `**`, which a row scoped `*` also matches (2026-12-17, open)
 
 `installedPackagesRESTGate` and the agent gate (`routd/packages_resource.go:53,69`)
 ask `Authorize` for `installed_packages:<action>` or `mcp:<tool>` on `**`.
 `matchPattern("*", "**")` is true, so a row scoped `*` with that action passes
-as an explicit `**` grant does. Read-only. They cannot take the instance-operator
+as an explicit `**` grant does. Read-only: the write doors on `**` take the operator
+test since `CheckGrant` requires it. They cannot take the instance-operator
 test, because an explicit grant scoped `**` is the designed way to give a folder
 these tools (`TestInstalledPackagesMCP_ListAndGet`).
 
@@ -1209,6 +1234,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1048` — `surrogate.Engine.Revoke` ignores the provider's HTTP status; record only.
 - `L1049` — the refresh broker writes a refreshed token with no version condition; record only.
 - `L1050` — OAuth connect binds no subject or provider into its state; record only.
+- `L1071` — an operator cannot remove a tenant's deny through any door; the host CLI removes it; the owner decides.
 - `L1070` — `installed_packages` reads authorize named actions on `**`, which a row scoped `*` also matches; record only.
 - `L1051` — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree; record only.
 - `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
