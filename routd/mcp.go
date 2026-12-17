@@ -297,7 +297,7 @@ func groupRouteMatch(jid string) string {
 // the platform and room of the jid. Registering a folder that exists adds the
 // route only: a registration carries no container_config, so creating over the
 // row would wipe the operator's Mounts (BUGS L656). A failed route insert
-// deletes the group row this call wrote, never anything under the folder.
+// deletes the row, tasks and member edge this call wrote, never anything under the folder.
 func (s *Server) registerGroup(jid string, g core.Group) error {
 	cfg := &core.Config{GroupsDir: s.groupsDir, WebDir: s.webDir}
 	created, err := container.CreateGroup(context.Background(), s.db.Store, cfg, g, "")
@@ -310,7 +310,7 @@ func (s *Server) registerGroup(jid string, g core.Group) error {
 			// A rollback that ALSO fails leaves the orphan this rollback exists
 			// to prevent, and the next register sees the folder as existing; the
 			// caller gets both facts (BUGS L343).
-			if rerr := groups.DeleteGroupRow(s.db.Store, g.Folder); rerr != nil {
+			if rerr := groups.DeleteCreatedGroup(s.db.Store, g.Folder); rerr != nil {
 				return fmt.Errorf("add route for %s: %w; the group row is still there: %w",
 					g.Folder, err, rerr)
 			}

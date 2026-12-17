@@ -181,6 +181,12 @@ func TestRegisterGroup_RollbackLeavesAnOperatorDeny(t *testing.T) {
 	if d.GroupExists("acme") {
 		t.Error("the rollback left the groups row it wrote")
 	}
+	if n := len(tasks.ListTasks(d.Store, "acme", false)); n != 0 {
+		t.Errorf("the rollback left %d default tasks of a group that is not there", n)
+	}
+	if up, err := acl.Ancestors(d.Store, "folder:acme"); err != nil || slices.Contains(up, acl.RoleMember) {
+		t.Errorf("the rollback left the member edge: %v %v", up, err)
+	}
 	rows, err := acl.ListACL(d.Store, "")
 	rows = slices.DeleteFunc(rows, func(r core.ACLRow) bool { return r.Scope != "acme/**" })
 	if err != nil || len(rows) != 1 {

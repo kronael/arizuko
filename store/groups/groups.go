@@ -281,6 +281,35 @@ func DeleteGroupRow(s *store.Store, folder string) error {
 		objstore.Write{Op: objstore.Delete, Entity: schema.Groups, Key: key})
 }
 
+// DeleteCreatedGroup undoes what one create wrote and nothing else: the groups
+// row, its default tasks and its member edge, in one batch. A groups row implies
+// the edge (BUGS L119), so a row taken away takes the edge it was born with. No
+// subtree and no acl row go with it, so a deny an operator placed under the
+// folder before it existed stays (BUGS L669). A write that is not there is not
+// an error.
+func DeleteCreatedGroup(s *store.Store, folder string) error {
+	key, err := GroupKey(folder)
+	if err != nil {
+		return err
+	}
+	edge, err := acl.MembershipKey("folder:"+folder, acl.RoleMember)
+	if err != nil {
+		return err
+	}
+	seeded, err := tasks.DefaultTaskWrites(folder, folder)
+	if err != nil {
+		return err
+	}
+	writes := []objstore.Write{
+		{Op: objstore.Delete, Entity: schema.Groups, Key: key},
+		{Op: objstore.Delete, Entity: schema.ACLMembership, Key: edge},
+	}
+	for _, w := range seeded {
+		writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: w.Entity, Key: w.Key})
+	}
+	return s.WriteEntities(context.Background(), nil, writes...)
+}
+
 // GroupFolders lists every group's folder in path order, capped at limit (0 is
 // uncapped). It answers with an ERROR where AllGroups answers with a nil map:
 // dashd's portal dot must not print 0 for a store it could not reach, and
