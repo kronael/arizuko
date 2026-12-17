@@ -15,18 +15,19 @@
 
 ## L1052 — three QEMU leftovers wait on an owner choice: the Helm chart, two draft specs and the egress image (2026-12-16, open — needs sign-off)
 
-`fb58459f0c19d8779f26cc399c0a7a531088fe58` removed the QEMU substrate. What it
-left, because each is a decision and not a deletion:
+The removal of the QEMU substrate (`runed/substrate.go` `NewRuntime`) left, because each is a decision and not a deletion:
 
 - `deploy/helm/arizuko` renders a runed pod with `/dev/kvm`, `/dev/vhost-vsock`,
   `/dev/net/tun`, `RUNED_KERNEL_DIR` and `RUNED_ROOTFS_DIR` and no Docker socket.
   gVisor needs the socket, the `runsc` binaries and the `gvisor-slots` shared
   mount, so a pod from this chart cannot start a turn. `make lint-helm` still
   passes, because it only renders.
-- `specs/9/21-state-transitions.md` and `specs/9/54-agent-machine.md` are drafts
-  written against `runed/qemu.go`, `runed/vmrecord.go` and `kernel/guest-init`,
-  which no longer exist. Their code excerpts and module maps need a rebase onto
-  `runed/gvisor.go`.
+- Three specs rest their design on QEMU code that no longer exists:
+  `specs/9/20-group-machine-size.md` (draft; `qemuArgs`, the guest-init tmpfs
+  sizes, `qemuhost.go` memory checks), `specs/9/21-state-transitions.md`
+  (partial; startup, readiness and teardown steps in `runed/qemu.go`) and
+  `specs/9/54-agent-machine.md` (draft; the guest-init tmpfs upper and
+  `reapVM`). Rebase each onto `runed/gvisor.go`, or retire it.
 - `egress/Dockerfile` and `make image` still build the standalone `arizuko-egress`
   image. runed links the `egress` package into its relay and no daemon runs the
   binary.
@@ -263,7 +264,7 @@ between makes the adapter read a file outside the group. L1027's fix (one open,
 From the same review, INFERRED only:
 - Two instances are separated only by the ExtendDB account; the policy ARN
   wildcards the account (`cmd/arizuko/store.go:124`).
-- A guest can replace the operator's Codex `auth.json` (`runed/mounts.go:359-397`).
+- A sandbox can replace the operator's Codex `auth.json` (`runed/mounts.go` `stageCodexCreds`).
 - A route token reads history (`webd/route_token.go:113-134`), against
   `SECURITY.md:150` "append only"; `inspect_identity` resolves any sub
   (`ipc/inspect.go:107-121`); `GET /v1/web_routes/owner` is L1002 item 2.
@@ -370,8 +371,8 @@ operator setting, so none was built. Line counts are production lines.
 4. ✅ shipped db1fd9de9 (2026-12-08). runed reads seven host settings that no template, compose fragment or
    Makefile in the repository sets: `RUNED_QEMU`, `RUNED_VIRTIOFSD`,
    `RUNED_EGRESS_BIN`, `RUNED_FIREWALL_BIN`, `RUNED_IP_BIN`,
-   `RUNED_BOOT_TIMEOUT`, `RUNED_REAP_GRACE` (`runed/qemuhost.go:111-126`,
-   passed through at `compose/compose.go:151-156`). Cut: fixed values. About 25
+   `RUNED_BOOT_TIMEOUT`, `RUNED_REAP_GRACE` (read by the QEMU runtime and passed through compose; both are gone).
+   Cut: fixed values. About 25
    lines and seven rows of `reference/env.html`. An instance `.env` can set
    them; those files were not read.
 
@@ -1208,7 +1209,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1017` — isolation review leads that need a measurement before a fix.
 - `L1003` — six minimization cuts (about 140 production lines) that change a recorded field, live persona files, an audit row or the auth vocabulary; one decision per line.
 - `L1002` — onbod's test-only open mode (about 15 production lines); items 1 and 2 shipped.
-- `L1001` — three minimization cuts (about 220 production lines): ipc's callback structs, runed's plain sessions path, seven runed host settings; item 2 shipped.
+- `L1001` — one minimization cut (about 150 production lines): ipc's callback structs; items 2, 3 and 4 shipped.
 - `L1000` — six minimization cuts (about 400 production lines) that change a surface, a contract or a cross-daemon flow; one decision per line.
 - `L988` — codex and pi route the 22 skills that keep trigger words in `when_to_use` on their summary alone; pick (a), (b) or (c).
 - `L981` — a message dump leaves out a message that routd accepted and has not appended; refuse (a) or carry it (b).
@@ -1243,7 +1244,6 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L768` — approve trip network defaults or grant the requested hosts per folder; current reachability is unmeasured.
 - `L769` — choose whether `/pub/` filters Markdown; forwarding without an extension filter is measured.
 - `L770` — approve persistent web lint through the shared policy; local settings hooks are replaced at spawn.
-- `L772` — agent image removal breaks a second instance's rootfs; trees duplicate; fix queued.
 - `L660` — a mention by reply engages only the reply chain, not the chat root; proposal, needs sign-off.
 - `L655` — persona layering (`PERSONA.local.md`); proposal, needs sign-off. Products install from GitHub (`L818`).
 - `L650` — an `extenddb` reached 10 GB and was OOM-killed; the host reset 8 times on 11-03; cause unmeasured.
@@ -2414,7 +2414,7 @@ The claimed live root ownership and reseeding of hook scripts are unmeasured.
   checks. **Default if nothing is decided:** mandatory product commands remain;
   no workflow requirement is loosened and no local hook is installed.
 
-## L772 — removing the agent image after export breaks the second instance's rootfs, and each instance stores its own 7.3 GB tree (2026-11-08, open)
+## ✅ FIXED 2026-12-16 L772 — removing the agent image after export breaks the second instance's rootfs, and each instance stores its own 7.3 GB tree (2026-11-08)
 
 MEASURED 2026-11-08 on hel1v5: `make rootfs` exports into one `DATA_DIR`
 (`Makefile` `ROOTFS_DIR ?= $(DATA_DIR)/images/rootfs-$(ROOTFS_KEY)`), and since
@@ -2432,6 +2432,8 @@ disk with 10–12 GB free during this release.
   remove the image only after the last instance has its tree.
 - **Test:** `make -n rootfs` for a second `DATA_DIR` with an existing same-key tree
   shows the link, not an export.
+
+**Closed 2026-12-16:** the `rootfs` Makefile target and the rootfs trees are gone with the QEMU substrate, so no export duplicates or breaks.
 
 ## L540 — dashd's grant form and `POST /v1/acl` write rows without `auth.Delegate` (2026-10-23, open — needs sign-off)
 
@@ -3649,7 +3651,7 @@ cut short, logs `failure: no outcome`. The enqueue write becomes `queued`, not
   relay; preserve usage history and low operational access limits. Do not
   add host execution or a host browser/CDP service.
 
-## ✅ FIXED 2026-12-16 fb58459f0c19d8779f26cc399c0a7a531088fe58 L448 — the custom guest kernel is justified by BOOT TIME, not by the reason written in the fragment (2026-10-19)
+## ✅ FIXED 2026-12-16 L448 — the custom guest kernel is justified by BOOT TIME, not by the reason written in the fragment (2026-10-19)
 
 FOUND 2026-10-19. `kernel/arizuko.fragment:11-15` justifies
 `CONFIG_VIRTIO_MMIO_CMDLINE_DEVICES` like this:
@@ -3734,9 +3736,9 @@ bench is measured.
 gate holds, the kernel stays and the fragment's comment needs correcting
 rather than the design.
 
-**Closed 2026-12-16:** the guest kernel, its initrd and the QEMU substrate that booted it were removed in `fb58459f0c19d8779f26cc399c0a7a531088fe58`; nothing builds or boots a kernel now.
+**Closed 2026-12-16:** the guest kernel, its initrd and the QEMU substrate that booted it were removed with `NewQemuRuntime` (`runed/substrate.go` `NewRuntime` now builds only the gVisor runtime); nothing builds or boots a kernel now.
 
-## ✅ FIXED 2026-12-16 fb58459f0c19d8779f26cc399c0a7a531088fe58 L447 — squashfs is the wrong compressed rootfs for a random-read boot, and this kernel builds it in its slowest mode (2026-10-19)
+## ✅ FIXED 2026-12-16 L447 — squashfs is the wrong compressed rootfs for a random-read boot, and this kernel builds it in its slowest mode (2026-10-19)
 
 FOUND 2026-10-19 while costing a packed read-only rootfs.
 Squashfs is reachable today and EROFS is not,
@@ -3794,7 +3796,7 @@ and may remove the pressure entirely: the shared rootfs directory both
 instances already point at by the same name, and the 4.5 GB in the tree that
 uid 1000 cannot open.
 
-**Closed 2026-12-16:** the rootfs export and the guest kernel were removed in `fb58459f0c19d8779f26cc399c0a7a531088fe58`; gVisor runs the loaded `arizuko-ant:latest` image and reads no squashfs or EROFS tree.
+**Closed 2026-12-16:** the rootfs export and the guest kernel were removed with the `rootfs` Makefile target; gVisor runs the loaded `arizuko-ant:latest` image and reads no squashfs or EROFS tree.
 
 ## L446 — ✅ FIXED `387befde` — a comment named `checkEveryServiceHasKeys` as the guard that refuses generation, and no such function existed (2026-10-18)
 
@@ -4859,7 +4861,7 @@ from position. Every port is `PORT_BASE + offset`:
 |---|---|---|---|---|
 | 0 | authd | 49200 | 49300 | 127.0.0.1 |
 | 1 | routd | 49201 | 49301 | 127.0.0.1 (replaces `API_PORT`; the host CLI dials it) |
-| 2 | runed | 49202 | 49302 | 127.0.0.1 — the per-turn egress proxy (`RUNED_PROXY_PORT`, 3128) is on the tap side and is not a host port today |
+| 2 | runed | 49202 | 49302 | 127.0.0.1 — the per-turn egress proxy runs in the turn's relay, opens no TCP listener and is not a host port |
 | 3 | webd | 49203 | 49303 | 127.0.0.1 |
 | 4 | dashd | 49204 | 49304 | 127.0.0.1 (replaces `DASH_PORT`; proxyd fronts `/dash/`) |
 | 5 | vited | 49205 | 49305 | 127.0.0.1 (`VITE_PORT`) |
@@ -4888,9 +4890,8 @@ cover by itself:
 - `DYNAMODB_URL` names `extenddb` and the store's TLS certificate is issued for
   that name; dialling `https://127.0.0.1:49209` needs the certificate to carry
   the loopback SAN or the client to pin `ServerName`.
-- Where the per-turn egress proxy binds once runed is on the host network
-  needs measuring, not assuming: on the tap it stays per-guest, on the host it
-  becomes one more listener per turn.
+- The per-turn egress proxy opens no listener, so the host network adds none
+  (`runed/gvisorrelay.go` `relayTurn`).
 - Every fragment under `template/services/` drops its literal `LISTEN_ADDR`,
   `LISTEN_URL` and `ROUTER_URL` lines; the renderer writes them into the
   daemon's scoped `env/<daemon>.env`, which the fragments already load.
@@ -4901,7 +4902,7 @@ cover by itself:
   listen on :8080", `INSTALL.md`, `vited/README.md`, `ttsd/README.md`,
   `davd/README.md`, `template/env.example`.
 - `L379` narrows: anteval's callback sink becomes a host address, and whether
-  the tap rule set lets a guest reach it is that entry's remaining question.
+  the relay's egress policy lets a sandbox reach it is that entry's remaining question.
 
 **Interim step, no code, yours (operator data).** It clears every arizuko port
 below 49000 with the mechanism that exists: in `/srv/data/arizuko_krons/.env`
