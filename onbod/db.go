@@ -5,6 +5,8 @@ import (
 
 	"github.com/kronael/arizuko/resreg"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/store/invites"
 	"github.com/kronael/arizuko/store/onboarding"
 	"github.com/kronael/arizuko/store/schema"
 )
@@ -32,4 +34,13 @@ func prepareOwned(d store.Driver) error {
 		return err
 	}
 	return resreg.EnsureSubsystem(ctx, d, d, resreg.SubsystemOnbod)
+}
+
+// migrateBareSubs renames what an older onbod wrote under the JWT subject
+// (`user:<sub>`) to the bare sub it now reads. It is idempotent.
+func migrateBareSubs(ctx context.Context, routd, onbod *store.Store) error {
+	if err := acl.MigrateBareSubs(ctx, routd); err != nil {
+		return err
+	}
+	return invites.MigrateBareRedemptions(ctx, onbod)
 }

@@ -88,6 +88,11 @@ func main() {
 	// The process is exiting.
 	defer xdb.Close() //nolint:errcheck
 	slog.Info("onbod cross-reads routd's tables", "store", dynstore.URL())
+	// Worlds, profiles and redemptions an older onbod wrote under `user:<sub>`.
+	if err := migrateBareSubs(context.Background(), xdb, obdb); err != nil {
+		slog.Error("rename user:-prefixed subjects", "err", err)
+		os.Exit(1)
+	}
 
 	audit.Init(obdb.Obj(), os.Getenv("ARIZUKO_INSTANCE"))
 	audit.Emit(context.Background(), audit.Event{

@@ -23,6 +23,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"strings"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
@@ -132,4 +133,32 @@ func RedemptionWrite(userSub, at, targetGlob, issuedBy string) (objstore.Write, 
 		Op: objstore.Put, Entity: schema.InviteRedemptions, Key: key, Attrs: attrs,
 		Cond: objstore.Cond{Item: objstore.ItemAbsent},
 	}, nil
+}
+
+// MigrateBareRedemptions moves the redemptions onbod recorded under the JWT
+// subject (`user:<sub>`) to the bare sub. It is idempotent.
+func MigrateBareRedemptions(ctx context.Context, s *store.Store) error {
+	items, err := objstore.IndexItems(ctx, s.Obj(), schema.InviteRedemptionsIndex, objstore.KeyPredicate{}, 0)
+	if err != nil {
+		return fmt.Errorf("bare subs: read invite redemptions: %w", err)
+	}
+	for _, it := range items {
+		bare, ok := strings.CutPrefix(it.Key.Partition, "user:")
+		if !ok || bare == "" {
+			continue
+		}
+		if _, err := s.TryWriteEntities(ctx, nil, objstore.Write{
+			Op: objstore.Put, Entity: schema.InviteRedemptions,
+			Key:   objstore.Key{Partition: bare, Sort: it.Key.Sort},
+			Attrs: it.Attrs, Cond: objstore.Cond{Item: objstore.ItemAbsent},
+		}); err != nil {
+			return fmt.Errorf("bare subs: write redemption of %s: %w", bare, err)
+		}
+		if err := s.WriteEntities(ctx, nil, objstore.Write{
+			Op: objstore.Delete, Entity: schema.InviteRedemptions, Key: it.Key,
+		}); err != nil {
+			return fmt.Errorf("bare subs: drop redemption of %s: %w", it.Key.Partition, err)
+		}
+	}
+	return nil
 }
