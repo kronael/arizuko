@@ -147,29 +147,39 @@ func TestTenantDenyDoesNotDemoteOperators(t *testing.T) {
 	}
 }
 
-// A door or a grant on the instance scope `**` takes the operator test: an
-// admin row scoped `*` or `*/**` matches the string `**` and opens neither.
+// A door on a scope that reaches every folder (`**`, `*`, `*/**`, `**/**`,
+// `?*`) takes the operator test, and a grant of `**` needs a held `**`: an
+// admin row scoped `*`, `*/**`, `**/**` or `?*` matches those strings and
+// opens none of them.
 func TestInstanceScopeGrantNeedsOperator(t *testing.T) {
 	s := openMem(t)
 	if err := acl.PutMembership(s, "op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
-	for _, scope := range []string{"*", "*/**"} {
-		who := "holder" + scope
+	holders := map[string]string{"h1": "*", "h2": "*/**", "h3": "**/**", "h4": "?*"}
+	for who, scope := range holders {
 		addRowFull(t, s, core.ACLRow{Principal: who, Action: "admin", Scope: scope, Effect: "allow", GrantOption: true})
 	}
-	deny := core.ACLRow{Principal: "role:operator", Action: "admin", Scope: "**", Effect: "deny"}
 	allow := core.ACLRow{Principal: "bob", Action: "admin", Scope: "**", Effect: "allow"}
-	for _, who := range []string{"holder*", "holder*/**"} {
+	for who, held := range holders {
 		caller := auth.Caller{Principal: who}
-		if _, err := auth.CheckGrant(s, caller, auth.Ask{Action: "admin", Scope: "**"}, auth.Mutation{Row: deny}); err == nil {
-			t.Errorf("%s wrote a deny at ** through the door", who)
+		for _, scope := range []string{"**", "*", "*/**", "**/**", "?*"} {
+			deny := core.ACLRow{Principal: "role:operator", Action: "admin", Scope: scope, Effect: "deny"}
+			if _, err := auth.CheckGrant(s, caller, auth.Ask{Action: "admin", Scope: scope}, auth.Mutation{Row: deny}); err == nil {
+				t.Errorf("holder of %s wrote a deny at %s through the door", held, scope)
+			}
 		}
 		if _, err := auth.CheckGrant(s, caller, auth.Ask{}, auth.Mutation{Row: allow}); err == nil {
-			t.Errorf("%s granted admin at ** without a door", who)
+			t.Errorf("holder of %s granted admin at ** without a door", held)
 		}
 	}
 	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "op"}, auth.Ask{Action: "admin", Scope: "**"}, auth.Mutation{Row: allow}); err != nil {
 		t.Errorf("the operator must still grant at **: %v", err)
+	}
+	// A folder-scoped glob is not the instance: a world owner's door still works.
+	addRowFull(t, s, core.ACLRow{Principal: "owner", Action: "admin", Scope: "w/**", Effect: "allow", GrantOption: true})
+	deny := core.ACLRow{Principal: "x", Action: "mcp:send", Scope: "w/**", Effect: "deny"}
+	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "owner"}, auth.Ask{Action: "admin", Scope: "w/**"}, auth.Mutation{Row: deny}); err != nil {
+		t.Errorf("a door on w/** must stay open to its admin: %v", err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -36,9 +37,10 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 		if door.Action != "" && !p.Allows(door.Action, door.Scope, nil) {
 			return ErrGrantRefused
 		}
-		// A door on the instance scope is the operator test: a row scoped `*`
-		// or `*/**` matches the string `**` and must not open it.
-		if door.Scope == "**" && !p.IsOperator() {
+		// A door on a scope that reaches every top-level folder (`**`, `*`,
+		// `*/**`, `?*`) is the operator test: a row scoped `*` or `*/**` matches
+		// the string, and must not open a deny or a grant over every folder.
+		if reachesEveryFolder(door.Scope) && !p.IsOperator() {
 			return ErrGrantRefused
 		}
 		for _, m := range mutations {
@@ -201,4 +203,19 @@ func mayMeet(a, b string) bool {
 // specs must match exactly. Conservative — no partial-glob widening here.
 func paramsCover(held, want string) bool {
 	return held == "" || held == want
+}
+
+// reachesEveryFolder reports whether a scope's first segment matches every
+// top-level folder name, so the scope spans the whole instance.
+func reachesEveryFolder(scope string) bool {
+	first, _, _ := strings.Cut(scope, "/")
+	if !strings.ContainsAny(first, `*?[`) {
+		return false
+	}
+	for _, name := range []string{"a", "Z9", "0_", "zz"} {
+		if ok, err := path.Match(first, name); err != nil || !ok {
+			return false
+		}
+	}
+	return true
 }
