@@ -1,9 +1,13 @@
 package main
 
 import (
+	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/tests/testutils"
@@ -49,5 +53,46 @@ func TestOperatorRule_AtEveryDashdSite(t *testing.T) {
 				t.Errorf("requireAdmin(**) = %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// POST /dash/groups/**/grants by an admin whose row is scoped `*` or `*/**`
+// (both match the string `**`) must not write a deny or a grant at `**`; the
+// operator can. Without the instance-scope rule the deny demotes every operator.
+func TestGrantFormAtInstanceScopeNeedsOperator(t *testing.T) {
+	srv, inst, _ := newRWDashServer(t)
+	s := inst.Store
+	for _, p := range []struct{ who, scope string }{{"star@x", "*"}, {"glob@x", "*/**"}} {
+		if err := acl.AddACLRow(s, core.ACLRow{
+			Principal: p.who, Action: "admin", Scope: p.scope, Effect: "allow", GrantOption: true,
+		}, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := acl.PutMembership(s, "op@x", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
+	post := func(who string) int {
+		form := url.Values{
+			"principal": {"role:operator"}, "action": {"admin"},
+			"effect": {"deny"}, "scope": {"**"},
+		}
+		req, _ := http.NewRequest("POST", srv.URL+"/dash/groups/**/grants", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-User-Sub", who)
+		resp, err := noFollow().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	for _, who := range []string{"star@x", "glob@x"} {
+		if code := post(who); code != http.StatusForbidden {
+			t.Errorf("%s wrote a ** deny: status %d, want 403", who, code)
+		}
+	}
+	if !auth.IsOperatorSub(s, "op@x") {
+		t.Fatal("the operator was demoted")
 	}
 }

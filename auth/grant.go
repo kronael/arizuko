@@ -36,6 +36,11 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 		if door.Action != "" && !p.Allows(door.Action, door.Scope, nil) {
 			return ErrGrantRefused
 		}
+		// A door on the instance scope is the operator test: a row scoped `*`
+		// or `*/**` matches the string `**` and must not open it.
+		if door.Scope == "**" && !p.IsOperator() {
+			return ErrGrantRefused
+		}
 		for _, m := range mutations {
 			if m.Parent == "" {
 				if m.Row.Principal != "" {
@@ -80,19 +85,15 @@ func (p Policy) checkRow(row core.ACLRow, remove, direct bool) error {
 	if strings.HasPrefix(row.Action, HoldPrefix) {
 		row.Action = "admin"
 		row.Params = ""
-		return p.checkAuthority(row, false, false)
+		return p.checkAuthority(row, false)
 	}
 	if !remove && row.Effect == acl.EffectDeny {
 		return nil
 	}
-	return p.checkAuthority(row, true, remove && row.Effect == acl.EffectDeny)
+	return p.checkAuthority(row, true)
 }
 
-// checkAuthority proves the caller holds a grantable allow covering row and no
-// deny overlaps it. When row is a deny being removed, that deny itself is not
-// held against the remover: a person a deny reaches could otherwise never
-// remove it.
-func (p Policy) checkAuthority(row core.ACLRow, option, removing bool) error {
+func (p Policy) checkAuthority(row core.ACLRow, option bool) error {
 	rows := p.defaults
 	for _, held := range p.local {
 		if grantActionsMeet(held.Action, row.Action) && mayMeet(held.Scope, row.Scope) {
@@ -106,9 +107,6 @@ func (p Policy) checkAuthority(row core.ACLRow, option, removing bool) error {
 			continue
 		}
 		if held.Effect == acl.EffectDeny {
-			if removing && sameRow(held, row) {
-				continue
-			}
 			return ErrGrantRefused
 		}
 		if (!option || held.GrantOption) && held.Predicate == "" && (p.caller.Route == "" || anyPrincipalMatches(held.Principal, p.route)) {
@@ -126,11 +124,6 @@ func (p Policy) checkAuthority(row core.ACLRow, option, removing bool) error {
 		return fmt.Errorf("%w: %s on %s", ErrGrantRefused, row.Action, row.Scope)
 	}
 	return nil
-}
-
-func sameRow(a, b core.ACLRow) bool {
-	return a.Principal == b.Principal && a.Action == b.Action && a.Scope == b.Scope &&
-		a.Effect == b.Effect && a.Params == b.Params && a.Predicate == b.Predicate
 }
 
 func grantActionsMeet(a, b string) bool {
@@ -169,6 +162,10 @@ func coveredByGrantable(held []core.ACLRow, want core.ACLRow) bool {
 func scopeCovers(held, want string) bool {
 	if held == want || held == "**" {
 		return true
+	}
+	// Only `**` covers the instance scope; `*` and `*/**` match its string.
+	if want == "**" {
+		return false
 	}
 	if base, ok := strings.CutSuffix(held, "/**"); ok {
 		return groupfolder.Contains(base, want)

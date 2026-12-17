@@ -109,10 +109,11 @@ func TestIsOperatorIgnoresConditionalRows(t *testing.T) {
 
 // A tenant can write a deny on its own folder against role:operator (an
 // agent's add_acl, a world owner's dashd grant form). That row narrows the
-// folder; it must not demote the operators, and an operator can still remove it.
+// folder; it must not demote the operators. The operator holds its power only
+// through membership of role:operator, as in production: the `* **` row lives
+// in the default layer.
 func TestTenantDenyDoesNotDemoteOperators(t *testing.T) {
 	s := openMem(t)
-	addRowFull(t, s, core.ACLRow{Principal: "role:operator", Action: "*", Scope: "**", Effect: "allow", GrantOption: true})
 	if err := acl.PutMembership(s, "op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -141,10 +142,34 @@ func TestTenantDenyDoesNotDemoteOperators(t *testing.T) {
 	if auth.Authorize(s, auth.Caller{Principal: "op"}, "admin", "w/a", nil) {
 		t.Error("the deny must still narrow the folder it names")
 	}
-	if auth.Authorize(s, auth.Caller{Principal: "op"}, "admin", "w/b", nil) == false {
+	if !auth.Authorize(s, auth.Caller{Principal: "op"}, "admin", "w/b", nil) {
 		t.Error("the deny must not reach a sibling folder")
 	}
-	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "op"}, auth.Ask{}, auth.Mutation{Remove: true, Row: deny}); err != nil {
-		t.Errorf("the operator cannot remove the tenant's deny: %v", err)
+}
+
+// A door or a grant on the instance scope `**` takes the operator test: an
+// admin row scoped `*` or `*/**` matches the string `**` and opens neither.
+func TestInstanceScopeGrantNeedsOperator(t *testing.T) {
+	s := openMem(t)
+	if err := acl.PutMembership(s, "op", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
+	for _, scope := range []string{"*", "*/**"} {
+		who := "holder" + scope
+		addRowFull(t, s, core.ACLRow{Principal: who, Action: "admin", Scope: scope, Effect: "allow", GrantOption: true})
+	}
+	deny := core.ACLRow{Principal: "role:operator", Action: "admin", Scope: "**", Effect: "deny"}
+	allow := core.ACLRow{Principal: "bob", Action: "admin", Scope: "**", Effect: "allow"}
+	for _, who := range []string{"holder*", "holder*/**"} {
+		caller := auth.Caller{Principal: who}
+		if _, err := auth.CheckGrant(s, caller, auth.Ask{Action: "admin", Scope: "**"}, auth.Mutation{Row: deny}); err == nil {
+			t.Errorf("%s wrote a deny at ** through the door", who)
+		}
+		if _, err := auth.CheckGrant(s, caller, auth.Ask{}, auth.Mutation{Row: allow}); err == nil {
+			t.Errorf("%s granted admin at ** without a door", who)
+		}
+	}
+	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "op"}, auth.Ask{Action: "admin", Scope: "**"}, auth.Mutation{Row: allow}); err != nil {
+		t.Errorf("the operator must still grant at **: %v", err)
 	}
 }
