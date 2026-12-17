@@ -13,6 +13,74 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1072 — two authenticated requests from one browser can redeem the same refresh cookie and sign the person out (2026-12-17, open — needs sign-off)
+
+When the access cookie has expired, proxyd redeems the refresh cookie through
+authd per request (`proxyd/main.go:939` `tryRefreshViaAuthd`). authd's
+`ClaimAndRotateRefresh` lets one caller win and treats the loser as reuse,
+revoking the whole family, including the winner's new token (`authd/server.go:296`;
+`authd/f36_test.go:148` asserts zero live tokens after a concurrent rotation).
+Any page that fires two authenticated requests at once on first entry can lose
+its login. The chat page now sends its stream request only after the first
+history read has answered, so it no longer starts that pair; other pages and
+clients still can.
+
+- **Severity:** high, correctness.
+- **Fix:** let authd accept the token it just rotated for a short grace window
+  and answer the loser with the winner's successor, or have proxyd serialize
+  refreshes per cookie. An auth-model change.
+- **Status:** open (needs sign-off)
+
+## L1073 — an open chat stream outlives the revocation of the access that opened it (2026-12-17, open)
+
+`handleMeSSE` checks `mayFolder` once, the guest stream resolves its token once
+(`handleRouteTokenStream`), and the hub loop (`webd/hub.go`) only forwards frames
+until the connection closes. A person whose grant is deleted, or a guest whose
+link is switched off, keeps receiving that conversation's frames.
+
+- **Severity:** medium, security.
+- **Fix:** recheck the grant or the token on the keepalive tick and close the
+  stream when it no longer holds.
+- **Status:** open
+
+## L1074 — the request logger writes a guest link's credential into the log (2026-12-17, open)
+
+`chanlib.LogMiddleware` logs `r.URL.Path` (`chanlib/httplog.go`), and webd wraps
+its whole mux in it (`webd/server.go` `handler`), so
+`GET /chat/<token>/` and `POST /chat/<token>` appear with the live token. The
+token-specific log sites already log `chanlib.ShortHash(token)`. A reader of the
+log can use a still-valid link. The chat page now keys its browser storage by that
+hash, not by the token.
+
+- **Severity:** medium, security.
+- **Fix:** log the matched route pattern (`r.Pattern`), or the path with the token
+  segment replaced by its hash, in `LogMiddleware`.
+- **Status:** open
+
+## L1075 — the topic list and the progress read scan a chat's whole partition (2026-12-17, open)
+
+`messages.Topics` reads every message row of `web:<folder>` and groups them in
+memory, then filters by sender and caps at 100 topics. `ActiveProgress` filters a
+topic's status rows after reading the partition (now capped at the newest 200
+status rows). The chat page calls the first once per open and once per finished
+turn.
+
+- **Severity:** medium, performance. Read, not measured.
+- **Fix:** index messages by topic so a topic's rows and a person's topics are
+  index reads.
+- **Status:** open
+
+## L1076 — the guest door forwards a signed-in person's stamped sub with its `user:` prefix (2026-12-17, open)
+
+`handleChatTokenPost` sends `userSub(r)` as the sender when the visitor is
+signed in, so routd matches sender-specific grants and denies against
+`user:google:alice`, not `google:alice` (the signed-in page now sends
+`auth.BareSub`). Only a signed-in person who opens a guest link reaches it.
+
+- **Severity:** low, correctness.
+- **Fix:** forward `auth.BareSub(userSub(r))` there too.
+- **Status:** open
+
 ## L1053 — routd refuses an OAuth-signed-in person's web chat and `arizuko talk` (2026-12-17, open)
 
 The ingress guard (`routd/server.go:431-442`) refuses a qualified sender whose
