@@ -13,6 +13,120 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1053 — routd refuses an OAuth-signed-in person's web chat and `arizuko talk` (2026-12-17, open)
+
+The ingress guard (`routd/server.go:431-442`) refuses a qualified sender whose
+scheme the posting adapter did not register. webd registers only `web:`, so
+sender `google:op` from `service:webd` gets `400 sender_scheme_mismatch`; bare
+and `anon:` senders pass, which is why `op` and guests work. `/mcp` `send` uses
+the same injector (`webd/mcp.go`), so `arizuko talk` fails the same way. The
+test `routd/sender_scheme_test.go` has no webd case. CONFIRMED on a play
+instance 2026-12-17 (`me-thread-1440-oauthsub-sendfail`: POST answers 500
+"send failed"; routd logs the 400).
+
+- **Severity:** high, correctness.
+- **Fix:** `identityForwarders = []string{"service:webd"}` in `routd/server.go`
+  skips the scheme check for that principal (plan-04 step 1).
+- **Status:** open (fix in plan-04 step 1)
+
+## L1054 — signed-in web chat pages show raw JSON, no live reply, and lose text on a failed send (2026-12-17, open)
+
+`/me` swaps the hub's JSON frames into the page as text and shows the user's
+message twice (`webd/me.go:260`); `/panel/<folder>` uses `sse-swap:message`,
+which is not htmx syntax, so no reply appears until the topic is re-chosen
+(`webd/pages.go:81`); `hx-on::after-request="this.reset()"` clears the composer
+on a failed send (`webd/me.go:269`); a new topic shows the newest old topic
+selected; a phone cannot reach the folder tree; the composer fields have no
+label; muted text is 2.1:1 to 2.85:1; htmx loads from unpkg.com at run time
+(`webd/pages.go:18-19`); `/me/chats` has no link back to the dash. Findings
+C2, C3, C4, C9, C10, C11, C12, M1, M2, M3 of `webui-baseline.md`.
+
+- **Severity:** high, correctness.
+- **Fix:** one chat page in the dash shell (plan-04 step 5), the dash shell in
+  `theme` (step 4).
+- **Status:** open (fix in plan-04 steps 3 to 5)
+
+## L1055 — every web chat surface shows agent markdown as literal text (2026-12-17, open)
+
+The guest widget escapes the content and turns newlines into `<br>`
+(`webd/route_token.go:667`), `/me` does the same (`webd/me.go:228`), so `##`,
+tables, fences and backticks reach the person verbatim. Agents write markdown
+(`ant/CLAUDE.md`). Finding C5.
+
+- **Severity:** medium, correctness.
+- **Fix:** one server-side `renderMarkdown` (goldmark, safe mode) feeding every
+  frame (plan-04 step 3).
+- **Status:** open (fix in plan-04 step 3)
+
+## L1056 — two conversations of one folder serialize behind one chat JID (2026-12-17, open)
+
+Every web conversation of a folder shares the chat JID `web:<folder>`.
+`Engine.EnqueueMessageCheck` (`routd/turn/control.go:707-728`) sets `again` and
+returns while the chat's work runs, and `processChat` (`routd/dispatch.go:241-290`)
+runs the chat's topic batches one `runBoundTurn` after the other. Nothing below
+the loop needs the wait: the reservation is per `(folder, topic)`
+(`control.go:603-660`) and runed admits two topics of one folder at once.
+Measured 2026-12-17: topic A dispatched 23:37:47 UTC, B sent about 3 s later,
+dispatched 23:38:07, one second after A ended (finding C8).
+
+- **Severity:** medium, correctness.
+- **Fix:** each web topic batch runs as its own saved turn under
+  `DeferredWorkPrefix+turnID` (plan-04 step 2). Changes cross-daemon control
+  flow: decision 3 of plan-04.
+- **Status:** open (needs sign-off, decision 3 of plan-04)
+
+## L1057 — no web chat shows a turn's end, a stop control or a retry, and `arizuko talk` waits forever on a failed turn (2026-12-17, open)
+
+A turn that fails, times out or is stopped ends with a status row whose stored
+phase is `final` (`routd/turn/status.go:454-457`); `round_done` is posted only
+from the `submit_turn` path (`routd/turns.go:187`). Chat clients end a turn on
+`round_done` alone, so the failure reads as an ordinary assistant bubble
+("Agent could not complete the request. Automatic retries stopped.") with no
+next action, and `handleSSEFrame` in `cmd/arizuko/send.go` never returns.
+Findings C7 and `guest-chat-1440-fail`.
+
+- **Severity:** medium, correctness.
+- **Fix:** webd puts the phase on the frame; chat.js ends the turn on `final`
+  with a notice and Retry; `handleSSEFrame` exits 1 on `final` (plan-04 steps
+  3 and 5).
+- **Status:** open (fix in plan-04 steps 3 and 5)
+
+## L1058 — `/stop` cancels every turn of the folder, and an anonymous guest can send it (2026-12-17, open)
+
+`cmdStop(chatJID, folder)` (`routd/steer.go:267-293`) calls `Cancel(folder)` and
+`StopFolder(ctx, folder, "")`, so it stops the turns of every topic in the
+folder, not the conversation it was sent in. The `/stop` handler discards the sender
+(`routd/steer.go:181`), so an `anon:` guest who reaches the chat can send it.
+
+- **Severity:** medium, correctness.
+- **Fix:** `/stop` stops only the topic it is sent in (plan-04 step 2;
+  decision 4 of plan-04).
+- **Status:** open (needs sign-off, decision 4 of plan-04)
+
+## L1059 — the guest chat page opens blank and its widget controls are not accessible (2026-12-17, open)
+
+`/chat/<token>/` opens a blank page with a 290 px bar in the bottom-right
+corner (G1); session rows and "+ new chat" are `div`s with `onclick`, and the
+header controls are 21 × 20 and 25 × 20 px (G2); send clears the input before
+the POST, so a failed send loses the text and shows "Error: <statusText>" as an
+assistant bubble (`webd/route_token.go:703,707`, G3); the widget accent is a
+green unrelated to the dash (G4); the thread has no `role="log"` and scrolls to
+the bottom on every frame (`webd/route_token.go:674,680`, C13).
+
+- **Severity:** medium, correctness.
+- **Fix:** the guest page is the same chat in full-page mode (plan-04 step 5).
+- **Status:** open (fix in plan-04 step 5)
+
+## L1060 — `arizuko talk` puts every person who runs it without `--thread` into one conversation (2026-12-17, open)
+
+The default thread is the fixed `talk` (`cmd/arizuko/talk.go:27`), so every
+person talking to a folder shares one topic and sees one another's replies.
+Plan-04 does not fix it.
+
+- **Severity:** low, design.
+- **Fix:** derive the default thread per person, or require `--thread`.
+- **Status:** open (record only)
+
 ## L1052 — three draft specs rest on deleted QEMU code (2026-12-16, open — needs sign-off)
 
 The removal of the QEMU substrate (`runed/substrate.go` `NewRuntime`) left
@@ -1230,6 +1344,9 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
+- `L1053`, `L1054`, `L1055`, `L1057`, `L1059` — web chat findings fixed by plan-04; record only until each step lands.
+- `L1056`, `L1058` — web topics run at once, and `/stop` stops one conversation; sign-off on decisions 3 and 4 of plan-04.
+- `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.
 - `L1038` — a wedged gVisor start is only cleared by a host-side kill; sign-off on the host timer.
 - `L1039` — an invite redemption is spent before its world exists; record only.
 - `L1040` — `arizuko dump` writes no invite redemptions and no onboarding work; record only.
