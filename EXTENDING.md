@@ -134,7 +134,6 @@ the table from the `caps` of each adapter in `<adapter>/main.go`, or from the
 | `edit`       | ✓     | ✓     | ✓     |       | ✓     |      |       |
 | `forward`    |       |       | ✓     |       | ✓     |      |       |
 | `quote`      | ✓     |       |       |       |       |      |       |
-| `repost`     |       |       |       |       |       |      |       |
 | `pin`        | ✓     | ✓     | ✓     |       |       |      |       |
 | `unpin`      | ✓     | ✓     | ✓     |       |       |      |       |
 | `unpin_all`  | ³     | ✓     | ✓     |       |       |      |       |

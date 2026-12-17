@@ -13,7 +13,7 @@ import (
 )
 
 // caps advertises the gated verbs emaid implements. Email is immutable and
-// not a feed, so delete/edit/forward/quote/repost/dislike and file/voice
+// not a feed, so delete/edit/forward/quote/dislike and file/voice
 // uploads return honest Unsupported hints. The cap↔impl consistency test
 // guards this.
 var caps = map[string]bool{"send_text": true, "fetch_history": true}

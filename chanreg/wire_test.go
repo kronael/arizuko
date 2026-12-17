@@ -162,11 +162,6 @@ func TestEveryVerbPostsItsDocumentedPathAndBody(t *testing.T) {
 			call:     func(h *HTTPChannel) error { _, err := h.Quote(ctx, "x:1", "m1", "this"); return err },
 			wantBody: map[string]any{"chat_jid": "x:1", "source_msg_id": "m1", "comment": "this"},
 		},
-		{
-			verb: "repost", cap: "repost", wantPath: "/repost",
-			call:     func(h *HTTPChannel) error { _, err := h.Repost(ctx, "x:1", "m1"); return err },
-			wantBody: map[string]any{"chat_jid": "x:1", "source_msg_id": "m1"},
-		},
 	}
 
 	for _, c := range cases {
@@ -201,13 +196,12 @@ func TestVerbsReturnTheAdapterID(t *testing.T) {
 	ctx := context.Background()
 	var got recorded
 	srv := stubAdapter(t, &got)
-	h := chanWithCaps(t, srv.URL, "post", "fwd", "quote", "repost")
+	h := chanWithCaps(t, srv.URL, "post", "fwd", "quote")
 
 	for name, call := range map[string]func() (string, error){
 		"post":    func() (string, error) { return h.Post(ctx, "x:1", "hi", nil) },
 		"forward": func() (string, error) { return h.Forward(ctx, "m1", "x:2", "") },
 		"quote":   func() (string, error) { return h.Quote(ctx, "x:1", "m1", "") },
-		"repost":  func() (string, error) { return h.Repost(ctx, "x:1", "m1") },
 	} {
 		id, err := call()
 		if err != nil {

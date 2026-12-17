@@ -168,15 +168,6 @@ func (s *Server) buildRoutdFns(t turnMCP) ipc.RoutdFns {
 				return ch.Quote(context.Background(), jid, src, comment)
 			})
 		},
-		Repost: func(jid, src string) (string, error) {
-			return s.turnEngine().SendOutbound(t.folder, func() (string, error) {
-				ch, err := turn.ChannelOf(s.channels, jid)
-				if err != nil {
-					return "", err
-				}
-				return ch.Repost(context.Background(), jid, src)
-			})
-		},
 		PaneSetPrompts: func(jid string, p []core.PanePrompt) error {
 			ch, err := turn.ChannelOf(s.channels, jid)
 			if err != nil {

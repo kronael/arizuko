@@ -44,9 +44,6 @@ func TestHTTPChannelVerbNoCapUnsupported(t *testing.T) {
 	if _, err := ch.Quote(ctx, "x:1", "s1", ""); !errors.Is(err, chanlib.ErrUnsupported) {
 		t.Errorf("quote without cap = %v, want Unsupported", err)
 	}
-	if _, err := ch.Repost(ctx, "x:1", "s1"); !errors.Is(err, chanlib.ErrUnsupported) {
-		t.Errorf("repost without cap = %v, want Unsupported", err)
-	}
 }
 
 // A social verb whose target is gone (e.g. like/delete on a deleted message)

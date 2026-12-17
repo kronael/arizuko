@@ -1669,11 +1669,6 @@ func (b *bot) Quote(chanlib.QuoteRequest) (string, error) {
 		"Slack has no quote primitive. Use `send(jid=<chat>, content=\"> <quoted text>\\n<your take>\")` to quote manually.")
 }
 
-func (b *bot) Repost(chanlib.RepostRequest) (string, error) {
-	return "", chanlib.Unsupported("repost", "slack",
-		"Slack has no repost. Use `send` to manually re-share content with attribution.")
-}
-
 // ===== Slack Web API helpers =====
 
 func (b *bot) authTest(ctx context.Context) (userID, teamID string, err error) {

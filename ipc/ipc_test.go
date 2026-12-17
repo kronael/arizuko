@@ -999,7 +999,7 @@ func callRaw(t *testing.T, sock, name string, args map[string]any) string {
 // routd/route_tokens_resource_test.go, which drives the real socket through the
 // ServeMCP postBuild seam.
 
-// quote/repost author new content on the agent's own feed, so they must
+// quote authors new content on the agent's own feed, so they must
 // record via recordOutbound (SetLastReply + PutMessage) like post —
 // otherwise the agent never sees its own feed-post IDs in context.
 // forward relays to a DIFFERENT chat and must NOT record under the active
@@ -1023,7 +1023,6 @@ func TestServeMCP_FeedVerbs_RecordOutbound(t *testing.T) {
 	}
 	routd := RoutdFns{
 		Quote:   func(jid, src, comment string) (string, error) { return "quote-id", nil },
-		Repost:  func(jid, src string) (string, error) { return "repost-id", nil },
 		Forward: func(src, target, comment string) (string, error) { return "forward-id", nil },
 	}
 	stop, err := ServeMCP(sock, routd, db, "world", true, 0, "")
@@ -1039,12 +1038,9 @@ func TestServeMCP_FeedVerbs_RecordOutbound(t *testing.T) {
 	} else if p["id"] != "quote-id" {
 		t.Fatalf("quote id = %v, want quote-id", p["id"])
 	}
-	if p, e := callTool(t, sock, "repost", map[string]any{
-		"chatJid": "bluesky:home", "sourceMsgId": "src-2",
-	}); e != "" {
-		t.Fatalf("repost: %s", e)
-	} else if p["id"] != "repost-id" {
-		t.Fatalf("repost id = %v, want repost-id", p["id"])
+	// repost is not a tool: no bundled adapter implements it.
+	if list := rpc(t, sock, "tools/list", map[string]any{}); strings.Contains(list, `"repost"`) {
+		t.Fatalf("tools/list advertises repost:\n%s", list)
 	}
 	if p, e := callTool(t, sock, "forward", map[string]any{
 		"sourceMsgId": "src-3", "targetJid": "telegram:other",
@@ -1054,8 +1050,8 @@ func TestServeMCP_FeedVerbs_RecordOutbound(t *testing.T) {
 		t.Fatalf("forward id = %v, want forward-id", p["id"])
 	}
 
-	// quote + repost recorded their platform IDs; forward did not.
-	wantRecorded := []string{"quote-id", "repost-id"}
+	// quote recorded its platform ID; forward did not.
+	wantRecorded := []string{"quote-id"}
 	if !reflect.DeepEqual(lastReplyIDs, wantRecorded) {
 		t.Fatalf("SetLastReply ids = %v, want %v (forward must not record)", lastReplyIDs, wantRecorded)
 	}

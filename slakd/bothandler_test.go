@@ -7,7 +7,7 @@ import (
 	"github.com/kronael/arizuko/chanlib"
 )
 
-// Slack has no native forward/quote/repost primitives. Each must surface
+// Slack has no native forward/quote primitives. Each must surface
 // a *chanlib.UnsupportedError with a concrete hint pointing at the
 // real-world workaround (send/reply_to with quoted text). Without these
 // hints the agent retries blindly on every refusal.
@@ -19,7 +19,6 @@ func TestBotHandler_UnsupportedHints_Slakd(t *testing.T) {
 	}{
 		{"forward", mustErrSlakd(b.Forward(chanlib.ForwardRequest{}))},
 		{"quote", mustErrSlakd(b.Quote(chanlib.QuoteRequest{}))},
-		{"repost", mustErrSlakd(b.Repost(chanlib.RepostRequest{}))},
 	}
 	for _, c := range cases {
 		var ue *chanlib.UnsupportedError

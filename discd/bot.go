@@ -753,11 +753,6 @@ func (b *bot) Quote(req chanlib.QuoteRequest) (string, error) {
 	return msg.ID, nil
 }
 
-func (b *bot) Repost(chanlib.RepostRequest) (string, error) {
-	return "", chanlib.Unsupported("repost", "discord",
-		"Discord has no repost. Use `send` to manually re-share content with attribution.")
-}
-
 func (b *bot) Dislike(chanlib.DislikeRequest) error {
 	return chanlib.Unsupported("dislike", "discord",
 		"Discord uses emoji reactions, not a downvote primitive. Use `like(target_id=..., emoji=\"👎\")` (or any negative emoji like 💩, 😡) to express disagreement.")

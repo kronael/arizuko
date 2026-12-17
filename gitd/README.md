@@ -315,7 +315,7 @@ routd ──► gitd:8080 ──► GitHub API
 | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `POST /github/<kind>/<name>`                                                                                                       | Public webhook; source-specific HMAC and payload containment checks.        |
 | `POST /send`, `/send-file`                                                                                                         | `service:routd`; keyed comment delivery and text-file rendering.            |
-| `POST /send-voice`, `/typing`, `/post`, `/like`, `/delete`, `/forward`, `/quote`, `/repost`, `/dislike`, `/edit`, `/pin`, `/unpin` | `service:routd`; supported actions or 501 hints.                            |
+| `POST /send-voice`, `/typing`, `/post`, `/like`, `/delete`, `/forward`, `/quote`, `/dislike`, `/edit`, `/pin`, `/unpin` | `service:routd`; supported actions or 501 hints.                            |
 | `GET /health`                                                                                                                      | Public; receiver liveness, last inbound time, and pending inbound count.    |
 | `GET /dash/gitd/`                                                                                                                  | Proxyd-attested operator; shared adapter page and source delivery evidence. |
 

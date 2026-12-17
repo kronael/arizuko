@@ -260,7 +260,6 @@ func TestBotHandler_UnsupportedHints(t *testing.T) {
 	}{
 		{"forward", mustErr(b.Forward(chanlib.ForwardRequest{}))},
 		{"post", mustErr(b.Post(chanlib.PostRequest{}))},
-		{"repost", mustErr(b.Repost(chanlib.RepostRequest{}))},
 		{"dislike", b.Dislike(chanlib.DislikeRequest{})},
 	}
 	for _, c := range cases {

@@ -12,7 +12,7 @@ import (
 	"github.com/kronael/arizuko/store/schema"
 )
 
-// caps advertises the gated verbs slakd implements. Forward/Quote/Repost
+// caps advertises the gated verbs slakd implements. Forward/Quote
 // return honest Unsupported hints (Slack has no such primitive). pin covers
 // Pin AND Unpin. dislike is a thin like(👎) delegation (true downvote absent,
 // but the verb works). fetch_history is explicitly false — no history API

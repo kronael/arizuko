@@ -94,9 +94,6 @@ func TestBotHandler_UnsupportedHints_Teled(t *testing.T) {
 	if _, err := b.Quote(chanlib.QuoteRequest{}); !teledHasHint(err) {
 		t.Errorf("quote: missing hint err=%v", err)
 	}
-	if _, err := b.Repost(chanlib.RepostRequest{}); !teledHasHint(err) {
-		t.Errorf("repost: missing hint err=%v", err)
-	}
 }
 
 func TestBotHandler_Like_Teled(t *testing.T) {

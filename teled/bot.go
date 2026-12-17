@@ -638,11 +638,6 @@ func (b *bot) Quote(chanlib.QuoteRequest) (string, error) {
 		"Telegram has no quote primitive. Use `reply(replyToId=...)` to thread, or `send` referencing the source.")
 }
 
-func (b *bot) Repost(chanlib.RepostRequest) (string, error) {
-	return "", chanlib.Unsupported("repost", "telegram",
-		"Telegram has no repost primitive. Use `forward(target_jid=..., source_msg_id=\"<sourceChatJid>|<id>\")` to relay.")
-}
-
 func (b *bot) Dislike(chanlib.DislikeRequest) error {
 	return chanlib.Unsupported("dislike", "telegram",
 		"Telegram uses emoji reactions, not a downvote primitive. Use `like(target_id=..., emoji=\"👎\")` to express disagreement.")

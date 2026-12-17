@@ -167,8 +167,7 @@ func (d *recChannel) Forward(context.Context, string, string, string) (string, e
 func (d *recChannel) Quote(context.Context, string, string, string) (string, error) {
 	return "", nil
 }
-func (d *recChannel) Repost(context.Context, string, string) (string, error) { return "", nil }
-func (d *recChannel) Dislike(context.Context, string, string) error          { return nil }
+func (d *recChannel) Dislike(context.Context, string, string) error { return nil }
 func (d *recChannel) SetSuggestions(context.Context, string, []core.PanePrompt) error {
 	return nil
 }

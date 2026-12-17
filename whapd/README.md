@@ -30,7 +30,6 @@ until scanned.
 | `delete`    | native      | own-message redaction via `{delete: <key>}`                           |
 | `forward`   | best-effort | synthesizes a forwarded text (no source jid available to relay)       |
 | `quote`     | 501 hint    | use `send` with `reply_to` (Baileys `quoted`)                         |
-| `repost`    | 501 hint    | not a feed; suggest `forward`                                         |
 | `dislike`   | 501 hint    | use `like(reaction='👎')`                                             |
 | `post`      | 501 hint    | no public-feed primitive; use `send`                                  |
 
@@ -161,7 +160,7 @@ whapd ──► authd:8080; credentials and ledgers on disk
 | ------------------------------------------------------- | ------------------------------------------------------- |
 | `POST /send`, `/send-file`, `/send-voice`               | `service:routd`; text, multipart attachments, or audio. |
 | `POST /typing`, `/like`, `/delete`, `/edit`, `/forward` | `service:routd`; socket actions.                        |
-| `POST /quote`, `/repost`, `/dislike`, `/post`           | `service:routd`; 501 hints.                             |
+| `POST /quote`, `/dislike`, `/post`                      | `service:routd`; 501 hints.                             |
 | `POST /v1/pair/start`, `GET /v1/pair/status`            | `service:routd`; pairing flow.                          |
 | `GET /health`                                           | Public; socket liveness and inbound age.                |
 | `GET /dash/whapd/`                                      | Proxyd-attested operator.                               |

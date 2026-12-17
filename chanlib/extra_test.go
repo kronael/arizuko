@@ -87,8 +87,6 @@ func TestNoSocialAllVerbs(t *testing.T) {
 	errs = append(errs, e)
 	_, e = ns.Quote(QuoteRequest{})
 	errs = append(errs, e)
-	_, e = ns.Repost(RepostRequest{})
-	errs = append(errs, e)
 	errs = append(errs, ns.Dislike(DislikeRequest{}))
 	errs = append(errs, ns.Edit(EditRequest{}))
 	errs = append(errs, ns.Pin(PinRequest{}))
@@ -167,7 +165,6 @@ type fullBot struct {
 	deleteErr  error
 	forwardErr error
 	quoteErr   error
-	repostErr  error
 	dislikeErr error
 	editErr    error
 	pinErr     error
@@ -182,12 +179,11 @@ func (b *fullBot) Delete(DeleteRequest) error       { return b.deleteErr }
 func (b *fullBot) Forward(ForwardRequest) (string, error) {
 	return "", b.forwardErr
 }
-func (b *fullBot) Quote(QuoteRequest) (string, error)   { return "", b.quoteErr }
-func (b *fullBot) Repost(RepostRequest) (string, error) { return "", b.repostErr }
-func (b *fullBot) Dislike(DislikeRequest) error         { return b.dislikeErr }
-func (b *fullBot) Edit(EditRequest) error               { return b.editErr }
-func (b *fullBot) Pin(PinRequest) error                 { return b.pinErr }
-func (b *fullBot) Unpin(UnpinRequest) error             { return b.unpinErr }
+func (b *fullBot) Quote(QuoteRequest) (string, error) { return "", b.quoteErr }
+func (b *fullBot) Dislike(DislikeRequest) error       { return b.dislikeErr }
+func (b *fullBot) Edit(EditRequest) error             { return b.editErr }
+func (b *fullBot) Pin(PinRequest) error               { return b.pinErr }
+func (b *fullBot) Unpin(UnpinRequest) error           { return b.unpinErr }
 
 func postJSON(h http.Handler, path string, body any) *httptest.ResponseRecorder {
 	b, _ := json.Marshal(body)
@@ -245,15 +241,6 @@ func TestHandlerQuote_Unsupported(t *testing.T) {
 	w := postJSON(h, "/quote", map[string]string{"chat_jid": "t:1", "source_msg_id": "m1", "comment": "hi"})
 	if w.Code != 501 {
 		t.Fatalf("status = %d, want 501", w.Code)
-	}
-}
-
-func TestHandlerRepost_Success(t *testing.T) {
-	bot := &fullBot{}
-	h := newMuxWith(bot)
-	w := postJSON(h, "/repost", map[string]string{"chat_jid": "t:1", "source_msg_id": "m1"})
-	if w.Code != 200 {
-		t.Fatalf("status = %d", w.Code)
 	}
 }
 

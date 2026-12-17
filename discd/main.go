@@ -14,7 +14,7 @@ import (
 )
 
 // caps advertises the gated verbs discd actually implements. Forward/Quote*/
-// Repost/Dislike/Post return honest Unsupported hints (see bot.go) and are
+// Dislike/Post return honest Unsupported hints (see bot.go) and are
 // intentionally absent. (*Quote IS implemented via reply, so it stays.)
 // The cap↔impl consistency test in main_test.go guards this from drifting.
 var caps = map[string]bool{

@@ -88,7 +88,7 @@
       <dt><code>delete</code></dt><dd>Removal of an own message.</dd>
       <dt><code>forward</code></dt><dd>Best effort: whapd builds the forwarded text itself, because Baileys gives only <code>source_msg_id</code>.</dd>
     </dl>
-    <p><code>quote</code>, <code>repost</code>, <code>dislike</code> and <code>post</code> return 501 with a hint. The hint for <code>dislike</code> points to <code>like(reaction='&#128078;')</code>.</p>
+    <p><code>quote</code>, <code>dislike</code> and <code>post</code> return 501 with a hint. The hint for <code>dislike</code> points to <code>like(reaction='&#128078;')</code>.</p>
 
     <p>whapd has no <code>fetch_history</code>. The history sync of Baileys is not reliable across the LID and JID translation of Meta, so routd uses its local cache.</p>
 

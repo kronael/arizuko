@@ -18,12 +18,12 @@ import (
 // Scope ** because the route, not the scope, bounds where a message goes.
 var memberVerbs = []string{
 	"reply", "send", "send_file", "send_voice", "post", "forward", "quote",
-	"repost", "like", "dislike", "edit", "delete", "disengage",
+	"like", "dislike", "edit", "delete", "disengage",
 }
 
 var skipApproval = []string{
 	"reply", "send", "send_file", "send_voice", "post", "forward", "quote",
-	"repost", "like", "dislike", "edit", "delete", "disengage",
+	"like", "dislike", "edit", "delete", "disengage",
 	"inspect_routing", "inspect_tasks", "inspect_session", "inspect_identity",
 	"inspect_messages", "find_messages", "get_thread", "fetch_history",
 	"get_work", "set_work",

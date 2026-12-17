@@ -69,7 +69,6 @@ type BotHandler interface {
 	Delete(req DeleteRequest) error
 	Forward(req ForwardRequest) (string, error)
 	Quote(req QuoteRequest) (string, error)
-	Repost(req RepostRequest) (string, error)
 	Dislike(req DislikeRequest) error
 	Edit(req EditRequest) error
 	Pin(req PinRequest) error
@@ -104,11 +103,6 @@ type QuoteRequest struct {
 	ChatJID     string `json:"chat_jid"`
 	SourceMsgID string `json:"source_msg_id"`
 	Comment     string `json:"comment"`
-}
-
-type RepostRequest struct {
-	ChatJID     string `json:"chat_jid"`
-	SourceMsgID string `json:"source_msg_id"`
 }
 
 type DislikeRequest struct {
@@ -182,7 +176,6 @@ func (NoSocial) Like(LikeRequest) error                 { return ErrUnsupported 
 func (NoSocial) Delete(DeleteRequest) error             { return ErrUnsupported }
 func (NoSocial) Forward(ForwardRequest) (string, error) { return "", ErrUnsupported }
 func (NoSocial) Quote(QuoteRequest) (string, error)     { return "", ErrUnsupported }
-func (NoSocial) Repost(RepostRequest) (string, error)   { return "", ErrUnsupported }
 func (NoSocial) Dislike(DislikeRequest) error           { return ErrUnsupported }
 func (NoSocial) Edit(EditRequest) error                 { return ErrUnsupported }
 func (NoSocial) Pin(PinRequest) error                   { return ErrUnsupported }
@@ -206,7 +199,6 @@ var gatedVerbProbes = map[string]func(BotHandler) error{
 		return e
 	},
 	"quote":         func(b BotHandler) error { _, e := b.Quote(QuoteRequest{}); return e },
-	"repost":        func(b BotHandler) error { _, e := b.Repost(RepostRequest{}); return e },
 	"dislike":       func(b BotHandler) error { return b.Dislike(DislikeRequest{}) },
 	"fetch_history": func(b BotHandler) error { return probeHistory(b) },
 }
@@ -308,7 +300,6 @@ func NewAdapterMux(name string, prefixes []string, bot BotHandler, isConnected f
 	mux.HandleFunc("POST /delete", Auth(handleDelete(bot)))
 	mux.HandleFunc("POST /forward", Auth(handleForward(bot)))
 	mux.HandleFunc("POST /quote", Auth(handleQuote(bot)))
-	mux.HandleFunc("POST /repost", Auth(handleRepost(bot)))
 	mux.HandleFunc("POST /dislike", Auth(handleDislike(bot)))
 	mux.HandleFunc("POST /edit", Auth(handleEdit(bot)))
 	mux.HandleFunc("POST /pin", Auth(handlePin(bot)))
@@ -561,12 +552,6 @@ func handleQuote(bot BotHandler) http.HandlerFunc {
 	return jsonVerb("chat_jid and source_msg_id required",
 		func(req QuoteRequest) bool { return req.ChatJID != "" && req.SourceMsgID != "" },
 		bot.Quote)
-}
-
-func handleRepost(bot BotHandler) http.HandlerFunc {
-	return jsonVerb("chat_jid and source_msg_id required",
-		func(req RepostRequest) bool { return req.ChatJID != "" && req.SourceMsgID != "" },
-		bot.Repost)
 }
 
 func handleDislike(bot BotHandler) http.HandlerFunc {

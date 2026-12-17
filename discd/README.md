@@ -17,7 +17,7 @@ discd ──► authd:8080 and the store
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `POST /send`, `/send-file`                                                                               | routd; text or multipart file delivery with an optional `idempotency_key`.    |
 | `POST /send-voice`, `/typing`                                                                            | routd; audio upload or activity indicator.                                    |
-| `POST /post`, `/like`, `/delete`, `/forward`, `/quote`, `/repost`, `/dislike`, `/edit`, `/pin`, `/unpin` | routd; platform actions. Unsupported actions return 501.                      |
+| `POST /post`, `/like`, `/delete`, `/forward`, `/quote`, `/dislike`, `/edit`, `/pin`, `/unpin` | routd; platform actions. Unsupported actions return 501.                      |
 | `GET /health`                                                                                            | Public platform status and pending inbound count.                             |
 | `GET /dash/<daemon>/`                                                                                    | Operator page; compose supplies the daemon name through `AUTHD_SERVICE_NAME`. |
 | `GET /files/<id>`                                                                                        | routd bearer; resolves `file_urls` and proxies the Discord attachment.        |
@@ -112,7 +112,7 @@ Text sends split at 2000 characters. A thread send can create a thread from `thr
 ## Limits and verification
 
 Advertised verbs: text, file, voice, typing, history, edit, quote, delete, pin, reaction, buttons, thread root, thread ID, and thread title (a new thread needs a title).
-Forward, post, repost, and dislike return 501 hints. Bulk unpin returns a hint.
+Forward, post, and dislike return 501 hints. Bulk unpin returns a hint.
 User mode omits gateway intents. Platform permissions and live reconnection behavior need a real Discord account.
 Per-chat session partitioning remains a design question ([BUGS L86](../BUGS.md)).
 

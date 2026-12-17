@@ -449,13 +449,6 @@ func (h *HTTPChannel) Quote(ctx context.Context, jid, sourceMsgID, comment strin
 	return h.postVerb(ctx, "quote", "/quote", makeBody(map[string]string{"chat_jid": jid, "source_msg_id": sourceMsgID, "comment": comment}))
 }
 
-func (h *HTTPChannel) Repost(ctx context.Context, jid, sourceMsgID string) (string, error) {
-	if !h.entry.HasCap("repost") {
-		return "", chanlib.Unsupported("repost", h.entry.Name, "adapter does not advertise capability")
-	}
-	return h.postVerb(ctx, "repost", "/repost", makeBody(map[string]string{"chat_jid": jid, "source_msg_id": sourceMsgID}))
-}
-
 func (h *HTTPChannel) Dislike(ctx context.Context, jid, targetID string) error {
 	if !h.entry.HasCap("dislike") {
 		return chanlib.Unsupported("dislike", h.entry.Name, "adapter does not advertise capability")

@@ -190,7 +190,6 @@ func (fedChannel) Post(_ context.Context, _, _ string, _ []string) (string, erro
 }
 func (fedChannel) Forward(_ context.Context, _, _, _ string) (string, error) { return "", nil }
 func (fedChannel) Quote(_ context.Context, _, _, _ string) (string, error)   { return "", nil }
-func (fedChannel) Repost(_ context.Context, _, _ string) (string, error)     { return "", nil }
 func (fedChannel) Dislike(_ context.Context, _, _ string) error              { return nil }
 func (fedChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePrompt) error {
 	return nil

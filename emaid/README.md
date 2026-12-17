@@ -17,7 +17,7 @@ emaid ──► authd:8080 and the store
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `POST /send`, `/send-file`                                                                               | routd; text or multipart file delivery with an optional `idempotency_key`.    |
 | `POST /send-voice`, `/typing`                                                                            | routd; audio upload or activity indicator.                                    |
-| `POST /post`, `/like`, `/delete`, `/forward`, `/quote`, `/repost`, `/dislike`, `/edit`, `/pin`, `/unpin` | routd; platform actions. Unsupported actions return 501.                      |
+| `POST /post`, `/like`, `/delete`, `/forward`, `/quote`, `/dislike`, `/edit`, `/pin`, `/unpin` | routd; platform actions. Unsupported actions return 501.                      |
 | `GET /health`                                                                                            | Public platform status and pending inbound count.                             |
 | `GET /dash/<daemon>/`                                                                                    | Operator page; compose supplies the daemon name through `AUTHD_SERVICE_NAME`. |
 | `GET /files/<id>`                                                                                        | routd bearer; serves an attachment from the process attachment registry.      |

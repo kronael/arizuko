@@ -240,9 +240,6 @@ func (d *fakeChannel) Forward(_ context.Context, _, _, _ string) (string, error)
 func (d *fakeChannel) Quote(_ context.Context, _, _, _ string) (string, error) {
 	return d.platformID, nil
 }
-func (d *fakeChannel) Repost(_ context.Context, _, _ string) (string, error) {
-	return d.platformID, nil
-}
 func (d *fakeChannel) Dislike(_ context.Context, _, _ string) error { return nil }
 func (d *fakeChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePrompt) error {
 	return nil

@@ -155,7 +155,7 @@ saved input rows, so a retried turn counts the same.
 ## Tool surface
 
 Social verbs, served through `chanreg`: `send`, `reply`, `post`, `like`,
-`dislike`, `delete`, `forward`, `quote`, `repost`, `edit`, `pin_message`,
+`dislike`, `delete`, `forward`, `quote`, `edit`, `pin_message`,
 `unpin_message`, `unpin_all`, `send_file`, `send_voice`. The platform
 decides whose message an agent may edit or delete. An adapter without the
 primitive returns a typed `chanlib.UnsupportedError` whose hint names an
@@ -266,8 +266,8 @@ tool's description by proximity.
 Only collapse two names into one tool when the action is mechanically
 identical AND the same description naturally covers both — e.g.
 `reply` covers comment/reply because both create a threaded
-response to a parent message. Do NOT collapse repost/forward/quote
-into `share(kind=…)`; three intents, three tools.
+response to a parent message. Do NOT collapse forward/quote
+into `share(kind=…)`; two intents, two tools.
 
 Two tools may share one implementation in an adapter. Email's `forward` may
 compile to `send` + `Fwd:` subject; Telegram's `forward` uses a native

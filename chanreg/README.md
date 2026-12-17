@@ -71,7 +71,6 @@ not have, and routd never learns support from platform errors.
 | `pin`           | `pin_message`, `unpin_message`, `unpin_all` |
 | `fwd`           | `forward`                                   |
 | `quote`         | `quote`                                     |
-| `repost`        | `repost`                                    |
 
 An unknown capability is ignored. Which adapter advertises which verb is the
 one table in [`EXTENDING.md` § Verb support matrix](../EXTENDING.md#verb-support-matrix).

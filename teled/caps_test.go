@@ -8,7 +8,7 @@ import (
 
 // TestCapImplConsistency locks teled's advertised caps against its verb
 // implementations. A zero-value *bot suffices: real verbs deref the nil
-// tgbotapi client (panic → "implemented") or fail JID parsing; quote/repost/
+// tgbotapi client (panic → "implemented") or fail JID parsing; quote/
 // dislike are Unsupported stubs and correctly unadvertised.
 func TestCapImplConsistency(t *testing.T) {
 	if drift := chanlib.CapImplReport(&bot{}, caps); len(drift) > 0 {

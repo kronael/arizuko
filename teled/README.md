@@ -17,7 +17,7 @@ teled ──► authd:8080 and the store
 | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `POST /send`, `/send-file`                                                                               | routd; text or multipart file delivery with an optional `idempotency_key`.    |
 | `POST /send-voice`, `/typing`                                                                            | routd; audio upload or activity indicator.                                    |
-| `POST /post`, `/like`, `/delete`, `/forward`, `/quote`, `/repost`, `/dislike`, `/edit`, `/pin`, `/unpin` | routd; platform actions. Unsupported actions return 501.                      |
+| `POST /post`, `/like`, `/delete`, `/forward`, `/quote`, `/dislike`, `/edit`, `/pin`, `/unpin` | routd; platform actions. Unsupported actions return 501.                      |
 | `GET /health`                                                                                            | Public platform status and pending inbound count.                             |
 | `GET /dash/<daemon>/`                                                                                    | Operator page; compose supplies the daemon name through `AUTHD_SERVICE_NAME`. |
 | `GET /files/<file-id>`                                                                                   | routd bearer; resolves Telegram `getFile` and streams the attachment.         |
@@ -94,7 +94,7 @@ A failed initial Telegram authentication exits before the HTTP listener starts.
 ## Limits and verification
 
 Advertised verbs: text, file, voice, typing, post, forward, edit, reaction, delete, pin, buttons, and thread IDs.
-`quote`, `repost`, and `dislike` return hints. Use a negative emoji with `like`.
+`quote` and `dislike` return hints. Use a negative emoji with `like`.
 The Bot API supplies no history fetch; routd serves stored history.
 A task targeting a permanently dead Telegram chat still requires an operator decision ([BUGS L159](../BUGS.md)).
 Bot API behavior and live credentials are not verified by local documentation checks.

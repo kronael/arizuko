@@ -66,9 +66,6 @@ func (s *server) Forward(chanlib.ForwardRequest) (string, error) {
 func (s *server) Quote(chanlib.QuoteRequest) (string, error) {
 	return "", chanlib.Unsupported("quote", "email", "Email has no quote primitive. Use `send` with the quoted text inlined.")
 }
-func (s *server) Repost(chanlib.RepostRequest) (string, error) {
-	return "", chanlib.Unsupported("repost", "email", "Email is not a feed. Use `send` to relay content.")
-}
 func (s *server) Dislike(chanlib.DislikeRequest) error {
 	return chanlib.Unsupported("dislike", "email", "Email has no reactions. Use `send` with textual feedback.")
 }

@@ -85,7 +85,7 @@
       <dt><code>like</code></dt><dd>A reaction, <span>&#128077;</span> by default.</dd>
       <dt><code>typing</code>, <code>edit</code>, <code>delete</code>, <code>quote</code></dt><dd>Plain REST calls.</dd>
     </dl>
-    <p><code>dislike</code>, <code>forward</code>, <code>post</code> and <code>repost</code> return 501 with a hint. The agent gets a pointer such as <code>like(emoji='&#128078;')</code>, not a general capability error.</p>
+    <p><code>dislike</code>, <code>forward</code> and <code>post</code> return 501 with a hint. The agent gets a pointer such as <code>like(emoji='&#128078;')</code>, not a general capability error.</p>
 
     <p>A message that lists the bot in <code>m.Mentions</code>, or that replies to a message of the bot, gets <code>verb=mention</code>. Every other guild message gets <code>verb=message</code>. A reaction from <code>MessageReactionAdd</code> becomes a synthetic <code>like</code> or <code>dislike</code> inbound row, classified by <code>chanlib.ClassifyEmoji</code>.</p>
 

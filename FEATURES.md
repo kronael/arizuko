@@ -211,7 +211,7 @@ The verbs each adapter supports are in [EXTENDING.md § Verb support matrix](EXT
 | `send_voice`         | The tool makes speech from text and sends it as a voice message.                              | `routd/voice_test.go::TestSendVoice_SynthesizesAndDelivers`                            |
 | `like`               | The tool calls the adapter with the target message id.                                        | `tests/integration_mcp_test.go::TestMCP_SocialActions/like`                            |
 | Social audit         | Each social verb writes an audit row with its result.                                         | `ipc/social_audit_test.go::TestSocialVerbIsAudited`                                    |
-| `quote`, `repost`    | The tools record the platform ids as outbound messages.                                       | `ipc/ipc_test.go::TestServeMCP_FeedVerbs_RecordOutbound`                               |
+| `quote`              | The tool records the platform id as an outbound message.                                      | `ipc/ipc_test.go::TestServeMCP_FeedVerbs_RecordOutbound`                               |
 | `post`               | The tool sends content and refuses a media path outside the group directory.                  | `ipc/untested_tools_test.go::TestPostSendsContentAndResolvesMediaInsideTheGroup`       |
 | Task tools           | The task tools write to the routd store.                                                      | `routd/dark_tools_test.go::TestTaskWriteTools_WriteOwnDB`                              |
 | `reset_session`      | The tool clears the session of the named folder.                                              | `ipc/untested_tools_test.go::TestResetSessionClearsTheNamedFolder`                     |

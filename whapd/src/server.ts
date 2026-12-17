@@ -516,14 +516,6 @@ export function startServer(
         );
         return;
 
-      case '/repost':
-        unsupported(
-          res,
-          'repost',
-          'WhatsApp is not a feed. Use `forward(target_jid=..., source_msg_id=...)` to relay.',
-        );
-        return;
-
       case '/dislike':
         unsupported(
           res,

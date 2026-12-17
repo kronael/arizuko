@@ -20,7 +20,7 @@ slakd receives Slack events from the Events API webhook, which proxyd forwards t
 - The binary is `slakd/main.go`.
 - The listener is `$LISTEN_ADDR`, default `:8080`, which is the container-internal port by the convention of arizuko.
 - The public surface is `/slack/`. The `proxyd_routes` row in `template/services/slakd/arizuko.yml` has `auth: public` and `preserve_headers` for `X-Slack-Signature` and `X-Slack-Request-Timestamp`. proxyd forwards `/slack/events` and `/slack/interactivity` to `slakd:8080`. `generate` skips the route write when `SLACK_BOT_TOKEN` is unset, but does not delete an existing row. `sync` applies the route without evaluating that variable.
-- The router registration uses the prefix `slack:` and the caps `send_text`, `send_file`, `typing`, `edit`, `like`, `delete`, `dislike`, `post`, `pin` and `buttons`. `fetch_history` is false, because slakd wires no history API. The verbs `forward`, `quote` and `repost` are hint-only and return 501 with structured hints.
+- The router registration uses the prefix `slack:` and the caps `send_text`, `send_file`, `typing`, `edit`, `like`, `delete`, `dislike`, `post`, `pin` and `buttons`. `fetch_history` is false, because slakd wires no history API. The verbs `forward` and `quote` are hint-only and return 501 with structured hints.
 - `GET /dash/slakd/` is the operator page. `chanlib.NewAdapterMux` mounts it from the one renderer in `chanlib/dash.go`. The path uses the daemon name from `AUTHD_SERVICE_NAME` and never the platform name.
 - `POST /v1/pane/prompts` and `POST /v1/pane/title` serve the assistant pane, as described below.
 
@@ -38,7 +38,6 @@ slakd receives Slack events from the Events API webhook, which proxyd forwards t
 | `pin`, `unpin`     | native             | `pins.add`, `pins.remove`; unpin of all uses `pins.list`                  |
 | `forward`          | hint               | redirects to `send` that quotes the source                                |
 | `quote`            | hint               | redirects to `send(reply_to=<ts>)` to thread under the source             |
-| `repost`           | hint               | redirects to `send`                                                       |
 | `pane_set_prompts` | native (pane only) | `assistant.threads.setSuggestedPrompts` after the next Send               |
 | `pane_set_title`   | native (pane only) | `assistant.threads.setTitle` after the next Send                          |
 
@@ -155,7 +154,7 @@ slakd ──► authd:8080 and the store
 | Method and path                                                                                                                                           | Access                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `POST /slack/events`, `/slack/interactivity`                                                                                                              | Slack HMAC; raw request body must survive proxyd forwarding. |
-| `POST /send`, `/send-file`, `/send-voice`, `/typing`, `/post`, `/like`, `/delete`, `/forward`, `/quote`, `/repost`, `/dislike`, `/edit`, `/pin`, `/unpin` | `service:routd`; unsupported verbs return 501.               |
+| `POST /send`, `/send-file`, `/send-voice`, `/typing`, `/post`, `/like`, `/delete`, `/forward`, `/quote`, `/dislike`, `/edit`, `/pin`, `/unpin` | `service:routd`; unsupported verbs return 501.               |
 | `POST /v1/pane/prompts`, `/v1/pane/title`, `GET /files/<id>`                                                                                              | `service:routd`.                                             |
 | `GET /health`, `GET /dash/slakd/`                                                                                                                         | Public health; proxyd-attested operator dashboard.           |
 

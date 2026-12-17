@@ -45,7 +45,6 @@ func (d *typingChannel) Post(_ context.Context, _, _ string, _ []string) (string
 }
 func (d *typingChannel) Forward(_ context.Context, _, _, _ string) (string, error) { return "", nil }
 func (d *typingChannel) Quote(_ context.Context, _, _, _ string) (string, error)   { return "", nil }
-func (d *typingChannel) Repost(_ context.Context, _, _ string) (string, error)     { return "", nil }
 func (d *typingChannel) Dislike(_ context.Context, _, _ string) error              { return nil }
 func (d *typingChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePrompt) error {
 	return nil

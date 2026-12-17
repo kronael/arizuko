@@ -61,7 +61,6 @@ type RoutdFns struct {
 	Delete               func(jid, targetID string) error
 	Forward              func(sourceMsgID, targetJID, comment string) (string, error)
 	Quote                func(jid, sourceMsgID, comment string) (string, error)
-	Repost               func(jid, sourceMsgID string) (string, error)
 	Dislike              func(jid, targetID string) error
 	Edit                 func(jid, targetID, content string) error
 	Pin                  func(jid, targetID string) error
@@ -1510,7 +1509,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 		idOut    bool                                      // true → JSON {ok,id}; false → "ok"
 		// record, when set, returns the text logged via recordOutbound after a
 		// successful call — for verbs that author new content on the agent's own
-		// feed (quote, repost). nil for relay/reaction verbs: forward targets a
+		// feed (quote). nil for relay/reaction verbs: forward targets a
 		// foreign chat, and like/delete/edit mutate existing content.
 		record func(a map[string]string) string
 	}
@@ -1583,7 +1582,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name:     "forward",
-		desc:     "Redeliver an existing message to a different chat with provenance preserved (Telegram forward, WhatsApp forward, email Fwd:). Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or amplifying on a public feed (`repost` / `quote`).",
+		desc:     "Redeliver an existing message to a different chat with provenance preserved (Telegram forward, WhatsApp forward, email Fwd:). Use to relay an inbound message to another chat without paraphrasing. Not for replying within the same chat (`reply`) or quoting on a public feed (`quote`).",
 		args:     []string{"sourceMsgId", "targetJid", "comment"},
 		jidArg:   "targetJid",
 		optional: map[string]bool{"comment": true},
@@ -1598,7 +1597,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name:   "quote",
-		desc:   "Post your commentary with a reference to an existing message (a quote). Discord posts `comment` as a reply to the source message in the same channel. Telegram, Slack, WhatsApp and email return unsupported with a hint. Not for in-chat threaded replies (`reply`) or simple amplification (`repost`).",
+		desc:   "Post your commentary with a reference to an existing message (a quote). Discord posts `comment` as a reply to the source message in the same channel. Telegram, Slack, WhatsApp and email return unsupported with a hint. Not for in-chat threaded replies (`reply`).",
 		args:   []string{"chatJid", "sourceMsgId", "comment"},
 		idOut:  true,
 		record: func(a map[string]string) string { return a["comment"] },
@@ -1607,20 +1606,6 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 				return "", errors.New("quote not configured")
 			}
 			return routd.Quote(a["chatJid"], a["sourceMsgId"], a["comment"])
-		},
-	})
-
-	regSocial(socialAct{
-		name:   "repost",
-		desc:   "Amplify a message on your own feed without added text (a repost). Use to endorse-and-share. Not for commentary (`quote`) or sending a copy to a different chat (`forward`).",
-		args:   []string{"chatJid", "sourceMsgId"},
-		idOut:  true,
-		record: func(a map[string]string) string { return "" },
-		call: func(a map[string]string) (string, error) {
-			if routd.Repost == nil {
-				return "", errors.New("repost not configured")
-			}
-			return routd.Repost(a["chatJid"], a["sourceMsgId"])
 		},
 	})
 
@@ -1653,7 +1638,7 @@ func buildMCPServer(routd RoutdFns, db StoreFns, folder string, isRoot bool, cal
 
 	regSocial(socialAct{
 		name: "pin_message",
-		desc: "Pin a message to a chat/channel (Slack pins.add, Discord channel pin, Telegram pinned message). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to mark a live status surface (deploy progress, standup link) or anchor a reference. Not for editing content (`edit`) or amplifying on a feed (`repost`/`quote`). Email/WhatsApp return unsupported.",
+		desc: "Pin a message to a chat/channel (Slack pins.add, Discord channel pin, Telegram pinned message). `targetId` is the `platform_id=` attribute of the message XML, never `id=`. Use to mark a live status surface (deploy progress, standup link) or anchor a reference. Not for editing content (`edit`) or quoting on a feed (`quote`). Email/WhatsApp return unsupported.",
 		args: []string{"chatJid", "targetId"},
 		call: func(a map[string]string) (string, error) {
 			if routd.Pin == nil {

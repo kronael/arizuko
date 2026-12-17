@@ -45,7 +45,6 @@ type Channel interface {
 	Post(ctx context.Context, jid, content string, mediaPaths []string) (platformID string, err error)
 	Forward(ctx context.Context, sourceMsgID, targetJID, comment string) (platformID string, err error)
 	Quote(ctx context.Context, jid, sourceMsgID, comment string) (platformID string, err error)
-	Repost(ctx context.Context, jid, sourceMsgID string) (platformID string, err error)
 	Dislike(ctx context.Context, jid, platformID string) error
 	SetSuggestions(ctx context.Context, jid string, prompts []core.PanePrompt) error
 	SetName(ctx context.Context, jid, title string) error

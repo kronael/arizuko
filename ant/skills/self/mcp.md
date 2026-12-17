@@ -39,7 +39,6 @@ action did not run, include any reviewer's note, and NEVER retry the call.
 | `edit`           | Modify a message previously sent by this agent in-place                   |
 | `forward`        | Redeliver an existing message to a different chat (telegram, whatsapp)    |
 | `quote`          | Republish on your feed with commentary (native only)                  |
-| `repost`         | Amplify a message on your feed (native only)         |
 | `inject_message` | Inject a message into the store for a chat. It carries the sender of your current turn; you cannot set another sender. |
 
 To message another group, ALWAYS call `send(chatJid="<full group folder>", text="...")`.
@@ -57,7 +56,7 @@ A turn that another group started cannot send to a group or call
 Answer with `send` to the platform chat that the request names.
 
 `forward` relays SOMEONE ELSE'S message with its provenance. Use `send` for
-your own text and `repost` for public amplification. Never forward out of a
+your own text. Never forward out of a
 private chat into a wider one: the platform checks only the target chat, so
 that judgment is yours.
 

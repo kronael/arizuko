@@ -65,7 +65,6 @@ func TestMutedFolderMCPText(t *testing.T) {
 		{"post", map[string]any{"chatJid": jid, "content": "post"}},
 		{"forward", map[string]any{"sourceMsgId": "source", "targetJid": jid}},
 		{"quote", map[string]any{"chatJid": jid, "sourceMsgId": "source", "comment": "quote"}},
-		{"repost", map[string]any{"chatJid": jid, "sourceMsgId": "source"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, errText := callToolOverSock(t, sock, tc.name, tc.args)
@@ -74,15 +73,15 @@ func TestMutedFolderMCPText(t *testing.T) {
 			}
 		})
 	}
-	if len(deliver.sends)+len(deliver.docs)+len(deliver.voices)+deliver.posts+deliver.forward+deliver.quote+deliver.repost != 0 {
+	if len(deliver.sends)+len(deliver.docs)+len(deliver.voices)+deliver.posts+deliver.forward+deliver.quote != 0 {
 		t.Fatal("muted creation reached the channel")
 	}
 	rows, err := messages.MessagesSince(db.Store, jid, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 7 {
-		t.Fatalf("stored %d rows, want seven; forward has no row", len(rows))
+	if len(rows) != 6 {
+		t.Fatalf("stored %d rows, want six; forward has no row", len(rows))
 	}
 	for _, row := range rows {
 		if row.PlatformID != "" || statusOf(t, db, row.ID) != core.MessageStatusSent {
@@ -96,7 +95,7 @@ func TestMutedFolderMCPText(t *testing.T) {
 
 type muteChannel struct {
 	*recChannel
-	forward, quote, repost, panes int
+	forward, quote, panes int
 }
 
 func (d *muteChannel) Channel(_, _ string) (turn.Channel, bool) { return d, false }
@@ -109,10 +108,6 @@ func (d *muteChannel) Forward(_ context.Context, _, _, _ string) (string, error)
 }
 func (d *muteChannel) Quote(_ context.Context, _, _, _ string) (string, error) {
 	d.quote++
-	return "pid", nil
-}
-func (d *muteChannel) Repost(_ context.Context, _, _ string) (string, error) {
-	d.repost++
 	return "pid", nil
 }
 
@@ -145,7 +140,6 @@ func TestMutedCreationPaths(t *testing.T) {
 		{"post", func() (string, error) { return f.Post("slack:foreign", "x", nil) }},
 		{"forward", func() (string, error) { return f.Forward("x", "slack:foreign", "") }},
 		{"quote", func() (string, error) { return f.Quote("slack:foreign", "x", "") }},
-		{"repost", func() (string, error) { return f.Repost("slack:foreign", "x") }},
 	}
 	for _, tc := range calls {
 		t.Run(tc.name, func(t *testing.T) {
@@ -155,7 +149,7 @@ func TestMutedCreationPaths(t *testing.T) {
 			}
 		})
 	}
-	if len(d.sends)+len(d.docs)+len(d.voices)+d.posts+d.forward+d.quote+d.repost != 0 {
+	if len(d.sends)+len(d.docs)+len(d.voices)+d.posts+d.forward+d.quote != 0 {
 		t.Fatal("muted creation reached the channel")
 	}
 	if err := f.Like("slack:foreign", "existing", "👍"); err != nil {

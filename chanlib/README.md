@@ -166,7 +166,7 @@ the common unavailable notice once. Observed context gets one attempt.
 - `NewAdapterMux(name, prefixes, bot, isConnected, lastInboundAt, st) *http.ServeMux`
   — standard handler tree: `/send`, `/send-file`, `/send-voice`,
   `/typing`, `/post`, `/like`, `/dislike`, `/delete`, `/forward`,
-  `/quote`, `/repost`, `/edit`, `/pin`, `/unpin`, `/health`, `/v1/history`.
+  `/quote`, `/edit`, `/pin`, `/unpin`, `/health`, `/v1/history`.
   `isConnected` and `lastInboundAt` required (panics on nil).
   Adapters embed `NoVoiceSender`, `NoFileSender`, `NoSocial`, `NoPinSupport` as needed.
 - `Auth(next)` — bearer-token middleware (ES256 service:routd verification, open when AUTHD_URL unset)

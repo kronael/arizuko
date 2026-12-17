@@ -11,8 +11,8 @@ import (
 	"github.com/kronael/arizuko/core"
 )
 
-// caps advertises the gated verbs teled implements. quote/repost/dislike are
-// absent: Telegram has no quote/repost-feed primitive, and dislike is an
+// caps advertises the gated verbs teled implements. quote/dislike are
+// absent: Telegram has no quote-feed primitive, and dislike is an
 // emoji reaction routed through like(emoji='👎') per platform convention —
 // all three keep honest Unsupported hints in bot.go. fetch_history is absent
 // too: the Bot API can't read past messages, so the gateway serves history

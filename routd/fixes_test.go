@@ -183,7 +183,6 @@ func (d *recChannel) Post(_ context.Context, _, _ string, _ []string) (string, e
 }
 func (d *recChannel) Forward(_ context.Context, _, _, _ string) (string, error) { return d.pid, nil }
 func (d *recChannel) Quote(_ context.Context, _, _, _ string) (string, error)   { return d.pid, nil }
-func (d *recChannel) Repost(_ context.Context, _, _ string) (string, error)     { return d.pid, nil }
 func (d *recChannel) Dislike(_ context.Context, _, _ string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()

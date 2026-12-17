@@ -71,7 +71,7 @@
   <dt>The messaging half</dt>
   <dd><code>Send</code>, <code>SendFile</code>, <code>SendVoice</code> and <code>Typing</code>. An adapter without files or voice embeds <code>chanlib.NoFileSender</code> or <code>chanlib.NoVoiceSender</code>.</dd>
   <dt>The social half</dt>
-  <dd><code>Post</code>, <code>Like</code>, <code>Dislike</code>, <code>Forward</code>, <code>Quote</code>, <code>Repost</code>, <code>Edit</code>, <code>Delete</code>, <code>Pin</code> and <code>Unpin</code>. An adapter implements a verb where the platform has it. An adapter without them embeds <code>chanlib.NoSocial</code>, and each verb returns <code>chanlib.ErrUnsupported</code>.</dd>
+  <dd><code>Post</code>, <code>Like</code>, <code>Dislike</code>, <code>Forward</code>, <code>Quote</code>, <code>Edit</code>, <code>Delete</code>, <code>Pin</code> and <code>Unpin</code>. An adapter implements a verb where the platform has it. An adapter without them embeds <code>chanlib.NoSocial</code>, and each verb returns <code>chanlib.ErrUnsupported</code>.</dd>
   <dt><code>HistoryProvider</code></dt>
   <dd>Optional. It reads older messages from the platform API when the agent asks for context.</dd>
 </dl>
@@ -83,7 +83,7 @@
   <dd>503 when the link to the platform is down, for example an unscanned QR code, a dropped stream or an expired token. Otherwise 200, with the status <code>stale</code> when the channel has been quiet for longer than its threshold. A quiet channel is normal, so it never returns 503.</dd>
   <dt><code>POST /send</code>, <code>/send-file</code>, <code>/send-voice</code>, <code>/typing</code></dt>
   <dd><code>routd</code> gives the adapter an outbound row to deliver.</dd>
-  <dt><code>POST /post</code>, <code>/like</code>, <code>/dislike</code>, <code>/forward</code>, <code>/quote</code>, <code>/repost</code>, <code>/edit</code>, <code>/delete</code>, <code>/pin</code>, <code>/unpin</code></dt>
+  <dt><code>POST /post</code>, <code>/like</code>, <code>/dislike</code>, <code>/forward</code>, <code>/quote</code>, <code>/edit</code>, <code>/delete</code>, <code>/pin</code>, <code>/unpin</code></dt>
   <dd>The social verbs, one route each.</dd>
   <dt><code>GET /v1/history</code></dt>
   <dd>Returns 501 when the adapter has no <code>HistoryProvider</code>.</dd>
