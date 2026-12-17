@@ -141,7 +141,7 @@ input:focus, select:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(212,175,55,.2);
 }
-input::placeholder { color: var(--dim); }
+input::placeholder, textarea::placeholder { color: var(--dim); }
 
 /* --- Buttons --- */
 button, .btn {

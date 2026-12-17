@@ -60,11 +60,19 @@ func TestThemePairsMeetContrast(t *testing.T) {
 		}
 		for _, p := range [][2]string{
 			{"--on-accent", "--accent"}, {"--on-danger", "--danger"},
-			{"--ok", "--bg"}, {"--warn", "--bg"}, {"--danger", "--bg"}, {"--fg", "--bg"},
+			{"--ok", "--bg"}, {"--warn", "--bg"}, {"--danger", "--bg"}, {"--fg", "--bg"}, {"--dim", "--bg"},
 		} {
 			if r := ratio(t, v[p[0]], v[p[1]]); r < 4.5 {
 				t.Errorf("%s: %s on %s = %.2f:1, want >= 4.5", name, p[0], p[1], r)
 			}
 		}
+	}
+}
+
+// A textarea's placeholder takes the theme's dim colour; the browser default,
+// #757575, reads below 4.5:1 on both backgrounds.
+func TestTextareaPlaceholderUsesTheDimColour(t *testing.T) {
+	if !regexp.MustCompile(`textarea::placeholder\s*\{[^}]*var\(--dim\)`).MatchString(CSS) {
+		t.Error("no textarea::placeholder rule coloured var(--dim)")
 	}
 }
