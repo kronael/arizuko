@@ -36,9 +36,9 @@ func CheckGrant(s *store.Store, granter Caller, door Ask, mutations ...Mutation)
 		if door.Action != "" && !p.Allows(door.Action, door.Scope, nil) {
 			return ErrGrantRefused
 		}
-		// A door on a scope that reaches every top-level folder (`**`, `*`,
-		// `*/**`, `?*`) is the operator test: a row scoped `*` or `*/**` matches
-		// the string, and must not open a deny or a grant over every folder.
+		// A door whose first scope segment holds a glob is the operator test:
+		// a row scoped `*` or `*/**` matches such a scope, and must not open a
+		// deny or a grant over many folders.
 		if reachesEveryFolder(door.Scope) && !p.IsOperator() {
 			return ErrGrantRefused
 		}

@@ -79,7 +79,7 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   `arizuko group -i <instance> grants` (all principals; a deny on `*` or on an
   operator's own sub narrows them too) and remove each deny
   exactly as the listing prints it with
-  `arizuko group -i <instance> ungrant role:operator <scope> <action> --effect deny`.
+  `arizuko group -i <instance> ungrant <principal> <scope> <action> --effect deny [--params ...]`.
 - webd and onbod decide folder access with `auth.Authorize` on the folder, so
   a deny row takes effect. webd needs an `interact` verdict (an `admin` or `*`
   row covers it), onbod route add and delete need `admin` on the target. A
@@ -92,7 +92,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   checks. At every start onbod renames what it wrote
   under the prefixed form (a world owner's and an invitee's acl rows, the
   profile, invite redemptions) to the bare sub, so existing worlds keep their
-  owners, and a pre-upgrade dump applied later is healed at the next start.
+  owners, and a pre-upgrade dump applied later is healed when onbod next
+  starts (an online `arizuko apply` needs an onbod restart; the `--stopped`
+  apply in INSTALL.md restarts it).
   Rows another writer made under `user:<sub>` (for example a `user:cli`
   token's rows) stay. `arizuko group -i <instance> grants` has a GRANTED_BY
   column: the `user:` rows granted by `onbod` or `invite` are the ones the
