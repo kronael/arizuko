@@ -41,6 +41,9 @@ func (s *Store) CreateGroupWithAdmin(ctx context.Context, cfg *core.Config, fold
 	_, rec := audit.WriteFor(ev)
 	created, err := container.CreateGroup(ctx, s.st(), cfg,
 		core.Group{Folder: folder, AddedAt: time.Now(), Product: product}, "", grant, rec)
+	if errors.Is(err, container.ErrGroupSetup) {
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("insert group: %w", err)
 	}

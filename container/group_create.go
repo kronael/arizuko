@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -16,6 +17,10 @@ import (
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/tasks"
 )
+
+// ErrGroupSetup marks the failure of the directory half of CreateGroup. The
+// folder exists by then, and the next call for it finishes the setup.
+var ErrGroupSetup = errors.New("group directory setup failed")
 
 // CreateGroup is the one body of a group creation. The groups row, its default
 // task rows, the member edge and `also` (the caller's own rows) commit in ONE
@@ -43,7 +48,7 @@ func CreateGroup(ctx context.Context, s *store.Store, cfg *core.Config, g core.G
 		return false, err
 	}
 	if err := SetupGroup(cfg, g.Folder); err != nil {
-		return created, fmt.Errorf("set up group dir of %s: %w", g.Folder, err)
+		return created, fmt.Errorf("%w for %s: %w", ErrGroupSetup, g.Folder, err)
 	}
 	ensureGroupGitRepo(filepath.Join(cfg.GroupsDir, g.Folder))
 	return created, nil

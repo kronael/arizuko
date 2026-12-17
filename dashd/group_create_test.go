@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/kronael/arizuko/auth"
@@ -110,5 +111,47 @@ func TestGroupCreatePage_AnExistingFolderIsAConflict(t *testing.T) {
 	}
 	if got := len(tasks.ListTasks(store.NewOver(routd), "team3", false)); got != 5 {
 		t.Errorf("%d default tasks, want 5", got)
+	}
+}
+
+// The group is committed when its directory setup fails. The answer says so,
+// and creating the same folder again finishes the setup.
+func TestGroupCreatePage_ASetupFailureSaysTheGroupExists(t *testing.T) {
+	d, routd := splitAdminDash(t, "alice@x")
+	dataDir := t.TempDir()
+	t.Setenv("DATA_DIR", dataDir)
+	block := filepath.Join(dataDir, "web", "pub")
+	if err := os.MkdirAll(filepath.Dir(block), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(block, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mux := newMux(d)
+
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, adminReq("POST", "/dash/groups/new", "folder=team4", "alice@x"))
+	if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "group exists") {
+		t.Fatalf("POST create = %d %q, want 500 saying the group exists", w.Code, w.Body.String())
+	}
+	if !hasFolder(t, routd, "team4") {
+		t.Fatal("the committed group is gone")
+	}
+
+	if err := os.Remove(block); err != nil {
+		t.Fatal(err)
+	}
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, adminReq("POST", "/dash/groups/new", "folder=team4", "alice@x"))
+	if w.Code != http.StatusConflict {
+		t.Fatalf("retry = %d %q, want 409", w.Code, w.Body.String())
+	}
+	for _, p := range []string{
+		filepath.Join(dataDir, "web", "pub", "team4"),
+		filepath.Join(dataDir, "groups", "team4", ".git"),
+	} {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("the retry left %s missing: %v", p, err)
+		}
 	}
 }

@@ -60,7 +60,7 @@ func (d *dash) handleGroupNewForm(w http.ResponseWriter, r *http.Request) {
 </select></label></p>
 <p><button type="submit">create</button></p>
 </form>
-<p class="dim">Creating a group creates its folder and grants you admin. The dashboard also attempts to seed default tasks.</p>`)
+<p class="dim">Creating a group creates its folder and its default tasks, and grants you admin.</p>`)
 	pageClose(w, r)
 }
 
@@ -110,6 +110,11 @@ func (d *dash) handleGroupCreate(w http.ResponseWriter, r *http.Request) {
 	switch err := d.ds().CreateGroupWithAdmin(r.Context(), cfg, folder, product, sub, ev); {
 	case errors.Is(err, dashstore.ErrFolderExists):
 		http.Error(w, "folder already exists", http.StatusConflict)
+		return
+	case errors.Is(err, container.ErrGroupSetup):
+		slog.Error("group create: setup", "folder", folder, "err", err)
+		http.Error(w, "the group exists but its directory setup failed; "+
+			"create the same folder again to finish it", http.StatusInternalServerError)
 		return
 	case errors.Is(err, dashstore.ErrGrantAdmin):
 		slog.Error("group create: grant admin", "folder", folder, "sub", sub, "err", err)
