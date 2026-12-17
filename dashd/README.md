@@ -152,7 +152,7 @@ Every non-public route runs through `d.guard` — verifies proxyd's ES256 servic
 - `requireWriter` checks the signed-in user and same origin.
 - `requireAdmin` calls `requireWriter`, then checks admin on the target with the verified sub alone. `X-User-Groups` supplies no authority.
 - `requireVisible` requires interact on the folder, including for operators. Settings, tokens and tools use this check for their read pages.
-- `requireOperator` requires admin on `**` for instance-wide pages. The gate confines calls that use dashd's service bearer with an empty folder claim.
+- `requireOperator` requires the instance-operator test (`auth.Policy.IsOperator`) for instance-wide pages. The gate confines calls that use dashd's service bearer with an empty folder claim.
 
 `callerScope` reads one `auth.Policy` for the request. Folder pages, rows and
 counts use `visible`, which checks interact on each folder. Operators pass

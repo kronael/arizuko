@@ -94,11 +94,11 @@ seven `requireAdmin(w, r, "**")` sites in dashd and routd `IsOperator`
 
 - **Severity:** high, correctness. The matcher call ran; the callers were read.
 - **Fix:** `2f7eb60f6ee5097583ad3672e6961167231c8819` adds `auth.Policy.IsOperator` (an `admin` allow row scoped
-  exactly `**`, no `admin` deny of any scope) and uses it at dashd, routd
+  exactly `**`, no `admin` deny scoped exactly `**`) and uses it at dashd, routd
   `IsOperator`, the agent-turn `admin` on `**` gate, the `UserScopes` stamp and
   proxyd's `operator` mode. `TestIsOperator` and the per-daemon tests fail
-  without it. Who loses access: a holder of only a `*` or `a/**` admin row, or
-  of a global admin row beside any `admin` deny, is no longer an operator.
+  without it. Who loses access: a holder of a global admin through a row scoped `*`
+  is no longer an operator; a deny inside a folder narrows that folder only.
 - **Status:** fixed
 
 ## L1045 — proxyd stamps any verified bearer as the person and reloads the account's whole policy (2026-12-16, open)
@@ -168,6 +168,21 @@ stores the credential under whoever is signed in at callback time
 - **Severity:** medium, correctness. Read, not run; no test yet.
 - **Fix:** sign the subject and provider into the state, and refuse a callback
   whose signed-in person or provider differs.
+- **Status:** open (record only)
+
+## L1070 — `installed_packages` reads authorize named actions on `**`, which a row scoped `*` also matches (2026-12-17, open)
+
+`installedPackagesRESTGate` and the agent gate (`routd/packages_resource.go:53,69`)
+ask `Authorize` for `installed_packages:<action>` or `mcp:<tool>` on `**`.
+`matchPattern("*", "**")` is true, so a row scoped `*` with that action passes
+as an explicit `**` grant does. Read-only. They cannot take the instance-operator
+test, because an explicit grant scoped `**` is the designed way to give a folder
+these tools (`TestInstalledPackagesMCP_ListAndGet`).
+
+- **Severity:** low, correctness. Read, not run.
+- **Fix:** match a want that carries a glob only against a held scope that
+  covers it (the rule `scopeCovers` applies to delegation), or require the held
+  row to be scoped exactly `**` at these two gates.
 - **Status:** open (record only)
 
 ## L1051 — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree (2026-12-16, open)
@@ -1194,6 +1209,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1048` — `surrogate.Engine.Revoke` ignores the provider's HTTP status; record only.
 - `L1049` — the refresh broker writes a refreshed token with no version condition; record only.
 - `L1050` — OAuth connect binds no subject or provider into its state; record only.
+- `L1070` — `installed_packages` reads authorize named actions on `**`, which a row scoped `*` also matches; record only.
 - `L1051` — with `DAV_PORT` set, dufs is published on the host with `--allow-all` over the whole groups tree; record only.
 - `L1030`, `L1031` — inbound media cleanup and `post` media still open group files by name.
 - `L1022` — engagement into a person's thread: the thread-root test cannot tell a bot-started thread (rooted on the person's trigger row); pick the test.
@@ -6004,8 +6020,8 @@ routing."*
 
 **Why it is coherent.** `L139`'s collapse (shipped `8b8158dc`) made the GRANT SET
 the authority: a route token authenticates an anonymous principal, `send` is
-gated by `auth.MatchGroups(grants, folder)`, and today that set has exactly one
-element so there is nothing to choose. Allow the grant to be a glob and the URI
+gated by the pinned folder (`webd/mcp.go:76` compares the folder with the
+token's own), and today that set has exactly one element so there is nothing to choose. Allow the grant to be a glob and the URI
 becomes how a caller picks within it. Nothing new is invented — `MatchGroups`
 already matches `corp/eng/**` (`auth/acl.go:21-29`), and the URI already carries
 two of the three levels: `/chat/{token}/{topic}/messages` and
