@@ -497,6 +497,7 @@ func TestAPIMessagesPostErrors(t *testing.T) {
 		req := httptest.NewRequest("POST", "/api/groups/atlas/messages", strings.NewReader(body))
 		req.SetPathValue("folder", "atlas")
 		req.Header.Set("X-User-Sub", "alice")
+		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		s.handleAPIMessagesPost(w, req)
 		return w
@@ -510,7 +511,8 @@ func TestAPIMessagesPostErrors(t *testing.T) {
 		}
 	}
 	check("empty content", post(`{"content":"  "}`), 400, "content_required")
-	check("long topic", post(`{"content":"hi","topic":"`+strings.Repeat("t", 129)+`"}`), 400, "topic_too_long")
+	check("long topic", post(`{"content":"hi","topic":"`+strings.Repeat("t", 129)+`"}`), 400, "bad_topic")
+	check("slash in topic", post(`{"content":"hi","topic":"a/b"}`), 400, "bad_topic")
 
 	w := post(`{"content":"hi","topic":"t1"}`)
 	var ok struct{ ID, Topic string }
@@ -521,4 +523,134 @@ func TestAPIMessagesPostErrors(t *testing.T) {
 
 	mr.close()
 	check("routd down", post(`{"content":"hi","topic":"t1"}`), 502, "router_unavailable")
+}
+
+func postAs(s *server, sub string, headers map[string]string, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "/api/groups/atlas/messages", strings.NewReader(body))
+	req.SetPathValue("folder", "atlas")
+	req.Header.Set("X-User-Sub", sub)
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	s.handleAPIMessagesPost(w, req)
+	return w
+}
+
+// routd matches a sender-specific grant or deny against the person's bare sub
+// ("google:alice"), not the "user:" form the login stamps.
+func TestAPIMessagesPostForwardsTheBareSub(t *testing.T) {
+	s, mr, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	w := postAs(s, "user:google:alice", map[string]string{"Content-Type": "application/json"}, `{"content":"hi","topic":"t1"}`)
+	if w.Code != 202 {
+		t.Fatalf("send: %d %s", w.Code, w.Body.String())
+	}
+	if sent := mr.sent(); len(sent) != 1 || sent[0].Sender != "google:alice" {
+		t.Fatalf("routd got %+v, want sender google:alice", sent)
+	}
+}
+
+// A page on another origin of the same site can make the browser send the
+// login cookie; it cannot send JSON without a preflight webd never answers.
+func TestAPIMessagesPostRefusesWhatTheChatPageDoesNotSend(t *testing.T) {
+	s, mr, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	body := `{"content":"hi","topic":"t1"}`
+	for name, h := range map[string]map[string]string{
+		"no content type":      {},
+		"form content type":    {"Content-Type": "application/x-www-form-urlencoded"},
+		"text/plain":           {"Content-Type": "text/plain"},
+		"same-site other page": {"Content-Type": "application/json", "Sec-Fetch-Site": "same-site"},
+		"cross-site":           {"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"},
+	} {
+		if w := postAs(s, "alice", h, body); w.Code != 403 {
+			t.Errorf("%s: status %d, want 403", name, w.Code)
+		}
+	}
+	if n := len(mr.sent()); n != 0 {
+		t.Errorf("%d refused sends reached routd", n)
+	}
+	for name, h := range map[string]map[string]string{
+		"page fetch":     {"Content-Type": "application/json; charset=utf-8", "Sec-Fetch-Site": "same-origin"},
+		"script, no hdr": {"Content-Type": "application/json"},
+	} {
+		if w := postAs(s, "alice", h, body); w.Code != 202 {
+			t.Errorf("%s: status %d, want 202", name, w.Code)
+		}
+	}
+}
+
+func historyOf(t *testing.T, s *server, query string) (frames []frame, more bool) {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/api/groups/atlas/messages?"+query, nil)
+	req.SetPathValue("folder", "atlas")
+	w := httptest.NewRecorder()
+	s.handleAPIMessages(w, req)
+	if w.Code != 200 {
+		t.Fatalf("%s: status %d: %s", query, w.Code, w.Body.String())
+	}
+	var resp struct {
+		Data    []frame `json:"data"`
+		HasMore bool    `json:"has_more"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	return resp.Data, resp.HasMore
+}
+
+// The next page starts at the oldest MESSAGE shown, by position: messages that
+// share its instant are not skipped, and an old failure notice sitting first
+// in the frames never moves the cursor past messages.
+func TestAPIMessagesPagingKeepsTiesAndIgnoresOldNotices(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	base := time.Now().Add(-time.Hour).Truncate(time.Millisecond)
+	putRows(t, st, core.Message{ID: "old-final", ChatJID: "web:atlas", Topic: "t1", TurnID: "turn-old", BotMsg: true,
+		Verb: "status", StatusPhase: "final", Content: "failed long ago", Timestamp: base.Add(-time.Minute)})
+	for i := range 60 {
+		putRows(t, st, core.Message{
+			ID: fmt.Sprintf("m%02d", i), ChatJID: "web:atlas", Sender: "alice", Content: "hi",
+			Timestamp: base, Topic: "t1",
+		})
+	}
+
+	page, more := historyOf(t, s, "topic=t1")
+	if !more || len(page) != 50 {
+		t.Fatalf("newest page: %d frames, has_more %v; want 50 messages (the old notice is not in this window), true", len(page), more)
+	}
+	if page[0].Kind == "status" {
+		t.Fatalf("a notice older than the page leads it: %+v", page[0])
+	}
+	older, more := historyOf(t, s, "topic=t1&before="+url.QueryEscape(page[0].CreatedAt)+"&before_id="+page[0].ID)
+	if more || len(older) != 10 {
+		t.Fatalf("older page: %d frames, has_more %v; want the 10 tied messages left, false", len(older), more)
+	}
+	seen := map[string]bool{}
+	for _, f := range append(older, page...) {
+		seen[f.ID] = true
+	}
+	if len(seen) != 60 {
+		t.Errorf("pages hold %d distinct messages, want 60", len(seen))
+	}
+}
+
+func TestAPITopicsAndHistoryRefuseASlashInTheTopic(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	putRows(t, st,
+		core.Message{ID: "s1", ChatJID: "web:atlas", Sender: "alice", Content: "slashed", Timestamp: time.Now().Add(-time.Minute), Topic: "a/b"},
+		core.Message{ID: "s2", ChatJID: "web:atlas", Sender: "alice", Content: "plain", Timestamp: time.Now().Add(-time.Second), Topic: "ab"},
+	)
+	if got := apiTopicIDs(t, s, "alice"); len(got) != 1 || got[0] != "ab" {
+		t.Errorf("topics = %v, want [ab]: a slashed topic has no stream path", got)
+	}
+	req := httptest.NewRequest("GET", "/api/groups/atlas/messages?topic=a/b", nil)
+	req.SetPathValue("folder", "atlas")
+	w := httptest.NewRecorder()
+	s.handleAPIMessages(w, req)
+	if w.Code != 400 {
+		t.Errorf("history of a/b: %d, want 400", w.Code)
+	}
 }

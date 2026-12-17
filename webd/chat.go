@@ -16,6 +16,8 @@ type chatPage struct {
 	Title   string
 	Folder  string // guest: the agent the token names
 	Token   string // guest only
+	Store   string // guest only: the localStorage key suffix, a hash of the token
+	Me      string // user: the name the person's own messages carry
 	Refused string // user: the agent the person asked for and may not open
 	Rail    template.HTML
 	CSS     template.CSS
@@ -30,7 +32,7 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 {{.Scripts}}
 </head><body>
 {{.Rail}}
-<div id="chat" class="chat" data-mode="{{.Mode}}" data-pane="conv"{{if .Token}} data-token="{{.Token}}"{{end}}{{if .Folder}} data-folder="{{.Folder}}"{{end}}{{if .Refused}} data-refused="{{.Refused}}"{{end}}>
+<div id="chat" class="chat" data-mode="{{.Mode}}" data-pane="conv"{{if .Token}} data-token="{{.Token}}"{{end}}{{if .Store}} data-store="{{.Store}}"{{end}}{{if .Me}} data-me="{{.Me}}"{{end}}{{if .Folder}} data-folder="{{.Folder}}"{{end}}{{if .Refused}} data-refused="{{.Refused}}"{{end}}>
 <aside class="side" aria-label="Agents and conversations">
 {{if eq .Mode "user"}}<h2 id="agents-h">Agents</h2><ul id="agents" aria-labelledby="agents-h"></ul>{{else}}<ul id="agents" hidden></ul>{{end}}
 <h2 id="convs-h">Conversations</h2>
@@ -40,7 +42,7 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 <main class="main">
 <header class="head">
 <button id="back" type="button" class="btn-secondary back">‹ Conversations</button>
-<div class="who"><h1 id="title">{{.Title}}</h1><p id="subtitle" class="dim"></p></div>
+<div class="who"><h1 id="title">{{.Title}}</h1><p id="subtitle" class="dim"></p><p class="dim aud">Everyone who can open this agent can read and answer here.</p></div>
 <button id="stop" type="button" class="btn-secondary" hidden>Stop</button>
 </header>
 <div id="thread" role="log" aria-live="polite" aria-label="Conversation"><button id="older" type="button" class="btn-secondary older" hidden>Show older messages</button>{{if .Refused}}<div class="banner-err">You do not have access to {{.Refused}}. <a href="/me/">Back to your agents</a></div>{{end}}</div>
@@ -81,7 +83,7 @@ func (s *server) writeChatPage(w http.ResponseWriter, status int, p chatPage) {
 // dash shell. The agent and conversation come from ?folder= and ?topic=.
 func (s *server) handleChatPage(w http.ResponseWriter, r *http.Request) {
 	sub := userSub(r)
-	p := chatPage{Mode: "user", Title: s.cfg.assistant, Rail: template.HTML(s.rail(r, sub))}
+	p := chatPage{Mode: "user", Title: s.cfg.assistant, Me: userName(r), Rail: template.HTML(s.rail(r, sub))}
 	status := http.StatusOK
 	if f := strings.Trim(r.URL.Query().Get("folder"), "/"); f != "" && !s.mayFolder(r, f) {
 		p.Refused, p.Title, status = f, f, http.StatusForbidden

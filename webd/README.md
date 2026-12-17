@@ -124,10 +124,16 @@ Shipped today (see `server.go`):
 The signed-in API (`/api/groups/{folder}/topics`, `messages`) lists only the
 conversations the caller wrote in, answers history as `{data: [frame],
 has_more}` with active progress merged into the newest page, pages older
-history with `before=<created_at>`, and answers errors as JSON `{error,
+history with `before=<created_at>&before_id=<id>` (the oldest message held; the
+id keeps messages that share its instant), and answers errors as JSON `{error,
 message}`: 401 `unauthorized` when the identity is missing, 403 `forbidden` for an
-agent the caller may not open. A send answers `202 {id, topic}`; the guest
-history field is `created_at`. `GET /me/chats/{folder}/{topic}/sse`
+agent the caller may not open. A topic holds no `/`, because the stream path ends
+with it (400 `bad_topic`). The newest page carries only the progress rows and
+notices inside its time window. A send is `Content-Type: application/json` from
+the chat page itself (no `Sec-Fetch-Site` other than `same-origin`), else 403
+`cross_site`; it forwards the person as `auth.BareSub(sub)` and answers
+`202 {id, topic}`. The guest history takes the same `before` and `before_id`,
+returns up to 100 frames, and its field is `created_at`. `GET /me/chats/{folder}/{topic}/sse`
 and `GET /chat/stream` run one function, `serveTopicStream`.
 
 Turn and topic streams replay active progress independently of message cursors.

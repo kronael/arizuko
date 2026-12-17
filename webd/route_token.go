@@ -16,7 +16,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/groups"
-	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/theme"
 )
@@ -95,6 +94,7 @@ func (s *server) handleChatTokenRoot(w http.ResponseWriter, r *http.Request) {
 	folder := row.Folder()
 	s.writeChatPage(w, http.StatusOK, chatPage{
 		Mode: "guest", Title: groupfolder.NameOf(folder), Folder: folder, Token: token,
+		Store: chanlib.ShortHash(token),
 	})
 }
 
@@ -119,8 +119,12 @@ func (s *server) handleChatTokenConfig(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// guestHistoryPage is the most messages one history read returns (store ceiling).
+const guestHistoryPage = 100
+
 // GET /chat/<token>/<topic>/messages — prior messages for this token's JID
-// and topic, oldest→newest, capped at the last 100 (store ceiling). Powers
+// and topic, oldest→newest, the last 100 (store ceiling) or, with before and
+// before_id naming the oldest message held, the 100 before it. Powers
 // the widget's history-on-open. Empty/unknown topic → empty list (not error).
 func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) {
 	row, ok := s.lookupRouteToken(w, r, r.PathValue("token"))
@@ -132,20 +136,18 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "topic too long", http.StatusBadRequest)
 		return
 	}
+	cursor, older, err := pageCursor(r)
+	if err != nil {
+		http.Error(w, "before must be a created_at value", http.StatusBadRequest)
+		return
+	}
 	out := []frame{}
 	if topic != "" {
 		// messages lives in routd.db (stRoutd) — split ownership
-		msgs, err := messages.MessagesByThread(s.stRoutd, row.JID, topic, time.Now(), 100)
-		if err != nil {
+		if out, _, err = s.historyPage(row.JID, topic, cursor, older, guestHistoryPage); err != nil {
 			http.Error(w, "store failed", http.StatusInternalServerError)
 			return
 		}
-		active, err := messages.ActiveProgress(s.stRoutd, row.JID, topic, "")
-		if err != nil {
-			http.Error(w, "store failed", http.StatusInternalServerError)
-			return
-		}
-		out = messageFrames(mergeProgress(msgs, active))
 	}
 	chanlib.WriteJSON(w, out)
 }

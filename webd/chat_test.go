@@ -1,12 +1,16 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -128,6 +132,45 @@ func TestGuestChatPageIsPinnedWithoutTheRail(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(body, `data-mode="guest"`) || !strings.Contains(body, `data-folder="atlas"`) ||
 		strings.Contains(body, `<nav class="rail"`) || strings.Contains(body, `<ul id="agents" aria-labelledby`) {
 		t.Errorf("guest page: %d %s", w.Code, body)
+	}
+}
+
+// The page names its browser-storage key by a hash of the link, never by the link.
+func TestGuestChatPageKeysItsStorageByAHashOfTheToken(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	token := seedChatToken(t, st, "atlas")
+	body := getAs(t, s, "", "/chat/"+token+"/").Body.String()
+	if !strings.Contains(body, `data-store="`+chanlib.ShortHash(token)+`"`) {
+		t.Errorf("guest page has no data-store hash: %s", body)
+	}
+}
+
+// The guest history pages back by position, like the signed-in one: the
+// 100 newest, then the 100 before the oldest held, with no tie skipped.
+func TestGuestHistoryPagesBackFromTheOldestHeld(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	token := seedChatToken(t, st, "atlas")
+	base := time.Now().Add(-time.Hour).Truncate(time.Millisecond)
+	for i := range 130 {
+		putRows(t, st, core.Message{ID: fmt.Sprintf("g%03d", i), ChatJID: "web:atlas", Sender: "anon:1", Content: "hi", Timestamp: base, Topic: "gt"})
+	}
+	get := func(query string) []frame {
+		w := getAs(t, s, "", "/chat/"+token+"/gt/messages"+query)
+		var out []frame
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != 200 {
+			t.Fatalf("%s: %d %s", query, w.Code, w.Body.String())
+		}
+		return out
+	}
+	page := get("")
+	if len(page) != 100 {
+		t.Fatalf("newest page %d, want 100", len(page))
+	}
+	older := get("?before=" + url.QueryEscape(page[0].CreatedAt) + "&before_id=" + page[0].ID)
+	if len(older) != 30 {
+		t.Fatalf("older page %d, want the 30 tied messages left", len(older))
 	}
 }
 
