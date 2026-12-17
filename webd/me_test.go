@@ -1,7 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -329,5 +332,68 @@ func TestMeXThreadRequiresFolderGrant(t *testing.T) {
 	s.handler().ServeHTTP(w, req)
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// Every /me gate refuses a folder the person holds a deny on, whether the call
+// reads, writes or streams, and admits the folder beside it. Each row fails if
+// its handler's mayFolder gate is removed.
+func TestMeGatesRefuseADeniedFolder(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "a/open", "Open")
+	seedGroup(t, st, "a/secret", "Secret")
+	seedACL(t, st, "alice", "interact", "a/**", "allow")
+	seedACL(t, st, "alice", "interact", "a/secret", "deny")
+	h := s.handler()
+
+	cases := []struct {
+		name, method, path string
+		form               url.Values
+	}{
+		{"thread", "GET", "/me/chats/%s/t1", nil},
+		{"send", "POST", "/me/chats/%s/t1/send", url.Values{"message": {"hi"}}},
+		{"sse", "GET", "/me/chats/%s/t1/sse", nil},
+		{"newchat", "POST", "/me/chats/new", url.Values{"folder": {"%s"}}},
+		{"folder", "GET", "/me/folders/%s", nil},
+		{"files", "GET", "/me/folders/%s/files", nil},
+	}
+	do := func(c struct {
+		name, method, path string
+		form               url.Values
+	}, folder string) int {
+		path := c.path
+		if strings.Contains(path, "%s") {
+			path = fmt.Sprintf(path, folder)
+		}
+		var body io.Reader
+		if c.form != nil {
+			f := url.Values{}
+			for k, v := range c.form {
+				f[k] = []string{strings.ReplaceAll(v[0], "%s", folder)}
+			}
+			body = strings.NewReader(f.Encode())
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+		defer cancel()
+		req := httptest.NewRequest(c.method, path, body).WithContext(ctx)
+		if body != nil {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		for k, v := range signUserHeaders(map[string]string{"X-User-Sub": "user:alice", "X-User-Name": "Alice"}) {
+			req.Header.Set(k, v)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := do(c, "a/secret"); got != http.StatusForbidden {
+				t.Errorf("denied folder: status %d, want 403", got)
+			}
+			if got := do(c, "a/open"); got == http.StatusForbidden {
+				t.Errorf("allowed sibling: status 403, want the handler to run")
+			}
+		})
 	}
 }

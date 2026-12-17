@@ -320,7 +320,7 @@ func TestNewTopicIDsAreUniqueAtSameTime(t *testing.T) {
 }
 
 // A deny row removes a folder from every listing and gate even under an allow
-// that covers it; a `*` grant covers direct children only. The stamped
+// that covers it. The stamped
 // X-User-Groups header decides nothing.
 func TestFolderAccessIsAuthorizeOnTheFolder(t *testing.T) {
 	s, _, st := newTestServer(t)
