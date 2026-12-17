@@ -234,9 +234,12 @@ hand-rolled JWT code.
   `UserScopes` lists allow scopes from both layers. It includes `**` only
   for an instance operator. A scope list is not a verdict.
   `Policy.IsOperator` and `IsOperatorSub` are the one instance-operator test:
-  an `admin` allow row scoped exactly `**` and no `admin` deny row of any
-  scope. A row scoped `*` or `a/**` does not qualify. Every `**` gate uses it
-  (dashd, routd, proxyd's `operator` route mode, the `X-User-Groups` stamp).
+  an `admin` allow row scoped exactly `**` and no `admin` deny row scoped
+  exactly `**`. A row scoped `*` or `a/**` does not qualify, and a deny inside
+  a folder narrows that folder only. Every `admin`-on-`**` gate uses it (dashd,
+  routd, proxyd's `operator` route mode, the `X-User-Groups` stamp). The
+  `installed_packages` reads authorize their own named actions on `**`, so an
+  explicit grant at `**` still reaches them (`L1070`).
   `CheckGrant` checks rule mutations and returns their policy version.
   `ShellEnvKeys` answers which `shell:env:<KEY>` secrets a
   folder may take into its shell. `CheckHold` decides whether a call is held

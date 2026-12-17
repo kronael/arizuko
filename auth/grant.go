@@ -80,15 +80,19 @@ func (p Policy) checkRow(row core.ACLRow, remove, direct bool) error {
 	if strings.HasPrefix(row.Action, HoldPrefix) {
 		row.Action = "admin"
 		row.Params = ""
-		return p.checkAuthority(row, false)
+		return p.checkAuthority(row, false, false)
 	}
 	if !remove && row.Effect == acl.EffectDeny {
 		return nil
 	}
-	return p.checkAuthority(row, true)
+	return p.checkAuthority(row, true, remove && row.Effect == acl.EffectDeny)
 }
 
-func (p Policy) checkAuthority(row core.ACLRow, option bool) error {
+// checkAuthority proves the caller holds a grantable allow covering row and no
+// deny overlaps it. When row is a deny being removed, that deny itself is not
+// held against the remover: a person a deny reaches could otherwise never
+// remove it.
+func (p Policy) checkAuthority(row core.ACLRow, option, removing bool) error {
 	rows := p.defaults
 	for _, held := range p.local {
 		if grantActionsMeet(held.Action, row.Action) && mayMeet(held.Scope, row.Scope) {
@@ -102,6 +106,9 @@ func (p Policy) checkAuthority(row core.ACLRow, option bool) error {
 			continue
 		}
 		if held.Effect == acl.EffectDeny {
+			if removing && sameRow(held, row) {
+				continue
+			}
 			return ErrGrantRefused
 		}
 		if (!option || held.GrantOption) && held.Predicate == "" && (p.caller.Route == "" || anyPrincipalMatches(held.Principal, p.route)) {
@@ -119,6 +126,11 @@ func (p Policy) checkAuthority(row core.ACLRow, option bool) error {
 		return fmt.Errorf("%w: %s on %s", ErrGrantRefused, row.Action, row.Scope)
 	}
 	return nil
+}
+
+func sameRow(a, b core.ACLRow) bool {
+	return a.Principal == b.Principal && a.Action == b.Action && a.Scope == b.Scope &&
+		a.Effect == b.Effect && a.Params == b.Params && a.Predicate == b.Predicate
 }
 
 func grantActionsMeet(a, b string) bool {

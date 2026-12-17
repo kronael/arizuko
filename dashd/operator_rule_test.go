@@ -10,7 +10,7 @@ import (
 )
 
 // A `**`-scoped dashd gate is the instance-operator test: a `*` grant, a
-// subtree grant and a global allow with a narrower deny each fail it, and a
+// subtree grant and a global allow beside a global deny each fail it, and a
 // global admin passes. callerScope and requireAdmin(…, "**") agree.
 func TestOperatorRule_AtEveryDashdSite(t *testing.T) {
 	cases := []struct {
@@ -23,7 +23,10 @@ func TestOperatorRule_AtEveryDashdSite(t *testing.T) {
 		{"subtree grant", []core.ACLRow{{Principal: "u", Action: "admin", Scope: "a/**", Effect: "allow"}}, false},
 		{"global allow, narrower deny", []core.ACLRow{
 			{Principal: "u", Action: "admin", Scope: "**", Effect: "allow"},
-			{Principal: "u", Action: "admin", Scope: "a/**", Effect: "deny"}}, false},
+			{Principal: "u", Action: "admin", Scope: "a/**", Effect: "deny"}}, true},
+		{"global allow, global deny", []core.ACLRow{
+			{Principal: "u", Action: "admin", Scope: "**", Effect: "allow"},
+			{Principal: "u", Action: "admin", Scope: "**", Effect: "deny"}}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

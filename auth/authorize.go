@@ -151,11 +151,12 @@ func (p Policy) Allows(action, scope string, params map[string]string) bool {
 }
 
 // IsOperator reports whether the policy makes the caller an instance operator:
-// an `admin` allow row scoped exactly `**`, and no `admin` deny row of any
-// scope. A row scoped `*` or `a/**` is not enough, though matchPattern("*","**")
-// is true. Allows is the verdict for a folder; this is the one test for the
-// instance (dashd, routd and every `**` gate use it). With Caller.Route set,
-// only the route's rows grant it.
+// an `admin` allow row scoped exactly `**`, and no `admin` deny row scoped
+// exactly `**`. A deny on a narrower scope narrows Allows on that folder and
+// leaves the operator in place. A row scoped `*` or `a/**` is not enough,
+// though matchPattern("*","**") is true. Allows is the verdict for a folder;
+// this is the one test for the instance (dashd, routd and every `**` gate use
+// it). With Caller.Route set, only the route's rows grant it.
 func (p Policy) IsOperator() bool {
 	decide := func(rows []core.ACLRow) (relevant, ok bool) {
 		allowed := false
@@ -164,7 +165,12 @@ func (p Policy) IsOperator() bool {
 				continue
 			}
 			if r.Effect == acl.EffectDeny {
-				return true, false
+				// Only a deny scoped exactly `**` demotes: a tenant can write a
+				// deny inside its own folder, never at the instance scope.
+				if r.Scope == "**" {
+					return true, false
+				}
+				continue
 			}
 			// On a turn only the route's own rows confer it: the sender's rows
 			// never reach a glob scope (withinSubtree).

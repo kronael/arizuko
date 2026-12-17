@@ -1,14 +1,16 @@
 package auth_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/acl"
 )
 
 // One test for "instance operator": an admin allow row scoped exactly `**` and
-// no admin deny of any scope. Allows("admin","**") is wrong for this: the
+// no admin deny scoped `**`. Allows("admin","**") is wrong for this: the
 // matcher lets a row scoped `*` span `**`, and a deny on `a/**` never meets it.
 func TestIsOperator(t *testing.T) {
 	cases := []struct {
@@ -21,7 +23,11 @@ func TestIsOperator(t *testing.T) {
 		{"star scope", [][4]string{{"admin", "*", "allow", "u"}}, false},
 		{"subtree scope", [][4]string{{"admin", "a/**", "allow", "u"}}, false},
 		{"global allow, narrower deny", [][4]string{
-			{"admin", "**", "allow", "u"}, {"admin", "a/**", "deny", "u"}}, false},
+			{"admin", "**", "allow", "u"}, {"admin", "a/**", "deny", "u"}}, true},
+		{"global allow, global deny", [][4]string{
+			{"admin", "**", "allow", "u"}, {"admin", "**", "deny", "u"}}, false},
+		{"global allow, star-action global deny", [][4]string{
+			{"admin", "**", "allow", "u"}, {"*", "**", "deny", "u"}}, false},
 		{"global allow, deny of another action", [][4]string{
 			{"admin", "**", "allow", "u"}, {"mcp:send", "a", "deny", "u"}}, true},
 		{"interact only", [][4]string{{"interact", "**", "allow", "u"}}, false},
@@ -69,17 +75,76 @@ func TestIsOperatorTurnAxis(t *testing.T) {
 }
 
 // UserScopes feeds the X-User-Groups stamp, so `**` appears only for an operator.
-func TestUserScopesOperatorNeedsNoDeny(t *testing.T) {
+func TestUserScopesOperatorNeedsNoGlobalDeny(t *testing.T) {
+	for deny, wantOp := range map[string]bool{"a/**": true, "**": false} {
+		s := openMem(t)
+		addRow(t, s, "u", "admin", "**", "allow")
+		addRow(t, s, "u", "admin", deny, "deny")
+		got, err := auth.UserScopes(s, "u")
+		if err != nil {
+			t.Fatal(err)
+		}
+		has := false
+		for _, g := range got {
+			has = has || g == "**"
+		}
+		if has != wantOp {
+			t.Errorf("deny on %s: UserScopes = %v, `**` listed = %v, want %v", deny, got, has, wantOp)
+		}
+	}
+}
+
+// A row with params or a predicate is not the unconditional operator row.
+func TestIsOperatorIgnoresConditionalRows(t *testing.T) {
 	s := openMem(t)
-	addRow(t, s, "u", "admin", "**", "allow")
-	addRow(t, s, "u", "admin", "a/**", "deny")
-	got, err := auth.UserScopes(s, "u")
-	if err != nil {
+	addRowFull(t, s, core.ACLRow{Principal: "p", Action: "admin", Scope: "**", Effect: "allow", Params: "jid=x"})
+	addRowFull(t, s, core.ACLRow{Principal: "q", Action: "admin", Scope: "**", Effect: "allow", Predicate: "tier=gold"})
+	if auth.IsOperatorSub(s, "p") {
+		t.Error("an admin row with params must not make an operator")
+	}
+	if auth.IsOperatorSub(s, "q") {
+		t.Error("an admin row with a predicate the caller lacks must not make an operator")
+	}
+}
+
+// A tenant can write a deny on its own folder against role:operator (an
+// agent's add_acl, a world owner's dashd grant form). That row narrows the
+// folder; it must not demote the operators, and an operator can still remove it.
+func TestTenantDenyDoesNotDemoteOperators(t *testing.T) {
+	s := openMem(t)
+	addRowFull(t, s, core.ACLRow{Principal: "role:operator", Action: "*", Scope: "**", Effect: "allow", GrantOption: true})
+	if err := acl.PutMembership(s, "op", "role:operator", "test"); err != nil {
 		t.Fatal(err)
 	}
-	for _, g := range got {
-		if g == "**" {
-			t.Fatalf("UserScopes = %v: global allow with a narrower deny is not an operator", got)
-		}
+	// owner: dashd door (admin on the folder); agent: mcp:add_acl on the folder.
+	addRowFull(t, s, core.ACLRow{Principal: "owner", Action: "admin", Scope: "w/**", Effect: "allow", GrantOption: true})
+	addRowFull(t, s, core.ACLRow{Principal: auth.FolderPrincipal("w/a"), Action: "mcp:add_acl", Scope: "w/a", Effect: "allow"})
+	deny := core.ACLRow{Principal: "role:operator", Action: "admin", Scope: "w/a", Effect: "deny"}
+
+	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "owner"}, auth.Ask{Action: "admin", Scope: "w/a"}, auth.Mutation{Row: deny}); err != nil {
+		t.Fatalf("fixture: the dashd door must accept the owner's deny: %v", err)
+	}
+	if _, err := auth.CheckGrant(s, auth.Caller{Route: "w/a"}, auth.Ask{Action: "mcp:add_acl", Scope: "w/a"}, auth.Mutation{Row: deny}); err != nil {
+		t.Fatalf("fixture: the agent door must accept the folder's deny: %v", err)
+	}
+	if err := acl.AddACLRow(s, deny, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if !auth.IsOperatorSub(s, "op") {
+		t.Fatal("a deny on a tenant folder demoted the instance operator")
+	}
+	scopes, err := auth.UserScopes(s, "op")
+	if err != nil || !slices.Contains(scopes, "**") {
+		t.Fatalf("UserScopes(op) = %v, %v; want `**` listed", scopes, err)
+	}
+	if auth.Authorize(s, auth.Caller{Principal: "op"}, "admin", "w/a", nil) {
+		t.Error("the deny must still narrow the folder it names")
+	}
+	if auth.Authorize(s, auth.Caller{Principal: "op"}, "admin", "w/b", nil) == false {
+		t.Error("the deny must not reach a sibling folder")
+	}
+	if _, err := auth.CheckGrant(s, auth.Caller{Principal: "op"}, auth.Ask{}, auth.Mutation{Remove: true, Row: deny}); err != nil {
+		t.Errorf("the operator cannot remove the tenant's deny: %v", err)
 	}
 }

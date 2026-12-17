@@ -322,7 +322,7 @@ func TestACLListEndpointIsOperatorOnly(t *testing.T) {
 }
 
 // IsOperator is the one instance-operator test: a `*` or subtree admin grant and
-// a global grant with a narrower deny are not operators, and the agent-turn gate
+// a global grant beside a global deny are not operators, and the agent-turn gate
 // (AuthorizeTurn admin on `**`) agrees; on a turn only the route's rows count.
 func TestIsOperatorIsExactGlobalAdmin(t *testing.T) {
 	db, _ := authSrv(t, fakeVerifier{})
@@ -336,8 +336,10 @@ func TestIsOperatorIsExactGlobalAdmin(t *testing.T) {
 	row("star", "*", "allow")
 	row("sub", "a/**", "allow")
 	row("denied", "**", "allow")
-	row("denied", "a/**", "deny")
-	for sub, want := range map[string]bool{"op": true, "star": false, "sub": false, "denied": false} {
+	row("denied", "**", "deny")
+	row("narrow", "**", "allow")
+	row("narrow", "a/**", "deny")
+	for sub, want := range map[string]bool{"op": true, "star": false, "sub": false, "denied": false, "narrow": true} {
 		if got := db.IsOperator(sub); got != want {
 			t.Errorf("IsOperator(%s) = %v, want %v", sub, got, want)
 		}
