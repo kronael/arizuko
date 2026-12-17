@@ -82,7 +82,7 @@ func htmlDetail(key, val string) string {
 // table), else as a plain <code> JID.
 func (d *dash) chatJIDCell(jid string) string {
 	if folder := d.jidFolder(jid); folder != "" {
-		return fmt.Sprintf(`<a href="/me/chats?folder=%s"><code>%s</code></a>`,
+		return fmt.Sprintf(`<a href="/me/?folder=%s"><code>%s</code></a>`,
 			url.QueryEscape(folder), esc(jid))
 	}
 	return `<code>` + esc(jid) + `</code>`
@@ -90,7 +90,7 @@ func (d *dash) chatJIDCell(jid string) string {
 
 // folderLink renders a folder as a link into its chats.
 func folderLink(folder string) string {
-	return fmt.Sprintf(`<a href="/me/chats?folder=%s">%s</a>`, url.QueryEscape(folder), esc(folder))
+	return fmt.Sprintf(`<a href="/me/?folder=%s">%s</a>`, url.QueryEscape(folder), esc(folder))
 }
 
 func groupLink(folder string) string {

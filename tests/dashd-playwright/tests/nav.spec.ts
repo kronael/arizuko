@@ -88,6 +88,18 @@ test.describe('top nav', () => {
     }
   });
 
+  test('the chat rail link leaves dashd for the chat page', async ({
+    page,
+    context,
+  }) => {
+    await asOperator(context);
+    await page.goto('/dash/');
+    const chat = page.locator('nav a[href="/me/"]');
+    await expect(chat).toHaveCount(1);
+    await expect(chat).toHaveAttribute('hx-boost', 'false');
+    await expect(page.locator('a.tile[href="/me/"]')).toHaveCount(1);
+  });
+
   test('the portal banner links to the held approvals', async ({
     page,
     context,
@@ -113,7 +125,7 @@ test.describe('top nav', () => {
     for (let i = 0; i < n; i++)
       hrefs.push((await tiles.nth(i).getAttribute('href')) ?? '');
     for (const href of hrefs) {
-      if (!href.startsWith('/dash/')) continue; // /me/chats is webd's, not dashd's
+      if (!href.startsWith('/dash/')) continue; // /me/ is webd's, not dashd's
       const r = await context.request.get(href, { maxRedirects: 0 });
       expect([200, 303], `${href} status`).toContain(r.status());
     }

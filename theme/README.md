@@ -42,6 +42,18 @@ input themselves (`html.EscapeString`) before wrapping with
   on current theme. Include once at end of body when a page exposes
   the toggle button
 
+- `ShellCSS` — appended after `CSS`, restyles the signed-in shell: a fixed
+  icon rail on the left, flat surfaces, a system font; at 640 px the rail
+  becomes a scrolling top row. dashd and the chat page share it
+- `NavLink`, `NavLinks` — the rail items in order (home, status, tasks,
+  activity, **chat**, groups, …). `Operator` hides a link from non-operators;
+  `External` marks a link that leaves the htmx-boosted dash shell (`chat`
+  → `/me/`, served by webd). The first link is the brand: callers copy the
+  slice to relabel it
+- `Rail(links, urlPath, operator, profile) string` — the `<nav class="rail">`
+  for the page at `urlPath`: the visible links with `aria-current` on the
+  current one, the profile link when `profile` is non-empty, the theme toggle
+
 ## When to use which
 
 - Single-card login/confirmation page → call `Page(title, body)` and
@@ -67,7 +79,8 @@ Standard library only (`html`, `html/template`).
 
 ## Files
 
-- `theme.go` — `CSS`, `ThemeScript`, `ToggleScript`, `Head`, `Page`.
+- `theme.go` — `CSS`, `ShellCSS`, `NavLinks`, `Rail`, `ThemeScript`,
+  `ToggleScript`, `Head`, `Page`.
   Single source of theme variables; if a daemon hand-rolls colours,
   it has drifted and should be ported back here.
 
