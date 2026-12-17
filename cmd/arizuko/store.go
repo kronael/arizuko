@@ -242,7 +242,46 @@ func enroll(dataDir, acct string, dst map[string]string, m *manager, w io.Writer
 		}
 		_, _ = fmt.Fprintln(w, line)
 	}
+	if err := retire(m, id, schema.StoreReach, w); err != nil {
+		return nil, err
+	}
 	return clients, nil
+}
+
+// retire removes the reach of every user in the account that no row of reach
+// enrolls: the policy goes and so do the keys. A row that left StoreReach leaves
+// its user behind, and that user's key would keep its last policy for good.
+func retire(m *manager, acct string, reach map[string][]string, w io.Writer) error {
+	enrolled := map[string]bool{}
+	for daemon, prefixes := range reach {
+		if len(prefixes) > 0 {
+			user, _ := enrollee(daemon)
+			enrolled[user] = true
+		}
+	}
+	users, err := m.users(acct)
+	if err != nil {
+		return err
+	}
+	for _, user := range users {
+		if enrolled[user] {
+			continue
+		}
+		keys, err := m.keys(acct, user)
+		if err != nil {
+			return err
+		}
+		if err := m.deletePolicy(acct, user); err != nil {
+			return err
+		}
+		for _, k := range keys {
+			if err := m.deleteKey(acct, user, k.ID); err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(w, "%s - %s retired\n", user, k.ID)
+		}
+	}
+	return nil
 }
 
 func signedCheck(c *dynamodb.Client, prefix string) error {

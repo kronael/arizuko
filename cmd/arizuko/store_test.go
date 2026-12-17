@@ -175,6 +175,66 @@ func TestEnrollMintsEveryRowAndConverges(t *testing.T) {
 	}
 }
 
+// A daemon that left StoreReach leaves its user in the account with its key and
+// its policy. Enrollment retires that user and touches no user that a row
+// enrolls, the operator included.
+func TestEnrollRetiresAUserNoRowEnrolls(t *testing.T) {
+	instance, dir := newInstance(t)
+	m := testManager(t)
+	if out, err := enrollRun(t, instance); err != nil {
+		t.Fatalf("first run: %v\n%s", err, out)
+	}
+	acct, err := m.accounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := acct["arizuko_"+instance]
+	if err := m.user(id, "retired"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.putPolicy(id, "retired", policy([]string{schema.OwnerRoutd})); err != nil {
+		t.Fatal(err)
+	}
+	keyID, secret, err := m.mint(id, "retired")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst, err := view(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := clientOf(dst, keyID, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := signedCheck(c, schema.OwnerRoutd); err != nil {
+		t.Fatalf("the retired user's key is refused before enrollment: %v", err)
+	}
+
+	out, err := enrollRun(t, instance)
+	if err != nil {
+		t.Fatalf("second run: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, "retired - "+keyID+" retired") {
+		t.Errorf("output does not report the retired key:\n%s", out)
+	}
+	if err := signedCheck(c, schema.OwnerRoutd); err == nil {
+		t.Error("the retired user's key still reaches the store")
+	}
+	if got := strings.Count(out, " kept"); got != rowCount() {
+		t.Errorf("second run kept %d of %d rows:\n%s", got, rowCount(), out)
+	}
+	for _, user := range []string{"routd", "operator"} {
+		if keys, err := m.keys(id, user); err != nil || len(keys) != 1 {
+			t.Errorf("%s holds %d keys after retirement (%v)", user, len(keys), err)
+		}
+	}
+	again, err := enrollRun(t, instance)
+	if err != nil || strings.Contains(again, "retired - ") {
+		t.Errorf("third run: %v\n%s", err, again)
+	}
+}
+
 func TestEnrollHalfPairStopsBeforeAnyWrite(t *testing.T) {
 	instance, dir := newInstance(t)
 	writeFile(t, filepath.Join(dir, "env", "routd.env"), dynstore.EnvKeyID+"=AKIAHALF\n")

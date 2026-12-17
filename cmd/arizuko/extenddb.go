@@ -145,6 +145,14 @@ func (m *manager) putPolicy(acct, user, doc string) error {
 	return m.do("PUT", "/accounts/"+url.PathEscape(acct)+"/users/"+url.PathEscape(user)+"/policy/tables", json.RawMessage(doc), nil, 0)
 }
 
+func (m *manager) deletePolicy(acct, user string) error {
+	return m.do("DELETE", "/accounts/"+url.PathEscape(acct)+"/users/"+url.PathEscape(user)+"/policy/tables", nil, nil, http.StatusNotFound)
+}
+
+func (m *manager) deleteKey(acct, user, keyID string) error {
+	return m.do("DELETE", "/accounts/"+url.PathEscape(acct)+"/users/"+url.PathEscape(user)+"/access-keys/"+url.PathEscape(keyID), nil, nil, http.StatusNotFound)
+}
+
 func (m *manager) keys(acct, user string) ([]key, error) {
 	var rows []key
 	err := m.do("GET", "/accounts/"+url.PathEscape(acct)+"/users/"+url.PathEscape(user)+"/access-keys", nil, &rows, 0)
