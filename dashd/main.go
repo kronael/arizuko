@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -75,7 +76,18 @@ func relativeTS(ts string) string {
 	}
 }
 
+// orDash is the cell for a value the row does not have: a dash, never blank.
+func orDash(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return "—"
+	}
+	return s
+}
+
 func abbrTS(ts string) string {
+	if strings.TrimSpace(ts) == "" {
+		return "—"
+	}
 	return `<abbr title="` + esc(ts) + `">` + esc(relativeTS(ts)) + `</abbr>`
 }
 
@@ -431,7 +443,7 @@ func dashHead(title string) string {
 	return `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
 		`<title>` + esc(title) + ` — ` + esc(brandName) + `</title>` +
 		`<script src="/dash/assets/htmx.min.js"></script>` +
-		`<style>` + css + `</style>` + theme.ThemeScript + theme.ToggleScript + navActiveScript + `</head>`
+		`<style>` + css + `</style>` + theme.ThemeScript + theme.ToggleScript + theme.LabelScript + navActiveScript + `</head>`
 }
 
 var portalTmpl = template.Must(template.New("portal").Parse(`<h1 class="brand">{{.Brand}}</h1>
@@ -440,19 +452,8 @@ var portalTmpl = template.Must(template.New("portal").Parse(`<h1 class="brand">{
 {{if gt .ErroredCount 0}}<div class="banner-warn"><a href="/dash/status/">{{.ErroredCount}} errored chat{{if gt .ErroredCount 1}}s{{end}}{{if gt .FailedTasks 0}} · {{.FailedTasks}} failed task{{if gt .FailedTasks 1}}s{{end}}{{end}}</a></div>{{end}}
 {{if gt .HeldApprovals 0}}<div class="banner-warn"><a href="/dash/approvals/">{{.HeldApprovals}} tool call{{if gt .HeldApprovals 1}}s{{end}} held for your approval</a></div>{{end}}
 <div class="tiles">
-<a class="tile" href="/dash/status/"><h2>status<span class="dot {{.StatusDot}}"></span></h2><p>service health</p></a>
-<a class="tile" href="/dash/tasks/"><h2>tasks<span class="dot {{.TasksDot}}"></span></h2><p>scheduled jobs</p></a>
-<a class="tile" href="/dash/activity/"><h2>activity</h2><p>message flow</p></a>
-<a class="tile" href="/me/"><h2>chat</h2><p>web chat sessions</p></a>
-<a class="tile" href="/dash/packages/"><h2>packages</h2><p>installed packages</p></a>
-<a class="tile" href="/dash/groups/"><h2>groups</h2><p>group hierarchy</p></a>
-<a class="tile" href="/dash/routes/"><h2>routes</h2><p>message routing table</p></a>
-<a class="tile" href="/dash/github_sources/"><h2>GitHub sources</h2><p>connect repositories and GitHub Apps</p></a>
-<a class="tile" href="/dash/memory/"><h2>memory</h2><p>knowledge browser</p></a>
-<a class="tile" href="/dash/profile/"><h2>profile</h2><p>account and API keys</p></a>
-{{if .Operator}}<a class="tile" href="/dash/services/"><h2>services</h2><p>daemon health</p></a>{{end}}
-{{if .Operator}}<a class="tile" href="/dash/invites/"><h2>invites</h2><p>onboarding invites</p></a>{{end}}
-</div>`))
+{{range .Tiles}}<a class="tile" href="{{.Href}}"{{if .External}} hx-boost="false"{{end}}><h2>{{.Label}}{{if .Dot}}<span class="dot {{.Dot}}"></span>{{end}}</h2><p>{{.Desc}}</p></a>
+{{end}}</div>`))
 
 func (d *dash) handlePortal(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/dash/" {
@@ -479,26 +480,50 @@ func (d *dash) handlePortal(w http.ResponseWriter, r *http.Request) {
 		tasksDot = "dot-warn"
 	}
 
-	subtitle := "operator dashboard"
-	if inst := os.Getenv("ARIZUKO_INSTANCE"); inst != "" {
-		subtitle = inst + " operator dashboard"
+	subtitle := "your dashboard"
+	if operator {
+		subtitle = "operator dashboard"
 	}
+	if inst := os.Getenv("ARIZUKO_INSTANCE"); inst != "" {
+		subtitle = inst + " " + subtitle
+	}
+
+	// One tile per rail item the caller can use, so the hub never offers a page
+	// the rail hides, nor hides one the rail offers.
+	var tiles []portalTile
+	for _, l := range navLinks[1:] {
+		if l.Operator && !operator {
+			continue
+		}
+		t := portalTile{Href: l.Href, Label: l.Label, Desc: l.Desc, External: l.External}
+		switch l.Href {
+		case "/dash/status/":
+			t.Dot = statusDot
+		case "/dash/tasks/":
+			t.Dot = tasksDot
+		}
+		tiles = append(tiles, t)
+	}
+	tiles = append(tiles, portalTile{Href: "/dash/profile/", Label: "profile", Desc: "account and API keys"})
 
 	pageShell(w, r, brandName)
 	if err := portalTmpl.Execute(w, struct {
 		Brand         string
 		Subtitle      string
-		Operator      bool
-		StatusDot     string
-		TasksDot      string
+		Tiles         []portalTile
 		GroupCount    int
 		ErroredCount  int
 		FailedTasks   int
 		HeldApprovals int
-	}{brandName, subtitle, operator, statusDot, tasksDot, groupCount, erroredCount, failedTasks, heldApprovals}); err != nil {
+	}{brandName, subtitle, tiles, groupCount, erroredCount, failedTasks, heldApprovals}); err != nil {
 		slog.Warn("portal: template execute", "err", err)
 	}
 	pageClose(w, r)
+}
+
+type portalTile struct {
+	Href, Label, Desc, Dot string
+	External               bool
 }
 
 type crumb struct{ Href, Label string }
@@ -549,21 +574,19 @@ func pageError(w http.ResponseWriter, r *http.Request, status int, msg, title st
 func (d *dash) handleStatus(w http.ResponseWriter, r *http.Request) {
 	allowed, operator := d.callerScope(r)
 	pageTopFor(w, r, "Status")
+	_, _ = fmt.Fprint(w, `<p class="dim">How much the agents hold and what is stuck.</p>`)
 
 	groupCount := d.countVisibleGroups(allowed)
 	erroredCount := d.countVisibleErroredChats(allowed)
 
-	bannerClass := "ok"
+	errHref := ""
 	if erroredCount > 0 {
-		bannerClass = "warn"
+		errHref = "/dash/activity/"
 	}
-	errLink := fmt.Sprintf(`%d groups`, groupCount)
-	if erroredCount > 0 {
-		errLink += fmt.Sprintf(` &middot; <a href="/dash/activity/">%d errored chat%s</a>`,
-			erroredCount, pluralS(erroredCount))
-	}
-	_, _ = fmt.Fprint(w, `<p class="dim">Service health</p>`)
-	_, _ = fmt.Fprint(w, htmlBannerRaw(bannerClass, errLink))
+	_, _ = fmt.Fprint(w, theme.Figs(
+		theme.Fig{Label: "Groups", N: strconv.Itoa(groupCount)},
+		theme.Fig{Label: "Errored chats", N: strconv.Itoa(erroredCount), Href: errHref, Warn: erroredCount > 0},
+	))
 	if groupCount == 0 {
 		_, _ = fmt.Fprint(w, htmlBannerRaw("warn", `No groups configured. <a href="/dash/groups/new">Create your first group.</a>`))
 	}
@@ -747,13 +770,13 @@ func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, all
 		if folder != "" {
 			chatCell = `<a href="/dash/groups/` + esc(folderPath(folder)) + `/settings">` + chatCell + `</a>`
 		}
-		_, _ = fmt.Fprintf(w, `<tr><td><abbr title="%s">%s</abbr></td><td>%s</td><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>`,
-			esc(ts), esc(relativeTS(ts)),
-			esc(source),
+		_, _ = fmt.Fprintf(w, `<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
+			abbrTS(ts),
+			esc(orDash(source)),
 			chatCell,
-			esc(sender),
-			esc(verb),
-			esc(content),
+			senderCell(sender),
+			esc(orDash(verb)),
+			esc(orDash(content)),
 		)
 		lastTS = ts
 		n++
@@ -766,6 +789,13 @@ func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, all
 		return ""
 	}
 	return lastTS
+}
+
+func senderCell(sender string) string {
+	if strings.TrimSpace(sender) == "" {
+		return "—"
+	}
+	return `<code>` + esc(sender) + `</code>`
 }
 
 func (d *dash) activityViaRoutd(ctx context.Context, before string, limit int) ([]apiv1.ActivityRow, error) {
@@ -854,14 +884,17 @@ func (d *dash) handleGroups(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	selected := strings.Trim(r.PathValue("folder"), "/")
 	for _, folder := range folders {
 		parent := groupfolder.ParentOf(folder)
-		label := ""
-		if parent == "" {
-			label = ` <span class="dim">(root)</span>`
-		}
 		u := usageMap[folder]
-		usageParts := fmt.Sprintf(`%d msgs`, u.msgCount)
+		// The feed counts what a folder has taken in; none is "nothing counted",
+		// not a measured zero, so it reads as a dash.
+		msgs := "— msgs"
+		if u.msgCount > 0 {
+			msgs = fmt.Sprintf(`%d msgs`, u.msgCount)
+		}
+		usageParts := msgs
 		if u.tokens7d > 0 {
 			usageParts += fmt.Sprintf(` &middot; %dk tok / 7d`, u.tokens7d/1000)
 		}
@@ -871,10 +904,14 @@ func (d *dash) handleGroups(w http.ResponseWriter, r *http.Request) {
 		if u.lastActive != "" {
 			usageParts += ` &middot; last <abbr title="` + esc(u.lastActive) + `">` + relativeTS(u.lastActive) + `</abbr>`
 		}
+		open := ""
+		if folder == selected {
+			open = " open"
+		}
 		_, _ = fmt.Fprintf(w,
-			`<details><summary><code>%s</code>%s <span class="dim">(%s)</span></summary>`+
+			`<details id="g-%s"%s style="margin-left:%dem"><summary><code>%s</code> <span class="dim">(%s)</span></summary>`+
 				`<div class="group-detail">`,
-			esc(folder), label, usageParts,
+			esc(folder), open, strings.Count(folder, "/")*2, esc(folder), usageParts,
 		)
 		parentDisp := parent
 		if parentDisp == "" {

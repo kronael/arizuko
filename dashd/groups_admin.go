@@ -246,10 +246,6 @@ func (d *dash) handleGroupSettings(w http.ResponseWriter, r *http.Request) {
 	owMsgs, owChars := g.ObserveWindowMessages, g.ObserveWindowChars
 
 	_, _ = fmt.Fprintf(w, `<p class="dim">Group <code>%s</code> &middot; product <code>%s</code></p>`, esc(folder), esc(product))
-	openChecked := ""
-	if open {
-		openChecked = " checked"
-	}
 	skills, err := d.stockSkills(folder)
 	if err != nil {
 		_, _ = fmt.Fprint(w, htmlBanner("err", esc(err.Error())))
@@ -258,23 +254,22 @@ func (d *dash) handleGroupSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	disabled := d.skillsDisabled(folder)
 
-	_, _ = fmt.Fprintf(w, `<form method="post" action="/dash/groups/%s/settings">`, folderPath(folder))
+	_, _ = fmt.Fprintf(w, `<form method="post" action="/dash/groups/%s/settings"><div class="dash-cols"><div>`, folderPath(folder))
+	_, _ = fmt.Fprint(w, `<h2>Agent</h2>`)
 	_, _ = fmt.Fprint(w, htmlFormRow("Agent", fmt.Sprintf(`<input name="agent" value="%s" placeholder="ant">`, esc(g.Agent))))
 	var saved struct{ Backend, Model, Effort string }
 	_ = json.Unmarshal(g.Harness, &saved)
-	defaultsChecked := ""
-	if len(g.Harness) == 0 {
-		defaultsChecked = " checked"
-	}
 	_, _ = fmt.Fprint(w, htmlFormRow("Harness backend", fmt.Sprintf(`<input name="harness_backend" value="%s">`, esc(saved.Backend))))
 	_, _ = fmt.Fprint(w, htmlFormRow("Harness model", fmt.Sprintf(`<input name="harness_model" value="%s">`, esc(saved.Model))))
 	_, _ = fmt.Fprint(w, htmlFormRow("Harness effort", fmt.Sprintf(`<input name="harness_effort" value="%s">`, esc(saved.Effort))))
-	_, _ = fmt.Fprintf(w, `<p><label><input type="checkbox" name="harness_default" value="1"%s> Use instance defaults <span class="dim">— removes the harness setting; the fields above are ignored</span></label></p>`, defaultsChecked)
-	_, _ = fmt.Fprintf(w, `<p><label><input type="checkbox" name="open" value="1"%s> open <span class="dim">— sibling groups can see messages sent here</span></label></p>`, openChecked)
+	_, _ = fmt.Fprint(w, htmlCheck("harness_default", "1", "Use instance defaults", "removes the harness setting; the fields above are ignored", len(g.Harness) == 0))
+	_, _ = fmt.Fprint(w, `<h2>Neighbours</h2>`)
+	_, _ = fmt.Fprint(w, htmlCheck("open", "1", "Open", "sibling groups can see messages sent here", open))
 	_, _ = fmt.Fprint(w, htmlFormRow("Messages a nearby group can peek at",
 		fmt.Sprintf(`<input type="number" name="observe_window_messages" value="%s" min="0"> <span class="dim">max messages a sibling sees (blank = default 50)</span>`, numOrBlank(owMsgs))))
-	_, _ = fmt.Fprint(w, htmlFormRow("observe_window_chars",
-		fmt.Sprintf(`<input type="number" name="observe_window_chars" value="%s" min="0"> <span class="dim">max chars per observation (blank = default 2000)</span>`, numOrBlank(owChars))))
+	_, _ = fmt.Fprint(w, htmlFormRow("Characters per observation",
+		fmt.Sprintf(`<input type="number" name="observe_window_chars" value="%s" min="0"> <span class="dim">max characters per observation (blank = default 2000)</span>`, numOrBlank(owChars))))
+	_, _ = fmt.Fprint(w, `</div><div>`)
 	_, _ = fmt.Fprintf(w, `<h2>Agent files</h2>`+
 		`<p class="dim">Edit in the workspace browser — dufs opens text files in its built-in editor.</p>`+
 		`<ul>`+
@@ -286,17 +281,12 @@ func (d *dash) handleGroupSettings(w http.ResponseWriter, r *http.Request) {
 		`</ul>`, folderPath(folder), folderPath(folder), folderPath(folder), folderPath(folder), folderPath(folder))
 
 	if len(skills) > 0 {
-		_, _ = fmt.Fprint(w, `<h2>Skills</h2><p class="dim">Unchecked skills are disabled on next agent run.</p><ul class="plain-list">`)
+		_, _ = fmt.Fprint(w, `<h2>Skills</h2><p class="dim">Unchecked skills are disabled on next agent run.</p>`)
 		for _, name := range skills {
-			checked := ""
-			if !disabled[name] {
-				checked = " checked"
-			}
-			_, _ = fmt.Fprintf(w, `<li><label><input type="checkbox" name="skill_enabled" value="%s"%s> %s</label></li>`,
-				esc(name), checked, esc(name))
+			_, _ = fmt.Fprint(w, htmlCheck("skill_enabled", name, name, "", !disabled[name]))
 		}
-		_, _ = fmt.Fprint(w, `</ul>`)
 	}
+	_, _ = fmt.Fprint(w, `</div></div>`)
 
 	_, _ = fmt.Fprint(w, `<p><button type="submit">save</button></p></form>`)
 	_, _ = fmt.Fprintf(w, `<h2>Chat setup</h2><form method="get" action="/dash/groups/%s/settings"><label>Chat JID <input name="jid" value="%s" required></label> <button type="submit">load</button></form>`, folderPath(folder), esc(jid))
@@ -311,10 +301,13 @@ func (d *dash) handleGroupSettings(w http.ResponseWriter, r *http.Request) {
 	_, _ = fmt.Fprintf(w, `<p><a href="/dash/groups/%s/grants">Manage grants &rarr;</a></p>`, folderPath(folder))
 	_, _ = fmt.Fprintf(w, `<p><a href="/dash/groups/%s/tools">Browse tools &rarr;</a></p>`, folderPath(folder))
 
-	_, _ = fmt.Fprintf(w, `<details><summary>Danger zone</summary><div style="margin-top:.5rem">`+
-		`<form method="post" action="/dash/groups/%s/delete">`+
-		`<button type="submit" class="btn-danger">how to delete this group</button></form>`+
-		`</div></details>`, folderPath(folder))
+	instance := os.Getenv("ARIZUKO_INSTANCE")
+	if instance == "" {
+		instance = "<instance>"
+	}
+	_, _ = fmt.Fprintf(w, `<details><summary>Delete this group</summary>`+
+		`<p>The dashboard does not delete groups. On the host, run:</p>`+
+		`<pre><code>arizuko group -i %s rm %s</code></pre></details>`, esc(instance), esc(folder))
 
 	pageClose(w, r)
 }

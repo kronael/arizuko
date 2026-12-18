@@ -71,6 +71,19 @@ func htmlFormRow(label, inputHTML string) string {
 	return fmt.Sprintf(`<p class="form-row"><label>%s %s</label></p>`, esc(label), inputHTML)
 }
 
+// htmlCheck is a checkbox with its label on one line and an optional hint after it.
+func htmlCheck(name, value, label, hint string, checked bool) string {
+	c := ""
+	if checked {
+		c = " checked"
+	}
+	if hint != "" {
+		hint = ` <span class="dim">— ` + esc(hint) + `</span>`
+	}
+	return fmt.Sprintf(`<p class="check"><label><input type="checkbox" name="%s" value="%s"%s>%s%s</label></p>`,
+		esc(name), esc(value), c, esc(label), hint)
+}
+
 // htmlDetail renders a <tr> for use inside a detail <table>.
 // key is escaped; val is passed raw (caller escapes as needed).
 func htmlDetail(key, val string) string {

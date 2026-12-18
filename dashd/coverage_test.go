@@ -217,7 +217,7 @@ func TestGroupsWithRoutes(t *testing.T) {
 		t.Fatalf("status = %d", w.Code)
 	}
 	body := w.Body.String()
-	for _, want := range []string{"root", "(root)", "root/child", "tel:*", "disc:*"} {
+	for _, want := range []string{"root", "root/child", "tel:*", "disc:*"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q in body: %s", want, body)
 		}

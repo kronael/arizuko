@@ -141,20 +141,18 @@ func (d *dash) handleAudit(w http.ResponseWriter, r *http.Request) {
 		}
 		tableRows = append(tableRows, []string{
 			abbrTS(row.CreatedAt),
-			esc(row.Source),
 			esc(row.Category),
 			esc(row.Action),
-			esc(row.Actor),
-			esc(row.Folder),
+			esc(orDash(row.Actor)),
+			esc(orDash(row.Folder)),
 			outcomeCell,
-			`<code>` + esc(row.Resource) + `</code>`,
-			esc(row.Surface),
-			esc(row.ParamsSummary),
+			`<code>` + esc(orDash(row.Resource)) + `</code>`,
+			auditDetails(row),
 		})
 	}
 
 	_, _ = fmt.Fprint(w, htmlTable(
-		[]string{"Time", "Source", "Category", "Action", "Actor", "Folder", "Outcome", "Resource", "Surface", "Params"},
+		[]string{"Time", "Category", "Action", "Actor", "Folder", "Outcome", "Resource", "Details"},
 		tableRows))
 
 	if more {
@@ -163,6 +161,20 @@ func (d *dash) handleAudit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	pageClose(w, r)
+}
+
+// auditDetails folds the columns an operator reads only when chasing one row —
+// the daemon that wrote it, the surface it came through and its parameters —
+// under one disclosure, so the table fits the page.
+func auditDetails(row auditRow) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `<details><summary>more</summary><dl><dt>Source</dt><dd>%s</dd><dt>Surface</dt><dd>%s</dd>`,
+		esc(orDash(row.Source)), esc(orDash(row.Surface)))
+	if row.ParamsSummary != "" {
+		fmt.Fprintf(&b, `<dt>Params</dt><dd><code>%s</code></dd>`, esc(row.ParamsSummary))
+	}
+	b.WriteString(`</dl></details>`)
+	return b.String()
 }
 
 // auditFilters are the operator's filter-form values, carried through the
@@ -270,9 +282,9 @@ func (d *dash) auditFilterForm(f auditFilters) string {
 	}
 	return fmt.Sprintf(
 		`<form method="get" action="/dash/audit/" class="filter-row">`+
-			`<select name="cat">%s</select>`+
-			`<input name="actor" placeholder="actor" value="%s">`+
-			`<input name="folder" placeholder="folder" value="%s">`+
+			`<select name="cat" aria-label="Category">%s</select>`+
+			`<input name="actor" placeholder="actor" aria-label="Actor" value="%s">`+
+			`<input name="folder" placeholder="folder" aria-label="Folder" value="%s">`+
 			`<button class="btn" type="submit">filter</button>`+
 			`</form>`,
 		opts.String(), esc(f.actor), esc(f.folder))
