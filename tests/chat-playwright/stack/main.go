@@ -248,7 +248,7 @@ func seed() string {
 //	notices40: 30 old failure notices, then 60 messages
 //	ties75:    75 messages sharing one instant
 //	retry2:    two requests, then a failure notice for the first
-//	shared:    a conversation bob wrote in
+//	shared:    a conversation bob wrote in, and one line from another Op
 func seedChatCases(st *store.Store, at time.Time) {
 	put := func(m core.Message) {
 		m.ChatJID = "web:atlas"
@@ -281,4 +281,5 @@ func seedChatCases(st *store.Store, at time.Time) {
 	notice("retry-notice", "retry2", "retry-1", at.Add(3*time.Second+2*time.Millisecond))
 	put(core.Message{ID: "shared-1", Topic: "shared", Sender: "bob", Name: "Bob", Content: "Bob asks about the roadmap", Timestamp: at.Add(4 * time.Second)})
 	put(core.Message{ID: "shared-2", Topic: "shared", BotMsg: true, Content: "Here is the roadmap.", Timestamp: at.Add(4*time.Second + time.Millisecond)})
+	put(core.Message{ID: "shared-3", Topic: "shared", Sender: "op2", Name: "Op", Content: "Another Op adds a line", Timestamp: at.Add(4*time.Second + 2*time.Millisecond)})
 }

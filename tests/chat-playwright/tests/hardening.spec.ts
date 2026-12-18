@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test';
 import {
   test, expect, openChat, say, chatURL, newTopic, composer, sendBtn, thread, userBubbles, replies,
-  stopBtn, progressLines, notices, guestToken,
+  stopBtn, progressLines, notices, guestToken, REPLY_TIMEOUT,
 } from './fixtures';
 
 const isPhone = (p: Page) => (p.viewportSize()?.width ?? 1440) <= 900;
@@ -28,7 +28,8 @@ test.describe('navigation', () => {
     test.skip(isPhone(p), 'a phone shows the list after a switch; only a wide screen opens a conversation');
     await openChat(p, 'atlas');
     const held = gate();
-    await p.route('**/api/groups/bistro/topics', async (route) => { await held.open; await route.continue(); });
+    const stale = { data: [{ id: 'bistro-stale', preview: 'Bistro stale', last_at: new Date().toISOString(), message_count: 1 }], has_more: false };
+    await p.route('**/api/groups/bistro/topics', async (route) => { await held.open; await route.fulfill({ json: stale }); });
     await agent(p, 'bistro').click();
     await agent(p, 'main').click();
     await expect(p.getByRole('heading', { level: 1 })).toHaveText('main');
@@ -37,9 +38,23 @@ test.describe('navigation', () => {
     await expect(p.getByRole('heading', { level: 1 })).toHaveText('main');
     await expect(p).toHaveURL(/folder=main/);
     await expect(agent(p, 'main')).toHaveAttribute('aria-current', 'true');
+    await expect(p.getByRole('list', { name: 'Conversations' }).getByRole('link', { name: 'Bistro stale' })).toHaveCount(0);
     const post = p.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/messages'));
     await say(p, 'which agent gets this');
     expect((await post).url()).toContain('/api/groups/main/messages');
+  });
+
+  test('switching agent clears the old conversation links at once', async ({ as }) => {
+    const p = await as('op');
+    await openChat(p, 'atlas', 'read60');
+    await showList(p);
+    const links = p.getByRole('list', { name: 'Conversations' }).getByRole('link', { name: 'earlier question 000' });
+    await expect(links).toHaveCount(1);
+    const held = gate();
+    await p.route('**/api/groups/bistro/topics', async (route) => { await held.open; await route.continue(); });
+    await agent(p, 'bistro').click();
+    await expect(links).toHaveCount(0);
+    held.release();
   });
 
   test('an unsent draft survives leaving the conversation and coming back', async ({ as }) => {
@@ -81,6 +96,20 @@ test.describe('navigation', () => {
     await expect(sendBtn(p)).toBeEnabled();
   });
 
+  test('a failed first history read keeps Send off and sends nothing', async ({ as }) => {
+    const p = await as('op');
+    await p.route('**/api/groups/atlas/messages?**', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"query_failed"}' }));
+    let posts = 0;
+    p.on('request', (r) => { if (r.method() === 'POST') posts++; });
+    await p.goto(chatURL('atlas', newTopic()));
+    await expect(thread(p)).toContainText('could not be loaded');
+    await expect(sendBtn(p)).toBeDisabled();
+    await composer(p).fill('into the void');
+    await composer(p).press('Enter');
+    await p.waitForTimeout(500);
+    expect(posts).toBe(0);
+  });
+
   test('the stream opens after the first history read, not beside it', async ({ as }) => {
     const p = await as('op');
     const at: Record<string, number> = {};
@@ -116,6 +145,27 @@ test.describe('sending', () => {
     await expect(userBubbles(p)).toHaveCount(1);
     await expect(composer(p)).toHaveValue('the next draft');
     expect(posts).toBe(1);
+  });
+
+  test('a late send acknowledgement does not restart a finished turn', async ({ as }) => {
+    const p = await as('op');
+    await openChat(p, 'atlas');
+    const held = gate();
+    await p.route('**/api/groups/atlas/messages', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      await held.open;
+      await route.fulfill({ response });
+    });
+    await say(p, 'hello');
+    await expect(replies(p)).toHaveCount(1, { timeout: REPLY_TIMEOUT });
+    await p.waitForTimeout(2500);
+    held.release();
+    await expect(userBubbles(p)).toHaveCount(1);
+    await p.waitForTimeout(800);
+    await expect(stopBtn(p)).toBeHidden();
+    await expect(p.locator('#waiting')).toHaveCount(0);
+    await expect(p.locator('#chat')).not.toHaveAttribute('data-running', '1');
   });
 
   test('Retry sends the request that failed, not the last one asked', async ({ as }) => {
@@ -163,6 +213,7 @@ test.describe('history', () => {
     await expect(notices(p)).toHaveCount(0);
     await p.getByRole('button', { name: 'Show older messages' }).click();
     await expect(thread(p).locator('.msg')).toHaveCount(60);
+    await expect(notices(p)).toHaveCount(30);
     await expect(thread(p).locator('.msg').first()).toContainText('old question 00');
   });
 
@@ -180,6 +231,7 @@ test.describe('history', () => {
     const p = await as('op');
     await openChat(p, 'atlas', 'shared');
     await expect(userBubbles(p).first().locator('.from')).toHaveText('Bob');
+    await expect(userBubbles(p).nth(1).locator('.from')).toHaveText('Op');
     await expect(p.getByText('Shared with everyone who can open this agent.')).toBeVisible();
     await openChat(p, 'atlas', 'retry2');
     await expect(userBubbles(p).first()).toContainText('First request');
@@ -203,6 +255,53 @@ test.describe('reconnect', () => {
   });
 });
 
+test.describe('resync', () => {
+  const frame = (id: string, content: string) => ({
+    id, role: 'assistant', sender: '', content, html: `<p>${content}</p>`, kind: 'message', turn_id: '',
+    created_at: new Date().toISOString(),
+  });
+  type Page = { frames: ReturnType<typeof frame>[]; more?: boolean; delay?: number };
+
+  async function scripted(p: import('@playwright/test').Page, pages: Page[], live = '') {
+    let calls = 0;
+    await p.route('**/api/groups/atlas/messages?**', async (route) => {
+      const page = pages[Math.min(calls++, pages.length - 1)];
+      if (page.delay) await new Promise((r) => setTimeout(r, page.delay));
+      await route.fulfill({ json: { data: page.frames, has_more: !!page.more } });
+    });
+    await p.route('**/me/chats/atlas/*/sse', (route) =>
+      route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: 'retry: 600000\n\n' + live }),
+    );
+    await p.goto(chatURL('atlas', 'scripted'));
+  }
+
+  test('a snapshot after reconnect shows an edit to a message already drawn', async ({ as }) => {
+    const p = await as('op');
+    await scripted(p, [{ frames: [frame('m1', 'revision one')] }, { frames: [frame('m1', 'revision two')] }]);
+    await expect(replies(p)).toHaveCount(1);
+    await expect(replies(p).first()).toContainText('revision two');
+  });
+
+  test('a late snapshot does not overwrite a newer live edit', async ({ as }) => {
+    const p = await as('op');
+    const edit = 'event: message\ndata: ' + JSON.stringify(frame('m1', 'revision two')) + '\n\n';
+    await scripted(p, [{ frames: [frame('m1', 'revision one')] }, { frames: [frame('m1', 'revision one')], delay: 800 }], edit);
+    await expect(replies(p).first()).toContainText('revision');
+    await p.waitForTimeout(1800);
+    await expect(replies(p)).toHaveCount(1);
+    await expect(replies(p).first()).toContainText('revision two');
+  });
+
+  test('a gap longer than a page restarts the transcript and keeps older messages reachable', async ({ as }) => {
+    const p = await as('op');
+    const newest = Array.from({ length: 50 }, (_, i) => frame('g' + (i + 11), 'message ' + (i + 11)));
+    await scripted(p, [{ frames: [frame('g0', 'message 0')] }, { frames: newest, more: true }]);
+    await expect(thread(p).locator('.msg').first()).toContainText('message 11');
+    await expect(thread(p).locator('.msg')).toHaveCount(50);
+    await expect(p.getByRole('button', { name: 'Show older messages' })).toBeVisible();
+  });
+});
+
 test.describe('look', () => {
   test('a phone gives the chat the whole width under the rail', async ({ as }) => {
     const p = await as('op');
@@ -211,6 +310,14 @@ test.describe('look', () => {
     const box = await p.locator('.main').boundingBox();
     expect(box?.x).toBe(0);
     expect(box?.width).toBe(p.viewportSize()?.width);
+  });
+
+  test('the audience line is not clipped', async ({ as }) => {
+    const p = await as('op');
+    await openChat(p, 'atlas', 'retry2');
+    const fits = await p.locator('.aud').evaluate((n) => n.scrollWidth <= n.clientWidth && n.scrollHeight <= n.clientHeight);
+    expect(fits).toBe(true);
+    await expect(p.locator('.aud')).toBeVisible();
   });
 
   test('the composer prompt is readable', async ({ as }) => {
@@ -231,16 +338,36 @@ test.describe('look', () => {
 });
 
 test.describe('guest', () => {
-  test('a guest list kept by the old page is adopted, and the link is not a storage key', async ({ as }) => {
+  test('an old guest list is adopted only for conversations this link holds', async ({ as }) => {
     const p = await as('guest');
     await p.addInitScript(() => {
       if (!localStorage.getItem('arz_chat_threads')) {
-        localStorage.setItem('arz_chat_threads', JSON.stringify([{ id: 'abc', title: 'Old trip plan', topic: 'v1-abc', updated: Date.now() }]));
+        localStorage.setItem('arz_chat_threads', JSON.stringify([
+          { id: 'a', title: 'Old trip plan', topic: 'history120', updated: Date.now() },
+          { id: 'b', title: 'Some other link', topic: 'v1-nothing-here', updated: Date.now() },
+        ]));
       }
     });
     await p.goto(`/chat/${guestToken()}/`);
     await showList(p);
-    await expect(p.getByRole('list', { name: 'Conversations' }).getByRole('link', { name: 'Old trip plan' })).toBeVisible();
+    const list = p.getByRole('list', { name: 'Conversations' });
+    await expect(list.getByRole('link', { name: 'Old trip plan' })).toBeVisible();
+    await expect(list.getByRole('link', { name: 'Some other link' })).toHaveCount(0);
+    const keys = await p.evaluate(() => Object.keys(localStorage));
+    expect(keys.filter((k) => k.includes(guestToken()))).toEqual([]);
+  });
+
+  test('a list kept under the raw link by the previous build moves to a hashed key', async ({ as }) => {
+    const p = await as('guest');
+    await p.addInitScript((token) => {
+      if (!sessionStorage.getItem('seeded')) {
+        sessionStorage.setItem('seeded', '1');
+        localStorage.setItem('arizuko-chat-' + token, JSON.stringify([{ id: 'history120', title: 'Raw key title', at: 1 }]));
+      }
+    }, guestToken());
+    await p.goto(`/chat/${guestToken()}/`);
+    await showList(p);
+    await expect(p.getByRole('list', { name: 'Conversations' }).getByRole('link', { name: 'Raw key title' })).toBeVisible();
     const keys = await p.evaluate(() => Object.keys(localStorage));
     expect(keys.filter((k) => k.includes(guestToken()))).toEqual([]);
   });
