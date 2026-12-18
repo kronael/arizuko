@@ -40,19 +40,16 @@ func TestHubStatusCountsLiveSubscribers(t *testing.T) {
 }
 
 // A count means little without the ceiling it is approaching.
-func TestTileShowsTheCapAndWarnsAtIt(t *testing.T) {
-	var b strings.Builder
-	webdTile(&b, "SSE keys", 3, 10)
-	if !strings.Contains(b.String(), "3/10") {
-		t.Errorf("tile = %q, want the cap rendered", b.String())
+func TestFigureShowsTheCapAndWarnsAtIt(t *testing.T) {
+	under := webdFig("SSE keys", 3, 10)
+	if under.N != "3/10" {
+		t.Errorf("figure = %q, want the cap rendered", under.N)
 	}
-	if strings.Contains(b.String(), "warn") {
-		t.Error("a tile under its cap is marked warn")
+	if under.Warn {
+		t.Error("a figure under its cap is marked warn")
 	}
-	var at strings.Builder
-	webdTile(&at, "SSE keys", 10, 10)
-	if !strings.Contains(at.String(), "warn") {
-		t.Error("a tile at its cap is not marked warn")
+	if !webdFig("SSE keys", 10, 10).Warn {
+		t.Error("a figure at its cap is not marked warn")
 	}
 }
 

@@ -39,7 +39,7 @@ func TestEveryAdapterMuxServesItsDashboard(t *testing.T) {
 		t.Fatalf("GET /dash/slakd/ = %d, want 200", w.Code)
 	}
 	body := w.Body.String()
-	for _, want := range []string{"slakd", "status", "last inbound", "/dash/services/"} {
+	for _, want := range []string{"slakd", "status", "last inbound", "/dash/services/", `<nav class="rail"`, `class="figs"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the adapter page does not render %q", want)
 		}
@@ -61,11 +61,11 @@ func TestStatusDistinguishesStaleFromDownAndOk(t *testing.T) {
 	}
 	// Stale WARNS rather than errs: the process is up, so the next step is the
 	// platform link, not a restart.
-	if !strings.Contains(stale, "tile warn") {
+	if !strings.Contains(stale, `<div class="warn">`) {
 		t.Error("stale did not render as a warning")
 	}
 	down := adapterOverview("slakd", []string{"slack:"}, false, old)
-	if !strings.Contains(down, ">disconnected<") || !strings.Contains(down, "tile err") {
+	if !strings.Contains(down, ">disconnected<") || !strings.Contains(down, `<div class="err">`) {
 		t.Error("a disconnected adapter did not render as an error")
 	}
 }

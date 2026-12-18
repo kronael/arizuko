@@ -154,3 +154,15 @@ func TestRunTableEscapes(t *testing.T) {
 		t.Error("a run id rendered as live markup")
 	}
 }
+
+// The page is dashd's shell: the rail, a way back to the hub and the figures
+// in one row.
+func TestDashboardRendersInTheShell(t *testing.T) {
+	_, _, h := dashSrv(t)
+	body := dashGet(h, "", `["**"]`).Body.String()
+	for _, want := range []string{`<nav class="rail"`, `class="crumbs"`, `class="figs"`, "Live spawns"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %s", want)
+		}
+	}
+}

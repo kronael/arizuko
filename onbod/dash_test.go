@@ -49,6 +49,24 @@ func TestDashOperatorRendersQueue(t *testing.T) {
 	if !strings.Contains(body, "/dash/onbod/approve/") {
 		t.Fatalf("page missing approve action: %s", body)
 	}
+	for _, want := range []string{`<nav class="rail"`, `class="crumbs"`, "<thead>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %s", want)
+		}
+	}
+}
+
+// An empty queue says who is absent, not "no onboarding rows".
+func TestDashEmptyQueueSaysNobodyWaits(t *testing.T) {
+	a := newDashAdmin(t)
+	r := httptest.NewRequest("GET", "/dash/onbod/", nil)
+	r.Header.Set("X-User-Groups", `["**"]`)
+	r.Header.Set("Authorization", "Bearer "+dashBearer)
+	w := httptest.NewRecorder()
+	a.handleDash(w, r)
+	if !strings.Contains(w.Body.String(), "Nobody is waiting for approval.") {
+		t.Errorf("empty queue page: %s", w.Body.String())
+	}
 }
 
 // TestDashNonOperatorForbidden: a caller without `**` gets 403, never the queue.

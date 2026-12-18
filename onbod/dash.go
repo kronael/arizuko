@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store/onboarding"
+	"github.com/kronael/arizuko/theme"
 )
 
 // handleDash renders the operator admission-queue page: every onboarding row
@@ -31,19 +32,22 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var b strings.Builder
-	b.WriteString(`<table><tr><th>JID</th><th>Status</th><th>Gate</th><th>Created</th><th>Actions</th></tr>`)
-	for _, row := range rows {
-		fmt.Fprintf(&b,
-			`<tr><td>%s</td><td>%s</td><td>%s</td><td class="dim">%s</td><td>%s</td></tr>`,
-			esc(row.JID), esc(row.Status), esc(emptyDash(row.Gate)),
-			esc(row.Created), actionForms(row.JID))
-	}
+	b.WriteString(theme.Crumb("onbod") + `<h1>onbod</h1>`)
 	if len(rows) == 0 {
-		b.WriteString(`<tr><td colspan="5" class="empty">No onboarding rows.</td></tr>`)
+		b.WriteString(`<p class="empty">Nobody is waiting for approval.</p>`)
+	} else {
+		b.WriteString(`<table><thead><tr><th>JID</th><th>Status</th><th>Gate</th><th>Created</th><th></th></tr></thead><tbody>`)
+		for _, row := range rows {
+			fmt.Fprintf(&b,
+				`<tr><td>%s</td><td>%s</td><td>%s</td><td class="dim">%s</td><td>%s</td></tr>`,
+				esc(row.JID), esc(row.Status), esc(emptyDash(row.Gate)),
+				esc(row.Created), actionForms(row.JID))
+		}
+		b.WriteString(`</tbody></table>`)
 	}
-	b.WriteString(`</table>`)
 
-	renderPage(w, "Onboarding Queue", template.HTML(`<div class="tile">`+b.String()+`</div>`))
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = fmt.Fprint(w, theme.Shell("Onboarding queue", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // actionForms renders the approve/deny/reprompt buttons for one row. Each is a

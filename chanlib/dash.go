@@ -52,8 +52,7 @@ func handleAdapterDash(name string, prefixes []string, bot BotHandler,
 		last := lastInboundAt()
 
 		var b strings.Builder
-		fmt.Fprintf(&b, `<div class="crumb"><a href="/dash/services/">arizuko hub</a> › %s</div>`,
-			html.EscapeString(name))
+		b.WriteString(theme.Crumb(name))
 		fmt.Fprintf(&b, `<h1>%s</h1>`, html.EscapeString(name))
 		b.WriteString(adapterOverview(name, prefixes, connected, last))
 		b.WriteString(capStrip(bot))
@@ -62,7 +61,7 @@ func handleAdapterDash(name string, prefixes []string, bot BotHandler,
 				b.WriteString(renderSection(sec))
 			}
 		}
-		_, _ = fmt.Fprint(w, theme.Page(name, template.HTML(b.String())))
+		_, _ = fmt.Fprint(w, theme.Shell(name, "/dash/services/", true, template.HTML(b.String())))
 	}
 }
 
@@ -77,26 +76,11 @@ func adapterOverview(name string, prefixes []string, connected bool, last int64)
 		inbound = time.Unix(last, 0).UTC().Format(time.RFC3339)
 	}
 	return fmt.Sprintf(
-		`<div class="tiles">`+
-			`<div class="tile %s"><div class="tile-n">%s</div><div class="tile-l">status</div></div>`+
-			`<div class="tile"><div class="tile-n">%s</div><div class="tile-l">last inbound</div></div>`+
-			`</div><p>JID prefixes: <code>%s</code></p>`,
-		html.EscapeString(tileState(status)), html.EscapeString(status),
-		html.EscapeString(inbound), html.EscapeString(strings.Join(prefixes, ", ")))
-}
-
-// tileState maps the three statuses onto the theme's two visual states. A
-// stale adapter warns rather than errs: the operator's next step is the
-// platform link, not a restart.
-func tileState(status string) string {
-	switch status {
-	case "ok":
-		return "ok"
-	case "stale":
-		return "warn"
-	default:
-		return "err"
-	}
+		`%s<p>JID prefixes: <code>%s</code></p>`,
+		theme.Figs(
+			theme.Fig{Label: "status", N: status, Warn: status == "stale", Err: status != "ok" && status != "stale"},
+			theme.Fig{Label: "last inbound", N: inbound}),
+		html.EscapeString(strings.Join(prefixes, ", ")))
 }
 
 // capStrip renders which verbs this adapter really implements, PROBED rather

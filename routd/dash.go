@@ -14,6 +14,7 @@ import (
 	"html/template"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -88,20 +89,25 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	s.scheduleMu.Unlock()
 
 	var b strings.Builder
-	fmt.Fprintf(&b, `<div class="crumb"><a href="/dash/services/">arizuko hub</a> › routd</div>`)
+	b.WriteString(theme.Crumb("routd"))
 	fmt.Fprintf(&b, `<h1>routd</h1><p class="dim">%s</p>`, html.EscapeString(snap.Instance))
 
-	b.WriteString(`<div class="tiles">`)
-	tile(&b, "Groups", snap.Groups, "")
-	tile(&b, "Routes", snap.Routes, "")
-	tile(&b, "Errored chats", len(snap.Errored), warnIf(len(snap.Errored) > 0))
-	tile(&b, "Pending outbound", snap.Pending, warnIf(snap.Pending > 0))
-	b.WriteString(`</div>`)
+	b.WriteString(theme.Figs(
+		theme.Fig{Label: "Groups", N: strconv.Itoa(snap.Groups)},
+		theme.Fig{Label: "Routes", N: strconv.Itoa(snap.Routes)},
+		theme.Fig{Label: "Errored chats", N: strconv.Itoa(len(snap.Errored)), Warn: len(snap.Errored) > 0},
+		theme.Fig{Label: "Pending outbound", N: strconv.Itoa(snap.Pending), Warn: snap.Pending > 0},
+	))
 
-	fmt.Fprintf(&b, `<p>Task ticker: last tick %s; firing count %d; error %s</p>`, html.EscapeString(schedule.LastTick.Format(time.RFC3339)), schedule.Fired, html.EscapeString(schedule.Err))
+	ticker := "Task ticker: last tick " + html.EscapeString(schedule.LastTick.Format(time.RFC3339)) +
+		", " + strconv.Itoa(schedule.Fired) + " fired"
+	if schedule.Err != "" {
+		ticker += `. <span class="err">Error: ` + html.EscapeString(schedule.Err) + `</span>`
+	}
+	b.WriteString(`<p class="dim">` + ticker + `</p>`)
 	b.WriteString(erroredTable(snap.Errored))
 	b.WriteString(deadLetterTable(snap.Dead))
-	_, _ = fmt.Fprint(w, theme.Page("routd", template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell("routd", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // handleDashRetry clears a chat's errored rows so the loop feeds them again.
@@ -180,21 +186,6 @@ func deadLetterTable(rows []core.Message) string {
 	}
 	b.WriteString(`</tbody></table>`)
 	return b.String()
-}
-
-// warnIf returns the tile's state class. Two states only: a dashboard that
-// grades severity invents thresholds nobody agreed on.
-func warnIf(bad bool) string {
-	if bad {
-		return "warn"
-	}
-	return ""
-}
-
-// tile renders one count.
-func tile(b *strings.Builder, label string, n int, state string) {
-	fmt.Fprintf(b, `<div class="tile %s"><div class="tile-n">%d</div><div class="tile-l">%s</div></div>`,
-		html.EscapeString(state), n, html.EscapeString(label))
 }
 
 // erroredTable renders the errored-chat preview, newest first — the one

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
@@ -27,13 +28,12 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var b strings.Builder
-	fmt.Fprint(&b, `<div class="crumb"><a href="/dash/services/">arizuko hub</a> › proxyd</div>`)
+	b.WriteString(theme.Crumb("proxyd"))
 	fmt.Fprint(&b, `<h1>proxyd</h1>`)
-	fmt.Fprintf(&b, `<div class="tiles"><div class="tile"><div class="tile-n">%d</div>`+
-		`<div class="tile-l">Routes</div></div></div>`, len(routes))
+	b.WriteString(theme.Figs(theme.Fig{Label: "Routes", N: strconv.Itoa(len(routes))}))
 	b.WriteString(proxydRouteTable(routes))
 	b.WriteString(routeCreateForm())
-	_, _ = fmt.Fprint(w, theme.Page("proxyd", template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell("proxyd", "/dash/services/", true, template.HTML(b.String())))
 }
 
 func (s *server) handleDashRouteCreate(w http.ResponseWriter, r *http.Request) {
@@ -138,10 +138,10 @@ func proxydRouteTable(routes []ingress.ProxydRoute) string {
 
 func routeCreateForm() string {
 	return `<h2>Add a route</h2>` +
-		`<form method="post" action="/dash/proxyd/">` +
-		`<input name="path" placeholder="/thing/" required> ` +
-		`<input name="backend" placeholder="http://thingd:8080" required> ` +
-		`<select name="auth">` +
+		`<form method="post" action="/dash/proxyd/" class="filter-row">` +
+		`<input name="path" placeholder="/thing/" aria-label="Path" required> ` +
+		`<input name="backend" placeholder="http://thingd:8080" aria-label="Goes to" required> ` +
+		`<select name="auth" aria-label="Who may open it">` +
 		`<option value="user" selected>user</option>` +
 		`<option value="optional">optional</option>` +
 		`<option value="public">public</option>` +

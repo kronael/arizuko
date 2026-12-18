@@ -10,6 +10,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/kronael/arizuko/auth"
@@ -34,29 +35,29 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		slog.Error("dash: list spawns", "err", err)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = fmt.Fprint(w, theme.Page("runed",
-			template.HTML(`<div class="banner-err">Could not read the spawn table.</div>`)))
+		_, _ = fmt.Fprint(w, theme.Shell("runed", "/dash/services/", true,
+			template.HTML(theme.Crumb("runed")+`<h1>runed</h1><div class="banner-err">Could not read the spawn table.</div>`)))
 		return
 	}
 
 	var b strings.Builder
-	fmt.Fprint(&b, `<div class="crumb"><a href="/dash/services/">arizuko hub</a> › runed</div>`)
+	b.WriteString(theme.Crumb("runed"))
 	fmt.Fprint(&b, `<h1>runed</h1>`)
 
 	active, _ := s.mgr.db.LiveSpawnCount(ctx)
 	agents, _ := s.mgr.db.LiveAgentSpawnCount(ctx)
-	fmt.Fprint(&b, `<div class="tiles">`)
-	runedTile(&b, "Live spawns", active)
-	runedTile(&b, "Live agents", agents)
-	runedTile(&b, "Recent runs", len(runs))
-	fmt.Fprint(&b, `</div>`)
+	b.WriteString(theme.Figs(
+		theme.Fig{Label: "Live spawns", N: strconv.Itoa(active)},
+		theme.Fig{Label: "Live agents", N: strconv.Itoa(agents)},
+		theme.Fig{Label: "Recent runs", N: strconv.Itoa(len(runs))},
+	))
 	if s.sub.Backend != "" {
 		b.WriteString(substrateLine(s.sub))
 	}
 
 	b.WriteString(stateFilter(state))
 	b.WriteString(runTable(runs))
-	_, _ = fmt.Fprint(w, theme.Page("runed", template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell("runed", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // handleDashKill stops one run. RequireWrite: operator scope AND same origin,
@@ -83,11 +84,6 @@ func (s *Server) handleDashKill(w http.ResponseWriter, r *http.Request) {
 func substrateLine(sub substrate.Profile) string {
 	return fmt.Sprintf(`<p class="sub">Substrate: %s · %s · egress %s</p>`,
 		sub.Backend, sub.Persistence, sub.Egress)
-}
-
-func runedTile(b *strings.Builder, label string, n int) {
-	fmt.Fprintf(b, `<div class="tile"><div class="tile-n">%d</div><div class="tile-l">%s</div></div>`,
-		n, html.EscapeString(label))
 }
 
 // runStates are the filter links, listed rather than derived from the rows on

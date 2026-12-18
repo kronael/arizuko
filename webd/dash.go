@@ -55,29 +55,21 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var b strings.Builder
-	fmt.Fprint(&b, `<div class="crumb"><a href="/dash/services/">arizuko hub</a> › webd</div>`)
+	b.WriteString(theme.Crumb("webd"))
 	fmt.Fprint(&b, `<h1>webd</h1>`)
-	fmt.Fprint(&b, `<div class="tiles">`)
-	webdTile(&b, "SSE keys", len(keys), maxHubKeys)
-	webdTile(&b, "Subscribers", total, 0)
-	fmt.Fprint(&b, `</div>`)
+	b.WriteString(theme.Figs(webdFig("SSE keys", len(keys), maxHubKeys), webdFig("Subscribers", total, 0)))
 	b.WriteString(hubTable(keys))
-	_, _ = fmt.Fprint(w, theme.Page("webd", template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell("webd", "/dash/services/", true, template.HTML(b.String())))
 }
 
-// webdTile renders a count, with its ceiling when it has one — a subscriber
-// count means little without the cap it is approaching.
-func webdTile(b *strings.Builder, label string, n, capacity int) {
+// webdFig is a count with its ceiling when it has one — a subscriber count
+// means little without the cap it is approaching.
+func webdFig(label string, n, capacity int) theme.Fig {
 	val := fmt.Sprintf("%d", n)
 	if capacity > 0 {
 		val = fmt.Sprintf("%d/%d", n, capacity)
 	}
-	state := ""
-	if capacity > 0 && n >= capacity {
-		state = "warn"
-	}
-	fmt.Fprintf(b, `<div class="tile %s"><div class="tile-n">%s</div><div class="tile-l">%s</div></div>`,
-		html.EscapeString(state), html.EscapeString(val), html.EscapeString(label))
+	return theme.Fig{Label: label, N: val, Warn: capacity > 0 && n >= capacity}
 }
 
 // hubTable lists the live SSE keys. A key is `<chat_jid>|<topic>`, which is

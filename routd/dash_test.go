@@ -244,3 +244,18 @@ func TestControlsRefuseNonOperatorAndCrossOrigin(t *testing.T) {
 		t.Errorf("cross-origin operator write: %d, want 403", w.Code)
 	}
 }
+
+// The page is dashd's shell: the rail, a way back to the hub, figures in one
+// row, and none of the old card tiles.
+func TestDashboardRendersInTheShell(t *testing.T) {
+	_, _, h := dashSrv(t)
+	body := dashGet(h, `["**"]`).Body.String()
+	for _, want := range []string{`<nav class="rail"`, `class="crumbs"`, `href="/dash/services/"`, `class="figs"`, `<h1>routd</h1>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("page lacks %s", want)
+		}
+	}
+	if strings.Contains(body, `class="tile`) || strings.Contains(body, `class="crumb"`) {
+		t.Error("page still uses the old tile or crumb markup")
+	}
+}

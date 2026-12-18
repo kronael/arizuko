@@ -35,7 +35,7 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 
 	var b strings.Builder
-	fmt.Fprint(&b, `<div class="crumb"><a href="/dash/services/">arizuko hub</a> › authd</div>`)
+	b.WriteString(theme.Crumb("authd"))
 	fmt.Fprint(&b, `<h1>authd</h1>`)
 
 	keys, err := s.a.st.SigningKeyMetadata(s.a.maxAccessTTL, now)
@@ -54,7 +54,7 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 		b.WriteString(sessionTable(sessions))
 	}
 
-	_, _ = fmt.Fprint(w, theme.Page("authd", template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell("authd", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // handleDashRevoke kills one refresh family. RequireWrite: operator scope AND
