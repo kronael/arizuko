@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/audit"
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/store/secrets"
+	"github.com/kronael/arizuko/theme"
 )
 
 // me_connections.go serves the surrogate-OAuth "Connect <provider>" dance
@@ -123,7 +124,7 @@ func (d *dash) renderConnectionsPage(w http.ResponseWriter, r *http.Request, ite
 		if it.Connected {
 			status = `<span class="dot dot-ok"></span>connected`
 			if it.ExpiresAt != "" {
-				status += ` <span class="dim">(expires <abbr title="` + esc(it.ExpiresAt) + `">` + relativeTS(it.ExpiresAt) + `</abbr>)</span>`
+				status += ` <span class="dim">(expires <abbr title="` + esc(it.ExpiresAt) + `">` + theme.RelativeTS(it.ExpiresAt) + `</abbr>)</span>`
 			}
 			action = fmt.Sprintf(`<button type="button" class="btn btn-danger" onclick="disconnect('%s')">disconnect</button>`, esc(it.Provider))
 		} else {

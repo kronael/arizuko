@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/tasks"
+	"github.com/kronael/arizuko/theme"
 )
 
 func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
@@ -63,8 +64,8 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 		htmlDetail("Chat JID", `<code>`+esc(task.ChatJID)+`</code>`),
 		htmlDetail("Cron", `<code>`+esc(task.Cron)+`</code>`),
 		htmlDetail("Status", `<span class="dot `+dot+`"></span>`+esc(task.Status)),
-		htmlDetail("Created", abbrTS(task.Created.UTC().Format(time.RFC3339))),
-		htmlDetail("Next Run", abbrTS(nextRun)),
+		htmlDetail("Created", theme.AbbrTS(task.Created.UTC().Format(time.RFC3339))),
+		htmlDetail("Next Run", theme.AbbrTS(nextRun)),
 		htmlDetail("Context Mode", esc(task.ContextMode)),
 	)
 
@@ -101,7 +102,7 @@ func (d *dash) handleTaskDetail(w http.ResponseWriter, r *http.Request) {
 	var logRows [][]string
 	for _, run := range runs {
 		logRows = append(logRows, []string{
-			abbrTS(run.RunAt.UTC().Format(time.RFC3339)),
+			theme.AbbrTS(run.RunAt.UTC().Format(time.RFC3339)),
 			esc(run.Status),
 			fmt.Sprintf(`%d ms`, run.DurationMS),
 			esc(run.Error),

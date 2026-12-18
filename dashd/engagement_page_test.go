@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/theme"
 
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 )
@@ -229,7 +230,7 @@ func TestEngagementPage_RequiresOperator(t *testing.T) {
 func TestRemainingTS_FutureDeadlineIsNotNow(t *testing.T) {
 	in := future(28 * time.Minute)
 
-	if got := relativeTS(in); got != "now" {
+	if got := theme.RelativeTS(in); got != "now" {
 		t.Fatalf("relativeTS(future) = %q, want %q — the trap remainingTS exists for is gone, "+
 			"so this guard no longer proves anything", got, "now")
 	}

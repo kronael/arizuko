@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+
+	"github.com/kronael/arizuko/theme"
 )
 
 // waitingPreview caps the table. An instance with a broken adapter can carry
@@ -126,7 +128,7 @@ func waitingTable(chats []apiv1.WaitingChat) string {
 			esc(c.Platform),
 			folder,
 			fmt.Sprintf(`<span class="%s">%s</span>`, class, esc(label)),
-			abbrTS(c.LastHumanAt),
+			theme.AbbrTS(c.LastHumanAt),
 			esc(c.LastSender),
 		})
 	}

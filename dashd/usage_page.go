@@ -11,6 +11,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
+	"github.com/kronael/arizuko/theme"
 )
 
 func (d *dash) handleUsage(w http.ResponseWriter, r *http.Request) {
@@ -183,7 +184,7 @@ func lastActiveCell(ts string) string {
 	if ts == "" {
 		return "—"
 	}
-	return abbrTS(ts)
+	return theme.AbbrTS(ts)
 }
 
 func (d *dash) costSummary(ctx context.Context, cutoff string) (apiv1.CostSummaryResponse, error) {

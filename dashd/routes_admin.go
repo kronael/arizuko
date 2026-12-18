@@ -15,6 +15,7 @@ import (
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/router"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/theme"
 )
 
 func decodeJSONBody(r *http.Request, out any) error {
@@ -148,7 +149,7 @@ func claimRouteForm(jid string, folders []string) string {
 
 // shortDate trims an RFC3339 timestamp to the minute: "2026-09-05 11:14".
 func shortDate(ts string) string {
-	if t, ok := parseTS(ts); ok {
+	if t, ok := theme.ParseTS(ts); ok {
 		return t.UTC().Format("2006-01-02 15:04")
 	}
 	return ts

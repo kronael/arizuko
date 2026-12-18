@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/routd"
+	"github.com/kronael/arizuko/theme"
 )
 
 func (d *dash) handleApprovals(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +83,7 @@ func (d *dash) renderApprovals(w http.ResponseWriter, r *http.Request) {
 			group,
 			`<code>` + esc(p.Tool) + `</code><div class="dim">` + esc(p.Ask) + `</div>`,
 			d.chatJIDCell(p.ChatJID),
-			abbrTS(p.CreatedAt),
+			theme.AbbrTS(p.CreatedAt),
 			approvalVerdictCell(p),
 		})
 	}
@@ -109,7 +110,7 @@ func (d *dash) renderApprovals(w http.ResponseWriter, r *http.Request) {
 			`<code>` + esc(p.Tool) + `</code>`,
 			fmt.Sprintf(`<span class="status-%s">%s</span>`, approvalStatusClass(p.Status), esc(p.Status)),
 			esc(p.ReviewedBy),
-			abbrTS(when),
+			theme.AbbrTS(when),
 			esc(p.ReviewerNote),
 		})
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/kronael/arizuko/resreg/resources"
 	"github.com/kronael/arizuko/store/acl"
 	"github.com/kronael/arizuko/store/invites"
+	"github.com/kronael/arizuko/theme"
 )
 
 // listInvites reads onbod's own /v1, not onbod's tables: the rows belong to
@@ -74,7 +75,7 @@ func (d *dash) handleInvites(w http.ResponseWriter, r *http.Request) {
 				`<code>` + esc(ref) + `</code>`,
 				`<code>` + esc(inv.TargetGlob) + `</code>`,
 				esc(inv.IssuedBySub),
-				abbrTS(inv.IssuedAt),
+				theme.AbbrTS(inv.IssuedAt),
 				esc(expires),
 				fmt.Sprintf("%d / %d", inv.UsedCount, inv.MaxUses),
 				revokeBtn,

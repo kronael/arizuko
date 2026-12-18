@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/audit"
+	"github.com/kronael/arizuko/theme"
 )
 
 // auditFanoutTimeout bounds the whole fan-out, not one call: every source in
@@ -140,13 +141,13 @@ func (d *dash) handleAudit(w http.ResponseWriter, r *http.Request) {
 			outcomeCell = fmt.Sprintf(`<abbr title="%s">%s</abbr>`, esc(row.ErrorMsg), outcomeCell)
 		}
 		tableRows = append(tableRows, []string{
-			abbrTS(row.CreatedAt),
+			theme.AbbrTS(row.CreatedAt),
 			esc(row.Category),
 			esc(row.Action),
-			esc(orDash(row.Actor)),
-			esc(orDash(row.Folder)),
+			esc(theme.OrDash(row.Actor)),
+			esc(theme.OrDash(row.Folder)),
 			outcomeCell,
-			`<code>` + esc(orDash(row.Resource)) + `</code>`,
+			`<code>` + esc(theme.OrDash(row.Resource)) + `</code>`,
 			auditDetails(row),
 		})
 	}
@@ -169,7 +170,7 @@ func (d *dash) handleAudit(w http.ResponseWriter, r *http.Request) {
 func auditDetails(row auditRow) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<details><summary>more</summary><dl><dt>Source</dt><dd>%s</dd><dt>Surface</dt><dd>%s</dd>`,
-		esc(orDash(row.Source)), esc(orDash(row.Surface)))
+		esc(theme.OrDash(row.Source)), esc(theme.OrDash(row.Surface)))
 	if row.ParamsSummary != "" {
 		fmt.Fprintf(&b, `<dt>Params</dt><dd><code>%s</code></dd>`, esc(row.ParamsSummary))
 	}

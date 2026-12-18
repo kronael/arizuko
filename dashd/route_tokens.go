@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/arizuko/ipc"
 	"github.com/kronael/arizuko/store/routes"
+	"github.com/kronael/arizuko/theme"
 )
 
 func (d *dash) handleTokensFolder(w http.ResponseWriter, r *http.Request) {
@@ -36,7 +37,7 @@ func (d *dash) handleTokensFolder(w http.ResponseWriter, r *http.Request) {
 		tableRows = append(tableRows, []string{
 			fmt.Sprintf(`<code>%s</code>`, esc(t.JID)),
 			esc(kind),
-			abbrTS(t.CreatedAt.UTC().Format(time.RFC3339)),
+			theme.AbbrTS(t.CreatedAt.UTC().Format(time.RFC3339)),
 			esc(t.Context),
 			revoke,
 		})

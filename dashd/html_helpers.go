@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 )
 
 func isHtmx(r *http.Request) bool {
@@ -108,16 +107,4 @@ func folderLink(folder string) string {
 
 func groupLink(folder string) string {
 	return fmt.Sprintf(`<a href="/dash/groups/%s/settings">%s</a>`, esc(folderPath(folder)), esc(folder))
-}
-
-// parseTS accepts the timestamp layouts arizuko rows carry. Tolerant on
-// purpose: adapters store platform timestamps truncated to the second while
-// routd writes RFC3339Nano, so one layout cannot read both.
-func parseTS(ts string) (time.Time, bool) {
-	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02T15:04:05Z", "2006-01-02 15:04:05"} {
-		if t, err := time.Parse(layout, ts); err == nil {
-			return t, true
-		}
-	}
-	return time.Time{}, false
 }

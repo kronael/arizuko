@@ -17,6 +17,7 @@ import (
 	"github.com/kronael/arizuko/routd"
 	apiv1 "github.com/kronael/arizuko/routd/api/v1"
 	"github.com/kronael/arizuko/store/acl"
+	"github.com/kronael/arizuko/theme"
 )
 
 // GET /dash/groups/{folder}/grants — read-only view + add/revoke forms.
@@ -68,7 +69,7 @@ func (d *dash) handleGroupGrants(w http.ResponseWriter, r *http.Request) {
 			esc(row.Principal), esc(row.Action), esc(row.Effect),
 			esc(row.Params), esc(row.Predicate),
 		)
-		grantedAt := abbrTS(row.GrantedAt)
+		grantedAt := theme.AbbrTS(row.GrantedAt)
 		tableRows[i] = []string{
 			`<code>` + esc(row.Principal) + `</code>`,
 			esc(row.Action),

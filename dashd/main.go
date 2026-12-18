@@ -43,58 +43,10 @@ var brandName = "arizuko"
 
 var accentOverride = ""
 
-func shortTS(ts string) string {
-	for i, r := range ts {
-		if r == 'T' || r == ' ' {
-			rest := ts[i+1:]
-			if len(rest) >= 5 {
-				return rest[:5]
-			}
-		}
-	}
-	if len(ts) > 16 {
-		return ts[:16]
-	}
-	return ts
-}
-
-func relativeTS(ts string) string {
-	t, ok := parseTS(ts)
-	if !ok {
-		return shortTS(ts)
-	}
-	d := time.Since(t)
-	switch {
-	case d < time.Minute:
-		return "now"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	case d < 24*time.Hour:
-		return fmt.Sprintf("%dh", int(d.Hours()))
-	default:
-		return fmt.Sprintf("%dd", int(d.Hours()/24))
-	}
-}
-
-// orDash is the cell for a value the row does not have: a dash, never blank.
-func orDash(s string) string {
-	if strings.TrimSpace(s) == "" {
-		return "—"
-	}
-	return s
-}
-
-func abbrTS(ts string) string {
-	if strings.TrimSpace(ts) == "" {
-		return "—"
-	}
-	return `<abbr title="` + esc(ts) + `">` + esc(relativeTS(ts)) + `</abbr>`
-}
-
 func remainingTS(ts string) string {
-	t, ok := parseTS(ts)
+	t, ok := theme.ParseTS(ts)
 	if !ok {
-		return shortTS(ts)
+		return theme.ShortTS(ts)
 	}
 	d := time.Until(t)
 	switch {
@@ -686,8 +638,8 @@ func (d *dash) writeTaskRows(ctx context.Context, w http.ResponseWriter, allowed
 			esc(t.Prompt), esc(truncate64(t.Prompt)),
 			esc(t.Cron),
 			dot, esc(t.Status),
-			abbrTS(t.Created),
-			abbrTS(t.NextRun),
+			theme.AbbrTS(t.Created),
+			theme.AbbrTS(t.NextRun),
 		)
 		n++
 	}
@@ -764,12 +716,12 @@ func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, all
 			chatCell = `<a href="/dash/groups/` + esc(folderPath(folder)) + `/settings">` + chatCell + `</a>`
 		}
 		_, _ = fmt.Fprintf(w, `<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
-			abbrTS(ts),
-			esc(orDash(source)),
+			theme.AbbrTS(ts),
+			esc(theme.OrDash(source)),
 			chatCell,
 			senderCell(sender),
-			esc(orDash(verb)),
-			esc(orDash(content)),
+			esc(theme.OrDash(verb)),
+			esc(theme.OrDash(content)),
 		)
 		lastTS = ts
 		n++
@@ -895,7 +847,7 @@ func (d *dash) handleGroups(w http.ResponseWriter, r *http.Request) {
 			usageParts += fmt.Sprintf(` &middot; $%.2f / 7d`, float64(u.cents7d)/100)
 		}
 		if u.lastActive != "" {
-			usageParts += ` &middot; last <abbr title="` + esc(u.lastActive) + `">` + relativeTS(u.lastActive) + `</abbr>`
+			usageParts += ` &middot; last <abbr title="` + esc(u.lastActive) + `">` + theme.RelativeTS(u.lastActive) + `</abbr>`
 		}
 		open := ""
 		if folder == selected {
