@@ -9,6 +9,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var thread = $('thread'), form = $('composer'), box = $('msg'), errEl = $('err');
   var stopBtn = $('stop'), olderBtn = $('older'), jumpBtn = $('jump'), sendBtn = $('send');
+  var attachBtn = $('attach'), picker = $('picker'), filesEl = $('files');
   var titleEl = $('title'), subEl = $('subtitle'), agentsEl = $('agents'), convsEl = $('convs');
   var phone = matchMedia('(max-width: 900px)');
   var MAX_BG = 3;
@@ -25,6 +26,9 @@
   var marks = {};
   var streams = {};
   var drafts = {};
+  var attached = {};
+  var mediaOn = false;
+  var MAX_FILES = 5;
   var done = {};
   var navSeq = 0;
   var navPending = false;
@@ -44,6 +48,8 @@
     agents: function () {
       if (guest) return Promise.resolve([app.dataset.folder]);
       return getJSON('/api/groups').then(function (b) {
+        mediaOn = !!b.media;
+        if (attachBtn) attachBtn.hidden = !mediaOn;
         return b.data.map(function (g) { return g.folder; }).sort();
       });
     },
@@ -65,13 +71,19 @@
         return { frames: b.data, more: !!b.has_more };
       });
     },
-    send: function (f, t, text) {
+    send: function (f, t, text, files) {
       var url = guest ? '/chat/' + encodeURIComponent(token) : '/api/groups/' + seg(f) + '/messages';
-      return fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ content: text, topic: t })
-      }).then(function (r) {
+      var init = { method: 'POST', headers: { Accept: 'application/json' } };
+      if (files.length) {
+        init.body = new FormData();
+        init.body.append('content', text);
+        init.body.append('topic', t);
+        files.forEach(function (file) { init.body.append('file', file, file.name); });
+      } else {
+        init.headers['Content-Type'] = 'application/json';
+        init.body = JSON.stringify({ content: text, topic: t });
+      }
+      return fetch(url, init).then(function (r) {
         if (!r.ok) {
           return r.json().catch(function () { return {}; }).then(function (b) {
             throw new SendError(b.message || sendFailure(r.status));
@@ -326,6 +338,7 @@
     subEl.textContent = c && c.title ? c.title : 'New conversation';
     box.value = drafts[k] || '';
     box.disabled = false;
+    renderFiles();
     sizeBox();
     navPending = false;
     syncSend();
@@ -701,26 +714,50 @@
   function show_(n) { n.hidden = false; }
   function notice(text) { clear(thread); thread.appendChild(el('p', 'empty', text)); }
 
-  function syncSend() { sendBtn.disabled = blocked || navPending || sending || !cur || cur.failed; }
+  function syncSend() {
+    sendBtn.disabled = blocked || navPending || sending || !cur || cur.failed;
+    if (attachBtn) attachBtn.disabled = sendBtn.disabled;
+  }
+
+  function filesOf(c) { return c && attached[c.key] || []; }
+
+  function renderFiles() {
+    clear(filesEl);
+    filesOf(cur).forEach(function (file, i) {
+      var li = el('li', 'file');
+      li.appendChild(el('span', 't', file.name));
+      var rm = el('button', 'btn-secondary', '\u00d7');
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'Remove ' + file.name);
+      rm.addEventListener('click', function () { attached[cur.key].splice(i, 1); renderFiles(); box.focus(); });
+      li.appendChild(rm);
+      filesEl.appendChild(li);
+    });
+    filesEl.hidden = !filesOf(cur).length;
+  }
 
   function send(text, quiet) {
     var c = cur;
+    var files = quiet ? [] : filesOf(c).slice();
     if (!c || c.failed || navPending || (sending && !quiet)) return Promise.resolve(false);
     hide(errEl);
     if (!quiet) { sending = true; c.pending = true; syncSend(); }
     if (!quiet && !streams[c.key]) openStream(c.folder, c.topic, false);
-    return api.send(c.folder, c.topic, text).then(function (r) {
+    return api.send(c.folder, c.topic, text, files).then(function (r) {
       if (quiet) return true;
       sending = false;
       c.pending = false;
       syncSend();
+      var shown = files.map(function (file) { return '[Document: ' + file.name + ']'; }).concat(text ? [text] : []).join(' ');
+      if (files.length) attached[c.key] = filesOf(c).filter(function (file) { return files.indexOf(file) < 0; });
       var ended = !!(r && r.id && done[c.key + '\n' + r.id]);
       if (cur === c) {
         c.sent = ended ? '' : r && r.id || '';
         if (box.value.trim() === text) { box.value = ''; sizeBox(); }
         c.empty = false;
-        if (r && r.id && !c.rendered[r.id]) addFrame({ id: r.id, role: 'user', kind: 'message', content: text, created_at: new Date().toISOString(), local: true }, false);
+        if (r && r.id && !c.rendered[r.id]) addFrame({ id: r.id, role: 'user', kind: 'message', content: shown, created_at: new Date().toISOString(), local: true }, false);
         if (!ended) { c.replied = false; showWaiting(); }
+        renderFiles();
       } else if ((drafts[c.key] || '').trim() === text) drafts[c.key] = '';
       if (!ended) setRunning(c.key, true);
       var row = convs.filter(function (x) { return x.id === c.topic; })[0];
@@ -738,9 +775,20 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var text = box.value.trim();
-    if (!text) return;
+    if (!text && !filesOf(cur).length) return;
     send(text);
   });
+  if (attachBtn) {
+    attachBtn.addEventListener('click', function () { picker.click(); });
+    picker.addEventListener('change', function () {
+      if (!cur) return;
+      var list = filesOf(cur).concat(Array.prototype.slice.call(picker.files));
+      picker.value = '';
+      if (list.length > MAX_FILES) { showErr('Attach up to ' + MAX_FILES + ' files.'); list = list.slice(0, MAX_FILES); } else hide(errEl);
+      attached[cur.key] = list;
+      renderFiles();
+    });
+  }
   box.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
   });

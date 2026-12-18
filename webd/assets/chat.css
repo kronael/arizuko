@@ -51,9 +51,14 @@ body:not(:has(nav.rail)) .chat { margin-left: 0; }
 
 .jump { position: absolute; left: 50%; bottom: 5.2rem; transform: translateX(-50%); box-shadow: var(--shadow); background: var(--card); }
 .err { margin: 0; padding: .4rem 1rem 0; color: var(--danger); }
-.composer { display: flex; align-items: flex-end; gap: .5rem; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+.composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 .composer textarea { flex: 1; min-width: 0; min-height: 40px; max-height: 180px; resize: none; font-size: 16px; line-height: 1.4; }
 .composer button { min-height: 40px; }
+.files { flex: 1 0 100%; min-width: 0; order: -1; display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.file { display: flex; min-width: 0; align-items: center; gap: .3rem; max-width: 100%; padding: 0 0 0 .6rem; border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
+.file .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file button { min-height: 32px; min-width: 32px; padding: 0 .5rem; border: 0; }
+.attach { min-width: 40px; }
 
 @media (max-width: 900px) {
   .chat { grid-template-columns: minmax(0, 1fr); }
@@ -61,6 +66,8 @@ body:not(:has(nav.rail)) .chat { margin-left: 0; }
   .back { display: inline-block; }
   .side a, button, .btn-secondary { min-height: 44px; }
   .composer button { min-height: 44px; }
+  .file button { min-height: 44px; min-width: 44px; }
+  .attach { min-width: 44px; }
 }
 @media (max-width: 640px) {
   .chat { height: calc(100dvh - 48px); margin-left: 0; }

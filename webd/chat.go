@@ -54,6 +54,9 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 <p id="err" role="alert" class="err" hidden></p>
 <form id="composer" class="composer">
 <label for="msg" class="sr-only">Message</label>
+<ul id="files" class="files" aria-label="Attached files" hidden></ul>
+{{if eq .Mode "user"}}<button id="attach" type="button" class="btn-secondary attach" aria-label="Attach files" hidden{{if .Refused}} disabled{{end}}>&#128206;</button>
+<input id="picker" type="file" multiple hidden>{{end}}
 <textarea id="msg" rows="1" placeholder="Write a message"{{if .Refused}} disabled{{end}}></textarea>
 <button id="send" type="submit"{{if .Refused}} disabled{{end}}>Send</button>
 </form>
