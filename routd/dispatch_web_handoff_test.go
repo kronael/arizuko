@@ -488,7 +488,11 @@ func TestPinnedWebFollowupWaitsBehindOlderRetry(t *testing.T) {
 	})
 	put("a2", "a", "newer")
 	l.Enqueue("web:demo")
-	r.noStart(t, "a2 overtook the older retry of its own conversation")
+	select {
+	case id := <-r.started:
+		t.Fatalf("%s overtook the older retry of its own conversation", id)
+	case <-time.After(2 * time.Second):
+	}
 }
 
 // A pinned web /stop stops the turn that ran in the pin and answers where that
