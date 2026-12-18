@@ -33,6 +33,7 @@ type server struct {
 	requireUser func(http.HandlerFunc) http.HandlerFunc
 	limiter     *rateLimiter
 	anonDOS     *anonShield // anon DoS shield for /chat/ + /hook/, client-IP keyed
+	uploads     *uploads
 }
 
 func newServer(cfg config, stRoutd *store.Store, h *hub, rc *chanlib.RouterClient, ks *auth.KeySet, svc *auth.TokenSource) *server {
@@ -42,6 +43,7 @@ func newServer(cfg config, stRoutd *store.Store, h *hub, rc *chanlib.RouterClien
 		ks:      ks,
 		limiter: newRateLimiter(cfg.rateHookPerMin, cfg.rateWebPerMin),
 		anonDOS: newAnonShield(cfg.anonDosRPM, time.Minute),
+		uploads: newUploads(),
 	}
 	s.requireUser = s.requireIdentified
 	return s
@@ -78,6 +80,7 @@ func (s *server) handler() http.Handler {
 
 	mux.HandleFunc("POST /send", chanlib.Auth(s.handleSend))
 	mux.HandleFunc("POST /edit", chanlib.Auth(s.handleEdit))
+	mux.HandleFunc("GET /files/{id}", chanlib.AuthWith(s.ks, s.handleFile))
 	mux.HandleFunc("POST /delete", chanlib.Auth(s.handleDelete))
 	mux.HandleFunc("POST /typing", chanlib.Auth(s.handleTyping))
 	mux.HandleFunc("POST /v1/round_done", chanlib.Auth(s.handleRoundDone))

@@ -67,3 +67,9 @@ func authGate(ks *auth.KeySet, next http.HandlerFunc) http.HandlerFunc {
 		next(w, r)
 	}
 }
+
+// AuthWith is Auth with the caller's own keyset, for a daemon that already
+// holds one (nil admits everyone, as Auth does in local dev).
+func AuthWith(ks *auth.KeySet, next http.HandlerFunc) http.HandlerFunc {
+	return authGate(ks, next)
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -182,6 +183,10 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType == "multipart/form-data" {
+		apiErr(w, http.StatusUnsupportedMediaType, "media_off", "Guests cannot attach files.")
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxFormBody)
 	content, topic, err := parseChatBody(r)
 	if err != nil {
@@ -220,7 +225,7 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	jid := row.JID
-	m, userFrame, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, r.PathValue("token"), row.Context)
+	m, userFrame, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, r.PathValue("token"), row.Context, nil)
 	if err != nil {
 		http.Error(w, "router unavailable", http.StatusBadGateway)
 		return
@@ -356,7 +361,7 @@ func parseChatBody(r *http.Request) (content, topic string, err error) {
 // rc.SendMessage delivers to routd which persists + dispatches. linkContext is the
 // token row's context snapshotted here at ingest (webd/README.md context);
 // "" for tokenless callers (panel, /me, /mcp) or a context-less token.
-func (s *server) injectRouteMessage(jid, folder, content, topic, sender, senderName, token, linkContext string) (core.Message, frame, error) {
+func (s *server) injectRouteMessage(jid, folder, content, topic, sender, senderName, token, linkContext string, atts []chanlib.InboundAttachment) (core.Message, frame, error) {
 	m := core.Message{
 		ID:        core.MsgID("msg"),
 		ChatJID:   jid,
@@ -385,6 +390,7 @@ func (s *server) injectRouteMessage(jid, folder, content, topic, sender, senderN
 		Topic:       topic,
 		IsGroup:     false,
 		LinkContext: linkContext,
+		Attachments: atts,
 	}); err != nil {
 		slog.Warn("route-token router", "folder", folder, "err", err)
 		return core.Message{}, frame{}, errRouteTokenRouter

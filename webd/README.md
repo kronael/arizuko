@@ -92,6 +92,9 @@ Shipped today (see `server.go`):
 - `GET /api/groups`, `GET|POST /api/groups/{rest...}` — authed chat UI JSON
   reads/writes (groups list, topics, messages, typing); routed via
   `splitFolderSuffix` (`api.go`).
+- `GET /files/{id}` — an attached file, for routd's enrichment: behind
+  `chanlib.AuthWith` (the `service:routd` bearer; 401 without it, open in local
+  dev), 404 for an unknown or expired id. Not routed through proxyd.
 - `GET|POST /chat/{token}/...` — public unauthenticated guest surface:
   chat page root + config, message post, history, turn snapshot/status/SSE,
   and `POST /chat/{token}/mcp` (`route_token.go`, `mcp.go`, `turn.go`).
@@ -130,8 +133,18 @@ message}`: 401 `unauthorized` when the identity is missing, 403 `forbidden` for 
 agent the caller may not open. A topic holds no `/`, because the stream path ends
 with it (400 `bad_topic`). The newest page carries only the progress rows and
 notices inside its time window. A send is `Content-Type: application/json` from
-the chat page itself (no `Sec-Fetch-Site` other than `same-origin`), else 403
-`cross_site`; it forwards the person as `auth.BareSub(sub)` and answers
+the chat page itself (no `Sec-Fetch-Site` other than `same-origin`), or
+`multipart/form-data` with `content`, `topic` and up to five `file` parts, which
+needs `Sec-Fetch-Site: same-origin` exactly; anything else is 403
+`cross_site`. A file is held in memory for an hour under a random id, and the
+message goes to routd with `InboundAttachment{Mime, Filename, URL: WEBD_URL +
+"/files/" + id}` and the content `[Document: <name>]` before any text; routd
+fetches the URL with its bearer, as it does for teled and emaid. A file over
+`MEDIA_MAX_FILE_BYTES` is 413 `too_large`, a sixth file 400 `too_many_files`,
+and multipart with `MEDIA_ENABLED` off 415 `media_off`; nothing reaches routd in
+those cases. `GET /api/groups` carries `media`, which is `MEDIA_ENABLED`; the
+page shows the paperclip only when it is true. The guest `POST /chat/{token}`
+answers multipart with 415. A send forwards the person as `auth.BareSub(sub)` and answers
 `202 {id, topic}`. The guest history takes the same `before` and `before_id`,
 returns up to 100 frames, and its field is `created_at`. Frames of people carry `by`, a hash
 of the bare sub, so the page marks other people's messages without a sub on the wire. The
@@ -249,6 +262,8 @@ its `"sdk"` field, so a page discovers it from the token alone.
 | `PROXYD_URL`                               | `http://proxyd:8080` | Operator route management forwarding.                                                                             |
 | `ASSISTANT_NAME`                           | `arizuko`            | Name on the rail and in the page title.                                                                           |
 | `DASH_ACCENT_COLOR`                        | unset                | Accent colour override, the same as dashd's.                                                                      |
+| `MEDIA_ENABLED`                            | `false`              | Signed-in chat takes attachments; routd's enrichment reads the same variable.                                     |
+| `MEDIA_MAX_FILE_BYTES`                     | `20971520`           | Largest attachment; a request holds at most five.                                                                 |
 | `AUTHD_URL`                                | unset                | JWKS source for service and transit verification.                                                                 |
 | `AUTHD_SERVICE_KEY`                        | unset                | Bootstrap secret for service:webd.                                                                                |
 | `AUTHD_SERVICE_NAME`                       | `webd`               | Service-token exchange principal.                                                                                 |
@@ -292,7 +307,8 @@ The shared loader parses [core/config.go](../core/config.go); webd selects the f
 - `routes_mcp.go` — the five operator `proxyd_routes.*` MCP tools, proxying proxyd's
   `/v1/proxyd_routes`
 - `dash.go` — `/dash/webd/`, the read-only hub + registration overview
-- `api.go` — authed chat UI JSON API (`/api/groups/*`)
+- `api.go` — authed chat UI JSON API (`/api/groups/*`), JSON and multipart sends
+- `files.go` — the one-hour upload registry and `GET /files/{id}`
 - `assets.go` — embedded file serving (`/assets/*`)
 - `pair.go` — identity-pairing confirm + redemption (`/pair/<token>`)
 - `ratelimit.go` — per-token rate limiter for `/chat/*` and `/hook/*`
@@ -342,6 +358,7 @@ The table transcribes the mux patterns; the auth rules above apply to each surfa
 | `GET /assets/{path...}`              | webd  |
 | `OPTIONS /assets/{path...}`          | webd  |
 | `POST /send`                         | webd  |
+| `GET /files/{id}`                    | webd  |
 | `POST /edit`                         | webd  |
 | `POST /delete`                       | webd  |
 | `POST /typing`                       | webd  |

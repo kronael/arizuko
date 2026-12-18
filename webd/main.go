@@ -30,6 +30,8 @@ type config struct {
 	anonDosRPM     int    // per-client-IP req/min ceiling for anonymous route-token callers
 	assistant      string // the instance's name, on the rail and as the page title
 	accent         string // DASH_ACCENT_COLOR, the dash's accent override
+	mediaEnabled   bool   // MEDIA_ENABLED: the chat page takes attachments
+	mediaMaxBytes  int64  // MEDIA_MAX_FILE_BYTES: the largest attachment
 }
 
 func loadConfig() config {
@@ -49,6 +51,8 @@ func loadConfig() config {
 		anonDosRPM:     core.EnvInt("CHAT_ANON_DOS_RPM", 10),
 		assistant:      core.EnvOr("ASSISTANT_NAME", core.DefaultAssistantName),
 		accent:         os.Getenv("DASH_ACCENT_COLOR"),
+		mediaEnabled:   core.EnvOr("MEDIA_ENABLED", "false") == "true",
+		mediaMaxBytes:  int64(core.EnvInt("MEDIA_MAX_FILE_BYTES", core.DefaultMediaMaxBytes)),
 	}
 }
 

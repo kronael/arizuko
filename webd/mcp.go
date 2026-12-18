@@ -162,7 +162,7 @@ func (s *server) buildWebMCP(sub, name string, hdrGroups []string, may func(stri
 			return mcp.NewToolResultError("topic is not valid"), nil
 		}
 		m, _, err := s.injectRouteMessage(
-			chatJID(g.Folder), g.Folder, content, topic, sub, name, "", linkContext)
+			chatJID(g.Folder), g.Folder, content, topic, sub, name, "", linkContext, nil)
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}

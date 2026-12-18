@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"slices"
@@ -36,7 +38,7 @@ func (s *server) handleAPIGroups(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, 500, "query_failed", "Could not read the agents. Try again.")
 		return
 	}
-	chanlib.WriteJSON(w, map[string]any{"data": groups, "has_more": false})
+	chanlib.WriteJSON(w, map[string]any{"data": groups, "has_more": false, "media": s.cfg.mediaEnabled})
 }
 
 func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
@@ -138,9 +140,21 @@ func (s *server) handleAPITyping(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
+type sendBody struct {
+	Content string `json:"content"`
+	Topic   string `json:"topic"`
+	files   []sentFile
+}
+
+type sentFile struct {
+	name, mime string
+	data       []byte
+}
+
 func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 	folder := folderParam(r)
-	if !sameOriginJSON(r) {
+	kind := sendKind(r)
+	if kind == "" {
 		apiErr(w, 403, "cross_site", "Messages are sent from the chat page only.")
 		return
 	}
@@ -148,21 +162,17 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, 404, "group_not_found", "There is no agent "+folder+".")
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxFormBody)
-	var body struct {
-		Content string `json:"content"`
-		Topic   string `json:"topic"`
+	var body sendBody
+	var ok bool
+	if kind == "json" {
+		body, ok = readJSONSend(w, r)
+	} else {
+		body, ok = s.readMultipartSend(w, r)
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			apiErr(w, 413, "too_large", "The message is too long.")
-			return
-		}
-		apiErr(w, 400, "bad_request", "The message could not be read.")
+	if !ok {
 		return
 	}
-	if strings.TrimSpace(body.Content) == "" {
+	if strings.TrimSpace(body.Content) == "" && len(body.files) == 0 {
 		apiErr(w, 400, "content_required", "Write a message first.")
 		return
 	}
@@ -181,7 +191,8 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 		sender = "operator"
 		senderName = "Operator"
 	}
-	m, _, err := s.injectRouteMessage(jid, folder, body.Content, topic, sender, senderName, "", "")
+	content, atts := s.attach(body)
+	m, _, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, "", "", atts)
 	if err != nil {
 		apiErr(w, 502, "router_unavailable", "Not sent. The router did not answer. Try again.")
 		return
@@ -191,13 +202,129 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"id": m.ID, "topic": topic})
 }
 
-func sameOriginJSON(r *http.Request) bool {
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" {
-		return false
+func readJSONSend(w http.ResponseWriter, r *http.Request) (sendBody, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBody)
+	var body sendBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		readFailed(w, err)
+		return body, false
 	}
+	return body, true
+}
+
+// readMultipartSend reads the content, topic and file parts as they arrive, so
+// a file over the cap is refused before the rest of it is read.
+func (s *server) readMultipartSend(w http.ResponseWriter, r *http.Request) (sendBody, bool) {
+	var body sendBody
+	if !s.cfg.mediaEnabled {
+		apiErr(w, 415, "media_off", "This instance does not take attachments.")
+		return body, false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploads*s.cfg.mediaMaxBytes+maxFormBody)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		readFailed(w, err)
+		return body, false
+	}
+	for {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			return body, true
+		}
+		if err != nil {
+			readFailed(w, err)
+			return body, false
+		}
+		switch part.FormName() {
+		case "content", "topic":
+			v, err := io.ReadAll(io.LimitReader(part, maxFormBody+1))
+			if err != nil || len(v) > maxFormBody {
+				readFailed(w, err)
+				return body, false
+			}
+			if part.FormName() == "content" {
+				body.Content = string(v)
+			} else {
+				body.Topic = string(v)
+			}
+		case "file":
+			if len(body.files) == maxUploads {
+				apiErr(w, 400, "too_many_files", "Attach up to 5 files.")
+				return body, false
+			}
+			name := part.FileName()
+			if name == "" {
+				name = "file"
+			}
+			data, err := io.ReadAll(io.LimitReader(part, s.cfg.mediaMaxBytes+1))
+			if err != nil {
+				readFailed(w, err)
+				return body, false
+			}
+			if int64(len(data)) > s.cfg.mediaMaxBytes {
+				_, _ = io.Copy(io.Discard, r.Body)
+				apiErr(w, 413, "too_large", fmt.Sprintf("%s is larger than %d MB.", name, max(s.cfg.mediaMaxBytes>>20, 1)))
+				return body, false
+			}
+			body.files = append(body.files, sentFile{name, fileMime(part.Header.Get("Content-Type")), data})
+		}
+	}
+}
+
+// readFailed answers a body that could not be read: too big, or not a message.
+func readFailed(w http.ResponseWriter, err error) {
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) || err == nil {
+		apiErr(w, 413, "too_large", "The message is too long.")
+		return
+	}
+	apiErr(w, 400, "bad_request", "The message could not be read.")
+}
+
+func fileMime(header string) string {
+	mediaType, _, err := mime.ParseMediaType(header)
+	if err != nil {
+		return "application/octet-stream"
+	}
+	return mediaType
+}
+
+// attach keeps each file for routd to fetch and names it in the content the
+// way teled does: [Document: <name>] before any text.
+func (s *server) attach(body sendBody) (string, []chanlib.InboundAttachment) {
+	if len(body.files) == 0 {
+		return body.Content, nil
+	}
+	atts := make([]chanlib.InboundAttachment, 0, len(body.files))
+	var marks []string
+	for _, f := range body.files {
+		id := s.uploads.put(f.name, f.mime, f.data)
+		atts = append(atts, chanlib.InboundAttachment{Mime: f.mime, Filename: f.name, URL: s.cfg.listenURL + "/files/" + id})
+		marks = append(marks, "[Document: "+f.name+"]")
+	}
+	content := strings.Join(marks, " ")
+	if strings.TrimSpace(body.Content) != "" {
+		content += " " + body.Content
+	}
+	return content, atts
+}
+
+// sendKind names how the chat page posted a message, "" if it did not. The
+// page sends JSON, or multipart with files. A form post can cross sites
+// without a preflight, so multipart also needs the browser's own word that the
+// request came from this origin.
+func sendKind(r *http.Request) string {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	site := r.Header.Get("Sec-Fetch-Site")
-	return site == "" || site == "same-origin"
+	switch {
+	case err != nil:
+		return ""
+	case mediaType == "application/json" && (site == "" || site == "same-origin"):
+		return "json"
+	case mediaType == "multipart/form-data" && site == "same-origin":
+		return "multipart"
+	}
+	return ""
 }
 
 type groupOut struct {

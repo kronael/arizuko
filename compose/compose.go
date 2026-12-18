@@ -198,7 +198,7 @@ var daemonKeys = map[string][]string{
 	// webd + proxyd present a service:<daemon> token as the channel proof for
 	// the X-User-* headers they forward; proxyd reads AUTH_SECRET as its
 	// auth-enabled flag.
-	"webd":   {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY", "DASH_ACCENT_COLOR"},
+	"webd":   {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY", "DASH_ACCENT_COLOR", "MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES"},
 	"proxyd": {"AUTH_SECRET", "AUTHD_URL", "AUTHD_SERVICE_KEY", "HOSTING_DOMAIN", "WEB_VHOST_ALIASES"},
 	// Channel adapters exchange a service:<adapter> JWT presented on EVERY
 	// routd call (authd/README.md).

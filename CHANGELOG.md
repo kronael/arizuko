@@ -13,6 +13,13 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
 
 ## [Unreleased]
 
+- A signed-in person attaches up to five files to a message on the chat page
+  (paperclip, shown when `MEDIA_ENABLED=true`). webd keeps each file for an hour
+  and sends routd an `InboundAttachment` whose URL is `WEBD_URL/files/<id>`;
+  routd fetches it with its bearer, as for teled and emaid. A file over
+  `MEDIA_MAX_FILE_BYTES` is refused with a JSON 413 and the text stays in the
+  composer. Guests get no paperclip and a 415 on multipart. webd now reads
+  `MEDIA_ENABLED` and `MEDIA_MAX_FILE_BYTES`.
 - The web chat is one page, `/me/`, in the dash's shell (the rail, tokens and
   dark theme of dashd), for a signed-in person and, without the rail, at
   `/chat/<token>/` for a guest. It lists the agents the person may open and
