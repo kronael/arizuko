@@ -7,15 +7,23 @@ import { mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import * as net from 'node:net';
+import * as readline from 'node:readline';
 import { startStubUpstream } from './stub-upstream';
 
 const repoRoot = resolve(__dirname, '..', '..');
 const seedBin = join(repoRoot, 'tmp', 'dashd-seed');
 const dashdBin = join(repoRoot, 'tmp', 'dashd-bin');
+const routdBin = join(repoRoot, 'tmp', 'dashd-routd');
+const storeBin = join(repoRoot, 'tmp', 'dashd-store');
 const stateFile = join(__dirname, '.test-state.json');
 
-function run(cmd: string, args: string[], cwd: string): void {
-  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit' });
+function run(
+  cmd: string,
+  args: string[],
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', env });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} → ${r.status}`);
 }
 
@@ -56,15 +64,53 @@ export default async function globalSetup(): Promise<void> {
   );
   console.log('[setup] building dashd binary');
   run('go', ['build', '-o', dashdBin, './dashd'], repoRoot);
+  run('go', ['build', '-o', routdBin, './routd/cmd/routd'], repoRoot);
+  run('go', ['build', '-o', storeBin, './tests/dashd-playwright/store/'], repoRoot);
+
+  // The store endpoint (the store tests' own container). Its environment goes
+  // to the seed and to dashd; the teardown stops it with the rest.
+  const store = spawn(storeBin, [], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const storeEnv = await new Promise<Record<string, string>>((res, rej) => {
+    const rl = readline.createInterface({ input: store.stdout! });
+    rl.on('line', (line) => {
+      if (line.startsWith('{')) res(JSON.parse(line));
+    });
+    store.on('exit', () => rej(new Error('store exited before it was ready')));
+  });
+  Object.assign(process.env, storeEnv);
 
   const dataDir = mkdtempSync(join(tmpdir(), 'arizuko-dashd-pw-'));
   console.log(`[setup] DATA_DIR=${dataDir}`);
-  run(seedBin, ['-data', dataDir], repoRoot);
+  run(seedBin, ['-data', dataDir], repoRoot, process.env);
 
   // The sibling daemons dashd proxies to. See stub-upstream.ts for why they
   // are stubbed rather than booted.
   const stub = await startStubUpstream();
   console.log(`[setup] stub upstream at ${stub.url}`);
+
+  // The real routd: it owns the groups, routes, tasks, messages and grants the
+  // pages read. The stub answers only what a fixture must control and passes
+  // the rest on.
+  const routdPort = await freePort();
+  const routdURL = `http://127.0.0.1:${routdPort}`;
+  const routd = spawn(routdBin, [], {
+    env: {
+      ...process.env,
+      DATA_DIR: dataDir,
+      HOST_DATA_DIR: dataDir,
+      HOST_APP_DIR: repoRoot,
+      ARIZUKO_DEV: 'true',
+      LISTEN_ADDR: `127.0.0.1:${routdPort}`,
+      RUNED_URL: stub.url,
+      SECRETS_KEY: 'playwrightplaywrightplaywright12',
+    },
+    cwd: dataDir,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  routd.stdout!.on('data', (b) => process.stdout.write(`[routd] ${b}`));
+  routd.stderr!.on('data', (b) => process.stdout.write(`[routd] ${b}`));
+  await waitHealth(`${routdURL}/health`, 20000);
+  process.env.DASHD_ROUTD_URL = routdURL;
 
   const port = await freePort();
   const baseURL = `http://127.0.0.1:${port}`;
@@ -110,6 +156,8 @@ export default async function globalSetup(): Promise<void> {
     stateFile,
     JSON.stringify({
       pid: child.pid,
+      storePid: store.pid,
+      routdPid: routd.pid,
       dataDir,
       port,
       baseURL,

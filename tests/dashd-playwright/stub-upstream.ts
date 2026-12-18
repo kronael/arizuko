@@ -222,6 +222,27 @@ export async function startStubUpstream(): Promise<{
     // render real content behind an unhealthy dot.
     if (p === '/health')
       return json(res, 503, { status: 'stub: deliberately unhealthy' });
+    // Everything the stub has no fixture for goes to the real routd, which
+    // owns the groups, routes, tasks, messages and grants dashd reads.
+    const real = process.env.DASHD_ROUTD_URL;
+    if (real) {
+      const body = await readBody(req);
+      const headers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (typeof v === 'string' && k !== 'host' && k !== 'content-length')
+          headers[k] = v;
+      }
+      const up = await fetch(real + (req.url ?? '/'), {
+        method: req.method,
+        headers,
+        body: body === '' || req.method === 'GET' ? undefined : body,
+        redirect: 'manual',
+      });
+      res.writeHead(up.status, {
+        'Content-Type': up.headers.get('content-type') ?? 'application/json',
+      });
+      return res.end(Buffer.from(await up.arrayBuffer()));
+    }
     return json(res, 404, {
       error: 'stub: no route for ' + req.method + ' ' + p,
     });
