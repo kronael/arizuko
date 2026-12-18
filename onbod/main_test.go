@@ -2246,8 +2246,26 @@ func TestDashboardReadsTheBareSub(t *testing.T) {
 	req.Header.Set("X-User-Sub", "user:github:bob")
 	w := httptest.NewRecorder()
 	handleOnboard(w, req, db, db, config{})
-	if strings.Contains(w.Body.String(), "User not found") {
+	if strings.Contains(w.Body.String(), "No account yet") {
 		t.Errorf("dashboard looked up the prefixed sub: %s", w.Body.String())
+	}
+}
+
+// A signed-in caller with no account is told what to do next, not "not found".
+func TestDashboardWithoutAnAccountNamesTheNextStep(t *testing.T) {
+	db := testDB(t)
+	req := httptest.NewRequest("GET", "/onboard", nil)
+	req.Header.Set("X-User-Sub", "github:nobody")
+	w := httptest.NewRecorder()
+	handleOnboard(w, req, db, db, config{})
+	body := w.Body.String()
+	for _, want := range []string{"No account yet", `href="/auth/login"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q in %s", want, body)
+		}
+	}
+	if strings.Contains(body, "not found") {
+		t.Errorf("page still says not found: %s", body)
 	}
 }
 

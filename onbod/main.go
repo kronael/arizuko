@@ -501,7 +501,8 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 		slog.Error("username lookup", "user", userSub, "err", err)
 	}
 	if !known || err != nil {
-		renderPage(w, "Error", template.HTML("<p>User not found.</p>"))
+		renderPage(w, "No account yet", template.HTML(`<p>This sign-in has no arizuko account.</p>`+
+			`<p><a class="btn" href="/auth/login">Sign in with Google or GitHub</a></p>`))
 		return
 	}
 
@@ -1116,9 +1117,7 @@ func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, user
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html>%s<body>
-<div class="page-wide">
-<div class="user-header">
+	_, _ = fmt.Fprint(w, theme.Shell("Dashboard", "/onboard", false, template.HTML(fmt.Sprintf(`<div class="user-header">
   <div class="user-avatar">%s</div>
   <div class="user-meta">
     <div class="brand">%s</div>
@@ -1139,11 +1138,9 @@ func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, user
     <h3>Routing</h3>
     <table><tr><th>From</th><th>To</th></tr>%s</table>
   </div>
-</div>
-</div></body></html>`,
-		theme.Head("Dashboard"),
+</div>`,
 		esc(initial), esc(username), esc(userSub),
-		jidsHTML, groupsHTML.String(), routesHTML)
+		jidsHTML, groupsHTML.String(), routesHTML))))
 }
 
 func userFolders(db *store.Store, sub string) []string {

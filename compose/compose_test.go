@@ -1368,3 +1368,29 @@ func TestGVisorRefusesDockerSocketInsideAllowedRoots(t *testing.T) {
 		t.Fatalf("Docker socket was exposed to user mounts: %v", err)
 	}
 }
+
+// onbod's profile and its /dash/onbod/ and /onboard routes read one switch:
+// whatever starts the daemon is what routes to it, so the services hub never
+// links a daemon proxyd has no route for.
+func TestOnbodProfileAndRoutesShareOneSwitch(t *testing.T) {
+	for _, on := range []string{"true", "false", ""} {
+		env := map[string]string{"WEB_PORT": "8080"}
+		if on != "" {
+			env["ONBOARDING_ENABLED"] = on
+		}
+		profile := slices.Contains(activeProfiles(env), "onbod")
+		routes, err := collectProxydRoutes(t.TempDir(), nil, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		routed := map[string]bool{}
+		for _, r := range routes {
+			routed[r.Path] = true
+		}
+		for _, p := range []string{"/dash/onbod/", "/onboard", "/invite/"} {
+			if routed[p] != profile {
+				t.Errorf("ONBOARDING_ENABLED=%q: onbod profile=%v but route %s present=%v", on, profile, p, routed[p])
+			}
+		}
+	}
+}

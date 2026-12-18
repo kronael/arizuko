@@ -214,3 +214,27 @@ func TestGitHubCallbackAppliesAllowedOrg(t *testing.T) {
 		})
 	}
 }
+
+// A sign-in page with no provider says what is missing; with one it shows the
+// button and no warning.
+func TestLoginPageNamesWhatIsMissing(t *testing.T) {
+	get := func(cfg *core.Config) string {
+		o := &oauth{cfg: cfg}
+		rec := httptest.NewRecorder()
+		o.loginPage(rec, httptest.NewRequest("GET", "/auth/login", nil))
+		return rec.Body.String()
+	}
+	none := get(&core.Config{})
+	for _, want := range []string{"No sign-in method is set up", "GITHUB_CLIENT_ID", "GOOGLE_CLIENT_ID"} {
+		if !strings.Contains(none, want) {
+			t.Errorf("no provider: page lacks %q", want)
+		}
+	}
+	one := get(&core.Config{GitHubClientID: "x"})
+	if strings.Contains(one, "No sign-in method") {
+		t.Error("a configured provider still shows the warning")
+	}
+	if !strings.Contains(one, `href="/auth/github"`) {
+		t.Error("configured provider has no button")
+	}
+}

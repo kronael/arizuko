@@ -126,5 +126,6 @@ func Forbidden(w http.ResponseWriter, daemon, msg string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusForbidden)
 	_, _ = fmt.Fprint(w, theme.Page(daemon, template.HTML(
-		`<div class="banner-err">`+template.HTMLEscapeString(msg)+`</div>`)))
+		`<div class="banner-err">`+template.HTMLEscapeString(msg)+`</div>`+
+			`<p><a href="/dash/">Back to the dashboard</a></p>`)))
 }
