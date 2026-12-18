@@ -513,6 +513,8 @@ func TestAPIMessagesPostErrors(t *testing.T) {
 	check("empty content", post(`{"content":"  "}`), 400, "content_required")
 	check("long topic", post(`{"content":"hi","topic":"`+strings.Repeat("t", 129)+`"}`), 400, "bad_topic")
 	check("slash in topic", post(`{"content":"hi","topic":"a/b"}`), 400, "bad_topic")
+	check("dot topic", post(`{"content":"hi","topic":"."}`), 400, "bad_topic")
+	check("dot-dot topic", post(`{"content":"hi","topic":".."}`), 400, "bad_topic")
 
 	w := post(`{"content":"hi","topic":"t1"}`)
 	var ok struct{ ID, Topic string }
@@ -601,9 +603,9 @@ func historyOf(t *testing.T, s *server, query string) (frames []frame, more bool
 }
 
 // The next page starts at the oldest MESSAGE shown, by position: messages that
-// share its instant are not skipped, and an old failure notice sitting first
-// in the frames never moves the cursor past messages.
-func TestAPIMessagesPagingKeepsTiesAndIgnoresOldNotices(t *testing.T) {
+// share its instant are not skipped, a notice older than the newest page comes
+// with the older page that holds its messages, and it never moves the cursor.
+func TestAPIMessagesPagingKeepsTiesAndFindsOldNotices(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "atlas", "Atlas")
 	base := time.Now().Add(-time.Hour).Truncate(time.Millisecond)
@@ -618,21 +620,21 @@ func TestAPIMessagesPagingKeepsTiesAndIgnoresOldNotices(t *testing.T) {
 
 	page, more := historyOf(t, s, "topic=t1")
 	if !more || len(page) != 50 {
-		t.Fatalf("newest page: %d frames, has_more %v; want 50 messages (the old notice is not in this window), true", len(page), more)
+		t.Fatalf("newest page: %d frames, has_more %v; want 50 messages (the old notice is outside its window), true", len(page), more)
 	}
 	if page[0].Kind == "status" {
 		t.Fatalf("a notice older than the page leads it: %+v", page[0])
 	}
 	older, more := historyOf(t, s, "topic=t1&before="+url.QueryEscape(page[0].CreatedAt)+"&before_id="+page[0].ID)
-	if more || len(older) != 10 {
-		t.Fatalf("older page: %d frames, has_more %v; want the 10 tied messages left, false", len(older), more)
+	if more || len(older) != 11 || older[0].ID != "old-final" {
+		t.Fatalf("older page: %d frames, has_more %v; want the 10 tied messages and the old notice first, false", len(older), more)
 	}
 	seen := map[string]bool{}
 	for _, f := range append(older, page...) {
 		seen[f.ID] = true
 	}
-	if len(seen) != 60 {
-		t.Errorf("pages hold %d distinct messages, want 60", len(seen))
+	if len(seen) != 61 {
+		t.Errorf("pages hold %d distinct frames, want 60 messages and the notice", len(seen))
 	}
 }
 

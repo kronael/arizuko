@@ -133,7 +133,11 @@ notices inside its time window. A send is `Content-Type: application/json` from
 the chat page itself (no `Sec-Fetch-Site` other than `same-origin`), else 403
 `cross_site`; it forwards the person as `auth.BareSub(sub)` and answers
 `202 {id, topic}`. The guest history takes the same `before` and `before_id`,
-returns up to 100 frames, and its field is `created_at`. `GET /me/chats/{folder}/{topic}/sse`
+returns up to 100 frames, and its field is `created_at`. Frames of people carry `by`, a hash
+of the bare sub, so the page marks other people's messages without a sub on the wire. The
+guest page keeps its conversation list under a hash of the link; a list kept by the earlier
+page (`arz_chat_threads`) holds no link id, so the page adopts only the entries whose
+topic this link has messages in. `GET /me/chats/{folder}/{topic}/sse`
 and `GET /chat/stream` run one function, `serveTopicStream`.
 
 Turn and topic streams replay active progress independently of message cursors.

@@ -6,11 +6,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store/messages"
 )
@@ -140,9 +140,25 @@ func TestGuestChatPageKeysItsStorageByAHashOfTheToken(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedGroup(t, st, "atlas", "Atlas")
 	token := seedChatToken(t, st, "atlas")
+	other := seedChatToken(t, st, "atlas")
 	body := getAs(t, s, "", "/chat/"+token+"/").Body.String()
-	if !strings.Contains(body, `data-store="`+chanlib.ShortHash(token)+`"`) {
-		t.Errorf("guest page has no data-store hash: %s", body)
+	otherBody := getAs(t, s, "", "/chat/"+other+"/").Body.String()
+	key := regexp.MustCompile(`data-store="([0-9a-f]+)"`)
+	k1, k2 := key.FindStringSubmatch(body), key.FindStringSubmatch(otherBody)
+	if k1 == nil || k2 == nil || k1[1] == k2[1] || len(k1[1]) < 32 || strings.Contains(body, `data-store="`+token) {
+		t.Errorf("storage keys of two links: %v, %v; want distinct hashes of 32+ hex digits", k1, k2)
+	}
+}
+
+func TestFramesCarryAnOpaqueSenderKey(t *testing.T) {
+	a := frameOf(core.Message{ID: "1", Sender: "user:google:alice", Name: "Sam"})
+	b := frameOf(core.Message{ID: "2", Sender: "google:alice", Name: "Sam"})
+	c := frameOf(core.Message{ID: "3", Sender: "google:bob", Name: "Sam"})
+	if a.By == "" || a.By != b.By || a.By == c.By || strings.Contains(a.By, "alice") {
+		t.Errorf("by keys %q %q %q: want the same person equal, another person different, no sub in it", a.By, b.By, c.By)
+	}
+	if got := frameOf(core.Message{ID: "4", BotMsg: true, Sender: "atlas"}).By; got != "" {
+		t.Errorf("an agent's frame carries by %q, want none", got)
 	}
 }
 

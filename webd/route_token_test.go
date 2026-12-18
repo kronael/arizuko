@@ -753,8 +753,8 @@ func TestHandleChatTokenPost_AuthenticatedSender(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("router got %d messages", len(sent))
 	}
-	if sent[0].Sender != "user:alice" {
-		t.Errorf("sender = %q, want user:alice", sent[0].Sender)
+	if sent[0].Sender != "alice" {
+		t.Errorf("sender = %q, want the bare sub alice", sent[0].Sender)
 	}
 }
 

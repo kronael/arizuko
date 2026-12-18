@@ -20,6 +20,7 @@ type frame struct {
 	ID        string `json:"id"`
 	Role      string `json:"role"`
 	Sender    string `json:"sender"`
+	By        string `json:"by,omitempty"`
 	Content   string `json:"content"`
 	HTML      string `json:"html,omitempty"`
 	Kind      string `json:"kind"`
@@ -48,6 +49,9 @@ func frameOf(m core.Message) frame {
 		Kind:      frameKind(m),
 		TurnID:    m.TurnID,
 		CreatedAt: m.Timestamp.Format(time.RFC3339Nano),
+	}
+	if !m.BotMsg && m.Sender != "" {
+		f.By = senderKey(m.Sender)
 	}
 	switch {
 	case f.Kind == "status":

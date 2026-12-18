@@ -62,47 +62,56 @@ func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
 }
 
 // messagesPage is one page of a conversation's history. The newest page
-// carries the active progress rows; an older page, asked with before, does not.
+// carries the active progress rows; an older page, asked with before, carries
+// the failure notices inside its window.
 const messagesPage = 50
 
-func (s *server) historyPage(jid, topic string, cursor string, older bool, limit int) ([]frame, bool, error) {
+func (s *server) historyPage(jid, topic, cursor string, before time.Time, limit int) ([]frame, bool, error) {
+	older := !before.IsZero()
 	var msgs []core.Message
 	var err error
-	if cursor == "" {
-		msgs, err = messages.MessagesByThread(s.stRoutd, jid, topic, time.Now(), limit)
-	} else {
+	switch {
+	case cursor != "":
 		msgs, err = messages.MessagesByThreadCursor(s.stRoutd, jid, topic, cursor, limit)
+	case older:
+		msgs, err = messages.MessagesByThread(s.stRoutd, jid, topic, before, limit)
+	default:
+		msgs, err = messages.MessagesByThread(s.stRoutd, jid, topic, time.Now(), limit)
 	}
 	if err != nil {
 		return nil, false, err
 	}
 	hasMore := len(msgs) == limit
-	var active []core.Message
-	if !older {
-		if active, err = messages.ActiveProgress(s.stRoutd, jid, topic, ""); err != nil {
-			return nil, false, err
-		}
-		if hasMore {
-			oldest := msgs[len(msgs)-1].Timestamp
-			active = slices.DeleteFunc(active, func(m core.Message) bool { return m.Timestamp.Before(oldest) })
-		}
+	active, err := messages.ActiveProgress(s.stRoutd, jid, topic, "")
+	if err != nil {
+		return nil, false, err
 	}
+	var from time.Time
+	if hasMore {
+		from = msgs[len(msgs)-1].Timestamp
+	}
+	active = slices.DeleteFunc(active, func(m core.Message) bool {
+		if m.Timestamp.Before(from) {
+			return true
+		}
+		return older && (m.StatusPhase != "final" || !m.Timestamp.Before(before))
+	})
 	return messageFrames(mergeProgress(msgs, active)), hasMore, nil
 }
 
-func pageCursor(r *http.Request) (cursor string, older bool, err error) {
+func pageCursor(r *http.Request) (cursor string, before time.Time, err error) {
 	bs := r.URL.Query().Get("before")
 	if bs == "" {
-		return "", false, nil
+		return "", time.Time{}, nil
 	}
-	t, err := time.Parse(time.RFC3339Nano, bs)
+	before, err = time.Parse(time.RFC3339Nano, bs)
 	if err != nil {
-		return "", true, err
+		return "", time.Time{}, err
 	}
 	if id := r.URL.Query().Get("before_id"); id != "" {
-		return schema.MsgStamp(core.TS(t), id), true, nil
+		return schema.MsgStamp(core.TS(before), id), before, nil
 	}
-	return core.TS(t), true, nil
+	return "", before, nil
 }
 
 func (s *server) handleAPIMessages(w http.ResponseWriter, r *http.Request) {
@@ -112,12 +121,12 @@ func (s *server) handleAPIMessages(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, 400, "bad_topic", "The conversation name is not valid.")
 		return
 	}
-	cursor, older, err := pageCursor(r)
+	cursor, before, err := pageCursor(r)
 	if err != nil {
 		apiErr(w, 400, "bad_before", "before must be a created_at value.")
 		return
 	}
-	frames, hasMore, err := s.historyPage(groupfolder.WebJID(folder), topic, cursor, older, messagesPage)
+	frames, hasMore, err := s.historyPage(groupfolder.WebJID(folder), topic, cursor, before, messagesPage)
 	if err != nil {
 		apiErr(w, 500, "query_failed", "Could not read the messages. Try again.")
 		return
@@ -126,7 +135,7 @@ func (s *server) handleAPIMessages(w http.ResponseWriter, r *http.Request) {
 }
 
 func validTopic(topic string) bool {
-	return len(topic) <= maxTopicLen && !strings.Contains(topic, "/")
+	return len(topic) <= maxTopicLen && !strings.Contains(topic, "/") && topic != "." && topic != ".."
 }
 
 func (s *server) handleAPITyping(w http.ResponseWriter, r *http.Request) {

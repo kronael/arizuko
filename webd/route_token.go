@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
@@ -39,6 +40,13 @@ func anonSender(r *http.Request) string {
 	}
 	sum := sha256.Sum256([]byte(ip))
 	return fmt.Sprintf("anon:%x", sum[:4])
+}
+
+func (s *server) guestSender(r *http.Request) (sender, name string) {
+	if s.identified(r) {
+		return auth.BareSub(userSub(r)), userName(r)
+	}
+	return anonSender(r), "Anonymous"
 }
 
 // lookupRouteToken fetches the row for token or writes 404 and returns ok=false.
@@ -92,9 +100,10 @@ func (s *server) handleChatTokenRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := row.Folder()
+	sender, _ := s.guestSender(r)
 	s.writeChatPage(w, http.StatusOK, chatPage{
 		Mode: "guest", Title: groupfolder.NameOf(folder), Folder: folder, Token: token,
-		Store: chanlib.ShortHash(token),
+		Store: storeKey(token), Me: senderKey(sender),
 	})
 }
 
@@ -136,7 +145,7 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "topic too long", http.StatusBadRequest)
 		return
 	}
-	cursor, older, err := pageCursor(r)
+	cursor, before, err := pageCursor(r)
 	if err != nil {
 		http.Error(w, "before must be a created_at value", http.StatusBadRequest)
 		return
@@ -144,7 +153,7 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 	out := []frame{}
 	if topic != "" {
 		// messages lives in routd.db (stRoutd) — split ownership
-		if out, _, err = s.historyPage(row.JID, topic, cursor, older, guestHistoryPage); err != nil {
+		if out, _, err = s.historyPage(row.JID, topic, cursor, before, guestHistoryPage); err != nil {
 			http.Error(w, "store failed", http.StatusInternalServerError)
 			return
 		}
@@ -183,15 +192,7 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sender, senderName := "", ""
-	if s.identified(r) {
-		sender = userSub(r)
-		senderName = userName(r)
-	}
-	if sender == "" {
-		sender = anonSender(r)
-		senderName = "Anonymous"
-	}
+	sender, senderName := s.guestSender(r)
 
 	accept := r.Header.Get("Accept")
 	wantSSE := strings.Contains(accept, "text/event-stream")

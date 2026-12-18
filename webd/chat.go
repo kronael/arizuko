@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"html/template"
 	"net/http"
 	"strings"
@@ -17,7 +19,7 @@ type chatPage struct {
 	Folder  string // guest: the agent the token names
 	Token   string // guest only
 	Store   string // guest only: the localStorage key suffix, a hash of the token
-	Me      string // user: the name the person's own messages carry
+	Me      string // the key the viewer's own messages carry in frame.by
 	Refused string // user: the agent the person asked for and may not open
 	Rail    template.HTML
 	CSS     template.CSS
@@ -42,9 +44,10 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 <main class="main">
 <header class="head">
 <button id="back" type="button" class="btn-secondary back">‹ Conversations</button>
-<div class="who"><h1 id="title">{{.Title}}</h1><p id="subtitle" class="dim"></p><p class="dim aud">Shared with everyone who can open this agent.</p></div>
+<div class="who"><h1 id="title">{{.Title}}</h1><p id="subtitle" class="dim"></p></div>
 <button id="stop" type="button" class="btn-secondary" hidden>Stop</button>
 </header>
+<p class="dim aud">Shared with everyone who can open this agent.</p>
 <div id="thread" role="log" aria-live="polite" aria-label="Conversation"><button id="older" type="button" class="btn-secondary older" hidden>Show older messages</button>{{if .Refused}}<div class="banner-err">You do not have access to {{.Refused}}. <a href="/me/">Back to your agents</a></div>{{end}}</div>
 <button id="jump" type="button" class="btn-secondary jump" hidden>New messages</button>
 <p id="err" role="alert" class="err" hidden></p>
@@ -57,6 +60,18 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 </div>
 <script src="/assets/chat.js" defer></script>
 </body></html>`))
+
+// storeKey names a guest's browser-storage entry without the link in it.
+func storeKey(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:16])
+}
+
+// senderKey names a sender in frames without exposing the sender's id.
+func senderKey(sender string) string {
+	sum := sha256.Sum256([]byte(auth.BareSub(sender)))
+	return hex.EncodeToString(sum[:8])
+}
 
 // shellCSS is the dash's stylesheet with the instance's accent, so the chat
 // reads as part of the dash.
@@ -83,7 +98,7 @@ func (s *server) writeChatPage(w http.ResponseWriter, status int, p chatPage) {
 // dash shell. The agent and conversation come from ?folder= and ?topic=.
 func (s *server) handleChatPage(w http.ResponseWriter, r *http.Request) {
 	sub := userSub(r)
-	p := chatPage{Mode: "user", Title: s.cfg.assistant, Me: userName(r), Rail: template.HTML(s.rail(r, sub))}
+	p := chatPage{Mode: "user", Title: s.cfg.assistant, Me: senderKey(userSub(r)), Rail: template.HTML(s.rail(r, sub))}
 	status := http.StatusOK
 	if f := strings.Trim(r.URL.Query().Get("folder"), "/"); f != "" && !s.mayFolder(r, f) {
 		p.Refused, p.Title, status = f, f, http.StatusForbidden
