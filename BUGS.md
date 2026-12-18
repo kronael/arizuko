@@ -13,6 +13,76 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1082 — a web `/stop` cannot stop a scheduled task's turn that replies into `web:<folder>` (2026-12-18, open — needs sign-off)
+
+A scheduled task's turn replies into `web:<folder>` at topic "". A web `/stop` names a
+conversation topic, so `cmdStop` (`routd/steer.go`) never matches it. Before the
+topic-scoped stop, `/stop` ended every turn of the folder.
+
+- **Severity:** low, correctness. Read, not run.
+- **Proposal:** none yet; the stop of a turn that belongs to no conversation is a
+  contract decision (plan 04, decision 4).
+- **Status:** open (record only)
+
+## L1081 — idle expiry reads the chat's cursor but sessions are per topic (2026-12-18, open)
+
+`runBoundTurn` passes the chat-level agent cursor to `sessionIdleExpired` and the
+`new_day` event. A recent message in web conversation A hides conversation B's two
+days of idleness, and the reverse. Unchanged from the base; parallel web conversations
+make it common.
+
+- **Severity:** low, correctness. Read, not run.
+- **Proposal:** read the topic's last row instead of the chat cursor.
+- **Status:** open (record only)
+
+## L1080 — `WakeRefused(folder)` still wakes every in-flight key (2026-12-18, open)
+
+`Engine.WakeRefused` (`routd/turn/control.go`) enqueues every `candidate` key whatever
+its folder, because a key being processed has no folder yet. Each success in any folder
+gives every key in flight elsewhere one extra no-op rerun. Bounded and cheap.
+
+- **Severity:** low, efficiency. Read, not run.
+- **Proposal:** record the folder at `SetCandidate`.
+- **Status:** open (record only)
+
+## L1079 — a one-word `#word` or `@group` message from a sender without access never reaches the agent on `web:` (2026-12-18, open)
+
+`isStickyCommand` matches any single token that starts with `#` or `@`. On `web:`, a
+sender without access to the folder is refused and the row is consumed
+(`handleStickyCommand`), so the text is not delivered.
+
+- **Severity:** low, behaviour. Read, not run.
+- **Proposal:** pass the text to the agent instead of refusing; the refusal was chosen
+  because `#x` would otherwise reach `handlePrefixLayer` as an empty message.
+- **Status:** open (record only)
+
+## ✅ FIXED 2026-12-18 L1078 — any web sender can pin a sticky `#x` topic for the whole folder (2026-12-17)
+
+`canSteer` passes a sticky command (`#x`, `@name`) from every non-bot sender and
+`handleStickyCommand` had no gate. On `web:<folder>` one message `#x` from any
+sender, a guest included, pinned the chat's sticky topic. `turnTopic`
+(`routd/dispatch.go`) then ran every conversation of the folder in topic `x`,
+so replies left the conversations they belonged to and the conversations
+shared one turn at a time.
+
+- **Severity:** medium, correctness. Read, not run.
+- **Status:** fixed 2026-12-18; owner decision: "keep it it should be well
+  authenticated to only allow good users which have access and tose can then do
+  it". The pin stays a command on `web:`. `handleStickyCommand` asks `mayPin`:
+  on a `web:` chat the sender needs `auth.MayInteract` on the folder (the
+  policy allows `interact` there, deny rows included, the `user:` prefix read
+  bare), and for `@name` on the target folder too. A guest (`anon:…`) or a
+  sender without that access gets one line, "Pinning a topic or a group needs
+  access to this group.", replying to its command row, and the row is consumed.
+  Tests: `TestWebGuestCannotPinTopic`, `TestWebPinNeedsAccessToTheFolder`,
+  `TestWebSignedInOperatorPinsWithPrefixedSub`,
+  `TestWebSignedInGranteePinsWithPrefixedSub`, `TestWebDeniedSenderCannotPin`,
+  `TestWebAtNamePinNeedsAccessToTarget`, `TestWebPinAckStaysInConversation`.
+- **Left as is:** a signed-in sender with access still moves every conversation
+  of the folder into the pin; `/stop` and the sibling-topic order read the
+  turn's effective topic (`TestPinnedWebFollowupWaitsBehindOlderRetry`,
+  `TestPinnedWebStopAnswersInPinTopic`).
+
 ## L1072 — two authenticated requests from one browser can redeem the same refresh cookie and sign the person out (2026-12-17, open — needs sign-off)
 
 When the access cookie has expired, proxyd redeems the refresh cookie through
@@ -92,7 +162,7 @@ sender-specific grants and denies against `user:google:alice`. It now sends
 `auth.BareSub`, as the signed-in page does (`guestSender`;
 `TestHandleChatTokenPost_AuthenticatedSender`).
 
-## L1053 — routd refuses an OAuth-signed-in person's web chat and `arizuko talk` (2026-12-17, open)
+## ✅ FIXED 2026-12-18 L1053 — routd refuses an OAuth-signed-in person's web chat and `arizuko talk` (2026-12-17)
 
 The ingress guard (`routd/server.go:431-442`) refuses a qualified sender whose
 scheme the posting adapter did not register. webd registers only `web:`, so
@@ -106,9 +176,9 @@ instance 2026-12-17 (`me-thread-1440-oauthsub-sendfail`: POST answers 500
 - **Severity:** high, correctness.
 - **Fix:** `identityForwarders = []string{"service:webd"}` in `routd/server.go`
   skips the scheme check for that principal (plan-04 step 1).
-- **Status:** open (fix in plan-04 step 1)
+- **Status:** fixed 2026-12-18: routd lets `service:webd` name the signed-in sender on `web:` chats (`identityForwarders`), and webd forwards the bare sub on both doors.
 
-## L1054 — signed-in web chat pages show raw JSON, no live reply, and lose text on a failed send (2026-12-17, open)
+## ✅ FIXED 2026-12-18 L1054 — signed-in web chat pages show raw JSON, no live reply, and lose text on a failed send (2026-12-17)
 
 `/me` swaps the hub's JSON frames into the page as text and shows the user's
 message twice (`webd/me.go:260`); `/panel/<folder>` uses `sse-swap:message`,
@@ -123,9 +193,9 @@ C2, C3, C4, C9, C10, C11, C12, M1, M2, M3 of `webui-baseline.md`.
 - **Severity:** high, correctness.
 - **Fix:** one chat page in the dash shell (plan-04 step 5), the dash shell in
   `theme` (step 4).
-- **Status:** open (fix in plan-04 steps 3 to 5)
+- **Status:** fixed 2026-12-18: one chat page at `/me/` in the dash shell; live stream, rendered replies, the text kept on a failed send.
 
-## L1055 — every web chat surface shows agent markdown as literal text (2026-12-17, open)
+## ✅ FIXED 2026-12-18 L1055 — every web chat surface shows agent markdown as literal text (2026-12-17)
 
 The guest widget escapes the content and turns newlines into `<br>`
 (`webd/route_token.go:667`), `/me` does the same (`webd/me.go:228`), so `##`,
@@ -135,9 +205,9 @@ tables, fences and backticks reach the person verbatim. Agents write markdown
 - **Severity:** medium, correctness.
 - **Fix:** one server-side `renderMarkdown` (goldmark, safe mode) feeding every
   frame (plan-04 step 3).
-- **Status:** open (fix in plan-04 step 3)
+- **Status:** fixed 2026-12-18: webd renders agent markdown to `html` on every frame (goldmark, raw HTML off).
 
-## L1056 — two conversations of one folder serialize behind one chat JID (2026-12-17, open)
+## ✅ FIXED 2026-12-18 L1056 — two conversations of one folder serialize behind one chat JID (2026-12-17)
 
 Every web conversation of a folder shares the chat JID `web:<folder>`.
 `Engine.EnqueueMessageCheck` (`routd/turn/control.go:707-728`) sets `again` and
@@ -152,9 +222,9 @@ dispatched 23:38:07, one second after A ended (finding C8).
 - **Fix:** each web topic batch runs as its own saved turn under
   `DeferredWorkPrefix+turnID` (plan-04 step 2). Changes cross-daemon control
   flow: decision 3 of plan-04.
-- **Status:** open (needs sign-off, decision 3 of plan-04)
+- **Status:** fixed 2026-12-18: each web topic batch runs as its own saved turn, so the conversations of a folder run at once (plan-04 step 2).
 
-## L1057 — no web chat shows a turn's end, a stop control or a retry, and `arizuko talk` waits forever on a failed turn (2026-12-17, open)
+## ✅ FIXED 2026-12-18 L1057 — no web chat shows a turn's end, a stop control or a retry, and `arizuko talk` waits forever on a failed turn (2026-12-17)
 
 A turn that fails, times out or is stopped ends with a status row whose stored
 phase is `final` (`routd/turn/status.go:454-457`); `round_done` is posted only
@@ -168,9 +238,9 @@ Findings C7 and `guest-chat-1440-fail`.
 - **Fix:** webd puts the phase on the frame; chat.js ends the turn on `final`
   with a notice and Retry; `handleSSEFrame` exits 1 on `final` (plan-04 steps
   3 and 5).
-- **Status:** open (fix in plan-04 steps 3 and 5)
+- **Status:** fixed 2026-12-18: frames carry the phase; the page ends a turn on `final` with a notice and Retry; `arizuko talk` exits 1 on `final`.
 
-## L1058 — `/stop` cancels every turn of the folder, and an anonymous guest can send it (2026-12-17, open)
+## ✅ FIXED 2026-12-18 L1058 — `/stop` cancels every turn of the folder, and an anonymous guest can send it (2026-12-17)
 
 `cmdStop(chatJID, folder)` (`routd/steer.go:267-293`) calls `Cancel(folder)` and
 `StopFolder(ctx, folder, "")`, so it stops the turns of every topic in the
@@ -180,9 +250,9 @@ folder, not the conversation it was sent in. The `/stop` handler discards the se
 - **Severity:** medium, correctness.
 - **Fix:** `/stop` stops only the topic it is sent in (plan-04 step 2;
   decision 4 of plan-04).
-- **Status:** open (needs sign-off, decision 4 of plan-04)
+- **Status:** fixed 2026-12-18: `/stop` stops the turn of the conversation it is sent in (plan-04 step 2).
 
-## L1059 — the guest chat page opens blank and its widget controls are not accessible (2026-12-17, open)
+## ✅ FIXED 2026-12-18 L1059 — the guest chat page opens blank and its widget controls are not accessible (2026-12-17)
 
 `/chat/<token>/` opens a blank page with a 290 px bar in the bottom-right
 corner (G1); session rows and "+ new chat" are `div`s with `onclick`, and the
@@ -194,7 +264,7 @@ the bottom on every frame (`webd/route_token.go:674,680`, C13).
 
 - **Severity:** medium, correctness.
 - **Fix:** the guest page is the same chat in full-page mode (plan-04 step 5).
-- **Status:** open (fix in plan-04 step 5)
+- **Status:** fixed 2026-12-18: the guest page opens on the chat with named, keyboard-reachable controls.
 
 ## L1060 — `arizuko talk` puts every person who runs it without `--thread` into one conversation (2026-12-17, open)
 
@@ -1423,8 +1493,10 @@ The browser retry integration owns this fix after the current serial capacity wo
 ## What needs you
 
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
-- `L1053`, `L1054`, `L1055`, `L1057`, `L1059` — web chat findings fixed by plan-04; record only until each step lands.
-- `L1056`, `L1058` — web topics run at once, and `/stop` stops one conversation; sign-off on decisions 3 and 4 of plan-04.
+- `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
+- `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
+- `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
+- `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
 - `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.
 - `L1038` — a wedged gVisor start is only cleared by a host-side kill; sign-off on the host timer.
 - `L1039` — an invite redemption is spent before its world exists; record only.
