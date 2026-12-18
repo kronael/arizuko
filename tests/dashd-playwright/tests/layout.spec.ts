@@ -193,5 +193,16 @@ test.describe('controls', () => {
     await asUser(context, 'testuser', ['inbox']);
     await page.goto('/dash/');
     await expect(page.locator('a.tile[href="/dash/audit/"]')).toHaveCount(0);
+    await expect(page.locator('p.dim').first()).toContainText('your dashboard');
+    await expect(page.locator('p.dim').first()).not.toContainText('operator');
+  });
+
+  test('the phone rail scrolls the current item into view', async ({ page, context }) => {
+    await asOperator(context);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/dash/audit/');
+    const current = await page.locator('nav.rail a[aria-current="page"]').boundingBox();
+    expect(current!.x).toBeGreaterThanOrEqual(0);
+    expect(current!.x + current!.width).toBeLessThanOrEqual(375);
   });
 });
