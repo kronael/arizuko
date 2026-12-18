@@ -13,6 +13,29 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1085 — `/dash/groups/` is one accordion column; a wide screen leaves two thirds empty (2026-12-18, open — needs sign-off)
+
+Baseline finding L1. Settings now sit in two columns and the hub is a grid, but the groups
+list is one expandable row per group, so at 1440 px the list ends near x=400. The fix is a
+layout decision: the list beside the selected group's panel (`/dash/groups/<folder>` already
+opens that group expanded), which makes the page a master-detail view instead of an accordion.
+
+- **Severity:** low, layout.
+- **Proposal:** list left, selected group right on wide screens; the accordion stays at phone width.
+- **Status:** open (record only)
+
+## L1084 — a group's message count reads the folder feed, and web chat rows may not be in it (2026-12-18, open)
+
+`/dash/groups/` counts messages through `feeds.FolderActivity`, which lists the folder's
+feed entries, written for a message that carries `routed_to`. The baseline fixture showed
+`atlas (0 msgs)` while the activity page listed 31 `web:atlas` rows. Whether web chat rows
+reach the feed was not traced. The page now prints `— msgs` for a zero count, so an unmeasured
+count no longer reads as a measured zero.
+
+- **Severity:** low, correctness. Read, not run.
+- **Proposal:** count the folder's chats' messages, or confirm the feed holds every routed row.
+- **Status:** open (record only)
+
 ## L1083 — the dash suite opens only routd's own `/dash/<daemon>/` page; the other daemons' pages have Go tests only (2026-12-18, open)
 
 The dash Playwright suite boots dashd, routd and the store. runed, authd, proxyd, onbod,
@@ -1507,6 +1530,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
+- `L1084` — a group's message count may miss web chat rows; record only.
+- `L1085` — the groups list leaves a wide screen two thirds empty; sign-off on a master-detail layout.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
 - `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.

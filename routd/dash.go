@@ -90,7 +90,10 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 
 	var b strings.Builder
 	b.WriteString(theme.Crumb("routd"))
-	fmt.Fprintf(&b, `<h1>routd</h1><p class="dim">%s</p>`, html.EscapeString(snap.Instance))
+	b.WriteString(`<h1>routd</h1>`)
+	if snap.Instance != "" && snap.Instance != "routd" {
+		fmt.Fprintf(&b, `<p class="dim">%s</p>`, html.EscapeString(snap.Instance))
+	}
 
 	b.WriteString(theme.Figs(
 		theme.Fig{Label: "Groups", N: strconv.Itoa(snap.Groups)},

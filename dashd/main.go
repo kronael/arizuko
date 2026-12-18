@@ -574,7 +574,7 @@ func pageError(w http.ResponseWriter, r *http.Request, status int, msg, title st
 func (d *dash) handleStatus(w http.ResponseWriter, r *http.Request) {
 	allowed, operator := d.callerScope(r)
 	pageTopFor(w, r, "Status")
-	_, _ = fmt.Fprint(w, `<p class="dim">How much the agents hold and what is stuck.</p>`)
+	_, _ = fmt.Fprint(w, `<p class="dim">Groups, and the chats whose last turn failed.</p>`)
 
 	groupCount := d.countVisibleGroups(allowed)
 	erroredCount := d.countVisibleErroredChats(allowed)

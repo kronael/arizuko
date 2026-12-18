@@ -11,6 +11,7 @@ import { join } from 'node:path';
 // Files are <SHOTS_TAG>-<page>-<width>-<theme>-<who>.png.
 
 const dir = process.env.SHOTS_DIR;
+// PAGES is built at load: DASHD_ROUTD_URL is set by global-setup before workers start.
 const tag = process.env.SHOTS_TAG ?? 'after';
 
 const PAGES: Array<[string, string]> = [
@@ -37,6 +38,8 @@ const PAGES: Array<[string, string]> = [
   ['turn-control', '/dash/turn-control/'],
   ['github', '/dash/github_sources/'],
   ['audit', '/dash/audit/'],
+  // routd serves its own page; the other daemons are not booted here.
+  ['routd', `${process.env.DASHD_ROUTD_URL ?? ''}/dash/routd/`],
 ];
 
 test.describe('screenshots', () => {
