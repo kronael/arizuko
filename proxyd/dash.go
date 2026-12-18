@@ -33,7 +33,7 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(theme.Figs(theme.Fig{Label: "Routes", N: strconv.Itoa(len(routes))}))
 	b.WriteString(proxydRouteTable(routes))
 	b.WriteString(routeCreateForm())
-	_, _ = fmt.Fprint(w, theme.Shell("proxyd", "/dash/services/", true, template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell(r, "proxyd", "/dash/services/", true, template.HTML(b.String())))
 }
 
 func (s *server) handleDashRouteCreate(w http.ResponseWriter, r *http.Request) {
@@ -123,7 +123,7 @@ func proxydRouteTable(routes []ingress.ProxydRoute) string {
 			action = fmt.Sprintf(
 				`<form method="post" action="/dash/proxyd/delete">`+
 					`<input type="hidden" name="path" value="%s">`+
-					`<button type="submit">delete</button></form>`,
+					`<button type="submit" class="btn-danger">delete</button></form>`,
 				html.EscapeString(rt.Path))
 		} else {
 			action = `<span class="dim">core</span>`

@@ -54,7 +54,7 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 		b.WriteString(sessionTable(sessions))
 	}
 
-	_, _ = fmt.Fprint(w, theme.Shell("authd", "/dash/services/", true, template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell(r, "authd", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // handleDashRevoke kills one refresh family. RequireWrite: operator scope AND
@@ -107,7 +107,7 @@ func signingKeyTable(rows []resources.SigningKeysRow) string {
 				`<td>%s</td><td>%s</td></tr>`,
 			html.EscapeString(k.Kid), html.EscapeString(k.Alg),
 			html.EscapeString(k.Status), html.EscapeString(k.Status),
-			html.EscapeString(k.CreatedAt), html.EscapeString(k.ServesUntil))
+			theme.AbbrTS(k.CreatedAt), html.EscapeString(theme.OrDash(k.ServesUntil)))
 	}
 	b.WriteString(`</tbody></table>`)
 	return b.String()
@@ -128,7 +128,7 @@ func sessionTable(rows []resources.SessionsRow) string {
 				`<td>%s</td><td>%s</td><td>%d</td><td>%s</td></tr>`,
 			html.EscapeString(s.Sub), html.EscapeString(s.Scope),
 			html.EscapeString(s.Status), html.EscapeString(s.Status),
-			html.EscapeString(s.RenewedAt), html.EscapeString(s.ExpiresAt),
+			theme.AbbrTS(s.RenewedAt), html.EscapeString(theme.OrDash(s.ExpiresAt)),
 			s.Rotations, revokeForm(s))
 	}
 	b.WriteString(`</tbody></table>`)
@@ -144,6 +144,6 @@ func revokeForm(s resources.SessionsRow) string {
 	return fmt.Sprintf(
 		`<form method="post" action="/dash/authd/revoke">`+
 			`<input type="hidden" name="family_id" value="%s">`+
-			`<button type="submit">sign out</button></form>`,
+			`<button type="submit" class="btn-danger">sign out</button></form>`,
 		html.EscapeString(s.FamilyID))
 }

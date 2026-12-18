@@ -110,7 +110,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 	b.WriteString(`<p class="dim">` + ticker + `</p>`)
 	b.WriteString(erroredTable(snap.Errored))
 	b.WriteString(deadLetterTable(snap.Dead))
-	_, _ = fmt.Fprint(w, theme.Shell("routd", "/dash/services/", true, template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell(r, "routd", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // handleDashRetry clears a chat's errored rows so the loop feeds them again.
@@ -211,7 +211,7 @@ func erroredTable(rows []ipc.ErroredChat) string {
 			`<input type="hidden" name="chat_jid" value="%s">`+
 			`<button type="submit">retry</button></form></td></tr>`,
 			html.EscapeString(e.ChatJID), html.EscapeString(e.RoutedTo), e.Count,
-			html.EscapeString(e.LastAt.Format(time.RFC3339)), html.EscapeString(e.ChatJID))
+			theme.AbbrTS(e.LastAt.Format(time.RFC3339)), html.EscapeString(e.ChatJID))
 	}
 	b.WriteString(`</tbody></table>`)
 	if len(rows) > len(shown) {

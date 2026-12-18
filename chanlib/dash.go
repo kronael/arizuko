@@ -61,7 +61,7 @@ func handleAdapterDash(name string, prefixes []string, bot BotHandler,
 				b.WriteString(renderSection(sec))
 			}
 		}
-		_, _ = fmt.Fprint(w, theme.Shell(name, "/dash/services/", true, template.HTML(b.String())))
+		_, _ = fmt.Fprint(w, theme.Shell(r, name, "/dash/services/", true, template.HTML(b.String())))
 	}
 }
 

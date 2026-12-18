@@ -166,3 +166,13 @@ func TestDashboardRendersInTheShell(t *testing.T) {
 		}
 	}
 }
+
+func TestRunTableKillIsDangerAndBlankOutcomeIsADash(t *testing.T) {
+	got := runTable([]runstore.Spawn{{RunID: "r1", Folder: "acme", State: "running", StartedAt: "2026-01-01T00:00:00Z"}})
+	if !strings.Contains(got, `class="btn-danger">kill`) {
+		t.Errorf("kill is not danger-styled: %s", got)
+	}
+	if !strings.Contains(got, "<td>—</td>") || !strings.Contains(got, `<abbr title="2026-01-01T00:00:00Z">`) {
+		t.Errorf("blank outcome is not a dash, or started is not relative: %s", got)
+	}
+}

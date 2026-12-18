@@ -59,7 +59,7 @@ func (s *server) handleDash(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(&b, `<h1>webd</h1>`)
 	b.WriteString(theme.Figs(webdFig("SSE keys", len(keys), maxHubKeys), webdFig("Subscribers", total, 0)))
 	b.WriteString(hubTable(keys))
-	_, _ = fmt.Fprint(w, theme.Shell("webd", "/dash/services/", true, template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell(r, "webd", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // webdFig is a count with its ceiling when it has one — a subscriber count

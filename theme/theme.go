@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"html"
 	"html/template"
+	"net/http"
+	"os"
 	"strings"
 )
 
@@ -379,15 +381,38 @@ const ThemeScript = `<script>(function(){var t=localStorage.getItem('hub-theme')
 // ToggleScript adds the theme toggle button behavior. Include after body
 // content or at end of head. Requires a <button class="theme-toggle"> in
 // the DOM.
-const ToggleScript = `<script>(function(){function themeIcon(t){return t==='dark'?'☀️':'\u{1F319}'}window.toggleTheme=function(){var c=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',c);localStorage.setItem('hub-theme',c);var b=document.querySelector('.theme-toggle');if(b)b.textContent=themeIcon(c)};document.addEventListener('DOMContentLoaded',function(){var b=document.querySelector('.theme-toggle');if(b){b.textContent=themeIcon(document.documentElement.getAttribute('data-theme'));b.addEventListener('click',toggleTheme)}})})();</script>`
+const ToggleScript = `<script>(function(){function themeIcon(t){return t==='dark'?'☀️':'\u{1F319}'}window.toggleTheme=function(){var c=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',c);localStorage.setItem('hub-theme',c);var b=document.querySelector('.theme-toggle');if(b)b.textContent=themeIcon(c)};document.addEventListener('DOMContentLoaded',function(){var c=document.querySelector('nav.rail a[aria-current]');if(c&&c.scrollIntoView)c.scrollIntoView({inline:'center',block:'nearest'});var b=document.querySelector('.theme-toggle');if(b){b.textContent=themeIcon(document.documentElement.getAttribute('data-theme'));b.addEventListener('click',toggleTheme)}})})();</script>`
 
 // LabelScript copies each header cell's text onto the cells below it, so the
 // phone layout, which stacks a row's cells, can name each value.
 const LabelScript = `<script>(function(){function label(r){(r||document).querySelectorAll('table').forEach(function(t){var h=[];t.querySelectorAll('thead th').forEach(function(c){h.push(c.textContent.trim())});if(!h.length)return;t.querySelectorAll('tbody tr').forEach(function(tr){Array.prototype.forEach.call(tr.children,function(c,i){if(c.tagName==='TD'&&h[i]&&!c.hasAttribute('data-label'))c.setAttribute('data-label',h[i])})})})}document.addEventListener('DOMContentLoaded',function(){label()});document.addEventListener('htmx:afterSettle',function(){label()})})();</script>`
 
+// Brand is the instance's name, ASSISTANT_NAME, on the page title and the
+// first rail item.
+func Brand() string {
+	if v := os.Getenv("ASSISTANT_NAME"); v != "" {
+		return v
+	}
+	return "arizuko"
+}
+
+// Accent is DASH_ACCENT_COLOR, or "" for the theme's own.
+func Accent() string { return os.Getenv("DASH_ACCENT_COLOR") }
+
+// Links is NavLinks with the first item labelled by Brand.
+func Links() []NavLink {
+	links := append([]NavLink(nil), NavLinks...)
+	links[0].Label = Brand()
+	return links
+}
+
 func Head(title string) string {
-	return `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>arizuko — ` +
-		html.EscapeString(title) + `</title><style>` + CSS + ShellCSS + `</style>` + ThemeScript + LabelScript + `</head>`
+	css := CSS + ShellCSS
+	if v := Accent(); v != "" {
+		css += `:root{--accent:` + v + `}`
+	}
+	return `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` +
+		html.EscapeString(title) + ` — ` + html.EscapeString(Brand()) + `</title><style>` + css + `</style>` + ThemeScript + LabelScript + `</head>`
 }
 
 // body is template.HTML: callers MUST escape any user input
@@ -562,12 +587,30 @@ func railLink(b *strings.Builder, href, label, icon string, active, external boo
 		href, e, e, attrs, icon)
 }
 
+// ProfileLabel is the profile item's label: the signed-in name, with
+// "(operator)" for an operator. "" when the proxy sent no identity.
+func ProfileLabel(r *http.Request, operator bool) string {
+	name := r.Header.Get("X-User-Name")
+	if name == "" {
+		sub := r.Header.Get("X-User-Sub")
+		if _, after, ok := strings.Cut(sub, ":"); ok {
+			name = after
+		} else {
+			name = sub
+		}
+	}
+	if name != "" && operator {
+		name += " (operator)"
+	}
+	return name
+}
+
 // Shell renders a signed-in page of a daemon other than dashd in dashd's shell:
 // the rail, the wide content column, the same type and controls. urlPath marks
 // the rail item that is current; operator shows the operator items.
-func Shell(title, urlPath string, operator bool, body template.HTML) string {
+func Shell(r *http.Request, title, urlPath string, operator bool, body template.HTML) string {
 	return `<!DOCTYPE html><html>` + Head(title) + ToggleScript +
-		`<body>` + Rail(NavLinks, urlPath, operator, "") +
+		`<body>` + Rail(Links(), urlPath, operator, ProfileLabel(r, operator)) +
 		`<div class="page-wide"><div id="content">` + string(body) + `</div></div></body></html>`
 }
 

@@ -40,14 +40,14 @@ func (a *admin) handleDash(w http.ResponseWriter, r *http.Request) {
 		for _, row := range rows {
 			fmt.Fprintf(&b,
 				`<tr><td>%s</td><td>%s</td><td>%s</td><td class="dim">%s</td><td>%s</td></tr>`,
-				esc(row.JID), esc(row.Status), esc(emptyDash(row.Gate)),
-				esc(row.Created), actionForms(row.JID))
+				esc(row.JID), esc(row.Status), esc(theme.OrDash(row.Gate)),
+				theme.AbbrTS(row.Created), actionForms(row.JID))
 		}
 		b.WriteString(`</tbody></table>`)
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = fmt.Fprint(w, theme.Shell("Onboarding queue", "/dash/services/", true, template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell(r, "Onboarding queue", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // actionForms renders the approve/deny/reprompt buttons for one row. Each is a
@@ -103,10 +103,3 @@ func (a *admin) dashAction(w http.ResponseWriter, r *http.Request, action string
 }
 
 func esc(s string) string { return html.EscapeString(s) }
-
-func emptyDash(s string) string {
-	if s == "" {
-		return "—"
-	}
-	return s
-}

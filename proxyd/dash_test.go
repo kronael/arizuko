@@ -127,3 +127,10 @@ func TestDashRouteIsStampedOperator(t *testing.T) {
 		t.Fatalf("the route did not land; got %+v", routes)
 	}
 }
+
+func TestDeleteRouteIsADangerButton(t *testing.T) {
+	got := proxydRouteTable([]ingress.ProxydRoute{{Path: "/a/", Backend: "b"}})
+	if !strings.Contains(got, `class="btn-danger">delete`) {
+		t.Errorf("delete is not danger-styled: %s", got)
+	}
+}

@@ -39,9 +39,9 @@ var htmxJS []byte
 
 var esc = template.HTMLEscapeString
 
-var brandName = "arizuko"
+var brandName = theme.Brand()
 
-var accentOverride = ""
+var accentOverride = theme.Accent()
 
 func remainingTS(ts string) string {
 	t, ok := theme.ParseTS(ts)
@@ -80,14 +80,6 @@ func main() {
 	}
 	if !strings.HasPrefix(port, ":") {
 		port = ":" + port
-	}
-
-	if v := os.Getenv("ASSISTANT_NAME"); v != "" {
-		brandName = v
-		navLinks[0].Label = v
-	}
-	if v := os.Getenv("DASH_ACCENT_COLOR"); v != "" {
-		accentOverride = v
 	}
 
 	routdOwn, err := store.OpenOwner(schema.OwnerRoutd)
@@ -363,24 +355,11 @@ func handleHtmxAsset(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(htmxJS)
 }
 
-var navLinks = append([]theme.NavLink(nil), theme.NavLinks...)
+var navLinks = theme.Links()
 
 func dashNavFor(r *http.Request) string {
 	operator, _ := operatorFromCtx(r.Context())
-	name := r.Header.Get("X-User-Name")
-	if name == "" {
-		sub := r.Header.Get("X-User-Sub")
-		if _, after, ok := strings.Cut(sub, ":"); ok {
-			name = after
-		} else {
-			name = sub
-		}
-	}
-	profile := name
-	if name != "" && operator {
-		profile += " (operator)"
-	}
-	return theme.Rail(navLinks, r.URL.Path, operator, profile) +
+	return theme.Rail(navLinks, r.URL.Path, operator, theme.ProfileLabel(r, operator)) +
 		`<div id="global-spinner" class="htmx-indicator dim">loading…</div>`
 }
 

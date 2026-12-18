@@ -83,3 +83,17 @@ func TestAuthdDashboardGate(t *testing.T) {
 		t.Errorf("cross-origin revoke = %d, want 403", w2.Code)
 	}
 }
+
+func TestDaemonTablesShowADashForBlankAndARelativeTime(t *testing.T) {
+	keys := signingKeyTable([]resources.SigningKeysRow{{Kid: "k1", Alg: "ES256", Status: "active", CreatedAt: "2026-01-01T00:00:00Z"}})
+	if !strings.Contains(keys, "<td>—</td></tr>") || !strings.Contains(keys, `<abbr title="2026-01-01T00:00:00Z">`) {
+		t.Errorf("blank serves-until is not a dash, or created is not relative: %s", keys)
+	}
+}
+
+func TestSignOutIsADangerButton(t *testing.T) {
+	got := sessionTable([]resources.SessionsRow{{FamilyID: "f1", Sub: "u", Status: "active"}})
+	if !strings.Contains(got, `class="btn-danger">sign out`) {
+		t.Errorf("sign out is not danger-styled: %s", got)
+	}
+}

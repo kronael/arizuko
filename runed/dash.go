@@ -35,7 +35,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 		slog.Error("dash: list spawns", "err", err)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = fmt.Fprint(w, theme.Shell("runed", "/dash/services/", true,
+		_, _ = fmt.Fprint(w, theme.Shell(r, "runed", "/dash/services/", true,
 			template.HTML(theme.Crumb("runed")+`<h1>runed</h1><div class="banner-err">Could not read the spawn table.</div>`)))
 		return
 	}
@@ -57,7 +57,7 @@ func (s *Server) handleDash(w http.ResponseWriter, r *http.Request) {
 
 	b.WriteString(stateFilter(state))
 	b.WriteString(runTable(runs))
-	_, _ = fmt.Fprint(w, theme.Shell("runed", "/dash/services/", true, template.HTML(b.String())))
+	_, _ = fmt.Fprint(w, theme.Shell(r, "runed", "/dash/services/", true, template.HTML(b.String())))
 }
 
 // handleDashKill stops one run. RequireWrite: operator scope AND same origin,
@@ -127,15 +127,15 @@ func runTable(rows []runstore.Spawn) string {
 			action = fmt.Sprintf(
 				`<form method="post" action="/dash/runed/kill">`+
 					`<input type="hidden" name="run_id" value="%s">`+
-					`<button type="submit">kill</button></form>`,
+					`<button type="submit" class="btn-danger">kill</button></form>`,
 				html.EscapeString(sp.RunID))
 		}
 		fmt.Fprintf(&b, `<tr><td><code>%s</code></td><td>%s</td><td>%s</td>`+
 			`<td class="status-%s">%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
 			html.EscapeString(sp.RunID), html.EscapeString(sp.Folder),
 			html.EscapeString(sp.Kind), html.EscapeString(sp.State),
-			html.EscapeString(sp.State), html.EscapeString(sp.Outcome),
-			html.EscapeString(sp.StartedAt), action)
+			html.EscapeString(sp.State), html.EscapeString(theme.OrDash(sp.Outcome)),
+			theme.AbbrTS(sp.StartedAt), action)
 	}
 	b.WriteString(`</tbody></table>`)
 	return b.String()

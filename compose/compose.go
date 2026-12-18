@@ -64,7 +64,7 @@ var identRE = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$`)
 // Per-daemon env scoping: each known daemon gets env/<daemon>.env with only
 // the vars it needs; unknown services fall back to the shared .env.
 var commonKeys = []string{
-	"ASSISTANT_NAME", "TZ", "LOG_LEVEL", "ARIZUKO_DEV",
+	"ASSISTANT_NAME", "DASH_ACCENT_COLOR", "TZ", "LOG_LEVEL", "ARIZUKO_DEV",
 	"HOST_DATA_DIR", "HOST_APP_DIR", "WEB_HOST",
 	"API_PORT",
 	// The daemon's service-token exchange principal, set per daemon by
@@ -198,7 +198,7 @@ var daemonKeys = map[string][]string{
 	// webd + proxyd present a service:<daemon> token as the channel proof for
 	// the X-User-* headers they forward; proxyd reads AUTH_SECRET as its
 	// auth-enabled flag.
-	"webd":   {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY", "DASH_ACCENT_COLOR", "MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES"},
+	"webd":   {"ROUTER_URL", "AUTHD_URL", "AUTHD_SERVICE_KEY", "MEDIA_ENABLED", "MEDIA_MAX_FILE_BYTES"},
 	"proxyd": {"AUTH_SECRET", "AUTHD_URL", "AUTHD_SERVICE_KEY", "HOSTING_DOMAIN", "WEB_VHOST_ALIASES"},
 	// Channel adapters exchange a service:<adapter> JWT presented on EVERY
 	// routd call (authd/README.md).
