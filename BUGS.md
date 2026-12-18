@@ -89,6 +89,19 @@ The transit guard is also off in the suite (no `AUTHD_URL`).
 - **Proposal:** boot proxyd and authd in the suite with a minted transit bearer.
 - **Status:** open (record only)
 
+## L1090 — two token gates still ignore `aud` after L481 (2026-12-18, open)
+
+L481 option (c) makes every Go daemon refuse a token that names an audience
+(`subjectFromPayload`, `auth/jwks.go`). Two paths stay outside it: whapd's two
+TypeScript gates do not read `aud` and admit `service` tokens only, which no
+mint path signs with one; and the downscope branch of `POST /v1/tokens`
+ignores a requested `audience`.
+
+- **Severity:** low, security. Read, not run.
+- **Fix:** refuse a non-empty `aud` in whapd's gates; refuse or carry
+  `audience` on downscope.
+- **Status:** open (record only)
+
 ## L1082 — a web `/stop` cannot stop a scheduled task's turn that replies into `web:<folder>` (2026-12-18, open — needs sign-off)
 
 A scheduled task's turn replies into `web:<folder>` at topic "". A web `/stop` names a
@@ -1576,6 +1589,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1089` — the web chat has no file from the agent to the person; the owner decides.
 - `L1088`, `L1087`, `L1086` — a browser without `Sec-Fetch-Site` cannot attach, a held turn outlives its upload, `AuthWith` duplicates `Auth`; record only.
 - `L1085` — the groups list leaves a wide screen two thirds empty; sign-off on a master-detail layout.
+- `L1090` — whapd's gates and the downscope mint still ignore `aud`; record only.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
 - `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.
@@ -1820,8 +1834,6 @@ reads those words now.
 **Found while folding the lowercase `bugs.md` into this file (2026-10-20).**
 - `L480` — slakd sends a whole reply as one `chat.postMessage`; `chanlib.Chunk`
   exists and discd and teled use it.
-- `L481` — `5/7` promises `require_audience` per route and nothing reads `aud`:
-  build the check, or strike the promise and the `audience` mint parameter.
 **Outside this repo.**
 - `L40` — the edge must set `X-Forwarded-For` before `TRUSTED_PROXIES` may
   widen. Adding the gateway without that buys nothing.
@@ -3976,7 +3988,7 @@ by design: `routd/server.go:520`).
 **Fix:** call `chanlib.Chunk` in `Send` and post each part into the same
 thread. No test yet — this pass records only.
 
-## L481 — spec `5/7` promises `require_audience` per route, and no code reads a token's `aud` (2026-10-20, open — needs sign-off)
+## ✅ FIXED 2026-12-18 L481 — spec `5/7` promises `require_audience` per route, and no code reads a token's `aud` (2026-10-20)
 
 FOUND 2026-10-20 folding `bugs.md` ("bearer path does not enforce `aud`").
 Re-measured at `29ebeda0`. `auth.VerifyToken` (`auth/jwks.go:94`) returns a
@@ -3989,7 +4001,10 @@ per-route option. Tokens can carry an audience today: `authd/http.go:231` takes
 refresh path copies it. A token minted for daemon A therefore authenticates at
 daemon B.
 
-- **Status:** open — needs sign-off. **Options:** (a) build `require_audience`
+- **Status:** fixed 2026-12-18 by option (c), signed off by the owner ("Ship to
+  main"). Before the deploy, confirm that no issuer-mint client sends `audience`
+  and no refresh family stores one. The gaps (c) leaves are L1090.
+- **Options considered:** (a) build `require_audience`
   on proxyd routes and a verify-side check on every daemon; (b) strike the
   sentence from `5/7` and stop accepting `audience` at mint, so no token ever
   carries one. **Default if nothing is decided:** unchanged, nothing issues an
