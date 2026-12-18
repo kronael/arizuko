@@ -8,6 +8,7 @@ Keywords in the newest user text pick the behaviour:
   long   -> a long markdown reply
   twice  -> two replies
   silent -> success with no reply
+  (any)  -> a message with attachments gets "File received: <names>" appended
   flaky  -> the first run of a text fails, the next run of the same text answers
 POST /v1/runs/stop ends the live runs of a folder, or the one named by turn_id:
 the run stops at its next step and answers with outcome "stopped".
@@ -59,8 +60,9 @@ class MCP:
 def last_text(batch):
     with open(os.path.join(DATA, "stub-last-batch.txt"), "w") as f:
         f.write(batch)
-    msgs = re.findall(r"<message\s[^>]*>([^<]*)</message>", batch, re.S)
-    return (msgs[-1] if msgs else batch[-300:]).strip()
+    msgs = re.findall(r"<message\s[^>]*>([^<]*)(?:\s*<attachment [^>]*/>)*</message>", batch, re.S)
+    text = (msgs[-1] if msgs else batch[-300:])
+    return re.split(r"\s*&lt;attachment ", text)[0].strip()
 
 
 LONG = """Here is a longer answer so the page has to lay out real content.
@@ -133,6 +135,9 @@ def drive(req, folder, turn_id, jid, text, low, stop):
             return 200, {"run_id": "stub-" + turn_id[:8], "outcome": "error", "error": "stub failure", "terminal": True}
         if "silent" not in low:
             body = LONG if "long" in low else f"Stub reply in `{folder}`: you said “{text[:200]}”."
+            files = re.findall(r'&lt;attachment [^>]*?filename=&quot;(.*?)&quot;', req.get("message_batch", ""))
+            if files:
+                body += " File received: " + ", ".join(files)
             m.tool("reply", {"chatJid": jid, "text": body})
             if "twice" in low:
                 time.sleep(1)

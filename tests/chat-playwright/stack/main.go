@@ -73,6 +73,7 @@ func main() {
 		"WEBD_LISTEN=127.0.0.1:"+webdPort, "WEBD_URL=http://127.0.0.1:"+webdPort,
 		"ROUTER_URL=http://127.0.0.1:"+routdPort,
 		"STUB_PORT="+stubPort,
+		"MEDIA_ENABLED=true", "MEDIA_MAX_FILE_BYTES=1048576",
 		"DASH_PORT=:"+dashdPort, "PROXYD_URL=http://127.0.0.1:"+stubPort, "ONBOD_URL=http://127.0.0.1:"+stubPort,
 		// One browser, many sends: the rate ceilings are for the internet.
 		"CHAT_ANON_DOS_RPM=100000", "WEBHOOK_RATE_WEB=100000", "WEBHOOK_RATE_HOOK=100000",

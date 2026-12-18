@@ -40,7 +40,7 @@ npx playwright test --project=phone chat.spec     # one width, one file
 CHAT_SCHEME=dark npx playwright test              # prefers-color-scheme: dark
 ```
 
-Specs: `chat.spec.ts` (signed in), `guest.spec.ts` (guest link), `hardening.spec.ts`
+Specs: `files.spec.ts` (attachments; the stack runs with `MEDIA_ENABLED=true` and a 1 MiB cap), `chat.spec.ts` (signed in), `guest.spec.ts` (guest link), `hardening.spec.ts`
 (races, drafts, paging, recovery). The stack also seeds `notices40`, `ties75`, `retry2`
 and `shared` for them.
 
