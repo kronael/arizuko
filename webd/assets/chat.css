@@ -59,6 +59,7 @@ body:not(:has(nav.rail)) .chat { margin-left: 0; }
 .file .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file button { min-height: 32px; min-width: 32px; padding: 0 .5rem; border: 0; }
 .attach { min-width: 40px; }
+.attach svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (max-width: 900px) {
   .chat { grid-template-columns: minmax(0, 1fr); }

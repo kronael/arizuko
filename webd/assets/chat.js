@@ -27,7 +27,7 @@
   var streams = {};
   var drafts = {};
   var attached = {};
-  var mediaOn = false;
+  var mediaOn = false, mediaMax = 0;
   var MAX_FILES = 5;
   var done = {};
   var navSeq = 0;
@@ -49,6 +49,7 @@
       if (guest) return Promise.resolve([app.dataset.folder]);
       return getJSON('/api/groups').then(function (b) {
         mediaOn = !!b.media;
+        mediaMax = b.media_max_bytes || 0;
         if (attachBtn) attachBtn.hidden = !mediaOn;
         return b.data.map(function (g) { return g.folder; }).sort();
       });
@@ -479,7 +480,7 @@
         return;
       }
       b.hidden = true;
-      send(asked.dataset.text).then(function (ok) { if (!ok) b.hidden = false; });
+      send(asked.dataset.text, false, true).then(function (ok) { if (!ok) b.hidden = false; });
     });
     n.appendChild(b);
     if (cur) cur.rendered[f.id] = n;
@@ -736,9 +737,9 @@
     filesEl.hidden = !filesOf(cur).length;
   }
 
-  function send(text, quiet) {
+  function send(text, quiet, retry) {
     var c = cur;
-    var files = quiet ? [] : filesOf(c).slice();
+    var files = quiet || retry ? [] : filesOf(c).slice();
     if (!c || c.failed || navPending || (sending && !quiet)) return Promise.resolve(false);
     hide(errEl);
     if (!quiet) { sending = true; c.pending = true; syncSend(); }
@@ -761,7 +762,7 @@
       } else if ((drafts[c.key] || '').trim() === text) drafts[c.key] = '';
       if (!ended) setRunning(c.key, true);
       var row = convs.filter(function (x) { return x.id === c.topic; })[0];
-      if (row && !row.title) { row.title = text.slice(0, 60); row.at = Date.now(); if (cur === c) subEl.textContent = row.title; }
+      if (row && !row.title) { row.title = (text || shown).slice(0, 60); row.at = Date.now(); if (cur === c) subEl.textContent = row.title; }
       if (guest) { if (row) row.local = false; saveGuestConvs(); }
       renderLists();
       return true;
@@ -782,9 +783,14 @@
     attachBtn.addEventListener('click', function () { picker.click(); });
     picker.addEventListener('change', function () {
       if (!cur) return;
-      var list = filesOf(cur).concat(Array.prototype.slice.call(picker.files));
+      var picked = Array.prototype.slice.call(picker.files);
       picker.value = '';
-      if (list.length > MAX_FILES) { showErr('Attach up to ' + MAX_FILES + ' files.'); list = list.slice(0, MAX_FILES); } else hide(errEl);
+      var big = picked.filter(function (file) { return mediaMax && file.size > mediaMax; })[0];
+      var list = filesOf(cur).concat(picked.filter(function (file) { return file !== big; }));
+      if (big) showErr(big.name + ' is larger than ' + Math.max(Math.floor(mediaMax / 1048576), 1) + ' MB.');
+      else if (list.length > MAX_FILES) showErr('Attach up to ' + MAX_FILES + ' files.');
+      else hide(errEl);
+      list = list.slice(0, MAX_FILES);
       attached[cur.key] = list;
       renderFiles();
     });
