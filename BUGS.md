@@ -33,17 +33,16 @@ with curl and no header). Which browsers still lack the header was not checked.
 - **Proposal:** list the browsers the instance supports, then keep the rule or add an `Origin` check.
 - **Status:** open (record only)
 
-## L1087 — an upload is fetched once and lives one hour; a held or retried turn can find it gone (2026-12-18, open)
+## L1087 — an upload lives one hour from its send; a held turn can find it gone (2026-12-18, open)
 
-webd frees a file when routd has fetched it, a send fails, or `uploadTTL` passes. routd fetches
-only when the turn is admitted (`routd/dispatch.go`), so a conversation held past the hour, or a
-webd restart, turns the file into "attachment unavailable" for the agent with nothing on the page.
-A retried enrichment (`routd/enrich.go` fetches every attachment again after a transient failure
-of any one) meets a 404 for a file already fetched, so a multi-file send that fails transiently on
-one file loses the others. Not run: hold a web turn past `uploadTTL` in `routd/dispatch_topics_test.go`.
+webd keeps a file until a send to routd fails or `uploadTTL` passes; routd's fetches, repeated
+when an enrichment retries, free nothing. routd fetches only when the turn is admitted
+(`routd/dispatch.go`), so a conversation held past the hour, or a webd restart, turns the file
+into "attachment unavailable" for the agent with nothing on the page. Not run: hold a web turn
+past `uploadTTL` in `routd/dispatch_topics_test.go`.
 
 - **Severity:** low, correctness.
-- **Proposal:** keep a fetched file for a short grace period instead of freeing it at once, or have routd keep its fetched copies across a retry.
+- **Proposal:** have routd keep its fetched copy across a hold, or tie a file's life to its turn instead of the clock.
 - **Status:** open (record only)
 
 ## L1086 — `chanlib.AuthWith` is a second exported name for `authGate` (2026-12-18, open)
@@ -1575,7 +1574,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
 - `L1084` — a group's message count may miss web chat rows; record only.
 - `L1089` — the web chat has no file from the agent to the person; the owner decides.
-- `L1088`, `L1087`, `L1086` — a browser without `Sec-Fetch-Site` cannot attach, an upload freed after one fetch meets a held or retried turn, `AuthWith` duplicates `Auth`; record only.
+- `L1088`, `L1087`, `L1086` — a browser without `Sec-Fetch-Site` cannot attach, a held turn outlives its upload, `AuthWith` duplicates `Auth`; record only.
 - `L1085` — the groups list leaves a wide screen two thirds empty; sign-off on a master-detail layout.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.

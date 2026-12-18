@@ -256,18 +256,14 @@ func fetchAsRoutd(t *testing.T, s *server, url string) *httptest.ResponseRecorde
 	return rec
 }
 
-func TestFileIsFreedOnceRoutdHasFetchedIt(t *testing.T) {
+func TestFetchedFileIsStillServedForRoutdsRetry(t *testing.T) {
 	s, mr := uploadServer(t)
 	postUpload(s, "same-origin", map[string]string{"topic": "t1"}, t, filePart{"a.txt", "text/plain", "hello"})
 	url := mr.sent()[0].Attachments[0].URL
-	if rec := fetchAsRoutd(t, s, url); rec.Code != 200 || rec.Body.String() != "hello" {
-		t.Fatalf("first fetch: %d %q", rec.Code, rec.Body.String())
-	}
-	if rec := fetchAsRoutd(t, s, url); rec.Code != 404 {
-		t.Errorf("second fetch: %d, want 404", rec.Code)
-	}
-	if n := s.uploads.held; n != 0 {
-		t.Errorf("%d bytes still held", n)
+	for i := range 3 {
+		if rec := fetchAsRoutd(t, s, url); rec.Code != 200 || rec.Body.String() != "hello" {
+			t.Fatalf("fetch %d: %d %q", i, rec.Code, rec.Body.String())
+		}
 	}
 }
 
