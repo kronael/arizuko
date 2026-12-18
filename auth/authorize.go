@@ -143,6 +143,17 @@ func verdict(rows []core.ACLRow) bool {
 	return len(rows) > 0
 }
 
+// MayInteract reports whether sub may use folder: its policy allows "interact"
+// there, deny rows included. sub is read bare, so the "user:" a surface
+// forwards and the bare sub the rows hold name the same person.
+func MayInteract(s *store.Store, sub, folder string) (bool, error) {
+	p, _, err := ReadPolicy(s, Caller{Principal: BareSub(sub)})
+	if err != nil {
+		return false, err
+	}
+	return p.Allows("interact", folder, nil), nil
+}
+
 func (p Policy) Allows(action, scope string, params map[string]string) bool {
 	if rows := p.matching(p.local, action, scope, params); len(rows) > 0 {
 		return verdict(rows)

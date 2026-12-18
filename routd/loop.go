@@ -19,6 +19,7 @@ import (
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
 	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/store/tasks"
@@ -540,7 +541,12 @@ type resolution struct {
 }
 
 func (l *Loop) resolve(chatJID string, last core.Message) resolution {
-	return l.resolveRows(chatJID, []core.Message{last})[0]
+	out, err := l.resolveRows(chatJID, []core.Message{last})
+	if err != nil {
+		slog.Error("resolve: group read failed", "jid", chatJID, "err", err)
+		return resolution{}
+	}
+	return out[0]
 }
 
 type batchResolution struct {
@@ -548,7 +554,7 @@ type batchResolution struct {
 	rows []resolution
 }
 
-func (l *Loop) resolveBatch(chatJID string, msgs []core.Message) batchResolution {
+func (l *Loop) resolveBatch(chatJID string, msgs []core.Message) (batchResolution, error) {
 	var users []core.Message
 	var at []int
 	for i, m := range msgs {
@@ -557,7 +563,10 @@ func (l *Loop) resolveBatch(chatJID string, msgs []core.Message) batchResolution
 			at = append(at, i)
 		}
 	}
-	rows := l.resolveRows(chatJID, users)
+	rows, err := l.resolveRows(chatJID, users)
+	if err != nil {
+		return batchResolution{}, err
+	}
 	b := batchResolution{
 		resolution: rows[len(rows)-1],
 		rows:       make([]resolution, len(msgs)),
@@ -569,14 +578,24 @@ func (l *Loop) resolveBatch(chatJID string, msgs []core.Message) batchResolution
 			b.resolution, picked = rows[k], true
 		}
 	}
-	return b
+	return b, nil
 }
 
-func (l *Loop) resolveRows(chatJID string, rows []core.Message) []resolution {
+// resolveRows fails when the group of a direct chat cannot be read: a read
+// error is not proof the group is gone, and routing the rows through the route
+// table would file them as ambient and move the cursor past them.
+func (l *Loop) resolveRows(chatJID string, rows []core.Message) ([]resolution, error) {
 	out := make([]resolution, len(rows))
 
 	direct := l.directFolder(chatJID)
-	isDirect := direct != "" && l.db.GroupExists(direct)
+	isDirect := false
+	if direct != "" {
+		_, found, err := groups.GroupByFolderChecked(l.db.Store, direct)
+		if err != nil && !found {
+			return nil, err
+		}
+		isDirect = found
+	}
 	var table []core.Route
 	routesOK := false
 	if !isDirect {
@@ -601,7 +620,7 @@ func (l *Loop) resolveRows(chatJID string, rows []core.Message) []resolution {
 			out[i].Addressed = false
 		}
 	}
-	return out
+	return out, nil
 }
 
 // conversational reports whether a person wrote the row to the chat: a message

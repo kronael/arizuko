@@ -86,7 +86,8 @@ func (l *Loop) pendingBatch(jid, cursor string, limit int) ([]core.Message, batc
 	if err != nil || newestUserIdx(msgs) < 0 {
 		return msgs, batchResolution{}, err
 	}
-	return msgs, l.resolveBatch(jid, msgs), nil
+	b, err := l.resolveBatch(jid, msgs)
+	return msgs, b, err
 }
 
 func (l *Loop) holdModelInput(chatJID, folder, topic string, trigger []core.Message) error {

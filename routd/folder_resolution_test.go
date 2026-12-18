@@ -130,10 +130,10 @@ func TestBatchResolve_ReadsEachChatFactOnce(t *testing.T) {
 		}
 		return msgs
 	}
-	loop.resolveBatch(jid, batch(2))
+	_, _ = loop.resolveBatch(jid, batch(2))
 	two := reads.n
 	reads.n = 0
-	b := loop.resolveBatch(jid, batch(60))
+	b, _ := loop.resolveBatch(jid, batch(60))
 	if reads.n != two {
 		t.Fatalf("60 rows read the store %d times, 2 rows %d: reads grow with the batch", reads.n, two)
 	}

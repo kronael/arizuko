@@ -71,7 +71,7 @@ func TestEngagedRoute_AMixedBatchAddressesOnlyTheMentionAndBothRowsDispatch(t *t
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	b := loop.resolveBatch(jid, []core.Message{
+	b, _ := loop.resolveBatch(jid, []core.Message{
 		{ID: "gh-rc1", ChatJID: jid, Topic: jid, Sender: "github:user/alice", Verb: "mention", Timestamp: now},
 		{ID: "gh-ci1", ChatJID: jid, Topic: jid, Sender: "github:user/ci", Verb: "check_run", Timestamp: now.Add(time.Millisecond)},
 	})
@@ -88,7 +88,7 @@ func TestEngagedRoute_AMixedBatchWithoutEngagementObservesTheCIRow(t *testing.T)
 	_, loop := newEngagementLoop(t, engagedCIRoutes(t))
 	jid := "github:kronael/arizuko/pr/9"
 	now := time.Now().UTC()
-	b := loop.resolveBatch(jid, []core.Message{
+	b, _ := loop.resolveBatch(jid, []core.Message{
 		{ID: "gh-rc1", ChatJID: jid, Topic: jid, Sender: "github:user/alice", Verb: "mention", Timestamp: now},
 		{ID: "gh-ci1", ChatJID: jid, Topic: jid, Sender: "github:user/ci", Verb: "check_run", Timestamp: now.Add(time.Millisecond)},
 	})

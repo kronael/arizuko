@@ -94,42 +94,53 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message, folder stri
 		slog.Debug("@-prefix: unknown group, passing to agent", "chat_jid", chatJID, "name", name)
 		return false
 	}
-	if !l.mayPin(chatJID, folder, msg.Sender) {
-		l.ackTo(chatJID, msg.ID, "Pinning a topic or a group needs access to this group.")
+	reply := webReplyID(chatJID, msg)
+	if !l.mayPin(chatJID, folder, msg.Sender) ||
+		(content[0] == '@' && name != "" && !l.mayPin(chatJID, name, msg.Sender)) {
+		l.ackTo(chatJID, reply, "Pinning a topic or a group needs access to this group.")
 		return true
 	}
 	switch content[0] {
 	case '@':
 		if name == "" {
 			_ = chats.SetStickyGroup(l.db.Store, chatJID, "")
-			l.ack(chatJID, "routing reset to default")
+			l.ackTo(chatJID, reply, "routing reset to default")
 			return true
 		}
 		_ = chats.SetStickyGroup(l.db.Store, chatJID, name)
-		l.ack(chatJID, "routing → "+name)
+		l.ackTo(chatJID, reply, "routing → "+name)
 		return true
 	case '#':
 		_ = chats.SetStickyTopic(l.db.Store, chatJID, name)
 		if name == "" {
-			l.ack(chatJID, "topic reset to default")
+			l.ackTo(chatJID, reply, "topic reset to default")
 		} else {
-			l.ack(chatJID, "topic → "+name)
+			l.ackTo(chatJID, reply, "topic → "+name)
 		}
 		return true
 	}
 	return false
 }
 
-// mayPin reports whether sender may set the chat's sticky pin. Any sender may
-// on a chat of a platform; on a web: chat the sender needs an allow scope that
-// covers the folder, the check webd's signed-in door applies to its grants. A
-// guest (anon:) or a signed-in sender without that scope holds none.
+// webReplyID is the row an answer to msg replies to on a web chat, so webd
+// files the answer in the conversation that sent it; other chats take none.
+func webReplyID(chatJID string, msg core.Message) string {
+	if strings.HasPrefix(chatJID, "web:") {
+		return msg.ID
+	}
+	return ""
+}
+
+// mayPin reports whether sender may set the chat's sticky pin toward folder.
+// Any sender may on a chat of a platform; on a web: chat the sender needs the
+// same access to the folder as webd's signed-in door (auth.MayInteract), so a
+// guest, a sender without access and a denied sender hold none.
 func (l *Loop) mayPin(chatJID, folder, sender string) bool {
 	if !strings.HasPrefix(chatJID, "web:") {
 		return true
 	}
-	scopes, err := l.db.UserScopes(sender)
-	return err == nil && auth.MatchGroups(scopes, folder)
+	ok, err := auth.MayInteract(l.db.Store, sender, folder)
+	return err == nil && ok
 }
 
 // Slash-command output text is fixed — operators rely on the exact responses.
@@ -306,10 +317,7 @@ func (l *Loop) cmdStop(chatJID, folder string, msg core.Message) {
 		root, threaded := strings.CutPrefix(tc.TriggerMsgID, tc.ChatJID+"/")
 		return tc.Topic == topic || (tc.Topic == "" && topic != "" && threaded && root == topic)
 	}
-	reply := ""
-	if strings.HasPrefix(chatJID, "web:") {
-		reply = msg.ID
-	}
+	reply := webReplyID(chatJID, msg)
 	canceled, err := l.q.Cancel(folder, owns)
 	if err != nil {
 		slog.Error("cancel turns", "folder", folder, "topic", topic, "err", err)
