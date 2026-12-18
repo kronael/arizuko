@@ -13,6 +13,49 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1089 — the web chat has no file from the agent to the person (2026-12-18, open — needs the owner's decision)
+
+`webCaps` has no `send_file`, so an agent cannot hand a file to a web chat. Plan-04 decision 5
+scoped attachments to inbound: the chat shows file names, not a download link. A recorded
+limit, not a defect; it needs a decision only if people ask for files back.
+
+- **Severity:** low, product scope.
+- **Proposal:** none until asked; the cost is a `send_file` cap, a stored download route and an expiry.
+- **Status:** open (record only)
+
+## L1088 — a browser that sends no `Sec-Fetch-Site` cannot attach a file (2026-12-18, open)
+
+`sendKind` accepts multipart only when `Sec-Fetch-Site` is `same-origin`, so a browser without
+the header gets "Messages are sent from the chat page only." on every attachment (403 reproduced
+with curl and no header). Which browsers still lack the header was not checked.
+
+- **Severity:** low, compatibility. Hypothesis.
+- **Proposal:** list the browsers the instance supports, then keep the rule or add an `Origin` check.
+- **Status:** open (record only)
+
+## L1087 — an upload is fetched once and lives one hour; a held or retried turn can find it gone (2026-12-18, open)
+
+webd frees a file when routd has fetched it, a send fails, or `uploadTTL` passes. routd fetches
+only when the turn is admitted (`routd/dispatch.go`), so a conversation held past the hour, or a
+webd restart, turns the file into "attachment unavailable" for the agent with nothing on the page.
+A retried enrichment (`routd/enrich.go` fetches every attachment again after a transient failure
+of any one) meets a 404 for a file already fetched, so a multi-file send that fails transiently on
+one file loses the others. Not run: hold a web turn past `uploadTTL` in `routd/dispatch_topics_test.go`.
+
+- **Severity:** low, correctness.
+- **Proposal:** keep a fetched file for a short grace period instead of freeing it at once, or have routd keep its fetched copies across a retry.
+- **Status:** open (record only)
+
+## L1086 — `chanlib.AuthWith` is a second exported name for `authGate` (2026-12-18, open)
+
+webd's `/files/{id}` uses `chanlib.AuthWith(s.ks, …)`; its siblings and teled's `/files/` use
+`chanlib.Auth`. `Auth` builds its keyset once from the process env, so `webd/files_test.go`
+cannot swap in a test keyset through it; that is the one reason `AuthWith` exists.
+
+- **Severity:** low, naming.
+- **Proposal:** let a test set the keyset `Auth` reads, then delete `AuthWith`.
+- **Status:** open (record only)
+
 ## L1085 — `/dash/groups/` is one accordion column; a wide screen leaves two thirds empty (2026-12-18, open — needs sign-off)
 
 Baseline finding L1. Settings now sit in two columns and the hub is a grid, but the groups
@@ -1531,6 +1574,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
 - `L1084` — a group's message count may miss web chat rows; record only.
+- `L1089` — the web chat has no file from the agent to the person; the owner decides.
+- `L1088`, `L1087`, `L1086` — a browser without `Sec-Fetch-Site` cannot attach, an upload freed after one fetch meets a held or retried turn, `AuthWith` duplicates `Auth`; record only.
 - `L1085` — the groups list leaves a wide screen two thirds empty; sign-off on a master-detail layout.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
