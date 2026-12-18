@@ -151,11 +151,13 @@ test-e2e:
 .PHONY: test-e2e
 
 
-# play: Playwright browser suite against a throwaway dashd + seeded sqlite.
-# Builds seed + dashd binaries on demand. Requires Node + one-time
-# `npx playwright install --with-deps chromium` under tests/dashd-playwright/.
+# play: the Playwright browser suites — the dash against a throwaway dashd and
+# seeded store, and the web chat against real routd, webd and dashd with a stub
+# runed (tests/chat-playwright/README.md). Each builds its binaries on demand.
+# Requires Node and a one-time `npx playwright install --with-deps chromium`.
 play:
 	cd tests/dashd-playwright && npx playwright test
+	cd tests/chat-playwright && npx playwright test
 .PHONY: play
 
 # test-dash: alias for play (backward compat).
