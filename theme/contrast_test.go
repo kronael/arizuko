@@ -4,6 +4,7 @@ import (
 	"math"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -80,5 +81,38 @@ func TestTextareaPlaceholderUsesTheDimColour(t *testing.T) {
 func TestDisabledButtonsLookDisabled(t *testing.T) {
 	if !regexp.MustCompile(`button:disabled[^{]*\{[^}]*opacity`).MatchString(CSS) {
 		t.Error("no button:disabled rule changes the opacity")
+	}
+}
+
+// Banners carry no accent stripe: a status banner is a tinted box with a full
+// 1px border, so colour is not the only thing that sets it apart.
+func TestBannersHaveNoAccentStripe(t *testing.T) {
+	if regexp.MustCompile(`banner[^{]*\{[^}]*border-width:\s*0 0 0 \d`).MatchString(CSS + ShellCSS) {
+		t.Error("a banner rule sets a left-only border")
+	}
+}
+
+// A checkbox keeps its natural width; the text-field rule that stretches every
+// input to the column would set it centred above its label.
+func TestCheckboxesAreNotStretched(t *testing.T) {
+	if !regexp.MustCompile(`input\[type=checkbox\][^{]*\{[^}]*width:\s*auto`).MatchString(ShellCSS) {
+		t.Error("no rule keeps checkboxes at their natural width")
+	}
+}
+
+// At phone width a table row stacks its cells and each cell is named by its
+// column, so no page scrolls sideways.
+func TestPhoneTablesStackAndLabelTheirCells(t *testing.T) {
+	phone := regexp.MustCompile(`(?s)@media \(max-width: 640px\) \{.*`).FindString(ShellCSS)
+	for _, want := range []string{".page-wide :is(table, thead, tbody, tr, th, td) { display: block; }", ".page-wide td[data-label]::before"} {
+		if !strings.Contains(phone, want) {
+			t.Errorf("phone rules lack %q", want)
+		}
+	}
+	if strings.Contains(phone, "overflow-x: auto; }\n  td") {
+		t.Error("tables still scroll sideways at phone width")
+	}
+	if !strings.Contains(LabelScript, "data-label") {
+		t.Error("no script names the cells")
 	}
 }

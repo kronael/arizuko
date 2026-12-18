@@ -148,15 +148,15 @@ h1: arizuko         p.dim: {instance_name} operator dashboard
 
 [banner-err: "2 errored chats · 1 failed task" → /dash/status/]   (conditional; hidden when all-green)
 
-[tiles grid — 3 columns auto-fit, minmax 200px]
-  status     tasks      activity
-  groups     routes     chat  (→ /me/, webd)
-  memory     profile    services (operator only)
-             invites    (operator only)
+[tiles grid — one tile per rail item the caller can use, then profile]
+  status     tasks      activity   chat (→ /me/, webd)   groups   routes ...
 ```
 
-Each tile: `h2: {name} [dot]` + `p.dim: {one-line description}`. Every tile
-but `chat` links inside dashd; `chat` leaves for webd's `/me/`.
+Each tile: `h2: {name} [dot]` + `p.dim: {one-line description}`, both read from
+`theme.NavLinks`, so the hub offers what the rail offers and no more. Every
+tile but `chat` links inside dashd; `chat` leaves for webd's `/me/`. The
+subtitle says "operator dashboard" to an operator and "your dashboard" to
+anyone else.
 
 #### Data shown
 
@@ -176,7 +176,8 @@ but `chat` links inside dashd; `chat` leaves for webd's `/me/`.
 - No groups yet: banner-warn "No groups configured. Run `arizuko invite`
   to onboard a user."
 - All-green: no banner rendered; tiles show plain nav links
-- Non-operator: services and invites tiles hidden; remaining tiles shown
+- Non-operator: the operator tiles (services, packages, invites, audit, usage,
+  engagement, waiting turns) are hidden; the rest are shown
 
 #### What's missing (spec gap)
 

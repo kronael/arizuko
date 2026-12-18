@@ -381,9 +381,13 @@ const ThemeScript = `<script>(function(){var t=localStorage.getItem('hub-theme')
 // the DOM.
 const ToggleScript = `<script>(function(){function themeIcon(t){return t==='dark'?'☀️':'\u{1F319}'}window.toggleTheme=function(){var c=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',c);localStorage.setItem('hub-theme',c);var b=document.querySelector('.theme-toggle');if(b)b.textContent=themeIcon(c)};document.addEventListener('DOMContentLoaded',function(){var b=document.querySelector('.theme-toggle');if(b){b.textContent=themeIcon(document.documentElement.getAttribute('data-theme'));b.addEventListener('click',toggleTheme)}})})();</script>`
 
+// LabelScript copies each header cell's text onto the cells below it, so the
+// phone layout, which stacks a row's cells, can name each value.
+const LabelScript = `<script>(function(){function label(r){(r||document).querySelectorAll('table').forEach(function(t){var h=[];t.querySelectorAll('thead th').forEach(function(c){h.push(c.textContent.trim())});if(!h.length)return;t.querySelectorAll('tbody tr').forEach(function(tr){Array.prototype.forEach.call(tr.children,function(c,i){if(c.tagName==='TD'&&h[i]&&!c.hasAttribute('data-label'))c.setAttribute('data-label',h[i])})})})}document.addEventListener('DOMContentLoaded',function(){label()});document.addEventListener('htmx:afterSettle',function(){label()})})();</script>`
+
 func Head(title string) string {
 	return `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>arizuko — ` +
-		html.EscapeString(title) + `</title><style>` + CSS + `</style>` + ThemeScript + `</head>`
+		html.EscapeString(title) + `</title><style>` + CSS + ShellCSS + `</style>` + ThemeScript + LabelScript + `</head>`
 }
 
 // body is template.HTML: callers MUST escape any user input
@@ -403,7 +407,7 @@ const ShellCSS = `
 :root { --rail: 52px; --muted: rgba(127,127,127,.14); }
 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.5; }
 code, pre, .mono, .id { font-family: "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace; }
-.page-wide { max-width: 1100px; margin: 0 0 0 var(--rail); padding: 1.75rem 2.5rem 3rem; }
+.page-wide { max-width: 1280px; margin: 0 0 0 var(--rail); padding: 1.75rem 2.5rem 3rem; }
 h1 { font-size: 1.4em; margin-bottom: .5em; }
 h2 { color: var(--fg); font-size: 1em; margin: 2em 0 .6em; }
 .brand { color: var(--fg); }
@@ -418,7 +422,24 @@ tbody tr:hover td { background: var(--muted); }
 .tiles { gap: 0; border-top: 1px solid var(--border); }
 .tile { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: .8em .2em; }
 .tile:hover { border-color: var(--border); box-shadow: none; background: var(--muted); }
-.banner-ok, .banner-warn, .banner-err { border-radius: 4px; border-width: 0 0 0 3px; }
+.banner-ok, .banner-warn, .banner-err { border-radius: 4px; }
+input[type=checkbox], input[type=radio] { width: auto; margin: 0 .5em 0 0; flex: none; align-self: baseline; accent-color: var(--accent); }
+.check { margin: .5em 0; max-width: 640px; }
+.check label { display: flex; align-items: baseline; gap: 0; cursor: pointer; }
+.check .dim { margin-left: .4em; }
+.crumbs { margin-bottom: .6em; }
+.figs { display: flex; flex-wrap: wrap; gap: .4rem 2rem; margin: 1em 0 1.4em; padding: .7em 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.figs div { display: flex; align-items: baseline; gap: .5em; }
+.figs dd { font-size: 1.3em; font-weight: 600; font-variant-numeric: tabular-nums; order: -1; }
+.figs dt { color: var(--dim); }
+.figs .warn dd { color: var(--warn); }
+.figs .err dd { color: var(--danger); }
+.filter-row input, .filter-row select { width: auto; margin: 0; }
+td details { margin: 0; }
+td dl { display: grid; grid-template-columns: auto 1fr; gap: .1em .8em; margin-top: .3em; }
+td dt { color: var(--dim); }
+td dd { overflow-wrap: anywhere; }
+.dash-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 3rem; align-items: start; }
 .form-row { max-width: 640px; }
 .form-row label { flex-direction: column; align-items: stretch; gap: .2em; }
 
@@ -455,8 +476,15 @@ nav.rail .theme-toggle::before {
   nav.rail a, nav.rail .theme-toggle { border-left: 0; border-bottom: 2px solid transparent; }
   nav.rail a[aria-current="page"] { border-bottom-color: var(--accent); }
   .page-wide { margin: 0; padding: 1.25rem 1rem 2rem; overflow-wrap: anywhere; }
-  table { display: block; max-width: 100%; overflow-x: auto; }
-  td:first-child { white-space: normal; }
+  .page-wide :is(table, thead, tbody, tr, th, td) { display: block; }
+  .page-wide table { overflow-wrap: anywhere; }
+  .page-wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .page-wide tr { padding: .5rem 0; border-bottom: 1px solid var(--border); }
+  .page-wide :is(th, td, td:first-child) { padding: .1rem 0; border: 0; white-space: normal; background: transparent; }
+  .page-wide td[data-label]::before { content: attr(data-label); display: inline-block; min-width: 6.5em; margin-right: .5em; color: var(--dim); font-size: .85em; }
+  .page-wide td:empty { display: none; }
+  .dash-cols { grid-template-columns: minmax(0, 1fr); }
+  .figs { gap: .4rem 1.2rem; }
 }
 `
 
@@ -466,28 +494,30 @@ type NavLink struct {
 	Href, Label, Icon string
 	Operator          bool
 	External          bool
+	// Desc is the line under the item on the hub page.
+	Desc string
 }
 
 // NavLinks is the rail of the signed-in shell, in order. The first link is
 // the brand: callers copy the slice to relabel it.
 var NavLinks = []NavLink{
-	{"/dash/", "arizuko", `<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>`, false, false},
-	{"/dash/status/", "status", `<path d="M3 12h4l3-8 4 16 3-8h4"/>`, false, false},
-	{"/dash/tasks/", "tasks", `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`, false, false},
-	{"/dash/activity/", "activity", `<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h13"/>`, false, false},
-	{"/me/", "chat", `<path d="M4 5h16v11H9l-5 4z"/>`, false, true},
-	{"/dash/groups/", "groups", `<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .7 3 2.8 3 6"/>`, false, false},
-	{"/dash/routes/", "routes", `<path d="M4 7h5l6 10h5"/><path d="M4 17h5l2-3.3"/><path d="M15 7h5"/><path d="M17 4l3 3-3 3"/><path d="M17 14l3 3-3 3"/>`, false, false},
-	{"/dash/github_sources/", "GitHub sources", `<path d="M8 6l-6 6 6 6"/><path d="M16 6l6 6-6 6"/>`, false, false},
-	{"/dash/services/", "services", `<rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01"/><path d="M7 16.5h.01"/>`, true, false},
-	{"/dash/packages/", "packages", `<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/>`, true, false},
-	{"/dash/invites/", "invites", `<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/>`, true, false},
-	{"/dash/approvals/", "approvals", `<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>`, false, false},
-	{"/dash/audit/", "audit", `<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7"/><path d="M9 16h7"/>`, true, false},
-	{"/dash/usage/", "usage", `<path d="M4 20V11"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>`, true, false},
-	{"/dash/engagement/", "engagement", `<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`, true, false},
-	{"/dash/turn-control/", "waiting turns", `<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3v3l5 6 5-6V3"/><path d="M7 21v-3l5-6 5 6v3"/>`, true, false},
-	{"/dash/memory/", "memory", `<path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>`, false, false},
+	{"/dash/", "arizuko", `<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>`, false, false, ""},
+	{"/dash/status/", "status", `<path d="M3 12h4l3-8 4 16 3-8h4"/>`, false, false, "groups and chats that need attention"},
+	{"/dash/tasks/", "tasks", `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>`, false, false, "scheduled jobs"},
+	{"/dash/activity/", "activity", `<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h13"/>`, false, false, "message flow"},
+	{"/me/", "chat", `<path d="M4 5h16v11H9l-5 4z"/>`, false, true, "talk to an agent in the browser"},
+	{"/dash/groups/", "groups", `<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14c2 .7 3 2.8 3 6"/>`, false, false, "agents and their settings"},
+	{"/dash/routes/", "routes", `<path d="M4 7h5l6 10h5"/><path d="M4 17h5l2-3.3"/><path d="M15 7h5"/><path d="M17 4l3 3-3 3"/><path d="M17 14l3 3-3 3"/>`, false, false, "where each chat goes"},
+	{"/dash/github_sources/", "GitHub sources", `<path d="M8 6l-6 6 6 6"/><path d="M16 6l6 6-6 6"/>`, false, false, "connect repositories and GitHub Apps"},
+	{"/dash/services/", "services", `<rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7.5h.01"/><path d="M7 16.5h.01"/>`, true, false, "daemon health"},
+	{"/dash/packages/", "packages", `<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/>`, true, false, "installed packages"},
+	{"/dash/invites/", "invites", `<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/>`, true, false, "onboarding links"},
+	{"/dash/approvals/", "approvals", `<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>`, false, false, "tool calls waiting for a yes or no"},
+	{"/dash/audit/", "audit", `<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 12h7"/><path d="M9 16h7"/>`, true, false, "who did what"},
+	{"/dash/usage/", "usage", `<path d="M4 20V11"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/>`, true, false, "cost and volume per group"},
+	{"/dash/engagement/", "engagement", `<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>`, true, false, "chats an agent is engaged in"},
+	{"/dash/turn-control/", "waiting turns", `<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3v3l5 6 5-6V3"/><path d="M7 21v-3l5-6 5 6v3"/>`, true, false, "turns held back, with retry"},
+	{"/dash/memory/", "memory", `<path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/>`, false, false, "what each agent remembers"},
 }
 
 // ProfileIcon is the rail icon of the profile link.
@@ -530,4 +560,52 @@ func railLink(b *strings.Builder, href, label, icon string, active, external boo
 	e := html.EscapeString(label)
 	fmt.Fprintf(b, `<a href=%q title="%s" aria-label="%s"%s><svg viewBox="0 0 24 24" aria-hidden="true">%s</svg></a>`,
 		href, e, e, attrs, icon)
+}
+
+// Shell renders a signed-in page of a daemon other than dashd in dashd's shell:
+// the rail, the wide content column, the same type and controls. urlPath marks
+// the rail item that is current; operator shows the operator items.
+func Shell(title, urlPath string, operator bool, body template.HTML) string {
+	return `<!DOCTYPE html><html>` + Head(title) + ToggleScript +
+		`<body>` + Rail(NavLinks, urlPath, operator, "") +
+		`<div class="page-wide"><div id="content">` + string(body) + `</div></div></body></html>`
+}
+
+// Crumb is the line above a daemon page's title: the services hub it hangs
+// under, then the daemon.
+func Crumb(daemon string) string {
+	return `<p class="crumbs"><a href="/dash/services/">Services</a> › ` + html.EscapeString(daemon) + `</p>`
+}
+
+// Fig is one figure of a daemon page: a count and what it counts. Warn colours
+// the count when the figure is something an operator should act on; Err when it
+// is broken.
+type Fig struct {
+	Label string
+	N     string
+	Href  string // when set, the count links there
+	Warn  bool
+	Err   bool // wins over Warn
+}
+
+// Figs renders figures as one row.
+func Figs(figs ...Fig) string {
+	var b strings.Builder
+	b.WriteString(`<dl class="figs">`)
+	for _, f := range figs {
+		class := ""
+		switch {
+		case f.Err:
+			class = ` class="err"`
+		case f.Warn:
+			class = ` class="warn"`
+		}
+		n := html.EscapeString(f.N)
+		if f.Href != "" {
+			n = `<a href="` + html.EscapeString(f.Href) + `">` + n + `</a>`
+		}
+		fmt.Fprintf(&b, `<div%s><dt>%s</dt><dd>%s</dd></div>`, class, html.EscapeString(f.Label), n)
+	}
+	b.WriteString(`</dl>`)
+	return b.String()
 }

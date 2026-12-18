@@ -45,8 +45,12 @@ input themselves (`html.EscapeString`) before wrapping with
 - `ShellCSS` — appended after `CSS`, restyles the signed-in shell: a fixed
   icon rail on the left, flat surfaces, a system font; at 640 px the rail
   becomes a scrolling top row. dashd and the chat page share it
+- `Shell(title, urlPath, operator, body)` — a full signed-in page for a daemon
+  other than dashd: `Head`, `ToggleScript`, the rail, the content column.
+  `Crumb(daemon)` and `Figs(...figs)` build its opening lines
+- `LabelScript` — the phone layout's cell labels (see below)
 - `NavLink`, `NavLinks` — the rail items in order (home, status, tasks,
-  activity, **chat**, groups, …). `Operator` hides a link from non-operators;
+  activity, **chat**, groups, …); `Desc` is the line under the item on dashd's hub. `Operator` hides a link from non-operators;
   `External` marks a link that leaves the htmx-boosted dash shell (`chat`
   → `/me/`, served by webd). The first link is the brand: callers copy the
   slice to relabel it
@@ -65,13 +69,18 @@ input themselves (`html.EscapeString`) before wrapping with
 ## The cockpit convention
 
 The hub is tiles and a daemon is tables. dashd's `/dash/services/` renders
-one tile per daemon with a status dot. A daemon's own `/dash/<daemon>/`
-renders its state as tables, with at most a strip of count tiles at the
-top, through `Page`. The daemon pages open with the crumb
-`<div class="crumb"><a href="/dash/services/">arizuko hub</a> › <daemon></div>`,
-so every page leads back to the hub. `routd`, `runed`, `authd`, `proxyd`,
-`webd` and the `chanlib` adapter page render it; `onbod` does not. The stylesheet defines `.crumbs`, the class dashd's own
-pages use, and no rule for `.crumb`.
+one tile per daemon with a status dot. A daemon's own `/dash/<daemon>/` page
+renders in dashd's shell through `Shell(title, urlPath, operator, body)`: the
+icon rail, the wide content column, the same type and controls. The body opens
+with `Crumb(daemon)` (the link back to the services hub), then the `<h1>`, then
+`Figs(...)`: the page's counts in one row (a `Fig` can link, warn or err), then
+tables. `routd`, `runed`, `authd`, `proxyd`, `webd`, `onbod` and the `chanlib`
+adapter page all render this way.
+
+At 640 px and below a table inside `.page-wide` stacks its cells: the header row
+is hidden and `LabelScript` copies each header's text onto the cells below it as
+`data-label`, so no page scrolls sideways. Checkboxes keep their natural width
+and sit left of their label (`.check`).
 
 ## Dependencies
 

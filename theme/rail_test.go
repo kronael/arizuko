@@ -27,3 +27,27 @@ func TestRailMarksChatCurrent(t *testing.T) {
 		t.Fatal("profile or operator link missing")
 	}
 }
+
+func TestShellWrapsABodyInTheRailAndContentColumn(t *testing.T) {
+	got := Shell("routd", "/dash/services/", true, "<h1>routd</h1>")
+	for _, want := range []string{`<nav class="rail"`, `aria-current="page"`, `<div class="page-wide"><div id="content"><h1>routd</h1>`, "services"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Shell lacks %s", want)
+		}
+	}
+	if strings.Contains(Shell("x", "/dash/", false, ""), `aria-label="audit"`) {
+		t.Error("a non-operator sees the audit link")
+	}
+}
+
+func TestFigsRendersOneRowAndLinksOnlyWhenAsked(t *testing.T) {
+	got := Figs(Fig{Label: "Groups", N: "4"}, Fig{Label: "Errored <chats>", N: "2", Href: "/dash/activity/", Warn: true})
+	for _, want := range []string{`<dl class="figs">`, `<dt>Groups</dt><dd>4</dd>`, `<div class="warn">`, `<a href="/dash/activity/">2</a>`, "Errored &lt;chats&gt;"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Figs lacks %s in %s", want, got)
+		}
+	}
+	if strings.Count(got, "<a ") != 1 {
+		t.Errorf("only the figure with an Href links: %s", got)
+	}
+}
