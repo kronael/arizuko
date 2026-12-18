@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  test, expect, openChat, say, chatURL, composer, replies, progressLines, notices, guestToken, REPLY_TIMEOUT,
+  test, expect, openChat, say, chatURL, composer, replies, progressLines, notices, stopBtn, guestToken, REPLY_TIMEOUT,
 } from './fixtures';
 
 const dir = process.env.CHAT_SHOTS;
@@ -30,6 +30,7 @@ test('chat states', async ({ as }, info) => {
   await openChat(op, 'atlas/search');
   await say(op, 'long');
   await expect(replies(op).first()).toBeVisible({ timeout: REPLY_TIMEOUT });
+  await expect(stopBtn(op)).toBeHidden({ timeout: 15_000 });
   await shot(op, 'done');
 
   await openChat(op, 'bistro');
@@ -57,6 +58,7 @@ test('chat states', async ({ as }, info) => {
   await expect(composer(guest)).toBeVisible();
   await say(guest, 'hello');
   await expect(replies(guest).first()).toBeVisible({ timeout: REPLY_TIMEOUT });
+  await expect(stopBtn(guest)).toBeHidden({ timeout: 15_000 });
   await shot(guest, 'guest');
 
   if (phone) {

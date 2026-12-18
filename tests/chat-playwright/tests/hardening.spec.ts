@@ -81,6 +81,13 @@ test.describe('navigation', () => {
     await expect(p.getByText('You do not have access to bistro.')).toHaveCount(0);
   });
 
+  test('the refused page does not claim a shared conversation', async ({ as }) => {
+    const p = await as('alice');
+    await p.goto(chatURL('bistro', 'x'));
+    await expect(p.getByText('You do not have access to bistro.')).toBeVisible();
+    await expect(p.locator('.aud')).toHaveCount(0);
+  });
+
   test('a conversation list that fails says so and does not offer a new conversation', async ({ as }) => {
     const p = await as('op');
     await p.route('**/api/groups/atlas/topics', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"query_failed"}' }));
@@ -104,9 +111,8 @@ test.describe('navigation', () => {
     await p.goto(chatURL('atlas', newTopic()));
     await expect(thread(p)).toContainText('could not be loaded');
     await expect(sendBtn(p)).toBeDisabled();
-    await composer(p).fill('into the void');
-    await composer(p).press('Enter');
-    await p.waitForTimeout(500);
+    await expect(sendBtn(p)).toHaveCSS('opacity', '0.5');
+    await expect(composer(p)).toBeDisabled();
     expect(posts).toBe(0);
   });
 
@@ -166,6 +172,38 @@ test.describe('sending', () => {
     await expect(stopBtn(p)).toBeHidden();
     await expect(p.locator('#waiting')).toHaveCount(0);
     await expect(p.locator('#chat')).not.toHaveAttribute('data-running', '1');
+  });
+
+  test('a follow-up sent before the turn ends gets no false "finished without a reply"', async ({ as }) => {
+    const p = await as('op');
+    await openChat(p, 'bistro');
+    await say(p, 'hello');
+    await expect(replies(p)).toHaveCount(1, { timeout: REPLY_TIMEOUT });
+    await say(p, 'and one more thing');
+    await expect(replies(p)).toHaveCount(2, { timeout: REPLY_TIMEOUT });
+    await p.waitForTimeout(1500);
+    await expect(thread(p)).not.toContainText('finished without a reply');
+    await expect(stopBtn(p)).toBeHidden();
+  });
+
+  test('an acknowledgement that lands after leaving does not leave the agent replying', async ({ as }) => {
+    const p = await as('op');
+    await openChat(p, 'atlas');
+    const held = gate();
+    await p.route('**/api/groups/atlas/messages', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch();
+      await held.open;
+      await route.fulfill({ response });
+    });
+    await say(p, 'hello');
+    await showList(p);
+    await p.getByRole('button', { name: 'New conversation' }).click();
+    await p.waitForTimeout(6000);
+    held.release();
+    await p.waitForTimeout(1500);
+    await showList(p);
+    await expect(p.getByRole('list', { name: 'Agents' }).getByRole('link', { name: /^atlas/ }).first()).not.toContainText('replying');
   });
 
   test('Retry sends the request that failed, not the last one asked', async ({ as }) => {
@@ -292,6 +330,32 @@ test.describe('resync', () => {
     await expect(replies(p).first()).toContainText('revision two');
   });
 
+  test('a stalled snapshot does not hold live events for long', async ({ as }) => {
+    const p = await as('op');
+    const edit = 'event: message\ndata: ' + JSON.stringify(frame('m1', 'revision two')) + '\n\n';
+    await scripted(p, [{ frames: [frame('m1', 'revision one')] }, { frames: [frame('m1', 'revision one')], delay: 9000 }], edit);
+    await expect(replies(p).first()).toContainText('revision two', { timeout: 7500 });
+  });
+
+  test('a page whose oldest row is /stop is not redrawn on reconnect', async ({ as }) => {
+    const p = await as('op');
+    const stop = { ...frame('s0', '/stop'), role: 'user' };
+    const many = Array.from({ length: 30 }, (_, i) => frame('r' + i, 'reply number ' + i + ' with a line long enough to take room'));
+    const page = { frames: [stop, ...many], more: true };
+    await scripted(p, [page, { ...page, delay: 1500 }]);
+    await expect(replies(p)).toHaveCount(30);
+    await thread(p).evaluate((n) => { n.scrollTop = 0; });
+    await p.waitForTimeout(3000);
+    expect(await thread(p).evaluate((n) => n.scrollTop)).toBeLessThan(60);
+  });
+
+  test('a message deleted while the stream was down leaves the page', async ({ as }) => {
+    const p = await as('op');
+    await scripted(p, [{ frames: [frame('m1', 'one'), frame('m2', 'two')] }, { frames: [frame('m1', 'one')] }]);
+    await expect(replies(p)).toHaveCount(1);
+    await expect(replies(p).first()).toContainText('one');
+  });
+
   test('a gap longer than a page restarts the transcript and keeps older messages reachable', async ({ as }) => {
     const p = await as('op');
     const newest = Array.from({ length: 50 }, (_, i) => frame('g' + (i + 11), 'message ' + (i + 11)));
@@ -338,38 +402,53 @@ test.describe('look', () => {
 });
 
 test.describe('guest', () => {
-  test('an old guest list is adopted only for conversations this link holds', async ({ as }) => {
+  test('an old guest list loses nothing when a probe fails, and probes one at a time', async ({ as }) => {
     const p = await as('guest');
-    await p.addInitScript(() => {
+    const now = Date.now();
+    await p.addInitScript((t0) => {
       if (!localStorage.getItem('arz_chat_threads')) {
-        localStorage.setItem('arz_chat_threads', JSON.stringify([
-          { id: 'a', title: 'Old trip plan', topic: 'history120', updated: Date.now() },
-          { id: 'b', title: 'Some other link', topic: 'v1-nothing-here', updated: Date.now() },
-        ]));
+        const rows: [string, string][] = [
+          ['history120', 'Old trip plan'], ['v1-nothing-here', 'Some other link'],
+          ['leg-1', 'Leg one'], ['leg-2', 'Leg two'], ['leg-3', 'Leg three'], ['leg-4', 'Leg four'],
+        ];
+        localStorage.setItem('arz_chat_threads', JSON.stringify(rows.map(([topic, title], i) => ({ id: 'x' + i, title, topic, updated: t0 - i * 1000 }))));
       }
+    }, now);
+    let inflight = 0;
+    let most = 0;
+    let probes = 0;
+    await p.route('**/chat/*/leg-*/messages', async (route) => {
+      probes++;
+      inflight++;
+      most = Math.max(most, inflight);
+      await new Promise((r) => setTimeout(r, 150));
+      inflight--;
+      await route.fulfill({ status: 429, body: 'slow down' });
     });
     await p.goto(`/chat/${guestToken()}/`);
+    await expect(composer(p)).toBeEnabled();
     await showList(p);
     const list = p.getByRole('list', { name: 'Conversations' });
     await expect(list.getByRole('link', { name: 'Old trip plan' })).toBeVisible();
     await expect(list.getByRole('link', { name: 'Some other link' })).toHaveCount(0);
+    for (const title of ['Leg one', 'Leg two', 'Leg three', 'Leg four']) {
+      await expect(list.getByRole('link', { name: title })).toBeVisible();
+    }
+    expect(most).toBeLessThanOrEqual(1);
+    expect(probes).toBeLessThanOrEqual(2);
     const keys = await p.evaluate(() => Object.keys(localStorage));
     expect(keys.filter((k) => k.includes(guestToken()))).toEqual([]);
   });
 
-  test('a list kept under the raw link by the previous build moves to a hashed key', async ({ as }) => {
+  test('a guest page marks no one as another person, and reads history once on open', async ({ as }) => {
     const p = await as('guest');
-    await p.addInitScript((token) => {
-      if (!sessionStorage.getItem('seeded')) {
-        sessionStorage.setItem('seeded', '1');
-        localStorage.setItem('arizuko-chat-' + token, JSON.stringify([{ id: 'history120', title: 'Raw key title', at: 1 }]));
-      }
-    }, guestToken());
-    await p.goto(`/chat/${guestToken()}/`);
-    await showList(p);
-    await expect(p.getByRole('list', { name: 'Conversations' }).getByRole('link', { name: 'Raw key title' })).toBeVisible();
-    const keys = await p.evaluate(() => Object.keys(localStorage));
-    expect(keys.filter((k) => k.includes(guestToken()))).toEqual([]);
+    let reads = 0;
+    p.on('request', (r) => { if (r.method() === 'GET' && /\/chat\/[^/]+\/shared\/messages/.test(r.url())) reads++; });
+    await p.goto(`/chat/${guestToken()}/?topic=shared`);
+    await expect(userBubbles(p).first()).toContainText('Bob asks');
+    await p.waitForTimeout(1500);
+    await expect(thread(p).locator('.from')).toHaveCount(0);
+    expect(reads).toBe(1);
   });
 
   test('a long guest conversation pages back past the newest hundred', async ({ as }) => {

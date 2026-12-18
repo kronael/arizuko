@@ -49,8 +49,8 @@ link is switched off, keeps receiving that conversation's frames.
 its whole mux in it (`webd/server.go` `handler`), so
 `GET /chat/<token>/` and `POST /chat/<token>` appear with the live token. The
 token-specific log sites already log `chanlib.ShortHash(token)`. A reader of the
-log can use a still-valid link. The chat page now keys its browser storage by that
-hash, not by the token.
+log can use a still-valid link. The chat page keys its browser storage by `storeKey`,
+a longer hash of the token (`webd/chat.go`), not by the token.
 
 - **Severity:** medium, security.
 - **Fix:** log the matched route pattern (`r.Pattern`), or the path with the token
