@@ -19,7 +19,7 @@ import (
 
 var errModelInputOrder = errors.New("older model input pending")
 
-func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (core.Message, error) {
+func (l *Loop) oldestModelInput(folder, workKey, topic string, first core.Message) (core.Message, error) {
 	live, err := turns.LiveTurnsInFolder(context.Background(), l.db.Store, folder)
 	if err != nil {
 		return core.Message{}, err
@@ -27,7 +27,7 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 	var oldest core.Message
 	for _, tc := range live {
 		if tc.Folder != folder || tc.State != schema.TurnPendingRetry ||
-			l.q.TopicHeldByOther(workKey, folder, tc.Topic) || siblingWebTopic(tc, first) {
+			l.q.TopicHeldByOther(workKey, folder, tc.Topic) || siblingWebTopic(tc, first.ChatJID, topic) {
 			continue
 		}
 		msgs, err := turns.DeferredMessages(context.Background(), l.db.Store, tc.InputKeys)
@@ -65,9 +65,10 @@ func (l *Loop) oldestModelInput(folder, workKey string, first core.Message) (cor
 }
 
 // siblingWebTopic: the conversations of one web folder are independent, so a
-// saved turn of another topic in the same web chat does not order this input.
-func siblingWebTopic(tc turns.TurnContext, first core.Message) bool {
-	return strings.HasPrefix(first.ChatJID, "web:") && tc.ChatJID == first.ChatJID && tc.Topic != first.Topic
+// saved turn of another effective topic in the same web chat does not order
+// this input.
+func siblingWebTopic(tc turns.TurnContext, chatJID, topic string) bool {
+	return strings.HasPrefix(chatJID, "web:") && tc.ChatJID == chatJID && tc.Topic != topic
 }
 
 func modelInputBefore(a, b core.Message) bool {

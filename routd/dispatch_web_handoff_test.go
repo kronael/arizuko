@@ -407,3 +407,114 @@ func TestDeferredSteerFollowupStartsWithoutTick(t *testing.T) {
 	l.Enqueue("web:demo")
 	r.awaitStart(t, "q1")
 }
+
+// A sticky pin on a web chat moves every conversation of the folder, so a guest
+// (anon:) cannot set it: the row is answered, and the next conversation runs in
+// its own topic.
+func TestWebGuestCannotPinTopic(t *testing.T) {
+	r := newGateRunner()
+	db, l, put := webTopicLoop(t, r)
+	l.channels = &recChannel{}
+	if err := db.PutMessage(core.Message{ID: "guest-pin", ChatJID: "web:demo", Sender: "anon:1a2b3c4d",
+		Topic: "guest", Content: "#x", Timestamp: time.Now().Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.processGroupMessages("web:demo"); err != nil {
+		t.Fatal(err)
+	}
+	put("a1", "a", "question")
+	l.Enqueue("web:demo")
+	r.awaitStart(t, "a1")
+	if _, pin := db.StickyState("web:demo"); pin != "" {
+		t.Fatalf("a guest pinned topic %q", pin)
+	}
+	if tc, _ := turns.TurnContextOf(db.Store, "a1"); tc.Topic != "a" {
+		t.Fatalf("turn ran in topic %q, want its own conversation a", tc.Topic)
+	}
+	r.open("a1")
+}
+
+// A signed-in sender with an allow scope on the folder pins the topic; a
+// signed-in sender without one does not.
+func TestWebPinNeedsAccessToTheFolder(t *testing.T) {
+	r := newGateRunner()
+	db, l, _ := webTopicLoop(t, r)
+	l.StopQueue()
+	l.channels = &recChannel{}
+	if err := addMembership(db, "member", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(-time.Minute)
+	pin := func(id, sender, text string) {
+		t.Helper()
+		at = at.Add(time.Second)
+		if err := db.PutMessage(core.Message{ID: id, ChatJID: "web:demo", Sender: sender, Topic: "a", Content: text, Timestamp: at}); err != nil {
+			t.Fatal(err)
+		}
+		if err := l.processGroupMessages("web:demo"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pin("outsider-pin", "google:outsider", "#x")
+	if _, got := db.StickyState("web:demo"); got != "" {
+		t.Fatalf("a sender without access pinned topic %q", got)
+	}
+	pin("member-pin", "member", "#x")
+	if _, got := db.StickyState("web:demo"); got != "x" {
+		t.Fatalf("pin = %q, want x set by a sender with access", got)
+	}
+}
+
+// With a pin set, a follow-up of the pinned conversation waits behind its own
+// older retry even though its row names another topic.
+func TestPinnedWebFollowupWaitsBehindOlderRetry(t *testing.T) {
+	r := newGateRunner()
+	r.busy = map[string]bool{"a1": true}
+	db, l, put := webTopicLoop(t, r)
+	if err := chats.SetStickyTopic(db.Store, "web:demo", "x"); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	l.q.SetClock(func() time.Time { return now })
+	put("a1", "a", "older")
+	l.Enqueue("web:demo")
+	r.awaitStart(t, "a1")
+	awaitCond(t, "older turn did not defer", func() bool {
+		tc, ok := turns.TurnContextOf(db.Store, "a1")
+		return ok && tc.State == schema.TurnPendingRetry && tc.RetryCount == 1
+	})
+	awaitCond(t, "older turn still owns its reservation", func() bool {
+		return !l.q.Group(turn.DeferredWorkPrefix + "a1").Active
+	})
+	put("a2", "a", "newer")
+	l.Enqueue("web:demo")
+	r.noStart(t, "a2 overtook the older retry of its own conversation")
+}
+
+// A pinned web /stop stops the turn that ran in the pin and answers where that
+// turn replied: in the pin topic.
+func TestPinnedWebStopAnswersInPinTopic(t *testing.T) {
+	r := newGateRunner("a1")
+	db, l, put := webTopicLoop(t, r)
+	dl := &recChannel{}
+	l.channels = dl
+	if err := chats.SetStickyTopic(db.Store, "web:demo", "x"); err != nil {
+		t.Fatal(err)
+	}
+	put("a1", "a", "slow")
+	l.Enqueue("web:demo")
+	r.awaitStart(t, "a1")
+	put("stop", "a", "/stop")
+	l.Enqueue("web:demo")
+	awaitCond(t, "the stop never reached the turn", func() bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return len(r.stopped) == 1
+	})
+	awaitCond(t, "the stop was never answered", func() bool { return len(dl.sentMsgs()) > 0 })
+	for _, sent := range dl.sentMsgs() {
+		if sent.threadID != "x" {
+			t.Fatalf("answer %+v left the pin topic x", sent)
+		}
+	}
+}

@@ -20,6 +20,9 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 	if err := groups.PutGroupRow(db.Store, core.Group{Folder: "demo"}); err != nil {
 		t.Fatal(err)
 	}
+	if err := addMembership(db, "u", "role:operator", "test"); err != nil {
+		t.Fatal(err)
+	}
 	entered, release, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	runner := &recoveryRunner{run: runnerFn(func(_ context.Context, req runedv1.RunRequest) (runedv1.RunOutcome, error) {
 		if _, err := turns.RecordTurnResult(db.Store, "demo", req.TurnID, "", "success", "", turns.TurnUsage{}); err != nil {

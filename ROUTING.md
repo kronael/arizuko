@@ -618,7 +618,8 @@ miss. A retry would loop on a poison message.
 
 The second stage runs these steps in order:
 
-1. A bare `@group` or `#topic` sets sticky navigation.
+1. A bare `@group` or `#topic` sets sticky navigation. On a `web:` chat only a
+   sender with an allow scope on the folder sets it.
 2. A slash command runs. A row an agent turn wrote with `inject_message` or
    `send` never does: its sender is the person whose turn wrote it.
 3. A `#topic` prefix posts the message again under that topic. (A leading

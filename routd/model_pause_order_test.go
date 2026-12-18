@@ -237,7 +237,7 @@ func TestInputOrderKeepsAdmissionAcrossRouteChange(t *testing.T) {
 		t.Fatalf("admit: %v %v", ok, err)
 	}
 	pauseChatInFolder(t, db, "web:a", "b")
-	oldest, err := l.oldestModelInput("b", "web:b", core.Message{ID: "later", ChatJID: "web:b", Timestamp: now.Add(time.Second)})
+	oldest, err := l.oldestModelInput("b", "web:b", "", core.Message{ID: "later", ChatJID: "web:b", Timestamp: now.Add(time.Second)})
 	if err != nil || oldest.ID != "" {
 		t.Fatalf("already admitted input became a blocker: %+v %v", oldest, err)
 	}
@@ -254,11 +254,11 @@ func TestInputOrderSkipsARunningTopic(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := core.Message{ID: "later", ChatJID: "web:b", Topic: "pr-2", Timestamp: now.Add(time.Second)}
-	if oldest, err := l.oldestModelInput("b", "web:b", later); err != nil || oldest.ID != "queued" {
+	if oldest, err := l.oldestModelInput("b", "web:b", "", later); err != nil || oldest.ID != "queued" {
 		t.Fatalf("an idle topic's older input does not lead: %+v %v", oldest, err)
 	}
 	l.q.Reserve("web:a", "b", "pr-1", false, "")
-	if oldest, err := l.oldestModelInput("b", "web:b", later); err != nil || oldest.ID != "" {
+	if oldest, err := l.oldestModelInput("b", "web:b", "", later); err != nil || oldest.ID != "" {
 		t.Fatalf("a running topic's queued input blocks another topic: %+v %v", oldest, err)
 	}
 }

@@ -38,6 +38,9 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   folder run at once: each topic batch is a saved turn under its own work key.
   `/stop` stops only the turns that reply in its chat. A runed spawn with no
   routd turn is no longer killed by `/stop`; runed reaps it at its run timeout.
+- On a `web:` chat the sticky `#topic` and `@group` pin moves every conversation of the
+  folder, so only a sender with an allow scope on the folder sets it; a guest or a sender
+  without access is told so and nothing is pinned.
 - ttsd is gone: the `kokoro` package sets `TTS_ENABLED` and
   `TTS_BASE_URL=http://kokoro:8880` for routd, which calls kokoro directly. An
   instance that selects the `ttsd` package runs

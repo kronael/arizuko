@@ -31,7 +31,7 @@ import (
 // cursor and skips the turn. at says a leading @name already selected folder,
 // so no external route overrides it.
 func (l *Loop) steer(chatJID string, last core.Message, folder string, at bool) bool {
-	if l.handleStickyCommand(chatJID, last) {
+	if l.handleStickyCommand(chatJID, last, folder) {
 		return true
 	}
 	if l.handleCommand(chatJID, last, folder) {
@@ -78,8 +78,10 @@ func isStickyCommand(content string) bool {
 
 // handleStickyCommand pins (or resets) the chat's @group / #topic navigation.
 // An @ to an unknown folder is NOT consumed: a bare @ at message start has too
-// many meanings to swallow.
-func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
+// many meanings to swallow. On a web: chat the pin moves every conversation of
+// the folder, so only a sender with access to the folder may set it; anyone
+// else is told so and the row is consumed.
+func (l *Loop) handleStickyCommand(chatJID string, msg core.Message, folder string) bool {
 	if msg.BotMsg || msg.Hops > 0 || strings.HasPrefix(msg.Sender, "timed-") {
 		return false
 	}
@@ -88,16 +90,20 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
 		return false
 	}
 	name := content[1:]
+	if content[0] == '@' && name != "" && !l.db.GroupExists(name) {
+		slog.Debug("@-prefix: unknown group, passing to agent", "chat_jid", chatJID, "name", name)
+		return false
+	}
+	if !l.mayPin(chatJID, folder, msg.Sender) {
+		l.ackTo(chatJID, msg.ID, "Pinning a topic or a group needs access to this group.")
+		return true
+	}
 	switch content[0] {
 	case '@':
 		if name == "" {
 			_ = chats.SetStickyGroup(l.db.Store, chatJID, "")
 			l.ack(chatJID, "routing reset to default")
 			return true
-		}
-		if !l.db.GroupExists(name) {
-			slog.Debug("@-prefix: unknown group, passing to agent", "chat_jid", chatJID, "name", name)
-			return false
 		}
 		_ = chats.SetStickyGroup(l.db.Store, chatJID, name)
 		l.ack(chatJID, "routing → "+name)
@@ -112,6 +118,18 @@ func (l *Loop) handleStickyCommand(chatJID string, msg core.Message) bool {
 		return true
 	}
 	return false
+}
+
+// mayPin reports whether sender may set the chat's sticky pin. Any sender may
+// on a chat of a platform; on a web: chat the sender needs an allow scope that
+// covers the folder, the check webd's signed-in door applies to its grants. A
+// guest (anon:) or a signed-in sender without that scope holds none.
+func (l *Loop) mayPin(chatJID, folder, sender string) bool {
+	if !strings.HasPrefix(chatJID, "web:") {
+		return true
+	}
+	scopes, err := l.db.UserScopes(sender)
+	return err == nil && auth.MatchGroups(scopes, folder)
 }
 
 // Slash-command output text is fixed — operators rely on the exact responses.
