@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -80,7 +81,7 @@ func (e *Engine) Cancel(folder string, owns func(turns.TurnContext) bool) ([]str
 	e.mu.Unlock()
 	for _, activeID := range activeIDs {
 		active, ok := turns.TurnContextOf(e.st, activeID)
-		if ok && active.Folder == folder && owns(active) && active.State == schema.TurnDone && !active.RunReturned &&
+		if ok && active.Folder == folder && active.State == schema.TurnDone && !active.RunReturned &&
 			!slices.ContainsFunc(running, func(tc turns.TurnContext) bool { return tc.TurnID == activeID }) {
 			running = append(running, active)
 		}
@@ -481,11 +482,14 @@ func (e *Engine) waitsForWake(key string) bool {
 	return err == nil && control.Episode == held
 }
 
-func (e *Engine) WakeRefused() {
+// WakeRefused re-enqueues the work keys a finished turn of folder may have
+// unblocked: the refused keys of that folder, or every refused key when folder
+// is empty, and the keys being processed.
+func (e *Engine) WakeRefused(folder string) {
 	var refused []string
 	e.mu.Lock()
 	for jid, s := range e.groups {
-		if s.refused || s.candidate {
+		if s.candidate || (s.refused && (folder == "" || s.folder == folder)) {
 			refused = append(refused, jid)
 		}
 	}
@@ -593,7 +597,7 @@ func (e *Engine) Recover(startup bool) error {
 	} else if control.Phase == "open" && e.now().Before(control.NextProbeAt) {
 		due = control.NextProbeAt
 	} else {
-		e.WakeRefused()
+		e.WakeRefused("")
 	}
 	for _, it := range work {
 		if due.IsZero() {
@@ -615,6 +619,7 @@ type groupState struct {
 	active          bool
 	again           bool
 	refused         bool
+	folder          string
 	candidate       bool
 	heldEpisode     string
 }
@@ -787,6 +792,9 @@ func (e *Engine) runForGroup(groupJid string) {
 		s.processFailures = decision.Failures
 	}
 	e.releaseLocked(groupJid)
+	if err == nil && !again && !s.refused && strings.HasPrefix(groupJid, DeferredWorkPrefix) {
+		delete(e.groups, groupJid)
+	}
 	shutdown := e.shuttingDown
 	if !shutdown {
 		e.drainWaitingLocked()

@@ -82,7 +82,7 @@ func TestMCPSetupFailureSettlesTurn(t *testing.T) {
 	}
 }
 
-func (l *Loop) runTurn(folder, topic, chatJID, turnID string, addressed bool, trigger, ambient []core.Message) (observedMark string, rerr error) {
+func (l *Loop) runTurn(folder, topic, chatJID, turnID string, addressed bool, trigger, ambient []core.Message) error {
 	return l.runBoundTurn(folder, topic, chatJID, turnID, addressed, trigger, ambient, nil)
 }
 
@@ -113,7 +113,7 @@ func TestTurnControlSavesInputBeforeRun(t *testing.T) {
 	})
 	loop := NewLoop(db, runner, LoopConfig{})
 	loop.StopQueue()
-	if _, err := loop.runTurn("demo", "", input.ChatJID, input.ID, false, []core.Message{input}, []core.Message{ambient}); err != nil {
+	if err := loop.runTurn("demo", "", input.ChatJID, input.ID, false, []core.Message{input}, []core.Message{ambient}); err != nil {
 		t.Fatal(err)
 	}
 }

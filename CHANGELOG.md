@@ -36,6 +36,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   Telegram or Discord topics sends `/stop` in each. A web `/stop` with nothing
   running is answered in its own conversation. The conversations of a web
   folder run at once: each topic batch is a saved turn under its own work key.
+  `/stop` stops only the turns that reply in its chat. A runed spawn with no
+  routd turn is no longer killed by `/stop`; runed reaps it at its run timeout.
 - ttsd is gone: the `kokoro` package sets `TTS_ENABLED` and
   `TTS_BASE_URL=http://kokoro:8880` for routd, which calls kokoro directly. An
   instance that selects the `ttsd` package runs

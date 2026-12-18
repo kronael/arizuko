@@ -35,7 +35,7 @@ func TestBusyRejectsNewerAttempt(t *testing.T) {
 		}
 		return runedv1.RunOutcome{Busy: true}, nil
 	})
-	_, err = loop.runTurn("demo", "", msg.ChatJID, msg.ID, false, []core.Message{msg}, nil)
+	err = loop.runTurn("demo", "", msg.ChatJID, msg.ID, false, []core.Message{msg}, nil)
 	if !errors.Is(err, schema.ErrRefused) {
 		t.Fatalf("stale Busy: %v", err)
 	}

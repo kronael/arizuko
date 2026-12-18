@@ -149,6 +149,10 @@ func TestCmdStopKillsViaRuned(t *testing.T) {
 	loop.StopQueue()
 	dl := &recChannel{}
 	loop.channels = dl
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	if _, err := turns.OpenTurnContext(db.Store, "t1", "demo", "", "tg:1", "u", "", nil); err != nil {
+		t.Fatal(err)
+	}
 
 	if !steerOne(loop, "tg:1", "demo", "/stop") {
 		t.Fatal("/stop not consumed")
@@ -161,19 +165,19 @@ func TestCmdStopKillsViaRuned(t *testing.T) {
 	}
 }
 
-// TestCmdStopNoActiveViaRuned: runed reporting killed:false renders gated's
-// no-active text (the folder had no live spawn).
-func TestCmdStopNoActiveViaRuned(t *testing.T) {
+// TestCmdStopWithoutTurnLeavesRuned: a conversation with no turn on record has
+// nothing to stop, so runed is not asked and the answer is the no-active text.
+func TestCmdStopWithoutTurnLeavesRuned(t *testing.T) {
 	db := memDB(t)
-	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: false}}
+	sr := &stopRunner{resp: runedv1.StopRunResponse{Killed: true}}
 	loop := NewLoop(db, sr, LoopConfig{})
 	loop.StopQueue()
 	dl := &recChannel{}
 	loop.channels = dl
 
 	_ = steerOne(loop, "tg:1", "demo", "/stop")
-	if sr.folder != "demo" {
-		t.Fatalf("runed asked to stop folder %q want demo", sr.folder)
+	if sr.folder != "" {
+		t.Fatalf("runed asked to stop folder %q, want no request", sr.folder)
 	}
 	if got := lastAck(t, dl); got != "No active turn for this chat." {
 		t.Fatalf("/stop ack=%q want no-active", got)
@@ -746,10 +750,11 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 		name     string
 		contents []string
 		wantRuns []string
+		wantStop bool
 	}{
-		{"a question then the cancel", []string{"do X", "/stop"}, nil},
-		{"the cancel then a question", []string{"/stop", "do Y"}, []string{"do Y"}},
-		{"a question either side", []string{"do X", "/stop", "do Y"}, []string{"do Y"}},
+		{"a question then the cancel", []string{"do X", "/stop"}, nil, true},
+		{"the cancel then a question", []string{"/stop", "do Y"}, []string{"do Y"}, false},
+		{"a question either side", []string{"do X", "/stop", "do Y"}, []string{"do Y"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			db := memDB(t)
@@ -776,8 +781,8 @@ func TestStopCancelsQueuedInput(t *testing.T) {
 				t.Fatalf("process: %v", err)
 			}
 
-			if sr.folder != "demo" {
-				t.Errorf("/stop did not reach runed: folder=%q", sr.folder)
+			if stopped := sr.folder == "demo"; stopped != tc.wantStop {
+				t.Errorf("runed asked to stop folder %q, want a stop request: %v", sr.folder, tc.wantStop)
 			}
 			if err := loop.processGroupMessages("tg:1"); err != nil {
 				t.Fatal(err)

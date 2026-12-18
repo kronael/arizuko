@@ -192,7 +192,7 @@ func TestSavePendingTurnGuards(t *testing.T) {
 	}
 	saved, exists := TurnContextOf(s, tc.TurnID)
 	if !exists || saved.State != schema.TurnPendingRetry || saved.AttemptID == "" || saved.RetryCount != 0 ||
-		saved.FailureCause != "" || saved.ReturnTo != tc.ReturnTo || len(saved.InputKeys) != 1 || saved.InputKeys[0] != key || !saved.NextAttemptAt.Equal(now) {
+		saved.FailureCause != "" || saved.ReturnTo != tc.ReturnTo || saved.PriorCursor != prior || len(saved.InputKeys) != 1 || saved.InputKeys[0] != key || !saved.NextAttemptAt.Equal(now) {
 		t.Fatalf("binding: %+v", saved)
 	}
 	if cursor, _ := chats.AgentCursor(s, msg.ChatJID); cursor != prior {

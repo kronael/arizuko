@@ -341,3 +341,67 @@ func TestEnqueueSerializesByFolder(t *testing.T) {
 		t.Fatalf("both JIDs must run; saw %v", seenJids)
 	}
 }
+
+func groupKeys(q *Engine) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.groups)
+}
+
+// A saved turn's key leaves the scheduler's table when its run ends with
+// nothing to repeat, so the table does not grow by one key per web turn; a key
+// the breaker or the input order refused stays for the wake.
+func TestDeferredKeyStateGoneAfterIdleRun(t *testing.T) {
+	q := New(Config{MaxConcurrent: 5}, nil, nil)
+	idle, refused := DeferredWorkPrefix+"idle", DeferredWorkPrefix+"refused"
+	setProcess(q, func(key string) error {
+		if key == refused {
+			q.MarkRefused(key, "demo")
+		}
+		return nil
+	})
+	q.EnqueueMessageCheck(idle)
+	q.EnqueueMessageCheck(refused)
+	deadline := time.Now().Add(5 * time.Second)
+	for q.ActiveCount() != 0 || q.Busy() {
+		if time.Now().After(deadline) {
+			t.Fatal("runs did not end")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := groupKeys(q); n != 1 {
+		t.Fatalf("scheduler holds %d keys, want only the refused one", n)
+	}
+}
+
+// A finished turn wakes the refused keys of its own folder only.
+func TestWakeRefusedStaysInFolder(t *testing.T) {
+	q := New(Config{MaxConcurrent: 5}, nil, nil)
+	woken := make(chan string, 4)
+	setProcess(q, func(key string) error {
+		woken <- key
+		return nil
+	})
+	q.MarkRefused("held", "held")
+	q.MarkRefused("same", "free")
+	q.WakeRefused("free")
+	select {
+	case key := <-woken:
+		if key != "same" {
+			t.Fatalf("woke %q, want the key of folder free", key)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the key of the finished folder was not woken")
+	}
+	select {
+	case key := <-woken:
+		t.Fatalf("woke %q of another folder", key)
+	case <-time.After(200 * time.Millisecond):
+	}
+	q.WakeRefused("")
+	got := map[string]bool{<-woken: true}
+	got[<-woken] = true
+	if !got["held"] {
+		t.Fatalf("an empty folder wakes every refused key, woke %v", got)
+	}
+}

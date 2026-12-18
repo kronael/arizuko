@@ -207,7 +207,7 @@ func testTurnControlProbeRestart(t *testing.T) {
 	if err := db.PutMessage(fresh); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, turn.ErrBlocked) || len(runner.runs) != 0 {
+	if err := loop.runTurn(tc.Folder, "", tc.ChatJID, fresh.ID, false, []core.Message{fresh}, nil); !errors.Is(err, turn.ErrBlocked) || len(runner.runs) != 0 {
 		t.Fatalf("unresolved probe admitted replacement: launches=%d err=%v", len(runner.runs), err)
 	}
 	runner.stopErr = nil

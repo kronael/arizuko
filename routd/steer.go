@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"github.com/kronael/arizuko/store/turns"
@@ -266,23 +267,26 @@ func (l *Loop) cmdPing(chatJID, folder string) {
 }
 
 // cmdStop cancels the turns of the conversation the row was sent in and asks
-// runed to kill the spawn of each; other topics of the folder keep running.
-// A turn belongs to the conversation when it runs in the row's topic, in the
-// chat's sticky pin (which overrides every row's topic), or, in a chat that
-// replies in threads, when the thread is rooted on the turn's trigger.
+// runed to kill the spawn of each; other topics and chats of the folder keep
+// running. A turn belongs to the stop when it replies in the command's chat and
+// ran in the command's effective topic (turnTopic), or ran at the top level of a
+// chat that replies in threads and the command is typed in the thread rooted
+// on the turn's trigger.
 //
-// A spawn runed holds while routd has no turn of the folder on record is no
-// conversation's: it is killed too.
+// A spawn runed holds while routd has no turn of the conversation on record is
+// runed's to reap at its run timeout.
 //
 // The answers name the TURN. A turn is a sandbox, and an operator who reads
 // "container" goes looking for one with `docker ps` (BUGS `L389`).
 func (l *Loop) cmdStop(chatJID, folder string, msg core.Message) {
 	_, pin := l.db.StickyState(chatJID)
-	topic := msg.Topic
+	topic := turnTopic(pin, msg, l.resolve(chatJID, msg).TopicPinned)
 	owns := func(tc turns.TurnContext) bool {
-		return tc.Topic == topic || (pin != "" && tc.Topic == pin) ||
-			(tc.Topic == "" && topic != "" && tc.ChatJID == chatJID &&
-				strings.TrimPrefix(tc.TriggerMsgID, chatJID+"/") == topic)
+		if cmp.Or(tc.ReturnTo, tc.ChatJID) != chatJID {
+			return false
+		}
+		root, threaded := strings.CutPrefix(tc.TriggerMsgID, tc.ChatJID+"/")
+		return tc.Topic == topic || (tc.Topic == "" && topic != "" && threaded && root == topic)
 	}
 	reply := ""
 	if strings.HasPrefix(chatJID, "web:") {
@@ -302,15 +306,8 @@ func (l *Loop) cmdStop(chatJID, folder string, msg core.Message) {
 		}
 		return
 	}
-	stops := canceled
-	if len(canceled) == 0 {
-		live, err := turns.LiveTurnsInFolder(context.Background(), l.db.Store, folder)
-		if err == nil && len(live) == 0 {
-			stops = []string{""}
-		}
-	}
 	killed := false
-	for _, id := range stops {
+	for _, id := range canceled {
 		res, err := stopper.StopFolder(context.Background(), folder, id)
 		if err != nil {
 			slog.Warn("cmdStop: runed stop failed", "jid", chatJID, "folder", folder, "turn_id", id, "err", err)

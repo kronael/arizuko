@@ -139,20 +139,21 @@ func (e *Engine) SetCandidate(jid string, on bool) {
 }
 
 // MarkRefused marks the work key refused, so the next breaker wake retries it.
-func (e *Engine) MarkRefused(jid string) {
+func (e *Engine) MarkRefused(jid, folder string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.getGroup(jid).refused = true
+	group := e.getGroup(jid)
+	group.refused, group.folder = true, folder
 }
 
 // Hold marks the work key refused under the breaker episode and reports
 // whether that episode was already logged for it.
-func (e *Engine) Hold(jid, episode string) (logged bool) {
+func (e *Engine) Hold(jid, folder, episode string) (logged bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	group := e.getGroup(jid)
 	logged = group.heldEpisode == episode
-	group.refused, group.heldEpisode = true, episode
+	group.refused, group.heldEpisode, group.folder = true, episode, folder
 	return logged
 }
 

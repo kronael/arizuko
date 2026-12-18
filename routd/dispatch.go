@@ -184,15 +184,6 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 
 	web := strings.HasPrefix(chatJID, "web:")
 	_, pin := l.db.StickyState(chatJID)
-	turnTopic := func(m core.Message) string {
-		if pinned[m.ID] {
-			return m.Topic
-		}
-		if pin != "" {
-			return pin
-		}
-		return m.Topic
-	}
 
 	// web: chats dispatch one turn per topic; everyone else per sender AND
 	// topic. Keying on sender alone answered an older Discord thread inside a
@@ -202,7 +193,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		groups = groupByTopic(trigger)
 	} else {
 		groups = consecutiveRuns(trigger, func(m core.Message) string {
-			return m.Sender + "\x00" + turnTopic(m)
+			return m.Sender + "\x00" + turnTopic(pin, m, pinned[m.ID])
 		})
 	}
 
@@ -217,61 +208,57 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 	}
 	groups = l.isolateElevated(occurrences)
 	if deferredSteer != nil {
-		for _, batch := range groups {
-			tc := pendingTurnContext(chatJID, folder, turnTopic(batch[len(batch)-1]), batch, addressed)
-			if err := l.q.SavePending(tc, batch, ambient); err != nil {
-				return err
-			}
+		keys, err := l.savePendingBatches(chatJID, folder, pin, groups, ambient, addressed, pinned)
+		if err != nil {
+			return err
 		}
 		if l.steer(chatJID, *deferredSteer, folder, b.rows[steerIdx].AtName) {
 			l.advance(chatJID, *deferredSteer)
 			if !commandsOnly && hasSteerSuffix {
 				l.q.EnqueueMessageCheck(chatJID)
 			}
-			return nil
+		}
+		for _, key := range keys {
+			l.q.EnqueueMessageCheck(key)
 		}
 		return nil
 	}
 	if web {
-		// Each topic batch is its own saved turn under its own work key, so the
-		// conversations of one folder run at once; the (folder, topic)
-		// reservation makes a second batch of one topic wait.
-		for _, batch := range groups {
-			tc := pendingTurnContext(chatJID, folder, turnTopic(batch[len(batch)-1]), batch, addressed)
-			if err := l.q.SavePending(tc, batch, ambient); err != nil {
-				return err
-			}
-			l.q.EnqueueMessageCheck(turn.DeferredWorkPrefix + tc.TurnID)
+		keys, err := l.savePendingBatches(chatJID, folder, pin, groups, ambient, addressed, pinned)
+		if err != nil {
+			return err
+		}
+		for _, key := range keys {
+			l.q.EnqueueMessageCheck(key)
 		}
 		l.advance(chatJID, last)
 		return nil
 	}
 	unlock()
 
-	var marks []observedAdvance
 	for gi, batch := range groups {
 		bl := batch[len(batch)-1]
-		topic := turnTopic(bl)
+		topic := turnTopic(pin, bl, pinned[bl.ID])
 
 		owed := slices.ContainsFunc(batch, func(m core.Message) bool { return addressed[m.ID] })
 		turnID := bl.ID
-		mark, derr := l.runBoundTurn(folder, topic, chatJID, turnID, owed, batch, ambient, nil)
+		derr := l.runBoundTurn(folder, topic, chatJID, turnID, owed, batch, ambient, nil)
 		if errors.Is(derr, errModelInputOrder) {
 			if gi > 0 {
-				l.advanceFinished(chatJID, folder, msgs, batch[0], marks)
+				l.advanceFinished(chatJID, msgs, batch[0])
 			}
-			return l.holdModelInput(chatJID, topic, batch)
+			return l.holdModelInput(chatJID, folder, topic, batch)
 		}
 		if errors.Is(derr, turns.ErrTurnDeferred) {
 			if gi > 0 {
-				l.advanceFinished(chatJID, folder, msgs, batch[0], marks)
+				l.advanceFinished(chatJID, msgs, batch[0])
 			}
-			return l.holdModelInput(chatJID, topic, batch)
+			return l.holdModelInput(chatJID, folder, topic, batch)
 		}
 		if errors.Is(derr, turn.ErrBlocked) {
 
 			if !steerConsumed && gi > 0 {
-				l.advanceFinished(chatJID, folder, msgs, batch[0], marks)
+				l.advanceFinished(chatJID, msgs, batch[0])
 			}
 			if steerConsumed {
 				slog.Error("turn admission refused the rows a steer left behind; they are not re-fed",
@@ -282,7 +269,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		}
 		if derr != nil {
 			if !steerConsumed && gi > 0 {
-				l.advanceFinished(chatJID, folder, msgs, batch[0], marks)
+				l.advanceFinished(chatJID, msgs, batch[0])
 			}
 			if steerConsumed {
 				slog.Error("the rows a steer left behind did not reach runed; they are not re-fed",
@@ -291,16 +278,36 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 			}
 			return derr
 		}
-		if mark != "" {
-			marks = append(marks, observedAdvance{topic: topic, ts: mark})
-		}
 		if gi+1 < len(groups) && !steerConsumed {
-			l.advanceFinished(chatJID, folder, msgs, groups[gi+1][0], marks)
+			l.advanceFinished(chatJID, msgs, groups[gi+1][0])
 		}
 	}
 	l.advance(chatJID, last)
-	l.advanceObserved(folder, marks)
 	return nil
+}
+
+// savePendingBatches saves each batch as a pending turn and returns the work
+// keys that run them.
+func (l *Loop) savePendingBatches(chatJID, folder, pin string, batches [][]core.Message, ambient []core.Message, addressed, pinned map[string]bool) ([]string, error) {
+	var keys []string
+	for _, batch := range batches {
+		bl := batch[len(batch)-1]
+		tc := pendingTurnContext(chatJID, folder, turnTopic(pin, bl, pinned[bl.ID]), batch, addressed)
+		if err := l.q.SavePending(tc, batch, ambient); err != nil {
+			return nil, err
+		}
+		keys = append(keys, turn.DeferredWorkPrefix+tc.TurnID)
+	}
+	return keys, nil
+}
+
+// turnTopic is the topic a turn runs in: the row's own when its route pins one,
+// else the chat's sticky pin, else the row's.
+func turnTopic(pin string, m core.Message, pinned bool) string {
+	if pinned || pin == "" {
+		return m.Topic
+	}
+	return pin
 }
 
 // pendingTurnContext is the saved turn of one batch: the id is the newest row's.
@@ -312,24 +319,24 @@ func pendingTurnContext(chatJID, folder, topic string, batch []core.Message, add
 		Addressed: slices.ContainsFunc(batch, func(m core.Message) bool { return addressed[m.ID] })}
 }
 
-func (l *Loop) advanceFinished(chatJID, folder string, msgs []core.Message, first core.Message, marks []observedAdvance) {
+func (l *Loop) advanceFinished(chatJID string, msgs []core.Message, first core.Message) {
 	p := slices.IndexFunc(msgs, func(m core.Message) bool { return m.ID == first.ID })
 	if p <= 0 {
 		return
 	}
 	l.advance(chatJID, msgs[p-1])
-	l.advanceObserved(folder, marks)
 }
 
-// advanceObserved moves the finished turns' observed watermarks. They ride the
-// SAME success path as the message cursor: a re-fed turn must still see the
+// advanceObserved moves a finished turn's observed watermark. It rides the
+// success path of the turn that read it: a re-fed turn must still see the
 // context the failed attempt saw (BUGS L58).
-func (l *Loop) advanceObserved(folder string, marks []observedAdvance) {
-	for _, m := range marks {
-		if err := chats.AdvanceObservedCursor(l.db.Store, folder, m.topic, m.ts); err != nil {
-			slog.Error("observed cursor advance failed — the topic re-sees this window next turn",
-				"folder", folder, "topic", m.topic, "ts", m.ts, "err", err)
-		}
+func (l *Loop) advanceObserved(folder, topic, ts string) {
+	if ts == "" {
+		return
+	}
+	if err := chats.AdvanceObservedCursor(l.db.Store, folder, topic, ts); err != nil {
+		slog.Error("observed cursor advance failed — the topic re-sees this window next turn",
+			"folder", folder, "topic", topic, "ts", ts, "err", err)
 	}
 }
 
@@ -350,8 +357,6 @@ func lostSenders(batch []core.Message) []string {
 	}
 	return out
 }
-
-type observedAdvance struct{ topic, ts string }
 
 // steerRowIdx picks the row `steer` is offered: the OLDEST slash command in
 // the batch, else the newest non-bot row. Scanning the newest row only let a
@@ -410,7 +415,7 @@ func (l *Loop) isolateElevated(groups [][]core.Message) [][]core.Message {
 	return out
 }
 
-func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed bool, trigger, ambient []core.Message, saved *turns.TurnContext) (observedMark string, rerr error) {
+func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed bool, trigger, ambient []core.Message, saved *turns.TurnContext) (rerr error) {
 	last := trigger[len(trigger)-1]
 
 	elevated := false
@@ -432,19 +437,23 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		endSpan(rerr)
 	}()
 
-	if !l.db.GroupExists(folder) {
+	_, registered, err := groups.GroupByFolderChecked(l.db.Store, folder)
+	if err != nil && !registered {
+		return err
+	}
+	if !registered {
 		slog.Error("dispatch refused: unregistered group", "folder", folder, "jid", chatJID, "turn_id", turnID)
 		if err := l.q.PublishStatus(turns.TurnContext{TurnID: turnID, Folder: folder, ChatJID: chatJID, ReturnTo: last.ForwardedFrom, Topic: topic}, turn.Status{Phase: "setup"}); err != nil {
-			return "", err
+			return err
 		}
 		if saved != nil {
 			l.q.FinishTurn(nil, turnID, turn.EndClosed)
 		}
-		return "", nil
+		return nil
 	}
 	inputKeys, err := turn.MessageKeys(trigger)
 	if err != nil {
-		return "", err
+		return err
 	}
 	workKey := chatJID
 	if saved != nil {
@@ -452,21 +461,21 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	}
 	oldest, err := l.oldestModelInput(folder, workKey, trigger[0])
 	if err != nil {
-		return "", err
+		return err
 	}
 	if oldest.ID != "" && modelInputBefore(oldest, trigger[0]) {
-		return "", errModelInputOrder
+		return errModelInputOrder
 	}
 	if !l.q.Reserve(workKey, folder, topic, core.IsScheduledSender(last.Sender), turnID) {
 		if saved == nil && addressed {
 			l.q.NoteParked(folder, chatJID, replyChat(chatJID, last), topic)
 		}
-		return "", turn.ErrBlocked
+		return turn.ErrBlocked
 	}
 	defer l.q.Release(workKey)
 	ambientKeys, err := turn.MessageKeys(ambient)
 	if err != nil {
-		return "", err
+		return err
 	}
 	triggerMsgID := last.ID
 	if saved != nil && strings.HasPrefix(turnID, core.CheckpointPrefix) {
@@ -480,7 +489,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			if err := l.enrichAttachments(ctx, &trigger[i], folder, true); err != nil {
 				var deferred *attachmentDeferred
 				if !errors.As(err, &deferred) {
-					return "", err
+					return err
 				}
 				if saved != nil {
 					due := deferred.at
@@ -488,10 +497,10 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 						due = saved.NextAttemptAt
 					}
 					if _, err := turns.RequeueDeferredTurn(ctx, l.db.Store, *saved, due); err != nil {
-						return "", err
+						return err
 					}
 				}
-				return "", turn.ErrBlocked
+				return turn.ErrBlocked
 			}
 		}
 	}
@@ -502,16 +511,16 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	unlock()
 	if errors.Is(err, turn.ErrBlocked) {
 		l.q.PauseProgress(replyChat(chatJID, last), topic)
-		logged := l.q.Hold(workKey, work.Held.Episode)
+		logged := l.q.Hold(workKey, folder, work.Held.Episode)
 		if !logged {
 			slog.Warn("admission holds the turn", "folder", folder, "jid", chatJID, "turn_id", turnID,
 				"held_folder", work.Held.Folder, "reason", work.Held.Reason,
 				"next_probe_at", core.TS(work.Held.NextProbeAt))
 		}
-		return "", turn.ErrBlocked
+		return turn.ErrBlocked
 	}
 	if err != nil || !live {
-		return "", err
+		return err
 	}
 	launched := false
 	requeueAt := l.q.Now()
@@ -551,7 +560,13 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		}
 	}()
 
-	prior := l.priorCursor(chatJID, saved, trigger[0])
+	prior := ""
+	switch {
+	case saved == nil:
+		prior = l.db.GetAgentCursor(chatJID)
+	case firstAttempt(saved):
+		prior = saved.PriorCursor
+	}
 	l.emitSystemEvents(folder, prior)
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
 	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil && !firstAttempt(saved))
@@ -565,7 +580,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if l.srv != nil {
 		ipcDir, err := l.folders.IpcPath(folder)
 		if err != nil {
-			return "", fmt.Errorf("%w: resolve turn mcp path: %w", turn.ErrDependencyDown, err)
+			return fmt.Errorf("%w: resolve turn mcp path: %w", turn.ErrDependencyDown, err)
 		}
 		turnDir := groupfolder.TurnIpcDir(ipcDir, turnID)
 		stop, err := l.srv.ServeTurnMCP(turnMCP{
@@ -573,7 +588,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			attempt: tc.AttemptID,
 		}, turnDir)
 		if err != nil {
-			return "", fmt.Errorf("%w: serve turn mcp: %w", turn.ErrDependencyDown, err)
+			return fmt.Errorf("%w: serve turn mcp: %w", turn.ErrDependencyDown, err)
 		}
 		defer func() {
 			stop()
@@ -600,7 +615,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	if err := l.reconcileCaps(ctx, folder, turnCallerSub(last.Sender)); err != nil {
 		slog.Error("model gateway did not answer the cap reconcile; no spawn",
 			"folder", folder, "turn_id", turnID, "err", err)
-		return "", fmt.Errorf("%w: model gateway cap reconcile: %w",
+		return fmt.Errorf("%w: model gateway cap reconcile: %w",
 			turn.ErrDependencyDown, err)
 	}
 	var gwKey turnKey
@@ -610,7 +625,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		if gerr != nil {
 			slog.Error("model gateway refused to mint this turn's key; no spawn",
 				"folder", folder, "turn_id", turnID, "err", gerr)
-			return "", fmt.Errorf("%w: model gateway mint: %w",
+			return fmt.Errorf("%w: model gateway mint: %w",
 				turn.ErrDependencyDown, gerr)
 		}
 		gwKey = k
@@ -637,7 +652,7 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	progress := addressed && turn.CanShowProgress(l.channels, replyJID)
 	currentStatus, _ := turns.TurnContextOf(l.db.Store, turnID)
 	if err := l.q.PublishOwedStatus(currentStatus); err != nil {
-		return "", err
+		return err
 	}
 	started = true
 	launched = true
@@ -645,48 +660,48 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	closed, closedOK := turns.TurnContextOf(l.db.Store, turnID)
 	if closedOK && closed.State == schema.TurnDone && closed.RunReturned {
 		l.q.FinishTurn(l.channels, turnID, turn.EndClosed)
-		return "", nil
+		return nil
 	}
 	tc.RunID = out.RunID
 	if derr != nil {
 		l.q.PauseProgress(replyJID, topic)
 		if err := turns.SetRunReturned(l.db.Store, turnID, out.RunID); err != nil {
-			return "", err
+			return err
 		}
 		current, _ := turns.TurnContextOf(l.db.Store, turnID)
 		result, err := turns.GetTurnResult(l.db.Store, folder, turnID)
 		if err != nil {
-			return "", err
+			return err
 		}
 		checkpoint := result.Status == "checkpoint"
 		if !errors.Is(derr, context.Canceled) && !errors.Is(derr, context.DeadlineExceeded) && !checkpoint {
 			if _, err := l.q.Interrupt(current); err != nil {
-				return "", err
+				return err
 			}
 			var apiErr *runedv1.APIError
 			if current.ProviderFailureAttempt == tc.AttemptID ||
 				(!runedUnreachable(derr) && !errors.As(derr, &apiErr)) {
 				if err := l.stopModelProbe(current); err != nil {
-					return "", err
+					return err
 				}
 			}
 		}
 		deferred, err := l.q.Complete(current, out, derr, work)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if deferred && (checkpoint || errors.Is(derr, context.DeadlineExceeded)) {
-			return "", nil
+			return nil
 		}
 		if errors.Is(derr, context.Canceled) || errors.Is(derr, context.DeadlineExceeded) {
 			l.q.FinishTurn(l.channels, turnID, turn.EndFailed)
-			return "", nil
+			return nil
 		}
 		slog.Warn("dispatch run transport failure", "folder", folder, "turn_id", turnID, "err", derr)
 		if runedUnreachable(derr) {
 			derr = fmt.Errorf("%w: %w", turn.ErrDependencyDown, derr)
 		}
-		return "", derr
+		return derr
 	}
 	if out.Busy {
 		out.Outcome = runedv1.OutcomeError
@@ -694,27 +709,27 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 
 	current, exists, err := turns.ReadTurnContext(ctx, l.db.Store, turnID)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if !exists {
-		return "", fmt.Errorf("claimed turn %s disappeared", turnID)
+		return fmt.Errorf("claimed turn %s disappeared", turnID)
 	}
 	if current.AttemptID != admission.AttemptID {
-		return "", schema.ErrRefused
+		return schema.ErrRefused
 	}
 	if err := turns.SetRunReturned(l.db.Store, turnID, out.RunID); err != nil {
-		return "", err
+		return err
 	}
 	current.RunReturned = true
 	deferred, err := l.q.Complete(current, out, nil, work)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if deferred {
 		if !out.Busy {
 			l.q.PauseProgress(replyJID, topic)
 		}
-		return "", nil
+		return nil
 	}
 	if out.Outcome == runedv1.OutcomeError {
 		tc, _ := turns.TurnContextOf(l.db.Store, turnID)
@@ -726,12 +741,12 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			slog.Error("flag chat errored", "jid", replyJID, "err", err)
 		}
 		l.q.FinishTurn(l.channels, turnID, turn.EndFailed)
-		return "", nil
+		return nil
 	}
 	end := turn.EndDone
 	result, err := turns.GetTurnResult(l.db.Store, folder, turnID)
 	if err != nil {
-		return "", err
+		return err
 	}
 	switch result.Status {
 	case "error":
@@ -750,11 +765,12 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 		end = turn.EndFailed
 		current, _ := turns.TurnContextOf(l.db.Store, turnID)
 		if err := l.q.PublishStatus(current, turn.Status{Phase: "silent"}); err != nil {
-			return "", err
+			return err
 		}
 	}
 	l.q.FinishTurn(l.channels, turnID, end)
-	return observedMark, nil
+	l.advanceObserved(folder, topic, observedMark)
+	return nil
 }
 
 func (l *Loop) forkParent(folder string, last core.Message) string {
@@ -972,20 +988,6 @@ func firstAttempt(saved *turns.TurnContext) bool {
 	return saved == nil || (saved.RetryCount == 0 && !strings.HasPrefix(saved.TurnID, core.CheckpointPrefix))
 }
 
-// priorCursor is the cursor before the turn's first input: the chat's agent
-// cursor for a direct turn. A saved turn's handoff already moved that cursor
-// past its own input, so the newest row older than the input stands for it.
-func (l *Loop) priorCursor(chatJID string, saved *turns.TurnContext, first core.Message) string {
-	if saved == nil {
-		return l.db.GetAgentCursor(chatJID)
-	}
-	older, err := messages.MessagesBefore(l.db.Store, chatJID, first.Timestamp, 1)
-	if err != nil || len(older) == 0 {
-		return ""
-	}
-	return messages.MessageCursor(older[0])
-}
-
 func (l *Loop) replay(turnID string) error {
 	ctx := context.Background()
 	tc, ok, err := turns.ReadTurnContext(ctx, l.db.Store, turnID)
@@ -1008,23 +1010,18 @@ func (l *Loop) replay(turnID string) error {
 	if strings.HasPrefix(tc.TurnID, core.CheckpointPrefix) {
 		last.BotMsg = false
 	}
-	mark, err := l.runBoundTurn(tc.Folder, tc.Topic, tc.ChatJID,
+	err = l.runBoundTurn(tc.Folder, tc.Topic, tc.ChatJID,
 		tc.TurnID, tc.Addressed, trigger, ambient, &tc)
 	if errors.Is(err, errModelInputOrder) {
-		l.q.MarkRefused(turn.DeferredWorkPrefix + turnID)
+		l.q.MarkRefused(turn.DeferredWorkPrefix+turnID, tc.Folder)
 		l.q.PauseProgress(replyChat(tc.ChatJID, *last), tc.Topic)
 		return nil
 	}
 	if errors.Is(err, turn.ErrBlocked) {
 		return nil
 	}
-	if err == nil && mark != "" {
-		l.advanceObserved(tc.Folder, []observedAdvance{{topic: tc.Topic, ts: mark}})
-	}
 	if err == nil {
-		// The turn that finished may have been the older input another saved turn
-		// waited behind.
-		l.q.WakeRefused()
+		l.q.WakeRefused(tc.Folder)
 	}
 	return err
 }

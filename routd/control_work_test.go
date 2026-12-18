@@ -139,7 +139,7 @@ func TestControlWakeRetainsInFlightCandidate(t *testing.T) {
 	l.q.SetActive("web:a", true)
 	db.setRaw(&candidateReadHook{Store: db.raw(), hook: func() {
 		done := make(chan struct{})
-		go func() { l.q.WakeRefused(); close(done) }()
+		go func() { l.q.WakeRefused(""); close(done) }()
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):

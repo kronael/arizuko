@@ -1,6 +1,7 @@
 package routd
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -492,10 +493,11 @@ func TestTurnStatusStopPostsOnce(t *testing.T) {
 			runner := &stopRunner{resp: runedv1.StopRunResponse{Killed: sample.killed}}
 			loop := NewLoop(db, runner, LoopConfig{Channels: dl})
 			loop.StopQueue()
-			loop.cmdStop(progressJID, "demo", core.Message{})
+			commandChat := cmp.Or(sample.returnTo, progressJID)
+			loop.cmdStop(commandChat, "demo", core.Message{})
 			var messages []sentMsg
 			for _, sent := range dl.sends {
-				if sent.jid == progressJID {
+				if sent.jid == commandChat {
 					messages = append(messages, sent)
 				}
 			}

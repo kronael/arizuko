@@ -49,6 +49,7 @@ const (
 	attrTurnGatewayKey = "gateway_key_hash"
 	attrTurnAddressed  = "addressed"
 	attrTurnNudged     = "nudged"
+	attrTurnPrior      = "prior_cursor"
 )
 
 var ErrGroupMissing = errors.New("group is missing")
@@ -60,6 +61,7 @@ type TurnContext struct {
 	Revision               string `json:"-"`
 	AttemptID              string
 	InputLast              string
+	PriorCursor            string
 	ProviderFailureKind    string `json:"-"`
 	ProviderFailureAttempt string
 	TurnID                 string
@@ -92,6 +94,7 @@ func turnFrom(it objstore.Item) (TurnContext, error) {
 		Revision:               it.Attrs[objstore.IndexRevision],
 		AttemptID:              it.Attrs["attempt_id"],
 		InputLast:              it.Attrs["input_last"],
+		PriorCursor:            it.Attrs[attrTurnPrior],
 		ProviderFailureAttempt: it.Attrs["provider_failure_attempt"],
 		TurnID:                 it.Key.Sort,
 		Folder:                 it.Attrs[schema.AttrTurnFolder],

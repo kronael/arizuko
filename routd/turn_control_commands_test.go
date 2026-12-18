@@ -111,7 +111,7 @@ func TestTurnControlCancelBeforeKill(t *testing.T) {
 	before, _, _ := turns.ReadTurnControl(t.Context(), db.Store)
 	r := &cancelObserver{db: db, turnID: tc.TurnID}
 	l.runner = r
-	l.cmdStop(tc.ChatJID, tc.Folder, core.Message{Topic: tc.Topic})
+	l.cmdStop(tc.ReturnTo, tc.Folder, core.Message{Topic: tc.Topic})
 	if !r.canceled {
 		t.Fatal("kill preceded deferred cancellation")
 	}

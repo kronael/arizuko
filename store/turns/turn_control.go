@@ -180,6 +180,7 @@ func SavePendingTurn(ctx context.Context, s *store.Store, tc TurnContext, priorC
 	schema.SetAttr(attrs, attrTurnTriggerMsg, tc.TriggerMsgID)
 	schema.SetAttr(attrs, "session_id", tc.SessionID)
 	schema.SetAttr(attrs, attrTurnReturnTo, tc.ReturnTo)
+	schema.SetAttr(attrs, attrTurnPrior, priorCursor)
 	if tc.Addressed {
 		attrs[attrTurnAddressed] = schema.FlagSet
 	}

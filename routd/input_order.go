@@ -88,9 +88,9 @@ func (l *Loop) pendingBatch(jid, cursor string, limit int) ([]core.Message, batc
 	return msgs, l.resolveBatch(jid, msgs), nil
 }
 
-func (l *Loop) holdModelInput(chatJID, topic string, trigger []core.Message) error {
+func (l *Loop) holdModelInput(chatJID, folder, topic string, trigger []core.Message) error {
 	l.q.ForgetParked(chatJID)
-	l.q.MarkRefused(chatJID)
+	l.q.MarkRefused(chatJID, folder)
 	l.q.PauseProgress(replyChat(chatJID, trigger[len(trigger)-1]), topic)
 	return nil
 }

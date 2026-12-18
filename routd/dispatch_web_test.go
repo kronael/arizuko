@@ -2,6 +2,7 @@ package routd
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,8 +43,9 @@ func TestWebTurnKeepsObservedWindow(t *testing.T) {
 	}), LoopConfig{ObserveWindowMessages: 20, ObserveWindowChars: 10000})
 	loop.StopQueue()
 	doSetRoutes(t, db, []core.Route{{Match: "platform=slack", Target: "demo?observe"}})
+	observedAt := time.Now().Add(-time.Minute)
 	_ = db.PutMessage(core.Message{ID: "o1", ChatJID: "slack:T/C/X", Sender: "bob", Content: "the deploy is broken",
-		Timestamp: time.Now().Add(-time.Minute), Verb: "message"})
+		Timestamp: observedAt, Verb: "message"})
 	if err := loop.processGroupMessages("slack:T/C/X"); err != nil {
 		t.Fatal(err)
 	}
@@ -58,8 +60,13 @@ func TestWebTurnKeepsObservedWindow(t *testing.T) {
 	if !strings.Contains(got.MessageBatch, "the deploy is broken") {
 		t.Error("observed row missing from the web turn's prompt")
 	}
-	if w := db.ObservedSince("demo", "a", 10, 100000); len(w) != 0 {
-		t.Errorf("the observed cursor of topic a did not advance: %+v", w)
+	line, _ := chats.TopicLineage(db.Store, "demo", "a")
+	if line.ObservedCursor != core.TS(observedAt) {
+		t.Errorf("the observed cursor of topic a = %q, want %q", line.ObservedCursor, core.TS(observedAt))
+	}
+	w := db.ObservedSince("demo", line.ObservedCursor, 10, 100000)
+	if slices.ContainsFunc(w, func(m core.Message) bool { return m.ID == "o1" }) {
+		t.Errorf("topic a still sees the observed row: %+v", w)
 	}
 }
 
@@ -258,7 +265,7 @@ func TestWebSiblingTopicNotOrderedBehindBusyRetry(t *testing.T) {
 }
 
 // A saved turn held behind an older input marks its key refused, so the wake
-// that follows the older turn reaches it.
+// that follows the older turn reaches it, and stops showing typing.
 func TestReplayHeldByOlderInputMarksKeyRefused(t *testing.T) {
 	db, l, _, tc, now := deferredFixture(t)
 	dl := &recChannel{}
@@ -278,6 +285,9 @@ func TestReplayHeldByOlderInputMarksKeyRefused(t *testing.T) {
 	}
 	if !l.q.Group(turn.DeferredWorkPrefix + msg.ID).Refused {
 		t.Fatal("the held saved turn is not marked refused")
+	}
+	if !slices.Contains(dl.typings, typingEvent{msg.ChatJID, "", false}) {
+		t.Fatalf("a held turn left the typing indicator on: %+v", dl.typings)
 	}
 }
 
