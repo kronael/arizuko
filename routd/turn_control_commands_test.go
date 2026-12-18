@@ -9,6 +9,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/routd/turn"
 	runedv1 "github.com/kronael/arizuko/runed/api/v1"
+	"github.com/kronael/arizuko/store/chats"
 	"github.com/kronael/arizuko/store/groups"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/turns"
@@ -64,6 +65,9 @@ func TestTurnControlCommandsWhileActive(t *testing.T) {
 		_, topic := db.StickyState("web:demo")
 		return topic == "next" && len(dl.sentMsgs()) == 2
 	})
+	if err := chats.SetStickyTopic(db.Store, "web:demo", ""); err != nil {
+		t.Fatal(err)
+	}
 	l.cmdStop("web:demo", "demo", core.Message{})
 	closed, _ := turns.TurnContextOf(db.Store, "active")
 	if !closed.RunReturned || runner.killed != "demo" || l.q.ActiveCount() != 1 {
