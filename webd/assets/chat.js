@@ -45,7 +45,7 @@
       });
     },
     convs: function (f) {
-      if (guest) return Promise.resolve(loadGuestConvs());
+      if (guest) return loadGuestConvs();
       return getJSON('/api/groups/' + seg(f) + '/topics').then(function (b) {
         return b.data.map(function (t) { return { id: t.id, title: t.preview, at: Date.parse(t.last_at) || 0 }; });
       });
@@ -53,7 +53,7 @@
     history: function (f, t, before) {
       var cursor = before ? '&before=' + encodeURIComponent(before.at) + '&before_id=' + encodeURIComponent(before.id) : '';
       if (guest) {
-        return getJSON('/chat/' + encodeURIComponent(token) + '/' + encodeURIComponent(t) + '/messages' + (cursor && '?' + cursor.slice(1)))
+        return getJSON(historyURL(t) + (cursor && '?' + cursor.slice(1)))
           .then(function (a) {
             return { frames: a, more: a.filter(function (fr) { return fr.kind !== 'status'; }).length >= GUEST_PAGE };
           });
@@ -98,23 +98,36 @@
   }
 
   function storeKey() { return 'arizuko-chat-' + app.dataset.store; }
+  function readList(k) {
+    try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; }
+  }
+  function writeList(list) {
+    try { localStorage.setItem(storeKey(), JSON.stringify(list)); } catch (e) { /* storage full or blocked */ }
+    return list;
+  }
+  function historyURL(t) { return '/chat/' + encodeURIComponent(token) + '/' + encodeURIComponent(t) + '/messages'; }
+
   function loadGuestConvs() {
-    try {
-      var raw = localStorage.getItem(storeKey());
-      if (raw !== null) return JSON.parse(raw) || [];
-      var old = JSON.parse(localStorage.getItem('arz_chat_threads') || '[]') || [];
-      var now = Date.now();
-      var list = old.filter(function (t) { return t.topic && now - (t.updated || 0) < GUEST_KEEP_MS; })
-        .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); })
-        .map(function (t) { return { id: t.topic, title: t.title === 'New chat' ? '' : t.title || '', at: t.updated || 0 }; });
-      localStorage.setItem(storeKey(), JSON.stringify(list));
-      return list;
-    } catch (e) { return []; }
+    var tokenKey = 'arizuko-chat-' + token;
+    var kept = readList(tokenKey);
+    localStorage.removeItem(tokenKey);
+    var list = readList(storeKey());
+    if (list) return Promise.resolve(list);
+    if (kept) return Promise.resolve(writeList(kept));
+    var now = Date.now();
+    var old = (readList('arz_chat_threads') || [])
+      .filter(function (t) { return t.topic && now - (t.updated || 0) < GUEST_KEEP_MS; })
+      .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); })
+      .slice(0, 20);
+    return Promise.all(old.map(function (t) {
+      return getJSON(historyURL(t.topic)).then(function (a) {
+        return a.length ? { id: t.topic, title: t.title === 'New chat' ? '' : t.title || '', at: t.updated || 0 } : null;
+      }, function () { return null; });
+    })).then(function (l) { return writeList(l.filter(Boolean)); });
   }
   function saveGuestConvs() {
     if (!guest) return;
-    var keep = convs.filter(function (c) { return !c.local; });
-    try { localStorage.setItem(storeKey(), JSON.stringify(keep)); } catch (e) { /* storage full or blocked */ }
+    writeList(convs.filter(function (c) { return !c.local; }));
   }
 
   function el(tag, cls, text) {
@@ -170,18 +183,19 @@
   }
 
   function renderConvs() {
+    var folder = curFolder;
     clear(convsEl);
     convs.forEach(function (c) {
       var li = el('li');
       var a = el('a', 'conv');
-      a.href = pageURL(curFolder, c.id);
+      a.href = pageURL(folder, c.id);
       a.appendChild(el('span', 't', c.title || 'New conversation'));
-      a.appendChild(markNode(marks[key(curFolder, c.id)] || {}));
+      a.appendChild(markNode(marks[key(folder, c.id)] || {}));
       if (cur && cur.topic === c.id) a.setAttribute('aria-current', 'true');
       a.addEventListener('click', function (e) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
         e.preventDefault();
-        go(curFolder, c.id, true);
+        go(folder, c.id, true);
       });
       li.appendChild(a);
       convsEl.appendChild(li);
@@ -211,7 +225,8 @@
     app.dataset.pane = (t || guest) ? 'conv' : 'list';
     var folderChanged = f !== curFolder;
     curFolder = f;
-    var ready = folderChanged || !convs.length ? loadConvs(f, nav, !folderChanged) : Promise.resolve(true);
+    if (folderChanged) { convs = []; renderConvs(); }
+    var ready = folderChanged || !convs.length ? loadConvs(f, nav) : Promise.resolve(true);
     return ready.then(function (ok) {
       if (nav !== navSeq) return;
       if (!ok) {
@@ -247,10 +262,10 @@
     cur = null;
   }
 
-  function loadConvs(f, nav, keepLocal) {
+  function loadConvs(f, nav) {
     return api.convs(f).then(function (list) {
       if (nav !== navSeq) return false;
-      var local = convs.filter(function (c) { return keepLocal && c.local && !list.some(function (s) { return s.id === c.id; }); });
+      var local = convs.filter(function (c) { return c.local && !list.some(function (s) { return s.id === c.id; }); });
       convs = local.concat(list);
       if (!guest) convs.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
       renderLists();
@@ -281,7 +296,7 @@
       if (!mark(cur.folder, cur.topic).run) closeStream(cur.key);
     }
     var k = key(f, t);
-    cur = { folder: f, topic: t, key: k, rendered: {}, ready: false, buf: [], more: false, oldest: null, empty: false, replied: true, sent: '' };
+    cur = { folder: f, topic: t, key: k, rendered: {}, ready: false, buf: [], more: false, oldest: null, empty: false, replied: true, sent: '', done: {}, failed: false };
     if (!convs.some(function (c) { return c.id === t; })) {
       cur.empty = true;
       convs.unshift({ id: t, title: '', at: Date.now(), local: true });
@@ -309,17 +324,24 @@
       if (h.more) show_(olderBtn);
       mine.empty = mine.empty && !h.frames.length;
       setRunning(k, isRunning(h.frames, f, t));
-      mine.ready = true;
-      var q = mine.buf; mine.buf = [];
-      q.forEach(function (x) { dispatch(mine.key, x[0], x[1]); });
+      flush(mine);
       thread.scrollTop = thread.scrollHeight;
       if (!phone.matches) box.focus();
       if (!streams[k]) openStream(f, t, true);
     }, function () {
       if (cur !== mine) return;
       mine.ready = true;
+      mine.failed = true;
+      syncSend();
       notice('The messages could not be loaded. Reload the page to try again.');
     });
+  }
+
+  function flush(c) {
+    c.ready = true;
+    var q = c.buf;
+    c.buf = [];
+    q.forEach(function (x) { dispatch(c.key, x[0], x[1]); });
   }
 
   function isRunning(frames, f, t) {
@@ -385,7 +407,7 @@
       n.dataset.turn = f.turn_id || '';
     } else if (f.role === 'user') {
       n = el('div', 'msg user');
-      if (me && f.sender && f.sender !== me) {
+      if (me && f.by && f.by !== me) {
         n.classList.add('other');
         n.appendChild(el('span', 'from', f.sender));
       }
@@ -448,6 +470,7 @@
     if (stick || (f.role === 'user' && !history)) thread.scrollTop = thread.scrollHeight;
     if (f.role === 'assistant' && f.kind !== 'status') cur.replied = true;
     if (f.kind === 'status' && f.phase === 'final') {
+      if (f.turn_id) cur.done[f.turn_id] = true;
       if (!history) endTurn(cur.key);
     } else if (f.kind === 'status' && !history) {
       setRunning(cur.key, true);
@@ -567,8 +590,19 @@
 
   function resync() {
     var c = cur;
+    if (!c.ready) return;
+    c.ready = false;
     api.history(c.folder, c.topic, null).then(function (h) {
       if (cur !== c) return;
+      var first = oldestOf(h.frames);
+      if (h.more && first && !c.rendered[first.id]) {
+        c.rendered = {};
+        clear(thread);
+        thread.appendChild(olderBtn);
+        c.more = true;
+        c.oldest = first;
+        show_(olderBtn);
+      }
       var progress = h.frames.filter(function (fr) { return fr.kind === 'status' && fr.phase !== 'final'; });
       dropStaleProgress(progress);
       h.frames.forEach(function (fr) {
@@ -579,7 +613,8 @@
       if (!running) c.sent = '';
       setRunning(c.key, running);
       if (!running) removeWaiting();
-    }, function () { /* the next frame or reload shows the rest */ });
+      flush(c);
+    }, function () { flush(c); });
   }
 
   function dispatch(k, ev, data) {
@@ -597,7 +632,10 @@
           delete cur.rendered[p.id];
           if (wasProgress && mark(cur.folder, cur.topic).run) endTurn(k);
         }
-      } else if (ev === 'round_done') endTurn(k);
+      } else if (ev === 'round_done') {
+        if (p.turn_id) cur.done[p.turn_id] = true;
+        endTurn(k);
+      }
       return;
     }
     var parts = k.split('\n');
@@ -618,26 +656,26 @@
   function show_(n) { n.hidden = false; }
   function notice(text) { clear(thread); thread.appendChild(el('p', 'empty', text)); }
 
-  function syncSend() { sendBtn.disabled = blocked || navPending || sending || !cur; }
+  function syncSend() { sendBtn.disabled = blocked || navPending || sending || !cur || cur.failed; }
 
   function send(text, quiet) {
     var c = cur;
-    if (!c || navPending || (sending && !quiet)) return Promise.resolve(false);
+    if (!c || c.failed || navPending || (sending && !quiet)) return Promise.resolve(false);
     hide(errEl);
     if (!quiet) { sending = true; syncSend(); }
     return api.send(c.folder, c.topic, text).then(function (r) {
       if (quiet) return true;
       sending = false;
       syncSend();
+      var ended = !!(r && r.id && c.done[r.id]);
       if (cur === c) {
-        c.sent = r && r.id || '';
+        c.sent = ended ? '' : r && r.id || '';
         if (box.value.trim() === text) { box.value = ''; sizeBox(); }
-        c.replied = false;
         c.empty = false;
         if (r && r.id && !c.rendered[r.id]) addFrame({ id: r.id, role: 'user', kind: 'message', content: text, created_at: new Date().toISOString() }, false);
-        showWaiting();
+        if (!ended) { c.replied = false; showWaiting(); }
       } else if ((drafts[c.key] || '').trim() === text) drafts[c.key] = '';
-      setRunning(c.key, true);
+      if (!ended) setRunning(c.key, true);
       var row = convs.filter(function (x) { return x.id === c.topic; })[0];
       if (row && !row.title) { row.title = text.slice(0, 60); row.at = Date.now(); if (cur === c) subEl.textContent = row.title; }
       if (guest) { if (row) row.local = false; saveGuestConvs(); }

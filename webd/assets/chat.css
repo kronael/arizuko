@@ -21,7 +21,7 @@ body:not(:has(nav.rail)) .chat { margin-left: 0; }
 .head { display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem; border-bottom: 1px solid var(--border); min-height: 52px; }
 .head .who { flex: 1; min-width: 0; }
 .head h1 { margin: 0; font-size: 1em; font-family: "SF Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.head .aud { font-size: .8em; }
+.aud { margin: 0; padding: .3rem 1rem; border-bottom: 1px solid var(--border); font-size: .8em; }
 .head p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back { display: none; }
 
