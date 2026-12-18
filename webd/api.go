@@ -38,7 +38,7 @@ func (s *server) handleAPIGroups(w http.ResponseWriter, r *http.Request) {
 		apiErr(w, 500, "query_failed", "Could not read the agents. Try again.")
 		return
 	}
-	chanlib.WriteJSON(w, map[string]any{"data": groups, "has_more": false, "media": s.cfg.mediaEnabled})
+	chanlib.WriteJSON(w, map[string]any{"data": groups, "has_more": false, "media": s.cfg.mediaEnabled, "media_max_bytes": s.cfg.mediaMaxBytes})
 }
 
 func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
@@ -57,7 +57,7 @@ func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
 	out := make([]topicOut, 0, len(topics))
 	for _, t := range topics {
 		if validTopic(t.ID) {
-			out = append(out, topicOut{t.ID, t.Preview, t.LastAt, t.MessageCount})
+			out = append(out, topicOut{t.ID, personText(t.Preview), t.LastAt, t.MessageCount})
 		}
 	}
 	chanlib.WriteJSON(w, map[string]any{"data": out, "has_more": false})
@@ -191,9 +191,14 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 		sender = "operator"
 		senderName = "Operator"
 	}
-	content, atts := s.attach(body)
+	content, atts, ids, held := s.attach(body)
+	if !held {
+		apiErr(w, 413, "too_large", "Too many files are waiting to be sent. Try again in a minute.")
+		return
+	}
 	m, _, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, "", "", atts)
 	if err != nil {
+		s.uploads.drop(ids)
 		apiErr(w, 502, "router_unavailable", "Not sent. The router did not answer. Try again.")
 		return
 	}
@@ -290,23 +295,28 @@ func fileMime(header string) string {
 }
 
 // attach keeps each file for routd to fetch and names it in the content the
-// way teled does: [Document: <name>] before any text.
-func (s *server) attach(body sendBody) (string, []chanlib.InboundAttachment) {
+// way teled does: [Document: <name>] before any text. It keeps none unless all
+// fit in two full sends of files; held is false then.
+func (s *server) attach(body sendBody) (content string, atts []chanlib.InboundAttachment, ids []string, held bool) {
 	if len(body.files) == 0 {
-		return body.Content, nil
+		return body.Content, nil, nil, true
 	}
-	atts := make([]chanlib.InboundAttachment, 0, len(body.files))
 	var marks []string
 	for _, f := range body.files {
-		id := s.uploads.put(f.name, f.mime, f.data)
+		id, ok := s.uploads.put(f.name, f.mime, f.data, 2*maxUploads*s.cfg.mediaMaxBytes)
+		if !ok {
+			s.uploads.drop(ids)
+			return "", nil, nil, false
+		}
+		ids = append(ids, id)
 		atts = append(atts, chanlib.InboundAttachment{Mime: f.mime, Filename: f.name, URL: s.cfg.listenURL + "/files/" + id})
 		marks = append(marks, "[Document: "+f.name+"]")
 	}
-	content := strings.Join(marks, " ")
+	content = strings.Join(marks, " ")
 	if strings.TrimSpace(body.Content) != "" {
 		content += " " + body.Content
 	}
-	return content, atts
+	return content, atts, ids, true
 }
 
 // sendKind names how the chat page posted a message, "" if it did not. The

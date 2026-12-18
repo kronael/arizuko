@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -38,6 +39,15 @@ func frameKind(m core.Message) string {
 	return "message"
 }
 
+// routdMarkup is what routd's enrichment appends to a stored message: one
+// <attachment .../> line per file. It is for the agent; the person's own
+// message ends at the first one.
+var routdMarkup = regexp.MustCompile(`(?s)\s<attachment .*$`)
+
+func personText(content string) string {
+	return routdMarkup.ReplaceAllString(content, "")
+}
+
 // frameOf is the one builder of the wire shape of a message: SSE frames,
 // history rows and progress frames all come from it.
 func frameOf(m core.Message) frame {
@@ -52,6 +62,9 @@ func frameOf(m core.Message) frame {
 	}
 	if !m.BotMsg && m.Sender != "" {
 		f.By = senderKey(m.Sender)
+	}
+	if !m.BotMsg && f.Kind == "message" {
+		f.Content = personText(m.Content)
 	}
 	switch {
 	case f.Kind == "status":

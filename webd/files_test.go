@@ -10,9 +10,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/kronael/arizuko/auth"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/messages"
 )
 
 type filePart struct{ name, mime, data string }
@@ -132,9 +135,7 @@ func TestFileIsServedToRoutdOnlyAndExpires(t *testing.T) {
 	_, other := routdBearer(t, "service:routd")
 	_, teled := routdBearer(t, "service:teled")
 	s.ks = ks
-	now := time.Now()
-	s.uploads.now = func() time.Time { return now }
-	id := s.uploads.put("a.txt", "text/plain", []byte("data"))
+	id, _ := s.uploads.put("a.txt", "text/plain", []byte("data"), 1<<20)
 	h := s.handler()
 	get := func(bearer string) int {
 		req := httptest.NewRequest("GET", "/files/"+id, nil)
@@ -156,14 +157,6 @@ func TestFileIsServedToRoutdOnlyAndExpires(t *testing.T) {
 	}
 	if c := get(tok); c != 200 {
 		t.Errorf("routd bearer: %d, want 200", c)
-	}
-	now = now.Add(uploadTTL - time.Second)
-	if c := get(tok); c != 200 {
-		t.Errorf("just before expiry: %d, want 200", c)
-	}
-	now = now.Add(2 * time.Second)
-	if c := get(tok); c != 404 {
-		t.Errorf("after expiry: %d, want 404", c)
 	}
 }
 
@@ -238,10 +231,128 @@ func TestAPIGroupsReportsMedia(t *testing.T) {
 		req.Header.Set("X-User-Sub", "alice")
 		w := httptest.NewRecorder()
 		s.handleAPIGroups(w, req)
-		var resp struct{ Media *bool }
+		var resp struct {
+			Media         *bool
+			MediaMaxBytes int64 `json:"media_max_bytes"`
+		}
 		_ = json.Unmarshal(w.Body.Bytes(), &resp)
 		if resp.Media == nil || *resp.Media != on {
 			t.Errorf("media = %v, want %v: %s", resp.Media, on, w.Body.String())
 		}
+		if resp.MediaMaxBytes != 1024 {
+			t.Errorf("media_max_bytes = %d, want 1024", resp.MediaMaxBytes)
+		}
+	}
+}
+
+func fetchAsRoutd(t *testing.T, s *server, url string) *httptest.ResponseRecorder {
+	t.Helper()
+	ks, tok := routdBearer(t, "service:routd")
+	s.ks = ks
+	req := httptest.NewRequest("GET", strings.TrimPrefix(url, "http://webd:8080"), nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rec := httptest.NewRecorder()
+	s.handler().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestFileIsFreedOnceRoutdHasFetchedIt(t *testing.T) {
+	s, mr := uploadServer(t)
+	postUpload(s, "same-origin", map[string]string{"topic": "t1"}, t, filePart{"a.txt", "text/plain", "hello"})
+	url := mr.sent()[0].Attachments[0].URL
+	if rec := fetchAsRoutd(t, s, url); rec.Code != 200 || rec.Body.String() != "hello" {
+		t.Fatalf("first fetch: %d %q", rec.Code, rec.Body.String())
+	}
+	if rec := fetchAsRoutd(t, s, url); rec.Code != 404 {
+		t.Errorf("second fetch: %d, want 404", rec.Code)
+	}
+	if n := s.uploads.held; n != 0 {
+		t.Errorf("%d bytes still held", n)
+	}
+}
+
+func TestFileIsServedWithNosniff(t *testing.T) {
+	s, mr := uploadServer(t)
+	postUpload(s, "same-origin", map[string]string{"topic": "t1"}, t, filePart{"a.html", "text/html", "<b>x</b>"})
+	rec := fetchAsRoutd(t, s, mr.sent()[0].Attachments[0].URL)
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+}
+
+func TestFailedSendFreesItsFiles(t *testing.T) {
+	s, mr := uploadServer(t)
+	mr.srv.Close()
+	for range 3 {
+		w := postUpload(s, "same-origin", map[string]string{"content": "x", "topic": "t1"}, t, filePart{"a.txt", "text/plain", "hello"})
+		if w.Code != 502 {
+			t.Fatalf("status %d, want 502", w.Code)
+		}
+	}
+	if n := s.uploads.held; n != 0 {
+		t.Errorf("%d bytes held after failed sends", n)
+	}
+}
+
+func TestExpiredFilesAreFreedWithoutAnotherUpload(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		u := newUploads()
+		if _, ok := u.put("a.txt", "text/plain", []byte("hello"), 1<<20); !ok {
+			t.Fatal("put refused")
+		}
+		time.Sleep(uploadTTL + time.Second)
+		synctest.Wait()
+		if u.held != 0 || len(u.files) != 0 {
+			t.Errorf("held %d bytes in %d files after the hour", u.held, len(u.files))
+		}
+	})
+}
+
+func TestHeldBytesAreCapped(t *testing.T) {
+	s, mr := uploadServer(t)
+	f := filePart{"a.bin", "application/octet-stream", strings.Repeat("x", 1024)}
+	for i := range 2 * maxUploads {
+		if w := postUpload(s, "same-origin", map[string]string{"topic": "t1"}, t, f); w.Code != 202 {
+			t.Fatalf("send %d: %d %s", i, w.Code, w.Body.String())
+		}
+	}
+	w := postUpload(s, "same-origin", map[string]string{"topic": "t1"}, t, f)
+	if w.Code != 413 || errCode(w) != "too_large" {
+		t.Fatalf("over the held cap: %d %s", w.Code, w.Body.String())
+	}
+	if n := len(mr.sent()); n != 2*maxUploads {
+		t.Errorf("%d sends reached routd, want %d", n, 2*maxUploads)
+	}
+}
+
+const routdMarkupText = "\n<attachment path=\"/home/node/media/20261218/a b.txt\" mime=\"text/plain\" filename=\"a b.txt\"/>\n<attachment filename=\"c.bin\" mime=\"x\" unavailable=\"gone\"/>"
+
+func TestReloadShowsThePersonsOwnWordsWithoutRoutdMarkup(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	own := "[Document: a b.txt] please read this"
+	_ = messages.PutMessage(st, core.Message{ID: "u1", ChatJID: "web:atlas", Sender: "alice", Name: "Alice",
+		Content: own + routdMarkupText, Timestamp: time.Now().Add(-time.Second), Topic: "t1"})
+	_ = messages.PutMessage(st, core.Message{ID: "b1", ChatJID: "web:atlas", Content: "I read <attachment x> fine",
+		Timestamp: time.Now(), Topic: "t1", BotMsg: true})
+
+	get := func(url string, h http.HandlerFunc) string {
+		req := httptest.NewRequest("GET", url, nil)
+		req.SetPathValue("folder", "atlas")
+		req.Header.Set("X-User-Sub", "alice")
+		w := httptest.NewRecorder()
+		h(w, req)
+		return w.Body.String()
+	}
+	history := get("/api/groups/atlas/messages?topic=t1", s.handleAPIMessages)
+	if strings.Contains(history, "path=") || strings.Contains(history, "unavailable") || !strings.Contains(history, own+`"`) {
+		t.Errorf("history shows routd's markup or loses the text: %s", history)
+	}
+	if !strings.Contains(history, `"content":"I read \u003cattachment x\u003e fine"`) {
+		t.Errorf("the agent's own words were cut: %s", history)
+	}
+	topics := get("/api/groups/atlas/topics", s.handleAPITopics)
+	if strings.Contains(topics, "<attachment") || !strings.Contains(topics, own) {
+		t.Errorf("conversation list shows the markup: %s", topics)
 	}
 }
