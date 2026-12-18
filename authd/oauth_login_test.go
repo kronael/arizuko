@@ -225,9 +225,12 @@ func TestLoginPageNamesWhatIsMissing(t *testing.T) {
 		return rec.Body.String()
 	}
 	none := get(&core.Config{})
-	for _, want := range []string{"No sign-in method is set up", "GITHUB_CLIENT_ID", "GOOGLE_CLIENT_ID"} {
-		if !strings.Contains(none, want) {
-			t.Errorf("no provider: page lacks %q", want)
+	if !strings.Contains(none, "No sign-in method is set up") {
+		t.Error("no provider: page does not say so")
+	}
+	for _, operatorCopy := range []string{"GITHUB_CLIENT_ID", "GOOGLE_CLIENT_ID", ".env"} {
+		if strings.Contains(none, operatorCopy) {
+			t.Errorf("an anonymous visitor is shown operator copy %q", operatorCopy)
 		}
 	}
 	one := get(&core.Config{GitHubClientID: "x"})

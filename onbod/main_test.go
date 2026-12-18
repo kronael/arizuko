@@ -2259,13 +2259,46 @@ func TestDashboardWithoutAnAccountNamesTheNextStep(t *testing.T) {
 	w := httptest.NewRecorder()
 	handleOnboard(w, req, db, db, config{})
 	body := w.Body.String()
-	for _, want := range []string{"No account yet", `href="/auth/login"`} {
+	for _, want := range []string{"No account yet", `action="/auth/logout"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q in %s", want, body)
 		}
 	}
 	if strings.Contains(body, "not found") {
 		t.Errorf("page still says not found: %s", body)
+	}
+	for _, loop := range []string{"Google", "GitHub", `href="/auth/login"`} {
+		if strings.Contains(body, loop) {
+			t.Errorf("the page names a provider or loops back to sign-in: %q in %s", loop, body)
+		}
+	}
+}
+
+func TestDashboardStoreErrorSaysSoNotNoAccount(t *testing.T) {
+	db := testDB(t)
+	req := httptest.NewRequest("GET", "/onboard", nil)
+	w := httptest.NewRecorder()
+	handleDashboard(w, req, db, db, "", "csrf")
+	body := w.Body.String()
+	if strings.Contains(body, "No account yet") || !strings.Contains(body, "could not be read") {
+		t.Errorf("a store error reads as a missing account: %s", body)
+	}
+}
+
+func TestPersonDashboardTablesHaveHeadersAnH1AndACurrentItem(t *testing.T) {
+	db := testDB(t)
+	if err := acl.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
+		t.Fatal(err)
+	}
+	seedFolder(t, db, "acme")
+	seedGrant(t, db, "github:bob", "interact", "acme")
+	req := httptest.NewRequest("GET", "/onboard", nil)
+	req.Header.Set("X-User-Sub", "github:bob")
+	w := httptest.NewRecorder()
+	handleOnboard(w, req, db, db, config{})
+	body := w.Body.String()
+	if strings.Count(body, "<thead>") != 3 || strings.Count(body, "<h1") != 1 || !strings.Contains(body, `aria-current="page"`) {
+		t.Errorf("want 3 thead, one h1 and a current rail item: %s", body)
 	}
 }
 

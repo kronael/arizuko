@@ -81,8 +81,7 @@ func (o *oauth) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	b.WriteString(`<p class="sub">Sign in to continue</p>`)
 	if o.cfg.GoogleClientID == "" && o.cfg.GitHubClientID == "" && o.cfg.DiscordClientID == "" && !dexConfigured(o.cfg) {
-		b.WriteString(`<p class="banner-warn">No sign-in method is set up. The operator adds ` +
-			`GOOGLE_CLIENT_ID, GITHUB_CLIENT_ID, DISCORD_CLIENT_ID or DEX_ISSUER with DEX_CLIENT_ID to the instance .env and restarts.</p>`)
+		b.WriteString(`<p class="banner-warn">No sign-in method is set up on this instance. Ask its operator to add one.</p>`)
 	}
 	if o.cfg.GoogleClientID != "" {
 		b.WriteString(`<a class="oauth-btn" href="/auth/google">Sign in with Google</a>`)

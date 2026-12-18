@@ -497,12 +497,14 @@ func handleOnboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store
 func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, userSub, csrf string) {
 	username, known, err := acl.Username(db, userSub)
 	if err != nil {
-
 		slog.Error("username lookup", "user", userSub, "err", err)
+		renderPage(w, "Account lookup failed", template.HTML(`<p>Your account could not be read just now.</p>`+
+			`<p class="dim">Reload in a moment. Nothing was changed.</p>`))
+		return
 	}
-	if !known || err != nil {
-		renderPage(w, "No account yet", template.HTML(`<p>This sign-in has no arizuko account.</p>`+
-			`<p><a class="btn" href="/auth/login">Sign in with Google or GitHub</a></p>`))
+	if !known {
+		renderPage(w, "No account yet", template.HTML(`<p>You are signed in, but this sign-in has no arizuko account.</p>`+
+			`<form method="POST" action="/auth/logout"><button type="submit">Sign out and use another account</button></form>`))
 		return
 	}
 
@@ -551,7 +553,7 @@ func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Sto
 		}
 	}
 
-	renderDashboard(w, db, obdb, userSub, username)
+	renderDashboard(w, r, db, obdb, userSub, username)
 }
 
 const csrfCookieName = "onbod_csrf"
@@ -1056,7 +1058,7 @@ func renderNoWorld(w http.ResponseWriter, jid string) {
 		html.EscapeString(jid))))
 }
 
-func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, username string) {
+func renderDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, userSub, username string) {
 
 	var jidsHTML string
 	if edges, err := acl.MemberEdges(db, userSub); err == nil {
@@ -1117,10 +1119,10 @@ func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, user
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = fmt.Fprint(w, theme.Shell("Dashboard", "/onboard", false, template.HTML(fmt.Sprintf(`<div class="user-header">
+	_, _ = fmt.Fprint(w, theme.Shell(r, "Dashboard", "/dash/profile/", false, template.HTML(fmt.Sprintf(`<div class="user-header">
   <div class="user-avatar">%s</div>
   <div class="user-meta">
-    <div class="brand">%s</div>
+    <h1 class="brand">%s</h1>
     <div class="dim">%s</div>
   </div>
 </div>
@@ -1128,15 +1130,15 @@ func renderDashboard(w http.ResponseWriter, db, obdb *store.Store, userSub, user
 <div class="cols">
   <div class="section">
     <h3>Accounts</h3>
-    <table><tr><th>Platform</th><th>JID</th><th>Linked</th></tr>%s</table>
+    <table><thead><tr><th>Platform</th><th>JID</th><th>Linked</th></tr></thead><tbody>%s</tbody></table>
   </div>
   <div class="section">
     <h3>Groups</h3>
-    <table><tr><th>Folder</th></tr>%s</table>
+    <table><thead><tr><th>Folder</th></tr></thead><tbody>%s</tbody></table>
   </div>
   <div class="section card-full">
     <h3>Routing</h3>
-    <table><tr><th>From</th><th>To</th></tr>%s</table>
+    <table><thead><tr><th>From</th><th>To</th></tr></thead><tbody>%s</tbody></table>
   </div>
 </div>`,
 		esc(initial), esc(username), esc(userSub),
