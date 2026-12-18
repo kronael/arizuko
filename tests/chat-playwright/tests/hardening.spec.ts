@@ -300,16 +300,21 @@ test.describe('resync', () => {
   });
   type Page = { frames: ReturnType<typeof frame>[]; more?: boolean; delay?: number };
 
-  async function scripted(p: import('@playwright/test').Page, pages: Page[], live = '') {
+  async function scripted(p: import('@playwright/test').Page, pages: Page[], live = '', sseGate?: Promise<void>, older?: Page) {
     let calls = 0;
     await p.route('**/api/groups/atlas/messages?**', async (route) => {
+      if (older && route.request().url().includes('before=')) {
+        await route.fulfill({ json: { data: older.frames, has_more: false } });
+        return;
+      }
       const page = pages[Math.min(calls++, pages.length - 1)];
       if (page.delay) await new Promise((r) => setTimeout(r, page.delay));
       await route.fulfill({ json: { data: page.frames, has_more: !!page.more } });
     });
-    await p.route('**/me/chats/atlas/*/sse', (route) =>
-      route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: 'retry: 600000\n\n' + live }),
-    );
+    await p.route('**/me/chats/atlas/*/sse', async (route) => {
+      await sseGate;
+      await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: 'retry: 600000\n\n' + live });
+    });
     await p.goto(chatURL('atlas', 'scripted'));
   }
 
@@ -347,6 +352,20 @@ test.describe('resync', () => {
     await thread(p).evaluate((n) => { n.scrollTop = 0; });
     await p.waitForTimeout(3000);
     expect(await thread(p).evaluate((n) => n.scrollTop)).toBeLessThan(60);
+  });
+
+  test('older messages that share the snapshot instant survive a resync', async ({ as }) => {
+    const p = await as('op');
+    const at = new Date().toISOString();
+    const tied = (id: string) => ({ ...frame(id, 'tied ' + id), created_at: at });
+    const held = gate();
+    await scripted(p, [{ frames: [tied('t5'), tied('t6')], more: true }], '', held.open, { frames: [tied('t1'), tied('t2')] });
+    await expect(replies(p)).toHaveCount(2);
+    await p.getByRole('button', { name: 'Show older messages' }).click();
+    await expect(replies(p)).toHaveCount(4);
+    held.release();
+    await p.waitForTimeout(1500);
+    await expect(replies(p)).toHaveCount(4);
   });
 
   test('a message deleted while the stream was down leaves the page', async ({ as }) => {

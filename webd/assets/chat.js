@@ -658,7 +658,7 @@
     h.frames.forEach(function (fr) { ids[fr.id] = true; });
     var from = h.more && first ? Date.parse(first.at) : 0;
     thread.querySelectorAll('.msg[data-id]:not([data-status]):not([data-local])').forEach(function (n) {
-      if (!ids[n.dataset.id] && Date.parse(n.dataset.at) >= from) { delete c.rendered[n.dataset.id]; n.remove(); }
+      if (!ids[n.dataset.id] && Date.parse(n.dataset.at) > from) { delete c.rendered[n.dataset.id]; n.remove(); }
     });
   }
 
