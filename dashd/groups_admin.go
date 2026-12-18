@@ -255,7 +255,7 @@ func (d *dash) handleGroupSettings(w http.ResponseWriter, r *http.Request) {
 	disabled := d.skillsDisabled(folder)
 
 	_, _ = fmt.Fprintf(w, `<form method="post" action="/dash/groups/%s/settings"><div class="dash-cols"><div>`, folderPath(folder))
-	_, _ = fmt.Fprint(w, `<h2>Agent</h2>`)
+	_, _ = fmt.Fprint(w, `<h2>Runtime</h2>`)
 	_, _ = fmt.Fprint(w, htmlFormRow("Agent", fmt.Sprintf(`<input name="agent" value="%s" placeholder="ant">`, esc(g.Agent))))
 	var saved struct{ Backend, Model, Effort string }
 	_ = json.Unmarshal(g.Harness, &saved)

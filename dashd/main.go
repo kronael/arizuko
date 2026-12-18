@@ -622,13 +622,6 @@ func (d *dash) sessionCountsViaRoutd(ctx context.Context) ([]apiv1.SessionCount,
 	return rows, err
 }
 
-func pluralS(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "s"
-}
-
 func (d *dash) handleTasks(w http.ResponseWriter, r *http.Request) {
 	allowed, _ := d.callerScope(r)
 	pageTopFor(w, r, "Tasks")

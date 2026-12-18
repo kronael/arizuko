@@ -13,6 +13,17 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1083 — the dash suite opens only routd's own `/dash/<daemon>/` page; the other daemons' pages have Go tests only (2026-12-18, open)
+
+The dash Playwright suite boots dashd, routd and the store. runed, authd, proxyd, onbod,
+webd and the adapters render through `theme.Shell` and are covered by their Go tests, not
+in a browser. Their phone and dark rendering share the CSS the routd cases prove.
+The transit guard is also off in the suite (no `AUTHD_URL`).
+
+- **Severity:** low, coverage.
+- **Proposal:** boot proxyd and authd in the suite with a minted transit bearer.
+- **Status:** open (record only)
+
 ## L1082 — a web `/stop` cannot stop a scheduled task's turn that replies into `web:<folder>` (2026-12-18, open — needs sign-off)
 
 A scheduled task's turn replies into `web:<folder>` at topic "". A web `/stop` names a
@@ -1495,6 +1506,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
+- `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
 - `L1060` — `arizuko talk` without `--thread` shares one conversation among people; record only.
