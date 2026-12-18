@@ -180,7 +180,7 @@ test.describe('history', () => {
     const p = await as('op');
     await openChat(p, 'atlas', 'shared');
     await expect(userBubbles(p).first().locator('.from')).toHaveText('Bob');
-    await expect(p.getByText('Everyone who can open this agent can read and answer here.')).toBeVisible();
+    await expect(p.getByText('Shared with everyone who can open this agent.')).toBeVisible();
     await openChat(p, 'atlas', 'retry2');
     await expect(userBubbles(p).first()).toContainText('First request');
     await expect(thread(p).locator('.from')).toHaveCount(0);

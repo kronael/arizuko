@@ -42,7 +42,7 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 <main class="main">
 <header class="head">
 <button id="back" type="button" class="btn-secondary back">‹ Conversations</button>
-<div class="who"><h1 id="title">{{.Title}}</h1><p id="subtitle" class="dim"></p><p class="dim aud">Everyone who can open this agent can read and answer here.</p></div>
+<div class="who"><h1 id="title">{{.Title}}</h1><p id="subtitle" class="dim"></p><p class="dim aud">Shared with everyone who can open this agent.</p></div>
 <button id="stop" type="button" class="btn-secondary" hidden>Stop</button>
 </header>
 <div id="thread" role="log" aria-live="polite" aria-label="Conversation"><button id="older" type="button" class="btn-secondary older" hidden>Show older messages</button>{{if .Refused}}<div class="banner-err">You do not have access to {{.Refused}}. <a href="/me/">Back to your agents</a></div>{{end}}</div>
