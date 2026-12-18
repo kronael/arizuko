@@ -14,6 +14,8 @@
   var MAX_BG = 3;
   var GUEST_PAGE = 100;
   var GUEST_KEEP_MS = 30 * 864e5;
+  var LEGACY_PROBES = 4;
+  var RESYNC_MS = 5000;
   var me = app.dataset.me || '';
 
   var folders = [];
@@ -23,6 +25,7 @@
   var marks = {};
   var streams = {};
   var drafts = {};
+  var done = {};
   var navSeq = 0;
   var navPending = false;
   var sending = false;
@@ -108,22 +111,26 @@
   function historyURL(t) { return '/chat/' + encodeURIComponent(token) + '/' + encodeURIComponent(t) + '/messages'; }
 
   function loadGuestConvs() {
-    var tokenKey = 'arizuko-chat-' + token;
-    var kept = readList(tokenKey);
-    localStorage.removeItem(tokenKey);
     var list = readList(storeKey());
     if (list) return Promise.resolve(list);
-    if (kept) return Promise.resolve(writeList(kept));
     var now = Date.now();
     var old = (readList('arz_chat_threads') || [])
       .filter(function (t) { return t.topic && now - (t.updated || 0) < GUEST_KEEP_MS; })
       .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); })
       .slice(0, 20);
-    return Promise.all(old.map(function (t) {
-      return getJSON(historyURL(t.topic)).then(function (a) {
-        return a.length ? { id: t.topic, title: t.title === 'New chat' ? '' : t.title || '', at: t.updated || 0 } : null;
-      }, function () { return null; });
-    })).then(function (l) { return writeList(l.filter(Boolean)); });
+    return adoptLegacy(old, 0, []).then(writeList);
+  }
+
+  function adoptLegacy(old, i, out) {
+    if (i === old.length) return Promise.resolve(out);
+    var t = old[i];
+    var entry = { id: t.topic, title: t.title === 'New chat' ? '' : t.title || '', at: t.updated || 0 };
+    var next = function () { return adoptLegacy(old, i + 1, out); };
+    if (i >= LEGACY_PROBES) { out.push(entry); return next(); }
+    return getJSON(historyURL(t.topic)).then(
+      function (a) { if (a.length) out.push(entry); },
+      function () { out.push(entry); }
+    ).then(next);
   }
   function saveGuestConvs() {
     if (!guest) return;
@@ -258,7 +265,7 @@
   }
 
   function leaveCurrent() {
-    if (cur && !mark(cur.folder, cur.topic).run) closeStream(cur.key);
+    if (cur && !holdsStream(cur)) closeStream(cur.key);
     cur = null;
   }
 
@@ -285,18 +292,27 @@
 
   // ---- the open conversation -------------------------------------------
 
+  function isStop(fr) { return fr.role === 'user' && fr.content.trim() === '/stop'; }
+
   function oldestOf(frames) {
     var m = frames.filter(function (fr) { return fr.kind !== 'status'; })[0];
     return m ? { at: m.created_at, id: m.id } : null;
   }
 
+  function firstDrawn(frames) {
+    var m = frames.filter(function (fr) { return fr.kind !== 'status' && !isStop(fr); })[0];
+    return m ? { at: m.created_at, id: m.id } : null;
+  }
+
+  function holdsStream(c) { return mark(c.folder, c.topic).run || c.pending; }
+
   function openConv(f, t) {
     if (cur && (cur.folder !== f || cur.topic !== t)) {
       dropEmpty();
-      if (!mark(cur.folder, cur.topic).run) closeStream(cur.key);
+      if (!holdsStream(cur)) closeStream(cur.key);
     }
     var k = key(f, t);
-    cur = { folder: f, topic: t, key: k, rendered: {}, ready: false, buf: [], more: false, oldest: null, empty: false, replied: true, sent: '', done: {}, failed: false };
+    cur = { folder: f, topic: t, key: k, rendered: {}, ready: false, buf: [], more: false, oldest: null, empty: false, replied: true, sent: '', pending: false, failed: false };
     if (!convs.some(function (c) { return c.id === t; })) {
       cur.empty = true;
       convs.unshift({ id: t, title: '', at: Date.now(), local: true });
@@ -316,6 +332,7 @@
     renderLists();
     setRunning(k, mark(f, t).run);
     var mine = cur;
+    if (guest && !streams[k]) openStream(f, t, false);
     return api.history(f, t, null).then(function (h) {
       if (cur !== mine) return;
       h.frames.forEach(function (fr) { addFrame(fr, true); });
@@ -327,11 +344,12 @@
       flush(mine);
       thread.scrollTop = thread.scrollHeight;
       if (!phone.matches) box.focus();
-      if (!streams[k]) openStream(f, t, true);
+      if (!guest && !streams[k]) openStream(f, t, true);
     }, function () {
       if (cur !== mine) return;
       mine.ready = true;
       mine.failed = true;
+      box.disabled = true;
       syncSend();
       notice('The messages could not be loaded. Reload the page to try again.');
     });
@@ -421,6 +439,8 @@
       } else n.textContent = f.content;
     }
     n.dataset.id = f.id;
+    n.dataset.at = f.created_at || '';
+    if (f.local) n.dataset.local = '1';
     if (f.created_at) n.title = new Date(f.created_at).toLocaleString();
     cur.rendered[f.id] = n;
     return n;
@@ -470,8 +490,8 @@
     if (stick || (f.role === 'user' && !history)) thread.scrollTop = thread.scrollHeight;
     if (f.role === 'assistant' && f.kind !== 'status') cur.replied = true;
     if (f.kind === 'status' && f.phase === 'final') {
-      if (f.turn_id) cur.done[f.turn_id] = true;
-      if (!history) endTurn(cur.key);
+      if (f.turn_id) done[cur.key + '\n' + f.turn_id] = true;
+      if (!history && endsPending(f.turn_id)) endTurn(cur.key);
     } else if (f.kind === 'status' && !history) {
       setRunning(cur.key, true);
     }
@@ -512,6 +532,8 @@
     }
     renderLists();
   }
+
+  function endsPending(turn) { return !cur.sent || !turn || turn === cur.sent; }
 
   function endTurn(k) {
     var m = marks[k];
@@ -592,17 +614,26 @@
     var c = cur;
     if (!c.ready) return;
     c.ready = false;
+    var settled = false;
+    var timer = setTimeout(function () {
+      if (settled) return;
+      settled = true;
+      flush(c);
+    }, RESYNC_MS);
     api.history(c.folder, c.topic, null).then(function (h) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       if (cur !== c) return;
-      var first = oldestOf(h.frames);
+      var first = firstDrawn(h.frames);
       if (h.more && first && !c.rendered[first.id]) {
         c.rendered = {};
         clear(thread);
         thread.appendChild(olderBtn);
         c.more = true;
-        c.oldest = first;
+        c.oldest = oldestOf(h.frames);
         show_(olderBtn);
-      }
+      } else dropDeleted(c, h, first);
       var progress = h.frames.filter(function (fr) { return fr.kind === 'status' && fr.phase !== 'final'; });
       dropStaleProgress(progress);
       h.frames.forEach(function (fr) {
@@ -614,12 +645,27 @@
       setRunning(c.key, running);
       if (!running) removeWaiting();
       flush(c);
-    }, function () { flush(c); });
+    }, function () {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      flush(c);
+    });
+  }
+
+  function dropDeleted(c, h, first) {
+    var ids = {};
+    h.frames.forEach(function (fr) { ids[fr.id] = true; });
+    var from = h.more && first ? Date.parse(first.at) : 0;
+    thread.querySelectorAll('.msg[data-id]:not([data-status]):not([data-local])').forEach(function (n) {
+      if (!ids[n.dataset.id] && Date.parse(n.dataset.at) >= from) { delete c.rendered[n.dataset.id]; n.remove(); }
+    });
   }
 
   function dispatch(k, ev, data) {
     var p;
     try { p = JSON.parse(data); } catch (e) { return; }
+    if (p.turn_id && (ev === 'round_done' || ev === 'delete' || (ev === 'message' && p.kind === 'status' && p.phase === 'final'))) done[k + '\n' + p.turn_id] = true;
     if (cur && cur.key === k) {
       if (!cur.ready) { cur.buf.push([ev, data]); return; }
       if (ev === 'message') addFrame(p, false);
@@ -630,11 +676,10 @@
           var wasProgress = n.dataset.status === '1';
           n.remove();
           delete cur.rendered[p.id];
-          if (wasProgress && mark(cur.folder, cur.topic).run) endTurn(k);
+          if (wasProgress && mark(cur.folder, cur.topic).run && endsPending(p.turn_id)) endTurn(k);
         }
       } else if (ev === 'round_done') {
-        if (p.turn_id) cur.done[p.turn_id] = true;
-        endTurn(k);
+        if (endsPending(p.turn_id)) endTurn(k);
       }
       return;
     }
@@ -662,17 +707,19 @@
     var c = cur;
     if (!c || c.failed || navPending || (sending && !quiet)) return Promise.resolve(false);
     hide(errEl);
-    if (!quiet) { sending = true; syncSend(); }
+    if (!quiet) { sending = true; c.pending = true; syncSend(); }
+    if (!quiet && !streams[c.key]) openStream(c.folder, c.topic, false);
     return api.send(c.folder, c.topic, text).then(function (r) {
       if (quiet) return true;
       sending = false;
+      c.pending = false;
       syncSend();
-      var ended = !!(r && r.id && c.done[r.id]);
+      var ended = !!(r && r.id && done[c.key + '\n' + r.id]);
       if (cur === c) {
         c.sent = ended ? '' : r && r.id || '';
         if (box.value.trim() === text) { box.value = ''; sizeBox(); }
         c.empty = false;
-        if (r && r.id && !c.rendered[r.id]) addFrame({ id: r.id, role: 'user', kind: 'message', content: text, created_at: new Date().toISOString() }, false);
+        if (r && r.id && !c.rendered[r.id]) addFrame({ id: r.id, role: 'user', kind: 'message', content: text, created_at: new Date().toISOString(), local: true }, false);
         if (!ended) { c.replied = false; showWaiting(); }
       } else if ((drafts[c.key] || '').trim() === text) drafts[c.key] = '';
       if (!ended) setRunning(c.key, true);
@@ -682,7 +729,7 @@
       renderLists();
       return true;
     }, function (e) {
-      if (!quiet) { sending = false; syncSend(); }
+      if (!quiet) { sending = false; c.pending = false; syncSend(); }
       showErr(e instanceof SendError ? e.message : 'Not sent. Try again.');
       return false;
     });
