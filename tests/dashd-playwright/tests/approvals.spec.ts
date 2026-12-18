@@ -41,9 +41,9 @@ test.describe('approvals queue', () => {
     await expect(body).toContainText('Waiting for a verdict');
     await expect(body).toContainText('like');
     await expect(body).toContainText('inbox');
-    // The arguments are the material under review — they must be on the page,
-    // not behind a hover.
-    await expect(body).toContainText('targetId');
+    // What the call would do is the material under review — it must be on the
+    // page, not behind a hover.
+    await expect(body).toContainText('React +1 to message 1');
   });
 
   test('a resolved call appears under the verdicts, not the queue', async ({
@@ -54,12 +54,18 @@ test.describe('approvals queue', () => {
     await expect(page.locator('body')).toContainText('testadmin');
   });
 
-  test('each held call offers both approve and reject', async ({ page }) => {
+  test('each held call offers approve, reject and always, and says what always writes', async ({
+    page,
+  }) => {
     await page.goto('/dash/approvals/');
     const form = page.locator(`form[action="/dash/approvals/${HELD}/resolve"]`);
     await expect(form).toHaveCount(1);
     await expect(form.locator('button[value="approve"]')).toBeVisible();
     await expect(form.locator('button[value="reject"]')).toBeVisible();
+    await expect(form.locator('button[value="always"]')).toBeVisible();
+    await expect(page.locator('body')).toContainText(
+      'Allow like in inbox without asking',
+    );
   });
 
   test('approve forwards the verdict and the reviewer to routd', async ({
@@ -119,16 +125,22 @@ test.describe('approvals queue', () => {
     await expect(page.locator('body')).toContainText('no held call with id');
   });
 
-  test('non-operator is forbidden on the page and on the verdict', async ({
+  test('a signed-in non-operator reaches the queue and routd decides the verdict', async ({
     context,
   }) => {
+    // The page is open to every signed-in reviewer: routd narrows the queue to
+    // what the caller may answer and refuses a verdict on a folder they do not
+    // admin. dashd's part is to forward WHO asked.
     await asUser(context, 'github:regular');
-    expect((await context.request.get('/dash/approvals/')).status()).toBe(403);
+    expect((await context.request.get('/dash/approvals/')).status()).toBe(200);
     const post = await context.request.post(`/dash/approvals/${HELD}/resolve`, {
       form: { verdict: 'approve' },
       maxRedirects: 0,
     });
-    expect(post.status()).toBe(403);
+    expect(post.status()).toBe(303);
+    const seen = await stubResolved(context.request);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].body).toContain('github:regular');
   });
 
   test('unauthenticated is rejected', async ({ context }) => {

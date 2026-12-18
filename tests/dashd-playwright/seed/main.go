@@ -104,7 +104,7 @@ func main() {
 
 	if err := acl.PutACLRow(rst, core.ACLRow{
 		Principal: "testadmin", Action: "admin", Scope: "**",
-		Effect: "allow", GrantedAt: core.TS(now), GrantedBy: "seed",
+		Effect: "allow", GrantOption: true, GrantedAt: core.TS(now), GrantedBy: "seed",
 	}); err != nil {
 		log.Fatalf("seed: insert acl: %v", err)
 	}

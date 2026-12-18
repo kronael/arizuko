@@ -35,9 +35,13 @@ test.describe('read-only pages', () => {
   test('/dash/status/ shows group count', async ({ page }) => {
     await page.goto('/dash/status/');
     await expect(page.locator('h1')).toHaveText('Status');
-    // group count renders in the health banner ("N groups"), not a table; the
-    // "Active sessions" table appears only when sessions exist (none seeded).
-    await expect(page.getByText(/\d+ groups/)).toBeVisible();
+    // The counts are figures in one row: groups, and chats that errored. The
+    // seed leaves one errored chat, which links to the activity.
+    await expect(page.locator('.figs dt')).toHaveText(['Groups', 'Errored chats']);
+    await expect(page.locator('.figs div', { hasText: 'Groups' }).locator('dd')).toHaveText(/^\d+$/);
+    const errored = page.locator('.figs div', { hasText: 'Errored chats' });
+    await expect(errored.locator('dd a')).toHaveAttribute('href', '/dash/activity/');
+    await expect(errored).toHaveClass(/warn/);
   });
 
   test('/dash/activity/ renders seeded message', async ({ page }) => {

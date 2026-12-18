@@ -46,6 +46,8 @@ const pending = [
     group_folder: 'inbox',
     tool: 'like',
     args: '{"chatJid":"telegram:user/seed","targetId":"1","reaction":"+1"}',
+    ask: 'React +1 to message 1',
+    rule_text: 'Allow like in inbox without asking',
     status: 'held',
     chat_jid: 'telegram:user/seed',
     created_at: '2026-08-26T10:00:00Z',
@@ -125,8 +127,9 @@ export async function startStubUpstream(): Promise<{
       // A bare array — audit.Row[], the shape dashd's decoder declares.
       return json(res, 200, [
         {
-          id: 1,
+          id: '0001',
           created_at: '2026-08-26T09:30:00Z',
+          params_summary: 'product=assistant',
           category: 'mutation',
           action: 'group.create',
           actor: 'testadmin',
@@ -137,6 +140,24 @@ export async function startStubUpstream(): Promise<{
           resource: 'groups/inbox',
         },
       ]);
+    }
+
+    // onbod: the invite list. dashd WRITES invites straight into onbod's store,
+    // so the list here is a fixed fixture, not what a spec created; a spec that
+    // creates or revokes asserts on the write's own answer.
+    if (req.method === 'GET' && p === '/v1/invites') {
+      return json(res, 200, {
+        invites: [
+          {
+            ref: 'seedinvite0001',
+            target_glob: 'inbox',
+            issued_by_sub: 'testadmin',
+            issued_at: '2026-08-26T08:00:00Z',
+            max_uses: 3,
+            used_count: 1,
+          },
+        ],
+      });
     }
 
     // authd
@@ -179,19 +200,20 @@ export async function startStubUpstream(): Promise<{
 
     // proxyd
     if (req.method === 'GET' && p === '/v1/proxyd_routes') {
+      // The core table generate writes: the catch-all, the chat page and one
+      // /dash/<daemon>/ row per daemon that serves a control plane.
+      const row = (path: string, backend: string) => ({
+        path,
+        backend: `http://${backend}:8080`,
+        auth: 'user',
+        owner: 'arizuko',
+      });
       return json(res, 200, [
-        {
-          path: '/dash/',
-          backend: 'http://dashd:8080',
-          auth: 'user',
-          owner: 'arizuko',
-        },
-        {
-          path: '/me/',
-          backend: 'http://webd:8080',
-          auth: 'user',
-          owner: 'arizuko',
-        },
+        row('/dash/', 'dashd'),
+        row('/me/', 'webd'),
+        ...['routd', 'runed', 'authd', 'proxyd', 'onbod', 'webd'].map((d) =>
+          row(`/dash/${d}/`, d),
+        ),
       ]);
     }
     if (req.method === 'DELETE' && p.startsWith('/v1/proxyd_routes/')) {

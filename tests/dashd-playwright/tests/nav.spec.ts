@@ -9,28 +9,32 @@ import { test, expect, asUser, asOperator } from './_helpers';
 // X-User-Sub therefore rendered every operator link hidden, and "there is no
 // link to click" was invisible to it.
 
-// Mirrors dashd/main.go navLinks — keep in sync with it, not the reverse.
-const SCOPED = [
+// Mirrors theme.NavLinks — keep in sync with it, not the reverse. `h1` is the
+// page's own title where it differs from the rail label.
+type Link = { href: string; label: string; h1?: string };
+const SCOPED: Link[] = [
   { href: '/dash/', label: 'arizuko' },
   { href: '/dash/status/', label: 'status' },
   { href: '/dash/tasks/', label: 'tasks' },
   { href: '/dash/activity/', label: 'activity' },
   { href: '/dash/groups/', label: 'groups' },
   { href: '/dash/routes/', label: 'routes' },
+  { href: '/dash/github_sources/', label: 'GitHub sources' },
+  { href: '/dash/approvals/', label: 'approvals' },
   { href: '/dash/memory/', label: 'memory' },
 ];
-const OPERATOR = [
+const OPERATOR: Link[] = [
   { href: '/dash/services/', label: 'services' },
   { href: '/dash/packages/', label: 'packages' },
   { href: '/dash/invites/', label: 'invites' },
-  { href: '/dash/approvals/', label: 'approvals' },
   { href: '/dash/audit/', label: 'audit' },
   { href: '/dash/usage/', label: 'usage' },
   { href: '/dash/engagement/', label: 'engagement' },
+  { href: '/dash/turn-control/', label: 'waiting turns', h1: 'Waiting turns' },
 ];
 
 test.describe('top nav', () => {
-  test('operator sees every nav link, including approvals', async ({
+  test('operator sees every nav link', async ({
     page,
     context,
   }) => {
@@ -55,7 +59,7 @@ test.describe('top nav', () => {
       // Heading case is the page's own (Services vs services) — the nav label
       // is the link text, not a promise about the h1.
       await expect(page.locator('h1'), `${l.href} heading`).toHaveText(
-        new RegExp(`^${l.label}$`, 'i'),
+        new RegExp(`^${l.h1 ?? l.label}$`, 'i'),
       );
     }
   });
@@ -129,5 +133,49 @@ test.describe('top nav', () => {
       const r = await context.request.get(href, { maxRedirects: 0 });
       expect([200, 303], `${href} status`).toContain(r.status());
     }
+  });
+
+  test('the hub offers exactly the pages the rail offers the caller, plus profile', async ({
+    page,
+    context,
+  }) => {
+    for (const who of ['operator', 'scoped'] as const) {
+      if (who === 'operator') await asOperator(context);
+      else await asUser(context, 'testuser', ['inbox']);
+      await page.goto('/dash/');
+      const rail = await page
+        .locator('nav a')
+        .evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+      const tiles = await page
+        .locator('a.tile')
+        .evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+      const want = [...rail.filter((h) => h !== '/dash/'), '/dash/profile/'].sort();
+      expect(tiles.sort(), `${who}: tiles against rail`).toEqual(
+        [...new Set(want)].sort(),
+      );
+    }
+  });
+
+  test('the hub says whose dashboard it is: operator or the person', async ({
+    page,
+    context,
+  }) => {
+    await asOperator(context);
+    await page.goto('/dash/');
+    await expect(page.locator('p.dim').first()).toContainText('operator dashboard');
+    await asUser(context, 'testuser', ['inbox']);
+    await page.goto('/dash/');
+    await expect(page.locator('p.dim').first()).toContainText('your dashboard');
+    await expect(page.locator('p.dim').first()).not.toContainText('operator');
+    await expect(page.locator('a.tile[href="/dash/packages/"]')).toHaveCount(0);
+  });
+
+  test('a refusal page leads back to the dashboard', async ({ page, context }) => {
+    await asUser(context, 'testuser', ['inbox']);
+    const r = await page.goto('/dash/services/');
+    expect(r?.status()).toBe(403);
+    await expect(page.locator('body')).toContainText(/operator/i);
+    await page.getByRole('link', { name: 'Back to the dashboard' }).click();
+    await expect(page).toHaveURL(/\/dash\/$/);
   });
 });

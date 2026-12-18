@@ -1,91 +1,102 @@
-import { test, expect, asUser, asOperator, stubURL } from './_helpers';
+import { test, expect, asOperator, stubURL } from './_helpers';
 
-// control-planes.spec — the four per-daemon pages behind /dash/services/.
+// control-planes.spec — the per-daemon pages behind /dash/services/.
 //
-// Each reads its daemon's own /v1 face over HTTP with dashd's service bearer,
-// so the content here comes from the stub upstream, not from dashd's DB. The
-// point of the coverage is that dashd DECODES what the daemon sends: every
-// stub response matches the struct the page declares, so a field rename in
-// resreg or apiv1 fails here instead of rendering a blank table in production.
+// /dash/<daemon>/ is served by the daemon itself (proxyd routes the prefix),
+// not by dashd, so this suite reaches the real routd directly, with the
+// identity headers proxyd would sign. routd is the one daemon the suite boots;
+// the rest (runed, authd, proxyd, onbod, webd, the adapters) render the same
+// shell and are covered by their own Go tests (theme.Shell, theme.Figs).
 //
-// The services HUB is a separate axis and stays in services.spec.ts: it probes
-// hardcoded Docker hostnames (dashd/services.go `services`), not the *_URL env
-// vars these pages read, so pointing the pages at a stub does not turn its
-// tiles green.
+// What matters here is that the page is dashd's shell and not a second one:
+// the rail, a way back to the hub, figures in one row, full-width tables.
 
-const PAGES = [
-  {
-    path: '/dash/routd/',
-    title: 'routd',
-    mustContain: ['Errored chats', 'Dead-lettered outbound'],
-  },
-  {
-    path: '/dash/runed/',
-    title: 'runed',
-    mustContain: ['Active runs', 'Recent runs'],
-  },
-  // authd is reached on its UNREACHABLE path: AUTHD_URL is the switch that
-  // turns dashd's transit guard on, so the harness cannot point it at the stub
-  // without needing a real proxyd bearer for every request (see global-setup).
-  {
-    path: '/dash/authd/',
-    title: 'authd',
-    mustContain: ['Signing keys', 'could not reach authd'],
-  },
-  { path: '/dash/proxyd/', title: 'proxyd', mustContain: ['Path', 'Goes to'] },
-];
+function routdURL(): string {
+  const u = process.env.DASHD_ROUTD_URL;
+  if (!u) throw new Error('DASHD_ROUTD_URL unset — global-setup did not run');
+  return u;
+}
 
-test.describe('daemon control planes', () => {
+test.describe('routd control plane', () => {
   test.beforeEach(async ({ context }) => {
     await asOperator(context);
   });
 
-  for (const p of PAGES) {
-    test(`${p.path} renders its sections`, async ({ page }) => {
-      const resp = await page.goto(p.path);
-      expect(resp?.status()).toBe(200);
-      await expect(page.locator('h1')).toHaveText(p.title);
-      for (const t of p.mustContain) {
-        await expect(page.locator('body'), `${p.path} → ${t}`).toContainText(t);
-      }
-    });
-
-    test(`${p.path} is operator-only`, async ({ context }) => {
-      await asUser(context, 'github:regular');
-      expect((await context.request.get(p.path)).status()).toBe(403);
-    });
-  }
-
-  test('routd decodes the dead-letter rows it was sent', async ({ page }) => {
-    await page.goto('/dash/routd/');
-    const body = page.locator('body');
-    await expect(body).toContainText('telegram:user/seed');
-    // delivery_attempts=0 must read as "refused", not "0 attempts" — the two
-    // dead-letter causes need different operator responses.
-    await expect(body).toContainText('refused');
-  });
-
-  test('authd reports the unreachable daemon instead of rendering an empty table', async ({
+  test('renders in the dash shell: rail, way back, figures, errored chats', async ({
     page,
   }) => {
-    // The failure must be legible: an empty Signing-keys table and "authd is
-    // down" are different facts and an operator must be able to tell them
-    // apart.
-    await page.goto('/dash/authd/');
-    await expect(page.locator('body')).toContainText('could not reach authd');
+    const resp = await page.goto(`${routdURL()}/dash/routd/`);
+    expect(resp?.status()).toBe(200);
+    await expect(page.locator('h1')).toHaveText('routd');
+    await expect(page.locator('nav.rail')).toBeVisible();
+    // The way back to the hub is a link, not a bare label.
+    await expect(page.locator('.crumbs a')).toHaveAttribute('href', '/dash/services/');
+    // The services item is the current one on a daemon page.
+    await expect(page.locator('nav.rail a[aria-current="page"]')).toHaveAttribute(
+      'href',
+      '/dash/services/',
+    );
+    const figs = await page.locator('.figs dt').allTextContents();
+    expect(figs).toEqual(['Groups', 'Routes', 'Errored chats', 'Pending outbound']);
+    // One row of figures, not four boxes.
+    await expect(page.locator('.tile')).toHaveCount(0);
+    // The seed leaves one errored chat; it has rows and a retry.
+    await expect(page.locator('body')).toContainText('telegram:user/seed');
+    await expect(page.locator('form[action="/dash/routd/retry"] button')).toHaveText('retry');
   });
 
-  test('proxyd decodes the route table', async ({ page }) => {
-    await page.goto('/dash/proxyd/');
-    const body = page.locator('body');
-    await expect(body).toContainText('/dash/');
-    await expect(body).toContainText('/me/');
+  test('the ticker line states the tick and names an error only when there is one', async ({
+    page,
+  }) => {
+    await page.goto(`${routdURL()}/dash/routd/`);
+    const ticker = page.locator('p.dim', { hasText: 'Task ticker' });
+    await expect(ticker).toContainText('last tick');
+    await expect(ticker).not.toContainText(/error\s*$/i);
   });
 
-  test('the stub is the upstream these pages read', async ({ context }) => {
-    // Guards the harness itself: if global-setup stops pointing dashd at the
-    // stub, the assertions above would pass against empty pages.
-    const r = await context.request.get(`${stubURL()}/v1/signing_keys`);
-    expect(r.status()).toBe(200);
+  test('the table is full width on a desktop and the content column is the same as dashd', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${routdURL()}/dash/routd/`);
+    const table = await page.locator('table').first().boundingBox();
+    expect(table!.width).toBeGreaterThan(700);
+    const content = await page.locator('#content').boundingBox();
+    await page.goto('/dash/tasks/');
+    const dashContent = await page.locator('#content').boundingBox();
+    expect(content!.x).toBe(dashContent!.x);
+    expect(content!.width).toBe(dashContent!.width);
+  });
+
+  test('on a phone the page does not scroll sideways and rows stack', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(`${routdURL()}/dash/routd/`);
+    const o = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.clientWidth,
+    ]);
+    expect(o[0]).toBeLessThanOrEqual(o[1]);
+    await expect(page.locator('tbody tr td').first()).toHaveCSS('display', 'block');
+  });
+
+  test('the dark theme paints the same page', async ({ browser, context }) => {
+    const ctx = await browser.newContext({ colorScheme: 'dark' });
+    await asOperator(ctx);
+    const page = await ctx.newPage();
+    await page.goto(`${routdURL()}/dash/routd/`);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('nav.rail')).toBeVisible();
+    await ctx.close();
+  });
+});
+
+// The stub stands in for the daemons dashd READS from; these pins keep its
+// fixtures the shape the decoders declare.
+test.describe('the stub upstream', () => {
+  test('answers the proxyd route table the hub reads', async ({ request }) => {
+    const rows = await (await request.get(`${stubURL()}/v1/proxyd_routes`)).json();
+    expect(rows.map((r: { path: string }) => r.path)).toEqual(
+      expect.arrayContaining(['/dash/', '/dash/routd/', '/dash/proxyd/']),
+    );
   });
 });

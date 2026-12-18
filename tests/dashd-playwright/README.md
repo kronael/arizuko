@@ -22,18 +22,21 @@ Every `/dash/` surface dashd mounts. One spec per surface:
 | `approvals.spec.ts`      | `/dash/approvals/` HITL queue, verdict forwarding, `?id=` deep link                         |
 | `operator-reads.spec.ts` | audit, usage, packages                                                                      |
 | `engagement.spec.ts`     | engaged windows + force-disengage                                                           |
-| `control-planes.spec.ts` | the four per-daemon pages `/dash/routd/`, `/dash/runed/`, `/dash/authd/`, `/dash/proxyd/`   |
+| `control-planes.spec.ts` | routd's own `/dash/routd/` page in the dash shell, its refusal, phone and dark rendering   |
 | `services.spec.ts`       | the services hub and its built/unbuilt tile rules                                           |
 | `secrets.spec.ts`        | `/dash/me/secrets` CRUD                                                                     |
 | `env.spec.ts`            | `/dash/me/env` model-key CRUD + the allow-list                                              |
 | `connections.spec.ts`    | `/dash/me/connections`                                                                      |
 | `profile.spec.ts`        | `/dash/profile/`                                                                            |
 | `davd.spec.ts`           | the `/dav/{folder}/` links                                                                  |
+| `layout.spec.ts`         | phone reflow of every page (375 and 320 px), stacked table cells, contrast in both themes, focus, field labels |
+| `shots.spec.ts`          | before/after screenshots (off unless `SHOTS_DIR` is set)                                    |
 | `auth.spec.ts`           | unauth 401, signed non-admin 403, signed admin 200/303                                      |
 
-Not covered, and deliberately: `/dash/onbod|webd/` have no handler
-(`Built=false` in `dashd/services.go`) — `services.spec.ts` asserts they render
-as text, not links.
+Not covered here, and deliberately: the `/dash/<daemon>/` pages of runed, authd,
+proxyd, onbod, webd and the adapters. Those daemons are not booted; their pages
+render through `theme.Shell` and have Go tests. `services.spec.ts` asserts a tile
+links exactly when proxyd's route table (the stub's) names its `/dash/<daemon>/`.
 
 ## How auth works in tests
 
@@ -47,8 +50,8 @@ is signed-in-but-unauthorised.
 
 ```bash
 cd tests/dashd-playwright
-npm install                                # one-time
-npx playwright install --with-deps chromium # one-time
+npm ci                                     # one-time, pinned to the chat suite's Playwright
+npx playwright install chromium            # one-time; PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright
 npx playwright test                        # headless
 npx playwright test --headed               # debug
 ```
@@ -59,19 +62,40 @@ Or, from the repo root: `make test-dash`.
 
 `global-setup.ts` does the heavy lifting per `npx playwright test` run:
 
-1. Builds `./tmp/dashd-seed` (from `seed/main.go`) and `./tmp/dashd-bin`
-   if missing — incremental builds are fast.
-2. `mkdtemp` a throwaway `DATA_DIR` under `$TMPDIR`.
-3. Runs the seed binary: applies all `store/migrations/`, inserts the
-   `inbox` group + a sample route + a sample message + a `MEMORY.md`,
-   grants `testadmin` operator (`acl.scope = '**'`).
-4. Spawns the dashd binary with `DATA_DIR`, `HOST_DATA_DIR`,
-   `HOST_APP_DIR=<repo>`, `ARIZUKO_DEV=true`, `DASH_PORT=:<free>`.
-5. Polls `/health` until ready, stashes pid+port+dataDir in
-   `.test-state.json`.
+1. Builds the seed, dashd, routd and `store/` binaries into `./tmp/`.
+2. Starts `store/`: the store tests' own container (`docker`, or `sudo docker`),
+   and takes its endpoint environment from the one JSON line it prints.
+3. `mkdtemp` a throwaway `DATA_DIR` under `$TMPDIR`.
+4. Runs the seed binary: declares the owners' entities, inserts the `inbox`
+   group + a sample route + a sample message + a `MEMORY.md`, grants
+   `testadmin` operator (`acl.scope = '**'`).
+5. Starts the real routd on that store: it owns the groups, routes, tasks,
+   messages and grants every page reads.
+6. Starts the stub upstream (`stub-upstream.ts`). dashd's `ROUTER_URL`,
+   `RUNED_URL`, `PROXYD_URL` and `ONBOD_URL` point at it. It answers the
+   fixtures a spec must control (held approvals, audit rows, engagement,
+   proxyd's route table) and passes every other path to the real routd.
+7. Spawns dashd with `DATA_DIR`, `HOST_DATA_DIR`, `HOST_APP_DIR=<repo>`,
+   `ARIZUKO_DEV=true`, `DASH_PORT=:<free>`, polls `/health`, and stashes the
+   pids, port and dataDir in `.test-state.json`.
 
-`global-teardown.ts` reads the state file, SIGTERMs dashd, deletes the
-temp `DATA_DIR`, removes the state file.
+`global-teardown.ts` reads the state file, SIGTERMs dashd, routd and the store
+(which removes its container), deletes the temp `DATA_DIR` and the state file.
+
+`/dash/<daemon>/` pages are served by the daemons, not dashd: `control-planes.spec.ts`
+opens routd's own page on `DASHD_ROUTD_URL`. The other daemons' pages are covered
+by their Go tests.
+
+### Screenshots
+
+`shots.spec.ts` is off unless `SHOTS_DIR` is set:
+
+```bash
+SHOTS_DIR=/path/to/shots SHOTS_TAG=after npx playwright test shots
+```
+
+It writes every dash page at 1440 and 375 px, light and dark, as
+`<tag>-<page>-<width>-<theme>-<who>.png`.
 
 Tests run serial (`workers: 1`) — they share one dashd + sqlite, and
 each writes/cleans its own rows.
@@ -81,8 +105,6 @@ each writes/cleans its own rows.
 - Folder names with `/` (e.g. `solo/inbox`) can't be addressed via the
   `/dash/groups/{folder}/...` handlers because Go's mux path-value
   matches a single segment. The suite uses flat `inbox` for that reason.
-- `confirm()` browser dialogs are auto-accepted in delete flows
-  (`page.on('dialog', d => d.accept())`).
 - **The transit guard is off.** `AUTHD_URL` is left unset on purpose: setting it
   builds dashd's key set, which turns `guard` on, and every request would then
   need a real `service:proxyd` ES256 bearer. So the suite exercises dashd's own

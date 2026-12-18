@@ -11,9 +11,13 @@ import { test, expect, asUser } from './_helpers';
 // dashd/services.go, the source of truth — keep in sync with it, not the
 // other way round.
 
-const BUILT = ['routd', 'runed', 'authd', 'proxyd'];
-const UNBUILT = ['onbod', 'webd', 'davd'];
-const ALL = [...BUILT, ...UNBUILT];
+// Whether a tile links is read from proxyd's route table, which the stub serves:
+// a daemon with a /dash/<name>/ row links, the rest read "coming soon".
+const ROUTED = ['routd', 'runed', 'authd', 'proxyd', 'onbod', 'webd'];
+const UNROUTED = ['davd', 'slakd', 'teled', 'discd', 'emaid', 'whapd'];
+const BUILT = ROUTED;
+const UNBUILT = UNROUTED;
+const ALL = [...ROUTED, ...UNROUTED];
 
 test.describe('services hub', () => {
   test.beforeEach(async ({ context }) => {
@@ -24,7 +28,7 @@ test.describe('services hub', () => {
     });
   });
 
-  test('renders services grid with all 7 daemons', async ({ page }) => {
+  test('renders services grid with every daemon', async ({ page }) => {
     await page.goto('/dash/services/');
     await expect(page.locator('h1')).toHaveText('Services');
     await expect(page.locator('.services-grid')).toBeVisible();
@@ -38,11 +42,13 @@ test.describe('services hub', () => {
   }) => {
     await page.goto('/dash/services/');
     for (const name of BUILT) {
-      const tile = page.locator('.service-tile', { hasText: name });
+      const tile = page.locator('.service-tile').filter({
+        has: page.locator('a', { hasText: new RegExp(`^${name}$`) }),
+      });
       // This suite never resolves a daemon hostname — the tile is unknown,
       // yet the link must still render (D6: link is gated on Built alone).
       await expect(tile).toHaveAttribute('data-status', 'unknown');
-      const link = tile.locator('a', { hasText: name });
+      const link = tile.locator('a');
       await expect(link).toBeVisible();
       const href = await link.getAttribute('href');
       expect(href).toBe(`/dash/${name}/`);
@@ -62,6 +68,9 @@ test.describe('services hub', () => {
       // But NOT as a link to /dash/<name>/
       const deadLink = page.locator(`.services-grid a[href="/dash/${name}/"]`);
       await expect(deadLink).toHaveCount(0);
+      await expect(
+        page.locator('.service-tile', { hasText: name }),
+      ).toContainText('coming soon');
     }
   });
 
