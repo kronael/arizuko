@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"html/template"
@@ -47,7 +48,7 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 <div class="who"><h1 id="title">{{.Title}}</h1><p id="subtitle" class="dim"></p></div>
 <button id="stop" type="button" class="btn-secondary" hidden>Stop</button>
 </header>
-<p class="dim aud">Shared with everyone who can open this agent.</p>
+{{if not .Refused}}<p class="dim aud">Shared with everyone who can open this agent.</p>{{end}}
 <div id="thread" role="log" aria-live="polite" aria-label="Conversation"><button id="older" type="button" class="btn-secondary older" hidden>Show older messages</button>{{if .Refused}}<div class="banner-err">You do not have access to {{.Refused}}. <a href="/me/">Back to your agents</a></div>{{end}}</div>
 <button id="jump" type="button" class="btn-secondary jump" hidden>New messages</button>
 <p id="err" role="alert" class="err" hidden></p>
@@ -67,10 +68,16 @@ func storeKey(token string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
+// senderSecret keys senderKey: webd's own AUTHD_SERVICE_KEY, which is in webd's
+// environment already and nobody else's, so a key cannot be recomputed from a
+// guessed sub or address. Empty in local dev.
+var senderSecret []byte
+
 // senderKey names a sender in frames without exposing the sender's id.
 func senderKey(sender string) string {
-	sum := sha256.Sum256([]byte(auth.BareSub(sender)))
-	return hex.EncodeToString(sum[:8])
+	mac := hmac.New(sha256.New, senderSecret)
+	mac.Write([]byte(auth.BareSub(sender)))
+	return hex.EncodeToString(mac.Sum(nil)[:8])
 }
 
 // shellCSS is the dash's stylesheet with the instance's accent, so the chat

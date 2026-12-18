@@ -142,6 +142,7 @@ input:focus, select:focus {
   box-shadow: 0 0 0 2px rgba(212,175,55,.2);
 }
 input::placeholder, textarea::placeholder { color: var(--dim); }
+button:disabled, .btn:disabled { opacity: .5; cursor: not-allowed; }
 
 /* --- Buttons --- */
 button, .btn {

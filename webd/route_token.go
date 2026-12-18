@@ -100,10 +100,14 @@ func (s *server) handleChatTokenRoot(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	folder := row.Folder()
-	sender, _ := s.guestSender(r)
+	me := ""
+	if s.identified(r) {
+		sender, _ := s.guestSender(r)
+		me = senderKey(sender)
+	}
 	s.writeChatPage(w, http.StatusOK, chatPage{
 		Mode: "guest", Title: groupfolder.NameOf(folder), Folder: folder, Token: token,
-		Store: storeKey(token), Me: senderKey(sender),
+		Store: storeKey(token), Me: me,
 	})
 }
 
@@ -141,8 +145,8 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	topic := r.PathValue("topic")
-	if len(topic) > maxTopicLen {
-		http.Error(w, "topic too long", http.StatusBadRequest)
+	if !validTopic(topic) {
+		http.Error(w, "topic is not valid", http.StatusBadRequest)
 		return
 	}
 	cursor, before, err := pageCursor(r)
@@ -187,8 +191,8 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 	if topic == "" {
 		topic = newTopicID()
 	}
-	if len(topic) > maxTopicLen {
-		http.Error(w, "topic too long", http.StatusBadRequest)
+	if !validTopic(topic) {
+		http.Error(w, "topic is not valid", http.StatusBadRequest)
 		return
 	}
 
@@ -410,8 +414,8 @@ func (s *server) handleRouteTokenStream(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "topic required", http.StatusBadRequest)
 		return
 	}
-	if len(topic) > maxTopicLen {
-		http.Error(w, "topic too long", http.StatusBadRequest)
+	if !validTopic(topic) {
+		http.Error(w, "topic is not valid", http.StatusBadRequest)
 		return
 	}
 	row, ok := s.lookupRouteToken(w, r, r.URL.Query().Get("token"))

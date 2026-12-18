@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -65,6 +67,9 @@ func TestChatPageNamesARefusedAgent(t *testing.T) {
 	if w.Code != http.StatusForbidden || !strings.Contains(body, "You do not have access to bistro.") ||
 		!strings.Contains(body, `<a href="/me/">Back to your agents</a>`) || !strings.Contains(body, `<nav class="rail"`) {
 		t.Errorf("refused page: %d %s", w.Code, body)
+	}
+	if strings.Contains(body, "Shared with everyone") {
+		t.Error("the refused page shows the audience line")
 	}
 	if w := getAs(t, s, "user:alice", "/me/?folder=atlas"); w.Code != 200 {
 		t.Errorf("allowed agent: status %d", w.Code)
@@ -225,5 +230,55 @@ func TestChatScriptEndpointsServeWhatItReads(t *testing.T) {
 	w := getAs(t, s, "user:alice", "/api/groups/atlas/topics")
 	if !strings.Contains(w.Body.String(), `"preview":"first words"`) {
 		t.Errorf("topics: %s", w.Body.String())
+	}
+}
+
+func TestGuestPageMarksNoOneForAnAnonymousViewer(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	token := seedChatToken(t, st, "atlas")
+	if body := getAs(t, s, "", "/chat/"+token+"/").Body.String(); strings.Contains(body, "data-me=") {
+		t.Errorf("anonymous guest page carries a viewer key: %s", body)
+	}
+}
+
+func TestSenderKeyIsKeyedByTheInstanceSecret(t *testing.T) {
+	defer func(old []byte) { senderSecret = old }(senderSecret)
+	senderSecret = []byte("instance-one")
+	one := senderKey("bob")
+	senderSecret = []byte("instance-two")
+	two := senderKey("bob")
+	plain := sha256.Sum256([]byte("bob"))
+	if one == two || one == hex.EncodeToString(plain[:8]) {
+		t.Errorf("sender key %q does not depend on the secret (other %q)", one, two)
+	}
+}
+
+func TestEveryDoorRefusesTheSameTopics(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "atlas", "Atlas")
+	token := seedChatToken(t, st, "atlas")
+	srv := httptest.NewServer(s.handler())
+	defer srv.Close()
+	for _, topic := range []string{".", "..", "a\nb", "a\x01b", "a/b"} {
+		body, _ := json.Marshal(map[string]string{"content": "hi", "topic": topic})
+		req, _ := http.NewRequest("POST", srv.URL+"/chat/"+token, strings.NewReader(string(body)))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != 400 {
+			t.Errorf("guest post of topic %q: status %d, want 400", topic, resp.StatusCode)
+		}
+		if validTopic(topic) {
+			t.Errorf("validTopic(%q) is true", topic)
+		}
+	}
+	for _, topic := range []string{"t1", "visitor-abc", "pw-1234"} {
+		if !validTopic(topic) {
+			t.Errorf("validTopic(%q) is false", topic)
+		}
 	}
 }

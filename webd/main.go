@@ -120,6 +120,8 @@ func main() {
 		}
 	}
 
+	senderSecret = []byte(os.Getenv("AUTHD_SERVICE_KEY"))
+
 	hub := newHub()
 
 	rc := chanlib.NewRouterClient(cfg.routerURL)

@@ -134,10 +134,6 @@ func (s *server) handleAPIMessages(w http.ResponseWriter, r *http.Request) {
 	chanlib.WriteJSON(w, map[string]any{"data": frames, "has_more": hasMore})
 }
 
-func validTopic(topic string) bool {
-	return len(topic) <= maxTopicLen && !strings.Contains(topic, "/") && topic != "." && topic != ".."
-}
-
 func (s *server) handleAPITyping(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }

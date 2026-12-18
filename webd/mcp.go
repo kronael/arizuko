@@ -158,8 +158,8 @@ func (s *server) buildWebMCP(sub, name string, hdrGroups []string, may func(stri
 		if topic == "" {
 			topic = newTopicID()
 		}
-		if len(topic) > maxTopicLen {
-			return mcp.NewToolResultError("topic too long"), nil
+		if !validTopic(topic) {
+			return mcp.NewToolResultError("topic is not valid"), nil
 		}
 		m, _, err := s.injectRouteMessage(
 			chatJID(g.Folder), g.Folder, content, topic, sub, name, "", linkContext)

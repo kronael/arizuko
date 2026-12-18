@@ -514,6 +514,7 @@ func TestAPIMessagesPostErrors(t *testing.T) {
 	check("long topic", post(`{"content":"hi","topic":"`+strings.Repeat("t", 129)+`"}`), 400, "bad_topic")
 	check("slash in topic", post(`{"content":"hi","topic":"a/b"}`), 400, "bad_topic")
 	check("dot topic", post(`{"content":"hi","topic":"."}`), 400, "bad_topic")
+	check("newline topic", post(`{"content":"hi","topic":"a\nb"}`), 400, "bad_topic")
 	check("dot-dot topic", post(`{"content":"hi","topic":".."}`), 400, "bad_topic")
 
 	w := post(`{"content":"hi","topic":"t1"}`)

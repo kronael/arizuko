@@ -76,3 +76,9 @@ func TestTextareaPlaceholderUsesTheDimColour(t *testing.T) {
 		t.Error("no textarea::placeholder rule coloured var(--dim)")
 	}
 }
+
+func TestDisabledButtonsLookDisabled(t *testing.T) {
+	if !regexp.MustCompile(`button:disabled[^{]*\{[^}]*opacity`).MatchString(CSS) {
+		t.Error("no button:disabled rule changes the opacity")
+	}
+}

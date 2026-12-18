@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/kronael/arizuko/auth"
 	"github.com/kronael/arizuko/chanlib"
@@ -145,6 +146,16 @@ func (s *server) handler() http.Handler {
 		mux.Handle("GET /metrics", obs.MetricsHandler())
 	}
 	return obs.PublicHTTPMiddleware("webd")(chanlib.LogMiddleware(mux))
+}
+
+// validTopic is the one allowlist of conversation names for every door: short,
+// no control characters, no "/" (the stream path ends with the topic) and no
+// dot segment (a URL normalizes it away).
+func validTopic(topic string) bool {
+	if len(topic) > maxTopicLen || topic == "." || topic == ".." {
+		return false
+	}
+	return !strings.ContainsFunc(topic, func(r rune) bool { return r == '/' || unicode.IsControl(r) })
 }
 
 func userGroups(r *http.Request) []string {
