@@ -62,7 +62,7 @@ hash, not by the token.
 `messages.Topics` reads every message row of `web:<folder>` and groups them in
 memory, then filters by sender and caps at 100 topics. `ActiveProgress` filters a
 topic's status rows after reading the partition (now capped at the newest 200
-status rows). The chat page calls the first once per open and once per finished
+status rows, so a notice older than those is not shown). The chat page calls the first once per open and once per finished
 turn.
 
 - **Severity:** medium, performance. Read, not measured.
@@ -70,16 +70,27 @@ turn.
   index reads.
 - **Status:** open
 
-## L1076 — the guest door forwards a signed-in person's stamped sub with its `user:` prefix (2026-12-17, open)
+## L1077 — the sender-ownership guard passes a qualified sender whose adapter has no registry entry (2026-12-18, open)
 
-`handleChatTokenPost` sends `userSub(r)` as the sender when the visitor is
-signed in, so routd matches sender-specific grants and denies against
-`user:google:alice`, not `google:alice` (the signed-in page now sends
-`auth.BareSub`). Only a signed-in person who opens a guest link reaches it.
+`ingestMessage` rejects a qualified sender only when `reg.ByPrincipal(sub)`
+finds an entry that does not own the scheme (`routd/server.go`). When an adapter's
+registration has dropped, the entry is nil and the sender passes, for every
+adapter, not only webd. The guard predates the chat page (commit `3cb63410`);
+the web-chat exception did not make it reachable. A webhook delivery from
+webd with a qualified label that matches a person is the case that matters
+while webd is deregistered.
 
-- **Severity:** low, correctness.
-- **Fix:** forward `auth.BareSub(userSub(r))` there too.
+- **Severity:** medium, security. Read, not run.
+- **Fix:** refuse a qualified sender from a principal with no entry, or check
+  the scheme against the principal's configured prefixes without the registry.
 - **Status:** open
+
+## ✅ FIXED 2026-12-18 L1076 — the guest door forwarded a signed-in person's stamped sub with its `user:` prefix (2026-12-17)
+
+`handleChatTokenPost` sent `userSub(r)` as the sender, so routd matched
+sender-specific grants and denies against `user:google:alice`. It now sends
+`auth.BareSub`, as the signed-in page does (`guestSender`;
+`TestHandleChatTokenPost_AuthenticatedSender`).
 
 ## L1053 — routd refuses an OAuth-signed-in person's web chat and `arizuko talk` (2026-12-17, open)
 
