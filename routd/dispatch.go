@@ -256,34 +256,23 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 			return l.holdModelInput(chatJID, folder, topic, batch)
 		}
 		if errors.Is(derr, turn.ErrBlocked) {
-
-			if !steerConsumed && gi > 0 {
+			if gi > 0 {
 				l.advanceFinished(chatJID, msgs, batch[0])
-			}
-			if steerConsumed {
-				slog.Error("turn admission refused the rows a steer left behind; they are not re-fed",
-					"jid", chatJID, "rows", len(batch), "ids", lostIDs(batch),
-					"senders", lostSenders(batch))
 			}
 			return nil
 		}
 		if derr != nil {
-			if !steerConsumed && gi > 0 {
+			if gi > 0 {
 				l.advanceFinished(chatJID, msgs, batch[0])
-			}
-			if steerConsumed {
-	l.q.WakeRefused(folder)
-				slog.Error("the rows a steer left behind did not reach runed; they are not re-fed",
-					"jid", chatJID, "rows", len(batch), "ids", lostIDs(batch),
-					"senders", lostSenders(batch), "err", derr)
 			}
 			return derr
 		}
-		if gi+1 < len(groups) && !steerConsumed {
+		if gi+1 < len(groups) {
 			l.advanceFinished(chatJID, msgs, groups[gi+1][0])
 		}
 	}
 	l.advance(chatJID, last)
+	l.q.WakeRefused(folder)
 	return nil
 }
 
@@ -339,24 +328,6 @@ func (l *Loop) advanceObserved(folder, topic, ts string) {
 		slog.Error("observed cursor advance failed — the topic re-sees this window next turn",
 			"folder", folder, "topic", topic, "ts", ts, "err", err)
 	}
-}
-
-func lostIDs(batch []core.Message) []string {
-	out := make([]string, len(batch))
-	for i, m := range batch {
-		out[i] = m.ID
-	}
-	return out
-}
-
-func lostSenders(batch []core.Message) []string {
-	var out []string
-	for _, m := range batch {
-		if m.Sender != "" && !slices.Contains(out, m.Sender) {
-			out = append(out, m.Sender)
-		}
-	}
-	return out
 }
 
 // steerRowIdx picks the row `steer` is offered: the OLDEST slash command in
