@@ -183,3 +183,36 @@ func TestSyncProxydRoutesRewritesAPathInPlace(t *testing.T) {
 		t.Errorf("row not rewritten: %+v", got)
 	}
 }
+
+// generate removes the rows it wrote for paths it no longer ships, and only
+// those: an operator's row on the same path stays.
+func TestRemoveRetiredProxydRoutesKeepsTheOperatorsRow(t *testing.T) {
+	s, err := store.OpenMem()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, _, err := SyncProxydRoutes(s, []ProxydRoute{
+		{Path: "/panel/", Backend: "http://webd:8080", Auth: "user"},
+		{Path: "/x/", Backend: "http://webd:8080", Auth: "user", Owner: RouteOwnerOperator},
+		{Path: "/dash/", Backend: "http://dashd:8080", Auth: "user"},
+		{Path: "/helpbot/", Backend: "http://mine:8080", Auth: "user", Owner: RouteOwnerOperator},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := RemoveRetiredProxydRoutes(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 1 {
+		t.Errorf("removed = %d, want 1", removed)
+	}
+	for path, want := range map[string]bool{"/panel/": false, "/x/": true, "/dash/": true, "/helpbot/": true} {
+		if _, ok := routeAt(t, s, path); ok != want {
+			t.Errorf("%s present = %v, want %v", path, ok, want)
+		}
+	}
+	if removed, err = RemoveRetiredProxydRoutes(s); err != nil || removed != 0 {
+		t.Errorf("second run removed %d, err %v; want 0, nil", removed, err)
+	}
+}

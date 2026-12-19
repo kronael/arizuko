@@ -20,6 +20,11 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   `MEDIA_MAX_FILE_BYTES` is refused with a JSON 413 and the text stays in the
   composer. Guests get no paperclip and a 415 on multipart. webd now reads
   `MEDIA_ENABLED` and `MEDIA_MAX_FILE_BYTES`.
+- A guest link lists its conversations from the server: `GET /chat/<token>/topics`
+  answers the `/api/groups/<folder>/topics` frame for every conversation on the
+  link, so anyone holding it sees them all, an agent with only the token included.
+  The guest page reads it and keeps no list in `localStorage`; a list an older
+  page kept there (`arz_chat_threads`) is no longer read.
 - The web chat is one page, `/me/`, in the dash's shell (the rail, tokens and
   dark theme of dashd), for a signed-in person and, without the rail, at
   `/chat/<token>/` for a guest. It lists the agents the person may open and
@@ -30,7 +35,8 @@ arizuko is a fork of [nanoclaw](https://github.com/nicholasgasior/nanoclaw)
   `/static/*` and the corner chat widget; `/me/chats/<folder>/<topic>/sse` stays.
   `/api/*` answers a missing identity with JSON 401 and a refused agent with JSON
   403. `generate` no longer writes the `/panel/`, `/x/` and `/static/` proxyd
-  rows; an instance that has them keeps them, and webd answers 404 there. webd reads `ASSISTANT_NAME` and `DASH_ACCENT_COLOR` like dashd.
+  rows and deletes the ones it wrote earlier (owner `arizuko`); an operator's row
+  on one of those paths stays. webd reads `ASSISTANT_NAME` and `DASH_ACCENT_COLOR` like dashd.
 - webd serves one frame shape on every stream and history endpoint:
   `{id, role, sender, content, html, kind, phase, turn_id, created_at}`, with
   agent markdown rendered to `html` and the stored `phase` of a status row. The

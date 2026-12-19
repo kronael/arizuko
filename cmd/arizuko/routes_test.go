@@ -168,3 +168,39 @@ func TestGenerateRewritesChangedArizukoRoute(t *testing.T) {
 		t.Errorf("/chat/ = %+v, want the release's definition", got)
 	}
 }
+
+// Generate removes the rows it once wrote for paths it no longer ships, and
+// leaves an operator's row on such a path and any operator-added path alone.
+func TestGenerateRemovesRetiredRowsAndKeepsOperatorRows(t *testing.T) {
+	t.Cleanup(func() { dropInstance(t) })
+	dataDir := generateInstance(t, "WEB_PORT=8095\n")
+
+	rdb, err := routd.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := store.NewOver(rdb.Obj())
+	if _, _, err := ingress.SyncProxydRoutes(st, []ingress.ProxydRoute{
+		{Path: "/panel/", Backend: "http://webd:8080", Auth: "user", Owner: ingress.RouteOwnerArizuko},
+		{Path: "/static/", Backend: "http://webd:8080", Auth: "user", Owner: ingress.RouteOwnerArizuko},
+		{Path: "/x/", Backend: "http://my-x:8080", Auth: "user", Owner: ingress.RouteOwnerOperator},
+		{Path: "/mine/", Backend: "http://mine:8080", Auth: "user", Owner: ingress.RouteOwnerOperator},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rdb.Close()
+
+	generateCompose(dataDir, "g")
+
+	rows := instanceRoutes(t, dataDir)
+	for _, gone := range []string{"/panel/", "/static/"} {
+		if _, ok := rows[gone]; ok {
+			t.Errorf("%s survived generate, want it removed", gone)
+		}
+	}
+	for _, kept := range []string{"/x/", "/mine/", "/chat/"} {
+		if _, ok := rows[kept]; !ok {
+			t.Errorf("%s missing after generate, want it kept", kept)
+		}
+	}
+}

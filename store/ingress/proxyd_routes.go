@@ -268,8 +268,8 @@ func proxydRouteDeleteWrite(path string) (objstore.Write, error) {
 // points at, and every other shipped path is overwritten keeping the owner the
 // caller stamped. A package route is re-derived from its manifest on every
 // generate, so leaving it alone would freeze an upgraded package at its first
-// backend (BUGS L46). It never deletes, and it is audited once for the whole
-// set.
+// backend (BUGS L46). It deletes nothing (RemoveRetiredProxydRoutes does), and
+// it is audited once for the whole set.
 func SyncProxydRoutes(s *store.Store, routes []ProxydRoute) (written, kept int, err error) {
 	ctx := context.Background()
 	err = func() error {
@@ -315,6 +315,44 @@ func SyncProxydRoutes(s *store.Store, routes []ProxydRoute) (written, kept int, 
 		return s.WriteEntities(ctx, nil, rec)
 	}()
 	return written, kept, err
+}
+
+// retiredProxydRoutes are the paths `arizuko generate` once wrote and no longer
+// does: webd's `/panel/`, `/x/` and `/static/`, which answer 404 since the web
+// chat became one page.
+var retiredProxydRoutes = []string{"/panel/", "/x/", "/static/"}
+
+// RemoveRetiredProxydRoutes deletes the rows of retiredProxydRoutes that
+// generate itself wrote, which the row says: owner `arizuko`. A row an operator
+// declared on one of these paths (owner `operator`), or a package did, is not
+// generate's to remove and stays. It reports how many rows it deleted.
+func RemoveRetiredProxydRoutes(s *store.Store) (int, error) {
+	ctx := context.Background()
+	owners, err := proxydRouteOwners(ctx, s)
+	if err != nil {
+		return 0, err
+	}
+	var writes []objstore.Write
+	for _, path := range retiredProxydRoutes {
+		if owner, ok := owners[path]; !ok || owner != RouteOwnerArizuko {
+			continue
+		}
+		key, err := proxydRouteKey(path)
+		if err != nil {
+			return 0, err
+		}
+		writes = append(writes, objstore.Write{Op: objstore.Delete, Entity: schema.ProxydRoutes, Key: key})
+	}
+	if len(writes) == 0 {
+		return 0, nil
+	}
+	if _, err := s.ApplyInChunks(ctx, "remove retired proxyd routes", writes); err != nil {
+		return 0, err
+	}
+	ev := s.AuditEvent(audit.CategoryMutation, "proxyd_route.retire", "proxyd_routes", "")
+	ev.ParamsSummary = map[string]any{"removed": len(writes)}
+	_, rec := audit.WriteFor(ev)
+	return len(writes), s.WriteEntities(ctx, nil, rec)
 }
 
 // proxydRouteOwners reads path→owner for every existing route: which paths the

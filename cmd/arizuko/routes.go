@@ -49,7 +49,11 @@ func syncProxydRoutes(dataDir string, routes []compose.ProxydRoute) {
 	if err != nil {
 		die("Failed: write proxyd routes: %v", err)
 	}
-	fmt.Printf("proxyd routes: %d written, %d operator-owned left alone\n", written, kept)
+	removed, err := ingress.RemoveRetiredProxydRoutes(st)
+	if err != nil {
+		die("Failed: remove retired proxyd routes: %v", err)
+	}
+	fmt.Printf("proxyd routes: %d written, %d operator-owned left alone, %d retired removed\n", written, kept, removed)
 }
 
 // cmdProxyConfig renders the instance's proxyd_routes rows as a Caddyfile
