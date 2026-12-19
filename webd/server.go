@@ -103,6 +103,7 @@ func (s *server) handler() http.Handler {
 	tokenSurface("POST /chat/{token}", s.handleChatTokenPost)
 	tokenSurface("POST /chat/{token}/", s.handleChatTokenPost)
 	tokenSurface("POST /chat/{token}/mcp", s.handleChatTokenMCP)
+	tokenSurface("GET /chat/{token}/topics", s.handleChatTokenTopics)
 	tokenSurface("GET /chat/{token}/{topic}/messages", s.handleChatTokenHistory)
 	tokenSurface("GET /chat/stream", s.handleRouteTokenStream)
 	tokenSurface("GET /chat/{token}/{id}", s.handleTurnSnapshot)

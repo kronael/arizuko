@@ -421,42 +421,22 @@ test.describe('look', () => {
 });
 
 test.describe('guest', () => {
-  test('an old guest list loses nothing when a probe fails, and probes one at a time', async ({ as }) => {
+  test('a guest lists every conversation of the link from the server, and keeps nothing in the browser', async ({ as }) => {
     const p = await as('guest');
-    const now = Date.now();
-    await p.addInitScript((t0) => {
-      if (!localStorage.getItem('arz_chat_threads')) {
-        const rows: [string, string][] = [
-          ['history120', 'Old trip plan'], ['v1-nothing-here', 'Some other link'],
-          ['leg-1', 'Leg one'], ['leg-2', 'Leg two'], ['leg-3', 'Leg three'], ['leg-4', 'Leg four'],
-        ];
-        localStorage.setItem('arz_chat_threads', JSON.stringify(rows.map(([topic, title], i) => ({ id: 'x' + i, title, topic, updated: t0 - i * 1000 }))));
-      }
-    }, now);
-    let inflight = 0;
-    let most = 0;
-    let probes = 0;
-    await p.route('**/chat/*/leg-*/messages', async (route) => {
-      probes++;
-      inflight++;
-      most = Math.max(most, inflight);
-      await new Promise((r) => setTimeout(r, 150));
-      inflight--;
-      await route.fulfill({ status: 429, body: 'slow down' });
-    });
+    const r = await p.request.get(`/chat/${guestToken()}/topics`, { headers: { Accept: 'application/json' } });
+    expect(r.status()).toBe(200);
+    const body = await r.json();
+    expect(body.has_more).toBe(false);
+    const ids = body.data.map((t: { id: string }) => t.id);
+    expect(ids).toEqual(expect.arrayContaining(['shared', 'history120']));
+    const shared = body.data.find((t: { id: string }) => t.id === 'shared');
+    expect(shared.preview).toBe('Bob asks about the roadmap');
     await p.goto(`/chat/${guestToken()}/`);
     await expect(composer(p)).toBeEnabled();
     await showList(p);
     const list = p.getByRole('list', { name: 'Conversations' });
-    await expect(list.getByRole('link', { name: 'Old trip plan' })).toBeVisible();
-    await expect(list.getByRole('link', { name: 'Some other link' })).toHaveCount(0);
-    for (const title of ['Leg one', 'Leg two', 'Leg three', 'Leg four']) {
-      await expect(list.getByRole('link', { name: title })).toBeVisible();
-    }
-    expect(most).toBeLessThanOrEqual(1);
-    expect(probes).toBeLessThanOrEqual(2);
-    const keys = await p.evaluate(() => Object.keys(localStorage));
-    expect(keys.filter((k) => k.includes(guestToken()))).toEqual([]);
+    await expect(list.getByRole('link', { name: 'Bob asks about the roadmap' })).toBeVisible();
+    expect(await p.evaluate(() => Object.keys(localStorage))).toEqual([]);
   });
 
   test('a guest page marks no one as another person, and reads history once on open', async ({ as }) => {

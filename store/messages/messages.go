@@ -616,11 +616,17 @@ const maxTopics = 100
 // user row carries one of them are listed, before the cap. No senders lists
 // every thread.
 func Topics(s *store.Store, folder string, senders []string) ([]TopicSummary, error) {
+	return TopicsOf(s, groupfolder.WebJID(folder), senders)
+}
+
+// TopicsOf is Topics for a chat named by its jid: a route-token link's chat
+// need not be the folder's web chat.
+func TopicsOf(s *store.Store, jid string, senders []string) ([]TopicSummary, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: schema.Messages, Partition: groupfolder.WebJID(folder),
+		Entity: schema.Messages, Partition: jid,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read %s's topics: %w", folder, err)
+		return nil, fmt.Errorf("read %s's topics: %w", jid, err)
 	}
 	byTopic := map[string]*TopicSummary{}
 	took := map[string]bool{}

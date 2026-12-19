@@ -42,8 +42,13 @@ func (s *server) handleAPIGroups(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleAPITopics(w http.ResponseWriter, r *http.Request) {
-	folder := folderParam(r)
-	topics, err := messages.Topics(s.stRoutd, folder, []string{auth.BareSub(userSub(r)), userSub(r)})
+	topics, err := messages.Topics(s.stRoutd, folderParam(r), []string{auth.BareSub(userSub(r)), userSub(r)})
+	writeTopics(w, topics, err)
+}
+
+// writeTopics is the one frame of a topic list, for the signed-in API and the
+// guest door alike.
+func writeTopics(w http.ResponseWriter, topics []messages.TopicSummary, err error) {
 	if err != nil {
 		apiErr(w, 500, "query_failed", "Could not read the conversations. Try again.")
 		return

@@ -14,8 +14,6 @@
   var phone = matchMedia('(max-width: 900px)');
   var MAX_BG = 3;
   var GUEST_PAGE = 100;
-  var GUEST_KEEP_MS = 30 * 864e5;
-  var LEGACY_PROBES = 4;
   var RESYNC_MS = 5000;
   var me = app.dataset.me || '';
 
@@ -55,8 +53,8 @@
       });
     },
     convs: function (f) {
-      if (guest) return loadGuestConvs();
-      return getJSON('/api/groups/' + seg(f) + '/topics').then(function (b) {
+      var url = guest ? '/chat/' + encodeURIComponent(token) + '/topics' : '/api/groups/' + seg(f) + '/topics';
+      return getJSON(url).then(function (b) {
         return b.data.map(function (t) { return { id: t.id, title: t.preview, at: Date.parse(t.last_at) || 0 }; });
       });
     },
@@ -113,42 +111,7 @@
     });
   }
 
-  function storeKey() { return 'arizuko-chat-' + app.dataset.store; }
-  function readList(k) {
-    try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; }
-  }
-  function writeList(list) {
-    try { localStorage.setItem(storeKey(), JSON.stringify(list)); } catch (e) { /* storage full or blocked */ }
-    return list;
-  }
   function historyURL(t) { return '/chat/' + encodeURIComponent(token) + '/' + encodeURIComponent(t) + '/messages'; }
-
-  function loadGuestConvs() {
-    var list = readList(storeKey());
-    if (list) return Promise.resolve(list);
-    var now = Date.now();
-    var old = (readList('arz_chat_threads') || [])
-      .filter(function (t) { return t.topic && now - (t.updated || 0) < GUEST_KEEP_MS; })
-      .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); })
-      .slice(0, 20);
-    return adoptLegacy(old, 0, []).then(writeList);
-  }
-
-  function adoptLegacy(old, i, out) {
-    if (i === old.length) return Promise.resolve(out);
-    var t = old[i];
-    var entry = { id: t.topic, title: t.title === 'New chat' ? '' : t.title || '', at: t.updated || 0 };
-    var next = function () { return adoptLegacy(old, i + 1, out); };
-    if (i >= LEGACY_PROBES) { out.push(entry); return next(); }
-    return getJSON(historyURL(t.topic)).then(
-      function (a) { if (a.length) out.push(entry); },
-      function () { out.push(entry); }
-    ).then(next);
-  }
-  function saveGuestConvs() {
-    if (!guest) return;
-    writeList(convs.filter(function (c) { return !c.local; }));
-  }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -269,7 +232,8 @@
           renderLists();
           return;
         }
-        t = convs.length ? convs[0].id : newTopic();
+        // a guest link lists everyone's conversations; a visit starts its own
+        t = convs.length && !guest ? convs[0].id : newTopic();
         history.replaceState(null, '', pageURL(f, t));
         app.dataset.pane = 'conv';
       }
@@ -287,7 +251,7 @@
       if (nav !== navSeq) return false;
       var local = convs.filter(function (c) { return c.local && !list.some(function (s) { return s.id === c.id; }); });
       convs = local.concat(list);
-      if (!guest) convs.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      convs.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
       renderLists();
       return true;
     }, function () {
@@ -763,7 +727,7 @@
       if (!ended) setRunning(c.key, true);
       var row = convs.filter(function (x) { return x.id === c.topic; })[0];
       if (row && !row.title) { row.title = (text || shown).slice(0, 60); row.at = Date.now(); if (cur === c) subEl.textContent = row.title; }
-      if (guest) { if (row) row.local = false; saveGuestConvs(); }
+      if (guest && row) row.local = false;
       renderLists();
       return true;
     }, function (e) {

@@ -18,6 +18,7 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/groups"
+	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/routes"
 	"github.com/kronael/arizuko/theme"
 )
@@ -108,7 +109,7 @@ func (s *server) handleChatTokenRoot(w http.ResponseWriter, r *http.Request) {
 	}
 	s.writeChatPage(w, http.StatusOK, chatPage{
 		Mode: "guest", Title: groupfolder.NameOf(folder), Folder: folder, Token: token,
-		Store: storeKey(token), Me: me,
+		Me: me,
 	})
 }
 
@@ -164,6 +165,18 @@ func (s *server) handleChatTokenHistory(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	chanlib.WriteJSON(w, out)
+}
+
+// GET /chat/<token>/topics — every conversation on this link, newest activity
+// first, in the frame of the signed-in /api/groups/<f>/topics. Anyone holding
+// the link sees all of them, as they already read any one by its topic.
+func (s *server) handleChatTokenTopics(w http.ResponseWriter, r *http.Request) {
+	row, ok := s.lookupRouteToken(w, r, r.PathValue("token"))
+	if !ok {
+		return
+	}
+	topics, err := messages.TopicsOf(s.stRoutd, row.JID, nil)
+	writeTopics(w, topics, err)
 }
 
 // POST /chat/<token>  — append a user message, optionally stream the reply.

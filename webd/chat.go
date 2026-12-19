@@ -19,7 +19,6 @@ type chatPage struct {
 	Title   string
 	Folder  string // guest: the agent the token names
 	Token   string // guest only
-	Store   string // guest only: the localStorage key suffix, a hash of the token
 	Me      string // the key the viewer's own messages carry in frame.by
 	Refused string // user: the agent the person asked for and may not open
 	Rail    template.HTML
@@ -35,7 +34,7 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 {{.Scripts}}
 </head><body>
 {{.Rail}}
-<div id="chat" class="chat" data-mode="{{.Mode}}" data-pane="conv"{{if .Token}} data-token="{{.Token}}"{{end}}{{if .Store}} data-store="{{.Store}}"{{end}}{{if .Me}} data-me="{{.Me}}"{{end}}{{if .Folder}} data-folder="{{.Folder}}"{{end}}{{if .Refused}} data-refused="{{.Refused}}"{{end}}>
+<div id="chat" class="chat" data-mode="{{.Mode}}" data-pane="conv"{{if .Token}} data-token="{{.Token}}"{{end}}{{if .Me}} data-me="{{.Me}}"{{end}}{{if .Folder}} data-folder="{{.Folder}}"{{end}}{{if .Refused}} data-refused="{{.Refused}}"{{end}}>
 <aside class="side" aria-label="Agents and conversations">
 {{if eq .Mode "user"}}<h2 id="agents-h">Agents</h2><ul id="agents" aria-labelledby="agents-h"></ul>{{else}}<ul id="agents" hidden></ul>{{end}}
 <h2 id="convs-h">Conversations</h2>
@@ -64,12 +63,6 @@ var chatTmpl = template.Must(template.New("chat").Parse(`<!DOCTYPE html><html la
 </div>
 <script src="/assets/chat.js" defer></script>
 </body></html>`))
-
-// storeKey names a guest's browser-storage entry without the link in it.
-func storeKey(token string) string {
-	sum := sha256.Sum256([]byte(token))
-	return hex.EncodeToString(sum[:16])
-}
 
 // senderSecret keys senderKey: webd's own AUTHD_SERVICE_KEY, which is in webd's
 // environment already and nobody else's, so a key cannot be recomputed from a

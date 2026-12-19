@@ -27,14 +27,15 @@ test('PT-guest-1 the guest sees the chat at once, without a click, and can send'
 test('PT-guest-1b a guest reload keeps the conversation and lists it', async ({ as }) => {
   const p = await as('guest');
   await p.goto(guestURL());
-  await say(p, 'remember this one');
+  const words = 'remember this one ' + Date.now();
+  await say(p, words);
   await expect(replies(p)).toHaveCount(1, { timeout: REPLY_TIMEOUT });
   await p.reload();
   await expect(userBubbles(p)).toHaveCount(1);
   await expect(replies(p)).toHaveCount(1);
   const phone = (p.viewportSize()?.width ?? 1440) <= 900;
   if (phone) await p.getByRole('button', { name: '‹ Conversations' }).click();
-  await expect(p.getByRole('list', { name: 'Conversations' }).getByRole('link', { name: 'remember this one' })).toBeVisible();
+  await expect(p.getByRole('list', { name: 'Conversations' }).getByRole('link', { name: words })).toBeVisible();
 });
 
 test('PT-guest-1c a guest failed turn ends in a notice with Retry', async ({ as }) => {
@@ -72,7 +73,8 @@ test('PT-guest-2 every control is reachable by keyboard, named, and big enough',
   // Tab reaches the composer and then Send.
   await p.locator('body').press('Tab');
   const reached = new Set<string>();
-  for (let i = 0; i < 12; i++) {
+  // the link lists every guest conversation, so the list comes before the composer
+  for (let i = 0; i < 80; i++) {
     reached.add(await p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || ''));
     await p.keyboard.press('Tab');
   }

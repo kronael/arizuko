@@ -96,7 +96,7 @@ Shipped today (see `server.go`):
   `chanlib.AuthWith` (the `service:routd` bearer; 401 without it, open in local
   dev), 404 for an unknown or expired id. Not routed through proxyd.
 - `GET|POST /chat/{token}/...` — public unauthenticated guest surface:
-  chat page root + config, message post, history, turn snapshot/status/SSE,
+  chat page root + config, topic list, message post, history, turn snapshot/status/SSE,
   and `POST /chat/{token}/mcp` (`route_token.go`, `mcp.go`, `turn.go`).
   The URL token IS the capability.
 - `POST /hook/{token}` — fire-and-forget webhook ingest (rate-limited).
@@ -148,9 +148,7 @@ answers multipart with 415. A send forwards the person as `auth.BareSub(sub)` an
 `202 {id, topic}`. The guest history takes the same `before` and `before_id`,
 returns up to 100 frames, and its field is `created_at`. Frames of people carry `by`, a hash
 of the bare sub, so the page marks other people's messages without a sub on the wire. The
-guest page keeps its conversation list under a hash of the link; a list kept by the earlier
-page (`arz_chat_threads`) holds no link id, so the page adopts only the entries whose
-topic this link has messages in. `GET /me/chats/{folder}/{topic}/sse`
+guest lists every conversation on its link with `GET /chat/{token}/topics`, answering the signed-in frame `{data: [{id, preview, last_at, message_count}], has_more}` (`writeTopics`, one writer for both) newest first, so everyone holding the link sees them all and an agent needs only the token. It counts against `CHAT_ANON_DOS_RPM` like every guest read, and the page keeps nothing in the browser; a visit without `?topic=` opens a new conversation, not another visitor's. `GET /me/chats/{folder}/{topic}/sse`
 and `GET /chat/stream` run one function, `serveTopicStream`.
 
 Turn and topic streams replay active progress independently of message cursors.

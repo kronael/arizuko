@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -137,21 +136,6 @@ func TestGuestChatPageIsPinnedWithoutTheRail(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(body, `data-mode="guest"`) || !strings.Contains(body, `data-folder="atlas"`) ||
 		strings.Contains(body, `<nav class="rail"`) || strings.Contains(body, `<ul id="agents" aria-labelledby`) {
 		t.Errorf("guest page: %d %s", w.Code, body)
-	}
-}
-
-// The page names its browser-storage key by a hash of the link, never by the link.
-func TestGuestChatPageKeysItsStorageByAHashOfTheToken(t *testing.T) {
-	s, _, st := newTestServer(t)
-	seedGroup(t, st, "atlas", "Atlas")
-	token := seedChatToken(t, st, "atlas")
-	other := seedChatToken(t, st, "atlas")
-	body := getAs(t, s, "", "/chat/"+token+"/").Body.String()
-	otherBody := getAs(t, s, "", "/chat/"+other+"/").Body.String()
-	key := regexp.MustCompile(`data-store="([0-9a-f]+)"`)
-	k1, k2 := key.FindStringSubmatch(body), key.FindStringSubmatch(otherBody)
-	if k1 == nil || k2 == nil || k1[1] == k2[1] || len(k1[1]) < 32 || strings.Contains(body, `data-store="`+token) {
-		t.Errorf("storage keys of two links: %v, %v; want distinct hashes of 32+ hex digits", k1, k2)
 	}
 }
 
