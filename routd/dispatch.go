@@ -214,9 +214,9 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 		}
 		if l.steer(chatJID, *deferredSteer, folder, b.rows[steerIdx].AtName) {
 			l.advance(chatJID, *deferredSteer)
-			if !commandsOnly && hasSteerSuffix {
-				l.q.EnqueueMessageCheck(chatJID)
-			}
+		}
+		if !commandsOnly {
+			l.q.EnqueueMessageCheck(chatJID)
 		}
 		for _, key := range keys {
 			l.q.EnqueueMessageCheck(key)
