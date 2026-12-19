@@ -602,7 +602,7 @@ A schedule reschedule failure can leave a task claimed until startup recovery; g
 Grep `claim due tasks`, `retry outbound: list pending`, `execution plane unreachable`, `channel auto-deregistered`, and `recover firing tasks`.
 HTTP 200 from `/health` proves process liveness, not store, model, adapter, or execution readiness.
 
-Known limits: one routd process per instance; stop/pending-input semantics ([BUGS L317](../BUGS.md));
+Known limits: one routd process per instance; a web `/stop` of a scheduled task ([BUGS L1082](../BUGS.md));
 upstream thread identity propagation ([BUGS L421](../BUGS.md)); provider-specific env forwarding ([BUGS L490](../BUGS.md)).
 Local documentation checks do not run live platform, model-provider, or sandbox turns.
 
