@@ -272,6 +272,7 @@ func (l *Loop) processChat(chatJID string, commandsOnly bool) (rerr error) {
 				l.advanceFinished(chatJID, msgs, batch[0])
 			}
 			if steerConsumed {
+	l.q.WakeRefused(folder)
 				slog.Error("the rows a steer left behind did not reach runed; they are not re-fed",
 					"jid", chatJID, "rows", len(batch), "ids", lostIDs(batch),
 					"senders", lostSenders(batch), "err", derr)
