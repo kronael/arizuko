@@ -317,9 +317,8 @@ func SyncProxydRoutes(s *store.Store, routes []ProxydRoute) (written, kept int, 
 	return written, kept, err
 }
 
-// retiredProxydRoutes are the paths `arizuko generate` once wrote and no longer
-// does: webd's `/panel/`, `/x/` and `/static/`, which answer 404 since the web
-// chat became one page.
+// retiredProxydRoutes are webd paths outside the release's route set that an
+// instance can still hold rows for; webd answers 404 on each.
 var retiredProxydRoutes = []string{"/panel/", "/x/", "/static/"}
 
 // RemoveRetiredProxydRoutes deletes the rows of retiredProxydRoutes that
