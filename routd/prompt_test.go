@@ -151,6 +151,31 @@ func TestEmitSystemEvents_NewDay(t *testing.T) {
 	}
 }
 
+// A cursor written a minute ago is the same day in the local zone, whatever
+// the UTC date says.
+func TestEmitSystemEvents_NewDayComparesInOneZone(t *testing.T) {
+	zone := time.FixedZone("far-east", 14*60*60)
+	if time.Now().UTC().Hour() < 10 {
+		zone = time.FixedZone("far-west", -12*60*60)
+	}
+	local := time.Local
+	time.Local = zone
+	t.Cleanup(func() { time.Local = local })
+
+	db := memDB(t)
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "grp1"})
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
+	loop.StopQueue()
+	_ = chats.SetAgentCursor(db.Store, "jid1", schema.MsgStamp(core.TS(time.Now().Add(-time.Minute)), "m0"))
+	_ = chats.SetSession(db.Store, "grp1", "", "sess-1")
+
+	loop.emitSystemEvents("grp1", "", loop.db.GetAgentCursor("jid1"))
+
+	if out := db.FlushSysMsgs("grp1"); strings.Contains(out, "new_day") {
+		t.Errorf("new_day fired for a cursor of the same local day: %q", out)
+	}
+}
+
 // stubSessions is a SessionResolver that returns canned records — the prompt
 // path's federated session source. Records the folder/n it was asked for so a
 // test can prove the new_session hint resolved through the resolver, not a

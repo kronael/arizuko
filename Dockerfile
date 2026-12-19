@@ -18,7 +18,7 @@ FROM alpine:3.20
 # docker-cli: the `arizuko` CLI this image ships drives `docker compose` for
 # run, pair and status. iproute2: the runtime-contract gate adds an IPv6
 # address with `ip -6 addr add ... nodad`, which BusyBox `ip` rejects.
-RUN apk add --no-cache ca-certificates docker-cli wget iproute2 \
+RUN apk add --no-cache ca-certificates docker-cli wget iproute2 tzdata \
     && addgroup -g 1000 node \
     && adduser -D -u 1000 -G node node \
     && mkdir -p /srv/app/home \

@@ -241,7 +241,7 @@ func (l *Loop) emitSystemEvents(folder, topic, cur string) {
 	if cur != "" {
 		// The cursor is a message key, so the day is read off its lead.
 		if t, ok := messages.CursorInstant(cur); ok &&
-			t.Format("2006-01-02") != today {
+			t.Local().Format("2006-01-02") != today {
 			_ = chats.EnqueueSystemMessage(l.db.Store, folder, "gateway", "new_day", fmt.Sprintf("Date changed to %s", today))
 		}
 	}
