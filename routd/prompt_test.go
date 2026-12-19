@@ -143,7 +143,7 @@ func TestEmitSystemEvents_NewDay(t *testing.T) {
 	_ = chats.SetAgentCursor(db.Store, "jid1", yesterday)
 	_ = chats.SetSession(db.Store, "grp1", "", "sess-1") // a live session suppresses new_session
 
-	loop.emitSystemEvents("grp1", loop.db.GetAgentCursor("jid1"))
+	loop.emitSystemEvents("grp1", "", loop.db.GetAgentCursor("jid1"))
 
 	out := db.FlushSysMsgs("grp1")
 	if !strings.Contains(out, "new_day") {
@@ -189,7 +189,7 @@ func TestEmitSystemEvents_NewSession(t *testing.T) {
 
 	_ = chats.SetAgentCursor(db.Store, "jid2", core.NowTS())
 
-	loop.emitSystemEvents("grp2", loop.db.GetAgentCursor("jid2"))
+	loop.emitSystemEvents("grp2", "", loop.db.GetAgentCursor("jid2"))
 
 	if sess.gotCalls != 1 || sess.gotFold != "grp2" || sess.gotN != 1 {
 		t.Fatalf("expected one resolver call for (grp2,1), got calls=%d folder=%q n=%d",

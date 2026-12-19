@@ -568,7 +568,15 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 	case firstAttempt(saved):
 		prior = saved.PriorCursor
 	}
-	l.emitSystemEvents(folder, prior)
+	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
+		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(prior) {
+			slog.Info("session: resetting on idle expiry",
+				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
+			_ = chats.DeleteSession(l.db.Store, folder, topic)
+		}
+	}
+
+	l.emitSystemEvents(folder, topic, prior)
 	l.ensureTopicWithFork(folder, topic, l.forkParent(folder, last))
 	rendered, observedMark := l.buildBoundPrompt(folder, topic, trigger, ambient, saved != nil && !firstAttempt(saved))
 
@@ -597,14 +605,6 @@ func (l *Loop) runBoundTurn(folder, topic, chatJID, turnID string, addressed boo
 			// non-empty stays for the operator
 			_ = os.Remove(turnDir)
 		}()
-	}
-
-	if !core.IsIsolatedSender(last.Sender) && !strings.HasPrefix(turnID, core.CheckpointPrefix) {
-		if sid := l.db.SessionID(folder, topic); sid != "" && l.sessionIdleExpired(prior) {
-			slog.Info("session: resetting on idle expiry",
-				"folder", folder, "topic", topic, "jid", chatJID, "threshold", l.sessionIdle)
-			_ = chats.DeleteSession(l.db.Store, folder, topic)
-		}
 	}
 
 	// The turn's own virtual key at the model gateway (routd/README.md): TTL = the run
