@@ -51,8 +51,8 @@ func (e *Engine) SavePending(tc turns.TurnContext, input, ambient []core.Message
 	if err != nil {
 		return err
 	}
-	if exists && prior.State == schema.TurnRunning {
-		return fmt.Errorf("turn %s still owns execution", tc.TurnID)
+	if exists && prior.State == schema.TurnDone {
+		return nil
 	}
 	ok, err := turns.SavePendingTurn(ctx, e.st, tc, agentCursor(e.st, tc.ChatJID))
 	if err != nil || !ok {
