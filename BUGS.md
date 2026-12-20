@@ -13,6 +13,22 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1094 — approving a chat before its person pairs hides the row from the pairing observer (2026-12-20, open — needs the owner's decision)
+
+`onboarding.ApproveOnboarding` sets any row to `approved`, paired or not. The pairing observer in onbod
+(`observePairings`) reads only rows still awaiting a pairing, so a row approved first is never queued.
+When the person pairs later, no gate runs for the chat and they get "Invite Required".
+
+A guard that refused a row with no `user_sub` fixed this, and `tests/onboarding_e2e_test.go`
+(`TestOnboardingEndToEnd`) pins the flow it broke: the operator approves an unpaired chat, then routes
+it by hand with `arizuko group add <jid> <folder>`. The guard was removed to keep that flow.
+
+- **Severity:** medium, a person is turned away after the operator approved their chat.
+- **Options:** (a) keep approve-then-route-by-hand and let the observer also pick up approved rows with
+  no `user_sub`; (b) refuse the approve until the chat pairs, and change the documented flow and the e2e
+  test; (c) leave it and document the order.
+- **Status:** open (needs the owner)
+
 ## L1093 — `POST /v1/tokens` has no caller (2026-12-20, open — needs the owner's decision)
 
 No code in the repo calls it, proxyd does not route it, and no principal in `serviceGrants` holds
@@ -1639,6 +1655,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1094` — approving a chat before its person pairs hides the row from the pairing observer; the owner decides.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
 - `L1091`, `L1092`, `L1093` — signing-key rotation refuses live tokens, the sessions and signing-keys API admits no token, `POST /v1/tokens` has no caller; the owner decides each.

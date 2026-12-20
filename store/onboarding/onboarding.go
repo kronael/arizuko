@@ -587,9 +587,8 @@ func setOnboarding(s *store.Store, jid, what string, attrs map[string]string) er
 }
 
 // ApproveOnboarding sets a row to approved immediately: the operator fast-path,
-// bypassing the gate's daily limit. A row with no user_sub has not paired:
-// approving it would hide it from the pairing observer, so it is refused, as is
-// a missing row.
+// bypassing the gate's daily limit. An error when the row does not exist: the
+// refusal an Update reports for a missing item IS that answer.
 func ApproveOnboarding(s *store.Store, jid string) error {
 	approved, err := s.TryWriteAudited(func() ([]objstore.Write, audit.Event, error) {
 		key, err := onboardingKey(jid)
@@ -602,7 +601,6 @@ func ApproveOnboarding(s *store.Store, jid string) error {
 				schema.AttrOnbStatus:     schema.StatusApproved,
 				schema.AttrOnbAdmittedAt: schema.OnbodTS(time.Now()),
 			},
-			Cond: objstore.Cond{Where: []objstore.Cmp{{Attr: schema.AttrOnbUserSub, Op: objstore.Present}}},
 		}
 		return []objstore.Write{w}, audit.Event{
 			Category: audit.CategoryMutation, Action: "onboarding.approve",
@@ -614,7 +612,7 @@ func ApproveOnboarding(s *store.Store, jid string) error {
 		return err
 	}
 	if !approved {
-		return fmt.Errorf("onboarding row %s not found, or its chat has not paired yet", jid)
+		return fmt.Errorf("onboarding row not found: %s", jid)
 	}
 	return nil
 }

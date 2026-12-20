@@ -2370,20 +2370,3 @@ func TestGoogleGateAdmitsAGoogleAccount(t *testing.T) {
 		t.Errorf("a Google account behind the google gate is %q, want queued", got)
 	}
 }
-
-func TestApproveWaitsForThePairing(t *testing.T) {
-	db := testDB(t)
-	seedGateRow(t, db, "github:*", 10, true)
-	seedAdmission(t, db, onboarding.OnboardingRow{
-		JID: "telegram:42", Sender: "telegram:42", Status: "awaiting_message"})
-
-	err := onboarding.ApproveOnboarding(db, "telegram:42")
-	if err == nil || !strings.Contains(err.Error(), "not paired") {
-		t.Fatalf("approving an unpaired chat = %v, want a not-paired refusal", err)
-	}
-	seedMembership(t, db, "telegram:42", "github:new", schema.PairingAddedBy)
-	observePairings(db, db, config{}, awaitingRows(t, db))
-	if st := admissionStatus(t, db, "telegram:42"); st != "queued" {
-		t.Errorf("the pairing observer left the row %q, want queued", st)
-	}
-}
