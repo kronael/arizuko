@@ -315,7 +315,9 @@ func linePrompts(in io.Reader, out io.Writer) promptSource {
 			_, _ = fmt.Fprintln(out)
 			return "", false
 		}
-		return scan.Text(), true
+		line := scan.Text()
+		command := strings.TrimSpace(line)
+		return line, command != "/quit" && command != "/exit"
 	}
 }
 
@@ -349,11 +351,8 @@ func talkLoop(ctx context.Context, s *talkSession, next promptSource) int {
 			return code
 		}
 		line = strings.TrimSpace(line)
-		switch line {
-		case "":
+		if line == "" {
 			continue
-		case "/quit", "/exit":
-			return code
 		}
 		code = s.turn(ctx, line)
 	}

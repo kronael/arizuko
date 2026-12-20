@@ -42,3 +42,22 @@ func TestGroupAddCreatesTheWholeGroup(t *testing.T) {
 		t.Errorf("%d default tasks after the second add, want 5", got)
 	}
 }
+
+func TestGroupAddKeepsProductReceipt(t *testing.T) {
+	_, db := seedPackageInstance(t, "gadd", map[string]string{})
+	src := t.TempDir()
+	mustWrite(t, filepath.Join(src, "arizuko.yml"), "name: teamkit\n")
+	mustWrite(t, filepath.Join(src, "group", "facts", "team.md"), "Team notes\n")
+	add := func(jid string) { cmdGroup([]string{"gadd", "add", jid, "atlas", "-p", src}) }
+	add("local:one")
+	packageRuns(t, "gadd", "sync")
+	before := selection(t, db)["atlas/teamkit"]
+	if len(before.Manifest) == 0 {
+		t.Fatal("first sync did not record installed files")
+	}
+	add("local:two")
+	after := selection(t, db)["atlas/teamkit"]
+	if output, err := packageChild(t, "gadd", []string{"sync"}); err != nil {
+		t.Fatalf("sync after adding second chat: %v\n%sreceipt before=%v after=%v", err, output, before.Manifest, after.Manifest)
+	}
+}

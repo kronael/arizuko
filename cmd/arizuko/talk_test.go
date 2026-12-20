@@ -462,3 +462,27 @@ func TestTalkTurnPrintsTheReplyAndNotTheEcho(t *testing.T) {
 		t.Errorf("the caller's own message printed back at them; got:\n%s", out)
 	}
 }
+
+func TestOneShotSendsLiteralQuit(t *testing.T) {
+	fi := newFakeInstance(t, []string{"solo/inbox"})
+	session := fi.session(t, "solo/inbox", "talk")
+	flags, err := parseTalkArgs([]string{"--prompt", "/quit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := talkPrompts(flags, strings.NewReader(""), io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := talkLoop(t.Context(), session, next); code != 0 {
+		t.Fatalf("talk exit %d", code)
+	}
+	select {
+	case msg := <-fi.sent:
+		if msg["content"] != "/quit" {
+			t.Fatalf("MCP send = %q", msg["content"])
+		}
+	default:
+		t.Fatal("talk exited 0 with zero MCP sends")
+	}
+}

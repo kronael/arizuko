@@ -170,6 +170,9 @@ func operatorInject(st *store.Store, dataDir, folder, sender, msg, topic string,
 				fmt.Println(r.Content)
 				lastPrinted = r.Content
 			}
+			if r.Verb == "status" && r.StatusPhase != "final" {
+				continue
+			}
 			lastReply = r.Timestamp
 			gotReply = true
 		}

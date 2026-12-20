@@ -94,7 +94,7 @@ func main() {
 	if !ok {
 		die("unknown command: %s", os.Args[1])
 	}
-	if os.Args[1] == "rm" && !hasInstanceFlag(os.Args[2:]) {
+	if os.Args[1] == "rm" && !hasInstanceFlag(os.Args[2:]) && !wantsHelp(os.Args[2:]) {
 		die("rm requires -i NAME")
 	}
 	args, err := instanceArgs(os.Args[2:])
@@ -459,8 +459,19 @@ func cmdGroup(args []string) {
 		}
 		if *productFlag != "" {
 			m := readSourceManifest(*productFlag)
-			if err := routd.OpenOver(s.Obj()).PutInstalledPackage(routd.InstalledPackage{Folder: folder, Name: m.Name,
-				Source: *productFlag, InstalledAt: core.TS(time.Now())}); err != nil {
+			db := routd.OpenOver(s.Obj())
+			entry, found, err := db.InstalledPackage(folder, m.Name)
+			if err != nil {
+				die("Failed: read selected product: %v", err)
+			}
+			if !found {
+				entry = routd.InstalledPackage{Folder: folder, Name: m.Name, InstalledAt: core.TS(time.Now())}
+			}
+			if entry.Source != *productFlag {
+				entry.Source = *productFlag
+				err = db.PutInstalledPackage(entry)
+			}
+			if err != nil {
 				die("Failed: select product: %v", err)
 			}
 		}
@@ -896,6 +907,9 @@ func cmdInvite(args []string) {
 
 // cmdChat runs the per-chat settings subcommands.
 func cmdChat(args []string) {
+	if len(args) == 2 && wantsHelp(args[1:]) {
+		usage(flag.ErrHelp, "arizuko chat [-i instance] thread-replies ...")
+	}
 	if len(args) < 2 || args[1] != "thread-replies" {
 		usage(nil, "arizuko chat [-i instance] thread-replies ...")
 	}
@@ -952,6 +966,9 @@ func cmdStatus(args []string) {
 		return
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		die("Failed: list registered channels: %s", resp.Status)
+	}
 	var channels struct {
 		Channels []struct {
 			Name string `json:"name"`

@@ -6,6 +6,7 @@ import (
 	"crypto/ecdsa"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -137,5 +138,52 @@ func TestOperatorInjectPostsToRoutd(t *testing.T) {
 	if got.ChatJID != "web:krons" || got.Content != "draft me 3 tweets" || got.Verb != "mention" ||
 		got.Sender != "operator" || got.Source != "cli" || !strings.HasPrefix(got.ID, "cli") {
 		t.Fatalf("routd got %+v", got)
+	}
+}
+
+func TestSendWaitOutlastsProgress(t *testing.T) {
+	if testing.Short() {
+		t.Skip("uses the CLI's real 15-second quiet interval")
+	}
+	st := instanceStore(t)
+	key, err := auth.NewSigningKey("send-wait")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedAuthDB(t, t.TempDir(), key)
+	posted := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { posted <- struct{}{}; io.WriteString(w, `{"ok":true}`) }))
+	defer server.Close()
+	u, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, ".env"), "API_PORT="+u.Port()+"\n")
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestOperatorInjectTopicWait$")
+	cmd.Env = append(os.Environ(), "ARIZUKO_REFUSAL_CHILD="+dir, "ARIZUKO_TEST_TOPIC=wanted")
+	var output bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &output, &output
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-posted:
+	case <-ctx.Done():
+		t.Fatal("injection did not arrive")
+	}
+	put := func(id, verb, phase, content string) {
+		t.Helper()
+		if err := messages.PutMessage(st, core.Message{ID: id, ChatJID: "web:krons", Topic: "wanted", BotMsg: true, FromMe: true, Verb: verb, StatusPhase: phase, Content: content, Timestamp: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("progress", "status", "progress", "Checking the logs")
+	time.Sleep(18 * time.Second)
+	put("reply", "message", "", "The disk is full")
+	if err := cmd.Wait(); err != nil || !strings.Contains(output.String(), "The disk is full") {
+		t.Fatalf("wait result: %v, output=%q", err, output.String())
 	}
 }

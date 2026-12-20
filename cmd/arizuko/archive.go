@@ -69,7 +69,9 @@ func cmdDump(args []string) {
 		}
 		fmt.Fprintf(os.Stderr, "wrote %s (%d bytes)\n", file, buf.Len())
 	} else {
-		_, _ = os.Stdout.Write(buf.Bytes())
+		if _, err := os.Stdout.Write(buf.Bytes()); err != nil {
+			die("Failed: write archive: %v", err)
+		}
 	}
 	fmt.Fprint(os.Stderr, report)
 }

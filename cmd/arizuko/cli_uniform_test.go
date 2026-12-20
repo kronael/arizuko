@@ -93,3 +93,18 @@ func mustWrite(t *testing.T, path, body string) {
 		t.Fatal(err)
 	}
 }
+
+func TestRmAndChatHelpExitZero(t *testing.T) {
+	for _, verb := range []string{"rm", "chat"} {
+		t.Run(verb, func(t *testing.T) {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestCLIUniform$")
+			cmd.Dir = t.TempDir()
+			cmd.Env = append(os.Environ(), "ARIZUKO_PKG_ARGS=cli-uniform", "ARIZUKO_CLI_ARGS="+verb+"\x1f--help", "DATA_DIR=", "ARIZUKO_INSTANCE=")
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &stdout, &stderr
+			if err := cmd.Run(); err != nil || !strings.Contains(stdout.String(), "usage: arizuko "+verb) || stderr.Len() != 0 {
+				t.Fatalf("help: %v, stdout=%q stderr=%q", err, stdout.String(), stderr.String())
+			}
+		})
+	}
+}

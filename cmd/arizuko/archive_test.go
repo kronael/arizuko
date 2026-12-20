@@ -12,7 +12,9 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -527,5 +529,35 @@ func TestArchive_SecretsEntryIsOwnerOnly(t *testing.T) {
 	}
 	if hdr.Mode&0o777 != 0o600 {
 		t.Errorf("entry mode %o, want 600", hdr.Mode&0o777)
+	}
+}
+
+func TestDumpFailsWhenStdoutRefusesWrites(t *testing.T) {
+	dir, _ := seedPackageInstance(t, "backup", nil)
+	if err := os.MkdirAll(filepath.Join(dir, "groups"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	dump := func(out io.Writer) (string, error) {
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCLIUniform$")
+		cmd.Env = append(os.Environ(), "ARIZUKO_PKG_ARGS=cli-uniform", "ARIZUKO_CLI_ARGS=dump\x1f-i\x1fbackup")
+		var stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = out, &stderr
+		err := cmd.Run()
+		return stderr.String(), err
+	}
+	if stderr, err := dump(io.Discard); err != nil || !strings.Contains(stderr, "archive.yaml:") {
+		t.Fatalf("healthy output: %v %s", err, stderr)
+	}
+	full, err := os.OpenFile("/dev/full", os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer full.Close()
+	stderr, err := dump(full)
+	if err == nil {
+		t.Fatalf("dump exited 0 with all stdout writes refused; printed export report=%t", strings.Contains(stderr, "archive.yaml:"))
+	}
+	if !strings.Contains(stderr, "no space left") {
+		t.Fatalf("unexpected failure: %v %s", err, stderr)
 	}
 }

@@ -1,8 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -174,5 +180,34 @@ func TestProbeReportsUnreachable(t *testing.T) {
 	rs := runProbe(http.DefaultClient, url, "", "")
 	if len(rs) != 1 || rs[0].ok {
 		t.Fatalf("a dead component must produce exactly one failing check, got %+v", rs)
+	}
+}
+
+func TestStatusReportsFailedRegistryRead(t *testing.T) {
+	router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/channels" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, `{"ok":false,"error":"unauthorized"}`)
+	}))
+	defer router.Close()
+	endpoint, err := url.Parse(router.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := t.TempDir()
+	mustWrite(t, filepath.Join(base, "arizuko_test", "docker-compose.yml"), "services: {}\n")
+	bin := t.TempDir()
+	fake := filepath.Join(bin, "docker")
+	mustWrite(t, fake, "#!/bin/sh\nexit 0\n")
+	if err := os.Chmod(fake, 0755); err != nil {
+		t.Fatal(err)
+	}
+	c := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCLIUniform$")
+	c.Env = append(os.Environ(), "ARIZUKO_PKG_ARGS=cli-uniform", "ARIZUKO_CLI_ARGS=status\x1f-i\x1ftest", "ARIZUKO_DATA_DIR="+base, "API_PORT="+endpoint.Port(), "PATH="+bin+":"+os.Getenv("PATH"))
+	output, err := c.CombinedOutput()
+	if strings.Contains(string(output), "no channels registered") || !strings.Contains(string(output), "401") {
+		t.Fatalf("status on registry HTTP 401: err=%v, output=%q", err, output)
 	}
 }
