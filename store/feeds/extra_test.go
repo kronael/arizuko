@@ -272,31 +272,6 @@ func TestTopicPreviewUsesOpeningMessage(t *testing.T) {
 	}
 }
 
-func TestMessagesSinceTopic(t *testing.T) {
-	s := storetest.OpenMem(t)
-	defer s.Close()
-
-	now := time.Now()
-	for i, id := range []string{"mst1", "mst2", "mst3"} {
-		messages.PutMessage(s, core.Message{
-			ID: id, ChatJID: "web:main", Sender: "alice", Content: "x",
-			Timestamp: now.Add(time.Duration(i) * time.Minute), Topic: "tp1",
-		})
-	}
-
-	// After first message — keyed by the chat JID verbatim (BUGS L30).
-	got, err := messages.MessagesSinceTopic(s, "web:main", "tp1", now.Add(30*time.Second), 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(got) != 2 {
-		t.Fatalf("expected 2, got %d", len(got))
-	}
-	if got[0].ID != "mst2" {
-		t.Errorf("first = %q, want mst2", got[0].ID)
-	}
-}
-
 func TestRoutedToByMessageID(t *testing.T) {
 	s := storetest.OpenMem(t)
 	defer s.Close()

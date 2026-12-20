@@ -498,35 +498,6 @@ func TestHandleChatTokenHistory_TopicTooLong(t *testing.T) {
 	}
 }
 
-// POST /chat/<token> with Accept: text/html returns HTMX bubble.
-func TestHandleChatTokenPost_HTML(t *testing.T) {
-	s, _, st := newTestServer(t)
-	seedGroup(t, st, "main", "Main")
-	tok := seedChatToken(t, st, "main")
-	srv := httptest.NewServer(s.handler())
-	defer srv.Close()
-
-	body := strings.NewReader("content=hello+world&topic=tt")
-	req, _ := http.NewRequest("POST", srv.URL+"/chat/"+tok, body)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "text/html")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("status = %d", resp.StatusCode)
-	}
-	b, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(b), `class="msg user"`) {
-		t.Errorf("HTMX bubble missing: %q", b)
-	}
-	if strings.Contains(string(b), "<script>") {
-		t.Error("potential XSS in bubble")
-	}
-}
-
 // POST /chat/<token> with JSON body returns JSON envelope.
 func TestHandleChatTokenPost_JSON(t *testing.T) {
 	s, _, st := newTestServer(t)
@@ -699,30 +670,6 @@ func TestSplitSSEFrame(t *testing.T) {
 	}
 }
 
-// POST /chat/<token> with XSS content in HTMX response is escaped.
-func TestHandleChatTokenPost_XSS(t *testing.T) {
-	s, _, st := newTestServer(t)
-	seedGroup(t, st, "main", "Main")
-	tok := seedChatToken(t, st, "main")
-	srv := httptest.NewServer(s.handler())
-	defer srv.Close()
-
-	evil := "<script>alert(1)</script>"
-	body := strings.NewReader("content=" + evil + "&topic=xss")
-	req, _ := http.NewRequest("POST", srv.URL+"/chat/"+tok, body)
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "text/html")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
-	if strings.Contains(string(b), "<script>") {
-		t.Errorf("XSS not escaped in HTMX response: %q", b)
-	}
-}
-
 // POST /chat/<token> with a signed user stamped by proxyd identifies as that user (not anon).
 func TestHandleChatTokenPost_AuthenticatedSender(t *testing.T) {
 	s, mr, st := newTestServer(t)
@@ -812,6 +759,59 @@ func TestHandleChatTokenHistory_WithMessages(t *testing.T) {
 // nothing sent to routd (BUGS L5). The 404 matches this surface's no-leak rule
 // — the reason goes to the operator log, not to the caller.
 func TestRouteToken_DeletedTargetFolderRefusedAtIngress(t *testing.T) {
+	s, mr, st := newTestServer(t)
+	seedGroup(t, st, "keeper", "Keeper")
+	seedGroup(t, st, "doomed", "Doomed")
+
+	// keeper OWNS both tokens; both DELIVER to doomed.
+	hookTok := "hooktokdeleted"
+	if err := routes.InsertRouteToken(st, hookTok, routes.RouteToken{
+		JID: "hook:doomed/github", OwnerFolder: "keeper", TargetFolder: "doomed",
+	}); err != nil {
+		t.Fatalf("InsertRouteToken hook: %v", err)
+	}
+	chatTok := "chattokdeleted"
+	if err := routes.InsertRouteToken(st, chatTok, routes.RouteToken{
+		JID: "web:doomed", OwnerFolder: "keeper", TargetFolder: "doomed",
+	}); err != nil {
+		t.Fatalf("InsertRouteToken chat: %v", err)
+	}
+
+	// The operator deletes the delivery target. No cascade reaches these rows.
+	if _, _, err := folders.DeleteGroup(st, "doomed"); err != nil {
+		t.Fatalf("DeleteGroup: %v", err)
+	}
+	if _, ok := routes.LookupRouteToken(st, hookTok); !ok {
+		t.Fatal("token vanished with the folder: this test no longer covers the gap it was written for")
+	}
+
+	srv := httptest.NewServer(s.handler())
+	defer srv.Close()
+
+	req, _ := http.NewRequest("POST", srv.URL+"/hook/"+hookTok, strings.NewReader("event payload"))
+	req.Header.Set("Content-Type", "text/plain")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("hook status = %d, want 404: a token for a deleted folder must not be accepted", resp.StatusCode)
+	}
+
+	cfg, err := http.Get(srv.URL + "/chat/" + chatTok + "/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Body.Close()
+	if cfg.StatusCode != http.StatusNotFound {
+		t.Errorf("chat config status = %d, want 404", cfg.StatusCode)
+	}
+
+	if sent := mr.sent(); len(sent) != 0 {
+		t.Errorf("%d message(s) reached routd; the payload must stop at ingress: %+v", len(sent), sent)
+	}
+}
 
 func sendFromRoutd(t *testing.T, s *server, body map[string]string) {
 	t.Helper()
@@ -957,58 +957,5 @@ func TestHandleChatTokenPost_NamesItsTopic(t *testing.T) {
 	}
 	if topic := mr.sent()[0].Topic; out["topic"] != topic {
 		t.Fatalf("the message went to conversation %q and the answer names %v: %s", topic, out["topic"], w.Body.String())
-	}
-}
-	s, mr, st := newTestServer(t)
-	seedGroup(t, st, "keeper", "Keeper")
-	seedGroup(t, st, "doomed", "Doomed")
-
-	// keeper OWNS both tokens; both DELIVER to doomed.
-	hookTok := "hooktokdeleted"
-	if err := routes.InsertRouteToken(st, hookTok, routes.RouteToken{
-		JID: "hook:doomed/github", OwnerFolder: "keeper", TargetFolder: "doomed",
-	}); err != nil {
-		t.Fatalf("InsertRouteToken hook: %v", err)
-	}
-	chatTok := "chattokdeleted"
-	if err := routes.InsertRouteToken(st, chatTok, routes.RouteToken{
-		JID: "web:doomed", OwnerFolder: "keeper", TargetFolder: "doomed",
-	}); err != nil {
-		t.Fatalf("InsertRouteToken chat: %v", err)
-	}
-
-	// The operator deletes the delivery target. No cascade reaches these rows.
-	if _, _, err := folders.DeleteGroup(st, "doomed"); err != nil {
-		t.Fatalf("DeleteGroup: %v", err)
-	}
-	if _, ok := routes.LookupRouteToken(st, hookTok); !ok {
-		t.Fatal("token vanished with the folder: this test no longer covers the gap it was written for")
-	}
-
-	srv := httptest.NewServer(s.handler())
-	defer srv.Close()
-
-	req, _ := http.NewRequest("POST", srv.URL+"/hook/"+hookTok, strings.NewReader("event payload"))
-	req.Header.Set("Content-Type", "text/plain")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("hook status = %d, want 404: a token for a deleted folder must not be accepted", resp.StatusCode)
-	}
-
-	cfg, err := http.Get(srv.URL + "/chat/" + chatTok + "/config")
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.Body.Close()
-	if cfg.StatusCode != http.StatusNotFound {
-		t.Errorf("chat config status = %d, want 404", cfg.StatusCode)
-	}
-
-	if sent := mr.sent(); len(sent) != 0 {
-		t.Errorf("%d message(s) reached routd; the payload must stop at ingress: %+v", len(sent), sent)
 	}
 }

@@ -329,7 +329,7 @@ func TestAgentOutput_WritesTopicAndRoutedTo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	msgs, err := MessagesByTopic(s, "main", "t1", time.Now(), 10)
+	msgs, err := MessagesByThread(s, "web:main", "t1", time.Now(), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -356,7 +356,7 @@ func TestPutMessage_InheritsStickyTopic(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	msgs, err := MessagesByTopic(s, "main", "support", time.Now().Add(time.Second), 10)
+	msgs, err := MessagesByThread(s, "web:main", "support", time.Now().Add(time.Second), 10)
 	if err != nil {
 		t.Fatal(err)
 	}

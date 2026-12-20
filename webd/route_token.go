@@ -28,8 +28,6 @@ import (
 // any valid token regardless of kind; kind is metadata for the agent, not a URL
 // access gate. All errors are 404 to avoid leaking which tokens exist.
 
-const routeTokenBodyMax = 1 << 20 // 1 MiB
-
 var errRouteTokenRouter = fmt.Errorf("route-token: router unavailable")
 
 // anonSender derives a stable "anon:<hex>" from the client IP. Same address the
@@ -216,12 +214,9 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 
 	sender, senderName := s.guestSender(r)
 
-	accept := r.Header.Get("Accept")
-	wantSSE := strings.Contains(accept, "text/event-stream")
-	wantHTML := strings.Contains(accept, "text/html")
-	wantJSON := !wantSSE && !wantHTML
+	wantSSE := strings.Contains(r.Header.Get("Accept"), "text/event-stream")
 	wait := 0
-	if wantJSON {
+	if !wantSSE {
 		if n, err := strconv.Atoi(r.URL.Query().Get("wait")); err == nil {
 			wait = min(max(n, 0), 120)
 		}
@@ -239,29 +234,25 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 
 	jid := row.JID
 	m, userFrame, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, r.PathValue("token"), row.Context, nil)
+	if err != nil {
+		http.Error(w, "router unavailable", http.StatusBadGateway)
+		return
+	}
+
 	for range 40 {
 		if _, stored := messages.MessageTimestampByID(s.stRoutd, m.ID, jid); stored {
 			break
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	if err != nil {
-		http.Error(w, "router unavailable", http.StatusBadGateway)
-		return
-	}
-
 	switch {
 	case wantSSE:
-			"topic":   topic,
 		serveSSE(w, r, ch, nil)
-	case wantHTML:
-		w.Header().Set("Content-Type", "text/html")
-		escaped := strings.ReplaceAll(htmlEscape(content), "\n", "<br>")
-		_, _ = fmt.Fprintf(w, `<div class="msg user" id="msg-%s">%s</div>`, m.ID, escaped)
 	default:
 		resp := map[string]any{
 			"user":    userFrame,
 			"turn_id": m.ID,
+			"topic":   topic,
 			"status":  "pending",
 		}
 		if wait > 0 {
@@ -288,7 +279,7 @@ func (s *server) handleHookTokenPost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"rate limit exceeded"}`, http.StatusTooManyRequests)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, routeTokenBodyMax)
+	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBody)
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, "body too large", http.StatusRequestEntityTooLarge)

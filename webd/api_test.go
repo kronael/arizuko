@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
+	"github.com/kronael/arizuko/store/feeds"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -13,7 +13,6 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
-	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -196,17 +195,6 @@ func TestAPIMessages_InvalidBefore(t *testing.T) {
 	}
 }
 
-// POST /api/groups/<folder>/typing returns 202 Accepted (no-op).
-func TestAPITyping(t *testing.T) {
-	s, _, _ := newTestServer(t)
-	req := httptest.NewRequest("POST", "/api/groups/main/typing", nil)
-	w := httptest.NewRecorder()
-	s.handleAPITyping(w, req)
-	if w.Code != http.StatusAccepted {
-		t.Fatalf("status = %d, want 202", w.Code)
-	}
-}
-
 // POST /send (channel callback from routd) publishes assistant message on the
 // hub and returns the new id. routd is the sole message appender — webd only
 // publishes to SSE subscribers, no local storage.
@@ -292,20 +280,6 @@ func TestHandleSend_BadBody(t *testing.T) {
 		if w.Code != 400 {
 			t.Errorf("body=%q status = %d, want 400", body, w.Code)
 		}
-	}
-}
-
-// /typing is a liveness no-op — returns {ok:true}.
-func TestHandleTyping(t *testing.T) {
-	s, _, _ := newTestServer(t)
-	req := httptest.NewRequest("POST", "/typing", nil)
-	w := httptest.NewRecorder()
-	s.handleTyping(w, req)
-	if w.Code != 200 {
-		t.Fatalf("status = %d", w.Code)
-	}
-	if !strings.Contains(w.Body.String(), `"ok":true`) {
-		t.Errorf("body = %s", w.Body.String())
 	}
 }
 

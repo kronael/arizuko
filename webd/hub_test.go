@@ -14,8 +14,6 @@ import (
 	"time"
 
 	"github.com/kronael/arizuko/auth"
-	"github.com/kronael/arizuko/core"
-	"github.com/kronael/arizuko/store/messages"
 )
 
 // subscribe wires a channel that receives publishes for folder/topic.
@@ -316,63 +314,6 @@ func TestSlinkStream_UserSigOK(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		t.Fatalf("status = %d", resp.StatusCode)
-	}
-}
-
-// Reconnect with Last-Event-Id replays any messages since the anchor.
-func TestSlinkStream_Replay(t *testing.T) {
-	s, _, st := newTestServer(t)
-	_ = seedGroup(t, st, "main", "Main")
-	tok := seedChatToken(t, st, "main")
-
-	now := time.Now()
-	// Anchor — the one the client already saw.
-	_ = messages.PutMessage(st, core.Message{
-		ID: "anchor", ChatJID: "web:main", Content: "anchor",
-		Timestamp: now.Add(-2 * time.Second), Topic: "tt-replay",
-	})
-	// Missed messages after anchor.
-	_ = messages.PutMessage(st, core.Message{
-		ID: "missed1", ChatJID: "web:main", Content: "missed-user",
-		Timestamp: now.Add(-1 * time.Second), Topic: "tt-replay",
-	})
-	_ = messages.PutMessage(st, core.Message{
-		ID: "missed2", ChatJID: "web:main", Content: "missed-bot",
-		Timestamp: now, Topic: "tt-replay", BotMsg: true,
-	})
-
-	srv := httptest.NewServer(s.handler())
-	defer srv.Close()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET",
-		srv.URL+"/chat/stream?token="+tok+"&topic=tt-replay", nil)
-	req.Header.Set("Last-Event-Id", "anchor")
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatalf("do: %v", err)
-	}
-	defer resp.Body.Close()
-
-	r := bufio.NewReader(resp.Body)
-	gotMissed1, gotMissed2 := false, false
-	deadline := time.Now().Add(1500 * time.Millisecond)
-	for time.Now().Before(deadline) && (!gotMissed1 || !gotMissed2) {
-		line, err := r.ReadString('\n')
-		if err != nil {
-			break
-		}
-		if strings.Contains(line, "missed-user") {
-			gotMissed1 = true
-		}
-		if strings.Contains(line, "missed-bot") {
-			gotMissed2 = true
-		}
-	}
-	if !gotMissed1 || !gotMissed2 {
-		t.Errorf("missed replay: user=%v bot=%v", gotMissed1, gotMissed2)
 	}
 }
 

@@ -556,7 +556,6 @@
     s.es.close();
     delete streams[k];
   }
-  function closeCurrentStream() { if (cur) closeStream(cur.key); }
 
   function openStream(f, t, drawn) {
     var k = key(f, t);

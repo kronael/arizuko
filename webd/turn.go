@@ -182,8 +182,7 @@ func (s *server) activeProgressEvent(chatJID, topic, msg string) bool {
 	return false
 }
 
-// serveTopicStream is the live stream of one (chat, topic): rows missed since
-// Last-Event-Id, the active progress rows, then the hub's frames through the
+// serveTopicStream is the live stream of one (chat, topic): the active progress rows, then the hub's frames through the
 // progress filter. Both the route-token and the signed-in streams run it.
 func (s *server) serveTopicStream(w http.ResponseWriter, r *http.Request, chatJID, topic string) {
 	if !s.hub.canSubscribe() {
@@ -194,19 +193,6 @@ func (s *server) serveTopicStream(w http.ResponseWriter, r *http.Request, chatJI
 	defer unsub()
 	sseHeaders(w)
 	flusher, _ := w.(http.Flusher)
-	// messages lives in routd.db (stRoutd) — split ownership
-	if lastID := r.Header.Get("Last-Event-Id"); lastID != "" {
-		if t, ok := messages.MessageTimestampByID(s.stRoutd, lastID, chatJID); ok {
-			msgs, _ := messages.MessagesSinceTopic(s.stRoutd, chatJID, topic, t, 50)
-			for _, f := range messageFrames(msgs) {
-				data, _ := json.Marshal(f)
-				if writeSSE(w, flusher, "event: message\ndata: "+string(data)+"\n\n") != nil {
-					return
-				}
-			}
-		}
-	}
-
 	active, err := messages.ActiveProgress(s.stRoutd, chatJID, topic, "")
 	if err != nil {
 		return

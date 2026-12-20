@@ -141,10 +141,6 @@ func (s *server) handleAPIMessages(w http.ResponseWriter, r *http.Request) {
 	chanlib.WriteJSON(w, map[string]any{"data": frames, "has_more": hasMore})
 }
 
-func (s *server) handleAPITyping(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusAccepted)
-}
-
 type sendBody struct {
 	Content string `json:"content"`
 	Topic   string `json:"topic"`
@@ -192,10 +188,6 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 	jid := groupfolder.WebJID(folder)
 	sender := auth.BareSub(userSub(r))
 	senderName := userName(r)
-	if sender == "" {
-		sender = "operator"
-		senderName = "Operator"
-	}
 	content, atts, ids, held := s.attach(body)
 	if !held {
 		apiErr(w, 413, "too_large", "Too many files are held. Each is freed an hour after it was attached; try again later.")

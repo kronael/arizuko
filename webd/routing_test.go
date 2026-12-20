@@ -18,7 +18,6 @@ func TestSplitFolderSuffix(t *testing.T) {
 	}{
 		{"atlas/topics", "atlas", "topics"},
 		{"atlas/messages", "atlas", "messages"},
-		{"atlas/typing", "atlas", "typing"},
 		{"atlas/content/topics", "atlas/content", "topics"},
 		{"/topics", "/topics", ""},     // empty folder rejected
 		{"/messages", "/messages", ""}, // empty folder rejected
@@ -34,7 +33,7 @@ func TestSplitFolderSuffix(t *testing.T) {
 	}
 }
 
-// routeAPIGroups dispatches by suffix: topics/messages/typing, otherwise 404.
+// routeAPIGroups dispatches by suffix: topics/messages, otherwise 404.
 func TestRouteAPIGroups(t *testing.T) {
 	s, _, st := newTestServer(t)
 	seedACL(t, st, "alice", "interact", "**", "allow")
@@ -68,15 +67,8 @@ func TestRouteAPIGroups(t *testing.T) {
 	if c := do("GET", "/api/groups/main/messages?topic=t"); c != 200 {
 		t.Errorf("messages = %d", c)
 	}
-	if c := do("POST", "/api/groups/main/typing"); c != http.StatusAccepted {
-		t.Errorf("typing = %d", c)
-	}
 	if c := do("GET", "/api/groups/main/bogus"); c != 404 {
 		t.Errorf("bogus = %d, want 404", c)
-	}
-	// GET /api/groups/main/typing — method doesn't match → 404.
-	if c := do("GET", "/api/groups/main/typing"); c != 404 {
-		t.Errorf("GET typing = %d, want 404", c)
 	}
 }
 

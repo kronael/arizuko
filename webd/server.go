@@ -82,7 +82,6 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("POST /edit", chanlib.Auth(s.handleEdit))
 	mux.HandleFunc("GET /files/{id}", chanlib.AuthWith(s.ks, s.handleFile))
 	mux.HandleFunc("POST /delete", chanlib.Auth(s.handleDelete))
-	mux.HandleFunc("POST /typing", chanlib.Auth(s.handleTyping))
 	mux.HandleFunc("POST /v1/round_done", chanlib.Auth(s.handleRoundDone))
 	mux.HandleFunc("GET /health", s.handleHealth)
 	// webd hosts the chat widget + MCP forwarder; routes resource is
@@ -212,7 +211,7 @@ func (s *server) requireFolder(next http.HandlerFunc) http.HandlerFunc {
 // splitFolderSuffix splits "atlas/content/topics" → ("atlas/content", "topics").
 // Bare "/topics" is rejected — prevents folder="" from bypassing ACL.
 func splitFolderSuffix(rest string) (string, string) {
-	for _, suffix := range []string{"/topics", "/messages", "/typing"} {
+	for _, suffix := range []string{"/topics", "/messages"} {
 		if !strings.HasSuffix(rest, suffix) {
 			continue
 		}
@@ -236,8 +235,6 @@ func (s *server) routeAPIGroups(w http.ResponseWriter, r *http.Request) {
 		s.requireFolder(s.handleAPIMessagesPost)(w, r)
 	case suffix == "messages":
 		s.requireFolder(s.handleAPIMessages)(w, r)
-	case suffix == "typing" && r.Method == http.MethodPost:
-		s.requireFolder(s.handleAPITyping)(w, r)
 	default:
 		http.NotFound(w, r)
 	}

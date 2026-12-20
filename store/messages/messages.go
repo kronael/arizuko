@@ -504,31 +504,6 @@ func messagesByThread(s *store.Store, jid, topic, bound string,
 	return messagesFrom(items), nil
 }
 
-// MessagesByTopic is MessagesByThread on a folder's web chat.
-func MessagesByTopic(s *store.Store, folder, topic string, before time.Time,
-	limit int) ([]core.Message, error) {
-	return MessagesByThread(s, groupfolder.WebJID(folder), topic, before, limit)
-}
-
-// MessagesSinceTopic answers one (chat, topic)'s messages strictly after an
-// instant, oldest first.
-func MessagesSinceTopic(s *store.Store, jid, topic string, after time.Time,
-	limit int) ([]core.Message, error) {
-	if limit <= 0 || limit > 100 {
-		limit = 50
-	}
-	items, err := s.Obj().Query(context.Background(), objstore.Query{
-		Entity: schema.Messages, Partition: jid,
-		Key:   objstore.KeyPredicate{Op: objstore.GeKey, Value: msgStampPast(after)},
-		Where: []objstore.Cmp{{Attr: attrMsgTopic, Op: objstore.Eq, Value: topic}, {Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
-		Limit: limit,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("read %s#%s since %s: %w", jid, topic, core.TS(after), err)
-	}
-	return messagesFrom(items), nil
-}
-
 const activeProgressRows = 200
 
 func ActiveProgress(s *store.Store, chatJID, topic, turnID string) ([]core.Message, error) {
@@ -599,7 +574,6 @@ func Reversed(msgs []core.Message) []core.Message {
 // it.
 type TopicSummary struct {
 	ID           string
-		Where: []objstore.Cmp{{Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
 	Preview      string
 	LastAt       time.Time
 	MessageCount int
@@ -625,6 +599,7 @@ func Topics(s *store.Store, folder string, senders []string) ([]TopicSummary, er
 func TopicsOf(s *store.Store, jid string, senders []string) ([]TopicSummary, error) {
 	items, err := s.Obj().Query(context.Background(), objstore.Query{
 		Entity: schema.Messages, Partition: jid,
+		Where: []objstore.Cmp{{Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read %s's topics: %w", jid, err)

@@ -141,9 +141,3 @@ func (s *server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	s.hub.publish(req.ChatJID, m.Topic, "delete", string(payload))
 	chanlib.WriteJSON(w, map[string]any{"ok": true})
 }
-
-// handleTyping answers ok so an older routd or client that still posts it is
-// not refused. webd renders no presence and does not advertise `typing`.
-func (s *server) handleTyping(w http.ResponseWriter, _ *http.Request) {
-	chanlib.WriteJSON(w, map[string]any{"ok": true})
-}
