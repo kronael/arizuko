@@ -13,6 +13,37 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1096 — a history row stays open when runed restarts mid-turn (2026-12-20, open — record only)
+
+`ExpireOrphans` (`runed/runstore/spawns.go`) ends the orphan spawn and leaves the same turn's session
+history row without `ended_at` or a result, because the worker held that row's key in memory.
+Measured on a fake that exits the worker after both start writes: 1 spawn recovered, `ended_at=""`,
+`result=""`. A crash between an already-committed `EndSpawn` and `CloseSession` leaves an open row with
+no live spawn to find it, and the fix below does not reach that interval.
+
+- **Severity:** low, history shows a finished turn as unfinished.
+- **Proposed fix:** during orphan recovery, query the agent folder's unended session rows with the
+  spawn's `session_id` at or after the spawn's creation, and close each before expiring the spawn so an
+  interrupted recovery retries. About 18 production lines; it works on existing rows.
+- **Status:** open (record only)
+
+## L1095 — the seven-day retention sweep deletes a live folder hold (2026-12-20, open — needs the owner's decision)
+
+`DropSpawnsBefore` (`runed/runstore/spawns.go`) deletes by `created_at` alone, and `runed/manager.go`
+admits a run into a folder from the live index. With a run timeout above seven days and a hold taken for
+an external job, the day-eight sweep deletes the live row and its pointers: the folder reads free while
+the holder works. Measured: the sweep deleted 1 row and the folder had 0 live holds, want 1. The default
+40-minute timeout never reaches it.
+
+A fix selects terminal rows from the expiry candidates and guards each delete on the terminal state
+read as well as the cutoff (about +6 −1). It breaks `runed/runstore/state_index_test.go:87`, which
+expects the sweep to delete a migrated running row (`legacy expiry=0 err=<nil>`).
+
+- **Severity:** medium, only for timeouts above seven days.
+- **Options:** (a) guard the delete on a terminal state and change that test; (b) keep history retention
+  authoritative and cap the run timeout below the retention.
+- **Status:** open (needs the owner)
+
 ## L1094 — approving a chat before its person pairs hides the row from the pairing observer (2026-12-20, open — needs the owner's decision)
 
 `onboarding.ApproveOnboarding` sets any row to `approved`, paired or not. The pairing observer in onbod
@@ -1655,6 +1686,8 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 ## What needs you
 
+- `L1095` — the seven-day retention sweep deletes a live folder hold when the timeout exceeds seven days; the owner decides the guard or the cap.
+- `L1096` — runed restart leaves the session history row open; record only.
 - `L1094` — approving a chat before its person pairs hides the row from the pairing observer; the owner decides.
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
