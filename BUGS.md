@@ -13,6 +13,57 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1093 — `POST /v1/tokens` has no caller (2026-12-20, open — needs the owner's decision)
+
+No code in the repo calls it, proxyd does not route it, and no principal in `serviceGrants` holds
+`tokens:mint`. Its pieces are `handleTokens` and `issuerMint` (`authd/http.go`), `Downscope`,
+`IssuerMint`, `folderWithin` and `parentFolder` (`authd/server.go`), and the `downscoped` type and
+`parent_jti` in `auth/jwks.go`: about 140 lines, and 368 lines in `authd/tokens_test.go`. L1090 half 2
+is about the same handler.
+
+- **Severity:** low, dead code or an unreachable API.
+- **Options:** (a) delete the handler and its pieces; (b) make it reachable for agents, which is a
+  scope on a principal and a proxyd route, and keeps L1090 half 2 open.
+- **Status:** open (needs the owner)
+
+## L1092 — the sessions and signing-keys resources admit no token (2026-12-20, open — needs the owner's decision)
+
+`GET /v1/sessions`, `DELETE /v1/sessions/{family_id}` and `GET /v1/signing_keys` answer 403 to every
+caller: no entry of `serviceGrants` holds `sessions:read`, `sessions:write` or `signing_keys:read`, and
+the bearer `arizuko token issue bearer` mints always carries a folder, which `instanceWideGate`
+refuses. Measured: 12 tokens, 403 for each. The dashboard calls the store in process, so a session can
+be revoked from a browser only. The code is `authd/sessions_resource.go`,
+`authd/signing_keys_resource.go`, `resreg/resources/sessions.go` and `resreg/resources/signing_keys.go`:
+232 lines, and 559 lines of tests (`authd/sessions_resource_test.go`, `authd/signing_keys_resource_test.go`).
+
+- **Severity:** low, an API nobody can call.
+- **Options:** (a) make it reachable for agents: one scope line on a principal that is instance-wide;
+  (b) delete the four files and their tests.
+- **Status:** open (needs the owner)
+
+## L1091 — the documented signing-key rotation refuses every unexpired token (2026-12-20, open — needs the owner's decision)
+
+`authd/README.md` § Keys says: delete the `signing_key_slot` item, restart authd, and retired keys
+verify for another hour. An empty slot installs a key and retires none (`RotateActiveKey`,
+`authd/authstore/signing_keys.go`), and `readKeys` serves a key only when it is active or has
+`retired_at`. So the old key is refused at once and each verifier drops it at its next key fetch.
+`auth.TokenSource` exchanges on the clock and never on a 401, so a daemon keeps a refused token for up
+to 14 minutes; routd's deliveries to webd are one call and fail in that window. Measured: the keys
+after the rotation are `active,retired` where the README implies `active,retiring`, and webd refuses
+routd's unexpired service token. `TestEmptySlotRestartRevokesTokens` pins the hard cut.
+
+The retirement window has no other writer: `Rotate` has one caller, `newAuthd` on an empty slot, so no
+production path stamps `retired_at`, and the `arizuko token rotate` that a test comment names does not
+exist. Its pieces are the `else` branch of `RotateActiveKey`, the `retired_at` test in `readKeys`,
+`NewKeySetWithRetirement` and the `retiredAt` check in `auth/jwks.go`, and `retiring` and
+`serves_until` in `SigningKeyMetadata`: about 50 lines.
+
+- **Severity:** low, correctness against the README.
+- **Options:** (a) keep the hard cut: the README says "restart the instance" and the retirement window
+  is deleted (about -50 lines); (b) keep the window: the empty-slot branch stamps `retired_at` on the
+  keys that have none (about +9 lines).
+- **Status:** open (needs the owner)
+
 ## L1089 — the web chat has no file from the agent to the person (2026-12-18, open — needs the owner's decision)
 
 `webCaps` has no `send_file`, so an agent cannot hand a file to a web chat. Plan-04 decision 5
@@ -174,13 +225,19 @@ shared one turn at a time.
 
 ## L1072 — two authenticated requests from one browser can redeem the same refresh cookie and sign the person out (2026-12-17, open — needs sign-off)
 
-When the access cookie has expired, proxyd redeems the refresh cookie through
-authd per request (`proxyd/main.go:939` `tryRefreshViaAuthd`). authd's
+proxyd redeems the refresh cookie through authd per request (`proxyd/main.go:939` `tryRefreshViaAuthd`). authd's
 `ClaimAndRotateRefresh` lets one caller win and treats the loser as reuse,
 revoking the whole family, including the winner's new token (`authd/server.go:296`;
 `authd/f36_test.go:148` asserts zero live tokens after a concurrent rotation).
 Any page that fires two authenticated requests at once on first entry can lose
-its login. The chat page now sends its stream request only after the first
+its login.
+
+Measured 2026-12-20: there is no access cookie, and `tryAuth` takes a bearer only, so every request
+of a browser session rotates the refresh token, not only the first after expiry. Any two requests in flight sign the
+person out, at any time. Three page loads traded the cookie three times; 25 requests left 26
+`refresh_tokens` rows for one login, because nothing deletes a spent token. `/chat/` and `/hook/` run
+`tryAuth` alone, so a signed-in browser is never identified there. An access cookie that proxyd sets and
+reads would cut the rotation to one per 15 minutes. The chat page now sends its stream request only after the first
 history read has answered, so it no longer starts that pair; other pages and
 clients still can.
 
@@ -1584,6 +1641,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 
 - `L1052` — three draft specs rest on deleted QEMU code; rebase or retire each.
 - `L1072` — two parallel requests can spend one refresh cookie and sign the person out; sign-off on the auth change.
+- `L1091`, `L1092`, `L1093` — signing-key rotation refuses live tokens, the sessions and signing-keys API admits no token, `POST /v1/tokens` has no caller; the owner decides each.
 - `L1073`, `L1074`, `L1075`, `L1077` — chat stream outlives revoked access, guest token in the request log, partition scans, sender guard without a registry entry; record only.
 - `L1083` — only routd's daemon page is opened in a browser by the dash suite; record only.
 - `L1084` — a group's message count may miss web chat rows; record only.
@@ -3602,6 +3660,8 @@ returns file bytes. `F5` records that krons has a deny row.
 **Fix:** decide whether a deny row applies to `/priv`; if yes, the gate calls
 `auth.Authorize` per slot with the action `5/32` names for a read.
 
+- **Update 2026-12-20:** `/dav` writes (every method but GET, HEAD, OPTIONS and PROPFIND) now ask
+  `Authorize(…, "admin", folder, nil)`; `/dav` reads and `/priv` stay on the listing.
 - **Status:** open — needs sign-off (auth semantics, `5/32`). **Options:** (a)
   `/priv` calls `Authorize(…, "interact", slotFolder, nil)` per request; (b)
   document that a deny row hides a folder from the dashboard and not from its
