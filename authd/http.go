@@ -28,7 +28,6 @@ var serviceGrants = map[string][]string{
 	// authd self-mints service:authd for the grants backend; it needs
 	// grants:read, not keys:read (/v1/keys is public).
 	"service:authd": {"grants:read"},
-	"service:onbod": {"messages:write", "groups:write"},
 	// service:routd dispatches runs, resolves identities at authd, and
 	// federates /invite + /gate to onbod, which OWNS those tables.
 	"service:routd": {"runs:run", "runs:kill", "identity:read", "invites:write", "gates:write"},
@@ -345,18 +344,17 @@ func writeErr(w http.ResponseWriter, status int, code, msg string) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": code, "message": msg})
 }
 
-// handleRefresh rotates a refresh token, returning a new access JWT plus the
-// successor refresh token by the SAME channel it was presented on (authd/README.md
-// § POST /v1/refresh): cookie in → successor in Set-Cookie, omitted from the
-// JSON body (stays HttpOnly); body in → successor in the JSON body, no cookie.
-// A request with both a cookie and a body token uses the cookie (browser wins).
-// Reuse of a spent token revokes the family and returns 401.
+// handleRefresh rotates the refresh_token cookie, returning a new access JWT
+// and the successor in Set-Cookie (HttpOnly, never in the body)
+// (authd/README.md § POST /v1/refresh). Reuse of a spent token revokes the
+// family and returns 401.
 func (s *server) handleRefresh(w http.ResponseWriter, r *http.Request) {
-	raw, browser := refreshFromRequest(w, r)
-	if raw == "" {
+	c, err := r.Cookie("refresh_token")
+	if err != nil || c.Value == "" {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
+	raw := c.Value
 	access, newRefresh, err := s.a.Refresh(r.Context(), raw)
 	obs.RecordTokenRefresh(refreshOutcome(err))
 	if err != nil {
@@ -371,17 +369,12 @@ func (s *server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	exp := time.Now().Add(s.a.accessTTL).UTC().Format(time.RFC3339)
-	body := map[string]any{"token": access, "expires_at": exp}
-	if browser {
-		http.SetCookie(w, &http.Cookie{
-			Name: "refresh_token", Value: newRefresh, Path: "/",
-			Expires: time.Now().Add(s.a.refreshTTL), HttpOnly: true,
-			Secure: s.secureCookies, SameSite: http.SameSiteLaxMode,
-		})
-	} else {
-		body["refresh_token"] = newRefresh
-	}
-	writeJSON(w, body)
+	http.SetCookie(w, &http.Cookie{
+		Name: "refresh_token", Value: newRefresh, Path: "/",
+		Expires: time.Now().Add(s.a.refreshTTL), HttpOnly: true,
+		Secure: s.secureCookies, SameSite: http.SameSiteLaxMode,
+	})
+	writeJSON(w, map[string]any{"token": access, "expires_at": exp})
 }
 
 // refreshOutcome maps a Refresh error to a bounded metric outcome label
@@ -397,23 +390,6 @@ func refreshOutcome(err error) string {
 	default:
 		return "invalid"
 	}
-}
-
-// refreshFromRequest pulls the refresh token off the cookie (preferred) or the
-// JSON body. browser reports which channel won and so where the successor is
-// delivered.
-func refreshFromRequest(w http.ResponseWriter, r *http.Request) (raw string, browser bool) {
-	if c, err := r.Cookie("refresh_token"); err == nil && c.Value != "" {
-		return c.Value, true
-	}
-	var req struct {
-		RefreshToken string `json:"refresh_token"`
-	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return "", false
-	}
-	return req.RefreshToken, false
 }
 
 // handleIdentity resolves a sub to its canonical user and every sub that user

@@ -71,6 +71,21 @@ func postJSON(t *testing.T, url string, body any) (*http.Response, map[string]an
 	return resp, out
 }
 
+// postRefresh presents raw as the refresh_token cookie, as proxyd does.
+func postRefresh(t *testing.T, base, raw string) (*http.Response, map[string]any) {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodPost, base+"/v1/refresh", nil)
+	req.AddCookie(&http.Cookie{Name: "refresh_token", Value: raw})
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	resp.Body.Close()
+	return resp, out
+}
+
 // postServiceToken exchanges via the authd/README.md shape: secret in the
 // Authorization header, daemon name in the body.
 func postServiceToken(t *testing.T, url, daemon, secret string) (*http.Response, map[string]any) {
@@ -196,11 +211,16 @@ func TestHTTPRefreshReuseKillsLiveSuccessor(t *testing.T) {
 	}
 
 	// First rotation succeeds and yields a verifiable access + successor refresh.
-	resp, out := postJSON(t, ts.URL+"/v1/refresh", map[string]string{"refresh_token": r0})
+	resp, out := postRefresh(t, ts.URL, r0)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("first refresh status %d", resp.StatusCode)
 	}
-	r1, _ := out["refresh_token"].(string)
+	var r1 string
+	for _, c := range resp.Cookies() {
+		if c.Name == "refresh_token" {
+			r1 = c.Value
+		}
+	}
 	access, _ := out["token"].(string)
 	if r1 == "" || r1 == r0 {
 		t.Fatalf("refresh must rotate; got r1=%q", r1)
@@ -210,12 +230,12 @@ func TestHTTPRefreshReuseKillsLiveSuccessor(t *testing.T) {
 	}
 
 	// Replaying the spent r0 is reuse → 401, and the family is now revoked.
-	resp2, _ := postJSON(t, ts.URL+"/v1/refresh", map[string]string{"refresh_token": r0})
+	resp2, _ := postRefresh(t, ts.URL, r0)
 	if resp2.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("replay of spent refresh must be 401, got %d", resp2.StatusCode)
 	}
 	// The live successor r1 must now be dead — family invalidation killed it.
-	resp3, _ := postJSON(t, ts.URL+"/v1/refresh", map[string]string{"refresh_token": r1})
+	resp3, _ := postRefresh(t, ts.URL, r1)
 	if resp3.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("live successor must be revoked after family kill, got %d", resp3.StatusCode)
 	}
@@ -229,7 +249,7 @@ func TestHTTPRefreshUnknownTokenRejected(t *testing.T) {
 	a := newTestAuthd(t, db)
 	_, ts := newServer(t, a)
 
-	resp, out := postJSON(t, ts.URL+"/v1/refresh", map[string]string{"refresh_token": "never-issued"})
+	resp, out := postRefresh(t, ts.URL, "never-issued")
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("unknown refresh token must be 401, got %d", resp.StatusCode)
 	}
@@ -250,7 +270,7 @@ func TestHTTPRefreshExpiredRejected(t *testing.T) {
 	_, ts := newServer(t, a)
 
 	r0, _ := a.IssueRefresh("user:1", []string{"a:read"}, "")
-	resp, _ := postJSON(t, ts.URL+"/v1/refresh", map[string]string{"refresh_token": r0})
+	resp, _ := postRefresh(t, ts.URL, r0)
 	if resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expired refresh token must be 401, got %d", resp.StatusCode)
 	}

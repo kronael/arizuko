@@ -108,7 +108,6 @@ func dexLogin(t *testing.T, o *oauth) *httptest.ResponseRecorder {
 	}
 	state := cookieValue(rec.Result().Cookies(), "oauth_state")
 	cb := httptest.NewRequest("GET", "/auth/dex/callback?code=abc&state="+url.QueryEscape(state), nil)
-	cb.Header.Set("Accept", "application/json")
 	for _, c := range rec.Result().Cookies() {
 		cb.AddCookie(c)
 	}
@@ -154,10 +153,10 @@ func TestDexCallbackMintsTheNativeProviderPrincipal(t *testing.T) {
 	o := newOAuth(t, a, dexCfg(f), nil)
 
 	out := dexLogin(t, o)
-	if out.Code != http.StatusOK {
+	if out.Code != http.StatusSeeOther {
 		t.Fatalf("callback status %d: %s", out.Code, out.Body.String())
 	}
-	sub, err := auth.VerifyToken(jsonField(t, out.Body.Bytes(), "token"), keySet(t, a))
+	sub, err := auth.VerifyToken(accessOf(t, a, out), keySet(t, a))
 	if err != nil {
 		t.Fatalf("Dex-mapped session must verify as an authd token: %v", err)
 	}

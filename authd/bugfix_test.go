@@ -348,22 +348,3 @@ func TestServiceTokenRejectsOversizedBody(t *testing.T) {
 		t.Fatalf("oversized service-token body must be rejected, got %d", resp.StatusCode)
 	}
 }
-
-// Same guard on /v1/refresh.
-func TestRefreshRejectsOversizedBody(t *testing.T) {
-	db := testDB(t)
-	a := newTestAuthd(t, db)
-	srv := &server{a: a}
-	ts := httptest.NewServer(srv.mux(nil))
-	defer ts.Close()
-
-	huge := `{"refresh_token":"` + strings.Repeat("a", maxBodyBytes+1024) + `"}`
-	resp, err := http.Post(ts.URL+"/v1/refresh", "application/json", bytes.NewReader([]byte(huge)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusOK {
-		t.Fatalf("oversized refresh body must be rejected, got %d", resp.StatusCode)
-	}
-}

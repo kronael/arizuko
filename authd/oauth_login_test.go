@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -82,7 +83,6 @@ func callback(mux http.Handler, provider string, cfg *core.Config) *httptest.Res
 	req := httptest.NewRequest("GET", "/auth/"+provider+"/callback?code=c0de&state="+url.QueryEscape(state), nil)
 	req.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
 	req.AddCookie(&http.Cookie{Name: "oauth_pkce", Value: "verifier"})
-	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, req)
 	return rec
@@ -125,10 +125,10 @@ func TestGoogleCallbackAppliesAllowedEmails(t *testing.T) {
 			rec := callback(mux, "google", cfg)
 
 			if tc.admit {
-				if rec.Code != http.StatusOK {
-					t.Fatalf("status %d want 200: %s", rec.Code, rec.Body.String())
+				if rec.Code != http.StatusSeeOther {
+					t.Fatalf("status %d want 303: %s", rec.Code, rec.Body.String())
 				}
-				sub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
+				sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
 				if err != nil || sub.Sub != "user:google:g-42" {
 					t.Fatalf("token sub %v err %v want user:google:g-42", sub, err)
 				}
@@ -192,10 +192,10 @@ func TestGitHubCallbackAppliesAllowedOrg(t *testing.T) {
 				t.Fatalf("org membership asked = %v want %v (calls %v)", asked, tc.wantOrgQ, stub.seen())
 			}
 			if tc.admit {
-				if rec.Code != http.StatusOK {
-					t.Fatalf("status %d want 200: %s", rec.Code, rec.Body.String())
+				if rec.Code != http.StatusSeeOther {
+					t.Fatalf("status %d want 303: %s", rec.Code, rec.Body.String())
 				}
-				sub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
+				sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
 				if err != nil || sub.Sub != "user:github:octo" {
 					t.Fatalf("token sub %v err %v want user:github:octo", sub, err)
 				}
@@ -239,5 +239,105 @@ func TestLoginPageNamesWhatIsMissing(t *testing.T) {
 	}
 	if !strings.Contains(one, `href="/auth/github"`) {
 		t.Error("configured provider has no button")
+	}
+}
+
+// refreshOf is the session a login set: the refresh cookie.
+func refreshOf(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	v := cookieValue(rec.Result().Cookies(), "refresh_token")
+	if v == "" {
+		t.Fatalf("login set no refresh cookie: %d %s", rec.Code, rec.Body.String())
+	}
+	return v
+}
+
+// accessOf trades a login's refresh cookie for the access token proxyd would
+// present for it. It spends the cookie.
+func accessOf(t *testing.T, a *Authd, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	access, _, err := a.Refresh(context.Background(), refreshOf(t, rec))
+	if err != nil {
+		t.Fatalf("refresh after login: %v", err)
+	}
+	return access
+}
+
+// The profile page's "Link GitHub" is a plain browser navigation: cookies, no
+// Authorization header. The refresh cookie names the account to link to.
+func TestOAuthLinkClickFromABrowserLinksTheSessionAccount(t *testing.T) {
+	cfg := loginCfg()
+	cfg.GoogleClientID, cfg.GoogleSecret = "gid", "gsecret"
+	cfg.GitHubClientID, cfg.GitHubSecret = "ghid", "ghsecret"
+	mux, a, _ := loginMux(t, cfg)
+	replies := googleReplies("ann@acme.io", true)
+	replies["github.com/login/oauth/access_token"] = [2]string{"200", `{"access_token":"gh-tok"}`}
+	replies["api.github.com/user"] = [2]string{"200", `{"login":"octo","name":"Octo Cat"}`}
+	stubProviders(t, replies)
+
+	// Ann signs in with Google, as a browser: the session is the refresh cookie.
+	state := auth.SignState([]byte(cfg.AuthSecret), auth.StateIntent{})
+	login := httptest.NewRequest("GET", "/auth/google/callback?code=c0de&state="+url.QueryEscape(state), nil)
+	login.AddCookie(&http.Cookie{Name: "oauth_state", Value: state})
+	login.AddCookie(&http.Cookie{Name: "oauth_pkce", Value: "verifier"})
+	loginRec := httptest.NewRecorder()
+	mux.ServeHTTP(loginRec, login)
+	session := cookieValue(loginRec.Result().Cookies(), "refresh_token")
+	if session == "" {
+		t.Fatalf("fixture: the Google login set no refresh cookie: %d %s", loginRec.Code, loginRec.Body.String())
+	}
+
+	// She clicks "Link GitHub" on /dash/profile/.
+	click := httptest.NewRequest("GET", "/auth/github?intent=link&return=/dash/profile/", nil)
+	click.AddCookie(&http.Cookie{Name: "refresh_token", Value: session})
+	clickRec := httptest.NewRecorder()
+	mux.ServeHTTP(clickRec, click)
+	if clickRec.Code != http.StatusTemporaryRedirect {
+		t.Fatalf("fixture: link click = %d, want the redirect to GitHub", clickRec.Code)
+	}
+
+	// GitHub sends her back.
+	st := cookieValue(clickRec.Result().Cookies(), "oauth_state")
+	back := httptest.NewRequest("GET", "/auth/github/callback?code=c0de&state="+url.QueryEscape(st), nil)
+	for _, c := range clickRec.Result().Cookies() {
+		back.AddCookie(c)
+	}
+	back.AddCookie(&http.Cookie{Name: "refresh_token", Value: session})
+	backRec := httptest.NewRecorder()
+	mux.ServeHTTP(backRec, back)
+
+	owner, _, _, _, linked := a.st.OAuthIdentityForSub("github:octo")
+	if !linked || owner != "google:g-42" {
+		t.Errorf("after Link GitHub, github:octo belongs to account %q (linked=%v), want google:g-42", owner, linked)
+	}
+	if now := cookieValue(backRec.Result().Cookies(), "refresh_token"); now != "" {
+		if row, ok := a.st.RefreshTokenBySecret(now); ok && row.Sub != "google:g-42" {
+			t.Errorf("the browser is now signed in as %q, want the account that clicked Link: google:g-42", row.Sub)
+		}
+	}
+}
+
+// proxyd stamps X-User-Name from the token's `name` claim, so every token a
+// session trades for carries the name authd stored at login.
+func TestSessionTokenCarriesThePersonsName(t *testing.T) {
+	cfg := loginCfg()
+	cfg.GoogleClientID, cfg.GoogleSecret = "gid", "gsecret"
+	mux, a, _ := loginMux(t, cfg)
+	stubProviders(t, googleReplies("ann@acme.io", true))
+
+	rec := callback(mux, "google", cfg)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("fixture: login = %d: %s", rec.Code, rec.Body.String())
+	}
+	access, _, err := a.Refresh(context.Background(), refreshOf(t, rec))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := auth.VerifyToken(access, keySet(t, a))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sub.Extra["name"]; got != "Gee" {
+		t.Errorf("refreshed token: name claim = %q, want the provider's name \"Gee\"", got)
 	}
 }

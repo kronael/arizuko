@@ -557,7 +557,7 @@ func TestServiceKeyWiring(t *testing.T) {
 		}
 	}
 	authd := read(t, dir, "env/authd.env")
-	for _, want := range []string{"service:slakd=", "service:onbod=", "service:routd="} {
+	for _, want := range []string{"service:slakd=", "service:routd="} {
 		if !strings.Contains(authd, want) {
 			t.Errorf("AUTHD_SERVICE_KEYS must register %q; got:\n%s", want, authd)
 		}

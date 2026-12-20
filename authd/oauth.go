@@ -7,7 +7,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -299,14 +298,6 @@ func (o *oauth) issueSession(w http.ResponseWriter, r *http.Request, sub, login,
 		return
 	}
 	claimSub := "user:" + sub
-	// One mint path: a single jti, the arz/folder claim and typ in one Sign.
-	m, err := o.a.signMinted(auth.TokenClaims{Sub: claimSub, Typ: "user", Scope: scope}, folder, o.a.accessTTL)
-	if err != nil {
-		slog.Error("mint access", "sub", sub, "err", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	access := m.token
 	// Store the BARE canonical sub (authd/README.md: the
 	// user:/service: prefix lives ONLY in the JWT sub claim). Refresh re-adds
 	// the prefix when it mints.
@@ -316,7 +307,6 @@ func (o *oauth) issueSession(w http.ResponseWriter, r *http.Request, sub, login,
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	exp := time.Now().Add(o.a.accessTTL).UTC().Format(time.RFC3339)
 
 	// The subject is the ACCOUNT's canonical sub, so from here on nothing can
 	// tell which provider login was presented; record it at the one point
@@ -334,10 +324,6 @@ func (o *oauth) issueSession(w http.ResponseWriter, r *http.Request, sub, login,
 		Outcome:  audit.OutcomeOK,
 	})
 
-	if strings.Contains(r.Header.Get("Accept"), "application/json") {
-		writeJSON(w, map[string]any{"token": access, "expires_at": exp, "refresh_token": refresh})
-		return
-	}
 	http.SetCookie(w, &http.Cookie{
 		Name: "refresh_token", Value: refresh, Path: "/",
 		Expires: time.Now().Add(o.a.refreshTTL), HttpOnly: true,
@@ -350,11 +336,7 @@ func (o *oauth) issueSession(w http.ResponseWriter, r *http.Request, sub, login,
 	if safe, ok := auth.SafeReturn(returnTo); ok {
 		dest = safe
 	}
-	accessJS, _ := json.Marshal(access)
-	destJS, _ := json.Marshal(dest)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = fmt.Fprintf(w, `<!DOCTYPE html><html><head><script>localStorage.setItem('jwt',%s);window.location=%s;</script></head><body></body></html>`,
-		auth.JSSafe(accessJS), auth.JSSafe(destJS))
+	http.Redirect(w, r, dest, http.StatusSeeOther)
 }
 
 // snapshot resolves the login-time scope ceiling (authd/README.md): empty-scope when
@@ -414,6 +396,11 @@ func (o *oauth) me(w http.ResponseWriter, r *http.Request) {
 func (o *oauth) bearerSub(r *http.Request) string {
 	if sub, err := o.a.verifyHTTP(r); err == nil {
 		return bareSub(sub.Sub)
+	}
+	if c, err := r.Cookie("refresh_token"); err == nil {
+		if row, ok := o.a.st.RefreshTokenBySecret(c.Value); ok && !row.Used && !row.Revoked && time.Now().Before(row.Expires) {
+			return row.Sub
+		}
 	}
 	return ""
 }

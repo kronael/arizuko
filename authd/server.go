@@ -148,13 +148,20 @@ type minted struct {
 	expiresAt time.Time
 }
 
-// folderExtra builds the optional arz/folder private claim. Empty folder = no
-// claim (root/operator tokens omit it — authd/README.md claim set).
-func folderExtra(folder string) map[string]string {
-	if folder == "" {
-		return nil
+// extra builds the private claims: arz/folder (empty folder = no claim; root
+// and operator tokens omit it — authd/README.md claim set) and, on a user
+// token, the person's name from auth_users.
+func (a *Authd) extra(c auth.TokenClaims, folder string) map[string]string {
+	m := map[string]string{}
+	if folder != "" {
+		m["arz/folder"] = folder
 	}
-	return map[string]string{"arz/folder": folder}
+	if c.Typ == "user" {
+		if _, name, _, _, ok := a.st.OAuthIdentityForSub(bareSub(c.Sub)); ok && name != "" {
+			m["name"] = name
+		}
+	}
+	return m
 }
 
 // signMinted signs c and returns the echo-back values. ttl<=0 falls back to
@@ -173,7 +180,7 @@ func (a *Authd) signMinted(c auth.TokenClaims, folder string, ttl time.Duration)
 		ttl = max
 	}
 	c.Jti = auth.NewJTI()
-	c.Extra = folderExtra(folder)
+	c.Extra = a.extra(c, folder)
 	tok, err := k.Sign(c, ttl)
 	if err != nil {
 		return minted{}, err
@@ -274,7 +281,7 @@ func (a *Authd) Refresh(ctx context.Context, raw string) (access, newRefresh str
 	// claim (BUGS F36): the claim and the successor's write share one batch,
 	// and a remote HTTP call cannot sit inside it. A grants outage therefore
 	// does not burn the presented token.
-	scope := r.Scope
+	scope, folder := r.Scope, ""
 	if a.grants != nil {
 		// r.Sub is ALREADY the bare canonical sub, and for an OAuth sub the
 		// canonical form IS "google:<id>", so re-stripping at ":" would query
@@ -282,7 +289,7 @@ func (a *Authd) Refresh(ctx context.Context, raw string) (access, newRefresh str
 		snap, gerr := a.grants.FetchGrants(ctx, r.Sub)
 		switch {
 		case gerr == nil:
-			scope = snap.Scope
+			scope, folder = snap.Scope, snap.Folder
 		case errors.Is(gerr, ErrNoGrants):
 			scope = nil
 		default:
@@ -306,9 +313,6 @@ func (a *Authd) Refresh(ctx context.Context, raw string) (access, newRefresh str
 	}
 	// r.Sub is the BARE canonical sub (authd/README.md); the user:
 	// prefix is added ONLY here at mint, so the access claim stays "user:<sub>".
-	access, err = a.MintForSubject("user:"+r.Sub, "user", scope, scope, r.Aud)
-	if err != nil {
-		return "", "", err
-	}
-	return access, newRefresh, nil
+	m, err := a.signMinted(auth.TokenClaims{Sub: "user:" + r.Sub, Typ: "user", Scope: scope, Aud: r.Aud}, folder, a.accessTTL)
+	return m.token, newRefresh, err
 }

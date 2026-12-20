@@ -180,8 +180,7 @@ var daemonKeys = map[string][]string{
 		"ONBOARDING_ENABLED",
 		"ONBOARDING_GREETING",
 		"ONBOARD_POLL_INTERVAL", "ONBOD_LISTEN_ADDR",
-		// service:onbod token for routd /v1/outbound (authd/README.md).
-		"AUTHD_URL", "AUTHD_SERVICE_KEY",
+		"AUTHD_URL",
 	},
 	// dashd verifies proxyd's transit bearer against authd's JWKS and presents
 	// service:dashd on the whapd re-pair proxy. AUTH_SECRET keys the
@@ -779,7 +778,6 @@ func Generate(dataDir, instance string) (string, []ProxydRoute, error) {
 		}
 	}
 	wireServiceKey("routd")
-	wireServiceKey("onbod")
 	wireServiceKey("proxyd")
 	wireServiceKey("webd")
 	wireServiceKey("dashd")

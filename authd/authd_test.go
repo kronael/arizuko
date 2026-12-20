@@ -422,41 +422,6 @@ func TestKeysEndpointServesJWKS(t *testing.T) {
 	}
 }
 
-func TestRefreshEndpointRotates(t *testing.T) {
-	db := testDB(t)
-	a := newTestAuthd(t, db)
-	srv := &server{a: a}
-	ts := httptest.NewServer(srv.mux(nil))
-	defer ts.Close()
-
-	r0, _ := a.IssueRefresh("user:1", []string{"a:read"}, "")
-	body, _ := json.Marshal(map[string]string{"refresh_token": r0})
-	resp, err := http.Post(ts.URL+"/v1/refresh", "application/json", bytes.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != 200 {
-		t.Fatalf("status %d", resp.StatusCode)
-	}
-	var out struct {
-		Token        string `json:"token"`
-		ExpiresAt    string `json:"expires_at"`
-		RefreshToken string `json:"refresh_token"`
-	}
-	json.NewDecoder(resp.Body).Decode(&out)
-	if out.RefreshToken == "" || out.RefreshToken == r0 {
-		t.Fatal("refresh endpoint must return a rotated token")
-	}
-	if out.ExpiresAt == "" {
-		t.Fatal("refresh response must carry expires_at (authd/README.md shape)")
-	}
-	ks := auth.NewKeySet(publicKeys(t, a))
-	if _, err := auth.VerifyToken(out.Token, ks); err != nil {
-		t.Fatalf("access from refresh endpoint invalid: %v", err)
-	}
-}
-
 func TestLoadServiceSecretsParsing(t *testing.T) {
 	t.Setenv("AUTHD_SERVICE_KEYS", "service:routd=aaa, service:onbod=bbb ,bad,=ccc,ddd=")
 	t.Setenv("AUTHD_SERVICE_KEY", "self-secret")

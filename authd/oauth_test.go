@@ -19,6 +19,9 @@ func newOAuth(t *testing.T, a *Authd, cfg *core.Config, g GrantsFetcher) *oauth 
 	if cfg == nil {
 		cfg = &core.Config{AuthSecret: "csrf-key", AuthBaseURL: "https://auth.example"}
 	}
+	if g != nil {
+		a.grants = g
+	}
 	return &oauth{a: a, cfg: cfg, state: []byte(cfg.AuthSecret), grants: g}
 }
 
@@ -32,86 +35,44 @@ func TestOAuthDispatchMintsES256AndCreatesUser(t *testing.T) {
 	o := newOAuth(t, a, nil, nil) // no grants fetcher → empty-scope session
 
 	req := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, req, "google", "g-123", "Alice", auth.StateIntent{})
 
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("dispatch status %d: %s", rec.Code, rec.Body.String())
 	}
 	// Canonical user created + provider linked in authd's own tables.
 	if !userExists(t, db, "google:g-123") {
 		t.Fatal("canonical user not created in auth_users")
 	}
-	// The JSON response carries an ES256 access token that verifies.
-	tok := jsonField(t, rec.Body.Bytes(), "token")
-	sub, err := auth.VerifyToken(tok, keySet(t, a))
+	// The session trades for an ES256 access token that verifies, and the
+	// refresh rotates through authd's own store.
+	access, newR, err := a.Refresh(context.Background(), refreshOf(t, rec))
+	if err != nil || newR == "" {
+		t.Fatalf("OAuth-issued refresh must rotate: newR=%q err=%v", newR, err)
+	}
+	sub, err := auth.VerifyToken(access, keySet(t, a))
 	if err != nil {
 		t.Fatalf("OAuth-minted access token must verify: %v", err)
 	}
 	if sub.Sub != "user:google:g-123" {
 		t.Fatalf("minted sub = %q want user:google:g-123", sub.Sub)
 	}
-	// The initial refresh token rotates through authd's own store.
-	refresh := jsonField(t, rec.Body.Bytes(), "refresh_token")
-	if refresh == "" {
-		t.Fatal("JSON login must return an initial refresh token")
-	}
-	if _, newR, err := a.Refresh(context.Background(), refresh); err != nil || newR == refresh {
-		t.Fatalf("OAuth-issued refresh must rotate: newR=%q err=%v", newR, err)
-	}
 }
 
-// Regression (oracle finding 3): the access-token subject must be identical
-// across login and refresh. The refresh row stores the BARE sub (auth/README.md
-// § Files, sub.go); Refresh re-adds the user: prefix at mint, so the access claim
-// keeps the prefix consistently rather than dropping it or double-prefixing.
-func TestOAuthRefreshSubMatchesLogin(t *testing.T) {
+// Browser login sets the HttpOnly refresh cookie and redirects; no token is
+// delivered in the body.
+func TestOAuthBrowserDeliveryUsesCookieAndRedirect(t *testing.T) {
 	db := testDB(t)
 	a := newTestAuthd(t, db)
 	o := newOAuth(t, a, nil, nil)
 
-	req := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	req.Header.Set("Accept", "application/json")
-	rec := httptest.NewRecorder()
-	o.dispatch(rec, req, "google", "g-123", "Alice", auth.StateIntent{})
-
-	loginSub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
-	if err != nil {
-		t.Fatalf("login token must verify: %v", err)
-	}
-	access, _, err := a.Refresh(context.Background(), jsonField(t, rec.Body.Bytes(), "refresh_token"))
-	if err != nil {
-		t.Fatalf("refresh failed: %v", err)
-	}
-	refreshSub, err := auth.VerifyToken(access, keySet(t, a))
-	if err != nil {
-		t.Fatalf("refreshed token must verify: %v", err)
-	}
-	if refreshSub.Sub != loginSub.Sub {
-		t.Fatalf("subject drifted across refresh: login=%q refresh=%q", loginSub.Sub, refreshSub.Sub)
-	}
-	if refreshSub.Sub != "user:google:g-123" {
-		t.Fatalf("refreshed sub = %q want user:google:g-123", refreshSub.Sub)
-	}
-}
-
-// Browser login (Accept: text/html) delivers the access token via the
-// localStorage bootstrap + an HttpOnly refresh cookie, not a JSON body.
-func TestOAuthBrowserDeliveryUsesCookieAndBootstrap(t *testing.T) {
-	db := testDB(t)
-	a := newTestAuthd(t, db)
-	o := newOAuth(t, a, nil, nil)
-
-	req := httptest.NewRequest("GET", "/auth/github/callback", nil) // no JSON Accept
+	req := httptest.NewRequest("GET", "/auth/github/callback", nil)
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, req, "github", "gh-7", "Bob", auth.StateIntent{})
 
-	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/html") {
-		t.Fatalf("browser login must return HTML, got %q", ct)
-	}
-	if !strings.Contains(rec.Body.String(), "localStorage.setItem('jwt'") {
-		t.Fatal("browser login must bootstrap the jwt into localStorage")
+	if strings.Contains(rec.Body.String(), "localStorage") {
+		t.Fatal("browser login must not write a token into the page")
 	}
 	var refreshCookie bool
 	for _, c := range rec.Result().Cookies() {
@@ -126,8 +87,8 @@ func TestOAuthBrowserDeliveryUsesCookieAndBootstrap(t *testing.T) {
 		t.Fatal("browser login must set the refresh_token cookie")
 	}
 	// Empty-scope session (no grants fetcher) routes a browser to /onboard.
-	if !strings.Contains(rec.Body.String(), "/onboard") {
-		t.Fatal("empty-scope session must send the browser to /onboard")
+	if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || loc != "/onboard" {
+		t.Fatalf("empty-scope session = %d to %q, want 303 to /onboard", rec.Code, loc)
 	}
 }
 
@@ -169,13 +130,12 @@ func TestOAuthSessionSnapshotsGrants(t *testing.T) {
 	})
 
 	req := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, req, "google", "g-9", "Carol", auth.StateIntent{})
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("dispatch status %d", rec.Code)
 	}
-	sub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
+	sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +156,6 @@ func TestOAuthSessionGrantsDownFailsClosed(t *testing.T) {
 	o := newOAuth(t, a, nil, downGrants{})
 
 	req := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, req, "google", "g-down", "Dan", auth.StateIntent{})
 	if rec.Code != http.StatusServiceUnavailable {
@@ -252,10 +211,9 @@ func TestOAuthLinkIntentCarriesBareSub(t *testing.T) {
 
 	// First login establishes the account.
 	first := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	first.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, first, "google", "g-1", "Alice", auth.StateIntent{})
-	token := jsonField(t, rec.Body.Bytes(), "token")
+	token := accessOf(t, a, rec)
 
 	// Alice, signed in, starts a GitHub link.
 	link := httptest.NewRequest("GET", "/auth/github?intent=link", nil)
@@ -277,10 +235,9 @@ func TestOAuthLinkIntentCarriesBareSub(t *testing.T) {
 	}
 
 	// Completing the link attaches to the SAME account, never a second one.
-	cb.Header.Set("Accept", "application/json")
 	linkDone := httptest.NewRecorder()
 	o.dispatch(linkDone, cb, "github", "gh-1", "Alice", intent)
-	if linkDone.Code != http.StatusOK {
+	if linkDone.Code != http.StatusSeeOther {
 		t.Fatalf("link dispatch status %d: %s", linkDone.Code, linkDone.Body.String())
 	}
 	users := entityCount(t, db, authstore.AuthUsers)
@@ -290,7 +247,7 @@ func TestOAuthLinkIntentCarriesBareSub(t *testing.T) {
 	if !userExists(t, db, "google:g-1") {
 		t.Fatal("canonical account google:g-1 must survive the link")
 	}
-	sub, err := auth.VerifyToken(jsonField(t, linkDone.Body.Bytes(), "token"), keySet(t, a))
+	sub, err := auth.VerifyToken(accessOf(t, a, linkDone), keySet(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,10 +277,10 @@ func TestOAuthAliasLoginResolvesToCanonicalSub(t *testing.T) {
 	// A LATER, plain login through the alias — no link intent this time.
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, jsonReq(), "github", "gh-1", "Alice", auth.StateIntent{})
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("alias login status %d: %s", rec.Code, rec.Body.String())
 	}
-	sub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
+	sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +311,7 @@ func TestOAuthCanonicalLoginUnaffectedByResolution(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, jsonReq(), "google", "g-1", "Alice", auth.StateIntent{})
-	sub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
+	sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +342,7 @@ func TestOAuthUnlinkedSubDoesNotResolveToAnotherAccount(t *testing.T) {
 	// Mallory: same provider, different provider_sub, linked to nobody.
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, jsonReq(), "google", "g-666", "Mallory", auth.StateIntent{})
-	sub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
+	sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +355,7 @@ func TestOAuthUnlinkedSubDoesNotResolveToAnotherAccount(t *testing.T) {
 	// A *different provider* with an identical provider_sub is likewise separate.
 	rec2 := httptest.NewRecorder()
 	o.dispatch(rec2, jsonReq(), "github", "g-1", "Trudy", auth.StateIntent{})
-	sub2, err := auth.VerifyToken(jsonField(t, rec2.Body.Bytes(), "token"), keySet(t, a))
+	sub2, err := auth.VerifyToken(accessOf(t, a, rec2), keySet(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,7 +384,7 @@ func TestOAuthLoginAuditRecordsTheActualLogin(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, jsonReq(), "github", "gh-1", "Alice", auth.StateIntent{})
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("alias login status %d", rec.Code)
 	}
 
@@ -454,7 +411,6 @@ func TestOAuthLoginAuditRecordsTheActualLogin(t *testing.T) {
 // jsonReq is a callback request that asks for the JSON login delivery.
 func jsonReq() *http.Request {
 	r := httptest.NewRequest("GET", "/auth/callback", nil)
-	r.Header.Set("Accept", "application/json")
 	return r
 }
 

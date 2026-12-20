@@ -53,10 +53,9 @@ func TestMintModesStampTyp(t *testing.T) {
 	// user (OAuth session path is signMinted with Typ:"user")
 	o := newOAuth(t, a, nil, nil)
 	req := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, req, "google", "g-typ", "U", auth.StateIntent{})
-	if got := decodeTyp(t, jsonField(t, rec.Body.Bytes(), "token")); got != "user" {
+	if got := decodeTyp(t, accessOf(t, a, rec)); got != "user" {
 		t.Fatalf("OAuth session typ = %q want user", got)
 	}
 
@@ -110,22 +109,11 @@ func TestRefreshRowStoresBareSubMintAddsPrefix(t *testing.T) {
 	o := newOAuth(t, a, nil, nil)
 
 	req := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, req, "google", "g-bare", "U", auth.StateIntent{})
 
-	// The minted access token carries the user:-prefixed sub.
-	access := jsonField(t, rec.Body.Bytes(), "token")
-	sub, err := auth.VerifyToken(access, keySet(t, a))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sub.Sub != "user:google:g-bare" {
-		t.Fatalf("minted access sub = %q want user:google:g-bare", sub.Sub)
-	}
-
 	// The stored refresh row holds the BARE sub (no user: prefix).
-	refresh := jsonField(t, rec.Body.Bytes(), "refresh_token")
+	refresh := refreshOf(t, rec)
 	row, ok := a.st.RefreshTokenBySecret(refresh)
 	if !ok {
 		t.Fatal("refresh row must exist")
@@ -188,37 +176,23 @@ func TestHTTPGrantsFetcherWiredAndUnwired(t *testing.T) {
 	}
 	a.grants = g
 
-	// Login snapshot: dispatch pulls the target's scope+folder through the fetcher.
+	// The session trades for a token that carries the fetched grants: dispatch pulls the target's scope+folder through the fetcher.
 	o := newOAuth(t, a, nil, g)
 	req := httptest.NewRequest("GET", "/auth/google/callback", nil)
-	req.Header.Set("Accept", "application/json")
 	rec := httptest.NewRecorder()
 	o.dispatch(rec, req, "google", "g-http", "U", auth.StateIntent{})
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("login with grants fetcher status %d: %s", rec.Code, rec.Body.String())
 	}
 	if gotSub != "google:g-http" {
 		t.Fatalf("grants lookup used sub %q want bare google:g-http", gotSub)
 	}
-	sub, err := auth.VerifyToken(jsonField(t, rec.Body.Bytes(), "token"), keySet(t, a))
+	sub, err := auth.VerifyToken(accessOf(t, a, rec), keySet(t, a))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !auth.HasScope(sub.Scope, "tasks", "write") || sub.Extra["arz/folder"] != "atlas/main" {
 		t.Fatalf("login snapshot must stamp fetched scope+folder, got %v / %v", sub.Scope, sub.Extra)
-	}
-
-	// Refresh re-snapshot: the refreshed access reflects the fetcher's scopes.
-	refreshSub, _, err := a.Refresh(context.Background(), jsonField(t, rec.Body.Bytes(), "refresh_token"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	rs, err := auth.VerifyToken(refreshSub, keySet(t, a))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !auth.HasScope(rs.Scope, "tasks", "write") {
-		t.Fatalf("refresh must re-snapshot grants, got %v", rs.Scope)
 	}
 }
 

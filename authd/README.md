@@ -186,10 +186,18 @@ Two of the six carry an invariant a column could not:
   request body. With no grants backend, issuer-mint answers 503
   `grants_unavailable`. A target with no grants answers 403
   `scope_exceeds_minter`.
-- **`POST /v1/refresh` answers on the channel of the request.** A refresh
-  token in the `refresh_token` cookie returns the successor in `Set-Cookie`
-  and keeps it out of the body. A refresh token in the JSON body returns the
-  successor in the body and sets no cookie. When both exist, the cookie wins.
+- **`POST /v1/refresh` reads the `refresh_token` cookie only.** It returns the
+  successor in `Set-Cookie` and keeps it out of the body. A request with no
+  cookie gets 400.
+- **A login answers with a redirect.** The OAuth callback sets the
+  `refresh_token` cookie and redirects (303) to the return path, or to `/` or
+  `/onboard`. It writes no token into the page; proxyd trades the cookie for
+  an access token.
+- **A link click carries the session as a cookie.** `?intent=link` names the
+  account to link to from the bearer or, for a browser, from a live
+  `refresh_token` cookie (not used, not revoked, not expired).
+- **A user token carries `name`.** The claim comes from `auth_users`; proxyd
+  stamps it as `X-User-Name`. A refreshed token also carries `arz/folder`.
 - **The return path survives the login.** proxyd writes the `auth_return`
   cookie when it sends an unauthenticated caller to `/auth/login`. authd reads
   `?return=` first and the cookie second, accepts only a local path through
