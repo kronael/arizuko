@@ -43,8 +43,8 @@ func (s *server) handleDashRouteCreate(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimSpace(r.FormValue("path"))
 	backend := strings.TrimSpace(r.FormValue("backend"))
 	mode := strings.TrimSpace(r.FormValue("auth"))
-	if path == "" || backend == "" {
-		http.Error(w, "path and backend required", http.StatusBadRequest)
+	if err := validateRoute(ingress.ProxydRoute{Path: path, Backend: backend, Auth: mode}, nil, false); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	// A route claiming core ground would silently take over the operator
@@ -56,9 +56,8 @@ func (s *server) handleDashRouteCreate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Owner EXPLICITLY: an empty owner defaults to RouteOwnerArizuko, which says
-	// the release derived this route, and the next `arizuko generate` deletes
-	// every arizuko-owned row it did not derive. An operator's own route would
-	// vanish on the next deploy (BUGS L205).
+	// the release derived this route, and the next `arizuko generate` overwrites
+	// an arizuko-owned row on any path it derives (BUGS L205).
 	if err := s.writeRoute(r.Context(), ingress.ProxydRoute{
 		Path: path, Backend: backend, Auth: mode,
 		Owner: ingress.RouteOwnerOperator,

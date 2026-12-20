@@ -82,10 +82,7 @@ func parseTrustedProxies(s string) []*net.IPNet {
 }
 
 func stripClientHeaders(r *http.Request) {
-	for _, h := range []string{
-		"X-User-Sub", "X-User-Name", "X-User-Groups", "X-User-Sig",
-		"X-Folder", "X-Group-Name", "X-Chat-Token", "X-Chat-Sig",
-	} {
+	for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups"} {
 		r.Header.Del(h)
 	}
 }
@@ -598,6 +595,13 @@ func (s *server) davRoute(rp *httputil.ReverseProxy, w http.ResponseWriter, r *h
 	}
 	rest := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/dav"), "/")
 	gs := auth.CallerGroups(r)
+	// X-User-Groups lists a folder for any grant, chat-only ones included;
+	// a write needs admin there.
+	mayUse := func(slot string) bool {
+		return auth.MatchSlot(gs, slot) && (davReadMethods[r.Method] ||
+			auth.Authorize(s.stRoutd, auth.Caller{Principal: auth.BareSub(r.Header.Get("X-User-Sub"))},
+				"admin", auth.MatchSlotPrefix(gs, slot), nil))
+	}
 
 	if rest == "" {
 		group := "root"
@@ -614,7 +618,7 @@ func (s *server) davRoute(rp *httputil.ReverseProxy, w http.ResponseWriter, r *h
 		return
 	}
 
-	if !auth.MatchSlot(gs, rest) {
+	if !mayUse(rest) {
 		slog.Warn("dav forbidden", "sub", r.Header.Get("X-User-Sub"),
 			"slot_path", rest, "path", r.URL.Path)
 		http.Error(w, "Forbidden", http.StatusForbidden)
@@ -635,7 +639,7 @@ func (s *server) davRoute(rp *httputil.ReverseProxy, w http.ResponseWriter, r *h
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		if !auth.MatchSlot(gs, dest) {
+		if !mayUse(dest) {
 			slog.Warn("dav destination forbidden", "sub", r.Header.Get("X-User-Sub"),
 				"method", r.Method, "slot_path", dest, "path", r.URL.Path)
 			http.Error(w, "Forbidden", http.StatusForbidden)
@@ -825,7 +829,6 @@ func (s *server) setUserHeaders(r *http.Request, sub, name string, groups []stri
 		groupsJSON = string(b)
 	}
 	r2.Header.Set("X-User-Groups", groupsJSON)
-	r2.Header.Del("X-User-Sig")
 	return r2
 }
 
@@ -942,6 +945,10 @@ func (s *server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 		}
 		slog.Warn("auth denied", "reason", "no_valid_credential",
 			"path", r.URL.Path, "remote", clientIP(r))
+		if r.Header.Get("Authorization") != "" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
 		rt := r.URL.Path
 		if rt != "/" && r.URL.RawQuery != "" {
 			rt += "?" + r.URL.RawQuery

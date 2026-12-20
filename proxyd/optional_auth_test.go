@@ -113,12 +113,11 @@ func TestOptionalAuth_NoFolderStamp(t *testing.T) {
 	s, _ := optionalServer(t, nil, nil)
 	req := httptest.NewRequest("GET", "/chat/tok/deep", nil)
 	req.RemoteAddr = "3.3.3.3:3000"
-	req.Header.Set("X-Folder", "attacker-supplied")
 	w := httptest.NewRecorder()
 	s.route(w, req)
 
 	if got := w.Header().Get("X-Echo-Folder"); got != "" {
-		t.Errorf("X-Folder = %q, want empty — proxyd neither stamps nor forwards it", got)
+		t.Errorf("X-Folder = %q, want empty — proxyd does not stamp it", got)
 	}
 }
 

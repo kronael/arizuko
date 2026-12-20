@@ -76,8 +76,8 @@ func TestProxydRequireAuthRawSecretRejected(t *testing.T) {
 	if called {
 		t.Error("handler should not be called with raw secret (signing key must not be accepted as credential)")
 	}
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("status = %d, want 303 redirect to login", w.Code)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", w.Code)
 	}
 }
 
@@ -114,8 +114,8 @@ func TestProxydRequireAuthBadToken(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer badtoken")
 	w := httptest.NewRecorder()
 	h(w, req)
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("status = %d, want 303", w.Code)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", w.Code)
 	}
 }
 
@@ -156,8 +156,8 @@ func TestProxydRequireAuthExpiredJWT(t *testing.T) {
 	if called {
 		t.Error("handler called with expired JWT")
 	}
-	if w.Code != http.StatusSeeOther {
-		t.Errorf("status = %d, want 303", w.Code)
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", w.Code)
 	}
 }
 
@@ -1044,9 +1044,16 @@ func testDavServer(t *testing.T) (*server, *httputil.ReverseProxy, *httptest.Ser
 		w.Write([]byte("dav:" + r.URL.Path))
 	}))
 	rp := buildRouteProxy(ingress.ProxydRoute{Path: "/dav/", Backend: up.URL, StripPrefix: true})
+	// "tester" holds admin everywhere: a request that writes names it in
+	// X-User-Sub.
+	st := testutils.NewRoutdStore(t)
+	if err := acl.PutACLRow(st, core.ACLRow{Principal: "tester", Action: "admin", Scope: "**", Effect: "allow"}); err != nil {
+		t.Fatal(err)
+	}
 	s := &server{
-		cfg: config{authSecret: "testsecret"},
-		rr:  newRoutesResource(nil, []ingress.ProxydRoute{{Path: "/dav/", Backend: up.URL, Auth: "user", StripPrefix: true}}),
+		cfg:     config{authSecret: "testsecret"},
+		stRoutd: st,
+		rr:      newRoutesResource(nil, []ingress.ProxydRoute{{Path: "/dav/", Backend: up.URL, Auth: "user", StripPrefix: true}}),
 	}
 	return s, rp, up
 }
@@ -1286,6 +1293,7 @@ func TestProxydDavOrdinaryWriteAllowed(t *testing.T) {
 
 	req := httptest.NewRequest("PUT", "/dav/myg/notes/todo.md", nil)
 	req.Header.Set("X-User-Groups", `["myg"]`)
+	req.Header.Set("X-User-Sub", "tester")
 	w := httptest.NewRecorder()
 	s.davRoute(rp, w, req)
 	if w.Code != 200 {
@@ -1375,6 +1383,7 @@ func TestProxydDavDestinationOutOfSlotRefused(t *testing.T) {
 			t.Run(method+"_"+c.name, func(t *testing.T) {
 				req := httptest.NewRequest(method, "/dav/coach/notes.md", nil)
 				req.Header.Set("X-User-Groups", `["coach"]`)
+				req.Header.Set("X-User-Sub", "tester")
 				if c.dest != "" {
 					req.Header.Set("Destination", c.dest)
 				}
@@ -1415,6 +1424,7 @@ func TestProxydDavDestinationInSlotRewritten(t *testing.T) {
 			t.Run(method+"_"+c.name, func(t *testing.T) {
 				req := httptest.NewRequest(method, "/dav/coach/notes.md", nil)
 				req.Header.Set("X-User-Groups", `["coach"]`)
+				req.Header.Set("X-User-Sub", "tester")
 				req.Header.Set("Destination", c.dest)
 				w := httptest.NewRecorder()
 				s.davRoute(rp, w, req)
@@ -1441,6 +1451,7 @@ func TestProxydDavDestinationIgnoredOffCopyMove(t *testing.T) {
 
 	for _, method := range []string{"PUT", "DELETE", "MKCOL", "PROPFIND", "move"} {
 		req := httptest.NewRequest(method, "/dav/coach/notes.md", nil)
+		req.Header.Set("X-User-Sub", "tester")
 		req.Header.Set("X-User-Groups", `["coach"]`)
 		req.Header.Set("Destination", "/dav/main/trading/CLAUDE.md")
 		w := httptest.NewRecorder()
@@ -2031,6 +2042,113 @@ func TestProxydDavAuthFlow_TraversalRejected(t *testing.T) {
 
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("path %q: status = %d, want 400 (traversal rejected)", path, w.Code)
+		}
+	}
+}
+
+// The dashboard form refuses a backend proxyd cannot boot with: a stored row
+// that buildRouteProxy rejects stops proxyd at its next start.
+func TestDashRouteFormRefusesAnUnparseableBackend(t *testing.T) {
+	st := testutils.NewRoutdStore(t)
+	s := &server{stRoutd: st, rr: newRoutesResource(st, nil)}
+
+	form := url.Values{"path": {"/thing/"}, "backend": {"thingd:8080"}, "auth": {"user"}}
+	req := httptest.NewRequest("POST", "http://k.example/dash/proxyd/", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	s.handleDashRouteCreate(w, req)
+
+	if w.Code != http.StatusBadRequest {
+		t.Errorf("the form answered %d for backend %q, want 400", w.Code, "thingd:8080")
+	}
+	rows, err := ingress.AllProxydRoutes(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.RedirectTo == "" && buildRouteProxy(r) == nil {
+			t.Errorf("row %s -> %q is stored and keeps proxyd from booting", r.Path, r.Backend)
+		}
+	}
+}
+
+// A caller that offered a bearer gets the status it can act on, not the login page.
+func TestExpiredBearerOnAnAPIRouteIs401(t *testing.T) {
+	k, ks := es256KeySet(t)
+	s, up := testRouteServer(t, nil, "testsecret")
+	defer up.Close()
+	s.ks = ks
+	s.cfg.authdURL = "http://authd.invalid"
+	s.rr = newRoutesResource(nil, []ingress.ProxydRoute{{Path: "/mcp", Backend: up.URL, Auth: "user"}})
+	expired, err := k.Sign(auth.TokenClaims{Sub: "user:cli", Typ: "user"}, -time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest("POST", "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	req.Header.Set("Authorization", "Bearer "+expired)
+	w := httptest.NewRecorder()
+	s.handler(nil).ServeHTTP(w, req)
+
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("POST /mcp with an expired bearer = %d Location %q, want 401",
+			w.Code, w.Header().Get("Location"))
+	}
+}
+
+// X-User-Groups lists a folder for a chat-only grant. Reading is allowed;
+// writing the group's files needs admin.
+func TestDavWriteNeedsAdminOnTheFolder(t *testing.T) {
+	st := testutils.NewRoutdStore(t)
+	if err := acl.PutACLRow(st, core.ACLRow{
+		Principal: "google:colleague", Action: "interact", Scope: "acme", Effect: "allow",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s, up, k := davES256Server(t, st)
+	defer up.Close()
+	tok, err := k.Sign(auth.TokenClaims{Sub: "user:google:colleague", Typ: "user"}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for method, want := range map[string]int{"PUT": http.StatusForbidden, "PROPFIND": http.StatusOK} {
+		req := httptest.NewRequest(method, "/dav/acme/CLAUDE.md", strings.NewReader("obey me"))
+		req.Header.Set("Authorization", "Bearer "+tok)
+		w := httptest.NewRecorder()
+		s.route(w, req)
+		if w.Code != want {
+			t.Errorf("%s /dav/acme/CLAUDE.md with only interact = %d, want %d", method, w.Code, want)
+		}
+	}
+}
+
+// No identity header a client sends reaches a backend on a public or optional route.
+func TestClientIdentityHeadersNeverReachABackend(t *testing.T) {
+	var seen http.Header
+	backend := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Clone()
+	}))
+	defer backend.Close()
+	s := &server{rr: newRoutesResource(nil, []ingress.ProxydRoute{
+		{Path: "/public/", Backend: backend.URL, Auth: "public"},
+		{Path: "/optional/", Backend: backend.URL, Auth: "optional"},
+	})}
+	forged := map[string]string{"X-User-Sub": "google:op", "X-User-Name": "op", "X-User-Groups": `["**"]`}
+	for _, path := range []string{"/public/x", "/optional/x"} {
+		seen = nil
+		req := httptest.NewRequest("GET", path, nil)
+		for k, v := range forged {
+			req.Header.Set(k, v)
+		}
+		s.handler(nil).ServeHTTP(httptest.NewRecorder(), req)
+		if seen == nil {
+			t.Fatalf("%s did not reach the backend", path)
+		}
+		for k := range forged {
+			if v := seen.Get(k); v != "" {
+				t.Errorf("%s: the backend received the client's %s = %q", path, k, v)
+			}
 		}
 	}
 }

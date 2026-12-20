@@ -69,11 +69,11 @@ google:114019583462810573829
 discord:837412095138652180</code></pre>
     <p>One person usually has several subs. The first sub you log in with becomes the <strong>canonical sub</strong> of your account, and it never changes. Every grant row keys on it, so a canonical sub that changed would remove all your rights without a warning. To add another provider, click &ldquo;Link&hellip;&rdquo; at <code>/dash/profile/</code> and complete the OAuth flow of that provider. <code>authd</code> records the new login as one more identity of the same account. After that, a login with <em>any</em> linked provider gives a token with the canonical sub. Each provider runs OAuth2 with a signed CSRF state and PKCE. <a href="../reference/env.html">reference / env</a> lists the optional allow-lists for each provider.</p>
 
-    <h2>The browser holds two tokens</h2>
-    <p>After login, the browser holds two things:</p>
+    <h2>A login sets a refresh cookie, and proxyd trades it for access tokens</h2>
+    <p>After login, the browser holds one thing, and proxyd derives the other:</p>
     <dl>
       <dt>An access JWT</dt>
-      <dd>Valid for 15 minutes and kept in <code>localStorage</code>. <code>authd</code> signs it with ES256. It carries the canonical <code>sub</code>, the <code>typ</code>, a snapshot of the scopes at login and an expiry. The browser sends it as <code>Authorization: Bearer &hellip;</code> on API calls. Any daemon can verify it offline against the JWKS of <code>authd</code>.</dd>
+      <dd>Valid for 15 minutes. <code>authd</code> signs it with ES256. It carries the canonical <code>sub</code>, the <code>typ</code>, the person&rsquo;s <code>name</code>, a snapshot of the scopes and an expiry. The browser never holds it: <code>proxyd</code> trades the refresh cookie for one when a request arrives without a bearer. An API client sends it as <code>Authorization: Bearer &hellip;</code>, and an expired one gets 401. Any daemon can verify it offline against the JWKS of <code>authd</code>.</dd>
       <dt>A refresh token</dt>
       <dd>32 random bytes, stored on the server as a SHA-256 hash. The browser keeps it in an <code>HttpOnly; SameSite=Lax; Path=/</code> cookie, <code>Secure</code> on HTTPS, valid for 30 days. Each refresh replaces the cookie, and each cookie works once, so a stolen cookie gives one exchange and then stops working.</dd>
     </dl>

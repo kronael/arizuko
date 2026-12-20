@@ -217,7 +217,7 @@ func TestForwardAuth_ForgedIdentityHeadersNeverReturn(t *testing.T) {
 	})
 	req := httptest.NewRequest("GET", "/auth/forward", nil)
 	req.Header.Set("X-Forwarded-Uri", "/chat/abc123/")
-	for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups", "X-User-Sig", "X-Folder"} {
+	for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups"} {
 		req.Header.Set(h, "forged")
 	}
 	w := httptest.NewRecorder()

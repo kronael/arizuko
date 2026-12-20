@@ -46,10 +46,7 @@ func TestParseTrustedProxies(t *testing.T) {
 // stripClientHeaders removes all proxyd-owned headers.
 func TestStripClientHeaders(t *testing.T) {
 	r := httptest.NewRequest("GET", "/", nil)
-	owned := []string{
-		"X-User-Sub", "X-User-Name", "X-User-Groups", "X-User-Sig",
-		"X-Folder", "X-Group-Name", "X-Chat-Token", "X-Chat-Sig",
-	}
+	owned := []string{"X-User-Sub", "X-User-Name", "X-User-Groups"}
 	for _, h := range owned {
 		r.Header.Set(h, "evil-value")
 	}
@@ -106,9 +103,9 @@ func TestFixForwardedFor_EmptyPeer(t *testing.T) {
 	}
 }
 
-// setUserHeaders stamps sub/name/groups on a cloned request and never signs
-// X-User-Sig — the service bearer is the channel proof. With no service token
-// (svc nil) it forwards the identity unsigned.
+// setUserHeaders stamps sub/name/groups on a cloned request; the service bearer
+// is the channel proof. With no service token (svc nil) it forwards the
+// identity unsigned.
 func TestSetUserHeaders(t *testing.T) {
 	s := &server{cfg: config{}}
 	r := httptest.NewRequest("GET", "/", nil)
@@ -123,23 +120,9 @@ func TestSetUserHeaders(t *testing.T) {
 	if groups := r2.Header.Get("X-User-Groups"); !strings.Contains(groups, "grp1") {
 		t.Errorf("X-User-Groups = %q", groups)
 	}
-	if sig := r2.Header.Get("X-User-Sig"); sig != "" {
-		t.Errorf("X-User-Sig must not be set post-flip: got %q", sig)
-	}
 	// Original request must not be mutated.
 	if r.Header.Get("X-User-Sub") != "" {
 		t.Error("original request was mutated by setUserHeaders")
-	}
-}
-
-// setUserHeaders strips any stale inbound X-User-Sig (it is never trusted).
-func TestSetUserHeaders_StripsStaleSig(t *testing.T) {
-	s := &server{cfg: config{}}
-	r := httptest.NewRequest("GET", "/", nil)
-	r.Header.Set("X-User-Sig", "stale")
-	r2 := s.setUserHeaders(r, "sub", "name", nil)
-	if r2.Header.Get("X-User-Sig") != "" {
-		t.Errorf("stale X-User-Sig not stripped: got %q", r2.Header.Get("X-User-Sig"))
 	}
 }
 
@@ -183,7 +166,7 @@ func fakeServiceAuthd(t *testing.T) (*httptest.Server, *auth.KeySet) {
 }
 
 // With a service-token source wired, setUserHeaders attaches a verifiable
-// service:proxyd bearer (the channel proof backends verify) and NO X-User-Sig.
+// service:proxyd bearer (the channel proof backends verify).
 func TestSetUserHeaders_AttachesServiceBearer(t *testing.T) {
 	authd, ks := fakeServiceAuthd(t)
 	src, err := auth.ServiceToken(authd.URL, "proxyd", "boot-proxyd")
@@ -194,9 +177,6 @@ func TestSetUserHeaders_AttachesServiceBearer(t *testing.T) {
 	r := httptest.NewRequest("GET", "/", nil)
 	r2 := s.setUserHeaders(r, "github:42", "Bob", []string{"**"})
 
-	if r2.Header.Get("X-User-Sig") != "" {
-		t.Error("X-User-Sig must not be set when presenting a service bearer")
-	}
 	bearer := strings.TrimPrefix(r2.Header.Get("Authorization"), "Bearer ")
 	if bearer == "" {
 		t.Fatal("no service bearer attached")
@@ -488,8 +468,7 @@ func es256KeySet(t *testing.T) (*auth.SigningKey, *auth.KeySet) {
 }
 
 // An ES256 bearer minted by authd's key is accepted, stamping the X-User-*
-// headers. Post-flip (HMAC retire step 2) NO X-User-Sig is injected — the
-// bearer (or, when wired, proxyd's service token) is the proof.
+// headers; the bearer (or, when wired, proxyd's service token) is the proof.
 func TestTryAuth_ES256Bearer(t *testing.T) {
 	k, ks := es256KeySet(t)
 	s := &server{cfg: config{authSecret: "hs256secret", authdURL: "http://authd"}, ks: ks}
@@ -505,9 +484,6 @@ func TestTryAuth_ES256Bearer(t *testing.T) {
 	}
 	if got := r2.Header.Get("X-User-Sub"); got != "user:google:123" {
 		t.Errorf("X-User-Sub = %q", got)
-	}
-	if r2.Header.Get("X-User-Sig") != "" {
-		t.Error("X-User-Sig must NOT be injected post-flip")
 	}
 }
 
@@ -633,9 +609,6 @@ func TestTryAuth_ES256OperatorGroupsFromDB(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("X-User-Groups = %q; want operator ** for ES256 sub user:google:999", groups)
-	}
-	if r2.Header.Get("X-User-Sig") != "" {
-		t.Error("X-User-Sig must NOT be injected post-flip; the bearer is the channel proof")
 	}
 }
 
