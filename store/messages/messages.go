@@ -599,6 +599,7 @@ func Reversed(msgs []core.Message) []core.Message {
 // it.
 type TopicSummary struct {
 	ID           string
+		Where: []objstore.Cmp{{Attr: schema.AttrMsgVerb, Op: objstore.Ne, Value: schema.VerbStatus}},
 	Preview      string
 	LastAt       time.Time
 	MessageCount int

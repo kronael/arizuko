@@ -13,6 +13,7 @@ import (
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 	"github.com/kronael/arizuko/store/messages"
 	"github.com/kronael/arizuko/store/turns"
 )
@@ -655,5 +656,30 @@ func TestAPITopicsAndHistoryRefuseASlashInTheTopic(t *testing.T) {
 	s.handleAPIMessages(w, req)
 	if w.Code != 400 {
 		t.Errorf("history of a/b: %d, want 400", w.Code)
+	}
+}
+
+// message_count is the number of messages in the conversation. It also counts
+// the turn's progress row.
+func TestTopics_CountSkipsProgressRows(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "main", "Main")
+	tok := seedChatToken(t, st, "main")
+	now := time.Now()
+	putRows(t, st,
+		core.Message{ID: "q", ChatJID: "web:main", Topic: "tt", Sender: "anon:aaaa", Content: "q", Timestamp: now.Add(-3 * time.Second)},
+		core.Message{ID: "a", ChatJID: "web:main", Topic: "tt", BotMsg: true, TurnID: "q", Content: "a", Timestamp: now.Add(-time.Second)})
+	row := core.Message{ID: "status", StatusSendKey: "status-1", ChatJID: "web:main", Topic: "tt", TurnID: "q", Verb: "status", BotMsg: true, Timestamp: now.Add(-2 * time.Second)}
+	if err := feeds.QueueStatus(t.Context(), st, row, "⏳ Reading your message", "cleared"); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	s.handler().ServeHTTP(w, httptest.NewRequest("GET", "/chat/"+tok+"/topics", nil))
+	var list topicList
+	if err := json.Unmarshal(w.Body.Bytes(), &list); err != nil || len(list.Data) != 1 {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	if list.Data[0].MessageCount != 2 {
+		t.Fatalf("message_count = %d for a question and an answer, want 2", list.Data[0].MessageCount)
 	}
 }
