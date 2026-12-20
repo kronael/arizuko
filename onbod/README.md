@@ -87,8 +87,7 @@ held view until someone claims it.
   keyed on the JID. It names no target and no approver. `approved` is
   instance-wide, and a gate throttles by identity provider; a gate is not a
   world's policy. Any approval that names a location is the route write's
-  own authority check below. The operator's approve is refused for a row
-  whose chat has not paired (no `user_sub`).
+  own authority check below.
 - **Admission never refuses a pairing.** `RedeemPairing` writes the edge and
   knows nothing about gates; `admitJID` runs later, on a tick. A refusal
   reaches the chat as a message and the row's status `refused`.
