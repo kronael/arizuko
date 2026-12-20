@@ -198,7 +198,7 @@ func (s *server) handleAPIMessagesPost(w http.ResponseWriter, r *http.Request) {
 	}
 	content, atts, ids, held := s.attach(body)
 	if !held {
-		apiErr(w, 413, "too_large", "Too many files are waiting to be sent. Try again in a minute.")
+		apiErr(w, 413, "too_large", "Too many files are held. Each is freed an hour after it was attached; try again later.")
 		return
 	}
 	m, _, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, "", "", atts)
