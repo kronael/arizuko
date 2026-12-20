@@ -576,13 +576,13 @@ func TestServiceKeyWiring(t *testing.T) {
 	}
 }
 
-// AUTHD_URL reaches every consumer; each daemon's key is distinct and survives
+// AUTHD_URL reaches every consumer; each keyed daemon's key is distinct and survives
 // a redeploy (otherwise in-flight tokens are invalidated on every restart).
 func TestServiceKeysDistinctAndStable(t *testing.T) {
 	dir := seed(t, "AUTH_SECRET=s\nWEB_PORT=8095\nONBOARDING_ENABLED=true\n")
 	gen(t, dir)
 	seen := map[string]string{}
-	for _, d := range []string{"routd", "proxyd", "webd", "onbod"} {
+	for _, d := range []string{"routd", "proxyd", "webd"} {
 		env := read(t, dir, "env/"+d+".env")
 		if !strings.Contains(env, "AUTHD_URL=http://authd:8080") {
 			t.Errorf("%s env missing AUTHD_URL", d)
@@ -595,6 +595,9 @@ func TestServiceKeysDistinctAndStable(t *testing.T) {
 			t.Errorf("%s reuses %s's service key", d, other)
 		}
 		seen[key] = d
+	}
+	if onbod := read(t, dir, "env/onbod.env"); strings.Contains(onbod, "AUTHD_SERVICE_KEY") || !strings.Contains(onbod, "AUTHD_URL=") {
+		t.Errorf("onbod verifies identities and holds no service key; got:\n%s", onbod)
 	}
 	before := readEnvFileKey(filepath.Join(dir, "env", "routd.env"), "AUTHD_SERVICE_KEY")
 	gen(t, dir)
