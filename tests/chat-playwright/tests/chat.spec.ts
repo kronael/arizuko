@@ -78,6 +78,14 @@ test.describe('send and stream', () => {
     await expect(replies(p).nth(1)).toContainText('a second reply');
     await expect(stopBtn(p)).toBeHidden();
   });
+
+  test('PT-chat-11 a command typed in a conversation ends the wait', async ({ as }) => {
+    const p = await as('op');
+    await openChat(p, 'atlas');
+    await say(p, '/ping');
+    await expect(stopBtn(p)).toBeHidden({ timeout: 10_000 });
+    await expect(p.locator('#chat')).not.toHaveAttribute('data-running', '1');
+  });
 });
 
 test.describe('markdown', () => {

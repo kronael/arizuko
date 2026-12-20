@@ -273,6 +273,7 @@ func (l *Loop) handleCommand(chatJID string, msg core.Message, folder string) bo
 	}
 	head, arg := lookupCommand(msg.Content)
 	commandHandler(head)(l, chatJID, folder, arg, msg)
+	l.publishRoundDone(chatJID, msg.ID, "success", "")
 	return true
 }
 

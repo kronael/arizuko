@@ -184,7 +184,7 @@ func (s *Server) recordTurnResultAttempt(turnID, attempt string, req apiv1.TurnR
 			s.turnEngine().FinishTurnLocked(s.channels, turnID, end)
 		}
 		if s.loop != nil {
-			s.loop.publishRoundDone(tc.ChatJID, turnID)
+			s.loop.publishRoundDone(tc.ChatJID, turnID, status, failure)
 		}
 	}
 	return ipc.TurnAck{OK: true}, nil

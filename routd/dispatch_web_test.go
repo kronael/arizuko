@@ -333,3 +333,18 @@ func TestWebTurnKeepsLeadingAtName(t *testing.T) {
 		t.Fatalf("runs = %+v", rr.runs)
 	}
 }
+
+// A command typed in a web conversation closes its round, so the page stops
+// waiting for a turn that never starts.
+func TestCommandEndsItsRound(t *testing.T) {
+	db := memDB(t)
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{})
+	loop.StopQueue()
+	dl := &recChannel{}
+	loop.channels = dl
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "demo"})
+	loop.handleCommand("web:demo", core.Message{ID: "cmd", ChatJID: "web:demo", Sender: "u", Content: "/ping", Timestamp: time.Now()}, "demo")
+	if len(dl.roundDones) != 1 {
+		t.Fatalf("round_done fired %d times after /ping, want 1", len(dl.roundDones))
+	}
+}

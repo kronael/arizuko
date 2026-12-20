@@ -243,12 +243,12 @@ func (l *Loop) Wait(timeout time.Duration) bool {
 	}
 }
 
-func (l *Loop) publishRoundDone(chatJID, turnID string) {
+func (l *Loop) publishRoundDone(chatJID, turnID, status, failure string) {
 	if l == nil || l.channels == nil {
 		return
 	}
 	if ch, _ := l.channels.Channel("", chatJID); ch != nil {
-		_ = ch.PostRoundDone(chatJID, turnID, "success", "")
+		_ = ch.PostRoundDone(chatJID, turnID, status, failure)
 	}
 }
 

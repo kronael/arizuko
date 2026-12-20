@@ -65,6 +65,8 @@ type recChannel struct {
 	// roundDones records every RoundDone call's chat JID (the SSE subscriber
 	// key, verbatim), to assert publishRoundDone passes it underived.
 	roundDones []string
+	// roundDoneStatuses is the status each RoundDone call carried.
+	roundDoneStatuses []string
 	// history is the canned HistoryResponse JSON the FetchHistory fake returns;
 	// historyErr forces the adapter-failed branch (→ cache fallback). Empty
 	// history + nil err → an empty-but-valid response.
@@ -193,10 +195,11 @@ func (d *recChannel) SetSuggestions(_ context.Context, _ string, _ []core.PanePr
 	return nil
 }
 func (d *recChannel) SetName(_ context.Context, _, _ string) error { return nil }
-func (d *recChannel) PostRoundDone(chatJID, _, _, _ string) error {
+func (d *recChannel) PostRoundDone(chatJID, _, status, _ string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.roundDones = append(d.roundDones, chatJID)
+	d.roundDoneStatuses = append(d.roundDoneStatuses, status)
 	return nil
 }
 func (d *recChannel) FetchHistory(_ context.Context, _ string, _ time.Time, _ int) ([]byte, error) {
@@ -1295,3 +1298,24 @@ func (h processHost) ProcessMessages(key string) error { return h.process(key) }
 
 // setProcess swaps the processor of l's turn engine.
 func setProcess(l *Loop, fn func(string) error) { l.q.SetHost(processHost{loopHost{l}, fn}) }
+
+// The round_done a web client reads says how the turn ended: a failed turn is
+// not announced as a success.
+func TestRoundDoneCarriesTheTurnStatus(t *testing.T) {
+	db := memDB(t)
+	_ = groups.PutGroupRow(db.Store, core.Group{Folder: "acme"})
+
+	dl := &recChannel{}
+	loop := NewLoop(db, runnerFn(nil), LoopConfig{Channels: dl})
+	loop.StopQueue()
+	srv := NewServer(db, loop, dl, nil, 0, "")
+	loop.BindServer(srv)
+
+	turns.OpenTurnContext(db.Store, "t3", "acme", "", "web:acme", "u1", "", nil)
+	if _, err := srv.recordTurnResult("t3", apiv1.TurnResult{TurnID: "t3", SessionID: "sZ", Status: "error", Error: "boom"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(dl.roundDoneStatuses) != 1 || dl.roundDoneStatuses[0] != "error" {
+		t.Fatalf("round_done statuses = %v, want [error]", dl.roundDoneStatuses)
+	}
+}
