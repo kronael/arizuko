@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/objstore"
@@ -173,10 +174,11 @@ func ObservedSince(ctx context.Context, s *store.Store, folder, cursor string, m
 		if !ok || m.Content == "" {
 			continue
 		}
-		if chars+len(m.Content) > maxChars {
+		size := utf8.RuneCountInString(m.Content)
+		if chars+size > maxChars {
 			break
 		}
-		chars += len(m.Content)
+		chars += size
 		out = append(out, m)
 	}
 	return messages.Reversed(out), nil

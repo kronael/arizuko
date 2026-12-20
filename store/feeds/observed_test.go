@@ -270,3 +270,17 @@ func TestObservedSince_OwnReplyCountsAgainstTheWindow(t *testing.T) {
 		t.Fatalf("message cap with a reply = %+v, want only the newest row obs-1", got)
 	}
 }
+
+func TestObservedSinceCountsCharacters(t *testing.T) {
+	s := openTurnEntities(t)
+	m := core.Message{ID: "telegram:group/42/19", ChatJID: "telegram:group/42",
+		Sender: "alice", Verb: "message", Content: strings.Repeat("猫", 1400), Timestamp: time.Now()}
+	observe(t, s, "demo", m)
+	got, err := ObservedSince(t.Context(), s, "demo", "", 10, 4000, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("1400 characters within 4000-character window: got %d messages", len(got))
+	}
+}
