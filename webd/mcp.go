@@ -14,7 +14,6 @@ import (
 	"github.com/kronael/arizuko/core"
 	"github.com/kronael/arizuko/groupfolder"
 	"github.com/kronael/arizuko/store/groups"
-	"github.com/kronael/arizuko/store/messages"
 )
 
 // chatPin fixes the ONE chat an anonymous route-token principal addresses.
@@ -190,20 +189,9 @@ func (s *server) buildWebMCP(sub, name string, hdrGroups []string, may func(stri
 		}
 		// messages lives in routd.db (stRoutd) — split ownership. Reads the same
 		// chat send wrote to, so a pinned token reads back its own suffixed JID.
-		msgs, err := messages.MessagesByThread(s.stRoutd, chatJID(g.Folder), topic, time.Now(), limit)
+		out, _, err := s.historyPage(chatJID(g.Folder), topic, "", time.Time{}, limit)
 		if err != nil {
 			return mcp.NewToolResultErrorf("query failed: %v", err), nil
-		}
-		type msgOut struct {
-			ID        string    `json:"id"`
-			Role      string    `json:"role"`
-			Content   string    `json:"content"`
-			Sender    string    `json:"sender"`
-			CreatedAt time.Time `json:"created_at"`
-		}
-		out := make([]msgOut, len(msgs))
-		for i, m := range msgs {
-			out[i] = msgOut{m.ID, messageRole(m), m.Content, m.Name, m.Timestamp}
 		}
 		data, _ := json.Marshal(map[string]any{"messages": out, "count": len(out), "folder": g.Folder})
 		return mcp.NewToolResultText(string(data)), nil

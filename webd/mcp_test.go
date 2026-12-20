@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/store/feeds"
+	"github.com/kronael/arizuko/store/turns"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -221,4 +224,29 @@ func toolText(t *testing.T, r *mcp.CallToolResult) string {
 	}
 	b, _ := json.Marshal(r.Content[0])
 	return string(b)
+}
+
+// An agent on /mcp sends, then reads get_history to see how the turn went.
+// A turn that failed leaves a notice in the conversation; get_history omits it.
+func TestMCPGetHistory_ShowsAFailedTurn(t *testing.T) {
+	s, srv := newMCPTestServer(t)
+	st := s.stRoutd
+	seedACL(t, st, "alice", "interact", "main", "allow")
+	if _, err := turns.OpenTurnContext(st, "turn", "main", "tt", "web:main", "alice", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	putRows(t, st, core.Message{ID: "turn", ChatJID: "web:main", Topic: "tt", Sender: "alice", Content: "q", Timestamp: time.Now().Add(-time.Minute)})
+	row := core.Message{ID: "status", StatusSendKey: "status-1", ChatJID: "web:main", Topic: "tt", TurnID: "turn", Verb: "status", BotMsg: true, Timestamp: time.Now()}
+	if err := feeds.QueueStatus(t.Context(), st, row, "Agent could not complete the request.", "final"); err != nil {
+		t.Fatal(err)
+	}
+	c := mcpDial(t, srv.URL+"/mcp", map[string]string{"X-User-Sub": "user:alice"})
+	res, err := c.CallTool(context.Background(), mcp.CallToolRequest{Params: mcp.CallToolParams{
+		Name: "get_history", Arguments: map[string]any{"folder": "main", "topic": "tt"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := toolText(t, res); !strings.Contains(body, "could not complete") {
+		t.Fatalf("get_history shows no sign that the turn failed: %s", body)
+	}
 }
