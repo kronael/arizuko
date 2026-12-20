@@ -95,6 +95,12 @@ func (s *server) handlePaneTitle(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"ok":true}`))
 }
 
+func ackSlack(w http.ResponseWriter) {
+	w.Header().Set("Content-Length", "0")
+	w.WriteHeader(http.StatusOK)
+	_ = http.NewResponseController(w).Flush()
+}
+
 // handleInteractivity receives a button press. Slack requires a 2xx within three
 // seconds or it shows the user an error and retries, so it acks before routing.
 func (s *server) handleInteractivity(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +125,7 @@ func (s *server) handleInteractivity(w http.ResponseWriter, r *http.Request) {
 		chanlib.WriteErr(w, 400, "invalid form")
 		return
 	}
-	w.WriteHeader(http.StatusOK)
+	ackSlack(w)
 	s.bot.handlePress([]byte(form.Get("payload")))
 }
 

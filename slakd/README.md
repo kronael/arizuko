@@ -11,6 +11,7 @@ slakd receives Slack events from the Events API webhook, which proxyd forwards t
 - It emits a synthetic `like` or `dislike` inbound message for `reaction_added`. The raw emoji name goes on `InboundMsg.Reaction`, and `chanlib.ClassifyEmoji` classifies it. An emoji that is not in the negative list classifies as `like`.
 - It emits an inbound message with `Verb="join"` and the content `joined` for `member_joined_channel`.
 - It derives `Verb="mention"` when the text of a group message contains `<@bot_user_id>`, and for every `app_mention` event. A channel message without a mention emits `Verb=""`. A DM emits `Verb=""`. `thread_broadcast` messages are dropped, because the original reply already arrived as a regular message event.
+- It acknowledges `/slack/events` and `/slack/interactivity` with an empty 200, flushed before routd is called, so a slow router does not delay Slack's three-second acknowledgment deadline.
 - It serves the outbound verbs. The table below shows the Slack call behind each verb.
 - It proxies `url_private` file URLs through `GET /files/<id>` and adds the upstream header `Authorization: Bearer $SLACK_BOT_TOKEN`.
 - Each outbound Web API call makes one attempt. A 429 preserves `Retry-After` for the retry owner. Unknown create outcomes retain their delivery claim.

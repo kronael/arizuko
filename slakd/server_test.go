@@ -6,12 +6,17 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/chanlib/chanstore"
 )
 
@@ -172,5 +177,72 @@ func TestHealth_OK(t *testing.T) {
 	s.handler().ServeHTTP(w, req)
 	if w.Code != 200 {
 		t.Fatalf("status = %d", w.Code)
+	}
+}
+
+func TestAckBeforeRouterCompletes(t *testing.T) {
+	for path, body := range map[string]string{
+		"/slack/events":        string(dmEvent("1700000000.1")),
+		"/slack/interactivity": url.Values{"payload": {`{"type":"block_actions","trigger_id":"press","user":{"id":"U42"},"team":{"id":"T012"},"channel":{"id":"C1"},"message":{"ts":"1700.7"},"actions":[{"value":"yes"}]}`}}.Encode(),
+	} {
+		t.Run(path, func(t *testing.T) {
+			mock := newSlackMock()
+			defer mock.Close()
+			b, _ := setupBot(t, mock)
+			entered, release := make(chan struct{}), make(chan struct{})
+			routd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				close(entered)
+				<-release
+				io.WriteString(w, `{"ok":true}`)
+			}))
+			defer routd.Close()
+			b.rc = chanlib.NewRouterClient(routd.URL)
+			s := newServer(b.cfg, b, nil, b.isConnected, b.LastInboundAt)
+			adapter := httptest.NewServer(s.handler())
+			defer adapter.Close()
+			defer close(release)
+			req, err := http.NewRequest(http.MethodPost, adapter.URL+path, strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			sig, ts := signSlack(b.cfg.SigningSecret, body, time.Now().Unix())
+			req.Header.Set("X-Slack-Signature", sig)
+			req.Header.Set("X-Slack-Request-Timestamp", ts)
+			ack := make(chan error, 1)
+			go func() {
+				resp, err := adapter.Client().Do(req)
+				if err == nil {
+					_, err = io.Copy(io.Discard, resp.Body)
+					resp.Body.Close()
+					if resp.StatusCode != 200 {
+						err = fmt.Errorf("status %d", resp.StatusCode)
+					}
+				}
+				ack <- err
+			}()
+			select {
+			case <-entered:
+			case err := <-ack:
+				if err != nil {
+					t.Fatal(err)
+				}
+				select {
+				case <-entered:
+				case <-time.After(4 * time.Second):
+					t.Fatal("router never received event")
+				}
+				return
+			case <-time.After(4 * time.Second):
+				t.Fatal("router never received event")
+			}
+			select {
+			case err := <-ack:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("Slack received no complete HTTP 200 within 3s while routd was processing the event")
+			}
+		})
 	}
 }

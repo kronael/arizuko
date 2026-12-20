@@ -400,7 +400,7 @@ func (b *bot) handleEvent(body []byte, w http.ResponseWriter) {
 		_, _ = w.Write([]byte(env.Challenge))
 	case "event_callback":
 		// ack first; Slack retries on non-2xx, which we don't want for handled events.
-		w.WriteHeader(http.StatusOK)
+		ackSlack(w)
 		b.dispatch(env.TeamID, env.Event)
 	default:
 		w.WriteHeader(http.StatusOK)
@@ -470,14 +470,10 @@ func (b *bot) dispatch(teamID string, raw json.RawMessage) {
 	}
 	switch head.Type {
 	case "message":
-		// thread_broadcast is a display copy of a thread reply also surfaced in the
-		// parent channel — the original reply already arrived as a regular message
-		// event, so dropping the broadcast prevents duplicate inbound delivery.
+		// Subtypes other than file_share are dropped: a thread_broadcast is a display
+		// copy of a reply that already arrived as a regular message event.
 		// file_share delivers a file upload; allow it so attachmentsFor can extract
 		// the download URL.
-		if head.Subtype == "thread_broadcast" {
-			return
-		}
 		if head.Subtype != "" && head.Subtype != "file_share" {
 			return
 		}
