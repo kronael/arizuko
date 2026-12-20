@@ -102,6 +102,7 @@ func (s *Server) handleActivity(w http.ResponseWriter, r *http.Request) {
 	out := make([]apiv1.ActivityRow, 0, len(rows))
 	for _, a := range rows {
 		out = append(out, apiv1.ActivityRow{
+			Cursor:    a.Cursor,
 			Timestamp: a.Timestamp, Source: a.Source, ChatJID: a.ChatJID,
 			Sender: a.Sender, Verb: a.Verb, Preview: a.Preview,
 		})

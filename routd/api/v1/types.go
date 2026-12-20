@@ -382,6 +382,7 @@ type DailyVolume struct {
 // ActivityRow is one row of GET /v1/messages/activity. Preview is truncated
 // by the owner at 80 characters.
 type ActivityRow struct {
+	Cursor    string `json:"cursor"`
 	Timestamp string `json:"timestamp"`
 	Source    string `json:"source"`
 	ChatJID   string `json:"chat_jid"`

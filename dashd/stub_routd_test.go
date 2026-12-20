@@ -148,7 +148,7 @@ func stubRoutd(t *testing.T, db objstore.Store) string {
 		}
 		out := []map[string]string{}
 		for _, a := range rows {
-			out = append(out, map[string]string{"timestamp": a.Timestamp, "source": a.Source,
+			out = append(out, map[string]string{"cursor": a.Cursor, "timestamp": a.Timestamp, "source": a.Source,
 				"chat_jid": a.ChatJID, "sender": a.Sender, "verb": a.Verb, "preview": a.Preview})
 		}
 		writeStubJSON(w, out)

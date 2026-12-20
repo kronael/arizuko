@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 	"time"
 
@@ -126,5 +127,38 @@ func TestPrincipalsRefusesFolderBoundToken(t *testing.T) {
 				t.Fatalf("status = %d, want %d: %s", w.Code, tc.want, w.Body.String())
 			}
 		})
+	}
+}
+
+func TestActivityPagesKeepSameSecond(t *testing.T) {
+	db := memDB(t)
+	at := time.Now().UTC().Truncate(time.Second)
+	for _, chat := range []string{"telegram:group/41", "telegram:group/42"} {
+		if err := db.PutMessage(core.Message{ID: chat + "/12", ChatJID: chat,
+			Sender: "telegram:user/1", Content: chat, Timestamp: at, Source: "telegram"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	srv := &Server{db: db, verify: fakeVerifier{sub: "operator", scope: []string{"messages:read"}}}
+	h := srv.Handler()
+	type row struct{ Timestamp, Cursor, Preview string }
+	page := func(before string) []row {
+		t.Helper()
+		w := httptest.NewRecorder()
+		path := "/v1/messages/activity?limit=1&before=" + url.QueryEscape(before)
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		var rows []row
+		if err := json.Unmarshal(w.Body.Bytes(), &rows); err != nil || w.Code != 200 {
+			t.Fatalf("GET = %d %q", w.Code, w.Body.String())
+		}
+		return rows
+	}
+	first := page("")
+	if len(first) != 1 {
+		t.Fatalf("first page = %+v", first)
+	}
+	second := page(first[0].Cursor)
+	if len(second) != 1 || second[0].Preview == first[0].Preview {
+		t.Fatalf("two chats at one platform second: page one = %q; page two = %v", first[0].Preview, second)
 	}
 }

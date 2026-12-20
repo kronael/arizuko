@@ -29,6 +29,7 @@ const ActivityRetention = 30 * 24 * time.Hour
 
 // ActivityRow is one line of the cross-chat feed.
 type ActivityRow struct {
+	Cursor    string
 	Timestamp string
 	Source    string
 	ChatJID   string
@@ -60,6 +61,7 @@ func RecentActivity(ctx context.Context, s *store.Store, before string, limit in
 	for _, it := range items {
 		ts, _, _ := schema.MsgCoord(it.Key.Sort)
 		out = append(out, ActivityRow{
+			Cursor:    it.Key.Sort,
 			Timestamp: ts,
 			Source:    it.Attrs[schema.AttrActSource],
 			ChatJID:   it.Attrs[schema.AttrActChatJID],

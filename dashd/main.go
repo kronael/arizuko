@@ -702,7 +702,7 @@ func (d *dash) writeActivityRows(ctx context.Context, w http.ResponseWriter, all
 			esc(theme.OrDash(verb)),
 			esc(theme.OrDash(content)),
 		)
-		lastTS = ts
+		lastTS = m.Cursor
 		n++
 	}
 	if n == 0 {
