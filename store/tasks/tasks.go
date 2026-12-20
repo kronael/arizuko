@@ -262,18 +262,21 @@ func RecoverFiringTasks(s *store.Store) (int64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("read firing tasks: %w", err)
 	}
-	writes := make([]objstore.Write, 0, len(items))
+	var recovered int64
 	for _, it := range items {
-		writes = append(writes, objstore.Write{
+		ok, err := s.TryWriteEntities(ctx, nil, objstore.Write{
 			Op: objstore.Update, Entity: schema.ScheduledTasks, Key: it.Key,
 			Attrs: map[string]string{schema.AttrTaskStatus: core.TaskActive},
+			Cond:  objstore.Cond{Where: []objstore.Cmp{AttrIs(schema.AttrTaskStatus, schema.TaskStatusFiring)}},
 		})
+		if err != nil {
+			return recovered, err
+		}
+		if ok {
+			recovered++
+		}
 	}
-	if len(writes) == 0 {
-		return 0, nil
-	}
-	n, err := s.ApplyInChunks(ctx, "recover firing tasks", writes)
-	return int64(n), err
+	return recovered, nil
 }
 
 // DueTasks claims active tasks whose next_run has passed, marking them
@@ -312,7 +315,7 @@ func DueTasks(s *store.Store, now time.Time) ([]core.Task, error) {
 			}},
 		})
 		if err != nil {
-			return nil, fmt.Errorf("claim task %q: %w", it.Key.Sort, err)
+			return out, fmt.Errorf("claim task %q: %w", it.Key.Sort, err)
 		}
 		if !claimed {
 			continue

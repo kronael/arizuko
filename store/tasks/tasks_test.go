@@ -4,12 +4,15 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/kronael/arizuko/core"
+	"github.com/kronael/arizuko/objstore"
 	"github.com/kronael/arizuko/store"
 	"github.com/kronael/arizuko/store/schema"
 	"github.com/kronael/arizuko/store/storetest"
@@ -697,5 +700,77 @@ func TestSeedDefaultTasks_LeavesAnEditedTaskAlone(t *testing.T) {
 	task, ok := GetTask(s, "alice-mem-0")
 	if !ok || task.Status != core.TaskPaused {
 		t.Errorf("alice-mem-0 = %+v after the re-seed, want it still paused", task)
+	}
+}
+
+type claimFault struct{ objstore.Store }
+
+func (s claimFault) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	for _, w := range writes {
+		if w.Entity == schema.ScheduledTasks && w.Key.Sort == "second" &&
+			w.Attrs[schema.AttrTaskStatus] == schema.TaskStatusFiring {
+			return false, syscall.ECONNRESET
+		}
+	}
+	return s.Store.GuardedBatch(ctx, checks, writes)
+}
+
+func TestDueTasksReturnsClaimedBeforeFault(t *testing.T) {
+	s, raw := storetest.OpenRaw(t)
+	now := time.Now()
+	for i, id := range []string{"first", "second"} {
+		at := now.Add(time.Duration(i-2) * time.Minute)
+		if err := CreateTask(s, core.Task{ID: id, Owner: "demo", Status: core.TaskActive, NextRun: &at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := DueTasks(store.NewOver(claimFault{raw}), now)
+	if !errors.Is(err, syscall.ECONNRESET) {
+		t.Fatalf("claim fault = %v", err)
+	}
+	second, err := DueTasks(s, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dispatched []string
+	for _, task := range append(first, second...) {
+		dispatched = append(dispatched, task.ID)
+	}
+	if !slices.Equal(dispatched, []string{"first", "second"}) {
+		stuck, _ := GetTask(s, "first")
+		t.Fatalf("polls handed scheduler %v; first task state = %q", dispatched, stuck.Status)
+	}
+}
+
+func TestRecoverFiringTasksKeepsConcurrentPause(t *testing.T) {
+	s, raw := storetest.OpenRaw(t)
+	at := time.Now().Add(-time.Minute)
+	for _, id := range []string{"race", "other"} {
+		if err := CreateTask(s, core.Task{ID: id, Owner: "demo", Status: core.TaskActive, NextRun: &at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	claimed, err := DueTasks(s, time.Now())
+	if err != nil || len(claimed) != 2 {
+		t.Fatalf("claims before restart = %d, %v", len(claimed), err)
+	}
+	// The package's race fixture commits the operator's pause of "race"
+	// immediately before the recovery writer commits its rearm.
+	race := &stateRace{Store: raw, other: s}
+	n, err := RecoverFiringTasks(store.NewOver(race))
+	if err != nil || !race.fired {
+		t.Fatalf("recover = %d, %v; pause injected = %v", n, err, race.fired)
+	}
+	next, err := DueTasks(s, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, task := range next {
+		ids = append(ids, task.ID)
+	}
+	slices.Sort(ids)
+	if n != 1 || !slices.Equal(ids, []string{"other"}) {
+		t.Fatalf("recovered %d, next poll claimed %v; operator paused race", n, ids)
 	}
 }
