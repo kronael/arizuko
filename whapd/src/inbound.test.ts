@@ -186,6 +186,27 @@ describe('extractContent', () => {
     expect(r.content).toBe('see attached');
   });
 
+  it('captioned document keeps caption, filename and MIME', () => {
+    const r = extractContent(
+      wa({
+        message: {
+          documentWithCaptionMessage: {
+            message: {
+              documentMessage: {
+                caption: 'Here is the invoice',
+                fileName: 'invoice.pdf',
+                mimetype: 'application/pdf',
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(r.content).toBe('Here is the invoice');
+    expect(r.mediaFilename).toBe('invoice.pdf');
+    expect(r.mediaMime).toBe('application/pdf');
+  });
+
   it('document without filename [File]', () => {
     const r = extractContent(
       wa({

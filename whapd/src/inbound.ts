@@ -64,7 +64,8 @@ export function extractContent(msg: WAMessage): ExtractedContent {
   const img = m.imageMessage;
   const vid = m.videoMessage;
   const aud = m.audioMessage;
-  const doc = m.documentMessage;
+  const doc =
+    m.documentMessage ?? m.documentWithCaptionMessage?.message?.documentMessage;
   const sticker = m.stickerMessage;
   if (!img && !vid && !aud && !doc && !sticker)
     return { content: '', isVoiceNote: false };

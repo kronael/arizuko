@@ -225,6 +225,7 @@ async function extractWithMedia(msg: WAMessage): Promise<{
     m?.videoMessage ||
     m?.audioMessage ||
     m?.documentMessage ||
+    m?.documentWithCaptionMessage?.message?.documentMessage ||
     m?.stickerMessage
   );
   if (!hasMedia) return { extracted, mediaBuffer: null };
