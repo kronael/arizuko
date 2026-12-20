@@ -248,7 +248,7 @@ func (s *Server) handleRunKill(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "kill_failed", err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"killed": true})
+	writeJSON(w, 200, map[string]bool{"killed": killed})
 }
 
 // handleRecentSessions is the routd→runed federation read (runed/README.md § Endpoints): the n

@@ -255,6 +255,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	// request's: admit mints one for a fresh turn.
 	req.SessionID = sessionID
 	res := m.execute(runCtx, exec, req, kind, runID, ttl, run)
+	timedOut := errors.Is(runCtx.Err(), context.DeadlineExceeded)
 
 	state := "exited"
 	failed := res.Outcome == runedv1.OutcomeError
@@ -289,7 +290,7 @@ func (m *Manager) spawn(req runedv1.RunRequest, c claim, kind string) runedv1.Ru
 	return runedv1.RunOutcome{
 		RunID: runID, Outcome: res.Outcome, Error: res.Error,
 		Terminal: res.Terminal,
-		TimedOut: errors.Is(runCtx.Err(), context.DeadlineExceeded),
+		TimedOut: timedOut,
 	}
 }
 

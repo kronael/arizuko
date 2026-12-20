@@ -370,3 +370,24 @@ func TestHoldEndpointRequiresFolder(t *testing.T) {
 		t.Fatalf("hold without folder = %d want 400", got.Code)
 	}
 }
+
+func TestEarlyHoldReleaseFreesRuntimeRecord(t *testing.T) {
+	_, mgr := newMgr(t, FakeRuntime{}, 1)
+	req := runedv1.RunRequest{Folder: "demo", Topic: "filesystem restore"}
+	c, _, ok, err := mgr.admit(t.Context(), req, KindHold)
+	if err != nil || !ok {
+		t.Fatalf("admit = %v, %v", ok, err)
+	}
+	if err := mgr.Kill(t.Context(), c.runID); err != nil {
+		t.Fatal(err)
+	}
+	if got := mgr.spawn(req, c, KindHold); got.RunID != c.runID || got.Busy {
+		t.Fatalf("released hold = %+v", got)
+	}
+	h := mgr.hold.(*holdRuntime)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if n := len(h.live); n != 0 {
+		t.Fatalf("finished hold left %d records in holdRuntime.live", n)
+	}
+}

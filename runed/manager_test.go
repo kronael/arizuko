@@ -425,3 +425,42 @@ func TestRunUsesRunIDAsHandle(t *testing.T) {
 		t.Fatalf("handle=%q run=%q err=%v", handle, out.RunID, err)
 	}
 }
+
+// Delay only the terminal store write until the runtime's deadline passes.
+type slowCleanup struct {
+	objstore.Store
+	turnDone <-chan struct{}
+}
+
+func (s *slowCleanup) GuardedBatch(ctx context.Context, checks []objstore.Check, writes []objstore.Write) (bool, error) {
+	for _, w := range writes {
+		if w.Entity == runstore.Spawns && w.Attrs["state"] == "error" {
+			select {
+			case <-s.turnDone:
+			case <-ctx.Done():
+				return false, ctx.Err()
+			}
+		}
+	}
+	return s.Store.GuardedBatch(ctx, checks, writes)
+}
+
+func TestCleanupDoesNotTimeOutFinishedHandler(t *testing.T) {
+	s := &slowCleanup{Store: openTestDB(t).Obj()}
+	cfg, folders := renderWiring(t)
+	rt := FakeRuntime{Fn: func(ctx context.Context, _ Turn) RunResult {
+		if ctx.Err() != nil {
+			t.Fatal("deadline already passed at runtime exit")
+		}
+		s.turnDone = ctx.Done()
+		return RunResult{Outcome: runedv1.OutcomeError, Error: "handler exited 78", Terminal: true}
+	}}
+	mgr := NewManager(OpenOver(s), rt, ManagerConfig{Cfg: cfg, Folders: folders, RunTTL: time.Second})
+	out, err := mgr.Run(t.Context(), runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}})
+	if err != nil || !out.Terminal || out.Error != "handler exited 78" {
+		t.Fatalf("run = %+v, %v", out, err)
+	}
+	if out.TimedOut {
+		t.Fatalf("handler exited before ceiling; outcome has terminal=%v timed_out=%v", out.Terminal, out.TimedOut)
+	}
+}

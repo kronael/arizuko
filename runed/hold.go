@@ -81,6 +81,10 @@ func (h *holdRuntime) Run(ctx context.Context, t Turn) RunResult {
 // Kill releases the hold: Run returns and Manager.spawn ends the spawn row.
 // Idempotent.
 func (h *holdRuntime) Kill(handle string) error {
-	h.slot(handle).close()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if slot := h.live[handle]; slot != nil {
+		slot.close()
+	}
 	return nil
 }

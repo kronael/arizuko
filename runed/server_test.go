@@ -291,3 +291,19 @@ func TestFreshSpawnResolvesSessionID(t *testing.T) {
 		t.Fatalf("payload sessionId=%#v want the claim's %q — the guest must resume what the slot advertises", sid, sp.SessionID)
 	}
 }
+
+func TestDeleteFinishedRunReportsNoKill(t *testing.T) {
+	_, srv := serverWith(t, FakeRuntime{}, nil)
+	out, err := srv.mgr.Run(t.Context(), runedv1.RunRequest{Folder: "demo", Packages: []string{"core"}})
+	if err != nil || out.Outcome != runedv1.OutcomeOK {
+		t.Fatalf("run = %+v, %v", out, err)
+	}
+	res := req(t, srv.Handler(), "DELETE", "/v1/runs/"+out.RunID)
+	var body struct{ Killed *bool }
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil || res.Code != 200 || body.Killed == nil {
+		t.Fatalf("DELETE = %d %q", res.Code, res.Body.String())
+	}
+	if *body.Killed {
+		t.Fatalf("DELETE on a completed run returned %s", res.Body.String())
+	}
+}
