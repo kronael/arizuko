@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/kronael/arizuko/store"
+	"github.com/kronael/arizuko/store/feeds"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -810,6 +812,153 @@ func TestHandleChatTokenHistory_WithMessages(t *testing.T) {
 // nothing sent to routd (BUGS L5). The 404 matches this surface's no-leak rule
 // — the reason goes to the operator log, not to the caller.
 func TestRouteToken_DeletedTargetFolderRefusedAtIngress(t *testing.T) {
+
+func sendFromRoutd(t *testing.T, s *server, body map[string]string) {
+	t.Helper()
+	payload, _ := json.Marshal(body)
+	w := httptest.NewRecorder()
+	s.handleSend(w, httptest.NewRequest("POST", "/send", bytes.NewReader(payload)))
+	if w.Code != 200 {
+		t.Errorf("/send = %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func defaultLimitsServer(t *testing.T) (*server, *store.Store) {
+	t.Helper()
+	st := testutils.NewRoutdStore(t)
+	mr := newMockRouterWithStore(st)
+	t.Cleanup(mr.close)
+	rc := chanlib.NewRouterClient(mr.srv.URL)
+	rc.SetToken("test-token")
+	cfg := loadConfig()
+	cfg.routerURL = mr.srv.URL
+	return newServer(cfg, st, newHub(), rc, nil, nil), st
+}
+
+// A blocking send answers with the agent's reply. routd posts the turn's
+// progress line first, and the wait returns that line as the answer.
+func TestHandleChatTokenPost_WaitSkipsProgressLine(t *testing.T) {
+	s, mr, st := newTestServer(t)
+	seedGroup(t, st, "main", "Main")
+	tok := seedChatToken(t, st, "main")
+	srv := httptest.NewServer(s.handler())
+	defer srv.Close()
+
+	go func() {
+		deadline := time.Now().Add(waitBudget)
+		for time.Now().Before(deadline) {
+			sent := mr.sent()
+			if len(sent) == 0 {
+				time.Sleep(10 * time.Millisecond)
+				continue
+			}
+			in := sent[0]
+			row := core.Message{ID: "status", StatusSendKey: "status-1", ChatJID: in.ChatJID, Topic: in.Topic,
+				TurnID: in.ID, Verb: "status", BotMsg: true, Timestamp: time.Now()}
+			if err := feeds.QueueStatus(context.Background(), st, row, "⏳ Reading your message", "progress"); err != nil {
+				t.Errorf("queue status: %v", err)
+			}
+			sendFromRoutd(t, s, map[string]string{"chat_jid": in.ChatJID, "content": "⏳ Reading your message", "idempotency_key": "status-1"})
+			time.Sleep(200 * time.Millisecond)
+			sendFromRoutd(t, s, map[string]string{"chat_jid": in.ChatJID, "content": "pong", "reply_to": in.ID, "thread_id": in.Topic, "idempotency_key": "mcp-1"})
+			return
+		}
+		t.Error("the message never reached the router")
+	}()
+
+	payload, _ := json.Marshal(map[string]string{"content": "ping", "topic": "tw"})
+	resp, err := http.Post(fmt.Sprintf("%s/chat/%s?wait=%d", srv.URL, tok, int(waitBudget.Seconds())), "application/json", bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Assistant frame `json:"assistant"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if out.Assistant.Kind == "status" || out.Assistant.Content != "pong" {
+		t.Fatalf("wait answered with kind=%q content=%q, want the reply \"pong\"", out.Assistant.Kind, out.Assistant.Content)
+	}
+}
+
+func guestRequest(s *server, method, path, body string) int {
+	ctx, cancel := context.WithCancel(context.Background())
+	if strings.HasPrefix(path, "/chat/stream") {
+		cancel()
+	}
+	defer cancel()
+	req := httptest.NewRequest(method, path, strings.NewReader(body)).WithContext(ctx)
+	req.Header.Set("X-Forwarded-For", "203.0.113.7")
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	s.handler().ServeHTTP(w, req)
+	return w.Code
+}
+
+// One guest opens the link, reads two earlier conversations and sends three
+// messages inside a minute. These are the requests chat.js makes for that:
+// page, topic list, then a stream and a history read per conversation.
+func TestShieldAnon_AllowsAGuestVisit(t *testing.T) {
+	s, st := defaultLimitsServer(t)
+	seedGroup(t, st, "main", "Main")
+	tok := seedChatToken(t, st, "main")
+	open := func(topic string) []string {
+		return []string{"GET /chat/stream?token=" + tok + "&topic=" + topic, "GET /chat/" + tok + "/" + topic + "/messages"}
+	}
+	steps := append([]string{"GET /chat/" + tok + "/", "GET /chat/" + tok + "/topics"}, open("new")...)
+	steps = append(steps, open("earlier1")...)
+	steps = append(steps, open("earlier2")...)
+	steps = append(steps, "POST /chat/"+tok, "POST /chat/"+tok, "POST /chat/"+tok)
+	for i, step := range steps {
+		method, path, _ := strings.Cut(step, " ")
+		body := ""
+		if method == "POST" {
+			body = `{"content":"hello","topic":"new"}`
+		}
+		if code := guestRequest(s, method, path, body); code == http.StatusTooManyRequests {
+			t.Fatalf("request %d of %d (%s) = 429: the guest is rate-limited by the page's own requests", i+1, len(steps), step)
+		}
+	}
+}
+
+// A hook token takes 60 deliveries a minute (WEBHOOK_RATE_HOOK). A sender has
+// one address, and the anonymous shield in front allows that address 10.
+func TestShieldAnon_AllowsTheHookCeiling(t *testing.T) {
+	s, st := defaultLimitsServer(t)
+	seedGroup(t, st, "main", "Main")
+	raw := routes.GenRouteToken()
+	if err := routes.InsertRouteToken(st, raw, routes.RouteToken{JID: "hook:main/ci", OwnerFolder: "main", TargetFolder: "main"}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 20; i++ {
+		if code := guestRequest(s, "POST", "/hook/"+raw, `{"event":"job_finished"}`); code != http.StatusNoContent {
+			t.Fatalf("delivery %d of 20 = %d, want 204: the hook ceiling is %d a minute", i, code, s.cfg.rateHookPerMin)
+		}
+	}
+}
+
+// A client that sends without a topic gets a new conversation and must learn
+// its name to send the next message into it.
+func TestHandleChatTokenPost_NamesItsTopic(t *testing.T) {
+	s, mr, st := newTestServer(t)
+	seedGroup(t, st, "main", "Main")
+	tok := seedChatToken(t, st, "main")
+	req := httptest.NewRequest("POST", "/chat/"+tok, strings.NewReader(`{"content":"hello"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.handler().ServeHTTP(w, req)
+	var out map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	if topic := mr.sent()[0].Topic; out["topic"] != topic {
+		t.Fatalf("the message went to conversation %q and the answer names %v: %s", topic, out["topic"], w.Body.String())
+	}
+}
 	s, mr, st := newTestServer(t)
 	seedGroup(t, st, "keeper", "Keeper")
 	seedGroup(t, st, "doomed", "Doomed")

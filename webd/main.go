@@ -48,7 +48,7 @@ func loadConfig() config {
 		authdURL:       strings.TrimRight(os.Getenv("AUTHD_URL"), "/"),
 		rateHookPerMin: core.EnvInt("WEBHOOK_RATE_HOOK", 60),
 		rateWebPerMin:  core.EnvInt("WEBHOOK_RATE_WEB", 20),
-		anonDosRPM:     core.EnvInt("CHAT_ANON_DOS_RPM", 10),
+		anonDosRPM:     core.EnvInt("CHAT_ANON_DOS_RPM", 120),
 		assistant:      core.EnvOr("ASSISTANT_NAME", core.DefaultAssistantName),
 		accent:         os.Getenv("DASH_ACCENT_COLOR"),
 		mediaEnabled:   core.EnvOr("MEDIA_ENABLED", "false") == "true",

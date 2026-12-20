@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -21,7 +22,6 @@ func (s *server) handleSend(w http.ResponseWriter, r *http.Request) {
 		ChatJID        string `json:"chat_jid"`
 		Content        string `json:"content"`
 		ReplyTo        string `json:"reply_to"`
-		TurnID         string `json:"turn_id"`
 		IdempotencyKey string `json:"idempotency_key"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBody)
@@ -31,9 +31,10 @@ func (s *server) handleSend(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// messages lives in routd.db (stRoutd) — split ownership
-	topic := messages.TopicByMessageID(s.stRoutd, req.ReplyTo, req.ChatJID)
+	parent, _ := messages.MessageByID(s.stRoutd, req.ChatJID, req.ReplyTo)
+	topic := parent.Topic
 
-	m := core.Message{ID: core.MsgID("bot"), BotMsg: true, Timestamp: time.Now(), TurnID: req.TurnID}
+	m := core.Message{ID: core.MsgID("bot"), BotMsg: true, Timestamp: time.Now(), TurnID: cmp.Or(parent.TurnID, parent.ID)}
 	if row, ok := messages.MessageByID(s.stRoutd, req.ChatJID, req.IdempotencyKey); ok && row.BotMsg && row.Verb == verbStatus {
 		m, topic = row, row.Topic
 	}

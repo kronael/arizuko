@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -231,5 +232,43 @@ func TestTurnSSEReportsReplayFailure(t *testing.T) {
 	s.handler().ServeHTTP(w, req)
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// The stream of one turn carries the agent's reply while the turn runs. The
+// send below holds the fields routd puts on the wire (chanreg.SendOptionsCtx),
+// which has no turn_id, and the stream drops every frame whose turn_id is not
+// its own.
+func TestTurnSSE_CarriesTheLiveReply(t *testing.T) {
+	s, _, st := newTestServer(t)
+	seedGroup(t, st, "main", "Main")
+	tok := seedChatToken(t, st, "main")
+	putRows(t, st, core.Message{ID: "turnL", ChatJID: "web:main", Sender: "anon:aaaa", Content: "q", Timestamp: time.Now(), Topic: "tt"})
+	srv := httptest.NewServer(s.handler())
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", srv.URL+"/chat/"+tok+"/turnL/sse", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	go func() {
+		time.Sleep(100 * time.Millisecond)
+		sendFromRoutd(t, s, map[string]string{"chat_jid": "web:main", "content": "the answer", "reply_to": "turnL", "thread_id": "tt", "idempotency_key": "mcp-1"})
+		w := httptest.NewRecorder()
+		s.handleRoundDone(w, httptest.NewRequest("POST", "/v1/round_done",
+			strings.NewReader(`{"chat_jid":"web:main","turn_id":"turnL","status":"success"}`)))
+	}()
+
+	stream, _ := io.ReadAll(resp.Body)
+	if !strings.Contains(string(stream), "event: round_done") {
+		t.Fatalf("the stream did not end on round_done:\n%s", stream)
+	}
+	if !strings.Contains(string(stream), "the answer") {
+		t.Fatalf("the turn's stream ended without the reply:\n%s", stream)
 	}
 }

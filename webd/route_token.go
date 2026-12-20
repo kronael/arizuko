@@ -239,6 +239,12 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 
 	jid := row.JID
 	m, userFrame, err := s.injectRouteMessage(jid, folder, content, topic, sender, senderName, r.PathValue("token"), row.Context, nil)
+	for range 40 {
+		if _, stored := messages.MessageTimestampByID(s.stRoutd, m.ID, jid); stored {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
 	if err != nil {
 		http.Error(w, "router unavailable", http.StatusBadGateway)
 		return
@@ -246,6 +252,7 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case wantSSE:
+			"topic":   topic,
 		serveSSE(w, r, ch, nil)
 	case wantHTML:
 		w.Header().Set("Content-Type", "text/html")
@@ -259,7 +266,7 @@ func (s *server) handleChatTokenPost(w http.ResponseWriter, r *http.Request) {
 		}
 		if wait > 0 {
 			ctx, cancel := context.WithTimeout(r.Context(), time.Duration(wait)*time.Second)
-			if a, ok := waitForAssistant(ctx, ch); ok {
+			if a, ok := waitForAssistant(ctx, ch, m.ID); ok {
 				resp["assistant"] = a
 			}
 			cancel()
@@ -451,7 +458,7 @@ func (s *server) handleRouteTokenStream(w http.ResponseWriter, r *http.Request) 
 	s.serveTopicStream(w, r, row.JID, topic)
 }
 
-func waitForAssistant(ctx context.Context, ch <-chan string) (map[string]any, bool) {
+func waitForAssistant(ctx context.Context, ch <-chan string, turnID string) (map[string]any, bool) {
 	for {
 		select {
 		case frame, ok := <-ch:
@@ -464,7 +471,7 @@ func waitForAssistant(ctx context.Context, ch <-chan string) (map[string]any, bo
 			if json.Unmarshal([]byte(data), &m) != nil {
 				continue
 			}
-			if role, _ := m["role"].(string); role == "assistant" {
+			if role, _ := m["role"].(string); role == "assistant" && m["turn_id"] == turnID && (m["kind"] != "status" || m["phase"] == "final") {
 				return m, true
 			}
 		case <-ctx.Done():
