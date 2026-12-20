@@ -1690,9 +1690,6 @@ line; none can be answered from the code.
   the two rows the renderer no longer produces.
 - `L440` — may `/send` key its frame on the row id so a live frame and a
   replayed one agree? It changes `platform_id`, which other readers compare.
-- `L439` — the first status frame has no topic because routd writes the row
-  with no reply-to; the fix is in the send path, not inside webd.
-  It changes delivery semantics for every adapter.
 - `L133` — one question after that re-measure: `ext:` is a third namespace the
   proposal would break.
 - `L152` — the record is written: the reconciler has no oracle, because arizuko
