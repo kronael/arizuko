@@ -16,7 +16,7 @@ request
 │                  │   /dash/proxyd/    requireAuth, operator gate
 └────────┬─────────┘
          │ every other path: strip the client's X-User-*,
-         │ X-Chat-*, X-Folder; keep X-Forwarded-For only
+         │ keep X-Forwarded-For only
          ▼ from a TRUSTED_PROXIES peer
 ┌──────────────────┐   /health          {"ok":true}
 │ hard-wired paths ├──►/                mapped host? 302 /pub/W/
