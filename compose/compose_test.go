@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/joho/godotenv"
 	"github.com/kronael/arizuko/objstore/dynstore"
 	"github.com/kronael/arizuko/store/ingress"
 	"github.com/kronael/arizuko/store/schema"
@@ -1395,5 +1396,18 @@ func TestOnbodProfileAndRoutesShareOneSwitch(t *testing.T) {
 				t.Errorf("ONBOARDING_ENABLED=%q: onbod profile=%v but route %s present=%v", on, profile, p, routed[p])
 			}
 		}
+	}
+}
+
+func TestRegenerateMultilineGreeting(t *testing.T) {
+	const greeting = "Welcome aboard.\nWhich team are you joining?"
+	dir := seed(t, "ONBOARDING_ENABLED=true\nONBOARDING_GREETING=\""+greeting+"\"\n")
+	gen(t, dir)
+	values, err := godotenv.Read(filepath.Join(dir, "env", "onbod.env"))
+	if err != nil || values["ONBOARDING_GREETING"] != greeting {
+		t.Errorf("generated greeting = %q, read error = %v", values["ONBOARDING_GREETING"], err)
+	}
+	if _, _, err := Generate(dir, "test"); err != nil {
+		t.Errorf("second generate: %v", err)
 	}
 }

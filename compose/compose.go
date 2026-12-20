@@ -399,17 +399,17 @@ func writeEnvFile(dataDir, name, daemon, label string, env map[string]string, pe
 		if daemon == "runed" && (k == "AUTHD_SERVICE_NAME" || k == "API_PORT" || k == "HOST_DATA_DIR") {
 			continue
 		}
-		if v, ok := perDaemon[daemon][k]; ok && v != "" {
-			fmt.Fprintf(&b, "%s=%s\n", k, v)
-			continue
+		v := perDaemon[daemon][k]
+		if v == "" && label != "" && own[k] {
+			v = env[variantKey(k, label)]
 		}
-		if label != "" && own[k] {
-			if v := env[variantKey(k, label)]; v != "" {
-				fmt.Fprintf(&b, "%s=%s\n", k, v)
-				continue
+		if v == "" {
+			v = env[k]
+		}
+		if v != "" {
+			if strings.ContainsAny(v, "\r\n") {
+				v = yamlQuote(v)
 			}
-		}
-		if v, ok := env[k]; ok && v != "" {
 			fmt.Fprintf(&b, "%s=%s\n", k, v)
 		}
 	}
