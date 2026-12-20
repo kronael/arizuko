@@ -369,3 +369,20 @@ func TestDashboardShowsFailedPollStatuses(t *testing.T) {
 		})
 	}
 }
+
+func TestProjectQuotaBackoff(t *testing.T) {
+	p, db, _ := newPollTest(t, func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/comments") {
+			fmt.Fprint(w, `{"name":"Plan"}`)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"error":{"code":403,"errors":[{"domain":"usageLimits","reason":"rateLimitExceeded"}]}}`)
+	}, "doc")
+	p.sweep(t.Context(), time.Now())
+	p.sweep(t.Context(), db.state("doc").next)
+	row := db.row("doc")
+	if row["status"] != "403" || db.state("doc").delay != time.Minute {
+		t.Fatalf("after two quota responses: status=%q backoff=%q, want 403 and 1m0s", row["status"], row["backoff"])
+	}
+}

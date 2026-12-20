@@ -190,7 +190,7 @@ func (p *poller) pollFile(ctx context.Context, id string, state *filePoll) (stri
 			_ = json.Unmarshal(raw, &body)
 			retry := resp.StatusCode == 429 || resp.StatusCode >= 500
 			for _, e := range body.Error.Errors {
-				if resp.StatusCode == 403 && e.Reason == "userRateLimitExceeded" {
+				if resp.StatusCode == 403 && (e.Reason == "userRateLimitExceeded" || e.Reason == "rateLimitExceeded") {
 					retry = true
 				}
 			}
