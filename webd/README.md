@@ -27,8 +27,7 @@ routes MCP tools show.
 ## Responsibilities
 
 - Register as channel `web` with caps `send_text`, `edit` + `delete` (`webCaps` in
-  `channel.go`). `typing` is not advertised: webd renders no presence;
-  `POST /typing` still answers `ok`.
+  `channel.go`). `typing` is not advertised: webd renders no presence.
 - Edit a frame by replacing it. `POST /edit` publishes a `message` frame
   with the id of the frame being edited and the new content on the hub key
   of the chat JID from the wire; a consumer that holds that id replaces the
@@ -82,7 +81,7 @@ no vhost config.
 
 Shipped today (see `server.go`):
 
-- `POST /send`, `POST /edit`, `POST /delete`, `POST /typing`, `POST /v1/round_done` — channel adapter
+- `POST /send`, `POST /edit`, `POST /delete`, `POST /v1/round_done` — channel adapter
   inbound from routd, verified via `chanlib.Auth` (ES256 `service:routd` token
   when `AUTHD_URL` set, open in local dev).
   `round_done` carries the CHAT JID verbatim, never the routing target and
@@ -90,7 +89,7 @@ Shipped today (see `server.go`):
   never matches, and the browser waits forever (`routd/loop.go`
   `publishRoundDone`).
 - `GET /api/groups`, `GET|POST /api/groups/{rest...}` — authed chat UI JSON
-  reads/writes (groups list, topics, messages, typing); routed via
+  reads/writes (groups list, topics, messages); routed via
   `splitFolderSuffix` (`api.go`).
 - `GET /files/{id}` — an attached file, for routd's enrichment: behind
   `chanlib.AuthWith` (the `service:routd` bearer; 401 without it, open in local
@@ -169,7 +168,7 @@ ended rows even when platform deletion failed.
   boot). The stamped header IS the identity, authenticated by the bearer.
   When `AUTHD_URL` unset (nil KeySet, local dev), the stamped header is
   trusted directly (no verifier, no proxyd). webd never signs tokens.
-- `/send`, `/edit`, `/delete`, `/typing`, `/v1/round_done` are gated by `chanlib.Auth`:
+- `/send`, `/edit`, `/delete`, `/v1/round_done` are gated by `chanlib.Auth`:
   ES256 `service:routd` token when `AUTHD_URL` is set, open in local dev.
 - `/pair/<token>` is the exception among token surfaces: proxyd gates it
   `user`, so an anonymous visitor is bounced through OAuth and returns to
@@ -213,8 +212,11 @@ The hub (`hub.go`) fans agent output to browsers. Five rules shape it:
   key (`maxSubsPerKey`). A public URL is a flood surface, so backpressure
   would let one reader stall every other.
 - **Blocking poll is the other transport.** A JSON
-  `POST /chat/<token>/?wait=<sec>` holds the response until the first
-  assistant frame, up to 120 s, and
+  `POST /chat/<token>/?wait=<sec>` holds the response until the reply to
+  that send (or its final failure notice), up to 120 s, and answers
+  `{user, turn_id, topic, status}`; `/send` labels a reply with the turn of
+  its `reply_to` row, so the turn's stream carries it. The send answers once
+  routd has stored the message, so `/chat/<token>/<turn_id>/...` reads at once, and
   `/chat/<token>/<turn_id>/status` answers without a stream. A proxy that
   breaks SSE therefore needs no second delivery path (`route_token.go`).
 
@@ -267,7 +269,7 @@ its `"sdk"` field, so a page discovers it from the token alone.
 | `AUTHD_SERVICE_NAME`                       | `webd`               | Service-token exchange principal.                                                                                 |
 | `WEBHOOK_RATE_HOOK`                        | `60`                 | Requests/minute per hook token.                                                                                   |
 | `WEBHOOK_RATE_WEB`                         | `20`                 | Requests/minute per chat token.                                                                                   |
-| `CHAT_ANON_DOS_RPM`                        | `10`                 | Requests/minute per anonymous client IP; non-positive disables.                                                   |
+| `CHAT_ANON_DOS_RPM`                        | `120`                | Requests/minute per anonymous client IP; non-positive disables.                                                   |
 | `DATA_DIR`                                 | working directory    | Shared instance config root; web assets are embedded, not served from this path.                                  |
 | `DYNAMODB_URL`                             | required             | Store endpoint.                                                                                                   |
 | `AWS_REGION`                               | `us-east-1`          | Store signing region.                                                                                             |
@@ -291,7 +293,7 @@ The shared loader parses [core/config.go](../core/config.go); webd selects the f
 
 - `main.go`, `server.go` — wiring + routes + auth middleware
 - `hub.go` — SSE fan-out keyed on chat JID + topic
-- `channel.go` — routd→webd callbacks (`/send`, `/edit`, `/delete`, `/typing`, `/v1/round_done`)
+- `channel.go` — routd→webd callbacks (`/send`, `/edit`, `/delete`, `/v1/round_done`)
 - `route_token.go` — route-token lookup + `/chat/<token>` + `/hook/<token>` handlers
 - `turn.go` — round-handle endpoints (`/chat/<token>/<id>{,/status,/sse}`)
 - `chat.go` — the chat page (`/me/`, and the guest root through `writeChatPage`)
@@ -338,8 +340,7 @@ Grep `open routd's store`, `router registration failed`, `channel heartbeat fail
 `webd: identity verify failed`, and `folder access denied`.
 `/metrics` reports HTTP request counts/duration when enabled. Logs and traces use obs.
 
-Known limits: live/replayed frame IDs ([BUGS L440](../BUGS.md)), initial status topic placement ([BUGS L439](../BUGS.md)),
-and anonymous client identity behind an unconfigured edge ([BUGS L40](../BUGS.md)).
+Known limits: live/replayed frame IDs ([BUGS L440](../BUGS.md)), and anonymous client identity behind an unconfigured edge ([BUGS L40](../BUGS.md)).
 The web MCP door offers `list_groups`, `send`, and `get_history`; route-token MCP confines these to its bound chat.
 Operator `proxyd_routes.*` tools forward to proxyd; no cold-tier resource is owned here.
 Tests cover handlers and frame behavior with stubs. `browser_test.go` (build tag `browser`) runs the chat page in Chrome: one progress line per turn, replaced on an edit, removed on `delete`, and equal to the active snapshot after a reconnect or a reload. No test covers edge SSE buffering.
@@ -359,7 +360,6 @@ The table transcribes the mux patterns; the auth rules above apply to each surfa
 | `GET /files/{id}`                    | webd  |
 | `POST /edit`                         | webd  |
 | `POST /delete`                       | webd  |
-| `POST /typing`                       | webd  |
 | `POST /v1/round_done`                | webd  |
 | `GET /health`                        | webd  |
 | `GET /openapi.json`                  | webd  |

@@ -4381,20 +4381,6 @@ which is the row id, and the two would agree. That changes `platform_id`,
 which other readers compare against, so it is a contract change rather than
 a fix.
 
-## L439 — webd's first status frame lands on a topicless hub key and no live subscriber sees it (2026-10-17, open)
-
-FOUND 2026-10-17 while building `specs/6/46-turn-progress.md` step 4
-(`eddce204`). `handleSend` takes its topic only from the `reply_to` message.
-routd writes a status row with no reply-to and `chanreg` sends webd no
-`thread_id`, so the first live frame publishes to hub key `jid/` and a
-topic subscriber never matches. The first edit carries the row's topic and
-shows as a new frame, so progress still appears, one update late.
-
-The cause is in the send path rather than in webd alone, which is why this
-is recorded instead of patched inside webd. Unconfirmed on a running
-instance: the reasoning is from the code, and the browser behaviour has not
-been watched.
-
 ## L437 — two shipped skills tell the agent to call `$WHISPER_BASE_URL`, and the guest never gets it (2026-10-17, open)
 
 MEASURED 2026-10-17 while sweeping `specs/3/0-agent-capabilities.md`, which
@@ -7198,7 +7184,7 @@ correctly discards any inbound `X-Forwarded-For` and stamps the peer.
 
 Three mechanisms degrade together, silently until now:
 
-- the anon chat DoS shield (`CHAT_ANON_DOS_RPM`, default 10/min) is one bucket
+- the anon chat DoS shield (`CHAT_ANON_DOS_RPM`, default 120/min) is one bucket
   for the whole world — one reader locks out the next, which is the 429
   anteval hit;
 - the auth-denied log names the hop, not the scanner — the exact regression
@@ -7228,11 +7214,12 @@ compare two requests — one plain, one carrying `X-Forwarded-For: 1.2.3.4`.
 This is a live-host security posture change on infrastructure we do not own
 here, so it is the operator's call, not a code fix.
 
-Secondary, worth measuring once clients are distinguishable: `/chat/` has six
-routes and a page load spends root + config + history + POST, with a CORS
-preflight per POST for an embedded widget. A 10/min budget is then ~3 messages
-a minute for one visitor. Possibly the intended shield strength; currently
-untestable, because the budget is not per-visitor.
+Budget, measured 2026-12-20: opening the guest page costs 4 requests (page, topic
+list, stream, history) and 2 per further conversation opened; a send is one. A
+hook token takes 60 deliveries a minute (`WEBHOOK_RATE_HOOK`) from one sender
+address. The default of 120 a minute per address covers both; 10 refused a guest
+who read two earlier conversations and sent two messages, and the eleventh hook
+delivery of a minute.
 
 - **Severity:** high — anonymous chat is the public entry surface
 - **Scope:** krons deployment (all instances behind the same edge)
