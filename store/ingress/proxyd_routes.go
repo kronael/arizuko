@@ -317,9 +317,9 @@ func SyncProxydRoutes(s *store.Store, routes []ProxydRoute) (written, kept int, 
 	return written, kept, err
 }
 
-// retiredProxydRoutes are webd paths outside the release's route set that an
-// instance can still hold rows for; webd answers 404 on each.
-var retiredProxydRoutes = []string{"/panel/", "/x/", "/static/"}
+// retiredProxydRoutes are paths outside the release's route set that an
+// instance can still hold rows for; none has a live backend.
+var retiredProxydRoutes = []string{"/panel/", "/x/", "/static/", "/dash/timed/", "/onboard/"}
 
 // RemoveRetiredProxydRoutes deletes the rows of retiredProxydRoutes that
 // generate itself wrote, which the row says: owner `arizuko`. A row an operator
