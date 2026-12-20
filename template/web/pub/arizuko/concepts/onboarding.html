@@ -140,10 +140,8 @@ arizuko invite -i &lt;instance&gt; revoke &lt;ref&gt;</code></pre>
     <dl>
       <dt><code>*</code></dt>
       <dd>Every account.</dd>
-      <dt><code>google:domain=example.com</code></dt>
-      <dd>Google accounts in one domain.</dd>
-      <dt><code>email:domain=example.com</code></dt>
-      <dd>Email accounts in one domain.</dd>
+      <dt><code>google:</code></dt>
+      <dd>Every Google account. The gate does not check the domain. To limit Google sign-in to one domain, set <code>GOOGLE_ALLOWED_EMAILS</code> for <code>authd</code>.</dd>
       <dt><code>github:org=kronael</code></dt>
       <dd>Every GitHub account. The gate does not check the organisation. To limit GitHub sign-in to one organisation, set <code>GITHUB_ALLOWED_ORG</code> for <code>authd</code>.</dd>
     </dl>

@@ -87,9 +87,9 @@
       browser /onboard: pick or create a world ► onbod writes the route</code></pre>
     </div>
 
-    <p>Rows in <code>onboarding_gates</code> control admission. You manage them with <code>arizuko gate</code> or <code>/v1/gates</code>. A gate key names an identity provider, such as <code>*</code>, <code>google:domain=example.com</code> or <code>email:domain=example.com</code>, and can carry a daily limit. A <code>github:</code> gate matches every GitHub account and does not check the organisation. A user who matches no gate is refused when gates exist. A person who already has a world pairs a second chat to the same account and gets no new group.</p>
+    <p>Rows in <code>onboarding_gates</code> control admission. You manage them with <code>arizuko gate</code> or <code>/v1/gates</code>. A gate key names an identity provider, such as <code>*</code>, <code>google:</code> or <code>github:</code>, and can carry a daily limit. A <code>github:</code> gate matches every GitHub account and does not check the organisation; a <code>google:</code> gate matches every Google account and does not check the domain. A user who matches no gate is refused when gates exist. A person who already has a world pairs a second chat to the same account and gets no new group.</p>
 
-    <p>onbod creates no tokens. authd signs every token, and webd writes the pairing edge when the person confirms. onbod calls routd with a <code>service:onbod</code> token that it gets from authd in exchange for <code>AUTHD_SERVICE_KEY</code>.</p>
+    <p>onbod creates no tokens. authd signs every token, and webd writes the pairing edge when the person confirms. onbod holds no service key: it reads and writes the tables of routd directly and only verifies the identity that proxyd stamps.</p>
 
     <h2>onbod runs alone only with a routd</h2>
     <p>onbod runs as a daemon against its own tables, the tables of routd, and the outbound API of routd. It does not run without <code>ROUTER_URL</code> pointing at a reachable routd, because the poll loop sends greetings through routd and not directly to platforms.</p>
@@ -98,7 +98,6 @@
 export ONBOD_LISTEN_ADDR=:8080
 export ROUTER_URL=http://routd:8080
 export AUTHD_URL=http://authd:8080
-export AUTHD_SERVICE_KEY=$(grep ^AUTHD_SERVICE_KEY .env | cut -d= -f2)
 export AUTH_BASE_URL=https://example.com
 export ONBOARDING_ENABLED=1
 ./onbod

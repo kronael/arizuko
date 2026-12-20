@@ -203,7 +203,7 @@ func stripUnsignedGuard(ks *auth.KeySet) func(http.HandlerFunc) http.HandlerFunc
 			}
 			slog.Warn("onbod: unproven identity stripped",
 				"path", r.URL.Path, "attempted_sub", r.Header.Get("X-User-Sub"))
-			for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups", "X-User-Sig"} {
+			for _, h := range []string{"X-User-Sub", "X-User-Name", "X-User-Groups"} {
 				r.Header.Del(h)
 			}
 			next(w, r)
@@ -257,39 +257,12 @@ func matchGate(gates []gate, userSub string) *gate {
 				return g
 			}
 		case "google":
-			if !strings.HasPrefix(userSub, "google:") {
-				continue
-			}
-			if d := paramVal(g.param, "domain"); d != "" {
-				if emailDomain(userSub) == d {
-					return g
-				}
-			} else {
+			if strings.HasPrefix(userSub, "google:") {
 				return g
-			}
-		case "email":
-			if d := paramVal(g.param, "domain"); d != "" {
-				if strings.HasSuffix(userSub, "@"+d) {
-					return g
-				}
 			}
 		}
 	}
 	return nil
-}
-
-func paramVal(param, key string) string {
-	if strings.HasPrefix(param, key+"=") {
-		return param[len(key)+1:]
-	}
-	return ""
-}
-
-func emailDomain(sub string) string {
-	if _, domain, found := strings.CutLast(sub, "@"); found {
-		return domain
-	}
-	return ""
 }
 
 func pollOnboarding(xdb, obdb *store.Store, cfg config) {
@@ -495,19 +468,13 @@ func handleOnboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store
 }
 
 func handleDashboard(w http.ResponseWriter, r *http.Request, db, obdb *store.Store, userSub, csrf string) {
-	username, known, err := acl.Username(db, userSub)
+	username, _, err := acl.Username(db, userSub)
 	if err != nil {
 		slog.Error("username lookup", "user", userSub, "err", err)
 		renderPage(w, "Account lookup failed", template.HTML(`<p>Your account could not be read just now.</p>`+
 			`<p class="dim">Reload in a moment. Nothing was changed.</p>`))
 		return
 	}
-	if !known {
-		renderPage(w, "No account yet", template.HTML(`<p>You are signed in, but this sign-in has no arizuko account.</p>`+
-			`<form method="POST" action="/auth/logout"><button type="submit">Sign out and use another account</button></form>`))
-		return
-	}
-
 	queued, isQueued, err := onboarding.QueuedAdmission(obdb, userSub)
 	if err != nil {
 		slog.Error("queued-admission lookup", "user", userSub, "err", err)
@@ -976,6 +943,10 @@ func handleInvite(w http.ResponseWriter, r *http.Request, db, obdb *store.Store)
 			return
 		}
 		renderPage(w, "Invitation Expired", template.HTML("<p>The invitation no longer grants access.</p>"))
+		return
+	}
+	if !strings.HasSuffix(inv.TargetGlob, "/") && auth.Authorize(db, auth.Caller{Principal: userSub}, "admin", inv.TargetGlob, nil) {
+		http.Redirect(w, r, "/onboard", http.StatusSeeOther)
 		return
 	}
 	consumed, err := invites.ConsumeInviteNoGrant(obdb, token, userSub)

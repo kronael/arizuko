@@ -90,6 +90,9 @@ func TestDashApproveFlipsRow(t *testing.T) {
 	if _, err := onboarding.InsertOnboarding(a.st, "telegram:user/7", "telegram:user/7"); err != nil {
 		t.Fatalf("seed onboarding: %v", err)
 	}
+	if err := onboarding.QueueOnboarding(a.st, "telegram:user/7", "github:ann", "*"); err != nil {
+		t.Fatalf("pair onboarding: %v", err)
+	}
 
 	r := httptest.NewRequest("POST", "/dash/onbod/approve/telegram:user/7", nil)
 	r.SetPathValue("jid", "telegram:user/7")

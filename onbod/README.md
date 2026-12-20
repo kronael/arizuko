@@ -87,7 +87,8 @@ held view until someone claims it.
   keyed on the JID. It names no target and no approver. `approved` is
   instance-wide, and a gate throttles by identity provider; a gate is not a
   world's policy. Any approval that names a location is the route write's
-  own authority check below.
+  own authority check below. The operator's approve is refused for a row
+  whose chat has not paired (no `user_sub`).
 - **Admission never refuses a pairing.** `RedeemPairing` writes the edge and
   knows nothing about gates; `admitJID` runs later, on a tick. A refusal
   reaches the chat as a message and the row's status `refused`.
@@ -133,7 +134,8 @@ token. `target_glob` decides the mode (`invites.MintInvite`,
 `store/invites/invites.go`):
 
 - **No trailing slash is a join.** Redemption writes an `admin` row on that
-  folder for the caller.
+  folder for the caller. A caller who already holds `admin` there is sent to
+  `/onboard` and no use is spent.
 - **A trailing slash is a subgroup create.** Redemption grants nothing yet.
   It records an `invite_redemptions` row, and the person names the new
   folder under that parent on the username picker. `/` alone makes a
@@ -160,7 +162,7 @@ redemption spent without a world.
   rows (`consumePairings` → `admitJID`).
 - Serve `/onboard` landing, world picker, username picker, world-creation page;
   redirect to `/auth/login` for OAuth.
-- Match users to gates (github-org, google-domain, catch-all); enforce per-gate
+- Match users to gates (github, google, catch-all); enforce per-gate
   daily limits.
 - Consume due gate work to promote queued users within the gate's daily limit.
 - Let an `approved` caller who administers no world create a top-level one
@@ -219,7 +221,7 @@ routd reads.
 ## Browser and admin entry points
 
 The binary is [main.go](main.go). proxyd supplies user identity to `/onboard` and `/invite/{token}`.
-`GET /onboard` renders world selection, username selection, or queue position.
+`GET /onboard` renders world selection, username selection, or queue position. A signed-in person with no grant and no invite sees "Invite Required".
 `POST /onboard` accepts CSRF-protected form actions. A caller without a transit-proven identity receives 401.
 `GET /invite/{token}` redeems an invite for the signed-in caller.
 The complete resource and operator-action paths appear below under Resource map and recovery.

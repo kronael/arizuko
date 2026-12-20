@@ -294,7 +294,7 @@ arizuko invite -i demo list --issued-by cli</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
 
     <h2 id="gate" class="group-h2">Gates (admission limits)</h2>
-    <p>Daily admission limits that <code>onbod</code> applies to new users at onboarding. A spec names who the gate counts: <code>*</code> for everyone, <code>github</code>, <code>google:domain=&lt;d&gt;</code> or <code>email:domain=&lt;d&gt;</code>. Dispatcher at <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>main.go</code></a>.</p>
+    <p>Daily admission limits that <code>onbod</code> applies to new users at onboarding. A spec names who the gate counts: <code>*</code> for everyone, <code>github</code> or <code>google</code>. A gate counts the accounts of one provider and does not check the organisation or domain; <code>GITHUB_ALLOWED_ORG</code> and <code>GOOGLE_ALLOWED_EMAILS</code> limit who signs in. Dispatcher at <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>main.go</code></a>.</p>
 
     <h3 id="gate-list"><span class="sig">arizuko gate [-i NAME] list</span></h3>
     <p>List gates as <code>GATE | LIMIT/DAY | ENABLED</code>. Prints <code>no gates</code> if empty.</p>
@@ -306,7 +306,7 @@ arizuko invite -i demo list --issued-by cli</code></pre>
     <p>Upsert a gate at the given daily limit. Limit string accepts an optional <code>/day</code> suffix (stripped); must parse as a positive integer.</p>
     <p><strong>State touched:</strong> <code>gates</code> table.</p>
     <pre><code>arizuko gate -i demo add '*' 200/day
-arizuko gate -i demo add 'google:domain=example.com' 1000</code></pre>
+arizuko gate -i demo add 'google:' 1000</code></pre>
     <p class="src">Source: <a href="https://github.com/kronael/arizuko/blob/main/cmd/arizuko/main.go"><code>cmd/arizuko/main.go</code></a></p>
 
     <h3 id="gate-rm"><span class="sig">arizuko gate [-i NAME] rm &lt;spec&gt;</span></h3>

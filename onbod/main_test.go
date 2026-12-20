@@ -907,8 +907,7 @@ func TestCreateWorldOperatorAllowed(t *testing.T) {
 func TestMatchGate(t *testing.T) {
 	gates := []gate{
 		{kind: "github", param: "org=co", limitPerDay: 10},
-		{kind: "google", param: "domain=co.com", limitPerDay: 20},
-		{kind: "email", param: "domain=example.com", limitPerDay: 5},
+		{kind: "google", param: "", limitPerDay: 20},
 		{kind: "*", param: "", limitPerDay: 50},
 	}
 
@@ -917,9 +916,8 @@ func TestMatchGate(t *testing.T) {
 		want string // gateKey or "" for nil
 	}{
 		{"github:alice", "github:org=co"},
-		{"google:alice@co.com", "google:domain=co.com"},
-		{"google:alice@other.com", "*"},
-		{"email:bob@example.com", "email:domain=example.com"},
+		{"google:108204268033311374519", "google:"},
+		{"email:bob@example.com", "*"},
 	}
 	for _, tc := range tests {
 		g := matchGate(gates, tc.sub)
@@ -1821,22 +1819,6 @@ func TestStateMachineMigrated(t *testing.T) {
 	}
 }
 
-// paramVal / emailDomain edge cases.
-func TestParamValAndEmailDomain(t *testing.T) {
-	if paramVal("domain=co.com", "domain") != "co.com" {
-		t.Error("paramVal should extract value")
-	}
-	if paramVal("other=x", "domain") != "" {
-		t.Error("paramVal should return empty on mismatch")
-	}
-	if emailDomain("google:a@co.com") != "co.com" {
-		t.Error("emailDomain extract")
-	}
-	if emailDomain("no-at-sign") != "" {
-		t.Error("emailDomain should return empty when no @")
-	}
-}
-
 func TestDashboardUnauthenticated(t *testing.T) {
 	db := testDB(t)
 	cfg := config{}
@@ -2239,19 +2221,18 @@ func TestDashboardShowsPickerForExistingUserWithSubgroupInvite(t *testing.T) {
 // through auth.BareSub once. Reverting any one of the three fails its test.
 func TestDashboardReadsTheBareSub(t *testing.T) {
 	db := testDB(t)
-	if err := acl.CreateUserProfile(db, "github:bob", "bob", "Bob"); err != nil {
-		t.Fatal(err)
-	}
+	seedFolder(t, db, "alice")
+	seedGrant(t, db, "github:bob", "admin", "alice")
 	req := httptest.NewRequest("GET", "/onboard", nil)
 	req.Header.Set("X-User-Sub", "user:github:bob")
 	w := httptest.NewRecorder()
 	handleOnboard(w, req, db, db, config{})
-	if strings.Contains(w.Body.String(), "No account yet") {
+	if strings.Contains(w.Body.String(), "Invite Required") {
 		t.Errorf("dashboard looked up the prefixed sub: %s", w.Body.String())
 	}
 }
 
-// A signed-in caller with no account is told what to do next, not "not found".
+// A signed-in caller with no grant and no invite is told what to do next, not "not found".
 func TestDashboardWithoutAnAccountNamesTheNextStep(t *testing.T) {
 	db := testDB(t)
 	req := httptest.NewRequest("GET", "/onboard", nil)
@@ -2259,13 +2240,11 @@ func TestDashboardWithoutAnAccountNamesTheNextStep(t *testing.T) {
 	w := httptest.NewRecorder()
 	handleOnboard(w, req, db, db, config{})
 	body := w.Body.String()
-	for _, want := range []string{"No account yet", `action="/auth/logout"`} {
-		if !strings.Contains(body, want) {
-			t.Errorf("missing %q in %s", want, body)
-		}
+	if !strings.Contains(body, "Invite Required") {
+		t.Errorf("missing the invite notice in %s", body)
 	}
 	if strings.Contains(body, "not found") {
-		t.Errorf("page still says not found: %s", body)
+		t.Errorf("page says not found: %s", body)
 	}
 	for _, loop := range []string{"Google", "GitHub", `href="/auth/login"`} {
 		if strings.Contains(body, loop) {
@@ -2319,5 +2298,92 @@ func TestInviteGrantsTheBareSub(t *testing.T) {
 	}
 	if got := firstScope(t, db, "github:bob"); got != "alice" {
 		t.Errorf("the invite grant is not stored under the bare sub: scope %q", got)
+	}
+}
+
+// openInvite is the request a browser makes after sign-in: proxyd stamps the
+// sub and onbod redeems the link. No profile exists before a world does.
+func openInvite(t *testing.T, db *store.Store, token, sub string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest("GET", "/invite/"+token, nil)
+	req.SetPathValue("token", token)
+	req.Header.Set("X-User-Sub", sub)
+	w := httptest.NewRecorder()
+	handleInvite(w, req, db, db)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/onboard" {
+		t.Fatalf("invite redemption = %d to %q, want 303 to /onboard: %s",
+			w.Code, w.Header().Get("Location"), w.Body.String())
+	}
+	return w
+}
+
+func TestFirstTimeInviteeGetsTheNameForm(t *testing.T) {
+	db := testDB(t)
+	openInvite(t, db, createInvite(t, db, "/", "cli", 1), "github:new")
+	if body := getOnboard(db, "github:new").Body.String(); !strings.Contains(body, "create_world") {
+		t.Errorf("a first-time invitee got no name form: %s", body)
+	}
+}
+
+func TestJoinInviteeReachesTheDashboard(t *testing.T) {
+	db := testDB(t)
+	seedFolder(t, db, "alice")
+	openInvite(t, db, createInvite(t, db, "alice", "cli", 1), "github:new")
+	if body := getOnboard(db, "github:new").Body.String(); strings.Contains(body, "Invite Required") || !strings.Contains(body, "alice") {
+		t.Errorf("a person who joined `alice` sees: %s", body)
+	}
+}
+
+func TestPairedPersonWithoutProfileGetsTheirChatRouted(t *testing.T) {
+	db := testDB(t)
+	seedFolder(t, db, "acme")
+	seedGrant(t, db, "github:alice", "admin", "acme")
+	seedMembership(t, db, "telegram:42", "github:alice", "pairing")
+	seedAdmission(t, db, onboarding.OnboardingRow{
+		JID: "telegram:42", Sender: "telegram:42", Status: "approved", UserSub: "github:alice"})
+	getOnboard(db, "github:alice")
+	if target := routeTarget(t, db, "room=42"); target != "acme" {
+		t.Errorf("the paired chat got route target %q, want acme", target)
+	}
+}
+
+func TestReopenedJoinInviteSpendsNoSecondUse(t *testing.T) {
+	db := testDB(t)
+	seedFolder(t, db, "team")
+	token := createInvite(t, db, "team", "cli", 3)
+	openInvite(t, db, token, "github:ann")
+	openInvite(t, db, token, "github:ann")
+	if used := inviteUsed(t, db, schema.TokenRef(token)); used != 1 {
+		t.Errorf("one person used %d of the invite's 3 places", used)
+	}
+}
+
+func TestGoogleGateAdmitsAGoogleAccount(t *testing.T) {
+	db := testDB(t)
+	seedGateRow(t, db, "google:", 10, true)
+	seedAdmission(t, db, onboarding.OnboardingRow{
+		JID: "telegram:42", Sender: "telegram:42", Status: "awaiting_message"})
+	if err := admitJID(db, config{}, "telegram:42", "google:108204268033311374519"); err != nil {
+		t.Fatal(err)
+	}
+	if got := admissionStatus(t, db, "telegram:42"); got != "queued" {
+		t.Errorf("a Google account behind the google gate is %q, want queued", got)
+	}
+}
+
+func TestApproveWaitsForThePairing(t *testing.T) {
+	db := testDB(t)
+	seedGateRow(t, db, "github:*", 10, true)
+	seedAdmission(t, db, onboarding.OnboardingRow{
+		JID: "telegram:42", Sender: "telegram:42", Status: "awaiting_message"})
+
+	err := onboarding.ApproveOnboarding(db, "telegram:42")
+	if err == nil || !strings.Contains(err.Error(), "not paired") {
+		t.Fatalf("approving an unpaired chat = %v, want a not-paired refusal", err)
+	}
+	seedMembership(t, db, "telegram:42", "github:new", schema.PairingAddedBy)
+	observePairings(db, db, config{}, awaitingRows(t, db))
+	if st := admissionStatus(t, db, "telegram:42"); st != "queued" {
+		t.Errorf("the pairing observer left the row %q, want queued", st)
 	}
 }
