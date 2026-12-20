@@ -13,6 +13,21 @@
 > work items are their own entries. A record has nothing to fix and never will,
 > so counting one as open overstates the queue.
 
+## L1097 — the webhooks page says each hook JID can have its own route, and `routd` never reads the route table for one (2026-12-20, open)
+
+`howto/webhooks.html` says each suffixed hook JID "can have its own route" (line 59) and that one
+route can start turns for one JID while another stores a second JID with `?observe` ("A suffix keeps
+several sources apart"). `routd` sends a `web:` or `hook:` JID to the folder recorded at mint: when
+`directFolder` returns a folder, `resolveRows` skips `routes.RouteTable` (`routd/loop.go:588-623`,
+`directFolder` at `:767-778`). `FEATURES.md:38` states the real rule, and
+`routd/loop_test.go::TestSuffixedRouteTokenDispatchesToMintedFolder` pins it. A route written for a
+hook JID has no effect on where or how its messages arrive.
+
+- **Severity:** low, docs. No test — docs.
+- **Fix:** rewrite line 59 and the suffix section to say a suffix gives each source its own JID and
+  URL, and that every one of them reaches the folder recorded at mint.
+- **Status:** open (record only)
+
 ## L1096 — a history row stays open when runed restarts mid-turn (2026-12-20, open — record only)
 
 `ExpireOrphans` (`runed/runstore/spawns.go`) ends the orphan spawn and leaves the same turn's session
@@ -1698,6 +1713,7 @@ The browser retry integration owns this fix after the current serial capacity wo
 - `L1089` — the web chat has no file from the agent to the person; the owner decides.
 - `L1088`, `L1087`, `L1086` — a browser without `Sec-Fetch-Site` cannot attach, a held turn outlives its upload, `AuthWith` duplicates `Auth`; record only.
 - `L1085` — the groups list leaves a wide screen two thirds empty; sign-off on a master-detail layout.
+- `L1097` — the webhooks page says a hook JID can have its own route, and `routd` never reads the route table for one; record only.
 - `L1090` — whapd's gates and the downscope mint still ignore `aud`; record only.
 - `L1082` — a web `/stop` cannot stop a scheduled task's turn that replies into the web chat; sign-off on the contract.
 - `L1079`, `L1080`, `L1081` — web pin refusal swallows one-word `#`/`@` text, `WakeRefused` wakes in-flight keys, idle expiry is per chat; record only.
