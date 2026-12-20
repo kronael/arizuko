@@ -97,8 +97,8 @@ func isInCheckout(dir string) bool {
 	}
 }
 
-func InstallPackage(dataDir, source string, build bool) (ProductManifest, []string, error) {
-	manifest, err := ReadProductManifest(source)
+func InstallPackage(dataDir, source string, build bool) (manifest ProductManifest, names []string, err error) {
+	manifest, err = ReadProductManifest(source)
 	if err != nil {
 		return manifest, nil, err
 	}
@@ -114,9 +114,21 @@ func InstallPackage(dataDir, source string, build bool) (ProductManifest, []stri
 		return manifest, nil, err
 	}
 	dir := filepath.Join(dataDir, "packages", manifest.Name)
-	if err := os.RemoveAll(dir); err != nil {
+	old := dir + ".old"
+	if err := os.RemoveAll(old); err != nil {
 		return manifest, nil, err
 	}
+	if err := os.Rename(dir, old); err != nil && !os.IsNotExist(err) {
+		return manifest, nil, err
+	}
+	defer func() {
+		if err != nil {
+			_ = os.RemoveAll(dir)
+			_ = os.Rename(old, dir)
+		} else {
+			_ = os.RemoveAll(old)
+		}
+	}()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return manifest, nil, err
 	}
@@ -157,7 +169,7 @@ func InstallPackage(dataDir, source string, build bool) (ProductManifest, []stri
 			return manifest, nil, fmt.Errorf("hand packages to uid %d: %w", containerUID, err)
 		}
 	}
-	names, err := ReadPackageSkills(dir)
+	names, err = ReadPackageSkills(dir)
 	if err != nil {
 		return manifest, nil, err
 	}

@@ -206,3 +206,30 @@ func TestEmptyTrackedSkillsExcludeUntracked(t *testing.T) {
 		t.Fatalf("untracked skills included: %v", skills)
 	}
 }
+
+func TestInstallPackageKeepsInstalledOnFailure(t *testing.T) {
+	source := t.TempDir()
+	dataDir := t.TempDir()
+	fail := filepath.Join(t.TempDir(), "fail")
+	t.Setenv("INSTALL_FAIL", fail)
+	manifest := "name: example\ninstall: |\n  [ ! -e \"$INSTALL_FAIL\" ] || exit 1\n  mkdir -p \"$PREFIX/bin\"\n  echo built > \"$PREFIX/bin/tool\"\n"
+	if err := os.WriteFile(filepath.Join(source, ManifestFile), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := InstallPackage(dataDir, source, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(fail, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := InstallPackage(dataDir, source, true); err == nil {
+		t.Fatal("install succeeded, want failure")
+	}
+	tool, err := os.ReadFile(filepath.Join(dataDir, "packages", "example", "bin", "tool"))
+	if err != nil || string(tool) != "built\n" {
+		t.Fatalf("installed tool after failed reinstall: %q, %v", tool, err)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "packages", "example.old")); !os.IsNotExist(err) {
+		t.Fatalf("saved copy left behind: %v", err)
+	}
+}
