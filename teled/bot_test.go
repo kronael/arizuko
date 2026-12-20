@@ -551,3 +551,19 @@ func TestClassifySendErr(t *testing.T) {
 		})
 	}
 }
+
+func TestAudioKeepsPlatformMIME(t *testing.T) {
+	b := &bot{api: &tgbotapi.BotAPI{Self: tgbotapi.User{ID: 1}}}
+	router := testutils.NewRouterStub()
+	defer router.Close()
+	msg := &tgbotapi.Message{Chat: &tgbotapi.Chat{ID: 55}, From: &tgbotapi.User{ID: 55}, MessageID: 38, Audio: &tgbotapi.Audio{FileID: "track", MimeType: "audio/mp4", FileName: "song.m4a"}}
+	if !b.handle(msg, chanlib.NewRouterClient(router.Srv.URL)) {
+		t.Fatal("inbound delivery failed")
+	}
+	router.Mu.Lock()
+	defer router.Mu.Unlock()
+	atts := router.Msgs[0].Attachments
+	if len(atts) != 1 || atts[0].Mime != msg.Audio.MimeType {
+		t.Fatalf("router received %+v, want MIME %s", atts, msg.Audio.MimeType)
+	}
+}

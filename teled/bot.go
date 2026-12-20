@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -846,7 +847,7 @@ func extractMedia(msg *tgbotapi.Message, listenURL string) mediaResult {
 	if msg.Caption != "" {
 		sfx = " " + msg.Caption
 	}
-	att := func(content, fileID, mime, filename string, size int64) mediaResult {
+	att := func(content, fileID, mime, filename string) mediaResult {
 		u := ""
 		if listenURL != "" && fileID != "" {
 			u = listenURL + "/files/" + fileID
@@ -859,27 +860,27 @@ func extractMedia(msg *tgbotapi.Message, listenURL string) mediaResult {
 	switch {
 	case len(msg.Photo) > 0:
 		p := msg.Photo[len(msg.Photo)-1]
-		return att("[Photo]"+sfx, p.FileID, "image/jpeg", p.FileID+".jpg", int64(p.FileSize))
+		return att("[Photo]"+sfx, p.FileID, "image/jpeg", p.FileID+".jpg")
 	case msg.Video != nil:
 		v := msg.Video
-		return att("[Video]"+sfx, v.FileID, "video/mp4", v.FileID+".mp4", v.FileSize)
+		return att("[Video]"+sfx, v.FileID, "video/mp4", v.FileID+".mp4")
 	case msg.Voice != nil:
 		v := msg.Voice
-		return att("[Voice message]"+sfx, v.FileID, "audio/ogg", v.FileID+".ogg", int64(v.FileSize))
+		return att("[Voice message]"+sfx, v.FileID, "audio/ogg", v.FileID+".ogg")
 	case msg.Audio != nil:
 		a := msg.Audio
 		fname := a.FileName
 		if fname == "" {
 			fname = a.FileID + ".mp3"
 		}
-		return att("[Audio]"+sfx, a.FileID, "audio/mpeg", fname, a.FileSize)
+		return att("[Audio]"+sfx, a.FileID, cmp.Or(a.MimeType, "audio/mpeg"), fname)
 	case msg.Document != nil:
 		d := msg.Document
 		n := d.FileName
 		if n == "" {
 			n = d.FileID
 		}
-		return att(fmt.Sprintf("[Document: %s]%s", n, sfx), d.FileID, d.MimeType, n, d.FileSize)
+		return att(fmt.Sprintf("[Document: %s]%s", n, sfx), d.FileID, d.MimeType, n)
 	case msg.Sticker != nil:
 		return mediaResult{content: fmt.Sprintf("[Sticker %s]", msg.Sticker.Emoji)}
 	case msg.Location != nil:
