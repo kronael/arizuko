@@ -43,7 +43,6 @@ type SpawnRow struct {
 	Kind          string
 	State         string
 	Outcome       string
-	ExitCode      int
 	CreatedAt     string
 	StartedAt     string
 	EndedAt       string
@@ -223,9 +222,6 @@ func importWrites(snap Snapshot) ([]objstore.Write, Counts, error) {
 		set(attrs, attrOutcome, r.Outcome)
 		set(attrs, attrStartedAt, started)
 		set(attrs, attrEndedAt, ended)
-		if r.ExitCode != 0 {
-			attrs[attrExitCode] = strconv.Itoa(r.ExitCode)
-		}
 		writes = append(writes, objstore.Write{
 			Op: objstore.Put, Entity: Spawns, Key: spawnKey(r.RunID), Attrs: attrs,
 		})

@@ -17,7 +17,6 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/kronael/arizuko/core"
@@ -38,7 +37,6 @@ const (
 	attrKind      = "kind"
 	attrState     = "state"
 	attrOutcome   = "outcome"
-	attrExitCode  = "exit_code"
 	attrCreatedAt = "created_at"
 	attrStartedAt = "started_at"
 	attrEndedAt   = "ended_at"
@@ -63,7 +61,6 @@ type Spawn struct {
 	Kind         string
 	State        string
 	Outcome      string
-	ExitCode     int
 	CreatedAt    string
 	StartedAt    string
 	EndedAt      string
@@ -334,7 +331,6 @@ func (s *Store) DropSpawnsBefore(ctx context.Context, cutoff time.Time) (int, er
 // attribute becomes its zero value.
 func spawnFrom(it objstore.Item) Spawn {
 	a := it.Attrs
-	exit, _ := strconv.Atoi(a[attrExitCode])
 	return Spawn{
 		RunID:        it.Key.Sort,
 		Folder:       a[attrFolder],
@@ -345,7 +341,6 @@ func spawnFrom(it objstore.Item) Spawn {
 		Kind:         a[attrKind],
 		State:        a[attrState],
 		Outcome:      a[attrOutcome],
-		ExitCode:     exit,
 		CreatedAt:    a[attrCreatedAt],
 		StartedAt:    a[attrStartedAt],
 		EndedAt:      a[attrEndedAt],
