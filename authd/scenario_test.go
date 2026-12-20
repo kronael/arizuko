@@ -56,21 +56,6 @@ func fetchVerify(t *testing.T, baseURL, token string) error {
 	return err
 }
 
-func postJSON(t *testing.T, url string, body any) (*http.Response, map[string]any) {
-	t.Helper()
-	b, _ := json.Marshal(body)
-	resp, err := http.Post(url, "application/json", bytes.NewReader(b))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out map[string]any
-	if resp.Body != nil {
-		_ = json.NewDecoder(resp.Body).Decode(&out)
-		resp.Body.Close()
-	}
-	return resp, out
-}
-
 // postRefresh presents raw as the refresh_token cookie, as proxyd does.
 func postRefresh(t *testing.T, base, raw string) (*http.Response, map[string]any) {
 	t.Helper()
