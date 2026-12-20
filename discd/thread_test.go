@@ -11,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bwmarrin/discordgo"
 	"github.com/kronael/arizuko/chanlib"
 	"github.com/kronael/arizuko/retry"
+	"github.com/kronael/arizuko/tests/testutils"
 )
 
 // newThreadDiscordServer mimics the two REST calls the reply-into-thread path
@@ -269,5 +271,32 @@ func TestSendThreadFailureNeverPostsAtParent(t *testing.T) {
 		if request.Path == "/channels/ch-1/messages" {
 			t.Fatal("child escaped to parent after thread creation failed")
 		}
+	}
+}
+
+func TestAnnouncementThreadRoutesToParent(t *testing.T) {
+	session := newTestSession(t)
+	for _, ch := range []*discordgo.Channel{
+		{ID: "700", GuildID: "g1", Type: discordgo.ChannelTypeGuildNews},
+		{ID: "701", GuildID: "g1", Type: discordgo.ChannelTypeGuildNewsThread, ParentID: "700"},
+	} {
+		if err := session.State.ChannelAdd(ch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	router := testutils.NewRouterStub()
+	defer router.Close()
+	b := &bot{session: session, rc: chanlib.NewRouterClient(router.Srv.URL)}
+	msg := liveMessage("123")
+	msg.ChannelID = "701"
+	b.onMessage(session, msg)
+	router.Mu.Lock()
+	defer router.Mu.Unlock()
+	if len(router.Msgs) != 1 {
+		t.Fatalf("received %d messages", len(router.Msgs))
+	}
+	got := router.Msgs[0]
+	if got.ChatJID != "discord:g1/700" || got.Topic != "701" {
+		t.Fatalf("chat=%q topic=%q, want discord:g1/700 topic 701", got.ChatJID, got.Topic)
 	}
 }

@@ -41,6 +41,7 @@ A healthy adapter does not prove routd accepted messages.
 `StoreReach["discd"]` opens only `discd`. The persistent attachment mapping survives restarts.
 Multipart uploads use temporary files; discd owns no persistent workspace directory.
 JIDs are `discord:<guild>/<channel>` or `discord:dm/<channel>`.
+A message in a public, private or announcement thread carries the parent channel JID and the thread ID as `topic`.
 
 | Entity            | Contents                                                                 |
 | ----------------- | ------------------------------------------------------------------------ |

@@ -420,7 +420,7 @@ func (b *bot) chatAndTopic(guildID, channelID string) (jid, topic string, ch *di
 	if err != nil {
 		return jid, "", nil
 	}
-	if ch.Type == discordgo.ChannelTypeGuildPublicThread || ch.Type == discordgo.ChannelTypeGuildPrivateThread {
+	if ch.IsThread() {
 		topic = channelID
 		if ch.ParentID != "" {
 			jid = chatJID(guildID, ch.ParentID)
