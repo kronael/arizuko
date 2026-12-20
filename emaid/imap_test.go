@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/emersion/go-imap/v2"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/emersion/go-imap/v2"
 
 	"github.com/emersion/go-imap/v2/imapclient"
 
@@ -494,5 +495,29 @@ func TestAuthRejectionEndsThePollLoop(t *testing.T) {
 		&imap.Error{Code: imap.ResponseCodeAuthenticationFailed})
 	if !errors.Is(wrapped, errAuthRejected) {
 		t.Error("the sentinel must survive connect's wrapping, or run retries anyway")
+	}
+}
+
+func inboundFromRaw(t *testing.T, raw string) chanlib.InboundMsg {
+	t.Helper()
+	buf := &imapclient.FetchMessageBuffer{UID: 9, Envelope: &imap.Envelope{Subject: "Review"}, BodySection: []imapclient.FetchBodySectionBuffer{{Section: &imap.FetchItemBodySection{}, Bytes: []byte(raw)}}}
+	msg, ok := fetchMsgToInbound(buf, "thread", "http://emaid:8080", newAttRegistry(), 1<<20, AuthConfig{})
+	if !ok {
+		t.Fatal("message rejected")
+	}
+	return msg
+}
+
+func TestHTMLOnlyMailKeepsBody(t *testing.T) {
+	msg := inboundFromRaw(t, "Content-Type: text/html; charset=utf-8\r\n\r\n<p>Please confirm the booking.</p>")
+	if !strings.Contains(msg.Content, "Please confirm the booking.") {
+		t.Fatalf("router message lost body: %q", msg.Content)
+	}
+}
+
+func TestInlineImageIsAttachment(t *testing.T) {
+	msg := inboundFromRaw(t, "Content-Type: multipart/related; boundary=m\r\n\r\n--m\r\nContent-Type: text/plain\r\n\r\nSee my screenshot.\r\n--m\r\nContent-Type: image/png\r\nContent-Disposition: inline; filename=screenshot.png\r\nContent-ID: <screen>\r\nContent-Transfer-Encoding: base64\r\n\r\niVBORw0KGgo=\r\n--m--\r\n")
+	if len(msg.Attachments) != 1 || msg.Attachments[0].Filename != "screenshot.png" || msg.Attachments[0].URL == "" {
+		t.Fatalf("router attachments = %+v, want downloadable screenshot.png", msg.Attachments)
 	}
 }

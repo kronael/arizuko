@@ -449,7 +449,7 @@ func extractContent(
 		// Fallback from the ORIGINAL bytes, not the consumed reader.
 		return string(raw), nil
 	}
-	var text string
+	var text, htmlBody string
 	var atts []chanlib.InboundAttachment
 	attIdx := 0
 	// Keep the parts read before a malformed MIME part.
@@ -462,15 +462,19 @@ func extractContent(
 			return nil
 		}
 		disp, _, _ := p.Header.ContentDisposition()
-		if disp == "inline" || (disp != "attachment" && strings.HasPrefix(ct, "text/")) {
-			if ct == "text/plain" && text == "" {
+		if disp != "attachment" && strings.HasPrefix(ct, "text/") {
+			if (ct == "text/plain" && text == "") || (ct == "text/html" && htmlBody == "") {
 				body := p.Body
 				if maxBytes > 0 {
 					body = io.LimitReader(body, maxBytes+1)
 				}
 				b, _ := io.ReadAll(body)
 				io.Copy(io.Discard, p.Body) //nolint:errcheck // the part is skipped; a read error here is unactionable
-				text = string(b)
+				if ct == "text/plain" {
+					text = string(b)
+				} else {
+					htmlBody = string(b)
+				}
 			} else {
 				io.Copy(io.Discard, p.Body) //nolint:errcheck // the part is skipped; a read error here is unactionable
 			}
@@ -505,5 +509,8 @@ func extractContent(
 		}
 		return nil
 	})
+	if text == "" {
+		text = htmlBody
+	}
 	return text, atts
 }

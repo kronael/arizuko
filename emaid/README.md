@@ -41,6 +41,7 @@ A healthy adapter does not prove routd accepted messages.
 `StoreReach["emaid"]` opens only `emaid`.
 `email_threads` stores the reply address and root Message-ID for each conversation.
 `email_msg_ids` maps each received Message-ID to its thread. No pruning loop clears this index.
+The message body is the first `text/plain` part, or the first `text/html` part, markup included, when there is none. An inline image becomes an attachment like any other file part.
 The IMAP server holds unread mail across outages. The attachment registry is process-local.
 The adapter uses temporary files for attachments, not a durable local mail spool.
 
